@@ -51,8 +51,8 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   it. The trail keeps more detail around tight turns, and keeps the robot's
   short steps back and aside.
 - **3D robot.** The live robot is a 3D model that turns with its heading.
-- **Follow the robot.** Keeps the live robot centered. Moving the map yourself
-  turns it off. **Ride along in 3D** also turns the view with the robot.
+- **Ride along** keeps Matic centered in 2D and 3D. Drag to rotate, tilt in 3D
+  or pinch to zoom. Tap **Ride along** again to restore your previous view.
 - **Floors.** In a home with more than one mapped floor, the floor menu lists
   them and the live map follows the robot to its floor. If the map doesn't
   load, **Try again** reads it again.

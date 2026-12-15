@@ -2183,15 +2183,12 @@ test.describe("Map Studio v0.4 foundation", () => {
           } });
           for (let index = 0; action === "clean-rooms" && index < 20 && store.value.manualRoomPreview.status !== "ready"; index++) await new Promise((resolve) => setTimeout(resolve, 0));
           const run = effects.executeAction(action);
-          if (action === "run-plan") {
-            for (let index = 0; index < 20 && !finish; index++) await new Promise((resolve) => setTimeout(resolve, 0));
-          } else {
-            for (let index = 0; index < 20 && !finish; index++) await new Promise((resolve) => setTimeout(resolve, 0));
-          }
+          for (let index = 0; index < 20 && !finish; index++) await new Promise((resolve) => setTimeout(resolve, 0));
           phases.push(store.value.command);
           finish();
           await run;
           phases.push(store.value.command);
+          await new Promise(resolve => setTimeout(resolve, 10)); // Report after the dispatch timestamp.
           effects.sync({ ...projection, activity: "cleaning", vacuumReportedAt: Date.now() });
           effects.sync(projection);
           phases.push(store.value.command);
@@ -2232,6 +2229,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       try {
         for (let i = 0; i < 20 && store.value.manualRoomPreview.status !== "ready"; i++) await new Promise(resolve => setTimeout(resolve, 0));
         await effects.executeAction("clean-rooms");
+        await new Promise(resolve => setTimeout(resolve, 10)); // Report after the dispatch timestamp.
         effects.sync({ ...projection, activity: "cleaning", vacuumReportedAt: Date.now() });
         effects.sync(projection);
         store.replace({ ...store.value, selection: { ...store.value.selection, useRoomSchedule: false } });

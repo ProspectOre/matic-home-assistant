@@ -527,3 +527,29 @@ test("optional renderer chunks report delayed and failed imports and ignore late
   });
   expect(result).toEqual({ stayedLoading: true, delayedReady: true, failedOnce: true, failedVisible: true, unresolvedTimedOut: true, noLateReady: true, neverSettledOnDispose: true });
 });
+
+test("Ride along keeps the user angle through a turn, a pose gap and a new session", async ({page}) => {
+  await loadCameraFollowHarness(page);
+  const result = await page.evaluate(() => {
+    const f = window.makeCameraFollowFixture();
+    const {controller,pose} = f;
+    controller.update(pose,"ride",true);
+    f.setCamera({...f.camera(),yaw:1.2,pitch:0.72,distance:3,targetX:45,targetZ:-14});
+    controller.adjust();
+    const adjusted = f.camera();
+    controller.update(null,"ride",true);
+    controller.update({...pose,heading:1.1,position:[5,7]},"ride",true);
+    const turned = f.camera();
+    controller.update(null,"off",true);
+    const restored = f.camera();
+    controller.update(pose,"ride",true);
+    const next = f.camera();
+    controller.dispose();
+    return {adjusted,turned,restored,manual:f.manual,next};
+  });
+  expect(result.adjusted).toMatchObject({targetX:3,targetZ:2});
+  expect(result.turned).toMatchObject({targetX:5,targetZ:7,pitch:0.72,distance:3});
+  expect(result.turned.yaw).toBeCloseTo(1.5,6);
+  expect(result.restored).toEqual(result.manual);
+  expect(result.next.pitch).toBeCloseTo(1.04);
+});

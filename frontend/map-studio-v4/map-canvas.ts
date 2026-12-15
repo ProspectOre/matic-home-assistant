@@ -294,7 +294,7 @@ export class MaticMapCanvasV4 extends LitElement {
       onMotionChange: () => this.requestUpdate(),
       onCamera: (camera, zoomPercent, origin) => {
         this.cameraChanged?.(camera, zoomPercent / 100);
-        if (this.comparisonMode) return;
+        if (this.comparisonMode || this.state.followMode !== "off") return;
         this.#intent({
           type: "set-camera",
           view: topView(this.state),
@@ -346,7 +346,7 @@ export class MaticMapCanvasV4 extends LitElement {
       onCirclePreview: (circles, coordinateEdit) => this.#renderer?.setCirclePreview(circles, coordinateEdit),
       onRoom: (roomId) => this.#intent({ type: "toggle-room", roomId }),
       onRoomCandidates: (roomIds) => this.#intent({ type: "show-room-candidates", roomIds }),
-      onCameraGesture: () => this.#unfollow(),
+      onFit: () => this.#unfollow(),
       onTap: (point) => {
         if (this.state.workflow === "photos" && this.state.photoMarks?.draft) {
           this.#intent({ type: "place-viewpoint", point });
@@ -624,7 +624,7 @@ export class MaticMapCanvasV4 extends LitElement {
     </div>`;
   }
 
-  // Moving the map by hand, from a gesture or a map control, ends Follow the robot.
+  // Fit map exits Ride along without restoring the previous framing.
   #unfollow(): void {
     if (this.state.followMode === "off") return;
     this.#renderer?.cancelFollow(false);
@@ -638,7 +638,6 @@ export class MaticMapCanvasV4 extends LitElement {
   }
 
   #orbit(horizontal: number, vertical: number): void {
-    this.#unfollow();
     this.#renderer?.orbitBy(horizontal, vertical);
   }
 
@@ -677,7 +676,6 @@ export class MaticMapCanvasV4 extends LitElement {
   }
 
   zoomBy(factor: number): void {
-    this.#unfollow();
     this.#renderer?.zoomAt(factor);
   }
 
@@ -756,7 +754,7 @@ export class MaticMapCanvasV4 extends LitElement {
             ${this.#mapOptionsOpen ? this.#renderControlPanel() : nothing}
           </details>` : nothing}
           ${!showMapChoices ? html`<button class="ms-btn ms-btn--icon ms-surface ms-surface--floating" type="button" aria-label=${this.#t("v4_map_controls_help", "Map controls")} aria-expanded=${String(Boolean(this.help))} aria-controls="navigation-help" @click=${this.#toggleHelp}>${icon(iconHelp)}</button>` : nothing}
-          ${followAvailable ? html`<button class="ms-btn ms-surface ms-surface--floating" type="button" aria-pressed=${String(state.followMode !== "off")} data-follow-map @click=${() => this.#intent({ type: "set-follow-mode", mode: state.followMode !== "off" ? "off" : "follow" })}>${state.followMode === "ride" ? this.#t("v4_ride_along_short", "Ride along") : state.followMode === "follow" ? this.#t("v4_following", "Following") : this.#t("v4_follow_map", "Follow")}</button>` : nothing}
+          ${followAvailable ? html`<button class="ms-btn ms-surface ms-surface--floating" type="button" aria-pressed=${String(state.followMode !== "off")} data-follow-map @click=${() => this.#intent({ type: "set-follow-mode", mode: state.followMode !== "off" ? "off" : "follow" })}>${this.#t("v4_ride_along_short", "Ride along")}</button>` : nothing}
         </div>
 
         ${this.help ?? nothing}

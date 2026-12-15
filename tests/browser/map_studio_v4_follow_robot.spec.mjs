@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
 
-// Follow the robot keeps the live robot centred until the user moves the map.
+// Ride along keeps the live robot centered while the viewer changes the angle.
 
 const openFollowing = async (page) => {
   const { panelTag } = await installPanelFixture(page);
@@ -13,7 +13,7 @@ const openFollowing = async (page) => {
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().map.exactPose)).toBe(true);
   await expect(followButton).toHaveCount(0);
   expect(await following()).toBe(false);
-  // A moving robot keeps sending samples while the user reaches for Follow.
+  // A moving robot keeps sending samples while the user reaches for Ride along.
   const motion = await page.evaluateHandle(() => {
     const fixture = window.__panelFixture;
     const pose = document.querySelector(fixture.panelTag).getWorkspaceSnapshot().resources.pose.value;
@@ -45,27 +45,27 @@ const openFollowing = async (page) => {
   return { following, x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
 };
 
-test("Map details turns following on and a drag turns it off", async ({ page }) => {
+test("Ride along stays centered during a drag", async ({ page }) => {
   const { following, x, y } = await openFollowing(page);
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(x + 60, y + 30, { steps: 4 });
   await page.mouse.up();
-  await expect.poll(following).toBe(false);
+  await expect.poll(following).toBe(true);
 });
 
-test("the wheel and the arrow keys turn following off too", async ({ page }) => {
+test("wheel and arrow keys adjust Ride along without leaving it", async ({ page }) => {
   const wheel = await openFollowing(page);
   await page.mouse.move(wheel.x, wheel.y);
   await page.mouse.wheel(40, 30);
-  await expect.poll(wheel.following).toBe(false);
+  await expect.poll(wheel.following).toBe(true);
 
   await page.reload();
   const keys = await openFollowing(page);
   await page.mouse.click(keys.x, keys.y);
   expect(await keys.following()).toBe(true);
   await page.keyboard.press("ArrowLeft");
-  await expect.poll(keys.following).toBe(false);
+  await expect.poll(keys.following).toBe(true);
 });
 
 test("Fit map turns following off", async ({ page }) => {
@@ -90,7 +90,7 @@ test("a gap in the robot's position pauses following until the position returns"
   expect(await following()).toBe(true);
 });
 
-test("packaged Follow survives heading loss and exits without a position at narrow width", async ({page}) => {
+test("packaged Ride along survives heading loss and exits without a position at narrow width", async ({page}) => {
   await page.setViewportSize({width:390,height:844});
   await page.emulateMedia({reducedMotion:"reduce"});
   const {panelTag} = await installPanelFixture(page,{moduleSource:"packaged",
@@ -100,6 +100,7 @@ test("packaged Follow survives heading loss and exits without a position at narr
   const mode = () => panel.evaluate(el => el.getWorkspaceSnapshot().followMode);
   const follow = panel.locator("[data-follow-map]");
   const push = heading => page.evaluate(h => window.__panelFixture.pushPose([2,1],{heading:h}),heading);
+  await expect(follow).toHaveAccessibleName("Ride along");
   await expect(follow).toBeVisible();
   await push(1);
   await follow.click();
@@ -114,4 +115,43 @@ test("packaged Follow survives heading loss and exits without a position at narr
   await expect.poll(mode).toBe("off");
   await push(1);
   expect(await mode()).toBe("off");
+});
+
+test("packaged Ride along orbits a centered robot with one finger @mobile", async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  await page.emulateMedia({reducedMotion:"reduce"});
+  const {panelTag} = await installPanelFixture(page,{moduleSource:"packaged",
+    initialRobotStates:{"vacuum.synthetic":{state:"cleaning",attributes:{matic_entry_id:"synthetic-entry"}}}});
+  await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
+  const panel = page.locator(panelTag), map = panel.locator("matic-map-canvas-v4");
+  const ride = map.getByRole("button",{name:"Ride along",exact:true});
+  const camera = () => map.evaluate(el=>el.rendererController.camera);
+  await expect(ride).toBeVisible();
+  await expect(ride).toBeInViewport({ratio:0.98});
+  await page.evaluate(()=>window.__panelFixture.pushPose([1,1],{heading:0}));
+  await ride.click();
+  await expect.poll(async () => (await camera()).pitch).toBeCloseTo(1.04);
+  const before = await camera();
+  await map.locator(".map-root").evaluate(root => {
+    const box = root.getBoundingClientRect();
+    // Synthetic pointer IDs have no browser-owned capture session.
+    root.setPointerCapture = root.releasePointerCapture = () => {};
+    for (const [type,dx,dy] of [["pointerdown",0,0],["pointermove",60,30],["pointerup",60,30]]) {
+      root.dispatchEvent(new PointerEvent(type,{bubbles:true,composed:true,pointerId:7,pointerType:"touch",
+        isPrimary:true,buttons:type==="pointerup"?0:1,clientX:box.x+box.width/2+dx,clientY:box.y+box.height/2+dy}));
+    }
+  });
+  await expect(ride).toHaveAttribute("aria-pressed","true");
+  const after = await camera();
+  expect(after.yaw).toBeCloseTo(before.yaw+0.27,3);
+  expect(after.pitch).toBeCloseTo(before.pitch-0.12,3);
+  expect(after.targetX).toBeCloseTo(before.targetX,4);
+  expect(after.targetZ).toBeCloseTo(before.targetZ,4);
+  await page.evaluate(()=>window.__panelFixture.pushPose([1,1],{heading:null}));
+  await expect.poll(()=>panel.evaluate(el=>el.getWorkspaceSnapshot().followMode)).toBe("follow");
+  expect((await camera()).pitch).toBeCloseTo(after.pitch);
+  await page.evaluate(()=>window.__panelFixture.pushPose([1,1],{heading:0.4}));
+  await expect.poll(async () => (await camera()).yaw).toBeCloseTo(after.yaw+0.4,3);
+  await ride.click();
+  await expect(ride).toHaveAttribute("aria-pressed","false");
 });

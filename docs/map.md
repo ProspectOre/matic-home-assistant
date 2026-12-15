@@ -67,7 +67,7 @@ On the live map, tap or click the robot, a trail point, a zone or a room for a
 details card; with the map focused, **Enter** shows what is in its middle.
 The card's actions match what the robot is doing:
 
-- **Robot**: its status and **Follow the robot**. Pause, Resume and Stop are
+- **Robot**: its status and **Ride along**. Pause, Resume and Stop are
   in the Now bar.
 - **Room**: its size, whether the robot is in it, carpet or vent under your tap
   while **Carpet** is on. Choose **Clean** to clean the room or
@@ -85,8 +85,10 @@ The card's actions match what the robot is doing:
   times. The robot doesn't report its cleaning mode with its position, so the trail can't
   show vacuuming and mopping apart.
 
-- **Follow** centers on Matic. In 3D it turns with the robot when a heading is
-  available. Without a position it waits. Pan or tap the control again to exit.
+- **Ride along** keeps Matic centered. Drag with one finger to rotate the view.
+  In 3D, drag up or down to tilt. Pinch to zoom. The camera keeps your angle
+  as Matic turns. If position is lost, the view waits for a new reading.
+  Tap **Ride along** again to restore your previous view, or choose **Fit map**.
 - **Live cleaning coverage** shows new passes observed on this floor since
   tracking began. Solid outlines mean vacuumed, dashed mean mopped and double
   mean both. Wi-Fi takes priority when enabled. Saved maps open separately.

@@ -31,13 +31,15 @@ const angle = (value: number): number => {
   return result;
 };
 
-/** Camera following loads only after the user enables Follow or Ride. */
+/** Ride along loads only when requested. */
 export class CameraFollowController {
   readonly #host: CameraFollowHost;
   #mode: "off" | "follow" | "ride" = "off";
   #beforeFollow: { readonly camera: CameraState; readonly fitActive: boolean } | null = null;
   #frame: number | null = null;
   #lastTime = 0;
+  #heading = 0;
+  #framing: { offset: number; pitch: number; distance: number } | null = null;
   #target: CameraState | null = null;
 
   constructor(host: CameraFollowHost) {
@@ -75,7 +77,7 @@ export class CameraFollowController {
     if (this.#mode === "off") {
       this.#beforeFollow = { camera, fitActive: this.#host.fitActive() };
     }
-    else if (this.#mode === "ride" && mode === "follow" && this.#beforeFollow) {
+    else if (this.#mode === "ride" && mode === "follow" && this.#beforeFollow && !(this.#framing && state.view === "three")) {
       camera = this.#beforeFollow.camera;
       this.#host.setCamera(camera);
       this.#host.setFitActive(false);
@@ -91,10 +93,11 @@ export class CameraFollowController {
     let distance = camera.distance;
     if (mode === "ride") {
       // Map heading 0 faces -world-X; positive heading rotates toward +world-Z.
-      yaw = angle(pose.heading! + Math.PI / 2);
-      pitch = 1.04;
+      this.#heading = angle(pose.heading! + Math.PI / 2);
+      yaw = angle(this.#heading + (this.#framing?.offset ?? 0));
+      pitch = this.#framing?.pitch ?? 1.04;
       const radius = this.#host.radius();
-      distance = clamp(Math.min(4.5, radius * 0.22), Math.max(1.2, radius * 0.04), radius * 8);
+      distance = this.#framing?.distance ?? clamp(Math.min(4.5, radius * 0.22), Math.max(1.2, radius * 0.04), radius * 8);
     }
     this.#target = {
       yaw,
@@ -114,7 +117,19 @@ export class CameraFollowController {
     else if (this.#step(time)) this.#scheduleFrame();
   }
 
-  /** Gesture cancellation keeps the camera where the user took control. */
+  // Store an angle relative to Matic, never an absolute compass bearing.
+  // Re-anchor immediately so a pinch or a drag cannot move the robot off center.
+  adjust(): void {
+    if (this.#mode === "off") return;
+    const camera = this.#host.camera();
+    if (!camera.orthographic && (this.#mode === "ride" || this.#framing)) {
+      this.#framing = { offset: angle(camera.yaw - this.#heading), pitch: camera.pitch, distance: camera.distance };
+    }
+    if (!this.#target) return;
+    this.#target = { ...camera, targetX: this.#target.targetX, targetZ: this.#target.targetZ };
+    this.#host.setCamera(this.#target);
+  }
+
   cancel(restore: boolean): void {
     this.#stop();
     this.#mode = "off";
@@ -125,6 +140,7 @@ export class CameraFollowController {
       this.#host.notifyCamera();
     }
     this.#beforeFollow = null;
+    this.#framing = null;
   }
 
   dispose(): void {

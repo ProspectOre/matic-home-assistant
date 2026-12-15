@@ -20,7 +20,7 @@ async function mount(page, active = false) {
   return page.locator(panelTag);
 }
 
-test("packaged Follow restores the rooms preset and projection after Ride along", async ({page}) => {
+test("packaged Ride along restores the rooms preset and projection", async ({page}) => {
   await page.emulateMedia({reducedMotion:"reduce"});
   const panel = await mount(page,true);
   const map = panel.locator("matic-map-canvas-v4");
@@ -33,7 +33,9 @@ test("packaged Follow restores the rooms preset and projection after Ride along"
   await select("2D rooms");
   await expect.poll(camera).toBe(true);
   await page.evaluate(()=>window.__panelFixture.pushPose([1,1],{heading:0}));
+  await expect(follow).toHaveAccessibleName("Ride along");
   await follow.click();
+  await expect(follow).toHaveAttribute("aria-pressed","true");
   await select("3D");
   await expect(follow).toHaveText("Ride along");
   await expect.poll(camera).toBe(false);

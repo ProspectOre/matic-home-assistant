@@ -20,8 +20,8 @@ interface GestureCallbacks {
   readonly onRoom: (roomId: string) => void;
   readonly onRoomCandidates?: (roomIds: readonly string[]) => void;
   readonly onOutlinePoint?: (point: MapPoint, coordinateEdit: CoordinateEditCapture) => void;
-  /** The user moved the camera by hand. */
-  readonly onCameraGesture?: () => void;
+  /** Fit map exits Ride along before restoring the overview. */
+  readonly onFit?: () => void;
   /** A tap or click that moved the camera no further than a tap may. */
   readonly onTap?: (point: MapPoint) => void;
 }
@@ -192,16 +192,16 @@ export class GestureController {
     const state = this.#callbacks.state();
     const drawing = state.workflow === "draw" && state.map.available && !state.floor.readOnly
       && this.#callbacks.drawReady();
-    // One-finger drag moves the map. Two-finger
+    // One finger orbits in Ride along and otherwise moves the map. Two-finger
     // vertical drag tilts in 3D; in top view it remains a pan. Space-drag
     // moves while drawing. The effective view decides in review surfaces.
-    const modifier = event.shiftKey || event.button === 1 || event.button === 2;
+    const modifier = state.followMode !== "off" || event.shiftKey || event.button === 1 || event.button === 2;
     const navigation = this.#navigationUntilRelease
       || this.#spacePressed
       || modifier
       || state.draw.tool === "pan";
     if (navigation) {
-      this.#mode = modifier && topView(state) === "three" ? "orbit" : "pan";
+      this.#mode = state.followMode !== "off" || (modifier && topView(state) === "three") ? "orbit" : "pan";
       this.#dragCamera = this.#renderer.camera;
     } else if (drawing && state.draw.tool === "outline"
       && (this.#coordinateCapture = captureCoordinateEdit(state, "outline"))) {
@@ -327,7 +327,6 @@ export class GestureController {
     if (this.#mode === "paint" || this.#mode === "erase") {
       this.#applyBrush(event.clientX, event.clientY);
     } else if (this.#mode === "pan") {
-      this.#callbacks.onCameraGesture?.();
       if (this.#dragCamera) this.#renderer.setCamera(this.#renderer.cameraAfterPan(
         this.#dragCamera,
         sample.clientX - pointer.startX,
@@ -336,7 +335,6 @@ export class GestureController {
         pointer.startY,
       ));
     } else if (this.#mode === "orbit") {
-      this.#callbacks.onCameraGesture?.();
       if (this.#dragCamera) this.#renderer.setCamera({
         ...this.#dragCamera,
         yaw: this.#dragCamera.yaw + (sample.clientX - pointer.startX) * 0.0045,
@@ -403,7 +401,6 @@ export class GestureController {
     // combined native transform: pinch scale, twist rotation, and centroid
     // translation may all change together. A stationary anchor is valid.
     if (!this.#twoFingerTilt) this.#twoFingerTransform = true;
-    this.#callbacks.onCameraGesture?.();
     this.#renderer.setCamera(this.#twoFingerTilt
       ? { ...start, pitch: start.pitch - deltaY * 0.004 }
       : this.#renderer.cameraAfterPan({
@@ -485,7 +482,7 @@ export class GestureController {
       this.#navigationUntilRelease = false;
       this.#dragCamera = null;
       this.#lastMapPoint = null;
-      if ((completedMode === "pan" || completedMode === "orbit")
+      if (currentState.followMode === "off" && (completedMode === "pan" || completedMode === "orbit")
         && pointer.type !== "mouse") {
         this.#startInertia(pointer.velocityX, pointer.velocityY, completedMode);
       }
@@ -547,7 +544,6 @@ export class GestureController {
     event.preventDefault();
     this.#host.focus({ preventScroll: true, focusVisible: false });
     this.#cancelMotion();
-    this.#callbacks.onCameraGesture?.();
     const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE
       ? 16
       : event.deltaMode === WheelEvent.DOM_DELTA_PAGE
@@ -596,7 +592,6 @@ export class GestureController {
     if (!start || this.#pointers.size >= 2) return;
     const scale = Number.isFinite(event.scale) && event.scale > 0 ? Math.max(0.1, event.scale) : 1;
     const rotation = Number.isFinite(event.rotation) ? event.rotation : 0;
-    this.#callbacks.onCameraGesture?.();
     this.#renderer.setCamera({
       ...start,
       distance: start.distance / scale,
@@ -667,7 +662,7 @@ export class GestureController {
     const key = event.key.toLocaleLowerCase();
     if (event.key === "+" || event.key === "=") this.#renderer.zoomAt(1.25);
     else if (event.key === "-") this.#renderer.zoomAt(0.8);
-    else if (event.key === "0") this.#renderer.fit();
+    else if (event.key === "0") { this.#callbacks.onFit?.(); this.#renderer.fit(); }
     else if (key === "3") this.#dispatch({ type: "set-view", view: "three" });
     else if (key === "t") this.#dispatch({ type: "set-view", view: "top" });
     else if (event.key === "[") this.#renderer.orbitBy(-40, 0);
@@ -695,10 +690,6 @@ export class GestureController {
       this.#renderer.orbitBy(key === "q" ? -30 : 30, 0);
     }
     else return;
-    // Every handled key but the view and draw tool switches moves the camera.
-    if (key !== "3" && key !== "t" && !(state.workflow === "draw" && (key === "d" || key === "e"))) {
-      this.#callbacks.onCameraGesture?.();
-    }
     event.preventDefault();
   };
 
@@ -725,10 +716,10 @@ export class GestureController {
     const point = this.#renderer.screenToMap(event.clientX, event.clientY);
     if (!point) return;
     this.#cancelMotion();
-    this.#callbacks.onCameraGesture?.();
     if (this.#renderer.containsMapPoint(point)) {
       this.#renderer.zoomAt(event.shiftKey ? 1 / 1.6 : 1.6, event.clientX, event.clientY);
     } else {
+      this.#callbacks.onFit?.();
       this.#renderer.fit();
     }
     event.preventDefault();
