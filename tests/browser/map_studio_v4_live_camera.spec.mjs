@@ -117,7 +117,7 @@ test("@safety camera preferences reload only for their verified map and ignore h
     preferences.load(owner.userKey);
     preferences.schedule({ version: 4, view: "top", appearance: "photo", labels: true, quality: "auto",
       cameras: store.value.cameras, cameraKey: store.value.cameraKey });
-    preferences.dispose();
+    preferences.flush();
     const loaded = preferences.load(owner.userKey);
     const reload = { ...base, owner, cameras: loaded.cameras, cameraKey: loaded.cameraKey };
     const same = cameraPreferences(reload);

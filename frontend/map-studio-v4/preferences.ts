@@ -91,7 +91,7 @@ export const samePreferences = (a: MapPreferences, b: MapPreferences): boolean =
 export class PreferenceStore {
   #userKey = "local-user";
   #saveTimer: number | undefined;
-  #pending: MapPreferences | null = null;
+  #pending: MapPreferences | undefined;
 
   load(userKey: string): MapPreferences {
     this.flush();
@@ -110,17 +110,17 @@ export class PreferenceStore {
   }
 
   schedule(value: MapPreferences, immediate = false): void {
-    window.clearTimeout(this.#saveTimer);
     this.#pending = value;
-    if (immediate) this.flush();
-    else this.#saveTimer = window.setTimeout(() => this.flush(), 250);
+    if (immediate) return this.flush();
+    window.clearTimeout(this.#saveTimer);
+    this.#saveTimer = window.setTimeout(() => this.flush(), 250);
   }
 
   flush(): void {
     window.clearTimeout(this.#saveTimer);
     this.#saveTimer = undefined;
     const pending = this.#pending;
-    this.#pending = null;
+    this.#pending = undefined;
     if (!pending) return;
     try {
       window.localStorage.setItem(preferencesKey(this.#userKey), JSON.stringify(pending));
@@ -128,9 +128,4 @@ export class PreferenceStore {
       // A full or denied store never changes map safety or availability.
     }
   }
-
-  dispose(): void {
-    this.flush();
-  }
-
 }

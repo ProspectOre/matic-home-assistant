@@ -425,3 +425,15 @@ for (const [action, activity, service] of [["Pause", true, "pause"], ["Resume", 
     expect(await calls(page)).toEqual([]);
   });
 }
+
+test("packaged view preference survives page hide before the camera save timer", async ({page}) => {
+  await page.clock.install();
+  const panel = await mount(page);
+  await panel.locator("[data-map-menu]").click();
+  await page.clock.pauseAt(new Date(Date.now() + 1000));
+  await button(panel,"2D rooms").evaluate(el => el.click());
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true })));
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("matic-map-studio:v4:synthetic-admin")));
+  expect(saved).toMatchObject({ view: "top", appearance: "rooms" });
+  expect(await calls(page)).toEqual([]);
+});

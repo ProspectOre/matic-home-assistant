@@ -996,18 +996,18 @@ test("revalidation clears drafts when the verified map session changes at the sa
   expect(result.replacement).toEqual({ name: "", plan: "", count: 0, rooms: [], areaId: null });
 });
 
-for (const dispose of [false, true]) {
-  test(`preserves both owners' rapid preference changes before ${dispose ? "disposal" : "debounce"}`, async ({ page }) => {
+for (const flush of [false, true]) {
+  test(`preserves both owners' rapid preference changes before ${flush ? "flush" : "debounce"}`, async ({ page }) => {
     await loadQualityModules(page);
     await page.clock.install();
-    await page.evaluate(async (dispose) => {
+    await page.evaluate(async (flush) => {
       const { PreferenceStore } = await import("/quality-modules.js");
       const preferences = new PreferenceStore();
       preferences.schedule({ ...preferences.load("first-user"), view: "three" });
       preferences.schedule({ ...preferences.load("second-user"), quality: "maximum" });
-      if (dispose) preferences.dispose();
-    }, dispose);
-    if (!dispose) await page.clock.runFor(300);
+      if (flush) preferences.flush();
+    }, flush);
+    if (!flush) await page.clock.runFor(300);
     const stored = await page.evaluate(() => ({
       first: JSON.parse(localStorage.getItem("matic-map-studio:v4:first-user") || "null"),
       second: JSON.parse(localStorage.getItem("matic-map-studio:v4:second-user") || "null"),

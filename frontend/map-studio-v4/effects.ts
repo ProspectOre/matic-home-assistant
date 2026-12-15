@@ -475,6 +475,7 @@ export class EffectController {
   }
 
   #suspendPage(): void {
+    this.#preferences.flush();
     // Revoke admission before cancellation, including transports that ignore
     // abort. Retained geometry and drafts stay available as read-only context.
     this.#spatialResources.invalidateFence(false, MUTATION_RESOURCES);
@@ -1156,7 +1157,7 @@ export class EffectController {
     this.#runs?.dispose();
     this.#abortResources();
     this.#motion.dispose();
-    this.#preferences.dispose();
+    this.#preferences.flush();
     this.#workspace.dispose();
     this.#backend.dispose();
   }
