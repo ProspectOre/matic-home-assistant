@@ -56,9 +56,14 @@ export class RobotMotionController {
     if (this.#scope !== scope) {
       this.#scope = scope;
       this.#sent = 0;
+      // Restore Stop's admission fence before enabling a new clean on reload.
+      try {
+        this.#sent = Number(localStorage.getItem("matic.stop." + p.entryKey));
+        if (this.#fresh(p, 20_000)) this.#sent = 0;
+      } catch { /* Storage unavailable. */ }
     }
     // A second tab can have sent a start since the last host update.
-    try { this.#sent = Number(localStorage.getItem(scope)) || this.#sent; } catch { /* memory only */ }
+    try { this.#sent = Math.max(Number(localStorage.getItem(scope)), this.#sent); } catch { /* memory only */ }
     if (!!this.#sent !== !!this.#store.value.unconfirmedStart)
       this.#store.dispatch({ type: "result", unconfirmedStart: !!this.#sent });
     if (!this.#sent) return;

@@ -24,7 +24,7 @@ export function reserveMotion(store: WorkspaceStore, projection: HassProjection,
       || state.selection.entryId !== robot || state.selection.floorId !== initial.selection.floorId
       || state.activity !== initial.activity || identity(initial) !== identity(state)
       || state.lastRun?.runId !== initial.lastRun?.runId
-      || state.resources.queue.value?.runId !== initial.resources.queue.value?.runId
+      || (state.resources.queue.value?.runId ?? null) !== (initial.resources.queue.value?.runId ?? null)
       || (!shortcut && store.navigationRevision !== revision)) return false;
     const ready = { ...state, command: "idle" as const };
     if (!(kind === "pause" ? canPauseMotion(ready)

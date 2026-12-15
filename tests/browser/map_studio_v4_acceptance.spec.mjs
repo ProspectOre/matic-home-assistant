@@ -92,7 +92,10 @@ test("packaged unconfirmed start survives reload and needs a newer robot report"
   const restored = await mount(page);
   const check = restored.getByRole("button", {name:"Check robot status"});
   await expect(check).toBeVisible();
-  await expect(restored.locator(".now-bar").first()).toContainText("Start unconfirmed");
+  await expect(restored.locator(".now-bar").first()).toContainText("Command unconfirmed");
+  await expect(restored.locator("[data-notice-toast]")).toBeHidden();
+  await expect(restored.locator("[data-notice-slot]")).toBeVisible();
+  await expect(restored.locator('[role="alert"].ms-sr-only').first()).toContainText("Command unconfirmed");
   await expect(restored).not.toContainText("You can start a new clean when");
   await expect.poll(() => restored.evaluate(el => el.getWorkspaceSnapshot().coherence)).toBe("current");
   await page.clock.fastForward(25000);
@@ -105,7 +108,7 @@ test("packaged unconfirmed start survives reload and needs a newer robot report"
   await report(120);
   await check.click();
   await expect(check).toBeVisible();
-  await expect(restored.locator(".now-bar").first()).toContainText("Start unconfirmed");
+  await expect(restored.locator(".now-bar").first()).toContainText("Command unconfirmed");
   await expect(restored).not.toContainText("You can start a new clean when");
   // A delayed activity frame from before the command cannot clear its guard.
   await restored.evaluate(el => {
@@ -116,7 +119,7 @@ test("packaged unconfirmed start survives reload and needs a newer robot report"
   });
   await check.click();
   await expect(check).toBeVisible();
-  await expect(restored.locator(".now-bar").first()).toContainText("Start unconfirmed");
+  await expect(restored.locator(".now-bar").first()).toContainText("Command unconfirmed");
   await expect(restored).not.toContainText("You can start a new clean when");
   await report(1);
   await check.click();
@@ -199,6 +202,11 @@ test("packaged Stop overtakes an unsent Start while another tab holds admission 
   }));
   expect(await calls(page)).toEqual(["stop_intelligent_cleaning"]);
   expect(await command(panel)).toBe("settling");
+  await page.reload();
+  const restored = await mount(page);
+  await expect(button(restored,"Clean everything")).toBeDisabled();
+  await expect(button(restored,"Check robot status")).toBeVisible();
+  expect(await calls(page)).toEqual([]);
 });
 
 for (const reply of ["late","lost","reload"]) test("packaged Stop after dispatch preserves intent with " + reply + " Start reply @safety", async ({page}) => {
@@ -298,17 +306,20 @@ test("packaged stale idle in a second tab cannot override a lost Stop after 15 s
   expect(await calls(other)).toEqual([]);
 });
 
-test("packaged narrow room settings keep their room name visible @mobile", async ({page}) => {
-  const panel = await mount(page);
-  await button(panel,"Choose rooms").tap();
-  await panel.getByRole("checkbox",{name:"Kitchen"}).check();
-  await button(panel,"Settings for Kitchen").tap();
-  const name = panel.locator(".room-identity .ms-row__title").filter({hasText:"Kitchen"}).first();
-  await expect(name).toBeInViewport({ratio:0.95});
-  const mode = panel.getByRole("combobox",{name:"Cleaning mode for Kitchen"});
-  await mode.focus();
-  await expect(name).toBeInViewport({ratio:0.95});
-  await page.screenshot({path:test.info().outputPath("kitchen-open.png")});
+test.describe("narrow touch", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+  test("packaged narrow room settings keep their room name visible @mobile", async ({page}) => {
+    const panel = await mount(page);
+    await button(panel,"Choose rooms").tap();
+    await panel.getByRole("checkbox",{name:"Kitchen"}).check();
+    await button(panel,"Settings for Kitchen").tap();
+    const name = panel.locator(".room-identity .ms-row__title").filter({hasText:"Kitchen"}).first();
+    await expect(name).toBeInViewport({ratio:0.95});
+    const mode = panel.getByRole("combobox",{name:"Cleaning mode for Kitchen"});
+    await mode.focus();
+    await expect(name).toBeInViewport({ratio:0.95});
+    await page.screenshot({path:test.info().outputPath("kitchen-open.png")});
+  });
 });
 
 for (const [left, right] of [[true,"paused"], [false,true]]) {

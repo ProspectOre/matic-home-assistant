@@ -535,7 +535,7 @@
     "v4_cadence_coverage_requires_vacuum": "The vacuum rotation needs a cleaning mode that includes vacuuming, so change the mode or turn the rotation off.",
     "v4_cadence_coverage_available_modes": "Can't add a vacuum rotation until this room's cleaning mode includes vacuuming.",
     "v4_notice_stop_unconfirmed": "Home Assistant can't confirm the robot stopped, so press Stop again if it's still moving.",
-    "v4_start_unconfirmed": "Start unconfirmed",
+    "v4_start_unconfirmed": "Command unconfirmed",
     "v4_notice_action_unconfirmed": "Command unconfirmed. Check Matic before sending another.",
     "v4_notice_map_changed": "The map changed, so choose what to clean again.",
     "v4_no_new_report": "No new robot status. Check Matic before starting another clean.",

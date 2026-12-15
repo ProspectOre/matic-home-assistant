@@ -144,7 +144,10 @@ async function openPanel(page, states = {}, initialPlanCatalog = undefined) {
 const setStates = (page, change) => page.evaluate((change) => {
   const panel = document.querySelector(window.__panelFixture.panelTag);
   const states = structuredClone(panel.hass.states);
-  if (change.vacuum) states["vacuum.synthetic"].state = change.vacuum;
+  if (change.vacuum) {
+    states["vacuum.synthetic"].state = change.vacuum;
+    states["vacuum.synthetic"].last_reported = new Date().toISOString();
+  }
   if (change.run) Object.assign(states["sensor.synthetic_cleaning_history"].attributes.run, change.run);
   panel.hass = { ...panel.hass, states };
 }, change);
@@ -398,6 +401,14 @@ for (const early of [false, true]) {
     await page.clock.fastForward(21000);
     if (!early) {
       await expect.poll(() => panel.evaluate(el => el.getWorkspaceSnapshot().notice?.tone)).toBe("error");
+      // A lost reply and elapsed time alone do not authorize resending.
+      await pause.click();
+      await expect.poll(() => panel.evaluate(el => el.getWorkspaceSnapshot().command)).toBe("failed");
+      await expect(pause).toBeDisabled();
+      expect(await motionCalls(page)).toHaveLength(1);
+      await setStates(page, { vacuum: "cleaning" });
+      await expect(pause).toBeEnabled();
+      expect(await motionCalls(page)).toHaveLength(1);
       await pause.click();
       await expect.poll(() => motionCalls(page)).toHaveLength(2);
       await setStates(page, { vacuum: "paused" });

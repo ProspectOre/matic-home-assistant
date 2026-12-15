@@ -590,7 +590,7 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
       || rooms.some((room) => state.selection.roomIds.includes(room.roomId)
         && (room.sharedCadenceProgress?.mopDue || room.sharedCadenceProgress?.coverageDue
           || (room.sharedCadenceReasons ?? room.sharedCadenceProgress?.reasons ?? []).some((reason) => DUE.includes(reason))));
-    const description = state.unconfirmedStart ? t("v4_start_unconfirmed", "Start unconfirmed") : busy
+    const description = state.unconfirmedStart ? t("v4_start_unconfirmed", "Command unconfirmed") : busy
       ? t("v4_rooms_busy", "Can't change rooms until the robot finishes or stops.")
       : empty
         ? t("v4_no_rooms_plans", "Name rooms in the Matic app to see them here.")

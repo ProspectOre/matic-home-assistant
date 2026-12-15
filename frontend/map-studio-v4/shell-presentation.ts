@@ -1,3 +1,4 @@
+import { unconfirmed } from "./robot-motion-controller";
 import { smartStopEnding, stopInFlight } from "./stop-phase";
 import type { DateFormat, Localize, NoticePlaceholders, WorkspaceNotice, WorkspaceState } from "./contracts";
 import { translate } from "./localize";
@@ -14,10 +15,11 @@ export interface StatusPresentation {
   readonly history?: string;
 }
 
-// Success and error always toast. Info and warning toast only when the inline
+// Avoid announcing an uncertain command in two visible places. Other
+// errors and successes always toast. Info and warning toast only when the inline
 // slot is out of view and the status line does not already say the same.
 export const shouldToast = (notice: WorkspaceNotice, status: StatusPresentation, slotVisible: boolean, text: string): boolean =>
-  notice.tone === "success" || notice.tone === "error" || (!slotVisible && text !== status.title && text !== status.detail);
+  notice.tone === "success" || (notice.tone === "error" && notice.key !== unconfirmed.key) || (!slotVisible && text !== status.title && text !== status.detail);
 
 // The sheet's and the toast's bottom offsets over the map, as style
 // declarations. The Now bar's pill takes the sheet's band in Full map, so the
@@ -112,8 +114,9 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
     return { title: t("v4_locating", "Locating"), detail: state.map.floorCoherent
       ? t("v4_finding_map", "Checking the live map") : t("v4_reason_locating", "Confirming the current floor") };
   }
+  const idle = state.activity === "idle" || state.activity === "docked" || state.activity === "unknown";
   if ((state.resources.entry?.planRunning || state.resources.entry?.runnerLocked || state.resources.entry?.nativeSessionActive)
-    && (state.activity === "idle" || state.activity === "docked" || state.activity === "unknown")) {
+    && idle) {
     return {
       title: t("v4_task_in_progress", "Run in progress"),
       detail: noMapToShow(state)
@@ -123,11 +126,11 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
         : t("v4_task_waiting", "Waiting for the clean to continue or finish."),
     };
   }
-  if (state.activity === "starting" || (state.command === "starting" && (state.activity === "idle" || state.activity === "docked" || state.activity === "unknown"))) {
+  if (state.activity === "starting" || (state.command === "starting" && idle)) {
     return { title: t("v4_action_starting", "Starting"), detail: t("v4_action_starting_detail", "Waiting for the robot to begin") };
   }
-  if (state.unconfirmedStart && ["idle", "docked", "unknown"].includes(state.activity))
-    return { title: t("v4_start_unconfirmed", "Start unconfirmed"), detail: "" };
+  if (state.unconfirmedStart && idle)
+    return { title: t("v4_start_unconfirmed", "Command unconfirmed"), detail: "" };
   const mapUnavailable = noMapToShow(state);
   const battery = state.batteryPercent === null ? "" : t("v4_battery", "{percent}% battery", { percent: state.batteryPercent });
   // Row 11: the room the robot reports, when it is a room on this floor.
