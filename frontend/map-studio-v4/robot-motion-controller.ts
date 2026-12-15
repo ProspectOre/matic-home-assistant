@@ -51,7 +51,13 @@ export class RobotMotionController {
     return reported >= this.#sent + delay && reported <= now && now - reported < 90_000;
   }
 
-  observe(p: HassProjection): void {
+  readonly #otherTab = (event: StorageEvent) => {
+    // A peer can add a fence. Only this panel's own report can release it.
+    if (event.key === this.#scope && event.newValue) this.observe();
+  };
+
+  observe(p = this.#callbacks.projection()): void {
+    if (!p) return;
     const timestamp = (key: string) => Number(localStorage.getItem(key)) || 0;
     const scope = "matic.start." + JSON.stringify([p.userKey, p.entryKey]);
     if (this.#scope !== scope) {
@@ -70,7 +76,7 @@ export class RobotMotionController {
       this.#store.dispatch({ type: "result", unconfirmedStart: !!this.#sent });
     if (!this.#sent) return;
     const command = this.#store.value.command;
-    if ((p.activity === "cleaning" || p.activity === "paused") && this.#fresh(p, 0)) {
+    if ((p.activity === "cleaning" || p.activity === "paused") && this.#fresh(p, 1)) {
       this.#remember(0);
       if (command === "failed") this.#store.dispatch({ type: "result", command: "idle", notice: null });
     } else if (command === "idle") {
@@ -91,6 +97,7 @@ export class RobotMotionController {
     this.#store = store;
     this.#backend = backend;
     this.#callbacks = callbacks;
+    window.addEventListener("storage", this.#otherTab);
   }
 
   invalidate(): void {
@@ -99,6 +106,7 @@ export class RobotMotionController {
   }
 
   dispose(): void {
+    window.removeEventListener("storage", this.#otherTab);
     this.invalidate();
   }
 
@@ -145,7 +153,7 @@ export class RobotMotionController {
       if (!stopping && this.#backend.reserveMotion) {
         const reserved = await this.#backend.reserveMotion(this.#store, projection, toggle ? service : "start", current);
         if (!current()) return false;
-        this.observe(this.#callbacks.projection()!);
+        this.observe();
         if (typeof reserved === "number" && !this.#sent) this.#remember(reserved);
         if (reserved !== true || (!toggle && this.#sent) || this.#store.value.activity !== state.activity) {
           if (this.#store.value.command === "starting") this.#store.dispatch({ type: "result", command: "failed", notice: unconfirmed });

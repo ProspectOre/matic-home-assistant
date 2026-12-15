@@ -102,6 +102,13 @@ export async function openPlanRooms(root) {
   if (await summary.getAttribute("aria-expanded") !== "true") await summary.click();
 }
 
+export async function reportCurrentVacuum(panel) {
+  await panel.evaluate(el => {
+    const h = el.hass, id = "vacuum.synthetic";
+    el.hass = { ...h, states: { ...h.states, [id]: { ...h.states[id], last_reported: new Date().toISOString() } } };
+  });
+}
+
 export async function installPanelFixture(page, {
   initialPlanCatalog = emptyPlans,
   initialAreasCatalog = null,

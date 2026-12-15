@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { build } from "esbuild";
 import { readFileSync } from "node:fs";
-import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
+import { installPanelFixture, reportCurrentVacuum } from "./map_studio_v4_panel_fixture.mjs";
 
 const history = JSON.parse(readFileSync(new URL("./fixtures/matic_active_cleaning_history.json", import.meta.url), "utf8"));
 // The same run with its first room confirmed.
@@ -339,10 +339,7 @@ for (const smartStopEnabled of [false, true]) {
     // A cached docked frame lacks a report time. Require current readback.
     await page.clock.fastForward(21_000);
     await expect(shell.locator(".now-title")).toHaveText("Command unconfirmed");
-    await panel.evaluate(el => {
-      const h = el.hass, id = "vacuum.synthetic";
-      el.hass = {...h, states:{...h.states,[id]:{...h.states[id],last_reported:new Date().toISOString()}}};
-    });
+    await reportCurrentVacuum(panel);
     await shell.getByRole("button", { name: "Check robot status" }).click();
     await expect(shell.locator(".now-title")).toHaveText("Docked");
     await expect(shell.locator(".now-copy")).not.toContainText("Finishing Entry rug");

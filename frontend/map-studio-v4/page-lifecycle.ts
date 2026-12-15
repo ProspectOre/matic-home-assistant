@@ -55,28 +55,14 @@ export class PageLifecycle {
     if (event.persisted) {
       // Some browsers restore from BFCache without a pagehide observable to
       // this owner. Revoke the old generation before admitting it again.
-      if (document.visibilityState === "hidden") {
-        this.#setActive(false);
-      } else {
-        this.#setActive(false);
-        this.#setActive(true);
-      }
-      return;
+      this.#setActive(false);
     }
-    this.#syncVisibility();
+    this.#handleVisibilityChange();
   };
 
   readonly #handleVisibilityChange = (): void => {
-    this.#syncVisibility();
+    this.#setActive(!this.#pageHidden && document.visibilityState !== "hidden");
   };
-
-  #syncVisibility(): void {
-    if (this.#pageHidden || document.visibilityState === "hidden") {
-      this.#setActive(false);
-      return;
-    }
-    this.#setActive(true);
-  }
 
   #setActive(active: boolean): void {
     if (this.#active === active || this.#disposed) return;

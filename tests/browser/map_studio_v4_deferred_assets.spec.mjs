@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { STARTUP_BUDGET_BYTES, startupGraph } from "../../scripts/startup_graph.mjs";
-import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
+import { installPanelFixture, reportCurrentVacuum } from "./map_studio_v4_panel_fixture.mjs";
 import { openCustomAreas, spaceTab } from "./map_studio_v4_space_nav.mjs";
 
 const COMPONENT_ASSETS = fileURLToPath(new URL("../../custom_components/matic_robot/", import.meta.url));
@@ -617,10 +617,7 @@ test("queue module failure keeps Stop available and explicit retry restores the 
   await expect(resumed.getByRole("button", { name: "Stop cleaning" })).toBeEnabled();
   await expect(resumed.getByRole("button", { name: "Check robot status" })).toBeEnabled();
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
-  await resumed.evaluate(el => {
-    const h = el.hass, id = "vacuum.synthetic";
-    el.hass = {...h, states:{...h.states,[id]:{...h.states[id],last_reported:new Date().toISOString()}}};
-  });
+  await reportCurrentVacuum(resumed);
   await expect(resumed.getByRole("region", { name: "Change this clean" })).toBeVisible();
   await expect(resumed.getByRole("button", { name: "Stop cleaning" })).toBeVisible();
   await expect(resumed.getByRole("group", { name: "Change Kitchen" }).getByRole("button", { name: "Skip" })).toBeVisible();

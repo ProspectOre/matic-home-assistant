@@ -504,6 +504,7 @@ export class EffectController {
 
   async #resumePage(): Promise<void> {
     if (this.#disposed || !this.#pageLifecycle.active) return;
+    this.#motion.observe();
     this.#store.dispatch({ type: "result", pageActive: true });
     this.#startPinsAdmission();
     const projection = this.#projection;
@@ -1115,7 +1116,7 @@ export class EffectController {
         return;
       case "change-queue":
         if (this.#store.value.unconfirmedStart) return;
-        if (this.#projection) this.#motion.observe(this.#projection);
+        this.#motion.observe();
         if (typeof idOrAction !== "string" && idOrAction.id === "change-queue") await this.#queueLive?.change(idOrAction);
         return;
       case "acknowledge-queue-uncertain":

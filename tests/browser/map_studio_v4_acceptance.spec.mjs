@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
+import { installPanelFixture, reportCurrentVacuum } from "./map_studio_v4_panel_fixture.mjs";
 
 async function mount(page, active = false) {
   const {panelTag} = await installPanelFixture(page, {
@@ -148,7 +148,8 @@ test("packaged unresolved start blocks another tab and survives closing the send
   await clean(first).click();
   await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls.length)).toBe(1);
   await page.close();
-  if (await clean(second).isEnabled()) await clean(second).click();
+  await expect(clean(second)).toHaveCount(0);
+  await directMotion(second,"clean-everything");
   await expect(second.getByRole("button", { name: "Check robot status" })).toBeVisible();
   expect(await other.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
   const reopened = await context.newPage();
@@ -305,7 +306,8 @@ test("packaged stale idle in a second tab cannot override a lost Stop after 15 s
   await button(active,"Stop cleaning").click();
   await expect.poll(() => calls(page)).toEqual(["stop_intelligent_cleaning"]);
   await other.clock.fastForward(25000);
-  await button(idle,"Clean everything").click();
+  await expect(button(idle,"Clean everything")).toHaveCount(0);
+  await directMotion(idle,"clean-everything");
   await expect(button(idle,"Check robot status")).toBeVisible();
   await button(idle,"Check robot status").click();
   await expect(idle.getByText(/No new robot status/).first()).toBeVisible();
@@ -359,7 +361,8 @@ for (const reply of ["accepted","delayed","lost"]) test("packaged stale Resume a
   await button(active,"Pause").click();
   await expect.poll(() => calls(page)).toEqual(["pause"]);
   await other.clock.fastForward(30000);
-  await button(paused,"Resume").click();
+  await expect(button(paused,"Resume")).toBeDisabled();
+  await directMotion(paused,"resume");
   await expect.poll(() => command(paused)).toBe("failed");
   expect(await calls(other)).toEqual([]);
   if (reply === "delayed") await page.evaluate(() => window.__panelFixture.releaseService());
@@ -530,17 +533,43 @@ for (const activity of ["cleaning", "paused"]) {
     await page.clock.fastForward(3000);
     await expect(check).toBeEnabled();
     expect(await calls(page)).toEqual([]);
-    await panel.evaluate(el => {
-      const h = el.hass, id = "vacuum.synthetic";
-      el.hass = {...h, states:{...h.states,[id]:{...h.states[id],last_reported:new Date().toISOString()}}};
-    });
+    await reportCurrentVacuum(panel);
     await expect(check).toHaveCount(0);
     if (activity === "cleaning") await expect(panel.locator(".queue select").first()).toBeEnabled();
     expect(await calls(page)).toEqual([]);
   });
 }
 
-test("a stale queue editor sees another tab's lost Stop before sending Skip @safety", async ({page, context}) => {
+async function directMotion(panel, id) {
+  await panel.evaluate((el, id) => el.shadowRoot.querySelector("matic-map-shell-v4").dispatchEvent(
+    new CustomEvent("matic-workspace-action", {detail:{id}, bubbles:true, composed:true})), id);
+}
+
+for (const stop of [false,true]) test("packaged pre-opened queue locks proactively after another tab sends " + (stop ? "Stop" : "Start") + " @safety", async ({page, context}) => {
+  const panel = await mount(page,true);
+  const skip = panel.locator(".queue").getByRole("button", {name:/^Skip/}).first();
+  await expect(skip).toBeEnabled();
+  const other = await context.newPage();
+  const sender = await mount(other,stop);
+  await other.evaluate(() => window.__panelFixture.deferNextService());
+  await button(sender,stop ? "Stop cleaning" : "Clean everything").click();
+  await expect.poll(() => calls(other)).toEqual([stop ? "stop_intelligent_cleaning" : "clean_room_sequence"]);
+  await expect(button(panel,"Check robot status")).toBeEnabled();
+  await expect(button(panel,"Pause")).toBeDisabled();
+  await expect(button(panel,"Stop cleaning")).toBeEnabled();
+  await expect(panel.locator(".queue select")).toHaveCount(0);
+  await expect(skip).toHaveCount(0);
+  await directMotion(panel,"pause");
+  expect(await calls(page)).toEqual([]);
+  await other.close();
+  await expect(button(panel,"Pause")).toBeDisabled();
+  await reportCurrentVacuum(panel);
+  await expect(skip).toBeEnabled();
+  expect(await calls(page)).toEqual([]);
+});
+
+test("packaged stale queue editor blocks Skip even if storage events are delayed @safety", async ({page, context}) => {
+  await page.addInitScript(() => window.addEventListener("storage", e => e.stopImmediatePropagation(), true));
   const panel = await mount(page,true);
   const skip = panel.locator(".queue").getByRole("button", {name:/^Skip/}).first();
   await expect(skip).toBeEnabled();
@@ -549,6 +578,7 @@ test("a stale queue editor sees another tab's lost Stop before sending Skip @saf
   await other.evaluate(() => window.__panelFixture.deferNextService());
   await button(sender,"Stop cleaning").click();
   await expect.poll(() => calls(other)).toEqual(["stop_intelligent_cleaning"]);
+  await expect(skip).toBeEnabled();
   await skip.click();
   await expect(button(panel,"Check robot status")).toBeEnabled();
   await expect(panel.locator(".queue select")).toHaveCount(0);
