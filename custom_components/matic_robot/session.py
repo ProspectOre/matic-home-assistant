@@ -144,6 +144,7 @@ class RobotSession:
         self.progress: Store[RunProgress | None] = Store(None)
         self.history: Store[CleaningHistory] = Store(CleaningHistory())
         self.heartbeat = Heartbeat(hass, entry, self)
+        self.tiptoe.publish = self.heartbeat.async_publish_tiptoe
         self._entry = entry
         self._raw: RobotOperationalState
         self._pending: RobotOperationalState | None = None

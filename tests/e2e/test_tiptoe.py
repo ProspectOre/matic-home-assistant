@@ -13,6 +13,19 @@ async def test_plan_restores_tiptoe_before_second_room(plan, robot, floor, monke
     robot.set_property("night_mode_state", original)
     robot.set_property("time_zone", b"\x0a\x05\x12\x03UTC")
     await plan.entry.runtime_data.session.heartbeat.async_request_full_refresh()
+
+    def check_entities(enabled, end):
+        switch = plan.hass.states.get("switch.simulated_matic_tiptoe")
+        assert switch.state == ("on" if enabled else "off")
+        assert switch.attributes["active"] is enabled
+        assert switch.attributes["restoration_pending"] is False
+        assert plan.hass.states.get("time.simulated_matic_tiptoe_end").state == end
+        assert (
+            plan.hass.states.get("time.simulated_matic_tiptoe_start").state
+            == "20:00:00"
+        )
+
+    check_entities(False, "06:30:00")
     previous = robot.apply_command
     writes = []
     changes = [
@@ -51,6 +64,7 @@ async def test_plan_restores_tiptoe_before_second_room(plan, robot, floor, monke
         await plan.start_service("run_selected_plan", plan="quiet")
         assert robot.session.rooms == [floor.rooms[0].id]
         assert len(writes) == 2
+        check_entities(True, "18:08:00")
         robot.finish_room()
         robot.finish_session()
         await plan.poll()
@@ -63,6 +77,7 @@ async def test_plan_restores_tiptoe_before_second_room(plan, robot, floor, monke
                 await plan.poll()
         assert writes == [item[0] for item in changes]
         assert robot.session.rooms == [floor.rooms[1].id]
+        check_entities(False, "06:30:00")
         await plan.poll()
         await plan.wait_for_room_start()
         robot.finish_room()

@@ -142,11 +142,14 @@ class MaticHermesClient(HermesCommands):
         *,
         expected: Tiptoe | None = None,
         before_send: Callable[[], Awaitable[None]] | None = None,
-    ) -> None:
-        """Confirm the changed field, never the current time-dependent active flag."""
+    ) -> Tiptoe:
+        """Return the full readback, checking only the requested field."""
         payload = encode_tiptoe(field, value)
 
+        status: Tiptoe | None = None
+
         def read(data: object) -> int | bool | None:
+            nonlocal status
             status = decode_tiptoe(data)
             if status is None:
                 return None
@@ -158,19 +161,17 @@ class MaticHermesClient(HermesCommands):
                 else status.end
             )
 
-        raw = await self.async_get_property("night_mode_state")
-        current = read(raw)
-        actual = decode_tiptoe(raw)
+        current = read(await self.async_get_property("night_mode_state"))
         if expected is not None and (
-            actual is None
-            or (actual.enabled, actual.start, actual.end)
+            status is None
+            or (status.enabled, status.start, status.end)
             != (expected.enabled, expected.start, expected.end)
         ):
             raise MaticError("Tiptoe settings changed")
-        if current is None:
+        if status is None:
             raise RequestTimeoutError("Tiptoe settings are unavailable")
         if current == value:
-            return
+            return status
 
         async def check_restore() -> None:
             # Channel acquisition may have waited while the OEM app edited the schedule.
@@ -184,6 +185,8 @@ class MaticHermesClient(HermesCommands):
             or (check_restore if expected is not None else None),
         )
         await self._async_confirm_setting_readback("night_mode_state", read, value)
+        assert status is not None
+        return status
 
     async def async_shutdown(self) -> None:
         """Close the connection for good; every later request fails."""

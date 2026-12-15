@@ -88,7 +88,7 @@ def test_window_covers_day_even_across_midnight():
 async def test_one_write_waits_for_readback():
     client = _client()
     client.async_get_property.side_effect = [OFF, OFF, NIGHT]
-    await client.async_set_tiptoe("enabled", True)
+    assert await client.async_set_tiptoe("enabled", True) == decode_tiptoe(NIGHT)
     client._connection._async_send_channel_payload.assert_awaited_once_with(
         "night_mode_command", bytes.fromhex("0a020801"), before_send=None
     )
@@ -457,9 +457,12 @@ async def test_partial_heartbeat_reconciles_journal_and_reloads_schedule(hass):
     client.async_get_property.return_value = NIGHT
     partial = client.async_get_telemetry.return_value
     restored = replace(partial, tiptoe=decode_tiptoe(OFF))
-    client.async_get_telemetry.side_effect = [partial, restored]
+    client.async_get_telemetry.side_effect = [partial]
+    client.async_set_tiptoe.return_value = restored.tiptoe
     await session.heartbeat.async_request_full_refresh()
     assert session.telemetry.value.tiptoe == restored.tiptoe
+    await session.heartbeat.async_refresh()
+    assert session.telemetry.value == restored
     assert not schedule.pending
     client.async_set_tiptoe.assert_awaited_once_with(
         "enabled", False, expected=decode_tiptoe(NIGHT)
@@ -470,7 +473,7 @@ async def test_partial_heartbeat_reconciles_journal_and_reloads_schedule(hass):
 async def test_unchanged_and_conflicting_settings_do_not_send():
     client = _client()
     client.async_get_property.return_value = NIGHT
-    await client.async_set_tiptoe("enabled", True)
+    assert await client.async_set_tiptoe("enabled", True) == decode_tiptoe(NIGHT)
     with pytest.raises(MaticError, match="settings changed"):
         await client.async_set_tiptoe("enabled", False, expected=decode_tiptoe(OFF))
     client._connection._async_send_channel_payload.assert_not_awaited()

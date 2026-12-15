@@ -65,7 +65,7 @@ class TiptoeSchedule:
         self.store = tiptoe_store(hass, entry_id)
         self.lock = asyncio.Lock()
         self.pending = False
-        self.restored = False
+        self.publish: Callable[[Tiptoe | None], None] = lambda _state: None
 
     async def read(self) -> Tiptoe:
         state = decode_tiptoe(await self.client.async_get_property("night_mode_state"))
@@ -77,7 +77,7 @@ class TiptoeSchedule:
         if self.lock.locked() or self.pending:
             raise MaticError("A room is using Tiptoe")
         async with self.lock:
-            await self.client.async_set_tiptoe(field, value)
+            self.publish(await self.client.async_set_tiptoe(field, value))
 
     async def _restore(self) -> None:
         record = await self.store.async_load()
@@ -85,6 +85,15 @@ class TiptoeSchedule:
             self.pending = False
             return
         self.pending = True
+        try:
+            await self._restore_fields(record)
+        finally:
+            if self.pending:
+                # An interrupted restore may already have changed the robot.
+                self.publish(None)
+
+    async def _restore_fields(self, record: dict[str, Any]) -> None:
+        current = None
         original, expected = record["original"], record["expected"]
         waiting = False
         for key in reversed(_FIELDS):
@@ -94,7 +103,9 @@ class TiptoeSchedule:
             # preference that differs from the value this run requested.
             current = await self.read()
             if getattr(current, key) == expected[key]:
-                await self.client.async_set_tiptoe(key, original[key], expected=current)
+                current = await self.client.async_set_tiptoe(
+                    key, original[key], expected=current
+                )
             elif (
                 record.get("sending") == key
                 and getattr(current, key) == original[key]
@@ -109,7 +120,7 @@ class TiptoeSchedule:
             raise MaticError("Waiting for Tiptoe readback")
         await self.store.async_remove()
         self.pending = False
-        self.restored = True
+        self.publish(current)
 
     async def recover_if_possible(self) -> None:
         try:
@@ -198,6 +209,7 @@ class TiptoeSchedule:
                 guard()
                 if not state.active:
                     raise MaticError("Matic has not confirmed Tiptoe")
+                self.publish(state)
                 yield
                 completed = True
             finally:
