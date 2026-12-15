@@ -612,6 +612,15 @@ test("queue module failure keeps Stop available and explicit retry restores the 
   await fixture.remount();
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
   const resumed = page.locator(fixture.panelTag);
+  await expect(resumed.getByRole("list", { name: "This clean's queue" })).toContainText("Kitchen");
+  await expect(resumed.locator(".queue button")).toHaveCount(0);
+  await expect(resumed.getByRole("button", { name: "Stop cleaning" })).toBeEnabled();
+  await expect(resumed.getByRole("button", { name: "Check robot status" })).toBeEnabled();
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+  await resumed.evaluate(el => {
+    const h = el.hass, id = "vacuum.synthetic";
+    el.hass = {...h, states:{...h.states,[id]:{...h.states[id],last_reported:new Date().toISOString()}}};
+  });
   await expect(resumed.getByRole("region", { name: "Change this clean" })).toBeVisible();
   await expect(resumed.getByRole("button", { name: "Stop cleaning" })).toBeVisible();
   await expect(resumed.getByRole("group", { name: "Change Kitchen" }).getByRole("button", { name: "Skip" })).toBeVisible();

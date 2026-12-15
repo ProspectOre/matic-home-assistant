@@ -492,7 +492,7 @@ export class MaticMapShellV4 extends LitElement {
         this.#pinRun = null;
         this.#emit({ type: "open-workflow", workflow: "none" });
       } else if (this.#pinRun && this.state.command === "idle") this.#revealRun();
-      if (previous?.command === "starting" && this.#homeLauncher && this.state.workflow === "none" && this.state.command === "failed")
+      if (previous?.command === "starting" && this.#homeLauncher && this.shadowRoot?.activeElement?.id === "workspace-title" && this.state.command !== "starting")
         void this.updateComplete.then(() => this.#focusHomeLauncher());
       if (previous?.precisionOpen && !this.state.precisionOpen) {
         this.#brushLauncher()?.focus();

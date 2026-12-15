@@ -129,7 +129,7 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
     };
   }
   if (state.activity === "starting" || (state.command === "starting" && idle)) {
-    return { title: t("v4_action_starting", "Starting"), detail: "" };
+    return { title: t("v4_action_starting", "Starting"), detail: t("v4_waiting_robot", "Waiting for the robot") };
   }
   const mapUnavailable = noMapToShow(state);
   const battery = state.batteryPercent === null ? "" : t("v4_battery", "{percent}% battery", { percent: state.batteryPercent });

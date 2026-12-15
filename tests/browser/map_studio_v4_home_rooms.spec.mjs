@@ -327,7 +327,7 @@ test.describe("home by state", () => {
     await expect(spaceTab(gallery, "Activity")).toBeEnabled();
   });
 
-  for (const scenario of ["cleaning", "cleaning-between-rooms", "returning", "recharging", "starting-command", "stopping-command", "task-in-progress"]) {
+  for (const scenario of ["cleaning", "cleaning-between-rooms", "returning", "recharging", "task-in-progress"]) {
     test(`${scenario} is busy: one line, demoted cards, the tabs live (H4)`, async ({ page }) => {
       const gallery = await loadGallery(page, { scenario });
       await expect(home(gallery)).toBeAttached();
@@ -338,9 +338,22 @@ test.describe("home by state", () => {
         await expect(card).toHaveAccessibleDescription(new RegExp(BUSY));
       }
       await expect(spaceTab(gallery, "Activity")).not.toHaveAttribute("aria-disabled", "true");
+    });
+  }
+
+  for (const [scenario, title] of [["starting-command", "Starting"], ["stopping-command", "Stopping"]]) {
+    test(`${scenario} keeps one waiting message and navigation without launchers`, async ({page}) => {
+      const gallery = await loadGallery(page, { scenario });
+      await expect(home(gallery)).toBeAttached();
+      await expect(gallery.locator(".now-title")).toHaveText(title);
+      await expect(gallery.locator(".now-detail")).toHaveText("Waiting for the robot");
+      await expect(homeReason(gallery)).toHaveCount(0);
+      await expect(homeCards(gallery)).toHaveCount(0);
+      await expect(spaceTab(gallery, "Activity")).toBeEnabled();
+      const stop = gallery.getByRole("button", { name: "Stop cleaning" });
       if (scenario === "starting-command") {
-        await expect(gallery.getByRole("button", { name: "Stop cleaning" })).toBeVisible();
-        await expect(gallery.getByRole("button", { name: "Stop cleaning" })).toBeEnabled();
+        await expect(stop).toBeVisible();
+        await expect(stop).toBeEnabled();
       }
     });
   }

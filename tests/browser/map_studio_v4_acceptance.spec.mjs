@@ -510,10 +510,20 @@ for (const activity of ["cleaning", "paused"]) {
     await expect(panel.locator("[data-notice-slot]")).toHaveText("Check Matic before sending another command.");
     if (activity === "cleaning") {
       await expect(panel.locator(".queue [data-queue-kind]")).toHaveCount(2);
+      await panel.locator(".queue [data-queue-kind]").first().click();
       await expect(panel.locator(".queue :is(button,select,input)")).toHaveCount(0);
     }
     await panel.evaluate(el => {
       const shell = el.shadowRoot.querySelector("matic-map-shell-v4");
+      const s = el.getWorkspaceSnapshot();
+      const scope = { ownerUserKey: s.owner?.userKey ?? null, ownerEntryKey: s.owner?.entryKey ?? null,
+        entryId: s.selection.entryId, floorId: s.selection.floorId, generation: s.generation,
+        catalog: s.resources.plans.value, revision: s.queueScopeRevision };
+      for (const change of ["skip_room","clean_room_next","clean_room_again"]) {
+        const detail = {id:"change-queue",change,kind:"room",targetId:"room-a",name:"Kitchen",
+          cleaningMode:"mop",coverageSetting:"quick",scope};
+        shell.dispatchEvent(new CustomEvent("matic-workspace-action",{detail,bubbles:true,composed:true}));
+      }
       for (const id of ["pause","resume","clean-everything"])
         shell.dispatchEvent(new CustomEvent("matic-workspace-action", {detail:{id}, bubbles:true, composed:true}));
     });

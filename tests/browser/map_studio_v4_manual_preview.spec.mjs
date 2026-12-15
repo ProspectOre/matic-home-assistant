@@ -585,10 +585,12 @@ test("a queue change is sent only while the robot cleans, and its notice says wh
     h.holdService = false;
     await sent;
     const done = { notice: h.store.value.notice, pending: h.store.value.queuePending };
-    // A clean started from Matic Map stays "starting" until its run ends.
+    // A pending start blocks the edit even if an old frame still says cleaning.
     h.store.replace({ ...h.store.value, command: "starting" });
     await h.effects.executeAction({ ...skip, change: "clean_room_next", scope: queueScope() });
+    const duringStart = h.calls.length;
     h.store.replace({ ...h.store.value, command: "idle" });
+    await h.effects.executeAction({ ...skip, change: "clean_room_next", scope: queueScope() });
     h.serviceError = Object.assign(new Error("refused"), { translation_domain: "matic_robot", translation_key: "queue_last_room" });
     await h.effects.executeAction({ ...skip, scope: queueScope() });
     const refused = h.store.value.notice;
@@ -596,11 +598,12 @@ test("a queue change is sent only while the robot cleans, and its notice says wh
     await h.effects.executeAction({ ...skip, change: "clean_room_again", scope: queueScope() });
     const unconfirmed = h.store.value.notice;
     h.effects.dispose();
-    return { idle, pending, done, refused, unconfirmed,
+    return { idle, pending, done, refused, unconfirmed, duringStart,
       calls: h.calls.map(([domain, service, data, entityId]) => [domain, service, data, entityId]) };
   });
   expect(result).toEqual({
     idle: 0,
+    duringStart: 1,
     pending: true,
     done: { notice: { tone: "success", key: "v4_notice_queue_skipped", fallback: "{room} skipped.", placeholders: { room: "Kitchen" } }, pending: false },
     refused: { tone: "error", key: "v4_notice_queue_last_room", fallback: "That's the only room left. Stop the clean instead." },

@@ -336,7 +336,14 @@ for (const smartStopEnabled of [false, true]) {
       });
       element.hass = { ...element.hass, states };
     });
-    await page.clock.runFor(15_000);
+    // A cached docked frame lacks a report time. Require current readback.
+    await page.clock.fastForward(21_000);
+    await expect(shell.locator(".now-title")).toHaveText("Command unconfirmed");
+    await panel.evaluate(el => {
+      const h = el.hass, id = "vacuum.synthetic";
+      el.hass = {...h, states:{...h.states,[id]:{...h.states[id],last_reported:new Date().toISOString()}}};
+    });
+    await shell.getByRole("button", { name: "Check robot status" }).click();
     await expect(shell.locator(".now-title")).toHaveText("Docked");
     await expect(shell.locator(".now-copy")).not.toContainText("Finishing Entry rug");
   });
