@@ -475,7 +475,6 @@ export class EffectController {
   }
 
   #suspendPage(): void {
-    this.#preferences.flush();
     // Revoke admission before cancellation, including transports that ignore
     // abort. Retained geometry and drafts stay available as read-only context.
     this.#spatialResources.invalidateFence(false, MUTATION_RESOURCES);
@@ -553,7 +552,9 @@ export class EffectController {
     const next = preferencesOf(state);
     const previous = this.#preferenceSnapshot;
     this.#preferenceSnapshot = next;
-    if (previous && !samePreferences(previous, next)) this.#preferences.schedule(next);
+    if (previous && !samePreferences(previous, next)) {
+      this.#preferences.schedule(next, previous.layers !== next.layers);
+    }
   }
 
   sync(projection: HassProjection): void {

@@ -48,18 +48,15 @@ export const parsePreferences = (value: unknown): MapPreferences => {
   if (!value || typeof value !== "object") return fallback;
   const raw = value as Record<string, unknown>;
   const view: MapView = raw.view === "top" || raw.view === "rooms" ? "top" : fallback.view;
-  const quality: MapQuality = raw.quality === "auto"
-    || raw.quality === "efficient"
+  const quality: MapQuality = raw.quality === "efficient"
     || raw.quality === "balanced"
     || raw.quality === "maximum"
     ? raw.quality
     : fallback.quality;
-  const rawCameras = raw.cameras && typeof raw.cameras === "object"
-    ? raw.cameras as Record<string, unknown>
-    : {};
+  const rawCameras = raw.cameras as Record<string, unknown> | null | undefined;
   const cameras: Partial<Record<MapView, CameraPreference>> = {};
   for (const name of ["three", "top"] as const) {
-    const parsed = cameraPreference(rawCameras[name]);
+    const parsed = cameraPreference(rawCameras?.[name]);
     // A distant overview is useful during a gesture, but restoring it can
     // leave the floor smaller than its labels. Drop its pan along with zoom.
     if (parsed && parsed.zoom >= 0.5) cameras[name] = parsed;
@@ -67,9 +64,7 @@ export const parsePreferences = (value: unknown): MapPreferences => {
   return {
     version: 4,
     view,
-    appearance: raw.appearance === "rooms" || raw.appearance === "photo"
-      ? raw.appearance
-      : fallback.appearance,
+    appearance: raw.appearance === "rooms" ? "rooms" : fallback.appearance,
     labels: typeof raw.labels === "boolean" ? raw.labels : fallback.labels,
     quality,
     cameras,
@@ -95,7 +90,7 @@ export const samePreferences = (a: MapPreferences, b: MapPreferences): boolean =
 
 export class PreferenceStore {
   #userKey = "local-user";
-  #saveTimer: number | null = null;
+  #saveTimer: number | undefined;
   #pending: MapPreferences | null = null;
 
   load(userKey: string): MapPreferences {
@@ -114,15 +109,16 @@ export class PreferenceStore {
     return defaults();
   }
 
-  schedule(value: MapPreferences): void {
-    if (this.#saveTimer !== null) window.clearTimeout(this.#saveTimer);
+  schedule(value: MapPreferences, immediate = false): void {
+    window.clearTimeout(this.#saveTimer);
     this.#pending = value;
-    this.#saveTimer = window.setTimeout(() => this.flush(), 250);
+    if (immediate) this.flush();
+    else this.#saveTimer = window.setTimeout(() => this.flush(), 250);
   }
 
   flush(): void {
-    if (this.#saveTimer !== null) window.clearTimeout(this.#saveTimer);
-    this.#saveTimer = null;
+    window.clearTimeout(this.#saveTimer);
+    this.#saveTimer = undefined;
     const pending = this.#pending;
     this.#pending = null;
     if (!pending) return;

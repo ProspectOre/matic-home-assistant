@@ -380,6 +380,9 @@ test("desktop launch fits a distant saved camera and keeps both layer keys compa
     const { owner, resources: { entry } } = panel.getWorkspaceSnapshot();
     return JSON.stringify([owner.userKey, entry.entryId, entry.selectedFloorOrdinal, entry.mapFloorOrdinal, entry.mapSessionKey]);
   });
+  // Disconnect the camera-key probe before seeding a different saved view.
+  // Its pending camera save must finish before the simulated next launch.
+  await first.evaluate(panel => panel.remove());
   await page.evaluate(({ key, cameraKey }) => {
     localStorage.setItem(key, JSON.stringify({
       version: 4, cameraKey, view: "top",

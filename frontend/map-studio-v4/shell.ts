@@ -1440,7 +1440,7 @@ export class MaticMapShellV4 extends LitElement {
                 @pointercancel=${narrow ? this.#sheet.bodyUp : nothing}>
                 ${showDrawTools ? nothing : this.#panelTop(state)}
                 <div class=${narrow ? "sheet-body" : "workflow-body"} role="region" aria-labelledby="workspace-title">${this.#panel(state, narrow)}</div>
-                ${narrow ? nothing : this.#actionBar(state, primary, secondary, tertiary)}
+                ${narrow || (!shared && state.command === "failed" && this.#tools(state.workflow) === "loading") ? nothing : this.#actionBar(state, primary, secondary, tertiary)}
               </section>
               ${narrow && !compact ? this.#actionBar(state, primary, secondary, tertiary) : nothing}
               ${narrow && this.#sheet.detent !== "peek" ? tabs : nothing}
