@@ -35,7 +35,8 @@ class MaticEntity(Entity):
         self._config_entry = entry
         self.session = entry.runtime_data.session
         info = self.session.info
-        device_info = DeviceInfo(
+        # Constructor keywords work with both TypedDict and dataclass DeviceInfo.
+        self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, info.serial_number)},
             manufacturer="Matic",
             model="Robot",
@@ -45,15 +46,17 @@ class MaticEntity(Entity):
                 self.session.telemetry.value.software_version
                 or self.session.state.value.operational.software_version
             ),
+            **(
+                {"name": info.name}
+                if info.name
+                else {
+                    "translation_key": "robot",
+                    "translation_placeholders": {
+                        "suffix": hostname_suffix(info.hostname)
+                    },
+                }
+            ),
         )
-        if info.name:
-            device_info["name"] = info.name
-        else:
-            device_info["translation_key"] = "robot"
-            device_info["translation_placeholders"] = {
-                "suffix": hostname_suffix(info.hostname)
-            }
-        self._attr_device_info = device_info
         self._matic_serial = info.serial_number
 
     def _stores(self) -> Iterable[Store[Any]]:

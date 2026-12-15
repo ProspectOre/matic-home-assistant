@@ -2349,6 +2349,26 @@ async def test_idle_map_pages_do_not_toggle_floor_bound_buttons(
     await store.async_shutdown()
 
 
+@pytest.mark.parametrize("name", ["Test Robot", ""])
+def test_device_naming_without_mapping_access(name: str) -> None:
+    """Newer HA device info objects support attributes without item assignment."""
+    entry = _entry()
+    session = entry.runtime_data.session
+    session.info = replace(session.info, name=name, hostname="matic-ab12.local.")
+    with patch("custom_components.matic_robot.entity.DeviceInfo", SimpleNamespace):
+        device = MaticEntity(entry).device_info
+
+    assert device.identifiers == {(DOMAIN, session.info.serial_number)}
+    if name:
+        assert device.name == name
+        assert not hasattr(device, "translation_key")
+        assert not hasattr(device, "translation_placeholders")
+    else:
+        assert not hasattr(device, "name")
+        assert device.translation_key == "robot"
+        assert device.translation_placeholders == {"suffix": "ab12"}
+
+
 def test_unnamed_robot_device_uses_the_translated_fallback_name() -> None:
     entry = _entry()
     session = entry.runtime_data.session
