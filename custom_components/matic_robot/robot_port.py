@@ -142,6 +142,13 @@ class RobotPort:
             return None
         return frozenset(record.key for record in records)
 
+    async def still_idle(self, identity: bytes) -> bool:
+        """A completed task can retain its key. Require inactivity and the same key."""
+        return (
+            await self.active_session() is False
+            and await self.session_identity() == identity
+        )
+
     async def handoff_revision(self) -> str | None:
         """Read the inactive session marker's fingerprint; None when unknown."""
         try:

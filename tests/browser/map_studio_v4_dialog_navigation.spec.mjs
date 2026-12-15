@@ -604,8 +604,9 @@ test("packaged occupancy toggle explains missing sensors and undo clears only it
   await expect(panel.getByRole("dialog")).toHaveCount(0);
 });
 
-for (const kind of ["plan", "area"]) {
-  test(`packaged ${kind} recovers after unprompted close without a service call`, async ({ page, context }) => {
+for (const scenario of ["plan", "area", "area with early focus"]) {
+  const kind = scenario === "plan" ? "plan" : "area";
+  test(`packaged ${scenario} recovers after unprompted close without a service call`, async ({ page, context }) => {
     const mount = async (tab, token = "f") => {
       const { panelTag } = await installPanelFixture(tab, {
         moduleSource: "packaged",
@@ -636,12 +637,36 @@ for (const kind of ["plan", "area"]) {
       await first.getByRole("textbox", { name: "Plan name" }).fill("Kitchen 🌙");
     } else {
       await first.getByRole("region", { name: "Interactive Matic map" }).press("Enter");
-      await first.getByRole("button", { name: "Name and save" }).click();
-      await first.getByRole("textbox", { name: "Area name" }).fill("Hall rug");
+      const review = first.getByRole("button", { name: "Name and save" });
+      const name = first.getByRole("textbox", { name: "Area name" });
+      if (scenario === "area") {
+        await review.click();
+        await name.fill("Hall rug");
+      } else {
+        // Focus the field in the frame before the heading takes focus.
+        // Typing must still reach the field after that frame.
+        await review.evaluate(async button => {
+          const root = button.getRootNode();
+          const frame = new Promise(resolve => requestAnimationFrame(resolve));
+          button.click();
+          await frame;
+          root.querySelector("matic-plans-space-v4").shadowRoot.querySelector('input[autocomplete="off"]').focus();
+          await new Promise(resolve => requestAnimationFrame(resolve));
+        });
+        await expect(name).toBeFocused();
+        await page.keyboard.type("Hall rug");
+      }
       await first.getByRole("combobox", { name: "Cleaning mode" }).selectOption("mop");
     }
     const stored = tab => tab.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith("matic:draft:")).length);
-    await expect.poll(() => stored(page)).toBe(1);
+    // A stroke alone creates a checkpoint. Check the last edits too, before
+    // closing the tab, so a stale write is distinguishable from a bad restore.
+    const expected = kind === "plan" ? { name: "Kitchen 🌙" }
+      : { name: "Hall rug", cleaningMode: "mop", circles: [expect.any(Object)] };
+    const checkpoint = tab => tab.evaluate(() => Object.keys(localStorage)
+      .filter(k => k.startsWith("matic:draft:"))
+      .map(k => JSON.parse(JSON.parse(localStorage.getItem(k)).data).draft));
+    expect(await checkpoint(page)).toMatchObject([expected]);
     await page.close({ runBeforeUnload: false });
     const elsewhere = await context.newPage();
     const other = await mount(elsewhere, "b");
@@ -651,13 +676,15 @@ for (const kind of ["plan", "area"]) {
     await again.setViewportSize({ width: 390, height: 844 });
     const panel = await mount(again);
     const restore = panel.getByRole("button", { name: "Restore draft" });
+    expect(await checkpoint(again)).toMatchObject([expected]);
     await restore.click();
     await expect(restore).toHaveCount(0);
     await expect.poll(() => panel.evaluate((el, kind) => {
       const s = el.getWorkspaceSnapshot();
-      return kind === "plan" ? s.planDraft.name === "Kitchen 🌙" && s.planDraft.dirty
-        : s.draw.circles.length > 0 && s.draw.dirty && s.areaDraft.name === "Hall rug" && s.areaDraft.cleaningMode === "mop";
-    }, kind)).toBe(true);
+      return kind === "plan" ? { name: s.planDraft.name, dirty: s.planDraft.dirty }
+        : { name: s.areaDraft.name, cleaningMode: s.areaDraft.cleaningMode,
+          circles: s.draw.circles, dirty: s.draw.dirty };
+    }, kind)).toMatchObject({ ...expected, dirty: true });
     expect(await again.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
     await again.close({ runBeforeUnload: false });
     const last = await context.newPage();

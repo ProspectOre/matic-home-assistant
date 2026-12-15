@@ -206,11 +206,15 @@ async def async_dispatch_leg_command(
             idle_revision=expected_dispatch_revision,
         )
     if robot.before_room is not None and area is None:
-        if identity_baseline and expected_dispatch_identity is None:
-            raise RoomTakenOverError("Cannot apply Tiptoe to an existing mission")
+        # Firmware can retain the last task's key while idle. Require an
+        # inactive report bracketed by matching identities before borrowing hours.
+        if not await robot.still_idle(identity_baseline):
+            raise RoomTakenOverError(
+                "Cannot verify an idle mission before Tiptoe setup"
+            )
         await robot.before_room(identity_baseline)
         _require_current_floor(floor_is_current)
-        if await robot.session_identity() != identity_baseline:
+        if not await robot.still_idle(identity_baseline):
             raise RoomTakenOverError("The native task changed during Tiptoe setup")
     if on_dispatching is not None:
         await on_dispatching()

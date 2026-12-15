@@ -611,3 +611,52 @@ async def test_skip_rechecks_displayed_leg_after_waiting_for_lock(hass):
     assert run.area_skip is None
     assert _names(run.legs) == [["Kitchen"], "Rug", ["Study"], "Mat"]
     session.client.async_change_queue.assert_not_awaited()
+
+
+async def test_native_queue_survives_dispatch_acknowledgement(hass):
+    from custom_components.matic_robot.client import queue_session_tag
+    from custom_components.matic_robot.queue_revision import queue_revision
+
+    entity, session, manager = _cleaning_entity(hass)
+    editor = _editor(manager)
+    controls = entity._commands
+    floor = controls.current_floor_plan()
+    sending = RecoveryCheckpoint.parse(
+        {
+            "version": 1,
+            "mixed_settings": True,
+            "rooms": [asdict(KITCHEN), asdict(STUDY)],
+            **Run().position(),
+            "phase": "dispatching",
+        }
+    )
+    accepted = replace(sending, phase="accepted")
+    identity = b"active-session"
+    session_tag = queue_session_tag(identity)
+
+    def revision(checkpoint, tag=session_tag):
+        return queue_revision(SERIAL, floor, editor.run.run_id, tag, checkpoint)
+
+    displayed = revision(sending)
+    assert displayed == revision(accepted)
+    assert displayed != revision(replace(accepted, leg_index=1))
+    assert displayed != revision(replace(accepted, phase="handoff"))
+    assert displayed != revision(replace(accepted, stop_intent="stop"))
+    assert revision(sending, "") != revision(accepted, "")
+
+    editor.run.progress.checkpoint = accepted
+    session.client.async_get_cleaning_session_identity = AsyncMock(
+        side_effect=[b"different-session", identity]
+    )
+    with patch.object(type(manager.ledger), "active_run_id", return_value="run-1"):
+        with pytest.raises(ServiceValidationError):
+            await controls.async_change_queue(
+                QueueAction.SKIP, "Study", revision=displayed
+            )
+        session.client.async_change_queue.assert_not_awaited()
+        await controls.async_change_queue(QueueAction.SKIP, "Study", revision=displayed)
+    session.client.async_change_queue.assert_awaited_once()
+    call = session.client.async_change_queue.await_args
+    assert call.args[1] is QueueAction.SKIP
+    assert call.args[2].name == "Study"
+    assert call.kwargs["expected"] == identity

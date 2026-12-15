@@ -34,11 +34,16 @@ async def tiptoe_leg(run: PlanRun, leg: PlanLeg) -> AsyncIterator[None]:
         if run.floor_is_current and not run.floor_is_current():
             raise validation_error("Check Matic's floor", "tiptoe_unavailable")
 
-    async def prepare(identity: bytes) -> None:
+    async def prepare(identity: bytes, *, recovering: bool = False) -> None:
         async def verify() -> None:
             guard()
-            if await port.session_identity() != identity:
-                raise MaticError("Matic's mission changed")
+            # Recovery can resume an owned active task. Only a new leg needs
+            # an idle robot at every temporary schedule write.
+            if recovering:
+                if await port.session_identity() != identity:
+                    raise MaticError("Matic's mission changed")
+            elif not await port.still_idle(identity):
+                raise MaticError("Matic is not confirmed idle")
             guard()
 
         try:
@@ -63,7 +68,7 @@ async def tiptoe_leg(run: PlanRun, leg: PlanLeg) -> AsyncIterator[None]:
                     raise validation_error(
                         "Cannot verify the current mission", "tiptoe_unavailable"
                     )
-                await prepare(owned)
+                await prepare(owned, recovering=True)
             yield
     finally:
         run.robot = port

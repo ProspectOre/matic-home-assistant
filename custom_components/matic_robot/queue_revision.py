@@ -5,6 +5,7 @@ from hashlib import sha256
 from .client import FloorPlan
 from .plan_model import plan_floor_token
 from .plan_records import RecoveryCheckpoint
+from .run_machine import RunPhase
 
 
 def queue_revision(
@@ -22,7 +23,11 @@ def queue_revision(
         if checkpoint is None
         else (
             checkpoint.leg_index,
-            checkpoint.phase,
+            # A native queue can be visible before the Start reply is saved.
+            # Its session tag already identifies that same mission.
+            RunPhase.ACCEPTED.value
+            if tag and checkpoint.phase == RunPhase.DISPATCHING
+            else checkpoint.phase,
             checkpoint.entries,
             checkpoint.rooms,
             sorted(checkpoint.completed_room_ids),

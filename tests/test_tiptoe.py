@@ -284,7 +284,8 @@ async def test_stop_before_send_or_late_delivery(hass, late):
         assert not await TiptoeSchedule(hass, "delayed", client).store.async_load()
 
 
-async def test_unowned_mission_blocks_override():
+@pytest.mark.parametrize("active", [True, None])
+async def test_unowned_mission_blocks_override(active):
     from custom_components.matic_robot.managed_dispatch import (
         async_dispatch_leg_command,
     )
@@ -295,7 +296,10 @@ async def test_unowned_mission_blocks_override():
     before = AsyncMock()
     start = AsyncMock()
     port = replace(
-        FakeRobot().port(session_identity=AsyncMock(return_value=b"foreign")),
+        FakeRobot().port(
+            session_identity=AsyncMock(return_value=b"foreign"),
+            active_session=AsyncMock(return_value=active),
+        ),
         before_room=before,
         start=start,
     )
