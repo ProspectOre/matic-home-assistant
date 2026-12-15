@@ -492,6 +492,8 @@ export class MaticMapShellV4 extends LitElement {
         this.#pinRun = null;
         this.#emit({ type: "open-workflow", workflow: "none" });
       } else if (this.#pinRun && this.state.command === "idle") this.#revealRun();
+      if (previous?.command === "starting" && this.#homeLauncher && this.state.workflow === "none" && this.state.command === "failed")
+        void this.updateComplete.then(() => this.#focusHomeLauncher());
       if (previous?.precisionOpen && !this.state.precisionOpen) {
         this.#brushLauncher()?.focus();
       }
@@ -1052,7 +1054,7 @@ export class MaticMapShellV4 extends LitElement {
   // else the heading.
   #focusHomeLauncher(): void {
     const key = this.#homeLauncher;
-    this.#homeLauncher = null;
+    if (this.state.command !== "starting") this.#homeLauncher = null;
     const target = key ? this.renderRoot.querySelector<HTMLElement>(`[data-launcher="${CSS.escape(key)}"]`) : null;
     if (isVisible(target)) target.focus({ preventScroll: true });
     else this.#focusPanel();
@@ -1219,7 +1221,7 @@ export class MaticMapShellV4 extends LitElement {
           ${plan || state.workflow === "areaReview" ? this.#plans.value?.planTools(state, this.localize, this.#captureDialogLauncher) : nothing}
           ${drawHint ? html`<p class="ms-meta draw-hint">${drawHint}</p>` : nothing}
         </div>
-        ${state.unconfirmedStart && state.notice?.key === unconfirmed.key
+        ${state.unconfirmedStart && state.command === "failed" && (!state.notice || state.notice.key === unconfirmed.key)
           ? html`<p class="ms-meta" data-notice-slot>${this.#t("v4_check_matic", "Check Matic before sending another command.")}</p>`
           : state.notice ? html`<div class="notice" data-notice-slot data-tone=${state.notice.tone}>${this.#noticeBody(state.notice, this.#closeNotice, this.#t("v4_close", "Close"))}</div>` : nothing}
       </div>

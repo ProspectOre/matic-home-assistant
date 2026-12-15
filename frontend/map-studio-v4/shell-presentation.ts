@@ -1,4 +1,4 @@
-import { unconfirmed } from "./robot-motion-controller";
+import { STOP_UNCONFIRMED, unconfirmed } from "./robot-motion-controller";
 import { smartStopEnding, stopInFlight } from "./stop-phase";
 import type { DateFormat, Localize, NoticePlaceholders, WorkspaceNotice, WorkspaceState } from "./contracts";
 import { translate } from "./localize";
@@ -114,6 +114,8 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
     return { title: t("v4_locating", "Locating"), detail: state.map.floorCoherent
       ? t("v4_finding_map", "Checking the live map") : t("v4_reason_locating", "Confirming the current floor") };
   }
+  if (state.unconfirmedStart && state.command === "failed")
+    return { title: t("v4_start_unconfirmed", "Command unconfirmed"), detail: "" };
   const idle = state.activity === "idle" || state.activity === "docked" || state.activity === "unknown";
   if ((state.resources.entry?.planRunning || state.resources.entry?.runnerLocked || state.resources.entry?.nativeSessionActive)
     && idle) {
@@ -127,10 +129,8 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
     };
   }
   if (state.activity === "starting" || (state.command === "starting" && idle)) {
-    return { title: t("v4_action_starting", "Starting"), detail: t("v4_action_starting_detail", "Waiting for the robot to begin") };
+    return { title: t("v4_action_starting", "Starting"), detail: "" };
   }
-  if (state.unconfirmedStart && idle)
-    return { title: t("v4_start_unconfirmed", "Command unconfirmed"), detail: "" };
   const mapUnavailable = noMapToShow(state);
   const battery = state.batteryPercent === null ? "" : t("v4_battery", "{percent}% battery", { percent: state.batteryPercent });
   // Row 11: the room the robot reports, when it is a room on this floor.
@@ -235,6 +235,11 @@ export const homeState = (state: WorkspaceState): HomeKind => {
   return "ready";
 };
 
+// Keep a specific refusal beside its originating shortcut.
+export const motionOnly = (state: WorkspaceState): boolean =>
+  state.command === "starting" || state.command === "settling" ||
+  (!!state.unconfirmedStart && (state.notice?.tone !== "error" || state.notice.key === unconfirmed.key || state.notice.key === STOP_UNCONFIRMED.key));
+
 // Home's line under the Now bar, which names the state: why cleaning waits,
 // or what to do about it. What the robot is doing, Smart Stop included, is
 // the Now bar's.
@@ -249,8 +254,8 @@ const homeLine = (kind: HomeKind, state: WorkspaceState, t: (key: string, fallba
         : heldReasonKey(state) ?? { reason: "Waiting for the robot to finish what it's doing.", reasonKey: "v4_reason_robot_operation_waiting" };
       return t(held.reasonKey, held.reason);
     }
-    case "busy": return state.unconfirmedStart ? "" : t("v4_home_busy_detail", "You can start a new clean when it's done.");
-    case "paused": return t("v4_home_paused_detail", "Resume or stop this clean before starting a new one.");
+    case "busy": return motionOnly(state) ? "" : t("v4_home_busy_detail", "You can start a new clean when it's done.");
+    case "paused": return motionOnly(state) ? "" : t("v4_home_paused_detail", "Resume or stop this clean before starting a new one.");
     case "administrator": return t("v4_admin_body", "Ask a Home Assistant administrator to open this map.");
     case "robot-unavailable": return t("v4_choose_another_robot", "Choose another robot to open its map.");
     // A saved map or another floor is shown; else the live map is recovering.

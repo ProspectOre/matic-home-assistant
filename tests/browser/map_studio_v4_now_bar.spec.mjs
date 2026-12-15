@@ -402,7 +402,9 @@ for (const early of [false, true]) {
     if (!early) {
       await expect.poll(() => panel.evaluate(el => el.getWorkspaceSnapshot().notice?.tone)).toBe("error");
       // A lost reply and elapsed time alone do not authorize resending.
-      await pause.click();
+      await expect(pause).toBeDisabled();
+      await panel.evaluate(el => el.shadowRoot.querySelector("matic-map-shell-v4").dispatchEvent(
+        new CustomEvent("matic-workspace-action", {detail:{id:"pause"}, bubbles:true, composed:true})));
       await expect.poll(() => panel.evaluate(el => el.getWorkspaceSnapshot().command)).toBe("failed");
       await expect(pause).toBeDisabled();
       expect(await motionCalls(page)).toHaveLength(1);

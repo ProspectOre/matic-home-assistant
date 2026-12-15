@@ -22,10 +22,10 @@ interface MotionRequest {
 }
 
 export const unconfirmed = notice("error", "v4_notice_action_unconfirmed", "Command unconfirmed. Check Matic before sending another.");
-const STOP_UNCONFIRMED = notice(
+export const STOP_UNCONFIRMED = notice(
   "error",
   "v4_notice_stop_unconfirmed",
-  "Home Assistant can't confirm the robot stopped, so press Stop again if it's still moving.",
+  "Check whether Matic stopped.",
 );
 /** Owns command admission, supersession, and the transient motion indicator. */
 export class RobotMotionController {
@@ -152,7 +152,7 @@ export class RobotMotionController {
           return false;
         }
       }
-      if (startingClean) this.#remember(Date.now());
+      this.#remember(Date.now());
       await this.#backend.service(domain, service, data, entityId, { acknowledgementTimeout: "mutation" });
       if (!current()) return false;
       if (stopping && data.stop_now !== true && this.#store.value.smartStop) {
@@ -193,7 +193,7 @@ export class RobotMotionController {
       if (!current() || (toggle && this.#store.value.command !== "starting")) return false;
       this.#store.dispatch({
         type: "result",
-        command: toggle ? "idle" : "failed",
+        command: "failed",
         notice: failureNotice,
       });
       return false;

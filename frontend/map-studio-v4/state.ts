@@ -1082,13 +1082,13 @@ export const hostCanMove = (state: WorkspaceState): boolean =>
 const motionFree = (state: WorkspaceState): boolean => state.command === "idle" || state.command === "pending";
 
 export const canResumeMotion = (state: WorkspaceState): boolean =>
-  hostCanMove(state) && motionFree(state)
+  hostCanMove(state) && !state.unconfirmedStart && motionFree(state)
   && state.activity === "paused" && state.resources.entry?.stopSettlePending !== true
   && !pausedRunEnded(state) && !smartStopEnding(state);
 
 /** Pause holds the clean in place; a Smart Stop already ending it offers Stop now instead. */
 export const canPauseMotion = (state: WorkspaceState): boolean =>
-  hostCanMove(state) && motionFree(state) && state.activity === "cleaning" && state.smartStop === null;
+  hostCanMove(state) && !state.unconfirmedStart && motionFree(state) && state.activity === "cleaning" && state.smartStop === null;
 
 export const disabledAction = (
   id: string,
@@ -1155,7 +1155,7 @@ export const selectGlobalPrimaryAction = (state: WorkspaceState): PrimaryAction 
   }
   // A Pause or Resume in flight is not a start: the space keeps its own action.
   if (state.command === "starting" && state.activity !== "cleaning" && state.activity !== "paused") {
-    return disabledAction("starting", "Starting", "Waiting for the robot to begin.", "v4_action_starting", "v4_reason_starting");
+    return noButton("starting");
   }
   if (!state.host.connected) {
     return noButton("reconnecting");

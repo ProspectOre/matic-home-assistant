@@ -104,7 +104,9 @@ test("Repeat dispatches only once while its service call is pending", async ({ p
   await repeat.click();
   await panel.locator("[data-repeat-option]").first().click();
   await expect.poll(() => page.evaluate(() => window.__panelFixture.pendingServiceCount())).toBe(1);
-  await repeat.dispatchEvent("click");
+  await expect(repeat).toHaveCount(0);
+  await panel.evaluate(el => el.shadowRoot.querySelector("matic-map-shell-v4").dispatchEvent(
+    new CustomEvent("matic-workspace-action", {detail:{id:"repeat-clean", token:window.__runHistory.repeat_target.id, entryId:"synthetic-entry"}, bubbles:true, composed:true})));
   await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls.length)).toBe(1);
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([{
     domain: "vacuum", service: "send_command", data: { command: "redo_last_clean", params: { expected_session_id: TARGET.id } },

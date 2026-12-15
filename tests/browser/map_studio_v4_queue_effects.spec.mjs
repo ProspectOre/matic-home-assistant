@@ -50,3 +50,25 @@ test("the current queue leads the phone panel and its room action only selects a
   await expect(room.locator("option:checked")).toHaveText(name);
   expect(await page.evaluate(() => window.queueActions)).toEqual([]);
 });
+
+test("queue mutations respect the motion guard even from a stale editor @safety", async ({ page }) => {
+  await setupEffects(page);
+  const result = await page.evaluate(async () => {
+    const h = window.manualPreviewHarness;
+    h.store.replace({ ...h.store.value, activity: "cleaning" });
+    await h.waitQueueController();
+    const request = { id: "change-queue", kind: "room", targetId: "room-a", name: "Kitchen",
+      cleaningMode: "mop", coverageSetting: "quick" };
+    for (const command of ["starting", "settling", "failed", "idle"]) {
+      h.store.replace({ ...h.store.value, command, unconfirmedStart: command === "failed" || command === "idle" });
+      for (const change of ["skip_room", "clean_room_next", "clean_room_again"])
+        await h.effects.executeAction({ ...request, change, scope: h.queueScope() });
+    }
+    const guarded = h.calls.length;
+    h.store.replace({ ...h.store.value, unconfirmedStart: false });
+    await h.effects.executeAction({ ...request, change: "clean_room_again", scope: h.queueScope() });
+    h.effects.dispose();
+    return { guarded, calls: h.calls.map(call => call[1]) };
+  });
+  expect(result).toEqual({ guarded: 0, calls: ["clean_room_again"] });
+});

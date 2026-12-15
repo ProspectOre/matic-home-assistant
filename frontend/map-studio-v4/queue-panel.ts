@@ -10,7 +10,7 @@ import type {
 } from "./contracts";
 import type { CleaningMode, CoverageSetting, QueueSnapshot, QueueStep } from "./backend-contracts";
 import { canReadFloorResources } from "./state";
-import { canChangeQueue, queueTargetName } from "./queue-policy";
+import { canChangeQueue, queueMotionHeld, queueTargetName } from "./queue-policy";
 import { formatDateTime, translate } from "./localize";
 import { roomKey } from "./shell-presentation";
 import { icon, iconChevronRight } from "./icons";
@@ -134,7 +134,8 @@ export const queueControls = ({
   if (state.activity !== "cleaning") return nothing;
   const t = (key: string, fallback: string, placeholders?: NoticePlaceholders): string =>
     translate(localize, key, fallback, placeholders, dates);
-  const heading = t("v4_queue_heading", "Change this clean");
+  const readOnly = queueMotionHeld(state);
+  const heading = readOnly ? t("v4_queue_list", "This clean's queue") : t("v4_queue_heading", "Change this clean");
   const currentRun = state.lastRun?.outcome === "running" ? state.lastRun : null;
   const target = currentRun?.target;
   const currentArea = state.currentArea?.trim();
@@ -279,7 +280,7 @@ export const queueControls = ({
       ? ` · ${t("v4_queue_custom_area", "Custom area")}` : ""}${step.cleaningMode
       ? ` · ${modeLabel(step.cleaningMode)}` : ""}${step.coverageSetting
       ? ` · ${settingLabel(step.coverageSetting)}` : ""}</small></span>
-    ${find(step.kind, step.id) ? html`<button class="ms-btn ms-btn--icon" type="button"
+    ${!readOnly && find(step.kind, step.id) ? html`<button class="ms-btn ms-btn--icon" type="button"
       aria-pressed=${String(step === selectedQueued)}
       aria-label=${t("v4_queue_actions", "Change {room}", { room: step.name })}
       @click=${(event: Event) => {
@@ -305,7 +306,7 @@ export const queueControls = ({
       ` : queue?.source === "unavailable"
         ? html`<p class="ms-meta" role="status">${t("v4_queue_unavailable", "The cleaning queue is unavailable right now.")}</p>`
         : nothing}
-      <label class="ms-field">${areas.length > 0 ? t("v4_queue_room_or_area", "Room or area") : t("v4_queue_room", "Room")}
+      ${readOnly ? nothing : html`<label class="ms-field">${areas.length > 0 ? t("v4_queue_room_or_area", "Room or area") : t("v4_queue_room", "Room")}
         <select class="ms-select" name="queue-room" .value=${removed ? "" : selectedKey}
           @change=${(event: Event) => setChoice((event.currentTarget as HTMLSelectElement).value)}
         >${removed ? html`<option value="" disabled selected>${t("v4_queue_room_or_area", "Room or area")}</option>` : nothing}
@@ -353,7 +354,7 @@ export const queueControls = ({
         ${!canRepeat ? nothing : button("clean_room_again", addingRoom ? t("v4_queue_add_room", "Add room") : edited
           ? selectedCurrent ? t("v4_queue_restart", "Restart room") : t("v4_queue_apply", "Apply settings")
           : t("v4_queue_again", "Clean again"))}
-      </div>`)}`}
+      </div>`)}`}`}
       ${state.queuePending ? html`<p class="ms-meta" role="status">${state.pendingChange ? html`<strong><bdi>${state.pendingChange.name}</bdi> · ${state.pendingChange.change === "skip_room"
         ? t("v4_queue_skip", "Skip") : state.pendingChange.change === "clean_room_next" ? t("v4_queue_next", "Clean next") : t("v4_queue_updating", "Updating settings")}</strong><br>` : nothing}${t("v4_queue_pending", "Waiting for the robot to confirm…")}</p>` : nothing}
       ${state.queueUncertainToken ? html`<div class="problem" role="alert">

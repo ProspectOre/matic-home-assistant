@@ -1114,7 +1114,9 @@ export class EffectController {
         );
         return;
       case "change-queue":
-        if (typeof idOrAction !== "string" && idOrAction.id === "change-queue") await this.#changeQueue(idOrAction);
+        if (this.#store.value.unconfirmedStart) return;
+        if (this.#projection) this.#motion.observe(this.#projection);
+        if (typeof idOrAction !== "string" && idOrAction.id === "change-queue") await this.#queueLive?.change(idOrAction);
         return;
       case "acknowledge-queue-uncertain":
         if (typeof idOrAction !== "string" && idOrAction.id === "acknowledge-queue-uncertain") {
@@ -1130,10 +1132,6 @@ export class EffectController {
         );
         return;
     }
-  }
-
-  #changeQueue(action: QueueChangeAction): Promise<void> {
-    return this.#queueLive?.change(action) ?? Promise.resolve();
   }
 
   dispose(): void {

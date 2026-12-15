@@ -56,7 +56,9 @@ for (const outcome of ["accepted","lost","rejected"]) test("packaged room start 
   const starts = () => page.evaluate(()=>window.__panelFixture.serviceCalls.filter(c=>c.service==="clean_room_sequence").length);
   await expect.poll(starts).toBe(1);
   if(outcome!=="rejected") {
-    await expect(panel.getByRole("button",{name:"Starting",exact:true})).toBeDisabled();
+    await expect(panel.locator(".now-bar").first()).toContainText("Starting");
+    await expect(panel.getByRole("button",{name:"Starting",exact:true})).toHaveCount(0);
+    await expect(button(panel, "Stop cleaning")).toBeEnabled();
     await page.clock.fastForward(22000);
   }
   await expect(panel.getByRole("button",{name:"Check robot status"})).toBeVisible();
@@ -473,8 +475,72 @@ test("packaged narrow recovery keeps only status and Stop after reload @mobile @
   await check.click();
   await expect(restored.locator("[data-notice-slot]")).toContainText("No new robot status");
   await expect(restored.locator(".clean-bar")).toHaveCount(0);
+  await restored.locator("[data-notice-slot] button").click();
+  await expect(restored.locator("[data-notice-slot]")).toHaveText("Check Matic before sending another command.");
+  await expect(restored.locator(".clean-bar")).toHaveCount(0);
+  await expect(check).toBeEnabled();
   await expect(stop).toBeEnabled();
   expect(await calls(page)).toEqual([]);
   await stop.click();
   await expect.poll(() => calls(page)).toEqual(["stop_intelligent_cleaning"]);
+  await expect(restored.locator(".now-bar").first()).toContainText("Stopping");
+  await expect(restored.locator(".clean-bar")).toHaveCount(0);
+});
+
+for (const activity of ["cleaning", "paused"]) {
+  test(`unconfirmed Stop keeps ${activity} read-only across dismissal and reload @safety`, async ({page}) => {
+    await page.clock.install();
+    const home = await mount(page);
+    await button(home, "Clean everything").click();
+    await expect.poll(() => calls(page)).toEqual(["clean_room_sequence"]);
+    await expect(home.locator(".clean-bar")).toHaveCount(0);
+    await button(home,"Stop cleaning").click();
+    await expect.poll(() => calls(page)).toEqual(["clean_room_sequence","stop_intelligent_cleaning"]);
+    await expect(home.locator(".clean-bar")).toHaveCount(0);
+    await page.clock.fastForward(22000);
+    await expect(button(home, "Check robot status")).toBeEnabled();
+    await page.reload();
+    const panel = await mount(page, activity);
+    const check = button(panel, "Check robot status");
+    await expect(check).toBeEnabled();
+    await expect(panel.locator(".now-bar").first()).toContainText("Command unconfirmed");
+    await expect(button(panel, "Stop cleaning")).toBeEnabled();
+    await check.click();
+    await panel.locator("[data-notice-slot] button").click();
+    await expect(panel.locator("[data-notice-slot]")).toHaveText("Check Matic before sending another command.");
+    if (activity === "cleaning") {
+      await expect(panel.locator(".queue [data-queue-kind]")).toHaveCount(2);
+      await expect(panel.locator(".queue :is(button,select,input)")).toHaveCount(0);
+    }
+    await panel.evaluate(el => {
+      const shell = el.shadowRoot.querySelector("matic-map-shell-v4");
+      for (const id of ["pause","resume","clean-everything"])
+        shell.dispatchEvent(new CustomEvent("matic-workspace-action", {detail:{id}, bubbles:true, composed:true}));
+    });
+    await page.clock.fastForward(3000);
+    await expect(check).toBeEnabled();
+    expect(await calls(page)).toEqual([]);
+    await panel.evaluate(el => {
+      const h = el.hass, id = "vacuum.synthetic";
+      el.hass = {...h, states:{...h.states,[id]:{...h.states[id],last_reported:new Date().toISOString()}}};
+    });
+    await expect(check).toHaveCount(0);
+    if (activity === "cleaning") await expect(panel.locator(".queue select").first()).toBeEnabled();
+    expect(await calls(page)).toEqual([]);
+  });
+}
+
+test("a stale queue editor sees another tab's lost Stop before sending Skip @safety", async ({page, context}) => {
+  const panel = await mount(page,true);
+  const skip = panel.locator(".queue").getByRole("button", {name:/^Skip/}).first();
+  await expect(skip).toBeEnabled();
+  const other = await context.newPage();
+  const sender = await mount(other,true);
+  await other.evaluate(() => window.__panelFixture.deferNextService());
+  await button(sender,"Stop cleaning").click();
+  await expect.poll(() => calls(other)).toEqual(["stop_intelligent_cleaning"]);
+  await skip.click();
+  await expect(button(panel,"Check robot status")).toBeEnabled();
+  await expect(panel.locator(".queue select")).toHaveCount(0);
+  expect(await calls(page)).toEqual([]);
 });

@@ -1,7 +1,7 @@
 import { html, nothing, type TemplateResult } from "lit";
 import type { DateFormat, NoticePlaceholders, RepeatCleanAction, Workflow, WorkspaceState } from "./contracts";
 import { icon, iconHome, iconNewArea, iconRooms } from "./icons";
-import { homeState, readyPlans } from "./shell-presentation";
+import { motionOnly, homeState, readyPlans } from "./shell-presentation";
 import { canEditCoordinates, canShowLiveMap, canStartMotion } from "./state";
 
 /** What Home's root needs from the shell; later rows add to it. */
@@ -59,7 +59,7 @@ export const renderHomeRoot = (host: HomeRootHost): TemplateResult | typeof noth
   }
   if (!shown(state)) return nothing;
   // During recovery keep the live queue, but offer no competing starts.
-  if (state.unconfirmedStart && state.command === "failed" && !state.notice?.key.startsWith("v4_repeat_")) return html`${host.queue()}`;
+  if (motionOnly(state)) return html`${host.queue()}`;
   const held = kind !== "ready";
   const showRooms = held || readyPlans(state)?.rooms.length !== 0;
   // Clean everything starts motion here, so it also waits for what Rooms' Clean does.

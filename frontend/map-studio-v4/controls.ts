@@ -92,8 +92,6 @@ background: var(--ms-local);
 text-align: start;
 font: var(--ms-t-meta);
 }
-.ms-section-heading { margin: var(--ms-space-5) 0 var(--ms-space-2); color: var(--ms-text-quiet); font: var(--ms-t-meta); }
-.ms-section-heading:first-child { margin-block-start: 0; }
 .ms-row--menu { --ms-local: var(--ms-surface-card); border-color: transparent; border-radius: var(--ms-radius-sm); }
 @media (hover: hover) {
 .ms-row:hover:not(:disabled):not([aria-disabled="true"]) { background: color-mix(in srgb, var(--ms-text) 7%, var(--ms-local)); }

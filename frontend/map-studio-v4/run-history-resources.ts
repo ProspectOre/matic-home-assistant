@@ -173,11 +173,11 @@ export class RunHistoryResources {
     const refusal = (error ?? {}) as Record<string, unknown>;
     if (refusal.translation_domain !== "matic_robot") return undefined;
     if (refusal.translation_key === "daily_room_limit_requires_managed") {
-      return notice("error", "v4_repeat_daily_limit", "A room has a daily clean limit. Choose rooms to start a clean that respects it.");
+      return notice("error", "v4_repeat_daily_limit", "A room has a daily clean limit. Check Matic’s status before choosing rooms.");
     }
     if (refusal.translation_key === "redo_session_changed") {
       void this.loadRuns();
-      return notice("error", "v4_repeat_changed", "The last clean changed. Nothing started. Check the rooms before trying again.");
+      return notice("error", "v4_repeat_changed", "The last clean changed. Nothing started. Check Matic’s status before continuing.");
     }
     return undefined;
   }
