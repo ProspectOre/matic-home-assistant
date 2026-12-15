@@ -24,6 +24,7 @@ from .client import (
     SinkLocationUnavailableError,
     UserCommand,
     encode_posture,
+    queue_session_tag,
     resolve_current_queue_room,
 )
 from .const import CONF_PHOTO_NO_PHOTO_ROOMS, DOMAIN
@@ -35,6 +36,7 @@ from .plan_model import (
     resolve_room_reference,
 )
 from .queue_edit import QueueTarget, resolve_queue_target, saved_area_names
+from .queue_revision import queue_revision
 from .robot_commands import RobotCommands, enum_option
 
 if TYPE_CHECKING:
@@ -150,6 +152,7 @@ class RobotControls(RobotCommands):
         *,
         cleaning_mode: CleaningMode | None = None,
         coverage_setting: CoverageSetting | None = None,
+        revision: str | None = None,
     ) -> None:
         """Skip, bring forward or repeat a room or area in the running clean.
 
@@ -158,6 +161,18 @@ class RobotControls(RobotCommands):
         """
         serial_number = self._session.info.serial_number
         floor_plan = self.current_floor_plan()
+        expected = None
+        if revision is not None:
+            if revision.startswith("r"):
+                expected = (
+                    await self._session.client.async_get_cleaning_session_identity()
+                )
+                if not expected:
+                    raise _queue_error("no_clean_running", room)
+            run = self._plans.ledger.active_run_id(serial_number)
+            tag = queue_session_tag(expected) if expected else ""
+            if revision != queue_revision(serial_number, floor_plan, run, tag):
+                raise _queue_error("no_clean_running", room)
         editor = self._plans.control.actor(serial_number).queue_editor
         target = resolve_queue_target(
             room,
@@ -168,10 +183,13 @@ class RobotControls(RobotCommands):
         if target.kind == "room" and (
             editor is None or not editor.waits_for_room(target.id)
         ):
+            if revision is not None and expected is None:
+                raise _queue_error("room_not_queued", room)
             await self._async_change_robot_queue(
                 action,
                 next(room for room in floor_plan.rooms if room.id == target.id),
                 floor_plan,
+                expected=expected,
                 cleaning_mode=cleaning_mode,
                 coverage_setting=coverage_setting,
             )
@@ -203,6 +221,7 @@ class RobotControls(RobotCommands):
         *,
         cleaning_mode: CleaningMode | None,
         coverage_setting: CoverageSetting | None,
+        expected: bytes | None,
     ) -> None:
         """Change a room in the robot's own queue of the running clean."""
         serial_number = self._session.info.serial_number
@@ -223,6 +242,7 @@ class RobotControls(RobotCommands):
                     self.current_floor_plan(plan_floor_token(floor_plan)),
                     action,
                     target,
+                    **({"expected": expected} if expected else {}),
                     cleaning_mode=cleaning_mode,
                     coverage_setting=coverage_setting,
                 )

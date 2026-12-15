@@ -7,7 +7,8 @@ async function installSelectionHarness(page) {
       contents: `
         import { MaticRoomsViewV4 } from "./frontend/map-studio-v4/rooms-view";
         import { createGalleryState, withGalleryRoomPreview } from "./frontend/map-studio-v4-review/gallery-state";
-        import { WorkspaceStore, manualRoomPreviewKey } from "./frontend/map-studio-v4/state"; import { selectPrimaryAction } from "./frontend/map-studio-v4/workflow-actions";
+        import { manualRoomPreviewKey } from "./frontend/map-studio-v4/manual-preview-key";
+        import { WorkspaceStore } from "./frontend/map-studio-v4/state"; import { selectPrimaryAction } from "./frontend/map-studio-v4/workflow-actions";
         window.__selectionHarnessModule = { MaticRoomsViewV4, createGalleryState, withGalleryRoomPreview, WorkspaceStore, manualRoomPreviewKey, selectPrimaryAction };
       `,
       resolveDir: process.cwd(),

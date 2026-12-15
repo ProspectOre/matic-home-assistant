@@ -39,7 +39,7 @@ const snapshot = (panel) => panel.evaluate((element) => element.getWorkspaceSnap
 test("Layers turns on carpet and vents and reads the outlines", async ({ page }) => {
   const panel = await mountPanel(page, LAYERS);
   await panel.getByRole("button", { name: "Map options", exact: true }).click();
-  await expectFloorTypes(panel, false, "Carpet and vents");
+  await expectFloorTypes(panel, false, "Carpet");
 
   await floorTypesRow(panel).click();
   await expect.poll(() => snapshot(panel)).toEqual({ status: "ready", carpet: [RUG, HOLE], vent: [VENT] });
@@ -49,22 +49,66 @@ test("Layers turns on carpet and vents and reads the outlines", async ({ page })
   await expect.poll(() => snapshot(panel)).toBeNull();
 });
 
+for (const [layers, label] of [
+  [{ carpet: [RUG], vent: [] }, "Carpet"],
+  [{ carpet: [], vent: [VENT] }, "Floor vents"],
+]) {
+  test(`A single floor type shows only ${label}`, async ({ page }) => {
+    const panel = await mountPanel(page, { ...LAYERS, layers });
+    await panel.getByRole("button", { name: "Map options", exact: true }).click();
+    await floorTypesRow(panel).click();
+    await expectFloorTypes(panel, true, label);
+  });
+}
+
 test("Layers explains empty and failed carpet and vent reads", async ({ page }) => {
   const panel = await mountPanel(page, { page_count: 0, truncated: false, layers: { carpet: [], vent: [] } });
   await panel.getByRole("button", { name: "Map options", exact: true }).click();
   await floorTypesRow(panel).click();
   await expect.poll(() => snapshot(panel)).toEqual({ status: "ready", carpet: [], vent: [] });
-  await expectFloorTypes(panel, true, "Carpet and vents No carpet or vents detected on this floor.");
+  await expectFloorTypes(panel, true, "Carpet No carpet detected on this floor.");
 
   await floorTypesRow(panel).click();
   await page.evaluate(() => { window.__floorTypesReply = { layers: { carpet: null, vent: [] } }; });
   await floorTypesRow(panel).click();
   await expect.poll(() => snapshot(panel)).toEqual({ status: "failed", carpet: [], vent: [] });
-  await expectFloorTypes(panel, true, "Carpet and vents Carpet and vent areas couldn't be loaded.");
+  await expectFloorTypes(panel, true, "Carpet Couldn’t load floor details.");
   await page.evaluate((data) => { window.__floorTypesReply = data; }, LAYERS);
-  await panel.getByRole("button", { name: "Try again with Carpet and vents" }).click();
+  await panel.getByRole("button", { name: "Try again with Carpet" }).click();
   await expect.poll(() => snapshot(panel)).toEqual({ status: "ready", carpet: [RUG, HOLE], vent: [VENT] });
   await expect(floorTypesRow(panel)).toBeFocused();
+});
+
+test("a startup 503 recovers without toggling the layer again", async ({ page }) => {
+  await page.clock.install();
+  const panel = await mountPanel(page, LAYERS, { moduleSource: "packaged" });
+  await page.evaluate(() => { window.__floorTypesUnavailable = true; });
+  await panel.getByRole("button", { name: "Map options", exact: true }).click();
+  await floorTypesRow(panel).click();
+  await expect.poll(() => page.evaluate(() => window.__floorAttempts)).toBe(1);
+  await page.clock.fastForward(29_000);
+  await expect.poll(() => snapshot(panel)).toMatchObject({ status: "loading" });
+  await page.evaluate(() => { window.__floorTypesUnavailable = false; });
+  await page.clock.fastForward(1_000);
+  await expect.poll(() => snapshot(panel)).toEqual({ status: "ready", carpet: [RUG, HOLE], vent: [VENT] });
+  await expect(floorTypesRow(panel)).toHaveAttribute("aria-pressed", "true");
+});
+
+test("a second 503 offers recovery and switching off cancels the pending read", async ({ page }) => {
+  await page.clock.install();
+  const panel = await mountPanel(page, LAYERS);
+  await page.evaluate(() => { window.__floorTypesUnavailable = true; });
+  await panel.getByRole("button", { name: "Map options", exact: true }).click();
+  await floorTypesRow(panel).click();
+  await expect.poll(() => page.evaluate(() => window.__floorAttempts)).toBe(1);
+  await page.clock.fastForward(31_000);
+  await expect.poll(() => snapshot(panel)).toMatchObject({ status: "failed" });
+  await panel.getByRole("button", { name: "Try again with Carpet" }).click();
+  await expect.poll(() => page.evaluate(() => window.__floorAttempts)).toBe(3);
+  await floorTypesRow(panel).click();
+  await page.clock.fastForward(61_000);
+  expect(await snapshot(panel)).toBeNull();
+  expect(await page.evaluate(() => window.__floorAttempts)).toBe(3);
 });
 
 test("the layer picks up new outlines while it stays on", async ({ page }) => {
@@ -72,30 +116,37 @@ test("the layer picks up new outlines while it stays on", async ({ page }) => {
   const panel = await mountPanel(page, { ...LAYERS, layers: { carpet: [], vent: [] } });
   await panel.getByRole("button", { name: "Map options", exact: true }).click();
   await floorTypesRow(panel).click();
-  await expectFloorTypes(panel, true, "Carpet and vents No carpet or vents detected on this floor.");
+  await expectFloorTypes(panel, true, "Carpet No carpet detected on this floor.");
 
   await page.evaluate((layers) => { window.__floorTypesReply = layers; }, LAYERS);
   await page.clock.fastForward(60_000);
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().floorTypes?.carpet.length)).toBe(2);
 });
 
-test("a new map session drops the old frame's outlines", async ({ page }) => {
-  await page.clock.install();
-  const panel = await mountPanel(page, LAYERS);
-  await panel.getByRole("button", { name: "Map options", exact: true }).click();
-  await floorTypesRow(panel).click();
-  await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().floorTypes?.carpet.length)).toBe(2);
+for (const pending of [false, true]) {
+  test(pending ? "a new map session cancels the old floor retry" : "a new map session drops the old frame's outlines", async ({ page }) => {
+    await page.clock.install();
+    const panel = await mountPanel(page, LAYERS);
+    await panel.getByRole("button", { name: "Map options", exact: true }).click();
+    if (pending) await page.evaluate(() => { window.__floorTypesUnavailable = true; });
+    await floorTypesRow(panel).click();
+    if (pending) await expect.poll(() => page.evaluate(() => window.__floorAttempts)).toBe(1);
+    else await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().floorTypes?.carpet.length)).toBe(2);
 
-  await panel.evaluate(async (element) => {
-    const { entries } = await (await element.hass.fetchWithAuth("/api/matic_robot/slam_entries")).json();
-    window.__panelFixture.setCatalogEntries(entries.map((entry) => ({ ...entry, map_session_key: "c".repeat(64) })));
-    window.__floorTypesReply = { entry_id: "synthetic", page_count: 0, truncated: false, layers: { carpet: [], vent: [] } };
-    element.shadowRoot.querySelector("matic-map-shell-v4").dispatchEvent(new CustomEvent("matic-workspace-action", {
-      detail: { id: "recheck-status" }, bubbles: true, composed: true,
-    }));
+    await panel.evaluate(async (element) => {
+      const { entries } = await (await element.hass.fetchWithAuth("/api/matic_robot/slam_entries")).json();
+      window.__panelFixture.setCatalogEntries(entries.map((entry) => ({ ...entry, map_session_key: "c".repeat(64) })));
+      window.__floorTypesUnavailable = false;
+      window.__floorTypesReply = { entry_id: "synthetic", page_count: 0, truncated: false, layers: { carpet: [], vent: [] } };
+      element.shadowRoot.querySelector("matic-map-shell-v4").dispatchEvent(new CustomEvent("matic-workspace-action", {
+        detail: { id: "recheck-status" }, bubbles: true, composed: true,
+      }));
+    });
+    await expect.poll(() => snapshot(panel)).toEqual({ status: "ready", carpet: [], vent: [] });
+    await page.clock.fastForward(31_000);
+    expect(await page.evaluate(() => window.__floorAttempts)).toBe(2);
   });
-  await expect.poll(() => snapshot(panel)).toEqual({ status: "ready", carpet: [], vent: [] });
-});
+}
 
 // The integration always sends the endpoint; this row is one without it.
 test("the row stays hidden without the endpoint", async ({ page }) => {

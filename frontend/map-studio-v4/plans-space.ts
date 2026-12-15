@@ -3,7 +3,6 @@ import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 import type { CleaningMode, CoverageSetting } from "./backend-contracts";
 import type { WorkspaceIntent, WorkspaceState } from "./contracts";
 import { PLAN_VIEWS_TAG, PLANS_SPACE_TAG, PRECISION_CONTROLS_TAG } from "./element-tags";
-import { deleteSubject } from "./state";
 import { formatList } from "./localize";
 import { COVERAGES, MODES, coverageLabel, modeLabel, settingLabel } from "./plan-cadence";
 import { homePinSwitch } from "./home-shortcuts";
@@ -11,6 +10,9 @@ import { icon, iconChevronRight, iconNoticeWarning } from "./icons";
 import { iconPlus } from "./workflow-icons";
 import { formatNumber, plansWithArea, type Translate } from "./plan-copy";
 import { circleUnionArea, roomsTouchedByCircles } from "./area-review-metrics";
+import { needsDraftConfirmation } from "./draft-navigation";
+import { recovery } from "./draft-recovery";
+export { trackDraft } from "./draft-recovery";
 import { SpaceView } from "./space-view";
 // Plans' views, and Draw's precision controls, which the shell renders only
 // in the draw workflow.
@@ -58,8 +60,45 @@ const precisionControlsTag = unsafeStatic(PRECISION_CONTROLS_TAG);
 
 const eventValue = (event: Event): string => (event.currentTarget as HTMLInputElement).value;
 
+export function recover(host: {state: WorkspaceState; requestUpdate(): void}, emit: (intent: WorkspaceIntent) => void, t: Translate) {
+  const offer = recovery(host.state);
+  if (!offer) return nothing;
+  return html`<section class="notice stack" aria-label=${t("v4_local_draft", "Unsaved draft")}>
+    <span>${host.state.workflow === "plan"
+      ? t("v4_restore_plan", "Continue your unsaved plan on this device?")
+      : t("v4_restore_area", "Continue your unsaved area on this device?")}</span>
+    <div class="toolbar">
+      <button class="ms-btn ms-btn--secondary" @click=${() => {
+        const current = recovery(host.state);
+        if (current?.raw === offer.raw) current.intents.forEach(emit);
+        host.requestUpdate();
+      }}>${t("v4_restore_draft", "Restore draft")}</button>
+      <button class="ms-btn" @click=${() => { offer.discard(); host.requestUpdate(); }}>
+        ${t("v4_discard_local", "Discard draft")}</button>
+    </div>
+  </section>`;
+}
+
 /** The Plans space: the plan picker, a plan's Run and Edit, Your areas, Draw and an area's review. */
 export class MaticPlansSpaceV4 extends SpaceView {
+  readonly #beforeUnload = (event: BeforeUnloadEvent) => {
+    event.preventDefault();
+    event.returnValue = true;
+  };
+
+  protected override updated(): void {
+    if (this.isConnected && needsDraftConfirmation(this.state, { type: "open-workflow", workflow: "none" })) {
+      window.addEventListener("beforeunload", this.#beforeUnload);
+    } else {
+      window.removeEventListener("beforeunload", this.#beforeUnload);
+    }
+  }
+
+  override disconnectedCallback(): void {
+    window.removeEventListener("beforeunload", this.#beforeUnload);
+    super.disconnectedCallback();
+  }
+
   #modeLabel(mode: CleaningMode): string {
     return modeLabel(this.tr, mode);
   }
@@ -78,7 +117,6 @@ export class MaticPlansSpaceV4 extends SpaceView {
       ? new Intl.ListFormat(this.state.locale, { type: "conjunction" }).formatToParts(covered.map((room) => room.name))
       : [];
     return html`<section class="stack" data-area-review-summary aria-label=${this.t("v4_area_review_summary", "Area summary")}>
-      <p class="ms-meta">${this.t("v4_area_review_coverage", "Coverage the robot can clean, based on the circles shown on the map.")}</p>
       <p class="ms-meta"><strong>${this.t("v4_area_review_size", "Approximate size")}</strong>
         <span>${this.t("v4_inspect_square_metres", "{area} m²", { area })}</span></p>
       <div class="ms-meta">
@@ -215,7 +253,6 @@ export class MaticPlansSpaceV4 extends SpaceView {
     const held = this.heldReason();
     const heldBy = held ? "review-held-reason" : nothing;
     const disabled = held ? "true" : nothing;
-    const canDelete = deleteSubject(this.state, "confirmDeleteArea") !== undefined;
     return html`
       <div class="stack">
         ${needsReview ? html`<div class="notice" data-tone="warning" role="status">${reviewHasOutline
@@ -234,7 +271,7 @@ export class MaticPlansSpaceV4 extends SpaceView {
             }}>${this.t("v4_retry", "Try again")}</button></div>
           </div>
         ` : nothing}
-        ${this.state.areaOrigin === "home" ? nothing : html`<label class="field ms-field">${this.t("area_name", "Area name")}
+        ${draft.id === null && this.state.areaOrigin === "home" ? nothing : html`<label class="field ms-field">${this.t("area_name", "Area name")}
           <input maxlength="128" autocomplete="off" .value=${draft.name} ?readonly=${Boolean(held)} aria-disabled=${disabled} aria-describedby=${heldBy} @input=${(event: Event) => { if (!held) this.emit({ type: "patch-area-draft", patch: { name: eventValue(event) } }); }}>
         </label>`}
         <div class="ms-split">
@@ -268,16 +305,6 @@ export class MaticPlansSpaceV4 extends SpaceView {
         ${this.#line(draft.id === null ? null : this.#inPlans(draft.id), "p")}
         ${held ? html`<p class="ms-sr-only" id="review-held-reason">${held}</p>` : nothing}
         ${draft.id === null ? nothing : homePinSwitch(this.tr, this.state, { kind: "area", id: draft.id }, (intent) => this.emit(intent))}
-        ${canDelete ? html`
-          <button
-            class="list-button ms-row ms-row--danger"
-            type="button"
-            data-dialog-launcher="confirmDeleteArea"
-            aria-disabled=${disabled}
-            aria-describedby=${heldBy}
-            @click=${() => { if (!held) this.emit({ type: "open-dialog", dialog: "confirmDeleteArea" }); }}
-          >${this.t("area_delete", "Delete")}</button>
-        ` : nothing}
       </div>
     `;
   }
@@ -285,10 +312,10 @@ export class MaticPlansSpaceV4 extends SpaceView {
   protected override render() {
     switch (this.state.workflow) {
       case "plans":
-      case "plan": return this.#planViews();
+      case "plan": return html`${recover(this, this.emit, this.tr)}${this.#planViews()}`;
       case "areas": return this.#areas();
-      case "draw": return this.#draw();
-      case "areaReview": return this.#areaReview();
+      case "draw": return html`${this.narrow ? nothing : recover(this, this.emit, this.tr)}${this.#draw()}`;
+      case "areaReview": return html`${recover(this, this.emit, this.tr)}${this.#areaReview()}`;
       default: return nothing;
     }
   }

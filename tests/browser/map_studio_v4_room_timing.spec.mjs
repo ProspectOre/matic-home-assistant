@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { build } from "esbuild";
 import { readFileSync } from "node:fs";
-import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
+import { installPanelFixture, reportCurrentVacuum } from "./map_studio_v4_panel_fixture.mjs";
 
 const history = JSON.parse(readFileSync(new URL("./fixtures/matic_active_cleaning_history.json", import.meta.url), "utf8"));
 // The same run with its first room confirmed.
@@ -38,7 +38,7 @@ for (const [viewport, fontSize] of [
     const shell = page.locator(fixture.panelTag).locator("matic-map-shell-v4");
     const status = shell.locator(".now-bar .now-copy");
     await expect(status).toContainText("In Master Bedroom");
-    await expect(status.locator(".now-detail")).toContainText("About 35% done");
+    await expect(status.locator(".now-detail")).toContainText("About 35% of this room");
     const layout = await status.evaluate((element) => {
       const rect = element.getBoundingClientRect();
       const sheet = element.closest(".mobile-sheet").getBoundingClientRect();
@@ -64,7 +64,7 @@ for (const [viewport, fontSize] of [
     if (await collapse.isVisible()) await collapse.press("Enter");
     await expect(sheet).toHaveAttribute("data-detent", "peek");
     await expect(status).toContainText("In Master Bedroom");
-    await expect(status.locator(".now-detail")).toContainText("About 35% done");
+    await expect(status.locator(".now-detail")).toContainText("About 35% of this room");
     expect(await status.evaluate((element) => element.scrollWidth <= element.clientWidth + 1 && element.scrollHeight <= element.clientHeight + 1)).toBe(true);
     await expect(stop).toBeVisible();
     const collapsedStop = await stop.boundingBox();
@@ -74,7 +74,7 @@ for (const [viewport, fontSize] of [
     await shell.getByRole("button", { name: "Full map", exact: true }).click();
     const hud = shell.locator(".now-pill");
     const hudEstimate = hud.locator(".now-detail");
-    await expect(hudEstimate).toContainText("About 35% done");
+    await expect(hudEstimate).toContainText("About 35% of this room");
     const hudTextFits = await hudEstimate.evaluate((element) =>
       element.scrollWidth <= element.clientWidth + 1 && element.scrollHeight <= element.clientHeight + 1);
     expect(hudTextFits).toBe(true);
@@ -180,7 +180,7 @@ test("an already-open Home Assistant page with old translations shows the new es
     document.body.append(panel);
   });
   const panel = page.locator(fixture.panelTag);
-  await expect(panel.locator("matic-map-shell-v4 .now-detail")).toContainText("About 35% done");
+  await expect(panel.locator("matic-map-shell-v4 .now-detail")).toContainText("About 35% of this room");
   await expect(panel.locator("matic-map-shell-v4 .now-detail")).toContainText("1 of 3 rooms done");
 });
 
@@ -212,7 +212,7 @@ for (const viewport of [{ width: 320, height: 700 }, { width: 390, height: 844 }
     // The Now bar leads: it says what Smart Stop does, and Home why cleaning waits.
     await expect(status).toContainText("Finishing Master Bedroom");
     await expect(shell.locator(".panel-description")).toHaveText("You can start a new clean when it's done.");
-    await expect(status.locator(".now-detail")).toContainText("About 35% done");
+    await expect(status.locator(".now-detail")).toContainText("About 35% of this room");
     expect(await status.evaluate((element) => element.scrollWidth <= element.clientWidth + 1 && element.scrollHeight <= element.clientHeight + 1)).toBe(true);
     const stop = shell.getByRole("button", { name: "Stop now and dock", exact: true });
     await expect(stop).toBeEnabled();
@@ -336,7 +336,11 @@ for (const smartStopEnabled of [false, true]) {
       });
       element.hass = { ...element.hass, states };
     });
-    await page.clock.runFor(15_000);
+    // A cached docked frame lacks a report time. Require current readback.
+    await page.clock.fastForward(21_000);
+    await expect(shell.locator(".now-title")).toHaveText("Command unconfirmed");
+    await reportCurrentVacuum(panel);
+    await shell.getByRole("button", { name: "Check robot status" }).click();
     await expect(shell.locator(".now-title")).toHaveText("Docked");
     await expect(shell.locator(".now-copy")).not.toContainText("Finishing Entry rug");
   });
@@ -417,7 +421,7 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
       await expect.poll(() => panel.evaluate(element => element.getWorkspaceSnapshot().coherence)).toBe("current");
       // The estimate is part of the Now bar's detail line.
       const estimate = shell.locator(".now-detail", { hasText: "About " });
-      await expect(estimate).toContainText("About 35% done");
+      await expect(estimate).toContainText("About 35% of this room");
       expect(await estimate.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
       const stop = shell.getByRole("button", { name: "Stop cleaning", exact: true });
       await expect(stop).toBeVisible();
@@ -437,11 +441,11 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
         element.hass = { ...element.hass, states };
       }, fields);
       await update({ percent: "100" });
-      await expect(estimate).toContainText("About 100% done");
+      await expect(estimate).toHaveCount(0);
       await expect(shell.locator(".now-copy")).toContainText("1 of 3 rooms done");
       await expect(stop).toBeVisible();
       await shell.getByRole("button", { name: "Full map", exact: true }).click();
-      await expect(shell.locator(".now-pill .now-detail")).toContainText("About 100% done");
+      await expect(shell.locator(".now-pill .now-detail")).not.toContainText("100%");
       await expect(stop).toBeVisible();
       await shell.getByRole("button", { name: "Exit full map", exact: true }).click();
       await update({ room: "Study" });
@@ -455,3 +459,88 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
     });
   }
 }
+
+test("packaged cleaning status stays on overall progress across room boundaries and map checks @safety", async ({ page }) => {
+  const { panelTag } = await installPanelFixture(page, {
+    moduleSource: "packaged",
+    sceneRooms: [{ id: "room-kitchen", name: "Kitchen", center: [0.5, 0.5], boundary: [[0,0],[1,0],[1,1],[0,1]] }],
+    initialRobotStates: {
+      "vacuum.synthetic": { state: "cleaning", attributes: { matic_entry_id: "synthetic-entry" } },
+      "sensor.synthetic_current_room": currentRoom("Kitchen"),
+      "sensor.synthetic_history": { state: "ready", attributes: { ...history, run: {
+        ...history.run, room_count: 8, completed_room_count: 2,
+      } } },
+      "sensor.synthetic_progress": timing,
+      ...Object.fromEntries([["run_progress", "55", "%"], ["time_remaining", "44", "min"], ["cleaning_phase", "edges"]]
+        .map(([metric, state, unit]) => ["sensor.synthetic_" + metric, { state, attributes: {
+          matic_entry_id: "synthetic-entry", matic_metric: metric, unit_of_measurement: unit,
+        } }])),
+    },
+  });
+  await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
+  const panel = page.locator(panelTag);
+  const shell = panel.locator("matic-map-shell-v4");
+  const detail = shell.locator(".now-bar .now-detail");
+  await expect(detail).toHaveText("2 of 8 rooms done · In Kitchen · 55% overall · about 44 min left");
+  for (const area of ["Hallway", "Kitchen"]) {
+    await panel.evaluate((el, area) => {
+      const states = structuredClone(el.hass.states);
+      states["sensor.synthetic_current_room"].state = area;
+      const estimate = states["sensor.synthetic_progress"];
+      estimate.state = "100";
+      estimate.attributes.estimated_percent = 100;
+      el.hass = { ...el.hass, states };
+    }, area);
+    await expect(detail).toHaveText("2 of 8 rooms done · " + (area === "Kitchen" ? "In Kitchen · " : "") + "55% overall · about 44 min left");
+  }
+  // Hold the map check in a second packaged shell so a fixture poll cannot
+  // replace it with a fresh map between assertions.
+  await shell.evaluate(el => {
+    const verifying = document.createElement(el.localName);
+    verifying.id = "checking-map";
+    verifying.state = { ...el.state, coherence: "verifying" };
+    document.body.append(verifying);
+  });
+  const checking = page.locator("#checking-map .now-bar");
+  await expect(checking.locator(".now-title")).toHaveText("Cleaning edges");
+  await expect(checking.locator(".now-detail")).toHaveText("2 of 8 rooms done · 55% overall · about 44 min left");
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+});
+
+test("packaged status drops stale or partial estimates and recovers on a fresh reading @safety", async ({ page }) => {
+  const { panelTag } = await installPanelFixture(page, {
+    moduleSource: "packaged",
+    sceneRooms: [{ id: "room-kitchen", name: "Kitchen", center: [0.5, 0.5], boundary: [[0,0],[1,0],[1,1],[0,1]] }],
+    initialRobotStates: {
+      "vacuum.synthetic": { state: "cleaning", attributes: { matic_entry_id: "synthetic-entry" } },
+      "sensor.synthetic_current_room": currentRoom("Kitchen"),
+      "sensor.synthetic_history": { state: "ready", attributes: oneRoomDone },
+      "sensor.synthetic_progress": timing,
+    },
+  });
+  await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
+  const panel = page.locator(panelTag);
+  const detail = panel.locator(".now-bar .now-detail");
+  const base = "1 of 3 rooms done · In Kitchen";
+  await expect(detail).toHaveText(base + " · About 35% of this room");
+  const update = (percent, minutes, age, clock = "last_updated") => panel.evaluate((el, params) => {
+    const [percent, minutes, age, clock] = params;
+    const states = structuredClone(el.hass.states);
+    states["sensor.synthetic_progress"].last_updated = new Date(Date.now() - 120000).toISOString();
+    for (const [key, state, unit] of [["run_progress", percent, "%"], ["time_remaining", minutes, "min"]]) {
+      states["sensor." + key] = { state, attributes: { matic_entry_id: "synthetic-entry", matic_metric: key, unit_of_measurement: unit },
+        last_updated: new Date(Date.now() - 120000).toISOString(), [clock]: new Date(Date.now() - age).toISOString() };
+    }
+    el.hass = { ...el.hass, states };
+  }, [percent, minutes, age, clock]);
+  await update("55", "44", 120000);
+  await expect(detail).toHaveText(base);
+  for (const [percent, minutes, age] of [["", "44", 0], ["55", "", 0], ["100", "44", 0], ["55", "0", 0], ["55", "44", -60000]]) {
+    await update("55", "44", 0, "last_reported");
+    await expect(detail).toHaveText(base + " · 55% overall · about 44 min left");
+    await update(percent, minutes, age);
+    await expect(detail).toHaveText(base);
+  }
+  await update("56", "43", 0);
+  await expect(detail).toHaveText(base + " · 56% overall · about 43 min left");
+});

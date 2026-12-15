@@ -430,3 +430,28 @@ async def test_one_room_leg_settles_a_skipped_room(monkeypatch) -> None:
     event, data = bus.async_fire.call_args_list[-1].args
     assert event == "matic_robot_room_skipped"
     assert (data["run_id"], data["reason_code"]) == ("run-1", "owner_skipped")
+
+
+async def test_panel_queue_revision_cannot_follow_a_replacement_clean(hass):
+    from custom_components.matic_robot.client import queue_session_tag
+    from custom_components.matic_robot.queue_revision import queue_revision
+
+    entity, session, _ = _cleaning_entity(hass)
+    controls = entity._commands
+    floor = controls.current_floor_plan()
+    revision = queue_revision(SERIAL, floor, None, queue_session_tag(b"before"))
+    session.client.async_get_cleaning_session_identity = AsyncMock(
+        side_effect=[None, b"after", b"before"]
+    )
+    for _attempt in range(2):
+        with pytest.raises(ServiceValidationError):
+            await controls.async_change_queue(
+                QueueAction.SKIP, "Study", revision=revision
+            )
+    with pytest.raises(ServiceValidationError):
+        await controls.async_change_queue(
+            QueueAction.SKIP, "Study", revision=queue_revision(SERIAL, floor, None, "")
+        )
+    session.client.async_change_queue.assert_not_awaited()
+    await controls.async_change_queue(QueueAction.SKIP, "Study", revision=revision)
+    assert session.client.async_change_queue.await_args.kwargs["expected"] == b"before"

@@ -585,10 +585,12 @@ test("a queue change is sent only while the robot cleans, and its notice says wh
     h.holdService = false;
     await sent;
     const done = { notice: h.store.value.notice, pending: h.store.value.queuePending };
-    // A clean started from Matic Map stays "starting" until its run ends.
+    // A pending start blocks the edit even if an old frame still says cleaning.
     h.store.replace({ ...h.store.value, command: "starting" });
     await h.effects.executeAction({ ...skip, change: "clean_room_next", scope: queueScope() });
+    const duringStart = h.calls.length;
     h.store.replace({ ...h.store.value, command: "idle" });
+    await h.effects.executeAction({ ...skip, change: "clean_room_next", scope: queueScope() });
     h.serviceError = Object.assign(new Error("refused"), { translation_domain: "matic_robot", translation_key: "queue_last_room" });
     await h.effects.executeAction({ ...skip, scope: queueScope() });
     const refused = h.store.value.notice;
@@ -596,11 +598,12 @@ test("a queue change is sent only while the robot cleans, and its notice says wh
     await h.effects.executeAction({ ...skip, change: "clean_room_again", scope: queueScope() });
     const unconfirmed = h.store.value.notice;
     h.effects.dispose();
-    return { idle, pending, done, refused, unconfirmed,
+    return { idle, pending, done, refused, unconfirmed, duringStart,
       calls: h.calls.map(([domain, service, data, entityId]) => [domain, service, data, entityId]) };
   });
   expect(result).toEqual({
     idle: 0,
+    duringStart: 1,
     pending: true,
     done: { notice: { tone: "success", key: "v4_notice_queue_skipped", fallback: "{room} skipped.", placeholders: { room: "Kitchen" } }, pending: false },
     refused: { tone: "error", key: "v4_notice_queue_last_room", fallback: "That's the only room left. Stop the clean instead." },
@@ -813,6 +816,7 @@ test("an old owner's late queue reply cannot clear the current owner's operation
       status: "ready", problem: null, value: state.resources.plans.value,
     } } });
     const afterOwnerSwitch = h.store.value.queuePending;
+    h.store.replace({...h.store.value, resources:{...h.store.value.resources,queue:state.resources.queue}});
     const secondAction = { ...firstAction, change: "clean_room_next", scope: h.queueScope() };
     const second = h.effects.executeAction(secondAction);
     for (let i = 0; i < 20 && h.calls.length < 2; i += 1) await new Promise((resolve) => setTimeout(resolve, 0));
@@ -1001,12 +1005,12 @@ test("@safety preflight dispatches once with a fresh token when the effective pr
     const second = h.effects.executeAction("clean-rooms");
     h.pending[0]({ entryId: "synthetic-entry", floorToken: "f".repeat(64), previewToken: "b".repeat(64), rooms: [{ roomId: "room-a", name: "Kitchen", cleaningMode: "vacuum", coverageSetting: "standard", cadenceReasons: [] }], blocker: null });
     await Promise.all([first, second]);
-    const output = { previewCalls: h.previews.length, previewCountAtService: h.previewCountAtService[0], serviceCalls: h.calls.length,
+    const output = { command: h.store.value.command, previewCalls: h.previews.length, previewCountAtService: h.previewCountAtService[0], serviceCalls: h.calls.length,
       service: h.calls[0]?.[1], token: h.calls[0]?.[2]?.preview_token };
     h.effects.dispose();
     return output;
   });
-  expect(result).toEqual({ previewCalls: 2, previewCountAtService: 1, serviceCalls: 1, service: "clean_room_sequence", token: "b".repeat(64) });
+  expect(result).toEqual({ command: "starting", previewCalls: 1, previewCountAtService: 1, serviceCalls: 1, service: "clean_room_sequence", token: "b".repeat(64) });
 });
 
 test("@safety changed server preview is shown and blocks motion", async ({ page }) => {

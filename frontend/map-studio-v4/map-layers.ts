@@ -2,7 +2,7 @@ import { html, nothing, type TemplateResult } from "lit";
 import type { MapZoneOverlay, SceneModel } from "./backend-contracts";
 import type { NoticePlaceholders, WorkspaceState } from "./contracts";
 import type { MapPoint } from "./renderer-camera";
-import { CARPET, VENT } from "./overlay-shapes";
+import { CARPET, PASSES, VENT } from "./overlay-shapes";
 import { trailVisible, visibleZones } from "./renderer-overlays";
 import { canShowExactPose } from "./state";
 import { TRAIL_COLOURS } from "./trail-colours";
@@ -44,6 +44,9 @@ const mapKey = ({ state, t, marked }: MapKeyContext) => {
   const pose = state.resources.pose.value;
   const robotDot = replay && live && canShowExactPose(state) && pose?.position && typeof pose.heading !== "number";
   const rows = [
+    ...PASSES.map(([kind, colour]) => live && !state.floor.readOnly && state.activity === "cleaning" && !state.wifiSignal && state.liveCoverage?.[kind].length
+      ? [kind, `background:${rgb(colour,.66)};border:${kind === "both" ? "3px double" : kind === "mop" ? "1.5px dashed" : "1.5px solid"} var(--ms-text)`,
+        kind === "both" ? t("v4_coverage_both", "Both") : kind === "mop" ? t("v4_coverage_mop", "Mopped") : t("v4_coverage_vacuum", "Vacuumed")] : null),
     floorTypes?.carpet.length ? ["carpet", `background:${rgb(CARPET, .35)};border:1.25px solid ${rgb(CARPET)}`, t("v4_key_carpet", "Carpet")] : null,
     floorTypes?.vent.length ? ["vent", `background:${rgb(VENT, .35)};border:1.25px solid ${rgb(VENT)}`, t("v4_key_vent", "Floor vent")] : null,
     ...ZONE_KEYS.map(([kind, key]) => zones?.some((zone) => zone.kind === kind) ? [key, zoneSwatch(kind), zoneLabel(kind, t)] : null),
@@ -54,7 +57,9 @@ const mapKey = ({ state, t, marked }: MapKeyContext) => {
     robotDot ? ["robot", "", t("v4_key_robot_now", "Robot now")] : null,
   ].filter((row): row is string[] => row !== null);
   if (!rows.length) return nothing;
-  return html`<details class="map-key ms-surface ms-surface--floating" ?open=${!(state.workflow === "runs" && state.narrowHint && trail)}>
+  const compact = state.workflow === "runs" && state.narrowHint && trail
+    || live && state.wifiSignal?.status === "ready" && state.wifiSignal.cells.length > 0;
+  return html`<details class="map-key ms-surface ms-surface--floating" ?open=${!compact}>
     <summary>${t("v4_map_key", "Map key")}</summary>
     <ul>${rows.map(([key, style, label]) => html`<li data-key=${key}>
       ${replay && key === "trail" ? html`<span>${t("v4_camera_earlier", "Earlier")}</span>
@@ -73,17 +78,28 @@ interface MapLegendsContext extends MapKeyContext {
 }
 
 /** The details card, map key and Wi-Fi legend, stacked in the map's lower start corner. */
+export const readsWifi = (state: WorkspaceState) => state.dataMode === "live" && !state.floor.readOnly
+  && state.selection.floorId === "current" && state.wifiSignal?.status === "ready" && state.wifiSignal.cells.length > 0;
+
+export function showReading(root: ParentNode): void {
+  const legend = root.querySelector<HTMLDetailsElement>(".wifi-legend");
+  if (legend?.parentElement) {
+    legend.open = true;
+    legend.parentElement.scrollTop = 0;
+  }
+}
+
 export const mapLegends = (context: MapLegendsContext) => {
   const { state, scene, spot, t, inspect } = context;
   const key = mapKey(context);
-  const wifi = scene && state.dataMode === "live" && !state.floor.readOnly && state.selection.floorId === "current"
-    && state.wifiSignal?.status === "ready"
-    ? wifiLegend({ layer: state.wifiSignal, scene, spot, locale: state.locale, imperial: state.imperial, t }) : nothing;
+  const wifi = scene && state.wifiSignal && readsWifi(state)
+    ? wifiLegend({ layer: state.wifiSignal, compact: state.narrowHint || matchMedia("(max-width: 850px), (max-height: 620px)").matches || key !== nothing, scene, spot, locale: state.locale, imperial: state.imperial, t }) : nothing;
   if (key === nothing && wifi === nothing && inspect === nothing) return nothing;
   return html`
     <style>
-      .map-legends { position: absolute; z-index: 4; inset-inline-start: max(0.75rem, var(--ms-safe-left, 0px)); inset-block-end: calc(4.5rem + var(--map-sheet-offset, 0px)); display: flex; flex-direction: column; align-items: start; gap: var(--ms-space-2); inline-size: min(17rem, calc(100% - 1.5rem)); max-block-size: calc(100% - 9rem - var(--map-sheet-offset, 0px)); overflow-y: auto; pointer-events: none; }
-      .map-legends > * { pointer-events: auto; max-inline-size: 100%; box-sizing: border-box; }
+      .map-legends { position: absolute; z-index: 4; inset-inline-start: max(0.75rem, var(--ms-safe-left, 0px)); inset-block-end: calc(4.5rem + var(--map-sheet-offset, 0px)); display: flex; flex-direction: column; align-items: start; gap: var(--ms-space-2); inline-size: min(17rem, calc(100% - 1.5rem)); max-block-size: calc(100% - 9rem - var(--map-sheet-offset, 0px)); overflow-y: auto; overscroll-behavior: contain; pointer-events: none; }
+      .map-legends:has(.wifi-legend, .inspect) { inset-block-end: calc(1rem + var(--map-sheet-offset, 0px)); max-block-size: calc(100% - 5.5rem - var(--map-sheet-offset, 0px)); inline-size: min(17rem, calc(100% - 5.5rem)); }
+      .map-legends > * { flex: none; pointer-events: auto; max-inline-size: 100%; box-sizing: border-box; }
       .map-key { font: var(--ms-t-meta); }
       .map-legends summary { line-height: var(--ms-control); font-weight: var(--ms-w-medium); cursor: pointer; }
       .map-key > summary { padding-inline: var(--ms-space-3); }
@@ -101,6 +117,6 @@ export const mapLegends = (context: MapLegendsContext) => {
         [data-key=backing] .key-swatch { background: linear-gradient(CanvasText 0 33%, Canvas 33% 67%, CanvasText 67%); }
       }
     </style>
-    <div class="map-legends" data-map-control>${inspect}${key}${wifi}</div>
+    <div class="map-legends" data-map-control>${inspect}${wifi}${key}</div>
   `;
 };

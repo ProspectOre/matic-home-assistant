@@ -26,7 +26,8 @@ import {
   type WorkspaceState,
 } from "./contracts";
 import type { AreaCircle, SavedPlan } from "./backend-contracts";
-import { entryCoherenceIdentity, entryFloorKey, entryMissionKey } from "./backend-contracts";
+import { canFollowRobot, canShowPoseFrame, followView } from "./map-follow-state";
+export { canFollowRobot, canShowExactPose, canShowLiveMap } from "./map-follow-state";
 import { readWorkspaceNotice } from "./contracts";
 import { applyResult, type WorkspaceResult } from "./workspace-result";
 import { relinkPlanRoom, togglePlanRoom } from "./plan-draft-rooms";
@@ -83,8 +84,7 @@ export const initialWorkspaceState = (): WorkspaceState => ({
   command: "idle",
   planWriteBlock: null,
   rechecking: false,
-  queuePending: false,
-  queueUncertainToken: null,
+  queuePending: false, queueUncertainToken: null,
   fullMap: false,
   precisionOpen: false,
   dialog: null,
@@ -235,47 +235,6 @@ export const historySelectionAllowed = (state: WorkspaceState, snapshotId: strin
   const floor = state.resources.history.value?.floors.find((candidate) =>
     candidate.snapshots.some((snapshot) => snapshot.id === snapshotId));
   return Boolean(floor && floorSelectionAllowed(state, floor.id));
-};
-
-/** Stable input identity; map pixel revisions do not invalidate a room preview. */
-export const manualRoomPreviewKey = (state: WorkspaceState): string | null => {
-  const entry = state.resources.entry;
-  const entryId = state.selection.entryId;
-  if (!entry || !entryId || entry.entryId !== entryId || state.selection.roomIds.length === 0
-    || state.selection.roomIds.length > MAX_ROOM_SEQUENCE_SIZE) return null;
-  const rooms = state.selection.roomIds.map((roomId) => {
-    const settings = state.selection.roomSettings.find((room) => room.roomId === roomId);
-    if (!settings) return null;
-    return [roomId, settings.cleaningMode, settings.coverageSetting, settings.smartStop === true, settings.smartStopThreshold ?? 50];
-  });
-  if (rooms.some((room) => room === null)) return null;
-  return JSON.stringify([
-    entryId,
-    state.dataMode,
-    state.selection.floorId,
-    state.selection.historyId,
-    state.draftFloorOrdinal,
-    state.draftMapSessionKey,
-    entry.selectedFloorOrdinal,
-    entry.mapFloorOrdinal,
-    entry.mapFloorCoherent,
-    entry.mapSessionVerified,
-    entry.mapSessionKey,
-    state.selection.useRoomSchedule,
-    rooms,
-  ]);
-};
-
-/** The single admission check shared by motion, primary-action, and UI paths. */
-export const admittedManualRoomPreview = (state: WorkspaceState): AdmittedManualRoomPreview | null => {
-  const admitted = state.manualRoomPreview.status === "ready" ? state.manualRoomPreview.value : null;
-  const entry = state.resources.entry;
-  if (!admitted || !entry || admitted.key !== manualRoomPreviewKey(state)
-    || admitted.generation !== state.generation
-    || admitted.preview.entryId !== state.selection.entryId
-    || admitted.floorKey !== entryFloorKey(entry)
-    || admitted.missionKey !== entryMissionKey(entry)) return null;
-  return admitted;
 };
 
 const updateDraw = (
@@ -459,11 +418,10 @@ const reduceIntent = (
       return { ...state, wifiSignal: state.wifiSignal ? null : { status: "loading", surveying: false, cells: [], rooms: [] } };
     case "set-follow-mode":
       if (intent.mode !== "off" && !canFollowRobot(state, intent.mode)) return state;
-      return state.followMode === intent.mode ? state : {
-        ...state,
-        followMode: intent.mode,
-        ...(intent.mode === "ride" ? { view: "three" as const } : {}),
-      };
+      if (state.followMode === intent.mode) return state;
+      if (intent.mode === "off") return { ...state, ...(!intent.manual && state.followOrigin), followMode: "off", followOrigin: undefined };
+      return { ...state, followMode: intent.mode, view: intent.mode === "ride" ? "three" : state.view,
+        followOrigin: { view: state.view, appearance: state.appearance } };
     case "show-room-candidates": {
       const rooms = [...(state.resources.plans.value?.rooms ?? []), ...(state.resources.areas.value?.rooms ?? [])];
       const ids = new Set(rooms.map((room) => room.roomId));
@@ -475,6 +433,7 @@ const reduceIntent = (
     case "archive-access-denied":
     case "set-comparison-active":
       return state;
+    case "toggle-coverage": return { ...state, coverageHidden: !state.coverageHidden, liveCoverage: undefined };
     case "toggle-floor-types":
       return { ...state, floorTypes: state.floorTypes ? null : { status: "loading", carpet: [], vent: [] } };
     case "open-space":
@@ -498,6 +457,7 @@ const reduceIntent = (
     case "open-workflow":
       return {
         ...state,
+        areaOrigin: intent.workflow === "areaReview" ? areaEntryOrigin(state) : state.areaOrigin,
         workflow: intent.workflow, photoFromActivity: intent.workflow === "photos" && state.workflow === "runs",
         ...(intent.workflow === "draw" && state.workflow === "none"
           ? {
@@ -769,7 +729,7 @@ const reduceIntent = (
       return {
         ...state,
         selection: { ...state.selection, areaId: intent.areaId },
-        areaOrigin: "plans",
+        areaOrigin: intent.workflow === "areaReview" ? areaEntryOrigin(state) : state.areaOrigin,
         areaDraftFloorToken: null,
         workflow: intent.workflow === "areaReview" ? "areaReview" : state.workflow,
       };
@@ -877,6 +837,10 @@ export const sharedCadenceDeleteRequestIsCurrent = (
   );
 };
 
+// Opening settings establishes the return path. Redraw and retry retain it.
+const areaEntryOrigin = (state: WorkspaceState) =>
+  state.workflow === "none" ? "home" : state.workflow === "areas" ? "plans" : state.areaOrigin;
+
 // Selecting a saved area loads its draft and saved geometry; null starts a
 // fresh one. Pure, so the review gallery can play it without the effects.
 export const areaSelection = (state: WorkspaceState, areaId: string | null): Pick<WorkspaceState, "selection" | "areaDraft" | "areaDraftFloorToken" | "draw"> => {
@@ -948,8 +912,7 @@ export class WorkspaceStore {
       ? !noticed.scheduleDeleteRequest || !sharedCadenceDeleteRequestIsCurrent(noticed, noticed.scheduleDeleteRequest)
       : noticed.dialog?.startsWith("confirmDelete") && !deleteSubject(noticed);
     const presented = taskPresentation(this.#state, missingSubject ? { ...noticed, dialog: null, scheduleDeleteRequest: null } : noticed);
-    const committed = presented.followMode !== "off" && !canFollowRobot(presented, presented.followMode)
-      && !followWaitsForPose(this.#state, presented) ? { ...presented, followMode: "off" as const } : presented;
+    const committed = followView(this.#state, presented);
     const before = this.#state;
     if (before.workflow !== committed.workflow || before.generation !== committed.generation
       || before.selection.entryId !== committed.selection.entryId || before.selection.floorId !== committed.selection.floorId
@@ -1029,49 +992,9 @@ export class CoherenceMachine {
   }
 }
 
-export const canShowLiveMap = (state: WorkspaceState): boolean =>
-  state.dataMode === "live"
-  && state.map.available
-  && (state.coherence === "current" || state.coherence === "degraded" || state.coherence === "verifying")
-  && state.host.administrator;
-
 export const isSelectedRobotUnavailable = (state: WorkspaceState): boolean =>
   state.selection.entryId !== null && state.robots.length > 0
   && !state.robots.some((robot) => robot.entryId === state.selection.entryId);
-
-const canShowPoseFrame = (state: WorkspaceState): boolean =>
-  canShowLiveMap(state)
-  && !state.floor.readOnly
-  // A degraded map stream can still have an independently verified floor,
-  // session, and exact pose. Keep that marker only on a verified live scene;
-  // a read-only snapshot must wait for its replacement even if pose arrives
-  // first. Coordinate editing and motion require fully current coherence.
-  && state.coherence !== "verifying"
-  && state.map.floorCoherent
-  && state.map.sessionVerified
-  && state.host.connected
-  && state.host.robotConnected;
-
-export const canShowExactPose = (state: WorkspaceState): boolean => canShowPoseFrame(state) && state.map.exactPose;
-
-const hasLiveFollowFrame = (state: WorkspaceState): boolean =>
-  state.pageActive && !forcesTop(state) && canShowPoseFrame(state) && state.resources.scene.value?.source === "live";
-
-export const canFollowRobot = (state: WorkspaceState, mode: "follow" | "ride"): boolean => {
-  const pose = state.resources.pose.value;
-  return hasLiveFollowFrame(state) && state.map.exactPose && pose !== null
-    && pose.position !== null && pose.floorCoherent && pose.mapSessionKey !== null
-    && pose.mapSessionKey === state.resources.entry?.mapSessionKey
-    && (mode !== "ride" || Number.isFinite(pose.heading));
-};
-
-/** Following pauses, rather than ends, while the same robot's live map waits for its next pose. */
-const followWaitsForPose = (before: WorkspaceState, state: WorkspaceState): boolean => {
-  const entry = state.resources.entry;
-  return state.followMode !== "off" && state.followMode === before.followMode
-    && hasLiveFollowFrame(state) && Boolean(entry?.mapSessionKey && before.resources.entry)
-    && entryCoherenceIdentity(before.resources.entry!) === entryCoherenceIdentity(entry!);
-};
 
 /** Robot-wide settings do not depend on the selected map or floor. */
 export const canChangeRobotSetting = (state: WorkspaceState): boolean =>
@@ -1127,7 +1050,7 @@ export const canReadFloorResources = (state: WorkspaceState): boolean =>
 
 export const canStartMotion = (state: WorkspaceState): boolean =>
   canEditCoordinates(state)
-  && !state.managedLock
+  && !state.unconfirmedStart && !state.managedLock
   && state.command === "idle"
   && (state.activity === "idle" || state.activity === "docked");
 
@@ -1159,13 +1082,13 @@ export const hostCanMove = (state: WorkspaceState): boolean =>
 const motionFree = (state: WorkspaceState): boolean => state.command === "idle" || state.command === "pending";
 
 export const canResumeMotion = (state: WorkspaceState): boolean =>
-  hostCanMove(state) && motionFree(state)
+  hostCanMove(state) && !state.unconfirmedStart && motionFree(state)
   && state.activity === "paused" && state.resources.entry?.stopSettlePending !== true
   && !pausedRunEnded(state) && !smartStopEnding(state);
 
 /** Pause holds the clean in place; a Smart Stop already ending it offers Stop now instead. */
 export const canPauseMotion = (state: WorkspaceState): boolean =>
-  hostCanMove(state) && motionFree(state) && state.activity === "cleaning" && state.smartStop === null;
+  hostCanMove(state) && !state.unconfirmedStart && motionFree(state) && state.activity === "cleaning" && state.smartStop === null;
 
 export const disabledAction = (
   id: string,
@@ -1190,7 +1113,7 @@ export const isRefilling = (state: Pick<WorkspaceState, "activity">): boolean =>
   state.activity === "heading_to_sink" || state.activity === "waiting_for_refill";
 
 export const hasStoppableWork = (state: WorkspaceState): boolean =>
-  state.command === "starting"
+  state.command === "starting" || !!state.unconfirmedStart
   || state.smartStop !== null
   || state.activity === "cleaning" || state.activity === "paused"
   || state.activity === "returning" || state.activity === "recharging"
@@ -1232,7 +1155,7 @@ export const selectGlobalPrimaryAction = (state: WorkspaceState): PrimaryAction 
   }
   // A Pause or Resume in flight is not a start: the space keeps its own action.
   if (state.command === "starting" && state.activity !== "cleaning" && state.activity !== "paused") {
-    return disabledAction("starting", "Starting", "Waiting for the robot to begin.", "v4_action_starting", "v4_reason_starting");
+    return noButton("starting");
   }
   if (!state.host.connected) {
     return noButton("reconnecting");

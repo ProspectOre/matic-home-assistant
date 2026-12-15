@@ -119,3 +119,30 @@ for (const [alert, heading, instruction, image] of [
     expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
   });
 }
+
+for (const suffix of ["", " @mobile"]) {
+  test(`packaged paused clean shows bag changes without sending commands${suffix}`, async ({ page }) => {
+    const initialRobotStates = states("none");
+    initialRobotStates["vacuum.synthetic"].state = "paused";
+    const { panelTag } = await installPanelFixture(page, { moduleSource: "packaged", initialRobotStates });
+    await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
+    const panel = page.locator(panelTag);
+    const title = panel.locator(".now-title");
+    await expect(title).toHaveText("Paused");
+    for (const [alert, heading, instruction] of [
+      ["bag_full", "Bag is full", "Replace the bag and close the lid."],
+      ["bag_missing", "Bag not detected", "Insert the bag fully and close the lid."],
+      ["none", "Paused", null],
+    ]) {
+      await panel.evaluate((element, value) => {
+        const next = structuredClone(element.hass.states);
+        next["sensor.synthetic_robot_alert"].state = value;
+        element.hass = { ...element.hass, states: next };
+      }, alert);
+      await expect(title).toHaveText(heading);
+      if (instruction) await expect(panel.locator(".now-detail")).toHaveText(instruction);
+      await expect(panel.getByRole("button", { name: "Stop cleaning", exact: true })).toBeVisible();
+    }
+    expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+  });
+}

@@ -125,7 +125,7 @@ test("Save explains what is missing and what the robot refused, and keeps the pl
   await view.getByRole("button", { name: "Cancel" }).click();
   expect((await marks(panel)).draft).toBeNull();
   await expect(view.getByRole("button", { name: "Add viewpoint" })).toBeFocused();
-  await expect(panel.locator("matic-map-canvas-v4")).toBeHidden();
+  await expect(panel.locator("matic-map-canvas-v4")).toBeVisible();
   expect((await marks(panel)).draft).toBeNull();
 });
 

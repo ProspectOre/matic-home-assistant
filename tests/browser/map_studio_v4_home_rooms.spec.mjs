@@ -269,7 +269,7 @@ test.describe("home by state", () => {
       await expect(cleanBar(gallery).nth(2)).toHaveText("Clean an area");
       await expect(cleanBar(gallery).nth(3)).toHaveAccessibleName("Repeat");
       await expect(shortcutsGroup(gallery).locator(".shortcut")).toHaveCount(1);
-      await expect(planCard(gallery).locator(".shortcut-open")).toHaveAccessibleName(/^Daily clean/);
+      await expect(planCard(gallery).locator(".shortcut-open")).toHaveAccessibleName(/^Settings for Daily clean/);
       await expect(planCard(gallery).getByRole("button", { name: "Run Daily clean" })).toBeVisible();
       expect(await group.evaluate((element, other) => !!(element.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING), await shortcutsGroup(gallery).elementHandle())).toBe(true);
       for (const name of ["Your plans", "Clean custom area", "Cleaning history", "Map history", "Map details"]) {
@@ -327,7 +327,7 @@ test.describe("home by state", () => {
     await expect(spaceTab(gallery, "Activity")).toBeEnabled();
   });
 
-  for (const scenario of ["cleaning", "cleaning-between-rooms", "returning", "recharging", "starting-command", "stopping-command", "task-in-progress"]) {
+  for (const scenario of ["cleaning", "cleaning-between-rooms", "returning", "recharging", "task-in-progress"]) {
     test(`${scenario} is busy: one line, demoted cards, the tabs live (H4)`, async ({ page }) => {
       const gallery = await loadGallery(page, { scenario });
       await expect(home(gallery)).toBeAttached();
@@ -338,9 +338,22 @@ test.describe("home by state", () => {
         await expect(card).toHaveAccessibleDescription(new RegExp(BUSY));
       }
       await expect(spaceTab(gallery, "Activity")).not.toHaveAttribute("aria-disabled", "true");
+    });
+  }
+
+  for (const [scenario, title] of [["starting-command", "Starting"], ["stopping-command", "Stopping"]]) {
+    test(`${scenario} keeps one waiting message and navigation without launchers`, async ({page}) => {
+      const gallery = await loadGallery(page, { scenario });
+      await expect(home(gallery)).toBeAttached();
+      await expect(gallery.locator(".now-title")).toHaveText(title);
+      await expect(gallery.locator(".now-detail")).toHaveText("Waiting for the robot");
+      await expect(homeReason(gallery)).toHaveCount(0);
+      await expect(homeCards(gallery)).toHaveCount(0);
+      await expect(spaceTab(gallery, "Activity")).toBeEnabled();
+      const stop = gallery.getByRole("button", { name: "Stop cleaning" });
       if (scenario === "starting-command") {
-        await expect(gallery.getByRole("button", { name: "Stop cleaning" })).toBeVisible();
-        await expect(gallery.getByRole("button", { name: "Stop cleaning" })).toBeEnabled();
+        await expect(stop).toBeVisible();
+        await expect(stop).toBeEnabled();
       }
     });
   }
@@ -487,7 +500,7 @@ test.describe("home by state", () => {
     const gallery = await loadGallery(page, { scenario: "ready" });
     const { floor, map } = await snapshot(page);
     await patchState(gallery, { floor: { ...floor, readOnly: true }, map: { ...map, available: false } });
-    await expect(homeReason(gallery)).toHaveText("Cleaning becomes available automatically when the live map is ready.");
+    await expect(homeReason(gallery)).toHaveText("The live map will return automatically.");
     await expect(gallery.getByRole("group", { name: "Ways to clean" })).toHaveCount(0);
   });
 
@@ -575,8 +588,8 @@ const planRun = (gallery) => planCard(gallery).getByRole("button", { name: "Run 
 test.describe("the plan card", () => {
   test("names the default plan with the picker's lines", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "ready" });
-    await expect(planCard(gallery).locator(".shortcut-open")).toHaveAccessibleName("Daily clean");
-    await expect(planCard(gallery).locator(".shortcut-open strong bdi")).toHaveText("Daily clean");
+    await expect(planCard(gallery).locator(".shortcut-open")).toHaveAccessibleName("Settings for Daily clean");
+    await expect(planCard(gallery).locator(".shortcut-run strong bdi")).toHaveText("Daily clean");
     await expect(planCard(gallery).locator(".line")).toHaveCount(0);
   });
 
@@ -618,13 +631,13 @@ test.describe("the plan card", () => {
     expect(await snapshot(page)).toMatchObject({ workflow: "plan", planView: "edit", planOrigin: "home" });
     await gallery.getByRole("button", { name: "Done" }).click();
     expect((await snapshot(page)).workflow).toBe("none");
-    await expect.poll(() => focusedText(page)).toMatch(/^button Daily clean/);
+    await expect.poll(() => focusedText(page)).toMatch(/^button Settings for Daily clean/);
 
     await page.keyboard.press("Enter");
     expect(await snapshot(page)).toMatchObject({ workflow: "plan", planView: "edit", planOrigin: "home" });
     await page.keyboard.press("Escape");
     expect((await snapshot(page)).workflow).toBe("none");
-    await expect.poll(() => focusedText(page)).toMatch(/^button Daily clean/);
+    await expect.poll(() => focusedText(page)).toMatch(/^button Settings for Daily clean/);
   });
 
   // The installed panel routes a shortcut's select-plan and Run plan through
@@ -750,7 +763,7 @@ test.describe("the plan card", () => {
   // plan is already gone.
   test("Escape from a Run whose plan is gone returns home with focus on the card or heading", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "ready" });
-    await planCard(gallery).getByRole("button", { name: "Daily clean", exact: true }).click();
+    await planCard(gallery).getByRole("button", { name: "Settings for Daily clean", exact: true }).click();
     await gallery.locator("[data-plan-preview]").click();
     await expect(gallery.getByRole("heading", { level: 2, name: "Daily clean" })).toBeVisible();
     await gallery.evaluate((element) => {
@@ -773,8 +786,8 @@ test.describe("the plan card", () => {
       const plans = state.resources.plans;
       element.replaceWorkspaceState({ ...state, resources: { ...state.resources, plans: { ...plans, value: { ...plans.value, plans: plans.value.plans.map((plan) => ({ ...plan, name: longName })) } } } });
     }, name);
-    await expect(planCard(gallery).locator(".shortcut-open")).toHaveAccessibleName(name);
-    await expect(planCard(gallery).locator(".shortcut-open strong bdi")).toHaveText(name);
+    await expect(planCard(gallery).locator(".shortcut-open")).toHaveAccessibleName(`Settings for ${name}`);
+    await expect(planCard(gallery).locator(".shortcut-run strong bdi")).toHaveText(name);
     const title = planCard(gallery).locator(".card-name");
     const widths = await title.evaluate((element) => ({ scroll: element.scrollWidth, client: element.clientWidth }));
     expect(widths.scroll, JSON.stringify(widths)).toBeLessThanOrEqual(widths.client + 1);
@@ -815,7 +828,7 @@ test.describe("the plan card", () => {
     await expect.poll(() => focusedText(page)).toMatch(/^button Custom areas/);
     await openSavedMaps(gallery);
     await gallery.getByRole("button", { name: "Back to Activity", exact: true }).click();
-    await expect.poll(() => focusedText(page)).toMatch(/^button Maps/);
+    await expect(gallery.locator(".map-entry button").first()).toBeFocused();
     await spaceTab(gallery, "Home").click();
 
     // A workflow opened another way after a card press drops the card.
@@ -1456,7 +1469,7 @@ test.describe("cleaning history", () => {
   test("shows runs in the Activity timeline with type and room filters", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "runs" });
     const timeline = gallery.getByRole("region", { name: "Activity timeline" });
-    await timeline.getByRole("button", { name: "Cleans", exact: true }).click();
+    await timeline.getByRole("combobox", { name: "Filter by type" }).selectOption("cleans");
     await expect(timeline.locator(".entry")).toHaveCount(3);
     await expect(timeline.locator(".day")).toHaveCount(3);
     await expect(timeline.locator('[data-run="run-3"]').locator("xpath=ancestor::article")).toContainText("Stopped early · Low battery");
@@ -1564,7 +1577,7 @@ test.describe("cleaning history", () => {
   test("an empty history, a failed read and a robot whose history can't be read each say so", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "runs" });
     const timeline = gallery.getByRole("region", { name: "Activity timeline" });
-    await timeline.getByRole("button", { name: "Cleans", exact: true }).click();
+    await timeline.getByRole("combobox", { name: "Filter by type" }).selectOption("cleans");
     const state = await snapshot(page);
     const runs = state.resources.runs;
     await patchState(gallery, { resources: { ...state.resources, runs: { ...runs, value: {
@@ -1744,7 +1757,7 @@ test.describe("cleaning history", () => {
 
 test.describe("change this clean", () => {
   test("keeps queue actions for normalized room phrases, IDs, and explicit room targets", async ({ page }) => {
-    const gallery = await loadGallery(page, { scenario: "cleaning" });
+    const gallery = await loadGallery(page, { scenario: "cleaning-live-queue" });
     const queue = gallery.getByRole("region", { name: "Change this clean" });
     for (const [currentArea, target] of [
       ["the   Living   room", null],
@@ -1753,7 +1766,11 @@ test.describe("change this clean", () => {
     ]) {
       await gallery.evaluate((element, [reportedArea, activeTarget]) => {
         const state = element.getWorkspaceSnapshot();
-        element.replaceWorkspaceState({ ...state, currentArea: reportedArea, lastRun: {
+        const queue = state.resources.queue.value;
+        element.replaceWorkspaceState({ ...state, currentArea: reportedArea,
+          resources: {...state.resources,queue:{...state.resources.queue,value:{...queue,runId:"run-room",currentRoomId:"room-b",
+            steps:[{...queue.steps.find(step=>step.id==="room-b"),position:"current"},{...queue.steps.find(step=>step.id==="room-a"),position:"waiting"}]}}},
+          lastRun: {
           ...state.lastRun, runId: "run-room", outcome: "running", target: activeTarget,
         } });
       }, [currentArea, target]);
@@ -1849,26 +1866,28 @@ test.describe("change this clean", () => {
   });
 
   test("offers skip, clean next and clean again for the room the robot is in, or one picked", async ({ page }) => {
-    const gallery = await loadGallery(page, { scenario: "cleaning" });
+    const gallery = await loadGallery(page, { scenario: "cleaning-live-queue" });
     await page.evaluate(() => {
       window.__queueActions = [];
       document.addEventListener("matic-workspace-action", (event) => window.__queueActions.push(event.detail));
     });
     const queue = gallery.getByRole("region", { name: "Change this clean" });
-    await expect(queue).toContainText("Skip and Clean next apply only to rooms in the queue.");
+    await expect(queue).toContainText("Skip removes Kitchen from this clean.");
     const room = queue.getByRole("combobox", { name: "Room" });
     await expect(room.locator("option:checked")).toHaveText("Kitchen");
     const actions = queue.getByRole("group", { name: "Change Kitchen" }).getByRole("button");
-    await expect(actions).toHaveText(["Skip", "Clean next", "Clean again"]);
-    // One inset group of rows (A2), not three boxed buttons.
-    expect(await actions.evaluateAll((rows) => rows.map((row) => [getComputedStyle(row.parentElement).borderRadius !== "0px", getComputedStyle(row).borderRadius])))
-      .toEqual([[true, expect.stringMatching(/px 0px 0px$/u)], [true, "0px"], [true, expect.stringMatching(/^0px 0px/u)]]);
+    await expect(actions).toHaveText(["Skip", "Clean again"]);
+    for (const button of await actions.all()) {
+      const box = await button.boundingBox();
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.width).toBeGreaterThanOrEqual(44);
+    }
     await actions.nth(0).click();
-    await room.selectOption({ label: "Office" });
-    await queue.getByRole("group", { name: "Change Office" }).getByRole("button", { name: "Clean again" }).click();
+    await room.selectOption({ label: "Living room" });
+    await queue.getByRole("group", { name: "Change Living room" }).getByRole("button", { name: "Clean again" }).click();
     expect(await page.evaluate(() => window.__queueActions.map(({ scope, targetId, ...action }) => action))).toEqual([
       { id: "change-queue", change: "skip_room", kind: "room", name: "Kitchen" },
-      { id: "change-queue", change: "clean_room_again", kind: "room", name: "Office" },
+      { id: "change-queue", change: "clean_room_again", kind: "room", name: "Living room" },
     ]);
 
     // While the robot confirms a change, the buttons hold and say so.
@@ -1895,12 +1914,12 @@ test.describe("change this clean", () => {
       const state = element.getWorkspaceSnapshot();
       element.replaceWorkspaceState({ ...state, resources: { ...state.resources, queue: {
         status: "ready", problem: null, value: { entryId: state.selection.entryId, runId: "run-a",
-          source: "current_room", observedAt: 100, currentRoomId: "room-kitchen", areas: [], steps: [
-            { kind: "room", id: "room-kitchen", name: "Kitchen", position: "current", source: "current_room", cleaningMode: null, coverageSetting: null },
+          source: "robot", observedAt: 100, currentRoomId: "room-a", areas: [], steps: [
+            { kind: "room", id: "room-a", name: "Kitchen", position: "current", source: "robot", cleaningMode: null, coverageSetting: null },
           ] },
       } } });
     });
-    const clean = queue.getByRole("button", { name: "Clean again" });
+    const clean = queue.getByRole("button", { name: /Clean again|Restart room/ });
     await expect(queue.getByRole("combobox", { name: "Coverage" }).locator("option:checked")).toHaveText("No change");
     await clean.click();
     await queue.getByRole("combobox", { name: "Cleaning mode" }).selectOption("mop");
@@ -1921,14 +1940,16 @@ test.describe("change this clean", () => {
       const state = element.getWorkspaceSnapshot();
       element.replaceWorkspaceState({ ...state, resources: { ...state.resources, queue: {
         status: "ready", problem: null, value: { entryId: state.selection.entryId, runId: "run-a",
-          source: "robot", observedAt: 100, currentRoomId: "room-kitchen", areas: [], steps: [
-            { kind: "room", id: "room-kitchen", name: "Kitchen", position: "current", source: "robot", cleaningMode: "vacuum", coverageSetting: "standard" },
+          source: "robot", observedAt: 100, currentRoomId: "room-a", areas: [], steps: [
+            { kind: "room", id: "room-a", name: "Kitchen", position: "current", source: "robot", cleaningMode: "vacuum", coverageSetting: "standard" },
           ] },
       } } });
     });
     const queue = gallery.getByRole("region", { name: "Change this clean" });
+    await expect(queue.getByRole("group", { name: "Change Kitchen" }).getByRole("button")).toHaveText(["Clean again"]);
     await expect(queue.getByRole("list", { name: "This clean's queue" })).toContainText("Kitchen");
     await queue.getByRole("combobox", { name: "Room" }).selectOption({ label: "Office" });
+    await expect(queue.getByRole("group", { name: "Change Office" }).getByRole("button")).toHaveText(["Add room"]);
     const add = queue.getByRole("button", { name: "Add room" });
     await expect(add).toBeDisabled();
     await queue.getByRole("combobox", { name: "Cleaning mode" }).selectOption("mop");

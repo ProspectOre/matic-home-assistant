@@ -46,7 +46,7 @@ font: var(--ms-t-meta);
 .notice[data-tone="warning"] { --notice-tone: var(--ms-warning); }
 .list { display: grid; gap: var(--ms-space-2); }
 .group { display: grid; gap: var(--ms-space-2); }
-.floor[aria-current="true"] { border-color: var(--ms-resolved-indicator, var(--ms-accent)); background: color-mix(in srgb, var(--ms-accent) 12%, var(--ms-local)); }
+
 .problem p { margin: 0; }
 @media (forced-colors: active) { .problem, .notice { border: 1px solid CanvasText; } .floor[aria-current="true"] { forced-color-adjust: none; color: HighlightText; background: Highlight; border-color: Highlight; } }
 .toolbar { display: flex; flex-wrap: wrap; gap: var(--ms-space-2); }

@@ -70,7 +70,7 @@ test("a room card cleans or visits that room, while zones and the robot show wha
 
   await tap(page, panel, 1.35, 1.1);
   await expect(card(panel).getByRole("heading", { name: "Robot" })).toBeVisible();
-  await card(panel).getByRole("button", { name: "Follow the robot" }).click();
+  await card(panel).getByRole("button", { name: "Ride along" }).click();
   await expect.poll(async () => (await snapshot(panel)).followMode).toBe("follow");
 
   await tap(page, panel, 0.5, 0.9);

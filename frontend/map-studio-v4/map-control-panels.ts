@@ -1,14 +1,14 @@
 import { coverageControl } from "./cleaning-coverage";
 import { html, nothing } from "lit";
 import { ref } from "lit/directives/ref.js";
-import { canFollowRobot, forcesTop } from "./state";
+import { forcesTop } from "./state";
 import {
   mdiFitToScreenOutline, mdiGridLarge, mdiLabelOutline, mdiMapMarkerPath,
   mdiMinus, mdiPlus, mdiVectorPolygon, mdiWifi,
 } from "@mdi/js";
 import { MAP_ZOOM_MAX, MAP_ZOOM_MIN } from "./contracts";
 import type { LayerChoice, NoticePlaceholders, WorkspaceIntent, WorkspaceState } from "./contracts";
-import { icon, iconHelp, iconRobot } from "./icons";
+import { icon, iconHelp } from "./icons";
 import { DEFAULT_LAYERS, shownLayers } from "./layer-choices";
 import type { MaticMapCanvasV4 } from "./map-canvas";
 import { panelStyles } from "./map-control-styles";
@@ -20,7 +20,6 @@ interface Context {
   readonly canvas: MaticMapCanvasV4;
   readonly state: WorkspaceState;
   readonly taskView: boolean;
-  readonly rideDisabled: boolean;
   readonly helpOpen: boolean;
   readonly t: Translate;
   readonly intent: (intent: WorkspaceIntent) => void;
@@ -70,24 +69,6 @@ function viewGroup({ canvas, state, taskView, t, intent, fit, helpOpen, openHelp
   </div>`;
 }
 
-function rideAlong({ state, rideDisabled, taskView, intent, t }: Context) {
-  if (state.dataMode !== "live" || (state.activity === "docked" && rideDisabled)) return nothing;
-  const ride = state.followMode === "ride";
-  const hint = taskView ? t("v4_ride_task", "Finish this 2D task first.")
-    : t("v4_ride_position", "Needs a live position and heading.");
-  return html`<button type="button" class="ms-row ms-row--menu ride" aria-pressed=${String(ride)}
-    aria-disabled=${String(rideDisabled)} data-ride-along
-    @click=${(event: Event) => {
-      if (rideDisabled) return;
-      intent({ type: "set-follow-mode", mode: ride ? "off" : "ride" });
-      close(event);
-    }}>
-    ${icon(iconRobot)}
-    <span>${t("v4_ride_along", "Ride along in 3D")}${rideDisabled ? html`<small>${hint}</small>` : nothing}</span>
-    ${rideDisabled ? nothing : toggle(ride)}
-  </button>`;
-}
-
 const toggle = (on: boolean) => html`<span class="ms-switch" aria-hidden="true" aria-checked=${String(on)}></span>`;
 
 const wifiLayerNote = (state: WorkspaceState, t: Translate): string => {
@@ -99,16 +80,20 @@ const wifiLayerNote = (state: WorkspaceState, t: Translate): string => {
   return t("v4_wifi_layer_hint", "Measured during cleaning");
 };
 
-const floorTypesLayerNote = (state: WorkspaceState, t: Translate): string => {
-  const layer = state.floorTypes;
-  if (layer?.status === "loading") return t("v4_floor_types_loading", "Loading carpet and vent areas…");
-  if (layer?.status === "failed") return t("v4_floor_types_failed", "Carpet and vent areas couldn't be loaded.");
-  if (layer && !layer.carpet.length && !layer.vent.length) return t("v4_floor_types_empty", "No carpet or vents detected on this floor.");
-  return t("v4_floor_types_legend", "Brown for carpet, blue for vents");
-};
+function floorTypesCopy(layer: WorkspaceState["floorTypes"], t: Translate) {
+  const carpet = t("v4_key_carpet", "Carpet");
+  if (!layer) return { label: carpet };
+  if (layer.status === "loading") return { label: carpet, note: t("v4_floor_types_loading", "Loading floor details…") };
+  if (layer.status === "failed") return { label: carpet, note: t("v4_floor_types_failed", "Couldn’t load floor details.") };
+  if (!layer.vent.length) return layer.carpet.length
+    ? { label: carpet }
+    : { label: carpet, note: t("v4_floor_types_empty", "No carpet detected on this floor.") };
+  if (!layer.carpet.length) return { label: t("v4_floor_types_vents_only", "Floor vents") };
+  return { label: t("v4_floor_types", "Carpet and vents"), note: t("v4_floor_types_legend", "Brown for carpet, blue for vents") };
+}
 
 interface Layer {
-  readonly key: keyof LayerChoice;
+  readonly key: keyof LayerChoice | "coverage";
   readonly glyph: string;
   readonly label: string;
   readonly note?: string | undefined;
@@ -117,8 +102,8 @@ interface Layer {
 }
 
 // Counts, controls and reset share exactly the same list for this map and floor.
-function layersGroup({ state, t, intent }: Context) {
-  const shown = shownLayers(state);
+function layersGroup({ state, t, intent, canvas }: Context) {
+  const shown = { ...shownLayers(state), coverage: !state.coverageHidden };
   const layers: Layer[] = [
     { key: "labels", glyph: mdiLabelOutline, label: t("v4_room_names", "Room names"), action: { type: "toggle-labels" } },
   ];
@@ -134,14 +119,22 @@ function layersGroup({ state, t, intent }: Context) {
       action: { type: "show-trail", trail: shown.trail ? null : "live" } });
   }
   if (liveFloor && state.resources.entry?.floorTypesUrl) layers.push({
-    key: "floorTypes", glyph: mdiGridLarge, label: t("v4_floor_types", "Carpet and vents"),
-    note: shown.floorTypes ? floorTypesLayerNote(state, t) : undefined, failed: state.floorTypes?.status === "failed", action: { type: "toggle-floor-types" },
+    key: "floorTypes", glyph: mdiGridLarge, ...floorTypesCopy(state.floorTypes, t),
+    failed: state.floorTypes?.status === "failed", action: { type: "toggle-floor-types" },
   });
   if (liveFloor && state.resources.entry?.wifiHeatmapUrl) layers.push({
     key: "wifi", glyph: mdiWifi, label: t("v4_wifi_signal", "Wi-Fi signal"),
     note: shown.wifi ? wifiLayerNote(state, t) : undefined, failed: state.wifiSignal?.status === "failed", action: { type: "toggle-wifi-signal" },
   });
-  const changed = layers.filter(({ key }) => shown[key] !== DEFAULT_LAYERS[key]);
+  if (liveFloor && state.activity === "cleaning") layers.push({
+    key: "coverage", glyph: mdiGridLarge, label: t("v4_live_coverage", "Live cleaning coverage"),
+    note: !shown.coverage ? undefined : shown.wifi ? t("v4_coverage_wifi", "Turn off Wi-Fi signal to see coverage.")
+      : state.liveCoverage === null ? t("v4_coverage_unavailable", "Coverage unavailable.")
+      : state.liveCoverage && Object.values(state.liveCoverage).some(rings => rings.length)
+        ? t("v4_coverage_since", "Shows new passes since tracking began.") : t("v4_coverage_wait", "Waiting for new passes…"),
+    action: { type: "toggle-coverage" },
+  });
+  const changed = layers.filter(({ key }) => shown[key] !== (key === "coverage" || DEFAULT_LAYERS[key]));
   const count = layers.filter(({ key }) => shown[key]).length;
   return html`<div role="group" aria-labelledby="map-layers-heading">
     <div class="control-heading">
@@ -168,6 +161,7 @@ function layersGroup({ state, t, intent }: Context) {
           intent(action);
         }}>${t("v4_retry", "Try again")}</button>` : nothing}
     `)}
+    ${coverageControl(state, canvas.dates, t, intent)}
   </div>`;
 }
 
@@ -216,15 +210,12 @@ export function mapControls(canvas: MaticMapCanvasV4) {
         release = undefined;
         actions.openHelp(event);
       },
-      rideDisabled: !canFollowRobot(state, "ride") && state.followMode !== "ride",
     };
     return html`
       ${panelStyles}
       <div class="map-control-panel ms-surface ms-surface--overlay" data-map-panel ${ref(mounted)}>
         ${viewGroup(context)}
         ${layersGroup(context)}
-        ${coverageControl(state, canvas.dates, actions.t, actions.intent)}
-        ${rideAlong(context)}
       </div>`;
   };
 }

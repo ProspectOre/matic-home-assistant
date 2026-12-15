@@ -91,6 +91,7 @@ export interface QueueArea {
 }
 
 export interface QueueSnapshot {
+  readonly revision?: string;
   readonly entryId: string;
   readonly runId: string | null;
   readonly source: "robot" | "executor" | "current_room" | "unavailable";

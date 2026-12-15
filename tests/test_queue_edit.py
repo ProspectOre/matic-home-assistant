@@ -521,3 +521,28 @@ async def test_an_area_without_a_plan_run_is_refused(hass, cleaning, key) -> Non
     assert raised.value.translation_key == key
     assert raised.value.translation_placeholders == {"room": "Old rug"}
     session.client.async_change_queue.assert_not_awaited()
+
+
+@pytest.mark.parametrize("target", ["Rug", "Study"])
+async def test_managed_replace(hass, target):
+    from custom_components.matic_robot.queue_revision import queue_revision
+
+    entity, session, manager = _cleaning_entity(hass)
+    editor = _editor(manager, waiting=True)
+    controls = entity._commands
+    floor = controls.current_floor_plan()
+    revision = queue_revision(SERIAL, floor, "run-1", "")
+    with patch.object(type(manager.ledger), "active_run_id", return_value="run-2"):
+        editor.run.run_id = "run-2"
+        with pytest.raises(ServiceValidationError):
+            await controls.async_change_queue(
+                QueueAction.SKIP, target, revision=revision
+            )
+        editor.async_edit.assert_not_awaited()
+        session.client.async_change_queue.assert_not_awaited()
+        await controls.async_change_queue(
+            QueueAction.SKIP,
+            target,
+            revision=queue_revision(SERIAL, floor, "run-2", ""),
+        )
+        editor.async_edit.assert_awaited_once()

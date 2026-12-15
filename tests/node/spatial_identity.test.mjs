@@ -64,3 +64,13 @@ test("scene fit bounds include disconnected surface samples and separate floor b
     all: { minX: 0, maxX: 99, minY: 0, maxY: 49, minHeight: 0, maxHeight: 0 },
   });
 });
+
+test("reopening drops a distant camera and its pan without losing the other view", () => {
+  const camera = { yaw: 0, pitch: 1.12, zoom: 0.8, targetX: 3, targetZ: -1 };
+  for (const view of ["top", "three"]) {
+    const other = view === "top" ? "three" : "top";
+    const saved = parsePreferences({ view, cameras: { [view]: { ...camera, zoom: 0.125 }, [other]: camera } });
+    assert.equal(saved.view, view);
+    assert.deepEqual(saved.cameras, { [other]: camera });
+  }
+});

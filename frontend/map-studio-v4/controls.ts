@@ -92,17 +92,12 @@ background: var(--ms-local);
 text-align: start;
 font: var(--ms-t-meta);
 }
-.ms-section-heading { margin: var(--ms-space-5) 0 var(--ms-space-2); color: var(--ms-text-quiet); font: var(--ms-t-meta); }
-.ms-section-heading:first-child { margin-block-start: 0; }
 .ms-row--menu { --ms-local: var(--ms-surface-card); border-color: transparent; border-radius: var(--ms-radius-sm); }
 @media (hover: hover) {
 .ms-row:hover:not(:disabled):not([aria-disabled="true"]) { background: color-mix(in srgb, var(--ms-text) 7%, var(--ms-local)); }
 }
 .ms-row:active:not(:disabled):not([aria-disabled="true"]) { background: color-mix(in srgb, var(--ms-text) 14%, var(--ms-local)); }
 .ms-row[aria-pressed="true"], .ms-row[aria-current="true"], .ms-row[data-selected="true"] { background: color-mix(in srgb, var(--ms-accent) 12%, var(--ms-local)); }
-/* Not colour alone (WCAG 1.4.1): a 3px inset bar at the start edge takes no space, so the text does not move. data-selected rows carry a checkbox or check icon instead. */
-.ms-row:is([aria-pressed="true"], [aria-current="true"]) { box-shadow: inset 3px 0 0 var(--ms-resolved-indicator, var(--ms-accent)); }
-.ms-row:is([aria-pressed="true"], [aria-current="true"]):dir(rtl) { box-shadow: inset -3px 0 0 var(--ms-resolved-indicator, var(--ms-accent)); }
 .ms-meta { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 .ms-chip { display: inline-flex; align-items: center; block-size: 1.5rem; padding-inline: var(--ms-space-2); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-pill); background: var(--ms-surface-sunken); color: var(--ms-text); font: var(--ms-t-meta); letter-spacing: normal; vertical-align: middle; }
 .ms-chip--selected { border-color: transparent; color: var(--ms-resolved-on-accent-fill, var(--ms-on-accent)); background: var(--ms-resolved-accent-fill, var(--ms-accent)); }

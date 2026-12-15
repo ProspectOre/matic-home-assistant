@@ -1,3 +1,4 @@
+import { syntheticTrail } from "./synthetic-fixtures";
 import { LitElement, css } from "lit";
 import { base, tokens } from "../map-studio-v4/tokens";
 import { html, unsafeStatic } from "lit/static-html.js";
@@ -7,7 +8,7 @@ import type { DateFormat, Localize, WorkspaceAction, WorkspaceIntent, WorkspaceS
 import { isWorkspaceIntent } from "../map-studio-v4/contracts";
 import { SHELL_TAG } from "../map-studio-v4/element-tags";
 import { GALLERY_SCENARIOS, type GalleryScenario } from "./gallery-scenarios";
-import { createGalleryState, galleryWifiSurvey, withGalleryRoomPreview } from "./gallery-state";
+import { saveGalleryPlan, createGalleryState, galleryWifiSurvey, withGalleryRoomPreview } from "./gallery-state";
 import { selectAllRooms, toggleRoom } from "../map-studio-v4/room-selection";
 import { activityFixtureBackend, setActivityFixtureScenario } from "./activity-fixtures";
 import "../map-studio-v4/shell";
@@ -85,6 +86,7 @@ export class MaticMapStudioGalleryV4 extends LitElement {
    * robot behind it. Tests leave it off and drive the state themselves.
    */
   simulateMotion = false;
+  #liveFloor: WorkspaceState | null = null;
   #motion: ReturnType<typeof setTimeout>[] = [];
   protected _workspace: WorkspaceState = { ...createGalleryState("ready"), optionalUiReady: true, queueControllerStatus: "ready" };
 
@@ -107,9 +109,12 @@ export class MaticMapStudioGalleryV4 extends LitElement {
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("scenario")) {
+      this.#liveFloor = null;
+      for (const timer of this.#motion.splice(0)) clearTimeout(timer);
       setActivityFixtureScenario(this.scenario);
       this.#store.replace({
         ...createGalleryState(this.scenario),
+        ...(this.simulateMotion ? { owner: { userKey: "walkthrough", entryKey: "synthetic-entry" } } : {}),
         narrowHint: this.narrow,
         optionalUiReady: true,
         queueControllerStatus: "ready",
@@ -139,6 +144,15 @@ export class MaticMapStudioGalleryV4 extends LitElement {
     // anywhere but an area's own screen starts with no area selected.
     const previous = this.#store.value;
     const before = previous.workflow;
+    if (event.detail.type === "show-trail" && (event.detail.trail === "live" || previous.trail?.id === "live" && !event.detail.trail)) {
+      this.#store.replace({ ...previous, trail: event.detail.trail
+        ? { ...syntheticTrail(), id: "live", ...(previous.activity === "cleaning" ? {} : { segments: [[]] }) } : null });
+      return;
+    }
+    if (event.detail.type === "show-trail" && before === "runs" && (!event.detail.trail || event.detail.trail === "trail-3")) {
+      this.#store.replace({ ...previous, trail: event.detail.trail ? syntheticTrail() : null });
+      return;
+    }
     if (event.detail.type === "toggle-room" && before === "rooms") {
       toggleRoom(this.#store, event.detail.roomId);
       this.#refreshRoomPreview();
@@ -177,12 +191,22 @@ export class MaticMapStudioGalleryV4 extends LitElement {
       if (floor) {
         const newest = floor.active ? null : [...floor.snapshots].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))[0] ?? null;
         const historyId = intent.type === "set-history" ? intent.historyId : newest?.id ?? null;
+        if (this.simulateMotion && historyId && previous.dataMode === "live") this.#liveFloor = previous;
+        const original = this.#liveFloor;
+        // The stage has no second point cloud. Never relabel the live floor.
+        const missing = this.simulateMotion && !floor.active;
         this.#store.replace({
           ...value,
+          ...(original ? {
+            map: missing ? { ...original.map, available: false, exactPose: false } : original.map,
+            resources: { ...value.resources,
+              scene: missing ? { status: "error", value: null, problem: "history-source-missing" } : original.resources.scene,
+              pose: historyId ? { status: "idle", value: null, problem: null } : original.resources.pose },
+          } : {}),
           dataMode: historyId ? "history" : "live",
           // The synthetic catalog confirms the live floor at once.
           coherence: left ? previous.coherence : value.coherence,
-          floor: { ...value.floor, readOnly: Boolean(historyId) },
+          floor: { ...value.floor, displayName: floor.label ?? value.floor.displayName, readOnly: Boolean(historyId) },
           selection: { ...value.selection, floorId: floor.id, historyId },
         });
       }
@@ -202,7 +226,46 @@ export class MaticMapStudioGalleryV4 extends LitElement {
   // review. With simulateMotion, starts and Stop play out too.
   #action(event: CustomEvent<WorkspaceAction>): void {
     const id = event.detail?.id;
-    if (this.simulateMotion && (id === "run-plan" || id === "run-area" || id === "clean-rooms" || id === "stop")) {
+    if (this.simulateMotion && id === "save-plan") {
+      event.stopPropagation();
+      this.#store.replace(saveGalleryPlan(this.#store.value));
+      return;
+    }
+    if (this.simulateMotion && id === "toggle-deep-mop") {
+      event.stopPropagation();
+      const state = this.#store.value;
+      if (state.deepMop && state.deepMop.enabled !== null) {
+        this.#store.replace({ ...state, deepMop: { ...state.deepMop, enabled: !state.deepMop.enabled } });
+      }
+      return;
+    }
+    const action = event.detail;
+    if (this.simulateMotion && action.id === "change-queue" && "change" in action) {
+      event.stopPropagation();
+      const state = this.#store.value;
+      const resource = state.resources.queue;
+      const queue = resource.value;
+      if (!queue || state.queuePending) return;
+      const step = queue.steps.find(item => item.kind === action.kind && item.id === action.targetId);
+      if (!step) return;
+      this.#store.replace({ ...state, queuePending: true });
+      this.#motion.push(setTimeout(() => {
+        const now = this.#store.value;
+        if (now.resources.queue.value !== queue) return;
+        const rest = queue.steps.filter(item => item !== step);
+        const steps = action.change === "clean_room_next"
+          ? [...rest.slice(0, 1), step, ...rest.slice(1)]
+          : action.change === "skip_room"
+          ? rest.map((item, i) => i ? item : { ...item, position: "current" as const })
+          : queue.steps.map(item => item === step ? { ...item,
+          cleaningMode: action.cleaningMode ?? item.cleaningMode,
+          coverageSetting: action.coverageSetting ?? item.coverageSetting } : item);
+        this.#store.replace({ ...now, queuePending: false, resources: { ...now.resources,
+          queue: { ...resource, value: { ...queue, steps } } } });
+      }, 500));
+      return;
+    }
+    if (this.simulateMotion && (id === "run-plan" || id === "run-area" || id === "clean-rooms" || id === "clean-everything" || id === "stop" || id === "pause" || id === "resume")) {
       event.stopPropagation();
       this.#simulate(id);
       return;
@@ -226,6 +289,11 @@ export class MaticMapStudioGalleryV4 extends LitElement {
       return;
     }
     if (value.command !== "idle") return;
+    if (id === "pause" || id === "resume") {
+      this.#store.replace({ ...value, command: "starting", notice: null });
+      later(500, { command: "idle", activity: id === "pause" ? "paused" : "cleaning" });
+      return;
+    }
     // Run plan checks its preview first (pending), then every start settles.
     this.#store.replace(id === "run-plan"
       ? { ...value, command: "pending", pendingAction: "run-plan", notice: null }

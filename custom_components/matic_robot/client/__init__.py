@@ -23,6 +23,7 @@ from .coverage_receipts import (
     native_session_hash,
     receipt_from_storage,
 )
+from .coverage_tiles import decode_coverage_tiles
 from .discovery import decode_bot_information
 from .endpoints import (
     HERMES_ENDPOINT_MAP,
@@ -79,7 +80,12 @@ from .models import (
     ZoneKind,
 )
 from .observations import MAX_OBSERVATIONS
-from .queue_snapshot import QueueRoom, QueueSnapshot, decode_queue_snapshot
+from .queue_snapshot import (
+    QueueRoom,
+    QueueSnapshot,
+    decode_queue_snapshot,
+    queue_session_tag,
+)
 from .slam_tiles import (
     MAX_SLAM_TILES,
     MAX_TILE_ENTRY_BYTES,
@@ -166,6 +172,7 @@ __all__ = [
     "coverage_floor_hash",
     "coverage_region_hash",
     "decode_bot_information",
+    "decode_coverage_tiles",
     "decode_instamatic_snap",
     "decode_mission_client_state",
     "decode_queue_snapshot",
@@ -180,6 +187,7 @@ __all__ = [
     "pose_observation_age_seconds",
     "pose_observation_is_current",
     "pose_vector_paths",
+    "queue_session_tag",
     "receipt_from_storage",
     "resolve_current_queue_room",
     "resolve_robot_map_position",

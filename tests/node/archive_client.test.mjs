@@ -132,6 +132,8 @@ test("archive errors use Home Assistant translations without exposing server det
   assert.equal(archiveErrorMessage(new Error("private geometry"), localize),
     "translated:component.matic_robot.common.v4_archive_unconfirmed_error");
   assert.equal(keys.length, 2);
+  assert.equal(archiveErrorMessage(new Error("timeout"), localize, true),
+    "translated:component.matic_robot.common.v4_archive_catalog_error");
   assert.match(archiveErrorMessage({ status: 409 }, (key) => key), /Saved maps changed/);
 });
 

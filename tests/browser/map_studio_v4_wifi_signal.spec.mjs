@@ -109,7 +109,7 @@ test("the legend explains robot readings, preserves room ranking, and reads samp
   await expect.poll(() => legend(panel)).toMatchObject({
     bands: "Strong -55 dBm and up Good -67 to -56 dBm Weak -80 to -68 dBm Very weak Below -80 dBm",
     coverage: "The robot measures Wi-Fi while it cleans. Color shows the signal where it has been.",
-    spot: "Tap or click a spot on the map to read it.",
+    spot: "Tap a spot, or focus the map and press Enter to read the center.",
     rooms: ["Office -74 dBm Weak", "Kitchen -52 dBm Strong"],
   });
   const canvas = panel.locator(".scene-canvas");
@@ -139,6 +139,8 @@ test("@mobile tapping Wi-Fi headings opens the details without selecting a map s
   const wifi = panel.locator(".wifi-legend");
   const title = wifi.locator(":scope > summary");
   const rooms = wifi.locator("details > summary");
+  await expect(wifi).toHaveJSProperty("open", false);
+  await title.tap();
   await expect(rooms).toBeVisible();
   const hint = await wifi.locator("[data-wifi-spot]").innerText();
   for (const heading of [rooms, title]) {
@@ -328,4 +330,43 @@ test("the renderer paints the surface on the live floor only, over room colours"
   expect(result.retained).toBe(false);
   // Room colors fill rooms at 94% opacity; the surface must paint over them.
   expect(result.cellsAbove).toBe(true);
+});
+
+for (const input of ["pointer","keyboard","touch"]) test.describe(input, () => {
+  if (input === "touch") test.use({ hasTouch: true });
+  test(`packaged Wi-Fi spot takes priority over a room — ${input}${input==="touch"?" @mobile":""}`, async ({page})=>{
+  const panel = await mountPanel(page,COVERED,"packaged",{
+    scenePoint:{x:50,y:40,color:[150,160,170]},
+    sceneRooms:[{id:"room-a",name:"Kitchen",center:[50,40],boundary:[[0,0],[100,0],[100,80],[0,80]]}],
+  });
+  await panel.locator("[data-map-menu]").click();
+  await panel.locator("[data-layer-control=wifi]").click();
+  await page.keyboard.press("Escape");
+  const spot = panel.locator("[data-wifi-spot]");
+  if (await page.evaluate(() => matchMedia("(max-width: 850px), (max-height: 620px)").matches)) await expect(panel.locator(".wifi-legend")).toHaveJSProperty("open", false);
+  else await expect(spot).toBeVisible();
+  if(input==="keyboard") await panel.locator(".map-root").press("Enter");
+  else {
+    const box = await panel.locator(".scene-canvas").boundingBox();
+    const x=box.x+box.width*.82,y=box.y+box.height*.45;
+    if(input==="touch") await page.touchscreen.tap(x,y);
+    else await page.mouse.click(x,y);
+  }
+  await expect(spot).toContainText("-62 dBm");
+  await expect(spot).toBeInViewport({ratio:0.95});
+  await expect(panel.locator("[data-inspect]")).toHaveCount(0);
+});
+});
+
+test("packaged Wi-Fi selection survives reload before the save timer fires", async ({ page }) => {
+  await page.clock.install();
+  const panel = await mountPanel(page, COVERED, "packaged");
+  await panel.locator("[data-map-menu]").click();
+  await page.clock.pauseAt(new Date(Date.now() + 1000));
+  await panel.locator("[data-layer-control=wifi]").evaluate(button => button.click());
+  await page.reload();
+  await page.clock.resume();
+  const restored = await mountPanel(page, COVERED, "packaged");
+  await expect(restored.locator(".wifi-legend")).toBeVisible();
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 });

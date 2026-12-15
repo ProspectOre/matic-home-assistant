@@ -374,7 +374,7 @@ for (const colorScheme of ["light", "dark"]) {
         await page.locator("[data-plan-preview]").click();
       }
       else await page.getByRole("button", { name: "transition", exact: true }).click();
-      const element = page.locator(surface === "primary" ? ".action-bar .ms-btn--primary" : ".map-message");
+      const element = page.locator(surface === "primary" ? ".action-bar .ms-btn--primary" : ".inspector > .now-bar");
       await expect(element).toBeVisible();
       const ratios = await element.evaluate((element) => {
         const canvas = document.createElement("canvas"); canvas.width = canvas.height = 1;
@@ -519,15 +519,15 @@ for (const change of ["user", "robot", "access", "removed"]) {
 }
 
 // Area review steps back to Your areas, and Your areas to the chooser.
-test("Back returns from area review to Your areas, then to the task chooser", async ({ page }) => {
+test("Back returns from area review to Custom areas, then to the task chooser", async ({ page }) => {
   await page.goto("/map-studio-v4-audit");
   const gallery = page.locator("matic-map-studio-gallery-v0-4-0");
   await gallery.evaluate(async (element) => {
     const module = await import("/map_studio_v4-review/review.js");
     element.replaceWorkspaceState({ ...module.createGalleryState("ready"), workflow: "areaReview" });
   });
-  await gallery.getByRole("button", { name: "Back to Your areas", exact: true }).click();
-  await expect(gallery.getByRole("heading", { level: 2, name: "Your areas" })).toBeVisible();
+  await gallery.getByRole("button", { name: "Back to Custom areas", exact: true }).click();
+  await expect(gallery.getByRole("heading", { level: 2, name: "Custom areas" })).toBeVisible();
   await spaceTab(gallery, "Home").click();
   await expect(gallery.getByRole("button", { name: "Choose rooms", exact: true })).toBeVisible();
 });
@@ -722,9 +722,8 @@ for (const kind of ["plan", "area"]) {
       store.subscribe((state) => { shell.state = state; });
       document.body.append(shell);
       const dialogName = plan ? "confirmDeletePlan" : "confirmDeleteArea";
-      // A plan's Delete is in the heading's More actions; an
-      // area's is in the area review.
-      const launcher = () => shell.shadowRoot.querySelector(plan ? PLAN_TOOLS_TAG : PLANS_SPACE_TAG)?.shadowRoot
+      // Both editors put Delete in the heading's More actions.
+      const launcher = () => shell.shadowRoot.querySelector(PLAN_TOOLS_TAG)?.shadowRoot
         ?.querySelector(`[data-dialog-launcher="${dialogName}"]`) ?? null;
       const settle = async () => {
         await shell.updateComplete;
@@ -997,18 +996,18 @@ test("revalidation clears drafts when the verified map session changes at the sa
   expect(result.replacement).toEqual({ name: "", plan: "", count: 0, rooms: [], areaId: null });
 });
 
-for (const dispose of [false, true]) {
-  test(`preserves both owners' rapid preference changes before ${dispose ? "disposal" : "debounce"}`, async ({ page }) => {
+for (const flush of [false, true]) {
+  test(`preserves both owners' rapid preference changes before ${flush ? "flush" : "debounce"}`, async ({ page }) => {
     await loadQualityModules(page);
     await page.clock.install();
-    await page.evaluate(async (dispose) => {
+    await page.evaluate(async (flush) => {
       const { PreferenceStore } = await import("/quality-modules.js");
       const preferences = new PreferenceStore();
       preferences.schedule({ ...preferences.load("first-user"), view: "three" });
       preferences.schedule({ ...preferences.load("second-user"), quality: "maximum" });
-      if (dispose) preferences.dispose();
-    }, dispose);
-    if (!dispose) await page.clock.runFor(300);
+      if (flush) preferences.flush();
+    }, flush);
+    if (!flush) await page.clock.runFor(300);
     const stored = await page.evaluate(() => ({
       first: JSON.parse(localStorage.getItem("matic-map-studio:v4:first-user") || "null"),
       second: JSON.parse(localStorage.getItem("matic-map-studio:v4:second-user") || "null"),

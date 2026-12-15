@@ -21,7 +21,7 @@ from tests.test_photo_tours import START, _photo, _saved
 async def test_photo_view_serves_recent_photos_privately() -> None:
     store = _saved(_photo(1))
     hass = object()
-    request = SimpleNamespace(app={KEY_HASS: hass})
+    request = SimpleNamespace(app={KEY_HASS: hass}, query={})
     view = MaticRobotPhotoView()
 
     with patch.object(
@@ -55,7 +55,7 @@ async def test_photo_view_routes_colliding_ids_to_the_requested_robot() -> None:
         stores[entry_id] = SimpleNamespace(photos=store)
 
     hass = object()
-    request = SimpleNamespace(app={KEY_HASS: hass})
+    request = SimpleNamespace(app={KEY_HASS: hass}, query={})
     view = MaticRobotPhotoView()
     with patch.object(
         photos,
@@ -99,7 +99,7 @@ async def test_photo_preview_is_pixelated_private_webp_without_full_fallback() -
     hass = SimpleNamespace(
         async_add_executor_job=AsyncMock(side_effect=run_in_executor)
     )
-    request = SimpleNamespace(app={KEY_HASS: hass})
+    request = SimpleNamespace(app={KEY_HASS: hass}, query={})
     view = MaticRobotPhotoPreviewView()
 
     with patch.object(
@@ -133,3 +133,31 @@ async def test_photo_preview_is_pixelated_private_webp_without_full_fallback() -
         (photos._pixelated_preview, original),
         (photos._pixelated_preview, b"image-1"),
     ]
+
+
+async def test_gallery_thumbnail_uses_original_without_exposing_it_in_alerts() -> None:
+    encoded = BytesIO()
+    source = Image.new("RGB", (960, 640), "white")
+    for x in range(0, 960, 16):
+        source.paste("black", (x, 0, x + 8, 640))
+    source.save(encoded, format="WEBP", lossless=True)
+    store = _saved(
+        RobotPhoto("sharp", START, encoded.getvalue(), b"invalid-preview", 960, 640)
+    )
+    hass = SimpleNamespace(
+        async_add_executor_job=AsyncMock(side_effect=lambda fn, data: fn(data))
+    )
+    request = SimpleNamespace(app={KEY_HASS: hass}, query={"thumbnail": "1"})
+    runtime = SimpleNamespace(photos=store)
+    with patch.object(photos, "runtime_for_entry", return_value=runtime):
+        response = await MaticRobotPhotoView().get(request, "e", "sharp")
+        preview = await MaticRobotPhotoPreviewView().get(request, "e", "sharp")
+        runtime.photos = _saved(_photo(1))
+        broken = await MaticRobotPhotoView().get(request, "e", "photo-1")
+    assert response.status == 200
+    assert response.headers["Cache-Control"] == "private, no-store, max-age=0"
+    with Image.open(BytesIO(response.body)) as thumb:
+        assert thumb.size == (480, 320)
+        assert thumb.getpixel((2, 2))[0] < 20
+        assert thumb.getpixel((6, 2))[0] > 235
+    assert preview.status == broken.status == 422

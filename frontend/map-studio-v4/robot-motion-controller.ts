@@ -21,10 +21,11 @@ interface MotionRequest {
   readonly data: Readonly<Record<string, unknown>>;
 }
 
-const STOP_UNCONFIRMED = notice(
+export const unconfirmed = notice("error", "v4_notice_action_unconfirmed", "Command unconfirmed. Check Matic before sending another.");
+export const STOP_UNCONFIRMED = notice(
   "error",
   "v4_notice_stop_unconfirmed",
-  "Home Assistant can't confirm the robot stopped, so press Stop again if it's still moving.",
+  "Check whether Matic stopped.",
 );
 /** Owns command admission, supersession, and the transient motion indicator. */
 export class RobotMotionController {
@@ -32,12 +33,71 @@ export class RobotMotionController {
   readonly #backend: MaticBackend;
   readonly #callbacks: MotionCallbacks;
   #revision = 0;
+  #scope = "";
+  #sent = 0;
+
+  // Only a timestamp is retained. Never store a command that could be replayed.
+  #remember(at: number): void {
+    this.#sent = at;
+    try {
+      if (at) localStorage.setItem(this.#scope, String(at));
+      else localStorage.removeItem(this.#scope);
+    } catch { /* Storage may be unavailable. Keep the in-memory guard. */ }
+    this.#store.dispatch({ type: "result", unconfirmedStart: !!at });
+  }
+
+  #fresh(p: HassProjection, delay: number): boolean {
+    const reported = p.vacuumReportedAt ?? 0, now = Date.now();
+    return reported >= this.#sent + delay && reported <= now && now - reported < 90_000;
+  }
+
+  readonly #otherTab = (event: StorageEvent) => {
+    // A peer can add a fence. Only this panel's own report can release it.
+    if (event.key === this.#scope && event.newValue) this.observe();
+  };
+
+  observe(p = this.#callbacks.projection()): void {
+    if (!p) return;
+    const timestamp = (key: string) => Number(localStorage.getItem(key)) || 0;
+    const scope = "matic.start." + JSON.stringify([p.userKey, p.entryKey]);
+    if (this.#scope !== scope) {
+      this.#scope = scope;
+      this.#sent = 0;
+      // Restore Stop and Pause/Resume fences before enabling a new clean on reload.
+      try {
+        this.#sent = Math.max(timestamp("matic.stop." + p.entryKey),
+          timestamp("matic.toggle." + p.entryKey));
+        if (this.#fresh(p, 20_000)) this.#sent = 0;
+      } catch { /* Storage unavailable. */ }
+    }
+    // A second tab can have sent a start since the last host update.
+    try { this.#sent = Math.max(timestamp(scope), this.#sent); } catch { /* memory only */ }
+    if (!!this.#sent !== !!this.#store.value.unconfirmedStart)
+      this.#store.dispatch({ type: "result", unconfirmedStart: !!this.#sent });
+    if (!this.#sent) return;
+    const command = this.#store.value.command;
+    if ((p.activity === "cleaning" || p.activity === "paused") && this.#fresh(p, 1)) {
+      this.#remember(0);
+      if (command === "failed") this.#store.dispatch({ type: "result", command: "idle", notice: null });
+    } else if (command === "idle") {
+      this.#store.dispatch({ type: "result", command: "failed", notice: unconfirmed });
+    }
+  }
+
+  rechecked(): boolean {
+    if (!this.#sent) return true;
+    const p = this.#callbacks.projection();
+    if (!p || !["idle", "docked"].includes(p.activity) || !this.#fresh(p, 20_000)) return false;
+    this.#remember(0);
+    return true;
+  }
   #settleTimer: number | null = null;
 
   constructor(store: WorkspaceStore, backend: MaticBackend, callbacks: MotionCallbacks) {
     this.#store = store;
     this.#backend = backend;
     this.#callbacks = callbacks;
+    window.addEventListener("storage", this.#otherTab);
   }
 
   invalidate(): void {
@@ -46,11 +106,12 @@ export class RobotMotionController {
   }
 
   dispose(): void {
+    window.removeEventListener("storage", this.#otherTab);
     this.invalidate();
   }
 
   #clearSettleTimer(): void {
-    if (this.#settleTimer !== null) window.clearTimeout(this.#settleTimer);
+    window.clearTimeout(this.#settleTimer ?? undefined);
     this.#settleTimer = null;
   }
 
@@ -59,8 +120,9 @@ export class RobotMotionController {
   }
 
   async dispatchConfirmed(domain: string, service: string, data: Readonly<Record<string, unknown>>): Promise<boolean> {
-    const state = this.#store.value;
     const projection = this.#callbacks.projection();
+    if (projection) this.observe(projection);
+    const state = this.#store.value;
     const entityId = projection?.vacuumEntityId;
     const stopping = service === "stop_intelligent_cleaning"
       || (domain === "vacuum" && service === "return_to_base");
@@ -70,21 +132,36 @@ export class RobotMotionController {
     if (!projection || !entityId || state.selection.entryId !== projection.entryKey
       || !(stopping ? canStopMotion(state) : pausing ? canPauseMotion(state)
         : resuming ? canResumeMotion(state) : canStartMotion(state))) return false;
-    // HA may keep a room-sequence service call open for the whole run. Stop
-    // must be reachable before that call acknowledges, even while the last
+    // Stop must be reachable before a start acknowledges, even while the last
     // vacuum state still says docked. A newer Stop owns all subsequent UI
     // updates; a late start response must never replace its outcome.
     const revision = ++this.#revision;
-    const entryKey = projection.entryKey;
+    if (stopping) {
+      try { localStorage.setItem("matic.stop." + projection.entryKey, String(Date.now())); } catch { /* Never block Stop. */ }
+    }
     const current = (): boolean => !this.#callbacks.disposed()
-      && revision === this.#revision && entryKey === this.#callbacks.projection()?.entryKey;
+      && revision === this.#revision && projection.entryKey === this.#callbacks.projection()?.entryKey;
+    const toggle = pausing || resuming;
     const settlingCommand = stopping ? "settling" : "starting";
-    if (this.#settleTimer !== null) window.clearTimeout(this.#settleTimer);
-    this.#settleTimer = null;
+    this.#clearSettleTimer();
     this.#store.dispatch({ type: "result", command: settlingCommand, notice: null });
     try {
-      // A lost Stop acknowledgement must not hold the controls forever.
-      await this.#backend.service(domain, service, data, entityId, stopping ? { acknowledgementTimeout: "mutation" } : undefined);
+      // A lost acknowledgement must not hold the controls forever.
+      const startingClean = !stopping && !toggle;
+      // Stop never waits on storage. Injected transports without a browser
+      // reservation own their own serialization.
+      if (!stopping && this.#backend.reserveMotion) {
+        const reserved = await this.#backend.reserveMotion(this.#store, projection, toggle ? service : "start", current);
+        if (!current()) return false;
+        this.observe();
+        if (typeof reserved === "number" && !this.#sent) this.#remember(reserved);
+        if (reserved !== true || (!toggle && this.#sent) || this.#store.value.activity !== state.activity) {
+          if (this.#store.value.command === "starting") this.#store.dispatch({ type: "result", command: "failed", notice: unconfirmed });
+          return false;
+        }
+      }
+      this.#remember(Date.now());
+      await this.#backend.service(domain, service, data, entityId, { acknowledgementTimeout: "mutation" });
       if (!current()) return false;
       if (stopping && data.stop_now !== true && this.#store.value.smartStop) {
         // The backend has confirmed that this run will finish its current
@@ -92,37 +169,36 @@ export class RobotMotionController {
         this.#store.dispatch({ type: "result", command: "idle" });
         return true;
       }
-      if (domain === "matic_robot" && (service === "clean_room_sequence" || service === "run_selected_plan")) {
-        // These services return once the robot has the run's first command,
-        // and the run's state comes from the robot. Do not show a Starting interval.
-        this.#store.dispatch({ type: "result", command: "idle" });
+      if (startingClean) {
+        // Service acceptance can precede the first robot update. Keep Start
+        // locked through that gap, including when the response arrives last.
         void this.#callbacks.refreshCatalog();
-        return true;
+        if (this.#store.value.activity === "cleaning" || this.#store.value.activity === "paused") {
+          this.#store.dispatch({ type: "result", command: "idle" });
+          return true;
+        }
       }
       // A Pause or Resume the robot already reported has settled; a later
       // report settles it as it enters or leaves paused (effects.ts).
-      if ((pausing || resuming) && this.#store.value.activity !== state.activity) {
+      if (toggle && this.#store.value.activity !== state.activity) {
         this.#store.dispatch({ type: "result", command: "idle" });
         return true;
       }
       this.#store.dispatch({ type: "result", command: settlingCommand });
-      if (this.#settleTimer !== null) window.clearTimeout(this.#settleTimer);
+
       this.#settleTimer = window.setTimeout(() => {
         this.#settleTimer = null;
-        if (current() && this.#store.value.command === settlingCommand) this.#store.dispatch({ type: "result", command: "idle" });
+        if (!current() || this.#store.value.command !== settlingCommand) return;
+        this.#store.dispatch(this.#sent
+          ? { type: "result", command: "failed", notice: unconfirmed }
+          : { type: "result", command: "idle" });
       }, 15_000);
       return true;
     } catch (error) {
       if (!current()) return false;
-      let failureNotice: WorkspaceNotice;
-      if (stopping) {
-        failureNotice = STOP_UNCONFIRMED;
-      } else {
-        const writes = await this.#callbacks.failureNotice(error, { domain, service, data });
-        if (!current()) return false;
-        failureNotice = writes;
-      }
-      if (!current()) return false;
+      const failureNotice = stopping ? STOP_UNCONFIRMED
+        : await this.#callbacks.failureNotice(error, { domain, service, data });
+      if (!current() || (toggle && this.#store.value.command !== "starting")) return false;
       this.#store.dispatch({
         type: "result",
         command: "failed",

@@ -31,10 +31,10 @@ test("selectNowActions follows the Now bar table", () => {
   for (const [name, state, actions] of rows) assert.deepEqual(offered(state), actions, name);
 });
 
-test("a button the robot cannot take now stays in place, disabled", () => {
-  // Smart Stop checking or docking: Stop waits and the detail says why.
+test("pending commands preserve focus and Smart Stop hides actions once ending", () => {
+  // Once Smart Stop is checking completion or docking, there is no further stop action.
   for (const phase of ["verifying_completion", "returning_to_dock"]) {
-    assert.deepEqual(offered({ ...ready, activity: "cleaning", smartStop: { runId: "run-1", target: null, kind: "room", phase } }), ["stop-now (disabled)"], phase);
+    assert.deepEqual(offered({ ...ready, activity: "cleaning", smartStop: { runId: "run-1", target: null, kind: "room", phase } }), [], phase);
   }
   // Stop stays one tap away while a start is in flight.
   assert.deepEqual(offered({ ...ready, activity: "docked", command: "starting" }), ["stop"]);
@@ -95,21 +95,81 @@ test("a screen held by a clean says to stop it, even while a write is in flight"
   assert.deepEqual(selectPrimaryAction({ ...area, activity: "cleaning", command: "settling" }), { id: "stopping", enabled: false });
 });
 
-test("a running plan counts the rooms left from the queue until rooms are confirmed", () => {
+test("queue prefixes, duplicates and transit rooms never imply completed work", () => {
   const run = { runId: "run-1", outcome: "running", completedRoomCount: 0, roomCount: 8 };
   const step = (id, kind = "room") => ({ kind, id, name: id, position: "waiting", source: "robot", cleaningMode: null, coverageSetting: null });
   const cleaning = (queue) => ({ ...ready, activity: "cleaning", lastRun: run, resources: { ...ready.resources,
     queue: { ...ready.resources.queue, value: queue && { entryId: ready.selection.entryId, runId: "run-1", source: "robot",
       observedAt: 1, currentRoomId: "office", steps: [], areas: [], ...queue } } } });
   const steps = [step("office"), step("bedroom"), step("bath"), step("bath"), step("rug", "area")];
-  assert.match(statusCopy(cleaning({ steps })).detail, /^3 of 8 rooms left/u);
-  assert.match(statusCopy(cleaning({ steps, source: "executor" })).detail, /^3 of 8 rooms left/u);
-  // Anything less than this run's own queue falls back to the confirmed
-  // count, which says nothing until a room is confirmed.
-  for (const queue of [null, { steps, runId: "run-2" }, { steps, entryId: "other" }, { steps, source: "current_room" },
+  for (const source of ["robot", "executor"]) {
+    for (const length of [2, 7, 5, 8, 1, 3]) {
+      const state = cleaning({ source, steps: Array.from({ length }, (_, i) => step(String(i))) });
+      assert.doesNotMatch(statusCopy(state).detail, /rooms/u);
+      assert.match(statusCopy({ ...state, lastRun: { ...run, completedRoomCount: 2 } }).detail, /^2 of 8 rooms done/u);
+    }
+  }
+  const dining = { ...cleaning({ steps: Array.from({ length: 8 }, (_, i) => step(String(i))) }),
+    currentArea: "Dining Room", lastRun: { ...run, estimate: { room: "Dining Room", roomId: "dining", percent: 100 } } };
+  assert.doesNotMatch(statusCopy(dining).detail, /rooms left/u);
+  assert.equal(statusCopy(dining).estimate, undefined);
+  const kitchen = { ...dining, ...cleaning({ steps }), lastRun: dining.lastRun, currentArea: "Kitchen",
+    robotRun: { percent: 17, remainingSeconds: 4800 } };
+  assert.doesNotMatch(statusCopy(kitchen).detail, /rooms left/u);
+  assert.equal(statusCopy(kitchen).estimate, "17% overall · about 80 min left");
+  assert.equal(statusCopy({ ...kitchen, robotRun: { percent: 100, remainingSeconds: 0 } }).estimate, undefined);
+  const active = { ...kitchen, robotRun: { phase: "edges", percent: 55, remainingSeconds: 2640 } };
+  for (const coherence of ["current", "verifying", "booting", "current"]) {
+    for (const percent of [44, 100]) {
+      const status = statusCopy({ ...active, coherence,
+        lastRun: { ...run, estimate: { room: "Kitchen", roomId: "kitchen", percent } } });
+      assert.equal(status.title, "Cleaning edges");
+      assert.equal(status.estimate, "55% overall · about 44 min left");
+      if (coherence !== "current") assert.doesNotMatch(status.detail, /Kitchen/u);
+    }
+  }
+  for (const queue of [null, { steps }, { steps: [step("rug", "area")] }, { steps, runId: "run-2" }, { steps, entryId: "other" }, { steps, source: "current_room" },
     { steps: [] }, { steps: Array.from({ length: 9 }, (_, index) => step(`room-${index}`)) }]) {
     const state = cleaning(queue);
     assert.doesNotMatch(statusCopy(state).detail, /rooms/u);
     assert.match(statusCopy({ ...state, lastRun: { ...run, completedRoomCount: 2 } }).detail, /^2 of 8 rooms done/u);
   }
+});
+
+test("mixed targets, map verification and alarms never manufacture progress", () => {
+  const active = {
+    ...ready, activity: "cleaning", coherence: "verifying", currentArea: "Kitchen",
+    lastRun: { runId: "mixed", outcome: "running", roomCount: 2, completedRoomCount: 2,
+      target: { kind: "area", id: "rug", name: "Rug" } },
+    robotRun: { phase: null, percent: 100, remainingSeconds: 60 },
+  };
+  assert.equal(statusCopy(active).title, "Cleaning");
+  assert.equal(statusCopy(active).detail, "");
+  assert.equal(statusCopy(active).estimate, undefined);
+  for (const lastRun of [null, { ...active.lastRun, roomCount: 0, completedRoomCount: 0 }]) {
+    assert.doesNotMatch(statusCopy({ ...active, lastRun }).detail, /rooms|0 of/u);
+  }
+  for (const [activity, robotAlert, title] of [
+    ["problem", null, "Robot needs help"], ["paused", "bag_full", "Bag is full"],
+    ["paused", null, "Paused"], ["returning", null, "Returning to the dock"],
+    ["recharging", null, "Charging to resume"],
+  ]) {
+    const status = statusCopy({ ...active, activity, robotAlert });
+    assert.equal(status.title, title);
+    assert.equal(status.estimate, undefined);
+  }
+  const docked = { ...active, coherence: "current", activity: "docked", lastRun: null };
+  assert.equal(statusCopy(docked).title, "Docked");
+  const resources = { ...ready.resources, entry: { ...ready.resources.entry, planRunning: true } };
+  const waiting = statusCopy({ ...docked, resources });
+  assert.equal(waiting.title, "Run in progress");
+  assert.equal(waiting.estimate, undefined);
+  assert.match(waiting.detail, /docked/u);
+  const room = { ...active, coherence: "current", lastRun: { ...active.lastRun,
+    target: { kind: "room", id: "kitchen" }, estimate: { roomId: "kitchen", room: "Kitchen", percent: 75 } } };
+  for (const robotRun of [{ percent: 100, remainingSeconds: 60 }, { percent: 55, remainingSeconds: 0 },
+    { percent: null, remainingSeconds: 120 }, { percent: 55, remainingSeconds: null }]) {
+    assert.equal(statusCopy({ ...room, robotRun }).estimate, undefined);
+  }
+  assert.equal(statusCopy({ ...room, robotRun: null }).estimate, "About 75% of this room");
 });

@@ -381,7 +381,7 @@ test("the Now bar names the room a paused robot holds in from a placeholder", as
 });
 
 test("the history list numbers its saved maps from placeholders", async ({ page }) => {
-  const gallery = await mountGallery(page, { scenario: "history" });
+  const gallery = await mountGallery(page, { scenario: "history-floors" });
   const count = await page.evaluate((tag) =>
     document.querySelector(tag).getWorkspaceSnapshot().resources.history.value.floors
       .find((floor) => floor.id === "saved-1").snapshots.length, GALLERY_TAG);
@@ -400,7 +400,7 @@ test("an outline's add-point buttons take the point number from a placeholder", 
       draw: { ...state.draw, circles: [], outline: null, undo: [], redo: [], strokeCount: 0, dirty: false } });
   }, GALLERY_TAG);
   await gallery.getByRole("button", { name: "Points", exact: true }).click();
-  const box = await gallery.getByRole("region", { name: "Interactive Matic 3D map" }).boundingBox();
+  const box = await gallery.getByRole("region", { name: "Interactive Matic map" }).boundingBox();
   for (const [x, y] of [[-90, -70], [90, -70], [90, 70]]) {
     await page.mouse.click(box.x + box.width * 0.5 + x, box.y + box.height * 0.5 + y);
   }

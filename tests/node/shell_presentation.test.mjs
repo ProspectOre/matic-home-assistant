@@ -25,7 +25,7 @@ test("comparison status is read-only and authorization/connectivity gates retain
   assert.equal(statusCopy({ ...comparing, activity: "problem" }).title, "Robot needs help");
   assert.equal(statusCopy({ ...comparing, command: "settling" }).title, "Stopping");
   assert.equal(statusCopy({ ...comparing, resources: { ...comparing.resources, entry: { ...comparing.resources.entry, stopSettlePending: true } } }).title, "Stopping");
-  assert.equal(statusCopy({ ...comparing, smartStop: { phase: "returning_to_dock", kind: "room", target: null } }).title, "Smart Stop");
+  assert.deepEqual(statusCopy({ ...comparing, smartStop: { phase: "returning_to_dock", kind: "room", target: null } }), { title: "Returning to the dock", detail: "Smart Stop" });
 });
 
 
@@ -34,7 +34,7 @@ test("comparison keeps current robot work visible", () => {
   for (const dataMode of ["live", "history"]) {
     const comparing = { ...ready, dataMode, comparisonActive: true, coherence: "verifying" };
     for (const [activity, title] of [["starting", "Starting"], ["cleaning", "Cleaning"], ["paused", "Paused"],
-      ["returning", "Returning"], ["recharging", "Charging to resume"]]) {
+      ["returning", "Returning to the dock"], ["recharging", "Charging to resume"]]) {
       assert.equal(statusCopy({ ...comparing, activity }).title, title, `${dataMode} ${activity}`);
     }
     for (const activity of ["idle", "docked", "unknown"]) {

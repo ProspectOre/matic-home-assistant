@@ -12,6 +12,7 @@ import { ZONE_FILL_ALPHA, zoneStyle } from "./zone-style";
 
 /** Floor-plane vertices as world [x, z] pairs, in metres from the scene centre. */
 export type Ring = Float32Array;
+export const PASSES = [["vacuum", [0, 166, 128]], ["mop", [42, 133, 230]], ["both", [170, 80, 194]]] as const;
 
 interface Paint {
   readonly rings: readonly Ring[];
@@ -148,6 +149,15 @@ export const overlayShapes = (scene: SceneModel, state: WorkspaceState, palette:
         const rings = outlines.map(fromMeters);
         shapes.push({ kind: "fill", rings, colour, alpha: .35, height: 0.05 * meters });
         outline(rings, colour, .8, 1.25, 0.05 * meters);
+      }
+    }
+    if (state.liveCoverage && !state.wifiSignal && state.activity === "cleaning") {
+      for (const [kind, colour] of PASSES) {
+        const rings = state.liveCoverage[kind].map(fromMeters);
+        if (!rings.length) continue;
+        shapes.push({kind: "fill", rings, colour, alpha: .66, height: .24 * meters});
+        outline(rings, palette.text, .95, kind === "both" ? 3 : 1.25, .24 * meters, kind === "mop");
+        if (kind === "both") outline(rings, palette.plate, 1, 1, .24 * meters);
       }
     }
     const surface = state.wifiSignal?.status === "ready"

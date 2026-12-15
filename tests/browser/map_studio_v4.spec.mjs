@@ -1265,7 +1265,7 @@ test.describe("Map Studio v0.4 foundation", () => {
   });
 
   for (const [width, narrow] of [[390, true], [1024, false]]) {
-    test(`a long plan name ends in an ellipsis and keeps its chips on line 1 at ${width}px`, async ({ page }) => {
+    test(`a long plan name wraps in full and keeps its chips inside the row at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 844 });
       const gallery = await loadGallery(page, { scenario: "plans", narrow });
       await settleWorkspace(gallery);
@@ -1288,10 +1288,10 @@ test.describe("Map Studio v0.4 foundation", () => {
           ellipsis: getComputedStyle(bdi).textOverflow,
           truncated: bdi.scrollWidth > bdi.clientWidth,
           inside: name.right <= body.right + 0.5 && chipBox.right <= body.right + 0.5,
-          sameLine: Math.abs(chipBox.top + chipBox.height / 2 - (name.top + name.height / 2)) < 4,
+          separate: chipBox.top >= name.bottom - 1 || chipBox.left >= name.right - 1,
         };
       });
-      expect(layout).toEqual({ ellipsis: "ellipsis", truncated: true, inside: true, sameLine: true });
+      expect(layout).toEqual({ ellipsis: "clip", truncated: false, inside: true, separate: true });
     });
   }
 
@@ -1623,7 +1623,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     }
   });
 
-  test("an area-blocked Run explains the affected area and opens Your areas", async ({ page }) => {
+  test("an area-blocked Run explains the affected area and opens Custom areas", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plan-run-areas" });
     await settleWorkspace(gallery);
     await gallery.evaluate((element) => {
@@ -1657,7 +1657,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     }
     await gallery.evaluate((element, state) => element.replaceWorkspaceState(state), blockedState);
     await expect(affected).toContainText("Map changed · Check it before cleaning");
-    await gallery.getByRole("button", { name: "Your areas", exact: true }).click();
+    await gallery.getByRole("button", { name: "Custom areas", exact: true }).click();
     await expect.poll(async () => (await snapshot(page)).workflow).toBe("areas");
   });
 
@@ -1764,7 +1764,8 @@ test.describe("Map Studio v0.4 foundation", () => {
 
   test("area review holds its controls while a command runs, so Delete can't seem to run", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "area-review-rebind" });
-    const remove = gallery.getByRole("button", { name: "Delete", exact: true });
+    await gallery.getByRole("button", { name: "More actions" }).click();
+    const remove = gallery.getByRole("menuitem", { name: "Delete area", exact: true });
     const name = gallery.getByRole("textbox", { name: "Area name" });
     await expect(remove).toBeEnabled();
     await expect(name).toBeEditable();
@@ -1793,9 +1794,9 @@ test.describe("Map Studio v0.4 foundation", () => {
       return element.getWorkspaceSnapshot().dialog;
     }, { patch });
 
-    await expect(gallery.getByRole("button", { name: "Delete", exact: true })).toBeVisible();
+    await expect(gallery.getByRole("button", { name: "More actions", exact: true })).toBeVisible();
     expect(await unresolved("area-loading"), "a delete dialog for an area the catalog has not loaded").toBeNull();
-    await expect(gallery.getByRole("button", { name: "Delete", exact: true })).toHaveCount(0);
+    await expect(gallery.getByRole("button", { name: "More actions", exact: true })).toHaveCount(0);
     await expect(gallery.getByRole("dialog")).toHaveCount(0);
 
     await page.evaluate((tag) => document.querySelector(tag).setScenario("plan-saved-intelligent"), GALLERY_TAG);
@@ -2053,7 +2054,7 @@ test.describe("Map Studio v0.4 foundation", () => {
             },
             dispose() {},
           });
-          const projection = { host: initial.host, activity: initial.activity, batteryPercent: 92, robotLabel: "Synthetic", robots: initial.robots, language: "en", userKey: "test", entryKey: initial.selection.entryId, vacuumEntityId: "vacuum.synthetic" };
+          const projection = { host: initial.host, activity: initial.activity, batteryPercent: 92, robotLabel: "Synthetic", robots: initial.robots, language: "en", userKey: "start-" + close + "-" + rejectLate, entryKey: initial.selection.entryId, vacuumEntityId: "vacuum.synthetic" };
           effects.sync(projection);
           await effects.refreshCatalog(true);
           const start = effects.executeAction("run-plan");
@@ -2121,7 +2122,7 @@ test.describe("Map Studio v0.4 foundation", () => {
           dispose() {},
         };
         const effects = new EffectController(store, backend);
-        effects.sync({ host: initial.host, activity: initial.activity, batteryPercent: 92, robotLabel: "Synthetic", robots: initial.robots, language: "en", userKey: "test", entryKey: initial.selection.entryId, vacuumEntityId: "vacuum.synthetic" });
+        effects.sync({ host: initial.host, activity: initial.activity, batteryPercent: 92, robotLabel: "Synthetic", robots: initial.robots, language: "en", userKey: "guard-" + notices.length, entryKey: initial.selection.entryId, vacuumEntityId: "vacuum.synthetic" });
         // The preflight reads the plans fresh, which needs a current map.
         await effects.refreshCatalog(true);
         await effects.executeAction("run-plan");
@@ -2140,7 +2141,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       "v4_notice_action_unconfirmed",
     ]);
   });
-  test("ends Starting when a managed service returns at the end of its run", async ({ page }) => {
+  test("ends Starting when the robot confirms the managed run", async ({ page }) => {
     await loadEffectHarness(page);
     const result = await page.evaluate(async () => {
       const { EffectController, WorkspaceStore, createGalleryState } = await import("/plan-recovery-test.js");
@@ -2166,7 +2167,8 @@ test.describe("Map Studio v0.4 foundation", () => {
         },
         dispose() {},
       });
-      effects.sync({ host: initial.host, activity: initial.activity, batteryPercent: 92, robotLabel: "Synthetic", robots: initial.robots, language: "en", userKey: "test", entryKey: initial.selection.entryId, vacuumEntityId: "vacuum.synthetic" });
+      const projection = { host: initial.host, activity: initial.activity, batteryPercent: 92, robotLabel: "Synthetic", robots: initial.robots, language: "en", userKey: "test", entryKey: initial.selection.entryId, vacuumEntityId: "vacuum.synthetic" };
+      effects.sync(projection);
       // The preflight reads the plans fresh, which needs a current map.
       await effects.refreshCatalog(true);
       const phases = [];
@@ -2181,20 +2183,20 @@ test.describe("Map Studio v0.4 foundation", () => {
           } });
           for (let index = 0; action === "clean-rooms" && index < 20 && store.value.manualRoomPreview.status !== "ready"; index++) await new Promise((resolve) => setTimeout(resolve, 0));
           const run = effects.executeAction(action);
-          if (action === "run-plan") {
-            for (let index = 0; index < 20 && !finish; index++) await new Promise((resolve) => setTimeout(resolve, 0));
-          } else {
-            for (let index = 0; index < 20 && !finish; index++) await new Promise((resolve) => setTimeout(resolve, 0));
-          }
+          for (let index = 0; index < 20 && !finish; index++) await new Promise((resolve) => setTimeout(resolve, 0));
           phases.push(store.value.command);
           finish();
           await run;
+          phases.push(store.value.command);
+          await new Promise(resolve => setTimeout(resolve, 10)); // Report after the dispatch timestamp.
+          effects.sync({ ...projection, activity: "cleaning", vacuumReportedAt: Date.now() });
+          effects.sync(projection);
           phases.push(store.value.command);
         }
         return { calls, phases };
       } finally { effects.dispose(); }
     });
-    expect(result).toEqual({ calls: ["run_selected_plan", "clean_room_sequence"], phases: ["starting", "idle", "starting", "idle"] });
+    expect(result).toEqual({ calls: ["run_selected_plan", "clean_room_sequence"], phases: ["starting", "starting", "idle", "starting", "starting", "idle"] });
   });
   test("sends default shared scheduling and explicit settings overrides with room-sequence requests", async ({ page }) => {
     await loadEffectHarness(page);
@@ -2222,10 +2224,14 @@ test.describe("Map Studio v0.4 foundation", () => {
         service: async (...args) => { calls.push(args); },
         dispose() {},
       });
-      effects.sync({ host: initial.host, activity: initial.activity, batteryPercent: 92, robotLabel: "Synthetic", robots: initial.robots, language: "en", userKey: "test", entryKey: initial.selection.entryId, vacuumEntityId: "vacuum.synthetic" });
+      const projection = { host: initial.host, activity: initial.activity, batteryPercent: 92, robotLabel: "Synthetic", robots: initial.robots, language: "en", userKey: "test", entryKey: initial.selection.entryId, vacuumEntityId: "vacuum.synthetic" };
+      effects.sync(projection);
       try {
         for (let i = 0; i < 20 && store.value.manualRoomPreview.status !== "ready"; i++) await new Promise(resolve => setTimeout(resolve, 0));
         await effects.executeAction("clean-rooms");
+        await new Promise(resolve => setTimeout(resolve, 10)); // Report after the dispatch timestamp.
+        effects.sync({ ...projection, activity: "cleaning", vacuumReportedAt: Date.now() });
+        effects.sync(projection);
         store.replace({ ...store.value, selection: { ...store.value.selection, useRoomSchedule: false } });
         for (let i = 0; i < 20 && store.value.manualRoomPreview.status !== "ready"; i++) await new Promise(resolve => setTimeout(resolve, 0));
         await effects.executeAction("clean-rooms");
@@ -2277,7 +2283,7 @@ test.describe("Map Studio v0.4 foundation", () => {
         return { calls, command: store.value.command };
       } finally { effects.dispose(); }
     });
-    expect(result).toEqual({ calls: [["vacuum", "send_command", { command: "resume" }, "vacuum.synthetic"]], command: "starting" });
+    expect(result).toEqual({ calls: [["vacuum", "send_command", { command: "resume" }, "vacuum.synthetic", { acknowledgementTimeout: "mutation" }]], command: "starting" });
   });
   test("clears a deleted dirty plan identity only after successful deletion", async ({ page }) => {
     await loadEffectHarness(page);
@@ -2619,7 +2625,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(page.locator(GALLERY_TAG).locator(".scene-window")).toBeVisible();
     // The catalog failure leaves coherence degraded, so the workspace, not a
     // notice, says the map is limited; the row has no footer button.
-    await expect(page.locator(GALLERY_TAG).locator("#home-reason")).toHaveText("Cleaning becomes available automatically when the live map is ready.");
+    await expect(page.locator(GALLERY_TAG).locator("#home-reason")).toHaveText("The live map will return automatically.");
     await expect(page.locator(GALLERY_TAG).locator(".now-title")).toHaveText("Map is read-only");
     await expect(page.locator(GALLERY_TAG).getByRole("button", { name: "Finding the map" })).toHaveCount(0);
   });
@@ -5105,14 +5111,15 @@ test.describe("Map Studio v0.4 foundation", () => {
       const module = window.__galleryModule;
       const galleryElement = document.querySelector(tag);
       galleryElement.replaceWorkspaceState({
-        ...module.createGalleryState("draw-saved"),
+        ...module.createGalleryState("area-review-rebind"),
         workflow: "areaReview",
       });
     }, GALLERY_TAG);
-    const deleteArea = gallery.getByRole("button", { name: "Delete", exact: true });
+    await gallery.getByRole("button", { name: "More actions" }).click();
+    const deleteArea = gallery.getByRole("menuitem", { name: "Delete area", exact: true });
     await deleteArea.click();
     await gallery.getByRole("button", { name: "Cancel" }).click();
-    await expect(deleteArea).toBeFocused();
+    await expect(gallery.getByRole("button", { name: "More actions" })).toBeFocused();
   });
 
   test("restores focus after a cancelled dialog on a phone", async ({ page }) => {
@@ -5482,7 +5489,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await include.check();
     const kitchen = (await snapshot(page)).planDraft.rooms.find((room) => room.roomId === "room-a");
     expect(kitchen).toMatchObject({ cleaningMode: "vacuum_and_mop" });
-    await expect(rooms.getByRole("button", { name: "Settings for Kitchen", exact: true })).toContainText("Vacuum and mop");
+    await expect(rooms.getByRole("combobox", { name: "Cleaning mode for Kitchen", exact: true })).toHaveValue("vacuum_and_mop");
   });
 
   for (const [cadence, line] of [
@@ -5507,11 +5514,11 @@ test.describe("Map Studio v0.4 foundation", () => {
       expect(rooms).toBe(3);
       await gallery.locator('[data-plan-edit-group="rooms"] > summary').click();
       const settings = gallery.getByRole("button", { name: "Settings for Kitchen", exact: true });
-      await settings.click();
-      await expect(settings.getByText(line, { exact: true })).toBeVisible();
-      // The second room has no schedule of its own: it keeps its mode line and shows no schedule line.
-      const second = gallery.getByRole("button", { name: /^Settings for / }).nth(1);
-      await expect(second.getByText(/^Vacuum · /)).toHaveCount(1);
+      if (await settings.getAttribute("aria-expanded") === "true") await settings.click();
+      await expect(settings).toContainText(line);
+      // The second room has no schedule of its own: the common mode is omitted.
+      const second = gallery.getByRole("button", { name: "Settings for Living room", exact: true });
+      await expect(second).toHaveText("Living room");
       await expect(second.getByText(line, { exact: true })).toHaveCount(0);
     });
   }
@@ -6083,7 +6090,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       "Clean everything", "Choose rooms", "Clean an area", "RepeatBedroom · Oct 27, 2026",
     ]);
     await expect(gallery.locator('button[aria-label="Repeat"]')).toContainText(/Bedroom · Oct 27, 2026/);
-    await expect(gallery.getByRole("group", { name: "Shortcuts" }).getByRole("button", { name: "Daily clean", exact: true })).toBeVisible();
+    await expect(gallery.getByRole("group", { name: "Shortcuts" }).getByRole("button", { name: "Settings for Daily clean", exact: true })).toBeVisible();
     await expect(gallery.getByRole("group", { name: "Shortcuts" }).getByRole("button", { name: "Run Daily clean", exact: true })).toBeEnabled();
     await expect(gallery.getByRole("button", { name: /^Run plan/ })).toHaveCount(0);
     await expect(gallery.getByRole("button", { name: /^Clean rooms/ })).toHaveCount(0);
@@ -6091,8 +6098,8 @@ test.describe("Map Studio v0.4 foundation", () => {
     // A saved floor opens in History; leaving History returns the live floor.
     await gallery.getByLabel("Choose floor", { exact: true }).selectOption("saved-1");
     await expect.poll(async () => { const state = await snapshot(page); return [state.workflow, state.selection.floorId]; }).toEqual(["history", "saved-1"]);
-    await gallery.getByRole("button", { name: "Back to Activity" }).click();
-    await expect.poll(async () => { const state = await snapshot(page); return [state.workflow, state.selection.floorId]; }).toEqual(["runs", "current"]);
+    await gallery.getByRole("button", { name: "Back to Home" }).click();
+    await expect.poll(async () => { const state = await snapshot(page); return [state.workflow, state.selection.floorId]; }).toEqual(["none", "current"]);
     await spaceTab(gallery, "Home").click();
     await gallery.getByRole("button", { name: "Choose rooms", exact: true }).click();
     await expect(gallery.getByRole("heading", { name: "Choose rooms" })).toBeVisible();
@@ -6309,7 +6316,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       await gallery.evaluate((element) => {
         element.replaceWorkspaceState(window.__contrastGalleryStates.empty);
       });
-      await expectContrast(".action-reason");
+      await expectContrast('button[aria-describedby="primary-reason"]');
       // Your areas' rows: the setting line and the warning line.
       await gallery.evaluate((element) => element.setScenario("areas-list"));
       // The row's lines have no role: select them inside the row's data hook.
@@ -6317,7 +6324,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       await expectContrast("[data-area-row] .line");
       await gallery.evaluate((element) => element.setScenario("draw"));
       await expectContrast(".draw-hint");
-      await gallery.evaluate((element) => { element.narrow = true; element.setScenario("rooms"); });
+      await gallery.evaluate((element) => { element.narrow = true; element.setScenario("transition"); });
       await expectContrast(".sheet-grip .now-detail");
       await gallery.evaluate((element) => { element.narrow = false; });
     };
@@ -6665,7 +6672,7 @@ test.describe("Map Studio v0.4 foundation", () => {
 
   for (const translated of [false, true]) {
     for (const [scenario, selector, dialog] of [
-      ["home-shortcuts", '[data-launcher^="open:plan:"] small'],
+      ["home-shortcuts", '[data-launcher^="run:plan:"] small'],
       ["plans", "[data-plan-row] .ms-row__detail"],
       ["plan-saved-intelligent", ".summary"],
       ["plan-edit-ordered", '[data-plan-edit-group="rooms"] > summary small'],
@@ -9471,8 +9478,9 @@ test.describe("plan effects", () => {
         pendingAction: store.value.pendingAction, id: action.id, enabled: action.enabled, reasonKey: action.reasonKey };
       await readStarted;
       run.finish(); await running;
-      const sent = { calls: run.calls.map(([service]) => service), pendingAction: store.value.pendingAction };
-      store.replace({ ...store.value, notice: null });
+      const sent = { calls: run.calls.map(([service]) => service), pendingAction: store.value.pendingAction, command: store.value.command };
+      // A new, idle run context for the independent failed preflight.
+      store.replace({ ...store.value, command: "idle", unconfirmedStart: false, notice: null });
       const before = store.value.resources.plans;
       run.plans = async () => { throw new Error("Unavailable"); };
       await effects.executeAction("run-plan");
@@ -9484,7 +9492,7 @@ test.describe("plan effects", () => {
     expect(result).toEqual({
       during: { status: "ready", command: "pending", pendingAction: "run-plan", id: "run-plan", enabled: false,
         reasonKey: "v4_reason_run_plan_checking" },
-      sent: { calls: ["run_selected_plan"], pendingAction: null },
+      sent: { calls: ["run_selected_plan"], pendingAction: null, command: "starting" },
       failed: { notice: "v4_notice_plan_preview_refresh_failed", command: "idle", pendingAction: null, untouched: true, calls: 1 },
     });
   });
@@ -10208,11 +10216,11 @@ test.describe("plan shell", () => {
     await expect(dialog).toHaveAccessibleDescription("Discarding removes this new plan.");
     await expect(dialog.getByRole("button"), "a plan with no rooms can't be saved").toHaveText(["Keep editing", "Discard"]);
     await scenario(gallery, "area-review-new");
-    await gallery.getByRole("button", { name: "Back to Your areas", exact: true }).click();
+    await gallery.getByRole("button", { name: "Back to Custom areas", exact: true }).click();
     await expect(dialog).toHaveAccessibleDescription("Discarding removes this new area.");
     await scenario(gallery, "area-review-rebind");
     await patch(page, { areaDraft: { dirty: true } });
-    await gallery.getByRole("button", { name: "Back to Your areas", exact: true }).click();
+    await gallery.getByRole("button", { name: "Back to Custom areas", exact: true }).click();
     await expect(dialog).toHaveAccessibleDescription("Discarding leaves “Entryway” unchanged.");
   });
 
@@ -10639,7 +10647,7 @@ test.describe("Map Studio resolved theme colours", () => {
     const feedback = gallery.locator(".zone-feedback");
     const ring = async () => {
       // Draw's Back goes to Your areas.
-      const button = gallery.getByRole("button", { name: "Back to Your areas", exact: true });
+      const button = gallery.getByRole("button", { name: "Back to Custom areas", exact: true });
       // A Tab first, so the focus is keyboard focus (:focus-visible).
       await page.keyboard.press("Tab");
       await button.focus();
@@ -10662,7 +10670,8 @@ test.describe("Map Studio resolved theme colours", () => {
 
   test("Delete area text keeps contrast at rest, hover and press in both themes", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "area-review-saved" });
-    const button = gallery.getByRole("button", { name: "Delete", exact: true });
+    await gallery.getByRole("button", { name: "More actions" }).click();
+    const button = gallery.getByRole("menuitem", { name: "Delete area", exact: true });
     for (const vars of [HA_LIGHT, HA_DARK]) {
       await theme(page, vars);
       const check = async () => expect.poll(async () => ratio(await paint(button, "color"), await paint(button, "backgroundColor"))).toBeGreaterThanOrEqual(4.5);

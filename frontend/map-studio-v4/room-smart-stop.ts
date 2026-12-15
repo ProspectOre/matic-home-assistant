@@ -6,7 +6,7 @@ type Stop = Pick<PlanRoom, "smartStop" | "smartStopThreshold">;
 
 export const roomStopSummary = (t: Translate, locale: string, threshold = 50) =>
   threshold === 0 ? t("v4_stop_always_row", "Smart Stop · Always finish this room")
-    : t("v4_smart_stop_room_row", "Smart Stop at {percent}% or more", { percent: formatNumber(locale, threshold) });
+    : t("v4_smart_stop_room_row", "Smart Stop · {percent}% of estimated room time", { percent: formatNumber(locale, threshold) });
 
 /** The saved plan and one-time picker use the same percentage and Stop behavior. */
 export const roomSmartStop = (
@@ -18,7 +18,7 @@ export const roomSmartStop = (
   const percent = formatNumber(locale, value);
   const title = t("v4_smart_stop", "Smart Stop");
   const label = t("v4_smart_stop_for_room", "Smart Stop for {room}", { room: name });
-  const threshold = t("v4_smart_stop_threshold_named", "Finish threshold for {room}", { room: name });
+  const threshold = t("v4_smart_stop_threshold_named", "Minimum share of estimated cleaning time for {room}", { room: name });
   const id = "room-stop-detail";
   const change = (next: number) => {
     if (!held && next >= 0 && next <= 100) patch({ smartStopThreshold: next });
@@ -30,7 +30,12 @@ export const roomSmartStop = (
     <label class="ms-switch-row">
       <span class="ms-row__body"><span class="stop-title">${title}${scope === "once"
         ? html`<small class="ms-meta" id="stop-scope">${t("v4_stop_once_scope", "This clean only")}</small>` : nothing}</span>
-        ${enabled ? nothing : html`<small id=${id} class="ms-meta">${t("v4_smart_stop_room_off", "When stopped, Matic returns to the dock.")}</small>`}
+        <small id=${id} class="ms-meta">${enabled ? value === 0
+      ? t("v4_smart_stop_always", "On Stop, always finish this room before docking, even without a time estimate.")
+      : value === 100
+        ? t("v4_stop_full_threshold", "On Stop, finish this room only if its full estimated cleaning time has elapsed. Otherwise, dock immediately.")
+        : t("v4_stop_threshold_detail", "On Stop, finish this room if at least {percent}% of its estimated cleaning time has elapsed. Otherwise, dock immediately.", { percent })
+        : t("v4_smart_stop_room_off", "Stop sends Matic straight to the dock.")}</small>
       </span>
       <button type="button" class="ms-switch" role="switch" aria-label=${label}
         aria-checked=${String(enabled)} aria-disabled=${held ? "true" : nothing}
@@ -49,11 +54,6 @@ export const roomSmartStop = (
         }}>
       ${step(1, t("v4_stepper_increase", "Increase {label}", { label: threshold }))}
       <span class="stop-value ms-num" aria-hidden="true">${percent}%</span>
-    </div>
-    <p id=${id} class="ms-meta">${value === 0
-      ? t("v4_smart_stop_always", "Always finish this room before docking.")
-      : value === 100
-        ? t("v4_stop_full_threshold", "Finish this room if estimated progress reaches 100%. Otherwise, return to the dock.")
-        : t("v4_stop_threshold_detail", "Finish this room if it’s at least {percent}% done. Otherwise, return to the dock.", { percent })}</p>` : nothing}
+    </div>` : nothing}
   </div>`;
 };

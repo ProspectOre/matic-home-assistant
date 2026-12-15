@@ -22,7 +22,7 @@ export async function openPhotos(root) {
 export async function openSavedMaps(root) {
   await spaceTab(root, "Activity").click();
   const timeline = root.getByRole("region", { name: "Activity timeline" });
-  await timeline.getByRole("button", { name: "Maps", exact: true }).click();
+  await timeline.getByRole("combobox", { name: "Filter by type" }).selectOption("maps");
   const updated = timeline.locator(".map-entry").getByRole("button").first();
   await expect(updated).toBeVisible();
   await updated.click();

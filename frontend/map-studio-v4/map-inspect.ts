@@ -259,13 +259,13 @@ const trailDetails = (context: InspectContext, inspected: Extract<Inspected, { k
   };
 };
 
-// Stop, Pause and Resume are the Now bar's; the card offers only Follow.
+// Stop, Pause and Resume are the Now bar's; the card offers only Ride along.
 const robotDetails = (context: InspectContext): Details => {
   const { state, t, localize, dates, intent } = context;
   const status = statusCopy(state, localize, dates);
   const actions: TemplateResult[] = [];
   if (state.followMode === "off" && canFollowRobot(state, "follow")) {
-    actions.push(button(t("v4_inspect_follow", "Follow the robot"), () => intent({ type: "set-follow-mode", mode: "follow" })));
+    actions.push(button(t("v4_ride_along_short", "Ride along"), () => intent({ type: "set-follow-mode", mode: "follow" })));
   }
   return {
     title: t("v4_inspect_robot", "Robot"),

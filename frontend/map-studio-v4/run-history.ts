@@ -14,7 +14,6 @@ import { formatDateTime, formatDuration, formatList, translate } from "./localiz
 import type { MaticBackend } from "./backend";
 import { photosInRunWindow, activityRooms, activityTimeline, filterActivityTimeline, groupActivityDays, type ActivityKindFilter } from "./activity-timeline-data";
 import type { GalleryPhoto, PhotoGallery } from "./photo-gallery-data";
-import { setPhotoLink } from "./photo-link";
 import { readPhotoPreview } from "./photo-preview-cache";
 import { initialWorkspaceState } from "./state";
 import type { RunHistory, RunItem, RunItemResult, RunRecord, TrailPoint } from "./run-history-data";
@@ -29,7 +28,18 @@ const RUN_HISTORY_TAG = "matic-run-history-v4";
  * "not reported" rather than guessing; nothing here starts a clean or marks a
  * room cleaned.
  */
-class MaticRunHistoryV4 extends LitElement {
+export class MaticRunHistoryV4 extends LitElement {
+  static #remembered = new WeakMap<MaticBackend, {
+    scope: string;
+    filters: Pick<MaticRunHistoryV4["filters"], "kind" | "room" | "day" | "shown">;
+  }>();
+
+  #scope() {
+    const { host, owner, selection } = this.state;
+    return host.connected && host.administrator && selection.entryId
+      ? JSON.stringify([owner?.userKey, selection.entryId]) : "";
+  }
+
   static override properties = {
     state: { attribute: false },
     backend: { attribute: false },
@@ -53,11 +63,9 @@ class MaticRunHistoryV4 extends LitElement {
 :host { display: block; min-inline-size: 0; }
 .stack { display: grid; gap: var(--ms-space-3); }
 .feed { display: grid; gap: var(--ms-space-4); }
-.filters { flex-wrap: wrap; }
-.filters > .ms-btn { flex: 1 1 auto; white-space: normal; }
-.scope-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: var(--ms-space-2); }
-.filters > [aria-pressed="true"] { --ms-local: var(--ms-surface-card); color: var(--ms-text); background: var(--ms-local); box-shadow: var(--ms-shadow-1); }
-.scope-filters select { border-radius:.875rem; }
+.scope-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5rem), 1fr)); gap: var(--ms-space-2); }
+.scope-filters select { width:100%; min-width:0; border-radius:.75rem; padding-inline: .375rem 1.125rem; background-position: right .375rem center; background-size:.5rem .5rem; }
+.scope-filters select:dir(rtl) { background-position: left .375rem center; }
 .scope-filters label { display: grid; gap: var(--ms-space-1); min-inline-size: 0; }
 .day { display: grid; gap: var(--ms-space-2); }
 .day h3 { margin:0; font:var(--ms-t-body); font-weight:var(--ms-w-medium); color:var(--ms-text); }
@@ -76,7 +84,6 @@ class MaticRunHistoryV4 extends LitElement {
 .trail-actions .ms-btn--secondary { flex:1 1 11rem; }
 .trail-actions .ms-meta { flex-basis:100%; }
 .entry > .stack { padding: var(--ms-space-3); }
-@media (forced-colors: active) { .filters > [aria-pressed="true"] { color: HighlightText; background: Highlight; } }
 .entry .ms-row__body { flex: 1 1 8rem; }
 .photo-entry { display:flex; align-items:center; flex-wrap:wrap; }
 .photo-entry > .ms-row { flex:1 1 9rem; }
@@ -116,7 +123,7 @@ class MaticRunHistoryV4 extends LitElement {
 .entry .guidance { font:var(--ms-t-meta); color:var(--ms-text-quiet); line-height:1.45; }
 .entry .ms-btn { min-block-size:2.75rem; border-radius:.875rem; }
 .trail-scrubber input { inline-size: 100%; min-block-size: 2.75rem; }
-.trail-preview { display: block; inline-size:100%; block-size:clamp(9rem, 26dvh, 17rem); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-sm); background: var(--ms-surface-sunken); }
+.trail-preview { display: block; inline-size:100%; block-size:clamp(9rem, 23dvh, 17rem); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-sm); background: var(--ms-surface-sunken); }
 .trail-preview :is(path, polyline) { fill:none; stroke:var(--ms-text-quiet); stroke-width:3; stroke-linecap:round; stroke-linejoin:round; vector-effect:non-scaling-stroke; }
 .trail-preview path { opacity:.55; }
 .trail-preview polyline { stroke:var(--ms-accent); }
@@ -152,6 +159,42 @@ class MaticRunHistoryV4 extends LitElement {
   _room: string | null = null;
   _day: string | null = null;
   _shown = 50;
+  #openedMap: string | null = null;
+  #openedPhotoRow: string | null = null;
+  #openedPhotoId: string | null = null;
+  #waitingForPhoto = false;
+  #waitingForMap = false;
+  #focusedMap: HTMLElement | null = null;
+  get filters() {
+    return { kind: this._kind, room: this._room, day: this._day, shown: this._shown, mapId: this.#openedMap, photoRow: this.#openedPhotoRow, photoId: this.#openedPhotoId };
+  }
+  initialFilters?: MaticRunHistoryV4["filters"] | null;
+
+  restorePhotoFocus(): boolean {
+    const row = this.initialFilters?.photoRow;
+    const target = row && this.renderRoot.querySelector<HTMLElement>(`[data-photo-row="${CSS.escape(row)}"]`);
+    this.#waitingForPhoto = !!row && !target && this._galleryStatus === "loading";
+    if (!target || !target.isConnected || target.offsetParent === null) return false;
+    target.focus();
+    return true;
+  }
+
+  // A saved map can change while its timeline is open. Return to the original
+  // Activity row even when the live floor has already replaced the selection.
+  restoreMapFocus(): boolean {
+    const id = this.initialFilters?.mapId;
+    const target = id ? this.renderRoot.querySelector<HTMLElement>(`[data-map-id="${CSS.escape(id)}"]`)
+      : this.renderRoot.querySelector<HTMLElement>("[data-map-history]");
+    this.#waitingForMap = !!id && !target && ["idle", "loading"].includes(this.state.resources.history.status);
+    if (!target?.isConnected || target.offsetParent === null) return false;
+    target.focus();
+    // Safari can clear focus as the browser completes the Escape traversal.
+    requestAnimationFrame(() => {
+      if (target.isConnected && document.activeElement === document.body && document.hasFocus()) target.focus();
+    });
+    return true;
+  }
+
   _trailPosition: number | null = null;
   _gallery: PhotoGallery | null = null;
   _galleryStatus: "idle" | "loading" | "ready" | "error" = "idle";
@@ -174,6 +217,21 @@ class MaticRunHistoryV4 extends LitElement {
   // A link to a run (space-link.ts) opens its row and focuses it once drawn;
   // one that is gone, or the last run, which is always open, opens none.
   protected override willUpdate(changed: PropertyValues<this>): void {
+    if (!this.hasUpdated && this.backend) {
+      const remembered = MaticRunHistoryV4.#remembered.get(this.backend);
+      MaticRunHistoryV4.#remembered.delete(this.backend);
+      const filters = this.initialFilters ?? (remembered?.scope === this.#scope() ? remembered.filters : null);
+      if (filters) {
+        const { kind, room, day, shown } = filters;
+        this._kind = kind;
+        this._room = room;
+        this._day = day;
+        this._shown = shown;
+      }
+    }
+    const active = this.shadowRoot?.activeElement;
+    this.#focusedMap = active instanceof HTMLElement && active.dataset.mapId
+      && active.dataset.mapId === this.initialFilters?.mapId ? active : null;
     if (changed.has("state") || changed.has("backend")) {
       const state = this.state;
       const entryId = state.resources.entry?.entryId;
@@ -182,7 +240,7 @@ class MaticRunHistoryV4 extends LitElement {
         this.#pause();
         this._trailPosition = null;
       }
-      if (previous && (previous.resources.entry?.entryId !== entryId
+      if (previous && (previous.owner?.userKey !== state.owner?.userKey || previous.resources.entry?.entryId !== entryId
         || (previous.host.administrator && !state.host.administrator))) this.#clearFilters();
       const key = state.host.administrator && state.host.connected && entryId ? entryId : "";
       if (key !== this.#galleryKey || this.backend !== this.#galleryBackend || previous?.owner?.userKey !== state.owner?.userKey) {
@@ -219,7 +277,7 @@ class MaticRunHistoryV4 extends LitElement {
       this.#queued = new Set(queue.map(photo => photo.id));
       const read = async (): Promise<void> => {
         for (let photo = queue.shift(); photo && !controller.signal.aborted; photo = queue.shift()) {
-          const blob = await readPhotoPreview(backend, photo.previewUrl, controller.signal).catch(() => null);
+          const blob = await readPhotoPreview(backend, photo.url, controller.signal).catch(() => null);
           if (!blob || controller.signal.aborted || this.#galleryKey !== entryId) continue;
           this._previews = { ...this._previews, [photo.id]: URL.createObjectURL(blob) };
           this.requestUpdate();
@@ -236,7 +294,7 @@ class MaticRunHistoryV4 extends LitElement {
 
   // A clean can include photos outside the timeline's initial preview batch.
   #runPreviews(photos: readonly GalleryPhoto[]) {
-    const key = JSON.stringify(photos.map(photo => photo.previewUrl));
+    const key = JSON.stringify(photos.map(photo => photo.url));
     if (key === this.#extraIds) return;
     this.#extraIds = key;
     this.#extraRead?.abort();
@@ -245,7 +303,7 @@ class MaticRunHistoryV4 extends LitElement {
     if (!photos.length || !this.backend) return;
     const controller = this.#extraRead = new AbortController();
     for (const photo of photos) {
-      void readPhotoPreview(this.backend, photo.previewUrl, controller.signal).then(blob => {
+      void readPhotoPreview(this.backend, photo.url, controller.signal).then(blob => {
         if (controller.signal.aborted || !blob) return;
         this.#extraUrls.set(photo.id, URL.createObjectURL(blob));
         this.requestUpdate();
@@ -280,6 +338,9 @@ class MaticRunHistoryV4 extends LitElement {
         row?.closest("article")?.scrollIntoView({block:"nearest"});
       }
     }
+    if (changed.has("_open") && this._open) {
+      this.renderRoot.querySelector(".trail-actions button")?.scrollIntoView({ block: "center" });
+    }
     const controls = this.renderRoot.querySelector<HTMLElement>(".playback");
     if (!controls) this.#pause();
     if (controls && !review && changed.has("state") && changed.get("state")?.trail?.id !== this.state.trail?.id) {
@@ -287,6 +348,21 @@ class MaticRunHistoryV4 extends LitElement {
     }
     const history = this.#history();
     this.#focusLinkedRun(history);
+    // A second refresh can remove the row after the first render succeeded.
+    if (this.#focusedMap && !this.#focusedMap.isConnected && !this.shadowRoot?.activeElement
+      && document.activeElement === document.body && this.initialFilters?.mapId === this.#focusedMap.dataset.mapId) {
+      if (!this.restoreMapFocus()) this.renderRoot.querySelector<HTMLElement>('[data-launcher="type"]')?.focus();
+    }
+    this.#focusedMap = null;
+    if (this.#waitingForPhoto) {
+      if (this.shadowRoot?.activeElement?.matches('[data-launcher="type"]')) this.restorePhotoFocus();
+      else this.#waitingForPhoto = false;
+    }
+    if (this.#waitingForMap) {
+      // Never move focus away from a control the user has since chosen.
+      if (this.shadowRoot?.activeElement?.matches('[data-launcher="type"]')) this.restoreMapFocus();
+      else this.#waitingForMap = false;
+    }
     if (this._viewer && !this._viewer.opener.isConnected) this._viewer = null;
     const runs = history?.runs ?? [];
     const expanded = runs.find(candidate => candidate.id === this._open);
@@ -301,6 +377,10 @@ class MaticRunHistoryV4 extends LitElement {
   }
 
   override disconnectedCallback(): void {
+    if (this.backend && this.state && this.#scope()) {
+      const { kind, room, day, shown } = this.filters;
+      MaticRunHistoryV4.#remembered.set(this.backend, { scope: this.#scope(), filters: { kind, room, day, shown } });
+    }
     super.disconnectedCallback();
     this.#pause();
     this._viewer = null;
@@ -671,6 +751,11 @@ class MaticRunHistoryV4 extends LitElement {
   }
 
   #clearFilters() {
+    this.#openedPhotoRow = null;
+    this.#openedPhotoId = null;
+    this.#waitingForPhoto = false;
+    this.#openedMap = null;
+    this.#waitingForMap = false;
     this._kind = "all";
     this._room = null;
     this._day = null;
@@ -705,19 +790,20 @@ class MaticRunHistoryV4 extends LitElement {
     const grouped = groupActivityDays(filtered.slice(0, this._shown));
     return html`
       <section class="feed" aria-label=${this.#t("v4_activity_timeline", "Activity timeline")}>
-        <div class="filters ms-cluster ms-segmented" role="group" aria-label=${this.#t("v4_activity_filter_kind", "Filter by type")}>
-          ${([
-            ["all", this.#t("v4_activity_all", "All")],
-            ["cleans", this.#t("v4_activity_cleans", "Cleans")],
-            ["photos", this.#t("v4_activity_photos", "Photos")],
-            ["maps", this.#t("v4_activity_maps", "Maps")],
-          ] as const).map(([kind, label]) => {
-            return html`<button class="ms-btn" type="button" aria-pressed=${String(this._kind === kind)}
-              data-launcher=${kind}
-              @click=${() => { this._kind = kind; if (kind === "maps") this._room = null; this._shown = 50; }}>${label}</button>`;
-          })}
-        </div>
-        ${rooms.length || showDay || historyAccess ? html`<div class="scope-filters">
+        <div class="scope-filters">
+          <select class="ms-select" data-launcher="type" aria-label=${this.#t("v4_activity_filter_kind", "Filter by type")}
+            @change=${(event: Event) => {
+              this._kind = (event.currentTarget as HTMLSelectElement).value as ActivityKindFilter;
+              if (this._kind === "maps") this._room = null;
+              this._shown = 50;
+            }}>
+            ${([
+              ["all", this.#t("v4_activity_all", "All types")],
+              ["cleans", this.#t("v4_activity_cleans", "Cleans")],
+              ["photos", this.#t("v4_activity_photos", "Photos")],
+              ["maps", this.#t("v4_activity_maps", "Maps")],
+            ] as const).map(([kind, label]) => html`<option value=${kind} .selected=${this._kind === kind}>${label}</option>`)}
+          </select>
           ${rooms.length ? html`<label class="room-filter ms-meta">
             <select aria-label=${this.#t("v4_activity_filter_room", "Room")} class="ms-select" @change=${(event: Event) => { this._room = (event.currentTarget as HTMLSelectElement).value || null; this._shown = 50; }}>
               <option value="" .selected=${!this._room}>${this.#t("v4_activity_all_rooms", "All rooms")}</option>
@@ -730,15 +816,15 @@ class MaticRunHistoryV4 extends LitElement {
               ${[...days].map(([key, heading]) => html`<option value=${key} .selected=${key === this._day}>${heading}</option>`)}
             </select>
           </label>` : nothing}
-          ${historyAccess ? html`<button class="ms-btn ms-btn--secondary" type="button"
+          ${historyAccess ? html`<button data-map-history class="ms-btn ms-btn--secondary" type="button"
             @click=${() => this.emit({ type: "open-workflow", workflow: "history" })}>${this.#t("v4_map_history", "Map history")}</button>` : nothing}
-        </div>` : nothing}
+        </div>
         ${this._room || this._day ? html`
           <button type="button" class="clear-filters ms-btn ms-btn--secondary" @click=${() => {
             this.#clearFilters();
-            this.renderRoot.querySelector<HTMLButtonElement>('[data-launcher="all"]')?.focus();
+            this.renderRoot.querySelector<HTMLSelectElement>('[data-launcher="type"]')?.focus();
           }}>${this.#t("v4_activity_clear", "Clear filters")}</button>` : nothing}
-        ${grouped.length ? grouped.map((day) => html`<section class="day" aria-labelledby=${`activity-${day.id}`}>
+        ${grouped.length ? repeat(grouped, (day) => day.id, (day) => html`<section class="day" aria-labelledby=${`activity-${day.id}`}>
           <h3 class="ms-meta" id=${`activity-${day.id}`}>${day.heading}</h3>
           <div class="entries">${repeat(day.items, (entry) => entry.id, (entry) => {
             if (entry.kind === "cleans") {
@@ -756,14 +842,17 @@ class MaticRunHistoryV4 extends LitElement {
             if (entry.kind === "photos") {
               const matches = selectedRoom ? entry.album.photos.filter(photo => photo.area?.toLocaleLowerCase() === selectedRoom) : entry.album.photos;
               const photos = matches.slice(0, 3);
+              const single = entry.album.id === "manual" && matches.length === 1;
+              const title = single ? this.#t("v4_photo_alt", "Photo") : entry.album.id === "manual"
+                ? this.#t("v4_photos_single", "Single photos") : this.#t("v4_activity_photo_tour", "Photo tour");
+              const detail = single ? photos[0]?.area : this.#photoCount(matches.length);
               return html`<article class="entry photo-entry">
-                <button class="ms-row" type="button" @click=${() => this.#openPhoto(photos[0])}>
-                  <span class="ms-row__body"><strong>${entry.album.id === "manual"
-                    ? this.#t("v4_photos_single", "Single photos") : this.#t("v4_activity_photo_tour", "Photo tour")}</strong>
-                    <small>${this.#photoCount(matches.length)} · ${photos[0] ? formatDateTime(photos[0].capturedAt, this.dates, { timeStyle: "short" }) : this.#t("v4_run_time_unknown", "Time not reported")}</small></span>
+                <button class="ms-row" type="button" data-photo-row=${entry.id} @click=${() => this.#openPhoto(entry.id, photos[0])}>
+                  <span class="ms-row__body"><strong>${title}</strong>
+                    <small>${detail ? html`<bdi>${detail}</bdi> · ` : nothing}${photos[0] ? formatDateTime(photos[0].capturedAt, this.dates, { timeStyle: "short" }) : this.#t("v4_run_time_unknown", "Time not reported")}</small></span>
                 </button>
                 <span class="thumbs">${photos.map(photo => this._previews[photo.id]
-                  ? html`<button type="button" @click=${() => this.#openPhoto(photo)}>
+                  ? html`<button type="button" @click=${() => this.#openPhoto(entry.id, photo)}>
                       <img src=${this._previews[photo.id]} alt=${[photo.area ?? this.#t("v4_photo_alt", "Photo"), formatDateTime(photo.capturedAt, this.dates)].join(" · ")} loading="lazy">
                     </button>` : nothing)}</span>
               </article>`;
@@ -774,7 +863,10 @@ class MaticRunHistoryV4 extends LitElement {
               : this.#t("v4_saved_floor", "Saved floor {number}", { number: entry.floor.ordinal ?? (maps?.floors.indexOf(entry.floor) ?? 0) + 1 }));
             const time = formatDateTime(entry.snapshot.createdAt, this.dates, { timeStyle: "short" });
             return html`<article class="entry map-entry">
-              <button class="ms-row" type="button" @click=${() => this.emit({ type: "set-history", historyId: entry.snapshot.id })}>
+              <button class="ms-row" type="button" data-map-id=${entry.snapshot.id} @click=${() => {
+                this.#openedMap = entry.snapshot.id;
+                this.emit({ type: "set-history", historyId: entry.snapshot.id });
+              }}>
                 <span class="ms-row__body">
                   <strong><bdi>${mapsOnly ? name || floor : this.#t("v4_activity_map_updated", "Map updated")}</bdi></strong>
                   ${!mapsOnly || name && name !== floor ? html`<small><bdi>${floor}</bdi></small>` : nothing}
@@ -807,10 +899,11 @@ class MaticRunHistoryV4 extends LitElement {
     `;
   }
 
-  #openPhoto(photo?: GalleryPhoto) {
+  #openPhoto(row: string, photo?: GalleryPhoto) {
     const entryId = this.state.resources.entry?.entryId;
     if (!entryId || !photo) return;
-    setPhotoLink(entryId, photo.id);
+    this.#openedPhotoRow = row;
+    this.#openedPhotoId = photo.id;
     this.emit({ type: "open-workflow", workflow: "photos" });
   }
 
@@ -863,16 +956,13 @@ class MaticRunHistoryV4 extends LitElement {
       <p id="history-error" role="status">${history ? this.#t("v4_runs_stale", "Showing saved cleans. Couldn’t refresh history.")
         : this.#t("v4_runs_unavailable", "Couldn’t load cleaning history.")}</p>
       <button class="ms-btn ms-btn--secondary" type="button" aria-describedby="history-error" @click=${() => this.emit({ type: "open-workflow", workflow: "runs" })}>${this.#t("v4_retry", "Try again")}</button></div>` : nothing;
-    if (!history) {
-      return html`<div class="stack">${this.#next()}${!cleans || failure !== nothing ? failure
-        : html`<p class="ms-meta" role="status">${this.#t("v4_runs_loading", "Loading cleaning history…")}</p>`}
-        ${this.#timeline(null)}</div>`;
-    }
+    // Keep the timeline mounted while the independent clean history loads.
+    const loading = cleans && !history && failure === nothing;
     return html`
       <div class="stack">
         ${this.#next()}
-        ${failure}
-        ${!cleans || history.robotHistory || resource.status === "error" ? nothing : html`<p class="ms-meta">${this.#t("v4_runs_robot_unavailable", "Cleans started from the Matic app can't be read right now.")}</p>`}
+        ${loading ? html`<p class="ms-meta" role="status">${this.#t("v4_runs_loading", "Loading cleaning history…")}</p>` : failure}
+        ${!cleans || !history || history.robotHistory || resource.status === "error" ? nothing : html`<p class="ms-meta">${this.#t("v4_runs_robot_unavailable", "Cleans started from the Matic app can't be read right now.")}</p>`}
         ${this.#timeline(history)}
       </div>
     `;

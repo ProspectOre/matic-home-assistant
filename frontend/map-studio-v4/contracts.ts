@@ -465,18 +465,22 @@ export interface ReportedState {
   readonly dataMode: DataMode;
   readonly activity: RobotActivity;
   readonly command: CommandState;
+  readonly unconfirmedStart?: boolean;
   /** An unknown plan write stays fenced through its late reply and a fresh read. */
   readonly planWriteBlock: "pending" | "refresh" | null;
   /** True while a recheck the user asked for ("Try again") reads the catalog. */
   readonly rechecking: boolean;
   /** A queue change Home Assistant is still confirming with the robot. */
   readonly queuePending: boolean;
+  readonly pendingChange?: Pick<QueueChangeAction, "change" | "name"> | undefined;
   /** Opaque token for the active owner's unconfirmed queue change, if any. */
   readonly queueUncertainToken: string | null;
   /** The Wi-Fi signal layer; null while hidden. */
   readonly wifiSignal: WifiSignalLayer | null;
   /** The carpet and vent layer; null while hidden. */
   readonly floorTypes: FloorTypesLayer | null;
+  readonly coverageHidden?: boolean;
+  readonly liveCoverage?: Record<"vacuum" | "mop" | "both", readonly FloorTypeOutline[]> | null | undefined;
   readonly comparisonActive: boolean;
   readonly historyCameras: Readonly<Partial<Record<MapView, CameraPreference>>>;
   readonly managedLock: boolean;
@@ -506,6 +510,7 @@ export interface ReportedState {
 /** What the user has open: the workflow, its drafts and selection, and the cameras. */
 export interface ViewState {
   readonly workflow: Workflow;
+  readonly floorOrigin?: Workflow;
   readonly photoFromActivity?: boolean;
   /** The last workflow open in each space; a space opens where it was left. */
   readonly places: Readonly<Record<Space, Workflow>>;
@@ -529,6 +534,7 @@ export interface ViewState {
   /** The live robot's configured zones are shown unless the user hides this layer. */
   readonly zonesVisible: boolean;
   readonly followMode: FollowMode;
+  readonly followOrigin?: Pick<WorkspaceState, "view" | "appearance"> | undefined;
   readonly homePresentation: { readonly view: MapView; readonly appearance: MapAppearance } | null;
   readonly roomCandidates: readonly string[];
   readonly quality: MapQuality;
@@ -580,8 +586,9 @@ export type WorkspaceIntent =
   | { readonly type: "toggle-labels" }
   | { readonly type: "toggle-zones" }
   | { readonly type: "toggle-wifi-signal" }
+  | { readonly type: "toggle-coverage" }
   | { readonly type: "toggle-floor-types" }
-  | { readonly type: "set-follow-mode"; readonly mode: FollowMode }
+  | { readonly type: "set-follow-mode"; readonly mode: FollowMode; readonly manual?: boolean }
   | { readonly type: "show-room-candidates"; readonly roomIds: readonly string[] }
   | { readonly type: "set-room-daily-limit"; readonly roomId: string; readonly limit: number | null }
   | { readonly type: "open-workflow"; readonly workflow: Workflow }
@@ -723,6 +730,8 @@ export interface NoButtonAction {
 }
 
 export interface HassEntityLike {
+  readonly last_updated?: string;
+  readonly last_reported?: string;
   readonly state: string;
   readonly attributes?: Readonly<Record<string, unknown>>;
 }
@@ -804,6 +813,7 @@ export interface HassProjection {
   readonly imperial: boolean;
   readonly dates: DateFormat;
   readonly userKey: string;
+  readonly vacuumReportedAt?: number;
   readonly vacuumEntityId: string | null;
   readonly entryKey: string | null;
   readonly robotLabel: string;
@@ -868,6 +878,7 @@ const workspaceIntentTypes: Readonly<Record<WorkspaceIntent["type"], true>> = {
   "toggle-labels": true,
   "toggle-zones": true,
   "toggle-wifi-signal": true,
+  "toggle-coverage": true,
   "toggle-floor-types": true,
   "set-follow-mode": true,
   "show-room-candidates": true,

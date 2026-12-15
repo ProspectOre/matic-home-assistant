@@ -378,7 +378,7 @@ test("rooms chosen in Matic Map are cleaned and the run finishes", async ({ shar
   expect(started.current_area).toBe("Kitchen");
   expect(started.commands.filter(({ channel }) => channel === "user_command")).toHaveLength(1);
   await captureNativeOwnership(page, robot, testInfo, "first-command-cleaning");
-  await expect(page.getByText("2 of 2 rooms left · In Kitchen")).toBeVisible();
+  await expect(page.locator(".now-detail").filter({ hasText: "In Kitchen" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Stop" })).toBeVisible();
 
   await step(robot, "finish_room");
@@ -472,7 +472,7 @@ test("Skip in Change this clean drops a room from a clean started in Matic Map",
   await page.getByRole("button", { name: "Clean 2 rooms" }).click();
   await expect.poll(async () => (await robotState(robot)).phase).toBe("cleaning");
   expect((await robotState(robot)).plan).toEqual(["Kitchen", "Study"]);
-  await expect(page.getByText("2 of 2 rooms left · In Kitchen")).toBeVisible();
+  await expect(page.locator(".now-detail").filter({ hasText: "In Kitchen" })).toBeVisible();
 
   // Queue changes live on Home.
   await returnToTasksHome(page);
@@ -504,7 +504,7 @@ test("a custom area is drawn, saved and cleaned through Home Assistant", async (
   // streams. Wait for the integration's normal completeness admission before
   // drawing; coordinate edits remain production-gated until both settle.
   await expect.poll(async () => (await workspaceState(page))?.map.complete, { timeout: 30_000 }).toBe(true);
-  const map = page.getByRole("region", { name: "Interactive Matic 3D map" });
+  const map = page.getByRole("region", { name: "Interactive Matic map" });
   await map.focus();
   await expect(map).toBeFocused();
   await map.press("Enter");
@@ -581,7 +581,7 @@ test("a Home area clean runs once without saving the drawing", async ({ sharedPa
   await page.getByRole("button", { name: "Paint", exact: true }).click({ timeout: 12_000 });
   await fitCurrentMap(page);
   await expect.poll(async () => (await workspaceState(page))?.map.complete, { timeout: 30_000 }).toBe(true);
-  const map = page.getByRole("region", { name: "Interactive Matic 3D map" });
+  const map = page.getByRole("region", { name: "Interactive Matic map" });
   await map.focus();
   await map.press("Enter");
   await expect.poll(async () => (await workspaceState(page))?.draw.circles.length ?? 0).toBeGreaterThan(0);
@@ -801,7 +801,7 @@ test("Home Assistant reconnect restores fresh robot state without replaying comm
     await expect.poll(async () => (await workspaceState(page))?.map.complete, {
       timeout: 30_000,
     }).toBe(true);
-    const map = page.getByRole("region", { name: "Interactive Matic 3D map" });
+    const map = page.getByRole("region", { name: "Interactive Matic map" });
     await map.focus();
     await map.press("Enter");
     await expect.poll(async () => (await workspaceState(page))?.draw.circles.length ?? 0)

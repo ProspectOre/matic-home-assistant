@@ -10,7 +10,7 @@ import { canShowExactPose } from "./state";
 import { visibleZones } from "./renderer-overlays";
 
 export { OverlayGeometry } from "./overlay-geometry";
-export { mapLegends } from "./map-layers";
+export { mapLegends, readsWifi, showReading } from "./map-layers";
 export { inspectAt, inspectMarker, inspectPanel, inspectRoom, stillInspectable } from "./map-inspect";
 
 export interface MapPoint {
@@ -56,6 +56,10 @@ export function drawRoomNames(
   context.textAlign = "center";
   context.textBaseline = "middle";
   const occupied: (readonly [number, number, number])[] = [];
+  // Keep the centered robot visible even at the room label anchor.
+  if (state.followMode !== "off" && state.map.exactPose) {
+    for (const dy of [-20, 0]) occupied.push([bounds.width / 2 - 20, bounds.height / 2 + dy, 40]);
+  }
   const labels: (() => void)[] = [];
   // Labels draw after all fills. Place selected/current rooms first so a
   // crowded viewport keeps the names that explain the user's current work.
@@ -101,7 +105,8 @@ export function drawRoomNames(
     if (right < inset || bottom < inset) continue;
     // A shallow landscape map cannot usefully show distant callouts for every
     // room. Keep names near their rooms and favor the active choice.
-    const maxDisplacement = bounds.height < 160 ? (priority(room) ? 56 : 32) : Infinity;
+    const compact = bounds.height < 160 || (bounds.height < 360 && rooms.length >= 8);
+    const maxDisplacement = compact ? (priority(room) ? 56 : 32) : Infinity;
     let placement: readonly [number, number] | undefined;
     const fits = (x: number, y: number, gapX = 8, gapY = 4) => !occupied.some(([left, top, otherWidth]) => x < left + otherWidth + gapX
       && x + width + gapX > left && y < top + 20 + gapY && y + 20 + gapY > top);
@@ -110,12 +115,12 @@ export function drawRoomNames(
       const x = clamp(center.x + previous[0] - width / 2, inset, right);
       const y = clamp(center.y + previous[1] - 10, inset, bottom);
       // Cached plates may use their physical gap as hysteresis to avoid row swaps.
-      const cachedFits = bounds.height >= 160 ? fits(x, y, 0, 0) : fits(x, y);
+      const cachedFits = !compact ? fits(x, y, 0, 0) : fits(x, y);
       if (Math.hypot(x + width / 2 - center.x, y + 10 - center.y) <= maxDisplacement + 24
         && cachedFits) placement = [x, y];
       else {
         // At a viewport edge, a one-pixel adjustment can preserve spacing.
-        if (bounds.height < 160) for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
+        if (compact) for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
           const nextX = x + dx;
           const nextY = y + dy;
           if (nextX < inset || nextY < inset || nextX > right || nextY > bottom) continue;
@@ -138,7 +143,7 @@ export function drawRoomNames(
     if (!placement) {
       // Repack a roomy viewport when retained offsets fragment it. A shallow
       // map deliberately omits crowded labels instead of making them jump.
-      if (bounds.height >= 160 && previousOffsets.size) {
+      if (!compact && previousOffsets.size) {
         return { offsets: new Map(), retryWithoutHistory: true };
       }
       continue;

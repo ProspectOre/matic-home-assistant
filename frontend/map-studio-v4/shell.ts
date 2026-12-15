@@ -1,4 +1,4 @@
-import { SheetController, fullFeed } from "./sheet-controller";
+import { SheetController } from "./sheet-controller";
 import { LitElement, adoptStyles, nothing } from "lit";
 import { shellStyles } from "./shell-styles";
 import { html, unsafeStatic } from "lit/static-html.js";
@@ -72,8 +72,8 @@ import {
 } from "./state";
 import type { DialogPresentation } from "./dialog-copy";
 import type { DialogViewHost } from "./dialog-view";
-import { queueHasAreas } from "./queue-policy";
-import { homeState, homeWorkflowCopy, mapOffsets, readyPlans, robotName, shouldToast, spacesClosed, statusCopy } from "./shell-presentation";
+import { unconfirmed } from "./robot-motion-controller";
+import { queueHasAreas, homeState, homeWorkflowCopy, mapOffsets, readyPlans, robotName, shouldToast, spacesClosed, statusCopy } from "./shell-presentation";
 import { nowBar, selectNowActions, type NowActionId } from "./now-bar";
 
 type SpaceModule = typeof import("./space-shell");
@@ -452,6 +452,7 @@ export class MaticMapShellV4 extends LitElement {
   }
 
   protected override updated(changed: PropertyValues<this>): void {
+    this.#plans.value?.trackDraft(this);
     this.#focusRoomCandidates();
     // The dialog chunk has installed its styles before showModal makes it visible.
     const modal = this.renderRoot.querySelector("dialog");
@@ -491,6 +492,8 @@ export class MaticMapShellV4 extends LitElement {
         this.#pinRun = null;
         this.#emit({ type: "open-workflow", workflow: "none" });
       } else if (this.#pinRun && this.state.command === "idle") this.#revealRun();
+      if (previous?.command === "starting" && this.#homeLauncher && this.shadowRoot?.activeElement?.id === "workspace-title" && this.state.command !== "starting")
+        void this.updateComplete.then(() => this.#focusHomeLauncher());
       if (previous?.precisionOpen && !this.state.precisionOpen) {
         this.#brushLauncher()?.focus();
       }
@@ -932,7 +935,7 @@ export class MaticMapShellV4 extends LitElement {
   }
 
   #dialogLauncherFor(dialog: NonNullable<WorkspaceState["dialog"]>): HTMLElement | null {
-    if (dialog === "confirmDeletePlan") {
+    if (dialog === "confirmDeletePlan" || dialog === "confirmDeleteArea") {
       const tools = this.renderRoot.querySelector<HTMLElement>(PLAN_TOOLS_TAG);
       const launcher = tools?.shadowRoot?.querySelector<HTMLElement>(`[data-dialog-launcher="${dialog}"]`);
       if (launcher) return launcher;
@@ -1014,7 +1017,7 @@ export class MaticMapShellV4 extends LitElement {
 
   #actionBar(state: WorkspaceState, primary: PrimaryAction | NoButtonAction | null, secondary: PrimaryAction | null, tertiary: PrimaryAction | null) {
     // The rooms in run order, then the dock.
-    const summary = primary?.enabled && state.workflow === "rooms" && primary.id === "clean-rooms"
+    const summary = primary?.enabled && state.workflow === "rooms" && state.selection.roomIds.length > 1 && primary.id === "clean-rooms"
       ? this.#home.value?.roomsSummary(this.#t, state) ?? ""
       : "";
     const editing = state.workflow === "plan" && state.planView === "edit";
@@ -1051,7 +1054,7 @@ export class MaticMapShellV4 extends LitElement {
   // else the heading.
   #focusHomeLauncher(): void {
     const key = this.#homeLauncher;
-    this.#homeLauncher = null;
+    if (this.state.command !== "starting") this.#homeLauncher = null;
     const target = key ? this.renderRoot.querySelector<HTMLElement>(`[data-launcher="${CSS.escape(key)}"]`) : null;
     if (isVisible(target)) target.focus({ preventScroll: true });
     else this.#focusPanel();
@@ -1215,10 +1218,12 @@ export class MaticMapShellV4 extends LitElement {
         <div class="panel-heading">
           ${drawHint !== undefined && this.#sheet.detent === "peek" ? nothing : this.#back(state)}
           <h2 id="workspace-title" class=${state.workflow === "none" ? "ms-sr-only" : nothing} tabindex="-1">${(plan && this.#plans.value?.planTitle(state, title, this.#t)) || (state.workflow === "areaReview" && state.areaDraft.id !== null ? html`<bdi>${title}</bdi>` : title)}</h2>
-          ${plan ? this.#plans.value?.planTools(state, this.localize, this.#captureDialogLauncher) : nothing}
+          ${plan || state.workflow === "areaReview" ? this.#plans.value?.planTools(state, this.localize, this.#captureDialogLauncher) : nothing}
           ${drawHint ? html`<p class="ms-meta draw-hint">${drawHint}</p>` : nothing}
         </div>
-        ${state.notice ? html`<div class="notice" data-notice-slot data-tone=${state.notice.tone}>${this.#noticeBody(state.notice, this.#closeNotice, this.#t("v4_close", "Close"))}</div>` : nothing}
+        ${state.unconfirmedStart && state.command === "failed" && (!state.notice || state.notice.key === unconfirmed.key)
+          ? html`<p class="ms-meta" data-notice-slot>${this.#t("v4_check_matic", "Check Matic before sending another command.")}</p>`
+          : state.notice ? html`<div class="notice" data-notice-slot data-tone=${state.notice.tone}>${this.#noticeBody(state.notice, this.#closeNotice, this.#t("v4_close", "Close"))}</div>` : nothing}
       </div>
     `;
   }
@@ -1248,7 +1253,7 @@ export class MaticMapShellV4 extends LitElement {
       : state.workflow === "rooms" ? this.#t("v4_choose_rooms", "Choose rooms")
         : state.workflow === "draw" ? this.#t("v4_draw_area", "Draw an area")
           : state.workflow === "plans" ? this.#t("v4_space_plans", "Plans")
-            : state.workflow === "areas" ? this.#t("v4_your_areas", "Your areas")
+            : state.workflow === "areas" ? this.#t("v4_custom_areas", "Custom areas")
               : state.workflow === "areaReview" ? this.#t("v4_name_this_area", "Name this area")
                 : state.workflow === "history" ? this.#t("v4_map_history", "Map history")
                   : state.workflow === "robot" ? robotName(state) ?? this.#t("v4_robot_settings", "Robot settings")
@@ -1349,7 +1354,7 @@ export class MaticMapShellV4 extends LitElement {
             ` : nothing}
           </header>
 
-          <main class=${`workspace ${fullFeed(state) ? state.activity === "docked" || state.activity === "idle" ? "gallery quiet" : "gallery" : ""} ${state.fullMap ? "full-map" : ""} ${state.comparisonActive ? "comparison" : ""}`} style=${sheetOffset}>
+          <main class=${`workspace ${state.fullMap ? "full-map" : ""} ${state.comparisonActive ? "comparison" : ""}`} style=${sheetOffset}>
             <div class="canvas">
               <${mapCanvasTag}
                 class="map-canvas"
@@ -1413,7 +1418,7 @@ export class MaticMapShellV4 extends LitElement {
                   @pointercancel=${this.#sheet.gripUp}
                 >
                   <span class="sheet-handle" role="presentation"></span>
-                  ${state.fullMap ? nothing : now}
+                  ${state.fullMap || (state.workflow === "rooms" && this.#sheet.detent !== "peek" && state.activity === "idle" && state.coherence === "current" && !status.detail && !state.robotAlert && !nowParts.actions.length) ? nothing : now}
                   ${compact ? this.#actionBar(state, primary, secondary, tertiary) : nothing}
                   ${/* step is always +1 or -1 */ (compact ? [this.#sheet.detent === "full" ? -1 : 1] as const : [1, -1] as const).map((step) => html`<button
                     class="skip-link ms-btn ms-btn--primary"
@@ -1426,6 +1431,7 @@ export class MaticMapShellV4 extends LitElement {
                 ${showDrawTools ? html`
                   <div class="sheet-tools">
                     ${this.#panelTop(state, sheetHint || "")}
+                    ${this.#plans.value?.recover(this, this.#intent, this.#t)}
                     ${chunkStatus(this.#tools("draw"), this.localize, this.#retry, this.#workflowStatusCopy("draw"))}
                     ${precisionOpen ? html`<${precisionControlsTag} class="sheet-precision" .state=${state} .localize=${this.localize}></${precisionControlsTag}>` : nothing}
                     ${drawReady ? this.#drawTools.value?.renderDrawTools(state, { intent: this.#intent, openBrush: () => this.#intent({ type: "set-precision-open", value: !this.state.precisionOpen }), t: this.#t }, "grid") : nothing}
@@ -1439,7 +1445,7 @@ export class MaticMapShellV4 extends LitElement {
                 @pointercancel=${narrow ? this.#sheet.bodyUp : nothing}>
                 ${showDrawTools ? nothing : this.#panelTop(state)}
                 <div class=${narrow ? "sheet-body" : "workflow-body"} role="region" aria-labelledby="workspace-title">${this.#panel(state, narrow)}</div>
-                ${narrow ? nothing : this.#actionBar(state, primary, secondary, tertiary)}
+                ${narrow || (!shared && state.command === "failed" && this.#tools(state.workflow) === "loading") ? nothing : this.#actionBar(state, primary, secondary, tertiary)}
               </section>
               ${narrow && !compact ? this.#actionBar(state, primary, secondary, tertiary) : nothing}
               ${narrow && this.#sheet.detent !== "peek" ? tabs : nothing}

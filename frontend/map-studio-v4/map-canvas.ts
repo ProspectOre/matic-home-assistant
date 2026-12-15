@@ -205,7 +205,6 @@ export class MaticMapCanvasV4 extends LitElement {
 @container (max-width: 29rem) {
 /* Keep the top row of room labels below the selection controls. */
 .map-rail:has(.choosing) ~ .scene-window { inset-block-start: min(4.5rem, (100% - var(--map-sheet-offset, 0px)) / 3); }
-.map-tools > button { padding-inline: 0; inline-size: var(--ms-control); }
 }
 @media (forced-colors: active) {
 /* The map is painted to canvas, so the UA would otherwise invert it. The
@@ -294,7 +293,7 @@ export class MaticMapCanvasV4 extends LitElement {
       onMotionChange: () => this.requestUpdate(),
       onCamera: (camera, zoomPercent, origin) => {
         this.cameraChanged?.(camera, zoomPercent / 100);
-        if (this.comparisonMode) return;
+        if (this.comparisonMode || this.state.followMode !== "off") return;
         this.#intent({
           type: "set-camera",
           view: topView(this.state),
@@ -346,13 +345,12 @@ export class MaticMapCanvasV4 extends LitElement {
       onCirclePreview: (circles, coordinateEdit) => this.#renderer?.setCirclePreview(circles, coordinateEdit),
       onRoom: (roomId) => this.#intent({ type: "toggle-room", roomId }),
       onRoomCandidates: (roomIds) => this.#intent({ type: "show-room-candidates", roomIds }),
-      onCameraGesture: () => this.#unfollow(),
+      onFit: () => this.#unfollow(),
       onTap: (point) => {
         if (this.state.workflow === "photos" && this.state.photoMarks?.draft) {
           this.#intent({ type: "place-viewpoint", point });
           return;
         }
-        if (this.state.wifiSignal) this.#wifiSpot = point;
         this.#inspectAt(point);
       },
     });
@@ -407,6 +405,7 @@ export class MaticMapCanvasV4 extends LitElement {
       this.#mapOptionsOpen = false;
     }
     if (!this.state.wifiSignal) this.#wifiSpot = null;
+    else if (this.state.wifiSignal.cells.length) this.#inspected = null;
     const layers = this.#renderer?.layers;
     if (this.#inspected && !layers?.stillInspectable(this.state, this.#inspected)) this.#inspected = null;
     const scene = this.state.resources.scene.value;
@@ -442,6 +441,12 @@ export class MaticMapCanvasV4 extends LitElement {
   #inspectAt(point: MapPoint | null): void {
     const renderer = this.#renderer;
     const scene = this.state.resources.scene.value;
+    if (point && renderer?.layers?.readsWifi(this.state)) {
+      this.#wifiSpot = point;
+      this.#inspect(null);
+      void this.updateComplete.then(() => renderer.layers?.showReading(this.renderRoot));
+      return;
+    }
     this.#inspect(point && renderer?.layers && scene
       ? renderer.layers.inspectAt(this.state, scene, point, (at) => renderer.mapToScreen(at)) : null);
   }
@@ -618,11 +623,11 @@ export class MaticMapCanvasV4 extends LitElement {
     </div>`;
   }
 
-  // Moving the map by hand, from a gesture or a map control, ends Follow the robot.
+  // Fit map exits Ride along without restoring the previous framing.
   #unfollow(): void {
     if (this.state.followMode === "off") return;
     this.#renderer?.cancelFollow(false);
-    this.#intent({ type: "set-follow-mode", mode: "off" });
+    this.#intent({ type: "set-follow-mode", mode: "off", manual: true });
   }
 
   #cameraStep(label: string, shortcut: string, glyph: string, horizontal: number, vertical: number) {
@@ -632,7 +637,6 @@ export class MaticMapCanvasV4 extends LitElement {
   }
 
   #orbit(horizontal: number, vertical: number): void {
-    this.#unfollow();
     this.#renderer?.orbitBy(horizontal, vertical);
   }
 
@@ -671,7 +675,6 @@ export class MaticMapCanvasV4 extends LitElement {
   }
 
   zoomBy(factor: number): void {
-    this.#unfollow();
     this.#renderer?.zoomAt(factor);
   }
 
@@ -715,11 +718,8 @@ export class MaticMapCanvasV4 extends LitElement {
     // another camera. Without a scene there is nothing to fit, switch or inspect.
     const showCamera = view === "three";
     const showMapChoices = state.workflow !== "areaReview";
-    const followAvailable = canFollowRobot(state, "follow")
-      && Boolean(this.#renderer?.robotMoving);
-    const camera = this.#renderer?.camera;
-    const rotated = Boolean(camera && !camera.orthographic
-      && Math.abs(Math.atan2(Math.sin(camera.yaw + Math.PI / 4), Math.cos(camera.yaw + Math.PI / 4))) > 0.025);
+    const followAvailable = state.followMode !== "off" || (canFollowRobot(state, "follow")
+      && (state.activity === "cleaning" || Boolean(this.#renderer?.robotMoving)));
     return html`
       <div class="map-rail" data-map-control>
         ${saved ? html`
@@ -753,8 +753,7 @@ export class MaticMapCanvasV4 extends LitElement {
             ${this.#mapOptionsOpen ? this.#renderControlPanel() : nothing}
           </details>` : nothing}
           ${!showMapChoices ? html`<button class="ms-btn ms-btn--icon ms-surface ms-surface--floating" type="button" aria-label=${this.#t("v4_map_controls_help", "Map controls")} aria-expanded=${String(Boolean(this.help))} aria-controls="navigation-help" @click=${this.#toggleHelp}>${icon(iconHelp)}</button>` : nothing}
-          ${followAvailable ? html`<button class="ms-btn ms-surface ms-surface--floating" type="button" aria-pressed=${String(state.followMode !== "off")} data-follow-map @click=${() => this.#intent({ type: "set-follow-mode", mode: state.followMode === "follow" ? "off" : "follow" })}>${state.followMode === "ride" ? this.#t("v4_ride_along_short", "Ride along") : state.followMode === "follow" ? this.#t("v4_following", "Following") : this.#t("v4_follow_map", "Follow")}</button>` : nothing}
-          ${rotated ? html`<button class="ms-btn ms-surface ms-surface--floating" type="button" aria-label=${this.#t("v4_compass_reset", "Reset compass to north")} data-compass-reset @click=${() => this.#renderer?.setCamera({ ...this.#renderer.camera, yaw: -Math.PI / 4 })}>${this.#t("v4_compass", "North")}</button>` : nothing}
+          ${followAvailable ? html`<button class="ms-btn ms-surface ms-surface--floating" type="button" aria-pressed=${String(state.followMode !== "off")} data-follow-map @click=${() => this.#intent({ type: "set-follow-mode", mode: state.followMode !== "off" ? "off" : "follow" })}>${this.#t("v4_ride_along_short", "Ride along")}</button>` : nothing}
         </div>
 
         ${this.help ?? nothing}
@@ -789,7 +788,7 @@ export class MaticMapCanvasV4 extends LitElement {
       <section
         class="map-root"
         tabindex="0"
-        aria-label=${this.#t("map_viewport_aria", "Interactive Matic 3D map")}
+        aria-label=${this.#t("map_viewport_aria", "Interactive Matic map")}
         aria-describedby=${showDraw ? (state.draw.tool === "outline" ? "zone-keyboard-help" : state.draw.tool === "pan" ? "keyboard-draw-pan-help" : "keyboard-draw-help") : nothing}
         aria-keyshortcuts=${state.workflow === "none" || state.workflow === "runs" ? "Enter" : nothing}
         data-full-map=${String(state.fullMap)}

@@ -389,7 +389,10 @@ async def test_saved_plan_stop_edits_apply_to_future_runs_not_active_run(hass) -
             assert policy.for_target(
                 {"kind": "room", "id": room.room_id, "name": room.name}
             ) == (True, 50)
-            assert manager.control.request_stop("serial").behavior == "after_room"
+            decision = manager.control.request_stop("serial")
+            assert decision.threshold == 50
+            assert decision.estimated_progress is None
+            assert decision.behavior == "immediate"
         finally:
             release_room.set()
             await task
@@ -449,8 +452,9 @@ async def test_restart_restores_frozen_stop_policy_after_saved_plan_edit(hass) -
     finally:
         recovered.control.lock("serial").release()
 
-    assert decision.behavior == "after_room"
+    assert decision.behavior == "immediate"
     assert decision.threshold == 70
+    assert decision.estimated_progress is None
     assert recovered.cadence.prepared_run_stop_policy("serial", "run-frozen") == policy
 
 

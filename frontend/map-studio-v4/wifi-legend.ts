@@ -9,6 +9,7 @@ type Translate = (key: string, fallback: string, placeholders?: NoticePlaceholde
 
 interface WifiLegendContext {
   readonly layer: WifiSignalLayer;
+  readonly compact: boolean;
   readonly scene: SceneModel;
   /** The map point the user last tapped, if any. */
   readonly spot: MapPoint | null;
@@ -47,7 +48,7 @@ let cached: { readonly layer: WifiSignalLayer; readonly metadata: SceneModel["me
  * The Wi-Fi legend distinguishes surveyed values from places without data.
  * map-layers.ts places it.
  */
-export const wifiLegend = ({ layer, scene, spot, locale, imperial, t }: WifiLegendContext) => {
+export const wifiLegend = ({ layer, compact, scene, spot, locale, imperial, t }: WifiLegendContext) => {
   if (!layer.cells.length) return nothing;
   const dbm = (value: number): string => t("v4_wifi_dbm", "{dbm} dBm", { dbm: Math.round(value) });
   const band = (value: number) => {
@@ -73,27 +74,22 @@ export const wifiLegend = ({ layer, scene, spot, locale, imperial, t }: WifiLege
       .wifi-legend :is(p, ul, table) { margin-inline: 0; margin-block-end: 0; }
       .wifi-legend summary { margin-inline: calc(-1 * var(--ms-space-3)); padding-inline: var(--ms-space-3); }
       .wifi-legend > :last-child:not(summary) { padding-block-end: var(--ms-space-2); }
-      .wifi-bands { display: grid; grid-template-columns: 1.25rem 1fr auto; align-items: center; gap: 0.125rem var(--ms-space-2); padding: 0; list-style: none; }
+      .wifi-bands { display: grid; grid-template-columns: 1.25rem minmax(0, 1fr) minmax(0, auto); overflow-wrap: anywhere; align-items: center; gap: 0.125rem var(--ms-space-2); padding: 0; list-style: none; }
       .wifi-bands li { display: contents; }
-      .wifi-swatch { block-size: 0.625rem; border-radius: 0.25rem; background: var(--swatch); }
+      .wifi-swatch { block-size: 0.625rem; border-radius: 0.25rem; background: var(--swatch); inline-size: var(--strength); outline: 1px solid var(--ms-text); }
       .wifi-swatch[data-band=dead] { outline: 1.5px solid var(--ms-text); outline-offset: -1.5px; }
       [data-wifi-spot] { display: flex; flex-wrap: wrap; gap: 0 var(--ms-space-2); }
-      [data-wifi-spot] > :first-child { flex-basis: 100%; }
+      [data-wifi-spot] .wifi-band { font-weight: 600; }
       .wifi-band { font-weight: var(--ms-w-medium); }
       .wifi-legend table { inline-size: 100%; border-collapse: collapse; }
       .wifi-legend td { padding-block: 0.125rem; }
       .wifi-legend td + td { text-align: end; white-space: nowrap; padding-inline-start: var(--ms-space-2); }
       @media (forced-colors: active) { .wifi-swatch { forced-color-adjust: none; } }
     </style>
-    <details class="wifi-legend ms-surface ms-surface--floating" open>
+    <details class="wifi-legend ms-surface ms-surface--floating" ?open=${!compact || Boolean(spot)}>
       <summary>${t("v4_wifi_signal", "Wi-Fi signal")}</summary>
-      <p class="ms-meta" data-wifi-coverage>${t("v4_wifi_samples_note", "The robot measures Wi-Fi while it cleans. Color shows the signal where it has been.")}</p>
-      <ul class="wifi-bands">${WIFI_BANDS.map(({ band: name, colour }, index) => html`
-        <li><span class="wifi-swatch" data-band=${name} style=${`--swatch: rgb(${colour.join(" ")})`}></span>
-          <span>${bandName(name, t)}</span><small class="ms-meta">${bandRange(index, t)}</small></li>`)}
-      </ul>
       <p data-wifi-spot aria-live="polite">${!spot
-        ? html`<span class="ms-meta">${t("v4_wifi_tap_hint", "Tap or click a spot on the map to read it.")}</span>`
+        ? html`<span class="ms-meta">${t("v4_wifi_tap_hint", "Tap a spot, or focus the map and press Enter to read the center.")}</span>`
         : reading ? html`<span class="ms-meta">${t("v4_wifi_spot", "Selected spot")}</span><span>${reading.measured
           ? t("v4_wifi_measured", "Measured") : t("v4_wifi_estimated", "Estimated")}</span><span>${dbm(reading.dbm)}</span>${band(reading.dbm)}
           <span class="ms-meta">${count === 1 ? t("v4_wifi_readings_one", "{count} reading", { count })
@@ -102,6 +98,11 @@ export const wifiLegend = ({ layer, scene, spot, locale, imperial, t }: WifiLege
             "Nearest reading {distance} away", { distance: nearest })}</span>`}
           <span class="ms-meta">${age(reading.updatedAt, locale)}</span>`
         : html`<span class="ms-meta">${t("v4_wifi_spot_empty", "No readings near this spot.")}</span>`}</p>
+      <ul class="wifi-bands">${WIFI_BANDS.map(({ band: name, colour }, index) => html`
+        <li><span class="wifi-swatch" data-band=${name} style=${`--strength: ${100 - 20 * index}%; --swatch: rgb(${colour.join(" ")})`}></span>
+          <span>${bandName(name, t)}</span><small class="ms-meta">${bandRange(index, t)}</small></li>`)}
+      </ul>
+      <p class="ms-meta" data-wifi-coverage>${t("v4_wifi_samples_note", "The robot measures Wi-Fi while it cleans. Color shows the signal where it has been.")}</p>
       ${layer.rooms.length ? html`<details>
         <summary>${t("v4_wifi_room_summaries", "Room summaries")}</summary>
         <table>${layer.rooms.map((room) => html`<tr><td><bdi>${room.name}</bdi></td><td>${dbm(room.dbm)}</td><td>${band(room.dbm)}</td></tr>`)}</table>

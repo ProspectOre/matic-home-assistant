@@ -6,7 +6,8 @@ export const bundle = await build({
       export { QueueActionController } from "./frontend/map-studio-v4/queue-action-controller";
       export { EffectController } from "./frontend/map-studio-v4/effects";
       export { MAX_ROOM_SEQUENCE_SIZE } from "./frontend/map-studio-v4/contracts";
-      export { WorkspaceStore, manualRoomPreviewKey, selectGoToRoomAction } from "./frontend/map-studio-v4/state";
+      export { manualRoomPreviewKey } from "./frontend/map-studio-v4/manual-preview-key";
+      export { WorkspaceStore, selectGoToRoomAction } from "./frontend/map-studio-v4/state";
       export { toggleRoom } from "./frontend/map-studio-v4/room-selection";
       export { notice } from "./frontend/map-studio-v4/contracts";
       export { createGalleryState } from "./frontend/map-studio-v4-review/gallery-state";
@@ -63,6 +64,8 @@ export async function setupEffects(page, { initialPreview = null, previewProvide
     window.manualPreviewHarness.previewProvider = new Function(`return (${providerSource})`)();
     window.manualPreviewHarness.effectsDependencies = {
       setAccessDeniedHandler: (callback) => { window.manualPreviewHarness.accessDenied = callback; },
+      queue: async () => ({entryId:store.value.selection.entryId, runId:store.value.lastRun?.runId ?? null,
+        source:"robot",observedAt:Date.now()/1000,areas:[],steps:[{kind:"room",id:"room-a",name:"Kitchen",position:"current",source:"robot"}]}),
       catalog: async () => new Promise(() => {}),
       history: async () => state.resources.history.value,
       plans: async () => state.resources.plans.value,

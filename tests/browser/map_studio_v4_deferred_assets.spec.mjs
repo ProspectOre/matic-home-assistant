@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { STARTUP_BUDGET_BYTES, startupGraph } from "../../scripts/startup_graph.mjs";
-import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
+import { installPanelFixture, reportCurrentVacuum } from "./map_studio_v4_panel_fixture.mjs";
 import { openCustomAreas, spaceTab } from "./map_studio_v4_space_nav.mjs";
 
 const COMPONENT_ASSETS = fileURLToPath(new URL("../../custom_components/matic_robot/", import.meta.url));
@@ -238,7 +238,7 @@ test("cleaning startup keeps Stop in the first-map budget and loads queue contro
   await expect(panel.getByRole("button", { name: "Stop cleaning" })).toBeEnabled();
   await expect(panel.getByRole("region", { name: "Change this clean" })).toBeVisible();
   await expect(panel.getByRole("group", { name: "Change Kitchen" }).getByRole("button")).toHaveText([
-    "Skip", "Clean next", "Clean again",
+    "Skip", "Clean again",
   ]);
   const loadedPaths = await page.evaluate(() => performance.getEntriesByType("resource")
     .map(({ name }) => new URL(name).pathname));
@@ -264,7 +264,7 @@ test("a cold unavailable scene keeps Stop available and recovers queue controls 
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().map.available)).toBe(true);
   await expect.poll(() => page.evaluate(() => window.__panelFixture.planReads)).toBeGreaterThan(0);
   await expect(panel.getByRole("group", { name: "Change Kitchen" }).getByRole("button")).toHaveText([
-    "Skip", "Clean next", "Clean again",
+    "Skip", "Clean again",
   ]);
   await expect(panel.getByRole("button", { name: "Stop cleaning" })).toBeEnabled();
 });
@@ -279,7 +279,7 @@ test("cleaning with an empty v2 shortcut set loads the verified room catalog aft
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().map.available)).toBe(true);
   await expect.poll(() => page.evaluate(() => window.__panelFixture.planReads)).toBeGreaterThan(0);
   await expect(panel.getByRole("group", { name: "Change Kitchen" }).getByRole("button")).toHaveText([
-    "Skip", "Clean next", "Clean again",
+    "Skip", "Clean again",
   ]);
   expect(await page.evaluate(() => window.__panelFixture.userDataCalls
     .some(({ type, key }) => type === "frontend/get_user_data" && key === "matic_robot_home_shortcuts.synthetic-entry"))).toBe(true);
@@ -355,7 +355,7 @@ test("a sent queue change stays pending across a catalog refresh and cannot be d
   await expect.poll(() => page.evaluate(() => window.__panelFixture.planReads)).toBeGreaterThan(previousReads);
   await expect(panel.getByRole("group", { name: "Change Kitchen refreshed" })).toBeVisible();
   expect(await panel.evaluate((element) => element.getWorkspaceSnapshot().queuePending)).toBe(true);
-  await panel.getByRole("group", { name: "Change Kitchen refreshed" }).getByRole("button", { name: "Clean next" })
+  await panel.getByRole("group", { name: "Change Kitchen refreshed" }).getByRole("button", { name: "Clean again" })
     .evaluate((button) => button.click());
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls
     .filter(({ service }) => ["skip_room", "clean_room_next", "clean_room_again"].includes(service)).length)).toBe(1);
@@ -429,7 +429,7 @@ test("a connection replacement keeps the sent queue operation fenced across cont
   });
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().queueControllerStatus)).toBe("ready");
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().queuePending)).toBe(true);
-  const next = panel.getByRole("group", { name: "Change Kitchen" }).getByRole("button", { name: "Clean next" });
+  const next = panel.getByRole("group", { name: "Change Kitchen" }).getByRole("button", { name: "Clean again" });
   await expect(next).toHaveAttribute("aria-disabled", "true");
   await dispatchQueueAction(panel, "clean_room_next");
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls
@@ -612,6 +612,12 @@ test("queue module failure keeps Stop available and explicit retry restores the 
   await fixture.remount();
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
   const resumed = page.locator(fixture.panelTag);
+  await expect(resumed.getByRole("list", { name: "This clean's queue" })).toContainText("Kitchen");
+  await expect(resumed.locator(".queue button")).toHaveCount(0);
+  await expect(resumed.getByRole("button", { name: "Stop cleaning" })).toBeEnabled();
+  await expect(resumed.getByRole("button", { name: "Check robot status" })).toBeEnabled();
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+  await reportCurrentVacuum(resumed);
   await expect(resumed.getByRole("region", { name: "Change this clean" })).toBeVisible();
   await expect(resumed.getByRole("button", { name: "Stop cleaning" })).toBeVisible();
   await expect(resumed.getByRole("group", { name: "Change Kitchen" }).getByRole("button", { name: "Skip" })).toBeVisible();

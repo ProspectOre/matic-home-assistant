@@ -1,11 +1,6 @@
 import type { LitElement } from "lit";
 import type { WorkspaceState, Workflow } from "./contracts";
-import { trailVisible } from "./renderer-overlays";
 import { hasFocusable } from "./shell-focus";
-
-/** Browsing history needs the map only when a trail or viewpoint is active. */
-export const fullFeed = (state: WorkspaceState): boolean =>
-  state.workflow === "photos" && !state.photoMarks?.draft || state.workflow === "runs" && !trailVisible(state);
 
 type SheetDetent = "peek" | "half" | "full";
 
@@ -355,8 +350,6 @@ export class SheetController {
   }
 
   readonly bodyDown = (event: PointerEvent): void => {
-    const state = this.#callbacks.state();
-    if (fullFeed(state)) return;
     if (event.pointerType === "mouse") return;
     if (this.#startsOnInteractiveSheetDescendant(event)) return;
     const scroller = this.#swipeScroller(event);

@@ -66,6 +66,9 @@ export class MaticRobotSettingsV4 extends SpaceView {
     const open = this._mapsStorage;
     if (!open) return nothing;
     if (!this.state.host.connected) return html`<p class="ms-meta" role="status">${this.t("v4_archive_reconnect", "Reconnect Home Assistant to manage saved maps.")}</p>`;
+    if (!this.backend || !this.state.owner || !this.state.selection.entryId || !this.state.pageActive) {
+      return html`<p class="ms-meta" role="status">${this.t("v4_archive_settings_missing", "Map history settings are unavailable for this robot.")}</p>`;
+    }
     this.#archive.request();
     if (this.#archive.status !== "ready") return chunkStatus(this.#archive.status, this.localize, this.retry);
     return staticHtml`<${archiveWorkspaceTag} .state=${this.state} .backend=${this.backend}

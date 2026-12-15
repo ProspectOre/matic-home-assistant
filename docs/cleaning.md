@@ -76,10 +76,13 @@ For one run, use **Choose rooms**. Matic Map and [Stop cleaning](actions.md#stop
 in automations follow the same rules. The Matic app and robot controls work independently.
 
 - **Off** sends the robot to the dock immediately, without checking progress.
-- **On for a room** finishes the room before docking when its estimated
-  progress reaches its threshold (50% by default). If progress is lower or
-  unknown, Matic docks immediately. Choose **0%** to always finish the room,
-  even when progress is unknown.
+- **On for a room** checks time once when you tap Stop. With the default
+  **50%**, if a room usually takes 10 minutes, Matic finishes it after 5 or
+  more minutes of active cleaning. Before that, it docks immediately.
+  Pauses don’t count. The percentage measures time, not floor coverage.
+  **0%** always finishes the room, even without an estimate. **100%** requires
+  the full estimated time to have elapsed. Without an estimate, any setting
+  above zero sends Matic straight to the dock.
 - **On for a custom area** finishes that area before docking.
 
 **Finish after this room** or **Finish after this area** ends the run there.
@@ -123,9 +126,8 @@ In **Plans**, **Custom areas** opens the areas saved on this floor. Choose **New
    map as it was.
 2. Choose **Name and save**, give the area a name, cleaning mode and coverage,
    and choose **Save area**.
-3. Choose the area in **Your areas** to clean it, change its settings, redraw
-   it, or delete it with **Delete** at the end of its details. **Show on
-   home** adds it to **Home** as a shortcut.
+3. Open a saved area to clean it, change its settings or redraw it. **Show on Home** adds a shortcut.
+   To remove an area, choose **More actions**, then **Delete area**. Review the affected plans before confirming.
 
 Areas may cross room boundaries. Add one to a plan under **Custom areas** in
 the plan's **Edit** view (a plan holds up to 100), pick it from the robot's
@@ -143,7 +145,5 @@ Assistant; automations need only the saved name.
 
 ## Home shortcuts
 
-New plans and areas appear on **Home** by default. Turn off **Show on Home** to hide one.
-Tap a plan to edit it or **Run** to start. If shortcuts don’t load, tap **Try again** in settings.
-Tap the dotted handle beside **Shortcuts**. Drag a row by its handle or use the arrows.
-Each move saves automatically for you and this robot. Tap **Done** to exit.
+New plans and areas appear on **Home** by default. Turn off **Show on Home** to hide one. Tap a shortcut to run it. Tap the gear on the right to edit it. If shortcuts don’t load, tap **Try again** in settings.
+Tap the dotted handle beside **Shortcuts**. Drag a row by its handle or use the arrows. Each move saves automatically for you and this robot. Tap **Done** to exit.

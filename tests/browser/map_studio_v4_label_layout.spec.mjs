@@ -6,6 +6,7 @@ import { paintOverlayOnCanvas } from "./map_studio_v4_overlay_canvas.mjs";
 
 for (const [width, height, count, expected, mobile] of [
   [900, 700, 12, 12, false],
+  [800, 216, 20, null, false],
   [390, 126, 12, null, false],
   [180, 44, 12, null, false],
   [390, 126, 12, null, true],

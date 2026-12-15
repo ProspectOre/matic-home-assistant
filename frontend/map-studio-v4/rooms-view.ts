@@ -1,3 +1,4 @@
+import { admittedManualRoomPreview } from "./manual-preview-key";
 import { dailyLimitValue } from "./daily-limit-value";
 import { LitElement, css, html, nothing } from "lit";
 import type { PropertyValues, TemplateResult } from "lit";
@@ -7,7 +8,7 @@ import { formControls } from "./form-controls";
 import { listStyles } from "./list-styles";
 import { dailyLimitControl, dailyLimitStyles } from "./daily-limit-control";
 import { roomSmartStop, roomStopSummary } from "./room-smart-stop";
-import { icon, iconChevronDown, iconChevronRight, iconChevronUp, iconNoticeWarning } from "./icons";
+import { icon, iconPlan, iconChevronDown, iconChevronRight, iconChevronUp, iconNoticeWarning } from "./icons";
 import { iconDue } from "./workflow-icons";
 import { base, tokens } from "./tokens";
 import type { CadenceReason, CleaningMode, CoverageSetting, NextRunPreviewRoom, PlanRoom } from "./backend-contracts";
@@ -23,7 +24,7 @@ import { WORKSPACE_INTENT_EVENT } from "./map-canvas";
 import { translate } from "./localize";
 import { COVERAGES, MODES, cadenceProblem, coverageLabel, modeLabel, scheduleLine, settingLabel } from "./plan-cadence";
 import { dueLines, formatNumber, roomsAndAreas, shortRoomList, type Translate } from "./plan-copy";
-import { admittedManualRoomPreview, canSelectRooms, hasStoppableWork, initialWorkspaceState } from "./state";
+import { canSelectRooms, hasStoppableWork, initialWorkspaceState } from "./state";
 import {
   dailyLimitHeldSummaryCopy,
   dailyLimitProgressCopy,
@@ -125,7 +126,17 @@ export class MaticRoomsViewV4 extends LitElement {
 .room-filter input { min-inline-size: 0; font-size: 1rem; }
 
 .room-filter button, .room-settings { min-block-size: var(--ms-control); }
-ul.ms-group > li.ms-row { padding-block: 0; }
+ul.ms-group > li.ms-row { padding-block: 0; padding-inline-start: 0; }
+.room-identity { display: contents; }
+li:has(.ms-row--expanded) .room-identity {
+  display: flex; flex: 1 0 100%; align-items: center; position: sticky;
+  inset-block-start: 0; z-index: 1; background: var(--ms-surface-card);
+  padding-inline-end: var(--ms-space-4); box-sizing: border-box;
+  margin-inline-end: calc(-1 * var(--ms-space-4));
+}
+.room-identity .ms-check { flex: 1; min-inline-size: 0; }
+.stack:has(.ms-row--expanded) .room-filter { position: static; }
+.ms-row--expanded :is(button, select, input) { scroll-margin-block-start: 4rem; }
 ul.ms-group .ms-check { min-block-size: 48px; }
 ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
 @media (min-height: 640px) {
@@ -133,7 +144,7 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
   ul.ms-group > li { scroll-margin-block-start: 4rem; }
 }
 @media (any-pointer: coarse) { .selection-action { min-block-size: var(--ms-control); min-inline-size: var(--ms-control); } }
-.save-plan { color: var(--ms-text); min-block-size: var(--ms-control); white-space: normal; }
+.save-plan { color: var(--ms-text); background: transparent; border: none; }
 .ms-modal[open] { display: grid; gap: var(--ms-space-3); }
 .ms-modal__actions .ms-btn { flex: 1; white-space: normal; overflow-wrap: anywhere; }
 
@@ -211,7 +222,7 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
   protected override updated(changed: PropertyValues<this>): void {
     const modal = this.renderRoot.querySelector("dialog");
     if (modal && !modal.open) modal.showModal();
-    if ((changed as Map<string, unknown>).has("_open") && this._open !== null) this.renderRoot.querySelector(".ms-row--expanded")?.scrollIntoView({ block: "nearest" });
+    if ((changed as Map<string, unknown>).has("_open") && this._open !== null) this.renderRoot.querySelector(".ms-row--expanded")?.parentElement?.scrollIntoView({ block: "nearest" });
   }
 
   // Escape returns focus to the launcher unless a native select or another
@@ -458,6 +469,7 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
     const mop = settings.cleaningMode === "mop";
     return html`
       <li class="ms-row" data-selected=${checked ? "true" : nothing}>
+        <div class="room-identity">
         <label class="ms-check">
           <input
             type="checkbox"
@@ -497,6 +509,7 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
             }}
           >${icon(open ? iconChevronUp : iconChevronDown)}</button>
         ` : nothing}
+        </div>
         ${open ? html`
           <div class="ms-row--expanded" id=${bodyId}>
             ${this.#limitOnly ? nothing : html`
@@ -577,14 +590,14 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
       || rooms.some((room) => state.selection.roomIds.includes(room.roomId)
         && (room.sharedCadenceProgress?.mopDue || room.sharedCadenceProgress?.coverageDue
           || (room.sharedCadenceReasons ?? room.sharedCadenceProgress?.reasons ?? []).some((reason) => DUE.includes(reason))));
-    const description = busy
+    const description = state.unconfirmedStart ? t("v4_start_unconfirmed", "Command unconfirmed") : busy
       ? t("v4_rooms_busy", "Can't change rooms until the robot finishes or stops.")
       : empty
         ? t("v4_no_rooms_plans", "Name rooms in the Matic app to see them here.")
         : t("v4_choose_rooms_detail", "Tap the map or choose from the list.");
     return html`
       <div class="stack">
-        ${busy || empty ? html`<p class="ms-meta" id="rooms-description">${description}</p>` : nothing}
+        ${busy || empty ? html`<p class=${state.unconfirmedStart ? "ms-sr-only" : "ms-meta"} id="rooms-description">${description}</p>` : nothing}
         ${locked && !busy ? html`<span class="ms-sr-only" id="rooms-held">${t("v4_reason_clean_rooms_verification", "Waiting for the map to be ready.")}</span>` : nothing}
         ${empty ? nothing : html`
           <div class="list-header">
@@ -595,8 +608,9 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
             ${this.#settingsRow(state)}
             ${!query && !this._selectedOnly && canAddAll ? this.#selectionAction("select-all-rooms", locked, held) : nothing}
             ${!query && count ? this.#selectionAction("clear-selection", locked, held) : nothing}
-            ${count ? html`<button type="button" class="ms-btn ms-btn--sm ms-btn--secondary save-plan"
-              @click=${() => this.#saveAsPlan()}>${t("v4_save_as_plan", "Save as plan")}</button>` : nothing}
+            ${count ? html`<button type="button" class="ms-btn ms-btn--icon save-plan"
+              title=${t("v4_save_as_plan", "Save as plan")} aria-label=${t("v4_save_as_plan", "Save as plan")}
+              @click=${() => this.#saveAsPlan()}>${icon(iconPlan)}</button>` : nothing}
           </div>
           ${atLimit ? html`<p class="ms-meta" id="rooms-limit">${t("v4_room_limit_reached", "Up to {limit} rooms fit in one clean, so remove one to add another.", { limit: MAX_ROOM_SEQUENCE_SIZE })}</p>` : nothing}
           ${this.#checkLines(state, preview, admitted?.blocker ?? null)}

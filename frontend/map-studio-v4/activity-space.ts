@@ -1,3 +1,4 @@
+import type { MaticRunHistoryV4 } from "./run-history";
 import { statusCopy } from "./shell-presentation";
 import { html, nothing } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
@@ -23,11 +24,12 @@ export const focusActivityTarget = (
   root: ParentNode,
   visible: (element: HTMLElement | null | undefined) => element is HTMLElement,
 ): boolean => {
-  const launcher = previous.workflow === "history" ? "maps" : previous.workflow;
+  const launcher = previous.workflow === "history" || previous.workflow === "photos" ? "type" : previous.workflow;
   const space = root.querySelector(ACTIVITY_SPACE_TAG)?.shadowRoot;
-  const row = state.workflow === "runs"
-    ? space?.querySelector("matic-run-history-v4")?.shadowRoot?.querySelector<HTMLElement>(`[data-launcher="${CSS.escape(launcher)}"]`)
-    : null;
+  const timeline = state.workflow === "runs" ? space?.querySelector<MaticRunHistoryV4>("matic-run-history-v4") : null;
+  if (previous.workflow === "history" && timeline?.restoreMapFocus()) return true;
+  if (previous.workflow === "photos" && timeline?.restorePhotoFocus()) return true;
+  const row = timeline?.shadowRoot?.querySelector<HTMLElement>(`[data-launcher="${CSS.escape(launcher)}"]`);
   if (!visible(row)) return false;
   row.focus({ preventScroll: true });
   return true;
@@ -46,11 +48,21 @@ export class MaticActivitySpaceV4 extends SpaceView {
   readonly #archive = new LazyChunk(this, () => import("./archive-workspace"));
   #historySelectionKey = "";
   #historyRequestKey = "";
+  #filters: MaticRunHistoryV4["filters"] | null = null;
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     this.toggleAttribute("saved-status", this.state?.workflow === "history" && !!statusCopy(this.state).saved);
     if (!changed.has("state")) return;
-    const { workflow, selection } = this.state;
+    const { workflow, selection, host, owner, resources } = this.state;
+    const previous = changed.get("state");
+    // Only retain list choices for a detail opened from this Activity feed.
+    const detail = workflow === "history" || (workflow === "photos" && this.state.photoFromActivity);
+    if (!host.connected || !host.administrator || previous?.owner?.userKey !== owner?.userKey
+      || previous?.resources.entry?.entryId !== resources.entry?.entryId || (!detail && workflow !== "runs")) {
+      this.#filters = null;
+    } else if (previous?.workflow === "runs" && detail) {
+      this.#filters = this.renderRoot.querySelector<MaticRunHistoryV4>("matic-run-history-v4")?.filters ?? null;
+    }
     if (workflow !== "runs" || !this.state.trail) this.removeAttribute("trail-review");
     this.toggleAttribute("trail-quiet", workflow === "runs" && ["docked","idle"].includes(this.state.activity));
     if (workflow !== "photos") this.removeAttribute("photo-editing");
@@ -103,7 +115,7 @@ export class MaticActivitySpaceV4 extends SpaceView {
       ? this.#savedMapDetail() : nothing;
     return html`${detail}${this.state.comparisonActive ? nothing : this.resource(resource, html`
       <div class="stack">
-        ${readOnlyLive ? html`<p class="ms-meta">${this.t("v4_map_recovery_automatic", "Cleaning becomes available automatically when the live map is ready.")}</p>` : nothing}
+        ${readOnlyLive ? html`<p class="ms-meta">${this.t("v4_map_recovery_automatic", "The live map will return automatically.")}</p>` : nothing}
         ${(catalog?.floors.length || 0) > 1 ? html`
           <div class="group">
             <h3 class="ms-section-heading" id="floors-heading">${this.t("v4_mapped_floors", "Mapped floors")}</h3>
@@ -182,7 +194,7 @@ export class MaticActivitySpaceV4 extends SpaceView {
     if (this.state.resources.runs.problem === "runs-module-unavailable") return chunkStatus("failed", this.localize, this.retry);
     this.#runHistory.request();
     return this.#runHistory.status === "ready"
-      ? html`<matic-run-history-v4 .narrow=${this.narrow}
+      ? html`<matic-run-history-v4 .initialFilters=${this.#filters} .narrow=${this.narrow}
           @trail-review=${(event:CustomEvent<boolean>) => this.toggleAttribute("trail-review", event.detail)} .state=${this.state} .backend=${this.backend}
           .localize=${this.localize} .dates=${this.dates} .emit=${this.emit}></matic-run-history-v4>`
       : chunkStatus(this.#runHistory.status, this.localize, this.retry);
@@ -197,7 +209,8 @@ export class MaticActivitySpaceV4 extends SpaceView {
   #photoGallery() {
     this.#photos.request();
     if (this.#photos.status !== "ready") return chunkStatus(this.#photos.status, this.localize, this.retry);
-    return html`<matic-photo-gallery-v4 @photo-editing=${(e: CustomEvent<boolean>) => this.toggleAttribute("photo-editing", e.detail)} .backend=${this.backend} .entryId=${this.state.resources.entry?.entryId ?? null}
+    return html`<matic-photo-gallery-v4 .activityPhotoId=${this.state.photoFromActivity ? this.#filters?.photoId ?? null : null}
+      @photo-editing=${(e: CustomEvent<boolean>) => this.toggleAttribute("photo-editing", e.detail)} .backend=${this.backend} .entryId=${this.state.resources.entry?.entryId ?? null}
       .localize=${this.localize} .dates=${this.dates} .emit=${this.emit} .marks=${this.#shownMarks()}
       .userKey=${this.state.owner?.userKey ?? null} .sessionKey=${this.state.resources.entry?.mapSessionKey ?? null}
       .mapData=${this.state.dataMode === "live" && this.state.resources.scene.status === "ready" && this.state.resources.scene.value?.source === "live" ? this.state.resources.scene.value.metadata : null}></matic-photo-gallery-v4>`;

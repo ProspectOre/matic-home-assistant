@@ -1,7 +1,7 @@
 import { html, nothing, type TemplateResult } from "lit";
 import type { DateFormat, NoticePlaceholders, RepeatCleanAction, Workflow, WorkspaceState } from "./contracts";
 import { icon, iconHome, iconNewArea, iconRooms } from "./icons";
-import { homeState, readyPlans } from "./shell-presentation";
+import { motionOnly, homeState, readyPlans } from "./shell-presentation";
 import { canEditCoordinates, canShowLiveMap, canStartMotion } from "./state";
 
 /** What Home's root needs from the shell; later rows add to it. */
@@ -19,24 +19,6 @@ export interface HomeRootHost {
   readonly queue: () => unknown;
   readonly extras: (host: HomeRootHost, repeat: boolean, held: boolean) => unknown;
 }
-
-// Home's state decides whether the Clean bar shows: no access and an offline
-// robot hide it, a busy robot or a map that isn't the robot's floor holds it.
-const shown = (state: WorkspaceState): boolean => {
-  switch (homeState(state)) {
-    case "reconnecting":
-    case "offline":
-    case "administrator":
-    case "setup":
-    case "problem":
-      return false;
-    // A saved map or another floor, or the live map while it recovers.
-    case "read-only":
-      return state.dataMode === "history" || canShowLiveMap(state);
-    default:
-      return true;
-  }
-};
 
 /** Whether Home offers Choose rooms, enabled; a reload resumes Rooms only then. */
 export const homeOffersRooms = (state: WorkspaceState): boolean => homeState(state) === "ready" && readyPlans(state)?.rooms.length !== 0;
@@ -57,7 +39,10 @@ export const renderHomeRoot = (host: HomeRootHost): TemplateResult | typeof noth
   if (kind === "map-unavailable" || kind === "map-limited" || kind === "locating") {
     return state.optionalUiReady ? html`${host.extras(host, false, true)}` : nothing;
   }
-  if (!shown(state)) return nothing;
+  if (["reconnecting", "offline", "administrator", "setup", "problem"].includes(kind)
+    || (kind === "read-only" && state.dataMode !== "history" && !canShowLiveMap(state))) return nothing;
+  // During recovery keep the live queue, but offer no competing starts.
+  if (motionOnly(state)) return html`${host.queue()}`;
   const held = kind !== "ready";
   const showRooms = held || readyPlans(state)?.rooms.length !== 0;
   // Clean everything starts motion here, so it also waits for what Rooms' Clean does.

@@ -38,6 +38,7 @@ from .service_schemas import (
     CLEAN_ROOM_AGAIN_SERVICE_SCHEMA,
     CLEAN_SERVICE_SCHEMA,
     GO_TO_ROOM_SERVICE_SCHEMA,
+    QUEUE_SERVICE_SCHEMA,
 )
 
 if TYPE_CHECKING:
@@ -58,8 +59,8 @@ def register_controls_services(runtime: ServiceRuntime) -> None:
         GO_TO_ROOM_SERVICE_SCHEMA,
     )
     for service, schema in (
-        (SERVICE_SKIP_ROOM, GO_TO_ROOM_SERVICE_SCHEMA),
-        (SERVICE_CLEAN_ROOM_NEXT, GO_TO_ROOM_SERVICE_SCHEMA),
+        (SERVICE_SKIP_ROOM, QUEUE_SERVICE_SCHEMA),
+        (SERVICE_CLEAN_ROOM_NEXT, QUEUE_SERVICE_SCHEMA),
         (SERVICE_CLEAN_ROOM_AGAIN, CLEAN_ROOM_AGAIN_SERVICE_SCHEMA),
     ):
         register_robot_action(
@@ -130,6 +131,11 @@ async def _async_change_queue(
         lambda robot: robot.async_change_queue(
             action,
             call.data["room"],
+            **(
+                {"revision": call.data["queue_revision"]}
+                if "queue_revision" in call.data
+                else {}
+            ),
             **options(robot),
         ),
     )

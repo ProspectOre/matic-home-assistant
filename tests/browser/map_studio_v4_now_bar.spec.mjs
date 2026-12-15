@@ -131,7 +131,7 @@ for (const scenario of ["access", "robot-offline"]) {
 }
 
 async function openPanel(page, states = {}, initialPlanCatalog = undefined) {
-  const fixture = await installPanelFixture(page, { sceneRooms: [KITCHEN], initialPlanCatalog, initialRobotStates: {
+  const fixture = await installPanelFixture(page, { moduleSource: "packaged", sceneRooms: [KITCHEN], initialPlanCatalog, initialRobotStates: {
     "vacuum.synthetic": { state: "cleaning", attributes: { matic_entry_id: "synthetic-entry", battery_level: 70 } },
     "sensor.synthetic_current_room": { state: "Kitchen", attributes: { matic_entry_id: "synthetic-entry", matic_metric: "current_area" } },
     ...states,
@@ -144,7 +144,10 @@ async function openPanel(page, states = {}, initialPlanCatalog = undefined) {
 const setStates = (page, change) => page.evaluate((change) => {
   const panel = document.querySelector(window.__panelFixture.panelTag);
   const states = structuredClone(panel.hass.states);
-  if (change.vacuum) states["vacuum.synthetic"].state = change.vacuum;
+  if (change.vacuum) {
+    states["vacuum.synthetic"].state = change.vacuum;
+    states["vacuum.synthetic"].last_reported = new Date().toISOString();
+  }
   if (change.run) Object.assign(states["sensor.synthetic_cleaning_history"].attributes.run, change.run);
   panel.hass = { ...panel.hass, states };
 }, change);
@@ -380,7 +383,41 @@ test("Smart Stop only shows progress belonging to its run", async ({ page }) => 
     estimate: { roomId: "room-kitchen", room: "Kitchen", percent: 76 } };
   const smartStop = { runId: "run-new", target: "Kitchen", kind: "room", phase: "finishing_room" };
   await patchState(gallery, { currentArea: "Kitchen", lastRun, smartStop });
-  await expect(nowBar(gallery)).toContainText("About 76% done");
+  await expect(nowBar(gallery)).toContainText("About 76% of this room");
   await patchState(gallery, { lastRun: { ...lastRun, runId: "run-old" } });
   await expect(nowBar(gallery)).not.toContainText("76%");
 });
+
+for (const early of [false, true]) {
+  test(`packaged Pause with lost acknowledgement, early state ${early}`, async ({ page }) => {
+    const panel = await openPanel(page);
+    const pause = nowBar(panel).getByRole("button", { name: "Pause" });
+    await expect(pause).toBeVisible();
+    await page.clock.install();
+    await page.evaluate(() => window.__panelFixture.deferNextService());
+    await pause.click();
+    await expect.poll(() => page.evaluate(() => window.__panelFixture.pendingServiceCount())).toBe(1);
+    if (early) await setStates(page, { vacuum: "paused" });
+    await page.clock.fastForward(21000);
+    if (!early) {
+      await expect.poll(() => panel.evaluate(el => el.getWorkspaceSnapshot().notice?.tone)).toBe("error");
+      // A lost reply and elapsed time alone do not authorize resending.
+      await expect(pause).toBeDisabled();
+      await panel.evaluate(el => el.shadowRoot.querySelector("matic-map-shell-v4").dispatchEvent(
+        new CustomEvent("matic-workspace-action", {detail:{id:"pause"}, bubbles:true, composed:true})));
+      await expect.poll(() => panel.evaluate(el => el.getWorkspaceSnapshot().command)).toBe("failed");
+      await expect(pause).toBeDisabled();
+      expect(await motionCalls(page)).toHaveLength(1);
+      await setStates(page, { vacuum: "cleaning" });
+      await expect(pause).toBeEnabled();
+      expect(await motionCalls(page)).toHaveLength(1);
+      await pause.click();
+      await expect.poll(() => motionCalls(page)).toHaveLength(2);
+      await setStates(page, { vacuum: "paused" });
+    }
+    await page.evaluate(() => window.__panelFixture.releaseService());
+    await expect(nowBar(panel).getByRole("button", { name: "Resume" })).toBeVisible();
+    expect(await motionCalls(page)).toHaveLength(early ? 1 : 2);
+    expect(await panel.evaluate(el => el.getWorkspaceSnapshot().notice?.tone)).not.toBe("error");
+  });
+}

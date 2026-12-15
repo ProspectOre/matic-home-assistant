@@ -1,0 +1,103 @@
+import type { HassProjection, WorkspaceState } from "./contracts";
+import { canPauseMotion, canResumeMotion, canStartMotion, type WorkspaceStore } from "./state";
+import { entryCoherenceIdentity } from "./backend-contracts";
+
+// A single record per robot, never an instruction to execute. IndexedDB
+// serializes read/write transactions even for HA served over plain HTTP.
+type Claim = { at: number; activity: string };
+type Decision = boolean | number; // a timestamp requires a newer robot report
+const fresh = (reported: number, now: number) => reported <= now && now - reported < 90_000;
+const identity = (state: WorkspaceState) => state.resources.entry && entryCoherenceIdentity(state.resources.entry);
+
+export function reserveMotion(store: WorkspaceStore, projection: HassProjection, kind: string,
+  at: number, initial: WorkspaceState, revision: number, current: () => boolean): Promise<Decision> {
+  const robot = projection.entryKey;
+  if (!robot) return Promise.resolve(false);
+  const reported = projection.vacuumReportedAt ?? 0;
+  const validate = (previous?: Claim): Decision => {
+    const state = store.value, now = Date.now();
+    // The Home shortcut's internal Run view returns to Home at Starting.
+    const shortcut = initial.workflow === "plan" && initial.planOrigin === "home"
+      && state.workflow === "none" && store.navigationRevision === revision + 1;
+    if (!current() || now - at > 3000 || state.command !== "starting" || !state.pageActive
+      || state.generation !== initial.generation || state.owner?.userKey !== initial.owner?.userKey
+      || state.selection.entryId !== robot || state.selection.floorId !== initial.selection.floorId
+      || state.activity !== initial.activity || identity(initial) !== identity(state)
+      || state.lastRun?.runId !== initial.lastRun?.runId
+      || (state.resources.queue.value?.runId ?? null) !== (initial.resources.queue.value?.runId ?? null)
+      || (!shortcut && store.navigationRevision !== revision)) return false;
+    const ready = { ...state, command: "idle" as const };
+    if (!(kind === "pause" ? canPauseMotion(ready)
+      : kind === "send_command" ? canResumeMotion(ready) : canStartMotion(ready))) return false;
+
+    const stopped = Number(localStorage.getItem("matic.stop." + robot));
+    const fence = Math.max(previous?.at ?? 0, stopped);
+    // A status received after the last command can authorize a different
+    // action. An unchanged state must also outlast the acknowledgement wait.
+    if (fence && (fence >= at || !fresh(reported, now) || reported <= fence
+      || ((kind === "start" || previous?.activity === state.activity || stopped === fence)
+        && reported < fence + 20_000))) return fence;
+    return !reported || fresh(reported, now);
+  };
+
+  return new Promise(resolve => {
+    const open = indexedDB.open("matic.motion", 1);
+    let transaction: IDBTransaction | undefined;
+    let done = false;
+    const finish = (decision: Decision) => {
+      done = true;
+      clearTimeout(timer);
+      resolve(decision);
+    };
+    const timer = setTimeout(() => {
+      finish(false);
+      try { transaction?.abort(); } catch { /* Already completed. */ }
+    }, 3000);
+    open.onupgradeneeded = () => open.result.createObjectStore("claims");
+    open.onerror = open.onblocked = () => finish(false);
+    open.onsuccess = () => {
+      const db = open.result;
+      if (done) { db.close(); return; }
+      let decision: Decision = false;
+      let previous: Claim | undefined;
+      let written = 0;
+      try {
+        transaction = db.transaction("claims", "readwrite");
+        const claims = transaction.objectStore("claims");
+        const read = claims.get(robot);
+        read.onsuccess = () => {
+          if (done) return;
+          previous = read.result;
+          decision = validate(previous);
+          if (decision === true) {
+            written = Date.now();
+            claims.put({ at: written, activity: initial.activity }, robot);
+          }
+        };
+        transaction.onabort = () => { db.close(); finish(false); };
+        transaction.oncomplete = () => {
+          try {
+            if (decision === true && !done) decision = validate(previous);
+            if (written && (done || decision !== true)) {
+              // A superseding Stop or context switch during commit must not
+              // leave an unsent command pending or erase another tab's claim.
+              const rollback = db.transaction("claims", "readwrite").objectStore("claims");
+              const latest = rollback.get(robot);
+              latest.onsuccess = () => {
+                if (latest.result?.at !== written) return;
+                if (previous) rollback.put(previous, robot);
+                else rollback.delete(robot);
+              };
+            }
+            // The claim protects dispatch. Mirror only its time so a reload
+            // can disable an unconfirmed toggle before the next interaction.
+            if (decision === true && !done && kind !== "start")
+              localStorage.setItem("matic.toggle." + robot, String(written));
+            finish(decision);
+          } catch { finish(false); }
+          finally { db.close(); }
+        };
+      } catch { db.close(); finish(false); }
+    };
+  });
+}

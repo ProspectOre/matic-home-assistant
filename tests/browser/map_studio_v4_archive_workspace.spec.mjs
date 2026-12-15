@@ -235,6 +235,7 @@ test("a queued automatic readback preserves a failed mutation/readback message",
     let catalogReads = 0;
     let rejectFirst;
     backend.archiveRequest = (entryId, operation, body, signal) => {
+      if (body) throw new Error("lost write acknowledgement");
       if (!body) {
         catalogReads += 1;
         if (catalogReads === 1) return new Promise((_resolve, reject) => {
@@ -246,7 +247,9 @@ test("a queued automatic readback preserves a failed mutation/readback message",
     control.catalogReadCount = () => catalogReads;
     control.rejectFirstCatalogRead = () => rejectFirst?.();
   });
-  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await page.getByRole("switch", { name: "Save map history" }).click();
+  await expect.poll(() => page.evaluate(() => window.archiveRun.element._error)).toContain("operation could not be confirmed");
+  await page.evaluate(() => window.archiveRun.effects.refreshHistory());
   await expect.poll(() => page.evaluate(() => window.archiveRun.control.catalogReadCount())).toBe(1);
   await page.evaluate(async () => {
     const { effects, store, element, control } = window.archiveRun;
@@ -269,7 +272,6 @@ test("the scheduled automatic catalog refresh preserves the last mutation error"
   await page.evaluate(() => {
     const { backend, control } = window.archiveRun;
     const original = backend.archiveRequest;
-    let fail = true;
     let catalogReads = 0;
     let autoRefresh;
     const setTimeout = window.setTimeout.bind(window);
@@ -278,23 +280,18 @@ test("the scheduled automatic catalog refresh preserves the last mutation error"
       return setTimeout(callback, delay, ...args);
     };
     backend.archiveRequest = (entryId, operation, body, signal) => {
-      if (!body) {
-        catalogReads += 1;
-        if (fail) {
-          fail = false;
-          return Promise.reject(Object.assign(new Error("temporary catalog outage"), { status: 503 }));
-        }
-      }
+      if (body) throw new Error("lost write acknowledgement");
+      catalogReads += 1;
       return original(entryId, operation, body, signal);
     };
     control.fireAutoRefresh = () => { if (!autoRefresh) return false; autoRefresh(); return true; };
     control.autoCatalogReadCount = () => catalogReads;
   });
-  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await page.getByRole("switch", { name: "Save map history" }).click();
   await expect.poll(() => page.evaluate(() => window.archiveRun.element._error)).not.toBe("");
   const error = await page.evaluate(() => window.archiveRun.element._error);
   expect(await page.evaluate(() => window.archiveRun.control.fireAutoRefresh())).toBe(true);
-  await expect.poll(() => page.evaluate(() => window.archiveRun.control.autoCatalogReadCount())).toBe(2);
+  await expect.poll(() => page.evaluate(() => window.archiveRun.control.autoCatalogReadCount())).toBe(1);
   await expect.poll(() => page.evaluate(() => window.archiveRun.element._catalog?.generation)).toBe(7);
   expect(await page.evaluate(() => window.archiveRun.element._error)).toBe(error);
 });

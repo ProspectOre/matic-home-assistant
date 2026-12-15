@@ -1,3 +1,4 @@
+import { STOP_UNCONFIRMED, unconfirmed } from "./robot-motion-controller";
 import { smartStopEnding, stopInFlight } from "./stop-phase";
 import type { DateFormat, Localize, NoticePlaceholders, WorkspaceNotice, WorkspaceState } from "./contracts";
 import { translate } from "./localize";
@@ -14,10 +15,11 @@ export interface StatusPresentation {
   readonly history?: string;
 }
 
-// Success and error always toast. Info and warning toast only when the inline
+// Avoid announcing an uncertain command in two visible places. Other
+// errors and successes always toast. Info and warning toast only when the inline
 // slot is out of view and the status line does not already say the same.
 export const shouldToast = (notice: WorkspaceNotice, status: StatusPresentation, slotVisible: boolean, text: string): boolean =>
-  notice.tone === "success" || notice.tone === "error" || (!slotVisible && text !== status.title && text !== status.detail);
+  notice.tone === "success" || (notice.tone === "error" && notice.key !== unconfirmed.key) || (!slotVisible && text !== status.title && text !== status.detail);
 
 // The sheet's and the toast's bottom offsets over the map, as style
 // declarations. The Now bar's pill takes the sheet's band in Full map, so the
@@ -53,22 +55,12 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
     translate(localize, key, fallback, placeholders, dates);
   const confirmedRooms = (run: { completedRoomCount: number; roomCount: number }): string =>
     t("v4_rooms_confirmed", "{completed} of {total} rooms done", { completed: run.completedRoomCount, total: run.roomCount });
-  // Home Assistant confirms a mission's rooms from the robot's record of it,
-  // which it reads when the mission ends. Until then the queue says what is left.
-  const roomsLeft = (run: { runId: string; roomCount: number }): string | undefined => {
-    const queue = state.resources.queue.value;
-    if (!queue || queue.entryId !== state.selection.entryId || queue.runId !== run.runId
-      || (queue.source !== "robot" && queue.source !== "executor")) return undefined;
-    const left = new Set(queue.steps.filter((step) => step.kind === "room").map((step) => step.id)).size;
-    return left > 0 && left <= run.roomCount
-      ? t("v4_rooms_left", "{left} of {total} rooms left", { left, total: run.roomCount }) : undefined;
-  };
   const roomProgressEstimate = (): string | undefined => {
     const timing = state.lastRun?.outcome === "running" ? state.lastRun.estimate : undefined;
     const area = roomKey(state.currentArea);
-    return state.activity === "cleaning" && state.coherence === "current" && timing && area
+    return state.activity === "cleaning" && state.coherence === "current" && timing && timing.percent < 100 && area
       && (area === roomKey(timing.room) || area === roomKey(timing.roomId))
-      ? t("v4_room_estimate", "About {percent}% done", { percent: timing.percent }) : undefined;
+      ? t("v4_room_estimate", "About {percent}% of this room", { percent: timing.percent }) : undefined;
   };
   if (!state.host.connected) return { title: t("v4_reconnecting", "Reconnecting to Home Assistant"), detail: canShowLiveMap(state) ? t("v4_last_map_read_only", "Last known map · read only") : "" };
   if (!state.host.administrator) return { title: t("v4_access_required", "Access required"), detail: t("v4_admin_only", "Administrator only") };
@@ -77,7 +69,7 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
   if (!state.host.robotConnected) return { title: t("v4_robot_offline", "Robot offline"), detail: canShowLiveMap(state)
     ? t("v4_offline_map", "Showing the last map. Check power and Wi-Fi.")
     : t("v4_robot_offline_body", "Check the robot’s power and Wi-Fi.") };
-  if (state.activity === "problem") {
+  if (state.activity === "problem" || (state.activity === "paused" && state.robotAlert)) {
     if (state.robotAlert === "bag_full") return {
       title: t("v4_bag_full", "Bag is full"), detail: t("v4_bag_replace", "Replace the bag and close the lid."),
     };
@@ -118,12 +110,15 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
       detail: saved ? t("v4_saved_map_position", "{date} · {position} of {count}", { date: { date: saved.date }, position: saved.position, count: saved.count }) : "",
     };
   }
-  if (!state.comparisonActive && (state.coherence === "verifying" || state.coherence === "booting")) {
+  if (!working && !state.comparisonActive && (state.coherence === "verifying" || state.coherence === "booting")) {
     return { title: t("v4_locating", "Locating"), detail: state.map.floorCoherent
       ? t("v4_finding_map", "Checking the live map") : t("v4_reason_locating", "Confirming the current floor") };
   }
+  if (state.unconfirmedStart && state.command === "failed")
+    return { title: t("v4_start_unconfirmed", "Command unconfirmed"), detail: "" };
+  const idle = state.activity === "idle" || state.activity === "docked" || state.activity === "unknown";
   if ((state.resources.entry?.planRunning || state.resources.entry?.runnerLocked || state.resources.entry?.nativeSessionActive)
-    && (state.activity === "idle" || state.activity === "docked" || state.activity === "unknown")) {
+    && idle) {
     return {
       title: t("v4_task_in_progress", "Run in progress"),
       detail: noMapToShow(state)
@@ -133,26 +128,27 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
         : t("v4_task_waiting", "Waiting for the clean to continue or finish."),
     };
   }
-  if (state.activity === "starting" || (state.command === "starting" && (state.activity === "idle" || state.activity === "docked" || state.activity === "unknown"))) {
-    return { title: t("v4_action_starting", "Starting"), detail: t("v4_action_starting_detail", "Waiting for the robot to begin") };
+  if (state.activity === "starting" || (state.command === "starting" && idle)) {
+    return { title: t("v4_action_starting", "Starting"), detail: t("v4_waiting_robot", "Waiting for the robot") };
   }
   const mapUnavailable = noMapToShow(state);
   const battery = state.batteryPercent === null ? "" : t("v4_battery", "{percent}% battery", { percent: state.batteryPercent });
   // Row 11: the room the robot reports, when it is a room on this floor.
   const area = roomKey(state.currentArea);
-  const room = state.dataMode === "live" && area && state.resources.scene.value?.metadata.rooms.find((candidate) => roomKey(candidate.name) === area || roomKey(candidate.id) === area)?.name;
+  const room = state.dataMode === "live" && state.coherence === "current" && area && state.resources.scene.value?.metadata.rooms.find((candidate) => roomKey(candidate.name) === area || roomKey(candidate.id) === area)?.name;
   if (state.activity === "cleaning") {
     const progress = state.lastRun?.outcome === "running" ? state.lastRun : null;
     const run = state.robotRun;
-    const minutes = run?.remainingSeconds == null ? null : Math.max(1, Math.round(run.remainingSeconds / 60));
-    // The robot's whole-run estimate stands in when no room estimate applies.
-    const estimate = roomProgressEstimate() ?? (run?.percent != null && minutes !== null
-      ? t("v4_run_time_left", "{percent}% done · about {minutes} min left", { percent: run.percent, minutes })
-      : undefined);
-    // Nothing is confirmed during a run's first mission, so "0 done" would
-    // read as no progress: without the queue, say nothing about the count.
-    const rooms = progress
-      ? roomsLeft(progress) ?? (progress.completedRoomCount ? confirmedRooms(progress) : "") : "";
+    const minutes = run?.remainingSeconds == null || run.remainingSeconds <= 0 ? null : Math.max(1, Math.round(run.remainingSeconds / 60));
+    // Keep one scope as the robot crosses rooms. A room estimate can reach
+    // 100% long before the run finishes, and is meaningful only in that room.
+    const estimate = run?.percent != null && run.percent < 100 && minutes !== null
+      ? t("v4_run_time_left", "{percent}% overall · about {minutes} min left", { percent: run.percent, minutes })
+      : run?.percent == null && run?.remainingSeconds == null ? roomProgressEstimate() : undefined;
+    // A queue is a changing route, not a completion record. Only the run
+    // ledger confirms rooms, sometimes in a batch at the end of a mission.
+    const rooms = progress?.completedRoomCount && progress.completedRoomCount < progress.roomCount
+      ? confirmedRooms(progress) : "";
     const title = run?.phase === "interior" ? t("v4_cleaning_interior", "Cleaning the interior")
       : run?.phase === "edges" ? t("v4_cleaning_edges", "Cleaning edges")
       : run?.phase === "toekicks" ? t("v4_cleaning_toekicks", "Cleaning toekicks")
@@ -239,6 +235,11 @@ export const homeState = (state: WorkspaceState): HomeKind => {
   return "ready";
 };
 
+// Keep a specific refusal beside its originating shortcut.
+export const motionOnly = (state: WorkspaceState): boolean =>
+  state.command === "starting" || state.command === "settling" ||
+  (!!state.unconfirmedStart && (state.notice?.tone !== "error" || state.notice.key === unconfirmed.key || state.notice.key === STOP_UNCONFIRMED.key));
+
 // Home's line under the Now bar, which names the state: why cleaning waits,
 // or what to do about it. What the robot is doing, Smart Stop included, is
 // the Now bar's.
@@ -253,13 +254,13 @@ const homeLine = (kind: HomeKind, state: WorkspaceState, t: (key: string, fallba
         : heldReasonKey(state) ?? { reason: "Waiting for the robot to finish what it's doing.", reasonKey: "v4_reason_robot_operation_waiting" };
       return t(held.reasonKey, held.reason);
     }
-    case "busy": return t("v4_home_busy_detail", "You can start a new clean when it's done.");
-    case "paused": return t("v4_home_paused_detail", "Resume or stop this clean before starting a new one.");
+    case "busy": return motionOnly(state) ? "" : t("v4_home_busy_detail", "You can start a new clean when it's done.");
+    case "paused": return motionOnly(state) ? "" : t("v4_home_paused_detail", "Resume or stop this clean before starting a new one.");
     case "administrator": return t("v4_admin_body", "Ask a Home Assistant administrator to open this map.");
     case "robot-unavailable": return t("v4_choose_another_robot", "Choose another robot to open its map.");
     // A saved map or another floor is shown; else the live map is recovering.
     case "read-only": return state.dataMode === "history" ? t("v4_reason_clean_everything_floor", "Show the robot's current floor to clean everything.")
-      : state.smartStop ? "" : t("v4_map_recovery_automatic", "Cleaning becomes available automatically when the live map is ready.");
+      : state.smartStop ? "" : t("v4_map_recovery_automatic", "The live map will return automatically.");
     default: return ""; // The status bar already explains these states.
   }
 };
@@ -281,4 +282,11 @@ export const robotName = (state: WorkspaceState): string | null =>
 export const spacesClosed = (state: WorkspaceState): boolean => {
   const kind = homeState(state);
   return kind === "administrator" || kind === "setup" || kind === "robot-unavailable";
+};
+
+/** Whether the selected robot's confirmed queue names a custom area. */
+export const queueHasAreas = (state: WorkspaceState): boolean => {
+  const queue = state.resources.queue.value;
+  return queue?.entryId === state.selection.entryId
+    && (queue.areas.length > 0 || queue.steps.some((step) => step.kind === "area"));
 };

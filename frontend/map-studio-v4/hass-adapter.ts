@@ -62,11 +62,21 @@ const boundedPercent = (value: unknown): number | null => {
   return Math.round(Math.max(0, Math.min(100, value)));
 };
 
+// Allow three 30-second cleaning heartbeats. Prefer a report timestamp
+// because rounded percentages can stay unchanged across multiple polls.
+// Older adapters supply no timestamps and rely on sensor availability.
+const recent = (sensor?: HassEntityLike) => {
+  const stamp = sensor?.last_reported ?? sensor?.last_updated;
+  if (stamp === undefined) return sensor;
+  const age = Date.now() - Date.parse(stamp);
+  return age >= -5000 && age <= 90000 ? sensor : undefined;
+};
+
 // Seconds in each unit Home Assistant may show a duration sensor in.
 const DURATION_SECONDS: Readonly<Record<string, number>> = { ms: 0.001, s: 1, min: 60, h: 3600, d: 86400 };
 
 const durationSeconds = (sensor: HassEntityLike | undefined): number | null => {
-  const value = Number(sensor?.state);
+  const value = Number(sensor?.state.trim() || NaN);
   const unit = sensor?.attributes?.unit_of_measurement;
   const scale = typeof unit === "string" ? DURATION_SECONDS[unit] : undefined;
   return Number.isFinite(value) && value >= 0 && scale !== undefined ? Math.round(value * scale) : null;
@@ -76,8 +86,8 @@ const durationSeconds = (sensor: HassEntityLike | undefined): number | null => {
 const robotRunStatus = (metrics: ReadonlyMap<string, HassEntityLike>): RobotRunStatus | null => {
   const value = metrics.get("cleaning_phase")?.state;
   const phase = value === "interior" || value === "edges" || value === "toekicks" ? value : null;
-  const percent = boundedPercent(Number(metrics.get("run_progress")?.state));
-  const remainingSeconds = durationSeconds(metrics.get("time_remaining"));
+  const percent = boundedPercent(Number(recent(metrics.get("run_progress"))?.state.trim() || NaN));
+  const remainingSeconds = durationSeconds(recent(metrics.get("time_remaining")));
   return phase || percent !== null || remainingSeconds !== null ? { phase, percent, remainingSeconds } : null;
 };
 
@@ -283,7 +293,7 @@ export class HassAdapter {
     const choices = robotChoices(hass, robots, language);
     const robotLabel = choices.find((choice) => choice.entryId === selectedEntryKey && selectedVacuum)?.label ?? "Robot";
     const history = histories.get(selectedEntryKey ?? "");
-    const { lastRun = null, smartStop = null } = runProjection(history?.run, metrics.get("current_room_estimated_progress"), activity === "docked");
+    const { lastRun = null, smartStop = null } = runProjection(history?.run, recent(metrics.get("current_room_estimated_progress")), activity === "docked");
     const projection: HassProjection = {
       deepMop,
       host,
@@ -296,6 +306,7 @@ export class HassAdapter {
       imperial: hass?.config?.unit_system?.length === "mi",
       dates,
       userKey,
+      vacuumReportedAt: Date.parse(selectedVacuum?.last_reported ?? selectedVacuum?.last_updated ?? ""),
       vacuumEntityId: selectedVacuumEntityId,
       entryKey: selectedEntryKey,
       robotLabel,

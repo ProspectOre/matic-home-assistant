@@ -1,3 +1,4 @@
+import { watchCoverage } from "./live-coverage";
 import * as runData from "./run-history-data";
 import type { PoseModel } from "./backend-contracts";
 import type { MaticBackend } from "./backend";
@@ -35,6 +36,7 @@ export class RunHistoryResources {
   #seenContext = "";
   #lastSeenKey = "";
   #lastSeenCompletedKey = "";
+  readonly #stopCoverage: () => void;
   readonly #unwatchOwner: () => void;
 
   constructor(store: WorkspaceStore, backend: MaticBackend, requests: ResourceRequests, callbacks: RunHistoryCallbacks) {
@@ -42,6 +44,7 @@ export class RunHistoryResources {
     this.#backend = backend;
     this.#requests = requests;
     this.#callbacks = callbacks;
+    this.#stopCoverage = watchCoverage(store, backend);
     this.#unwatchOwner = store.subscribe((state) => {
       const owner = JSON.stringify([state.owner?.userKey, state.owner?.entryKey,
         state.selection.entryId, state.resources.entry?.entryId, state.resources.entry?.mapSessionKey,
@@ -135,6 +138,7 @@ export class RunHistoryResources {
     this.#requests.cancel("last-seen");
     this.#unwatchRuns?.();
     this.#unwatchRuns = null;
+    this.#stopCoverage();
     this.#unwatchOwner();
     this.#retireThumbnails();
   }
@@ -169,11 +173,11 @@ export class RunHistoryResources {
     const refusal = (error ?? {}) as Record<string, unknown>;
     if (refusal.translation_domain !== "matic_robot") return undefined;
     if (refusal.translation_key === "daily_room_limit_requires_managed") {
-      return notice("error", "v4_repeat_daily_limit", "A room has a daily clean limit. Choose rooms to start a clean that respects it.");
+      return notice("error", "v4_repeat_daily_limit", "A room has a daily clean limit. Check Matic’s status before choosing rooms.");
     }
     if (refusal.translation_key === "redo_session_changed") {
       void this.loadRuns();
-      return notice("error", "v4_repeat_changed", "The last clean changed. Nothing started. Check the rooms before trying again.");
+      return notice("error", "v4_repeat_changed", "The last clean changed. Nothing started. Check Matic’s status before continuing.");
     }
     return undefined;
   }

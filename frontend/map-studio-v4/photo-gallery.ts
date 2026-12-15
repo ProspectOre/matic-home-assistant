@@ -169,6 +169,9 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
 
   backend: MaticBackend | null = null;
   entryId: string | null = null;
+  // Activity opens a fresh gallery. Its selection must never enter browser history.
+  activityPhotoId: string | null = null;
+  #activityConsumed = false;
   localize?: Localize;
   dates?: DateFormat;
   /** The Activity space's intent dispatch, which draws the viewpoints on the map. */
@@ -294,7 +297,10 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
       this._load = "ready";
       this.emit({ type: "show-photo-marks", marks: photoMarks(gallery) });
       // Start the requested photo before spending connections on thumbnails.
+      const requested = !this.#activityConsumed ? this.activityPhotoId : null;
+      this.#activityConsumed = true;
       if (photoLink()?.entryId === entryId) await this.#openLinked(true);
+      else if (requested) await this.#openLinked(true, requested);
       else await this.#readPreviews(this.#filteredPhotos().slice(0, this._shown));
     } catch {
       if (!controller.signal.aborted) this._load = "failed";
@@ -338,7 +344,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     const queue = photos.filter((photo) => !Object.hasOwn(this._previews, photo.id) || this._previews[photo.id] === null);
     const reader = async (): Promise<void> => {
       for (let photo = queue.shift(); photo && !signal.aborted; photo = queue.shift()) {
-        const blob = await readPhotoPreview(backend, photo.previewUrl, signal).catch(() => null);
+        const blob = await readPhotoPreview(backend, photo.url, signal).catch(() => null);
         if (!signal.aborted && (!Object.hasOwn(this._previews, photo.id) || !this._previews[photo.id])) {
           this._previews = { ...this._previews, [photo.id]: blob ? URL.createObjectURL(blob) : null };
         }
@@ -410,16 +416,16 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
    * Opens the photo a link names, with its tile in the grid, and forgets the
    * link. A photo taken since the last read reads the photos again first.
    */
-  async #openLinked(fresh = false): Promise<void> {
+  async #openLinked(fresh = false, requested?: string): Promise<void> {
     if (this.runViewer) return;
-    const link = photoLink();
+    const link = requested ? { entryId: this.entryId, photoId: requested } : photoLink();
     if (!link || link.entryId !== this.entryId || !this._gallery) return;
     this._roomFilter = null;
     this._starredOnly = false;
     const photos = this.#photos();
     const index = photos.findIndex((photo) => photo.id === link.photoId);
     if (index < 0 && !fresh) return this.#read();
-    forgetPhotoLink();
+    if (!requested) forgetPhotoLink();
     this._linkMissing = index < 0;
     if (index < 0) {
       void this.#readPreviews(photos.slice(0, this._shown));

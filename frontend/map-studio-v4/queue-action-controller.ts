@@ -19,6 +19,7 @@ interface QueueOperation extends QueueIdentity {
   readonly key: string;
   readonly token: string;
   readonly action: QueueChangeAction;
+  readonly revision: string | undefined;
   readonly store: WeakRef<WorkspaceStore>;
   status: QueueStatus;
   timer: ReturnType<typeof setTimeout> | null;
@@ -46,6 +47,8 @@ interface QueueScope {
   readonly dataMode: WorkspaceState["dataMode"];
   readonly command: WorkspaceState["command"];
   readonly smartStop: boolean;
+  readonly run: string | null;
+  readonly frame: string | null;
   readonly queuePending: boolean;
   readonly queueUncertainToken: string | null;
 }
@@ -117,7 +120,8 @@ const settleQueueOperation = (
   if (ledger.operations.get(operation.key) !== operation) return;
   const store = operation.store.deref();
   const current = store?.value;
-  const shouldNotice = !operation.stale && ledger.activeOwner !== null && ledger.activeKey === operation.key && current?.host.connected
+  const latestRevision = current?.resources.queue.value?.revision;
+  const shouldNotice = (!latestRevision || latestRevision === operation.revision) && !operation.stale && ledger.activeOwner !== null && ledger.activeKey === operation.key && current?.host.connected
     && current.host.administrator && current.host.robotConnected && current.pageActive;
   // A refresh retains its last verified catalog while the new read is in
   // flight. Acknowledging the command must not disappear during that read.
@@ -165,7 +169,9 @@ const queueChangeNotice = (
     switch (action.change) {
       case "skip_room": return makeNotice("success", "v4_notice_queue_skipped", "{room} skipped.", { room: action.name });
       case "clean_room_next": return makeNotice("success", "v4_notice_queue_next", "{room} is next.", { room: action.name });
-      case "clean_room_again": return makeNotice("success", "v4_notice_queue_again", "{room} will be cleaned again.", { room: action.name });
+      case "clean_room_again": return action.cleaningMode || action.coverageSetting
+        ? makeNotice("success", "v4_queue_sent", "Settings sent for {room}.", { room: action.name })
+        : makeNotice("success", "v4_notice_queue_again", "{room} will be cleaned again.", { room: action.name });
     }
   }
   const { translation_key: key } = (error ?? {}) as Record<string, unknown>;
@@ -240,6 +246,7 @@ export class QueueActionController {
     let complete!: () => void;
     const completion = new Promise<void>((resolve) => { complete = resolve; });
     const operation: QueueOperation = {
+      revision: state.resources.queue.value?.revision,
       ...identity, key, token: `queue-${++nextQueueToken}`, action, store: new WeakRef(this.#store), status: "waiting", timer: null,
       completion, complete, stale: false,
     };
@@ -250,6 +257,7 @@ export class QueueActionController {
     notifyLedger(ledger);
     const request = this.#backend.service("matic_robot", action.change, {
       room: action.targetId,
+      ...(state.resources.queue.value?.revision ? {queue_revision: state.resources.queue.value.revision} : {}),
       ...(action.change === "clean_room_again" && action.cleaningMode
         ? { cleaning_mode: action.cleaningMode } : {}),
       ...(action.change === "clean_room_again" && action.coverageSetting
@@ -357,13 +365,15 @@ export class QueueActionController {
       dataMode: state.dataMode,
       command: state.command,
       smartStop: state.smartStop !== null,
+      run: state.lastRun?.outcome === "running" ? state.lastRun.runId : null,
+      frame: state.resources.entry?.mapSessionKey ?? null,
       queuePending: state.queuePending,
       queueUncertainToken: state.queueUncertainToken,
     };
   }
 
   #sameScope(left: QueueScope, right: QueueScope): boolean {
-    return left.userKey === right.userKey && left.ownerEntryKey === right.ownerEntryKey
+    return left.run === right.run && left.frame === right.frame && left.userKey === right.userKey && left.ownerEntryKey === right.ownerEntryKey
       && left.entryId === right.entryId && left.floorId === right.floorId
       && left.generation === right.generation && left.catalog === right.catalog
       && left.entityId === right.entityId && left.projectionEntryKey === right.projectionEntryKey
@@ -383,7 +393,7 @@ export class QueueActionController {
     const authorityChanged = next.allowed !== this.#scope.allowed || next.hostConnected !== this.#scope.hostConnected
       || next.administrator !== this.#scope.administrator || next.robotConnected !== this.#scope.robotConnected
       || next.pageActive !== this.#scope.pageActive;
-    const locationChanged = next.floorId !== this.#scope.floorId || next.generation !== this.#scope.generation;
+    const locationChanged = next.run !== this.#scope.run || next.frame !== this.#scope.frame || next.floorId !== this.#scope.floorId || next.generation !== this.#scope.generation;
     if (identityChanged || authorityChanged || locationChanged) {
       for (const operation of this.#ledger.operations.values()) {
         if (operation.userKey === this.#scope.userKey && operation.ownerEntryKey === this.#scope.ownerEntryKey
@@ -407,7 +417,8 @@ export class QueueActionController {
     const queueUncertainToken = operation?.status === "uncertain" ? operation.token : null;
     const state = this.#store.value;
     if (state.queuePending !== queuePending || state.queueUncertainToken !== queueUncertainToken) {
-      this.#store.dispatch({ type: "result", queuePending, queueUncertainToken });
+      this.#store.dispatch({ type: "result", queuePending, queueUncertainToken,
+        pendingChange: queuePending && operation ? { change: operation.action.change, name: operation.action.name } : undefined });
     }
   }
 

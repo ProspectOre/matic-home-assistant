@@ -1,8 +1,9 @@
+import { admittedManualRoomPreview, manualRoomPreviewKey } from "./manual-preview-key";
 // Loaded when a room or area clean needs a preview.
 import { notice, type HassProjection, type WorkspaceState, type WorkspaceNotice } from "./contracts";
 import { entryFloorKey, entryMissionKey, type ManualRoomSequencePreview, type PlanRoom } from "./backend-contracts";
 import type { MaticBackend } from "./backend";
-import { admittedManualRoomPreview, canStartMotion, manualRoomPreviewKey, type WorkspaceStore } from "./state";
+import { canStartMotion, type WorkspaceStore } from "./state";
 import { isAbort, problemCode, resource } from "./resource-state";
 import type { ResourceRequests } from "./resource-requests";
 
@@ -10,8 +11,8 @@ export interface RoomPreviewHelpers {
   readonly notice: typeof import("./contracts").notice;
   readonly entryFloorKey: typeof import("./backend-contracts").entryFloorKey;
   readonly entryMissionKey: typeof import("./backend-contracts").entryMissionKey;
-  readonly admittedManualRoomPreview: typeof import("./state").admittedManualRoomPreview;
-  readonly manualRoomPreviewKey: typeof import("./state").manualRoomPreviewKey;
+  readonly admittedManualRoomPreview: typeof import("./manual-preview-key").admittedManualRoomPreview;
+  readonly manualRoomPreviewKey: typeof import("./manual-preview-key").manualRoomPreviewKey;
   readonly canStartMotion: typeof import("./state").canStartMotion;
   readonly resource: typeof import("./resource-state").resource;
   readonly isAbort: typeof import("./resource-state").isAbort;

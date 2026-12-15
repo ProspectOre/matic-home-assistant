@@ -15,6 +15,8 @@ export class QueuePollingController {
   readonly #accessDenied: () => boolean;
   #timer: ReturnType<typeof setTimeout> | null = null;
   #scope: string | null = null;
+  #expiry: ReturnType<typeof setTimeout> | undefined;
+  #ack: WorkspaceState["notice"] = null;
 
   constructor(options: {
     readonly store: WorkspaceStore;
@@ -34,8 +36,12 @@ export class QueuePollingController {
     const entry = state.resources.entry;
     if (!this.#eligible(state) || !entry?.queueUrl) return this.#stop();
     const runId = state.lastRun?.outcome === "running" ? state.lastRun.runId : "";
-    const scope = `${state.generation}:${entry.entryId}:${state.owner?.userKey ?? ""}:${state.selection.floorId}:${runId}:${state.currentArea ?? ""}`;
-    if (scope !== this.#scope) {
+    const scope = `${state.generation}:${entry.entryId}:${state.owner?.userKey ?? ""}:${entry.mapSessionKey}:${state.selection.floorId}:${runId}:${state.currentArea ?? ""}`;
+    // Throw away any read started before an acknowledgement.
+    const settled = state.notice !== this.#ack && state.notice?.tone === "success"
+      && state.notice.key.includes("_notice_queue_");
+    this.#ack = state.notice;
+    if (scope !== this.#scope || settled) {
       this.#stop();
       this.#scope = scope;
       const controller = this.#requests.begin("queue");
@@ -57,10 +63,11 @@ export class QueuePollingController {
   #eligible(state: WorkspaceState): boolean {
     return !this.#disposed() && !this.#accessDenied() && state.pageActive
       && state.host.connected && state.host.administrator && state.host.robotConnected
-      && state.dataMode === "live" && state.activity === "cleaning";
+      && state.dataMode === "live" && state.selection.floorId === "current" && !state.floor.readOnly && state.activity === "cleaning";
   }
 
   #stop(): void {
+    clearTimeout(this.#expiry);
     if (this.#timer !== null) clearTimeout(this.#timer);
     this.#timer = null;
     this.#scope = null;
@@ -77,15 +84,23 @@ export class QueuePollingController {
     try {
       const snapshot = await this.#backend.queue(url, controller.signal);
       const state = this.#store.value;
-      if (!this.#current(controller.signal.aborted, generation, entryId, scope)
-        || state.activity !== "cleaning" || snapshot.entryId !== entryId
-        || state.lastRun?.outcome === "running" && snapshot.runId !== state.lastRun.runId) return;
+      if (!this.#current(controller.signal.aborted, generation, entryId, scope) || !this.#eligible(state)) return;
+      const age = Date.now() / 1000 - (snapshot.observedAt ?? 0);
+      if (snapshot.entryId !== entryId || age > 15 || age < -5
+        || state.lastRun?.outcome === "running" && snapshot.runId !== state.lastRun.runId) {
+        throw new Error("queue-outdated");
+      }
+      clearTimeout(this.#expiry);
+      this.#expiry = setTimeout(() => {
+        if (this.#store.value.resources.queue.value === snapshot) {
+          this.#store.dispatch({type:"result", resources:{queue:resource("error", null, "queue-outdated")}});
+        }
+      }, 1000 * (15 - Math.max(0, age)));
       this.#store.dispatch({ type: "result", resources: { queue: resource("ready", snapshot) } });
     } catch (error) {
-      const state = this.#store.value;
       if (!this.#current(controller.signal.aborted, generation, entryId, scope)) return;
       this.#store.dispatch({ type: "result", resources: { queue: resource(
-        "error", state.resources.queue.value, problemCode(error, "queue-read-failed"),
+        "error", null, problemCode(error, "queue-read-failed"),
       ) } });
     } finally {
       this.#requests.release("queue", controller);

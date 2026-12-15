@@ -21,7 +21,7 @@ async function mountPanel(page) {
 test("a stale close traversal does not dismiss Draw opened from Home", async ({ page }) => {
   const panel = await mountPanel(page);
   await openCustomAreas(panel);
-  await expect(panel.getByRole("heading", { level: 2, name: "Your areas" })).toBeVisible();
+  await expect(panel.getByRole("heading", { level: 2, name: "Custom areas" })).toBeVisible();
 
   // Hold the browser traversal started by the Home navigation. The rendered
   // Home controls remain usable while the old close is still outstanding.
@@ -37,12 +37,12 @@ test("a stale close traversal does not dismiss Draw opened from Home", async ({ 
   });
   await spaceTab(panel, "Home").click();
   await expect.poll(() => page.evaluate(() => window.__historyPanel.getWorkspaceSnapshot().workflow)).toBe("none");
-  await expect(panel.getByRole("button", { name: "Choose rooms", exact: true })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Clean an area", exact: true })).toBeVisible();
   expect(await page.evaluate(() => window.__historyTraversal.deltas)).toEqual([-1]);
 
-  // The Plans tab restores the space where it was left, Your areas.
+  // The Plans tab restores the space where it was left, Custom areas.
   await spaceTab(panel, "Plans").click();
-  await expect(panel.getByRole("heading", { level: 2, name: "Your areas" })).toBeVisible();
+  await expect(panel.getByRole("heading", { level: 2, name: "Custom areas" })).toBeVisible();
   await expect(panel.getByRole("button", { name: "New area" })).toBeVisible();
   await panel.getByRole("button", { name: "New area" }).click();
   await expect(panel.getByRole("heading", { level: 2, name: "Draw an area" })).toBeVisible();
@@ -78,7 +78,7 @@ test("a stale close traversal does not dismiss Draw opened from Home", async ({ 
 test("a pending Escape dismissal still closes Draw when its Back popstate arrives", async ({ page }) => {
   const panel = await mountPanel(page);
   await openCustomAreas(panel);
-  await expect(panel.getByRole("heading", { level: 2, name: "Your areas" })).toBeVisible();
+  await expect(panel.getByRole("heading", { level: 2, name: "Custom areas" })).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.__historyPanel.getWorkspaceSnapshot().resources.areas.status)).toBe("ready");
 
   // Hold Draw's fresh catalog read so an unrelated store publication lands

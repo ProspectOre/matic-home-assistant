@@ -26,7 +26,7 @@ Paths are relative to `frontend/map-studio-v4/` unless they start with
 - Ten workflows (`contracts.ts:52-62` and the 0.6 additions) behind one panel
   body. Home is titled "Choose what to clean" and opens with three cards and
   a "Maps" shelf of four peers (`shell.ts:1139-1150`).
-- Saved-map mode, comparison, Full map, Follow and draw precision are global
+- Saved-map mode, comparison, Full map, Ride along and draw precision are global
   states stacked over the workflows. Leaving Map history doesn't return to the
   live map; "Show live map" then replaces every screen's primary action.
 - Back labels vary ("All tasks", "Your plans", "Back to {area}"). Edit and Draw
@@ -61,7 +61,7 @@ Paths are relative to `frontend/map-studio-v4/` unless they start with
 - Trail, Wi-Fi, carpet and vents, room names and appearance each have two
   controls (rail and the "Layers" menu, which also holds Follow, detail, zoom
   and diagnostics).
-- Follow and Ride along live only in that menu or the robot's card.
+- Ride along appears on the map and in the robot's card.
 - A tap means inspect on Home, select in Rooms, probe Wi-Fi with that layer on
   and place a viewpoint in Photos, with no visible cue.
 - Map key, inspect card and Wi-Fi legend stack in one corner.

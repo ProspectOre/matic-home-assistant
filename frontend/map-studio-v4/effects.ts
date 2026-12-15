@@ -49,7 +49,7 @@ import type { WorkspaceConnection } from "./workspace-transport";
 import { scheduleAfterMapAdmission } from "./map-admission-gate";
 import { PageLifecycle } from "./page-lifecycle";
 import { WorkspaceSynchronizer } from "./workspace-synchronizer";
-import { RobotMotionController } from "./robot-motion-controller";
+import { RobotMotionController, unconfirmed as actionUnconfirmedNotice } from "./robot-motion-controller";
 import { ResourceRequests } from "./resource-requests";
 import { cleanAdmittedSelection, cleanFromHome } from "./room-clean-admission";
 import { SpatialResources, needsFloorList } from "./spatial-resources";
@@ -64,8 +64,7 @@ const CATALOG_WRITE_HELPERS: CatalogWriteHelpers = {
 };
 
 // Effects name every notice by its key; views translate it at render time.
-const actionUnconfirmedNotice = notice("error", "v4_notice_action_unconfirmed", "Home Assistant can't confirm that command, so check the robot before trying again.");
-const statusRefreshedNotice = notice("info", "v4_notice_status_refreshed", "Status refreshed, so check the robot before trying again.");
+const statusRefreshedNotice = notice("info", "v4_notice_status_refreshed", "Status updated.");
 
 const MUTATION_RESOURCES = ["plan-mutation", "area-mutation", "setting-mutation"] as const;
 
@@ -291,8 +290,8 @@ export class EffectController {
     this.#storeUnsubscribe = store.subscribe((state) => {
       this.#entry.observe(state);
       this.#observePreferences(state);
-      if (state.map.available && state.dataMode === "live" && state.activity === "docked"
-        && !canShowExactPose(state)) void this.#runResources();
+      if (state.map.available && state.dataMode === "live" && (state.activity === "cleaning" && state.optionalUiReady
+        || state.activity === "docked" && !canShowExactPose(state))) void this.#runResources();
       const optionalScope = this.#pinScope(state) + `:${state.selection.floorId}`;
       if (optionalScope !== this.#optionalScope) {
         this.#optionalScope = optionalScope;
@@ -476,6 +475,7 @@ export class EffectController {
   }
 
   #suspendPage(): void {
+    this.#preferences.flush();
     // Revoke admission before cancellation, including transports that ignore
     // abort. Retained geometry and drafts stay available as read-only context.
     this.#spatialResources.invalidateFence(false, MUTATION_RESOURCES);
@@ -504,6 +504,7 @@ export class EffectController {
 
   async #resumePage(): Promise<void> {
     if (this.#disposed || !this.#pageLifecycle.active) return;
+    this.#motion.observe();
     this.#store.dispatch({ type: "result", pageActive: true });
     this.#startPinsAdmission();
     const projection = this.#projection;
@@ -553,7 +554,9 @@ export class EffectController {
     const next = preferencesOf(state);
     const previous = this.#preferenceSnapshot;
     this.#preferenceSnapshot = next;
-    if (previous && !samePreferences(previous, next)) this.#preferences.schedule(next);
+    if (previous && !samePreferences(previous, next)) {
+      this.#preferences.schedule(next, previous.layers !== next.layers);
+    }
   }
 
   sync(projection: HassProjection): void {
@@ -615,7 +618,8 @@ export class EffectController {
       ...(projection.smartStop && !previousSmartStop && this.#store.value.command === "settling"
         ? { command: "idle" as const } : {}),
       // A Pause or Resume settles once the robot enters or leaves paused.
-      ...(this.#store.value.command === "starting" && (projection.activity === "paused") !== (this.#store.value.activity === "paused")
+      ...(this.#store.value.command === "starting" && ((projection.activity === "paused") !== (this.#store.value.activity === "paused")
+        || (projection.activity === "cleaning" && this.#store.value.activity !== "cleaning"))
         ? { command: "idle" as const } : {}),
       robotLabel: projection.robotLabel,
       robots: projection.robots,
@@ -633,6 +637,7 @@ export class EffectController {
     });
     // A new user or robot owns its own Home shortcuts from this moment: the
     // last owner's are cleared and its queued writes cut off.
+    this.#motion.observe(projection);
     this.#pins?.syncOwner();
     if (contextChanged) this.#startPinsAdmission();
     if (!projection.host.administrator) {
@@ -1029,7 +1034,8 @@ export class EffectController {
           && state.resources.catalog.status === "ready"
           && state.host.connected && state.host.robotConnected
           && state.coherence === "current" && state.command === "failed") {
-          this.#store.dispatch({ type: "result", command: "idle", notice: statusRefreshedNotice });
+          if (this.#motion.rechecked()) this.#store.dispatch({ type: "result", command: "idle", notice: statusRefreshedNotice });
+          else this.#store.dispatch({ type: "result", notice: notice("warning", "v4_no_new_report", "No new robot status. Check Matic before sending another command.") });
         }
         return;
       }
@@ -1109,7 +1115,9 @@ export class EffectController {
         );
         return;
       case "change-queue":
-        if (typeof idOrAction !== "string" && idOrAction.id === "change-queue") await this.#changeQueue(idOrAction);
+        if (this.#store.value.unconfirmedStart) return;
+        this.#motion.observe();
+        if (typeof idOrAction !== "string" && idOrAction.id === "change-queue") await this.#queueLive?.change(idOrAction);
         return;
       case "acknowledge-queue-uncertain":
         if (typeof idOrAction !== "string" && idOrAction.id === "acknowledge-queue-uncertain") {
@@ -1125,10 +1133,6 @@ export class EffectController {
         );
         return;
     }
-  }
-
-  #changeQueue(action: QueueChangeAction): Promise<void> {
-    return this.#queueLive?.change(action) ?? Promise.resolve();
   }
 
   dispose(): void {
@@ -1152,7 +1156,7 @@ export class EffectController {
     this.#runs?.dispose();
     this.#abortResources();
     this.#motion.dispose();
-    this.#preferences.dispose();
+    this.#preferences.flush();
     this.#workspace.dispose();
     this.#backend.dispose();
   }

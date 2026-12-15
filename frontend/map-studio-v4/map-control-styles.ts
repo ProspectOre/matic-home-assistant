@@ -1,7 +1,7 @@
 import { css, html } from "lit";
 import { switchStyles } from "./switch-styles";
 
-// Anchor the open palette to the rail, even when Follow or North appears.
+// Anchor the open palette to the rail, even when Follow appears.
 const layout = css`
   .map-tools:has([data-map-panel]) {
     inset-inline: 0;
@@ -90,7 +90,6 @@ const layout = css`
   .map-control-panel :is(small, .layer-count, .view-hint, .ms-row > .ms-icon) { color: var(--ms-text-quiet); }
   .map-control-panel .ms-row[aria-pressed="true"] > .ms-icon { color: var(--ms-resolved-indicator, var(--ms-accent)); }
   .map-control-panel .retry-layer { inline-size: 100%; margin-block: var(--ms-space-1); }
-  .map-control-panel .ride { border-block-start: 1px solid var(--ms-line); padding-block-start: var(--ms-space-2); }
   @media (hover: hover) {
     .map-control-panel .ms-row:hover:not([aria-disabled="true"]) { background: var(--ms-surface-sunken); }
   }
@@ -107,7 +106,6 @@ const layout = css`
   @container (min-width: 650px) and (max-height: 490px) {
     .map-control-panel { grid-template-columns: repeat(2, minmax(0, 1fr)); inline-size: min(100%, 41rem); column-gap: var(--ms-space-4); align-items: start; }
     .map-control-panel > [role="group"] + [role="group"] { grid-column: 2; grid-row: 1 / span 2; margin: 0; border: 0; }
-    .map-control-panel .ride { grid-column: 1; }
   }
   /* At high zoom, reserve one column for Close and use the full height
      above the robot status. The floor and date return with the map. */

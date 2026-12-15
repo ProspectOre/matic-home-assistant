@@ -12,6 +12,7 @@ const homeTab = (shell, phone) => phone
 async function mountPanel(page, viewport) {
   await page.setViewportSize(viewport);
   const { panelTag } = await installPanelFixture(page, {
+    moduleSource: "packaged",
     initialAreasCatalog: {
       ...WIRE.areas,
       scene_url: "/api/matic_robot/slam_scene/synthetic",
@@ -45,7 +46,7 @@ async function drawPaintedArea(page, panel) {
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.areas.status))
     .toBe("ready");
   await shell.getByRole("button", { name: "Paint", exact: true }).click();
-  const map = shell.getByRole("region", { name: "Interactive Matic 3D map" });
+  const map = shell.getByRole("region", { name: "Interactive Matic map" });
   await map.focus();
   await expect(map).toBeFocused();
   await map.press("Enter");
@@ -79,7 +80,7 @@ for (const [label, viewport] of [
 
     await shell.locator(".action-bar").getByRole("button", { name: "Cancel", exact: true }).click();
     const discard = shell.getByRole("dialog").getByRole("button", { name: "Discard", exact: true });
-    if (await discard.count()) await discard.click();
+    await discard.click();
     await expect(cleanArea).toBeVisible();
     await expect.poll(async () => panel.evaluate((element) => {
       const state = element.getWorkspaceSnapshot();
@@ -135,8 +136,13 @@ for (const [label, viewport] of [
       return { workflow: state.workflow, command: state.command, areaId: state.areaDraft.id,
         floorToken: state.areaDraftFloorToken, points: state.draw.outline?.points.length ?? 0,
         circles: state.draw.circles.length };
-    })).toEqual({ workflow: "none", command: "idle", areaId: null,
+    })).toEqual({ workflow: "none", command: "starting", areaId: null,
       floorToken: null, points: 0, circles: 0 });
+    await panel.evaluate(element => {
+      const hass = element.hass, robot = hass.states["vacuum.synthetic"];
+      element.hass = { ...hass, states: { ...hass.states, "vacuum.synthetic": { ...robot, state: "cleaning", last_reported: new Date().toISOString() } } };
+    });
+    await expect.poll(() => panel.evaluate(el => el.getWorkspaceSnapshot().command)).toBe("idle");
     expect(await page.evaluate(() => window.__panelFixture.areaRequests.filter(({ method }) => method === "POST"))).toEqual([]);
   });
 
@@ -204,3 +210,30 @@ for (const [label, viewport] of [
     expect(activity.commands).toHaveLength(1);
   });
 }
+
+test("narrow Review after Redraw keeps the heading above the scrolling area summary", async ({page}) => {
+  const panel = await mountPanel(page, {width: 360, height: 640});
+  await panel.getByRole("button", {name:"Clean an area",exact:true}).click();
+  await drawPaintedArea(page,panel);
+  const review = panel.locator(".action-bar").getByRole("button",{name:"Review",exact:true});
+  await review.click();
+  const body = panel.locator(".sheet-body");
+  const mode = body.getByRole("combobox",{name:"Cleaning mode"});
+  await mode.selectOption("mop");
+  await body.evaluate(el => el.scrollTop = el.scrollHeight);
+  await panel.getByRole("button",{name:"Redraw",exact:true}).click();
+  await panel.getByRole("button",{name:"Undo",exact:true}).click();
+  await panel.getByRole("button",{name:"Redo",exact:true}).click();
+  await review.click();
+  await expect(mode).toHaveValue("mop");
+  await expect(panel.getByRole("heading",{name:"Review area"})).toBeVisible();
+  for (const offset of [0, 12, 30, 80, 400]) {
+    const geometry = await body.evaluate(async (el,y) => {
+      el.scrollTop = y;
+      await new Promise(requestAnimationFrame);
+      const heading = el.getRootNode().querySelector(".panel-heading h2").getBoundingClientRect();
+      return [heading.bottom, el.getBoundingClientRect().top, el.scrollTop];
+    },offset);
+    expect(geometry[0]).toBeLessThanOrEqual(geometry[1]+1);
+  }
+});

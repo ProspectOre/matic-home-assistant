@@ -101,23 +101,23 @@ test.describe("home shortcuts", () => {
     await expect(choices(gallery).locator("article.shortcut")).toHaveCount(1);
     await expect(gallery.getByRole("button", { name: "Reorder shortcuts" })).toHaveCount(0);
     await expect(runButton(gallery, "Daily clean")).toBeEnabled();
-    await gallery.getByRole("button", { name: "Daily clean", exact: true }).click();
+    await gallery.getByRole("button", { name: "Settings for Daily clean", exact: true }).click();
     await expect(heading(gallery, "Edit plan")).toBeVisible();
   });
 
   test("home lists the shortcuts in pin order under Shortcuts, below the Clean bar", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "home-shortcuts" });
     const shortcutTiles = choices(gallery).locator(".shortcut");
-    await expect.poll(() => texts(shortcutTiles.locator(".shortcut-open"))).toEqual([
+    await expect.poll(() => texts(shortcutTiles.locator(".shortcut-run .ms-row__body"))).toEqual([
       expect.stringMatching(/^Daily clean 3 rooms · /),
       "Entryway Vacuum · Optimal",
       expect.stringMatching(/^Weekend refresh /),
     ]);
-    await expect.poll(() => texts(shortcutTiles.locator('button[data-launcher^="run:"]'))).toEqual(["Run", "Run", "Run"]);
+    await expect.poll(() => texts(shortcutTiles.locator(".run-label"))).toEqual(["Run", "Run", "Run"]);
     await expect.poll(() => texts(cleanBar(gallery).getByRole("button"))).toEqual([
       "Clean everything", "Choose rooms", "Clean an area", expect.stringMatching(/^Repeat Bedroom · Oct 27, 2026$/),
     ]);
-    // Each tile has separate title navigation and a Run action.
+    // Each shortcut has a Run action and a separate settings button.
     const shortcuts = shortcutTiles;
     await expect(shortcuts).toHaveCount(3);
     for (const shortcut of await shortcuts.all()) {
@@ -127,7 +127,7 @@ test.describe("home shortcuts", () => {
     const [group, bar] = [await gallery.getByRole("group", { name: "Shortcuts" }).boundingBox(), await cleanBar(gallery).boundingBox()];
     expect(Math.abs(group.width - bar.width)).toBeLessThanOrEqual(1);
     expect(group.y).toBeGreaterThan(bar.y + bar.height);
-    await expect(gallery.getByRole("button", { name: "Your areas" })).toHaveCount(0);
+    await expect(gallery.getByRole("button", { name: "Custom areas" })).toHaveCount(0);
   });
 
   test("with nothing pinned there is no plan card, only the Clean bar", async ({ page }) => {
@@ -161,9 +161,30 @@ test.describe("home shortcuts", () => {
     const gallery = await loadGallery(page, { scenario: "home-shortcuts" });
     await recordActions(page);
     const openArea = shortcutTile(gallery, "Entryway").locator(".shortcut-open");
-    await expect(openArea).toHaveAccessibleName("Entryway");
+    await expect(openArea).toHaveAccessibleName("Settings for Entryway");
     await openArea.click();
     expect((await snapshot(page)).workflow).toBe("areaReview");
+    await expect(gallery.getByRole("textbox", { name: "Area name" })).toBeEditable();
+    await gallery.getByRole("button", { name: "Back to Home" }).click();
+    await expect(openArea).toBeFocused();
+    await openArea.click();
+    await page.keyboard.press("Escape");
+    await expect(openArea).toBeFocused();
+    expect(await actions(page)).toEqual([]);
+  });
+
+  test("reorder exits on Escape or switching tabs", async ({ page }) => {
+    const gallery = await loadGallery(page, { scenario: "home-shortcuts" });
+    await recordActions(page);
+    const reorder = gallery.getByRole("button", { name: "Reorder shortcuts" });
+    await reorder.click();
+    await expect(gallery.getByRole("button", { name: "Done reordering shortcuts" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(reorder).toBeFocused();
+    await reorder.click();
+    await gallery.getByRole("tab", { name: "Activity" }).click();
+    await gallery.getByRole("tab", { name: "Home" }).click();
+    await expect(reorder).toBeVisible();
     expect(await actions(page)).toEqual([]);
   });
 
@@ -194,6 +215,7 @@ test.describe("home shortcuts", () => {
     await page.clock.install({ time: now });
     const gallery = await loadGallery(page, { scenario: "home-shortcuts" });
     await gallery.evaluate((element) => { element.simulateMotion = true; });
+    await expect(runButton(gallery, "Daily clean")).toBeVisible();
     // Hold the simulated start window open even on a busy browser worker.
     await page.clock.pauseAt(now + 60_000);
     await runButton(gallery, "Daily clean").click();
@@ -259,7 +281,7 @@ test.describe("home shortcuts", () => {
     await expect.poll(() => focusedText(page)).toMatch(/^button Run Daily clean/);
   });
 
-  test("a pinned plan and area change through Plans and Your areas", async ({ page }) => {
+  test("a pinned plan and area change through Plans and Custom areas", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "home-shortcuts" });
     await openPlan(gallery, "Daily clean");
     expect(await snapshot(page)).toMatchObject({ workflow: "plan", planView: "edit", planOrigin: "plans" });
@@ -302,7 +324,7 @@ test.describe("home shortcuts", () => {
     await pin.click();
     await expect(pin).toHaveAttribute("aria-checked", "true");
     await patchState(gallery, { workflow: "none" });
-    await expect(shortcutTile(gallery, "Entryway").locator(".shortcut-open")).toHaveAccessibleName("Entryway");
+    await expect(shortcutTile(gallery, "Entryway").locator(".shortcut-open")).toHaveAccessibleName("Settings for Entryway");
   });
 
   test("Show on Home switches move their thumb toward the inline end in either direction", async ({ page }) => {
@@ -367,6 +389,16 @@ test.describe("home shortcuts: review fixes", () => {
         const bounds = await card.boundingBox();
         expect(bounds.y).toBeGreaterThanOrEqual(bottom);
         bottom = bounds.y + bounds.height;
+        if (await card.locator(".shortcut-run").count()) {
+          const run = card.locator(".shortcut-run");
+          await expect(run).toHaveAttribute("aria-disabled", "true");
+          const box = await run.boundingBox();
+          const gear = await card.locator(".shortcut-open").boundingBox();
+          expect(box.x + box.width).toBeLessThanOrEqual(gear.x);
+          expect(gear.x + gear.width).toBeLessThanOrEqual(width);
+          expect(Math.min(gear.width, gear.height, box.height)).toBeGreaterThanOrEqual(44);
+          continue;
+        }
         const title = await card.locator(".shortcut-open").boundingBox();
         const action = card.locator(":scope > button.ms-btn");
         if (await card.getByRole("button", { name: "Review" }).count()) {
@@ -383,12 +415,12 @@ test.describe("home shortcuts: review fixes", () => {
     });
   }
 
-  test("home tiles separate name navigation from their Run actions", async ({ page }) => {
+  test("home shortcuts separate settings from their Run actions", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "home-shortcuts" });
     const planTile = shortcutTile(gallery, "Daily clean");
     const areaTile = shortcutTile(gallery, "Entryway");
-    await expect(planTile.locator(".shortcut-open")).toHaveAccessibleName("Daily clean");
-    await expect(areaTile.locator(".shortcut-open")).toHaveAccessibleName("Entryway");
+    await expect(planTile.locator(".shortcut-open")).toHaveAccessibleName("Settings for Daily clean");
+    await expect(areaTile.locator(".shortcut-open")).toHaveAccessibleName("Settings for Entryway");
     await expect(runButton(gallery, "Daily clean")).toHaveAccessibleName("Run Daily clean");
     await expect(runButton(gallery, "Entryway")).toHaveAccessibleName("Run Entryway");
     expect(await planTile.evaluate((tile) => tile.querySelectorAll(".shortcut-open, button[data-launcher^='run:']").length)).toBe(2);
@@ -428,11 +460,15 @@ test.describe("home shortcuts: review fixes", () => {
   test("New area after viewing an area starts a blank drawing", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "areas-list" });
     await areaRows(gallery).nth(0).click();
-    await gallery.getByRole("button", { name: "Back to Your areas" }).click();
+    await gallery.getByRole("button", { name: "Back to Custom areas" }).click();
     await gallery.getByRole("button", { name: "New area", exact: true }).click();
+    await expect(gallery.locator(".draw-hint")).toHaveCount(1);
+    await expect(gallery.locator(".panel-description")).toHaveCount(0);
+    await expect(gallery.getByRole("button", { name: "Name and save" })).toBeDisabled();
+    await expect(gallery.getByRole("button", { name: "More actions" })).toHaveCount(0);
     const state = await snapshot(page);
     expect({ id: state.areaDraft.id, areaId: state.selection.areaId, circles: state.draw.circles.length }).toEqual({ id: null, areaId: null, circles: 0 });
-    await expect(gallery.getByRole("button", { name: "Back to Your areas" }).first()).toBeAttached();
+    await expect(gallery.getByRole("button", { name: "Back to Custom areas" }).first()).toBeAttached();
   });
 
   test("Show on Home is directly accessible in Edit", async ({ page }) => {
@@ -448,18 +484,18 @@ test.describe("home shortcuts: review fixes", () => {
 
 // ---- Your areas ------------------------------------------------------------
 
-test.describe("Your areas", () => {
-  test("the Plans root's Custom areas row opens Your areas; Back and Escape both step up to Plans and its row", async ({ page }) => {
+test.describe("Custom areas", () => {
+  test("the Plans root's Custom areas row opens Custom areas; Back and Escape both step up to Plans and its row", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "ready" });
     await openCustomAreas(gallery);
     expect((await snapshot(page)).workflow).toBe("areas");
-    await expect(heading(gallery, "Your areas")).toBeFocused();
+    await expect(heading(gallery, "Custom areas")).toBeFocused();
     await gallery.getByRole("button", { name: "Back to Plans" }).click();
     expect((await snapshot(page)).workflow).toBe("plans");
     const customAreas = gallery.getByRole("button", { name: /^Custom areas/ });
     await expect(customAreas).toBeFocused();
     await customAreas.click();
-    await expect(heading(gallery, "Your areas")).toBeFocused();
+    await expect(heading(gallery, "Custom areas")).toBeFocused();
     await page.keyboard.press("Escape");
     expect((await snapshot(page)).workflow).toBe("plans");
     await expect(customAreas).toBeFocused();
@@ -497,9 +533,14 @@ test.describe("Your areas", () => {
     await expect(heading(gallery, "Entryway")).toBeFocused();
     await expect(gallery.getByRole("button", { name: "Clean this area" })).toBeVisible();
     await expect(gallery.getByRole("button", { name: "Redraw" })).toBeVisible();
-    await expect(gallery.getByRole("button", { name: "Delete" })).toBeVisible();
+    await expect(gallery.getByRole("button", { name: /^Delete/ })).toHaveCount(0);
+    const more = gallery.getByRole("button", { name: "More actions" });
+    await more.click();
+    await gallery.getByRole("menuitem", { name: "Delete area" }).click();
+    await gallery.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+    await expect(more).toBeFocused();
     await expect(gallery.getByRole("combobox", { name: "Cleaning mode" })).toBeVisible();
-    await gallery.getByRole("button", { name: "Back to Your areas" }).click();
+    await gallery.getByRole("button", { name: "Back to Custom areas" }).click();
     expect((await snapshot(page)).workflow).toBe("areas");
     await expect.poll(() => focusedText(page)).toMatch(/^button Entryway/);
     await areaRows(gallery).nth(1).click();
@@ -509,7 +550,7 @@ test.describe("Your areas", () => {
     await expect.poll(() => focusedText(page)).toMatch(/^button Under the dining table/);
   });
 
-  test("Redraw, then Cancel, returns to the area; Back from the area to Your areas", async ({ page }) => {
+  test("Redraw, then Cancel, returns to the area; Back from the area to Custom areas", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "areas-list" });
     await areaRows(gallery).nth(0).click();
     await gallery.getByRole("button", { name: "Redraw" }).click();
@@ -523,7 +564,7 @@ test.describe("Your areas", () => {
     await expect.poll(async () => (await snapshot(page)).workflow).toBe("areas");
   });
 
-  test("New area's Cancel and Escape return to Your areas with focus on New area", async ({ page }) => {
+  test("New area's Cancel and Escape return to Custom areas with focus on New area", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "areas-list" });
     const newArea = gallery.getByRole("button", { name: "New area" });
     await newArea.click();
@@ -533,13 +574,13 @@ test.describe("Your areas", () => {
     await expect.poll(() => focusedText(page)).toBe("button New area");
     await page.keyboard.press("Enter");
     await expect(heading(gallery, "Draw an area")).toBeVisible();
-    await expect(gallery.getByRole("button", { name: "Back to Your areas" }).first()).toBeAttached();
+    await expect(gallery.getByRole("button", { name: "Back to Custom areas" }).first()).toBeAttached();
     await page.keyboard.press("Escape");
     expect((await snapshot(page)).workflow).toBe("areas");
     await expect.poll(() => focusedText(page)).toBe("button New area");
   });
 
-  test("a dirty new drawing asks before leaving and lands on Your areas", async ({ page }) => {
+  test("a dirty new drawing asks before leaving and lands on Custom areas", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "draw" });
     await gallery.locator(".action-bar").getByRole("button", { name: "Cancel" }).click();
     const dialog = gallery.getByRole("dialog");
@@ -830,7 +871,7 @@ test.describe("home shortcuts in Home Assistant's user data", () => {
     expect(await page.evaluate(() => window.__pinPanel.getWorkspaceSnapshot().homePins.pins)).toEqual(pins);
   });
 
-  test("browser Back steps New area → Your areas → Plans", async ({ page }) => {
+  test("browser Back steps New area → Custom areas → Plans", async ({ page }) => {
     const panel = await mountPanel(page, {});
     await openCustomAreas(panel);
     await expect(panel.getByText("Draw an area on the map to clean just that spot.", { exact: true })).toBeVisible();
@@ -838,7 +879,7 @@ test.describe("home shortcuts in Home Assistant's user data", () => {
     await panel.getByRole("button", { name: "New area" }).click();
     await expect(panel.getByRole("heading", { level: 2, name: "Draw an area" })).toBeVisible();
     await page.evaluate(() => history.back());
-    await expect(panel.getByRole("heading", { level: 2, name: "Your areas" })).toBeVisible();
+    await expect(panel.getByRole("heading", { level: 2, name: "Custom areas" })).toBeVisible();
     await page.evaluate(() => history.back());
     await expect.poll(() => page.evaluate(() => window.__pinPanel.getWorkspaceSnapshot().workflow)).toBe("plans");
   });
@@ -911,42 +952,6 @@ test("Next run opens a saved plan preview without starting it @mobile", async ({
   await expect(gallery.getByText("Vacuum · Optimal", { exact: true })).toHaveCount(1);
   expect(await gallery.evaluate(el => el.__actions)).not.toContain("run-plan");
   await gallery.locator(".mobile-sheet").screenshot({ path: info.outputPath("next-run.png"), scale: "css", animations: "disabled" });
-});
-
-test("@mobile daily limits open from Plans without choosing a clean", async ({ page }, info) => {
-  const gallery = await loadGallery(page, { scenario: "home-shortcuts", viewport: { width: 390, height: 844 } });
-  await spaceTab(gallery, "Plans").click();
-  await gallery.evaluate(el => {
-    const state = el.getWorkspaceSnapshot();
-    const { plans } = state.resources;
-    const rooms = plans.value.rooms.map((room, i) => i ? room : {
-      ...room, dailyLimit: { limit: 3, completedToday: 2, reached: false,
-        cleans: [{ source: "app", minute: 855 }, { source: "schedule", minute: 495 }] },
-    });
-    el.replaceWorkspaceState({ ...state, resources: { ...state.resources, plans: { ...plans, value: { ...plans.value, rooms } } } });
-    el.shadowRoot.querySelector("matic-map-shell-v4").addEventListener("matic-workspace-intent", event => {
-      if (event.detail.type === "set-room-daily-limit") window.__dailyLimitIntent = event.detail;
-    }, { capture: true });
-  });
-  await gallery.getByText("Daily clean limits", { exact: true }).click();
-  const row = gallery.locator("[data-limit-room]").first();
-  await expect(row).toContainText("2 of 3 completed today");
-  await row.locator("summary").click();
-  const history = row.getByRole("list", { name: "Cleans counted today" });
-  await expect(history.locator("li span")).toHaveText(["Matic app", "Robot schedule"]);
-  await expect(history.locator("time")).toHaveText(["2:15 PM", "8:15 AM"]);
-  await expect(row).not.toContainText("enforces");
-  await expect(row.getByRole("button", { name: "3", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await expect(row.getByText("Custom", { exact: true })).toBeInViewport();
-  await gallery.getByRole("button", { name: "Expand panel", exact: true }).press("Enter");
-  await gallery.locator(".mobile-sheet").screenshot({ path: info.outputPath("daily-limits.png"), scale: "css", animations: "disabled" });
-  await row.getByText("Custom", { exact: true }).click();
-  await expect(row.locator("input")).toBeFocused();
-  await row.locator("input").press("Escape");
-  await row.getByRole("button", { name: "2", exact: true }).click();
-  expect(await page.evaluate(() => window.__dailyLimitIntent)).toEqual({
-    type: "set-room-daily-limit", roomId: await row.getAttribute("data-limit-room"), limit: 2,
-  });
 });
 
 test("daily limit details use the catalog and ignore incomplete lists", async ({ page }) => {

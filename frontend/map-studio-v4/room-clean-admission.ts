@@ -1,7 +1,7 @@
 import { entryCoherenceIdentity, type PlansCatalog } from "./backend-contracts";
 import type { RoomPreviewController } from "./room-preview-controller";
 import type { WorkspaceStore } from "./state";
-import { admittedManualRoomPreview, canStartMotion } from "./state";
+import { canStartMotion } from "./state";
 
 interface RoomCleanAdmissionCallbacks {
   readonly disposed: () => boolean;
@@ -16,7 +16,9 @@ export async function cleanAdmittedSelection(
   const revision = store.navigationRevision;
   const entityId = callbacks.vacuumEntityId();
   const area = action === "clean-area-once";
-  const preview = admittedManualRoomPreview(initial);
+  // Keep the exact ready result through the import. The loaded controller
+  // validates its full settings, floor and mission key before preflight.
+  const preview = initial.manualRoomPreview.status === "ready" && initial.manualRoomPreview.value;
   const entry = initial.resources.entry;
   if (!entityId || (area ? !entry || initial.workflow !== "areaReview" || initial.areaDraft.id !== null
     || !initial.draw.circles.length : !preview || initial.workflow !== "rooms")) return;
@@ -25,7 +27,10 @@ export async function cleanAdmittedSelection(
     && callbacks.vacuumEntityId() === entityId && canStartMotion(state)
     && (area ? state.host.administrator && state.areaDraft === initial.areaDraft && state.draw === initial.draw
       && !!state.resources.entry && entryCoherenceIdentity(state.resources.entry) === map
-      : admittedManualRoomPreview(state) === preview && state.manualRoomPreviewRetry === initial.manualRoomPreviewRetry);
+      : state.manualRoomPreview.status === "ready" && state.manualRoomPreview.value === preview
+        && state.generation === initial.generation && state.selection === initial.selection
+        && !!state.resources.entry && entryCoherenceIdentity(state.resources.entry) === map
+        && state.manualRoomPreviewRetry === initial.manualRoomPreviewRetry);
   if (!valid(initial)) return;
   let active = true;
   const unsubscribe = store.subscribe((state) => { active &&= valid(state); });

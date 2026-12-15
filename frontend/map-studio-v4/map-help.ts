@@ -86,7 +86,9 @@ export const renderMapHelp = ({ state, coarse, t, close }: MapHelpContext) => {
   const draw = state.workflow === "draw";
   const flat = topView(state) === "top";
   const title = t("v4_how_to_move", "How to move the map");
-  const rows: readonly (readonly [string, string])[] = coarse
+  const rows: readonly (readonly [string, string])[] = state.followMode !== "off"
+    ? [[t("v4_ride_along_short", "Ride along"), t("v4_ride_help", "Drag to rotate around Matic. In 3D, drag up or down to tilt. Use the arrow keys to adjust the angle. Select Ride along again to exit.")]]
+    : coarse
     ? [[t("v4_touch", "Touch"), draw
       ? drawPointerHelp(state.draw.tool, true, t)
       : flat

@@ -32,7 +32,7 @@ export interface WifiReading {
 
 const TEXEL_METERS = 0.1;
 const MAX_TEXELS = 512;
-const MAX_ALPHA = 0.48;
+const MAX_ALPHA = 0.82;
 // The dead band is outlined only where readings carry this much weight.
 const OUTLINE_WEIGHT = 0.14;
 // Readings below this round down into the dead band.
@@ -71,7 +71,9 @@ export const wifiSurface = (cells: readonly WifiSignalCell[], metadata: Metadata
     const lastRow = Math.min(height - 1, Math.ceil((bottom + cell.size - y0) / texel) - 1);
     const home = roomAt(metadata, cell.x, cell.y);
     if (!home || firstColumn > lastColumn || firstRow > lastRow) continue;
-    const opacity = MAX_ALPHA * wifiConfidence(cell, nowSeconds);
+    // Keep one-pass readings legible over the floor photo. Only the
+    // display opacity changes, not the confidence used for spot estimates.
+    const opacity = MAX_ALPHA * Math.sqrt(wifiConfidence(cell, nowSeconds));
     for (let row = firstRow; row <= lastRow; row += 1) for (let column = firstColumn; column <= lastColumn; column += 1) {
       const index = row * width + column;
       if (room[index] !== home) continue;

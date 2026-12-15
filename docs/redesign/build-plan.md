@@ -13,7 +13,7 @@ below. The [redesign](README.md#reading-the-evidence) defines the evidence tags.
 | 1 | **Foundations**: type, grouping and motion tokens; one row, chip, switch row, select row, segmented control, modal and toast; delete the duplicates. | — | panel |
 | 2 | **Shell**: three spaces, Now bar (with Pause and Resume), tab bar, one Back rule, deep links, saved maps as an Activity detail. Plans, Activity and robot settings load as lazy chunks; `state.ts` and `effects.ts` split per space. | 1 | panel |
 | 3 | **Home**: Clean bar (Clean everything, Choose rooms, Repeat), shortcut tiles, next Matic app schedule, last clean row, room card actions, the "Choosing rooms" chip and composer. | 2 | panel |
-| 4 | **Map controls**: View menu, Layers sheet with inline legends, on-map Follow, compass, one legend area, consistent keys. | 2 | panel |
+| 4 | **Map controls**: View menu, Layers sheet with inline legends, on-map Ride along, one legend area, consistent keys. | 2 | panel |
 | 5 | **Plans**: list with Run, plan next-run view, grouped edit form with Rules summaries, custom areas list, draw flow with Review. | 2, 9 (robot cleaning defaults) | panel |
 | 6 | **Activity**: day-grouped timeline and filters, run detail with trail scrubber, Clean again and photos from the clean, saved maps with Keep and Delete, photo grid with captions; robot settings with Maps and storage and Map details. | 2 | panel |
 | 7 | **Live queue**: the robot's own queue in the panel, room menus, Add a room. Plan runs first from the executor's remaining rooms. A current custom area is read-only and named in the queue; Smart Stop labels and status follow the stored run policy and robot readback. | 3 | backend |

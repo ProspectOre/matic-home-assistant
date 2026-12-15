@@ -42,7 +42,7 @@ test("each layer is available in Layers and comes back after a reload", async ({
   let panel = await mount(page);
   await openLayers(panel);
   await expect(quick(panel, "wifi")).toHaveAttribute("aria-pressed", "false");
-  await expect(quick(panel, "floor-types")).toContainText("Carpet and vents");
+  await expect(quick(panel, "floor-types")).toContainText("Carpet");
   expect(await saved(page) ?? {}).toEqual({});
 
   await quick(panel, "floor-types").click();
@@ -368,4 +368,102 @@ test("Layers explains hidden restrictions and empty data without changing contro
   await expect(panel.locator(".layer-count")).toHaveText("2 of 5 on");
   await expect(quick(panel, "wifi")).toHaveAccessibleDescription("");
   await expect(quick(panel, "floor-types")).toHaveAccessibleDescription("");
+});
+
+test("desktop launch fits a distant saved camera and keeps both layer keys compact", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 841 });
+  const wifiSignal = { ...SURVEY, cells: [
+    { x: 0.152, y: 0.152, size: 0.3048, dbm: -48, samples: 3, updated_at: Math.floor(Date.now() / 1000) },
+  ] };
+  const first = await mount(page);
+  const cameraKey = await first.evaluate((panel) => {
+    const { owner, resources: { entry } } = panel.getWorkspaceSnapshot();
+    return JSON.stringify([owner.userKey, entry.entryId, entry.selectedFloorOrdinal, entry.mapFloorOrdinal, entry.mapSessionKey]);
+  });
+  // Disconnect the camera-key probe before seeding a different saved view.
+  // Its pending camera save must finish before the simulated next launch.
+  await first.evaluate(panel => panel.remove());
+  await page.evaluate(({ key, cameraKey }) => {
+    localStorage.setItem(key, JSON.stringify({
+      version: 4, cameraKey, view: "top",
+      cameras: { top: { yaw: 0, pitch: 1.5, zoom: 0.125, targetX: 1, targetZ: -1 } },
+      layers: { "synthetic-entry": { floorTypes: true, wifi: true, labels: true, zones: true } },
+    }));
+  }, { key: PREFERENCES, cameraKey });
+  const panel = await mount(page, { wifiSignal });
+  await expect.poll(() => shown(panel)).toMatchObject({ wifi: "ready", floorTypes: "ready" });
+  await expect.poll(() => panel.locator(".map-canvas").evaluate((canvas) => {
+    const d = canvas.rendererDiagnostics();
+    return d.fitActive && d.cameraDistance === d.fitDistance;
+  })).toBe(true);
+  for (const selector of [".map-key", ".wifi-legend"]) {
+    const legend = panel.locator(selector);
+    await expect(legend).toHaveJSProperty("open", false);
+    await legend.locator(":scope > summary").click();
+    await expect(legend).toHaveJSProperty("open", true);
+  }
+});
+
+test("packaged trail distinguishes a waiting path from a recorded one", async ({page}) => {
+  const panel = await mount(page);
+  await openLayers(panel);
+  const trail = quick(panel,"trail");
+  await trail.click();
+  await expect(trail).toHaveAttribute("aria-pressed","true");
+  await expect(panel.getByText("The trail appears as the robot moves.")).toBeVisible();
+  await trail.click();
+  await page.evaluate(() => { window.__testTrail = {trail:"live",map_session_key:"a".repeat(64),segments:[[[1,1],[2,2],[3,3]]]}; });
+  await trail.click();
+  await expect.poll(() => panel.evaluate(el => el.getWorkspaceSnapshot().trail?.segments[0]?.length)).toBeGreaterThanOrEqual(3);
+  await expect(panel.getByText("The trail appears as the robot moves.")).toHaveCount(0);
+});
+
+test("packaged Map history shows loading, unavailable, then confirmed settings",async ({page}) => {
+  const panel = await mount(page);
+  await panel.evaluate(el => {
+    const original = el.hass.fetchWithAuth;
+    el.hass = {...el.hass,fetchWithAuth:async(path,init) => {
+      if (!path.endsWith("/manage")) return original(path,init);
+      if (!window.releaseSettings) return new Promise(resolve => {window.releaseSettings=()=>resolve(new Response(null,{status:404}));});
+      return Response.json({ generation:7,capture_paused:false,retention_days:30,capacity_blocked:false,records:[],
+        usage:{record_count:0,automatic_count:0,kept_count:0,trash_count:0,compressed_bytes:0,active_compressed_bytes:0,
+          trash_compressed_bytes:0,reserved_bytes:0,reserved_count:0} });
+    }};
+  });
+  await panel.locator(".robot-name").click();
+  await panel.getByRole("button",{name:/^Map history/}).click();
+  await expect(panel.getByText("Loading map history…")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => !!window.releaseSettings)).toBe(true);
+  await page.evaluate(() => window.releaseSettings());
+  await expect(panel.locator(".storage [role=alert]")).toBeVisible();
+  await panel.getByRole("button",{name:"Refresh",exact:true}).click();
+  await expect(panel.getByRole("switch",{name:"Save map history"})).toBeChecked();
+  await expect(panel.getByRole("combobox",{name:"Keep history for"})).toHaveValue("30");
+});
+
+test("packaged enlarged Plans rows wrap the full name and summary beside Run",async ({page}) => {
+  await page.setViewportSize({width:320,height:720});
+  const makePlan = (id,name) => ({id,name,enabled:true,run_behavior:"ordered",rooms:[{room_id:"room-a",cleaning_mode:"vacuum",coverage_setting:"standard"}],
+    room_order:["room-a"],return_to_base:true,finish_current_room:false,finish_current_room_threshold:50,
+    next_run_preview:{preview_token:"e".repeat(64),blocker:null,mission_boundaries:[],entries:[
+      {kind:"room",room_id:"room-a",name:"Kitchen",cleaning_mode:"vacuum",coverage_setting:"standard",cadence_reasons:[]}]}});
+  const panel = await mount(page,{initialPlanCatalog:{rooms:[{room_id:"room-a",name:"Kitchen"}],
+    plans:[makePlan("a","Daily clean"),makePlan("b","Daily clean · Upstairs 家庭")],selected_plan:"a"}});
+  await page.evaluate(() => {document.documentElement.style.fontSize="24px";});
+  await panel.getByRole("navigation",{name:"Spaces"}).getByRole("button",{name:"Plans",exact:true}).click();
+  await expect(panel.locator("[data-plan-run]")).toHaveCount(2);
+  for (const row of await panel.locator(".plan-list-row").all()) {
+    expect(await row.evaluate(el => {
+      const box = el.getBoundingClientRect();
+      return [...el.querySelectorAll(".ms-row__title bdi,.ms-row__detail,.ms-chip,.plan-run")].every(n => {
+        // Firefox reports zero clientWidth on inline summaries. Measure each
+        // rendered line as well as the control, including overflowing text.
+        const range = document.createRange();
+        range.selectNodeContents(n);
+        return [...n.getClientRects(), ...range.getClientRects()].every(rect =>
+          rect.left >= box.left - 1 && rect.right <= box.right + 1)
+          && (n.clientWidth === 0 || n.scrollWidth <= n.clientWidth + 1);
+      }) && box.right<=window.innerWidth;
+    })).toBe(true);
+  }
 });

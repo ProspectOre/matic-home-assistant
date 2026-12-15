@@ -49,7 +49,7 @@ const nowBar = (root) => root.getByRole("region", { name: "Robot status and acti
 const customAreas = async (root) => {
   await tab(root, "Plans").click();
   await root.getByRole("button", { name: /^Custom areas/ }).click();
-  await expect(heading(root, "Your areas")).toBeVisible();
+  await expect(heading(root, "Custom areas")).toBeVisible();
 };
 
 test("tabs keep each space's place", async ({ page }) => {
@@ -63,7 +63,7 @@ test("tabs keep each space's place", async ({ page }) => {
   await tab(panel, "Home").click();
   await expect.poll(() => snapshot(page)).toMatchObject({ workflow: "none" });
   await tab(panel, "Plans").click();
-  await expect(heading(panel, "Your areas")).toBeVisible();
+  await expect(heading(panel, "Custom areas")).toBeVisible();
   await expect(tab(panel, "Plans")).toHaveAttribute("aria-selected", "true");
   await expect(tab(panel, "Home")).toHaveAttribute("aria-selected", "false");
 
@@ -81,10 +81,10 @@ test("Back is the parent's name and does what Escape does", async ({ page }) => 
   await customAreas(panel);
   await panel.getByRole("button", { name: "New area" }).click();
   await expect(heading(panel, "Draw an area")).toBeVisible();
-  const back = panel.getByRole("button", { name: "Back to Your areas", exact: true });
-  await expect(back).toContainText("Your areas");
+  const back = panel.getByRole("button", { name: "Back to Custom areas", exact: true });
+  await expect(back).toContainText("Custom areas");
   await back.click();
-  await expect(heading(panel, "Your areas")).toBeVisible();
+  await expect(heading(panel, "Custom areas")).toBeVisible();
   await panel.getByRole("button", { name: "Back to Plans", exact: true }).click();
   await expect.poll(() => snapshot(page)).toMatchObject({ workflow: "plans" });
   await expect(panel.getByRole("button", { name: /^Back to/ })).toHaveCount(0);
@@ -101,7 +101,7 @@ test.describe("a dirty draft asks once when switching tab, pressing Back, pressi
   };
   const leaves = {
     tab: (page, panel) => tab(panel, "Home").click(),
-    Back: (page, panel) => panel.getByRole("button", { name: "Back to Your areas", exact: true }).click(),
+    Back: (page, panel) => panel.getByRole("button", { name: "Back to Custom areas", exact: true }).click(),
     Esc: (page) => page.keyboard.press("Escape"),
     "browser Back": (page) => page.evaluate(() => history.back()),
   };
@@ -180,7 +180,7 @@ test("a tab says where it landed", async ({ page }) => {
   await tab(panel, "Home").click();
   await expect.poll(spoken).toBe("Home");
   await tab(panel, "Plans").click();
-  await expect.poll(spoken).toBe("Your areas");
+  await expect.poll(spoken).toBe("Custom areas");
 });
 
 test("a tab back to a drawing puts the sheet at peek, off the map @mobile", async ({ page }) => {
@@ -293,7 +293,7 @@ test("each space opens to its root", async ({ page }) => {
   await tab(panel, "Activity").click();
   await expect(heading(panel, "Activity")).toBeVisible();
   const activity = panel.getByRole("region", { name: "Activity timeline" });
-  await expect(activity.getByRole("button", { name: "Maps", exact: true })).toBeVisible();
+  await expect(activity.getByRole("combobox", { name: "Filter by type" })).toBeVisible();
   await expect(panel.getByRole("button", { name: /^Back to/ })).toHaveCount(0);
 });
 
@@ -382,9 +382,9 @@ test("the Activity timeline reaches Photos after its photo-load error and saved 
   await tab(panel, "Activity").click();
   await expect(heading(panel, "Activity")).toBeVisible();
   const timeline = panel.getByRole("region", { name: "Activity timeline" });
-  const photos = timeline.getByRole("button", { name: "Photos", exact: true });
-  await photos.click();
-  await expect(photos).toHaveAttribute("aria-pressed", "true");
+  const photos = timeline.getByRole("combobox", { name: "Filter by type" });
+  await photos.selectOption("photos");
+  await expect(photos).toHaveValue("photos");
   await expect(timeline).toContainText("Home Assistant can't load photos right now. Try again.");
   await expect(timeline.getByRole("button", { name: "Try again", exact: true })).toBeVisible();
   await expect(timeline.getByRole("button", { name: "Open Photos" })).toHaveCount(0);
@@ -398,5 +398,5 @@ test("the Activity timeline reaches Photos after its photo-load error and saved 
   await page.keyboard.press("Escape");
   await expect.poll(() => snapshot(page)).toMatchObject({ workflow: "runs" });
   await expect(heading(panel, "Activity")).toBeVisible();
-  await expect(panel.getByRole("region", { name: "Activity timeline" }).getByRole("button", { name: "Maps", exact: true })).toBeFocused();
+  await expect(panel.getByRole("region", { name: "Activity timeline" }).locator(".map-entry button").first()).toBeFocused();
 });

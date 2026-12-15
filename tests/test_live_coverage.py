@@ -1,0 +1,125 @@
+"""Live pass geometry and ownership boundaries."""
+
+import json
+import struct
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import pytest
+from google.protobuf.internal.encoder import _VarintBytes
+
+from custom_components.matic_robot.client.coverage_tiles import _position
+from custom_components.matic_robot.client.coverage_tiles import (
+    decode_coverage_tiles as _tiles,
+)
+from custom_components.matic_robot.client.models import HermesCollectionEntry
+from custom_components.matic_robot.live_coverage import (
+    LiveCoverage,
+    _layers,
+)
+from custom_components.matic_robot.slam_run_history_view import MaticRunHistoryView
+from tests.test_run_history_view import _query
+from tests.test_slam_scene import _entry, _hass, _runtime
+
+
+def _field(n, data):
+    return bytes([n * 8 + 2]) + _VarintBytes(len(data)) + data
+
+
+def _page(data, mission=1):
+    frame = b"\x15" + struct.pack("<I", mission)
+    key = _field(1, b"\x18\x01") + _field(2, frame)
+    image = _field(4, b"\x08\x01\x10\x01\x18\x20\x20\x20") + _field(5, _field(1, data))
+    return HermesCollectionEntry(
+        key, _field(1, image) + _field(4, b"\x20\x3f") + _field(8, frame)
+    )
+
+
+def test_live_cells_are_column_major_and_mode_specific():
+    cells = bytearray(1024)
+    cells[32:35] = bytes([1, 16, 17])
+    page = _page(bytes(cells))
+    tiles = _tiles((_page(bytes(1024), 2), page), 1)
+    result = _layers(tiles, {})
+    for i, name in enumerate(("vacuum", "mop", "both")):
+        (ring,) = result[name]
+        assert min(ring) == pytest.approx((-31 * 0.015, i * 0.015))
+    assert _layers(tiles, tiles) == {"vacuum": [], "mop": [], "both": []}
+    assert _layers(tiles, {(-1, 0): bytes(cells)}) == {
+        "vacuum": [],
+        "mop": [],
+        "both": [],
+    }
+
+
+def test_invalid_pages_are_not_partial_coverage():
+    page = _page(bytes(1024))
+    for entries in [
+        (),
+        (_page(b""),),
+        (page, HermesCollectionEntry(page.key, b"")),
+        (
+            HermesCollectionEntry(
+                page.key, page.value.replace(b"\x20\x3f", b"\x20\x40")
+            ),
+        ),
+        (HermesCollectionEntry(b"", page.value),),
+    ]:
+        with pytest.raises(ValueError):
+            _tiles(entries, 1)
+    for raw in [b"\x08\x02", b"\x18\x80\x80\x20"]:
+        with pytest.raises(ValueError):
+            _position(raw, 3)
+    with pytest.raises(ValueError):
+        _layers({(0, 0): bytes(1024), (5000, 0): bytes(1024)}, {})
+    with pytest.raises(ValueError):
+        _layers({(x, 0): bytes([0, 1]) * 512 for x in range(50)}, {})
+
+
+async def test_private_coverage_discards_run_and_floor_changes():
+    runtime = _runtime()
+    runtime.run_trails = None
+    runtime.session.state.value = SimpleNamespace(session_active=True)
+    runtime.live_coverage = LiveCoverage()
+    client = runtime.client = SimpleNamespace(
+        async_get_cleaning_session_identity=AsyncMock(return_value=b"private"),
+        async_get_collection_entries=AsyncMock(return_value=(_page(bytes(1024)),)),
+    )
+    hass = _hass(_entry(runtime))
+    hass.async_add_executor_job = AsyncMock(side_effect=lambda fn, *args: fn(*args))
+
+    async def read():
+        response = await MaticRunHistoryView().get(
+            _query(hass, "?coverage=live"), "entry"
+        )
+        assert "no-store" in response.headers["Cache-Control"]
+        assert b"private" not in response.body
+        return json.loads(response.body)
+
+    assert not any((await read())["layers"].values())
+    client.async_get_collection_entries.return_value = (_page(bytes([1]) * 1024),)
+    assert (await read())["layers"]["vacuum"]
+    # A page missed by the initial response cannot prove new activity.
+    runtime.live_coverage._baseline.clear()
+    assert not any((await read())["layers"].values())
+    assert not any((await read())["layers"].values())
+    runtime.live_coverage._baseline = dict.fromkeys(
+        ((i, 0) for i in range(4096)), bytes(1024)
+    )
+    assert await read() == {}
+    client.async_get_cleaning_session_identity.return_value = b"second"
+    assert not any((await read())["layers"].values())
+    client.async_get_cleaning_session_identity.side_effect = [
+        b"second",
+        b"third",
+        None,
+        TimeoutError(),
+    ]
+    assert await read() == {}
+    assert await read() == {}
+    assert await read() == {}
+    runtime.session.state.value.session_active = False
+    assert await read() == {}
+    runtime.session.state.value.session_active = True
+    runtime.slam_map.floor_plan_is_current = lambda _: False
+    assert await read() == {}

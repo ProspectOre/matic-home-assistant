@@ -25,7 +25,10 @@ async function mount(page, { visual = true, top = 0, embedded = false, moduleSou
   }, { embedded, top });
   const panel = page.locator(panelTag);
   await expect(panel.locator(".app")).toBeVisible();
+  await expect.poll(() => panel.evaluate(el => el.getWorkspaceSnapshot().resources.plans.status)).toBe("ready");
   await panel.getByRole("button", { name: "Choose rooms", exact: true }).click();
+  await expect.poll(() => panel.evaluate(el => el.getWorkspaceSnapshot().workflow)).toBe("rooms");
+  if (moduleSource === "packaged") await expect(panel.getByRole("checkbox", { name: "Office" })).toBeVisible();
   return panel;
 }
 

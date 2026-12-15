@@ -47,30 +47,24 @@ export const parsePreferences = (value: unknown): MapPreferences => {
   const fallback = defaults();
   if (!value || typeof value !== "object") return fallback;
   const raw = value as Record<string, unknown>;
-  const rawView = raw.view === "three" || raw.view === "top" || raw.view === "rooms"
-    ? raw.view
-    : fallback.view;
-  const view: MapView = rawView === "rooms" ? "top" : rawView;
-  const quality: MapQuality = raw.quality === "auto"
-    || raw.quality === "efficient"
+  const view: MapView = raw.view === "top" || raw.view === "rooms" ? "top" : fallback.view;
+  const quality: MapQuality = raw.quality === "efficient"
     || raw.quality === "balanced"
     || raw.quality === "maximum"
     ? raw.quality
     : fallback.quality;
-  const rawCameras = raw.cameras && typeof raw.cameras === "object"
-    ? raw.cameras as Record<string, unknown>
-    : {};
+  const rawCameras = raw.cameras as Record<string, unknown> | null | undefined;
   const cameras: Partial<Record<MapView, CameraPreference>> = {};
   for (const name of ["three", "top"] as const) {
-    const parsed = cameraPreference(rawCameras[name]);
-    if (parsed) cameras[name] = parsed;
+    const parsed = cameraPreference(rawCameras?.[name]);
+    // A distant overview is useful during a gesture, but restoring it can
+    // leave the floor smaller than its labels. Drop its pan along with zoom.
+    if (parsed && parsed.zoom >= 0.5) cameras[name] = parsed;
   }
   return {
     version: 4,
     view,
-    appearance: raw.appearance === "rooms" || raw.appearance === "photo"
-      ? raw.appearance
-      : fallback.appearance,
+    appearance: raw.appearance === "rooms" ? "rooms" : fallback.appearance,
     labels: typeof raw.labels === "boolean" ? raw.labels : fallback.labels,
     quality,
     cameras,
@@ -96,11 +90,11 @@ export const samePreferences = (a: MapPreferences, b: MapPreferences): boolean =
 
 export class PreferenceStore {
   #userKey = "local-user";
-  #saveTimer: number | null = null;
-  #pending: { key: string; value: MapPreferences } | null = null;
+  #saveTimer: number | undefined;
+  #pending: MapPreferences | undefined;
 
   load(userKey: string): MapPreferences {
-    this.#flush();
+    this.flush();
     this.#userKey = identityFor(userKey);
     try {
       const current = window.localStorage.getItem(preferencesKey(this.#userKey));
@@ -115,27 +109,23 @@ export class PreferenceStore {
     return defaults();
   }
 
-  schedule(value: MapPreferences): void {
-    if (this.#saveTimer !== null) window.clearTimeout(this.#saveTimer);
-    this.#pending = { key: preferencesKey(this.#userKey), value };
-    this.#saveTimer = window.setTimeout(() => this.#flush(), 250);
+  schedule(value: MapPreferences, immediate = false): void {
+    this.#pending = value;
+    if (immediate) return this.flush();
+    window.clearTimeout(this.#saveTimer);
+    this.#saveTimer = window.setTimeout(() => this.flush(), 250);
   }
 
-  #flush(): void {
-    if (this.#saveTimer !== null) window.clearTimeout(this.#saveTimer);
-    this.#saveTimer = null;
+  flush(): void {
+    window.clearTimeout(this.#saveTimer);
+    this.#saveTimer = undefined;
     const pending = this.#pending;
-    this.#pending = null;
+    this.#pending = undefined;
     if (!pending) return;
     try {
-      window.localStorage.setItem(pending.key, JSON.stringify(pending.value));
+      window.localStorage.setItem(preferencesKey(this.#userKey), JSON.stringify(pending));
     } catch {
       // A full or denied store never changes map safety or availability.
     }
   }
-
-  dispose(): void {
-    this.#flush();
-  }
-
 }

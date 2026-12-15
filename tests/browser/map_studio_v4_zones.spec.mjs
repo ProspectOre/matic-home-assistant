@@ -44,7 +44,7 @@ const rowTexts = (panel) => panel.evaluate((element) => {
   return rows;
 });
 
-test("Your areas notes a saved area that reaches into a no-go zone, stairs or a pass-through zone", async ({ page }) => {
+test("Custom areas notes a saved area that reaches into a no-go zone, stairs or a pass-through zone", async ({ page }) => {
   const { panelTag } = await installPanelFixture(page, { initialAreasCatalog: AREAS_CATALOG });
   await page.evaluate(async (tag) => {
     const panel = window.__panelFixture.createPanel();

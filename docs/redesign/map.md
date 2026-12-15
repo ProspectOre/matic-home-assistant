@@ -35,9 +35,8 @@ reachable. Close the controls with the same button, Escape or a tap outside.
   Room names and zones start on. Trail, floor types and Wi-Fi start off. Each
   robot keeps its own choices in this browser. Changing zone visibility leaves
   the robot’s restrictions in place.
-* **Ride along in 3D** needs a live position and heading. **Follow** appears on
-  the map while the robot is moving. Panning stops following. **North** resets
-  the compass after rotating the 3D view.
+* **Ride along** keeps Matic centered while you drag to rotate or pinch to zoom.
+  In 3D, drag vertically to tilt. Tap **Ride along** again to exit.
 
 ## One meaning for a tap
 
@@ -48,7 +47,7 @@ reachable. Close the controls with the same button, Escape or a tap outside.
 - While placing a viewpoint or drawing, the tool's own chip says so.
 
 Inspect cards gain actions: a room offers Clean, Go to room, Photos and
-Activity; a trail point keeps Earlier and Later; the robot offers Follow.
+Activity; a trail point keeps Earlier and Later; the robot offers Ride along.
 
 ## Legends
 

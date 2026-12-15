@@ -4,7 +4,7 @@ import { build } from "esbuild";
 import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
 import { openPhotos as openPhotosRow, spaceTab } from "./map_studio_v4_space_nav.mjs";
 
-// Photos in Matic Map: albums newest first with pixelated previews, a
+// Photos in Matic Map: albums newest first with sharp thumbnails, a
 // full-screen viewer that steps through every photo by button, arrow key or
 // swipe, and a read that fetches nothing but this robot's photo routes.
 
@@ -63,7 +63,7 @@ test("Photos lists albums newest first and the viewer steps through every photo"
   });
   await expect(gallery.locator(".shot img")).toHaveCount(3);
   await expect(gallery.locator(".caption bdi")).toHaveText(["Hall", "Kitchen", "Matic app"]);
-  expect((await photoReads(page)).sort()).toEqual([`${ROUTE}/preview/p1`, `${ROUTE}/preview/p2`, `${ROUTE}/preview/p3`]);
+  expect((await photoReads(page)).sort()).toEqual([`${ROUTE}/p1?thumbnail=1`, `${ROUTE}/p2?thumbnail=1`, `${ROUTE}/p3?thumbnail=1`]);
 
   const shots = gallery.locator(".shot");
   await expect(shots.nth(0)).toHaveAccessibleName(/^Hall · /);
@@ -90,7 +90,7 @@ test("Photos lists albums newest first and the viewer steps through every photo"
   // Escape closed the viewer only; Photos stays open with focus on the first photo opened.
   await expect(panel.getByRole("heading", { level: 2, name: "Photos" })).toBeVisible();
   await expect(shots.nth(0)).toBeFocused();
-  const reads = (await photoReads(page)).filter((path) => !path.includes("/preview/"));
+  const reads = (await photoReads(page)).filter((path) => !path.endsWith("?thumbnail=1"));
   expect(reads).toEqual([`${ROUTE}/p3`, `${ROUTE}/p2`, `${ROUTE}/p1`, `${ROUTE}/p2`]);
 });
 
@@ -828,7 +828,7 @@ test("suggestions only draft questions and retries require an explicit send", as
 
 test("a missing preview keeps its space and opens the full photo on request", async ({page}) => {
   const panel = await mountPanel(page, GALLERY);
-  await page.evaluate(path => { window.__photoFailures = [path]; }, `${ROUTE}/preview/p3`);
+  await page.evaluate(path => { window.__photoFailures = [path]; }, `${ROUTE}/p3?thumbnail=1`);
   await openPhotos(panel);
   const gallery = panel.locator("matic-photo-gallery-v4");
   const fallback = gallery.getByText("Open photo", {exact:true});
@@ -854,3 +854,21 @@ test("one tour across local midnight groups each photo under its own day", async
   await expect(gallery.locator(".album-heading")).toHaveCount(1);
   await expect(gallery.locator(".caption time")).toHaveText(["8:01 AM","7:59 AM"]);
 });
+
+for (const narrow of [false, true]) {
+  test(`Photos and Activity leave the map visible${narrow ? " @mobile" : ""}`, async ({ page }, info) => {
+    await page.setViewportSize(narrow ? { width: 390, height: 844 } : { width: 1030, height: 840 });
+    const panel = await mountPanel(page, GALLERY);
+    for (const tab of ["Photos", "Activity"]) {
+      await spaceTab(panel, tab).click();
+      await expect(panel.getByRole("heading", { level: 2, name: tab, exact: true })).toBeVisible();
+      await expect(panel.locator("matic-map-canvas-v4")).toBeVisible();
+      if (narrow) await expect(panel.locator(".mobile-sheet")).toHaveAttribute("data-detent", "half");
+      if (tab === "Activity") {
+        await expect(panel.getByRole("combobox", { name: "Filter by type" })).toHaveValue("all");
+        await expect(panel.locator(".scope-filters")).toBeVisible();
+        await page.screenshot({ path: info.outputPath("activity-layout.png"), animations: "disabled", scale: "css" });
+      }
+    }
+  });
+}

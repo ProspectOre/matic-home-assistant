@@ -129,7 +129,7 @@ for (const robotState of ["cleaning", "docked"]) {
     await expect(panel.getByText("Loading your saved home choices…")).toHaveCount(0);
     if (robotState === "cleaning") {
       await expect(panel.getByRole("group", { name: "Change Kitchen" }).getByRole("button")).toHaveText([
-        "Skip", "Clean next", "Clean again",
+        "Skip", "Clean again",
       ]);
     }
   });
@@ -155,7 +155,7 @@ test("a saved map shown for a failed live map keeps Try again until the live map
   })).toEqual([false, "live"]);
   await expect(problem).toHaveCount(0);
   await expect(panel.getByRole("group", { name: "Change Kitchen" }).getByRole("button")).toHaveText([
-    "Skip", "Clean next", "Clean again",
+    "Skip", "Clean again",
   ]);
 });
 

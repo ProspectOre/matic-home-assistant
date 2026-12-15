@@ -22,9 +22,18 @@ export const planViewStyles = [tokens, base, controls, formControls, listStyles,
 .plan-list-row > .plan-run, .plan-run-reason :is(button, a) { position: relative; z-index: 1; }
 .plan-list-row { display: flex; gap: var(--ms-space-2); align-items: center; min-inline-size: 0; padding: var(--ms-space-1) var(--ms-space-2) var(--ms-space-1) var(--ms-space-4); }
 .plan-open .ms-row__body { gap: var(--ms-space-1); }
+.plan-open .ms-row__title { flex-wrap: wrap; }
+.plan-open .ms-row__title bdi, .plan-open .ms-row__detail {
+  overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere;
+}
 .plan-open .ms-row__detail { color: var(--ms-text-quiet); }
+@container (max-width: 17rem) {
+  .plan-list-row { flex-direction: column; align-items: stretch; gap: 0; padding: var(--ms-space-2); }
+  .plan-list-row > .plan-open { flex: auto; }
+  .plan-list-row > .plan-run { inline-size: 100%; }
+}
 .plan-list-row > .plan-open { --ms-local: inherit; flex: 1; min-inline-size: 0; padding-inline: 0; }
-.plan-list-row > .plan-run { border-radius: var(--ms-radius-pill); flex: none; min-inline-size: var(--ms-control); min-block-size: var(--ms-control); padding-inline: var(--ms-space-4); }
+.plan-list-row > .plan-run { flex: none; min-inline-size: var(--ms-control); min-block-size: var(--ms-control); padding-inline: var(--ms-space-4); }
 .plan-run-reason { display: block; margin: 0 var(--ms-space-4) var(--ms-space-2); color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 .problem { margin: 0 0 var(--ms-space-2); padding: var(--ms-space-3); border-radius: var(--ms-radius-md); background: color-mix(in srgb, var(--ms-danger) 12%, var(--ms-surface-card)); font: var(--ms-t-meta); }
 .areas-row { margin-block-start: var(--ms-space-3); }

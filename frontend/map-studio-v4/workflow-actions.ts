@@ -1,3 +1,4 @@
+import { admittedManualRoomPreview } from "./manual-preview-key";
 import { html, nothing } from "lit";
 import type { CadenceReason, NextRunPreviewBlocker, SavedPlan } from "./backend-contracts";
 import { MAX_ROOM_SEQUENCE_SIZE, type Localize, type NoticePlaceholders, type NoButtonAction, type PrimaryAction, type WorkspaceIntent, type WorkspaceState } from "./contracts";
@@ -5,7 +6,6 @@ import { translate } from "./localize";
 import { allRoomsOccupied, type Translate } from "./plan-copy";
 import { robotName } from "./shell-presentation";
 import {
-  admittedManualRoomPreview,
   canEditCoordinates,
   canStartMotion,
   disabledAction,
@@ -116,9 +116,6 @@ const runWorkflowAction = (state: WorkspaceState): PrimaryAction | NoButtonActio
     const oneTime = state.areaDraft.id === null && state.areaOrigin === "home";
     const hasCoverage = state.draw.circles.length > 0 && (!state.draw.outline || state.draw.outline.closed);
     const editable = canEditCoordinates(state);
-    const drawReason = oneTime
-      ? { reason: "Draw an area to clean it.", reasonKey: "v4_reason_run_area_draw" }
-      : { reason: "Can't save until you draw the area.", reasonKey: "v4_reason_save_area_draw" };
     const mapReason = oneTime
       ? { reason: "Wait for Home Assistant to confirm the current map before cleaning.", reasonKey: "v4_area_review_wait_map" }
       : { reason: "Can't save until Home Assistant can confirm this map.", reasonKey: "v4_reason_save_area_map" };
@@ -129,7 +126,7 @@ const runWorkflowAction = (state: WorkspaceState): PrimaryAction | NoButtonActio
           : { label: "Name and save", labelKey: "v4_action_review_area" }),
       kind: "primary",
       enabled: hasCoverage && editable,
-      ...(!hasCoverage ? drawReason : editable ? {} : mapReason),
+      ...(editable ? {} : mapReason),
     };
   }
   if (state.workflow === "rooms") {
@@ -246,11 +243,9 @@ export const workflowCopy = (state: WorkspaceState, localize?: Localize): {
   const t = (key: string, fallback: string, placeholders?: NoticePlaceholders): string => translate(localize, key, fallback, placeholders);
   switch (state.workflow) {
     case "rooms": return { title: t("v4_choose_rooms", "Choose rooms"), description: "" };
-    case "draw": return { title: t("v4_draw_area", "Draw an area"), description: state.areaOrigin === "home"
-      ? t("v4_draw_area_once_detail", "Mark the area on the map, then review it before cleaning.")
-      : t("v4_draw_area_detail", "Outline or paint the area, then review it before saving.") };
+    case "draw": return { title: t("v4_draw_area", "Draw an area"), description: "" };
     case "plans": return { title: t("v4_space_plans", "Plans"), description: "" };
-    case "areas": return { title: t("v4_your_areas", "Your areas"), description: "" };
+    case "areas": return { title: t("v4_custom_areas", "Custom areas"), description: "" };
     case "plan": return { title: state.planView === "run" ? state.planDraft.name : state.planDraft.id ? t("v4_edit_plan", "Edit plan") : t("v4_new_plan", "New plan"), description: "" };
     case "areaReview": {
       const draft = state.areaDraft;

@@ -20,9 +20,7 @@ import {
   type PlansCatalog,
   type QueueSnapshot,
   type SceneModel,
-  type Unchecked,
 } from "./backend-contracts";
-import type * as wire from "./backend-schema";
 import type { GalleryViewpoint, PhotoGallery } from "./photo-gallery-data";
 import { SceneParser as SceneParserImplementation, manifestPages, type PageBatch, type SceneParser } from "./scene-parser";
 import {
@@ -132,11 +130,6 @@ export class MaticBackend {
         owner.#accessDeniedHandler();
       }
     };
-  }
-
-  #sceneParser(): Promise<SceneParser> {
-    if (this.#disposed) return Promise.reject(new DOMException("Aborted", "AbortError"));
-    return Promise.resolve(this.#parser);
   }
 
   /**
@@ -332,11 +325,10 @@ export class MaticBackend {
     signal?: AbortSignal,
     options: { readonly latest?: boolean; readonly base?: SceneModel | null } = {},
   ): Promise<SceneResponse> {
-    const parser = this.#sceneParser();
-    void parser.catch(() => {});
+    if (this.#disposed) throw new DOMException("Aborted", "AbortError");
     const headers = new Headers({ Accept: "application/vnd.matic.slam-manifest, application/vnd.matic.slam-scene" });
     if (source === "live" && !options.latest) headers.set("X-Matic-Prefer-Cached", "1");
-    return this.#request("scene", path, { headers }, REQUEST_TIMEOUTS.scene, signal, async (response, operationSignal) => {
+    return this.#request("scene", path, { headers }, source === "history" ? REQUEST_TIMEOUTS.history : REQUEST_TIMEOUTS.scene, signal, async (response, operationSignal) => {
       const revision = responseRevision(response, expectedRevision);
       const floorCoherent = floorHeader(response, expectedFloorCoherent);
       if (response.status === 304) {
@@ -349,7 +341,7 @@ export class MaticBackend {
         const manifest = await this.#readBody(response, operationSignal, MANIFEST_MAX_BYTES, "invalid-scene-manifest");
         const base = options.base?.manifest ? options.base : null;
         const batches = await this.#scenePages(path, manifest, base, operationSignal);
-        const { parsed, deltaHint } = await (await parser).assemble(manifest, batches, base, operationSignal);
+        const { parsed, deltaHint } = await this.#parser.assemble(manifest, batches, base, operationSignal);
         return {
           scene: { ...parsed, revision, etag, source, manifest, ...(deltaHint ? { deltaHint } : {}) },
           floorCoherent,
@@ -360,7 +352,7 @@ export class MaticBackend {
       if (contentType !== "application/vnd.matic.slam-scene") {
         throw new ContractError("invalid-scene-content-type");
       }
-      const parsed = await (await parser).parse(
+      const parsed = await this.#parser.parse(
         await this.#readBody(response, operationSignal, SCENE_MAX_BYTES, "invalid-scene-size"),
         operationSignal,
       );
@@ -418,18 +410,9 @@ export class MaticBackend {
   }
 
   async archiveRequest(entryId: string, operation: "manage" | "export" | "import" | "current", body?: unknown, signal?: AbortSignal): Promise<unknown> {
-    const { decodeArchiveResponse } = await import("./archive-request");
-    const path = `/api/matic_robot/slam_history/${encodeURIComponent(entryId)}/${operation}`;
-    return this.#request("history", path, {
-      method: body === undefined ? "GET" : "POST",
-      headers: { Accept: "application/json", "Content-Type": "application/json" },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    }, 60_000, signal, (response, operationSignal) => decodeArchiveResponse(
-      response, operationSignal,
-      (target, activeSignal, maxBytes, invalidCode) => this.#readBody(target, activeSignal, maxBytes, invalidCode),
-      (code, status) => new BackendError(code, status),
-      operation === "current" ? 64 * 1024 : undefined,
-    ));
+    const { path, init, timeout, read } = (await import("./archive-request")).archiveRequestOptions(
+      entryId, operation, body, this.#readBody.bind(this), BackendError);
+    return this.#request("history", path, init, timeout, signal, read);
   }
 
   async setDailyRoomLimit(entryId: string, floorToken: string, roomId: string, limit: number | null, signal?: AbortSignal): Promise<void> {
@@ -440,8 +423,8 @@ export class MaticBackend {
   }
 
   /** Cleaning history, or one trail; run-history-data.ts decodes it. */
-  async runs(entryId: string, trail: string | null, signal?: AbortSignal): Promise<unknown> {
-    const query = trail ? `?trail=${encodeURIComponent(trail)}` : "";
+  async runs(entryId: string, trail: string | null, signal?: AbortSignal, coverage = false): Promise<unknown> {
+    const query = coverage ? "?coverage=live" : trail ? `?trail=${encodeURIComponent(trail)}` : "";
     return this.#json("runs", `/api/matic_robot/runs/${encodeURIComponent(entryId)}${query}`, REQUEST_TIMEOUTS.runs, signal);
   }
 
@@ -488,16 +471,14 @@ export class MaticBackend {
       signal, async (response, operationSignal) => {
         const { photoChangeResponse } = await import("./photo-changes");
         return photoChangeResponse(response, operationSignal,
-          (target, activeSignal, maxBytes) => this.#readBody(target, activeSignal, maxBytes));
+          this.#readBody.bind(this));
       });
   }
 
   async #webp(operation: "runs" | "photos", path: string, signal?: AbortSignal): Promise<Blob> {
-    const { webpImageResponse } = await import("./webp-image");
+    const { imageReader } = await import("./webp-image");
     return this.#request(operation, path, { headers: { Accept: "image/webp" } }, REQUEST_TIMEOUTS.runs, signal,
-      (response, operationSignal) => webpImageResponse(response, operationSignal,
-        (target, activeSignal, maxBytes, invalidCode) => this.#readBody(target, activeSignal, maxBytes, invalidCode),
-        (code, status) => new BackendError(code, status), (code) => new ContractError(code)));
+      imageReader(this.#readBody.bind(this), BackendError, ContractError));
   }
 
   async plans(path: string, signal?: AbortSignal): Promise<PlansCatalog> {
@@ -517,13 +498,11 @@ export class MaticBackend {
   }
 
   async areas(path: string, signal?: AbortSignal): Promise<AreasCatalog> {
-    const [{ parseAreasCatalog }, { areaCatalogHelpers }, geometry, value] = await Promise.all([
+    const [{ readAreas }, value] = await Promise.all([
       import("./area-catalog"),
-      import("./plan-catalog"),
-      import("./area-outline"),
       this.#json("areas", path, REQUEST_TIMEOUTS.workflow, signal),
     ]);
-    return parseAreasCatalog(value, areaCatalogHelpers, geometry);
+    return readAreas(value);
   }
 
   async wifiSignal(path: string, signal?: AbortSignal): Promise<WifiSignalLayer> {
@@ -578,21 +557,8 @@ export class MaticBackend {
     },
     signal?: AbortSignal,
   ): Promise<string> {
-    const payload = await this.#json("areaSave", path, REQUEST_TIMEOUTS.mutation, signal, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        ...(value.areaId ? { area_id: value.areaId } : {}),
-        name: value.name,
-        circles: value.circles,
-        ...(value.outline?.closed ? { outline: value.outline.points } : {}),
-        cleaning_mode: value.cleaningMode,
-        coverage_setting: value.coverageSetting,
-      } satisfies wire.AreaSave),
-    });
-    const id = payload && typeof payload === "object" ? (payload as Unchecked<wire.AreaSaved>).id : undefined;
-    if (typeof id !== "string") throw new ContractError("invalid-area-save-response");
-    return id;
+    const { saveArea } = await import("./transient-area-review");
+    return saveArea(init => this.#json("areaSave", path, REQUEST_TIMEOUTS.mutation, signal, init), value);
   }
 
   async reviewTransientArea(
@@ -617,18 +583,21 @@ export class MaticBackend {
    * the area would leave empty, and the caller validates and reports them.
    */
   async deleteArea(path: string, areaId: string, signal?: AbortSignal): Promise<unknown> {
-    return this.#request(
-      "areaDelete",
-      `${path}?area_id=${encodeURIComponent(areaId)}`,
-      { method: "DELETE", headers: { Accept: "application/json" } },
-      REQUEST_TIMEOUTS.mutation,
-      signal,
-      async (response): Promise<unknown> => {
-        if (response.status === 409) return response.json();
-        if (!response.ok) throw new BackendError("area-delete-failed", response.status);
-        return undefined;
-      },
-    );
+    const { deleteAreaRequest } = await import("./transient-area-review");
+    const { url, init, read } = deleteAreaRequest(path, areaId, BackendError);
+    return this.#request("areaDelete", url, init, REQUEST_TIMEOUTS.mutation, signal, read);
+  }
+
+  async reserveMotion(store: import("./state").WorkspaceStore, projection: import("./contracts").HassProjection, kind: string, current: () => boolean): Promise<boolean | number> {
+    const at = Date.now(), initial = store.value, revision = store.navigationRevision;
+    let timer: number | undefined;
+    try {
+      const guard = await Promise.race([
+        import("./motion-reservation"),
+        new Promise<null>(resolve => { timer = window.setTimeout(() => resolve(null), 3000); }),
+      ]);
+      return !!guard && guard.reserveMotion(store, projection, kind, at, initial, revision, current);
+    } finally { clearTimeout(timer); }
   }
 
   async service(

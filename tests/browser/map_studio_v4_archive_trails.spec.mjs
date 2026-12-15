@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
+import { spaceTab } from "./map_studio_v4_space_nav.mjs";
 
 import { loadGallery } from "./map_studio_v4_gallery_fixture.mjs";
 
@@ -143,7 +145,7 @@ test("opening an interrupted clean keeps the room breakdown and timing readable 
     el.replaceWorkspaceState({...state,trail:null});
     return state.trail;
   });
-  await gallery.getByRole("button", {name:"Cleans",exact:true}).click();
+  await gallery.getByRole("combobox", { name: "Filter by type" }).selectOption("cleans");
   const row = gallery.locator('[data-run="run-3"]');
   await row.click();
   const detail = row.locator("xpath=ancestor::article");
@@ -167,19 +169,11 @@ test("opening an interrupted clean keeps the room breakdown and timing readable 
   await review.getByRole("slider").fill("3");
   await expect(review.getByText("Point 4 of 9")).toBeVisible();
   await expect(play).toBeVisible();
-  await gallery.evaluate(el => {
-    // The review harness does not run the installed panel's trail resource.
-    el.addEventListener("matic-workspace-intent", event => {
-      if (event.detail.type === "show-trail" && event.detail.trail === null) {
-        el.replaceWorkspaceState({...el.getWorkspaceSnapshot(),trail:null});
-      }
-    }, true);
-  });
   await review.getByRole("button",{name:"Done"}).tap();
   await expect(row).toBeFocused();
   await expect(row).toHaveAttribute("aria-expanded","true");
   await expect(detail.getByRole("button",{name:"Show trail on map"})).toBeInViewport();
-  await expect(gallery.getByRole("button",{name:"Cleans",exact:true})).toHaveAttribute("aria-pressed","true");
+  await expect(gallery.getByRole("combobox", { name: "Filter by type" })).toHaveValue("cleans");
 });
 
 test("trail replay shows elapsed recording time only with ordered timestamps @mobile", async ({ page }) => {
@@ -234,7 +228,7 @@ test("a saved map opens directly and an unmatched trail still has a preview @mob
       history: { ...history, value: { ...history.value, floors: [{ ...floor, snapshots: [snapshot] }] } },
     } });
   });
-  await gallery.getByRole("button", {name:"Cleans",exact:true}).click();
+  await gallery.getByRole("combobox", { name: "Filter by type" }).selectOption("cleans");
   await gallery.locator('[data-run="run-3"]').click();
   const actions = gallery.getByRole("group",{name:"Trails from this clean"});
   const saved = actions.getByRole("button",{name:"Show trail on saved map"});
@@ -260,7 +254,8 @@ test("a saved map opens directly and an unmatched trail still has a preview @mob
   await expect(preview).toBeInViewport({ratio:1});
   await expect(slider).toBeInViewport({ratio:1});
   await expect(actions.getByRole("button",{name:"Hide preview"})).toBeInViewport({ratio:1});
-  await expect(gallery.getByRole("button",{name:"Cleans",exact:true})).toBeInViewport();
+  await expect(gallery.getByRole("combobox", { name: "Filter by type" })).toHaveValue("cleans");
+  await expect(spaceTab(gallery, "Activity")).toBeInViewport();
   await page.screenshot({path:test.info().outputPath("inline-trail.png"), scale:"css"});
   await slider.fill("1020000");
   await expect(preview.locator("polyline")).toHaveCount(2);
@@ -277,4 +272,43 @@ test("a saved map opens directly and an unmatched trail still has a preview @mob
   await expect(preview).toHaveCount(0);
   await expect(gallery.locator('[data-run="run-3"]')).toHaveAttribute("aria-expanded", "true");
   await expect(actions.getByRole("button",{name:"Preview trail"})).toBeInViewport();
+});
+
+test("packaged replay exits on Done and Enter with filters and focus intact", async ({page}) => {
+  await page.setViewportSize({width:800,height:900});
+  const {panelTag} = await installPanelFixture(page,{moduleSource:"packaged"});
+  await page.evaluate(() => {
+    const map_session_key = "a".repeat(64);
+    window.__runHistory = { entry_id:"synthetic-entry",robot_history:true,map_session_key,runs:[{
+      id:"run-3",source:"home_assistant",started_at:"2026-10-29T10:00:00Z",ended_at:"2026-10-29T10:30:00Z",
+      plan_name:"Daily clean",outcome:"finished",ending:"finished",rooms:[{name:"Office",result:"completed"}],
+      areas:[],trail:"trail-3",thumbnail:null }] };
+    window.__testTrail = {trail:"trail-3",map_session_key,segments:[Array.from({length:9},(_,i)=>[i,1])]};
+    document.body.append(window.__panelFixture.createPanel());
+  });
+  const panel = page.locator(panelTag);
+  await spaceTab(panel,"Activity").click();
+  const kind = panel.getByRole("combobox",{name:"Filter by type"});
+  const room = panel.getByRole("combobox",{name:"Room",exact:true});
+  await kind.selectOption("cleans");
+  await room.selectOption("Office");
+  const row = panel.locator('[data-run="run-3"]');
+  await row.click();
+  const review = panel.getByRole("region",{name:"Clean trail"});
+  for (const keyboard of [false,true]) {
+    await panel.getByRole("button",{name:"Show trail on map"}).click();
+    const done = review.getByRole("button",{name:"Done"});
+    await expect(review.getByRole("slider")).toHaveValue("8");
+    if (keyboard) await done.press("Enter");
+    else {
+      await review.getByRole("button",{name:"Play trail"}).click();
+      await review.getByRole("slider").fill("6");
+      await expect(review.getByText("Point 7 of 9")).toBeVisible();
+      await done.click();
+    }
+    await expect(review).toHaveCount(0);
+    await expect(row).toBeFocused();
+    await expect(kind).toHaveValue("cleans");
+    await expect(room).toHaveValue("Office");
+  }
 });

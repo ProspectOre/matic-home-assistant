@@ -176,6 +176,7 @@ export class RendererController {
 
   setCamera(camera: CameraState, notify = true): void {
     this.#view.set(camera, notify);
+    if (notify) this.#cameraFollow?.adjust();
   }
 
   cameraAfterPan(camera: CameraState, deltaX: number, deltaY: number, anchorX?: number, anchorY?: number): CameraState {
@@ -244,14 +245,21 @@ export class RendererController {
 
   zoomAt(factor: number, clientX?: number, clientY?: number): void {
     this.#view.zoomAt(factor, clientX, clientY);
+    this.#cameraFollow?.adjust();
   }
 
   panBy(deltaX: number, deltaY: number): void {
-    this.#view.panBy(deltaX, deltaY);
+    if (this.#pendingFollow) this.orbitBy(deltaX, deltaY);
+    else this.#view.panBy(deltaX, deltaY);
   }
 
   orbitBy(deltaX: number, deltaY: number): void {
+    if (this.#pendingFollow && this.#view.current.orthographic) {
+      this.setCamera({ ...this.camera, yaw: this.camera.yaw + deltaX * 0.006 });
+      return;
+    }
     this.#view.orbitBy(deltaX, deltaY);
+    this.#cameraFollow?.adjust();
   }
 
   setState(state: WorkspaceState): void {

@@ -102,6 +102,13 @@ export async function openPlanRooms(root) {
   if (await summary.getAttribute("aria-expanded") !== "true") await summary.click();
 }
 
+export async function reportCurrentVacuum(panel) {
+  await panel.evaluate(el => {
+    const h = el.hass, id = "vacuum.synthetic";
+    el.hass = { ...h, states: { ...h.states, [id]: { ...h.states[id], last_reported: new Date().toISOString() } } };
+  });
+}
+
 export async function installPanelFixture(page, {
   initialPlanCatalog = emptyPlans,
   initialAreasCatalog = null,
@@ -331,6 +338,8 @@ export async function installPanelFixture(page, {
       const layer = wifiSignal && /\/wifi_heatmap\/[^/]+$/.test(path) ? window.__wifiSignalReply ?? wifiSignal
         : floorTypes && /\/floor_layers\/[^/]+$/.test(path) ? window.__floorTypesReply ?? floorTypes : null;
       if (layer) {
+        if (path.includes("/floor_layers/")) window.__floorAttempts = (window.__floorAttempts ?? 0) + 1;
+        if (window.__floorTypesUnavailable && path.includes("/floor_layers/")) return new Response(null, { status: 503 });
         const result = json(window.__layerReplies?.[path] ?? layer);
         if (deferredLayerReads === 0) return result;
         deferredLayerReads -= 1;
@@ -386,13 +395,25 @@ export async function installPanelFixture(page, {
         return json(entryB ? entryBHistory : history);
       }
       // A spec that reads the live queue sets window.__queueReply.
-      if (window.__queueReply && path === "/api/matic_robot/queue/synthetic-entry") return json(window.__queueReply);
+      if (path === "/api/matic_robot/queue/synthetic-entry") {
+        if (window.__holdQueue) await new Promise(resolve => { window.__releaseQueue = resolve; });
+        if (window.__queueReply === null) return new Response(null,{status:503});
+        const steps = ["Kitchen","Office"].map((name,i) => ({name,id:i ? "room-b" : "room-a",kind:"room",
+          position:i ? "waiting" : "current",source:"robot",cleaning_mode:null,coverage_setting:null}));
+        return json({queue_revision:"r"+"a".repeat(64),observed_at: Date.now()/1000, ...(window.__queueReply ?? {
+          entry_id:"synthetic-entry",run_id:null,source:"robot",current_room_id:"room-a",areas:[],steps})});
+      }
       // A spec that reads Cleaning history sets window.__runHistory; __holdRuns
       // holds each read in window.__heldRuns until the spec releases it.
+      if (path.endsWith("runs/synthetic-entry?coverage=live")) {
+        window.__coverageReads = (window.__coverageReads ?? 0) + 1;
+        return json(window.__liveCoverage ?? {});
+      }
       if (window.__runHistory && path === "/api/matic_robot/runs/synthetic-entry") {
         if (!window.__holdRuns) return json(window.__runHistory);
         return new Promise((resolve) => (window.__heldRuns ??= []).push(() => resolve(json(window.__runHistory))));
       }
+      if (path.includes("runs/synthetic-entry?trail=") && window.__testTrail) return json(window.__testTrail);
       // No live trail is stored before a run records a point.
       if (path.endsWith("runs/synthetic-entry?trail=live")) return new Response(null, { status: 404 });
       if (/areas\/synthetic(?:-entry)?(?:-b)?$/.test(path)) {

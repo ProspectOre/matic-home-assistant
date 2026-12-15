@@ -725,6 +725,9 @@ RUNS = {
             ],
         },
     ],
+    "coverage_maps": [
+        {"id": "robot-18d63be10ad544a04a22", "started_at": "2026-07-27T09:00:00+00:00"}
+    ],
 }
 
 TRAIL = {

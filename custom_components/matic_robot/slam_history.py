@@ -445,19 +445,15 @@ class SlamHistoryStore:
             self._active_reads.pop(record_id, None)
         self._active_read_bytes = max(0, self._active_read_bytes - MAX_SCENE_BYTES)
 
-    async def async_mutate(
-        self,
+    @staticmethod
+    def _mutation_fingerprint(
         action: str,
         record_ids: Sequence[str],
-        *,
-        expected_generation: int,
         request_id: str,
-        name: str | None = None,
-        allow_kept: bool = False,
-        retention_days: int | None = None,
-        now: datetime | None = None,
-    ) -> HistoryAcknowledgement:
-        """Apply one idempotent durable user mutation to exact record IDs."""
+        name: str | None,
+        allow_kept: bool,
+        retention_days: int | None,
+    ) -> str:
         if (
             not isinstance(request_id, str)
             or not isinstance(action, str)
@@ -483,7 +479,7 @@ class SlamHistoryStore:
             )
         ):
             raise HistoryRequestError("invalid-history-mutation")
-        fingerprint = json.dumps(
+        return json.dumps(
             [
                 action,
                 sorted(record_ids),
@@ -492,6 +488,23 @@ class SlamHistoryStore:
                 *([retention_days] if retention_days is not None else []),
             ],
             separators=(",", ":"),
+        )
+
+    async def async_mutate(
+        self,
+        action: str,
+        record_ids: Sequence[str],
+        *,
+        expected_generation: int,
+        request_id: str,
+        name: str | None = None,
+        allow_kept: bool = False,
+        retention_days: int | None = None,
+        now: datetime | None = None,
+    ) -> HistoryAcknowledgement:
+        """Apply one idempotent durable user mutation to exact record IDs."""
+        fingerprint = self._mutation_fingerprint(
+            action, record_ids, request_id, name, allow_kept, retention_days
         )
         async with self._mutation_lock:
             prior = self._requests.get(request_id)

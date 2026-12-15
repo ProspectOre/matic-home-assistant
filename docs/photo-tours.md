@@ -73,6 +73,8 @@ refers to the preview. `map_url` opens the photo in Matic Map's Photos, for
 a notification to open on a tap. Each photo also fires `matic_robot_photo_taken` with the
 same fields, with links that need a signed-in user.
 
+In Matic Map, Photos and Activity show sharp thumbnails from the original photos. Notification previews stay unchanged.
+
 With `report_failures: true`, a robot whose tour could not finish is returned
 with no photos and `error`: its `reason` (for example
 `photo_tour_low_battery`) and a plain-language `message`. The other robots

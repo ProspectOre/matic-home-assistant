@@ -10,15 +10,11 @@ import type { Localize, NoButtonAction, PrimaryAction, WorkspaceIntent, Workspac
 import { PLAN_TOOLS_TAG, PLAN_VIEWS_TAG, PLANS_SPACE_TAG } from "./element-tags";
 import { WORKSPACE_INTENT_EVENT } from "./map-canvas";
 import { MenuController } from "./menu-controller";
-import { deleteSubject, initialWorkspaceState } from "./state";
+import { deleteSubject, heldReasonKey, initialWorkspaceState } from "./state";
 import { translate } from "./localize";
 import type { Translate } from "./plan-copy";
 
-/**
- * The tools after a plan's heading: Run's Edit button, or the
- * More actions menu of a saved plan's Edit. They show only inside the plan
- * workflow, so they load with its views.
- */
+/** Heading actions for plans and saved custom areas. */
 class MaticPlanToolsV4 extends LitElement {
   static override properties = {
     state: { attribute: false },
@@ -54,13 +50,26 @@ class MaticPlanToolsV4 extends LitElement {
   readonly #menu = new MenuController(this, ".more", "> button");
 
   protected override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has("state") && this.state.planView !== "edit") this.#menu.open = false;
+    const previous = changed.get("state");
+    if (previous && (previous.workflow !== this.state.workflow || previous.planView !== this.state.planView
+      || previous.areaDraft.id !== this.state.areaDraft.id || previous.planDraft.id !== this.state.planDraft.id
+      || !deleteSubject(this.state, this.#dialog))) this.#menu.open = false;
+  }
+
+  get #dialog() {
+    return this.state.workflow === "areaReview" ? "confirmDeleteArea" as const : "confirmDeletePlan" as const;
   }
 
   // Delete waits for an unsaved edit and for any command still pending: a
   // write asked for then would be refused while the dialog closed as if it
   // had been sent.
   #deleteReason(): string | null {
+    if (this.state.workflow === "areaReview") {
+      const held = heldReasonKey(this.state);
+      if (held) return this.#t(held.reasonKey, held.reason);
+      return this.state.areaDraft.dirty || this.state.draw.dirty
+        ? this.#t("v4_delete_plan_unsaved", "Save or discard your changes first.") : null;
+    }
     const { command, pendingAction, planDraft } = this.state;
     if (pendingAction === "save-plan") return this.#t("v4_reason_plan_saving", "Waiting for Home Assistant to save the plan.");
     if (planDraft.dirty) return this.#t("v4_delete_plan_unsaved", "Save or discard your changes first.");
@@ -68,15 +77,15 @@ class MaticPlanToolsV4 extends LitElement {
   }
 
   #delete(event: Event): void {
-    if (this.#deleteReason()) return;
+    if (this.#deleteReason() || !deleteSubject(this.state, this.#dialog)) return;
     const launcher = (event.currentTarget as HTMLElement).closest(".more")?.querySelector("button");
     this.#menu.close(false);
-    this.#intent({ type: "open-dialog", dialog: "confirmDeletePlan" }, launcher ?? this);
+    this.#intent({ type: "open-dialog", dialog: this.#dialog }, launcher ?? this);
   }
 
   protected override render() {
     const { planView, planDraft, pendingAction } = this.state;
-    if (planView === "run") {
+    if (this.state.workflow === "plan" && planView === "run") {
       const reason = pendingAction === "save-plan"
         ? this.#t("v4_reason_plan_saving", "Waiting for Home Assistant to save the plan.")
         : pendingAction === "run-plan"
@@ -94,8 +103,7 @@ class MaticPlanToolsV4 extends LitElement {
         ${reason ? html`<p class="reason ms-meta" id="edit-reason">${reason}</p>` : nothing}
       `;
     }
-    // Its one action is Delete, so it shows only while the catalog holds the plan.
-    if (!deleteSubject(this.state, "confirmDeletePlan")) return nothing;
+    if (!deleteSubject(this.state, this.#dialog)) return nothing;
     const held = this.#deleteReason();
     return html`
       <div class="more" @keydown=${this.#menu.keydown} @focusout=${this.#menu.focusout}>
@@ -105,7 +113,7 @@ class MaticPlanToolsV4 extends LitElement {
           aria-label=${this.#t("v4_more_actions", "More actions")}
           aria-haspopup="menu"
           aria-expanded=${String(this.#menu.open)}
-          data-dialog-launcher="confirmDeletePlan"
+          data-dialog-launcher=${this.#dialog}
           @click=${() => this.#menu.toggle()}
         >${icon(iconOverflow)}</button>
         ${this.#menu.open ? html`
@@ -118,7 +126,7 @@ class MaticPlanToolsV4 extends LitElement {
               aria-disabled=${held ? "true" : nothing}
               aria-describedby=${held ? "delete-reason" : nothing}
               @click=${this.#delete}
-            >${this.#t("plan_delete", "Delete")}</button></div>
+            >${this.state.workflow === "areaReview" ? this.#t("v4_delete_area_action", "Delete area") : this.#t("plan_delete", "Delete")}</button></div>
             ${held ? html`<p class="reason ms-meta" id="delete-reason">${held}</p>` : nothing}
           </div>
         ` : nothing}

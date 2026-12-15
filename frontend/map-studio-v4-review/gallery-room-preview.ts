@@ -6,7 +6,7 @@ import type {
 } from "../map-studio-v4/backend-contracts";
 import type { WorkspaceState } from "../map-studio-v4/contracts";
 import { entryFloorKey, entryMissionKey } from "../map-studio-v4/backend-contracts";
-import { manualRoomPreviewKey } from "../map-studio-v4/state";
+import { manualRoomPreviewKey } from "../map-studio-v4/manual-preview-key";
 
 interface GalleryPreviewOverrides {
   readonly reasons?: Readonly<Record<string, readonly CadenceReason[]>>;

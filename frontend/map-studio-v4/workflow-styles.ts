@@ -6,16 +6,44 @@ import { css } from "lit";
 // a Draw draft can be dirty while this chunk failed. The shell adopts them with its
 // own styles when the chunk loads, so startup does not carry them.
 export const shellWorkflowStyles = css`
+    .ms-btn--primary[aria-disabled="true"] { --ms-local: var(--ms-surface-sunken); color: var(--ms-text); background: var(--ms-local); border-color: transparent; }
+    .narrow .panel-top { max-block-size: 50%; padding-block-start: var(--ms-space-1); overflow: auto; overscroll-behavior: contain; }
+    .compact .sheet-grip .action-bar { display: contents; }
+    .compact .sheet-grip .ms-btn--block { inline-size: auto; min-block-size: var(--ms-control); }
+
+    .workflow > .action-bar { flex: none; }
+    .action-bar { display: grid; gap: var(--ms-space-2); margin-block-start: auto; padding-block-start: var(--ms-space-4); }
+    .narrow .mobile-sheet .action-bar { flex: none; margin-block-start: 0; padding-block-start: var(--ms-space-2); }
+
+    .panel-heading { display: flex; flex-wrap: wrap; gap: var(--ms-space-2); align-items: center; min-inline-size: 0; }
+    .panel-heading h2 { flex: 1; margin: 0; min-inline-size: 0; font: var(--ms-t-title); }
+    .panel-heading h2:focus { outline: none; }
+    .panel-heading h2:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: 4px; border-radius: var(--ms-radius-xs); }
+
+
+    .workflow {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      min-block-size: 0;
+      padding: var(--ms-space-4);
+      overflow: hidden;
+    }
+    .workflow-body { flex: 1; min-block-size: 0; overflow: auto; overscroll-behavior: contain; }
+
 
     /* Keep room and plan headings intact. Only routine battery status yields space. */
     .mobile-sheet:is([data-workflow="rooms"], [data-workflow="plan"]):not([data-detent="peek"]) .now-bar:has(.battery-ring):not(:has(button)) { display:none; }
-    .mobile-sheet:is([data-workflow="rooms"], [data-workflow="plan"], [data-workflow="plans"]) .panel-top,
+    .mobile-sheet .sheet-panel > .panel-top,
     .mobile-sheet[data-workflow="plans"] .sheet-grip { flex-shrink: 0; }
-    .inspector[data-workflow="rooms"] .action-reason:has(.ms-sr-only) { position: absolute; }
+    .root:not(.compact) .inspector[data-workflow="rooms"] .action-reason:has(.ms-sr-only) { position: absolute; }
 
     /* Back and the title already identify an open picker. Restore Done when collapsed. */
     .narrow .workspace:not(.full-map):has(.mobile-sheet[data-workflow="rooms"]:not([data-detent="peek"])) .map-canvas::part(room-mode) { display:none; }
-    .inspector[data-workflow="rooms"] .action-bar:has(.ms-btn--secondary) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); }
+    .inspector[data-workflow="rooms"] .action-bar:has(.ms-btn--secondary) { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+    .inspector[data-workflow="rooms"] .action-bar .ms-btn--secondary { background: transparent; border-color: transparent; padding-inline: var(--ms-space-1); font: var(--ms-t-meta); }
+    .inspector[data-workflow="rooms"] .panel-heading .ms-btn--icon { background: transparent; border-color: transparent; }
+    .inspector[data-workflow="rooms"] [data-notice-slot]:has(.notice) { margin-block-end: var(--ms-space-2); }
     .inspector[data-workflow="rooms"] .action-bar > :is(.action-summary, .action-reason) { grid-column: 1 / -1; }
     .mobile-sheet:is([data-workflow="rooms"], [data-workflow="plan"]) .panel-heading { margin-block-end: var(--ms-space-1); }
 
@@ -25,18 +53,15 @@ export const shellWorkflowStyles = css`
     /* The Clean bar: one row that wraps, never truncates, at 320 px and 400% zoom. */
     .clean-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5rem), 1fr)); gap: var(--ms-space-2); margin: 0 0 var(--ms-space-1); }
     .clean-bar .ms-btn { min-inline-size: 0; flex-direction: column; align-items: start; justify-content: start; text-align: start; white-space: normal; overflow-wrap: anywhere; padding: var(--ms-space-2); border-radius: var(--ms-radius-md); }
+    .clean-bar .ms-btn--secondary { border-color: transparent; }
     .clean-bar .ms-btn--secondary:not([aria-disabled]) .ms-icon { color: var(--ms-resolved-indicator, var(--ms-accent)); }
     @container (max-width: 359px) { .clean-bar .ms-btn { padding: var(--ms-space-1); } }
     .home-actions { display: flex; margin: 0 0 var(--ms-space-4); }
+    .queue-actions { display: flex; gap: var(--ms-space-2); flex-wrap: wrap; }
+    .queue-actions button { flex: 1 1 max-content; white-space: normal; }
     .queue { display: grid; gap: var(--ms-space-2); margin: 0 0 var(--ms-space-4); }
 
-    .gallery:not(.full-map) > .canvas { visibility: hidden; grid-area: 1 / 1; }
-    .gallery .sheet-handle, .gallery .sheet-grip > .skip-link { display: none; }
-    .gallery > .inspector, .narrow .gallery > .mobile-sheet[data-detent] {
-      grid-area: 1 / 1 / 2 / -1; position: relative; inset: auto; transform: none; border: 0;
-      block-size: 100%; max-block-size: 100%; border-radius: 0; box-shadow: none;
-    }
-    .gallery:has([photo-editing]) .panel-heading { display:none; }
+    .workspace:has([photo-editing]) .panel-heading { display:none; }
     /* Settle the map and the scrollable trail controls in the same layout pass. */
     .narrow .mobile-sheet[data-workflow="runs"][data-detent="half"] { transition:none; }
     .narrow .mobile-sheet:has([trail-review]) .panel-heading { display:none; }
@@ -45,10 +70,6 @@ export const shellWorkflowStyles = css`
     .narrow .mobile-sheet[data-detent]:not([data-detent="peek"]):has([trail-review]) .sheet-panel { flex:0 1 auto; }
     .narrow .mobile-sheet[data-detent]:not([data-detent="peek"]):has([trail-review]) .sheet-body { flex:0 1 auto; }
     .workspace:has([trail-review]) .sheet-scrim { display:none; }
-    .gallery .workflow { inline-size: min(100%, 72rem); margin-inline: auto; }
-    .gallery.quiet .sheet-grip:not(:has(.now-actions, .action-bar)), .gallery.quiet .now-bar:not(:has(button)) { display:none; }
-    .gallery .sheet-grip { pointer-events: none; }
-    .gallery .sheet-grip button { pointer-events: auto; }
     .workspace.comparison { grid-template-columns: minmax(0, 1fr); }
     .workspace.comparison > .canvas { display: none; }
     .comparison .panel-heading, .comparison .panel-description, .comparison .sheet-handle,
@@ -63,6 +84,8 @@ export const shellWorkflowStyles = css`
     }
 
     .panel-back { flex: none; }
+    .panel-heading bdi { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .panel-description { margin: var(--ms-space-1) 0 var(--ms-space-4); color: var(--ms-text-quiet); font: var(--ms-t-meta); }
     .panel-heading { margin-block-end: var(--ms-space-2); }
     .mobile-sheet[data-workflow="none"] .panel-heading:has(> .ms-sr-only:only-child) { margin-block-end: 0; }
     .queue [aria-current="step"] .ms-row__lead {
@@ -82,15 +105,19 @@ export const shellWorkflowStyles = css`
     .narrow .home-shortcuts-heading { margin-block-end: 0; }
     .home-shortcuts-heading h3 { margin: 0; }
     .home-shortcuts .shortcut { --ms-local: var(--ms-surface-card); display: grid; grid-template-rows: 1fr auto; gap: var(--ms-space-2); align-items: stretch; min-inline-size: 0; padding: var(--ms-space-2); }
-    .home-shortcuts article.shortcut { grid-template: auto / minmax(0, 1fr) auto; align-items: center; gap: var(--ms-space-1); padding: var(--ms-space-1); }
+    .home-shortcuts article.shortcut { position: relative; isolation: isolate; grid-template: auto / minmax(0, 1fr) auto; align-items: center; gap: var(--ms-space-1); padding: var(--ms-space-1); }
     .narrow .home-shortcuts article.shortcut { padding: var(--ms-space-2); }
-    .narrow .home-shortcuts article.shortcut:not(:only-child) { padding: 2px var(--ms-space-2); min-block-size: 3.25rem; }
+    .narrow .home-shortcuts article.shortcut:not(:only-child, .runnable) { padding: 2px var(--ms-space-2); min-block-size: 3.25rem; }
     .narrow .home-shortcuts article:not(:only-child) .shortcut-open { padding-block: 2px; min-block-size: var(--ms-control); align-items: center; }
-    .home-shortcuts article.shortcut { position: relative; isolation: isolate; }
-    .home-shortcuts .shortcut-open::after { content: ""; position: absolute; inset: 0; }
+    .home-shortcuts article:not(.runnable) .shortcut-open::after { content: ""; position: absolute; inset: 0; }
     .home-shortcuts article.shortcut > .ms-btn { position: relative; z-index: 1; }
+    .home-shortcuts article.shortcut.runnable { padding: 0; border-color: transparent; min-block-size: 3.25rem; gap: 0; }
+    .runnable .shortcut-run { --ms-local: inherit; min-inline-size: 0; min-block-size: 3rem; align-self: stretch; padding: var(--ms-space-2) var(--ms-space-3); }
+    .shortcut-run .run-label { font-weight: var(--ms-w-medium); overflow-wrap: anywhere; }
+    .home-shortcuts article.runnable .shortcut-open { align-items: center; color: var(--ms-text-quiet); min-inline-size: 3rem; min-block-size: 3rem; }
+    .home-shortcuts article.runnable .shortcut-open .ms-icon { inline-size: 1.125rem; block-size: 1.125rem; }
     .home-shortcuts .shortcut-open { position: static; --ms-local: inherit; align-items: start; padding: var(--ms-space-1); }
-    .shortcut > .ms-btn { border-color: transparent; border-radius: var(--ms-radius-pill); background: color-mix(in srgb, var(--ms-accent) 12%, var(--ms-local)); }
+    .shortcut:not(.runnable) > .ms-btn { border-color: transparent; background: color-mix(in srgb, var(--ms-accent) 12%, var(--ms-local)); }
     .home-shortcuts .shortcut-edit {
       grid-template: auto / auto minmax(0, 1fr) auto; align-items: center;
       min-block-size: 3.25rem; padding: 2px var(--ms-space-1); gap: var(--ms-space-1);
@@ -107,9 +134,10 @@ export const shellWorkflowStyles = css`
     .quick-actions .card-lines { display: block; margin-block-start: 0.125rem; color: var(--ms-text); font: var(--ms-t-meta); }
     .quick-actions .ms-row[aria-disabled="true"] .card-lines { color: var(--ms-text-disabled); }
     /* A held shortcut's reason is the one thing that says why: readable text. */
-    .quick-actions .ms-row[aria-disabled="true"] .line[data-tone="warning"] { color: var(--ms-text-quiet); }
+    .quick-actions .shortcut-run[aria-disabled="true"], .quick-actions .shortcut-run .line[data-tone="warning"] { color: var(--ms-text); border-color: transparent; }
+    .quick-actions .shortcut-run[aria-disabled="true"] .run-label { color: var(--ms-text-disabled); }
     @media (forced-colors: active) {
-      .home-shortcuts .shortcut, .shortcut > .ms-btn { border-color: ButtonBorder; }
+      .clean-bar .ms-btn--secondary, .home-shortcuts article.shortcut.runnable, .home-shortcuts .shortcut, .shortcut > .ms-btn { border-color: ButtonBorder; }
     }
     .quick-actions .line { display: block; padding-inline-start: 1.25rem; text-indent: -1.25rem; }
     .quick-actions .line .ms-icon { display: inline-block; inline-size: 1rem; block-size: 1rem; margin-inline-end: var(--ms-space-1); vertical-align: -0.1875rem; color: var(--ms-resolved-indicator, var(--ms-accent)); }
@@ -118,6 +146,7 @@ export const shellWorkflowStyles = css`
 
     .paired { grid-template-columns: 1fr 1fr; align-items: center; }
     .action-reason { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); text-align: center; }
+    .compact .sheet-grip .action-reason .ms-sr-only { position: static; clip-path: none; margin: 0; }
     .compact .sheet-grip .action-reason { flex-basis: 100%; order: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .paired > .ms-btn[data-dialog-launcher="discardDraft"]:only-of-type { grid-column: 1 / -1; }
     .paired .action-reason { grid-column: 1 / -1; order: 1; }
@@ -171,6 +200,9 @@ export const shellWorkflowStyles = css`
     }
 
     .narrow .sheet-precision { display: block; margin-block-end: var(--ms-space-2); }
+    .narrow .sheet-tools { display: block; padding-block: var(--ms-space-1) var(--ms-space-2); }
+    .sheet-tools > :is(.loading, .problem) { margin-block-end: var(--ms-space-2); }
+    .compact .sheet-tools { padding-block: var(--ms-space-1) 0; }
     .sheet-tools .panel-top { max-block-size: none; padding-block: 0 var(--ms-space-2); }
     .sheet-tools .panel-heading h2 { flex: 0 1 auto; font: var(--ms-t-head); overflow-wrap: anywhere; }
 
