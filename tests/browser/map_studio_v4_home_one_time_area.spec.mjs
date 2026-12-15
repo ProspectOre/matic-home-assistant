@@ -140,7 +140,7 @@ for (const [label, viewport] of [
       floorToken: null, points: 0, circles: 0 });
     await panel.evaluate(element => {
       const hass = element.hass, robot = hass.states["vacuum.synthetic"];
-      element.hass = { ...hass, states: { ...hass.states, "vacuum.synthetic": { ...robot, state: "cleaning" } } };
+      element.hass = { ...hass, states: { ...hass.states, "vacuum.synthetic": { ...robot, state: "cleaning", last_reported: new Date().toISOString() } } };
     });
     await expect.poll(() => panel.evaluate(el => el.getWorkspaceSnapshot().command)).toBe("idle");
     expect(await page.evaluate(() => window.__panelFixture.areaRequests.filter(({ method }) => method === "POST"))).toEqual([]);

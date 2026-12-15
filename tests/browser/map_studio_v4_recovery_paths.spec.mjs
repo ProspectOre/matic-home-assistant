@@ -115,6 +115,7 @@ for (const setting of [false,true]) for (const outcome of ["confirmed","rejected
       await panel.evaluate((el,setting) => {
         const states = structuredClone(el.hass.states);
         states[setting?"switch.deep":"vacuum.synthetic"].state = setting?"on":"cleaning";
+        if (!setting) states["vacuum.synthetic"].last_reported = new Date().toISOString();
         el.hass = {...el.hass,states};
       },setting);
     }
