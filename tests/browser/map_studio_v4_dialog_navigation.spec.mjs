@@ -691,7 +691,26 @@ for (const scenario of ["plan", "area", "area with early focus"]) {
     const finalPanel = await mount(last);
     await finalPanel.getByRole("button", { name: "Discard draft" }).click();
     await expect.poll(() => stored(last)).toBe(0);
+    // A discarded checkpoint must not prevent new edits in the same editor.
+    if (kind === "plan") {
+      await finalPanel.getByRole("textbox", { name: "Plan name" }).fill("Replacement plan");
+    } else {
+      await finalPanel.getByRole("region", { name: "Interactive Matic map" }).press("Enter");
+      await finalPanel.getByRole("button", { name: "Name and save" }).click();
+      await finalPanel.getByRole("textbox", { name: "Area name" }).fill("Replacement area");
+    }
+    const replacement = kind === "plan" ? "Replacement plan" : "Replacement area";
+    await expect.poll(() => checkpoint(last)).toMatchObject([{ name: replacement }]);
     expect(await last.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+    await last.close({ runBeforeUnload: false });
+    const reopened = await context.newPage();
+    const editor = await mount(reopened);
+    await editor.getByRole("button", { name: "Restore draft" }).click();
+    await expect.poll(() => editor.evaluate((el, kind) => {
+      const s = el.getWorkspaceSnapshot();
+      return (kind === "plan" ? s.planDraft : s.areaDraft).name;
+    }, kind)).toBe(replacement);
+    expect(await reopened.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
   });
 }
 

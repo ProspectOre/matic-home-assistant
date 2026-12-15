@@ -1180,6 +1180,7 @@ export class MaticMapShellV4 extends LitElement {
         : chunkStatus(tools, this.localize, this.#retry, this.#workflowStatusCopy(state.workflow));
     }
     return this.#views(state).value?.renderWorkflow(state, narrow, {
+      draftOwner: this,
       backend: this.backend, localize: this.localize, dates: this.dates, retry: this.#retry,
       mapCanvas: state.workflow === "robot" ? this.renderRoot.querySelector(".map-canvas") : null,
       captureDialogLauncher: this.#spaceIntent,

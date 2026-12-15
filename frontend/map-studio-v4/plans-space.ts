@@ -60,7 +60,12 @@ const precisionControlsTag = unsafeStatic(PRECISION_CONTROLS_TAG);
 
 const eventValue = (event: Event): string => (event.currentTarget as HTMLInputElement).value;
 
-export function recover(host: {state: WorkspaceState; requestUpdate(): void}, emit: (intent: WorkspaceIntent) => void, t: Translate) {
+export function recover(
+  host: { state: WorkspaceState; requestUpdate(): void },
+  emit: (intent: WorkspaceIntent) => void,
+  t: Translate,
+  draftOwner: object = host,
+) {
   const offer = recovery(host.state);
   if (!offer) return nothing;
   return html`<section class="notice stack" aria-label=${t("v4_local_draft", "Unsaved draft")}>
@@ -70,10 +75,10 @@ export function recover(host: {state: WorkspaceState; requestUpdate(): void}, em
     <div class="toolbar">
       <button class="ms-btn ms-btn--secondary" @click=${() => {
         const current = recovery(host.state);
-        if (current?.raw === offer.raw) { current.adopt(host); current.intents.forEach(emit); }
+        if (current?.raw === offer.raw) { current.adopt(draftOwner); current.intents.forEach(emit); }
         host.requestUpdate();
       }}>${t("v4_restore_draft", "Restore draft")}</button>
-      <button class="ms-btn" @click=${() => { offer.discard(host); host.requestUpdate(); }}>
+      <button class="ms-btn" @click=${() => { offer.discard(draftOwner); host.requestUpdate(); }}>
         ${t("v4_discard_local", "Discard draft")}</button>
     </div>
   </section>`;
@@ -81,6 +86,8 @@ export function recover(host: {state: WorkspaceState; requestUpdate(): void}, em
 
 /** The Plans space: the plan picker, a plan's Run and Edit, Your areas, Draw and an area's review. */
 export class MaticPlansSpaceV4 extends SpaceView {
+  // The shell tracks edits across editor remounts and owns the storage baseline.
+  declare draftOwner: object;
   readonly #beforeUnload = (event: BeforeUnloadEvent) => {
     event.preventDefault();
     event.returnValue = true;
@@ -312,10 +319,10 @@ export class MaticPlansSpaceV4 extends SpaceView {
   protected override render() {
     switch (this.state.workflow) {
       case "plans":
-      case "plan": return html`${recover(this, this.emit, this.tr)}${this.#planViews()}`;
+      case "plan": return html`${recover(this, this.emit, this.tr, this.draftOwner)}${this.#planViews()}`;
       case "areas": return this.#areas();
-      case "draw": return html`${this.narrow ? nothing : recover(this, this.emit, this.tr)}${this.#draw()}`;
-      case "areaReview": return html`${recover(this, this.emit, this.tr)}${this.#areaReview()}`;
+      case "draw": return html`${this.narrow ? nothing : recover(this, this.emit, this.tr, this.draftOwner)}${this.#draw()}`;
+      case "areaReview": return html`${recover(this, this.emit, this.tr, this.draftOwner)}${this.#areaReview()}`;
       default: return nothing;
     }
   }

@@ -34,6 +34,7 @@ export const selectPrimaryAction = (state: WorkspaceState): PrimaryAction | NoBu
 };
 
 interface WorkflowHost {
+  readonly draftOwner: object;
   readonly backend: MaticBackend | null;
   readonly localize: Localize | undefined;
   readonly dates: DateFormat | undefined;
@@ -47,6 +48,7 @@ export const renderWorkflow = (state: WorkspaceState, narrow: boolean, host: Wor
   const tag = unsafeStatic(SPACE_TAGS[state.workflow === "robot" ? "robot" : spaceOf(state.workflow, state)]);
   return html`<${tag}
     .state=${state}
+    .draftOwner=${host.draftOwner}
     .backend=${host.backend}
     .localize=${host.localize}
     .dates=${host.dates}
