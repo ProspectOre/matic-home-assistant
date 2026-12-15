@@ -277,7 +277,8 @@ export class HassAdapter {
       : "unknown";
     const batteryPercent = boundedPercent(selectedVacuum?.attributes?.battery_level);
     const metrics = entryMetrics(entities, selectedEntryKey);
-    const area = selectedVacuum ? metrics.get("current_area")?.state : undefined;
+    const areaSensor = selectedVacuum && metrics.get("current_area");
+    const area = areaSensor?.state;
     const currentArea = area && area.trim() && area !== "unknown" && area !== "unavailable" ? area : null;
     const robotRun = selectedVacuum ? robotRunStatus(metrics) : null;
     const robotAlert = selectedVacuum ? robotAlertFor(metrics.get("robot_alert")?.state) : null;
@@ -306,6 +307,7 @@ export class HassAdapter {
       imperial: hass?.config?.unit_system?.length === "mi",
       dates,
       userKey,
+      areaReportedAt: Date.parse(areaSensor?.last_reported ?? areaSensor?.last_updated ?? ""),
       vacuumReportedAt: Date.parse(selectedVacuum?.last_reported ?? selectedVacuum?.last_updated ?? ""),
       vacuumEntityId: selectedVacuumEntityId,
       entryKey: selectedEntryKey,

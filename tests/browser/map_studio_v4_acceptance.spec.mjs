@@ -586,3 +586,35 @@ test("packaged stale queue editor blocks Skip even if storage events are delayed
   await expect(panel.locator(".queue select")).toHaveCount(0);
   expect(await calls(page)).toEqual([]);
 });
+
+for (const delayed of [false, true]) test(`packaged Go to room requires fresh arrival at the requested room after ${delayed ? "timeout" : "dispatch"} @safety`, async ({ page }) => {
+  await page.clock.install();
+  const panel = await mount(page);
+  await panel.getByRole("button", { name: "Choose rooms", exact: true }).click();
+  await panel.getByRole("checkbox", { name: "Kitchen" }).click();
+  await page.evaluate(() => window.__panelFixture.deferNextServiceResponse());
+  await panel.getByRole("button", { name: "Go to room", exact: true }).click();
+  const calls = () => page.evaluate(() => window.__panelFixture.serviceCalls.filter(c => c.service === "go_to_room").length);
+  await expect.poll(calls).toBe(1);
+  const report = (room, age = 0) => panel.evaluate((element, { room, age }) => {
+    const h = element.hass, now = new Date().toISOString();
+    element.hass = { ...h, states: { ...h.states,
+      "vacuum.synthetic": { ...h.states["vacuum.synthetic"], state: "idle", last_reported: now },
+      "sensor.synthetic_current_room": { state: room, last_reported: new Date(Date.now() - age).toISOString(),
+        attributes: { matic_entry_id: "synthetic-entry", matic_metric: "current_area" } },
+    } };
+  }, { room, age });
+  const snapshot = () => panel.evaluate(element => element.getWorkspaceSnapshot());
+  if (delayed) await page.clock.fastForward(120_000);
+  // In the timeout case the room reading is newer than dispatch but stale.
+  await report("Kitchen", delayed ? 95_000 : 60_000);
+  await expect.poll(snapshot).toMatchObject({ currentArea: "Kitchen", unconfirmedStart: true });
+  await report("Office");
+  await expect.poll(snapshot).toMatchObject({ currentArea: "Office", unconfirmedStart: true });
+  await report("Kitchen");
+  await expect.poll(snapshot).toMatchObject({ currentArea: "Kitchen", command: "idle", unconfirmedStart: false });
+  await page.evaluate(() => window.__panelFixture.rejectService());
+  await page.clock.fastForward(22_000);
+  await expect.poll(snapshot).toMatchObject({ command: "idle", unconfirmedStart: false });
+  expect(await calls()).toBe(1);
+});
