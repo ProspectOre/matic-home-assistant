@@ -5,9 +5,11 @@ from datetime import UTC, datetime, time
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from google.protobuf.message import DecodeError
 
 from custom_components.matic_robot.client import MaticError, Tiptoe, decode_tiptoe
 from custom_components.matic_robot.client.commands import encode_tiptoe
+from custom_components.matic_robot.client.tiptoe_codec import _messages
 from custom_components.matic_robot.switch import TiptoeSwitch
 from custom_components.matic_robot.time import TiptoeTime
 from custom_components.matic_robot.tiptoe import TiptoeSchedule, _window
@@ -33,6 +35,9 @@ def test_night_mode_fields():
         b"",
         NIGHT[:-1],
         NIGHT + NIGHT,
+        NIGHT[:-4] + NIGHT,  # duplicate settings with valid activity
+        NIGHT[:-4] + bytes.fromhex("1001"),  # activity without its wrapper
+        NIGHT[:-4] + bytes.fromhex("120408010800"),  # two scalar values
         NIGHT + b"\x12\0",
         NIGHT.replace(b"\x08\x01", b"\x08\x02"),
         NIGHT.replace(b"\xc0\xb2\x04", b"\x80\xa3\x05"),
@@ -48,6 +53,12 @@ def test_night_mode_fields():
     ]:
         with pytest.raises(ValueError):
             encode_tiptoe(key, value)
+
+
+def test_duplicate_settings_rejected_within_field_budget():
+    # Distinguish duplicate detection from a missing activity or excess fields.
+    with pytest.raises(DecodeError, match="Invalid Tiptoe message"):
+        _messages(NIGHT[:-4] * 2, 2)
 
 
 def test_window_covers_day_even_across_midnight():
@@ -312,7 +323,9 @@ def test_tiptoe_only_accepted_on_saved_rooms():
         saved_plan_entry({"area": "rug", "tiptoe": True})
 
 
-@pytest.mark.parametrize("case", ["offline", "inactive", "takeover", "stop", "active"])
+@pytest.mark.parametrize(
+    "case", ["offline", "inactive", "takeover", "stop", "active", "no_callback"]
+)
 async def test_check_at_quiet_start_transmission(case):
     from custom_components.matic_robot.client import CleaningMode, CoverageSetting
     from tests.client.test_coverage_receipt_api import FLOOR, REGION
@@ -346,9 +359,9 @@ async def test_check_at_quiet_start_transmission(case):
         coverage_setting=CoverageSetting.QUICK,
         require_settings_readback=True,
         require_tiptoe=True,
-        require_current=check,
+        require_current=None if case == "no_callback" else check,
     )
-    if case == "active":
+    if case in ("active", "no_callback"):
         await start
         assert sent == ["user_command"]
     else:
@@ -432,3 +445,99 @@ async def test_partial_heartbeat_reconciles_journal_and_reloads_schedule(hass):
         "enabled", False, expected=decode_tiptoe(NIGHT)
     )
     await session.heartbeat.async_stop()
+
+
+async def test_unchanged_and_conflicting_settings_do_not_send():
+    client = _client()
+    client.async_get_property.return_value = NIGHT
+    await client.async_set_tiptoe("enabled", True)
+    with pytest.raises(MaticError, match="settings changed"):
+        await client.async_set_tiptoe("enabled", False, expected=decode_tiptoe(OFF))
+    client._connection._async_send_channel_payload.assert_not_awaited()
+
+
+async def test_schedule_controls_refresh_only_after_confirmation(hass):
+    from unittest.mock import call
+
+    from homeassistant.exceptions import HomeAssistantError
+
+    entry = _entry()
+    session = entry.runtime_data.session
+    client = _client()
+    session.tiptoe = TiptoeSchedule(hass, "entity", client)
+    session.heartbeat.async_request_full_refresh = AsyncMock()
+    switch = TiptoeSwitch(entry)
+    client.async_set_tiptoe = AsyncMock()
+    await switch.async_turn_on()
+    await switch.async_turn_off()
+    assert client.async_set_tiptoe.await_args_list == [
+        call("enabled", True),
+        call("enabled", False),
+    ]
+    client.async_set_tiptoe.side_effect = MaticError("unconfirmed")
+    with pytest.raises(HomeAssistantError):
+        await switch.async_turn_on()
+    with pytest.raises(HomeAssistantError):
+        await TiptoeTime(entry, "start").async_set_value(time(22))
+    assert session.heartbeat.async_request_full_refresh.await_count == 2
+
+
+async def test_in_window_and_unsupported_room_preparation(hass):
+    client = _client()
+    schedule = TiptoeSchedule(hass, "hours", client)
+    client.async_get_property.return_value = None
+    with pytest.raises(MaticError, match="time zone"):
+        async with schedule.room(None, lambda: None):
+            pytest.fail("Unknown time zone")
+    client.async_get_property.assert_not_awaited()
+    with pytest.raises(MaticError, match="unavailable"):
+        async with schedule.room("UTC", lambda: None):
+            pytest.fail("No settings")
+    client.async_get_property.return_value = NIGHT
+    with patch(
+        "custom_components.matic_robot.tiptoe.dt_util.utcnow",
+        return_value=NOW.replace(hour=22),
+    ):
+        async with schedule.room("UTC", lambda: None):
+            await schedule.recover()
+            assert not schedule.pending
+            assert not await schedule.store.async_load()
+    client._connection._async_send_channel_payload.assert_not_awaited()
+
+
+@pytest.mark.parametrize("when", ["before", "after", "no-send"])
+async def test_concurrent_schedule_change_blocks_the_room(hass, when):
+    client = _client()
+    schedule = TiptoeSchedule(hass, "competing", client)
+    state = decode_tiptoe(OFF)
+    external = replace(state, start=75600)
+    sent = []
+
+    async def read():
+        return state
+
+    async def change(key, value, *, expected, before_send=None):
+        nonlocal state
+        assert state == expected
+        if before_send:
+            if when == "no-send":
+                state = replace(state, **{key: value})
+                return
+            if when == "before":
+                state = external
+            await before_send()
+            state = external
+        sent.append((key, value))
+        state = replace(state, **{key: value})
+
+    schedule.read = read
+    client.async_set_tiptoe = change
+    with patch("custom_components.matic_robot.tiptoe.dt_util.utcnow", return_value=NOW):
+        with pytest.raises(MaticError, match="changed"):
+            async with schedule.room("UTC", lambda: None):
+                pytest.fail("Conflicting settings must prevent dispatch")
+    assert not schedule.pending
+    assert sent == ([("end", 68400), ("end", 23400)] if when == "after" else [])
+    assert state == (
+        replace(decode_tiptoe(OFF), end=68400) if when == "no-send" else external
+    )

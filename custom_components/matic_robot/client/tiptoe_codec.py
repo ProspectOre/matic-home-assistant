@@ -40,10 +40,8 @@ def _scalar(data: bytes, maximum: int) -> int:
     # An empty wrapper represents false or midnight. Missing wrappers are unknown.
     if not data:
         return 0
-    fields = bounded_fields(data, max_bytes=8, max_fields=1)
-    if len(fields) != 1:
-        raise DecodeError("Invalid Tiptoe scalar")
-    field = fields[0]
+    # Nonempty input yields one field or a decode error under this budget.
+    (field,) = bounded_fields(data, max_bytes=8, max_fields=1)
     if (
         field.number != 1
         or field.wire_type != 0

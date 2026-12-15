@@ -499,6 +499,29 @@ async def test_a_room_in_the_robot_queue_changes_there(hass) -> None:
     session.client.async_change_queue.assert_awaited_once()
 
 
+async def test_clean_next_cannot_append_to_a_tiptoe_mission(hass) -> None:
+    entity, session, manager = _cleaning_entity(hass)
+    editor = _editor(manager)
+    editor.run.progress.checkpoint = RecoveryCheckpoint.parse(
+        {
+            "version": 1,
+            "mixed_settings": True,
+            "rooms": [asdict(KITCHEN), asdict(STUDY)],
+            "entries": ENTRIES,
+            **Run().position(),
+            "data": {"tiptoe_rooms": [KITCHEN.room_id]},
+        }
+    )
+
+    with pytest.raises(ServiceValidationError) as raised:
+        await entity._commands.async_change_queue(QueueAction.CLEAN_NEXT, "Study")
+
+    assert raised.value.translation_key == "queue_room_not_queued"
+
+    editor.async_edit.assert_not_awaited()
+    session.client.async_change_queue.assert_not_awaited()
+
+
 async def test_the_plan_refusal_names_the_area(hass) -> None:
     entity, _session, manager = _cleaning_entity(hass)
     editor = _editor(manager)
@@ -536,6 +559,15 @@ async def test_managed_replace(hass, target):
     floor = controls.current_floor_plan()
     revision = queue_revision(SERIAL, floor, "run-1", "")
     with patch.object(type(manager.ledger), "active_run_id", return_value="run-2"):
+        # The ledger can advance before the new editor is registered. Even a
+        # fresh revision must never edit the previous run during that interval.
+        with pytest.raises(ServiceValidationError) as stale:
+            await controls.async_change_queue(
+                QueueAction.SKIP,
+                target,
+                revision=queue_revision(SERIAL, floor, "run-2", ""),
+            )
+        assert stale.value.translation_key == "queue_no_clean_running"
         editor.run.run_id = "run-2"
         with pytest.raises(ServiceValidationError):
             await controls.async_change_queue(

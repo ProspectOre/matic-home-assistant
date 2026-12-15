@@ -22,7 +22,9 @@ from custom_components.matic_robot.room_sequence import saved_plan_preview_token
 from tests.test_slam_scene import _entry, _hass, _request, _runtime
 
 
-async def test_plan_workspace_lists_saved_plans_and_current_rooms() -> None:
+@pytest.mark.parametrize("quiet", [False, True])
+async def test_plan_workspace_lists_saved_plans_and_current_rooms(quiet) -> None:
+    override = {"tiptoe": True} if quiet else {}
     runtime = _runtime()
     runtime.cleaning_plans.catalog.plans.return_value = {
         "weekday": {
@@ -36,6 +38,7 @@ async def test_plan_workspace_lists_saved_plans_and_current_rooms() -> None:
                     "coverage_setting": "standard",
                     "smart_stop": True,
                     "smart_stop_threshold": 60,
+                    **override,
                 }
             ],
             "room_order": ["room-1"],
@@ -48,6 +51,7 @@ async def test_plan_workspace_lists_saved_plans_and_current_rooms() -> None:
         "name": "Kitchen",
         "cleaning_mode": "vacuum_and_mop",
         "coverage_setting": "standard",
+        **override,
         "cadence": {"mop_due": False, "coverage_due": False},
     }
     runtime.cleaning_plans.planning.preview.return_value = {
@@ -95,6 +99,7 @@ async def test_plan_workspace_lists_saved_plans_and_current_rooms() -> None:
                         "coverage_setting": "standard",
                         "smart_stop": True,
                         "smart_stop_threshold": 60,
+                        **override,
                     }
                 ],
                 "room_order": ["room-1"],
@@ -112,6 +117,7 @@ async def test_plan_workspace_lists_saved_plans_and_current_rooms() -> None:
                             "coverage_setting": "standard",
                             "smart_stop": True,
                             "smart_stop_threshold": 60,
+                            **override,
                             "cadence_reasons": [],
                         }
                     ],
