@@ -878,6 +878,7 @@ test("Smart Stop percentages stay independent for each room @mobile", async ({ p
   await gallery.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
   await gallery.getByRole("button", { name: "Increase Minimum share of estimated cleaning time for Kitchen" }).click();
   await expect(gallery.getByRole("slider", { name: "Minimum share of estimated cleaning time for Kitchen" })).toHaveValue("81");
+  await back(gallery);
   await gallery.getByRole("button", { name: "Settings for Living room", exact: true }).click();
   await gallery.getByRole("switch", { name: "Smart Stop for Living room" }).click();
   await gallery.getByRole("button", { name: "Decrease Minimum share of estimated cleaning time for Living room" }).click();

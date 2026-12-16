@@ -1,4 +1,4 @@
-import type { WorkspaceState } from "./contracts";
+import type { WorkspaceIntent, WorkspaceState } from "./contracts";
 import { drawViewpoints } from "./photo-marks";
 import { drawInspectMarker } from "./map-inspect";
 import type { RendererCamera } from "./renderer-camera";
@@ -8,11 +8,11 @@ import { rgba } from "./theme-probe";
 import { clamp } from "./shared-primitives";
 import { canShowExactPose } from "./state";
 import { visibleZones } from "./renderer-overlays";
+import { areaTap, drawSavedAreas } from "./area-map";
 
 export { OverlayGeometry } from "./overlay-geometry";
 export { mapLegends, readsWifi, showReading } from "./map-layers";
 export { inspectAt, inspectMarker, inspectPanel, inspectRoom, stillInspectable } from "./map-inspect";
-export { areaAt } from "./area-map";
 
 export interface MapPoint {
   readonly x: number;
@@ -183,12 +183,21 @@ export function drawRoomNames(
   return { offsets: labelOffsets, retryWithoutHistory: false };
 }
 
-/** Paint the map-space markers in their overlay order. */
+/**
+ * What a map tap does before it inspects the spot: it places the viewpoint
+ * being placed, or opens the listed custom area under it. The layers that
+ * draw both are loaded by then.
+ */
+export const tapIntent = (state: WorkspaceState, point: MapPoint): WorkspaceIntent | null =>
+  state.workflow === "photos" && state.photoMarks?.draft ? { type: "place-viewpoint", point } : areaTap(state, point);
+
+/** Paint the listed custom areas and the map-space markers in their overlay order. */
 export function drawMapMarkers(
   context: CanvasRenderingContext2D, state: WorkspaceState, palette: CanvasPalette,
   camera: RendererCamera, inspected: MapPoint | null, lastSeenLabel: string,
 ): void {
   const project: ProjectMeters = (x, y, height, clip) => camera.projectMeters(x, y, height, clip);
+  drawSavedAreas(context, state, palette, project);
   drawStairMarks(context, state, project);
   drawViewpoints(context, state, palette, project);
   if (inspected) drawInspectMarker(context, inspected, palette, (x, y) => project(x, y, 0, false));

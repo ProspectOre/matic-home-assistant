@@ -84,6 +84,21 @@ test.describe("plan room sheet", () => {
     expect((await snapshot(page)).planDraft.rooms[0].cleaningMode).toBe("vacuum");
   });
 
+  test("a map tap that unticks the open room closes its sheet for good", async ({ page }) => {
+    const gallery = await loadGallery(page, { scenario: "plan-edit-room-sheet" });
+    const sheet = gallery.locator("[data-room-sheet]");
+    await expect(sheet.getByRole("heading", { name: "Kitchen", exact: true })).toBeVisible();
+    const at = await onPage(gallery, await roomCentre(page, "Kitchen"));
+    await page.mouse.click(at.x, at.y);
+    await expect(sheet).toHaveCount(0);
+    await expect.poll(async () => (await snapshot(page)).expandedRoom).toBeNull();
+    const kitchen = gallery.getByRole("checkbox", { name: "Include Kitchen", exact: true });
+    await expect(kitchen).not.toBeChecked();
+    await kitchen.click();
+    await expect(kitchen).toBeChecked();
+    await expect(sheet).toHaveCount(0);
+  });
+
   test("picking rooms takes a tap on the map or on the list", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plan-edit-ordered" });
     const bedroom = gallery.getByRole("checkbox", { name: "Include Bedroom", exact: true });

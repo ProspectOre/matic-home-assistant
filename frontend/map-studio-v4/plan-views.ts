@@ -394,6 +394,13 @@ export class MaticPlanViewsV4 extends LitElement {
     const previous = changed.get("state") as WorkspaceState | undefined;
     const open = this.state.planView === "edit" ? this.state.expandedRoom : null;
     const before = previous?.planView === "edit" ? previous.expandedRoom : null;
+    // The open room left the draft, as when a tap on the map unticks it: its
+    // sheet closes, so ticking it again does not reopen it.
+    const drafted = (draft: WorkspaceState["planDraft"], key: string) => key.startsWith("area:")
+      ? draft.areas.some((area) => `area:${area.areaId}` === key) : draft.rooms.some((room) => room.roomId === key);
+    if (open && open === before && drafted(previous!.planDraft, open) && !drafted(this.state.planDraft, open)) {
+      this.#intent({ type: "set-plan-view", view: "edit", roomId: null });
+    }
     if (open !== before) {
       const sheet = open ? this.renderRoot.querySelector<HTMLElement>("[data-room-sheet] h3") : null;
       if (sheet) {

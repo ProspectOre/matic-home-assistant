@@ -1,5 +1,5 @@
 import type { SavedArea } from "./backend-contracts";
-import type { WorkspaceState } from "./contracts";
+import type { WorkspaceIntent, WorkspaceState } from "./contracts";
 import { heldReasonKey } from "./state";
 import { rgba, type CanvasPalette } from "./theme-probe";
 import type { MapPoint } from "./renderer-camera";
@@ -32,18 +32,18 @@ const listed = (state: WorkspaceState): readonly SavedArea[] =>
 const openable = (state: WorkspaceState): readonly SavedArea[] => heldReasonKey(state) ? [] : listed(state);
 
 /**
- * The listed custom area under a map tap, in map metres; the smallest when
- * areas overlap, so a rug inside a room-sized area stays reachable. Null
+ * Opens the listed custom area under a map tap, in map metres; the smallest
+ * when areas overlap, so a rug inside a room-sized area stays reachable. Null
  * when the tap is on none.
  */
-export const areaAt = (state: WorkspaceState, at: MapPoint): string | null => {
+export const areaTap = (state: WorkspaceState, at: MapPoint): WorkspaceIntent | null => {
   let best: { id: string; size: number } | null = null;
   for (const area of openable(state)) {
     if (!contains(area, at)) continue;
     const size = area.circles.reduce((sum, circle) => sum + circle.radius * circle.radius, 0);
     if (!best || size < best.size) best = { id: area.id, size };
   }
-  return best?.id ?? null;
+  return best && { type: "select-area", areaId: best.id, workflow: "areaReview" };
 };
 
 /**

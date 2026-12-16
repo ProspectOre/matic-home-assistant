@@ -258,7 +258,7 @@ export class RendererOverlay {
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
     context.clearRect(0, 0, bounds.width, bounds.height);
     if (!scene || !state) return;
-    if (/^(draw|areaReview|areas)$/.test(state.workflow)) this.#modules.loadDrawOverlays();
+    if (state.workflow === "draw" || state.workflow === "areaReview") this.#modules.loadDrawOverlays();
     const needed = layersNeeded(state, scene);
     if (needed === "now") this.#modules.loadLayers();
     else if (needed) this.#host.scheduleLayers();

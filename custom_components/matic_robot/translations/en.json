@@ -832,8 +832,6 @@
     "v4_count_app": "Completed rooms count if “App-started cleanings” is on.",
     "v4_count_actions": "Room sequences count if “Use shared room schedule” is on. Custom areas never count.",
     "v4_count_private": "Only this plan counts. Cleaning this room any other way leaves its progress unchanged.",
-    "v4_count_shared_short": "Shared",
-    "v4_count_plan_short": "This plan only",
     "v4_once_coverage": "{level} vacuum in {rooms}.",
     "v4_once_off": "Only your choices apply this time. Completed work still counts.",
     "v4_count_once": "Follow each room’s cleaning routine.",
