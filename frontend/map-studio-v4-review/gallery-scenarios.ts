@@ -38,6 +38,7 @@ export type GalleryScenario =
   | "household-cleaning"
   | "household-paused"
   | "household-map-off"
+  | "household-plan-running"
   | "empty"
   | "unsupported"
   | "multi-robot"
@@ -145,6 +146,7 @@ export const GALLERY_SCENARIOS: readonly GalleryScenario[] = [
   "household-cleaning",
   "household-paused",
   "household-map-off",
+  "household-plan-running",
   "empty",
   "unsupported",
   "multi-robot",

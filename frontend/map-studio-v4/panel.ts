@@ -16,7 +16,7 @@ import type {
 } from "./contracts";
 import { isWorkspaceIntent } from "./contracts";
 import { PANEL_TAG, SHELL_TAG } from "./element-tags";
-import { HassAdapter } from "./hass-adapter";
+import { HassAdapter, needsDrawer } from "./hass-adapter";
 import { MaticBackend } from "./backend";
 import { EffectController } from "./effects";
 import { LayerHistoryController, LINK_HASH } from "./layer-history";
@@ -33,11 +33,6 @@ import { editViewpoint, placeViewpoint } from "./viewpoint-draft";
 const shellTag = unsafeStatic(SHELL_TAG);
 // household.ts defines this tag; it stays out of element-tags.ts to keep startup bytes down.
 const householdTag = unsafeStatic(`${PANEL_TAG}-home`);
-// Match HA's own menu visibility. The drawer belongs to HA, and the panel
-// can be narrower than HA's viewport when the sidebar is docked.
-const needsDrawer = (hass: HassLike | undefined, narrow: boolean) =>
-  !hass?.kioskMode && !hass?.auth?.external?.config?.hasSidebar
-    && (narrow || hass?.dockedSidebar === "always_hidden");
 
 type RoomSelectionModule = typeof import("./room-selection");
 type RoomSelectionContext = Readonly<{
@@ -573,16 +568,15 @@ class MaticMapPanelV4 extends LitElement {
   }
 
   protected override render() {
-    // A user who is not an administrator gets the household view (household.ts).
-    if (this.hass?.user?.is_admin === false) {
-      void import("./household");
-      return html`<${householdTag} .hass=${this.hass} .state=${this._workspace} .drawer=${needsDrawer(this.hass, this.narrow)}
-        @matic-workspace-intent=${this.#intent}></${householdTag}>`;
-    }
+    // A user who is not an administrator gets the household view
+    // (household.ts), which reads Home Assistant states and gets no backend.
+    const household = this.hass?.user?.is_admin === false;
+    if (household) void import("./household");
     return html`
-      <${shellTag}
+      <${household ? householdTag : shellTag}
         .state=${this._workspace}
-        .backend=${this.#backend}
+        .hass=${this.hass}
+        .backend=${household ? null : this.#backend}
         .drawer=${needsDrawer(this.hass, this.narrow)}
         .localize=${this.hass?.localize}
         .dates=${this.#projection?.dates}
@@ -590,7 +584,7 @@ class MaticMapPanelV4 extends LitElement {
         .roomSelectionStatus=${this.#roomSelectionStatus}
         @matic-workspace-intent=${this.#intent}
         @matic-workspace-action=${this.#action}
-      ></${shellTag}>
+      ></${household ? householdTag : shellTag}>
     `;
   }
 }

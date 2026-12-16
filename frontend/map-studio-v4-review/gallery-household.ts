@@ -6,7 +6,7 @@ import type { GalleryScenario } from "./gallery-scenarios";
  * household view reads Home Assistant states, so each scenario pairs a
  * workspace state with the synthetic states its user receives.
  */
-export const HOUSEHOLD_SCENARIOS = ["household", "household-cleaning", "household-paused", "household-map-off"] as const;
+export const HOUSEHOLD_SCENARIOS = ["household", "household-cleaning", "household-paused", "household-map-off", "household-plan-running"] as const;
 export type HouseholdScenario = typeof HOUSEHOLD_SCENARIOS[number];
 
 export const isHouseholdScenario = (scenario: GalleryScenario): scenario is HouseholdScenario =>
@@ -26,6 +26,9 @@ export const householdState = (
     map: { ...state.map, available: false, exactPose: false },
     resources: { ...state.resources, scene: { status: "idle", value: null, problem: null } },
     ...(scenario === "household-cleaning" ? { batteryPercent: 64, robotRun: { percent: 40, remainingSeconds: 1500, phase: null } } : {}),
+    // A saved plan between legs: the robot reports docked, the history sensor a running run.
+    ...(scenario === "household-plan-running"
+      ? { lastRun: { runId: "synthetic-run", outcome: "running", completedRoomCount: 1, roomCount: 3 } } : {}),
   };
 };
 

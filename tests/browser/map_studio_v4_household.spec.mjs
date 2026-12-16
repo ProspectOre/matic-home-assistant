@@ -112,3 +112,98 @@ test("@safety the panel shows a user who is not an administrator the household v
   await expect(household).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => window.__panelFixture.catalogReads)).toBeGreaterThan(reads);
 });
+
+test("Stop is offered while a start is unanswered, replaces it, and the wait is bounded", async ({ page }) => {
+  await page.clock.install();
+  const gallery = await loadGallery(page, { scenario: "household" });
+  await gallery.evaluate((element) => { element.householdHangs = true; });
+  const clean = gallery.getByRole("button", { name: "Clean everything", exact: true });
+  await clean.click();
+  await expect(clean).toHaveAttribute("aria-disabled", "true");
+  // The robot still reports docked, yet the start can be stopped.
+  const stop = gallery.getByRole("button", { name: "Stop cleaning", exact: true });
+  await expect(stop).not.toHaveAttribute("aria-disabled", "true");
+  await stop.click();
+  await expect(stop).toHaveAttribute("aria-disabled", "true");
+  await expect.poll(() => calls(gallery)).toEqual([
+    { domain: "vacuum", service: "start", data: {}, target: VACUUM },
+    { domain: "matic_robot", service: "stop_intelligent_cleaning", data: { include_unmanaged: true }, target: VACUUM },
+  ]);
+  // Home Assistant never answers: after 20 seconds the controls come back and say so.
+  await page.clock.runFor(20_000);
+  await expect(gallery.getByRole("alert")).toHaveText("Check whether Matic stopped.");
+  await expect(stop).toHaveCount(0);
+  await expect(clean).not.toHaveAttribute("aria-disabled", "true");
+});
+
+test("an accepted start holds new starts until the robot reports it", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "household" });
+  const clean = gallery.getByRole("button", { name: "Clean everything", exact: true });
+  await clean.click();
+  await expect.poll(() => calls(gallery)).toHaveLength(1);
+  await expect(clean).toHaveAttribute("aria-disabled", "true");
+  await expect(gallery.getByRole("button", { name: "Stop cleaning", exact: true })).toBeVisible();
+  await gallery.evaluate((element) => {
+    element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), activity: "cleaning" });
+  });
+  await gallery.getByRole("button", { name: "Pause", exact: true }).click();
+  await expect.poll(() => calls(gallery)).toHaveLength(2);
+});
+
+test("a call in flight and its result stay with the robot it was sent to", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "household" });
+  await gallery.evaluate((element) => { element.householdHangs = true; });
+  const clean = gallery.getByRole("button", { name: "Clean everything", exact: true });
+  await clean.click();
+  await expect(clean).toHaveAttribute("aria-disabled", "true");
+  const select = (entryId) => gallery.evaluate((element, id) => {
+    const state = element.getWorkspaceSnapshot();
+    element.replaceWorkspaceState({ ...state, selection: { ...state.selection, entryId: id } });
+  }, entryId);
+  await select("synthetic-other");
+  await expect(clean).not.toHaveAttribute("aria-disabled", "true");
+  await expect(gallery.getByRole("button", { name: "Stop cleaning", exact: true })).toHaveCount(0);
+  await select("synthetic-entry");
+  await expect(clean).toHaveAttribute("aria-disabled", "true");
+});
+
+test("a saved plan running while the robot is docked offers Stop and holds new starts", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "household-plan-running" });
+  for (const name of ["Clean everything", "Run Weekday"]) {
+    const button = gallery.getByRole("button", { name, exact: true });
+    await expect(button).toHaveAttribute("aria-disabled", "true");
+    await expect(button).toHaveAccessibleDescription(BUSY);
+  }
+  await gallery.getByRole("button", { name: "Stop cleaning", exact: true }).click();
+  await expect.poll(() => calls(gallery)).toEqual([
+    { domain: "matic_robot", service: "stop_intelligent_cleaning", data: { include_unmanaged: true }, target: VACUUM },
+  ]);
+});
+
+test("an administrator's unconfirmed start in this browser does not hold the household view", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "household" });
+  await gallery.evaluate((element) => {
+    element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), unconfirmedStart: true, command: "failed" });
+  });
+  await expect(gallery.getByRole("button", { name: "Clean everything", exact: true })).not.toHaveAttribute("aria-disabled", "true");
+  await expect(gallery.getByRole("button", { name: "Stop cleaning", exact: true })).toHaveCount(0);
+});
+
+test("the room map is read again while the robot needs help and once when work ends", async ({ page }) => {
+  await page.clock.install();
+  const gallery = await loadGallery(page, { scenario: "household-cleaning" });
+  const map = gallery.getByRole("img", { name: "Room map with the robot's position" });
+  const frame = async () => new URL(await map.getAttribute("src"), "http://x").searchParams.get("time");
+  const set = (activity) => gallery.evaluate((element, value) => {
+    element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), activity: value, robotRun: null });
+  }, activity);
+  const before = await frame();
+  await set("docked");
+  await expect.poll(frame).not.toBe(before);
+  const docked = await frame();
+  await page.clock.runFor(10_000);
+  expect(await frame()).toBe(docked);
+  await set("problem");
+  await page.clock.runFor(10_000);
+  await expect.poll(frame).not.toBe(docked);
+});

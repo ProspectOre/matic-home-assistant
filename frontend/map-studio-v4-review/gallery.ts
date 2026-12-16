@@ -93,6 +93,8 @@ export class MaticMapStudioGalleryV4 extends LitElement {
   /** Household scenarios record their Home Assistant action calls here; a test can make the next ones fail. */
   householdCalls: HouseholdCall[] = [];
   householdFails = false;
+  /** Home Assistant never answers a household call. */
+  householdHangs = false;
   #liveFloor: WorkspaceState | null = null;
   #motion: ReturnType<typeof setTimeout>[] = [];
   protected _workspace: WorkspaceState = { ...createGalleryState("ready"), optionalUiReady: true, queueControllerStatus: "ready" };
@@ -328,6 +330,7 @@ export class MaticMapStudioGalleryV4 extends LitElement {
           .state=${this._workspace}
           .hass=${householdHass(this.scenario, this._workspace, this.localize, (call) => {
             this.householdCalls.push(call);
+            if (this.householdHangs) return new Promise(() => undefined);
             return this.householdFails ? Promise.reject(new Error("synthetic refusal")) : Promise.resolve();
           })}
           @matic-workspace-intent=${this.#intent}

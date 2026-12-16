@@ -17,8 +17,27 @@ import { smartStopEnding, stopInFlight } from "./stop-phase";
 // While the robot is out, the room map is read again this often so its
 // position stays current; Home Assistant's own camera cards do the same.
 const MAP_REFRESH_MS = 10_000;
+// A call Home Assistant has not answered stops holding the controls after
+// this long, as the administrator view's mutation acknowledgement does.
+const CALL_WAIT_MS = 20_000;
 
 type Call = readonly [domain: string, service: string, data: Readonly<Record<string, unknown>>];
+
+/** The call in flight for one robot. A newer call, such as Stop after a start, replaces it. */
+interface Sent {
+  readonly entryId: string; readonly motion: boolean; readonly token: number;
+  /** Home Assistant accepted a start the robot has not reported yet. */
+  readonly answered: boolean;
+}
+
+/**
+ * Work this user can stop. The administrator view's command fences
+ * (`command`, `unconfirmedStart`) belong to its own sends, and a saved plan
+ * that runs while the robot sits docked between legs shows only in the
+ * history sensor's run, because runner locks are an administrator read.
+ */
+const householdWork = (state: WorkspaceState): boolean =>
+  hasStoppableWork({ ...state, command: "idle", unconfirmedStart: false }) || state.lastRun?.outcome === "running";
 
 const matic = (entity: HassEntityLike | undefined, entryId: string | null): boolean =>
   !!entryId && entity?.attributes?.matic_entry_id === entryId;
@@ -37,7 +56,7 @@ class MaticHousehold extends LitElement {
     hass: { attribute: false },
     state: { attribute: false },
     drawer: { attribute: false },
-    _pending: { state: true },
+    _sent: { state: true },
     _notice: { state: true },
     _frame: { state: true },
   };
@@ -61,10 +80,11 @@ class MaticHousehold extends LitElement {
   hass?: HassLike;
   state?: WorkspaceState;
   drawer = false;
-  protected _pending = false;
-  protected _notice: WorkspaceNotice | null = null;
+  protected _sent: Sent | null = null;
+  protected _notice: { readonly entryId: string; readonly notice: WorkspaceNotice } | null = null;
   protected _frame = 0;
   #timer: ReturnType<typeof setInterval> | undefined;
+  #token = 0;
 
   readonly #t = (key: string, fallback: string, placeholders?: Readonly<Record<string, string | number>>): string =>
     translate(this.hass?.localize, key, fallback, placeholders);
@@ -72,7 +92,8 @@ class MaticHousehold extends LitElement {
   override connectedCallback(): void {
     super.connectedCallback();
     this.#timer = setInterval(() => {
-      if (document.visibilityState === "visible" && this.state && hasStoppableWork(this.state)) this._frame += 1;
+      const state = this.state;
+      if (document.visibilityState === "visible" && state && (householdWork(state) || state.activity === "problem")) this._frame += 1;
     }, MAP_REFRESH_MS);
   }
 
@@ -82,9 +103,13 @@ class MaticHousehold extends LitElement {
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
-    // A notice belongs to the robot it was about.
+    // Read the map once more when work ends, so it shows where the robot stopped.
     const before = changed.get("state") as WorkspaceState | undefined;
-    if (before && before.selection.entryId !== this.state?.selection.entryId) this._notice = null;
+    if (before && this.state && before.selection.entryId === this.state.selection.entryId
+      && householdWork(before) && !householdWork(this.state)) this._frame += 1;
+    // An accepted start settles once the robot reports the work.
+    if (this._sent?.answered && this.state && this._sent.entryId === this.state.selection.entryId
+      && householdWork(this.state)) this._sent = null;
   }
 
   #entity(prefix: string, test: (entity: HassEntityLike) => boolean): [string, HassEntityLike] | undefined {
@@ -101,25 +126,56 @@ class MaticHousehold extends LitElement {
     return Array.isArray(options) ? options.filter((name): name is string => typeof name === "string" && name.length > 0) : [];
   }
 
-  /** Pause and Stop, or Resume and Stop, as the Now bar offers them; held while one is sent. */
+  /** This robot's call in flight, if any. */
+  #sentFor(entryId: string | null): Sent | null {
+    return this._sent && this._sent.entryId === entryId ? this._sent : null;
+  }
+
+  /**
+   * Pause and Stop, or Resume and Stop, as the Now bar offers them. Stop is
+   * offered as soon as a start is sent, before the robot reports it, and
+   * each is held only while a Pause, Resume or Stop is sent.
+   */
   #actions(state: WorkspaceState): readonly NowAction[] {
     if (!state.host.connected || !state.host.robotConnected || smartStopEnding(state)) return [];
-    const enabled = !this._pending;
+    const sent = this.#sentFor(state.selection.entryId);
+    const enabled = !sent?.motion;
     const motion: NowAction | null = stopInFlight(state) ? null
       : state.activity === "cleaning" && state.smartStop === null ? { id: "pause", enabled }
         : state.activity === "paused" && !pausedRunEnded(state) ? { id: "resume", enabled } : null;
-    const stop: NowAction | null = hasStoppableWork(state) ? { id: state.smartStop ? "stop-now" : "stop", enabled } : null;
+    // A start or a Stop in flight keeps Stop in place before the robot reports work.
+    const stop: NowAction | null = householdWork(state) || sent
+      ? { id: state.smartStop ? "stop-now" : "stop", enabled } : null;
     return [motion, stop].filter((action): action is NowAction => action !== null);
   }
 
-  #call(vacuum: string, [domain, service, data]: Call, stopping: boolean): void {
+  /**
+   * Send one call for `entryId`'s robot. A Pause, Resume or Stop replaces a
+   * start in flight, and only the newest call's result is shown, on the
+   * robot it was sent to. An accepted start holds new starts until the robot
+   * reports it. A call still unanswered after CALL_WAIT_MS stops holding the
+   * controls and says it is unconfirmed.
+   */
+  #call(entryId: string, vacuum: string, [domain, service, data]: Call, motion: boolean, stopping: boolean): void {
     const hass = this.hass;
-    if (this._pending || typeof hass?.callService !== "function") return;
-    this._pending = true;
-    this._notice = null;
-    void hass.callService(domain, service, data, { entity_id: vacuum })
-      .catch(() => { this._notice = stopping ? STOP_UNCONFIRMED : unconfirmed; })
-      .finally(() => { this._pending = false; });
+    const current = this.#sentFor(entryId);
+    if ((current && (current.motion || !motion)) || typeof hass?.callService !== "function") return;
+    const token = ++this.#token;
+    this._sent = { entryId, motion, token, answered: false };
+    if (this._notice?.entryId === entryId) this._notice = null;
+    const settle = (failed: boolean) => {
+      const sent = this._sent;
+      if (sent?.token !== token) return;
+      if (!failed && !motion && !sent.answered && this.state?.selection.entryId === entryId && !householdWork(this.state)) {
+        this._sent = { ...sent, answered: true };
+        return;
+      }
+      clearTimeout(timer);
+      this._sent = null;
+      if (failed && !sent.answered) this._notice = { entryId, notice: stopping ? STOP_UNCONFIRMED : unconfirmed };
+    };
+    const timer = setTimeout(() => settle(true), CALL_WAIT_MS);
+    void hass.callService(domain, service, data, { entity_id: vacuum }).then(() => settle(false), () => settle(true));
   }
 
   #nowCall(id: NowActionId, state: WorkspaceState): Call {
@@ -157,16 +213,18 @@ class MaticHousehold extends LitElement {
       status,
       actions: vacuum ? this.#actions(state) : [],
       localize: this.hass?.localize,
-      onAction: (id) => { if (vacuum) this.#call(vacuum, this.#nowCall(id, state), id === "stop" || id === "stop-now"); },
+      onAction: (id) => {
+        if (vacuum && entryId) this.#call(entryId, vacuum, this.#nowCall(id, state), true, id === "stop" || id === "stop-now");
+      },
       onOpen: null,
     });
     const idle = state.activity === "idle" || state.activity === "docked";
-    const ready = !!vacuum && state.host.connected && state.host.robotConnected && idle && !hasStoppableWork(state);
+    const ready = !!vacuum && state.host.connected && state.host.robotConnected && idle && !householdWork(state);
     const reason = !vacuum || !state.host.connected || !state.host.robotConnected || ready ? ""
       : state.activity === "paused" ? t("v4_home_paused_detail", "Resume or stop this clean before starting a new one.")
         : t("v4_home_busy_detail", "You can start a new clean when it's done.");
-    const held = !ready || this._pending;
-    const start = (call: Call) => () => { if (!held && vacuum) this.#call(vacuum, call, false); };
+    const held = !ready || !!this.#sentFor(entryId);
+    const start = (call: Call) => () => { if (!held && vacuum && entryId) this.#call(entryId, vacuum, call, false, false); };
     const button = (label: string, call: Call, primary = false) => html`<button
       class=${primary ? "ms-btn ms-btn--primary" : "ms-btn ms-btn--secondary"} type="button"
       aria-disabled=${held ? "true" : nothing} aria-describedby=${held && reason ? "household-reason" : nothing}
@@ -189,7 +247,7 @@ class MaticHousehold extends LitElement {
             <section class="canvas" aria-label=${t("v4_household_map_heading", "Room map")}>${this.#map(entryId)}</section>
             <section class="inspector" aria-label=${t("v4_space_home", "Home")}>
               ${now}
-              ${this._notice ? html`<p class="notice" data-tone="error" role="alert">${t(this._notice.key, this._notice.fallback)}</p>` : nothing}
+              ${this._notice?.entryId === entryId ? html`<p class="notice" data-tone="error" role="alert">${t(this._notice.notice.key, this._notice.notice.fallback)}</p>` : nothing}
               ${vacuum ? html`<div class="household-actions" role="group" aria-label=${t("v4_ways_to_clean", "Ways to clean")}>
                 ${button(t("v4_clean_everything", "Clean everything"), ["vacuum", "start", {}], true)}
               </div>
