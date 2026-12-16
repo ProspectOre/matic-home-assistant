@@ -450,10 +450,12 @@ export class MaticRunHistoryV4 extends LitElement {
     return this.#t("v4_run_rooms_more", "{first}, {second} + {count}", { first: names[0]!, second: names[1]!, count: names.length - 2 });
   }
 
-  /** A day filter choice short enough to show in a third of a phone's width. */
+  /** A day filter choice short enough to show in a third of a phone's width, with the year when it isn't this year. */
   #dayOption(key: string, heading: string): string {
     if (key === "unknown" || !/^\d{4}-\d{2}-\d{2}$/u.test(key)) return heading;
-    return formatDateTime(key, { language: this.dates?.language || "en", timeZone: "UTC" }, { month: "short", day: "numeric" });
+    const year = formatDateTime(new Date().toISOString(), { language: "en", timeZone: this.dates?.timeZone }, { year: "numeric" });
+    return formatDateTime(key, { language: this.dates?.language || "en", timeZone: "UTC" },
+      { month: "short", day: "numeric", ...key.startsWith(year) ? {} : { year: "numeric" } });
   }
 
   #when(run: RunRecord, expanded: boolean): string {

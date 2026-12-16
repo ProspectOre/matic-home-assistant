@@ -15,16 +15,31 @@ async function openComparison(page, scenario, hash = "") {
 
 const layerB = (comparison) => comparison.locator(".layer-b");
 
+// Outline area in screen pixels; the earlier Bedroom is wider than the Guest room that replaced it.
+const outlineArea = (comparison, status) => comparison.locator(`.changes polygon.${status}`).evaluate((polygon) => {
+  const box = polygon.getBBox();
+  return box.width * box.height;
+});
+
+async function expectBedroomBecameGuestRoom(comparison) {
+  const changes = comparison.getByRole("region", { name: "Room changes" });
+  await expect(changes.getByRole("heading")).toHaveText("3 rooms changed");
+  await expect(changes.locator(".rooms li")).toHaveText([
+    /Kitchen\s*Unchanged/u, /Living room\s*Unchanged/u, /Office\s*Size or shape changed/u, /Bedroom\s*Removed/u, /Guest room\s*Added/u,
+  ]);
+  await expect(comparison.locator(".changes polygon.removed")).toHaveCount(1);
+  await expect(comparison.locator(".changes polygon.added")).toHaveCount(1);
+  expect(await outlineArea(comparison, "removed")).toBeGreaterThan(await outlineArea(comparison, "added"));
+}
+
 test("aligned maps with changed rooms share one view, outline the changes and list them", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   const comparison = await openComparison(page, "history-comparison-changed");
   await expect(comparison.getByRole("status")).toHaveText("The maps line up and show the same parts of the floor.");
   await expect(comparison.locator(".maps.swipe")).toBeVisible();
   const changes = comparison.getByRole("region", { name: "Room changes" });
-  await expect(changes.getByRole("heading")).toHaveText("3 rooms changed");
-  await expect(changes.locator(".rooms li")).toHaveText([
-    /Kitchen\s*Unchanged/u, /Living room\s*Unchanged/u, /Office\s*Size or shape changed/u, /Bedroom\s*Added/u, /Guest room\s*Removed/u,
-  ]);
+  // The stage opens the newer map as Map A; changes still read from the earlier map to the later one.
+  await expectBedroomBecameGuestRoom(comparison);
   await expect(changes.locator(".legend li")).toHaveText(["Added", "Removed", "Size or shape changed"]);
   await expect(comparison.locator(".changes polygon")).toHaveCount(3);
   await expect(comparison.locator(".changes")).toHaveAttribute("aria-hidden", "true");
@@ -34,6 +49,17 @@ test("aligned maps with changed rooms share one view, outline the changes and li
   // Saved maps never show a live robot position.
   const poses = await comparison.locator(".map-preview").evaluateAll((canvases) => canvases.map((canvas) => canvas.state.resources.pose.value));
   expect(poses).toEqual([null, null]);
+});
+
+test("Added and Removed read from the earlier map to the later one in either order", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  const comparison = await openComparison(page, "history-comparison-changed");
+  await expectBedroomBecameGuestRoom(comparison);
+  const [mapA, mapB] = await comparison.evaluate((element) => element.recordIds);
+  await comparison.evaluate((element, ids) => { element.recordIds = ids; }, [mapB, mapA]);
+  await expect(comparison.getByRole("combobox", { name: "Map A" })).toHaveValue(mapB);
+  await expect(comparison.getByRole("status")).toHaveText("The maps line up and show the same parts of the floor.");
+  await expectBedroomBecameGuestRoom(comparison);
 });
 
 test("the divider moves with the keyboard and the pointer, and opacity fades Map B", async ({ page }) => {

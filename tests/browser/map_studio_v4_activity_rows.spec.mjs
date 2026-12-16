@@ -47,3 +47,12 @@ for (const dir of ["ltr", "rtl"]) {
     }
   });
 }
+
+for (const [today, label] of [["2026-12-16T12:00:00Z", "Oct 28"], ["2027-01-10T12:00:00Z", "Oct 28, 2026"]]) {
+  test(`a day filter choice names its year only outside the current year (today ${today.slice(0, 10)})`, async ({ page }) => {
+    await page.clock.setFixedTime(new Date(today));
+    await openRuns(page);
+    const day = page.getByRole("combobox", { name: "Day", exact: true });
+    await expect(day.locator('option[value="2026-10-28"]')).toHaveText(label);
+  });
+}

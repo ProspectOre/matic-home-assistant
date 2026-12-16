@@ -23,18 +23,25 @@ const outline = (room: SceneModel["metadata"]["rooms"][number] | undefined, meta
   return points.length >= 3 ? points.join(" ") : null;
 };
 
+/** The indexes of the earlier and the later map of a pair; Map A may be either. */
+export const byDate = (records: readonly [{ readonly createdAt: string }, { readonly createdAt: string }]): readonly [0 | 1, 0 | 1] =>
+  Date.parse(records[1].createdAt) < Date.parse(records[0].createdAt) ? [1, 0] : [0, 1];
+
 /**
- * Outline each added, removed or resized room. A removed room is drawn from
- * the earlier map, the others from the later one, each through its own map's
- * camera so the outline sits on the room it describes.
+ * Outline each added, removed or resized room. Scenes and projections are in
+ * Map A, Map B order; `order` names the earlier and the later of the two. A
+ * removed room is drawn from the earlier map, the others from the later one,
+ * each through its own map's camera so the outline sits on the room it
+ * describes.
  */
 export const changeOutlines = (
   changes: readonly RoomChange[],
   scenes: readonly [SceneModel, SceneModel],
   projections: readonly [MapProjection | null, MapProjection | null],
+  order: readonly [0 | 1, 0 | 1],
 ): readonly ChangeOutline[] => changes.flatMap((change) => {
   if (change.status !== "added" && change.status !== "removed" && change.status !== "changed") return [];
-  const index = change.status === "removed" ? 0 : 1;
+  const index = order[change.status === "removed" ? 0 : 1];
   const metadata = scenes[index].metadata;
   const points = outline(metadata.rooms.find((room) => room.id === change.id), metadata, projections[index]);
   return points ? [{ id: change.id, status: change.status, points }] : [];

@@ -12,7 +12,7 @@ import { controls } from "./controls";
 import { icon, iconClose } from "./icons";
 import { MAP_CANVAS_TAG, MAP_COMPARISON_TAG } from "./element-tags";
 import { REGISTERED_SHIFT, classifyStructuralGrid, comparisonDecision, decodeCoverageMask, enrichComparisonScene, framesRegistered, roomAnchorShift, synchronizedCamera, type ComparisonCamera, type ComparisonGrid, type MapShift } from "./map-comparison";
-import { changeOutlines, dividerStep, swipeStyles, type ChangeOutline, type MapProjection } from "./comparison-swipe";
+import { byDate, changeOutlines, dividerStep, swipeStyles, type ChangeOutline, type MapProjection } from "./comparison-swipe";
 import { formatDateTime, translate } from "./localize";
 import { compareRooms, type RoomChangeStatus, type RoomComparison } from "./room-comparison";
 
@@ -75,7 +75,7 @@ export class MaticMapComparisonV4 extends LitElement {
   #grid: ComparisonGrid | null = null;
   #rooms: RoomComparison | null = null;
   #registered = false;
-  /** How the later map lines up with the earlier one; null shows them side by side. */
+  /** How Map B lines up with Map A; null shows them side by side. */
   #shift: MapShift | null = null;
   /** Percent of the width, from the inline start, that shows Map A. */
   #split = 50;
@@ -277,11 +277,14 @@ export class MaticMapComparisonV4 extends LitElement {
       if (!firstSource || !secondSource || firstSource.revision !== records[0].revision || secondSource.revision !== records[1].revision
         || firstSource.source !== "history" || secondSource.source !== "history") throw new Error("comparison-scene-unavailable");
       const first = enrichComparisonScene(firstSource), second = enrichComparisonScene(secondSource);
-      this.#pairScenes = [first, second];
+      const scenes = [first, second] as const;
+      this.#pairScenes = scenes;
       this.#pairRecords = records;
       const decision = comparisonDecision(records[0], records[1]);
       const recordFramesMatch = this.#recordFrameMatches(records[0], first) && this.#recordFrameMatches(records[1], second);
-      this.#rooms = compareRooms(first, second, null, null, false);
+      // Added and removed read from the earlier map to the later one, whichever is Map A.
+      const [early, late] = byDate(records);
+      this.#rooms = compareRooms(scenes[early], scenes[late], null, null, false);
       this.#shift = this.#registered ? REGISTERED_SHIFT : roomAnchorShift(first.metadata, second.metadata);
       if (decision.eligible && recordFramesMatch) {
         const coverageA = first.metadata.coverage, coverageB = second.metadata.coverage;
@@ -290,10 +293,11 @@ export class MaticMapComparisonV4 extends LitElement {
             const [maskA, maskB] = await Promise.all([decodeCoverageMask(coverageA), decodeCoverageMask(coverageB)]);
             if (controller.signal.aborted || serial !== this.#requestSerial) return;
             this.#grid = classifyStructuralGrid(first, second, maskA, maskB);
-            this.#rooms = compareRooms(first, second, maskA, maskB, this.#registered);
+            const masks = [maskA, maskB] as const;
+            this.#rooms = compareRooms(scenes[early], scenes[late], masks[early], masks[late], this.#registered);
           } catch {
             // A damaged optional mask must not hide otherwise readable maps.
-            this.#rooms = compareRooms(first, second, null, null, false);
+            this.#rooms = compareRooms(scenes[early], scenes[late], null, null, false);
           }
         }
       }
@@ -403,8 +407,9 @@ export class MaticMapComparisonV4 extends LitElement {
         const renderer = this.#boundCanvases[index]?.rendererController;
         return renderer ? (point) => renderer.mapToScreen(point) : null;
       };
-      const next = scenes && this.#shift && this.#status === "ready"
-        ? changeOutlines(changes, scenes, [projection(0), projection(1)]) : [];
+      const records = this.#pairRecords;
+      const next = scenes && records && this.#shift && this.#status === "ready"
+        ? changeOutlines(changes, scenes, [projection(0), projection(1)], byDate(records)) : [];
       if (next.length || this.#outlines.length) {
         this.#outlines = next;
         this.requestUpdate();
