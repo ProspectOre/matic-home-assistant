@@ -334,11 +334,14 @@ class AgentTextCheckTests(unittest.TestCase):
         self.assertFinding(own.check(event), "attribution", "commit ")
 
     def test_default_branch_commits_are_read_when_the_pull_request_targets_it(self):
-        for base in ({"ref": "main"}, {"repo": {}}, {"repo": {"default_branch": "main"}, "ref": "release"}):
+        # Into the default branch itself (its tip is present), with no repository details, and
+        # into a release branch when the default branch cannot be found.
+        for base in ({"ref": "main", "repo": {"default_branch": "main"}}, {"repo": {}},
+                     {"repo": {"default_branch": "main"}, "ref": "release"}):
             with self.subTest(base=base):
                 repo, event = self.release_merge("Port a fix")
                 event["pull_request"]["base"] = {"sha": event["pull_request"]["base"]["sha"], **base}
-                if base.get("repo", {}).get("default_branch"):
+                if base.get("ref") == "release":
                     git(repo.root, "update-ref", "-d", "refs/remotes/origin/main")
                 self.assertFinding(repo.check(event), "attribution", "commit ")
 

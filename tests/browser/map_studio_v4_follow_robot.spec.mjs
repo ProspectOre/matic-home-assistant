@@ -45,6 +45,32 @@ const openFollowing = async (page) => {
   return { following, x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
 };
 
+test("Map options stays under a press when Ride along appears", async ({ page }) => {
+  const { panelTag } = await installPanelFixture(page);
+  await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
+  const panel = page.locator(panelTag);
+  await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().map.exactPose)).toBe(true);
+  const followButton = panel.locator("matic-map-canvas-v4 [data-follow-map]");
+  await expect(followButton).toHaveCount(0);
+  const options = panel.getByRole("button", { name: "Map options", exact: true });
+  const before = await options.boundingBox();
+  // The robot starts moving between the press and the release.
+  await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
+  await page.mouse.down();
+  await page.evaluate(() => {
+    const fixture = window.__panelFixture;
+    const pose = document.querySelector(fixture.panelTag).getWorkspaceSnapshot().resources.pose.value;
+    const [x, y] = pose.position;
+    const observed = Math.floor(Date.now() / 1000) + 5;
+    fixture.pushPose([x + 0.1, y], { observed_at: observed, heading: pose.heading });
+    fixture.pushPose([x + 0.2, y], { observed_at: observed + 1, heading: pose.heading });
+  });
+  await expect(followButton).toBeVisible();
+  expect(await options.boundingBox()).toEqual(before);
+  await page.mouse.up();
+  await expect(panel.getByRole("group", { name: "View", exact: true })).toBeVisible();
+});
+
 test("Ride along stays centered during a drag", async ({ page }) => {
   const { following, x, y } = await openFollowing(page);
   await page.mouse.move(x, y);
