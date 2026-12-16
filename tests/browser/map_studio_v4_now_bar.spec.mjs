@@ -104,7 +104,7 @@ test("Choose rooms keeps its own action while cleaning", async ({ page }) => {
   await patchState(gallery, { activity: "cleaning", selection: { ...selection, roomIds: selection.roomIds.slice(0, 2), roomSettings: selection.roomSettings.slice(0, 2) } });
   const primary = gallery.locator(".action-bar").getByRole("button", { name: "Clean 2 rooms", exact: true });
   await expect(primary).toHaveAttribute("aria-disabled", "true");
-  await expect(primary).toHaveAccessibleDescription("Stop the current clean first.");
+  await expect(primary).toHaveAccessibleDescription("Can't change rooms until the robot finishes or stops.");
   await expect(stopButton(gallery)).toBeEnabled();
 });
 
@@ -122,8 +122,8 @@ for (const scenario of ["access", "robot-offline"]) {
   test(`someone without access sees no actions and one reason: ${scenario}`, async ({ page }) => {
     const gallery = await loadGallery(page, scenario, false);
     await patchState(gallery, { activity: "cleaning" });
-    const reason = scenario === "access" ? "Administrator only" : "Showing the last map. Check power and Wi-Fi.";
-    await expect(nowBar(gallery).locator(".now-title")).toHaveText(scenario === "access" ? "Access required" : "Robot offline");
+    const reason = scenario === "access" ? "Ask a Home Assistant administrator to open this map." : "Showing the last map. Check power and Wi-Fi.";
+    await expect(nowBar(gallery).locator(".now-title")).toHaveText(scenario === "access" ? "Administrator access required" : "Robot offline");
     await expect(nowBar(gallery).getByRole("button")).toHaveCount(0);
     await expect(gallery.getByText(reason, { exact: true })).toHaveCount(1);
     await expect(gallery.locator(".action-bar").getByRole("button")).toHaveCount(0);

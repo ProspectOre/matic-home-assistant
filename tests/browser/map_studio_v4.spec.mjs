@@ -1665,7 +1665,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(gallery.getByRole("switch", { name: "Plan enabled" })).toHaveCount(0);
     await expect(gallery.locator(".problem")).toHaveCount(0);
     await expect(gallery.getByRole("button", { name: "Try again", exact: true })).toHaveCount(0);
-    await expect(gallery.getByText("Open Edit to turn on this plan.")).toHaveCount(0);
+    await expect(gallery.getByText("Can't run this plan until you turn it on.")).toHaveCount(0);
     // The save is done but the preview still says paused: it is stale, so it is retried.
     await gallery.evaluate((element, base) => element.replaceWorkspaceState({ ...base, planDraft: { ...base.planDraft, enabled: true } }), base);
     await expect(gallery.locator(".problem")).toHaveText("Home Assistant couldn't check this plan's next run.");
@@ -1745,9 +1745,9 @@ test.describe("Map Studio v0.4 foundation", () => {
     const gallery = await loadGallery(page, { scenario: "area-review-rebind" });
     const dialog = gallery.getByRole("dialog", { name: "Delete area?" });
     for (const [id, order, expected] of [
-      ["entryway", ["porch", "entryway", "desk"], "“Porch” will be selected."],
-      ["porch", ["entryway", "desk", "porch"], "“Entryway” will be selected."],
-      ["entryway", ["entryway"], "No custom area will be selected."],
+      ["entryway", ["porch", "entryway", "desk"], "Home Assistant's custom cleaning area setting will switch to “Porch”."],
+      ["porch", ["entryway", "desk", "porch"], "Home Assistant's custom cleaning area setting will switch to “Entryway”."],
+      ["entryway", ["entryway"], "Home Assistant's custom cleaning area setting will be empty until you choose another area."],
     ]) {
       await openDelete(gallery, { kind: "area", id, selected: id, order });
       await expect(dialog, `deleting selected ${id} of ${order}`).toContainText(expected);
@@ -5595,7 +5595,8 @@ test.describe("Map Studio v0.4 foundation", () => {
       const element = document.querySelector(tag);
       element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), activity: "cleaning" });
     }, GALLERY_TAG);
-    await expect(gallery.getByText(busy, { exact: true })).toHaveCount(1);
+    // Shown once above the rows; Clean repeats it for screen readers only.
+    await expect.poll(() => gallery.getByText(busy, { exact: true }).evaluateAll((all) => all.filter((element) => element.getBoundingClientRect().width > 1).length)).toBe(1);
     const choices = group.getByRole("checkbox");
     const count = await choices.count();
     expect(count).toBeGreaterThan(1);
@@ -9302,7 +9303,7 @@ test.describe("plan primary action", () => {
   test("a paused plan says so before any blocker; a malformed token asks for a retry", async ({ page }) => {
     expect(await primary(page, "plan-cadence-blocked", { state: run, draft: { enabled: false } })).toMatchObject({
       id: "run-plan", enabled: false,
-      reason: "Open Edit to turn on this plan.", reasonKey: "v4_reason_run_plan_paused", jump: undefined,
+      reason: "Can't run this plan until you turn it on.", reasonKey: "v4_reason_run_plan_paused", jump: undefined,
     });
     expect(await primary(page, "plan-saved-intelligent", { preview: { previewToken: "not-a-token" } })).toMatchObject({
       enabled: false, reason: "Couldn’t load plan details", reasonKey: "v4_reason_run_plan_preview",
@@ -10634,16 +10635,23 @@ test.describe("Map Studio resolved theme colours", () => {
     return `rgb(${red}, ${green}, ${blue})`;
   }, property);
 
-  test("checked switches keep their knob distinct from a custom theme's indicator", async ({ page }) => {
+  // Home Assistant's switch: the checked knob takes the indicator, resolved
+  // to 3:1 against the panel (WCAG 1.4.11), over a lighter track.
+  test("checked switches keep their knob distinct from the panel in a custom theme", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plan-saved-intelligent" });
     await gallery.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
     const toggle = gallery.getByRole("switch", { name: "Plan enabled", exact: true });
     for (const vars of [HA_LIGHT, HA_DARK, { ...HA_LIGHT, "--primary-color": "#777777", "--text-primary-color": "#777777" }]) {
       await theme(page, vars);
       await expect.poll(async () => {
-        const colors = await toggle.evaluate((element) => ["::before", "::after"].map((pseudo) => getComputedStyle(element, pseudo).backgroundColor));
+        const colors = await toggle.evaluate((element) => {
+          const probe = element.parentNode.appendChild(Object.assign(document.createElement("span"), { style: "background: var(--ms-surface-card)" }));
+          const surface = getComputedStyle(probe).backgroundColor;
+          probe.remove();
+          return [getComputedStyle(element, "::after").backgroundColor, surface];
+        });
         return ratio(...colors);
-      }).toBeGreaterThanOrEqual(4.5);
+      }).toBeGreaterThanOrEqual(3);
     }
   });
 
@@ -10818,7 +10826,7 @@ test.describe("Map Studio resolved theme colours", () => {
     await gallery.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
     const enabled = gallery.getByRole("switch", { name: "Plan enabled" });
     await expect(enabled).toHaveAttribute("aria-checked", "true");
-    await expect.poll(() => enabled.evaluate((element) => getComputedStyle(element, "::before").backgroundColor), "checked switch").toBe(indicator);
+    await expect.poll(() => enabled.evaluate((element) => getComputedStyle(element, "::after").backgroundColor), "checked switch").toBe(indicator);
     await gallery.evaluate((element) => element.setScenario("plan-new"));
     await settleWorkspace(gallery);
     await openPlanRooms(gallery);
@@ -10841,7 +10849,7 @@ test.describe("Map Studio resolved theme colours", () => {
     await theme(page, HA_LIGHT);
     await phone.getByRole("button", { name: "Map options", exact: true }).click();
     const names = phone.locator(".map-control-panel").getByRole("button", { name: /Room names/ }).locator(".ms-switch");
-    await expect.poll(() => names.evaluate((element) => getComputedStyle(element, "::before").backgroundColor), "Room names").toBe(indicator);
+    await expect.poll(() => names.evaluate((element) => getComputedStyle(element, "::after").backgroundColor), "Room names").toBe(indicator);
   });
 
   // One ordering rule: a press always shows over hover, for every variant.

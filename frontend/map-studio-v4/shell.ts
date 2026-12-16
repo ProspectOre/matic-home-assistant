@@ -369,6 +369,9 @@ export class MaticMapShellV4 extends LitElement {
       this.#sheet.measure(this.getBoundingClientRect());
     }
     if (!previous) this.#sheet.resetForWorkflow(this.state, false);
+    if (previous?.host.administrator && !this.state.host.administrator && this.backend) {
+      void this.#activity.value?.forgetActivityFilters(this.backend);
+    }
     // The untranslated title names the Now bar's status, so only a new status
     // is announced, in the current language.
     const row = statusCopy(this.state).title;
@@ -1211,7 +1214,9 @@ export class MaticMapShellV4 extends LitElement {
     >${icon(iconBack, { directional: true })}<span class="ms-btn__label"><bdi>${name}</bdi></span></button>`;
   }
 
-  #panelTop(state: WorkspaceState, drawHint?: string) {
+  // An error shows in one place: the slot leaves one the toast is showing,
+  // and takes it when the toast closes.
+  #panelTop(state: WorkspaceState, toast: WorkspaceNotice | null, drawHint?: string) {
     const plan = state.workflow === "plan";
     const title = this.#workflowCopy(state).title;
     return html`
@@ -1224,7 +1229,7 @@ export class MaticMapShellV4 extends LitElement {
         </div>
         ${state.unconfirmedStart && state.command === "failed" && (!state.notice || state.notice.key === unconfirmed.key)
           ? html`<p class="ms-meta" data-notice-slot>${this.#t("v4_check_matic", "Check Matic before sending another command.")}</p>`
-          : state.notice ? html`<div class="notice" data-notice-slot data-tone=${state.notice.tone}>${this.#noticeBody(state.notice, this.#closeNotice, this.#t("v4_close", "Close"))}</div>` : nothing}
+          : state.notice && !(state.notice === toast && toast.tone === "error") ? html`<div class="notice" data-notice-slot data-tone=${state.notice.tone}>${this.#noticeBody(state.notice, this.#closeNotice, this.#t("v4_close", "Close"))}</div>` : nothing}
       </div>
     `;
   }
@@ -1267,8 +1272,9 @@ export class MaticMapShellV4 extends LitElement {
   // narrow bottom sheet. Duplicate hidden panels break launcher focus return
   // and make primary actions ambiguous.
   protected override render() {
-    // Home stands in for the Run view while a shortcut's run starts (#pinRun).
-    const state: WorkspaceState = this.#pinRun ? { ...this.state, workflow: "none" } : this.state;
+    // Home stands in for the Run view while a shortcut's run starts (#pinRun),
+    // and for every space without administrator access, which Home explains.
+    const state: WorkspaceState = this.#pinRun || homeState(this.state) === "administrator" ? { ...this.state, workflow: "none" } : this.state;
     const title = this.#t("map_studio_title", "Matic Map");
     const openDrawer = this.drawer && !state.fullMap ? this.#t("v4_open_navigation", "Open Home Assistant sidebar") : null;
     const narrow = this.#sheet.narrow ?? state.narrowHint;
@@ -1419,7 +1425,7 @@ export class MaticMapShellV4 extends LitElement {
                   @pointercancel=${this.#sheet.gripUp}
                 >
                   <span class="sheet-handle" role="presentation"></span>
-                  ${state.fullMap || (state.workflow === "rooms" && this.#sheet.detent !== "peek" && state.activity === "idle" && state.coherence === "current" && !status.detail && !state.robotAlert && !nowParts.actions.length) ? nothing : now}
+                  ${state.fullMap ? nothing : now}
                   ${compact ? this.#actionBar(state, primary, secondary, tertiary) : nothing}
                   ${/* step is always +1 or -1 */ (compact ? [this.#sheet.detent === "full" ? -1 : 1] as const : [1, -1] as const).map((step) => html`<button
                     class="skip-link ms-btn ms-btn--primary"
@@ -1431,7 +1437,7 @@ export class MaticMapShellV4 extends LitElement {
                 </div>
                 ${showDrawTools ? html`
                   <div class="sheet-tools">
-                    ${this.#panelTop(state, sheetHint || "")}
+                    ${this.#panelTop(state, toast, sheetHint || "")}
                     ${this.#plans.value?.recover(this, this.#intent, this.#t)}
                     ${chunkStatus(this.#tools("draw"), this.localize, this.#retry, this.#workflowStatusCopy("draw"))}
                     ${precisionOpen ? html`<${precisionControlsTag} class="sheet-precision" .state=${state} .localize=${this.localize}></${precisionControlsTag}>` : nothing}
@@ -1444,7 +1450,7 @@ export class MaticMapShellV4 extends LitElement {
                 @pointermove=${narrow ? this.#sheet.bodyMove : nothing}
                 @pointerup=${narrow ? this.#sheet.bodyUp : nothing}
                 @pointercancel=${narrow ? this.#sheet.bodyUp : nothing}>
-                ${showDrawTools ? nothing : this.#panelTop(state)}
+                ${showDrawTools ? nothing : this.#panelTop(state, toast)}
                 <div class=${narrow ? "sheet-body" : "workflow-body"} role="region" aria-labelledby="workspace-title">${this.#panel(state, narrow)}</div>
                 ${narrow || (!shared && state.command === "failed" && this.#tools(state.workflow) === "loading") ? nothing : this.#actionBar(state, primary, secondary, tertiary)}
               </section>

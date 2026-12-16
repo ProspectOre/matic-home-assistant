@@ -32,8 +32,7 @@ export const shellWorkflowStyles = css`
     .workflow-body { flex: 1; min-block-size: 0; overflow: auto; overscroll-behavior: contain; }
 
 
-    /* Keep room and plan headings intact. Only routine battery status yields space. */
-    .mobile-sheet:is([data-workflow="rooms"], [data-workflow="plan"]):not([data-detent="peek"]) .now-bar:has(.battery-ring):not(:has(button)) { display:none; }
+    /* Keep room and plan headings intact. */
     .mobile-sheet .sheet-panel > .panel-top,
     .mobile-sheet[data-workflow="plans"] .sheet-grip { flex-shrink: 0; }
     .root:not(.compact) .inspector[data-workflow="rooms"] .action-reason:has(.ms-sr-only) { position: absolute; }
@@ -50,12 +49,6 @@ export const shellWorkflowStyles = css`
     /* The map already shows its saved date above the half-height sheet. */
     .mobile-sheet[data-workflow="history"][data-detent="half"]:has([saved-status]) .now-bar:not(:has(button)) { display:none; }
     .narrow .mobile-sheet[data-workflow="photos"][data-detent="half"] { block-size: min(68%, 36rem); }
-    /* The Clean bar: one row that wraps, never truncates, at 320 px and 400% zoom. */
-    .clean-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5rem), 1fr)); gap: var(--ms-space-2); margin: 0 0 var(--ms-space-1); }
-    .clean-bar .ms-btn { min-inline-size: 0; flex-direction: column; align-items: start; justify-content: start; text-align: start; white-space: normal; overflow-wrap: anywhere; padding: var(--ms-space-2); border-radius: var(--ms-radius-md); }
-    .clean-bar .ms-btn--secondary { border-color: transparent; }
-    .clean-bar .ms-btn--secondary:not([aria-disabled]) .ms-icon { color: var(--ms-resolved-indicator, var(--ms-accent)); }
-    @container (max-width: 359px) { .clean-bar .ms-btn { padding: var(--ms-space-1); } }
     .home-actions { display: flex; margin: 0 0 var(--ms-space-4); }
     .queue-actions { display: flex; gap: var(--ms-space-2); flex-wrap: wrap; }
     .queue-actions button { flex: 1 1 max-content; white-space: normal; }
@@ -141,7 +134,7 @@ export const shellWorkflowStyles = css`
     .quick-actions .shortcut-run[aria-disabled="true"], .quick-actions .shortcut-run .line[data-tone="warning"] { color: var(--ms-text); border-color: transparent; }
     .quick-actions .shortcut-run[aria-disabled="true"] .run-label { color: var(--ms-text-disabled); }
     @media (forced-colors: active) {
-      .clean-bar .ms-btn--secondary, .home-shortcuts article.shortcut.runnable, .home-shortcuts .shortcut, .shortcut > .ms-btn { border-color: ButtonBorder; }
+      .home-shortcuts article.shortcut.runnable, .home-shortcuts .shortcut, .shortcut > .ms-btn { border-color: ButtonBorder; }
     }
     .quick-actions .line { display: block; padding-inline-start: 1.25rem; text-indent: -1.25rem; }
     .quick-actions .line .ms-icon { display: inline-block; inline-size: 1rem; block-size: 1rem; margin-inline-end: var(--ms-space-1); vertical-align: -0.1875rem; color: var(--ms-resolved-indicator, var(--ms-accent)); }

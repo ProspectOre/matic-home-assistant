@@ -3,6 +3,7 @@ import { statusCopy } from "./shell-presentation";
 import { html, nothing } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 import type { PropertyValues } from "lit";
+import type { MaticBackend } from "./backend";
 import type { WorkspaceState } from "./contracts";
 import { ACTIVITY_SPACE_TAG, ARCHIVE_WORKSPACE_TAG } from "./element-tags";
 import { formatDateTime } from "./localize";
@@ -34,6 +35,11 @@ export const focusActivityTarget = (
   row.focus({ preventScroll: true });
   return true;
 };
+
+/** Home stands in for Activity without administrator access, so the
+ * timeline leaves before it sees the loss; this drops the filters it kept. */
+export const forgetActivityFilters = (backend: MaticBackend): Promise<void> =>
+  import("./run-history").then(({ MaticRunHistoryV4 }) => MaticRunHistoryV4.forget(backend));
 
 /** Activity and Photos share the lazy media bundle. */
 export class MaticActivitySpaceV4 extends SpaceView {

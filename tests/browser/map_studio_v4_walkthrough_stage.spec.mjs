@@ -271,10 +271,10 @@ test("Photos walkthrough covers populated, empty and forbidden libraries", async
   gallery = page.locator("matic-photo-gallery-v4");
   await expect(gallery).toContainText("No photos yet.");
 
+  // Without administrator access Home's message stands in for the library.
   await openFrame(page, "steps=photos,photos-access&step=2");
-  gallery = page.locator("matic-photo-gallery-v4");
-  await expect(gallery.getByRole("alert")).toContainText("Couldn't load the photos.");
-  await expect(gallery.getByRole("button", { name: "Try again" })).toBeVisible();
+  await expect(page.getByText("Ask a Home Assistant administrator to open this map.", { exact: true })).toBeVisible();
+  await expect(page.locator("matic-photo-gallery-v4")).toHaveCount(0);
 });
 
 test("theme and direction stage Home Assistant's dark palette and RTL", async ({ page }) => {

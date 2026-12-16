@@ -111,9 +111,10 @@ export class MaticMapStudioGalleryV4 extends LitElement {
     if (changed.has("scenario")) {
       this.#liveFloor = null;
       for (const timer of this.#motion.splice(0)) clearTimeout(timer);
-      setActivityFixtureScenario(this.scenario);
+      const state = createGalleryState(this.scenario);
+      setActivityFixtureScenario(this.scenario, state.resources.history.value);
       this.#store.replace({
-        ...createGalleryState(this.scenario),
+        ...state,
         ...(this.simulateMotion ? { owner: { userKey: "walkthrough", entryKey: "synthetic-entry" } } : {}),
         narrowHint: this.narrow,
         optionalUiReady: true,

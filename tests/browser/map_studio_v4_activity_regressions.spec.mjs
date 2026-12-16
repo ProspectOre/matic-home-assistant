@@ -190,6 +190,14 @@ for (const change of ["switching robots", "losing administrator access"]) {
         : { ...state, host: { ...state.host, administrator: false } });
     }, change === "switching robots");
     await expect(clear).toHaveCount(0);
+    if (change === "losing administrator access") {
+      // Without access Home's message stands in for Activity; access back shows it unfiltered.
+      await expect(timeline).toHaveCount(0);
+      await gallery.evaluate((element) => {
+        const state = element.getWorkspaceSnapshot();
+        element.replaceWorkspaceState({ ...state, host: { ...state.host, administrator: true } });
+      });
+    }
     await expect(timeline.getByRole("combobox", { name: "Filter by type" })).toHaveValue("all");
     await expect(timeline.locator("label option:checked:not([value=''])")).toHaveCount(0);
   });

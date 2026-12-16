@@ -1,4 +1,5 @@
 import type { MaticBackend } from "../map-studio-v4/backend";
+import type { HistoryCatalog } from "../map-studio-v4/backend-contracts";
 import type { PhotoGallery } from "../map-studio-v4/photo-gallery-data";
 import { comparisonFrame, comparisonGroup, comparisonScene, type ComparisonFixture } from "./comparison-fixtures";
 
@@ -14,18 +15,22 @@ const record = (index: number) => ({
   frame: null, compressed_bytes: 1_024,
 });
 
-const management = (includeCurrentCapture = false) => ({
-  generation: includeCurrentCapture ? 5 : 4, capture_paused: capturePaused, retention_days: retentionDays, capacity_blocked: false,
-  records: includeCurrentCapture ? [record(2), record(1), record(0)] : [record(1), record(0)],
-  usage: {
-    record_count: includeCurrentCapture ? 3 : 2,
-    automatic_count: includeCurrentCapture ? 3 : 2,
-    kept_count: 0, trash_count: 0,
-    compressed_bytes: includeCurrentCapture ? 3_072 : 2_048,
-    active_compressed_bytes: includeCurrentCapture ? 3_072 : 2_048,
-    trash_compressed_bytes: 0, reserved_bytes: 0, reserved_count: 0,
-  },
-});
+// The saved maps the scenario's map history lists, so the archive knows each one it opens.
+let historyRecords: ReturnType<typeof record>[] = [];
+
+const management = (includeCurrentCapture = false) => {
+  const records = [...(includeCurrentCapture ? [record(2), record(1), record(0)] : [record(1), record(0)]), ...historyRecords];
+  const bytes = records.length * 1_024;
+  return {
+    generation: includeCurrentCapture ? 5 : 4, capture_paused: capturePaused, retention_days: retentionDays, capacity_blocked: false,
+    records,
+    usage: {
+      record_count: records.length, automatic_count: records.length, kept_count: 0, trash_count: 0,
+      compressed_bytes: bytes, active_compressed_bytes: bytes,
+      trash_compressed_bytes: 0, reserved_bytes: 0, reserved_count: 0,
+    },
+  };
+};
 
 const photos: PhotoGallery = {
   map: { mapSessionKey: "a".repeat(64), missionId: 7 },
@@ -54,7 +59,12 @@ let retentionDays = 30;
 let capturePaused = false;
 let comparison: ComparisonFixture = "unaligned";
 
-export const setActivityFixtureScenario = (scenario: string): void => {
+export const setActivityFixtureScenario = (scenario: string, history: HistoryCatalog | null): void => {
+  const known = new Set(ids);
+  historyRecords = (history?.floors ?? []).flatMap((floor) => floor.snapshots)
+    .filter((snapshot) => !known.has(snapshot.id))
+    .map((snapshot) => ({ ...record(0), id: snapshot.id, content_id: snapshot.id.slice(-24), created_at: snapshot.createdAt,
+      revision: snapshot.revision, point_count: snapshot.pointCount, scene_url: snapshot.sceneUrl, name: null }));
   photosEmpty = scenario === "photos-empty" || scenario === "activity-empty";
   photosAccessDenied = scenario === "photos-access";
   activityEmpty = scenario === "activity-empty";

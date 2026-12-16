@@ -20,6 +20,9 @@ import {
 
 type Reason = { readonly reason: string; readonly reasonKey: string };
 
+// Rooms says this above its rows; the button repeats it only for screen readers.
+const ROOMS_BUSY: Reason = { reason: "Can't change rooms until the robot finishes or stops.", reasonKey: "v4_rooms_busy" };
+
 const PLAN_SAVING: Reason = { reason: "Waiting for Home Assistant to save the plan.", reasonKey: "v4_reason_plan_saving" };
 
 const motionBlockReason = (state: WorkspaceState): Reason => {
@@ -40,7 +43,12 @@ const motionBlockReason = (state: WorkspaceState): Reason => {
       : { reason: "Waiting for the robot to finish what it's doing.", reasonKey: "v4_reason_robot_operation_waiting" };
 };
 
-const PLAN_PAUSED: Reason = { reason: "Open Edit to turn on this plan.", reasonKey: "v4_reason_run_plan_paused" };
+const roomsBlockReason = (state: WorkspaceState): Reason => {
+  const reason = motionBlockReason(state);
+  return reason.reasonKey === "v4_reason_stop_clean_first" ? ROOMS_BUSY : reason;
+};
+
+const PLAN_PAUSED: Reason = { reason: "Can't run this plan until you turn it on.", reasonKey: "v4_reason_run_plan_paused" };
 
 const PLAN_PREVIEW: Reason = {
   reason: "Couldn’t load plan details",
@@ -142,7 +150,7 @@ const runWorkflowAction = (state: WorkspaceState): PrimaryAction | NoButtonActio
       kind: "primary",
       enabled: ready,
       ...(ready ? {} : !selected ? { reason: "Select a room to start cleaning.", reasonKey: "v4_reason_clean_rooms_empty" }
-        : !canStartMotion(state) ? motionBlockReason(state)
+        : !canStartMotion(state) ? roomsBlockReason(state)
           : state.manualRoomPreview.status === "error" ? { reason: "Can't start until Home Assistant checks the room settings.", reasonKey: "v4_reason_room_preview_unavailable" }
             : preview?.blocker === "daily_limit_reached" ? preview.dailyLimitHeldRooms?.some(room => room.reason)
               ? { reason: "Couldn’t confirm today’s clean count.", reasonKey: "v4_daily_limit_unverified" }
@@ -275,12 +283,20 @@ const named = (t: Translate, key: string, fallback: string, values?: Readonly<Re
  * room it names.
  */
 export const actionReason = (t: Translate, action: PrimaryAction, link: boolean, emit: (intent: WorkspaceIntent) => void) => {
-  if (action.reasonKey === "v4_reason_clean_rooms_empty") {
+  // Rooms already shows these above its rows: an empty choice, a busy robot,
+  // and a failed check with its Try again.
+  if (action.reasonKey === "v4_reason_clean_rooms_empty" || action.reasonKey === ROOMS_BUSY.reasonKey
+    || action.reasonKey === "v4_reason_room_preview_unavailable") {
     return html`<span class="ms-sr-only">${t(action.reasonKey, action.reason ?? "")}</span>`;
   }
   if (link && action.reasonKey === "v4_daily_limit_unverified") {
     return html`${t(action.reasonKey, action.reason ?? "")} <button type="button" class="ms-btn action-jump"
       @click=${() => emit({ type: "retry-room-preview" })}>${t("v4_retry", "Try again")}</button>`;
+  }
+  // A turned-off plan turns on from Run in one write (catalog-writes.ts setPlanEnabled).
+  if (link && action.reasonKey === PLAN_PAUSED.reasonKey) {
+    return html`${t(action.reasonKey, action.reason ?? "")} <button type="button" class="ms-btn ms-btn--secondary"
+      @click=${() => emit({ type: "set-plan-enabled", enabled: true })}>${t("v4_turn_on_plan", "Turn on")}</button>`;
   }
   const jump = link ? action.jump : undefined;
   return html`${named(t, action.reasonKey ?? "", action.reason ?? "", action.reasonPlaceholders)}${jump ? html` <button
