@@ -718,6 +718,8 @@ export class MaticMapCanvasV4 extends LitElement {
     // another camera. Without a scene there is nothing to fit, switch or inspect.
     const showCamera = view === "three";
     const showMapChoices = state.workflow !== "areaReview";
+    // Ride along comes and goes with the robot's motion, so it renders before
+    // Map options, which keeps its place at the edge under a finger or pointer.
     const followAvailable = state.followMode !== "off" || (canFollowRobot(state, "follow")
       && (state.activity === "cleaning" || Boolean(this.#renderer?.robotMoving)));
     return html`
@@ -748,12 +750,12 @@ export class MaticMapCanvasV4 extends LitElement {
         ` : nothing}
 
         <div class="map-tools" role="group" aria-label=${this.#t("v4_map_tools", "Map tools")}>
+          ${followAvailable ? html`<button class="ms-btn ms-surface ms-surface--floating" type="button" aria-pressed=${String(state.followMode !== "off")} data-follow-map @click=${() => this.#intent({ type: "set-follow-mode", mode: state.followMode !== "off" ? "off" : "follow" })}>${this.#t("v4_ride_along_short", "Ride along")}</button>` : nothing}
           ${showMapChoices ? html`<details name="map-controls" class="map-control ms-surface ms-surface--floating" ?open=${this.#mapOptionsOpen} @toggle=${(event: Event) => this.#controlToggled(event)}>
             <summary class="ms-btn ms-btn--icon" role="button" data-map-menu aria-expanded=${String(this.#mapOptionsOpen)} aria-label=${this.#t("v4_map_options", "Map options")} title=${this.#t("v4_map_options", "Map options")}>${icon(this.#mapOptionsOpen ? iconClose : iconMapOptions)}</summary>
             ${this.#mapOptionsOpen ? this.#renderControlPanel() : nothing}
           </details>` : nothing}
           ${!showMapChoices ? html`<button class="ms-btn ms-btn--icon ms-surface ms-surface--floating" type="button" aria-label=${this.#t("v4_map_controls_help", "Map controls")} aria-expanded=${String(Boolean(this.help))} aria-controls="navigation-help" @click=${this.#toggleHelp}>${icon(iconHelp)}</button>` : nothing}
-          ${followAvailable ? html`<button class="ms-btn ms-surface ms-surface--floating" type="button" aria-pressed=${String(state.followMode !== "off")} data-follow-map @click=${() => this.#intent({ type: "set-follow-mode", mode: state.followMode !== "off" ? "off" : "follow" })}>${this.#t("v4_ride_along_short", "Ride along")}</button>` : nothing}
         </div>
 
         ${this.help ?? nothing}
