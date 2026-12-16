@@ -204,8 +204,10 @@ export const shellStyles = [tokens, base, controls, css`
     .narrow .mobile-sheet:is(.dragging, .instant) { transition: none; }
     .narrow .mobile-sheet[data-detent="peek"] .sheet-panel { display: none; }
 
+    /* The grip never shrinks: a capped sheet would centre a two-row Now bar under the handle. */
     .narrow .sheet-grip {
       position: relative;
+      flex: none;
       display: flex;
       gap: var(--ms-space-1);
       align-items: center;

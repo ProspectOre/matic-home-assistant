@@ -974,11 +974,26 @@
     "v4_coverage_unavailable": "Coverage unavailable.",
     "v4_coverage_since": "Shows new passes since tracking began.",
     "v4_coverage_wait": "Waiting for new passes…",
-    "v4_queue_unknown": "Remaining stops are unknown.",
+    "v4_queue_unknown": "Home Assistant can't confirm which rooms are next.",
     "v4_queue_pending": "Waiting for the robot to confirm…",
     "v4_queue_unconfirmed": "The earlier change may still take effect after you check. Another change could repeat it. Check the queue in the Matic app before continuing.",
     "v4_notice_queue_limit": "Several changes are still waiting. Wait for one to finish before trying again.",
     "v4_queue_checked": "I checked the queue",
+    "v4_live_clean_heading": "This clean",
+    "v4_live_progress": "Run progress",
+    "v4_live_battery": "Battery",
+    "v4_live_percent": "{percent}%",
+    "v4_live_time_left": "About {minutes} min left",
+    "v4_live_progress_none": "The robot isn't reporting progress right now.",
+    "v4_live_resume_charged": "Cleaning resumes when the battery has charged enough.",
+    "v4_live_phase": "Cleaning phase",
+    "v4_phase_interior": "Interior",
+    "v4_phase_edges": "Edges",
+    "v4_phase_toekicks": "Toekicks",
+    "v4_live_rooms": "Rooms",
+    "v4_live_rooms_done": "{completed} of {total} done",
+    "v4_live_rooms_total": "{total} in this clean",
+    "v4_live_room": "Current room",
     "v4_run_item_running": "In progress",
     "v4_run_item_not_started": "Not started",
     "v4_run_item_unknown": "Not reported",
@@ -2053,11 +2068,17 @@
       }
     },
     "time": {
-      "tiptoe_start": { "name": "Tiptoe start" },
-      "tiptoe_end": { "name": "Tiptoe end" }
+      "tiptoe_start": {
+        "name": "Tiptoe start"
+      },
+      "tiptoe_end": {
+        "name": "Tiptoe end"
+      }
     },
     "switch": {
-      "tiptoe": { "name": "Tiptoe" },
+      "tiptoe": {
+        "name": "Tiptoe"
+      },
       "child_lock": {
         "name": "Child lock"
       },

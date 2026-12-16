@@ -211,7 +211,7 @@ for (const viewport of [{ width: 320, height: 700 }, { width: 390, height: 844 }
     await expect(status).toContainText("Master Bedroom");
     // The Now bar leads: it says what Smart Stop does, and Home why cleaning waits.
     await expect(status).toContainText("Finishing Master Bedroom");
-    await expect(shell.locator(".panel-description")).toHaveText("You can start a new clean when it's done.");
+    await expect(shell.getByRole("region", { name: "This clean", exact: true })).toBeVisible();
     await expect(status.locator(".now-detail")).toContainText("About 35% of this room");
     expect(await status.evaluate((element) => element.scrollWidth <= element.clientWidth + 1 && element.scrollHeight <= element.clientHeight + 1)).toBe(true);
     const stop = shell.getByRole("button", { name: "Stop now and dock", exact: true });
@@ -361,7 +361,7 @@ for (const mobile of [false, true]) test(`Smart Stop shows paused and return pha
   await expect(shell.locator(".now-title")).toHaveText("Paused in Master Bedroom");
   await expect(shell.locator(".now-bar").getByRole("button", { name: "Resume" })).toBeEnabled();
   if (mobile) await shell.locator(".now-bar").screenshot({ path: test.info().outputPath("paused-stop.png"), scale: "css", animations: "disabled" });
-  await expect(shell.locator(".panel-description")).toHaveText("Resume or stop this clean before starting a new one.");
+  await expect(shell.getByRole("region", { name: "This clean", exact: true })).toBeVisible();
   await expect(shell.getByRole("button", { name: "Stop now and dock", exact: true })).toBeEnabled();
   await panel.evaluate((element) => {
     const states = structuredClone(element.hass.states);
@@ -370,7 +370,7 @@ for (const mobile of [false, true]) test(`Smart Stop shows paused and return pha
     element.hass = { ...element.hass, states };
   });
   await expect(shell.locator(".now-copy")).toContainText("Checking the result before docking");
-  await expect(shell.locator(".panel-description")).toHaveText("You can start a new clean when it's done.");
+  await expect(shell.getByRole("region", { name: "This clean", exact: true })).toBeVisible();
   await expect(shell.getByRole("button", { name: "Stop now and dock", exact: true })).toHaveCount(0);
   await expect(shell.locator(".now-bar").getByRole("button", { name: "Resume" })).toHaveCount(0);
   await panel.evaluate((element) => {
@@ -381,7 +381,7 @@ for (const mobile of [false, true]) test(`Smart Stop shows paused and return pha
   });
   await expect(shell.locator(".now-copy")).toContainText("Returning to the dock");
   if (mobile) await shell.locator(".now-bar").screenshot({ path: test.info().outputPath("returning-stop.png"), scale: "css", animations: "disabled" });
-  await expect(shell.locator('[data-launcher="rooms"]')).toHaveAccessibleDescription("You can start a new clean when it's done.");
+  await expect(shell.locator('[data-launcher="rooms"]')).toHaveCount(0);
   await expect(shell.getByRole("button", { name: "Stop now and dock", exact: true })).toHaveCount(0);
   await expect(shell.locator(".now-bar").getByRole("button", { name: "Resume" })).toHaveCount(0);
   await panel.evaluate((element) => { element.hass = { ...element.hass, connected: false }; });

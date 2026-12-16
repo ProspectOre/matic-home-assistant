@@ -1111,7 +1111,7 @@ export class MaticMapShellV4 extends LitElement {
 
   #queueLoading(status: unknown = chunkStatus("loading", this.localize, this.#retry)) {
     return html`<section class="queue" aria-labelledby="queue-heading">
-      <h3 class="ms-section-heading" id="queue-heading">${this.#t("v4_queue_heading", "Change this clean")}</h3>
+      <h3 class="ms-section-heading" id="queue-heading">${this.#t("v4_queue_list", "This clean's queue")}</h3>
       ${status}
     </section>`;
   }

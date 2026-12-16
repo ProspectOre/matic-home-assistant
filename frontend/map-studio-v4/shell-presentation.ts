@@ -50,6 +50,17 @@ const noMapToShow = (state: WorkspaceState): boolean =>
 const loadingMap = (state: WorkspaceState) =>
   !state.map.available && state.resources.scene.status === "loading";
 
+// Row 11: the room the robot reports, when it is a room on this floor.
+export const currentRoom = (state: WorkspaceState): string | undefined => {
+  const area = roomKey(state.currentArea);
+  return state.dataMode === "live" && state.coherence === "current" && area
+    ? state.resources.scene.value?.metadata.rooms.find((candidate) => roomKey(candidate.name) === area || roomKey(candidate.id) === area)?.name : undefined;
+};
+
+// The robot's own time remaining, in whole minutes; null when it reports none.
+export const minutesLeft = ({ robotRun: run }: WorkspaceState): number | null =>
+  run?.remainingSeconds == null || run.remainingSeconds <= 0 ? null : Math.max(1, Math.round(run.remainingSeconds / 60));
+
 export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: DateFormat): StatusPresentation => {
   const t = (key: string, fallback: string, placeholders?: NoticePlaceholders): string =>
     translate(localize, key, fallback, placeholders, dates);
@@ -133,13 +144,11 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
   }
   const mapUnavailable = noMapToShow(state);
   const battery = state.batteryPercent === null ? "" : t("v4_battery", "{percent}% battery", { percent: state.batteryPercent });
-  // Row 11: the room the robot reports, when it is a room on this floor.
-  const area = roomKey(state.currentArea);
-  const room = state.dataMode === "live" && state.coherence === "current" && area && state.resources.scene.value?.metadata.rooms.find((candidate) => roomKey(candidate.name) === area || roomKey(candidate.id) === area)?.name;
+  const room = currentRoom(state);
   if (state.activity === "cleaning") {
     const progress = state.lastRun?.outcome === "running" ? state.lastRun : null;
     const run = state.robotRun;
-    const minutes = run?.remainingSeconds == null || run.remainingSeconds <= 0 ? null : Math.max(1, Math.round(run.remainingSeconds / 60));
+    const minutes = minutesLeft(state);
     // Keep one scope as the robot crosses rooms. A room estimate can reach
     // 100% long before the run finishes, and is meaningful only in that room.
     const estimate = run?.percent != null && run.percent < 100 && minutes !== null
@@ -235,27 +244,43 @@ export const homeState = (state: WorkspaceState): HomeKind => {
   return "ready";
 };
 
+/**
+ * A clean under way that Home shows in place of its ways to start one: the
+ * robot's own work or a run, not a start that only waits on its command, nor
+ * a pause whose run has already ended.
+ */
+export const showsLiveClean = (state: WorkspaceState): boolean => {
+  const kind = homeState(state);
+  return (kind === "busy" || kind === "paused") && !pausedRunEnded(state)
+    && hasStoppableWork({ ...state, command: "idle", unconfirmedStart: false });
+};
+
 // Keep a specific refusal beside its originating shortcut.
 export const motionOnly = (state: WorkspaceState): boolean =>
   state.command === "starting" || state.command === "settling" ||
   (!!state.unconfirmedStart && (state.notice?.tone !== "error" || state.notice.key === unconfirmed.key || state.notice.key === STOP_UNCONFIRMED.key));
 
+const heldLine = (state: WorkspaceState, t: (key: string, fallback: string) => string): string => {
+  const held = state.command === "failed"
+    ? { reason: "Refresh the robot state before trying the action again.", reasonKey: "v4_recheck_robot_reason" }
+    : heldReasonKey(state) ?? { reason: "Waiting for the robot to finish what it's doing.", reasonKey: "v4_reason_robot_operation_waiting" };
+  return t(held.reasonKey, held.reason);
+};
+
 // Home's line under the Now bar, which names the state: why cleaning waits,
 // or what to do about it. What the robot is doing, Smart Stop included, is
-// the Now bar's.
+// the Now bar's. While a clean is under way, Home's live block
+// (live-clean.ts) says why its shortcuts wait; otherwise a held Clean bar
+// needs this line.
 const homeLine = (kind: HomeKind, state: WorkspaceState, t: (key: string, fallback: string) => string): string => {
   switch (kind) {
     // Explain how to enable room cleaning or why a start is on hold.
-    case "ready": {
+    case "ready":
       if (readyPlans(state)?.rooms.length === 0) return t("v4_no_rooms_reason", "Name rooms in the Matic app to clean by room.");
       if (canStartMotion(state)) return "";
-      const held = state.command === "failed"
-        ? { reason: "Refresh the robot state before trying the action again.", reasonKey: "v4_recheck_robot_reason" }
-        : heldReasonKey(state) ?? { reason: "Waiting for the robot to finish what it's doing.", reasonKey: "v4_reason_robot_operation_waiting" };
-      return t(held.reasonKey, held.reason);
-    }
-    case "busy": return motionOnly(state) ? "" : t("v4_home_busy_detail", "You can start a new clean when it's done.");
-    case "paused": return motionOnly(state) ? "" : t("v4_home_paused_detail", "Resume or stop this clean before starting a new one.");
+      return heldLine(state, t);
+    // With nothing under way to show, a held Clean bar gives the robot's reason.
+    case "busy": case "paused": return showsLiveClean(state) || motionOnly(state) ? "" : heldLine(state, t);
     case "administrator": return t("v4_admin_body", "Ask a Home Assistant administrator to open this map.");
     case "robot-unavailable": return t("v4_choose_another_robot", "Choose another robot to open its map.");
     // A saved map or another floor is shown; else the live map is recovering.

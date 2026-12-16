@@ -11,13 +11,14 @@ import type {
 import type { CleaningMode, CoverageSetting, QueueSnapshot, QueueStep } from "./backend-contracts";
 import { canReadFloorResources } from "./state";
 import { canChangeQueue, queueMotionHeld, queueTargetName } from "./queue-policy";
-import { formatDateTime, translate } from "./localize";
+import { translate } from "./localize";
+import { formatAge } from "./relative-age";
 import { roomKey } from "./shell-presentation";
-import { icon, iconChevronRight } from "./icons";
+import { icon, iconChevronDown, iconChevronRight, iconChevronUp } from "./icons";
 
 type TargetKind = QueueChangeAction["kind"];
 
-/** A room or custom area "Change this clean" can name. */
+/** A room or custom area a change to this clean can name. */
 interface QueueChoice {
   readonly kind: TargetKind;
   readonly id: string;
@@ -46,6 +47,9 @@ interface QueueControlsOptions {
   currentState: () => WorkspaceState;
   dispatch: (action: QueueChangeAction | AcknowledgeQueueUncertainAction) => void;
   retry: (event: Event) => void;
+  /** Whether "Change this clean" is open: the list stays in view, the change form folds away. */
+  open: boolean;
+  setOpen: (open: boolean) => void;
 }
 
 const stepKey = (step: QueueStep) => JSON.stringify([step.kind, step.id, step.position]);
@@ -58,10 +62,11 @@ export class LiveQueuePanel {
   #choice = "";
   #mode: CleaningMode | null = null;
   #setting: CoverageSetting | null = null;
+  #open = false;
 
   constructor(private readonly update: () => void) {}
 
-  render(options: Omit<QueueControlsOptions, "choice" | "queueMode" | "queueSetting" | "setChoice" | "setQueueSettings">) {
+  render(options: Omit<QueueControlsOptions, "choice" | "queueMode" | "queueSetting" | "setChoice" | "setQueueSettings" | "open" | "setOpen">) {
     const { state } = options;
     const clean = JSON.stringify([state.owner, state.selection.entryId, state.selection.floorId,
       state.lastRun?.outcome === "running" ? state.lastRun.runId : null]);
@@ -78,6 +83,7 @@ export class LiveQueuePanel {
       this.#drafts.clear();
       this.#clean = clean;
       this.#choice = "";
+      this.#open = false;
       this.#mode = null;
       this.#setting = null;
     }
@@ -93,6 +99,11 @@ export class LiveQueuePanel {
       choice: this.#choice,
       queueMode: this.#mode,
       queueSetting: this.#setting,
+      open: this.#open,
+      setOpen: (open) => {
+        this.#open = open;
+        this.update();
+      },
       setChoice: (choice) => {
         const step = steps.find((item) => choiceKey(item.kind, item.id) === choice);
         this.#choice = step ? stepKey(step) : choice;
@@ -127,7 +138,7 @@ const queueAreas = (queue: QueueSnapshot | null): QueueChoice[] => {
 };
 
 export const queueControls = ({
-  state, choice, queueMode, queueSetting, localize, dates, setChoice, setQueueSettings, currentState, dispatch, retry,
+  state, choice, queueMode, queueSetting, localize, dates, setChoice, setQueueSettings, currentState, dispatch, retry, open, setOpen,
 }: QueueControlsOptions) => {
   const catalog = state.resources.plans.status === "ready" ? state.resources.plans.value : null;
   const rooms = catalog?.rooms ?? [];
@@ -135,7 +146,7 @@ export const queueControls = ({
   const t = (key: string, fallback: string, placeholders?: NoticePlaceholders): string =>
     translate(localize, key, fallback, placeholders, dates);
   const readOnly = queueMotionHeld(state);
-  const heading = readOnly ? t("v4_queue_list", "This clean's queue") : t("v4_queue_heading", "Change this clean");
+  const heading = t("v4_queue_list", "This clean's queue");
   const currentRun = state.lastRun?.outcome === "running" ? state.lastRun : null;
   const target = currentRun?.target;
   const currentArea = state.currentArea?.trim();
@@ -179,7 +190,7 @@ export const queueControls = ({
   if (unknown && !state.queuePending && !state.queueUncertainToken) {
     return html`<section class="queue" aria-labelledby="queue-heading">
       <h3 class="ms-section-heading" id="queue-heading">${heading}</h3>
-      <p class="ms-meta" role="status">${t("v4_queue_unknown", "Remaining stops are unknown.")}</p>
+      <p class="ms-meta" role="status">${t("v4_queue_unknown", "Home Assistant can't confirm which rooms are next.")}</p>
     </section>`;
   }
   const areas = queueAreas(queue);
@@ -285,7 +296,12 @@ export const queueControls = ({
       aria-label=${t("v4_queue_actions", "Change {room}", { room: step.name })}
       @click=${(event: Event) => {
         if (choice !== stepKey(step)) setChoice(stepKey(step));
-        (event.currentTarget as HTMLElement).closest("section")?.querySelector<HTMLSelectElement>('select[name="queue-room"]')?.focus();
+        // Open the change form at once, so its first field takes focus now.
+        const form = (event.currentTarget as HTMLElement).closest("section")?.querySelector<HTMLElement>("#queue-change");
+        if (!form) return;
+        form.hidden = false;
+        if (!open) setOpen(true);
+        form.querySelector<HTMLSelectElement>('select[name="queue-room"]')?.focus();
       }}>${icon(iconChevronRight, { directional: true })}</button>` : nothing}
   </li>`;
   const option = (candidate: QueueChoice) => {
@@ -295,18 +311,22 @@ export const queueControls = ({
   return html`
     <section class="queue" aria-labelledby="queue-heading">
       <h3 class="ms-section-heading" id="queue-heading">${heading}</h3>
-      ${unknown ? html`<p class="ms-meta">${t("v4_queue_unknown", "Remaining stops are unknown.")}</p>` : nothing}
+      ${unknown ? html`<p class="ms-meta">${t("v4_queue_unknown", "Home Assistant can't confirm which rooms are next.")}</p>` : nothing}
       ${!unknown && queue && steps.length > 0 ? html`
         <p class="ms-meta">${sourceLabel(queue.source)}${queue.observedAt === null
           ? ""
-          : ` · ${t("v4_queue_updated", "Updated {time}", { time: formatDateTime(new Date(queue.observedAt * 1000).toISOString(), dates) })}`}</p>
+          : ` · ${t("v4_queue_updated", "Updated {time}", { time: formatAge(queue.observedAt, dates?.language ?? state.locale) })}`}</p>
         <ol class="ms-group ms-surface" role="list" aria-label=${t("v4_queue_list", "This clean's queue")}>
           ${steps.map(stepRow)}
         </ol>
       ` : queue?.source === "unavailable"
         ? html`<p class="ms-meta" role="status">${t("v4_queue_unavailable", "The cleaning queue is unavailable right now.")}</p>`
         : nothing}
-      ${readOnly ? nothing : html`<label class="ms-field">${areas.length > 0 ? t("v4_queue_room_or_area", "Room or area") : t("v4_queue_room", "Room")}
+      ${readOnly ? nothing : html`<h4 class="queue-change-heading"><button class="ms-btn ms-btn--secondary" type="button" id="queue-change-toggle"
+        aria-expanded=${String(open)} aria-controls="queue-change" @click=${() => setOpen(!open)}
+        >${icon(open ? iconChevronUp : iconChevronDown)}<span>${t("v4_queue_heading", "Change this clean")}</span></button></h4>
+      <div class="queue-change" id="queue-change" role="region" aria-labelledby="queue-change-toggle" ?hidden=${!open}>
+      <label class="ms-field">${areas.length > 0 ? t("v4_queue_room_or_area", "Room or area") : t("v4_queue_room", "Room")}
         <select class="ms-select" name="queue-room" .value=${removed ? "" : selectedKey}
           @change=${(event: Event) => setChoice((event.currentTarget as HTMLSelectElement).value)}
         >${removed ? html`<option value="" disabled selected>${t("v4_queue_room_or_area", "Room or area")}</option>` : nothing}
@@ -354,7 +374,7 @@ export const queueControls = ({
         ${!canRepeat ? nothing : button("clean_room_again", addingRoom ? t("v4_queue_add_room", "Add room") : edited
           ? selectedCurrent ? t("v4_queue_restart", "Restart room") : t("v4_queue_apply", "Apply settings")
           : t("v4_queue_again", "Clean again"))}
-      </div>`)}`}`}
+      </div>`)}`}</div>`}
       ${state.queuePending ? html`<p class="ms-meta" role="status">${state.pendingChange ? html`<strong><bdi>${state.pendingChange.name}</bdi> · ${state.pendingChange.change === "skip_room"
         ? t("v4_queue_skip", "Skip") : state.pendingChange.change === "clean_room_next" ? t("v4_queue_next", "Clean next") : t("v4_queue_updating", "Updating settings")}</strong><br>` : nothing}${t("v4_queue_pending", "Waiting for the robot to confirm…")}</p>` : nothing}
       ${state.queueUncertainToken ? html`<div class="problem" role="alert">

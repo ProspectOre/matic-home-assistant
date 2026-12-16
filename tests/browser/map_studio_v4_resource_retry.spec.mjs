@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { catalogEntry, installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
+import { catalogEntry, installPanelFixture, openQueueChanges } from "./map_studio_v4_panel_fixture.mjs";
 
 async function openWorkflow(page, workflow) {
   await page.evaluate((selected) => {
@@ -128,6 +128,7 @@ for (const robotState of ["cleaning", "docked"]) {
     await expect(problem).toHaveCount(0);
     await expect(panel.getByText("Loading your saved home choices…")).toHaveCount(0);
     if (robotState === "cleaning") {
+      await openQueueChanges(panel);
       await expect(panel.getByRole("group", { name: "Change Kitchen" }).getByRole("button")).toHaveText([
         "Skip", "Clean again",
       ]);
@@ -154,6 +155,7 @@ test("a saved map shown for a failed live map keeps Try again until the live map
     return [state.floor.readOnly, state.resources.scene.value?.source];
   })).toEqual([false, "live"]);
   await expect(problem).toHaveCount(0);
+  await openQueueChanges(panel);
   await expect(panel.getByRole("group", { name: "Change Kitchen" }).getByRole("button")).toHaveText([
     "Skip", "Clean again",
   ]);
@@ -238,7 +240,9 @@ for (const activity of ["docked", "cleaning"]) {
       await expect(clean).toHaveCount(0);
     } else {
       await expect(stop).toBeEnabled();
-      await expect(clean.getByRole("button", { name: "Clean everything" })).toBeDisabled();
+      // The clean under way takes the Clean bar's place; nothing offers a second start.
+      await expect(clean).toHaveCount(0);
+      await expect(panel.getByRole("heading", { name: "This clean's queue", exact: true })).toBeVisible();
     }
     await expect(panel.locator(".map-message")).toHaveText("Loading the current map");
     await expect(panel.locator("matic-map-canvas-v4 .ms-sr-only[aria-live]")).toBeEmpty();

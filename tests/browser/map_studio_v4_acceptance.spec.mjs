@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { installPanelFixture, reportCurrentVacuum } from "./map_studio_v4_panel_fixture.mjs";
+import { installPanelFixture, openQueueChanges, reportCurrentVacuum } from "./map_studio_v4_panel_fixture.mjs";
 
 async function mount(page, active = false) {
   const {panelTag} = await installPanelFixture(page, {
@@ -569,6 +569,7 @@ async function directMotion(panel, id) {
 
 for (const stop of [false,true]) test("packaged pre-opened queue locks proactively after another tab sends " + (stop ? "Stop" : "Start") + " @safety", async ({page, context}) => {
   const panel = await mount(page,true);
+  await openQueueChanges(panel);
   const skip = panel.locator(".queue").getByRole("button", {name:/^Skip/}).first();
   await expect(skip).toBeEnabled();
   const other = await context.newPage();
@@ -593,6 +594,7 @@ for (const stop of [false,true]) test("packaged pre-opened queue locks proactive
 test("packaged stale queue editor blocks Skip even if storage events are delayed @safety", async ({page, context}) => {
   await page.addInitScript(() => window.addEventListener("storage", e => e.stopImmediatePropagation(), true));
   const panel = await mount(page,true);
+  await openQueueChanges(panel);
   const skip = panel.locator(".queue").getByRole("button", {name:/^Skip/}).first();
   await expect(skip).toBeEnabled();
   const other = await context.newPage();
