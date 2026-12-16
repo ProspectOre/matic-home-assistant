@@ -28,7 +28,8 @@ export const liveStyles = css`
   .live .track { block-size:.375rem; border-radius:1rem; overflow:hidden; background:var(--ms-line) }
   .live .track span { display:block; block-size:100%; background:var(--ms-accent); border-radius:inherit; transition:inline-size .3s ease }
   .live .stop-tour { flex:none; border-radius:1.5rem }
-  .live ol { display:grid; gap:.25rem; margin:0; padding:0; list-style:none }
+  /* The card stays pinned over the tour's photos, so a long route scrolls inside it instead of covering them. */
+  .live ol { display:grid; gap:.25rem; margin:0; padding:0; list-style:none; max-block-size:min(9rem, 20dvh); overflow-y:auto; overscroll-behavior:contain }
   .live li { display:flex; align-items:center; gap:.625rem; min-block-size:2.25rem; font:var(--ms-t-body); color:var(--ms-text-quiet) }
   .live li bdi { flex:1; min-inline-size:0; overflow-wrap:anywhere }
   .live li .mark { display:grid; place-items:center; flex:none; inline-size:1.75rem; block-size:1.75rem; border-radius:50%;
@@ -53,17 +54,17 @@ export const liveStyles = css`
 /**
  * Where each stop stands, from the count of photos saved so far. A stop is
  * done once all its photos are saved; the first stop that is not is the one
- * the robot is on. Once the tour is finishing or docking, every stop is done.
+ * the robot is on. A tour that fails partway finishes with stops unsaved, so
+ * the phase never marks a stop done.
  */
 export function stopStates(stops: readonly LiveStop[], progress: TourProgress | null): ("done" | "now" | "waiting")[] {
-  if (progress && (progress.phase === "finishing" || progress.phase === "requesting_dock")) return stops.map(() => "done");
   const saved = progress?.saved ?? 0;
   let end = 0;
   let current = false;
   return stops.map(stop => {
     end += stop.photos;
     if (saved >= end) return "done";
-    if (current || !progress || progress.phase === "preparing") return "waiting";
+    if (current || !progress || progress.phase !== "visiting" && progress.phase !== "analyzing") return "waiting";
     current = true;
     return "now";
   });
@@ -98,7 +99,7 @@ export function tourLive(t: Translate, options: {
     ${p ? html`<div class="track" role="progressbar" aria-label=${t("v4_live_saved", "Photos saved")}
       aria-valuemin="0" aria-valuemax=${p.total} aria-valuenow=${p.saved}>
       <span style=${`inline-size:${100 * p.saved / p.total}%`}></span></div>` : nothing}
-    ${stops?.length ? html`<ol aria-label=${t("v4_live_stops", "Stops")}>${stops.map((stop, index) => {
+    ${stops?.length ? html`<ol tabindex="0" aria-label=${t("v4_live_stops", "Stops")}>${stops.map((stop, index) => {
       const state = states[index];
       return html`<li class=${state ?? "waiting"} aria-current=${state === "now" ? "step" : nothing}>
         <span class="mark" aria-hidden="true">${state === "done" ? icon(iconDone) : index + 1}</span>
@@ -121,7 +122,7 @@ export function tourResult(t: Translate, done: { count: number; first: string | 
   return html`<section class="result" aria-labelledby="tour-done">
     <div class="row"><h3 id="tour-done" tabindex="-1">${t("v4_photo_done", "Tour finished")}</h3>
       <button class="ms-btn compact tool" aria-label=${t("v4_photo_dismiss", "Dismiss message")} @click=${dismiss}>${icon(iconClose)}</button></div>
-    <p role="status">${t("v4_photo_done_detail", "{count} saved in a new album below. The robot was asked to return to the dock.", {count})}</p>
+    <p role="status">${t("v4_photo_done_detail", "{count} saved in a new album below. Check that the robot returns to the dock.", {count})}</p>
     ${answers.length ? html`<ul>${answers.map(({place, summary}) => html`<li class="summary" dir="auto">
       ${t("v4_photo_answer", "{place}: {summary}", {place, summary})}</li>`)}</ul>` : nothing}
     ${done.first ? html`<button class="ms-btn ms-btn--secondary" @click=${() => open(done.first!)}>${t("v4_photo_view", "View photos")}</button>` : nothing}

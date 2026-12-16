@@ -5,6 +5,7 @@ import type { Localize } from "./contracts";
 import { camera, cameraPreview, cameraStyles, locationAt, type Stop, type Pose } from "./tour-camera";
 import { privacyForm, privacyStyles } from "./photo-privacy";
 import { REFUSALS } from "./viewpoint-editor";
+import { photoReason } from "./photo-reasons";
 import { mdiReplay, mdiLockOutline } from "@mdi/js";
 import { icon, iconClose, iconChevronDown } from "./icons";
 import { controls } from "./controls";
@@ -493,32 +494,8 @@ export class PhotoActions extends LitElement {
   }
 
   /** A problem, worded as state, consequence and next step, shown as an error. */
-  #fail(key?: string) {
-    this.#message = this.#alertText = this.#reason(key);
-  }
-
-  #reason(key?: string) {
-    switch (key) {
-      case "photo_tour_battery_unknown": return this.#t("v4_photo_battery", "The robot hasn’t reported its battery level, so the tour didn’t start. Wait a minute, then try again.");
-      case "photo_tour_no_arrival": return this.#t("v4_photo_arrival", "The robot couldn’t reach a stop, so the tour ended there. Check its path or choose a different stop.");
-      case "photo_tour_no_photo": return this.#t("v4_photo_missing", "A photo didn’t arrive, so the tour ended. Check the photos below before starting another tour.");
-      case "photo_tour_unreachable": return this.#t("v4_photo_offline", "The robot is offline, so the tour didn’t start. Check its connection, then try again.");
-      case "photo_tour_not_opted_in": return this.#t("v4_photo_off", "Tours are off. Allow unattended tours in Photo privacy to continue.");
-      case "photo_tour_low_battery": return this.#t("v4_photo_charge", "The battery is below 20%, so the tour didn’t start. Charge the robot, then try again.");
-      case "photo_tour_room_blocked": return this.#t("v4_photo_blocked", "Photos are off in this room. Choose another room.");
-      case "photo_tour_schedule_conflict": return this.#t("v4_photo_conflict", "A scheduled clean starts soon, so the tour didn’t start. Try again after it finishes.");
-      case "photo_tour_stopped": return this.#t("v4_photo_stopped", "Tour stopped. Any photos it took are saved below.");
-      case "photo_tour_robot_busy": return this.#t("v4_photo_busy", "The robot is busy with another task, so the tour didn’t start. Try again when it finishes.");
-      case "photo_tour_ai_failed":
-      case "photo_tour_ai_unavailable": return this.#t("v4_photo_ai_failed", "No answer received. Check the AI task in Home Assistant. Any saved photos are below.");
-      case "photo_tour_viewpoint_in_no_go_zone": return this.#t(...REFUSALS.viewpoint_in_no_go_zone!);
-      case "photo_tour_zones_unavailable": return this.#t(...REFUSALS.viewpoint_zones_unavailable!);
-      case "photo_tour_viewpoint_room_gone": return this.#t("v4_camera_moved", "This spot is outside the room. Move the camera or choose Automatic.");
-      case "photo_tour_rooms_unavailable":
-      case "photo_tour_room_unknown": return this.#t("v4_photo_map", "The map or photo privacy changed, so the tour didn’t start. Check the current map and excluded rooms in Photo privacy.");
-      case "photo_tour_cooldown": return this.#t("v4_photo_wait", "The last tour was too recent, so this one didn’t start. Wait for the time between tours to pass, then try again.");
-      default: return this.#t("v4_photo_unconfirmed", "Home Assistant can’t confirm how the tour ended. Check the robot and the photos below before trying again.");
-    }
+  #fail(key: string | undefined, tour: boolean) {
+    this.#message = this.#alertText = photoReason((k, f) => this.#t(k, f), key, tour);
   }
 
   async #stop() {
@@ -589,11 +566,11 @@ export class PhotoActions extends LitElement {
         this.#clear();
         this.#open("home");
         if (current.running) this.#message = "";
-        else this.#fail(current.wait ? "photo_tour_cooldown" : "photo_tour_rooms_unavailable");
+        else this.#fail(tour && current.wait ? "photo_tour_cooldown" : "photo_tour_rooms_unavailable", tour);
         return;
       }
       if (!tour) {
-        if (current.refusal) { this.#fail(current.refusal); return; }
+        if (current.refusal) { this.#fail(current.refusal, false); return; }
         await this.backend.service("button", "press", {}, current.button!, { acknowledgementTimeout: "mutation" });
         if (signal.aborted) return;
         this.#message = this.#t("v4_photo_waiting", "Waiting for the photo…");
@@ -620,8 +597,8 @@ export class PhotoActions extends LitElement {
         if (robot?.error?.reason === "photo_tour_stopped") {
           this.#clear();
           this.#open("home");
-          this.#message = this.#reason(robot.error.reason);
-        } else this.#fail(robot?.error?.reason);
+          this.#message = photoReason((k, f) => this.#t(k, f), robot.error.reason, true);
+        } else this.#fail(robot?.error?.reason, true);
       } else {
         const last = {name:"", stops:structuredClone(this.#stops)};
         const answers = robot.photos.flatMap(p => p.analysis?.summary ? [{place:p.viewpoint || p.room, summary:p.analysis.summary}] : []);
@@ -636,7 +613,7 @@ export class PhotoActions extends LitElement {
       }
       await this.refresh(false);
     } catch (error) {
-      if (!signal.aborted) this.#fail((error as { translation_key?: string })?.translation_key);
+      if (!signal.aborted) this.#fail((error as { translation_key?: string })?.translation_key, tour);
     } finally {
       if (!signal.aborted) {
         this.#busy = this.#tour = false;

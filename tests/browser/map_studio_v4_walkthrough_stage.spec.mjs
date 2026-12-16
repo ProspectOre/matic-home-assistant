@@ -300,7 +300,7 @@ test("Photo tour walkthrough stages setup, aim, running, finished and refused to
   await expect(gallery.locator(".album-heading").first()).toHaveText(/^Photo tour .* · 2 photos$/);
 
   gallery = await staged("photos-tour-error");
-  await expect(gallery.getByRole("alert")).toHaveText(/below 20%.*Charge the robot, then try again\./);
+  await expect(gallery.getByRole("alert")).toHaveText(/below 20%, so the tour didn’t finish\. Charge the robot and check any photos below, then try again\./);
   await expect(gallery.locator(".stop bdi")).toHaveText(["Kitchen"]);
 });
 

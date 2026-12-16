@@ -388,8 +388,11 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
   }
 
   #filteredPhotos(keep?: GalleryPhoto): readonly GalleryPhoto[] {
-    return this.#photos().filter((photo) => (!this._roomFilter || photo.area === this._roomFilter)
-      && (!this._starredOnly || photo.starred || photo.id === keep?.id));
+    return this.#photos().filter((photo) => this.#matches(photo, keep));
+  }
+
+  #matches(photo: GalleryPhoto, keep?: GalleryPhoto): boolean {
+    return (!this._roomFilter || photo.area === this._roomFilter) && (!this._starredOnly || photo.starred || photo.id === keep?.id);
   }
 
   #roomOptions(): readonly string[] {
@@ -595,12 +598,16 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     return this._gallery?.albums.find(album => album.id === this._liveAlbum) ?? null;
   }
 
-  /** A tour's heading names it, when it started and how many photos it holds; single photos name their day. */
-  #albumHeading(album: PhotoAlbum, day: string, photos: readonly GalleryPhoto[], live: boolean) {
+  /**
+   * A tour's heading names it, when it started and how many photos it holds,
+   * from the whole album whatever the filters or page show; single photos name their day.
+   */
+  #albumHeading(album: PhotoAlbum, day: string, live: boolean) {
     if (album.id === MANUAL_ALBUM) {
       return html`<h3 class="album-heading"><span class="album-title">${this.#t("v4_photos_single", "Single photos")}</span> <span>${day}</span></h3>`;
     }
-    const first = photos.at(-1)!;
+    const { photos } = album;
+    const first = photos.reduce((a, b) => Date.parse(b.capturedAt) < Date.parse(a.capturedAt) ? b : a);
     const count = photos.length === 1 ? this.#t("v4_photo_single", "1 photo") : this.#t("v4_photo_multiple", "{count} photos", { count: photos.length });
     return html`<h3 class="album-heading"><span class="album-title">${live ? this.#t("v4_photos_live", "Photos from this tour")
       : this.#t("v4_photos_tour", "Photo tour")}</span> <span>${live ? count
@@ -609,7 +616,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
 
   #album(album: PhotoAlbum, day: string, photos: readonly GalleryPhoto[], live = false) {
     return html`<section class=${live ? "live-album" : ""}>
-      ${this.#albumHeading(album, day, photos, live)}
+      ${this.#albumHeading(album, day, live)}
       <ul class="grid">${photos.map((photo) => {
         const preview = Object.hasOwn(this._previews, photo.id) ? this._previews[photo.id] : undefined;
         const location = photo.area ?? (photo.fromMaticApp ? this.#t("v4_photos_app_short", "Matic app") : null);
@@ -799,8 +806,9 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
 
   #liveSection() {
     const album = this.#liveAlbum();
-    if (!album?.photos.length) return nothing;
-    return this.#album(album, "", album.photos, true);
+    // The filters apply here too, so Newer and Older step through what is shown.
+    const photos = album?.photos.filter((photo) => this.#matches(photo)) ?? [];
+    return album && photos.length ? this.#album(album, "", photos, true) : nothing;
   }
 
   protected override render() {

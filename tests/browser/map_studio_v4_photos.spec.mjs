@@ -459,18 +459,30 @@ test("a tour started here tracks each stop, shows its photos as they arrive and 
   await expect(stops.nth(0)).toHaveClass(/done/);
   await expect(stops.nth(0)).toContainText("Saved");
   await expect(stops.nth(1)).toHaveAttribute("aria-current", "step");
+  // A tour that ends early finishes with a stop unsaved, and only the saved one is marked.
+  await page.evaluate(() => { window.__photoControls.progress.phase = "requesting_dock"; });
+  await expect(stops.nth(1)).not.toHaveAttribute("aria-current", "step");
+  await expect(stops.nth(1)).not.toHaveClass(/done/);
+  await expect(stops.nth(0)).toHaveClass(/done/);
+  await page.evaluate(() => { window.__photoControls.progress.phase = "visiting"; });
+  await expect(stops.nth(1)).toHaveAttribute("aria-current", "step");
   await expect(controls).toHaveAttribute("live", "");
   expect(await controls.evaluate(el => getComputedStyle(el).position)).toBe("sticky");
   const album = gallery.locator(".live-album");
   await expect(album.getByRole("heading")).toHaveText("Photos from this tour 2 photos");
   await expect(album.locator(".caption bdi")).toHaveText(["Hall", "Kitchen"]);
   await expect(gallery.locator(".shot")).toHaveCount(3);
+  // A room filter applies to the tour's photos too; the heading still counts the whole album.
+  await gallery.getByLabel("Room or viewpoint").selectOption("Hall");
+  await expect(album.locator(".caption bdi")).toHaveText(["Hall"]);
+  await expect(album.getByRole("heading")).toHaveText("Photos from this tour 2 photos");
+  await gallery.getByLabel("Room or viewpoint").selectOption("");
   await page.evaluate(() => {
     Object.assign(window.__photoControls, { running: false, progress: null });
     window.__finishTour({ robots: [{ entity_id: "vacuum.synthetic", photos: [{ room: "Kitchen", photo_id: "p2" }, { room: "Hall", photo_id: "p3" }] }] });
   });
   await expect(controls.getByRole("heading", { name: "Tour finished" })).toBeFocused();
-  await expect(controls.getByText("2 photos saved in a new album below.", { exact: false })).toBeVisible();
+  await expect(controls.getByText("2 photos saved in a new album below. Check that the robot returns to the dock.")).toBeVisible();
   await expect(album).toHaveCount(0);
   await expect(controls).not.toHaveAttribute("live", "");
   await controls.getByRole("button", { name: "View photos" }).click();
@@ -502,7 +514,7 @@ test("a tour without AI sends no question and keeps the route after a battery re
     window.__tourResponse = { robots: [{ entity_id: "vacuum.synthetic", photos: [], error: { reason: "photo_tour_low_battery" } }] };
   });
   await controls.getByRole("button", { name: "Start tour" }).click();
-  await expect(controls.getByRole("alert")).toHaveText(/so the tour didn’t start\. Charge the robot, then try again\./);
+  await expect(controls.getByRole("alert")).toHaveText(/so the tour didn’t finish\. Charge the robot and check any photos below, then try again\./);
   await expect(controls.locator(".stop bdi")).toHaveText("Hall");
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls[0].data)).toEqual({ stops: [{ room: "r2" }], report_failures: true });
 });
@@ -557,6 +569,10 @@ test("blocked manual capture and stale tour drafts do not send a robot command",
   await page.evaluate(() => { window.__photoControls.revision = "new-map"; });
   await controls.getByRole("button", { name: "Start tour" }).click();
   await expect(controls.getByText(/Check the current map/)).toBeVisible();
+  // A changed map during the time between tours is still a photo problem, not a tour one.
+  await page.evaluate(() => Object.assign(window.__photoControls, { refusal: null, revision: "map-2", wait: 300 }));
+  await controls.getByRole("button", { name: "Take photo" }).click();
+  await expect(controls.getByRole("alert")).toHaveText("The map or photo privacy changed, so no photo was taken. Check the current map and excluded rooms in Photo privacy.");
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 });
 

@@ -10,8 +10,7 @@
 
 Precise stops have been tested in simulation. Testing on a robot is still pending.
 In **Photos**, choose **Take photo** where the robot stands or open **Photo tour** and tap rooms on the plan in visit order.
-Each tap adds a numbered stop to the list below the plan; drag to reorder. **Add a stop** adds a viewpoint or a repeat visit.
-Tap a stop and choose **Set position**. Drag the camera to move it or use arrow keys for 5 cm steps.
+Each tap adds a numbered stop to the list below the plan; drag to reorder. **Add a stop** adds a viewpoint or a repeat visit. Tap a stop and choose **Set position**. Drag the camera to move it or use arrow keys for 5 cm steps.
 Aim with the dot or angle slider. The cone indicates direction only. Walls and the camera’s field of view affect the photo.
 Choose **Done** for this tour or **Save as viewpoint** to reuse the position. **Save tour** keeps a named route in this browser for your account, robot and map. **Run again** opens the last successful tour for review.
 Both keep positions and angles without AI questions or consent. Check the route and choose **Start tour** to send it.
