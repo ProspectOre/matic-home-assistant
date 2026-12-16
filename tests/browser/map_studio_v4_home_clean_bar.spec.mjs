@@ -499,17 +499,13 @@ test("Clean everything from the packaged panel with nothing pinned", async ({ pa
   expect(serviceCalls[0].data).toMatchObject({ return_to_base: true, use_room_schedule: true });
 });
 
-test("the Clean bar is held while cleaning and hidden without access or offline", async ({ page }) => {
+test("the clean under way takes the Clean bar's place, which is hidden without access or offline", async ({ page }) => {
   const gallery = await stage(page, { width: 1280, height: 800 }, "steps=cleaning");
+  await expect(gallery.getByRole("region", { name: "This clean", exact: true })).toBeVisible();
+  await expect(bar(gallery)).toHaveCount(0);
+  // The pinned shortcut waits, and says why beside it.
   await expect(homeReason(gallery)).toHaveText(BUSY);
-  for (const button of [cleanEverything(gallery), chooseRooms(gallery)]) {
-    await expect(button).toHaveAttribute("aria-disabled", "true");
-    await expect(button).toHaveAccessibleDescription(BUSY);
-  }
-  await cleanEverything(gallery).dispatchEvent("click");
-  await chooseRooms(gallery).dispatchEvent("click");
-  expect(await page.evaluate(() => window.__actions)).toEqual([]);
-  expect(await gallery.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("none");
+  await expect(gallery.getByRole("button", { name: "Run Daily clean" })).toHaveAccessibleDescription(BUSY);
   // Stop stays one tap away.
   await expect(nowBar(gallery).getByRole("button", { name: "Stop cleaning", exact: true })).toBeEnabled();
 

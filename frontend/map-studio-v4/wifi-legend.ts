@@ -2,6 +2,7 @@ import { html, nothing } from "lit";
 import type { SceneModel } from "./backend-contracts";
 import type { NoticePlaceholders, WifiSignalLayer } from "./contracts";
 import type { MapPoint } from "./renderer-camera";
+import { formatAge } from "./relative-age";
 import { WIFI_BANDS, wifiBand, type WifiBand } from "./wifi-scale";
 import { wifiReadingAt, type WifiReading } from "./wifi-surface";
 
@@ -31,13 +32,6 @@ const bandRange = (index: number, t: Translate): string => {
   if (above === undefined) return t("v4_wifi_band_from", "{dbm} dBm and up", { dbm: from });
   if (from === -Infinity) return t("v4_wifi_band_below", "Below {dbm} dBm", { dbm: above });
   return t("v4_wifi_band_between", "{low} to {high} dBm", { low: from, high: above - 1 });
-};
-
-const age = (seconds: number, locale: string): string => {
-  const elapsed = Math.max(0, Date.now() / 1000 - seconds);
-  const [value, unit] = elapsed < 3600 ? [elapsed / 60, "minute"] as const
-    : elapsed < 86_400 ? [elapsed / 3600, "hour"] as const : [elapsed / 86_400, "day"] as const;
-  return new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(-Math.round(value), unit);
 };
 
 // A changed room outline can put the same tap in a different room.
@@ -96,7 +90,7 @@ export const wifiLegend = ({ layer, compact, scene, spot, locale, imperial, t }:
             : t("v4_wifi_readings_other", "{count} readings", { count })}</span>
           ${nearest === null ? nothing : html`<span class="ms-meta">${t("v4_wifi_estimate_source",
             "Nearest reading {distance} away", { distance: nearest })}</span>`}
-          <span class="ms-meta">${age(reading.updatedAt, locale)}</span>`
+          <span class="ms-meta">${formatAge(reading.updatedAt, locale)}</span>`
         : html`<span class="ms-meta">${t("v4_wifi_spot_empty", "No readings near this spot.")}</span>`}</p>
       <ul class="wifi-bands">${WIFI_BANDS.map(({ band: name, colour }, index) => html`
         <li><span class="wifi-swatch" data-band=${name} style=${`--strength: ${100 - 20 * index}%; --swatch: rgb(${colour.join(" ")})`}></span>

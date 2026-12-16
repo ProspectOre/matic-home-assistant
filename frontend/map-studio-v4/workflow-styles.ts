@@ -94,6 +94,10 @@ export const shellWorkflowStyles = css`
     .queue [data-chosen] { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: -2px; }
 
     .queue .ms-field { display: grid; gap: var(--ms-space-1); font: var(--ms-t-meta); }
+    .queue-change-heading { margin: 0; font: inherit; }
+    .queue-change-heading .ms-btn { inline-size: 100%; justify-content: start; gap: var(--ms-space-2); }
+    .queue-change { display: grid; gap: var(--ms-space-2); }
+    .queue-change[hidden] { display: none; }
 
     /* minmax(0, 1fr): a card's one-line name must not widen the column. */
     .quick-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ms-space-2); }

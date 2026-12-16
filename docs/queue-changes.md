@@ -53,8 +53,9 @@ a change is pending, another change cannot be sent. After a timeout, check
 the robot’s queue before making another change. Nothing retries automatically. A custom area cleaned outside a plan run, for example one started in
 the Matic app, is named but can't be changed here.
 
-Under **Change this clean**, the current step says **Cleaning now**. Select the arrow
-beside another room or custom area to edit it. Check the name above the controls
+In **This clean's queue**, the current step says **Cleaning now**. Select
+**Change this clean** to open the controls, or the arrow beside a room or custom
+area to open them on that row. Check the name above the controls
 before choosing **Skip**, **Clean next** or **Clean again**. Selecting a row alone
 doesn't change the queue.
 

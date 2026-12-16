@@ -4,12 +4,13 @@ import { keyed } from "lit/directives/keyed.js";
 import type { Localize } from "./contracts";
 import type { HomeRootHost } from "./home-root";
 import { liveMapFailed } from "./home-map-status";
-import { homeState, statusCopy, type StatusPresentation } from "./shell-presentation";
+import { homeState, showsLiveClean, statusCopy, type StatusPresentation } from "./shell-presentation";
 import { canStartMotion } from "./state";
 import { lastCleanParts, lastCleanProblem, roomsSummary } from "./last-clean";
 import { rowContentStyles } from "./list-styles";
 import { reloadInto } from "./lazy-chunk";
 import { homeRetry } from "./home-retry";
+import { liveCleanReason, renderLiveClean } from "./live-clean";
 import { icon, iconChevronRight, iconHistory } from "./icons";
 import { formatDateTime, formatRelativeDate } from "./localize";
 
@@ -148,6 +149,7 @@ export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: 
       ? waiting(state.resources.plans.status) && !state.resources.plans.value?.plans.some((plan) => plan.id === pin.id)
       : waiting(state.resources.areas.status) && !state.resources.areas.value?.areas.some((area) => area.id === pin.id)));
   const schedule = state.nextSchedule;
+  const live = showsLiveClean(state);
   return html`
     <style>
       ${rowContentStyles.cssText}
@@ -176,6 +178,8 @@ export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: 
     </style>
     ${failed
       ? homeRetry(state, t, () => host.dispatchAction("recheck-status")) : nothing}
+    ${live ? renderLiveClean(host) : nothing}
+    ${live && pins.length ? liveCleanReason(host) : nothing}
     ${pending ? html`<div class="home-actions" role="status"><p>${t("v4_shortcuts_loading_catalogs", "Loading your saved home choices…")}</p></div>`
       : host.shortcuts(held)}
     ${schedule && Date.parse(schedule.startsAt) > Date.now() ? html`<div class="home-history ms-surface">
