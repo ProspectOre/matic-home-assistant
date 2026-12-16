@@ -116,12 +116,12 @@ export const planViewStyles = [tokens, base, controls, formControls, listStyles,
 .edit-rooms .ms-group-title { margin-inline: 0; }
 /* One room's or custom area's settings, opened from its row. */
 .room-sheet { display: grid; gap: var(--ms-space-2); min-inline-size: 0; }
-.room-sheet__head { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--ms-space-1) var(--ms-space-3); }
+.room-sheet__head { display: grid; justify-items: start; gap: var(--ms-space-2); }
 .room-sheet__head > button { gap: var(--ms-space-1); min-block-size: var(--ms-control); }
-.room-sheet__head h3 { margin: 0; font: var(--ms-t-head); overflow-wrap: anywhere; }
+.room-sheet__head h3 { margin: 0 2px; font: var(--ms-t-head); overflow-wrap: anywhere; justify-self: stretch; }
 .room-sheet__head h3:focus { outline: none; }
-.room-sheet__head h3:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: 2px; }
-.room-sheet__head p { grid-column: 1 / -1; margin: 0; }
+.room-sheet__head h3:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: 0; }
+.room-sheet__head p { margin: 0; }
 .sheet-group { min-inline-size: 0; }
 .sheet-group > .ms-group-title { margin-inline: 0; margin-block-start: var(--ms-space-2); }
 .sheet-group > .ms-group > :is(.ms-switch-row, .sheet-fields, .room-stop) { padding: var(--ms-space-2) var(--ms-space-3); }
