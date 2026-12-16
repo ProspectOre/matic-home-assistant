@@ -833,7 +833,7 @@ test.describe("the plan card", () => {
 
     // Robot settings hand focus back to the robot's name.
     await gallery.locator(".robot-name").click();
-    await expect(gallery.getByRole("heading", { level: 2, name: "Robot" })).toBeVisible();
+    await expect(gallery.getByRole("heading", { level: 2, name: "Robot settings" })).toBeVisible();
     await back();
     await expect(gallery.locator(".robot-name")).toBeFocused();
 
@@ -851,7 +851,7 @@ test.describe("the plan card", () => {
     await chooseRooms(gallery).click();
     await expect(gallery.getByRole("heading", { level: 2, name: "Choose rooms" })).toBeVisible();
     await gallery.locator(".robot-name").click();
-    await expect(gallery.getByRole("heading", { level: 2, name: "Robot" })).toBeVisible();
+    await expect(gallery.getByRole("heading", { level: 2, name: "Robot settings" })).toBeVisible();
     // Robot settings go back to the place they were opened from.
     await gallery.getByRole("button", { name: "Back to Choose rooms", exact: true }).click();
     await expect(gallery.locator(".robot-name")).toBeFocused();

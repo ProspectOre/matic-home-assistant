@@ -535,7 +535,7 @@ export class SpatialResources {
     this.#store.dispatch({
       type: "transition",
       ...(resetDrafts ? {
-        command: state.pendingAction === "set-deep-mop" ? state.command : "idle" as const,
+        command: state.pendingAction?.startsWith("setting:") ? state.command : "idle" as const,
         workflow: "none" as const,
         dialog: null,
         precisionOpen: false,

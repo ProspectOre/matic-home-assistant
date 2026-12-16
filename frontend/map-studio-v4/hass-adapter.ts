@@ -9,6 +9,7 @@ import type {
   RobotAlert,
   RobotChoice,
   RobotRunStatus,
+  RobotSettings,
   ScheduledRun,
 } from "./contracts";
 
@@ -96,18 +97,20 @@ const robotAlertFor = (state: string | undefined): RobotAlert | null =>
   state === "bag_full" || state === "bag_missing" ? state : null;
 
 // One sensor per `matic_metric` for the entry; a key two sensors share is dropped.
-const entryMetrics = (
+/** The selected entry's entities, by the value of their `attribute`; a value two entities share counts as missing. */
+const entryEntities = (
   entities: readonly (readonly [string, HassEntityLike])[],
   entryKey: string | null,
-): ReadonlyMap<string, HassEntityLike> => {
-  const found = new Map<string, HassEntityLike | null>();
+  attribute: "matic_metric" | "matic_setting",
+): ReadonlyMap<string, readonly [string, HassEntityLike]> => {
+  const found = new Map<string, readonly [string, HassEntityLike] | null>();
   if (entryKey === null) return new Map();
-  for (const [id, entity] of entities) {
-    const key = entity.attributes?.matic_metric;
-    if (!id.startsWith("sensor.") || typeof key !== "string" || maticEntryKey(entity) !== entryKey) continue;
-    found.set(key, found.has(key) ? null : entity);
+  for (const item of entities) {
+    const key = item[1].attributes?.[attribute];
+    if (typeof key !== "string" || maticEntryKey(item[1]) !== entryKey) continue;
+    found.set(key, found.has(key) ? null : item);
   }
-  return new Map([...found].filter((item): item is [string, HassEntityLike] => item[1] !== null));
+  return new Map([...found].filter((item): item is [string, readonly [string, HassEntityLike]] => item[1] !== null));
 };
 
 const maticEntryKey = (entity: HassEntityLike): string | null => {
@@ -256,14 +259,7 @@ export class HassAdapter {
       }
     }
 
-    const settings = selectedVacuum ? entities.filter(([id, entity]) =>
-      id.startsWith("switch.") && maticEntryKey(entity) === selectedEntryKey
-      && entity.attributes?.matic_setting === "deep_mop") : [];
-    const setting = settings.length === 1 ? settings[0] : undefined;
-    const deepMop = setting ? {
-      entityId: setting[0],
-      enabled: setting[1].state === "on" ? true : setting[1].state === "off" ? false : null,
-    } : null;
+    const settings = entryEntities(entities, selectedVacuum && selectedEntryKey, "matic_setting");
     const host = {
       connected: hass?.connected !== false,
       administrator: hass?.user?.is_admin === true,
@@ -276,7 +272,7 @@ export class HassAdapter {
       ? activityForVacuum(selectedVacuum.state, selectedVacuum.attributes)
       : "unknown";
     const batteryPercent = boundedPercent(selectedVacuum?.attributes?.battery_level);
-    const metrics = entryMetrics(entities, selectedEntryKey);
+    const metrics = new Map([...entryEntities(entities, selectedEntryKey, "matic_metric")].map(([key, item]) => [key, item[1]]));
     const areaSensor = selectedVacuum && metrics.get("current_area");
     const area = areaSensor?.state;
     const currentArea = area && area.trim() && area !== "unknown" && area !== "unavailable" ? area : null;
@@ -296,7 +292,7 @@ export class HassAdapter {
     const history = histories.get(selectedEntryKey ?? "");
     const { lastRun = null, smartStop = null } = runProjection(history?.run, recent(metrics.get("current_room_estimated_progress")), activity === "docked");
     const projection: HassProjection = {
-      deepMop,
+      robotSettings: Object.fromEntries(settings) as RobotSettings,
       host,
       activity,
       batteryPercent,

@@ -1,7 +1,7 @@
 import { STOP_UNCONFIRMED, unconfirmed } from "./robot-motion-controller";
 import { smartStopEnding, stopInFlight } from "./stop-phase";
 import type { DateFormat, Localize, NoticePlaceholders, WorkspaceNotice, WorkspaceState } from "./contracts";
-import { translate } from "./localize";
+import { formatClock, translate } from "./localize";
 import { liveMapFailed } from "./home-map-status";
 import { canShowLiveMap, canStartMotion, hasStoppableWork, heldReasonKey, isReadOnlyWorkspace, isSelectedRobotUnavailable, pausedRunEnded, savedMapPosition } from "./state";
 
@@ -143,7 +143,11 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
     return { title: t("v4_action_starting", "Starting"), detail: t("v4_waiting_robot", "Waiting for the robot") };
   }
   const mapUnavailable = noMapToShow(state);
-  const battery = state.batteryPercent === null ? "" : t("v4_battery", "{percent}% battery", { percent: state.batteryPercent });
+  // Tiptoe's switch says whether quiet hours are on now; its end time says until when.
+  const end = state.robotSettings.tiptoe_end?.[1].state;
+  const quiet = state.robotSettings.tiptoe?.[1].attributes?.active === true && end && /^\d/u.test(end)
+    ? t("v4_tiptoe_until", "Quiet hours until {time}", { time: formatClock(end, dates?.language) }) : "";
+  const battery = [state.batteryPercent === null ? "" : t("v4_battery", "{percent}% battery", { percent: state.batteryPercent }), quiet].filter(Boolean).join(" · ");
   const room = currentRoom(state);
   if (state.activity === "cleaning") {
     const progress = state.lastRun?.outcome === "running" ? state.lastRun : null;
@@ -166,7 +170,7 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
       title,
       estimate,
       detail: mapUnavailable ? t("v4_active_map_unavailable", "Live map unavailable")
-        : [rooms, room ? t("v4_cleaning_room", "In {room}", { room }) : ""].filter(Boolean).join(" · ") || (progress ? "" : battery),
+        : [rooms, room ? t("v4_cleaning_room", "In {room}", { room }) : "", progress && quiet].filter(Boolean).join(" · ") || (progress ? "" : battery),
     };
   }
   if (state.activity === "heading_to_sink") return {

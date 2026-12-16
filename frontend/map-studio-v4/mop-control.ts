@@ -3,12 +3,13 @@ import type { WorkspaceState } from "./contracts";
 import type { Translate } from "./plan-copy";
 import { WORKSPACE_ACTION_EVENT } from "./map-canvas";
 import { canChangeRobotSetting, hasStoppableWork } from "./state";
+import { settingValue } from "./robot-setting-values";
 
 /** The live switch applies to every mop run on the selected robot. */
 export const mopControl = (t: Translate, state: WorkspaceState) => {
-  const setting = state.deepMop;
-  const unavailable = !setting || setting.enabled === null;
-  const pending = state.pendingAction === "set-deep-mop";
+  const setting = settingValue(state, "deep_mop");
+  const unavailable = setting?.value == null;
+  const pending = state.pendingAction === "setting:deep_mop";
   const disabled = !canChangeRobotSetting(state);
   const label = "deep-mop";
   return html`<label class="ms-row ms-switch-row">
@@ -23,11 +24,11 @@ export const mopControl = (t: Translate, state: WorkspaceState) => {
     </span>
     ${unavailable ? nothing : html`<button class="ms-switch" type="button" role="switch"
       aria-labelledby=${label} aria-describedby=${`${label}-scope`}
-      aria-checked=${String(setting?.enabled === true)} aria-disabled=${String(disabled)}
+      aria-checked=${String(setting?.value === true)} aria-disabled=${String(disabled)}
       aria-busy=${pending ? "true" : nothing}
       @click=${(event: Event) => {
         if (!disabled) event.currentTarget?.dispatchEvent(new CustomEvent(WORKSPACE_ACTION_EVENT, {
-          detail: { id: "toggle-deep-mop" }, bubbles: true, composed: true,
+          detail: { id: "set-robot-setting", setting: "deep_mop", value: !setting?.value }, bubbles: true, composed: true,
         }));
       }}></button>`}
   </label>`;

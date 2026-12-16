@@ -28,13 +28,14 @@ import {
 } from "./synthetic-fixtures";
 import { galleryLiveCleanState } from "./gallery-live-clean-state";
 import { galleryActivityState } from "./gallery-activity-state";
+import { gallerySettings, gallerySettingsState } from "./gallery-settings-state";
 import { withGalleryRoomPreview } from "./gallery-room-preview";
 export { withGalleryRoomPreview } from "./gallery-room-preview";
 import type { GalleryScenario } from "./gallery-scenarios";
 
 const verified = (): WorkspaceState => ({
   ...initialWorkspaceState(),
-  deepMop: { entityId: "switch.synthetic_deep_mop", enabled: false },
+  robotSettings: gallerySettings(),
   coherence: "current",
   activity: "docked",
   batteryPercent: 92,
@@ -268,6 +269,8 @@ export const createGalleryState = (scenario: GalleryScenario): WorkspaceState =>
   const state = { ...base, cameraKey: liveCameraKey(base) };
   const activityState = galleryActivityState(scenario, state, createGalleryState) ?? galleryLiveCleanState(scenario, state);
   if (activityState) return activityState;
+  const settingsState = gallerySettingsState(scenario, state);
+  if (settingsState) return settingsState;
   switch (scenario) {
     case "ready": {
       const history = syntheticRuns();

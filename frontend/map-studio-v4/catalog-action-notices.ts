@@ -10,6 +10,7 @@ export const catalogActionNotices = {
   resetVacuumFailed: notice("error", "v4_notice_reset_vacuum_failed", "Couldn’t reset the vacuum count. Try again."),
   resetScheduleFailed: notice("error", "v4_notice_reset_schedule_failed", "Couldn’t reset schedule progress. Try again."),
   deepMopFailed: notice("error", "v4_deep_mop_failed", "Couldn't confirm double-pass mopping. Try again."),
+  tiptoeFailed: notice("error", "v4_tiptoe_failed", "Home Assistant can't confirm the Tiptoe change. Check Tiptoe here, then try again."),
   dailyLimitFailed: notice("error", "v4_daily_limit_save_failed", "Couldn’t confirm the daily limit. Try again."),
   sharedScheduleDeleteFailed: notice("error", "v4_notice_shared_schedule_delete_failed", "Couldn’t delete the shared routine. Reload plans and try again."),
 } as const;

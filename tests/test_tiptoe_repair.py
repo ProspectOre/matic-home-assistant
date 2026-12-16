@@ -1,0 +1,93 @@
+"""The Repair that names the household's Tiptoe hours while a restore fails."""
+
+from dataclasses import replace
+from unittest.mock import AsyncMock, patch
+
+import pytest
+from homeassistant.helpers import issue_registry as ir
+
+from custom_components.matic_robot.client import MaticError, Tiptoe
+from custom_components.matic_robot.const import DOMAIN
+from custom_components.matic_robot.tiptoe import TiptoeSchedule, async_remove_tiptoe
+from tests.client.test_setting_confirmation import _client
+from tests.test_tiptoe import NOW
+
+ISSUE = "tiptoe_restore_synthetic"
+
+
+def _issue(hass):
+    return ir.async_get(hass).async_get_issue(DOMAIN, ISSUE)
+
+
+async def _failing(hass, enabled: bool, **record):
+    schedule = TiptoeSchedule(hass, "synthetic", _client())
+    original = {"start": 72000, "end": 23400, "enabled": enabled}
+    await schedule.store.async_save(
+        {"original": original, "expected": {**original, "end": 68400}, **record}
+    )
+    schedule.read = AsyncMock(side_effect=MaticError("offline"))
+    return schedule, original
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+async def test_failed_restore_names_the_hours_until_restored(hass, enabled):
+    schedule, original = await _failing(hass, enabled)
+    await schedule.recover_if_possible()
+    issue = _issue(hass)
+    assert issue is not None and not issue.is_persistent
+    assert issue.translation_key == (
+        "tiptoe_restore_on" if enabled else "tiptoe_restore_off"
+    )
+    assert issue.translation_placeholders["start"] == "20:00"
+    assert issue.translation_placeholders["end"] == "06:30"
+    assert issue.translation_placeholders["name"]
+
+    schedule.read = AsyncMock(
+        return_value=Tiptoe(**{**original, "end": 68400}, active=False)
+    )
+    schedule.client.async_set_tiptoe = AsyncMock(return_value=None)
+    await schedule.recover_if_possible()
+    assert not schedule.pending
+    assert _issue(hass) is None
+
+
+async def test_restore_waiting_for_a_late_reply_raises_no_repair(hass):
+    schedule, _ = await _failing(
+        hass, False, sending="end", settle_until=NOW.timestamp() + 120
+    )
+    with patch("custom_components.matic_robot.tiptoe.dt_util.utcnow", return_value=NOW):
+        await schedule.recover_if_possible()
+    assert schedule.pending
+    assert _issue(hass) is None
+
+
+async def test_failed_restore_after_a_room_raises_the_repair(hass):
+    schedule = TiptoeSchedule(hass, "synthetic", _client())
+    state = Tiptoe(False, 72000, 23400, False)
+    online = True
+
+    async def read():
+        if not online:
+            raise MaticError("offline")
+        return state
+
+    async def change(key, value, *, expected, before_send=None):
+        nonlocal state
+        if before_send:
+            await before_send()
+        state = replace(state, **{key: value}, active=True)
+        return state
+
+    schedule.read = read
+    schedule.client.async_set_tiptoe = change
+    with patch("custom_components.matic_robot.tiptoe.dt_util.utcnow", return_value=NOW):
+        # A room that finished keeps the restore failure as its own error.
+        with pytest.raises(MaticError):
+            async with schedule.room("UTC", lambda: None, budget=3600):
+                online = False
+    assert schedule.pending
+    assert _issue(hass).translation_key == "tiptoe_restore_off"
+
+    await async_remove_tiptoe(hass, "synthetic")
+    assert _issue(hass) is None
+    assert not await TiptoeSchedule(hass, "synthetic", _client()).store.async_load()

@@ -72,6 +72,10 @@ export const formatDateTime = (value: string, dates?: DateFormat, options = DATE
   }
 };
 
+/** A robot-local "HH:MM" in Home Assistant's language, never shifted to another zone. */
+export const formatClock = (value: string, language = "en"): string =>
+  formatDateTime(`1970-01-01T${value}Z`, { language, timeZone: "UTC" }, { timeStyle: "short" });
+
 /** Compare calendar days in Home Assistant's display time zone, including DST changes. */
 export const formatRelativeDate = (value: string, dates?: DateFormat, options = DATE_TIME): string => {
   const date = new Date(value);

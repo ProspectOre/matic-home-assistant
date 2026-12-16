@@ -12,6 +12,7 @@ import {
   type ResetCadenceAction,
   type DeleteSharedCadenceAction,
   type RepeatCleanAction,
+  type RobotSettingAction,
   type AcknowledgeQueueUncertainAction,
   type QueueChangeAction,
   type SaveSettled,
@@ -608,7 +609,7 @@ export class EffectController {
       currentArea: projection.currentArea,
       robotRun: projection.robotRun,
       robotAlert: projection.robotAlert,
-      deepMop: projection.deepMop,
+      robotSettings: projection.robotSettings,
       roomsLastCleaned: projection.roomsLastCleaned ?? {},
       lastRun: projection.lastRun ?? null,
       heldRunId: projection.activity !== "paused" ? null
@@ -782,7 +783,7 @@ export class EffectController {
       // Another robot or user: the run a pause held is not theirs.
       ...(problem === "context-changed" ? { historyCameras: {}, heldRunId: null } : {}),
       dataMode: empty.dataMode,
-      deepMop: null,
+      robotSettings: empty.robotSettings,
       floor: empty.floor,
       managedLock: false,
       workflow: "none",
@@ -997,8 +998,8 @@ export class EffectController {
   }
 
   executeAction(id: string, settled?: SaveSettled): Promise<void>;
-  executeAction(action: ResetCadenceAction | DeleteSharedCadenceAction | QueueChangeAction | AcknowledgeQueueUncertainAction | RepeatCleanAction): Promise<void>;
-  async executeAction(idOrAction: string | ResetCadenceAction | DeleteSharedCadenceAction | QueueChangeAction | AcknowledgeQueueUncertainAction | RepeatCleanAction, settled?: SaveSettled): Promise<void> {
+  executeAction(action: ResetCadenceAction | DeleteSharedCadenceAction | QueueChangeAction | AcknowledgeQueueUncertainAction | RepeatCleanAction | RobotSettingAction): Promise<void>;
+  async executeAction(idOrAction: string | ResetCadenceAction | DeleteSharedCadenceAction | QueueChangeAction | AcknowledgeQueueUncertainAction | RepeatCleanAction | RobotSettingAction, settled?: SaveSettled): Promise<void> {
     const id = typeof idOrAction === "string" ? idOrAction : idOrAction.id;
     if (this.#disposed || (this.#accessDenied && id !== "recheck-status")) return;
     if (id === "clean-rooms" || id === "clean-area-once") return cleanAdmittedSelection(id, this.#store, {
@@ -1007,8 +1008,11 @@ export class EffectController {
       loadPreview: () => this.#loadRoomPreview(),
     });
     switch (id) {
-      case "toggle-deep-mop":
-        await this.#write("setting-mutation", "deepMopFailed", (writes, context) => writes.setDeepMop(context));
+      case "set-robot-setting":
+        if (typeof idOrAction === "object" && "setting" in idOrAction) {
+          await this.#write("setting-mutation", idOrAction.setting === "deep_mop" ? "deepMopFailed" : "tiptoeFailed",
+            (writes, context) => writes.setRobotSetting(context, idOrAction));
+        }
         return;
       case "recheck-status": {
         if (this.#store.value.rechecking) return;

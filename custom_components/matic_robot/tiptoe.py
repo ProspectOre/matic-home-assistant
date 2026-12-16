@@ -10,14 +10,22 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .client import MaticError, MaticHermesClient, Tiptoe, TiptoeField, decode_tiptoe
+from .const import DOMAIN
+from .repair_placeholders import repair_placeholders
 from .time_zone import known_zone
 
 _FIELDS: tuple[TiptoeField, ...] = ("start", "end", "enabled")
+
+
+def _clock(seconds: int) -> str:
+    """Robot-local time of day as Home Assistant's time entities show it."""
+    return f"{seconds // 3600:02}:{seconds // 60 % 60:02}"
 
 
 def _settings(state: Tiptoe) -> dict[str, int | bool]:
@@ -50,6 +58,10 @@ def _window(state: Tiptoe, now: datetime, budget: int) -> dict[str, int | bool]:
     return target
 
 
+def _issue_id(entry_id: str) -> str:
+    return f"tiptoe_restore_{entry_id}"
+
+
 def tiptoe_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
     """Private recovery journal for one paired robot."""
     return Store[dict[str, Any]](
@@ -57,14 +69,25 @@ def tiptoe_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
     )
 
 
+async def async_remove_tiptoe(hass: HomeAssistant, entry_id: str) -> None:
+    """Erase a removed robot's journal and its restore Repair."""
+    await tiptoe_store(hass, entry_id).async_remove()
+    ir.async_delete_issue(hass, DOMAIN, _issue_id(entry_id))
+
+
 class TiptoeSchedule:
     """One per robot. Journal each write before dispatch, including restoration."""
 
     def __init__(self, hass: HomeAssistant, entry_id: str, client: MaticHermesClient):
+        self.hass = hass
+        self.entry_id = entry_id
         self.client = client
         self.store = tiptoe_store(hass, entry_id)
         self.lock = asyncio.Lock()
         self.pending = False
+        # The household's own settings while a journal is open, for the Repair.
+        self._original: dict[str, int | bool] | None = None
+        self._settle_until = 0.0
         self.publish: Callable[[Tiptoe | None], None] = lambda _state: None
 
     async def read(self) -> Tiptoe:
@@ -83,8 +106,11 @@ class TiptoeSchedule:
         record = await self.store.async_load()
         if not record:
             self.pending = False
+            self._report()
             return
         self.pending = True
+        self._original = record["original"]
+        self._settle_until = record.get("settle_until", 0.0)
         try:
             await self._restore_fields(record)
         finally:
@@ -120,6 +146,7 @@ class TiptoeSchedule:
             raise MaticError("Waiting for Tiptoe readback")
         await self.store.async_remove()
         self.pending = False
+        self._report()
         self.publish(current)
 
     async def recover_if_possible(self) -> None:
@@ -129,6 +156,34 @@ class TiptoeSchedule:
             logging.getLogger(__name__).warning(
                 "Tiptoe schedule restoration is pending"
             )
+            self._report()
+
+    @callback
+    def _report(self) -> None:
+        """Name the household's hours in a Repair while a restore is failing."""
+        original = self._original
+        if not self.pending or original is None:
+            ir.async_delete_issue(self.hass, DOMAIN, _issue_id(self.entry_id))
+            return
+        # A late acknowledgement may still settle the first restore attempt.
+        if dt_util.utcnow().timestamp() < self._settle_until:
+            return
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            _issue_id(self.entry_id),
+            is_fixable=False,
+            is_persistent=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key="tiptoe_restore_on"
+            if original["enabled"]
+            else "tiptoe_restore_off",
+            translation_placeholders={
+                **repair_placeholders(self.hass, self.entry_id),
+                "start": _clock(int(original["start"])),
+                "end": _clock(int(original["end"])),
+            },
+        )
 
     async def recover(self) -> None:
         """Reconcile an interrupted change after restart or reconnection."""
@@ -171,6 +226,8 @@ class TiptoeSchedule:
                         guard()
                         expected[field] = target[field]
                         self.pending = True
+                        self._original = original
+                        self._settle_until = 0.0
                         await self.store.async_save(
                             {
                                 "original": original,
@@ -217,6 +274,7 @@ class TiptoeSchedule:
                     try:
                         await self._restore()
                     except MaticError:
+                        self._report()
                         if completed:
                             raise
                         # Keep the original failure or Stop, and retry on reconnect.

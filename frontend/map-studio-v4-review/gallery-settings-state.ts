@@ -1,0 +1,56 @@
+import type { RobotSettingAction, RobotSettings, WorkspaceState } from "../map-studio-v4/contracts";
+import { catalogActionNotices } from "../map-studio-v4/catalog-action-notices";
+import type { GalleryScenario } from "./gallery-scenarios";
+
+interface TiptoeFixture {
+  readonly enabled?: boolean;
+  readonly active?: boolean;
+  readonly restoring?: boolean;
+  readonly start?: string;
+  readonly end?: string;
+}
+
+const entity = (state: string, attributes: Readonly<Record<string, unknown>>) => ({ state, attributes: { matic_entry_id: "synthetic-entry", ...attributes } });
+
+/**
+ * The setting entities as Home Assistant reports them: Double-pass mopping
+ * off, Tiptoe on from 10:00 PM to 7:00 AM robot time, not quiet now.
+ */
+export const gallerySettings = ({ enabled = true, active = false, restoring = false, start = "22:00:00", end = "07:00:00" }: TiptoeFixture = {}): RobotSettings => ({
+  deep_mop: ["switch.synthetic_deep_mop", entity("off", { matic_setting: "deep_mop" })],
+  tiptoe: ["switch.synthetic_tiptoe", entity(enabled ? "on" : "off", { matic_setting: "tiptoe", active, restoration_pending: restoring })],
+  tiptoe_start: ["time.synthetic_tiptoe_start", entity(start, { matic_setting: "tiptoe_start" })],
+  tiptoe_end: ["time.synthetic_tiptoe_end", entity(end, { matic_setting: "tiptoe_end" })],
+});
+
+const withTiptoe = (state: WorkspaceState, fixture: TiptoeFixture): WorkspaceState =>
+  ({ ...state, robotSettings: gallerySettings(fixture) });
+
+/** Robot settings states: Tiptoe off, quiet now, saving, unconfirmed and restore pending. */
+export const gallerySettingsState = (scenario: GalleryScenario, state: WorkspaceState): WorkspaceState | null => {
+  const robot = { ...state, workflow: "robot" as const };
+  switch (scenario) {
+    case "robot-tiptoe-off":
+      return withTiptoe(robot, { enabled: false });
+    case "robot-tiptoe-active":
+      return withTiptoe(robot, { active: true });
+    case "home-tiptoe-active":
+      return withTiptoe(state, { active: true });
+    case "robot-tiptoe-saving":
+      return { ...robot, command: "pending", pendingAction: "setting:tiptoe_end" };
+    case "robot-tiptoe-unconfirmed":
+      return { ...robot, notice: catalogActionNotices.tiptoeFailed };
+    case "robot-tiptoe-restoring":
+      return withTiptoe(robot, { active: true, restoring: true, end: "18:08:00" });
+    default:
+      return null;
+  }
+};
+
+/** Simulated settings writes: the entity reports the new value at once. */
+export const setGallerySetting = (state: WorkspaceState, action: RobotSettingAction): WorkspaceState => {
+  const item = state.robotSettings[action.setting];
+  if (!item) return state;
+  const value = typeof action.value === "boolean" ? action.value ? "on" : "off" : `${action.value}:00`;
+  return { ...state, robotSettings: { ...state.robotSettings, [action.setting]: [item[0], { ...item[1], state: value }] } };
+};

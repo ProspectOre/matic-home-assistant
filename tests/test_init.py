@@ -1037,9 +1037,8 @@ async def test_failed_shutdown_unload_does_not_resume_recovery(hass) -> None:
 
 
 @pytest.mark.parametrize("with_plans", [True, False])
-@patch("custom_components.matic_robot.tiptoe_store")
+@patch("custom_components.matic_robot.async_remove_tiptoe", new_callable=AsyncMock)
 async def test_remove_entry_erases_firmware_history(journal, with_plans) -> None:
-    journal.return_value.async_remove = AsyncMock()
     tracker = SimpleNamespace(async_remove_robot=AsyncMock())
     plans = SimpleNamespace(async_remove_robot=AsyncMock())
     scene_view = SimpleNamespace(clear_entry=MagicMock())
@@ -1085,8 +1084,7 @@ async def test_remove_entry_erases_firmware_history(journal, with_plans) -> None
         await async_remove_entry(hass, entry)
 
     tracker.async_remove_robot.assert_awaited_once_with("entry")
-    journal.assert_called_once_with(hass, "entry")
-    journal.return_value.async_remove.assert_awaited_once_with()
+    journal.assert_awaited_once_with(hass, "entry")
     get_plan_manager.assert_awaited_once_with(hass)
     manager_to_remove.async_remove_robot.assert_awaited_once_with("serial")
     if with_plans:
@@ -1126,8 +1124,7 @@ async def test_remove_entry_erases_firmware_history(journal, with_plans) -> None
     ):
         await async_remove_entry(bare, entry)
 
-    journal.assert_called_once_with(bare, "entry")
-    journal.return_value.async_remove.assert_awaited_once_with()
+    journal.assert_awaited_once_with(bare, "entry")
     bare_get_plan_manager.assert_awaited_once_with(bare)
     bare_plans.async_remove_robot.assert_awaited_once_with("serial")
     delete_bare_area_issue.assert_called_once_with(bare, "entry")

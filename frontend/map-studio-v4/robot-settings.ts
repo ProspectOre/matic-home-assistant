@@ -1,4 +1,4 @@
-import { html, nothing } from "lit";
+import { css, html, nothing } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 import { ARCHIVE_WORKSPACE_TAG, ROBOT_SETTINGS_TAG } from "./element-tags";
 import { icon, iconChevronDown, iconChevronUp } from "./icons";
@@ -6,6 +6,7 @@ import { LazyChunk, chunkStatus } from "./lazy-chunk";
 import { SpaceView } from "./space-view";
 import { isSelectedRobotUnavailable } from "./state";
 import { mopControl } from "./mop-control";
+import { tiptoeControl } from "./tiptoe-control";
 import { MapOptions } from "./map-options";
 import type { MaticMapCanvasV4 } from "./map-canvas";
 
@@ -17,8 +18,8 @@ const archiveWorkspaceTag = unsafeStatic(ARCHIVE_WORKSPACE_TAG);
 
 /**
  * Robot settings: the robot switcher, when there is a robot to switch to,
- * and Map details, the one entry to the map's support information, which
- * load as the row opens.
+ * the robot's own settings (Double-pass mopping, Tiptoe), and Map details,
+ * the one entry to the map's support information, which load as the row opens.
  */
 export class MaticRobotSettingsV4 extends SpaceView {
   static override properties = {
@@ -27,6 +28,13 @@ export class MaticRobotSettingsV4 extends SpaceView {
     _mapsStorage: { state: true },
     mapCanvas: { attribute: false },
   };
+
+  static override styles = [...SpaceView.styles, css`
+.tiptoe > .ms-row { padding-inline: var(--ms-space-4); }
+.tiptoe-times { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--ms-space-2) var(--ms-space-3); padding: 0 var(--ms-space-4) var(--ms-space-3); }
+.tiptoe-times > small { grid-column: 1 / -1; }
+.tiptoe > .notice { margin: 0 var(--ms-space-4) var(--ms-space-3); }
+`];
 
   _diagnostics = false;
   _mapsStorage = false;
@@ -81,7 +89,8 @@ export class MaticRobotSettingsV4 extends SpaceView {
     return html`<div class="stack">
       ${this.#robots()}
       ${this.state.host.administrator && this.state.host.robotCount && !isSelectedRobotUnavailable(this.state)
-        ? html`<div class="ms-group settings-group">${mopControl(this.tr, this.state)}</div>` : nothing}
+        ? html`<div class="ms-group settings-group">${mopControl(this.tr, this.state)}</div>
+          ${tiptoeControl(this.tr, this.state, this.dates?.language)}` : nothing}
       <div class="ms-group settings-group">
         ${this.#mapOptions.render({ state: this.state, t: this.tr, intent: this.emit })}
         ${this.state.host.administrator ? html`<div>
