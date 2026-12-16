@@ -481,6 +481,8 @@ const reduceIntent = (
         notice: state.notice?.tone === "success"
           && !(state.notice.key === "v4_notice_plan_saved" && parentOf(state) === intent.workflow) ? null : state.notice,
         precisionOpen: false,
+        // An area review opens in the panel, which Full map hides.
+        ...(intent.workflow === "areaReview" ? { fullMap: false } : {}),
       };
     case "enter-full-map":
       return state.host.administrator

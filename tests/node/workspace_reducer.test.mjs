@@ -334,6 +334,10 @@ test("a map tap on an area in Full map leaves Full map for its review", () => {
   const tap = areaTap(state, area.circles[0] ?? area.outline[0]);
   has(tap, { type: "select-area", areaId: area.id, workflow: "areaReview" });
   has(reduceWorkspace(state, tap), { workflow: "areaReview", fullMap: false, precisionOpen: false });
+  // The panel routes the tap as an area selection, then open-workflow.
+  const selected = reduceWorkspace(state, { type: "select-area", areaId: area.id });
+  has(selected, { fullMap: true });
+  has(reduceWorkspace(selected, { type: "open-workflow", workflow: "areaReview" }), { workflow: "areaReview", fullMap: false, precisionOpen: false });
 });
 
 test("set-plan-view run needs a saved, clean draft", () => {
