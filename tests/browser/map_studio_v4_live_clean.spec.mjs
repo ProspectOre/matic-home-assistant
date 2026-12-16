@@ -2,6 +2,7 @@
 // bar's place, with the robot's progress, the run's confirmed rooms and this
 // clean's queue, while Pause and Stop stay in the Now bar.
 import { expect, test } from "@playwright/test";
+import { installPanelFixture, openQueueChanges } from "./map_studio_v4_panel_fixture.mjs";
 
 const GALLERY = "matic-map-studio-gallery-v0-4-0";
 
@@ -150,4 +151,57 @@ test("forced colors draw the meter and its fill in system colors", async ({ page
   const [track, fill] = await Promise.all([meter.boundingBox(), meter.locator("span").boundingBox()]);
   expect(fill.width / track.width).toBeGreaterThan(0.5);
   expect(fill.width / track.width).toBeLessThan(0.6);
+});
+
+test("the queue stays on Home while the live block's chunk loads and after it fails", async ({ page }) => {
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  await page.route("**/map_studio_v4/chunks/home-clean-history-*.js", async (route) => {
+    await held;
+    await route.abort();
+  });
+  await page.goto("/");
+  const fixture = await installPanelFixture(page, {
+    moduleSource: "packaged",
+    initialPlanCatalog: { rooms: [{ room_id: "room-a", name: "Kitchen", cleaning_mode: "vacuum", coverage_setting: "standard" }], plans: [], selected_plan: null },
+    initialRobotStates: { "vacuum.synthetic": { state: "cleaning", attributes: { matic_entry_id: "synthetic-entry" } } },
+  });
+  await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
+  const panel = page.locator(fixture.panelTag);
+  const list = panel.getByRole("list", { name: "This clean's queue" });
+  // Loading: the queue stands alone.
+  await expect(list).toContainText("Kitchen");
+  await expect(liveClean(panel)).toHaveCount(0);
+  release();
+  // Failed: the chunk's retry shows beside the queue, which still takes changes.
+  const home = panel.getByRole("region", { name: "Home", exact: true });
+  await expect(home.getByRole("alert")).toContainText("The cleaning tools didn't load.");
+  await expect(home.getByRole("button", { name: "Try again" })).toBeVisible();
+  await expect(list).toContainText("Kitchen");
+  await openQueueChanges(panel, "Kitchen");
+  await expect(panel.getByRole("button", { name: "Stop cleaning", exact: true })).toBeEnabled();
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+});
+
+test("a held Clean bar with no clean to show keeps its reason", async ({ page }) => {
+  const gallery = await stage(page, { width: 1440, height: 900 }, "steps=ready");
+  const chooseRooms = gallery.getByRole("group", { name: "Ways to clean" }).getByRole("button", { name: "Choose rooms", exact: true });
+  const reason = gallery.locator("#home-reason");
+  const settling = (pending) => gallery.evaluate((element, stopSettlePending) => {
+    const state = element.getWorkspaceSnapshot();
+    element.replaceWorkspaceState({ ...state, resources: { ...state.resources, entry: { ...state.resources.entry, stopSettlePending } } });
+  }, pending);
+  // A stop still settling from elsewhere, with the robot docked: busy, but nothing under way.
+  await settling(true);
+  await expect(chooseRooms).toHaveAttribute("aria-disabled", "true");
+  await expect(liveClean(gallery)).toHaveCount(0);
+  await expect(reason).toHaveText("Waiting for the robot to finish what it's doing.");
+  await expect(chooseRooms).toHaveAccessibleDescription(/Waiting for the robot to finish what it's doing\./u);
+  // A pause whose run already ended has no clean under way either.
+  await settling(false);
+  await patch(gallery, { activity: "paused", heldRunId: "ended-run",
+    lastRun: { runId: "ended-run", outcome: "partial", completedRoomCount: 1, roomCount: 3 } });
+  await expect(liveClean(gallery)).toHaveCount(0);
+  await expect(chooseRooms).toHaveAttribute("aria-disabled", "true");
+  await expect(reason).toHaveText("Waiting for the robot to finish what it's doing.");
 });

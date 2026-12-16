@@ -582,7 +582,8 @@ test.describe("home by state", () => {
       return getComputedStyle(element).color;
     });
     await expect(chooseRooms(gallery)).toHaveAttribute("aria-disabled", "true");
-    expect(await chooseRooms(gallery).evaluate((element) => getComputedStyle(element).color)).toBe(probe);
+    // toHaveCSS waits out the 120 ms colour transition the held state starts.
+    await expect(chooseRooms(gallery)).toHaveCSS("color", probe);
     const border = await chooseRooms(gallery).evaluate((element) => getComputedStyle(element).borderTopStyle);
     expect(border).not.toBe("none");
   });
@@ -1340,13 +1341,23 @@ test.describe("the Rooms view: RTL and forced colors", () => {
     test.skip(browserName !== "chromium", "forced-colours emulation is Chromium's");
     await page.emulateMedia({ forcedColors: "active" });
     const lightShare = async (locator) => {
+      // Measure where the label comes to rest: the sheet's height still eases (0.12 s) after a late block.
+      await locator.evaluate((element) => new Promise((resolve) => {
+        let [last, still] = ["", 0];
+        const tick = () => {
+          const now = JSON.stringify(element.getBoundingClientRect());
+          [still, last] = [now === last ? still + 1 : 0, now];
+          if (still >= 10) resolve(); else requestAnimationFrame(tick);
+        };
+        tick();
+      }));
       const box = await locator.evaluate((element) => {
         const range = document.createRange();
         range.selectNodeContents(element);
         const { x, y, width, height } = range.getBoundingClientRect();
         return { x: Math.floor(x), y: Math.floor(y), width: Math.ceil(width), height: Math.ceil(height) };
       });
-      const png = await page.screenshot({ clip: box });
+      const png = await page.screenshot({ clip: box, animations: "disabled" }); // settled colours only
       return page.evaluate(async (data) => {
         const image = new Image();
         image.src = `data:image/png;base64,${data}`;
@@ -1372,6 +1383,8 @@ test.describe("the Rooms view: RTL and forced colors", () => {
       // The primary is in the action bar; Stop is in the Now bar.
       const button = gallery.locator(name === "Stop cleaning" ? ".now-bar" : ".action-bar").getByRole("button", { name, exact: true });
       await expect(button).toBeVisible();
+      // On a phone, Home's live block arrives with its chunk and grows the sheet under the Now bar.
+      if (name === "Stop cleaning") await expect(gallery.getByRole("heading", { name: "This clean", exact: true })).toBeVisible();
       await expect(button).toHaveCSS("forced-color-adjust", "none");
       expect(await lightShare(button)).toBeLessThan(0.6);
       const clashes = await gallery.evaluate((root) => {

@@ -1,7 +1,6 @@
 import { html, nothing } from "lit";
 import type { HomeRootHost } from "./home-root";
 import { currentRoom, homeState, minutesLeft } from "./shell-presentation";
-import { pausedRunEnded } from "./state";
 
 // Rules for this block only; the queue's are with the other workflow rules.
 const styles = html`<style>
@@ -27,14 +26,13 @@ const styles = html`<style>
 
 /**
  * The clean under way, in place of Home's Clean bar: how far it is, as the
- * robot reports it, and this clean's queue. Nothing here is a live region:
+ * robot reports it; Home draws this clean's queue under it. Nothing here is a live region:
  * the shell announces the Now bar's title once when it changes, never
  * progress. A queue is a route, not a completion record (shell-presentation
  * statusCopy), so rooms count as done only from the run's own record.
  */
 export const renderLiveClean = (host: HomeRootHost) => {
   const { state, t } = host;
-  const ended = pausedRunEnded(state);
   const charging = state.activity === "recharging";
   const cleaning = state.activity === "cleaning";
   const ledger = state.lastRun?.outcome === "running" && state.lastRun.roomCount > 0 ? state.lastRun : null;
@@ -58,7 +56,7 @@ export const renderLiveClean = (host: HomeRootHost) => {
     room ? fact(t("v4_live_room", "Current room"), html`<bdi>${room}</bdi>`) : null,
   ].filter((item) => item !== null);
   return html`${styles}
-    ${ended ? nothing : html`<section class="live-clean" aria-labelledby="live-clean-heading">
+    <section class="live-clean" aria-labelledby="live-clean-heading">
       <h3 class="ms-section-heading" id="live-clean-heading">${heading}</h3>
       <div class="live-card ms-surface">
         ${shown === null && !left
@@ -75,8 +73,7 @@ export const renderLiveClean = (host: HomeRootHost) => {
         ${charging && shown !== null ? html`<p class="ms-meta">${t("v4_live_resume_charged", "Cleaning resumes when the battery has charged enough.")}</p>` : nothing}
         ${facts.length ? html`<dl class="live-facts">${facts}</dl>` : nothing}
       </div>
-    </section>`}
-    ${host.queue()}`;
+    </section>`;
 };
 
 /** Why Home's shortcuts wait while a clean is under way; their buttons point here. */

@@ -17,6 +17,7 @@ export interface HomeRootHost {
   readonly shortcuts: (held: boolean) => unknown;
   /** This clean's queue and its changes, while the robot cleans. */
   readonly queue: () => unknown;
+  /** The optional Home chunk: with `repeat`, what sits in the Clean bar's place (Repeat, or a live clean); else the rest. */
   readonly extras: (host: HomeRootHost, repeat: boolean, held: boolean) => unknown;
 }
 
@@ -45,7 +46,10 @@ export const renderHomeRoot = (host: HomeRootHost): TemplateResult | typeof noth
     || (kind === "read-only" && state.dataMode !== "history" && !canShowLiveMap(state))) return nothing;
   // During recovery keep the live queue, but offer no competing starts.
   if (motionOnly(state)) return html`${host.queue()}`;
-  if (showsLiveClean(state)) return html`${state.optionalUiReady ? host.extras(host, false, true) : host.queue()}`;
+  // The clean under way, from the optional chunk, then its queue, which never
+  // waits on that chunk, then the rest.
+  if (showsLiveClean(state)) return state.optionalUiReady
+    ? html`${host.extras(host, true, true)}${host.queue()}${host.extras(host, false, true)}` : html`${host.queue()}`;
   const held = kind !== "ready";
   const showRooms = held || readyPlans(state)?.rooms.length !== 0;
   // Clean everything starts motion here, so it also waits for what Rooms' Clean does.

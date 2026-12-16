@@ -81,6 +81,9 @@ export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: 
   const history = state.resources.runs.value;
   const runs = history && history.entryId === state.resources.entry?.entryId ? history.runs : null;
   if (repeatOnly) {
+    // A live clean takes the Clean bar's place, under a failed live map's retry.
+    if (showsLiveClean(state)) return html`${liveMapFailed(state)
+      ? homeRetry(state, t, () => host.dispatchAction("recheck-status")) : nothing}${renderLiveClean(host)}`;
     if (!runs || !history?.robotHistory || state.resources.runs.status === "error") return nothing;
     const targets = history.repeatTargets ?? (history.repeatTarget ? [history.repeatTarget] : []);
     const first = targets[0];
@@ -176,9 +179,7 @@ export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: 
       .home-history > .ms-row { --ms-local: inherit; padding: var(--ms-space-3); border-radius: inherit; }
       .home-history .ms-icon { color: var(--ms-text-quiet); }
     </style>
-    ${failed
-      ? homeRetry(state, t, () => host.dispatchAction("recheck-status")) : nothing}
-    ${live ? renderLiveClean(host) : nothing}
+    ${!live && failed ? homeRetry(state, t, () => host.dispatchAction("recheck-status")) : nothing}
     ${live && pins.length ? liveCleanReason(host) : nothing}
     ${pending ? html`<div class="home-actions" role="status"><p>${t("v4_shortcuts_loading_catalogs", "Loading your saved home choices…")}</p></div>`
       : host.shortcuts(held)}
