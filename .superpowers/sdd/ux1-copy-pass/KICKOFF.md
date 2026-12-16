@@ -1,0 +1,8 @@
+# UX1 Copy pass — kickoff for the session that owns this worktree
+
+You own worktree `/Users/alec/Dev/lab/matic-home-assistant/.claude/worktrees/ux1-copy-pass` (branch `ux1-copy-pass`, cut from UX0 head 5a816dd; UX0 is still open and lands first — UX1 rebases on it later, never merges into main before UX0).
+
+1. Invoke `superpowers:subagent-driven-development`. Plan: `/Users/alec/.claude/plans/ux1-copy-pass.md`. Workspace: this directory; `progress.md` is the ledger (first line names the plan; pre-flight is closed, Task 1 is next); `global-constraints.md` goes to every implementer.
+2. Owner rules in force: fix every reviewer finding before the PR opens (no deferrals); principle before patch; one path; no allowlists/ratchets; no dead code or unreferenced keys; lean; docs ≤150 lines; `strings.json` == `translations/en.json`; TS fallbacks equal stored values; startup graph ≤ 92160 B never raised (`scripts/startup_graph.mjs`); commits imperative with no trailers or attribution; `npm run build:map-studio-v4` and commit the bundle whenever TS changes; privacy per AGENTS.md (`scripts/check_public_tree.py`).
+3. UX0 Fix 3 deletes the 45 legacy unreferenced keys — UX1 does not (ledger ruling). UX6 owns the LLM split/write tools and the keyed `plans.py` messages (plan "Carried to UX6").
+4. Finish: gates (pytest 100% cov, ruff, mypy, public tree, browser all projects, startup size), final whole-branch review (opus), fix pass, push `ux1-copy-pass`, open a PR **against `ux0-foundations`** (stacked) titled "UX1: Copy pass", `@codex review`, never auto-merge, owner merges. Report rulings and remaining items in the final message.
