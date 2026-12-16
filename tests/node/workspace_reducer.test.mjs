@@ -88,6 +88,12 @@ test("leaving Choose rooms for Home discards only its temporary selection", () =
   replaced.replace({ ...selected, workflow: "none" });
   assert.deepEqual(replaced.value.selection.roomIds, []);
   assert.deepEqual(replaced.value.selection.roomSettings, []);
+
+  const previewOnly = {
+    ...selected,
+    selection: { ...selected.selection, roomIds: [], roomSettings: [] },
+  };
+  assert.equal(reduceWorkspace(previewOnly, { type: "open-workflow", workflow: "none" }).manualRoomPreview.status, "idle");
 });
 
 test("a transition also changes what the user has open", () => {

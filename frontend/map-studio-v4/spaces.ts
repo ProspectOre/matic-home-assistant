@@ -58,7 +58,8 @@ export const spaceTarget = (
 /** A room selection is a temporary draft; leaving it for Home discards it. */
 export const clearRoomSelectionOnHomeExit = (before: WorkspaceState, next: WorkspaceState): WorkspaceState => {
   if (before.workflow !== "rooms" || next.workflow !== "none"
-    || (!next.selection.roomIds.length && !next.selection.roomSettings.length)) return next;
+    || (!next.selection.roomIds.length && !next.selection.roomSettings.length
+      && next.manualRoomPreview.status === "idle")) return next;
   return {
     ...next,
     selection: { ...next.selection, roomIds: [], roomSettings: [] },

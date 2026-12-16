@@ -550,10 +550,8 @@ test.describe("the plan card", () => {
     await expect.poll(() => focusedText(page)).toMatch(/^button Daily clean/);
   });
 
-  // The installed panel routes a shortcut's select-plan and Run plan through
-  // EffectController (Codex, #254): the run goes out once, and a rejection
-  // lands back on home with its notice and the shortcut focused.
-  test("the installed panel runs a shortcut once and a rejection returns home to it with its notice", async ({ page }) => {
+  // A rejected start stays in the Run view so the user can inspect or retry it.
+  test("the installed panel runs a shortcut once and a rejection reveals its Run view with the notice", async ({ page }) => {
     const rooms = ["kitchen", "hall"].map((id, index) => ({
       room_id: id, name: id === "kitchen" ? "Kitchen" : "Hall",
       boundary: [[index * 6, 0], [index * 6 + 6, 0], [index * 6 + 6, 5], [index * 6, 5]],
@@ -589,9 +587,54 @@ test.describe("the plan card", () => {
     }));
     await run.click();
     await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls.map((call) => call.service))).toEqual(["run_selected_plan"]);
-    await expect.poll(state).toMatchObject({ workflow: "none" });
+    await expect.poll(state).toMatchObject({ workflow: "plan", planView: "run", planOrigin: "home" });
     await expect.poll(() => page.evaluate((tag) => document.querySelector(tag).getWorkspaceSnapshot().notice?.key, fixture.panelTag)).toBe("v4_notice_coverage_robot_busy");
-    await expect.poll(() => focusedText(page)).toMatch(/^button Run Daily/);
+    await expect(panel.getByRole("heading", { level: 2, name: "Daily" })).toBeVisible();
+  });
+
+  test("a plan shortcut retired by switching plans cannot start after its catalog read", async ({ page }) => {
+    const rooms = [{ room_id: "kitchen", name: "Kitchen", boundary: [[0, 0], [5, 0], [5, 5]] }];
+    const plan = (id, name) => ({
+      id, name, enabled: true, run_behavior: "ordered",
+      rooms: [{ room_id: "kitchen", cleaning_mode: "vacuum", coverage_setting: "standard" }],
+      room_order: ["kitchen"], return_to_base: true, finish_current_room: false,
+      finish_current_room_threshold: 50,
+      next_run_preview: {
+        preview_token: "e".repeat(64),
+        entries: [{ kind: "room", room_id: "kitchen", name: "Kitchen", cleaning_mode: "vacuum", coverage_setting: "standard", cadence_reasons: [] }],
+        mission_boundaries: [], blocker: null,
+      },
+    });
+    const fixture = await installPanelFixture(page, { moduleSource: "packaged", initialPlanCatalog: {
+      rooms, selected_plan: "daily", plans: [plan("daily", "Daily"), plan("weekend", "Weekend")],
+    }, userData: { "matic_robot_home_shortcuts.synthetic-entry": { pins: [{ kind: "plan", id: "daily" }] } } });
+    const panel = page.locator(fixture.panelTag);
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
+    const run = panel.locator('.shortcut button[data-launcher="run:plan:daily"]');
+    await expect(run).toBeVisible();
+    await page.evaluate(() => window.__panelFixture.deferNextPlansRead());
+
+    await run.click();
+    await expect.poll(() => page.evaluate(() => window.__panelFixture.pendingPlanReadCount())).toBe(1);
+    await expect.poll(() => page.evaluate((tag) => document.querySelector(tag).getWorkspaceSnapshot().pendingAction, fixture.panelTag))
+      .toBe("run-plan");
+
+    await panel.getByRole("button", { name: "Back to Home", exact: true }).click();
+    await expect.poll(() => page.evaluate((tag) => document.querySelector(tag).getWorkspaceSnapshot().workflow, fixture.panelTag))
+      .toBe("none");
+    await spaceTab(panel, "Plans").click();
+    await expect.poll(() => page.evaluate((tag) => document.querySelector(tag).getWorkspaceSnapshot().workflow, fixture.panelTag))
+      .toBe("plan");
+    await panel.getByRole("button", { name: "Back to Plans", exact: true }).click();
+    await panel.getByRole("button", { name: /^Weekend/ }).click();
+    await panel.getByRole("button", { name: "Back to Plans", exact: true }).click();
+    await panel.getByRole("button", { name: /^Daily/ }).click();
+    await page.evaluate(() => window.__panelFixture.releasePlansRead());
+
+    await expect.poll(() => page.evaluate((tag) => document.querySelector(tag).getWorkspaceSnapshot().command, fixture.panelTag))
+      .toBe("idle");
+    expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
   });
 
   // A catalog being reread or that failed keeps its last list, so the
