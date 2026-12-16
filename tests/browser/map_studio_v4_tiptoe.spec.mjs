@@ -130,6 +130,27 @@ test("a time entered while the other one saves is sent once that write settles",
   ]);
 });
 
+test("a time entered while the other one saves is dropped when that write fails, and its error stays", async ({ page }) => {
+  const ui = await gallery(page, "robot");
+  const from = ui.getByLabel("Quiet from");
+  const until = ui.getByLabel("Quiet until");
+  const reportedFrom = await from.inputValue();
+  await from.fill("21:30");
+  await from.press("Enter");
+  await settle(ui, "setting:tiptoe_start");
+  await until.fill("06:30");
+  await until.blur();
+  // Home Assistant can't confirm the first write.
+  await ui.evaluate((element) => element.replaceWorkspaceState({
+    ...element.getWorkspaceSnapshot(), command: "idle", pendingAction: null,
+    notice: { tone: "error", key: "v4_setting_failed", fallback: "Home Assistant can't confirm the setting change. Check the setting, then try again." },
+  }));
+  await expect(until).toHaveValue("07:00");
+  await expect(from).toHaveValue(reportedFrom);
+  await expect(ui.getByRole("alert")).toHaveText("Home Assistant can't confirm the setting change. Check the setting, then try again.");
+  expect(await actions(ui)).toEqual([{ id: "set-robot-setting", setting: "tiptoe_start", value: "21:30" }]);
+});
+
 test("a Tiptoe time being saved and a change Home Assistant can't confirm are both shown", async ({ page }) => {
   let ui = await gallery(page, "robot-tiptoe-saving");
   await expect(ui.getByLabel("Quiet until")).toHaveAttribute("aria-busy", "true");

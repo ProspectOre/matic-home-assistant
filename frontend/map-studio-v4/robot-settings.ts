@@ -17,7 +17,7 @@ export * from "./space-shell";
 
 const archiveWorkspaceTag = unsafeStatic(ARCHIVE_WORKSPACE_TAG);
 // Input that means the person has taken over the scroll position.
-const REVEAL_STOPPERS = ["wheel", "touchmove", "keydown"] as const;
+const REVEAL_STOPPERS = ["wheel", "touchmove", "keydown", "pointerdown"] as const;
 
 /**
  * Robot settings: the robot switcher, when there is a robot to switch to,
@@ -91,7 +91,8 @@ export class MaticRobotSettingsV4 extends SpaceView {
   // The robot's settings come first, so a section opened below them would
   // start under the fold on a phone: its row moves to the top of the view,
   // and stays there while the section's chunk and data load and it grows,
-  // until the person scrolls, types or the section closes.
+  // until the person scrolls, types, taps or the section closes. A tap inside
+  // the section, such as opening Technical details, places its own content.
   #revealing: { readonly observer: ResizeObserver; readonly stop: () => void } | null = null;
 
   #reveal(event: Event): void {

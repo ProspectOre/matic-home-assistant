@@ -43,7 +43,10 @@ export const tiptoeControl = (t: Translate, state: WorkspaceState, language?: st
       const next = queued.get(input);
       if (next !== undefined && waiting && !held) return;
       queued.delete(input);
-      if (next !== undefined && !disabled && next !== setting.value) {
+      // A write that failed leaves its error up; the time queued behind it is
+      // dropped rather than sent over that notice, and the field shows the
+      // reported time.
+      if (next !== undefined && !disabled && next !== setting.value && state.notice?.tone !== "error") {
         queueMicrotask(() => sendSetting(input, key, next));
         return;
       }
