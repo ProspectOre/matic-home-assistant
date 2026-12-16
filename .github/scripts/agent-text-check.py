@@ -28,8 +28,11 @@ Checks (stdlib only, no network):
                   its head is read (check out with fetch-depth: 0, or the head and
                   base are fetched from origin, and a shallow clone is deepened;
                   when either stays missing, or fewer commits are found than the
-                  pull request has, the check fails); on any other event, the
-                  head commit. A title edited after the last run is not
+                  pull request has, the check fails). A pull request into another
+                  branch skips commits already on the default branch: they passed
+                  its own checks, and a merge of it into a release branch would
+                  otherwise re-read history that cannot be rewritten. On any other
+                  event, the head commit. A title edited after the last run is not
                   re-checked, and a push run may be skipped when its tree already
                   passed; merge-pr refuses an attributed squash message on the
                   merges it makes.
@@ -87,8 +90,10 @@ ATTRIBUTION = [
 ]
 NEWLINE = r"(?:\r?\n|(?:\\r)?\\n)"  # a real line break or a JSON-escaped one
 TOKEN_SHAPES = {
-    # Legacy PEM may put RFC 1421 headers (Proc-Type, DEK-Info) and a blank line before the body.
-    "private key": re.compile(r"-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIVATE KEY-----[ \t]*" + NEWLINE +
+    # Legacy PEM and OpenPGP armor may put headers (Proc-Type, DEK-Info; Version, Comment) and a blank line
+    # before the body.
+    "private key": re.compile(r"-----BEGIN (?:(?:RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIVATE KEY|PGP PRIVATE KEY BLOCK)-----"
+                              r"[ \t]*" + NEWLINE +
                               r"(?:[A-Za-z][A-Za-z0-9-]*:[^\r\n\\]*" + NEWLINE + r"){0,8}(?:[ \t]*" + NEWLINE + r")?"
                               r"[A-Za-z0-9+/=]{40,}"),
     "AWS access key": re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
@@ -149,15 +154,29 @@ def commit_messages(root, pr):
         found = pr_log(root, base, head)
     if found is None or len(found) < count:
         return [("pull request commits", None)]
-    return found
+    landed = default_tip(root, pr)
+    return pr_log(root, base, head, landed) if landed else found
+
+
+def default_tip(root, pr):
+    """The default branch's tip for a pull request into another branch, or None."""
+    base = pr.get("base") or {}
+    branch = (base.get("repo") or {}).get("default_branch") or ""
+    if not branch or base.get("ref") == branch or not re.fullmatch(r"[\w.-]+(?:/[\w.-]+)*", branch):
+        return None
+    ref = f"refs/remotes/origin/{branch}"
+    if git(root, "rev-parse", "-q", "--verify", ref + "^{commit}").returncode != 0:
+        git(root, "fetch", "--no-tags", "--quiet", "origin", f"+refs/heads/{branch}:{ref}")
+    out = git(root, "rev-parse", "-q", "--verify", ref + "^{commit}")
+    return out.stdout.strip() if out.returncode == 0 else None
 
 
 def ref_for(pr, head):
     return f"+refs/pull/{int(pr.get('number') or 0)}/head" if pr.get("number") else head
 
 
-def pr_log(root, base, head):
-    out = git(root, "log", "--format=%H%n%B%x00", f"{base}..{head}")
+def pr_log(root, base, head, landed=None):
+    out = git(root, "log", "--format=%H%n%B%x00", f"{base}..{head}", *(["--not", landed] if landed else []))
     if out.returncode != 0:
         return None
     found = []

@@ -246,6 +246,8 @@ def test_one_job_builds_matic_map_and_shares_it() -> None:
     assert next(iter(jobs)) == "build"
     assert _commands(build)[1:] == [
         "python3 .github/scripts/delivery-contract.py .",
+        "python3 -B -m unittest discover -s .github/scripts"
+        " -p test_delivery_contract.py",
         "actions/setup-node",
         "npm ci",
         "npm run test:build",
