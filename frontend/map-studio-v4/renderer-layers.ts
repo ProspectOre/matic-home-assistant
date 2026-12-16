@@ -53,7 +53,7 @@ export function drawRoomNames(
   projectMeters: ProjectMeters,
 ): RoomLabelResult {
   const labelOffsets = new Map<string, readonly [x: number, y: number]>();
-  const blocked = keepClear(context.canvas, state, circles, projectMeters);
+  const blocked = keepClear(context.canvas, bounds, state, circles, projectMeters);
   context.lineWidth = 1.5;
   context.font = "600 12px system-ui, sans-serif";
   context.textAlign = "center";
@@ -104,14 +104,15 @@ export function drawRoomNames(
       || room.boundary.length && roomSpan(room, named, project) < named)) continue;
     const maxDisplacement = compact ? (priority(room) ? 56 : 32) : Infinity;
     // A shallow map has too little room to move a chosen name off the robot.
-    const place = (width: number, robotToo = !previousOffsets.has(room.id) && !(compact && priority(room))) => {
+    // `plates` false asks whether only the robot, controls or a drawn area block it.
+    const place = (width: number, robotToo = !previousOffsets.has(room.id) && !(compact && priority(room)), plates = true) => {
       // Keep plates clear of the canvas edge, even if the anchor just left it.
       const inset = 4;
       const right = bounds.width - width - inset;
       const bottom = bounds.height - 20 - inset;
       if (right < inset || bottom < inset) return null;
-      const fits = (x: number, y: number, gapX = 8, gapY = 4, cached = false) => !blocked(x, y, width, robotToo && !cached) && !occupied.some(([left, top, otherWidth]) => x < left + otherWidth + gapX
-        && x + width + gapX > left && y < top + 20 + gapY && y + 20 + gapY > top);
+      const fits = (x: number, y: number, gapX = 8, gapY = 4, cached = false) => !blocked(x, y, width, robotToo && !cached) && !(plates && occupied.some(([left, top, otherWidth]) => x < left + otherWidth + gapX
+        && x + width + gapX > left && y < top + 20 + gapY && y + 20 + gapY > top));
       const previous = previousOffsets.get(room.id);
       if (previous) {
         const x = clamp(center.x + previous[0] - width / 2, inset, right);
@@ -148,8 +149,10 @@ export function drawRoomNames(
     if (!found && priority(room)) found = place(width = named, false);
     if (!found) {
       // Repack a roomy viewport when retained offsets fragment it. A shallow
-      // map deliberately omits crowded labels instead of making them jump.
-      if (!compact && previousOffsets.size) {
+      // map deliberately omits crowded labels instead of making them jump,
+      // and a name that the robot, a control or a drawn area blocks stays
+      // unplaced without a repack, which would not free it.
+      if (!compact && previousOffsets.size && place(named, undefined, false)) {
         return { offsets: new Map(), retryWithoutHistory: true };
       }
       continue;
@@ -217,7 +220,8 @@ const roomSpan = (room: SceneRoom, enough: number, project: ProjectCell): number
 // and each plate checks only the cells under it.
 const CELL = 16;
 const FLOATING = ".map-context, .map-tools, .camera-steps, .map-legends > *";
-const keepClear = (canvas: HTMLCanvasElement | OffscreenCanvas, state: WorkspaceState, circles: readonly AreaCircle[], project: ProjectMeters) => {
+const keepClear = (canvas: HTMLCanvasElement | OffscreenCanvas, bounds: RoomLabelBounds, state: WorkspaceState,
+  circles: readonly AreaCircle[], project: ProjectMeters) => {
   const boxes: (readonly [left: number, top: number, right: number, bottom: number])[] = [];
   const pose = state.resources.pose.value;
   const robot = canShowExactPose(state) && pose?.position ? project(pose.position[0], pose.position[1], 3, false) : null;
@@ -232,14 +236,20 @@ const keepClear = (canvas: HTMLCanvasElement | OffscreenCanvas, state: Workspace
     }
   }
   const cells = new Set<number>();
+  const columns = Math.floor(bounds.width / CELL), rows = Math.floor(bounds.height / CELL);
   if (state.workflow === "draw" || state.workflow === "areaReview") {
     for (const circle of circles) {
       const center = project(circle.x, circle.y, 0, false);
       const edge = project(circle.x + circle.radius, circle.y, 0, false);
       if (!center || !edge) continue;
       const radius = Math.hypot(edge.x - center.x, edge.y - center.y);
-      for (let column = Math.floor((center.x - radius) / CELL); column <= Math.floor((center.x + radius) / CELL); column += 1) {
-        for (let row = Math.floor((center.y - radius) / CELL); row <= Math.floor((center.y + radius) / CELL); row += 1) {
+      // Only cells on the canvas, where a plate can sit.
+      const firstColumn = Math.max(0, Math.floor((center.x - radius) / CELL));
+      const lastColumn = Math.min(columns, Math.floor((center.x + radius) / CELL));
+      const firstRow = Math.max(0, Math.floor((center.y - radius) / CELL));
+      const lastRow = Math.min(rows, Math.floor((center.y + radius) / CELL));
+      for (let column = firstColumn; column <= lastColumn; column += 1) {
+        for (let row = firstRow; row <= lastRow; row += 1) {
           cells.add(row * 4096 + column);
         }
       }

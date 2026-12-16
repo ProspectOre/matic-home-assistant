@@ -43,7 +43,26 @@ test("Reset view appears once the map is turned, turns with it and puts the view
     .not.toBe("0rad");
   await reset.click();
   await expect(reset).toHaveCount(0);
+  // The button leaves with the turn, so focus goes to the map.
+  await expect(gallery.locator(".map-root")).toBeFocused();
   await expect.poll(async () => Math.abs((await snapshot(gallery)).cameras.three.yaw + Math.PI / 4)).toBeLessThan(0.001);
+});
+
+test("Reset view follows a view switch, which sets the camera without a camera report", async ({ page }) => {
+  const gallery = await stage(page, "ready", { width: 1440, height: 900 });
+  const reset = gallery.getByRole("button", { name: "Reset view", exact: true });
+  await gallery.locator(".map-root").focus();
+  await page.keyboard.press("]");
+  await expect(reset).toBeVisible();
+  await gallery.getByRole("button", { name: "Map options", exact: true }).click();
+  await gallery.getByRole("button", { name: "2D rooms", exact: true }).click();
+  await expect(reset).toHaveCount(0);
+  await expect.poll(() => gallery.locator("matic-map-canvas-v4").evaluate((canvas) => canvas.style.getPropertyValue("--map-turn")))
+    .toMatch(/^-?0rad$/u);
+  const options = gallery.getByRole("button", { name: "Map options", exact: true });
+  if (await options.getAttribute("aria-expanded") !== "true") await options.click();
+  await gallery.getByRole("button", { name: "3D", exact: true }).click();
+  await expect(reset).toBeVisible();
 });
 
 test("on a phone the camera steps float on Home and leave Plans to the View menu", async ({ page }) => {
@@ -66,6 +85,8 @@ test("touch keeps only Reset view on the map and the steps in the View menu @mob
   await page.keyboard.press("PageDown");
   await expect(gallery.getByRole("button", { name: "Reset view", exact: true })).toBeVisible();
   await expect(gallery.getByRole("button", { name: "Lower viewing angle", exact: true })).toBeHidden();
+  // The hidden steps hold no tab stop, so Reset view stays reachable.
+  await expect(gallery.getByRole("button", { name: "Reset view", exact: true })).toHaveAttribute("tabindex", "0");
   await gallery.getByRole("button", { name: "Map options", exact: true }).click();
   await expect(gallery.getByRole("group", { name: "Map camera controls", exact: true })
     .getByRole("button", { name: "Lower viewing angle", exact: true })).toBeVisible();

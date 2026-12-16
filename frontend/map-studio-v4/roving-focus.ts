@@ -15,6 +15,8 @@ interface RovingFocusOptions {
   readonly selectOnMove?: boolean;
   /** A tab list: focus coming from outside lands on the selected item, not the last one focused. */
   readonly enterSelected?: boolean;
+  /** Skip items a style hides, such as controls a touch screen does not show. */
+  readonly shownOnly?: boolean;
 }
 
 export class RovingFocusController implements ReactiveController {
@@ -60,7 +62,8 @@ export class RovingFocusController implements ReactiveController {
     const container = this.#container;
     if (!container) return [];
     const disabled = focusable && this.#options.selectOnMove ? ":disabled" : ":disabled, [aria-disabled='true']";
-    return [...container.querySelectorAll<HTMLElement>(this.#options.items)].filter((item) => !item.matches(disabled));
+    return [...container.querySelectorAll<HTMLElement>(this.#options.items)]
+      .filter((item) => !item.matches(disabled) && (!this.#options.shownOnly || item.checkVisibility()));
   }
 
   #sync(): void {

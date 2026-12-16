@@ -232,6 +232,8 @@ export class MaticMapCanvasV4 extends LitElement {
   optionsSheet?: Pick<SheetController, "narrow" | "compact" | "detent" | "setDetent">;
   #mapOptionsOpen = false;
   #turned = false;
+  // The last map stays behind a message, dimmed, and takes no gestures.
+  #retained = false;
   readonly #mapControlPanels = new LazyChunk(this, async () => (await import("./map-control-panels")).mapControls(this));
   readonly #cameraTools = new LazyChunk(this, async () => (await import("./camera-tools")).cameraTools);
   #rendererMode: RendererDiagnostics["mode"] | null = null;
@@ -260,6 +262,7 @@ export class MaticMapCanvasV4 extends LitElement {
     new RovingFocusController(this, {
       container: () => this.renderRoot?.querySelector<HTMLElement>(".camera-steps") ?? null,
       items: "button",
+      shownOnly: true,
     });
     new RovingFocusController(this, {
       container: () => this.renderRoot?.querySelector<HTMLElement>(".draw-tools") ?? null,
@@ -292,15 +295,7 @@ export class MaticMapCanvasV4 extends LitElement {
       onMotionChange: () => this.requestUpdate(),
       onCamera: (camera, zoomPercent, origin) => {
         this.cameraChanged?.(camera, zoomPercent / 100);
-        // Reset view appears once the map is turned or tilted, its needle
-        // turning with the map; no render runs while it moves.
-        const turn = cameraTurn(camera.yaw, camera.orthographic);
-        this.style.setProperty("--map-turn", `${-turn}rad`);
-        const turned = Math.abs(turn) > .05 || !camera.orthographic && Math.abs(camera.pitch - 1.12) > .05;
-        if (turned !== this.#turned) {
-          this.#turned = turned;
-          this.requestUpdate();
-        }
+        this.#syncTurn(camera);
         if (this.comparisonMode || this.state.followMode !== "off") return;
         this.#intent({
           type: "set-camera",
@@ -341,6 +336,7 @@ export class MaticMapCanvasV4 extends LitElement {
     });
     this.#gestures = new GestureController(root, this.#renderer, {
       state: () => this.state,
+      paused: () => this.#retained,
       drawReady: () => this.#drawToolsReady(),
       onOutlinePoint: (point, coordinateEdit) => {
         this.outlineEditor?.addPoint(point, coordinateEdit);
@@ -437,6 +433,8 @@ export class MaticMapCanvasV4 extends LitElement {
     this.#gestures?.observeState(this.state);
     this.outlineEditor?.observeState(this.state);
     this.#renderer?.setState(this.state);
+    // A view switch or a task's forced view sets the camera without onCamera.
+    if (this.#renderer) this.#syncTurn(this.#renderer.camera);
     this.#follow();
     this.#renderer?.setInspectMarker(this.#renderer.layers?.inspectMarker(this.state, this.#inspected) ?? null);
   }
@@ -645,6 +643,24 @@ export class MaticMapCanvasV4 extends LitElement {
     this.#renderer?.orbitBy(horizontal, vertical);
   }
 
+  // Reset view appears once the map is turned or tilted, its needle turning
+  // with the map; no render runs while it moves.
+  #syncTurn(camera: CameraState): void {
+    const turn = cameraTurn(camera.yaw, camera.orthographic);
+    this.style.setProperty("--map-turn", `${-turn}rad`);
+    const turned = Math.abs(turn) > .05 || !camera.orthographic && Math.abs(camera.pitch - 1.12) > .05;
+    if (turned !== this.#turned) {
+      this.#turned = turned;
+      this.requestUpdate();
+    }
+  }
+
+  // Reset view leaves once the map is fitted, so focus goes to the map.
+  #reset(): void {
+    this.#fit();
+    this.renderRoot.querySelector<HTMLElement>(".map-root")?.focus({ preventScroll: true });
+  }
+
   #fit(): void {
     this.#unfollow();
     this.#renderer?.fit();
@@ -756,7 +772,7 @@ export class MaticMapCanvasV4 extends LitElement {
         </div>
 
         ${tools?.value?.({ t: (key, fallback) => this.#t(key, fallback), steps, turned: this.#turned,
-          orbit: (horizontal, vertical) => this.orbitBy(horizontal, vertical), reset: () => this.#fit() }) ?? nothing}
+          orbit: (horizontal, vertical) => this.orbitBy(horizontal, vertical), reset: () => this.#reset() }) ?? nothing}
 
         <div class="map-tools" role="group" aria-label=${this.#t("v4_map_tools", "Map tools")}>
           ${followAvailable ? html`<button class="ms-btn ms-surface ms-surface--floating" type="button" aria-pressed=${String(state.followMode !== "off")} data-follow-map @click=${() => this.#intent({ type: "set-follow-mode", mode: state.followMode !== "off" ? "off" : "follow" })}>${this.#t("v4_ride_along_short", "Ride along")}</button>` : nothing}
@@ -796,6 +812,7 @@ export class MaticMapCanvasV4 extends LitElement {
     // While the map is located or unavailable, the last map it showed stays
     // behind the message, dimmed and inert.
     const retained = !showScene && message !== null && state.resources.scene.value !== null;
+    this.#retained = retained;
     const showDraw = state.workflow === "draw" && showScene;
     const description = describeMap(state, this.localize);
     return html`
