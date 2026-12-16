@@ -7,13 +7,13 @@ import { build } from "esbuild";
 
 const { outputFiles } = await build({
   stdin: {
-    contents: 'export { comparisonDecision, classifyStructuralGrid, decodeCoverageMask, enrichComparisonScene, framesRegistered, synchronizedCamera } from "./map-comparison"; export { parseSceneBuffer } from "./scene-parser";',
+    contents: 'export { comparisonDecision, classifyStructuralGrid, decodeCoverageMask, enrichComparisonScene, framesRegistered, roomAnchorShift, synchronizedCamera } from "./map-comparison"; export { parseSceneBuffer } from "./scene-parser";',
     resolveDir: fileURLToPath(new URL("../../frontend/map-studio-v4", import.meta.url)),
     loader: "ts",
   },
   bundle: true, write: false, platform: "node", format: "esm", target: "es2022",
 });
-const { comparisonDecision, classifyStructuralGrid, decodeCoverageMask, enrichComparisonScene, framesRegistered, synchronizedCamera, parseSceneBuffer } = await import(
+const { comparisonDecision, classifyStructuralGrid, decodeCoverageMask, enrichComparisonScene, framesRegistered, roomAnchorShift, synchronizedCamera, parseSceneBuffer } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`,
 );
 
@@ -89,18 +89,37 @@ test("shifted origins normalize into a shared grid; unsupported cells remain Unk
   assert.deepEqual([...result.cells], [0, 1, 2, 0]);
 });
 
-test("only a registered comparison frame synchronizes camera center and zoom", () => {
+test("only aligned maps synchronize camera center and zoom", () => {
   const source = { origin: [0, 0], span: [10, 8], metersPerCell: 0.015 };
   const target = { origin: [4, -1], span: [6, 12], metersPerCell: 0.015 };
   const camera = { yaw: 0.4, pitch: 0.8, distance: 10, targetX: 0.1, targetZ: -0.2, orthographic: false };
-  const aligned = synchronizedCamera(camera, source, target, 2, true, 20);
+  const aligned = synchronizedCamera(camera, source, target, 2, { x: 0, y: 0 }, 20);
   assert.ok(aligned);
   assert.deepEqual({ yaw: aligned.yaw, pitch: aligned.pitch, orthographic: aligned.orthographic, distance: aligned.distance },
     { yaw: camera.yaw, pitch: camera.pitch, orthographic: false, distance: 10 });
   assert.notEqual(aligned.targetX, camera.targetX);
   assert.notEqual(aligned.targetZ, camera.targetZ);
-  assert.equal(synchronizedCamera(camera, source, target, 2, false, 20), null);
-  assert.equal(synchronizedCamera(camera, source, { ...target, metersPerCell: 0.02 }, 2, true, 20), null);
+  assert.equal(synchronizedCamera(camera, source, target, 2, null, 20), null);
+  assert.equal(synchronizedCamera(camera, source, { ...target, metersPerCell: 0.02 }, 2, { x: 0, y: 0 }, 20), null);
+  // A shift moves the target by the same place in absolute meters.
+  const shifted = synchronizedCamera(camera, source, target, 2, { x: 0.3, y: -0.6 }, 20);
+  assert.ok(Math.abs(shifted.targetX - (aligned.targetX - 0.3)) < 1e-9);
+  assert.ok(Math.abs(shifted.targetZ - (aligned.targetZ - 0.6)) < 1e-9);
+});
+
+test("room anchors align maps only when every shared room moved the same way", () => {
+  const room = (id, center, identityVerified = true) => ({ id, name: id, identityVerified, boundary: [], center });
+  const map = (rooms, origin = [0, 0]) => ({ metersPerCell: 0.05, origin, rooms });
+  const before = map([room("room_a", [10, 10]), room("room_b", [40, 20]), room("room_c", [5, 50])]);
+  const moved = map([room("room_a", [14, 8]), room("room_b", [44, 18]), room("room_c", [9, 48])]);
+  const shift = roomAnchorShift(before, moved);
+  assert.ok(Math.abs(shift.x - 0.2) < 1e-9 && Math.abs(shift.y + 0.1) < 1e-9);
+  // Origins count: the same rooms in a map whose origin moved line up exactly.
+  assert.deepEqual(roomAnchorShift(before, map([room("room_a", [5, 10]), room("room_b", [35, 20])], [5, 0])), { x: 0, y: 0 });
+  assert.equal(roomAnchorShift(before, map([room("room_a", [10, 10]), room("room_b", [60, 40])])), null);
+  assert.equal(roomAnchorShift(before, map([room("room_a", [10, 10])])), null);
+  assert.equal(roomAnchorShift(before, map([room("room_a", [10, 10], false), room("room_b", [40, 20], false)])), null);
+  assert.equal(roomAnchorShift(before, { ...moved, metersPerCell: 0.02 }), null);
 });
 
 const compressedCoverage = deflateSync(Buffer.from([1]));

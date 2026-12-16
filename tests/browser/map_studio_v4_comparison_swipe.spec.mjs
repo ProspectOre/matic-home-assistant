@@ -1,0 +1,152 @@
+import { expect, test } from "@playwright/test";
+
+// Saved-map comparison on the interface stage: aligned maps share one view
+// with a swipe divider; maps that can't be lined up sit side by side.
+const FRAME = "/map-studio-v4-stage-frame";
+
+async function openComparison(page, scenario, hash = "") {
+  await page.goto("about:blank");
+  await page.goto(`${FRAME}#steps=${scenario}${hash}`);
+  await page.locator("html[data-stage-ready]").waitFor({ state: "attached" });
+  const comparison = page.locator("matic-map-comparison-v4");
+  await expect(comparison.getByRole("region", { name: "Compare saved maps" })).toBeVisible();
+  return comparison;
+}
+
+const layerB = (comparison) => comparison.locator(".layer-b");
+
+test("aligned maps with changed rooms share one view, outline the changes and list them", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  const comparison = await openComparison(page, "history-comparison-changed");
+  await expect(comparison.getByRole("status")).toHaveText("The maps line up and show the same parts of the floor.");
+  await expect(comparison.locator(".maps.swipe")).toBeVisible();
+  const changes = comparison.getByRole("region", { name: "Room changes" });
+  await expect(changes.getByRole("heading")).toHaveText("3 rooms changed");
+  await expect(changes.locator(".rooms li")).toHaveText([
+    /Kitchen\s*Unchanged/u, /Living room\s*Unchanged/u, /Office\s*Size or shape changed/u, /Bedroom\s*Added/u, /Guest room\s*Removed/u,
+  ]);
+  await expect(changes.locator(".legend li")).toHaveText(["Added", "Removed", "Size or shape changed"]);
+  await expect(comparison.locator(".changes polygon")).toHaveCount(3);
+  await expect(comparison.locator(".changes")).toHaveAttribute("aria-hidden", "true");
+  // The view fills the width it is given rather than a third of it.
+  const [maps, wrap] = await Promise.all([comparison.locator(".maps").boundingBox(), comparison.locator(".wrap").boundingBox()]);
+  expect(maps.width).toBeGreaterThan(wrap.width - 2);
+  // Saved maps never show a live robot position.
+  const poses = await comparison.locator(".map-preview").evaluateAll((canvases) => canvases.map((canvas) => canvas.state.resources.pose.value));
+  expect(poses).toEqual([null, null]);
+});
+
+test("the divider moves with the keyboard and the pointer, and opacity fades Map B", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  const comparison = await openComparison(page, "history-comparison-changed");
+  const divider = comparison.getByRole("slider", { name: "Swipe between maps" });
+  await expect(divider).toHaveAttribute("aria-valuenow", "50");
+  await divider.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(divider).toHaveAttribute("aria-valuenow", "55");
+  await expect(divider).toHaveAttribute("aria-valuetext", "Map A 55%");
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
+  await expect(divider).toHaveAttribute("aria-valuenow", "45");
+  await page.keyboard.press("End");
+  await expect(divider).toHaveAttribute("aria-valuenow", "100");
+  await expect.poll(() => layerB(comparison).evaluate((node) => getComputedStyle(node).clipPath)).toContain("100%");
+  await page.keyboard.press("Home");
+  await expect(divider).toHaveAttribute("aria-valuenow", "0");
+  await page.keyboard.press("PageUp");
+  await expect(divider).toHaveAttribute("aria-valuenow", "25");
+
+  const maps = await comparison.locator(".maps").boundingBox();
+  const grip = await divider.boundingBox();
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(maps.x + maps.width * 0.75, grip.y + grip.height / 2, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(async () => Number(await divider.getAttribute("aria-valuenow"))).toBeGreaterThanOrEqual(74);
+  await expect.poll(async () => Number(await divider.getAttribute("aria-valuenow"))).toBeLessThanOrEqual(76);
+
+  const opacity = comparison.getByRole("slider", { name: "Map B opacity" });
+  await opacity.fill("40");
+  await expect.poll(() => layerB(comparison).evaluate((node) => getComputedStyle(node).opacity)).toBe("0.4");
+});
+
+test("right to left, the arrow keys still follow the screen", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  const comparison = await openComparison(page, "history-comparison-changed", "&dir=rtl");
+  const divider = comparison.getByRole("slider", { name: "Swipe between maps" });
+  await divider.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(divider).toHaveAttribute("aria-valuenow", "55");
+  // Map A shows from the inline start, which is the right in this direction.
+  const [maps, handle] = await Promise.all([comparison.locator(".maps").boundingBox(), divider.boundingBox()]);
+  expect(handle.x + handle.width / 2).toBeLessThan(maps.x + maps.width / 2);
+});
+
+test("the divider settles without motion under reduced motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 1024, height: 768 });
+  const comparison = await openComparison(page, "history-comparison-changed");
+  const divider = comparison.getByRole("slider", { name: "Swipe between maps" });
+  expect(await divider.evaluate((node) => getComputedStyle(node).transitionDuration)).toBe("0s");
+  expect(await layerB(comparison).evaluate((node) => getComputedStyle(node).transitionDuration)).toBe("0s");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  expect(await divider.evaluate((node) => getComputedStyle(node).transitionDuration)).toBe("0.12s");
+});
+
+test("forced colours draw the room outlines and divider in system colours", async ({ page, browserName }) => {
+  test.skip(browserName === "webkit", "WebKit does not emulate forced colours.");
+  await page.emulateMedia({ forcedColors: "active" });
+  await page.setViewportSize({ width: 1024, height: 768 });
+  const comparison = await openComparison(page, "history-comparison-changed");
+  await expect(comparison.locator(".changes polygon")).toHaveCount(3);
+  const colours = await comparison.locator(".wrap").evaluate((wrap) => {
+    const probe = document.createElement("span");
+    probe.style.color = "Highlight";
+    wrap.append(probe);
+    const highlight = getComputedStyle(probe).color;
+    probe.style.color = "CanvasText";
+    const text = getComputedStyle(probe).color;
+    probe.remove();
+    const root = wrap.getRootNode();
+    return {
+      highlight, text,
+      outline: getComputedStyle(root.querySelector(".changes polygon")).stroke,
+      line: getComputedStyle(root.querySelector(".divider"), "::before").backgroundColor,
+    };
+  });
+  expect(colours.outline).toBe(colours.highlight);
+  expect(colours.line).toBe(colours.text);
+});
+
+test("aligned maps with no room changes say so and draw no outlines", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const comparison = await openComparison(page, "history-comparison-same");
+  await expect(comparison.getByRole("slider", { name: "Swipe between maps" })).toBeVisible();
+  await expect(comparison.getByRole("region", { name: "Room changes" }).getByRole("heading")).toHaveText("No room changes");
+  await expect(comparison.locator(".legend")).toHaveCount(0);
+  await expect(comparison.locator(".changes polygon")).toHaveCount(0);
+});
+
+test("maps that can't be lined up say so once and sit side by side", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  const comparison = await openComparison(page, "history-comparison");
+  await expect(comparison.getByText("Home Assistant can't line up these maps, so they're shown side by side.")).toHaveCount(1);
+  await expect(comparison.locator(".maps.pair")).toBeVisible();
+  await expect(comparison.getByRole("slider")).toHaveCount(0);
+  const [first, second] = await comparison.locator(".layer").evaluateAll((layers) => layers.map((layer) => layer.getBoundingClientRect().toJSON()));
+  expect(second.left).toBeGreaterThan(first.right - 1);
+  // Side by side, the pair still uses the whole width.
+  const wrap = await comparison.locator(".wrap").boundingBox();
+  expect(second.right - first.left).toBeGreaterThan(wrap.width - 2);
+});
+
+test("on a phone the aligned view fills the width with the divider in reach @mobile", async ({ page }) => {
+  const comparison = await openComparison(page, "history-comparison-changed");
+  const [maps, wrap, handle] = await Promise.all([
+    comparison.locator(".maps").boundingBox(), comparison.locator(".wrap").boundingBox(),
+    comparison.getByRole("slider", { name: "Swipe between maps" }).boundingBox(),
+  ]);
+  expect(maps.width).toBeGreaterThan(wrap.width - 2);
+  expect(handle.width).toBeGreaterThanOrEqual(44);
+  expect(handle.height).toBeGreaterThanOrEqual(44);
+});

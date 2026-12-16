@@ -1,4 +1,4 @@
-import { LitElement, css, html, nothing } from "lit";
+import { LitElement, css, html, nothing, svg } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 import "./map-canvas";
 import type { MaticMapCanvasV4 } from "./map-canvas";
@@ -11,7 +11,8 @@ import { base, tokens } from "./tokens";
 import { controls } from "./controls";
 import { icon, iconClose } from "./icons";
 import { MAP_CANVAS_TAG, MAP_COMPARISON_TAG } from "./element-tags";
-import { classifyStructuralGrid, comparisonDecision, decodeCoverageMask, enrichComparisonScene, framesRegistered, synchronizedCamera, type ComparisonCamera, type ComparisonGrid } from "./map-comparison";
+import { REGISTERED_SHIFT, classifyStructuralGrid, comparisonDecision, decodeCoverageMask, enrichComparisonScene, framesRegistered, roomAnchorShift, synchronizedCamera, type ComparisonCamera, type ComparisonGrid, type MapShift } from "./map-comparison";
+import { changeOutlines, dividerStep, swipeStyles, type ChangeOutline, type MapProjection } from "./comparison-swipe";
 import { formatDateTime, translate } from "./localize";
 import { compareRooms, type RoomChangeStatus, type RoomComparison } from "./room-comparison";
 
@@ -35,10 +36,9 @@ export class MaticMapComparisonV4 extends LitElement {
     .toolbar > .ms-btn { margin-inline-start: auto; }
     .view { flex: none; padding: 2px; }
     .view > .ms-btn { min-inline-size: 3rem; }
-    .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ms-space-3); min-block-size: 240px; }
-    .pane { display: grid; grid-template-rows: auto minmax(220px, 1fr); gap: var(--ms-space-2); min-inline-size: 0; min-block-size: 0; }
+    .pickers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ms-space-3); }
     .select { display: grid; gap: var(--ms-space-1); min-inline-size: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); font-weight: var(--ms-w-medium); }
-    .map-preview { --map-sheet-offset: 0px; display: block; min-block-size: 220px; block-size: 100%; border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); overflow: hidden; }
+    .map-preview { --map-sheet-offset: 0px; display: block; block-size: 100%; border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); overflow: hidden; }
     .result { display: grid; gap: var(--ms-space-2); padding: var(--ms-space-3); }
     .result h3 { margin: 0; font: var(--ms-t-meta); font-weight: var(--ms-w-medium); }
     .counts { display: flex; flex-wrap: wrap; gap: var(--ms-space-2) var(--ms-space-4); font: var(--ms-t-meta); }
@@ -51,15 +51,8 @@ export class MaticMapComparisonV4 extends LitElement {
     .unchanged::before { background: var(--ms-success); }
     .unknown::before { background: repeating-linear-gradient(45deg, var(--ms-text-quiet) 0 2px, transparent 2px 4px); box-shadow: inset 0 0 0 1px var(--ms-text-quiet); }
     @media (forced-colors: active) { .changed::before, .unchanged::before, .unknown::before { forced-color-adjust: none; background: CanvasText; } }
-    @media (max-width: 680px) {
-      .pair { grid-template-columns: minmax(0, 1fr); }
-      .pane { grid-template-rows: auto clamp(9rem, 23dvh, 16rem); }
-      .map-preview { min-block-size: 0; }
-      .select { display: flex; align-items: center; gap: var(--ms-space-2); }
-      .select span { flex: none; }
-      .select select { flex: 1; min-inline-size: 0; min-block-size: 44px; }
-    }
-  `];
+    .select select { min-block-size: 44px; }
+  `, swipeStyles];
 
   backend: Pick<MaticBackend, "scene"> | null = null;
   state: WorkspaceState = initialWorkspaceState();
@@ -82,6 +75,16 @@ export class MaticMapComparisonV4 extends LitElement {
   #grid: ComparisonGrid | null = null;
   #rooms: RoomComparison | null = null;
   #registered = false;
+  /** How the later map lines up with the earlier one; null shows them side by side. */
+  #shift: MapShift | null = null;
+  /** Percent of the width, from the inline start, that shows Map A. */
+  #split = 50;
+  #opacity = 100;
+  #dragging = false;
+  #outlines: readonly ChangeOutline[] = [];
+  #outlineFrame: number | null = null;
+  #resyncPending = false;
+  #resize: ResizeObserver | null = null;
   #view: "top" | "three" = "top";
   #controller: AbortController | null = null;
   #requestSerial = 0;
@@ -157,7 +160,21 @@ export class MaticMapComparisonV4 extends LitElement {
       || previousSelected !== (this.#selected?.join("|") ?? null)) this.requestUpdate();
   }
 
+  protected override firstUpdated(): void {
+    const maps = this.renderRoot.querySelector(".maps");
+    if (maps && typeof ResizeObserver !== "undefined") {
+      // The maps refit to a new size without reporting a camera move, so
+      // line the later map up again on the next frame.
+      this.#resize = new ResizeObserver(() => this.#scheduleOutlines(true));
+      this.#resize.observe(maps);
+    }
+  }
+
   override disconnectedCallback(): void {
+    this.#resize?.disconnect();
+    this.#resize = null;
+    if (this.#outlineFrame !== null) cancelAnimationFrame(this.#outlineFrame);
+    this.#outlineFrame = null;
     this.#clearPair({ key: "v4_comparison_closed", fallback: "Comparison closed." });
     super.disconnectedCallback();
   }
@@ -202,6 +219,8 @@ export class MaticMapComparisonV4 extends LitElement {
     this.#grid = null;
     this.#rooms = null;
     this.#registered = false;
+    this.#shift = null;
+    this.#outlines = [];
     this.#status = "unavailable";
     this.#setStatus(copy);
     const blank = initialWorkspaceState();
@@ -243,6 +262,8 @@ export class MaticMapComparisonV4 extends LitElement {
     this.#grid = null;
     this.#rooms = null;
     this.#registered = framesRegistered(records[0], records[1]);
+    this.#shift = null;
+    this.#outlines = [];
     this.#status = "loading";
     this.#setStatus({ key: "v4_comparison_loading", fallback: "Loading the two selected saved maps…" });
     this.requestUpdate();
@@ -261,6 +282,7 @@ export class MaticMapComparisonV4 extends LitElement {
       const decision = comparisonDecision(records[0], records[1]);
       const recordFramesMatch = this.#recordFrameMatches(records[0], first) && this.#recordFrameMatches(records[1], second);
       this.#rooms = compareRooms(first, second, null, null, false);
+      this.#shift = this.#registered ? REGISTERED_SHIFT : roomAnchorShift(first.metadata, second.metadata);
       if (decision.eligible && recordFramesMatch) {
         const coverageA = first.metadata.coverage, coverageB = second.metadata.coverage;
         if (coverageA && coverageB) {
@@ -283,7 +305,9 @@ export class MaticMapComparisonV4 extends LitElement {
           ? { key: "v4_comparison_unknown_coverage", fallback: "Map coverage details are unavailable or incomplete, so differences are unknown." }
           : this.#registered
           ? { key: "v4_comparison_aligned_no_shared", fallback: "These maps don't share enough floor to count changes." }
-          : { key: "v4_comparison_unaligned", fallback: "The maps may not line up. Compare them visually." });
+          : this.#shift
+          ? { key: "v4_comparison_anchor_aligned", fallback: "The maps are lined up by the rooms they share. Home Assistant can't confirm which rooms changed." }
+          : { key: "v4_comparison_unaligned", fallback: "Home Assistant can't line up these maps, so they're shown side by side." });
       this.requestUpdate();
       await this.updateComplete;
       this.#publishPreviews();
@@ -293,6 +317,7 @@ export class MaticMapComparisonV4 extends LitElement {
       this.#pairRecords = null;
       this.#grid = null;
       this.#rooms = null;
+      this.#shift = null;
       this.#status = "unavailable";
       this.#setStatus({ key: "v4_comparison_load_error", fallback: "These saved maps could not be loaded. Refresh saved maps, then choose both maps again." });
       this.requestUpdate();
@@ -353,14 +378,44 @@ export class MaticMapComparisonV4 extends LitElement {
       canvas.state = this.#previewState(this.#pairScenes[index as 0 | 1], this.#pairRecords![index as 0 | 1]);
     }
     await Promise.all(canvases.map((canvas) => canvas?.updateComplete));
-    const first = canvases[0]?.rendererController;
-    const camera = first?.camera;
-    if (camera && this.#registered) this.#syncCamera(0, camera,
-      first.diagnostics().fitDistance / Math.max(0.01, first.diagnostics().cameraDistance));
+    this.#scheduleOutlines(true);
+  }
+
+  #resyncFromFirst(): void {
+    const first = this.#boundCanvases[0]?.rendererController;
+    if (!first || !this.#shift) return;
+    const diagnostics = first.diagnostics();
+    this.#syncCamera(0, first.camera, diagnostics.fitDistance / Math.max(0.01, diagnostics.cameraDistance));
+  }
+
+  #scheduleOutlines(resync = false): void {
+    this.#resyncPending ||= resync;
+    if (this.#outlineFrame !== null || typeof requestAnimationFrame === "undefined") return;
+    this.#outlineFrame = requestAnimationFrame(() => {
+      this.#outlineFrame = null;
+      if (this.#resyncPending) {
+        this.#resyncPending = false;
+        this.#resyncFromFirst();
+      }
+      const scenes = this.#pairScenes;
+      const changes = this.#rooms?.rooms ?? [];
+      const projection = (index: 0 | 1): MapProjection | null => {
+        const renderer = this.#boundCanvases[index]?.rendererController;
+        return renderer ? (point) => renderer.mapToScreen(point) : null;
+      };
+      const next = scenes && this.#shift && this.#status === "ready"
+        ? changeOutlines(changes, scenes, [projection(0), projection(1)]) : [];
+      if (next.length || this.#outlines.length) {
+        this.#outlines = next;
+        this.requestUpdate();
+      }
+    });
   }
 
   #syncCamera(sourceIndex: 0 | 1, camera: ComparisonCamera, zoom: number): void {
-    if (!this.#registered || !this.#pairScenes) return;
+    this.#scheduleOutlines();
+    const shift = this.#shift;
+    if (!shift || !this.#pairScenes) return;
     const source = this.#pairScenes[sourceIndex]!.metadata;
     const targetIndex = sourceIndex === 0 ? 1 : 0;
     const targetCanvas = this.#boundCanvases[targetIndex];
@@ -368,7 +423,8 @@ export class MaticMapComparisonV4 extends LitElement {
     const target = this.#pairScenes[targetIndex]!.metadata;
     if (!targetRenderer) return;
     const diagnostics = targetRenderer.diagnostics();
-    const synchronized = synchronizedCamera(camera, source, target, zoom, this.#registered, diagnostics.fitDistance);
+    const synchronized = synchronizedCamera(camera, source, target, zoom,
+      sourceIndex === 0 ? shift : { x: -shift.x, y: -shift.y }, diagnostics.fitDistance);
     if (synchronized) targetRenderer.setCamera(synchronized, false);
   }
 
@@ -405,6 +461,87 @@ export class MaticMapComparisonV4 extends LitElement {
     </select></label>`;
   }
 
+  #rtl(): boolean {
+    return getComputedStyle(this).direction === "rtl";
+  }
+
+  #setSplit(value: number): void {
+    const next = Math.round(Math.max(0, Math.min(100, value)));
+    if (next === this.#split) return;
+    this.#split = next;
+    this.requestUpdate();
+  }
+
+  #splitAt(event: PointerEvent): void {
+    const bounds = this.renderRoot.querySelector(".maps")?.getBoundingClientRect();
+    if (!bounds || bounds.width <= 0) return;
+    const fromLeft = (event.clientX - bounds.left) / bounds.width * 100;
+    this.#setSplit(this.#rtl() ? 100 - fromLeft : fromLeft);
+  }
+
+  #dividerKey(event: KeyboardEvent): void {
+    const next = dividerStep(event.key, this.#split, this.#rtl());
+    if (next === null) return;
+    event.preventDefault();
+    this.#setSplit(next);
+  }
+
+  #dividerPointer(event: PointerEvent): void {
+    const divider = event.currentTarget as HTMLElement;
+    if (event.type === "pointerdown") {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      event.stopPropagation();
+      divider.setPointerCapture(event.pointerId);
+      divider.focus({ preventScroll: true });
+      this.#dragging = true;
+      this.#splitAt(event);
+      this.requestUpdate();
+    } else if (event.type === "pointermove") {
+      if (this.#dragging && divider.hasPointerCapture(event.pointerId)) this.#splitAt(event);
+    } else if (this.#dragging) {
+      this.#dragging = false;
+      this.requestUpdate();
+    }
+  }
+
+  #renderSwipe() {
+    const pointer = (event: PointerEvent) => this.#dividerPointer(event);
+    return html`
+      <svg class="changes" aria-hidden="true">${this.#outlines.map((outline) =>
+        svg`<polygon class=${outline.status} points=${outline.points}></polygon>`)}</svg>
+      <div class="divider" role="slider" tabindex="0" aria-orientation="horizontal"
+        aria-label=${this.#t("v4_comparison_divider", "Swipe between maps")}
+        aria-valuemin="0" aria-valuemax="100" aria-valuenow=${this.#split}
+        aria-valuetext=${this.#t("v4_comparison_divider_value", "Map A {percent}%", { percent: this.#split })}
+        @keydown=${(event: KeyboardEvent) => this.#dividerKey(event)}
+        @pointerdown=${pointer} @pointermove=${pointer} @pointerup=${pointer} @pointercancel=${pointer} @lostpointercapture=${pointer}>
+        <span class="grip"></span>
+      </div>`;
+  }
+
+  #renderChanges() {
+    const rooms = this.#rooms?.rooms ?? [];
+    if (!rooms.some((room) => room.status !== "unknown")) return nothing;
+    const changed = rooms.filter((room) => room.status === "added" || room.status === "removed" || room.status === "changed");
+    const known = this.#rooms?.status === "ready";
+    const heading = changed.length === 1
+      ? this.#t("v4_comparison_rooms_changed_one", "{count} room changed", { count: 1 })
+      : changed.length
+        ? this.#t("v4_comparison_rooms_changed_other", "{count} rooms changed", { count: changed.length })
+        : known ? this.#t("v4_comparison_rooms_none", "No room changes") : this.#t("v4_comparison_rooms_title", "Room changes");
+    const statuses = (["added", "removed", "changed"] as const).filter((status) => changed.some((room) => room.status === status));
+    return html`<section class="result ms-surface" aria-label=${this.#t("v4_comparison_rooms_aria", "Room changes")}>
+      <h3>${heading}</h3>
+      ${statuses.length && this.#shift ? html`<ul class="legend" aria-hidden="true">${statuses.map((status) => html`<li>
+        <svg viewBox="0 0 24 12">${svg`<line class=${status} x1="1" y1="6" x2="23" y2="6"></line>`}</svg>${this.#roomStatusText(status)}
+      </li>`)}</ul>` : nothing}
+      <ul class="rooms">${rooms.map((room) => html`<li>
+        <bdi>${room.name}</bdi><span>${this.#roomStatusText(room.status)}</span>
+      </li>`)}</ul>
+    </section>`;
+  }
+
   override render() {
     const records = this.#activeRecords();
     const selected = this.#selected;
@@ -412,6 +549,8 @@ export class MaticMapComparisonV4 extends LitElement {
     const labels = pair?.map((record) => this.#t("v4_comparison_record_label", "{name} · {date}", {
       name: record.name || this.#t("v4_comparison_saved_map", "Saved map"), date: { date: record.createdAt },
     })) ?? [this.#t("v4_comparison_map_a", "Map A"), this.#t("v4_comparison_map_b", "Map B")];
+    const names = [this.#t("v4_comparison_map_a", "Map A"), this.#t("v4_comparison_map_b", "Map B")];
+    const swipe = this.#status === "ready" && this.#shift !== null;
     return html`<section class="wrap" aria-label=${this.#t("v4_comparison_aria", "Compare saved maps")}>
       <header class="toolbar">
         <h2 class=${this.state.comparisonActive ? "ms-sr-only" : ""}>${this.#t("v4_comparison_title", "Compare saved maps")}</h2>
@@ -423,12 +562,21 @@ export class MaticMapComparisonV4 extends LitElement {
       </header>
       ${records.length < 2 && this.#statusCopy.key !== "v4_comparison_map_missing"
         ? html`<p class="status ms-meta" role="status">${this.#t("v4_comparison_need_two", "Save at least two maps to compare them.")}</p>` : nothing}
-      <div class="pair">
-        ${[0, 1].map((index) => html`<article class="pane">
-          ${this.#renderSelect(index as 0 | 1, index === 0 ? this.#t("v4_comparison_map_a", "Map A") : this.#t("v4_comparison_map_b", "Map B"), selected?.[index] ?? "", records)}
-          ${staticHtml`<${mapCanvasTag} class="map-preview"></${mapCanvasTag}>`}
-        </article>`)}
+      <div class="pickers">
+        ${([0, 1] as const).map((index) => this.#renderSelect(index, names[index]!, selected?.[index] ?? "", records))}
       </div>
+      <div class="maps ${swipe ? "swipe" : "pair"} ${this.#dragging ? "dragging" : ""}"
+        style=${`--split: ${this.#split}%; --b-opacity: ${swipe ? this.#opacity / 100 : 1}`}>
+        ${([0, 1] as const).map((index) => html`<div class="layer layer-${index ? "b" : "a"}">
+          ${staticHtml`<${mapCanvasTag} class="map-preview"></${mapCanvasTag}>`}
+          <span class="tag" aria-hidden="true">${names[index]}</span>
+        </div>`)}
+        ${swipe ? this.#renderSwipe() : nothing}
+      </div>
+      ${swipe ? html`<label class="adjust"><span>${this.#t("v4_comparison_opacity", "Map B opacity")}</span>
+        <input type="range" min="0" max="100" step="5" .value=${String(this.#opacity)}
+          aria-valuetext=${this.#t("v4_comparison_opacity_value", "{percent}%", { percent: this.#opacity })}
+          @input=${(event: Event) => { this.#opacity = Number((event.currentTarget as HTMLInputElement).value); this.requestUpdate(); }}></label>` : nothing}
       <p class="status ms-meta" role="status">${this.#statusText()}</p>
       ${this.#grid ? html`<section class="result ms-surface" aria-label=${this.#t("v4_comparison_observed_aria", "Observed map differences")}>
         <h3>${this.#t("v4_comparison_observed_title", "Observed map differences")}</h3>
@@ -439,12 +587,7 @@ export class MaticMapComparisonV4 extends LitElement {
         </div>
         <p class="ms-meta">${this.#t("v4_comparison_unknown_explainer", "Only map cells observed in both saved maps are counted. Unknown cells may have changed.")}</p>
       </section>` : nothing}
-      ${this.#rooms?.rooms.some((room) => room.status !== "unknown") ? html`<section class="result ms-surface" aria-label=${this.#t("v4_comparison_rooms_aria", "Room changes")}>
-        <h3>${this.#t("v4_comparison_rooms_title", "Room changes")}</h3>
-        <ul class="rooms">${this.#rooms.rooms.map((room) => html`<li>
-          <bdi>${room.name}</bdi><span>${this.#roomStatusText(room.status)}</span>
-        </li>`)}</ul>
-      </section>` : nothing}
+      ${this.#renderChanges()}
       ${this.#pairRecords ? html`<p class="ms-sr-only">${this.#t("v4_comparison_compared_with", "{first} compared with {second}", {
         first: labels[0]!, second: labels[1]!,
       })}</p>` : nothing}
@@ -455,7 +598,7 @@ export class MaticMapComparisonV4 extends LitElement {
     switch (status) {
       case "added": return this.#t("v4_comparison_room_added", "Added");
       case "removed": return this.#t("v4_comparison_room_removed", "Removed");
-      case "changed": return this.#t("v4_comparison_room_changed", "Changed");
+      case "changed": return this.#t("v4_comparison_room_changed", "Size or shape changed");
       case "unchanged": return this.#t("v4_comparison_room_unchanged", "Unchanged");
       case "unknown": return this.#t("v4_comparison_room_unknown", "Unknown");
     }

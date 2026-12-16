@@ -154,7 +154,7 @@ test("the saved-map walkthrough opens a dated comparison", async ({ page }) => {
   await expect(comparison.getByRole("region", { name: "Compare saved maps" })).toBeVisible();
   const selected = await comparison.locator("select").evaluateAll((items) => items.map((item) => item.value));
   expect(selected).toEqual(["2".padStart(32, "0"), "1".padStart(32, "0")]);
-  await expect(comparison.getByRole("status")).toContainText("may not line up");
+  await expect(comparison.getByRole("status")).toContainText("shown side by side");
 });
 
 test("a precise tour stop sends the dragged position and heading without saving by default", async ({ page }) => {

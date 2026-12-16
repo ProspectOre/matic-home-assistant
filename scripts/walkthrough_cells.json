@@ -54,9 +54,11 @@
         "history",
         "history-floors",
         "history-detail",
-        "history-comparison"
+        "history-comparison",
+        "history-comparison-changed",
+        "history-comparison-same"
       ],
-      "check": "Activity opens dated, read-only saved maps; Compare with a selected date keeps both dates visible and leaves the historical map unchanged. Exiting returns to live Home."
+      "check": "Activity opens dated, read-only saved maps; Compare with a selected date keeps both dates visible and leaves the historical map unchanged. Maps that can't be lined up sit side by side and say so once; aligned maps share one view with a swipe divider and an opacity control, outline added, removed and resized rooms, and list the same changes. Exiting returns to live Home."
     },
     {
       "id": "R07",

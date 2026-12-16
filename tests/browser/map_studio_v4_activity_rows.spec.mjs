@@ -1,0 +1,49 @@
+import { expect, test } from "@playwright/test";
+
+// Activity's clean rows and filters on the interface stage.
+async function openRuns(page, hash = "") {
+  await page.goto("about:blank");
+  await page.goto(`/map-studio-v4-stage-frame#steps=runs${hash}`);
+  await page.locator("html[data-stage-ready]").waitFor({ state: "attached" });
+}
+
+test("a plan's clean row names its rooms and keeps an unreported result honest", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openRuns(page);
+  const daily = page.locator('[data-run="run-3"]');
+  await expect(daily.locator("strong")).toHaveText("Daily clean");
+  await expect(daily.locator(".run-rooms")).toHaveText("Kitchen, Living room + 1");
+  await expect(daily).toContainText("Stopped early · Low battery");
+  // A run without a plan is already titled by its rooms, so it does not repeat them.
+  const robot = page.locator('[data-run="robot-1"]');
+  await expect(robot.locator("strong")).toHaveText("Bedroom");
+  await expect(robot.locator(".run-rooms")).toHaveCount(0);
+  await expect(robot).toContainText("Result not reported");
+});
+
+for (const dir of ["ltr", "rtl"]) {
+  test(`the three filters share one row on a phone without cutting their text (${dir})`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openRuns(page, `&dir=${dir}`);
+    const filters = page.locator(".scope-filters select");
+    await expect(filters).toHaveCount(3);
+    const boxes = await filters.evaluateAll((selects) => selects.map((select) => {
+      const style = getComputedStyle(select);
+      const probe = document.createElement("span");
+      probe.style.font = style.font;
+      probe.style.whiteSpace = "pre";
+      probe.textContent = select.selectedOptions[0]?.textContent ?? "";
+      select.getRootNode().append(probe);
+      const text = probe.getBoundingClientRect().width;
+      probe.remove();
+      const box = select.getBoundingClientRect();
+      const room = select.clientWidth - parseFloat(style.paddingInlineStart) - parseFloat(style.paddingInlineEnd);
+      return { top: Math.round(box.top), height: box.height, text, room };
+    }));
+    expect(new Set(boxes.map(({ top }) => top)).size).toBe(1);
+    for (const box of boxes) {
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.text).toBeLessThanOrEqual(box.room);
+    }
+  });
+}
