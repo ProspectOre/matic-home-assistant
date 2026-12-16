@@ -50,7 +50,9 @@ export const galleryActivityState = (
       };
     }
     case "history-detail":
-    case "history-comparison": {
+    case "history-comparison":
+    case "history-comparison-changed":
+    case "history-comparison-same": {
       const history = activityFixtureHistory();
       const floor = requireFixture(history.floors[0], "activity history floor");
       return {

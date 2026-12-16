@@ -15,7 +15,7 @@ test("Diagnostic Compare with now uses the capture catalog and opens the compari
   await compare.click();
 
   await expect(gallery.getByRole("region", { name: "Compare saved maps" })).toBeVisible();
-  await expect(gallery.getByText("The maps may not line up. Compare them visually.", { exact: true })).toBeVisible();
+  await expect(gallery.getByText("Home Assistant can't line up these maps, so they're shown side by side.", { exact: true })).toBeVisible();
   await expect(gallery.getByRole("region", { name: "Room changes" })).toHaveCount(0);
   // Each preview is named by its Map A or Map B choice, so it carries no chip or map tools.
   await expect(gallery.locator(".map-preview .ms-chip, .map-preview .map-tools")).toHaveCount(0);

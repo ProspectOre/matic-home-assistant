@@ -63,10 +63,11 @@ export class MaticRunHistoryV4 extends LitElement {
 :host { display: block; min-inline-size: 0; }
 .stack { display: grid; gap: var(--ms-space-3); }
 .feed { display: grid; gap: var(--ms-space-4); }
-.scope-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5rem), 1fr)); gap: var(--ms-space-2); }
-.scope-filters select { width:100%; min-width:0; border-radius:.75rem; padding-inline: .375rem 1.125rem; background-position: right .375rem center; background-size:.5rem .5rem; }
-.scope-filters select:dir(rtl) { background-position: left .375rem center; }
-.scope-filters label { display: grid; gap: var(--ms-space-1); min-inline-size: 0; }
+.scope-filters { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--ms-space-2); }
+.scope-filters label { display: grid; }
+/* Three filters share a phone's width, so the text keeps the room the chevron leaves. */
+.scope-filters .ms-select { padding-inline: var(--ms-space-2) 1.5rem; }
+.map-history { justify-self: start; }
 .day { display: grid; gap: var(--ms-space-2); }
 .day h3 { margin:0; font:var(--ms-t-body); font-weight:var(--ms-w-medium); color:var(--ms-text); }
 .entry > .ms-row > .ms-icon { color: var(--ms-text-quiet); }
@@ -442,6 +443,22 @@ export class MaticRunHistoryV4 extends LitElement {
     return names.length ? formatList(this.dates?.language || "en", names) : this.#t("v4_run_clean", "Clean");
   }
 
+  /** The rooms of a plan's run, which its title (the plan name) leaves out. */
+  #rooms(run: RunRecord): string | null {
+    if (!run.planName) return null;
+    const names = [...run.rooms, ...run.areas].map((item) => item.name);
+    if (names.length <= 2) return names.length ? formatList(this.dates?.language || "en", names) : null;
+    return this.#t("v4_run_rooms_more", "{first}, {second} + {count}", { first: names[0]!, second: names[1]!, count: names.length - 2 });
+  }
+
+  /** A day filter choice short enough to show in a third of a phone's width, with the year when it isn't this year. */
+  #dayOption(key: string, heading: string): string {
+    if (key === "unknown" || !/^\d{4}-\d{2}-\d{2}$/u.test(key)) return heading;
+    const year = formatDateTime(new Date().toISOString(), { language: "en", timeZone: this.dates?.timeZone }, { year: "numeric" });
+    return formatDateTime(key, { language: this.dates?.language || "en", timeZone: "UTC" },
+      { month: "short", day: "numeric", ...key.startsWith(year) ? {} : { year: "numeric" } });
+  }
+
   #when(run: RunRecord, expanded: boolean): string {
     if (!run.startedAt) return this.#t("v4_run_time_unknown", "Time not reported");
     const start = formatDateTime(run.startedAt, this.dates, { timeStyle:"short" });
@@ -814,12 +831,12 @@ export class MaticRunHistoryV4 extends LitElement {
           ${showDay ? html`<label class="date-filter ms-meta">
             <select aria-label=${this.#t("v4_activity_filter_day", "Day")} class="ms-select" @change=${(event: Event) => { this._day = (event.currentTarget as HTMLSelectElement).value || null; this._shown = 50; }}>
               <option value="" .selected=${!this._day}>${this.#t("v4_activity_all_days", "All days")}</option>
-              ${[...days].map(([key, heading]) => html`<option value=${key} .selected=${key === this._day}>${heading}</option>`)}
+              ${[...days].map(([key, heading]) => html`<option value=${key} .selected=${key === this._day}>${this.#dayOption(key, heading)}</option>`)}
             </select>
           </label>` : nothing}
-          ${historyAccess ? html`<button data-map-history class="ms-btn ms-btn--secondary" type="button"
-            @click=${() => this.emit({ type: "open-workflow", workflow: "history" })}>${this.#t("v4_map_history", "Map history")}</button>` : nothing}
         </div>
+        ${historyAccess ? html`<button data-map-history class="map-history ms-btn ms-btn--secondary" type="button"
+          @click=${() => this.emit({ type: "open-workflow", workflow: "history" })}>${this.#t("v4_map_history", "Map history")}</button>` : nothing}
         ${this._room || this._day ? html`
           <button type="button" class="clear-filters ms-btn ms-btn--secondary" @click=${() => {
             this.#clearFilters();
@@ -833,7 +850,7 @@ export class MaticRunHistoryV4 extends LitElement {
               const open = this._open === run.id;
               return html`<article class="entry">
                 <button class="ms-row" type="button" data-run=${run.id} aria-expanded=${String(open)} @click=${() => { this._open = open ? null : run.id; }}>
-                  <span class="ms-row__body"><strong><bdi>${this.#title(run)}</bdi></strong><small>${this.#when(run, open)}${open ? nothing : html` · ${this.#outcome(run)}`}</small>
+                  <span class="ms-row__body"><strong><bdi>${this.#title(run)}</bdi></strong>${this.#rooms(run) ? html`<small class="run-rooms"><bdi>${this.#rooms(run)}</bdi></small>` : nothing}<small>${this.#when(run, open)}${open ? nothing : html` · ${this.#outcome(run)}`}</small>
                     ${open ? html`<small class="result">${this.#outcome(run)}</small>` : nothing}</span>
                   ${icon(open ? iconChevronUp : iconChevronDown)}
                 </button>

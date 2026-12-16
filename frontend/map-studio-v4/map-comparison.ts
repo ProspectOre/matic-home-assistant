@@ -90,26 +90,70 @@ export interface ComparisonCamera {
   readonly orthographic: boolean;
 }
 
-/** Translate a camera between maps in the same verified coordinate frame. */
+/** Where the second map's absolute coordinates sit relative to the first's, in meters. */
+export interface MapShift {
+  readonly x: number;
+  readonly y: number;
+}
+
+/** Records in one verified frame share coordinates exactly. */
+export const REGISTERED_SHIFT: MapShift = { x: 0, y: 0 };
+
+const ANCHOR_TOLERANCE_METERS = 0.25;
+
+/**
+ * Line up two maps that share no verified frame by the rooms the robot
+ * identifies in both. Every shared room must move by the same distance:
+ * a rotated, rescaled or rebuilt map, or a resized room, leaves them unaligned.
+ */
+export const roomAnchorShift = (
+  first: Pick<SceneModel["metadata"], "metersPerCell" | "origin" | "rooms">,
+  second: Pick<SceneModel["metadata"], "metersPerCell" | "origin" | "rooms">,
+): MapShift | null => {
+  const meters = first.metersPerCell;
+  if (meters !== second.metersPerCell || !(meters > 0)) return null;
+  const later = new Map(second.rooms.filter((room) => room.identityVerified).map((room) => [room.id, room]));
+  const moves: MapShift[] = [];
+  for (const room of first.rooms) {
+    const match = room.identityVerified ? later.get(room.id) : undefined;
+    if (!match) continue;
+    moves.push({
+      x: (match.center[0] + second.origin[0] - room.center[0] - first.origin[0]) * meters,
+      y: (match.center[1] + second.origin[1] - room.center[1] - first.origin[1]) * meters,
+    });
+  }
+  if (moves.length < 2) return null;
+  const shift = {
+    x: moves.reduce((sum, move) => sum + move.x, 0) / moves.length,
+    y: moves.reduce((sum, move) => sum + move.y, 0) / moves.length,
+  };
+  return moves.every((move) => Math.hypot(move.x - shift.x, move.y - shift.y) <= ANCHOR_TOLERANCE_METERS)
+    && Number.isFinite(shift.x) && Number.isFinite(shift.y) ? shift : null;
+};
+
+/**
+ * Translate a camera from one map to the other. `shift` is the target's
+ * absolute position minus the source's for the same place; null means the
+ * maps are not aligned and the cameras stay independent. Both canvases are the
+ * same size, so the target keeps the source's distance: each map's own fit
+ * distance follows its floor extent, and rescaling by it would draw a map with
+ * more mapped floor at a different scale.
+ */
 export const synchronizedCamera = (
   camera: ComparisonCamera,
   source: Pick<SceneModel["metadata"], "metersPerCell" | "origin" | "span">,
   target: Pick<SceneModel["metadata"], "metersPerCell" | "origin" | "span">,
-  zoom: number,
-  registered: boolean,
-  targetFitDistance: number,
+  shift: MapShift | null,
 ): ComparisonCamera | null => {
-  if (!registered || !Number.isFinite(zoom) || zoom <= 0
-    || !Number.isFinite(targetFitDistance) || targetFitDistance <= 0
+  if (!shift || !Number.isFinite(camera.distance) || camera.distance <= 0
     || source.metersPerCell !== target.metersPerCell) return null;
   const meters = source.metersPerCell;
-  const absoluteX = ((source.span[0] - 1) / 2 + source.origin[0]) * meters - camera.targetX;
-  const absoluteY = ((source.span[1] - 1) / 2 + source.origin[1]) * meters + camera.targetZ;
+  const absoluteX = ((source.span[0] - 1) / 2 + source.origin[0]) * meters - camera.targetX + shift.x;
+  const absoluteY = ((source.span[1] - 1) / 2 + source.origin[1]) * meters + camera.targetZ + shift.y;
   return {
     ...camera,
     targetX: ((target.span[0] - 1) / 2 + target.origin[0]) * meters - absoluteX,
     targetZ: absoluteY - ((target.span[1] - 1) / 2 + target.origin[1]) * meters,
-    distance: targetFitDistance / Math.max(0.01, Math.min(100, zoom)),
   };
 };
 

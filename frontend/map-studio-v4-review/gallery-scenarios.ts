@@ -21,6 +21,8 @@ export type GalleryScenario =
   | "history-floors"
   | "history-detail"
   | "history-comparison"
+  | "history-comparison-changed"
+  | "history-comparison-same"
   | "activity-empty"
   | "activity-access"
   | "photos"
@@ -123,6 +125,8 @@ export const GALLERY_SCENARIOS: readonly GalleryScenario[] = [
   "history-floors",
   "history-detail",
   "history-comparison",
+  "history-comparison-changed",
+  "history-comparison-same",
   "activity-empty",
   "activity-access",
   "photos",

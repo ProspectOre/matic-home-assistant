@@ -227,7 +227,7 @@ export class MaticMapCanvasV4 extends LitElement {
   #zoneStyled = false;
   narrow = false;
   comparisonMode = false;
-  cameraChanged?: (camera: CameraState, zoom: number) => void;
+  cameraChanged?: (camera: CameraState) => void;
   help: TemplateResult | typeof nothing | null = null;
   recipes: TemplateResult | null = null;
   scheme: ColorScheme = "";
@@ -292,7 +292,7 @@ export class MaticMapCanvasV4 extends LitElement {
       onViewport: () => { this.outlineEditor?.cancel(); this.requestUpdate(); },
       onMotionChange: () => this.requestUpdate(),
       onCamera: (camera, zoomPercent, origin) => {
-        this.cameraChanged?.(camera, zoomPercent / 100);
+        this.cameraChanged?.(camera);
         if (this.comparisonMode || this.state.followMode !== "off") return;
         this.#intent({
           type: "set-camera",
