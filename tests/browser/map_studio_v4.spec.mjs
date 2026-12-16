@@ -9850,7 +9850,7 @@ test.describe("plan effects", () => {
   }
 });
 
-test("browser Back steps from Edit to Run to the picker, which is the Plans root", async ({ page }) => {
+test("browser Back steps from a room sheet to Edit to Run to the picker, which is the Plans root", async ({ page }) => {
   await loadEffectHarness(page);
   const route = page.url();
   await page.evaluate(async () => {
@@ -9863,7 +9863,11 @@ test("browser Back steps from Edit to Run to the picker, which is the Plans root
     store.dispatch({ type: "set-plan-view", view: "edit", roomId: "room-a" });
     window.__planLayers = { store, layers };
   });
-  expect(await page.evaluate(() => history.state.maticMapLayer.depth)).toBe(2);
+  expect(await page.evaluate(() => history.state.maticMapLayer.depth)).toBe(3);
+  await page.evaluate(() => history.back());
+  await expect.poll(() => page.evaluate(() => window.__planLayers.store.value.expandedRoom)).toBeNull();
+  expect(await page.evaluate(() => ({ planView: window.__planLayers.store.value.planView, depth: history.state.maticMapLayer.depth })))
+    .toEqual({ planView: "edit", depth: 2 });
   await page.evaluate(() => history.back());
   await expect.poll(() => page.evaluate(() => window.__planLayers.store.value.planView)).toBe("run");
   expect(await page.evaluate(() => ({ workflow: window.__planLayers.store.value.workflow, depth: history.state.maticMapLayer.depth })))

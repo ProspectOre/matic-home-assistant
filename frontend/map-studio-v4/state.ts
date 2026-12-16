@@ -3,7 +3,7 @@ import { smartStopEnding } from "./stop-phase";
 import { clamp } from "./shared-primitives";
 import { normalizeCamera, liveCameraKey, cameraPreferences } from "./camera-preferences";
 import { isMapTask, taskPresentation } from "./task-presentation";
-import { needsDraftConfirmation } from "./draft-navigation";
+import { needsDraftConfirmation, roomSheetOpen } from "./draft-navigation";
 import { SPACE_ROOT, clearRoomSelectionOnHomeExit, parentOf, settleSpaces, spaceTarget } from "./spaces";
 import { PLAN_SETTING_DEFAULTS as planDefaults } from "./backend-schema";
 import {
@@ -769,6 +769,7 @@ const reduceIntent = (
       if (state.dialog) return { ...state, dialog: null };
       if (state.precisionOpen) return { ...state, precisionOpen: false };
       if (state.fullMap) return { ...state, fullMap: false };
+      if (roomSheetOpen(state)) return { ...state, expandedRoom: null };
       // Direct edits return to their launcher. Edits from a preview return there.
       if (state.workflow === "plan" && state.planView === "edit" && state.planDraft.id !== null) {
         return closePlanEditor(state);

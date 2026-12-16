@@ -7,6 +7,10 @@ export const leavePlanEditor = (state: WorkspaceState): WorkspaceIntent =>
     ? { type: "set-plan-view", view: "run" }
     : { type: "open-workflow", workflow: parentOf(state) ?? "plans" };
 
+/** A room's or custom area's settings sheet is open over plan Edit. */
+export const roomSheetOpen = (state: WorkspaceState): boolean =>
+  state.workflow === "plan" && state.planView === "edit" && state.expandedRoom !== null;
+
 // Keep navigation protection shared by toolbar actions, nested workflows and
 // browser Back. Display-only layers can close without throwing away edits.
 export const needsDraftConfirmation = (state: WorkspaceState, intent: WorkspaceIntent): boolean => {
@@ -29,7 +33,7 @@ export const needsDraftConfirmation = (state: WorkspaceState, intent: WorkspaceI
     case "select-entry": return intent.entryId !== state.selection.entryId;
     case "set-history": return true;
     case "dismiss-top-layer":
-      return !state.dialog && !state.precisionOpen && !state.fullMap;
+      return !state.dialog && !state.precisionOpen && !state.fullMap && !roomSheetOpen(state);
     default: return false;
   }
 };

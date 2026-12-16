@@ -84,6 +84,31 @@ test.describe("plan room sheet", () => {
     expect((await snapshot(page)).planDraft.rooms[0].cleaningMode).toBe("vacuum");
   });
 
+  test("Escape on the map closes the sheet, not the editor", async ({ page }) => {
+    const gallery = await loadGallery(page, { scenario: "plan-edit-smart-stop" });
+    const kitchen = gallery.getByRole("button", { name: "Settings for Kitchen", exact: true });
+    const sheet = gallery.locator("[data-room-sheet]");
+    await kitchen.click();
+    await expect(sheet).toBeVisible();
+    await canvas(gallery).focus();
+    await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
+    await expect(kitchen).toBeFocused();
+    const state = await snapshot(page);
+    expect([state.workflow, state.planView, state.dialog]).toEqual(["plan", "edit", null]);
+  });
+
+  test("a sheet opened from a row low in the list opens with Back in view", async ({ page }) => {
+    const gallery = await loadGallery(page, { scenario: "plan-edit-ordered", narrow: true });
+    const rows = gallery.locator("[data-room-disclosure]");
+    const last = rows.last();
+    await last.scrollIntoViewIfNeeded();
+    await last.click();
+    const sheet = gallery.locator("[data-room-sheet]");
+    await expect(sheet.locator("#room-sheet-title")).toBeFocused();
+    await expect(sheet.locator("[data-room-sheet-back]")).toBeInViewport({ ratio: 1 });
+  });
+
   test("a map tap that unticks the open room closes its sheet for good", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plan-edit-room-sheet" });
     const sheet = gallery.locator("[data-room-sheet]");
@@ -94,6 +119,8 @@ test.describe("plan room sheet", () => {
     await expect.poll(async () => (await snapshot(page)).expandedRoom).toBeNull();
     const kitchen = gallery.getByRole("checkbox", { name: "Include Kitchen", exact: true });
     await expect(kitchen).not.toBeChecked();
+    // Focus goes to the room's checkbox, not to another room's.
+    await expect(kitchen).toBeFocused();
     await kitchen.click();
     await expect(kitchen).toBeChecked();
     await expect(sheet).toHaveCount(0);

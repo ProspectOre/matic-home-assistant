@@ -402,16 +402,19 @@ export class MaticPlanViewsV4 extends LitElement {
       this.#intent({ type: "set-plan-view", view: "edit", roomId: null });
     }
     if (open !== before) {
-      const sheet = open ? this.renderRoot.querySelector<HTMLElement>("[data-room-sheet] h3") : null;
+      const sheet = open ? this.renderRoot.querySelector<HTMLElement>("[data-room-sheet]") : null;
       if (sheet) {
-        // The sheet opens at its top with its heading focused.
-        sheet.scrollIntoView({ block: "nearest" });
-        if (!this.#refocus) sheet.focus({ preventScroll: true });
+        // The sheet opens at its top, Back in view, with its heading focused.
+        sheet.scrollIntoView({ block: "start" });
+        if (!this.#refocus) sheet.querySelector<HTMLElement>("h3")?.focus({ preventScroll: true });
       } else if (open) {
         this.renderRoot.querySelector(`[data-room-missing-row="${CSS.escape(open)}"]`)?.closest(".ms-row")?.scrollIntoView({ block: "nearest" });
       } else if (before && previous?.workflow === "plan" && !this.#refocus) {
-        // Back from a sheet lands on the row that opened it.
-        this.#refocus = `[data-room-disclosure="${CSS.escape(before)}"]`;
+        // Back from a sheet lands on the row that opened it; a room or area
+        // that left the draft has no settings button, so its checkbox.
+        const id = CSS.escape(before.replace(/^area:/, ""));
+        this.#refocus = drafted(this.state.planDraft, before) ? `[data-room-disclosure="${CSS.escape(before)}"]`
+          : before.startsWith("area:") ? `[data-area-add="${id}"]` : `[data-room-check="${id}"]`;
       }
     }
     if (this.state.planView === "edit" && previous?.expandedRoom === this.state.expandedRoom
@@ -548,6 +551,7 @@ export class MaticPlanViewsV4 extends LitElement {
     return html`<li class="ms-row" data-selected=${room ? "true" : nothing}>
       <label class="ms-check"><input
         type="checkbox"
+        data-room-check=${roomId}
         .checked=${room !== null}
         aria-label=${this.#t("v4_room_include_named", "Include {room}", { room: name })}
         aria-disabled=${held || limited ? "true" : nothing}

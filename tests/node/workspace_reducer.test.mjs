@@ -294,6 +294,18 @@ test("set-plan-view edit opens, keeps or closes the room row", () => {
   has(run("plans", [open]), { unchanged: true, workflow: "plans" });
 });
 
+test("Escape and browser Back close an open room sheet before the editor, without asking to discard", () => {
+  const store = new WorkspaceStore(createGalleryState("plan-dirty"));
+  const editor = layerDepth(store.value);
+  store.dispatch({ type: "set-plan-view", view: "edit", roomId: store.value.planDraft.rooms[0].roomId });
+  assert.equal(layerDepth(store.value), editor + 1);
+  store.dispatch({ type: "dismiss-top-layer" });
+  has(store.value, { workflow: "plan", planView: "edit", expandedRoom: null, dialog: null, planDraft: { dirty: true } });
+  assert.equal(layerDepth(store.value), editor);
+  store.dispatch({ type: "dismiss-top-layer" });
+  assert.equal(store.value.dialog, "discardDraft");
+});
+
 test("set-plan-view run needs a saved, clean draft", () => {
   has(run("plan-saved-intelligent", [
     { type: "set-plan-view", view: "edit", roomId: "room-a" },
@@ -327,7 +339,9 @@ test("discarding returns a saved plan to Run and a new plan to the picker", () =
 
 test("dismissing steps Edit to Run, then Run or a new plan to the picker", () => {
   const dismiss = { type: "dismiss-top-layer" };
-  has(run("plan-saved-intelligent", [{ type: "set-plan-view", view: "edit", roomId: "room-a" }, dismiss]), { workflow: "plan", planView: "run", expandedRoom: null });
+  const sheet = { type: "set-plan-view", view: "edit", roomId: "room-a" };
+  has(run("plan-saved-intelligent", [sheet, dismiss]), { workflow: "plan", planView: "edit", expandedRoom: null });
+  has(run("plan-saved-intelligent", [sheet, dismiss, dismiss]), { workflow: "plan", planView: "run", expandedRoom: null });
   has(run("plan-saved-intelligent", [dismiss]), { workflow: "plans", planView: "run" });
   has(run("plan-new", [dismiss]), { workflow: "plans", planView: "run" });
   has(run("plan-dirty", [dismiss]), { workflow: "plan", planView: "edit", dialog: "discardDraft" });

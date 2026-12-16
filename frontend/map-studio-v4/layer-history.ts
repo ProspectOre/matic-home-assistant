@@ -1,6 +1,6 @@
 import type { WorkspaceState } from "./contracts";
 import { WorkspaceStore } from "./state";
-import { needsDraftConfirmation } from "./draft-navigation";
+import { needsDraftConfirmation, roomSheetOpen } from "./draft-navigation";
 import { parentOf } from "./spaces";
 
 // Browser Back follows the one Back rule (parentOf) to the space's root; a
@@ -14,6 +14,7 @@ const workflowDepth = (state: WorkspaceState): number => {
 const layerDepth = (state: WorkspaceState): number =>
   workflowDepth(state)
   + (state.fullMap ? 1 : 0)
+  + (roomSheetOpen(state) ? 1 : 0)
   + (state.precisionOpen ? 1 : 0)
   + (state.dialog ? 1 : 0);
 
