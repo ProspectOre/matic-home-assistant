@@ -362,7 +362,7 @@ async def test_ai_photo_refuses_unavailable_entry_before_provider_call(
     provider = AsyncMock()
     monkeypatch.setattr(camera_ai, "_async_generate_data", provider)
 
-    with pytest.raises(HomeAssistantError, match="photo analysis is unavailable"):
+    with pytest.raises(HomeAssistantError, match="Photo analysis is unavailable"):
         await camera_ai.async_answer_about_photo(
             hass,
             SimpleNamespace(entry_id="entry-one"),

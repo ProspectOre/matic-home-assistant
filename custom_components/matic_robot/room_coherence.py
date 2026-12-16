@@ -51,7 +51,7 @@ def current_entity_floor_plan(hass: HomeAssistant, entity_id: str) -> FloorPlan:
     registry_entry = er.async_get(hass).async_get(entity_id)
     if registry_entry is None or registry_entry.config_entry_id is None:
         raise ServiceValidationError(
-            "The selected Matic robot is unavailable",
+            "The selected robot is unavailable",
             translation_domain=DOMAIN,
             translation_key="robot_unavailable",
         )
@@ -60,7 +60,7 @@ def current_entity_floor_plan(hass: HomeAssistant, entity_id: str) -> FloorPlan:
     )
     if entry is None:
         raise ServiceValidationError(
-            "The selected Matic robot is unavailable",
+            "The selected robot is unavailable",
             translation_domain=DOMAIN,
             translation_key="robot_unavailable",
         )

@@ -934,11 +934,11 @@ async def async_execute_rooms(
     lock = control.lock(serial_number)
     if recovery is None and manager.recovery.recovery_run(serial_number) is not None:
         raise managed_run.validation_error(
-            "A managed Matic plan is reconnecting", "plan_already_running"
+            "A managed plan is reconnecting", "plan_already_running"
         )
     if lock.locked():
         raise managed_run.validation_error(
-            "A managed Matic cleaning plan is already running", "plan_already_running"
+            "A managed cleaning plan is already running", "plan_already_running"
         )
     run_id = recovery.run_id if recovery else uuid4().hex
     saved = recovery.checkpoint if recovery else None

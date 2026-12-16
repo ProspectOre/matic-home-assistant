@@ -210,7 +210,7 @@ async def test_late_reconciliation_credits_only_the_dispatch_floor(hass, floor_c
         "synthetic-serial",
         "synthetic-plan",
         room,
-        "The selected Matic robot reported an error",
+        "The selected robot reported an error",
         native_reconciliation=native_reconciliation_data(reconciliation),
     )
     if floor_changed:

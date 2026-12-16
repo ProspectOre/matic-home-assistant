@@ -56,7 +56,7 @@ def _manager(pending: bool = True) -> SimpleNamespace:
 async def _command_context(manager: SimpleNamespace, serial_number: str):
     async with manager.control.command_lock(serial_number):
         if not manager.control.command_admission_open(serial_number):
-            raise HomeAssistantError("Matic commands are unavailable during unload")
+            raise HomeAssistantError("Robot commands are unavailable during unload")
         yield
 
 

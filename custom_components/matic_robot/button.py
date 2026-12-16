@@ -46,7 +46,7 @@ class _MaticRobotButton(MaticEntity, ButtonEntity):
         entity_id = entry_vacuum_entity_id(self.hass, self._config_entry.entry_id)
         if entity_id is None:
             raise HomeAssistantError(
-                "The selected Matic robot is unavailable",
+                "The selected robot is unavailable",
                 translation_domain=DOMAIN,
                 translation_key="robot_unavailable",
             )

@@ -450,7 +450,7 @@ def _resolve_one_room(identifier: str, floor_plan: FloorPlan) -> Room:
         ) from err
     except ValueError as err:
         raise validation_error(
-            f"Unknown Matic room(s): {identifier}",
+            f"Unknown room(s): {identifier}",
             "unknown_rooms",
             {"rooms": identifier},
         ) from err

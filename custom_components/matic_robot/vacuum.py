@@ -458,7 +458,7 @@ class MaticVacuum(MaticEntity, StateVacuumEntity):
             await self._async_deprecated_command(normalized, params)
             return
         raise validation_error(
-            "Unsupported Matic command. Use resume, stay_put, sink_summon, "
+            "Unsupported robot command. Use resume, stay_put, sink_summon, "
             "go_to_room, redo_last_clean, redo_recent_clean, skip_room, "
             "clean_room_next, "
             "clean_room_again or emote",

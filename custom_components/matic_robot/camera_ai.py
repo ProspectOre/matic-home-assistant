@@ -135,7 +135,7 @@ def validate_ai_task_entity(hass: HomeAssistant, entity_id: str) -> None:
 def _error(key: str) -> HomeAssistantError:
     """Return a concise translated refusal without provider details."""
     return HomeAssistantError(
-        "Matic photo analysis is unavailable",
+        "Photo analysis is unavailable",
         translation_domain=DOMAIN,
         translation_key=key,
     )

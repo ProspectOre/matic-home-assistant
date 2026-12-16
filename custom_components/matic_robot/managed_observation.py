@@ -282,7 +282,7 @@ class LegOutcomeObserver:
         if activity is RobotActivity.ERROR:
             self._terminal_pending = True
             self._fault = validation_error(
-                "The selected Matic robot reported an error", "robot_error"
+                "The selected robot reported an error", "robot_error"
             )
             # A verified robot fault supersedes queued ordinary outcomes and
             # queue overflow. Preserve one authoritative first fault.
@@ -564,7 +564,7 @@ async def async_wait_for_active_session_resolution(
         if state is not None:
             if state.activity is RobotActivity.ERROR:
                 raise validation_error(
-                    "The selected Matic robot reported an error", "robot_error"
+                    "The selected robot reported an error", "robot_error"
                 )
             if (
                 state.activity is RobotActivity.CLEANING
@@ -623,7 +623,7 @@ async def async_wait_for_settled_leg_handoff(
         state = robot.observed()
         if state is not None and state.activity is RobotActivity.ERROR:
             raise validation_error(
-                "The selected Matic robot reported an error", "robot_error"
+                "The selected robot reported an error", "robot_error"
             )
         identity = await async_read_session_identity(robot.session_identity)
         session_active: bool | None = None
@@ -996,7 +996,7 @@ async def _async_wait_for_robot_activity(
     def checked(activity: RobotActivity) -> RobotActivity:
         if activity is RobotActivity.ERROR:
             raise validation_error(
-                "The selected Matic robot reported an error",
+                "The selected robot reported an error",
                 "robot_error",
             )
         return activity

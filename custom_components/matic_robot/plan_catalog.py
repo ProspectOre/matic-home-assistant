@@ -670,7 +670,7 @@ def _assert_plan_can_be_added(plans: Mapping[str, Any], plan_id: str) -> None:
         raise ValueError("This ID is reserved for manual Map Studio room runs")
     if len(plans) >= MAX_SAVED_PLANS_PER_ROBOT:
         raise SavedPlanLimitError(
-            f"A Matic robot can have at most {MAX_SAVED_PLANS_PER_ROBOT} saved plans"
+            f"A robot can have at most {MAX_SAVED_PLANS_PER_ROBOT} saved plans"
         )
 
 

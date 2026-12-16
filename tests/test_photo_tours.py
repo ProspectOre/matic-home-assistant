@@ -469,7 +469,7 @@ async def test_old_tour_cannot_stage_photo_after_entry_unload_and_reload(
     source.activate_entry(entry.entry_id)
     allow_photo.set()
 
-    with pytest.raises(HomeAssistantError, match="photo analysis is unavailable"):
+    with pytest.raises(HomeAssistantError, match="Photo analysis is unavailable"):
         await tour
     provider.assert_not_awaited()
     assert source._staged == {}

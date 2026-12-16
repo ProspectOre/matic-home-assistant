@@ -2473,7 +2473,7 @@ async def test_clean_rooms_previews_the_sequence_then_runs_it() -> None:
 
     hass, _registry, patches = _control_hass()
     hass.services.async_call.side_effect = ServiceValidationError(
-        "Unknown Matic rooms: Attic",
+        "Unknown rooms: Attic",
         translation_domain=DOMAIN,
         translation_key="unknown_rooms",
         translation_placeholders={"rooms": "Attic"},

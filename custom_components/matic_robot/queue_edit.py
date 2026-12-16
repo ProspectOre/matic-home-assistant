@@ -391,7 +391,7 @@ def resolve_queue_target(
                     {"room": identifier},
                 )
     raise validation_error(
-        f"Unknown Matic room(s): {identifier}",
+        f"Unknown room(s): {identifier}",
         "unknown_rooms",
         {"rooms": identifier},
     )

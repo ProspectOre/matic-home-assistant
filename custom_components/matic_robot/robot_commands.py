@@ -664,7 +664,7 @@ class RobotCommands:
         if invalid:
             invalid_names = ", ".join(invalid)
             raise validation_error(
-                f"Unknown Matic room(s): {invalid_names}",
+                f"Unknown room(s): {invalid_names}",
                 "unknown_rooms",
                 {"rooms": invalid_names},
             )
