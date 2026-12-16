@@ -121,21 +121,18 @@ border-radius: var(--ms-radius-sm);
 color: var(--ms-text);
 background: var(--ms-local);
 font: var(--ms-t-meta);
-/* A thin chevron in the control's text color: two 1.5px strokes meeting at
-   the bottom. It moves to the start in RTL. */
+/* The chevron uses the control's text color and moves to the start in RTL. */
 appearance: none;
 padding-inline-end: 2rem;
-background-image:
-  linear-gradient(to top right, transparent calc(50% - 1px), currentColor calc(50% - 1px) calc(50% + 0.75px), transparent calc(50% + 0.75px)),
-  linear-gradient(to top left, transparent calc(50% - 1px), currentColor calc(50% - 1px) calc(50% + 0.75px), transparent calc(50% + 0.75px));
+background-image: conic-gradient(from -45deg at 50% 100%, currentColor 90deg, transparent 0);
 background-repeat: no-repeat;
-background-size: 0.3125rem 0.3125rem;
-background-position: calc(100% - var(--ms-space-3) - 0.3125rem) 50%, calc(100% - var(--ms-space-3)) 50%;
+background-size: 0.625rem 0.625rem;
+background-position: calc(100% - var(--ms-space-3)) 50%;
 text-overflow: ellipsis;
 }
 .ms-select:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: 1px; border-color: var(--ms-resolved-indicator, var(--ms-accent)); }
 .ms-select:disabled { color: var(--ms-text-disabled); cursor: default; }
-.ms-select:dir(rtl) { background-position: var(--ms-space-3) 50%, calc(var(--ms-space-3) + 0.3125rem) 50%; }
+.ms-select:dir(rtl) { background-position: var(--ms-space-3) 50%; }
 /* After every font shorthand, which would reset it. */
 .ms-num { font-variant-numeric: tabular-nums; }
 @media (forced-colors: active) {

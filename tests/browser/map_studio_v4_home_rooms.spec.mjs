@@ -1519,7 +1519,7 @@ test.describe("cleaning history", () => {
             ? { ...run, outcome: "not_finished", ending: "smart_stop", smartStopTarget } : run) },
         } } });
       }, target);
-      await expect(row.locator("small")).toHaveText(new RegExp(label + "$"));
+      await expect(row.locator("small:not(.run-rooms)")).toHaveText(new RegExp(label + "$"));
     }
     await row.click();
     const entry = row.locator("xpath=ancestor::article");

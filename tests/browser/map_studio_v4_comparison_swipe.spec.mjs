@@ -56,6 +56,8 @@ test("the divider moves with the keyboard and the pointer, and opacity fades Map
   await page.keyboard.press("PageUp");
   await expect(divider).toHaveAttribute("aria-valuenow", "25");
 
+  // A key press slides the divider; measure the grip where it comes to rest.
+  await divider.evaluate((node) => Promise.all(node.getAnimations().map((animation) => animation.finished)));
   const maps = await comparison.locator(".maps").boundingBox();
   const grip = await divider.boundingBox();
   await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
