@@ -29,9 +29,10 @@ export const settingSwitch = (t: Translate, state: WorkspaceState, { key, label,
   const offline = unknown || !state.host.connected || !state.host.robotConnected || !state.host.administrator;
   const disabled = offline || !!held || !canChangeRobotSetting(state);
   const id = key.replaceAll("_", "-");
+  // A held state explains an unknown value too: a restore under way leaves the switch unknown.
   const detail = pending ? t("v4_saving", "Saving…")
-    : offline ? t("v4_setting_unavailable", "Unavailable")
-    : held ?? (state.managedLock || hasStoppableWork(state) ? t("v4_setting_busy", "Available when cleaning stops") : scope);
+    : held ?? (offline ? t("v4_setting_unavailable", "Unavailable")
+      : state.managedLock || hasStoppableWork(state) ? t("v4_setting_busy", "Available when cleaning stops") : scope);
   return html`<label class="ms-row ms-switch-row">
     <span class="ms-row__body">
       <span id=${id}>${label}</span>

@@ -155,8 +155,17 @@ class TiptoeSwitch(MaticEntity, SwitchEntity):
         return (self.session.telemetry,)
 
     @property
+    def _restoring(self) -> bool:
+        return (
+            self.session.tiptoe.pending is True
+            and not self.session.tiptoe.lock.locked()
+        )
+
+    @property
     def available(self) -> bool:
-        return super().available and self.is_on is not None
+        # A failing restore publishes no Tiptoe state. The switch stays, its
+        # state unknown, so restoration_pending still reaches Matic Map.
+        return super().available and (self.is_on is not None or self._restoring)
 
     @property
     def is_on(self) -> bool | None:
@@ -170,8 +179,7 @@ class TiptoeSwitch(MaticEntity, SwitchEntity):
             "matic_entry_id": self._config_entry.entry_id,
             "matic_setting": "tiptoe",
             "active": state.active if state else None,
-            "restoration_pending": self.session.tiptoe.pending is True
-            and not self.session.tiptoe.lock.locked(),
+            "restoration_pending": self._restoring,
         }
 
     async def async_turn_on(self, **kwargs: object) -> None:

@@ -5,11 +5,14 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 from homeassistant.helpers import issue_registry as ir
+from pytest_homeassistant_custom_component.common import MockEntityPlatform
 
 from custom_components.matic_robot.client import MaticError, Tiptoe
 from custom_components.matic_robot.const import DOMAIN
+from custom_components.matic_robot.switch import TiptoeSwitch
 from custom_components.matic_robot.tiptoe import TiptoeSchedule, async_remove_tiptoe
 from tests.client.test_setting_confirmation import _client
+from tests.test_entities import _entry
 from tests.test_tiptoe import NOW
 
 ISSUE = "tiptoe_restore_synthetic"
@@ -91,3 +94,19 @@ async def test_failed_restore_after_a_room_raises_the_repair(hass):
     await async_remove_tiptoe(hass, "synthetic")
     assert _issue(hass) is None
     assert not await TiptoeSchedule(hass, "synthetic", _client()).store.async_load()
+
+
+async def test_switch_stays_unknown_with_its_attributes_while_a_restore_fails(hass):
+    entry = _entry()
+    session = entry.runtime_data.session
+    session.tiptoe, _ = await _failing(hass, True)
+    switch = TiptoeSwitch(entry)
+    await MockEntityPlatform(hass, domain="switch").async_add_entities([switch])
+    assert hass.states.get(switch.entity_id).state == "unavailable"
+
+    await session.tiptoe.recover_if_possible()
+    switch.async_write_ha_state()
+    state = hass.states.get(switch.entity_id)
+    assert state.state == "unknown"
+    assert state.attributes["matic_setting"] == "tiptoe"
+    assert state.attributes["restoration_pending"] is True

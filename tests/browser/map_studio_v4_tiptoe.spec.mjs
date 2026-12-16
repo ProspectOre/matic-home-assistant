@@ -49,7 +49,6 @@ test("Robot settings keeps one title and shows Tiptoe with quiet hours in robot 
 const states = {
   "robot-tiptoe-off": { checked: "false", detail: "The robot cleans at normal volume at any hour." },
   "robot-tiptoe-active": { checked: "true", detail: "Quiet now, until 7:00 AM" },
-  "robot-tiptoe-restoring": { checked: "true", detail: "Waiting for Home Assistant to restore Tiptoe.", disabled: true },
 };
 for (const [scenario, expected] of Object.entries(states)) {
   test(`${scenario} says what Tiptoe is doing`, async ({ page }) => {
@@ -57,18 +56,37 @@ for (const [scenario, expected] of Object.entries(states)) {
     const toggle = ui.getByRole("switch", { name: "Tiptoe", exact: true });
     await expect(toggle).toHaveAttribute("aria-checked", expected.checked);
     await expect(toggle).toHaveAccessibleDescription(expected.detail);
-    await expect(toggle).toHaveAttribute("aria-disabled", String(!!expected.disabled));
-    const notice = ui.getByRole("status").filter({ hasText: "couldn’t restore Tiptoe" });
-    if (expected.disabled) {
-      await expect(notice).toHaveText("Home Assistant couldn’t restore Tiptoe after a plan room and keeps trying. If this stays, check Tiptoe in the Matic app.");
-      await expect(ui.getByLabel("Quiet until")).toBeDisabled();
-      await toggle.click({ force: true });
-      expect(await actions(ui)).toEqual([]);
-    } else {
-      await expect(notice).toHaveCount(0);
-    }
+    await expect(toggle).toHaveAttribute("aria-disabled", "false");
+    await expect(ui.getByRole("status").filter({ hasText: "couldn’t restore Tiptoe" })).toHaveCount(0);
   });
 }
+
+test("a failing restore keeps Tiptoe's row with what Home Assistant is doing and no controls", async ({ page }) => {
+  // Home Assistant's Tiptoe switch is unknown and its time entities unavailable.
+  const ui = await gallery(page, "robot-tiptoe-restoring");
+  await expect(ui.getByText("Waiting for Home Assistant to restore Tiptoe.", { exact: true })).toBeVisible();
+  await expect(ui.getByRole("status").filter({ hasText: "couldn’t restore Tiptoe" })).toHaveText(
+    "Home Assistant couldn’t restore Tiptoe after a plan room and keeps trying. If this stays, check Tiptoe in the Matic app.");
+  await expect(ui.getByRole("switch", { name: "Tiptoe", exact: true })).toHaveCount(0);
+  await expect(ui.getByLabel("Quiet until")).toHaveCount(0);
+});
+
+test("a quiet-hour change Home Assistant doesn't confirm leaves the reported time in the field", async ({ page }) => {
+  const ui = await gallery(page, "robot");
+  const until = ui.getByLabel("Quiet until");
+  await until.fill("06:30");
+  await until.press("Enter");
+  expect(await actions(ui)).toEqual([{ id: "set-robot-setting", setting: "tiptoe_end", value: "06:30" }]);
+  // The write is pending, then ends while the entity still reports 07:00.
+  await ui.evaluate((element) => element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), command: "pending", pendingAction: "setting:tiptoe_end" }));
+  await expect(until).toHaveValue("06:30");
+  await ui.evaluate((element) => element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), command: "idle", pendingAction: null }));
+  await expect(until).toHaveValue("07:00");
+  // Leaving the field again sends nothing.
+  await until.focus();
+  await until.blur();
+  expect(await actions(ui)).toHaveLength(1);
+});
 
 test("a Tiptoe time being saved and a change Home Assistant can't confirm are both shown", async ({ page }) => {
   let ui = await gallery(page, "robot-tiptoe-saving");

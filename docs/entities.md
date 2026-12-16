@@ -29,7 +29,7 @@ controls for a full-floor clean, pause/resume, Stop, and dock; the vacuum's Stop
 follows a running plan's Smart Stop setting. Default mode and coverage appear
 under **Configuration**. The **Run plan** and **Clean custom area** buttons and
 the plan/area selectors are opt-in dashboard and automation shortcuts; existing
-enabled choices and entity IDs are preserved. **Tiptoe** turns quiet hours on or off, and **Tiptoe start** and **Tiptoe end** set them in the robot's local time; the end can fall on the next day. The switch's `active` attribute is true while quiet hours are on now, and `restoration_pending` while Home Assistant puts back hours a [plan room](plan-actions.md#tiptoe-for-one-room) borrowed; a Repair names those hours if that keeps failing. Matic Map shows Tiptoe in **Robot settings**.
+enabled choices and entity IDs are preserved. **Tiptoe** turns quiet hours on or off, and **Tiptoe start** and **Tiptoe end** set them in the robot's local time; the end can fall on the next day. The switch's `active` attribute is true while quiet hours are on now, and `restoration_pending` while Home Assistant puts back hours a [plan room](plan-actions.md#tiptoe-for-one-room) borrowed. If that keeps failing, the switch stays with an unknown state, the two times are unavailable, and a Repair names the household's hours. Matic Map shows Tiptoe in **Robot settings**.
 
 **Run plan** runs the default plan the way it is saved, in one or more
 [parts](cleaning.md#how-a-plan-runs). It is unavailable until the map is ready

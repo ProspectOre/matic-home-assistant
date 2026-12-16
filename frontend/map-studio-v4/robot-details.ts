@@ -29,8 +29,9 @@ const row = (title: unknown, detail: string, entityId: string) => html`<button c
 </button>`;
 
 /**
- * The rest of what Home Assistant has for the robot: Child lock, the bag,
- * its name and firmware, and the Matic app schedules calendar. Nothing here
+ * The rest of what Home Assistant has for the robot: Child lock, a full or
+ * missing bag (no row otherwise, since the robot alert sensor reads the same
+ * with no bag problem as with no data), its name and firmware, and the Matic app schedules calendar. Nothing here
  * sends a new kind of command; Child lock writes through its switch.
  */
 export const robotDetails = (t: Translate, state: WorkspaceState) => {
@@ -43,16 +44,14 @@ export const robotDetails = (t: Translate, state: WorkspaceState) => {
   ].filter(Boolean).join(" · ");
   return html`<div class="ms-group settings-group">
     ${state.robotSettings.child_lock ? settingSwitch(t, state, { key: "child_lock", label: t("v4_child_lock", "Child lock") }) : nothing}
-    <div class="ms-row" role="group" aria-labelledby="bag">
+    ${alert ? html`<div class="ms-row" role="group" aria-labelledby="bag">
       <span class="ms-row__body"><strong id="bag">${t("v4_bag", "Bag")}</strong>
         ${alert === "bag_full"
           ? html`<small class="ms-meta">${t("v4_bag_full", "Bag is full")}</small><small class="ms-meta">${t("v4_bag_replace", "Replace the bag and close the lid.")}</small>`
-          : alert === "bag_missing"
-            ? html`<small class="ms-meta">${t("v4_bag_missing", "Bag not detected")}</small><small class="ms-meta">${t("v4_bag_insert", "Insert the bag fully and close the lid.")}</small>`
-            : html`<small class="ms-meta">${t("v4_bag_ok", "The robot reports no bag problem.")}</small>`}
+          : html`<small class="ms-meta">${t("v4_bag_missing", "Bag not detected")}</small><small class="ms-meta">${t("v4_bag_insert", "Insert the bag fully and close the lid.")}</small>`}
       </span>
-      ${alert ? html`<span class="ms-row__trail warning">${icon(iconNoticeWarning)}</span>` : nothing}
-    </div>
+      <span class="ms-row__trail warning">${icon(iconNoticeWarning)}</span>
+    </div>` : nothing}
     ${schedules ? row(t("v4_matic_app_schedules", "Matic app schedules"), t("v4_matic_app_schedules_detail", "See the schedules the robot keeps itself."), schedules[0]) : nothing}
     ${firmware ? row(html`<bdi>${robotName(state) ?? t("v4_robot", "Robot")}</bdi>`, about || t("v4_firmware", "Firmware"), firmware[0]) : nothing}
   </div>`;

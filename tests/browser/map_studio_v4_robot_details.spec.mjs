@@ -26,7 +26,8 @@ test("Child lock writes through its switch and firmware and schedules open their
   const lock = ui.getByRole("switch", { name: "Child lock", exact: true });
   await expect(lock).toHaveAttribute("aria-checked", "false");
   await lock.click();
-  await expect(ui.getByText("The robot reports no bag problem.", { exact: true })).toBeVisible();
+  // Without a bag problem the robot alert sensor can't tell a fine bag from a missing reading.
+  await expect(ui.getByRole("group", { name: "Bag" })).toHaveCount(0);
   const firmware = ui.getByRole("button", { name: /Robot Firmware 1\.2\.3 · Compatible/ });
   await firmware.click();
   await ui.getByRole("button", { name: /^Matic app schedules/ }).click();

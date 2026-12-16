@@ -7,22 +7,26 @@ interface TiptoeFixture {
   readonly enabled?: boolean;
   readonly active?: boolean;
   readonly restoring?: boolean;
-  readonly start?: string;
-  readonly end?: string;
 }
 
 const entity = (state: string, attributes: Readonly<Record<string, unknown>>) => ({ state, attributes: { matic_entry_id: "synthetic-entry", ...attributes } });
 
 /**
  * The setting entities as Home Assistant reports them: Double-pass mopping
- * off, Tiptoe on from 10:00 PM to 7:00 AM robot time, not quiet now.
+ * off, Tiptoe on from 10:00 PM to 7:00 AM robot time, not quiet now. While a
+ * restore fails, the Tiptoe switch is unknown and the time entities are
+ * unavailable, so they carry no attributes and Matic Map does not see them.
  */
-export const gallerySettings = ({ childLock = false, enabled = true, active = false, restoring = false, start = "22:00:00", end = "07:00:00" }: TiptoeFixture = {}): RobotSettings => ({
+export const gallerySettings = ({ childLock = false, enabled = true, active = false, restoring = false }: TiptoeFixture = {}): RobotSettings => ({
   deep_mop: ["switch.synthetic_deep_mop", entity("off", { matic_setting: "deep_mop" })],
   child_lock: ["switch.synthetic_child_lock", entity(childLock ? "on" : "off", { matic_setting: "child_lock" })],
-  tiptoe: ["switch.synthetic_tiptoe", entity(enabled ? "on" : "off", { matic_setting: "tiptoe", active, restoration_pending: restoring })],
-  tiptoe_start: ["time.synthetic_tiptoe_start", entity(start, { matic_setting: "tiptoe_start" })],
-  tiptoe_end: ["time.synthetic_tiptoe_end", entity(end, { matic_setting: "tiptoe_end" })],
+  ...restoring ? {
+    tiptoe: ["switch.synthetic_tiptoe", entity("unknown", { matic_setting: "tiptoe", active: null, restoration_pending: true })],
+  } : {
+    tiptoe: ["switch.synthetic_tiptoe", entity(enabled ? "on" : "off", { matic_setting: "tiptoe", active, restoration_pending: false })],
+    tiptoe_start: ["time.synthetic_tiptoe_start", entity("22:00:00", { matic_setting: "tiptoe_start" })],
+    tiptoe_end: ["time.synthetic_tiptoe_end", entity("07:00:00", { matic_setting: "tiptoe_end" })],
+  },
 });
 
 const withTiptoe = (state: WorkspaceState, fixture: TiptoeFixture): WorkspaceState =>
@@ -56,7 +60,7 @@ export const gallerySettingsState = (scenario: GalleryScenario, state: Workspace
     case "robot-bag-missing":
       return { ...robot, robotAlert: "bag_missing" };
     case "robot-tiptoe-restoring":
-      return withTiptoe(robot, { active: true, restoring: true, end: "18:08:00" });
+      return withTiptoe(robot, { restoring: true });
     default:
       return null;
   }
