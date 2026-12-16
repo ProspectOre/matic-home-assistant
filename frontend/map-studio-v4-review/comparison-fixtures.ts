@@ -1,6 +1,6 @@
 // Saved maps that line up, for the comparison states of the walkthrough.
 // Fictional rooms on the synthetic floor; no household data.
-import type { SceneModel } from "../map-studio-v4/backend-contracts";
+import { SCENE_POINT_STRIDE, type SceneModel } from "../map-studio-v4/backend-contracts";
 import { parseSceneBuffer } from "../map-studio-v4/scene-parser";
 import { syntheticScene } from "./synthetic-fixtures";
 
@@ -23,6 +23,26 @@ const AFTER: readonly Room[] = [
   ["room_00000000000000a3", "Office", 0.5, 3.2, 4.4, 6.5],
   ["room_00000000000000a5", "Guest room", 4.6, 3.6, 8.5, 6.5],
 ];
+
+/** The column, in cells, where the earlier changed map's floor ends. */
+const EARLIER_FLOOR_END = 130;
+
+/** The scene's points whose column is before `end`, with their floor and surface counts. */
+const pointsBefore = (scene: SceneModel, end: number) => {
+  const stride = SCENE_POINT_STRIDE;
+  const source = new Uint8Array(scene.buffer, scene.pointOffset, scene.total * stride);
+  const view = new DataView(scene.buffer, scene.pointOffset, scene.total * stride);
+  const kept: number[] = [];
+  let floorCount = 0;
+  for (let index = 0; index < scene.total; index += 1) {
+    if (view.getUint16(index * stride, true) >= end) continue;
+    kept.push(index);
+    if (index < scene.floorCount) floorCount += 1;
+  }
+  const points = new Uint8Array(kept.length * stride);
+  kept.forEach((index, at) => points.set(source.subarray(index * stride, (index + 1) * stride), at * stride));
+  return { points, floorCount, surfaceCount: kept.length - floorCount };
+};
 
 interface Coverage { readonly base64: string; readonly sha256: string }
 let coverage: Promise<Coverage> | null = null;
@@ -67,11 +87,18 @@ export const comparisonScene = async (fixture: ComparisonFixture, later: boolean
     coverage: { version: 1, status: "verified", encoding: "zlib-bitset-little-v1", origin_cells: [0, 0], meters_per_cell: METERS,
       span_cells: SPAN, observed_cells: SPAN[0] * SPAN[1], mask_sha256: sha256, mask_zlib_base64: base64, diff_eligible: true },
   }));
-  const points = new Uint8Array(base.buffer, base.pointOffset);
+  // The earlier changed map had not yet mapped the far end of the floor, so the
+  // two maps fit to different extents.
+  const { points, floorCount, surfaceCount } = later || fixture !== "changed" ? {
+    points: new Uint8Array(base.buffer, base.pointOffset), floorCount: base.floorCount, surfaceCount: base.surfaceCount,
+  } : pointsBefore(base, EARLIER_FLOOR_END);
   const buffer = new ArrayBuffer(24 + metadata.byteLength + points.byteLength);
   const bytes = new Uint8Array(buffer);
   bytes.set(new Uint8Array(base.buffer, 0, 24));
-  new DataView(buffer).setUint32(12, metadata.byteLength, true);
+  const header = new DataView(buffer);
+  header.setUint32(12, metadata.byteLength, true);
+  header.setUint32(16, floorCount, true);
+  header.setUint32(20, surfaceCount, true);
   bytes.set(metadata, 24);
   bytes.set(points, 24 + metadata.byteLength);
   return { ...parseSceneBuffer(buffer), revision, source: "history", etag: null };

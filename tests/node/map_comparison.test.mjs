@@ -89,20 +89,22 @@ test("shifted origins normalize into a shared grid; unsupported cells remain Unk
   assert.deepEqual([...result.cells], [0, 1, 2, 0]);
 });
 
-test("only aligned maps synchronize camera center and zoom", () => {
+test("only aligned maps synchronize camera center, at the source's scale", () => {
   const source = { origin: [0, 0], span: [10, 8], metersPerCell: 0.015 };
   const target = { origin: [4, -1], span: [6, 12], metersPerCell: 0.015 };
   const camera = { yaw: 0.4, pitch: 0.8, distance: 10, targetX: 0.1, targetZ: -0.2, orthographic: false };
-  const aligned = synchronizedCamera(camera, source, target, 2, { x: 0, y: 0 }, 20);
+  const aligned = synchronizedCamera(camera, source, target, { x: 0, y: 0 });
   assert.ok(aligned);
+  // The canvases are the same size, so the same distance is the same metres per pixel.
   assert.deepEqual({ yaw: aligned.yaw, pitch: aligned.pitch, orthographic: aligned.orthographic, distance: aligned.distance },
     { yaw: camera.yaw, pitch: camera.pitch, orthographic: false, distance: 10 });
   assert.notEqual(aligned.targetX, camera.targetX);
   assert.notEqual(aligned.targetZ, camera.targetZ);
-  assert.equal(synchronizedCamera(camera, source, target, 2, null, 20), null);
-  assert.equal(synchronizedCamera(camera, source, { ...target, metersPerCell: 0.02 }, 2, { x: 0, y: 0 }, 20), null);
+  assert.equal(synchronizedCamera(camera, source, target, null), null);
+  assert.equal(synchronizedCamera(camera, source, { ...target, metersPerCell: 0.02 }, { x: 0, y: 0 }), null);
+  assert.equal(synchronizedCamera({ ...camera, distance: 0 }, source, target, { x: 0, y: 0 }), null);
   // A shift moves the target by the same place in absolute meters.
-  const shifted = synchronizedCamera(camera, source, target, 2, { x: 0.3, y: -0.6 }, 20);
+  const shifted = synchronizedCamera(camera, source, target, { x: 0.3, y: -0.6 });
   assert.ok(Math.abs(shifted.targetX - (aligned.targetX - 0.3)) < 1e-9);
   assert.ok(Math.abs(shifted.targetZ - (aligned.targetZ - 0.6)) < 1e-9);
 });

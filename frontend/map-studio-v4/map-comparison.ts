@@ -134,18 +134,18 @@ export const roomAnchorShift = (
 /**
  * Translate a camera from one map to the other. `shift` is the target's
  * absolute position minus the source's for the same place; null means the
- * maps are not aligned and the cameras stay independent.
+ * maps are not aligned and the cameras stay independent. Both canvases are the
+ * same size, so the target keeps the source's distance: each map's own fit
+ * distance follows its floor extent, and rescaling by it would draw a map with
+ * more mapped floor at a different scale.
  */
 export const synchronizedCamera = (
   camera: ComparisonCamera,
   source: Pick<SceneModel["metadata"], "metersPerCell" | "origin" | "span">,
   target: Pick<SceneModel["metadata"], "metersPerCell" | "origin" | "span">,
-  zoom: number,
   shift: MapShift | null,
-  targetFitDistance: number,
 ): ComparisonCamera | null => {
-  if (!shift || !Number.isFinite(zoom) || zoom <= 0
-    || !Number.isFinite(targetFitDistance) || targetFitDistance <= 0
+  if (!shift || !Number.isFinite(camera.distance) || camera.distance <= 0
     || source.metersPerCell !== target.metersPerCell) return null;
   const meters = source.metersPerCell;
   const absoluteX = ((source.span[0] - 1) / 2 + source.origin[0]) * meters - camera.targetX + shift.x;
@@ -154,7 +154,6 @@ export const synchronizedCamera = (
     ...camera,
     targetX: ((target.span[0] - 1) / 2 + target.origin[0]) * meters - absoluteX,
     targetZ: absoluteY - ((target.span[1] - 1) / 2 + target.origin[1]) * meters,
-    distance: targetFitDistance / Math.max(0.01, Math.min(100, zoom)),
   };
 };
 

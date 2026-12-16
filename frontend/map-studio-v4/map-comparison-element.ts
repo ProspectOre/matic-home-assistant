@@ -378,7 +378,7 @@ export class MaticMapComparisonV4 extends LitElement {
     for (const [index, canvas] of canvases.entries()) {
       if (!canvas) continue;
       canvas.comparisonMode = true;
-      canvas.cameraChanged = (camera, zoom) => this.#syncCamera(index as 0 | 1, camera, zoom);
+      canvas.cameraChanged = (camera) => this.#syncCamera(index as 0 | 1, camera);
       canvas.state = this.#previewState(this.#pairScenes[index as 0 | 1], this.#pairRecords![index as 0 | 1]);
     }
     await Promise.all(canvases.map((canvas) => canvas?.updateComplete));
@@ -387,9 +387,7 @@ export class MaticMapComparisonV4 extends LitElement {
 
   #resyncFromFirst(): void {
     const first = this.#boundCanvases[0]?.rendererController;
-    if (!first || !this.#shift) return;
-    const diagnostics = first.diagnostics();
-    this.#syncCamera(0, first.camera, diagnostics.fitDistance / Math.max(0.01, diagnostics.cameraDistance));
+    if (first && this.#shift) this.#syncCamera(0, first.camera);
   }
 
   #scheduleOutlines(resync = false): void {
@@ -417,20 +415,26 @@ export class MaticMapComparisonV4 extends LitElement {
     });
   }
 
-  #syncCamera(sourceIndex: 0 | 1, camera: ComparisonCamera, zoom: number): void {
+  #syncCamera(sourceIndex: 0 | 1, camera: ComparisonCamera): void {
     this.#scheduleOutlines();
     const shift = this.#shift;
     if (!shift || !this.#pairScenes) return;
-    const source = this.#pairScenes[sourceIndex]!.metadata;
     const targetIndex = sourceIndex === 0 ? 1 : 0;
-    const targetCanvas = this.#boundCanvases[targetIndex];
-    const targetRenderer = targetCanvas?.rendererController;
+    const source = this.#pairScenes[sourceIndex]!.metadata;
     const target = this.#pairScenes[targetIndex]!.metadata;
-    if (!targetRenderer) return;
-    const diagnostics = targetRenderer.diagnostics();
-    const synchronized = synchronizedCamera(camera, source, target, zoom,
-      sourceIndex === 0 ? shift : { x: -shift.x, y: -shift.y }, diagnostics.fitDistance);
-    if (synchronized) targetRenderer.setCamera(synchronized, false);
+    const sourceRenderer = this.#boundCanvases[sourceIndex]?.rendererController;
+    const targetRenderer = this.#boundCanvases[targetIndex]?.rendererController;
+    const forward = sourceIndex === 0 ? shift : { x: -shift.x, y: -shift.y };
+    const synchronized = synchronizedCamera(camera, source, target, forward);
+    if (!synchronized || !targetRenderer) return;
+    targetRenderer.setCamera(synchronized, false);
+    // Each map limits zoom and pan to its own extent. When the target stopped
+    // short, hold the source at the same place so the two views stay one view.
+    const placed = targetRenderer.camera;
+    if (placed.distance === synchronized.distance && placed.targetX === synchronized.targetX
+      && placed.targetZ === synchronized.targetZ) return;
+    const back = synchronizedCamera(placed, target, source, { x: -forward.x, y: -forward.y });
+    if (back) sourceRenderer?.setCamera(back, false);
   }
 
   #select(index: 0 | 1, id: string): void {

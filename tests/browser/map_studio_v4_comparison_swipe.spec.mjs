@@ -62,6 +62,38 @@ test("Added and Removed read from the earlier map to the later one in either ord
   await expectBedroomBecameGuestRoom(comparison);
 });
 
+// Where two absolute floor points land on each map, the scale each map is drawn at, and its own fit.
+const views = (comparison) => comparison.locator(".map-preview").evaluateAll((canvases) => canvases.map((canvas) => {
+  const renderer = canvas.rendererController;
+  return {
+    fit: renderer.diagnostics().fitDistance, distance: renderer.camera.distance,
+    points: [{ x: 1, y: 1 }, { x: 6, y: 6 }].map((point) => renderer.mapToScreen(point)),
+  };
+}));
+
+async function expectOneScale(comparison) {
+  await expect.poll(async () => {
+    const [a, b] = await views(comparison);
+    return Math.abs(a.distance - b.distance) < 1e-6
+      && a.points.every((point, index) => Math.hypot(point.x - b.points[index].x, point.y - b.points[index].y) < 1);
+  }).toBe(true);
+}
+
+test("maps with different floor extents share one scale in the swipe view, also after zooming", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  const comparison = await openComparison(page, "history-comparison-changed");
+  await expect(comparison.locator(".changes polygon")).toHaveCount(3);
+  // The earlier map's floor ends sooner, so each map alone would fit at a different distance.
+  const [a, b] = await views(comparison);
+  expect(Math.abs(a.fit - b.fit)).toBeGreaterThan(0.5);
+  await expectOneScale(comparison);
+  const maps = await comparison.locator(".maps").boundingBox();
+  await page.mouse.move(maps.x + maps.width * 0.3, maps.y + maps.height / 2);
+  await page.mouse.wheel(0, -400);
+  await expect.poll(async () => (await views(comparison))[0].distance).toBeLessThan(a.distance);
+  await expectOneScale(comparison);
+});
+
 test("the divider moves with the keyboard and the pointer, and opacity fades Map B", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   const comparison = await openComparison(page, "history-comparison-changed");
@@ -106,6 +138,8 @@ test("right to left, the arrow keys still follow the screen", async ({ page }) =
   await page.keyboard.press("ArrowLeft");
   await expect(divider).toHaveAttribute("aria-valuenow", "55");
   // Map A shows from the inline start, which is the right in this direction.
+  // The divider slides there; measure it where it comes to rest.
+  await divider.evaluate((node) => Promise.all(node.getAnimations().map((animation) => animation.finished)));
   const [maps, handle] = await Promise.all([comparison.locator(".maps").boundingBox(), divider.boundingBox()]);
   expect(handle.x + handle.width / 2).toBeLessThan(maps.x + maps.width / 2);
 });
