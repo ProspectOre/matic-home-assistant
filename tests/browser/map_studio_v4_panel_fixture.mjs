@@ -1,3 +1,4 @@
+import { expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { build } from "esbuild";
 import { liveScene, pageId } from "./scene_manifest_fixture.mjs";
@@ -820,3 +821,14 @@ export async function installPanelFixture(page, {
     remount,
   };
 }
+
+/**
+ * Opens "Change this clean" (queue-panel.ts) when it is folded; given a room,
+ * waits for that room's change controls. Returns `root`.
+ */
+export const openQueueChanges = async (root, room) => {
+  const toggle = root.getByRole("button", { name: "Change this clean", exact: true });
+  if (await toggle.getAttribute("aria-expanded") !== "true") await toggle.click();
+  if (room) await expect(root.getByRole("group", { name: `Change ${room}` })).toBeVisible();
+  return root;
+};

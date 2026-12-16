@@ -1,7 +1,7 @@
 import { html, nothing, type TemplateResult } from "lit";
 import type { DateFormat, NoticePlaceholders, RepeatCleanAction, Workflow, WorkspaceState } from "./contracts";
 import { icon, iconHome, iconNewArea, iconRooms } from "./icons";
-import { motionOnly, homeState, readyPlans } from "./shell-presentation";
+import { motionOnly, homeState, readyPlans, showsLiveClean } from "./shell-presentation";
 import { canEditCoordinates, canShowLiveMap, canStartMotion } from "./state";
 
 /** What Home's root needs from the shell; later rows add to it. */
@@ -15,8 +15,9 @@ export interface HomeRootHost {
   readonly openRobot: (event: Event) => void;
   /** The pinned shortcuts, drawn by the Home chunk only when there is one. */
   readonly shortcuts: (held: boolean) => unknown;
-  /** Change this clean, while the robot is busy. */
+  /** This clean's queue and its changes, while the robot cleans. */
   readonly queue: () => unknown;
+  /** The optional Home chunk: with `repeat`, what sits in the Clean bar's place (Repeat, or a live clean); else the rest. */
   readonly extras: (host: HomeRootHost, repeat: boolean, held: boolean) => unknown;
 }
 
@@ -26,7 +27,9 @@ export const homeOffersRooms = (state: WorkspaceState): boolean => homeState(sta
 /**
  * Home's body under the Now bar and its one line: the Clean bar, then the
  * shortcuts. A held button stays in place and focusable, described by the
- * line (#home-reason, shell-presentation homeLine), which states why.
+ * line (#home-reason, shell-presentation homeLine), which states why. While a
+ * clean is under way, the clean itself takes the Clean bar's place
+ * (live-clean.ts).
  */
 export const renderHomeRoot = (host: HomeRootHost): TemplateResult | typeof nothing => {
   const { state, t } = host;
@@ -43,6 +46,10 @@ export const renderHomeRoot = (host: HomeRootHost): TemplateResult | typeof noth
     || (kind === "read-only" && state.dataMode !== "history" && !canShowLiveMap(state))) return nothing;
   // During recovery keep the live queue, but offer no competing starts.
   if (motionOnly(state)) return html`${host.queue()}`;
+  // The clean under way, from the optional chunk, then its queue, which never
+  // waits on that chunk, then the rest.
+  if (showsLiveClean(state)) return state.optionalUiReady
+    ? html`${host.extras(host, true, true)}${host.queue()}${host.extras(host, false, true)}` : html`${host.queue()}`;
   const held = kind !== "ready";
   const showRooms = held || readyPlans(state)?.rooms.length !== 0;
   // Clean everything starts motion here, so it also waits for what Rooms' Clean does.
@@ -53,7 +60,6 @@ export const renderHomeRoot = (host: HomeRootHost): TemplateResult | typeof noth
     @click=${onClick}>${icon(launcher === "rooms" ? iconRooms : launcher ? iconNewArea : iconHome)}<span>${label}</span></button>`;
   const areaHeld = !canStartMotion(state) || !canEditCoordinates(state);
   return html`
-    ${kind === "busy" ? host.queue() : nothing}
     <div class="clean-bar" role="group" aria-label=${t("v4_ways_to_clean", "Ways to clean")}>
       ${showRooms ? button(t("v4_clean_everything", "Clean everything"), everything,
         () => { if (!everything) host.dispatchAction("clean-everything"); }) : nothing}

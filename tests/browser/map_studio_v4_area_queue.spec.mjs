@@ -10,12 +10,16 @@ const recordActions = (page) => page.evaluate(() => {
   document.addEventListener("matic-workspace-action", (event) => window.__queueActions.push(event.detail));
 });
 
+// The change form folds under "Change this clean"; a row's Change button opens it too.
+const openChange = (queue) => queue.getByRole("button", { name: "Change this clean", exact: true }).click();
+
 const actions = (page) => page.evaluate(() => window.__queueActions.map(({ scope, ...action }) => action));
 
 test.describe("a plan run's areas in Change this clean", () => {
   test("lists the area being cleaned, then the run's later room and area", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "cleaning-area-queue" });
-    const queue = gallery.getByRole("region", { name: "Change this clean" });
+    const queue = gallery.getByRole("region", { name: "This clean's queue" });
+    await openChange(queue);
     const list = queue.getByRole("list", { name: "This clean's queue" });
     await expect(list.getByRole("listitem")).toHaveText([
       /Entryway\s*Cleaning now · Custom area · Vacuum · Optimal/u,
@@ -40,7 +44,7 @@ test.describe("a plan run's areas in Change this clean", () => {
       element.replaceWorkspaceState({ ...state, resources: { ...state.resources,
         queue: { ...resource, value: { ...queue, steps: [...queue.steps, waiting] } } } });
     });
-    const queue = gallery.getByRole("region", { name: "Change this clean" });
+    const queue = gallery.getByRole("region", { name: "This clean's queue" });
     const passes = queue.getByRole("button", { name: "Change Entryway" });
     await passes.last().click();
     await expect(passes.first()).toHaveAttribute("aria-pressed", "false");
@@ -57,7 +61,8 @@ test.describe("a plan run's areas in Change this clean", () => {
   test("offers repeat only for the active area and move only for later steps", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "cleaning-area-queue" });
     await recordActions(page);
-    const queue = gallery.getByRole("region", { name: "Change this clean" });
+    const queue = gallery.getByRole("region", { name: "This clean's queue" });
+    await openChange(queue);
     const current = queue.getByRole("group", { name: "Change Entryway" }).getByRole("button");
     await expect(current).toHaveText(["Skip", "Clean again"]);
     await expect(queue.getByRole("combobox", { name: "Cleaning mode" }).locator("option:checked")).toHaveText("Vacuum");
@@ -95,8 +100,9 @@ test.describe("a plan run's areas in Change this clean", () => {
         queue: { ...resource, value: { ...resource.value, steps } } } });
     }, waiting);
     await advance(true);
-    const queue = gallery.getByRole("region", { name: "Change this clean" });
+    const queue = gallery.getByRole("region", { name: "This clean's queue" });
     if (explicit) await queue.getByRole("button", { name: "Change Entryway" }).first().click();
+    else await openChange(queue);
     await queue.getByRole("button", { name: "Skip", exact: true }).focus();
     await advance(false);
     await expect(queue.getByRole("listitem")).toHaveCount(1);
@@ -107,6 +113,7 @@ test.describe("a plan run's areas in Change this clean", () => {
   test("Clean again sends the current pass settings even when the original area used different ones", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "cleaning-area-queue" });
     await recordActions(page);
+    await openChange(gallery.getByRole("region", { name: "This clean's queue" }));
     await gallery.getByRole("combobox", { name: "Cleaning mode" }).selectOption("vacuum_and_mop");
     await gallery.evaluate((element) => {
       const state = element.getWorkspaceSnapshot();
@@ -116,7 +123,7 @@ test.describe("a plan run's areas in Change this clean", () => {
       element.replaceWorkspaceState({ ...state, resources: { ...state.resources,
         queue: { ...resource, value: { ...resource.value, steps: [current, ...rest] } } } });
     });
-    const queue = gallery.getByRole("region", { name: "Change this clean" });
+    const queue = gallery.getByRole("region", { name: "This clean's queue" });
     await queue.getByRole("button", { name: "Change Entryway" }).click();
     await expect(queue.getByRole("combobox", { name: "Cleaning mode" })).toHaveValue("mop");
     await queue.getByRole("button", { name: "Clean again" }).click();
@@ -126,7 +133,7 @@ test.describe("a plan run's areas in Change this clean", () => {
   test("an unrelated queue update preserves the focused action and its target", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "cleaning-area-queue" });
     await recordActions(page);
-    const queue = gallery.getByRole("region", { name: "Change this clean" });
+    const queue = gallery.getByRole("region", { name: "This clean's queue" });
     await queue.getByRole("button", { name: "Change Hall rug" }).click();
     const skip = queue.getByRole("button", { name: "Skip", exact: true });
     await skip.focus();
@@ -146,7 +153,7 @@ test.describe("a plan run's areas in Change this clean", () => {
   for (const name of ["Hall rug", "Entryway"]) test(`removing ${name} cannot redirect focused Skip`, async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "cleaning-area-queue" });
     await recordActions(page);
-    const queue = gallery.getByRole("region", { name: "Change this clean" });
+    const queue = gallery.getByRole("region", { name: "This clean's queue" });
     await queue.getByRole("button", { name: `Change ${name}` }).click();
     await queue.getByRole("button", { name: "Skip", exact: true }).focus();
     await gallery.evaluate((element, removed) => {
@@ -166,7 +173,8 @@ test.describe("a plan run's areas in Change this clean", () => {
   test("changes no row until the change is confirmed", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "cleaning-area-queue" });
     await recordActions(page);
-    const queue = gallery.getByRole("region", { name: "Change this clean" });
+    const queue = gallery.getByRole("region", { name: "This clean's queue" });
+    await openChange(queue);
     await queue.getByRole("group", { name: "Change Entryway" }).getByRole("button", { name: "Skip" }).click();
     await patchState(gallery, { queuePending: true });
     await expect(queue.getByRole("status")).toHaveText("Waiting for the robot to confirm…");
@@ -181,7 +189,7 @@ test.describe("a plan run's areas in Change this clean", () => {
     await patchState(gallery, {
       smartStop: { runId: "gallery-run", target: "Entryway", kind: "area", phase: "finishing_area" },
     });
-    const queue = gallery.getByRole("region", { name: "Change this clean" });
+    const queue = gallery.getByRole("region", { name: "This clean's queue" });
     await expect(queue.getByRole("status")).toHaveText("Cleaning custom area: Entryway");
     await expect(queue.getByRole("button")).toHaveCount(0);
   });
@@ -199,7 +207,8 @@ test.describe("a plan run's areas in Change this clean", () => {
             steps: queue.value.steps.filter((step) => keepAreas && step.kind === "area") } } } });
     };
     await gallery.evaluate(withoutRooms, true);
-    const queue = gallery.getByRole("region", { name: "Change this clean" });
+    const queue = gallery.getByRole("region", { name: "This clean's queue" });
+    await openChange(queue);
     await expect(queue.getByRole("listitem")).toHaveText([/Entryway/u, /Hall rug/u]);
     await expect(queue.getByRole("combobox", { name: "Room or area" }).locator("option:checked")).toHaveText("Entryway");
     await expect(queue.getByRole("group", { name: "Change Entryway" }).getByRole("button"))
@@ -219,7 +228,8 @@ test.describe("a plan run's areas in Change this clean", () => {
           steps: [...queue.steps, { kind: "area", id: "area-rug", name: "Hall rug", position: "waiting",
             source: "executor", cleaningMode: "mop", coverageSetting: "standard" }] } } } });
     });
-    const queue = gallery.getByRole("region", { name: "Change this clean" });
+    const queue = gallery.getByRole("region", { name: "This clean's queue" });
+    await openChange(queue);
     await expect(queue).toContainText("Robot queue, then the plan");
     expect(await queue.getByRole("listitem").evaluateAll((items) => items.map((item) => item.dataset.queueSource)))
       .toEqual(["robot", "robot", "executor"]);
@@ -294,7 +304,7 @@ test("the panel reads a plan run's areas and sends a change to one", async ({ pa
     document.body.append(window.__panelFixture.createPanel());
   });
   const panel = page.locator(fixture.panelTag);
-  const queue = panel.getByRole("region", { name: "Change this clean" });
+  const queue = panel.getByRole("region", { name: "This clean's queue" });
   await expect(queue.getByRole("list", { name: "This clean's queue" })).toContainText("Hall rug");
   await queue.getByRole("listitem").getByRole("button", { name: "Change Hall rug" }).click();
   await queue.getByRole("group", { name: "Change Hall rug" }).getByRole("button", { name: "Skip" }).click();
@@ -316,7 +326,7 @@ test("packaged queue keeps per-room drafts and only sends settings on Apply", as
     document.body.append(window.__panelFixture.createPanel());
   }, rooms);
   const panel = page.locator(fixture.panelTag);
-  const queue = panel.getByRole("region", { name:"Change this clean" });
+  const queue = panel.getByRole("region", { name: "This clean's queue" });
   const choose = name => queue.getByRole("button",{name:"Change "+name}).click();
   await choose("Living room");
   const mode = queue.getByRole("combobox",{name:"Cleaning mode"});
@@ -355,7 +365,7 @@ for (const skip of [false, true]) for (const outcome of ["success", "rejected", 
       document.body.append(window.__panelFixture.createPanel());
     });
     const panel = page.locator(fixture.panelTag);
-    const queue = panel.getByRole("region",{name:"Change this clean"});
+    const queue = panel.getByRole("region",{name: "This clean's queue"});
     await queue.getByRole("button",{name:skip ? "Change Hallway" : "Change Hall rug"}).click();
     await page.evaluate(() => window.__panelFixture.deferNextService());
     const next = queue.getByRole("button",{name:skip ? "Skip" : "Clean next"});
@@ -403,7 +413,7 @@ test("packaged queue never reconstructs a skipped visit from a stale or partial 
     document.body.append(window.__panelFixture.createPanel());
   });
   const panel = page.locator(panelTag);
-  const queue = panel.getByRole("region",{name:"Change this clean"});
+  const queue = panel.getByRole("region",{name: "This clean's queue"});
   await queue.getByRole("button",{name:"Change Hallway"}).click();
   await page.evaluate(() => window.__panelFixture.deferNextService());
   await queue.getByRole("button",{name:"Skip",exact:true}).click();
@@ -420,7 +430,7 @@ test("packaged queue never reconstructs a skipped visit from a stale or partial 
         : {...window.__afterSkip,source:p==="partial"?"current_room":"unavailable"};
     },problem);
     await page.clock.fastForward(2200);
-    await expect(queue).toContainText("Remaining stops are unknown");
+    await expect(queue).toContainText("Home Assistant can't confirm which rooms are next");
     await expect(queue).not.toContainText("Checking the queue");
     await expect(queue.getByRole("listitem")).toHaveCount(0);
     await expect(queue.getByRole("button")).toHaveCount(0);
@@ -434,7 +444,7 @@ test("packaged queue never reconstructs a skipped visit from a stale or partial 
   await page.clock.fastForward(2200);
   await expect.poll(() => page.evaluate(() => Boolean(window.__releaseQueue))).toBe(true);
   await page.clock.fastForward(13000);
-  await expect(queue).toContainText("Remaining stops are unknown");
+  await expect(queue).toContainText("Home Assistant can't confirm which rooms are next");
     await expect(queue).not.toContainText("Checking the queue");
   await expect(queue.getByRole("button")).toHaveCount(0);
   await page.evaluate(() => { window.__holdQueue = false; window.__releaseQueue(); });

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { STARTUP_BUDGET_BYTES, startupGraph } from "../../scripts/startup_graph.mjs";
-import { installPanelFixture, reportCurrentVacuum } from "./map_studio_v4_panel_fixture.mjs";
+import { installPanelFixture, openQueueChanges, reportCurrentVacuum } from "./map_studio_v4_panel_fixture.mjs";
 import { openCustomAreas, spaceTab } from "./map_studio_v4_space_nav.mjs";
 
 const COMPONENT_ASSETS = fileURLToPath(new URL("../../custom_components/matic_robot/", import.meta.url));
@@ -236,7 +236,7 @@ test("cleaning startup keeps Stop in the first-map budget and loads queue contro
   expect(firstFrameBytes, JSON.stringify(graph)).toBeLessThanOrEqual(STARTUP_BUDGET_BYTES);
   await expect(panel.getByRole("button", { name: "Stop cleaning" })).toBeVisible();
   await expect(panel.getByRole("button", { name: "Stop cleaning" })).toBeEnabled();
-  await expect(panel.getByRole("region", { name: "Change this clean" })).toBeVisible();
+  await openQueueChanges(panel);
   await expect(panel.getByRole("group", { name: "Change Kitchen" }).getByRole("button")).toHaveText([
     "Skip", "Clean again",
   ]);
@@ -255,7 +255,7 @@ test("a cold unavailable scene keeps Stop available and recovers queue controls 
   const panel = page.locator(fixture.panelTag);
   await expect.poll(() => page.evaluate(() => window.__panelFixture.pendingSceneReadCount())).toBe(1);
   await expect(panel.getByRole("button", { name: "Stop cleaning" })).toBeEnabled();
-  await expect(panel.getByRole("region", { name: "Change this clean" }).getByRole("status")).toHaveText("Loading…");
+  await expect(panel.getByRole("region", { name: "This clean's queue" }).getByRole("status")).toHaveText("Loading…");
   expect(await panel.evaluate((element) => element.getWorkspaceSnapshot().map.available)).toBe(false);
   expect(await panel.evaluate((element) => element.getWorkspaceSnapshot().resources.plans.status)).toBe("idle");
   expect(await page.evaluate(() => window.__panelFixture.planReads)).toBe(0);
@@ -263,6 +263,7 @@ test("a cold unavailable scene keeps Stop available and recovers queue controls 
   await page.evaluate(() => window.__panelFixture.releaseSceneRead());
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().map.available)).toBe(true);
   await expect.poll(() => page.evaluate(() => window.__panelFixture.planReads)).toBeGreaterThan(0);
+  await openQueueChanges(panel);
   await expect(panel.getByRole("group", { name: "Change Kitchen" }).getByRole("button")).toHaveText([
     "Skip", "Clean again",
   ]);
@@ -278,6 +279,7 @@ test("cleaning with an empty v2 shortcut set loads the verified room catalog aft
   const panel = page.locator(fixture.panelTag);
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().map.available)).toBe(true);
   await expect.poll(() => page.evaluate(() => window.__panelFixture.planReads)).toBeGreaterThan(0);
+  await openQueueChanges(panel);
   await expect(panel.getByRole("group", { name: "Change Kitchen" }).getByRole("button")).toHaveText([
     "Skip", "Clean again",
   ]);
@@ -298,7 +300,7 @@ test("a failed room read recovers in place while Stop stays available", async ({
   await page.waitForTimeout(100);
   expect(await page.evaluate(() => window.__panelFixture.planReads)).toBe(firstReadCount);
   await panel.getByRole("button", { name: "Try again", exact: true }).click();
-  await expect(panel.getByRole("group", { name: "Change Kitchen" })).toBeVisible();
+  await openQueueChanges(panel, "Kitchen");
   await expect(panel.getByRole("button", { name: "Stop cleaning" })).toBeEnabled();
   expect(await page.evaluate(() => window.__panelFixture.planReads)).toBe(firstReadCount + 1);
 });
@@ -311,7 +313,7 @@ test("push invalidation and periodic polling refresh the active clean room list 
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
   const panel = page.locator(fixture.panelTag);
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().map.available)).toBe(true);
-  await expect(panel.getByRole("group", { name: "Change Kitchen" })).toBeVisible();
+  await openQueueChanges(panel, "Kitchen");
   await expect.poll(() => page.evaluate(() => window.__panelFixture.planReads)).toBeGreaterThan(0);
   await expect.poll(() => page.evaluate(() => window.__panelFixture.openSubscriptions)).toBe(1);
 
@@ -338,8 +340,7 @@ test("a sent queue change stays pending across a catalog refresh and cannot be d
   const fixture = await installPanelFixture(page, { moduleSource: "typescript",
     initialPlanCatalog: QUEUE_CATALOG, initialRobotStates: CLEANING_ROBOT, userData: QUEUE_USER_DATA });
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
-  const panel = page.locator(fixture.panelTag);
-  await expect(panel.getByRole("group", { name: "Change Kitchen" })).toBeVisible();
+  const panel = await openQueueChanges(page.locator(fixture.panelTag), "Kitchen");
   await expect.poll(() => page.evaluate(() => window.__panelFixture.openSubscriptions)).toBe(1);
   await page.evaluate(() => window.__panelFixture.deferNextService());
   await panel.getByRole("group", { name: "Change Kitchen" }).getByRole("button", { name: "Skip" }).click();
@@ -369,8 +370,7 @@ test("a confirmed queue change remains visible during a live catalog refresh", a
   const fixture = await installPanelFixture(page, { moduleSource: "typescript",
     initialPlanCatalog: QUEUE_CATALOG, initialRobotStates: CLEANING_ROBOT, userData: QUEUE_USER_DATA });
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
-  const panel = page.locator(fixture.panelTag);
-  await expect(panel.getByRole("group", { name: "Change Kitchen" })).toBeVisible();
+  const panel = await openQueueChanges(page.locator(fixture.panelTag), "Kitchen");
   await expect.poll(() => page.evaluate(() => window.__panelFixture.openSubscriptions)).toBe(1);
   await page.evaluate(() => window.__panelFixture.deferNextService());
   await panel.getByRole("group", { name: "Change Kitchen" }).getByRole("button", { name: "Skip" }).click();
@@ -393,8 +393,7 @@ test("an equivalent refreshed room catalog still permits the sent queue result n
   const fixture = await installPanelFixture(page, { moduleSource: "typescript",
     initialPlanCatalog: QUEUE_CATALOG, initialRobotStates: CLEANING_ROBOT, userData: QUEUE_USER_DATA });
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
-  const panel = page.locator(fixture.panelTag);
-  await expect(panel.getByRole("group", { name: "Change Kitchen" })).toBeVisible();
+  const panel = await openQueueChanges(page.locator(fixture.panelTag), "Kitchen");
   await expect.poll(() => page.evaluate(() => window.__panelFixture.openSubscriptions)).toBe(1);
   await page.evaluate(() => window.__panelFixture.deferNextService());
   await panel.getByRole("group", { name: "Change Kitchen" }).getByRole("button", { name: "Skip" }).click();
@@ -416,7 +415,7 @@ test("a connection replacement keeps the sent queue operation fenced across cont
   const fixture = await installPanelFixture(page, { moduleSource: "typescript", initialPlanCatalog: QUEUE_CATALOG,
     initialRobotStates: CLEANING_ROBOT, userData: QUEUE_USER_DATA });
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
-  const panel = page.locator(fixture.panelTag);
+  const panel = await openQueueChanges(page.locator(fixture.panelTag));
   const skip = panel.getByRole("group", { name: "Change Kitchen" }).getByRole("button", { name: "Skip" });
   await expect(skip).toBeVisible();
   await page.evaluate(() => window.__panelFixture.deferNextService());
@@ -471,7 +470,7 @@ test("a no-map queue fallback waits two seconds without loading workflows, then 
   const panel = page.locator(fixture.panelTag);
   await expect(panel.getByRole("button", { name: "Stop cleaning" })).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.__panelFixture.pendingSceneReadCount())).toBe(1);
-  await expect(panel.getByRole("region", { name: "Change this clean" }).getByRole("status")).toHaveText("Loading…");
+  await expect(panel.getByRole("region", { name: "This clean's queue" }).getByRole("status")).toHaveText("Loading…");
   expect(await panel.evaluate((element) => element.getWorkspaceSnapshot().map.available)).toBe(false);
   const beforeAdmission = await panel.evaluate((element) => {
     const state = element.getWorkspaceSnapshot();
@@ -492,7 +491,7 @@ test("a no-map queue fallback waits two seconds without loading workflows, then 
   await page.clock.runFor(Math.max(0, 2_000 - elapsedAtBoundary));
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().optionalUiReady)).toBe(true);
   expect(queueModuleRequests).toBe(0);
-  await expect(panel.getByRole("region", { name: "Change this clean" }).getByRole("status")).toContainText("unavailable");
+  await expect(panel.getByRole("region", { name: "This clean's queue" }).getByRole("status")).toContainText("unavailable");
   console.info("[workspace queue fallback admission]", JSON.stringify({ beforeAdmission, beforeDeadline, atDeadline: {
     queueModuleRequests, ...await panel.evaluate((element) => {
       const state = element.getWorkspaceSnapshot();
@@ -505,7 +504,7 @@ test("a no-map queue fallback waits two seconds without loading workflows, then 
   const firstFrameBytes = firstFramePaths.reduce((total, path) =>
     total + gzipSync(readFileSync(join(COMPONENT_ASSETS, path.slice(1))), { level: 9 }).byteLength, 0);
   const staticGraphBytes = Object.values(startupGraph()).reduce((total, size) => total + size, 0);
-  await expect(panel.getByRole("group", { name: "Change Kitchen" })).toBeVisible();
+  await openQueueChanges(panel, "Kitchen");
   await expect.poll(() => queueModuleRequests).toBe(1);
   const allAssetPaths = await page.evaluate(() => [...new Set(window.__observedAssetPaths ?? [])]
     .filter((path) => path === "/matic_icons.js" || path.startsWith("/map_studio_v4/") && path.endsWith(".js"))
@@ -530,8 +529,7 @@ test("a failed room catalog keeps its retry visible when the map is unavailable"
   const fixture = await installPanelFixture(page, { moduleSource: "typescript",
     initialPlanCatalog: QUEUE_CATALOG, initialRobotStates: CLEANING_ROBOT, userData: QUEUE_USER_DATA });
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
-  const panel = page.locator(fixture.panelTag);
-  await expect(panel.getByRole("group", { name: "Change Kitchen" })).toBeVisible();
+  const panel = await openQueueChanges(page.locator(fixture.panelTag), "Kitchen");
   await expect.poll(() => page.evaluate(() => window.__panelFixture.openSubscriptions)).toBe(1);
   const previousReads = await page.evaluate(() => window.__panelFixture.planReads);
   await page.evaluate(() => {
@@ -560,7 +558,7 @@ for (const change of ["robot", "user", "floor", "catalog"]) {
     const panel = page.locator(fixture.panelTag);
     await expect(panel.getByRole("button", { name: "Stop cleaning" })).toBeVisible();
     await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().map.available)).toBe(true);
-    await expect(panel.getByRole("region", { name: "Change this clean" })).toBeVisible();
+    await openQueueChanges(panel);
     const staleButton = panel.getByRole("group", { name: "Change Kitchen" }).getByRole("button", { name: "Skip" });
     await staleButton.evaluate((button, change) => {
       let host = button;
@@ -599,7 +597,7 @@ test("queue module failure keeps Stop available and explicit retry restores the 
   const panel = page.locator(fixture.panelTag);
   await expect(panel.getByRole("button", { name: "Stop cleaning" })).toBeVisible();
   await expect.poll(() => moduleAttempts).toBe(1);
-  await expect(panel.getByRole("region", { name: "Change this clean" }).getByRole("status")).toBeVisible();
+  await expect(panel.getByRole("region", { name: "This clean's queue" }).getByRole("status")).toBeVisible();
   await panel.getByRole("button", { name: "Stop cleaning" }).click();
   await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls
     .some(({ service }) => service === "stop_intelligent_cleaning"))).toBe(true);
@@ -618,8 +616,9 @@ test("queue module failure keeps Stop available and explicit retry restores the 
   await expect(resumed.getByRole("button", { name: "Check robot status" })).toBeEnabled();
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
   await reportCurrentVacuum(resumed);
-  await expect(resumed.getByRole("region", { name: "Change this clean" })).toBeVisible();
+  await expect(resumed.getByRole("region", { name: "This clean's queue" })).toBeVisible();
   await expect(resumed.getByRole("button", { name: "Stop cleaning" })).toBeVisible();
+  await openQueueChanges(resumed);
   await expect(resumed.getByRole("group", { name: "Change Kitchen" }).getByRole("button", { name: "Skip" })).toBeVisible();
   expect(moduleAttempts).toBe(2);
 });
@@ -644,7 +643,7 @@ test("queue writes load with the lazy workflow and never delay static Stop", asy
   expect(firstMapPaths.some((path) => /\/chunks\/catalog-writes-[^/]+\.js$/u.test(path))).toBe(false);
   await expect(panel.getByRole("button", { name: "Stop cleaning" })).toBeVisible();
   await expect.poll(() => writeModuleRequests).toBe(1);
-  await expect(panel.getByRole("region", { name: "Change this clean" }).getByRole("status")).toHaveText("Loading…");
+  await expect(panel.getByRole("region", { name: "This clean's queue" }).getByRole("status")).toHaveText("Loading…");
   await expect(panel.getByRole("button", { name: "Stop cleaning" })).toBeEnabled();
   await panel.getByRole("button", { name: "Stop cleaning" }).click();
   await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls
@@ -668,7 +667,7 @@ test("queue actions wait for lazy writes, then a rapid duplicate tap sends one s
   const panel = page.locator(fixture.panelTag);
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().map.available)).toBe(true);
   await expect.poll(() => writeModuleRequests).toBe(1);
-  await expect(panel.getByRole("region", { name: "Change this clean" }).getByRole("status")).toHaveText("Loading…");
+  await expect(panel.getByRole("region", { name: "This clean's queue" }).getByRole("status")).toHaveText("Loading…");
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls
     .filter(({ service }) => service === "skip_room").length)).toBe(0);
   releaseModule();
@@ -744,7 +743,7 @@ test("battery-only updates preserve queue admission and a ready action", async (
   const panel = page.locator(fixture.panelTag);
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().map.available)).toBe(true);
   await expect.poll(() => writeModuleRequests).toBe(1);
-  await expect(panel.getByRole("region", { name: "Change this clean" }).getByRole("status")).toHaveText("Loading…");
+  await expect(panel.getByRole("region", { name: "This clean's queue" }).getByRole("status")).toHaveText("Loading…");
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls
     .filter(({ service }) => service === "skip_room").length)).toBe(0);
   await panel.evaluate((element) => {
@@ -757,6 +756,7 @@ test("battery-only updates preserve queue admission and a ready action", async (
     .filter(({ service }) => service === "skip_room").length)).toBe(0);
   releaseModule();
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().queueControllerStatus)).toBe("ready");
+  await openQueueChanges(panel);
   const skipButton = panel.getByRole("group", { name: "Change Kitchen" }).getByRole("button", { name: "Skip" });
   await expect(skipButton).toBeEnabled();
   const revisionBeforeBatteryUpdate = await panel.evaluate((element) => element.getWorkspaceSnapshot().queueScopeRevision);
@@ -802,6 +802,7 @@ test("a floor change while the queue service is in flight clears its pending UI 
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
   const panel = page.locator(fixture.panelTag);
   await page.evaluate(() => window.__panelFixture.deferNextService());
+  await openQueueChanges(panel);
   await panel.getByRole("group", { name: "Change Kitchen" }).getByRole("button", { name: "Skip" }).click();
   await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls
     .filter(({ service }) => service === "skip_room").length)).toBe(1);
@@ -816,8 +817,7 @@ test("a sent queue change stays pending through a same-robot floor switch and re
   const fixture = await installPanelFixture(page, { moduleSource: "typescript", initialPlanCatalog: QUEUE_CATALOG,
     initialRobotStates: CLEANING_ROBOT, userData: QUEUE_USER_DATA });
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
-  const panel = page.locator(fixture.panelTag);
-  await expect(panel.getByRole("group", { name: "Change Kitchen" })).toBeVisible();
+  const panel = await openQueueChanges(page.locator(fixture.panelTag), "Kitchen");
   await page.evaluate(() => window.__panelFixture.deferNextService());
   await panel.getByRole("group", { name: "Change Kitchen" }).getByRole("button", { name: "Skip" }).click();
   await expect.poll(() => page.evaluate(() => window.__panelFixture.pendingServiceCount())).toBe(1);

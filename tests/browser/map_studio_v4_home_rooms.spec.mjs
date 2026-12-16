@@ -9,6 +9,12 @@ import { installPanelFixture, openPlanPicker } from "./map_studio_v4_panel_fixtu
 import { GALLERY_TAG, loadGallery, patchState, snapshot } from "./map_studio_v4_gallery_fixture.mjs";
 import { openSavedMaps, spaceTab } from "./map_studio_v4_space_nav.mjs";
 
+// The change form folds under "Change this clean" (queue-panel.ts); open it once.
+const openQueueChanges = async (root) => {
+  const toggle = root.getByRole("button", { name: "Change this clean", exact: true });
+  if (await toggle.getAttribute("aria-expanded") !== "true") await toggle.click();
+};
+
 const HARNESS = "/home-rooms-test.js";
 
 // The store and gallery fixtures, bundled from source, for reducer-level
@@ -328,11 +334,15 @@ test.describe("home by state", () => {
   });
 
   for (const scenario of ["cleaning", "cleaning-between-rooms", "returning", "recharging", "task-in-progress"]) {
-    test(`${scenario} is busy: one line, demoted cards, the tabs live (H4)`, async ({ page }) => {
+    test(`${scenario} is busy: the clean in place of the Clean bar, demoted shortcuts, the tabs live (H4)`, async ({ page }) => {
       const gallery = await loadGallery(page, { scenario });
       await expect(home(gallery)).toBeAttached();
+      await expect(gallery.getByRole("region", { name: "This clean", exact: true })).toBeVisible();
+      await expect(gallery.getByRole("group", { name: "Ways to clean" })).toHaveCount(0);
+      await expect(panelOf(gallery).locator(".panel-description")).toHaveCount(0);
       await expect(homeReason(gallery)).toHaveText(BUSY);
-      await expect(homeCards(gallery)).toHaveCount(5);
+      // Only the pinned shortcut is left to start a clean, and it waits.
+      await expect(homeCards(gallery)).toHaveCount(1);
       for (const card of await homeCards(gallery).all()) {
         await expect(card).toHaveAttribute("aria-disabled", "true");
         await expect(card).toHaveAccessibleDescription(new RegExp(BUSY));
@@ -559,7 +569,12 @@ test.describe("home by state", () => {
 
   test("forced colors draw a held Clean bar button in GrayText with a border", async ({ page }) => {
     await page.emulateMedia({ forcedColors: "active" });
-    const gallery = await loadGallery(page, { scenario: "cleaning" });
+    const gallery = await loadGallery(page, { scenario: "ready" });
+    // A saved floor on Home holds the Clean bar.
+    await gallery.evaluate((element) => {
+      const state = element.getWorkspaceSnapshot();
+      element.replaceWorkspaceState({ ...state, dataMode: "history", selection: { ...state.selection, floorId: "saved-floor" } });
+    });
     const probe = await page.evaluate(() => {
       const element = document.createElement("span");
       element.style.color = "GrayText";
@@ -567,7 +582,8 @@ test.describe("home by state", () => {
       return getComputedStyle(element).color;
     });
     await expect(chooseRooms(gallery)).toHaveAttribute("aria-disabled", "true");
-    expect(await chooseRooms(gallery).evaluate((element) => getComputedStyle(element).color)).toBe(probe);
+    // toHaveCSS waits out the 120 ms colour transition the held state starts.
+    await expect(chooseRooms(gallery)).toHaveCSS("color", probe);
     const border = await chooseRooms(gallery).evaluate((element) => getComputedStyle(element).borderTopStyle);
     expect(border).not.toBe("none");
   });
@@ -719,9 +735,9 @@ test.describe("the plan card", () => {
     });
   }
 
-  test("a busy robot holds the Clean bar but not the Plans tab, and the Clean bar stands alone when nothing is pinned", async ({ page }) => {
+  test("a busy robot replaces the Clean bar but not the Plans tab, and the Clean bar stands alone when nothing is pinned", async ({ page }) => {
     const busy = await loadGallery(page, { scenario: "cleaning" });
-    await expect(chooseRooms(busy)).toHaveAttribute("aria-disabled", "true");
+    await expect(chooseRooms(busy)).toHaveCount(0);
     await spaceTab(busy, "Plans").click();
     expect((await snapshot(page)).workflow).toBe("plans");
     const picker = await loadGallery(page, { scenario: "ready" });
@@ -1325,13 +1341,23 @@ test.describe("the Rooms view: RTL and forced colors", () => {
     test.skip(browserName !== "chromium", "forced-colours emulation is Chromium's");
     await page.emulateMedia({ forcedColors: "active" });
     const lightShare = async (locator) => {
+      // Measure where the label comes to rest: the sheet's height still eases (0.12 s) after a late block.
+      await locator.evaluate((element) => new Promise((resolve) => {
+        let [last, still] = ["", 0];
+        const tick = () => {
+          const now = JSON.stringify(element.getBoundingClientRect());
+          [still, last] = [now === last ? still + 1 : 0, now];
+          if (still >= 10) resolve(); else requestAnimationFrame(tick);
+        };
+        tick();
+      }));
       const box = await locator.evaluate((element) => {
         const range = document.createRange();
         range.selectNodeContents(element);
         const { x, y, width, height } = range.getBoundingClientRect();
         return { x: Math.floor(x), y: Math.floor(y), width: Math.ceil(width), height: Math.ceil(height) };
       });
-      const png = await page.screenshot({ clip: box });
+      const png = await page.screenshot({ clip: box, animations: "disabled" }); // settled colours only
       return page.evaluate(async (data) => {
         const image = new Image();
         image.src = `data:image/png;base64,${data}`;
@@ -1357,6 +1383,8 @@ test.describe("the Rooms view: RTL and forced colors", () => {
       // The primary is in the action bar; Stop is in the Now bar.
       const button = gallery.locator(name === "Stop cleaning" ? ".now-bar" : ".action-bar").getByRole("button", { name, exact: true });
       await expect(button).toBeVisible();
+      // On a phone, Home's live block arrives with its chunk and grows the sheet under the Now bar.
+      if (name === "Stop cleaning") await expect(gallery.getByRole("heading", { name: "This clean", exact: true })).toBeVisible();
       await expect(button).toHaveCSS("forced-color-adjust", "none");
       expect(await lightShare(button)).toBeLessThan(0.6);
       const clashes = await gallery.evaluate((root) => {
@@ -1758,7 +1786,7 @@ test.describe("cleaning history", () => {
 test.describe("change this clean", () => {
   test("keeps queue actions for normalized room phrases, IDs, and explicit room targets", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "cleaning-live-queue" });
-    const queue = gallery.getByRole("region", { name: "Change this clean" });
+    const queue = gallery.getByRole("region", { name: "This clean's queue" });
     for (const [currentArea, target] of [
       ["the   Living   room", null],
       ["room-b", null],
@@ -1774,6 +1802,7 @@ test.describe("change this clean", () => {
           ...state.lastRun, runId: "run-room", outcome: "running", target: activeTarget,
         } });
       }, [currentArea, target]);
+      await openQueueChanges(queue);
       await expect(queue.getByRole("group", { name: "Change Living room" }).getByRole("button", { name: "Skip" })).toBeVisible();
     }
   });
@@ -1813,7 +1842,7 @@ test.describe("change this clean", () => {
         });
       }, smartStopEnabled);
 
-      const queue = gallery.getByRole("region", { name: "Change this clean" });
+      const queue = gallery.getByRole("region", { name: "This clean's queue" });
       await expect(queue.getByRole("status")).toHaveText("Cleaning custom area: Entry rug");
       await expect(queue.getByRole("combobox")).toHaveCount(0);
       await expect(queue.getByRole("group")).toHaveCount(0);
@@ -1859,7 +1888,7 @@ test.describe("change this clean", () => {
       });
     });
 
-    const queue = gallery.getByRole("region", { name: "Change this clean" });
+    const queue = gallery.getByRole("region", { name: "This clean's queue" });
     await expect(queue.getByRole("status")).toHaveText("Cleaning a custom area");
     await expect(queue.getByRole("combobox")).toHaveCount(0);
     await expect(queue.getByRole("group")).toHaveCount(0);
@@ -1871,8 +1900,9 @@ test.describe("change this clean", () => {
       window.__queueActions = [];
       document.addEventListener("matic-workspace-action", (event) => window.__queueActions.push(event.detail));
     });
-    const queue = gallery.getByRole("region", { name: "Change this clean" });
+    const queue = gallery.getByRole("region", { name: "This clean's queue" });
     await expect(queue).toContainText("Skip removes Kitchen from this clean.");
+    await openQueueChanges(queue);
     const room = queue.getByRole("combobox", { name: "Room" });
     await expect(room.locator("option:checked")).toHaveText("Kitchen");
     const actions = queue.getByRole("group", { name: "Change Kitchen" }).getByRole("button");
@@ -1908,7 +1938,7 @@ test.describe("change this clean", () => {
       window.__queueActions = [];
       document.addEventListener("matic-workspace-action", (event) => window.__queueActions.push(event.detail));
     });
-    const queue = gallery.getByRole("region", { name: "Change this clean" });
+    const queue = gallery.getByRole("region", { name: "This clean's queue" });
     const dispatched = () => page.evaluate(() => window.__queueActions.map(({ scope, targetId, ...action }) => action));
     await gallery.evaluate((element) => {
       const state = element.getWorkspaceSnapshot();
@@ -1919,6 +1949,7 @@ test.describe("change this clean", () => {
           ] },
       } } });
     });
+    await openQueueChanges(queue);
     const clean = queue.getByRole("button", { name: /Clean again|Restart room/ });
     await expect(queue.getByRole("combobox", { name: "Coverage" }).locator("option:checked")).toHaveText("No change");
     await clean.click();
@@ -1945,7 +1976,8 @@ test.describe("change this clean", () => {
           ] },
       } } });
     });
-    const queue = gallery.getByRole("region", { name: "Change this clean" });
+    const queue = gallery.getByRole("region", { name: "This clean's queue" });
+    await openQueueChanges(queue);
     await expect(queue.getByRole("group", { name: "Change Kitchen" }).getByRole("button")).toHaveText(["Clean again"]);
     await expect(queue.getByRole("list", { name: "This clean's queue" })).toContainText("Kitchen");
     await queue.getByRole("combobox", { name: "Room" }).selectOption({ label: "Office" });

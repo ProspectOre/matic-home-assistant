@@ -26,6 +26,7 @@ import {
   syntheticScene,
   syntheticTrail,
 } from "./synthetic-fixtures";
+import { galleryLiveCleanState } from "./gallery-live-clean-state";
 import { galleryActivityState } from "./gallery-activity-state";
 import { withGalleryRoomPreview } from "./gallery-room-preview";
 export { withGalleryRoomPreview } from "./gallery-room-preview";
@@ -265,7 +266,7 @@ export const galleryWifiSurvey = () => parseWifiSignal({
 export const createGalleryState = (scenario: GalleryScenario): WorkspaceState => {
   const base = verified();
   const state = { ...base, cameraKey: liveCameraKey(base) };
-  const activityState = galleryActivityState(scenario, state, createGalleryState);
+  const activityState = galleryActivityState(scenario, state, createGalleryState) ?? galleryLiveCleanState(scenario, state);
   if (activityState) return activityState;
   switch (scenario) {
     case "ready": {

@@ -7,6 +7,8 @@ export type GalleryScenario =
   | "cleaning-live-queue"
   | "cleaning-area-queue"
   | "cleaning-between-rooms"
+  | "cleaning-progress"
+  | "cleaning-no-progress"
   | "paused"
   | "returning"
   | "recharging"
@@ -110,6 +112,8 @@ export const GALLERY_SCENARIOS: readonly GalleryScenario[] = [
   "cleaning-live-queue",
   "cleaning-area-queue",
   "cleaning-between-rooms",
+  "cleaning-progress",
+  "cleaning-no-progress",
   "paused",
   "returning",
   "recharging",

@@ -36,16 +36,21 @@ test("the current queue leads the phone panel and its room action only selects a
   const gallery = await loadGallery(page, { scenario: "cleaning-live-queue", narrow: true });
   const queue = gallery.getByRole("list", { name: "This clean's queue" });
   const room = gallery.getByRole("combobox", { name: "Room", exact: true });
+  const changes = gallery.getByRole("button", { name: "Change this clean", exact: true });
   await expect(queue).toBeVisible();
   const items = queue.getByRole("listitem");
   const target = items.last();
   const name = await target.locator("strong").innerText();
-  expect((await queue.boundingBox()).y).toBeLessThan((await room.boundingBox()).y);
+  // The change form stays folded under the queue until a row asks for it.
+  await expect(changes).toHaveAttribute("aria-expanded", "false");
+  await expect(room).toBeHidden();
+  expect((await queue.boundingBox()).y).toBeLessThan((await changes.boundingBox()).y);
   await page.evaluate(() => {
     window.queueActions = [];
     document.addEventListener("matic-workspace-action", event => window.queueActions.push(event.detail.id));
   });
   await target.getByRole("button", { name: `Change ${name}`, exact: true }).click();
+  await expect(changes).toHaveAttribute("aria-expanded", "true");
   await expect(room).toBeFocused();
   await expect(room.locator("option:checked")).toHaveText(name);
   expect(await page.evaluate(() => window.queueActions)).toEqual([]);
