@@ -71,6 +71,7 @@ from .telemetry import (
     decode_deep_mop_state,
     decode_water_flow_factor,
 )
+from .tiptoe_codec import decode_tiptoe
 from .wifi_status import decode_wifi_status, wifi_scan_block
 from .wire import (
     uuid_string,
@@ -333,6 +334,7 @@ class HermesCommands(HermesReads):
         coverage_setting: CoverageSetting,
         ordered: bool = False,
         require_settings_readback: bool = False,
+        require_tiptoe: bool = False,
         session_id: UUID | None = None,
         require_current: Callable[[], None] | None = None,
         expected_idle_revision: str | None = None,
@@ -356,9 +358,25 @@ class HermesCommands(HermesReads):
         await self._async_check_idle_session_revision(expected_idle_revision)
         if require_current is not None:
             require_current()
-        await self._connection._async_send_user_payload(
-            payload, command_name="START_COVERAGE"
-        )
+
+        async def confirm_quiet_start() -> None:
+            state = decode_tiptoe(await self.async_get_property("night_mode_state"))
+            if state is None or not state.enabled or not state.active:
+                raise MaticError("Tiptoe is no longer active")
+            if await self._async_require_idle_native_session() != baseline_identity:
+                raise CoverageGuardError(CoverageGuardReason.IDENTITY_CHANGED)
+            await self._async_check_idle_session_revision(expected_idle_revision)
+            if require_current is not None:
+                require_current()
+
+        if require_tiptoe:
+            await self._connection._async_send_user_payload(
+                payload, command_name="START_COVERAGE", before_send=confirm_quiet_start
+            )
+        else:
+            await self._connection._async_send_user_payload(
+                payload, command_name="START_COVERAGE"
+            )
         if require_settings_readback:
             assert baseline_identity is not None
             assert session_id is not None

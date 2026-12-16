@@ -57,6 +57,7 @@ for (const mode of ["top", "three"]) for (const narrow of [false, true]) {
 
 test("Draw keeps its draft when Robot settings is declined, and keyboard and touch zoom only change magnification @mobile", async ({ page }) => {
   const gallery = await mount(page, "draw", true);
+  await settleWorkspace(gallery);
   const before = await snapshot(page);
   expect(before.draw.dirty).toBe(true);
   const canvas = gallery.locator(".map-canvas");
@@ -67,6 +68,7 @@ test("Draw keeps its draft when Robot settings is declined, and keyboard and tou
   await expect.poll(() => snapshot(page).then((state) => state.draw.zoomPercent)).toBeGreaterThan(initialZoom);
   expect((await snapshot(page)).draw.circles).toEqual(before.draw.circles);
 
+  await settleWorkspace(gallery);
   const box = await map.boundingBox();
   await map.evaluate((element, box) => {
     // Synthetic pointer events do not register active browser contacts for capture.

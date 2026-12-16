@@ -165,6 +165,7 @@ const parseNextRunPreview = (value: unknown): NextRunPreview | undefined => {
         : { roomId: boundedString(step.room_id, 128, "invalid-plan-preview-room-id") }),
       name: boundedString(step.name, step.kind === "area" ? 128 : 256,
         "invalid-plan-preview-room-name", step.kind !== "area"),
+      ...(step.kind === "room" && step.tiptoe !== undefined ? {tiptoe: optionalBoolean(step.tiptoe, false, "invalid-room-tiptoe")} : {}),
       cleaningMode: parseCleaningMode(step.cleaning_mode),
       coverageSetting: parseCoverage(step.coverage_setting),
       cadenceReasons: parseCadenceReasons(step.cadence_reasons),
@@ -258,6 +259,7 @@ const parsePlanRoom = (value: unknown, legacySmartStop: boolean, legacyThreshold
     roomId: boundedString(room.room_id, 128, "invalid-plan-room-id"),
     cleaningMode: parseCleaningMode(room.cleaning_mode),
     coverageSetting: parseCoverage(room.coverage_setting),
+    ...(room.tiptoe === undefined ? {} : { tiptoe: optionalBoolean(room.tiptoe, false, "invalid-room-tiptoe") }),
     smartStop: optionalBoolean(room.smart_stop, legacySmartStop, "invalid-plan-room-smart-stop"),
     smartStopThreshold: room.smart_stop_threshold === undefined
       ? legacyThreshold : boundedInteger(room.smart_stop_threshold, 0, 100, "invalid-plan-room-smart-stop-threshold"),

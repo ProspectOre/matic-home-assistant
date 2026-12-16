@@ -680,6 +680,21 @@ def _wrapped_uuid(value: str) -> bytes:
     )
 
 
+def encode_tiptoe(field: str, value: int | bool) -> bytes:
+    """Change one preference without replacing the other two."""
+    if field == "enabled" and isinstance(value, bool):
+        return _field(1, b"\x08\x01" if value else b"")
+    if (
+        field not in ("start", "end")
+        or type(value) is not int
+        or not 0 <= value < 86400
+    ):
+        raise ValueError("Invalid Tiptoe preference")
+    return _field(
+        2 if field == "start" else 3, _varint_field(1, value) if value else b""
+    )
+
+
 def _field(number: int, value: bytes) -> bytes:
     return _varint((number << 3) | 2) + _varint(len(value)) + value
 

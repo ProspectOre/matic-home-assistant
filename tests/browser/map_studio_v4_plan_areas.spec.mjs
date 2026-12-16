@@ -154,6 +154,25 @@ test.describe("plan Edit with custom areas", () => {
     expect(added).toMatchObject({ cleaningMode: "mop", coverageSetting: "heavy_duty", smartStop: false });
   });
 
+  test("Tiptoe is local to the selected plan room @mobile", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 750 });
+    const gallery = await loadGallery(page, { scenario: "plan-edit-smart-stop", narrow: true });
+    const kitchen = gallery.getByRole("button", { name: "Settings for Kitchen", exact: true });
+    await kitchen.click();
+    const toggle = gallery.getByRole("switch", { name: "Tiptoe for Kitchen" });
+    await expect(toggle).not.toBeChecked();
+    await toggle.press("Space");
+    await expect(toggle).toBeChecked();
+    await expect(toggle).toHaveAccessibleDescription(/outside quiet hours/);
+    await kitchen.click();
+    await expect(kitchen).toContainText("Tiptoe");
+    await expect(kitchen).toContainText("Smart Stop");
+    await kitchen.click();
+    await toggle.click();
+    await expect(toggle).not.toBeChecked();
+    await expect(toggle).toHaveAccessibleDescription(/Follow Matic/);
+  });
+
   test("Smart Stop shows the threshold without repeating the plan scope @mobile", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plan-edit-smart-stop", narrow: true });
     const kitchen = gallery.getByRole("button", { name: "Settings for Kitchen", exact: true });
@@ -813,7 +832,8 @@ test.describe("plan refresh and saves", () => {
     const result = await page.evaluate(async () => {
       const run = await window.planEffects("plan-edit-smart-stop");
       const { store, effects } = run;
-      store.replace({ ...store.value, planDraft: { ...store.value.planDraft, dirty: true } });
+      store.replace({ ...store.value, planDraft: { ...store.value.planDraft, dirty: true,
+        rooms: store.value.planDraft.rooms.map(room => room.roomId === "room-a" ? {...room, tiptoe: true} : room) } });
       await effects.savePlan();
       const data = run.calls[0]?.[1];
       effects.dispose();
@@ -822,7 +842,8 @@ test.describe("plan refresh and saves", () => {
     });
     expect(result.hasLegacyPlanSwitch).toBe(false);
     expect(result.hasLegacyThreshold).toBe(false);
-    expect(result.entries.find((entry) => entry.room === "room-a")).toMatchObject({ smart_stop: true, smart_stop_threshold: 80 });
+    expect(result.entries.filter(entry => entry.tiptoe).map(entry => entry.room)).toEqual(["room-a"]);
+    expect(result.entries.find((entry) => entry.room === "room-a")).toMatchObject({ smart_stop: true, smart_stop_threshold: 80, tiptoe: true });
     expect(result.entries.find((entry) => entry.area === "entryway")).toMatchObject({ smart_stop: true });
     expect(result.entries.find((entry) => entry.room === "room-b")).toMatchObject({ smart_stop: false, smart_stop_threshold: 50 });
     expect(result.entries.find((entry) => entry.area === "dining")).toMatchObject({ smart_stop: false });

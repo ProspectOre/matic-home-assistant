@@ -583,7 +583,13 @@ def preview_legs(preview_entries: list[dict[str, Any]]) -> list[PlanLeg]:
         for entry in preview_entries
         if entry["kind"] == "room"
     ]
-    return plan_legs(rooms, run_entries(preview_entries))
+    return plan_legs(
+        rooms,
+        run_entries(preview_entries),
+        single_room_missions=any(
+            item.get("tiptoe") is True for item in preview_entries
+        ),
+    )
 
 
 def leg_boundaries(legs: Sequence[PlanLeg]) -> list[int]:

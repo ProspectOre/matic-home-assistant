@@ -6,7 +6,7 @@
 Which part of the robot's local protocol each Home Assistant feature uses.
 Hermes is Matic's local gRPC protocol. The registry in
 [endpoints.py](../custom_components/matic_robot/client/endpoints.py) defines the
-40 non-credential endpoints that inspection and firmware snapshots can read.
+44 non-credential endpoints that inspection and firmware snapshots can read.
 [Protocol notes](protocol-notes.md) has the decoded fields.
 
 ## gRPC methods
@@ -23,6 +23,7 @@ Hermes is Matic's local gRPC protocol. The registry in
 
 | Endpoint | Home Assistant use |
 | --- | --- |
+| `night_mode_state` | Tiptoe schedule, local start and end times, and current activity |
 | `kabuki_state` | State, battery, errors, current area, Cues lifecycle, and read-only bag observations |
 | `coverage_plan` | Rooms, geometry, cleaning targets, and floor identity |
 | `latest_pose` | Mission-keyed robot translation and native observation time; only a verified current position appears on the map |

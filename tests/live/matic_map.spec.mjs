@@ -1,5 +1,5 @@
 import { appendFile } from "node:fs/promises";
-import { expect, test as baseTest } from "./fixtures.mjs";
+import { expect, test as baseTest } from "@playwright/test";
 import { openCustomAreas, spaceTab } from "../browser/map_studio_v4_space_nav.mjs";
 
 const test = baseTest.extend({
@@ -306,7 +306,7 @@ async function expectWorkspaceStream(page, robot) {
   }, { timeout: 30_000 }).toBe(true);
 }
 
-test.beforeEach(async ({ sharedPage: page, robot }) => {
+test.beforeEach(async ({ page, robot }) => {
   if (page.url() === "about:blank") {
     await page.addInitScript(() => {
       const counts = { snapshot: 0, subscribe: 0 };
@@ -324,9 +324,7 @@ test.beforeEach(async ({ sharedPage: page, robot }) => {
       };
     });
   }
-  // Each live case gets a fresh Matic Map element through Home Assistant's
-  // sidebar. The suite shares a page to keep the trusted-network session alive,
-  // so leaving Draw via an in-app tab alone would preserve its draft state.
+  // Open a fresh Matic Map through Home Assistant for each scenario.
   await page.goto("/");
   await page.getByRole("link", { name: "Matic Map", exact: true }).click();
   await expectWorkspaceStream(page, robot);
@@ -358,7 +356,7 @@ async function callWifiSurveyService(page, service) {
   }, service);
 }
 
-test("rooms chosen in Matic Map are cleaned and the run finishes", async ({ sharedPage: page, robot }, testInfo) => {
+test("rooms chosen in Matic Map are cleaned and the run finishes", async ({ page, robot }, testInfo) => {
   await step(robot, "hold_history");
   await page.goto("/matic-map");
   await expectWorkspaceStream(page, robot);
@@ -425,11 +423,11 @@ test("rooms chosen in Matic Map are cleaned and the run finishes", async ({ shar
   await expect(latest).toContainText("Study");
   await latest.click();
   await expect(latest).toHaveAttribute("aria-expanded", "true");
-  await expect(history.locator("dd[data-done]")).toHaveCount(2);
+  await expect(history.locator("dl.items dd")).toHaveText(["Done", "Done"]);
   expect(await page.evaluate(() => window.__maticRunHistoryMarker)).toBe(pageMarker);
 });
 
-test("Go to room sends the docked robot to one room", async ({ sharedPage: page, robot }) => {
+test("Go to room sends the docked robot to one room", async ({ page, robot }) => {
   await returnToTasksHome(page);
   await expectReadyToClean(page, robot);
   const panel = page.getByRole("complementary", { name: "Cleaning panel" });
@@ -450,6 +448,9 @@ test("Go to room sends the docked robot to one room", async ({ sharedPage: page,
     commandsBefore + 1,
   );
 
+  await expect.poll(() => workspaceState(page)).toMatchObject({
+    activity: "idle", currentArea: "Study", command: "idle", unconfirmedStart: false,
+  });
   // Leave the shared robot docked for the next test.
   await step(robot, "arrive_at_dock");
   await expect.poll(async () => (await robotState(robot)).phase).toBe("docked");
@@ -461,7 +462,7 @@ test("Go to room sends the docked robot to one room", async ({ sharedPage: page,
   await returnToTasksHome(page);
 });
 
-test("Skip in Change this clean drops a room from a clean started in Matic Map", async ({ sharedPage: page, robot }) => {
+test("Skip in Change this clean drops a room from a clean started in Matic Map", async ({ page, robot }) => {
   await returnToTasksHome(page);
   await expectReadyToClean(page, robot);
   const panel = page.getByRole("complementary", { name: "Cleaning panel" });
@@ -491,7 +492,7 @@ test("Skip in Change this clean drops a room from a clean started in Matic Map",
   await expectReadyToClean(page, robot);
 });
 
-test("a custom area is drawn, saved and cleaned through Home Assistant", async ({ sharedPage: page, robot }) => {
+test("a custom area is drawn, saved and cleaned through Home Assistant", async ({ page, robot }) => {
   await returnToTasksHome(page);
   const panel = page.getByRole("complementary", { name: "Cleaning panel" });
   await expectReadyToClean(page, robot);
@@ -553,14 +554,15 @@ test("a custom area is drawn, saved and cleaned through Home Assistant", async (
   expect(customHistory.status).toBe(200);
   expect(customHistory.data.runs.some(({ source, outcome }) => source === "robot" && outcome === "finished")).toBe(true);
 
-  await panel.getByRole("button", { name: "Delete", exact: true }).click();
+  await panel.getByRole("button", { name: "More actions" }).click();
+  await panel.getByRole("menuitem", { name: "Delete area" }).click();
   const dialog = page.getByRole("dialog", { name: "Delete area?" });
   await dialog.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(panel.getByRole("button", { name: "E2E corner", exact: false })).toHaveCount(0);
   await returnToTasksHome(page);
 });
 
-test("a Home area clean runs once without saving the drawing", async ({ sharedPage: page, robot }) => {
+test("a Home area clean runs once without saving the drawing", async ({ page, robot }) => {
   await returnToTasksHome(page);
   await expectReadyToClean(page, robot);
   const panel = page.getByRole("complementary", { name: "Cleaning panel" });
@@ -632,7 +634,7 @@ test("a Home area clean runs once without saving the drawing", async ({ sharedPa
   await returnToTasksHome(page);
 });
 
-test("the native schedule appears in Activity", async ({ sharedPage: page, robot }) => {
+test("the native schedule appears in Activity", async ({ page, robot }) => {
   await returnToTasksHome(page);
   await expectReadyToClean(page, robot);
   await spaceTab(page, "Activity").click();
@@ -642,7 +644,7 @@ test("the native schedule appears in Activity", async ({ sharedPage: page, robot
   await expect(next).toContainText("Set in the Matic app");
 });
 
-test("the Wi-Fi signal layer reads a real survey cell and follows its switch", async ({ sharedPage: page, robot }) => {
+test("the Wi-Fi signal layer reads a real survey cell and follows its switch", async ({ page, robot }) => {
   await returnToTasksHome(page);
   const panel = page.getByRole("complementary", { name: "Cleaning panel" });
   await expectReadyToClean(page, robot);
@@ -650,7 +652,7 @@ test("the Wi-Fi signal layer reads a real survey cell and follows its switch", a
   await expect(wifi).toBeVisible();
   await wifi.click();
   await expect(wifi).toHaveAttribute("aria-pressed", "true");
-  await expect(wifi).toContainText("Wi-Fi survey is off.");
+  await expect(wifi).toContainText("Turn on Wi-Fi survey in Home Assistant, then clean a room.");
 
   const enabled = await callWifiSurveyService(page, "turn_on");
   expect(enabled.status).toBe(200);
@@ -678,7 +680,7 @@ test("the Wi-Fi signal layer reads a real survey cell and follows its switch", a
   await updatedWifi.click();
   await updatedWifi.click();
   await expect(updatedWifi).toHaveAttribute("aria-pressed", "true");
-  await expect(updatedWifi).toContainText("Signal measured while cleaning");
+  await expect(updatedWifi).toContainText("Measured during cleaning");
   await expect.poll(async () => (await workspaceState(page)).wifiSignal.cells.length).toBeGreaterThan(0);
   await page.keyboard.press("Escape");
   const coverage = page.locator("[data-wifi-coverage]");
@@ -724,7 +726,7 @@ test("the Wi-Fi signal layer reads a real survey cell and follows its switch", a
   await expect.poll(async () => (await robotState(robot)).phase).toBe("docked");
 });
 
-test("Home Assistant reconnect restores fresh robot state without replaying commands", async ({ sharedPage: page, robot }) => {
+test("Home Assistant reconnect restores fresh robot state without replaying commands", async ({ page, robot }) => {
   const workspaceFrames = observeWorkspaceFrames(page);
   const homeAssistantTransport = { opened: 0, current: null };
   await page.routeWebSocket((url) => url.pathname === "/api/websocket", (route) => {
@@ -844,7 +846,7 @@ test("Home Assistant reconnect restores fresh robot state without replaying comm
   }
 });
 
-test("the map title opens the Home Assistant drawer on a phone", async ({ sharedPage: page }) => {
+test("the map title opens the Home Assistant drawer on a phone", async ({ page }) => {
   const desktop = page.viewportSize();
   const drawer = page.getByRole("button", { name: "Matic Map · Open Home Assistant sidebar", exact: true });
   const mapLink = page.getByRole("link", { name: "Matic Map", exact: true });

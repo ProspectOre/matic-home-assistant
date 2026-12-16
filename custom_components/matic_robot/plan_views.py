@@ -235,6 +235,8 @@ def _preview_steps(
                 if due.get(reason) is True
             ],
         }
+        if entry.get("tiptoe") is True:
+            room["tiptoe"] = True
         if "daily_limit" in entry:
             room["daily_limit"] = entry["daily_limit"]
         steps.append(room)
@@ -405,6 +407,8 @@ def _plan_rooms(floor: _Floor, plan_id: str, raw_rooms: list[object]) -> list[Pl
             "smart_stop": room.get("smart_stop") is True,
             "smart_stop_threshold": int(room.get("smart_stop_threshold", 50)),
         }
+        if room.get("tiptoe") is True:
+            projection["tiptoe"] = True
         daily_limit = _daily_limit(floor, room_id)
         if daily_limit is not None:
             projection["daily_limit"] = daily_limit

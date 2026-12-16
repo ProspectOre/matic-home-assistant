@@ -19,6 +19,7 @@ from .client import (
 )
 from .robot_commands import PlanStart, RobotCommands
 from .stores import LiveState, Store
+from .tiptoe import TiptoeSchedule
 
 if TYPE_CHECKING:
     from . import MaticConfigEntry
@@ -69,6 +70,10 @@ class RobotPort:
     set_activity_run_id: Callable[[str | None], None]
     get_activity_run_id: Callable[[], str | None]
 
+    before_room: Callable[[bytes], Awaitable[None]] | None = None
+    tiptoe: TiptoeSchedule | None = None
+    time_zone: str | None = None
+
     @classmethod
     def for_entry(
         cls, hass: HomeAssistant, entry: MaticConfigEntry, entity_id: str
@@ -81,6 +86,12 @@ class RobotPort:
         commands = RobotCommands(hass, entry, entity_id)
         return cls(
             start=commands.async_start_plan_leg,
+            tiptoe=getattr(session, "tiptoe", None),
+            time_zone=getattr(
+                getattr(getattr(session, "telemetry", None), "value", None),
+                "timezone",
+                None,
+            ),
             end_after_current_room=commands.async_end_after_current_room,
             stop_mission=commands.async_stop_plan_mission,
             state=session.state,
@@ -130,6 +141,13 @@ class RobotPort:
                 raise
             return None
         return frozenset(record.key for record in records)
+
+    async def still_idle(self, identity: bytes) -> bool:
+        """A completed task can retain its key. Require inactivity and the same key."""
+        return (
+            await self.active_session() is False
+            and await self.session_identity() == identity
+        )
 
     async def handoff_revision(self) -> str | None:
         """Read the inactive session marker's fingerprint; None when unknown."""

@@ -52,6 +52,7 @@ from .plan_model import CleaningRoom
 from .plans import CleaningPlanManager
 from .robot_port import RobotPort
 from .run_control import ManagedMotionReplacedError, evidence_is_current
+from .run_floor import async_wait_for_run_floor
 from .run_machine import CheckpointWrite, LegVerifying, RunEvent
 
 _SUSPENDED = frozenset({"paused", "low_charge", "water_refill"})
@@ -339,6 +340,7 @@ class _LegRun:
             if self.finish_task is not None:
                 self.finish_task.cancel()
                 await asyncio.gather(self.finish_task, return_exceptions=True)
+        await async_wait_for_run_floor(self.floor_is_current, self.cancel_event)
         return await self.async_settle()
 
     async def async_dispatch(self) -> None:

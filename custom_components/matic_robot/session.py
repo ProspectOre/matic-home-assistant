@@ -34,6 +34,7 @@ from .heartbeat import Heartbeat
 from .repair_placeholders import repair_placeholders
 from .robot_health import RobotHealth
 from .stores import CleaningHistory, LiveState, Store
+from .tiptoe import TiptoeSchedule
 
 if TYPE_CHECKING:
     from . import MaticConfigEntry
@@ -138,10 +139,12 @@ class RobotSession:
         self.error: Store[Exception | None] = Store(None)
         self.poses: Store[dict[int | None, RobotPose]] = Store({})
         self.floor: Store[FloorPlan | None] = Store(None)
+        self.tiptoe = TiptoeSchedule(hass, entry.entry_id, client)
         self.telemetry: Store[RobotTelemetry] = Store(RobotTelemetry())
         self.progress: Store[RunProgress | None] = Store(None)
         self.history: Store[CleaningHistory] = Store(CleaningHistory())
         self.heartbeat = Heartbeat(hass, entry, self)
+        self.tiptoe.publish = self.heartbeat.async_publish_tiptoe
         self._entry = entry
         self._raw: RobotOperationalState
         self._pending: RobotOperationalState | None = None
@@ -210,6 +213,7 @@ class RobotSession:
             f"{DOMAIN} pose watch",
         )
         await self.heartbeat.async_start()
+        await self.tiptoe.recover_if_possible()
 
     def pose_on(self, floor_plan: FloorPlan | None) -> RobotPose | None:
         """Return the newest pose on this floor plan's map, however old."""

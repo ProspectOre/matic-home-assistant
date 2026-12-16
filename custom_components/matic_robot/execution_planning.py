@@ -131,9 +131,15 @@ class ExecutionPlanner:
             use_shared_schedule=use_shared_schedule,
             apply_due_settings=apply_due_settings,
         )
+        quiet = {
+            item["room_id"]
+            for item in plan.get("rooms", ())
+            if isinstance(item, Mapping) and item.get("tiptoe") is True
+        }
         preview_rooms = [
             {
                 **asdict(room),
+                **({"tiptoe": True} if room.room_id in quiet else {}),
                 "cadence": cadence[room.room_id],
                 **(
                     {"daily_limit": daily_by_room[room.room_id]}

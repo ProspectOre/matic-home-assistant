@@ -729,6 +729,8 @@ def _normalize_room(save: _PlanSave, edits: _CadenceEdits, raw_room: object) -> 
     room = deepcopy(dict(raw_room))
     room_id = str(room.get("room_id", ""))
     inherited = save.prior_rooms.get(room_id, {})
+    if "tiptoe" in inherited:
+        room.setdefault("tiptoe", inherited["tiptoe"])
     room["smart_stop"] = room.get("smart_stop", inherited.get("smart_stop", False))
     room["smart_stop_threshold"] = room.get(
         "smart_stop_threshold", inherited.get("smart_stop_threshold", 50)

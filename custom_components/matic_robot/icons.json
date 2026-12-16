@@ -64,6 +64,7 @@
       "cues": { "default": "mdi:account-voice" }
     },
     "switch": {
+      "tiptoe": { "default": "mdi:weather-night" },
       "child_lock": { "default": "mdi:lock" },
       "pet_waste_avoidance": { "default": "mdi:paw-off" },
       "voice_assistant": { "default": "mdi:microphone-message" },

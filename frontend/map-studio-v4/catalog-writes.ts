@@ -620,6 +620,7 @@ const planSaveRequest = (draft: PlanDraft, select: boolean): Record<string, unkn
       coverage_setting: room.coverageSetting,
       smart_stop: room.smartStop ?? false,
       smart_stop_threshold: room.smartStopThreshold ?? 50,
+      ...(room.tiptoe === undefined ? {} : { tiptoe: room.tiptoe }),
       ...(room.cadence ? {
         cadence: {
           scope: room.cadence.scope,

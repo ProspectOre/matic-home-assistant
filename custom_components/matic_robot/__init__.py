@@ -70,6 +70,7 @@ from .slam_history import SlamHistoryStore
 from .slam_history_collector import async_collect_slam_history
 from .slam_map_store import SlamMapStore
 from .slam_view_data import observe_trail
+from .tiptoe import tiptoe_store
 from .vacuum_catalog import async_remove_floor_catalogs
 from .viewpoints import Viewpoints
 from .wifi_survey import WifiSurveyStore
@@ -415,6 +416,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: MaticConfigEntry) -> No
     slam_history = SlamHistoryStore(hass, entry.entry_id)
     await slam_history.async_remove()
     await RunTrails(hass, entry.entry_id).async_remove()
+    await tiptoe_store(hass, entry.entry_id).async_remove()
     await WifiSurveyStore(hass, entry.entry_id).async_remove()
     await async_remove_photos(hass, entry.entry_id)
     await Viewpoints(hass, entry.entry_id).async_remove()

@@ -514,6 +514,7 @@ export interface CadenceProgress extends CadencePolicy {
 }
 
 export interface PlanRoom {
+  readonly tiptoe?: boolean;
   readonly room_id: string;
   readonly cleaning_mode: string;
   readonly coverage_setting: string;
@@ -542,6 +543,7 @@ export interface PlanAreaEntry {
 }
 
 export interface PreviewRoomStep {
+  readonly tiptoe?: boolean;
   readonly kind: "room";
   readonly room_id: string;
   readonly name: string;

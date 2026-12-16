@@ -248,10 +248,10 @@ export const focusPlanTarget = (
   visible: (element: HTMLElement | null | undefined) => element is HTMLElement,
 ): boolean => {
   // The deferred heading focus must not interrupt typing in the new view.
-  if (state.workflow === "plan" && state.planView === "edit") {
-    const panel = root.querySelector(PLANS_SPACE_TAG)?.shadowRoot;
-    if (panel?.querySelector(PLAN_VIEWS_TAG)?.shadowRoot?.activeElement) return true;
-  }
+  const panel = root.querySelector(PLANS_SPACE_TAG)?.shadowRoot;
+  if (state.workflow === "areaReview" && panel?.activeElement) return true;
+  if (state.workflow === "plan" && state.planView === "edit"
+    && panel?.querySelector(PLAN_VIEWS_TAG)?.shadowRoot?.activeElement) return true;
   const target = planFocusTarget(previous, state, root);
   if (!visible(target)) return false;
   target.scrollIntoView({ block: "nearest" });

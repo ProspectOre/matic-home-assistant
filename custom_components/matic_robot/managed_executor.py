@@ -41,6 +41,7 @@ from .plans import CleaningPlanManager
 from .queue_edit import queue_editing
 from .robot_port import RobotPort
 from .run_control import ManagedMotionReplacedError
+from .run_floor import async_wait_for_run_floor
 from .run_history import smart_stop_target_snapshot
 from .run_machine import (
     AreaFinished,
@@ -54,6 +55,7 @@ from .run_machine import (
     RunProgress,
 )
 from .run_stop_policy import ManagedStopPolicy
+from .tiptoe_leg import tiptoe_leg
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -72,7 +74,7 @@ class _Handoff(NamedTuple):
 
 
 @dataclass(slots=True, kw_only=True)
-class _PlanRun:
+class PlanRun:
     """One managed run, from its admission under the lock to its end record."""
 
     hass: HomeAssistant
@@ -207,6 +209,10 @@ class _PlanRun:
         )
         self.progress.apply(RoomVerified(counted))
 
+    def tiptoe_rooms(self) -> frozenset[str]:
+        data = self.progress.checkpoint.data if self.recovery else self.call.data
+        return frozenset((data or {}).get("tiptoe_rooms", ()))
+
     def raise_if_cancelled(self) -> None:
         if self.cancel_event.is_set() or not (
             self.manager.control.managed_motion_is_current(
@@ -241,9 +247,10 @@ class _PlanRun:
         self.legs = plan_legs(
             self.rooms,
             entries,
-            # A Smart Stop run 0.5 started ran each room as its own mission;
-            # a recovered one keeps that grouping.
-            single_room_missions=recovered and checkpoint.single_room_missions,
+            # A room-specific override needs its own native mission.
+            single_room_missions=checkpoint.single_room_missions
+            if recovered
+            else bool(self.tiptoe_rooms()),
             room_leg_breaks=checkpoint.room_leg_breaks,
             dropped_room_ids=checkpoint.dropped_room_ids,
         )
@@ -310,9 +317,7 @@ class _PlanRun:
         checkpoint = {
             "version": 1,
             "mixed_settings": True,
-            # A Smart Stop now ends the mission after its current room
-            # through the robot's queue, so rooms share missions.
-            "single_room_missions": False,
+            "single_room_missions": bool(self.tiptoe_rooms()),
             "entity_id": self.entity_id,
             "floor_token": self.floor_token,
             "rooms": [asdict(room) for room in self.rooms],
@@ -335,14 +340,8 @@ class _PlanRun:
             if index < self.progress.run.leg_index:
                 continue
             self.raise_if_cancelled()
-            handoff = _Handoff(self.recovered_dispatch)
-            self.recovered_dispatch = None
-            if index > 0 and handoff.dispatch is None:
-                settled_handoff = await self.async_hand_off(index, leg)
-                if settled_handoff is None:
-                    break
-                handoff = settled_handoff
-            settled = await self.async_run_leg(index, leg, handoff)
+            async with tiptoe_leg(self, leg):
+                settled = await self._async_one_leg(index, leg)
             self.expected_identity = None
             if not settled:
                 break
@@ -350,17 +349,26 @@ class _PlanRun:
             if self.finish_room_event.is_set():
                 break
             if index + 1 < len(self.legs):
-                # The verified leg is complete, but the native task may still
-                # be returning. Persist the next leg before the bounded handoff
-                # wait so restart recovery can resume the queue instead of
-                # treating the prior verifying leg as the only recoverable work.
-                # A stop or unload ends the reads and leaves the leg verifying.
                 revision, handoff_keys = await managed_run.async_unless_cancelled(
                     self.async_read_handoff(), self.cancel_event
                 )
                 await self.progress.advance(
                     LegVerified(index + 1, handoff_keys, revision)
                 )
+
+    async def _async_one_leg(self, index: int, leg: PlanLeg) -> bool:
+        handoff = _Handoff(self.recovered_dispatch)
+        self.recovered_dispatch = None
+        if index > 0 and handoff.dispatch is None:
+            await async_wait_for_run_floor(
+                self.floor_is_current, self.cancel_event, handoff=self.robot
+            )
+            self.raise_if_cancelled()
+            settled_handoff = await self.async_hand_off(index, leg)
+            if settled_handoff is None:
+                return False
+            handoff = settled_handoff
+        return await self.async_run_leg(index, leg, handoff)
 
     def more_legs(self, index: int) -> bool:
         """Whether a leg follows ``index``; once none does, none can be added."""
@@ -948,7 +956,7 @@ async def async_execute_rooms(
             control.require_command_admission(serial_number)
             control.register_run_task(serial_number)
             cancel_event = control.prepare_run(serial_number)
-            execution = _PlanRun(
+            execution = PlanRun(
                 hass=hass,
                 call=call,
                 manager=manager,

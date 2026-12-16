@@ -59,6 +59,7 @@ class CleanRooms:
     floor_token: str
     # The inactive session marker a handoff saved; the robot must still show it.
     idle_revision: str | None = None
+    require_tiptoe: bool = False
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -148,6 +149,7 @@ class RobotCommands:
         await self.async_clean_rooms(
             self.resolve_rooms(list(command.rooms)),
             **options,
+            require_tiptoe=command.require_tiptoe,
             motion_token=command.motion_token,
             expected_floor_token=command.floor_token,
             managed_session_id=command.session_id,
@@ -300,6 +302,7 @@ class RobotCommands:
         expected_floor_token: str | None = None,
         managed_session_id: UUID | None = None,
         expected_idle_revision: str | None = None,
+        require_tiptoe: bool = False,
         room_coverage: list[CoverageSetting] | None = None,
         room_modes: list[CleaningMode] | None = None,
     ) -> None:
@@ -358,6 +361,7 @@ class RobotCommands:
                         coverage_setting=setting,
                         ordered=ordered,
                         require_settings_readback=True,
+                        **({"require_tiptoe": True} if require_tiptoe else {}),
                         session_id=managed_session_id,
                         expected_idle_revision=expected_idle_revision,
                         require_current=require_current_dispatch,

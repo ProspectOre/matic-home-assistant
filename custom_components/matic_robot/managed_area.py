@@ -39,6 +39,7 @@ from .plan_model import (
 from .plans import CleaningPlanManager
 from .robot_port import RobotPort
 from .run_control import evidence_is_current
+from .run_floor import async_wait_for_run_floor
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -365,6 +366,7 @@ class _AreaLegRun:
 
     async def async_credit(self) -> None:
         """Credit the area's owned end while this run still owns its evidence."""
+        await async_wait_for_run_floor(self.floor_is_current, self.cancel_event)
         if not await self.manager.ledger.async_mark_area_finished(
             self.serial_number,
             self.area,

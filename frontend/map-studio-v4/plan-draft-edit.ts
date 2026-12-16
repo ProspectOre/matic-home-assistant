@@ -10,7 +10,7 @@ export function withDirtyState(state: WorkspaceState, intent: WorkspaceIntent): 
     const fields = (value: typeof draft) => JSON.stringify([
       value.name, value.enabled, value.runBehavior, value.returnToBase, value.occupancyAware,
       Object.entries(value.occupancySensors).sort(), value.rooms, value.areas,
-    ]);
+    ], (key, value) => key === "tiptoe" && value === false ? undefined : value);
     if (original) intent = { ...intent, patch: { ...intent.patch, dirty: fields(draft) !== fields(original) } };
   }
   return intent;

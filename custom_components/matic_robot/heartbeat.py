@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from dataclasses import replace
 from datetime import datetime, timedelta
 from functools import partial
 from time import monotonic
@@ -24,6 +25,7 @@ from .client import (
     RobotOperationalState,
     RobotTelemetry,
     RunProgress,
+    Tiptoe,
     decode_mission_client_state,
 )
 from .const import (
@@ -120,6 +122,7 @@ class Heartbeat:
         self._cached_telemetry: RobotTelemetry | None = None
         self._map_refresh_due = 0.0
         self._slow_refresh_due = 0.0
+        self._tiptoe_generation = 0
         self._force_full_refresh = False
         self._full_refresh_generation = 0
         self._session_tracker = CleaningSessionTracker()
@@ -164,6 +167,18 @@ class Heartbeat:
     async def async_request_refresh(self) -> None:
         """Read now, or once at the end of a burst of requests."""
         await self._debouncer.async_call()
+
+    @callback
+    def async_publish_tiptoe(self, state: Tiptoe | None) -> None:
+        """Publish a dedicated readback without waiting for slow telemetry."""
+        self._tiptoe_generation += 1
+        store = self._session.telemetry
+        self._cached_telemetry = replace(
+            self._cached_telemetry or store.value, tiptoe=state
+        )
+        if state is None:
+            self._slow_refresh_due = 0
+        store.set(replace(store.value, tiptoe=state))
 
     async def async_request_full_refresh(self) -> None:
         """Read settings again at once after a local write."""
@@ -254,6 +269,7 @@ class Heartbeat:
         if session.error.value is not None:
             return
         session.async_flush_state()
+        tiptoe_generation = self._tiptoe_generation
         full_refresh_generation = self._full_refresh_generation
         floor_read_generation = self._floor_read_generation
         progress: RunProgress | None = None
@@ -266,6 +282,10 @@ class Heartbeat:
         finally:
             if self._full_refresh_generation == full_refresh_generation:
                 self._force_full_refresh = False
+        if session.tiptoe.pending and not session.tiptoe.lock.locked():
+            # A partial or cached telemetry snapshot need not mean the dedicated
+            # schedule read is unavailable. Never republish the borrowed hours.
+            await session.tiptoe.recover_if_possible()
         history = await self._async_cleaning_history(floor_plan, telemetry)
         # A cached floor may have completed before another gathered read
         # or later enrichment. Revalidate at publication, including a
@@ -278,6 +298,9 @@ class Heartbeat:
         if session.error.value is not None:
             return
         session.floor.set(floor_plan)
+        # A room may have started or ended during any of the awaits above.
+        if self._tiptoe_generation != tiptoe_generation:
+            telemetry = replace(telemetry, tiptoe=session.telemetry.value.tiptoe)
         session.telemetry.set(telemetry)
         session.progress.set(progress if session.state.value.session_active else None)
         session.history.set(history)
@@ -531,10 +554,16 @@ class Heartbeat:
             and now < self._slow_refresh_due
         ):
             return self._cached_telemetry
+        generation = self._tiptoe_generation
         try:
             telemetry = await self._session.client.async_get_telemetry()
+            if generation != self._tiptoe_generation:
+                telemetry = replace(
+                    telemetry, tiptoe=self._session.telemetry.value.tiptoe
+                )
+            else:
+                self._slow_refresh_due = now + SLOW_UPDATE_INTERVAL_SECONDS
             self._cached_telemetry = telemetry
-            self._slow_refresh_due = now + SLOW_UPDATE_INTERVAL_SECONDS
             return telemetry
         except MaticError as err:
             _LOGGER.debug("Optional Hermes telemetry unavailable: %s", err)

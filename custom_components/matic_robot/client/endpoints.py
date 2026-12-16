@@ -76,6 +76,7 @@ HERMES_ENDPOINTS = (
     _collection("map_semantics_override", tracked=True),
     _collection("map_vents"),
     _property("matter_pairing_state", HermesEndpointSensitivity.DIAGNOSTIC),
+    _property("night_mode_state", HermesEndpointSensitivity.DIAGNOSTIC),
     _collection("planned_path"),
     _property("petwaste_enabled_state", HermesEndpointSensitivity.DIAGNOSTIC),
     _collection("recap_history", tracked=True),

@@ -77,7 +77,15 @@ export function reserveMotion(store: WorkspaceStore, projection: HassProjection,
         transaction.onabort = () => { db.close(); finish(false); };
         transaction.oncomplete = () => {
           try {
-            if (decision === true && !done) decision = validate(previous);
+            if (decision === true && !done) {
+              try {
+                decision = validate(previous);
+                // A toggle cannot dispatch without its reload guard. If storage
+                // fails, roll back only our own unsent claim below.
+                if (decision === true && kind !== "start")
+                  localStorage.setItem("matic.toggle." + robot, String(written));
+              } catch { decision = false; }
+            }
             if (written && (done || decision !== true)) {
               // A superseding Stop or context switch during commit must not
               // leave an unsent command pending or erase another tab's claim.
@@ -89,10 +97,6 @@ export function reserveMotion(store: WorkspaceStore, projection: HassProjection,
                 else rollback.delete(robot);
               };
             }
-            // The claim protects dispatch. Mirror only its time so a reload
-            // can disable an unconfirmed toggle before the next interaction.
-            if (decision === true && !done && kind !== "start")
-              localStorage.setItem("matic.toggle." + robot, String(written));
             finish(decision);
           } catch { finish(false); }
           finally { db.close(); }

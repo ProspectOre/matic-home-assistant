@@ -23,6 +23,8 @@ for (const redraw of [false, true]) {
       return panel;
     };
     const first = await mount(page);
+    const stale = await context.newPage();
+    const second = await mount(stale);
     await first.getByRole("textbox", { name: "Area name" }).fill("Kitchen rug");
     await first.getByRole("combobox", { name: "Cleaning mode" }).selectOption("mop");
     const circles = panel => panel.evaluate(el => el.getWorkspaceSnapshot().draw.circles);
@@ -35,6 +37,12 @@ for (const redraw of [false, true]) {
     }
     const expected = await circles(first);
     await expect.poll(() => page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith("matic:draft:")).length)).toBe(1);
+    const snapshot = () => page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith("matic:draft:")).map(k => localStorage.getItem(k)));
+    const saved = await snapshot();
+    await second.getByRole("textbox", { name: "Area name" }).fill("Other tab");
+    await expect.poll(() => second.evaluate(el => el.getWorkspaceSnapshot().areaDraft.name)).toBe("Other tab");
+    expect(await snapshot()).toEqual(saved);
+    await stale.close({ runBeforeUnload: false });
     await page.close({ runBeforeUnload: false });
     const next = await context.newPage();
     const panel = await mount(next);

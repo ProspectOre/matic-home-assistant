@@ -20,6 +20,7 @@ PLATFORMS: Final = [
     "select",
     "sensor",
     "switch",
+    "time",
     "update",
     "vacuum",
 ]

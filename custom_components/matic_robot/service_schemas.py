@@ -232,6 +232,7 @@ SAVED_PLAN_ROOM_SCHEMA = probatio.Schema(
         **_ROOM_FIELDS,
         probatio.Optional("cadence"): ROOM_CADENCE_SCHEMA,
         probatio.Optional("smart_stop"): cv.boolean,
+        probatio.Optional("tiptoe"): cv.boolean,
         probatio.Optional("smart_stop_threshold"): _smart_stop_threshold,
     }
 )
@@ -309,6 +310,8 @@ def _sequence_entry(value: object) -> dict[str, Any]:
     """Validate one room, saved area, or reviewed outline by its identity."""
     if not isinstance(value, Mapping):
         raise probatio.Invalid("a sequence entry must be an object")
+    if "tiptoe" in value:
+        raise probatio.Invalid("Tiptoe overrides require a saved plan")
     identities = value.keys() & _SEQUENCE_ENTRY_SCHEMAS.keys()
     if not identities:
         raise probatio.Invalid("a sequence entry needs a room or area")

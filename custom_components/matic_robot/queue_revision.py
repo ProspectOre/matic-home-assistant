@@ -4,9 +4,35 @@ from hashlib import sha256
 
 from .client import FloorPlan
 from .plan_model import plan_floor_token
+from .plan_records import RecoveryCheckpoint
+from .run_machine import RunPhase
 
 
-def queue_revision(serial: str, floor: FloorPlan, run: str | None, tag: str) -> str:
+def queue_revision(
+    serial: str,
+    floor: FloorPlan,
+    run: str | None,
+    tag: str,
+    checkpoint: RecoveryCheckpoint | None = None,
+) -> str:
     """A native queue additionally binds the active robot session."""
-    scope = (str(serial), plan_floor_token(floor), run, tag)
+    # A waiting area can become a running mission without a new run ID.
+    # Ignore unrelated telemetry so it cannot invalidate a displayed action.
+    generation = (
+        None
+        if checkpoint is None
+        else (
+            checkpoint.leg_index,
+            # A native queue can be visible before the Start reply is saved.
+            # Its session tag already identifies that same mission.
+            RunPhase.ACCEPTED.value
+            if tag and checkpoint.phase == RunPhase.DISPATCHING
+            else checkpoint.phase,
+            checkpoint.entries,
+            checkpoint.rooms,
+            sorted(checkpoint.completed_room_ids),
+            checkpoint.stop_intent,
+        )
+    )
+    scope = (str(serial), plan_floor_token(floor), run, tag, generation)
     return ("r" if tag else "p") + sha256(repr(scope).encode()).hexdigest()

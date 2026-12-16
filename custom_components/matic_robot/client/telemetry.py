@@ -29,6 +29,7 @@ TELEMETRY_PROPERTIES = (
     "current_version",
     "petwaste_enabled_state",
     "child_lock_enabled_state",
+    "night_mode_state",
     "update_config",
     "update_state",
     "voice_enabled_state",

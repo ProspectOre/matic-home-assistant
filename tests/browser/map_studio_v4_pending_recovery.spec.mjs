@@ -9,6 +9,7 @@ for (const coherence of ["degraded", "unavailable"]) {
       await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
       const panel = page.locator(panelTag);
       await expect.poll(() => panel.evaluate(element => element.getWorkspaceSnapshot().coherence)).toBe("current");
+      await expect(panel.getByRole("group", { name: "Ways to clean" })).toBeVisible();
       // Exercise the packaged shell in isolation so the panel's asynchronous
       // updates cannot overwrite this deliberately staged recovery state.
       await page.evaluate(({ panelTag, coherence, pending }) => {

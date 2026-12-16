@@ -285,7 +285,11 @@ class RecoveryCheckpoint:
 
     def dispatching_room_leg(self) -> bool:
         """Whether the current leg is rooms, the only mixed dispatch."""
-        if self.entries is None and not self.room_leg_breaks:
+        if (
+            self.entries is None
+            and not self.room_leg_breaks
+            and not self.single_room_missions
+        ):
             # Without areas every room shares the one mixed first leg.
             return self.leg_index == 0
         try:

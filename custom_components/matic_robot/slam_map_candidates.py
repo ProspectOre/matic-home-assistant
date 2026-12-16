@@ -2,14 +2,21 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections import OrderedDict, deque
+from collections.abc import Callable, Coroutine
 from dataclasses import dataclass, field
 from operator import attrgetter
 
 from google.protobuf.message import DecodeError
 
-from .client import HermesCollectionEntry, SlamStructureTile, SlamTile
-from .slam_decoded_map import PageDigests
+from .client import (
+    HermesCollectionEntry,
+    MaticHermesClient,
+    SlamStructureTile,
+    SlamTile,
+)
+from .slam_decoded_map import PageDigests, SlamMapIdentity
 from .slam_snapshot import (
     enforce_collection_bounds,
     entry_bytes,
@@ -42,13 +49,16 @@ class MissionCandidates:
         self.pending: OrderedDict[str, MissionCandidate] = OrderedDict()
         self.retired: deque[str] = deque(maxlen=retired_limit)
         self._candidate_generation = 0
+        self.selection_pending = False
 
     def clear(self) -> None:
         self.pending.clear()
         self.retired.clear()
         self._candidate_generation = 0
+        self.selection_pending = False
 
     def select(self, mission_id: int | None) -> None:
+        self.selection_pending = False
         self.pending = OrderedDict(
             (token, candidate)
             for token, candidate in self.pending.items()
@@ -61,7 +71,58 @@ class MissionCandidates:
 
     @property
     def blocks_active(self) -> bool:
-        return any(candidate.blocks_active for candidate in self.pending.values())
+        return self.selection_pending or any(
+            candidate.blocks_active for candidate in self.pending.values()
+        )
+
+    async def async_confirm_inactive(
+        self,
+        client: MaticHermesClient,
+        identity: SlamMapIdentity | None,
+        read: Callable[
+            [MaticHermesClient, str, bool, str],
+            Coroutine[None, None, tuple[HermesCollectionEntry, ...]],
+        ],
+    ) -> bool:
+        """Distinguish retained pages from a switch before the normal deadline.
+
+        Require both live layers, then read the robot's actual selection without
+        an expected-floor override. Never apply snapshot tiles over newer data.
+        """
+        if identity is None or identity.mission_id is None:
+            return False
+        try:
+            async with asyncio.timeout(4):
+                async with asyncio.TaskGroup() as group:
+                    photo = group.create_task(
+                        read(
+                            client, "map_compressed_rgb", False, identity.mission_token
+                        )
+                    )
+                    structure = group.create_task(
+                        read(client, "map_integrated", True, identity.mission_token)
+                    )
+                if not photo.result() or not structure.result():
+                    return False
+                state = await client.async_get_displayed_mission()
+        except Exception:
+            # A failed snapshot is never evidence for either floor.
+            return False
+        floors = {
+            floor.mission_id: floor.mission_token for floor in state.mapped_floors
+        }
+        return (
+            state.active_floor is not None
+            and state.active_floor.mission_id == identity.mission_id
+            and state.active_floor.mission_token == identity.mission_token
+            and all(
+                candidate.mission_id is not None
+                and candidate.mission_id != identity.mission_id
+                and floors.get(candidate.mission_id) == token
+                for token, candidate in self.pending.items()
+                if candidate.blocks_active
+            )
+        )
 
     def relax_before(self, cutoff: float) -> bool:
         relaxed = False
@@ -162,7 +223,8 @@ class MissionCandidates:
     ) -> bool:
         """Return whether no newer unclassified candidate outranks ``candidate``."""
         return (
-            bool(candidate.entries and candidate.structure_entries)
+            not self.selection_pending
+            and bool(candidate.entries and candidate.structure_entries)
             and (
                 expected_mission_id is None
                 or candidate.mission_id == expected_mission_id

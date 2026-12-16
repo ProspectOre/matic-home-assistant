@@ -120,6 +120,25 @@ def schedule_run_dock_confirmation(
     )
 
 
+async def _session_before_dispatch(robot: RobotPort) -> bytes:
+    identity_baseline: bytes | None = None
+    for attempt in range(observation.ACTIVE_SESSION_UNKNOWN_ATTEMPTS):
+        identity_baseline = await observation.async_read_session_identity(
+            robot.session_identity
+        )
+        if identity_baseline is not None:
+            break
+        if attempt + 1 < observation.ACTIVE_SESSION_UNKNOWN_ATTEMPTS:
+            await asyncio.sleep(observation.ACTIVE_SESSION_UNKNOWN_RETRY_SECONDS)
+    if identity_baseline is None:
+        # Nothing is sent to a robot that isn't answering, so there is no
+        # task to wait for.
+        raise RobotConnectionLostError(
+            "The robot didn't answer before the leg was sent", sent=False
+        )
+    return identity_baseline
+
+
 async def async_dispatch_leg_command(
     robot: RobotPort,
     rooms: Sequence[CleaningRoom] | AreaLeg,
@@ -148,21 +167,7 @@ async def async_dispatch_leg_command(
     history_baseline = await _async_dispatch_history_baseline(
         robot, on_claim is not None, expected_dispatch_history, cancel_event
     )
-    identity_baseline: bytes | None = None
-    for attempt in range(observation.ACTIVE_SESSION_UNKNOWN_ATTEMPTS):
-        identity_baseline = await observation.async_read_session_identity(
-            robot.session_identity
-        )
-        if identity_baseline is not None:
-            break
-        if attempt + 1 < observation.ACTIVE_SESSION_UNKNOWN_ATTEMPTS:
-            await asyncio.sleep(observation.ACTIVE_SESSION_UNKNOWN_RETRY_SECONDS)
-    if identity_baseline is None:
-        # Nothing is sent to a robot that isn't answering, so there is no
-        # task to wait for.
-        raise RobotConnectionLostError(
-            "The robot didn't answer before the leg was sent", sent=False
-        )
+    identity_baseline = await _session_before_dispatch(robot)
     if expected_dispatch_identity is not None and not (
         identity_baseline == expected_dispatch_identity
         or (expected_dispatch_identity != b"" and identity_baseline == b"")
@@ -190,6 +195,7 @@ async def async_dispatch_leg_command(
             cleaning_mode=leg[0].cleaning_mode,
             coverage=leg[0].coverage_setting,
             ordered=len(leg) > 1,
+            require_tiptoe=robot.before_room is not None,
             room_coverage=(
                 tuple(room.coverage_setting for room in leg) if mixed else None
             ),
@@ -199,6 +205,17 @@ async def async_dispatch_leg_command(
             floor_token=floor_token,
             idle_revision=expected_dispatch_revision,
         )
+    if robot.before_room is not None and area is None:
+        # Firmware can retain the last task's key while idle. Require an
+        # inactive report bracketed by matching identities before borrowing hours.
+        if not await robot.still_idle(identity_baseline):
+            raise RoomTakenOverError(
+                "Cannot verify an idle mission before Tiptoe setup"
+            )
+        await robot.before_room(identity_baseline)
+        _require_current_floor(floor_is_current)
+        if not await robot.still_idle(identity_baseline):
+            raise RoomTakenOverError("The native task changed during Tiptoe setup")
     if on_dispatching is not None:
         await on_dispatching()
     if on_claim is not None:

@@ -35,6 +35,7 @@ export class RobotMotionController {
   #revision = 0;
   #scope = "";
   #sent = 0;
+  #visit: { at: number; name: string } | undefined;
 
   // Only a timestamp is retained. Never store a command that could be replayed.
   #remember(at: number): void {
@@ -46,8 +47,8 @@ export class RobotMotionController {
     this.#store.dispatch({ type: "result", unconfirmedStart: !!at });
   }
 
-  #fresh(p: HassProjection, delay: number): boolean {
-    const reported = p.vacuumReportedAt ?? 0, now = Date.now();
+  #fresh(reported: number = 0, delay: number): boolean {
+    const now = Date.now();
     return reported >= this.#sent + delay && reported <= now && now - reported < 90_000;
   }
 
@@ -62,12 +63,13 @@ export class RobotMotionController {
     const scope = "matic.start." + JSON.stringify([p.userKey, p.entryKey]);
     if (this.#scope !== scope) {
       this.#scope = scope;
+      this.#visit = undefined;
       this.#sent = 0;
       // Restore Stop and Pause/Resume fences before enabling a new clean on reload.
       try {
         this.#sent = Math.max(timestamp("matic.stop." + p.entryKey),
           timestamp("matic.toggle." + p.entryKey));
-        if (this.#fresh(p, 20_000)) this.#sent = 0;
+        if (this.#fresh(p.vacuumReportedAt, 20_000)) this.#sent = 0;
       } catch { /* Storage unavailable. */ }
     }
     // A second tab can have sent a start since the last host update.
@@ -76,9 +78,13 @@ export class RobotMotionController {
       this.#store.dispatch({ type: "result", unconfirmedStart: !!this.#sent });
     if (!this.#sent) return;
     const command = this.#store.value.command;
-    if ((p.activity === "cleaning" || p.activity === "paused") && this.#fresh(p, 1)) {
+    // A room visit parks without starting a clean. An idle report alone
+    // cannot confirm arrival, nor can a room name cached before dispatch.
+    const arrived = this.#visit?.at === this.#sent && p.activity === "idle"
+      && p.currentArea === this.#visit.name && this.#fresh(p.areaReportedAt, 1);
+    if ((arrived || p.activity === "cleaning" || p.activity === "paused") && this.#fresh(p.vacuumReportedAt, 1)) {
       this.#remember(0);
-      if (command === "failed") this.#store.dispatch({ type: "result", command: "idle", notice: null });
+      if (command === "failed" || (arrived && command === "starting")) this.#store.dispatch({ type: "result", command: "idle", notice: null });
     } else if (command === "idle") {
       this.#store.dispatch({ type: "result", command: "failed", notice: unconfirmed });
     }
@@ -87,7 +93,7 @@ export class RobotMotionController {
   rechecked(): boolean {
     if (!this.#sent) return true;
     const p = this.#callbacks.projection();
-    if (!p || !["idle", "docked"].includes(p.activity) || !this.#fresh(p, 20_000)) return false;
+    if (!p || !["idle", "docked"].includes(p.activity) || !this.#fresh(p.vacuumReportedAt, 20_000)) return false;
     this.#remember(0);
     return true;
   }
@@ -101,6 +107,7 @@ export class RobotMotionController {
   }
 
   invalidate(): void {
+    this.#visit = undefined;
     this.#revision += 1;
     this.#clearSettleTimer();
   }
@@ -161,6 +168,9 @@ export class RobotMotionController {
         }
       }
       this.#remember(Date.now());
+      const rooms = service === "go_to_room" ? state.resources.plans.value?.rooms : undefined;
+      const name = rooms?.find(room => room.roomId === data.room)?.name;
+      this.#visit = name && rooms?.filter(room => room.name === name).length === 1 ? { at: this.#sent, name } : undefined;
       await this.#backend.service(domain, service, data, entityId, { acknowledgementTimeout: "mutation" });
       if (!current()) return false;
       if (stopping && data.stop_now !== true && this.#store.value.smartStop) {
@@ -173,7 +183,7 @@ export class RobotMotionController {
         // Service acceptance can precede the first robot update. Keep Start
         // locked through that gap, including when the response arrives last.
         void this.#callbacks.refreshCatalog();
-        if (this.#store.value.activity === "cleaning" || this.#store.value.activity === "paused") {
+        if ((service === "go_to_room" && !this.#sent) || this.#store.value.activity === "cleaning" || this.#store.value.activity === "paused") {
           this.#store.dispatch({ type: "result", command: "idle" });
           return true;
         }
@@ -196,6 +206,7 @@ export class RobotMotionController {
       return true;
     } catch (error) {
       if (!current()) return false;
+      if (service === "go_to_room" && !this.#sent) return true;
       const failureNotice = stopping ? STOP_UNCONFIRMED
         : await this.#callbacks.failureNotice(error, { domain, service, data });
       if (!current() || (toggle && this.#store.value.command !== "starting")) return false;

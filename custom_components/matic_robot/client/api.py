@@ -6,11 +6,14 @@ from collections.abc import Awaitable, Callable
 from types import TracebackType
 
 from .auth import HermesCredential
+from .commands import encode_tiptoe
+from .exceptions import MaticError, RequestTimeoutError
 from .hermes_commands import HermesCommands
 from .hermes_connection import HermesConnection
 from .models import HermesCollectionEntry, RobotOperationalState, RobotPose
 from .observations import ActivityJournal, ObservationCallback
 from .supervisor import OnWatchStatus, async_watch
+from .tiptoe_codec import Tiptoe, TiptoeField, decode_tiptoe
 
 
 class MaticHermesClient(HermesCommands):
@@ -131,6 +134,59 @@ class MaticHermesClient(HermesCommands):
         await async_watch(
             self._connection.async_keep_subscribed, self.async_subscribe_poses, on_pose
         )
+
+    async def async_set_tiptoe(
+        self,
+        field: TiptoeField,
+        value: int | bool,
+        *,
+        expected: Tiptoe | None = None,
+        before_send: Callable[[], Awaitable[None]] | None = None,
+    ) -> Tiptoe:
+        """Return the full readback, checking only the requested field."""
+        payload = encode_tiptoe(field, value)
+
+        status: Tiptoe | None = None
+
+        def read(data: object) -> int | bool | None:
+            nonlocal status
+            status = decode_tiptoe(data)
+            if status is None:
+                return None
+            return (
+                status.enabled
+                if field == "enabled"
+                else status.start
+                if field == "start"
+                else status.end
+            )
+
+        current = read(await self.async_get_property("night_mode_state"))
+        if expected is not None and (
+            status is None
+            or (status.enabled, status.start, status.end)
+            != (expected.enabled, expected.start, expected.end)
+        ):
+            raise MaticError("Tiptoe settings changed")
+        if status is None:
+            raise RequestTimeoutError("Tiptoe settings are unavailable")
+        if current == value:
+            return status
+
+        async def check_restore() -> None:
+            # Channel acquisition may have waited while the OEM app edited the schedule.
+            if read(await self.async_get_property("night_mode_state")) != current:
+                raise MaticError("Tiptoe changed before restoration")
+
+        await self._connection._async_send_channel_payload(
+            "night_mode_command",
+            payload,
+            before_send=before_send
+            or (check_restore if expected is not None else None),
+        )
+        await self._async_confirm_setting_readback("night_mode_state", read, value)
+        assert status is not None
+        return status
 
     async def async_shutdown(self) -> None:
         """Close the connection for good; every later request fails."""

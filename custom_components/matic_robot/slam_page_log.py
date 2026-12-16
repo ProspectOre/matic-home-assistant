@@ -107,7 +107,8 @@ def read_pages(
     missing or foreign log makes every record bad.
     """
     try:
-        log = open(path, "rb")
+        # All reads use pread on the descriptor, bypassing the Python read buffer.
+        log = open(path, "rb", buffering=0)
     except OSError:
         yield from (None for _ in refs)
         return
