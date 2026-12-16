@@ -27,6 +27,7 @@ import { scheduleLine, settingLabel } from "./plan-cadence";
 import { homePinSwitch, retryFocus, savedPlanAction } from "./home-shortcuts";
 import { planViewStyles } from "./plan-view-styles";
 import { zoneOverlapNotes } from "./zone-style";
+import { roomSheetOpen } from "./draft-navigation";
 
 // The Run view says what failed and puts Try again right below it; Run plan's
 // own reason, shown here and on Home and Plans, says what it waits for.
@@ -610,7 +611,7 @@ export class MaticPlanViewsV4 extends LitElement {
     const key = this.state.expandedRoom;
     const draft = this.state.planDraft;
     const catalog = this.state.resources.plans.value;
-    if (!key || !catalog) return null;
+    if (!key || !catalog || !roomSheetOpen(this.state)) return null;
     const context = {
       t: this.#t, locale: this.state.locale, held, back,
       close: () => this.#intent({ type: "set-plan-view", view: "edit", roomId: null }),
@@ -625,10 +626,8 @@ export class MaticPlanViewsV4 extends LitElement {
       });
     }
     const index = draft.rooms.findIndex((room) => room.roomId === key);
-    const room = draft.rooms[index];
-    const name = catalog.rooms.find((candidate) => candidate.roomId === key)?.name;
-    // A room the map no longer has keeps its row, where Reconnect is.
-    if (!room || name === undefined) return null;
+    const room = draft.rooms[index]!;
+    const name = catalog.rooms.find((candidate) => candidate.roomId === key)!.name;
     return roomSheet(context, {
       kind: "room", key, name, room,
       change: (patch) => this.#patchRoom(index, patch),

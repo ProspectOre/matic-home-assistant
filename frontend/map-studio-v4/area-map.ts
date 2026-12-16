@@ -1,3 +1,4 @@
+import { circleUnionArea } from "./area-review-metrics";
 import type { SavedArea } from "./backend-contracts";
 import type { WorkspaceIntent, WorkspaceState } from "./contracts";
 import { heldReasonKey } from "./state";
@@ -17,6 +18,17 @@ const inside = (points: readonly MapPoint[], at: MapPoint): boolean => {
     if ((a.y > at.y) !== (b.y > at.y) && at.x < (b.x - a.x) * (at.y - a.y) / (b.y - a.y) + a.x) hit = !hit;
   }
   return hit;
+};
+
+/** An area's size in square map metres: its outline's, else its circles' union. */
+const sizeOf = (area: SavedArea): number => {
+  const outline = outlineOf(area);
+  if (!outline) return circleUnionArea(area.circles);
+  let twice = 0;
+  for (let i = 0, j = outline.length - 1; i < outline.length; j = i++) {
+    twice += outline[j]!.x * outline[i]!.y - outline[i]!.x * outline[j]!.y;
+  }
+  return Math.abs(twice) / 2;
 };
 
 const contains = (area: SavedArea, at: MapPoint): boolean => {
@@ -40,7 +52,7 @@ export const areaTap = (state: WorkspaceState, at: MapPoint): WorkspaceIntent | 
   let best: { id: string; size: number } | null = null;
   for (const area of openable(state)) {
     if (!contains(area, at)) continue;
-    const size = area.circles.reduce((sum, circle) => sum + circle.radius * circle.radius, 0);
+    const size = sizeOf(area);
     if (!best || size < best.size) best = { id: area.id, size };
   }
   return best && { type: "select-area", areaId: best.id, workflow: "areaReview" };
