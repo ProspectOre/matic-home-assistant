@@ -83,13 +83,16 @@ const rebaseCameraTarget = (
   };
 };
 
+/** How far a heading is turned from its view's fitted one, in radians. */
+export const cameraTurn = (yaw: number, top: boolean): number => angle(yaw - (top ? 0 : -Math.PI / 4));
+
 const cameraPreferenceIsFit = (view: MapView, preference: CameraPreference | undefined): boolean => {
   if (!preference) return true;
   const top = view === "top";
   return Math.abs(preference.zoom - 1) < 0.001
     && Math.abs(preference.targetX) < 0.001
     && Math.abs(preference.targetZ) < 0.001
-    && Math.abs(angle(preference.yaw - (top ? 0 : -Math.PI / 4))) < 0.001
+    && Math.abs(cameraTurn(preference.yaw, top)) < 0.001
     && (top || Math.abs(preference.pitch - 1.12) < 0.001);
 };
 

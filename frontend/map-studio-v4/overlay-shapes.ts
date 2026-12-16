@@ -55,6 +55,7 @@ export type OverlayShape = FillShape | StrokeShape | SurfaceShape;
 
 const ROOM_EDGE_DARK: Channel = [18, 22, 28];
 const ROOM_EDGE_LIGHT: Channel = [255, 255, 255];
+const DARK_PHOTO_TINT = .5;
 
 const hsl = (hue: number, saturation: number, lightness: number): Channel => {
   const amplitude = saturation * Math.min(lightness, 1 - lightness);
@@ -102,14 +103,17 @@ export const overlayShapes = (scene: SceneModel, state: WorkspaceState, palette:
   // the selected ones.
   const allRooms = state.labelsVisible || colours;
   if (allRooms || selectedNames.size) {
-    const slots = colours ? roomSlots(scene.metadata.rooms, meters) : null;
+    // On a dark surface the photo's pale points read as grey dots, so named
+    // rooms take a wash of their Room colors fill there.
+    const tint = !colours && !palette.forced && contrast(palette.roomFill, ROOM_EDGE_LIGHT) > contrast(palette.roomFill, ROOM_EDGE_DARK);
+    const slots = colours || tint ? roomSlots(scene.metadata.rooms, meters) : null;
     const height = 0.2 * meters;
     const boundaries: { rings: Ring[]; colour: Channel; selected: boolean }[] = [];
     for (const room of scene.metadata.rooms) {
       const selected = selectedNames.has(room.name.toLocaleLowerCase());
       if (!allRooms && !selected) continue;
       const rings = [fromCells(room.boundary, Math.max(1, Math.ceil(room.boundary.length / 512)))];
-      if (slots) {
+      if (colours && slots) {
         const colour = palette.forced ? palette.roomFill : roomFill(slots.get(room.id)!, palette.roomFill);
         shapes.push({ kind: "fill", rings, colour, alpha: .94, height });
         boundaries.push({ rings, colour, selected });
@@ -117,7 +121,8 @@ export const overlayShapes = (scene: SceneModel, state: WorkspaceState, palette:
       }
       shapes.push(selected
         ? { kind: "fill", rings, colour: palette.accent, alpha: .26, height }
-        : { kind: "fill", rings, colour: palette.plate, alpha: .04, height });
+        : slots ? { kind: "fill", rings, colour: roomFill(slots.get(room.id)!, palette.roomFill), alpha: DARK_PHOTO_TINT, height }
+          : { kind: "fill", rings, colour: palette.plate, alpha: .04, height });
       if (selected) outline(rings, palette.accent, 1, 3, height);
       else if (palette.forced) outline(rings, palette.text, 1, 1.5, height);
       else outline(rings, palette.quiet, .7, 1.5, height);
@@ -133,9 +138,11 @@ export const overlayShapes = (scene: SceneModel, state: WorkspaceState, palette:
         const dark = contrast(edge.colour, ROOM_EDGE_DARK) >= contrast(edge.colour, ROOM_EDGE_LIGHT);
         const strong = dark ? ROOM_EDGE_DARK : ROOM_EDGE_LIGHT;
         const opposite = dark ? ROOM_EDGE_LIGHT : ROOM_EDGE_DARK;
-        outline(edge.rings, opposite, 1, selected ? 6 : 4, height);
-        outline(edge.rings, strong, 1, selected ? 4.5 : 2, height);
-        if (selected) outline(edge.rings, palette.accent, 1, 3, height);
+        // A chosen room's edge is a wide accent band between contrasting
+        // rings, so it reads as chosen on any room colour, blue ones included.
+        outline(edge.rings, opposite, 1, selected ? 11 : 4, height);
+        outline(edge.rings, strong, 1, selected ? 8 : 2, height);
+        if (selected) outline(edge.rings, palette.accent, 1, 5, height);
       }
     }
   }

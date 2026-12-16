@@ -1,7 +1,7 @@
 import { coverageControl } from "./cleaning-coverage";
 import { html, nothing } from "lit";
 import { ref } from "lit/directives/ref.js";
-import { forcesTop } from "./state";
+import { forcesTop, topView } from "./state";
 import {
   mdiFitToScreenOutline, mdiGridLarge, mdiLabelOutline, mdiMapMarkerPath,
   mdiMinus, mdiPlus, mdiVectorPolygon, mdiWifi,
@@ -9,6 +9,7 @@ import {
 import { MAP_ZOOM_MAX, MAP_ZOOM_MIN } from "./contracts";
 import type { LayerChoice, NoticePlaceholders, WorkspaceIntent, WorkspaceState } from "./contracts";
 import { icon, iconHelp } from "./icons";
+import { cameraSteps } from "./camera-tools";
 import { DEFAULT_LAYERS, shownLayers } from "./layer-choices";
 import type { MaticMapCanvasV4 } from "./map-canvas";
 import { panelStyles } from "./map-control-styles";
@@ -66,6 +67,9 @@ function viewGroup({ canvas, state, taskView, t, intent, fit, helpOpen, openHelp
         ${step(true)}
       </div>
     </div>
+    ${topView(state) === "three" ? html`<div class="camera-tools turn-steps" role="group" aria-label=${t("map_camera_controls", "Map camera controls")}>
+      ${cameraSteps(t, (horizontal, vertical) => canvas.orbitBy(horizontal, vertical))}
+    </div>` : nothing}
   </div>`;
 }
 

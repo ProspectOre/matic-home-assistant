@@ -159,8 +159,8 @@ interface Details {
   readonly actions: readonly TemplateResult[];
 }
 
-const button = (label: string, onClick: () => void, disabled = false, describedBy?: string) =>
-  html`<button class="ms-btn ms-btn--sm" type="button" ?disabled=${disabled} aria-describedby=${describedBy ?? nothing} @click=${onClick}>${label}</button>`;
+const button = (label: string, onClick: () => void, disabled = false, describedBy?: string, kind = "ms-btn--sm") =>
+  html`<button class="ms-btn ${kind}" type="button" ?disabled=${disabled} aria-describedby=${describedBy ?? nothing} @click=${onClick}>${label}</button>`;
 
 const roomKey = (name: string | null | undefined): string => name?.toLocaleLowerCase().trim() ?? "";
 
@@ -204,8 +204,8 @@ const roomDetails = (context: InspectContext, inspected: Extract<Inspected, { ki
     note,
     ...(actionReason ? { actionReason } : {}),
     actions: canAct && roomId ? [
-      button(t("v4_inspect_clean_room", "Clean"), () => intent({ type: "clean-inspected-room", roomId }), !enabled, reasonId),
-      button(t("v4_action_go_to_room", "Go to room"), () => intent({ type: "go-to-inspected-room", roomId }), !enabled, reasonId),
+      button(t("v4_inspect_clean_room", "Clean"), () => intent({ type: "clean-inspected-room", roomId }), !enabled, reasonId, "ms-btn--primary"),
+      button(t("v4_action_go_to_room", "Go to room"), () => intent({ type: "go-to-inspected-room", roomId }), !enabled, reasonId, "ms-btn--secondary"),
     ] : [],
   };
 };
@@ -296,6 +296,7 @@ export const inspectPanel = (context: InspectContext) => {
       .inspect p { margin: var(--ms-space-1) 0 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
       .inspect-actions { display: flex; flex-wrap: wrap; gap: var(--ms-space-1); margin-block-start: var(--ms-space-2); }
       .inspect-actions:empty { display: none; }
+      .inspect-actions > :is(.ms-btn--primary, .ms-btn--secondary) { flex: 1 1 0; }
     </style>
     <section class="inspect ms-surface ms-surface--floating" data-inspect=${inspected.kind} aria-labelledby="inspect-title">
       <header>

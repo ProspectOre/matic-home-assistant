@@ -66,6 +66,7 @@ export type GalleryScenario =
   | "stopping-command"
   | "task-in-progress"
   | "map-unavailable"
+  | "map-unavailable-retained"
   | "map-limited"
   | "room-limit"
   | "rooms-ready"
@@ -168,6 +169,7 @@ export const GALLERY_SCENARIOS: readonly GalleryScenario[] = [
   "stopping-command",
   "task-in-progress",
   "map-unavailable",
+  "map-unavailable-retained",
   "map-limited",
   "room-limit",
   "rooms-ready",

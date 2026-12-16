@@ -102,11 +102,12 @@
         "transition",
         "problem",
         "map-unavailable",
+        "map-unavailable-retained",
         "map-limited",
         "access",
         "unsupported"
       ],
-      "check": "Each state says what is true, what it stops and one next action"
+      "check": "Each state says what is true, what it stops and one next action; a map shown before stays behind the message, dimmed"
     },
     {
       "id": "R11",
