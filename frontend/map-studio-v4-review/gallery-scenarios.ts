@@ -28,6 +28,11 @@ export type GalleryScenario =
   | "photos"
   | "photos-empty"
   | "photos-access"
+  | "photos-tour-setup"
+  | "photos-tour-adjust"
+  | "photos-tour-running"
+  | "photos-tour-done"
+  | "photos-tour-error"
   | "robot-storage"
   | "robot-map-details"
   | "transition"
@@ -132,6 +137,11 @@ export const GALLERY_SCENARIOS: readonly GalleryScenario[] = [
   "photos",
   "photos-empty",
   "photos-access",
+  "photos-tour-setup",
+  "photos-tour-adjust",
+  "photos-tour-running",
+  "photos-tour-done",
+  "photos-tour-error",
   "robot-storage",
   "robot-map-details",
   "transition",

@@ -69,6 +69,7 @@ export class MaticPhotoGalleryV4 extends LitElement {
     _roomFilter: { state: true },
     _starredOnly: { state: true },
     _linkMissing: { state: true },
+    _liveAlbum: { state: true },
   };
 
   runViewer: { gallery: PhotoGallery; ids: ReadonlySet<string>; photo: GalleryPhoto; opener: HTMLElement } | null = null;
@@ -81,6 +82,10 @@ export class MaticPhotoGalleryV4 extends LitElement {
 .stack { display: grid; gap: var(--ms-space-4); }
 .placing > :not(matic-viewpoint-editor-v4),
 matic-photo-actions-v4[editing] ~ :not(dialog) { display: none; }
+/* Stop tour stays on screen while the photos below scroll, on the inspector's own surface (shell-styles.ts). */
+matic-photo-actions-v4[live] { position: sticky; inset-block-start: 0; z-index: 2; padding-block-end: var(--ms-space-2); background: color-mix(in srgb, var(--ms-surface-card) 95%, var(--ms-text)); }
+.album-heading .album-title { font:var(--ms-t-body); font-weight:var(--ms-w-medium); color:var(--ms-text); }
+.live-album { padding:.75rem; border-radius:1rem; background:var(--ms-surface-sunken); }
 h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
 .link-notice { display:flex; align-items:center; gap:.625rem; padding:.375rem .5rem .375rem 1rem; border-radius:1rem; background:var(--ms-surface-card); }
 .link-notice p { margin:0; flex:1; font:var(--ms-t-body); }
@@ -198,6 +203,8 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
   _starredOnly = false;
   /** A link named a photo the library no longer holds. */
   _linkMissing = false;
+  /** The album of the tour running now, shown under its progress as photos arrive. */
+  _liveAlbum: string | null = null;
   #controller: AbortController | null = null;
   /** The open photo's full-size read; a step or close aborts it. */
   _ask = false;
@@ -331,6 +338,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
       this.emit({ type: "show-photo-marks", marks: photoMarks(gallery, this.marks?.draft ?? null) });
       if (manual && added) { this._roomFilter = null; this._starredOnly = false; }
       void this.#readPreviews(this.#filteredPhotos().slice(0, this._shown));
+      void this.#readPreviews(this.#liveAlbum()?.photos ?? []);
       return added;
     }
     return false;
@@ -396,15 +404,17 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     void this.#readPreviews(this.#filteredPhotos().slice(0, PAGE));
   }
 
-  /** The newest `_shown` photos, in runs of consecutive photos from one album. */
+  /** The newest `_shown` photos, in runs of consecutive photos from one tour, or from one day of single photos. */
   #sections(photos: readonly GalleryPhoto[]) {
     const albumOf = new Map(this._gallery?.albums.flatMap((album) => album.photos.map((photo) => [photo.id, album] as const)));
     const sections: { album: PhotoAlbum; day: string; photos: GalleryPhoto[] }[] = [];
     for (const photo of photos.slice(0, this._shown)) {
       const album = albumOf.get(photo.id)!;
+      if (album.id === this._liveAlbum) continue;
       const last = sections.at(-1);
       const { day } = this.#when(photo);
-      if (last?.album === album && last.day === day) last.photos.push(photo);
+      // A tour is one album, even across midnight; single photos group by day.
+      if (last?.album === album && (album.id !== MANUAL_ALBUM || last.day === day)) last.photos.push(photo);
       else sections.push({ album, day, photos: [photo] });
     }
     return sections;
@@ -581,10 +591,25 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     return where ? `${where} · ${when}` : when;
   }
 
-  #album(album: PhotoAlbum, day: string, photos: readonly GalleryPhoto[]) {
-    return html`<section>
-      <h3 class="album-heading">${day} <span>${album.id === MANUAL_ALBUM
-        ? this.#t("v4_photos_single", "Single photos") : this.#t("v4_photos_tour", "Photo tour")}</span></h3>
+  #liveAlbum(): PhotoAlbum | null {
+    return this._gallery?.albums.find(album => album.id === this._liveAlbum) ?? null;
+  }
+
+  /** A tour's heading names it, when it started and how many photos it holds; single photos name their day. */
+  #albumHeading(album: PhotoAlbum, day: string, photos: readonly GalleryPhoto[], live: boolean) {
+    if (album.id === MANUAL_ALBUM) {
+      return html`<h3 class="album-heading"><span class="album-title">${this.#t("v4_photos_single", "Single photos")}</span> <span>${day}</span></h3>`;
+    }
+    const first = photos.at(-1)!;
+    const count = photos.length === 1 ? this.#t("v4_photo_single", "1 photo") : this.#t("v4_photo_multiple", "{count} photos", { count: photos.length });
+    return html`<h3 class="album-heading"><span class="album-title">${live ? this.#t("v4_photos_live", "Photos from this tour")
+      : this.#t("v4_photos_tour", "Photo tour")}</span> <span>${live ? count
+      : this.#t("v4_photos_album_meta", "{day}, {time} · {count}", { day: this.#when(first).day, time: this.#when(first).time, count })}</span></h3>`;
+  }
+
+  #album(album: PhotoAlbum, day: string, photos: readonly GalleryPhoto[], live = false) {
+    return html`<section class=${live ? "live-album" : ""}>
+      ${this.#albumHeading(album, day, photos, live)}
       <ul class="grid">${photos.map((photo) => {
         const preview = Object.hasOwn(this._previews, photo.id) ? this._previews[photo.id] : undefined;
         const location = photo.area ?? (photo.fromMaticApp ? this.#t("v4_photos_app_short", "Matic app") : null);
@@ -772,6 +797,12 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     this.emit({ type: "show-photo-marks", marks: photoMarks(this._gallery, this.marks?.draft ?? null) });
   };
 
+  #liveSection() {
+    const album = this.#liveAlbum();
+    if (!album?.photos.length) return nothing;
+    return this.#album(album, "", album.photos, true);
+  }
+
   protected override render() {
     if (this.runViewer) return this._open ? this.#viewer(this._open) : nothing;
     if (this._load === "loading") return html`<p class="ms-meta" role="status">${this.#t("v4_photos_loading", "Loading photos…")}</p>`;
@@ -796,7 +827,13 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
         .mapKey=${this.sessionKey && this.sessionKey === this._gallery?.map?.mapSessionKey ? this.sessionKey : null}
         @photo-tasks=${(e: CustomEvent<Record<string,string>>) => { this._tasks = e.detail; }} @viewpoints-changed=${this.#viewpointsChanged}
         .mapData=${this.sessionKey && this.sessionKey === this._gallery?.map?.mapSessionKey ? this.mapData : null} .backend=${this.backend} .entryId=${this.entryId} .gallery=${this._gallery}
-        .localize=${this.localize} .refresh=${this.#refreshPhotos}></matic-photo-actions-v4>
+        .localize=${this.localize} .refresh=${this.#refreshPhotos}
+        @photo-tour-live=${(e: CustomEvent<string | null>) => {
+          this._liveAlbum = e.detail;
+          void this.#readPreviews(this.#liveAlbum()?.photos ?? []);
+        }}
+        @photo-open=${(e: CustomEvent<string>) => void this.#openLinked(true, e.detail)}></matic-photo-actions-v4>
+      ${this.#liveSection()}
       ${hasPhotos ? html`<div class="filters" role="group" aria-label=${this.#t("v4_photos_filters", "Filter photos")}>
         ${rooms.length ? html`<label>
           <select class="ms-select" aria-label=${this.#t("v4_photos_filter_room", "Room or viewpoint")} .value=${this._roomFilter ?? ""} @change=${(event: Event) => this.#filterChanged((event.currentTarget as HTMLSelectElement).value || null, this._starredOnly)}>

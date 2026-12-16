@@ -5,7 +5,7 @@ import type { Localize } from "./contracts";
 import { camera, cameraPreview, cameraStyles, locationAt, type Stop, type Pose } from "./tour-camera";
 import { privacyForm, privacyStyles } from "./photo-privacy";
 import { REFUSALS } from "./viewpoint-editor";
-import { mdiReplay, mdiFormatListNumbered, mdiLockOutline } from "@mdi/js";
+import { mdiReplay, mdiLockOutline } from "@mdi/js";
 import { icon, iconClose, iconChevronDown } from "./icons";
 import { controls } from "./controls";
 import { formControls } from "./form-controls";
@@ -13,15 +13,7 @@ import { translate } from "./localize";
 import { base, tokens } from "./tokens";
 import { tourKey, readTours, writeTours, type Route, type Tours } from "./tour-library";
 import type { PhotoGallery } from "./photo-gallery-data";
-
-interface Progress {
-  id: string;
-  phase: "preparing" | "visiting" | "analyzing" | "finishing" | "requesting_dock";
-  saved: number;
-  total: number;
-  current: string | null;
-  next: string | null;
-}
+import { liveStyles, tourLive, tourResult, type LiveStop, type TourProgress as Progress } from "./tour-live";
 
 interface Settings {
   progress?: Progress | null;
@@ -38,7 +30,8 @@ interface Settings {
   button: string | null;
 }
 
-type Result = { entity_id: string; error?: { reason: string }; photos: { room: string; viewpoint?: string; analysis?: { summary: string } }[] };
+type Result = { entity_id: string; error?: { reason: string };
+  photos: { room: string; viewpoint?: string; photo_id?: string; analysis?: { summary: string } }[] };
 type Mode = "home" | "tour" | "privacy";
 
 function settings(value: unknown): Settings {
@@ -71,7 +64,7 @@ export class PhotoActions extends LitElement {
   mapKey: string | null = null;
   mapData: SceneMetadata | null = null;
 
-  static override styles = [tokens, base, controls, formControls, cameraStyles, privacyStyles, css`
+  static override styles = [tokens, base, controls, formControls, cameraStyles, privacyStyles, liveStyles, css`
     :host { display:block; min-inline-size:0 }
     .stack, form, label { display:grid; gap:var(--ms-space-2); min-inline-size:0 }
     form { gap:var(--ms-space-3) }
@@ -80,7 +73,7 @@ export class PhotoActions extends LitElement {
     .row > .ms-btn { flex:1 1 auto }
     .row > .compact { flex:none }
     @media (min-height: 600px) {
-      .footer { position:sticky; inset-block-end:0; background:var(--ms-surface-app); padding-block:var(--ms-space-1); z-index:1 }
+      .footer { position:sticky; inset-block-end:0; background:color-mix(in srgb, var(--ms-surface-card) 95%, var(--ms-text)); padding-block:var(--ms-space-1); z-index:1 }
       input, textarea, summary, select { scroll-margin-block-end:4rem }
     }
     .library { padding-inline:.625rem; background:var(--ms-surface-card); border-radius:1rem }
@@ -100,20 +93,14 @@ export class PhotoActions extends LitElement {
     .library > * + * { border-block-start:1px solid var(--ms-line) }
     .name-tour { flex:1 1 100%; padding:.75rem; background:var(--ms-surface-card); border-radius:1rem }
     .name-tour input { inline-size:100%; min-block-size:var(--ms-control); border:1px solid var(--ms-line); border-radius:.625rem; padding:.625rem; background:var(--ms-surface-sunken) }
-    .live { display:grid; gap:.6rem; padding:1rem; background:var(--ms-surface-card); border-radius:1rem }
-    .live .destination { font:var(--ms-t-title); overflow-wrap:anywhere }
-    .live .row { justify-content:space-between }
-    .live .label { font:var(--ms-t-meta); color:var(--ms-text-quiet) }
-    .live .track { block-size:.375rem; border-radius:1rem; overflow:hidden; background:var(--ms-line) }
-    .live .track span { display:block; block-size:100%; background:var(--ms-accent); border-radius:inherit }
-    .live .ms-btn { flex:none; border-radius:1.5rem }
     .tour { inline-size:100%; max-inline-size:42rem; margin-inline:auto; gap:var(--ms-space-3) }
     .tour h3 { font:var(--ms-t-title) }
+    h3[tabindex="-1"]:focus { outline:none }
     .tour .tool { padding:0; inline-size:var(--ms-control); background:transparent }
-    .floor { display:block; inline-size:100%; max-block-size:min(41vh,24rem); color:var(--ms-text);
+    .floor { display:block; inline-size:100%; max-block-size:min(32vh,22rem); color:var(--ms-text);
       border-radius:1.1rem; background:radial-gradient(var(--ms-line) 1px, transparent 1px) 0 0/14px 14px, var(--ms-surface-sunken) }
     .floor polygon { fill:var(--ms-surface-card); stroke:var(--ms-line); stroke-linejoin:round; stroke-width:3; vector-effect:non-scaling-stroke }
-    .floor [role=button] { cursor:pointer; -webkit-tap-highlight-color:transparent }
+    .floor [role=button] { cursor:pointer; outline:none; -webkit-tap-highlight-color:transparent }
     .floor [role=button]:is(:hover,:focus-visible) polygon { stroke:var(--ms-accent); stroke-width:3 }
     .floor .selected polygon { fill:color-mix(in srgb, var(--ms-accent) 12%, var(--ms-surface-card)); stroke:var(--ms-accent); stroke-width:2 }
     .floor .excluded polygon { fill:var(--ms-surface-sunken) }
@@ -121,11 +108,14 @@ export class PhotoActions extends LitElement {
     .floor text { fill:currentColor; pointer-events:none; font-weight:var(--ms-w-medium) }
     .floor .badge { fill:var(--ms-accent) }
     .floor .number { fill:var(--ms-on-accent) }
-    .route { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem }
-    .route:empty, .route[hidden] { display:none }
-    .stop { gap:0; padding-inline-start:.875rem; border-radius:1.4rem; max-inline-size:100%; background:var(--ms-surface-card); font:var(--ms-t-meta) }
+    .route { display:grid; gap:.25rem; margin:0; padding:0; list-style:none }
+    .route:empty { display:none }
+    .stop { gap:.25rem; flex-wrap:nowrap; padding-inline-start:.5rem; border-radius:.875rem; max-inline-size:100%; background:var(--ms-surface-card); font:var(--ms-t-body) }
     .stop .ms-select { inline-size:auto; max-inline-size:46%; min-block-size:var(--ms-control) }
-    .stop .grow { flex:1 1 auto; color:var(--ms-text) }
+    .stop .grow { flex:1 1 auto; display:flex; align-items:center; gap:.625rem; color:var(--ms-text); text-align:start }
+    .stop .number { display:grid; place-items:center; flex:none; inline-size:1.5rem; block-size:1.5rem; border-radius:50%;
+      background:var(--ms-accent); color:var(--ms-on-accent); font:var(--ms-t-meta); font-variant-numeric:tabular-nums }
+    .stop .aim { font:var(--ms-t-meta); color:var(--ms-text-quiet) }
     .stop .compact { padding:0; inline-size:var(--ms-control); background:transparent }
     .stop .ms-icon { inline-size:1rem }
     .tour .picker { flex:1 1 auto; min-inline-size:0; max-inline-size:100%; position:relative }
@@ -134,8 +124,12 @@ export class PhotoActions extends LitElement {
     .tour summary::-webkit-details-marker { display:none }
     .tour details[open] summary .ms-icon { transform:rotate(180deg) }
     .tour:has(.adjust) > .adjust ~ * { display:none }
-    .tour .footer { background:transparent; position:static; padding:0 }
+    .tour .footer { padding-block:var(--ms-space-2) }
     .tour .footer button { min-block-size:3.125rem; border-radius:1rem }
+    .why { font:var(--ms-t-meta); color:var(--ms-text-quiet) }
+    .notice { margin:0; padding:.75rem 1rem; border-radius:1rem; background:var(--ms-surface-card) }
+    .notice.error { border-inline-start:.25rem solid var(--ms-danger) }
+    @media (forced-colors: active) { .stop .number { background:Highlight; color:HighlightText } }
     p,h3 { margin:0; overflow-wrap:anywhere }
     h3 { font:var(--ms-t-body); font-weight:var(--ms-w-medium) }
     input,textarea,select { min-inline-size:0; max-inline-size:100%; font:inherit; color:inherit }
@@ -149,6 +143,7 @@ export class PhotoActions extends LitElement {
     .row, .stack, form, .check { overflow-wrap:anywhere }
     .stack > .row > select.grow { inline-size: auto; min-block-size:var(--ms-control) }
     .summary { padding:var(--ms-space-3); background:var(--ms-surface-sunken); border-radius:var(--ms-radius-sm) }
+    .summary bdi { font-weight:var(--ms-w-medium) }
   `];
 
   backend!: MaticBackend;
@@ -162,7 +157,6 @@ export class PhotoActions extends LitElement {
   #draft: Settings | null = null;
   #stops: Stop[] = [];
   #selected: Stop | null = null;
-  #list = false;
   #savingName = "";
   #naming = false;
   #waitingForSpot = false;
@@ -229,6 +223,7 @@ export class PhotoActions extends LitElement {
     if (this.#busy) return;
     this.#clear();
     this.#answers = [];
+    this.#done = null;
     this.#editingRoute = route === this.#tours.last ? null : route;
     this.#stops = structuredClone(route.stops);
     this.#open("tour");
@@ -240,7 +235,7 @@ export class PhotoActions extends LitElement {
     const namesFor = (route: Route) => {
       if (!this.#validRoute(s,route.stops)) return this.#t("v4_tours_review", "Review unavailable stops");
       const views = this.#views(s);
-      return route.stops.map(stop => "room" in stop ? s.rooms[stop.room] : views.find(v => v.id === stop.viewpoint)?.name).join(" → ");
+      return route.stops.map(stop => "room" in stop ? s.rooms[stop.room] : views.find(v => v.id === stop.viewpoint)?.name).join(", ");
     };
     const match = last && saved.find(r => JSON.stringify(r.stops) === JSON.stringify(last.stops));
     const row = (route: Route) => {
@@ -299,7 +294,14 @@ export class PhotoActions extends LitElement {
   #busy = false;
   #stopping = false;
   #message = "";
-  #answers: string[] = [];
+  /** The message, when it reports a problem rather than a change. */
+  #alertText = "";
+  #answers: { place: string; summary: string }[] = [];
+  /** The tour this browser just finished: photos saved and the first one, to open. */
+  #done: { count: number; first: string | null } | null = null;
+  #liveAlbum: string | null = null;
+  /** Move focus to the finished tour once the live card gives way to it. */
+  #focusResult = false;
   #life = new AbortController();
   #timer = 0;
   #readVersion = 0;
@@ -327,6 +329,7 @@ export class PhotoActions extends LitElement {
       this.#state = null;
       this.#mode = "home";
       this.#answers = [];
+      this.#done = null;
       this.#clear();
       this.#busy = this.#tour = this.#stopping = false;
       void this.#load();
@@ -344,6 +347,7 @@ export class PhotoActions extends LitElement {
     this.#life.abort();
     this.#clear();
     this.#answers = [];
+    this.#done = null;
     window.clearTimeout(this.#timer);
   }
 
@@ -352,7 +356,6 @@ export class PhotoActions extends LitElement {
     this.#routeName = "";
     this.#showSave = false;
     this.#choose(null);
-    this.#list = false;
     this.#stops = [];
     this.#task = this.#question = this.#message = "";
     this.#consent = false;
@@ -418,15 +421,32 @@ export class PhotoActions extends LitElement {
       this.renderRoot.querySelector(".feedback")?.scrollIntoView({ block: "nearest" });
     }
     this.#lastMessage = this.#message;
+    const result = this.#focusResult ? this.renderRoot.querySelector<HTMLElement>("#tour-done") : null;
+    if (result) {
+      this.#focusResult = false;
+      result.focus();
+    }
     const wasEditing = this.hasAttribute("editing");
     this.toggleAttribute("editing", this.#mode !== "home" && !this.#tour && !this.#state?.running && !this.#failed);
     if (wasEditing !== this.hasAttribute("editing")) {
       this.dispatchEvent(new CustomEvent("photo-editing", { bubbles:true, composed:true, detail:!wasEditing }));
     }
+    const live = this.#tour || !!this.#state?.running;
+    this.toggleAttribute("live", live);
+    // The gallery shows the running tour's album under this card as its photos arrive.
+    const album = live && !this.#failed ? this.#state?.progress?.id ?? null : null;
+    if (album !== this.#liveAlbum) {
+      this.#liveAlbum = album;
+      this.dispatchEvent(new CustomEvent("photo-tour-live", { detail:album }));
+    }
   }
 
   #open(mode: Mode) {
     this.#message = "";
+    if (mode === "tour") {
+      this.#done = null;
+      this.#answers = [];
+    }
     if (mode === "privacy") {
       this.#returnTo = this.#mode;
       this.#consent = false;
@@ -472,27 +492,32 @@ export class PhotoActions extends LitElement {
     }
   }
 
+  /** A problem, worded as state, consequence and next step, shown as an error. */
+  #fail(key?: string) {
+    this.#message = this.#alertText = this.#reason(key);
+  }
+
   #reason(key?: string) {
     switch (key) {
-      case "photo_tour_battery_unknown": return this.#t("v4_photo_battery", "Wait for the robot to report its battery level.");
-      case "photo_tour_no_arrival": return this.#t("v4_photo_arrival", "The robot couldn’t reach a stop. Check its path or choose a different stop.");
-      case "photo_tour_no_photo": return this.#t("v4_photo_missing", "A photo didn’t arrive. Check the gallery before starting another tour.");
-      case "photo_tour_unreachable": return this.#t("v4_photo_offline", "The robot is offline. Check its connection.");
+      case "photo_tour_battery_unknown": return this.#t("v4_photo_battery", "The robot hasn’t reported its battery level, so the tour didn’t start. Wait a minute, then try again.");
+      case "photo_tour_no_arrival": return this.#t("v4_photo_arrival", "The robot couldn’t reach a stop, so the tour ended there. Check its path or choose a different stop.");
+      case "photo_tour_no_photo": return this.#t("v4_photo_missing", "A photo didn’t arrive, so the tour ended. Check the photos below before starting another tour.");
+      case "photo_tour_unreachable": return this.#t("v4_photo_offline", "The robot is offline, so the tour didn’t start. Check its connection, then try again.");
       case "photo_tour_not_opted_in": return this.#t("v4_photo_off", "Tours are off. Allow unattended tours in Photo privacy to continue.");
-      case "photo_tour_low_battery": return this.#t("v4_photo_charge", "Charge the robot to at least 20% before starting a tour.");
+      case "photo_tour_low_battery": return this.#t("v4_photo_charge", "The battery is below 20%, so the tour didn’t start. Charge the robot, then try again.");
       case "photo_tour_room_blocked": return this.#t("v4_photo_blocked", "Photos are off in this room. Choose another room.");
-      case "photo_tour_schedule_conflict": return this.#t("v4_photo_conflict", "A scheduled clean starts soon. Try after it finishes.");
-      case "photo_tour_stopped": return this.#t("v4_photo_stopped", "Tour stopped.");
-      case "photo_tour_robot_busy": return this.#t("v4_photo_busy", "Wait for the robot to finish its current task.");
+      case "photo_tour_schedule_conflict": return this.#t("v4_photo_conflict", "A scheduled clean starts soon, so the tour didn’t start. Try again after it finishes.");
+      case "photo_tour_stopped": return this.#t("v4_photo_stopped", "Tour stopped. Any photos it took are saved below.");
+      case "photo_tour_robot_busy": return this.#t("v4_photo_busy", "The robot is busy with another task, so the tour didn’t start. Try again when it finishes.");
       case "photo_tour_ai_failed":
       case "photo_tour_ai_unavailable": return this.#t("v4_photo_ai_failed", "No answer received. Check the AI task in Home Assistant. Any saved photos are below.");
       case "photo_tour_viewpoint_in_no_go_zone": return this.#t(...REFUSALS.viewpoint_in_no_go_zone!);
       case "photo_tour_zones_unavailable": return this.#t(...REFUSALS.viewpoint_zones_unavailable!);
       case "photo_tour_viewpoint_room_gone": return this.#t("v4_camera_moved", "This spot is outside the room. Move the camera or choose Automatic.");
       case "photo_tour_rooms_unavailable":
-      case "photo_tour_room_unknown": return this.#t("v4_photo_map", "Check the current map and excluded rooms in Photo privacy.");
-      case "photo_tour_cooldown": return this.#t("v4_photo_wait", "Wait for the time between tours to pass.");
-      default: return this.#t("v4_photo_unconfirmed", "Couldn’t confirm the result. Check the robot and recent photos before trying again.");
+      case "photo_tour_room_unknown": return this.#t("v4_photo_map", "The map or photo privacy changed, so the tour didn’t start. Check the current map and excluded rooms in Photo privacy.");
+      case "photo_tour_cooldown": return this.#t("v4_photo_wait", "The last tour was too recent, so this one didn’t start. Wait for the time between tours to pass, then try again.");
+      default: return this.#t("v4_photo_unconfirmed", "Home Assistant can’t confirm how the tour ended. Check the robot and the photos below before trying again.");
     }
   }
 
@@ -521,7 +546,7 @@ export class PhotoActions extends LitElement {
       }
       if (!signal.aborted) await this.#load();
     } catch {
-      if (!signal.aborted) this.#message = this.#t("v4_photo_stop_failed", "Stop wasn’t confirmed. Check the robot before trying again.");
+      if (!signal.aborted) this.#message = this.#alertText = this.#t("v4_photo_stop_failed", "Stop wasn’t confirmed, so the tour may still be running. Check the robot, then press Stop tour again.");
     } finally {
       if (!signal.aborted) { this.#stopping = false; this.requestUpdate(); }
     }
@@ -552,6 +577,7 @@ export class PhotoActions extends LitElement {
     const { signal } = this.#life;
     this.#busy = true;
     this.#answers = [];
+    this.#done = null;
     this.#message = "";
     this.requestUpdate();
     try {
@@ -562,11 +588,12 @@ export class PhotoActions extends LitElement {
         current.running || (tour && (!this.#eligible(current) || current.wait || current.tasks[this.#task] !== state.tasks[this.#task]))) {
         this.#clear();
         this.#open("home");
-        this.#message = current.running ? "" : this.#reason(current.wait ? "photo_tour_cooldown" : "photo_tour_rooms_unavailable");
+        if (current.running) this.#message = "";
+        else this.#fail(current.wait ? "photo_tour_cooldown" : "photo_tour_rooms_unavailable");
         return;
       }
       if (!tour) {
-        if (current.refusal) { this.#message = this.#reason(current.refusal); return; }
+        if (current.refusal) { this.#fail(current.refusal); return; }
         await this.backend.service("button", "press", {}, current.button!, { acknowledgementTimeout: "mutation" });
         if (signal.aborted) return;
         this.#message = this.#t("v4_photo_waiting", "Waiting for the photo…");
@@ -586,25 +613,30 @@ export class PhotoActions extends LitElement {
       const reply = await this.backend.service("matic_robot", "run_photo_tour", data, current.vacuum!,
         { returnResponse: true, timeoutMs: 16 * 60_000 }) as { response?: { robots: Result[] }; robots?: Result[] };
       if (signal.aborted) return;
+      // The tour is over, so the views below render the outcome, not the live card.
+      this.#tour = false;
       const robot = (reply?.response?.robots ?? reply?.robots)?.find(r => r.entity_id === current.vacuum);
       if (!robot || robot.error || !robot.photos?.length) {
         if (robot?.error?.reason === "photo_tour_stopped") {
           this.#clear();
           this.#open("home");
-        }
-        this.#message = this.#reason(robot?.error?.reason);
+          this.#message = this.#reason(robot.error.reason);
+        } else this.#fail(robot?.error?.reason);
       } else {
         const last = {name:"", stops:structuredClone(this.#stops)};
-        this.#answers = robot.photos.flatMap(p => p.analysis?.summary ? [`${p.viewpoint || p.room} — ${p.analysis.summary}`] : []);
+        const answers = robot.photos.flatMap(p => p.analysis?.summary ? [{place:p.viewpoint || p.room, summary:p.analysis.summary}] : []);
         this.#clear();
+        this.#answers = answers;
+        this.#done = {count:robot.photos.length, first:robot.photos[0]?.photo_id ?? null};
+        this.#focusResult = true;
         this.#open("home");
         if (this.#libraryKey && !this.#storeTours({...this.#tours, last})) {
-          this.#message = this.#t("v4_tours_last_failed", "Tour complete. This device couldn’t remember the route.");
-        } else this.#message = this.#t("v4_photo_complete", "Photo tour complete.");
+          this.#message = this.#t("v4_tours_last_failed", "This device couldn’t remember the route, so Run again won’t offer it. Check browser storage before the next tour.");
+        }
       }
       await this.refresh(false);
     } catch (error) {
-      if (!signal.aborted) this.#message = this.#reason((error as { translation_key?: string })?.translation_key);
+      if (!signal.aborted) this.#fail((error as { translation_key?: string })?.translation_key);
     } finally {
       if (!signal.aborted) {
         this.#busy = this.#tour = false;
@@ -638,7 +670,7 @@ export class PhotoActions extends LitElement {
     }
   }
 
-  #floor(s: Settings, edit: () => void, labeled: Set<string>) {
+  #floor(s: Settings, edit: () => void) {
     const map = this.mapData;
     if (!map) return nothing;
     const rooms = map.rooms.filter(r => r.identityVerified && r.boundary.length >= 3 && Object.hasOwn(s.rooms, r.id));
@@ -689,7 +721,6 @@ export class PhotoActions extends LitElement {
           maxX = Math.max(maxX, x);
         }
         const width = 2 * Math.min(center[0] - minX, maxX - center[0]);
-        if (width > unit * 2 && name.length * unit * .6 < width) labeled.add(id);
         const caption = name.length * unit * .6 < width ? name : name.slice(0, Math.max(1,Math.floor(width/unit/.65)-2)) + "…";
         const preview = !blocked && item?.pose && !(active?.pose && target?.id === id)
           ? cameraPreview(map, room, item.pose, unit, item.count, position+1, caption) : nothing;
@@ -820,19 +851,52 @@ export class PhotoActions extends LitElement {
     </section>`;
   }
 
+  #stopName(s: Settings, stop: Stop) {
+    if (!this.#validRoute(s,[stop])) return this.#t("v4_tours_missing", "Unavailable stop");
+    return "room" in stop ? s.rooms[stop.room]! : this.#views(s).find(v => v.id === stop.viewpoint)?.name ?? "";
+  }
+
+  /** Why Start is off, when the screen doesn't already say so. */
+  #whyNot(s: Settings, wait: number) {
+    if (!this.#stops.length) return this.#t("v4_photo_why_empty", "Can’t start until you add a stop.");
+    if (!this.#validRoute(s,this.#stops) || wait > 0 || !this.#task) return null;
+    if (!this.#question.trim()) return this.#t("v4_photo_why_question", "Can’t start until you write a question for the AI task.");
+    if (!this.#consent) return this.#t("v4_photo_why_consent", "Can’t start until you allow sharing photos with the AI task.");
+    return null;
+  }
+
+  #route(s: Settings, edit: () => void) {
+    return html`<ol class="route" aria-label=${this.#t("v4_live_stops", "Stops")}>${this.#stops.map((stop, index) => html`
+      <li class="row stop" data-stop=${index}>
+        <button type="button" class="grow handle" ?disabled=${this.#busy}
+          @pointerdown=${(e: PointerEvent) => { this.#dragged = false; if (e.isPrimary) (e.currentTarget as Element).setPointerCapture(e.pointerId); }}
+          @pointerup=${(e: PointerEvent) => {
+            const hit = this.shadowRoot?.elementFromPoint(e.clientX,e.clientY)?.closest("[data-stop]");
+            const to = Number(hit?.getAttribute("data-stop"));
+            if (hit && to !== index) { this.#dragged = true; this.#move(stop, to, edit); }
+          }}
+          @click=${(e: MouseEvent) => { if (!e.detail || !this.#dragged) this.#choose(stop); }}>
+          <span class="number" aria-hidden="true">${index + 1}</span><span class="ms-sr-only">${index + 1}.</span>
+          <bdi>${this.#stopName(s, stop)}</bdi>
+          ${"room" in stop && stop.pose ? html`<span class="aim">${this.#t("v4_camera_set", "Camera set")}</span>` : nothing}</button>
+        ${"viewpoint" in stop ? html`<select class="ms-select" aria-label=${this.#t("v4_photo_turns", "Photos at this viewpoint")}
+          ?disabled=${this.#busy} @change=${(e: Event) => { stop.look_around = Number((e.target as HTMLSelectElement).value); edit(); }}>
+          ${[1,2,3,4].map(n => html`<option value=${n} ?selected=${stop.look_around === n}
+            ?disabled=${this.#count - stop.look_around + n > 12}>${n === 1 ? this.#t("v4_photo_single", "1 photo") : this.#t("v4_photo_multiple", "{count} photos", { count: n })}</option>`)}
+        </select>` : nothing}
+        <button class="ms-btn compact" aria-label=${this.#t("v4_photo_remove", "Remove stop {number}", { number: index + 1 })}
+          ?disabled=${this.#busy} @click=${() => { this.#stops.splice(index, 1); this.#choose(null); edit(); }}>${icon(iconClose)}</button>
+      </li>`)}</ol>`;
+  }
+
   #builder(s: Settings) {
     const views = this.#views(s);
     const rooms = Object.keys(s.rooms).filter(id => !s.blocked.includes(id));
     const wait = Math.ceil((this.#until - Date.now()) / 60000);
     const edit = () => { this.#consent = false; this.requestUpdate(); };
-    const labeled = new Set<string>();
-    const floor = this.#floor(s, edit, labeled);
-    // Keep the full order available for repeated visits, viewpoints and rooms without a visible map label.
-    const mapped = floor !== nothing && this.#stops.every((stop, i, stops) =>
-      "room" in stop && !stops.slice(0, i).some(previous => "room" in previous && previous.room === stop.room)
-      && labeled.has(stop.room));
+    const floor = this.#floor(s, edit);
     const valid = this.#validRoute(s,this.#stops);
-    const showList = floor === nothing || this.#list || (!!this.#stops.length && !valid);
+    const why = this.#whyNot(s, wait);
     return html`<div class="stack tour">
       <div class="row"><h3 class="grow" tabindex="-1">${this.#editingRoute?.name || this.#t("v4_photo_tour", "Photo tour")}</h3>
         <button class="ms-btn compact tool" aria-label=${this.#t("v4_photo_privacy", "Photo privacy")} title=${this.#t("v4_photo_privacy", "Photo privacy")} ?disabled=${this.#busy} @click=${() => this.#open("privacy")}>${icon(mdiLockOutline)}</button>
@@ -840,49 +904,28 @@ export class PhotoActions extends LitElement {
       ${!s.allowed ? html`<p>${this.#t("v4_photo_off", "Tours are off. Allow unattended tours in Photo privacy to continue.")}</p>`
         : !s.vacuum || !rooms.length ? html`<p>${this.#t("v4_photo_no_stops", "No stops available. Check the robot, current map and no-photo rooms.")}</p>`
         : html`<p class="ms-meta">${this.#selected ? this.#t("v4_camera_edit", "Adjust this stop, then tap Done.")
-          : mapped && this.#stops.length ? this.#t("v4_camera_tap", "Tap a numbered room to adjust its camera.")
-          : this.#t("v4_photo_route", "Choose stops in order. Matic docks after the tour.")}</p>
+          : floor === nothing ? this.#t("v4_photo_route_list", "Add stops in the order to visit. The robot docks after the last photo.")
+          : this.#stops.length ? this.#t("v4_camera_tap", "Tap more rooms to add them, or tap a stop to aim its camera.")
+          : this.#t("v4_photo_route", "Tap rooms in the order to visit. The robot docks after the last photo.")}</p>
         ${floor}
         ${this.#selected && this.#stops.includes(this.#selected) ? this.#adjust(s, this.#selected, edit) : nothing}
         ${this.#stops.length && !valid ? html`<p role="alert">${this.#t("v4_tours_stale", "Remove unavailable stops or check Photo privacy before starting.")}</p>` : nothing}
-        <div class="route" ?hidden=${mapped && !showList}>${this.#stops.map((stop, index) => {
-          const name = this.#validRoute(s,[stop]) ? ("room" in stop ? s.rooms[stop.room] : views.find(v => v.id === stop.viewpoint)?.name)
-            : this.#t("v4_tours_missing", "Unavailable stop");
-          return html`<div class="row stop" data-stop=${index}>
-            <button type="button" class="grow handle" ?disabled=${this.#busy}
-              @pointerdown=${(e: PointerEvent) => { this.#dragged = false; if (e.isPrimary) (e.currentTarget as Element).setPointerCapture(e.pointerId); }}
-              @pointerup=${(e: PointerEvent) => {
-                const hit = this.shadowRoot?.elementFromPoint(e.clientX,e.clientY)?.closest("[data-stop]");
-                const to = Number(hit?.getAttribute("data-stop"));
-                if (hit && to !== index) { this.#dragged = true; this.#move(stop, to, edit); }
-              }}
-              @click=${(e: MouseEvent) => { if (!e.detail || !this.#dragged) this.#choose(stop); }}>${index + 1}. <bdi>${name}</bdi></button>
-            ${"viewpoint" in stop ? html`<select class="ms-select" aria-label=${this.#t("v4_photo_turns", "Photos at this viewpoint")}
-              ?disabled=${this.#busy} @change=${(e: Event) => { stop.look_around = Number((e.target as HTMLSelectElement).value); edit(); }}>
-              ${[1,2,3,4].map(n => html`<option value=${n} ?selected=${stop.look_around === n}
-                ?disabled=${this.#count - stop.look_around + n > 12}>${n === 1 ? this.#t("v4_photo_single", "1 photo") : this.#t("v4_photo_multiple", "{count} photos", { count: n })}</option>`)}
-            </select>` : nothing}
-            <button class="ms-btn compact" aria-label=${this.#t("v4_photo_remove", "Remove stop {number}", { number: index + 1 })}
-              ?disabled=${this.#busy} @click=${() => { this.#stops.splice(index, 1); this.#choose(null); edit(); }}>${icon(iconClose)}</button></div>`;
-        })}</div>
+        ${this.#route(s, edit)}
         <div class="row">
-          ${floor !== nothing ? html`<button class="ms-btn route-toggle" aria-expanded=${String(showList)}
-            @click=${() => { this.#list = !this.#list; this.requestUpdate(); }}>${icon(mdiFormatListNumbered)}${this.#t("v4_camera_list", "Stop list")}</button>` : nothing}
-          <p class="ms-meta grow" role="status">${this.#t("v4_photo_budget", "{count} of 12 photos", { count: this.#count })}</p>
+          ${this.#count < 12 ? html`<div class="picker grow"><select class="ms-select" aria-label=${this.#t("v4_photo_add", "Add a stop")} ?disabled=${this.#busy}
+            @change=${(e: Event) => {
+              const select = e.target as HTMLSelectElement;
+              const id = select.value.slice(2);
+              if (id) this.#stops.push(select.value.startsWith("r:") ? { room: id } : { viewpoint: id, look_around: 1 });
+              select.selectedIndex = 0;
+              edit();
+            }}>
+            <option value="">${this.#t("v4_photo_add", "Add a stop")}</option>
+            <optgroup label=${this.#t("v4_photo_rooms", "Rooms")}>${rooms.map(id => html`<option value=${"r:" + id}>${s.rooms[id]}</option>`)}</optgroup>
+            ${views.length ? html`<optgroup label=${this.#t("v4_photo_views", "Viewpoints")}>${views.map(v => html`<option value=${"v:" + v.id}>${v.name}</option>`)}</optgroup>` : nothing}
+          </select></div>` : nothing}
+          <p class="ms-meta compact" role="status">${this.#t("v4_photo_budget", "{count} of 12 photos", { count: this.#count })}</p>
         </div>
-        ${showList && this.#count < 12 ? html`<div class="picker"><select class="ms-select" aria-label=${this.#t("v4_photo_add", "Add a stop")} ?disabled=${this.#busy}
-          @change=${(e: Event) => {
-            const select = e.target as HTMLSelectElement;
-            const id = select.value.slice(2);
-            if (id) this.#stops.push(select.value.startsWith("r:") ? { room: id } : { viewpoint: id, look_around: 1 });
-            select.selectedIndex = 0;
-            edit();
-          }}>
-          <option value="">${this.#t("v4_photo_add", "Add a stop")}</option>
-          <optgroup label=${this.#t("v4_photo_rooms", "Rooms")}>${rooms.map(id => html`<option value=${"r:" + id}>${s.rooms[id]}</option>`)}</optgroup>
-          ${views.length ? html`<optgroup label=${this.#t("v4_photo_views", "Viewpoints")}>${views.map(v => html`<option value=${"v:" + v.id}>${v.name}</option>`)}</optgroup>` : nothing}
-        </select></div>` : nothing}
-
         ${this.#stops.some(stop => (stop.look_around ?? 1) > 1) ? html`<p>${this.#t("v4_photo_turn_warn", "The robot turns between photos. Check that it can’t see into private rooms.")}</p>` : nothing}
         <details><summary>${this.#t("v4_photo_ask", "Ask AI about each photo")}${icon(iconChevronDown)}</summary>
         <div class="stack">
@@ -902,29 +945,25 @@ export class PhotoActions extends LitElement {
       <div class="row footer">
         ${s.allowed && rooms.length ? this.#saveControls(s) : nothing}
         ${s.allowed && s.vacuum && rooms.length && !(this.#showSave && valid) ? html`<button class="ms-btn ms-btn--primary" ?disabled=${this.#busy || wait > 0 || !this.#eligible(s)}
-          @click=${() => void this.#start(true)}>${this.#t("v4_photo_start", "Start tour")}</button>` : nothing}
+          aria-describedby=${why ? "start-why" : nothing} @click=${() => void this.#start(true)}>${this.#t("v4_photo_start", "Start tour")}</button>` : nothing}
       </div>
+      ${why && s.allowed && s.vacuum && rooms.length && !this.#showSave ? html`<p class="why" id="start-why">${why}</p>` : nothing}
     </div>`;
   }
 
   #live(s: Settings) {
-    const p = s.running && !this.#failed ? s.progress : null;
-    const title = this.#failed ? this.#t("v4_live_reconnect", "Reconnecting to Matic…")
-      : p?.phase === "requesting_dock" ? this.#t("v4_live_dock", "Requesting return to dock")
-      : p?.phase === "finishing" ? this.#t("v4_live_finish", "Finishing tour")
-      : p?.phase === "analyzing" ? this.#t("v4_live_ai", "Analyzing photo")
-      : p?.current || (s.running ? this.#t("v4_photo_running", "Tour in progress") : this.#t("v4_live_start", "Waiting for Matic…"));
-    return html`<section class="live">
-      <div class="row label"><span>${this.#t("v4_photo_tour", "Photo tour")}</span>
-        ${p ? html`<span>${this.#t("v4_live_count", "{saved} of {total} saved", {saved:p.saved,total:p.total})}</span>` : nothing}</div>
-      <div class="row"><p class="destination grow" role="status" dir="auto">${title}</p>
-        <button class="ms-btn ms-btn--secondary" ?disabled=${this.#stopping} @click=${this.#stop}>
-          ${this.#stopping ? this.#t("v4_live_stopping", "Stopping…") : this.#t("v4_photo_stop", "Stop tour")}</button></div>
-      ${p ? html`<div class="track" role="progressbar" aria-label=${this.#t("v4_live_saved", "Photos saved")}
-        aria-valuemin="0" aria-valuemax=${p.total} aria-valuenow=${p.saved}>
-        <span style=${`inline-size:${100*p.saved/p.total}%`}></span></div>
-        ${p.next ? html`<p class="label">${this.#t("v4_live_next", "Next up · {place}", {place:p.next})}</p>` : nothing}` : nothing}
-    </section>`;
+    // Only a tour started here knows its route; a tour found running shows where it is and what is next.
+    const stops: LiveStop[] | null = this.#tour && this.#stops.length
+      ? this.#stops.map(stop => ({name:this.#stopName(s, stop), photos:stop.look_around ?? 1})) : null;
+    return tourLive((key, fallback, values) => this.#t(key, fallback, values), {
+      progress:s.progress ?? null, running:s.running, failed:this.#failed, stopping:this.#stopping, stops, stop:() => void this.#stop(),
+    });
+  }
+
+  #result() {
+    return this.#done ? tourResult((key, fallback, values) => this.#t(key, fallback, values), this.#done, this.#answers,
+      () => { this.#done = null; this.#answers = []; this.requestUpdate(); },
+      photo => this.dispatchEvent(new CustomEvent("photo-open", {detail:photo}))) : nothing;
   }
 
   protected override render() {
@@ -935,7 +974,7 @@ export class PhotoActions extends LitElement {
     return html`<div class="stack">
       ${this.#tour || s.running ? this.#live(s)
         : this.#mode === "privacy" ? this.#privacy(s) : this.#mode === "tour" ? this.#builder(s)
-        : html`<div class="row">
+        : html`${this.#result()}<div class="row">
           <button class="ms-btn ms-btn--primary" ?disabled=${this.#busy || !s.button} @click=${() => void this.#start(false)}>${this.#t("v4_photo_take", "Take photo")}</button>
           <button class="ms-btn ms-btn--secondary" ?disabled=${this.#busy} @click=${() => this.#open("tour")}>${this.#t("v4_photo_tour", "Photo tour")}</button>
           <button class="ms-btn compact" aria-label=${this.#t("v4_photo_privacy", "Photo privacy")} title=${this.#t("v4_photo_privacy", "Photo privacy")} ?disabled=${this.#busy} @click=${() => this.#open("privacy")}>${icon(mdiLockOutline)}</button>
@@ -945,9 +984,9 @@ export class PhotoActions extends LitElement {
           ? this.#t("v4_photo_robot_wait", "Photo tours need a connected robot.")
           : this.#t("v4_photo_rooms_wait", "Photo tours need the room map.")}
           <button class="ms-btn" @click=${() => void this.#load()}>${this.#t("v4_photo_retry_controls", "Reload photo controls")}</button></p>` : nothing}
-      ${this.#message ? html`<p class="feedback" role="status">${this.#message}</p>` : nothing}
+      ${this.#message ? this.#message === this.#alertText ? html`<p class="feedback notice error" role="alert">${this.#message}</p>`
+        : html`<p class="feedback notice" role="status">${this.#message}</p>` : nothing}
       ${(this.#tour || s.running) && this.#failed ? html`<button class="ms-btn" @click=${() => void this.#load()}>${this.#t("v4_retry", "Try again")}</button>` : nothing}
-      ${this.#answers.map(answer => html`<p class="summary">${answer}</p>`)}
     </div>`;
   }
 }

@@ -19,9 +19,9 @@ def _quoted_list(name: str) -> set[str]:
     return set(re.findall(r'"([^"]+)"', match.group(1)))
 
 
-def test_matrix_is_sixteen_journeys_by_nine_setups() -> None:
-    # The redesign added journeys for spaces, queue changes, and photos.
-    assert [row["id"] for row in CELLS["rows"]] == [f"R{n:02}" for n in range(1, 17)]
+def test_matrix_is_seventeen_journeys_by_nine_setups() -> None:
+    # The redesign added journeys for spaces, queue changes, photos and photo tours.
+    assert [row["id"] for row in CELLS["rows"]] == [f"R{n:02}" for n in range(1, 18)]
     assert [col["id"] for col in CELLS["columns"]] == [f"C{n:02}" for n in range(1, 10)]
 
 

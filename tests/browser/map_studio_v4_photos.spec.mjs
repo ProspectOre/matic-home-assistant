@@ -53,7 +53,7 @@ test("Photos lists albums newest first and the viewer steps through every photo"
   const panel = await mountPanel(page, GALLERY);
   await openPhotos(panel);
   const gallery = panel.locator("matic-photo-gallery-v4");
-  await expect(gallery.locator("h3")).toHaveText([/Nov 19, 2026.*Photo tour/, /Nov 18, 2026.*Single photos/, "Saved viewpoints"]);
+  await expect(gallery.locator("h3")).toHaveText([/^Photo tour Nov 19, 2026, \d+:00 [AP]M · 2 photos$/, /^Single photos Nov 18, 2026$/, "Saved viewpoints"]);
   await expect(gallery.getByRole("button", { name: "Delete Back door" })).toHaveCount(0);
   await gallery.getByRole("button", { name: "Saved viewpoints" }).click();
   await expect(gallery.getByRole("listitem").filter({ hasText: "Back door" })).toHaveCount(1);
@@ -192,7 +192,7 @@ test("the grid shows sixty photos at a time and reads previews only for those sh
   const gallery = panel.locator("matic-photo-gallery-v4");
   await expect(gallery.locator(".shot img")).toHaveCount(60);
   await expect(gallery.locator(".shot")).toHaveCount(60);
-  await expect(gallery.locator("h3")).toHaveText([/Nov 19, 2026.*Photo tour/, /Nov 19, 2026.*Single photos/, "Saved viewpoints"]);
+  await expect(gallery.locator("h3")).toHaveText([/^Photo tour Nov 19, 2026, .* · 50 photos$/, /^Single photos Nov 19, 2026$/, "Saved viewpoints"]);
   expect((await photoReads(page)).length).toBe(60);
   await gallery.getByRole("button", { name: "Show older photos" }).click();
   await expect(gallery.locator(".shot img")).toHaveCount(65);
@@ -246,7 +246,7 @@ test("photos run newest first by time when single photos straddle a photo tour",
   ] });
   await openPhotos(panel);
   const gallery = panel.locator("matic-photo-gallery-v4");
-  await expect(gallery.locator("h3")).toHaveText([/Nov 10, 2026.*Single photos/, /Nov 5, 2026.*Photo tour/, /Nov 1, 2026.*Single photos/, "Saved viewpoints"]);
+  await expect(gallery.locator("h3")).toHaveText([/^Single photos Nov 10, 2026$/, /^Photo tour Nov 5, 2026, .* · 1 photo$/, /^Single photos Nov 1, 2026$/, "Saved viewpoints"]);
   for (const [index, name] of [/^Den · /, /^Hall · /, /^Porch · /].entries()) {
     await expect(gallery.locator(".shot").nth(index)).toHaveAccessibleName(name);
   }
@@ -413,12 +413,69 @@ test("tour excludes private rooms and other floors, bounds turns and requires ex
     ] }] } };
   });
   await run.click();
-  await expect(controls.getByText("Kitchen — Door looks closed.")).toBeVisible();
+  await expect(controls.getByText("Kitchen: Door looks closed.")).toBeVisible();
+  await expect(controls.getByRole("heading", { name: "Tour finished" })).toBeFocused();
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([{
     domain: "matic_robot", service: "run_photo_tour", target: { entity_id: "vacuum.synthetic" },
     data: { stops: [{ room: "r1" }, { viewpoint: "v1", look_around: 4 }], report_failures: true,
       question: "Is the back door closed?", ai_task_entity_id: "ai_task.test" },
   }]);
+});
+
+test("Start says why it is off until the stops and any AI question are ready", async ({ page }) => {
+  const controls = await photoActions(page);
+  await controls.getByRole("button", { name: "Photo tour" }).click();
+  const start = controls.getByRole("button", { name: "Start tour" });
+  await expect(start).toBeDisabled();
+  await expect(start).toHaveAccessibleDescription("Can’t start until you add a stop.");
+  await controls.getByLabel("Add a stop").selectOption("r:r1");
+  await expect(start).toBeEnabled();
+  await expect(start).toHaveAccessibleDescription("");
+  await controls.locator("summary").click();
+  await controls.getByLabel("AI task").selectOption("ai_task.test");
+  await expect(start).toHaveAccessibleDescription("Can’t start until you write a question for the AI task.");
+  await controls.getByRole("textbox", { name: "Question" }).fill("Is the door closed?");
+  await expect(start).toHaveAccessibleDescription("Can’t start until you allow sharing photos with the AI task.");
+  await controls.getByRole("checkbox").check();
+  await expect(start).toBeEnabled();
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+});
+
+test("a tour started here tracks each stop, shows its photos as they arrive and opens the album", async ({ page }) => {
+  const controls = await photoActions(page);
+  const panel = page.locator("[data-test-panel=true]");
+  const gallery = panel.locator("matic-photo-gallery-v4");
+  await controls.getByRole("button", { name: "Photo tour" }).click();
+  await controls.getByLabel("Add a stop").selectOption("r:r1");
+  await controls.getByLabel("Add a stop").selectOption("r:r2");
+  await page.evaluate(() => {
+    window.__tourResponse = new Promise(resolve => { window.__finishTour = resolve; });
+  });
+  await controls.getByRole("button", { name: "Start tour" }).click();
+  const stops = controls.locator(".live li");
+  await expect(stops).toHaveText(["1 Kitchen", "2 Hall"]);
+  await page.evaluate(() => Object.assign(window.__photoControls, { running: true,
+    progress: { id: "tour-2", phase: "visiting", saved: 1, total: 2, current: "Hall", next: null } }));
+  await expect(stops.nth(0)).toHaveClass(/done/);
+  await expect(stops.nth(0)).toContainText("Saved");
+  await expect(stops.nth(1)).toHaveAttribute("aria-current", "step");
+  await expect(controls).toHaveAttribute("live", "");
+  expect(await controls.evaluate(el => getComputedStyle(el).position)).toBe("sticky");
+  const album = gallery.locator(".live-album");
+  await expect(album.getByRole("heading")).toHaveText("Photos from this tour 2 photos");
+  await expect(album.locator(".caption bdi")).toHaveText(["Hall", "Kitchen"]);
+  await expect(gallery.locator(".shot")).toHaveCount(3);
+  await page.evaluate(() => {
+    Object.assign(window.__photoControls, { running: false, progress: null });
+    window.__finishTour({ robots: [{ entity_id: "vacuum.synthetic", photos: [{ room: "Kitchen", photo_id: "p2" }, { room: "Hall", photo_id: "p3" }] }] });
+  });
+  await expect(controls.getByRole("heading", { name: "Tour finished" })).toBeFocused();
+  await expect(controls.getByText("2 photos saved in a new album below.", { exact: false })).toBeVisible();
+  await expect(album).toHaveCount(0);
+  await expect(controls).not.toHaveAttribute("live", "");
+  await controls.getByRole("button", { name: "View photos" }).click();
+  await expect(gallery.getByRole("dialog")).toHaveAccessibleName(/^Kitchen · /);
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls.map(c => c.service))).toEqual(["run_photo_tour"]);
 });
 
 test("privacy saves exclusions and cooldown separately from motion or capture", async ({ page }) => {
@@ -445,7 +502,7 @@ test("a tour without AI sends no question and keeps the route after a battery re
     window.__tourResponse = { robots: [{ entity_id: "vacuum.synthetic", photos: [], error: { reason: "photo_tour_low_battery" } }] };
   });
   await controls.getByRole("button", { name: "Start tour" }).click();
-  await expect(controls.getByText(/Charge the robot/)).toBeVisible();
+  await expect(controls.getByRole("alert")).toHaveText(/so the tour didn’t start\. Charge the robot, then try again\./);
   await expect(controls.locator(".stop bdi")).toHaveText("Hall");
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls[0].data)).toEqual({ stops: [{ room: "r2" }], report_failures: true });
 });
@@ -841,14 +898,14 @@ test("a missing preview keeps its space and opens the full photo on request", as
   await expect(gallery.getByRole("dialog").getByRole("img")).toHaveAccessibleName(/^Hall · /);
 });
 
-test("one tour across local midnight groups each photo under its own day", async ({page}) => {
+test("one tour across local midnight stays one album named by its start", async ({page}) => {
   const panel = await mountPanel(page, {map:null, viewpoints:[], albums:[{album:"tour-3", photos:[
     shot("a", "2026-11-19T08:01:00Z"), shot("b", "2026-11-19T07:59:00Z"),
   ]}]});
   await openPhotos(panel);
   const gallery = panel.locator("matic-photo-gallery-v4");
   await gallery.evaluate(el => { el.dates = { language:"en-US", timeZone:"America/Los_Angeles" }; });
-  await expect(gallery.locator(".album-heading")).toHaveText([/Nov 19, 2026.*Photo tour/, /Nov 18, 2026.*Photo tour/]);
+  await expect(gallery.locator(".album-heading")).toHaveText(["Photo tour Nov 18, 2026, 11:59 PM · 2 photos"]);
   await expect(gallery.locator(".caption time")).toHaveText(["12:01 AM","11:59 PM"]);
   await gallery.evaluate(el => { el.dates = { language:"en-US", timeZone:"UTC" }; });
   await expect(gallery.locator(".album-heading")).toHaveCount(1);
