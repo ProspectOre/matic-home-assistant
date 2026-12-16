@@ -79,6 +79,9 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
 - **Large maps.** Home Assistant saves the robot's map one page at a time in
   its own file, so saving a large photographic floor no longer rewrites and
   copies the whole map.
+- **Live cleaning coverage.** While Matic cleans, the live map outlines the
+  floor it has covered since you opened it: solid for vacuumed, dashed for
+  mopped, double for both. See [Matic Map](map.md).
 - **Reconnecting.** The live map updates as the robot maps. If the connection
   to Home Assistant drops, the last map stays on screen while the status says
   **Reconnecting**.
@@ -94,6 +97,11 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
 - **Rooms removed from the map.** If a map edit in the Matic app removes a room
   a plan uses, a Repair links to the affected plans; plan names appear after
   you open a plan in Matic Map.
+- **Tiptoe for one room.** Turn on **Tiptoe** for a room in a plan and Matic
+  moves more quietly there, even outside its quiet hours. Home Assistant
+  shifts the robot's quiet hours for that room and puts them back afterwards.
+  The **Tiptoe** switch and **Tiptoe start** and **Tiptoe end** times set the
+  robot's daily quiet hours. See [plan actions](plan-actions.md#tiptoe-for-one-room).
 - **One-time room clean.** Unsaved room runs started from Matic Map are called
   **One-time room clean**.
 
