@@ -732,6 +732,8 @@ const reduceIntent = (
         areaOrigin: intent.workflow === "areaReview" ? areaEntryOrigin(state) : state.areaOrigin,
         areaDraftFloorToken: null,
         workflow: intent.workflow === "areaReview" ? "areaReview" : state.workflow,
+        // The review opens in the panel, which Full map hides (as open-space).
+        ...(intent.workflow === "areaReview" ? { fullMap: false, precisionOpen: false } : {}),
       };
     case "focus-area":
       return { ...state, areaFocus: intent.areaId };

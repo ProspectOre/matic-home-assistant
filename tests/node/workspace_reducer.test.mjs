@@ -328,6 +328,14 @@ test("a map tap where custom areas overlap opens the one with the smaller footpr
   has(areaTap({ ...state, resources: { ...state.resources, areas } }, { x: 0, y: 0 }), { type: "select-area", areaId: "stacked" });
 });
 
+test("a map tap on an area in Full map leaves Full map for its review", () => {
+  const state = { ...createGalleryState("areas-list"), fullMap: true, precisionOpen: true };
+  const area = state.resources.areas.value.areas[0];
+  const tap = areaTap(state, area.circles[0] ?? area.outline[0]);
+  has(tap, { type: "select-area", areaId: area.id, workflow: "areaReview" });
+  has(reduceWorkspace(state, tap), { workflow: "areaReview", fullMap: false, precisionOpen: false });
+});
+
 test("set-plan-view run needs a saved, clean draft", () => {
   has(run("plan-saved-intelligent", [
     { type: "set-plan-view", view: "edit", roomId: "room-a" },
