@@ -36,7 +36,7 @@ export const GALLERY_DETAILS: RobotDetails = {
 };
 
 /** Robot settings states: Tiptoe off, quiet now, saving, unconfirmed and restore pending. */
-export const gallerySettingsState = (scenario: GalleryScenario, state: WorkspaceState): WorkspaceState | null => {
+export const gallerySettingsState = (scenario: GalleryScenario, state: WorkspaceState, createState: (scenario: GalleryScenario) => WorkspaceState): WorkspaceState | null => {
   const robot = { ...state, workflow: "robot" as const };
   switch (scenario) {
     case "robot-tiptoe-off":
@@ -44,7 +44,7 @@ export const gallerySettingsState = (scenario: GalleryScenario, state: Workspace
     case "robot-tiptoe-active":
       return withTiptoe(robot, { active: true });
     case "home-tiptoe-active":
-      return withTiptoe(state, { active: true });
+      return withTiptoe(createState("ready"), { active: true });
     case "robot-tiptoe-saving":
       return { ...robot, command: "pending", pendingAction: "setting:tiptoe_end" };
     case "robot-tiptoe-unconfirmed":

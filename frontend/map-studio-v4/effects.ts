@@ -609,8 +609,8 @@ export class EffectController {
       currentArea: projection.currentArea,
       robotRun: projection.robotRun,
       robotAlert: projection.robotAlert,
-      robotSettings: projection.robotSettings,
-      robotDetails: projection.robotDetails,
+      robotSettings: projection.robotSettings ?? {},
+      robotDetails: projection.robotDetails ?? {},
       roomsLastCleaned: projection.roomsLastCleaned ?? {},
       lastRun: projection.lastRun ?? null,
       heldRunId: projection.activity !== "paused" ? null

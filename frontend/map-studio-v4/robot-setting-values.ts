@@ -1,4 +1,5 @@
 import type { HassEntityLike, ReportedState, RobotSettingKey } from "./contracts";
+import { formatDateTime } from "./localize";
 
 type SettingSource = Pick<ReportedState, "robotSettings">;
 
@@ -33,3 +34,7 @@ export const settingValue = (state: SettingSource | null, key: RobotSettingKey):
   if (!state || !item) return null;
   return key === "tiptoe_start" || key === "tiptoe_end" ? timeSetting(state, key) : { entityId: item[0], value: toggleValue(item[1]) };
 };
+
+/** A robot-local "HH:MM" in Home Assistant's language, never shifted to another zone. */
+export const formatClock = (value: string, language = "en"): string =>
+  formatDateTime(`1970-01-01T${value}Z`, { language, timeZone: "UTC" }, { timeStyle: "short" });

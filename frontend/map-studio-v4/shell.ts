@@ -1275,7 +1275,7 @@ export class MaticMapShellV4 extends LitElement {
     const compact = narrow && this.#sheet.compact;
     const fullSheet = narrow && !state.fullMap && this.#sheet.detent === "full";
     const liveStatus = statusCopy(state, this.localize, this.dates);
-    const status = this.#homeExtras.value?.homeAlert(state, liveStatus, this.#t, this.localize) ?? liveStatus;
+    const status = this.#homeExtras.value?.homeStatus(state, liveStatus, this.#t, this.localize, this.dates?.language) ?? liveStatus;
     const nowParts = { status, actions: selectNowActions(state), localize: this.localize,
       onAction: (id: NowActionId) => this.#dispatchAction(id),
       onOpen: status.history ? () => this.#intent({ type: "open-run", runId: status.history! }) : null };

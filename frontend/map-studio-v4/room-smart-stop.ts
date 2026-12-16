@@ -1,9 +1,8 @@
 import { html, nothing } from "lit";
 import type { PlanRoom } from "./backend-contracts";
 import type { WorkspaceState } from "./contracts";
-import { formatClock } from "./localize";
 import { formatNumber, type Translate } from "./plan-copy";
-import { tiptoeState } from "./robot-setting-values";
+import { formatClock, tiptoeState } from "./robot-setting-values";
 
 type Stop = Pick<PlanRoom, "smartStop" | "smartStopThreshold">;
 

@@ -1,7 +1,7 @@
 import { STOP_UNCONFIRMED, unconfirmed } from "./robot-motion-controller";
 import { smartStopEnding, stopInFlight } from "./stop-phase";
 import type { DateFormat, Localize, NoticePlaceholders, WorkspaceNotice, WorkspaceState } from "./contracts";
-import { formatClock, translate } from "./localize";
+import { translate } from "./localize";
 import { liveMapFailed } from "./home-map-status";
 import { canShowLiveMap, canStartMotion, hasStoppableWork, heldReasonKey, isReadOnlyWorkspace, isSelectedRobotUnavailable, pausedRunEnded, savedMapPosition } from "./state";
 
@@ -13,6 +13,8 @@ export interface StatusPresentation {
   readonly estimate?: string | undefined;
   /** Run ID for the last-run row, which links to Cleaning history. */
   readonly history?: string;
+  /** Home may add Tiptoe's quiet hours after this detail (homeStatus in home-clean-history.ts). */
+  readonly quiet?: boolean;
 }
 
 // Avoid announcing an uncertain command in two visible places. Other
@@ -143,11 +145,7 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
     return { title: t("v4_action_starting", "Starting"), detail: t("v4_waiting_robot", "Waiting for the robot") };
   }
   const mapUnavailable = noMapToShow(state);
-  // Tiptoe's switch says whether quiet hours are on now; its end time says until when.
-  const end = state.robotSettings.tiptoe_end?.[1].state;
-  const quiet = state.robotSettings.tiptoe?.[1].attributes?.active === true && end && /^\d/u.test(end)
-    ? t("v4_tiptoe_until", "Quiet hours until {time}", { time: formatClock(end, dates?.language) }) : "";
-  const battery = [state.batteryPercent === null ? "" : t("v4_battery", "{percent}% battery", { percent: state.batteryPercent }), quiet].filter(Boolean).join(" · ");
+  const battery = state.batteryPercent === null ? "" : t("v4_battery", "{percent}% battery", { percent: state.batteryPercent });
   const room = currentRoom(state);
   if (state.activity === "cleaning") {
     const progress = state.lastRun?.outcome === "running" ? state.lastRun : null;
@@ -170,7 +168,8 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
       title,
       estimate,
       detail: mapUnavailable ? t("v4_active_map_unavailable", "Live map unavailable")
-        : [rooms, room ? t("v4_cleaning_room", "In {room}", { room }) : "", progress && quiet].filter(Boolean).join(" · ") || (progress ? "" : battery),
+        : [rooms, room ? t("v4_cleaning_room", "In {room}", { room }) : ""].filter(Boolean).join(" · ") || (progress ? "" : battery),
+      quiet: !mapUnavailable,
     };
   }
   if (state.activity === "heading_to_sink") return {
@@ -181,12 +180,12 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
     title: t("v4_waiting_for_refill", "Waiting for a water refill"),
     detail: t("v4_waiting_for_refill_detail", "Refill the water tank and close the lid. Cleaning carries on after that."),
   };
-  if (state.activity === "recharging") return { title: t("v4_recharging", "Charging to resume"), detail: battery || t("v4_recharging_detail", "Will resume automatically when ready") };
+  if (state.activity === "recharging") return { title: t("v4_recharging", "Charging to resume"), detail: battery || t("v4_recharging_detail", "Will resume automatically when ready"), quiet: true };
   if (state.activity === "paused" && !pausedRunEnded(state)) return {
     title: pausedTitle(room),
     detail: t("v4_can_resume", "Cleaning can resume"),
   };
-  if (state.activity === "returning") return { title: t("v4_stop_return", "Returning to the dock"), detail: battery };
+  if (state.activity === "returning") return { title: t("v4_stop_return", "Returning to the dock"), detail: battery, quiet: true };
   if (loadingMap(state)) return { title: t("v4_loading_verified_map", "Loading the current map"), detail: "" };
   if (mapUnavailable) return {
     title: t("v4_map_unavailable", "Map unavailable"),
@@ -212,6 +211,7 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
     title: state.activity === "docked" ? t("v4_docked", "Docked") : t("v4_ready", "Ready"),
     detail: battery,
     batteryPercent: state.batteryPercent,
+    quiet: true,
   };
 };
 

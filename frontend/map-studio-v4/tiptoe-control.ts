@@ -1,9 +1,8 @@
 import { html, nothing } from "lit";
 import type { WorkspaceState } from "./contracts";
 import type { Translate } from "./plan-copy";
-import { formatClock } from "./localize";
 import { tiptoeHours } from "./room-smart-stop";
-import { tiptoeState } from "./robot-setting-values";
+import { formatClock, tiptoeState } from "./robot-setting-values";
 import { sendSetting, settingSwitch } from "./setting-switch";
 import { canChangeRobotSetting } from "./state";
 

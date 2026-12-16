@@ -270,7 +270,7 @@ export const createGalleryState = (scenario: GalleryScenario): WorkspaceState =>
   const state = { ...base, cameraKey: liveCameraKey(base) };
   const activityState = galleryActivityState(scenario, state, createGalleryState) ?? galleryLiveCleanState(scenario, state);
   if (activityState) return activityState;
-  const settingsState = gallerySettingsState(scenario, state);
+  const settingsState = gallerySettingsState(scenario, state, createGalleryState);
   if (settingsState) return settingsState;
   switch (scenario) {
     case "ready": {
