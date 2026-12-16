@@ -24,18 +24,18 @@ const AFTER: readonly Room[] = [
   ["room_00000000000000a5", "Guest room", 4.6, 3.6, 8.5, 6.5],
 ];
 
-/** The column, in cells, where the earlier changed map's floor ends. */
-const EARLIER_FLOOR_END = 130;
+/** The column and row, in cells, where the earlier changed map's floor ends. */
+const EARLIER_FLOOR_END = [130, 100] as const;
 
-/** The scene's points whose column is before `end`, with their floor and surface counts. */
-const pointsBefore = (scene: SceneModel, end: number) => {
+/** The scene's points before `end` in both directions, with their floor and surface counts. */
+const pointsBefore = (scene: SceneModel, end: readonly [number, number]) => {
   const stride = SCENE_POINT_STRIDE;
   const source = new Uint8Array(scene.buffer, scene.pointOffset, scene.total * stride);
   const view = new DataView(scene.buffer, scene.pointOffset, scene.total * stride);
   const kept: number[] = [];
   let floorCount = 0;
   for (let index = 0; index < scene.total; index += 1) {
-    if (view.getUint16(index * stride, true) >= end) continue;
+    if (view.getUint16(index * stride, true) >= end[0] || view.getUint16(index * stride + 2, true) >= end[1]) continue;
     kept.push(index);
     if (index < scene.floorCount) floorCount += 1;
   }
