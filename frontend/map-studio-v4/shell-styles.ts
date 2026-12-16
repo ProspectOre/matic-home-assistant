@@ -138,12 +138,6 @@ export const shellStyles = [tokens, base, controls, css`
     .notice > .ms-btn { flex: none; }
     .notice-text { flex: 1; min-inline-size: 0; padding-block: var(--ms-space-2); }
     [data-notice-slot] { margin-block-start: var(--ms-space-3); }
-    /* Home's Clean bar paints before any space chunk. It wraps, never truncates. */
-    .clean-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5rem), 1fr)); gap: var(--ms-space-2); margin: 0 0 var(--ms-space-1); }
-    .clean-bar .ms-btn { min-inline-size: 0; flex-direction: column; align-items: start; justify-content: start; text-align: start; white-space: normal; overflow-wrap: anywhere; padding: var(--ms-space-2); border-radius: var(--ms-radius-md); }
-    .clean-bar .ms-btn--secondary { border-color: transparent; }
-    .clean-bar .ms-btn--secondary:not([aria-disabled]) .ms-icon { color: var(--ms-resolved-indicator, var(--ms-accent)); }
-    @container (max-width: 359px) { .clean-bar .ms-btn { padding: var(--ms-space-1); } }
     /* One placement: centred in the map canvas, --ms-toast-offset up. */
     .notice-toast {
       position: absolute;
@@ -256,7 +250,6 @@ export const shellStyles = [tokens, base, controls, css`
     .narrow .sheet-scrim:focus-visible { outline: 3px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: -3px; }
 
     @media (forced-colors: active) {
-      .clean-bar .ms-btn--secondary { border-color: ButtonBorder; }
       .ms-tabbar > [aria-current="page"] .ms-icon { forced-color-adjust: none; color: HighlightText; background: Highlight; }
       .now-pill, .mobile-sheet, .problem, .notice { border: 1px solid CanvasText; }
       .sheet-handle { background: CanvasText; }

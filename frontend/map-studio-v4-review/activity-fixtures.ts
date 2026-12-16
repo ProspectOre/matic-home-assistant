@@ -62,7 +62,9 @@ let comparison: ComparisonFixture = "unaligned";
 export const setActivityFixtureScenario = (scenario: string, history: HistoryCatalog | null): void => {
   const known = new Set(ids);
   historyRecords = (history?.floors ?? []).flatMap((floor) => floor.snapshots)
-    .filter((snapshot) => !known.has(snapshot.id))
+    // Only archive ids (32 hex digits, archive-contracts.ts): Home's own
+    // synthetic history names its maps, and the archive refuses those.
+    .filter((snapshot) => /^[a-f0-9]{32}$/.test(snapshot.id) && !known.has(snapshot.id))
     .map((snapshot) => ({ ...record(0), id: snapshot.id, content_id: snapshot.id.slice(-24), created_at: snapshot.createdAt,
       revision: snapshot.revision, point_count: snapshot.pointCount, scene_url: snapshot.sceneUrl, name: null }));
   photosEmpty = scenario === "photos-empty" || scenario === "activity-empty";

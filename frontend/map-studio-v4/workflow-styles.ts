@@ -144,6 +144,8 @@ export const shellWorkflowStyles = css`
     .paired { grid-template-columns: 1fr 1fr; align-items: center; }
     .action-reason { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); text-align: center; }
     .compact .sheet-grip .action-reason .ms-sr-only { position: static; clip-path: none; margin: 0; }
+    /* At peek the sheet body that says why is hidden, so the action bar says it. */
+    .mobile-sheet[data-detent="peek"] .action-reason .ms-sr-only { position: static; clip-path: none; margin: 0; white-space: normal; }
     .compact .sheet-grip .action-reason { flex-basis: 100%; order: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .paired > .ms-btn[data-dialog-launcher="discardDraft"]:only-of-type { grid-column: 1 / -1; }
     .paired .action-reason { grid-column: 1 / -1; order: 1; }

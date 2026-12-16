@@ -1,4 +1,4 @@
-import { html, nothing } from "lit";
+import { css, html, nothing } from "lit";
 import { ref } from "lit/directives/ref.js";
 import { keyed } from "lit/directives/keyed.js";
 import type { Localize } from "./contracts";
@@ -76,6 +76,24 @@ export const homeAlert = (state: HomeRootHost["state"], status: StatusPresentati
 };
 
 /** Render the optional Home actions after the map's first frame. */
+// Home's Clean bar, pinned shortcuts or not. The shell adopts these once the
+// module loads, so they stay while optional actions reload. It wraps, never
+// truncates, at 320 px and 400% zoom.
+export const cleanBarStyles = css`
+  .clean-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5rem), 1fr)); gap: var(--ms-space-2); margin: 0 0 var(--ms-space-1); }
+  .clean-bar .ms-btn { min-inline-size: 0; flex-direction: column; align-items: start; justify-content: start; text-align: start; white-space: normal; overflow-wrap: anywhere; padding: var(--ms-space-2); border-radius: var(--ms-radius-md); }
+  .clean-bar .ms-btn--secondary { border-color: transparent; }
+  .clean-bar .ms-btn--secondary:not([aria-disabled]) .ms-icon { color: var(--ms-resolved-indicator, var(--ms-accent)); }
+  @container (max-width: 359px) { .clean-bar .ms-btn { padding: var(--ms-space-1); } }
+  .clean-bar:has([data-repeat-clean]) { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; }
+  .clean-bar:has([data-repeat-clean]) .ms-btn { gap: var(--ms-space-1); }
+  .clean-bar .ms-btn:only-child,
+  .narrow .clean-bar:has([data-repeat-clean]) .ms-btn { min-block-size: var(--ms-control); flex-direction: row; align-items: center; gap: var(--ms-space-2); padding-block: var(--ms-space-1); }
+  @media (forced-colors: active) {
+    .clean-bar .ms-btn--secondary { border-color: ButtonBorder; }
+  }
+`;
+
 export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: boolean) => {
   const { state, t, dates } = host;
   const history = state.resources.runs.value;
@@ -156,10 +174,6 @@ export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: 
   return html`
     <style>
       ${rowContentStyles.cssText}
-      .clean-bar:has([data-repeat-clean]) { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; }
-      .clean-bar:has([data-repeat-clean]) .ms-btn { gap: var(--ms-space-1); }
-      .clean-bar .ms-btn:only-child,
-      .narrow .clean-bar:has([data-repeat-clean]) .ms-btn { min-block-size: var(--ms-control); flex-direction: row; align-items: center; gap: var(--ms-space-2); padding-block: var(--ms-space-1); }
       #recent-cleans { position: fixed; inset: auto; margin: 0; padding: var(--ms-space-2); box-sizing: border-box; overflow: auto; overscroll-behavior: contain; border-radius: var(--ms-radius-md); border: 1px solid var(--ms-line); color: var(--ms-text); background: var(--ms-surface-card); box-shadow: 0 8px 32px rgb(0 0 0 / 20%); }
       [data-repeat-clean]:has(+ :popover-open) { background: var(--ms-surface-card); border-color: var(--ms-line); }
       [data-repeat-clean][data-above]:has(+ :popover-open) { border-start-start-radius: 0; border-start-end-radius: 0; }

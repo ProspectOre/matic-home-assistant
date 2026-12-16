@@ -54,6 +54,21 @@ test("a refused area delete says why once: in the toast, then in the panel", asy
   expect(await shown(gallery.getByText(reason, { exact: true }))).toBe(1);
 });
 
+test("an error during a saved-map comparison shows in the panel, as the map and its toast are hidden", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "history-detail", narrow: true });
+  await settleWorkspace(gallery);
+  await gallery.getByRole("region", { name: "Saved map details" }).evaluate((node) => { node.getRootNode().host.diagnostics = true; });
+  await gallery.getByRole("button", { name: "Compare with now", exact: true }).click();
+  await expect(gallery.getByRole("region", { name: "Compare saved maps" })).toBeVisible();
+  const reason = "Home Assistant couldn't load the map.";
+  await gallery.evaluate((element, fallback) => {
+    element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), notice: { tone: "error", key: "v4_map_load_failed", fallback } });
+  }, reason);
+  await expect(gallery.locator("[data-notice-toast]")).toBeHidden();
+  await expect(gallery.locator("[data-notice-slot]")).toContainText(reason);
+  expect(await shown(gallery.getByText(reason, { exact: true }))).toBe(1);
+});
+
 test("Choose rooms gives one visible reason while the robot cleans or after a failed check", async ({ page }) => {
   const busy = "Can't change rooms until the robot finishes or stops.";
   const gallery = await loadGallery(page, { scenario: "rooms-busy", narrow: true });
@@ -69,6 +84,12 @@ test("Choose rooms gives one visible reason while the robot cleans or after a fa
   expect(await shown(failed.getByText("Can't start until Home Assistant checks the room settings."))).toBe(0);
   expect(await shown(failed.locator(".check-lines .line"))).toBe(1);
   await expect(failed.locator(".check-lines").getByRole("button", { name: "Try again", exact: true })).toBeVisible();
+
+  // At peek the rows and their check line are hidden, so the action bar says why.
+  const sheet = failed.getByRole("complementary", { name: "Cleaning panel" });
+  await sheet.getByRole("button", { name: "Collapse panel", exact: true }).press("Enter");
+  await expect(sheet).toHaveAttribute("data-detent", "peek");
+  expect(await shown(failed.locator(".action-bar").getByText("Can't start until Home Assistant checks the room settings."))).toBe(1);
 });
 
 test("without administrator access every space shows Home's one message and none of its data", async ({ page }) => {
@@ -165,7 +186,7 @@ const areaCatalog = (status) => ({ rooms: [], selected_area: null,
   areas: [{ id: "rug", name: "Rug", circles: [{ x: 0, y: 0, radius: 0.2 }], cleaning_mode: "vacuum",
     coverage_setting: "standard", status, can_rebind: false }] });
 
-test("an area whose review asks for a redraw offers its unsaved draft in Draw, not in the review", async ({ page, context }) => {
+test("an area whose review asks for a redraw offers its unsaved draft in Draw, not in the review; one to confirm offers it there", async ({ page, context }) => {
   const mount = async (tab, status) => {
     const { panelTag } = await installPanelFixture(tab, {
       moduleSource: "packaged",
@@ -193,6 +214,11 @@ test("an area whose review asks for a redraw offers its unsaved draft in Draw, n
   await stale.getByRole("button", { name: "Redraw", exact: true }).click();
   await expect.poll(async () => (await stale.evaluate((element) => element.getWorkspaceSnapshot().workflow))).toBe("draw");
   await expect.poll(() => shown(stale.getByRole("button", { name: "Restore draft", exact: true }))).toBe(1);
+  await next.close({ runBeforeUnload: false });
+
+  // An area to check and confirm is confirmed in the review, so the draft is offered there.
+  const review = await mount(await context.newPage(), "review");
+  await expect.poll(() => shown(review.getByRole("button", { name: "Restore draft", exact: true }))).toBe(1);
 });
 
 test("each interface stage step shows its own fixture, not a draft an earlier step stored", async ({ page }) => {

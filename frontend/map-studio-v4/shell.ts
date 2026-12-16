@@ -2,7 +2,7 @@ import { SheetController } from "./sheet-controller";
 import { LitElement, adoptStyles, nothing } from "lit";
 import { shellStyles } from "./shell-styles";
 import { html, unsafeStatic } from "lit/static-html.js";
-import type { PropertyValues } from "lit";
+import type { CSSResult, PropertyValues } from "lit";
 
 import type {
   DateFormat,
@@ -109,12 +109,7 @@ export class MaticMapShellV4 extends LitElement {
 
   static override styles = shellStyles;
 
-  readonly #dialogView = new LazyChunk(this, async () => {
-    const module = await import("./dialog-view");
-    const root = this.renderRoot as ShadowRoot;
-    adoptStyles(root, [...root.adoptedStyleSheets, module.dialogStyles]);
-    return module;
-  });
+  readonly #dialogView = new LazyChunk(this, () => this.#adopt(import("./dialog-view"), (module) => [module.dialogStyles]));
 
   state: WorkspaceState = initialWorkspaceState();
   backend: MaticBackend | null = null;
@@ -193,16 +188,11 @@ export class MaticMapShellV4 extends LitElement {
   // sheet is the one place a failure of either, building included, is said.
   readonly #floorPicker = new LazyChunk(this, () => import("./floor-switcher"));
   readonly #home = new LazyChunk(this, () => this.#space(import("./home-space")));
-  readonly #homeExtras = new LazyChunk(this, () => import("./home-clean-history"));
+  readonly #homeExtras = new LazyChunk(this, () => this.#adopt(import("./home-clean-history"), (module) => [module.cleanBarStyles]));
   readonly #plans = new LazyChunk(this, () => this.#space(import("./plans-space")));
   readonly #activity = new LazyChunk(this, () => this.#space(import("./activity-space")));
   readonly #robot = new LazyChunk(this, () => this.#space(import("./robot-settings")));
-  readonly #candidates = new LazyChunk(this, async () => {
-    const module = await import("./room-candidates");
-    const root = this.renderRoot as ShadowRoot;
-    adoptStyles(root, [...root.adoptedStyleSheets, module.roomCandidateStyles]);
-    return module;
-  });
+  readonly #candidates = new LazyChunk(this, () => this.#adopt(import("./room-candidates"), (module) => [module.roomCandidateStyles]));
   readonly #drawTools = new LazyChunk(this, () => import("./draw-tools"));
   readonly #mapHelpView = new LazyChunk(this, async () => {
     const help = await import("./map-help");
@@ -258,17 +248,20 @@ export class MaticMapShellV4 extends LitElement {
   // Shared space code (space-shell.ts): the open space's, or any loaded one's, so Home keeps a visited space's lines.
   readonly #shared = (state = this.state): SpaceModule | undefined => this.#views(state).value ?? [this.#home, this.#plans, this.#activity, this.#robot].find((chunk) => chunk.value)?.value;
 
+  // A lazy module's rules join those already adopted, which stay: a space
+  // loaded after a dialog keeps the dialog's rules.
+  async #adopt<T>(loading: Promise<T>, styles: (module: T) => CSSResult[]): Promise<T> {
+    const module = await loading;
+    const root = this.renderRoot as ShadowRoot;
+    adoptStyles(root, [...root.adoptedStyleSheets, ...styles(module)]);
+    return module;
+  }
+
   // The first space brings the workflow, form and list rules (Home's queue
   // controls are a group of rows). The independent Map options module
   // renders its own menu and shared switch rules.
-  async #space<T extends SpaceModule>(loading: Promise<T>): Promise<T> {
-    const space = await loading;
-    if (!this.#workflowStyled) {
-      this.#workflowStyled = true;
-      adoptStyles(this.renderRoot as ShadowRoot, [...shellStyles, space.shellWorkflowStyles, space.formControls, space.listStyles,
-        ...(this.#candidates.value ? [this.#candidates.value.roomCandidateStyles] : [])]);
-    }
-    return space;
+  #space<T extends SpaceModule>(loading: Promise<T>): Promise<T> {
+    return this.#adopt(loading, (space) => this.#workflowStyled ? [] : (this.#workflowStyled = true, [space.shellWorkflowStyles, space.formControls, space.listStyles]));
   }
 
   // Full map asks the browser for full screen
@@ -1215,7 +1208,8 @@ export class MaticMapShellV4 extends LitElement {
   }
 
   // An error shows in one place: the slot leaves one the toast is showing,
-  // and takes it when the toast closes.
+  // and takes it when the toast closes. A comparison hides the map and its
+  // toast, so the slot keeps it then.
   #panelTop(state: WorkspaceState, toast: WorkspaceNotice | null, drawHint?: string) {
     const plan = state.workflow === "plan";
     const title = this.#workflowCopy(state).title;
@@ -1229,7 +1223,7 @@ export class MaticMapShellV4 extends LitElement {
         </div>
         ${state.unconfirmedStart && state.command === "failed" && (!state.notice || state.notice.key === unconfirmed.key)
           ? html`<p class="ms-meta" data-notice-slot>${this.#t("v4_check_matic", "Check Matic before sending another command.")}</p>`
-          : state.notice && !(state.notice === toast && toast.tone === "error") ? html`<div class="notice" data-notice-slot data-tone=${state.notice.tone}>${this.#noticeBody(state.notice, this.#closeNotice, this.#t("v4_close", "Close"))}</div>` : nothing}
+          : state.notice && !(state.notice === toast && toast.tone === "error" && !state.comparisonActive) ? html`<div class="notice" data-notice-slot data-tone=${state.notice.tone}>${this.#noticeBody(state.notice, this.#closeNotice, this.#t("v4_close", "Close"))}</div>` : nothing}
       </div>
     `;
   }

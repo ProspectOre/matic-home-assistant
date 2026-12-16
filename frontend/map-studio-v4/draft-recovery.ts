@@ -159,10 +159,10 @@ function planPatch(s: WorkspaceState, draft: PlanDraft): WorkspaceIntent | null 
 
 export function recovery(s: WorkspaceState) {
   const context = scope(s);
-  // A review that asks to check or redraw its area says so alone; the draft
-  // is offered in Draw, where that check or redraw happens.
+  // A review that asks to redraw its area says so alone; the draft is offered
+  // in Draw, where the redraw happens. One to check and confirm keeps it.
   if (!context || s.dialog || heldReasonKey(s) || !s.host.connected
-    || (s.workflow === "areaReview" && s.areaDraft.id !== null && s.areaDraft.status !== "current")
+    || (s.workflow === "areaReview" && s.areaDraft.id !== null && (s.areaDraft.status === "stale" || s.areaDraft.status === "unknown"))
     || (context.plan ? s.planDraft.dirty : (s.workflow === "areaReview" && s.areaDraft.id === null) || s.draw.dirty || s.areaDraft.dirty)) return null;
   const { key } = context;
   try {
