@@ -80,7 +80,7 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   its own file, so saving a large photographic floor no longer rewrites and
   copies the whole map.
 - **Live cleaning coverage.** While Matic cleans, the live map outlines the
-  floor it has covered since you opened it: solid for vacuumed, dashed for
+  floor it has covered since tracking began: solid for vacuumed, dashed for
   mopped, double for both. See [Matic Map](map.md).
 - **Reconnecting.** The live map updates as the robot maps. If the connection
   to Home Assistant drops, the last map stays on screen while the status says
