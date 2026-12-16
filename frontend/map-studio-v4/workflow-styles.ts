@@ -35,7 +35,7 @@ export const shellWorkflowStyles = css`
     /* Keep room and plan headings intact. */
     .mobile-sheet .sheet-panel > .panel-top,
     .mobile-sheet[data-workflow="plans"] .sheet-grip { flex-shrink: 0; }
-    .root:not(.compact) .inspector[data-workflow="rooms"] .action-reason:has(.ms-sr-only) { position: absolute; }
+    .root:not(.compact) .inspector[data-workflow="rooms"]:not([data-detent="peek"]) .action-reason:has(.ms-sr-only) { position: absolute; }
 
     /* Back and the title already identify an open picker. Restore Done when collapsed. */
     .narrow .workspace:not(.full-map):has(.mobile-sheet[data-workflow="rooms"]:not([data-detent="peek"])) .map-canvas::part(room-mode) { display:none; }

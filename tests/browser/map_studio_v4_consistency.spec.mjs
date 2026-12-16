@@ -89,7 +89,10 @@ test("Choose rooms gives one visible reason while the robot cleans or after a fa
   const sheet = failed.getByRole("complementary", { name: "Cleaning panel" });
   await sheet.getByRole("button", { name: "Collapse panel", exact: true }).press("Enter");
   await expect(sheet).toHaveAttribute("data-detent", "peek");
-  expect(await shown(failed.locator(".action-bar").getByText("Can't start until Home Assistant checks the room settings."))).toBe(1);
+  const reason = failed.locator(".action-bar").getByText("Can't start until Home Assistant checks the room settings.");
+  expect(await shown(reason)).toBe(1);
+  const [reasonBox, cleanBox] = [await reason.boundingBox(), await clean.boundingBox()];
+  expect(reasonBox.y + reasonBox.height <= cleanBox.y || cleanBox.y + cleanBox.height <= reasonBox.y).toBe(true);
 });
 
 test("without administrator access every space shows Home's one message and none of its data", async ({ page }) => {
@@ -100,6 +103,7 @@ test("without administrator access every space shows Home's one message and none
     await expect(gallery.locator(".now-bar .now-detail"), scenario).toHaveCount(0);
     expect(await shown(gallery.getByText("Ask a Home Assistant administrator to open this map.", { exact: true })), scenario).toBe(1);
     await expect(gallery.locator("matic-map-canvas-v4 .map-message"), scenario).toHaveCount(0);
+    await expect(gallery.locator(".robot-name"), scenario).toHaveCount(0);
     await expect(gallery.getByText(/Couldn.t load the photos/u), scenario).toHaveCount(0);
     await expect(gallery.getByText("Daily clean"), scenario).toHaveCount(0);
   }
