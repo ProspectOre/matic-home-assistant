@@ -1208,6 +1208,42 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(gallery.locator(".run-row[data-break]")).toHaveCount(1);
   });
 
+  test("Run lists custom areas in saved order with their part breaks and counts", async ({ page }) => {
+    const gallery = await loadGallery(page, { scenario: "plan-saved-ordered" });
+    await settleWorkspace(gallery);
+    const preview = (steps, missionBoundaries) => gallery.evaluate((element, { steps, missionBoundaries }) => {
+      const state = element.getWorkspaceSnapshot();
+      const catalog = state.resources.plans.value;
+      const plans = catalog.plans.map((plan) => plan.id === state.selection.planId ? { ...plan, nextRunEstimateSeconds: null, nextRunPreview: {
+        ...plan.nextRunPreview,
+        rooms: steps.filter((step) => !step.areaId),
+        entries: steps,
+        missionBoundaries,
+      } } : plan);
+      element.replaceWorkspaceState({ ...state, resources: { ...state.resources, plans: { ...state.resources.plans, value: { ...catalog, plans } } } });
+    }, { steps, missionBoundaries });
+    const room = (roomId, name) => ({ roomId, name, cleaningMode: "vacuum", coverageSetting: "standard", cadenceReasons: [] });
+    const rug = { areaId: "rug", name: "Rug", cleaningMode: "mop", coverageSetting: "quick" };
+
+    await preview([room("office", "Office"), rug, room("kitchen", "Kitchen")], [1, 2]);
+    await expect(gallery.getByText("Rooms: 2 · Custom areas: 1", { exact: true })).toBeVisible();
+    await expect(gallery.getByText("The robot cleans this plan in 3 parts and may stop at the dock between parts.", { exact: true })).toBeVisible();
+    const rows = gallery.locator("ol.run-list > li");
+    await expect(rows).toHaveText([
+      "1 Office Vacuum · Optimal",
+      "Part 2 starts here; the robot may stop at the dock first 2 Rug Mop Custom area",
+      "Part 3 starts here; the robot may stop at the dock first 3 Kitchen Vacuum · Optimal",
+    ]);
+    await expect(gallery.locator(".run-row[data-break]")).toHaveCount(2);
+
+    await preview([rug], []);
+    await expect(gallery.getByText("1 custom area", { exact: true })).toBeVisible();
+    await expect(rows).toHaveText(["1 Rug Mop Custom area"]);
+    await preview([rug, { ...rug, areaId: "hall", name: "Hall" }], [1]);
+    await expect(gallery.getByText("2 custom areas", { exact: true })).toBeVisible();
+    await expect(rows).toHaveCount(2);
+  });
+
   test("a paused plan lists its rooms and turns on from the switch", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plan-run-paused" });
     await expect(gallery.getByText("3 rooms", { exact: true })).toBeVisible();

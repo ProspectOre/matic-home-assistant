@@ -271,7 +271,7 @@ export class MaticPlanViewsV4 extends LitElement {
   }
 
   /** One Run row: the position in Saved order, the name, its setting, and "Needs attention" on the blocking room. */
-  #runRow(name: string, setting: string, position: number | null, options: { readonly part?: number; readonly blocked?: boolean } = {}) {
+  #runRow(name: string, setting: string, position: number | null, options: { readonly part?: number; readonly blocked?: boolean; readonly area?: boolean } = {}) {
     return html`<li class="run-row" ?data-break=${options.part !== undefined}>
       ${options.part === undefined ? nothing : html`<span class="sr-only">${this.#t("v4_part_break", "Part {number} starts here; the robot may stop at the dock first", { number: this.#count(options.part) })}</span>`}
       ${position === null ? nothing : html`<span class="pos-badge" aria-hidden="true">${this.#count(position)}</span>`}
@@ -279,6 +279,7 @@ export class MaticPlanViewsV4 extends LitElement {
         <bdi>${name}</bdi>
         <small>${setting}</small>
         ${options.blocked ? html`<span class="ms-chip chip-attention">${this.#t("v4_needs_attention", "Needs attention")}</span>` : nothing}
+        ${options.area ? html`<span class="ms-chip">${this.#t("v4_custom_area_chip", "Custom area")}</span>` : nothing}
       </span>
     </li>`;
   }
@@ -296,6 +297,9 @@ export class MaticPlanViewsV4 extends LitElement {
     const ready = !paused && Boolean(preview && !blocker && /^[0-9a-f]{64}$/u.test(preview.previewToken ?? ""));
     const ordered = plan.runBehavior === "ordered";
     const previewRooms = ready && preview ? preview.rooms : [];
+    // A plan with custom areas runs its rooms and areas in one order.
+    const steps = ready && preview ? preview.entries ?? previewRooms : [];
+    const areas = steps.length - previewRooms.length;
     const blockedRoom = !paused && blocker ? roomBlocker(state, plan)?.jump.roomId ?? null : null;
     // While a save is pending the preview is about to be read again, so it has no problem yet.
     const problem = paused || ready || blockedRoom || state.pendingAction === "save-plan"
@@ -304,7 +308,13 @@ export class MaticPlanViewsV4 extends LitElement {
     const count = ready ? previewRooms.length : plan.rooms.length;
     const seconds = ready ? plan.nextRunEstimateSeconds : null;
     const minutes = seconds === null ? "" : this.#count(Math.max(1, Math.round(seconds / 60)));
-    const summary = seconds === null
+    const summary = areas
+      ? count
+        ? this.#t("v4_plan_summary_rooms_areas", "Rooms: {rooms} · Custom areas: {areas}", { rooms: this.#count(count), areas: this.#count(areas) })
+        : areas === 1
+          ? this.#t("v4_plan_summary_areas_one", "1 custom area")
+          : this.#t("v4_plan_summary_areas", "{count} custom areas", { count: this.#count(areas) })
+      : seconds === null
       ? count === 1
         ? this.#t("v4_plan_summary_rooms_one", "1 room")
         : this.#t("v4_plan_summary_rooms", "{count} rooms", { count: this.#count(count) })
@@ -313,9 +323,12 @@ export class MaticPlanViewsV4 extends LitElement {
         : this.#t("v4_plan_summary_rooms_estimate", "{count} rooms · about {minutes} min", { count: this.#count(count), minutes });
     const boundaries = ready && preview ? preview.missionBoundaries : [];
     const rows = ready
-      ? previewRooms.map((room, index) => {
+      ? steps.map((step, index) => {
         const part = boundaries.indexOf(index);
-        return this.#runRow(room.name, settingLabel(this.#t, room), ordered ? index + 1 : null, part < 0 ? {} : { part: part + 2 });
+        return this.#runRow(step.name, settingLabel(this.#t, step), ordered ? index + 1 : null, {
+          ...(part < 0 ? {} : { part: part + 2 }),
+          area: "areaId" in step,
+        });
       })
       : draftForPlan(plan).rooms.map((room) => this.#runRow(
         catalog.rooms.find((candidate) => candidate.roomId === room.roomId)?.name ?? room.roomId,
@@ -337,9 +350,13 @@ export class MaticPlanViewsV4 extends LitElement {
           ? this.#t("v4_next_run_after_active", "After this run")
           : this.#t("v4_next_run_preview", "Next run")}</h3>
       ${ready && !ordered ? html`<p class="quiet">${this.#t("v4_plan_rotation_settings", "Longest-waiting rooms first, checked again when you run the plan.")}</p>` : nothing}
-      ${boundaries.length ? html`<p class="quiet">${this.#t("v4_room_parts", "The robot cleans these rooms in {count} parts and may stop at the dock between parts.", {
-        count: this.#count(boundaries.length + 1),
-      })}</p>` : nothing}
+      ${boundaries.length ? html`<p class="quiet">${areas
+        ? this.#t("v4_plan_parts", "The robot cleans this plan in {count} parts and may stop at the dock between parts.", {
+          count: this.#count(boundaries.length + 1),
+        })
+        : this.#t("v4_room_parts", "The robot cleans these rooms in {count} parts and may stop at the dock between parts.", {
+          count: this.#count(boundaries.length + 1),
+        })}</p>` : nothing}
       ${problem ? html`<p class="problem">${this.#t(problem.reasonKey, problem.reason)}</p>
         <button class="ms-btn ms-btn--secondary" type="button" @click=${() => this.#intent({ type: "open-workflow", workflow: "plan" })}>${this.#t("v4_retry", "Try again")}</button>` : nothing}
       ${ready && ordered ? html`<ol class="run-list" role="list">${rows}</ol>` : html`<ul class="run-list" role="list">${rows}</ul>`}

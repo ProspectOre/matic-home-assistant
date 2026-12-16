@@ -100,3 +100,39 @@ test("@safety full scene responses validate headers and truncated bodies for liv
     expect(code, `${source}: ${name}`).toBe(expected);
   }
 });
+
+test("an area delete refused because plans need it carries those plans", async ({ page }) => {
+  await page.route("**/backend-responses.js", route => route.fulfill({
+    contentType: "text/javascript",
+    body: bundle.outputFiles[0].text,
+  }));
+  await page.goto("/");
+  const result = await page.evaluate(async () => {
+    const { MaticBackend } = await import("/backend-responses.js");
+    let response = null;
+    const backend = new MaticBackend(() => ({ fetchWithAuth: async () => response() }));
+    const outcome = async () => {
+      try {
+        return { value: await backend.deleteArea("/api/matic_robot/areas", "rug") ?? null };
+      } catch (error) {
+        return { code: error.code, status: error.status, detail: error.detail };
+      }
+    };
+    const conflict = (header) => () => new Response(JSON.stringify({ plans: ["Weekend refresh"] }), {
+      status: 409,
+      headers: { "Content-Type": "application/json", ...(header ? { "X-Matic-Areas-Conflict": header } : {}) },
+    });
+    response = conflict("plan-would-be-empty");
+    const inUse = await outcome();
+    response = conflict(null);
+    const otherConflict = await outcome();
+    response = () => new Response(null, { status: 204 });
+    const deleted = await outcome();
+    backend.dispose();
+    return { inUse, otherConflict, deleted };
+  });
+
+  expect(result.inUse).toEqual({ code: "area-in-use", status: 409, detail: { plans: ["Weekend refresh"] } });
+  expect(result.otherConflict).toEqual({ code: "area-delete-failed", status: 409 });
+  expect(result.deleted).toEqual({ value: null });
+});

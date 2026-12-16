@@ -186,6 +186,14 @@ export interface NextRunPreviewRoom {
   readonly cadenceReasons: readonly CadenceReason[];
 }
 
+/** A custom area in a plan's next run; it runs every time, so it has no schedule. */
+export interface NextRunPreviewArea {
+  readonly areaId: string;
+  readonly name: string;
+  readonly cleaningMode: CleaningMode;
+  readonly coverageSetting: CoverageSetting;
+}
+
 export type NextRunPreviewBlocker =
   | "area_map_changed"
   | "area_missing"
@@ -203,7 +211,9 @@ export type NextRunPreviewBlocker =
 
 export interface NextRunPreview {
   readonly rooms: readonly NextRunPreviewRoom[];
-  /** Offsets into the backend's `entries` (rooms and custom areas) when sent, else `rooms`. */
+  /** Rooms and custom areas in run order, sent for a plan that has a custom area. */
+  readonly entries?: readonly (NextRunPreviewRoom | NextRunPreviewArea)[];
+  /** Offsets into `entries` when sent, else `rooms`. */
   readonly missionBoundaries: readonly number[];
   readonly blocker: NextRunPreviewBlocker | null;
   readonly previewToken?: string;
@@ -627,16 +637,27 @@ const parseNextRunPreview = (value: unknown): NextRunPreview | undefined => {
     throw new ContractError("invalid-plan-preview");
   }
   const stepCount = steps.length;
-  const rooms: NextRunPreviewRoom[] = preview.rooms.map((candidate) => {
+  const step = (candidate: unknown): NextRunPreviewRoom | NextRunPreviewArea => {
     const room = objectValue(candidate, "invalid-plan-preview-room");
-    return {
-      roomId: boundedString(room.room_id, 128, "invalid-plan-preview-room-id"),
+    const named = {
       name: boundedString(room.name, 128, "invalid-plan-preview-room-name"),
       cleaningMode: parseCleaningMode(room.cleaning_mode),
       coverageSetting: parseCoverage(room.coverage_setting),
-      cadenceReasons: parseCadenceReasons(room.cadence_reasons),
     };
-  });
+    return room.kind === "area"
+      ? { areaId: boundedString(room.area_id, 128, "invalid-plan-preview-area-id"), ...named }
+      : {
+        roomId: boundedString(room.room_id, 128, "invalid-plan-preview-room-id"),
+        ...named,
+        cadenceReasons: parseCadenceReasons(room.cadence_reasons),
+      };
+  };
+  const rooms = preview.rooms.map(step) as NextRunPreviewRoom[];
+  const entries = preview.entries ? steps.map(step) : null;
+  if (rooms.some((room) => !room.roomId)
+    || entries && entries.filter((entry) => !("areaId" in entry)).length !== rooms.length) {
+    throw new ContractError("invalid-plan-preview");
+  }
   const boundaries = preview.mission_boundaries.map((value) =>
     boundedInteger(value, 1, Math.max(1, stepCount - 1), "invalid-plan-preview-boundary"));
   if (boundaries.some((value, index) => value >= stepCount
@@ -669,6 +690,7 @@ const parseNextRunPreview = (value: unknown): NextRunPreview | undefined => {
   }
   return {
     rooms,
+    ...(entries ? { entries } : {}),
     missionBoundaries: boundaries,
     blocker: rawBlocker as NextRunPreviewBlocker | null,
     ...(typeof previewToken === "string" ? { previewToken } : {}),

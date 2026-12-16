@@ -8,6 +8,7 @@ async function loadAreaMutationHarness(page) {
         export { EffectController } from "./frontend/map-studio-v4/effects";
         export { WorkspaceStore, selectPrimaryAction } from "./frontend/map-studio-v4/state";
         export { createGalleryState } from "./frontend/map-studio-v4/gallery-state";
+        export { BackendError } from "./frontend/map-studio-v4/backend";
       `,
       resolveDir: process.cwd(),
     },
@@ -298,4 +299,67 @@ test.describe("a failed area write", () => {
         : { command: "idle", notice: "v4_notice_area_delete_failed", primary: "run-area" });
     });
   }
+
+  // A refused delete names the plans that clean only this area; trying again cannot help.
+  test("an area delete refused by its plans names them and keeps the area", async ({ page }) => {
+    await loadAreaMutationHarness(page);
+    const result = await page.evaluate(async () => {
+      const { BackendError, EffectController, WorkspaceStore, createGalleryState } = await import("/area-mutation-ownership.js");
+      const base = createGalleryState("ready");
+      const store = new WorkspaceStore();
+      let detail = null;
+      const effects = new EffectController(store, {
+        dispose() {},
+        catalog: async () => [{ ...base.resources.entry, deltaUrl: null }],
+        scene: async (_url, revision) => ({ revision, floorCoherent: true, scene: base.resources.scene.value }),
+        history: async () => base.resources.history.value,
+        pose: async () => ({ ...base.resources.pose.value, floorCoherent: true, mapSessionKey: base.resources.entry.mapSessionKey }),
+        plans: async () => base.resources.plans.value,
+        areas: async () => base.resources.areas.value,
+        deleteArea: async () => { throw new BackendError("area-in-use", 409, detail); },
+      });
+      effects.sync({ userKey: "synthetic-user", entryKey: "synthetic-entry", host: base.host, activity: "docked", batteryPercent: 92,
+        robotLabel: base.robotLabel, robots: base.robots, language: "en", vacuumEntityId: "vacuum.synthetic" });
+      await effects.refreshCatalog(true);
+      const current = store.value;
+      store.patch({
+        workflow: "areaReview",
+        selection: { ...current.selection, areaId: "entryway" },
+        areaDraft: { ...current.areaDraft, id: "entryway", name: "Entryway", status: "current", canRebind: false, dirty: false },
+      });
+      const attempt = async (value) => {
+        detail = value;
+        await effects.deleteArea();
+        const { command, notice, workflow, selection } = store.value;
+        return { command, notice, workflow, areaId: selection.areaId };
+      };
+      const outcomes = {
+        one: await attempt({ plans: ["Weekend refresh"] }),
+        many: await attempt({ plans: ["Weekend refresh", "Daily clean"] }),
+        malformed: await attempt({ plans: [] }),
+        notStrings: await attempt({ plans: [7] }),
+      };
+      effects.dispose();
+      return outcomes;
+    });
+    expect(result.one).toEqual({
+      command: "idle",
+      notice: {
+        tone: "error",
+        key: "v4_notice_area_in_plan_one",
+        fallback: "Can't delete this custom area until you edit or delete {plans}, the plan that cleans only this area.",
+        placeholders: { plans: "Weekend refresh" },
+      },
+      workflow: "areaReview",
+      areaId: "entryway",
+    });
+    expect(result.many.notice).toEqual({
+      tone: "error",
+      key: "v4_notice_area_in_plans",
+      fallback: "Can't delete this custom area until you edit or delete {plans}, the plans that clean only this area.",
+      placeholders: { plans: "Weekend refresh and Daily clean" },
+    });
+    expect(result.malformed.notice.key).toBe("v4_notice_area_delete_failed");
+    expect(result.notStrings.notice.key).toBe("v4_notice_area_delete_failed");
+  });
 });

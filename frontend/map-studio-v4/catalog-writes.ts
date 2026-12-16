@@ -125,8 +125,21 @@ export const deleteArea = async (context: CatalogWriteContext): Promise<void> =>
     }
     await context.effects.loadAreas();
   } catch (error) {
-    if (!isAbort(error) && current()) store.patch({ command: "idle", notice: context.failure });
+    if (!isAbort(error) && current()) store.patch({ command: "idle", notice: areaInUse(context, error) ?? context.failure });
   }
+};
+
+/** The notice for a delete refused because plans clean only this area, naming them; null for any other failure. */
+const areaInUse = (context: CatalogWriteContext, error: unknown): WorkspaceNotice | null => {
+  const { code, detail } = error as { code?: unknown; detail?: { plans?: unknown } };
+  const plans = code === "area-in-use" ? detail?.plans : null;
+  if (!Array.isArray(plans) || !plans.length || plans.some((plan) => typeof plan !== "string" || !plan)) return null;
+  const named = { plans: new Intl.ListFormat(context.state.locale, { type: "conjunction" }).format(plans as string[]) };
+  return plans.length === 1
+    ? context.helpers.notice("error", "v4_notice_area_in_plan_one",
+      "Can't delete this custom area until you edit or delete {plans}, the plan that cleans only this area.", named)
+    : context.helpers.notice("error", "v4_notice_area_in_plans",
+      "Can't delete this custom area until you edit or delete {plans}, the plans that clean only this area.", named);
 };
 
 export const savePlan = async (context: CatalogWriteContext): Promise<void> => {

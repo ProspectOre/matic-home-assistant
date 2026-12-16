@@ -48,12 +48,15 @@ const roomPreviewWireCountByConnection = new WeakMap<object, number>();
 export class BackendError extends Error {
   readonly code: string;
   readonly status: number | null;
+  /** The response body a caller decodes, such as the plans that keep an area. */
+  readonly detail: unknown;
 
-  constructor(code: string, status: number | null = null) {
+  constructor(code: string, status: number | null = null, detail?: unknown) {
     super(code);
     this.name = "BackendError";
     this.code = code;
     this.status = status;
+    this.detail = detail;
   }
 }
 
@@ -540,6 +543,10 @@ export class MaticBackend {
       REQUEST_TIMEOUTS.mutation,
       signal,
       async (response) => {
+        // Home Assistant refuses to leave a plan with nothing to clean.
+        if (response.status === 409 && response.headers.get("X-Matic-Areas-Conflict") === "plan-would-be-empty") {
+          throw new BackendError("area-in-use", 409, await response.json());
+        }
         if (!response.ok) throw new BackendError("area-delete-failed", response.status);
       },
     );
