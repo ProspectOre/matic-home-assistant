@@ -219,7 +219,7 @@ const roomSpan = (room: SceneRoom, enough: number, project: ProjectCell): number
 // hundreds of circles, so those block the 16 px cells under them: one pass,
 // and each plate checks only the cells under it.
 const CELL = 16;
-const FLOATING = ".map-context, .map-tools, .camera-steps, .map-legends > *";
+const FLOATING = ".map-context, .map-tools, .map-dock, .camera-steps, .map-legends > *";
 const keepClear = (canvas: HTMLCanvasElement | OffscreenCanvas, bounds: RoomLabelBounds, state: WorkspaceState,
   circles: readonly AreaCircle[], project: ProjectMeters) => {
   const boxes: (readonly [left: number, top: number, right: number, bottom: number])[] = [];

@@ -63,7 +63,7 @@ export class RovingFocusController implements ReactiveController {
     if (!container) return [];
     const disabled = focusable && this.#options.selectOnMove ? ":disabled" : ":disabled, [aria-disabled='true']";
     return [...container.querySelectorAll<HTMLElement>(this.#options.items)]
-      .filter((item) => !item.matches(disabled) && (!this.#options.shownOnly || item.checkVisibility()));
+      .filter((item) => !item.matches(disabled) && (!this.#options.shownOnly || item.getClientRects().length > 0));
   }
 
   #sync(): void {
