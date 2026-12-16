@@ -638,7 +638,9 @@ class RobotCommands:
 
     def resolve_rooms(self, identifiers: list[str]) -> list[Room]:
         if not identifiers:
-            raise validation_error("Select at least one Matic room", "no_rooms")
+            raise validation_error(
+                "Select at least one room on the robot's map.", "no_rooms"
+            )
         if len(identifiers) > MAX_ROOM_SEQUENCE_SIZE:
             raise validation_error(
                 f"Select at most {MAX_ROOM_SEQUENCE_SIZE} rooms at a time",
