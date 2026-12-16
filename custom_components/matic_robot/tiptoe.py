@@ -85,6 +85,9 @@ class TiptoeSchedule:
         self.store = tiptoe_store(hass, entry_id)
         self.lock = asyncio.Lock()
         self.pending = False
+        # A restore failed and keeps being retried. Set before its publication,
+        # so entities that update on it can already say so.
+        self.restore_failed = False
         # The household's own settings while a journal is open, for the Repair.
         self._original: dict[str, int | bool] | None = None
         self._settle_until = 0.0
@@ -105,7 +108,7 @@ class TiptoeSchedule:
     async def _restore(self) -> None:
         record = await self.store.async_load()
         if not record:
-            self.pending = False
+            self.pending = self.restore_failed = False
             self._report()
             return
         self.pending = True
@@ -116,6 +119,7 @@ class TiptoeSchedule:
         finally:
             if self.pending:
                 # An interrupted restore may already have changed the robot.
+                self.restore_failed = True
                 self.publish(None)
 
     async def _restore_fields(self, record: dict[str, Any]) -> None:
@@ -145,7 +149,7 @@ class TiptoeSchedule:
         if waiting:
             raise MaticError("Waiting for Tiptoe readback")
         await self.store.async_remove()
-        self.pending = False
+        self.pending = self.restore_failed = False
         self._report()
         self.publish(current)
 

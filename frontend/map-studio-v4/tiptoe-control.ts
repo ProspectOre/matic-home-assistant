@@ -12,37 +12,64 @@ import { canChangeRobotSetting } from "./state";
  * the robot's own time. Writes go through the Tiptoe switch and time entities;
  * Home Assistant refuses them while it restores hours a plan room borrowed.
  */
+// A time entered while the other one saves waits here, still shown, and is
+// sent once that write settles. Writes go one at a time.
+const queued = new WeakMap<HTMLInputElement, string>();
+// The value a time field had when it took focus: blur sends only a change the
+// person made, never a reported time that moved underneath the field.
+const focused = new WeakMap<HTMLInputElement, string>();
+
 export const tiptoeControl = (t: Translate, state: WorkspaceState, language?: string) => {
   const tiptoe = tiptoeState(state);
   if (!tiptoe) return nothing;
   const pending = state.pendingAction;
-  const disabled = tiptoe.enabled === null || tiptoe.restoring || !state.host.robotConnected || !canChangeRobotSetting(state);
+  const blocked = tiptoe.enabled === null || tiptoe.restoring || !state.host.robotConnected;
+  const disabled = blocked || !canChangeRobotSetting(state);
   const end = tiptoe.end?.value;
   const hours = tiptoeHours(t, state, language);
+  const savingTime = pending === "setting:tiptoe_start" || pending === "setting:tiptoe_end";
   const time = (key: "tiptoe_start" | "tiptoe_end", label: string) => {
     const setting = key === "tiptoe_start" ? tiptoe.start : tiptoe.end;
     if (!setting) return nothing;
     const reported = setting.value ?? "";
     const saving = pending === `setting:${key}`;
+    const waiting = savingTime && !saving;
+    const held = (waiting ? blocked : disabled) || setting.value === null;
     // Committed on blur, so typing hours then minutes sends one change. Away
     // from the field, it shows the reported time again, so a refused,
     // unconfirmed or abandoned change does not stay in it to be sent later.
     const shown = ref((input?: Element) => {
-      if (input instanceof HTMLInputElement && !saving && !input.matches(":focus")) input.value = reported;
+      if (!(input instanceof HTMLInputElement) || saving || input.matches(":focus")) return;
+      const next = queued.get(input);
+      if (next !== undefined && waiting && !held) return;
+      queued.delete(input);
+      if (next !== undefined && !disabled && next !== setting.value) {
+        queueMicrotask(() => sendSetting(input, key, next));
+        return;
+      }
+      input.value = reported;
     });
     return html`<label class="ms-field">${label}
       <input type="time" name=${key} ${shown} required
-        ?disabled=${disabled || setting.value === null} aria-describedby="tiptoe-hours"
+        ?disabled=${held} aria-describedby="tiptoe-hours"
         aria-busy=${saving ? "true" : nothing}
+        @focus=${(event: Event) => { const input = event.currentTarget as HTMLInputElement; focused.set(input, input.value); }}
         @keydown=${(event: KeyboardEvent) => { if (event.key === "Enter") (event.currentTarget as HTMLInputElement).blur(); }}
         @blur=${(event: Event) => {
           const input = event.currentTarget as HTMLInputElement;
-          if (!disabled && /^\d\d:\d\d$/u.test(input.value) && input.value !== setting.value) sendSetting(input, key, input.value);
-          else input.value = reported;
+          const changed = input.value !== focused.get(input);
+          focused.delete(input);
+          if (!changed && queued.has(input)) return;
+          if (!held && changed && /^\d\d:\d\d$/u.test(input.value) && input.value !== setting.value) {
+            if (waiting) queued.set(input, input.value);
+            else sendSetting(input, key, input.value);
+          } else {
+            queued.delete(input);
+            input.value = reported;
+          }
         }}>
     </label>`;
   };
-  const savingTime = pending === "setting:tiptoe_start" || pending === "setting:tiptoe_end";
   return html`<div class="ms-group settings-group tiptoe">
     ${settingSwitch(t, state, {
       key: "tiptoe",

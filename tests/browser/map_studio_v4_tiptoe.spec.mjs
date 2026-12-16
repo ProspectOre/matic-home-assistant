@@ -88,6 +88,48 @@ test("a quiet-hour change Home Assistant doesn't confirm leaves the reported tim
   expect(await actions(ui)).toHaveLength(1);
 });
 
+const report = (ui, key, time) => ui.evaluate((element, { key, time }) => {
+  const state = element.getWorkspaceSnapshot();
+  const [entityId, entity] = state.robotSettings[key];
+  element.replaceWorkspaceState({ ...state, robotSettings: { ...state.robotSettings, [key]: [entityId, { ...entity, state: `${time}:00` }] } });
+}, { key, time });
+const settle = (ui, pendingAction) => ui.evaluate((element, pendingAction) => element.replaceWorkspaceState({
+  ...element.getWorkspaceSnapshot(), command: pendingAction ? "pending" : "idle", pendingAction,
+}), pendingAction);
+
+test("leaving a time field the person didn't change shows a time reported meanwhile and sends nothing", async ({ page }) => {
+  const ui = await gallery(page, "robot");
+  const until = ui.getByLabel("Quiet until");
+  await until.focus();
+  // The Matic app or an automation moves the end while the field has focus.
+  await report(ui, "tiptoe_end", "06:45");
+  await expect(until).toHaveValue("07:00");
+  await until.blur();
+  await expect(until).toHaveValue("06:45");
+  expect(await actions(ui)).toEqual([]);
+});
+
+test("a time entered while the other one saves is sent once that write settles", async ({ page }) => {
+  const ui = await gallery(page, "robot");
+  const from = ui.getByLabel("Quiet from");
+  const until = ui.getByLabel("Quiet until");
+  await from.fill("21:30");
+  await from.press("Enter");
+  await settle(ui, "setting:tiptoe_start");
+  await expect(until).toBeEnabled();
+  await until.fill("06:30");
+  await until.blur();
+  // One write at a time: the second waits, still shown.
+  expect(await actions(ui)).toEqual([{ id: "set-robot-setting", setting: "tiptoe_start", value: "21:30" }]);
+  await expect(until).toHaveValue("06:30");
+  await report(ui, "tiptoe_start", "21:30");
+  await settle(ui, null);
+  await expect.poll(() => actions(ui)).toEqual([
+    { id: "set-robot-setting", setting: "tiptoe_start", value: "21:30" },
+    { id: "set-robot-setting", setting: "tiptoe_end", value: "06:30" },
+  ]);
+});
+
 test("a Tiptoe time being saved and a change Home Assistant can't confirm are both shown", async ({ page }) => {
   let ui = await gallery(page, "robot-tiptoe-saving");
   await expect(ui.getByLabel("Quiet until")).toHaveAttribute("aria-busy", "true");

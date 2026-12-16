@@ -156,10 +156,7 @@ class TiptoeSwitch(MaticEntity, SwitchEntity):
 
     @property
     def _restoring(self) -> bool:
-        return (
-            self.session.tiptoe.pending is True
-            and not self.session.tiptoe.lock.locked()
-        )
+        return self.session.tiptoe.restore_failed is True
 
     @property
     def available(self) -> bool:

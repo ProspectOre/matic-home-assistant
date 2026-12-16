@@ -1,4 +1,4 @@
-import { css, html, nothing, type PropertyValues, type ReactiveElement } from "lit";
+import { css, html, nothing } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 import { ARCHIVE_WORKSPACE_TAG, ROBOT_SETTINGS_TAG } from "./element-tags";
 import { icon, iconChevronDown, iconChevronUp } from "./icons";
@@ -16,6 +16,8 @@ import type { MaticMapCanvasV4 } from "./map-canvas";
 export * from "./space-shell";
 
 const archiveWorkspaceTag = unsafeStatic(ARCHIVE_WORKSPACE_TAG);
+// Input that means the person has taken over the scroll position.
+const REVEAL_STOPPERS = ["wheel", "touchmove", "keydown"] as const;
 
 /**
  * Robot settings: the robot switcher, when there is a robot to switch to,
@@ -87,24 +89,33 @@ export class MaticRobotSettingsV4 extends SpaceView {
   }
 
   // The robot's settings come first, so a section opened below them would
-  // start under the fold on a phone: its row moves to the top of the view
-  // once its chunk has loaded and rendered, when the view can scroll that far.
-  #revealing: { readonly section: HTMLElement; readonly chunk: LazyChunk<unknown> } | null = null;
+  // start under the fold on a phone: its row moves to the top of the view,
+  // and stays there while the section's chunk and data load and it grows,
+  // until the person scrolls, types or the section closes.
+  #revealing: { readonly observer: ResizeObserver; readonly stop: () => void } | null = null;
 
-  #reveal(event: Event, chunk: LazyChunk<unknown>): void {
+  #reveal(event: Event): void {
+    this.#stopReveal();
     const section = (event.currentTarget as HTMLElement).parentElement;
-    this.#revealing = section && { section, chunk };
+    if (!section) return;
+    const observer = new ResizeObserver(() => section.scrollIntoView({ block: "start" }));
+    const stop = () => this.#stopReveal();
+    this.#revealing = { observer, stop };
+    for (const type of REVEAL_STOPPERS) window.addEventListener(type, stop, { capture: true, passive: true });
+    observer.observe(section);
   }
 
-  protected override updated(changed: PropertyValues<this>): void {
-    super.updated(changed);
+  #stopReveal(): void {
     if (!this.#revealing) return;
-    const { section, chunk } = this.#revealing;
-    const reveal = () => section.scrollIntoView({ block: "start" });
-    reveal();
-    if (chunk.status === "loading") return;
+    const { observer, stop } = this.#revealing;
     this.#revealing = null;
-    void (section.lastElementChild as Partial<ReactiveElement> | null)?.updateComplete?.then(reveal);
+    observer.disconnect();
+    for (const type of REVEAL_STOPPERS) window.removeEventListener(type, stop, { capture: true });
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.#stopReveal();
   }
 
   protected override render() {
@@ -121,7 +132,7 @@ export class MaticRobotSettingsV4 extends SpaceView {
         ${this.#mapOptions.render({ state: this.state, t: this.tr, intent: this.emit })}
         ${this.state.host.administrator ? html`<div>
           <button class="ms-row" type="button" aria-expanded=${String(this._mapsStorage)}
-            @click=${(event: Event) => { this._mapsStorage = !this._mapsStorage; if (this._mapsStorage) this.#reveal(event, this.#archive); }}>
+            @click=${(event: Event) => { this._mapsStorage = !this._mapsStorage; if (this._mapsStorage) this.#reveal(event); else this.#stopReveal(); }}>
             <span class="ms-row__body"><strong>${this.t("v4_archive_title", "Map history")}</strong>
               ${this._mapsStorage ? nothing : html`<small>${this.t("v4_archive_settings_detail", "Choose whether to save map changes.")}</small>`}</span>
             <span class="ms-row__trail">${icon(this._mapsStorage ? iconChevronUp : iconChevronDown)}</span>
@@ -129,7 +140,7 @@ export class MaticRobotSettingsV4 extends SpaceView {
           ${this.#storage()}
         </div>` : nothing}
         <div>
-          <button class="ms-row" type="button" aria-expanded=${String(open)} @click=${(event: Event) => { this._diagnostics = !open; if (!open) this.#reveal(event, this.#diagnostics); }}>
+          <button class="ms-row" type="button" aria-expanded=${String(open)} @click=${(event: Event) => { this._diagnostics = !open; if (open) this.#stopReveal(); else this.#reveal(event); }}>
             <span class="ms-row__body"><strong>${this.t("v4_map_details", "Map details")}</strong>${open ? nothing : html`<small>${this.t("v4_diagnostics_quick_detail", "Map status and support")}</small>`}</span>
             <span class="ms-row__trail">${icon(open ? iconChevronUp : iconChevronDown)}</span>
           </button>

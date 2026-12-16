@@ -99,14 +99,59 @@ async def test_failed_restore_after_a_room_raises_the_repair(hass):
 async def test_switch_stays_unknown_with_its_attributes_while_a_restore_fails(hass):
     entry = _entry()
     session = entry.runtime_data.session
-    session.tiptoe, _ = await _failing(hass, True)
+    session.tiptoe, original = await _failing(hass, True)
+    session.tiptoe.publish = lambda state: session.telemetry.set(
+        replace(session.telemetry.value, tiptoe=state)
+    )
+    session.telemetry.set(
+        replace(session.telemetry.value, tiptoe=Tiptoe(**original, active=False))
+    )
     switch = TiptoeSwitch(entry)
     await MockEntityPlatform(hass, domain="switch").async_add_entities([switch])
-    assert hass.states.get(switch.entity_id).state == "unavailable"
+    assert hass.states.get(switch.entity_id).state == "on"
 
     await session.tiptoe.recover_if_possible()
-    switch.async_write_ha_state()
     state = hass.states.get(switch.entity_id)
     assert state.state == "unknown"
     assert state.attributes["matic_setting"] == "tiptoe"
     assert state.attributes["restoration_pending"] is True
+
+
+async def test_switch_reports_a_restore_that_fails_as_a_room_ends(hass):
+    entry = _entry()
+    session = entry.runtime_data.session
+    schedule = session.tiptoe = TiptoeSchedule(hass, "synthetic", _client())
+    schedule.publish = lambda state: session.telemetry.set(
+        replace(session.telemetry.value, tiptoe=state)
+    )
+    state = Tiptoe(False, 72000, 23400, False)
+    online = True
+
+    async def read():
+        if not online:
+            raise MaticError("offline")
+        return state
+
+    async def change(key, value, *, expected, before_send=None):
+        nonlocal state
+        if before_send:
+            await before_send()
+        state = replace(state, **{key: value}, active=True)
+        return state
+
+    schedule.read = read
+    schedule.client.async_set_tiptoe = change
+    switch = TiptoeSwitch(entry)
+    await MockEntityPlatform(hass, domain="switch").async_add_entities([switch])
+    with patch("custom_components.matic_robot.tiptoe.dt_util.utcnow", return_value=NOW):
+        with pytest.raises(MaticError):
+            async with schedule.room("UTC", lambda: None, budget=3600):
+                assert hass.states.get(switch.entity_id).state == "on"
+                assert not hass.states.get(switch.entity_id).attributes[
+                    "restoration_pending"
+                ]
+                online = False
+    shown = hass.states.get(switch.entity_id)
+    assert shown.state == "unknown"
+    assert shown.attributes["matic_setting"] == "tiptoe"
+    assert shown.attributes["restoration_pending"] is True
