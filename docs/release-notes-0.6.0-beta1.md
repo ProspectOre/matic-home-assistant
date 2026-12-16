@@ -206,11 +206,11 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
 
 ## Removed in 0.6
 
-Matic 0.6 removes 14 entities, 6 actions and 4 vacuum attributes that repeated
+Matic (Unofficial) 0.6 removes 14 entities, 6 actions and 4 vacuum attributes that repeated
 something else. Each time it starts, 0.6 deletes any of the 14 entities it
 finds in Home Assistant, enabled or not, so going back to 0.5 and updating
-again leaves none behind. A call to a removed action fails. Matic 0.5.4
-and 0.5.5 show a Repair for a removed action when it runs and for a removed
+again leaves none behind. A call to a removed action fails. Matic
+(Unofficial) 0.5.4 and 0.5.5 show a Repair for a removed action when it runs and for a removed
 entity something still uses. Update the automations, scripts, dashboards and
 templates that use one.
 
@@ -250,7 +250,7 @@ Entity IDs assume a robot named "Matic".
 
 `vacuum.send_command` with `start`, `clean_all`, `clean_rooms`,
 `clean_segments`, `pause`, `stop`, `dock` or `return_home` still works in 0.6,
-and the first use of each logs a warning. Matic 0.7 removes them.
+and the first use of each logs a warning. Matic (Unofficial) 0.7 removes them.
 
 | Deprecated | Use instead |
 | --- | --- |
@@ -277,10 +277,10 @@ and the first use of each logs a warning. Matic 0.7 removes them.
   that waited for the clean to finish, or caught a failed run as a failed
   action, needs `wait: true`; see [actions](actions.md#cleaning).
 - **Assistant tools follow exposure.** An MCP client or conversation agent
-  using the Matic assistant tools sees only robots whose vacuum is exposed
+  using the Matic (Unofficial) assistant tools sees only robots whose vacuum is exposed
   under **Settings > Voice assistants > Expose**. Expose the vacuum if a tool
   says no robot is exposed.
-- **Actions belong to the vacuum.** Matic actions are now actions of the
+- **Actions belong to the vacuum.** Matic (Unofficial) actions are now actions of the
   robot's vacuum entity, with the same fields, targets and responses. A user
   who isn't an administrator needs control of every entity a target names, not
   only the vacuum.

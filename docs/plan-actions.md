@@ -82,7 +82,7 @@ Saving replaces the whole list, so include every room and custom area to keep.
 - For the same clean every time, use `cadence: {scope: plan}` with no intervals.
   Omitting `cadence` on replacement can preserve the old policy.
 - **Smart Stop** in this example finishes Kitchen if progress is at least 80%.
-  Lower or unknown progress sends Matic to the dock immediately. Omitting Smart Stop fields on
+  Lower or unknown progress sends the robot to the dock immediately. Omitting Smart Stop fields on
   replacement preserves matching entries unless legacy inputs supply them.
 
 For `matic_robot.clean_room_sequence`, `use_room_schedule: true` enables shared
@@ -90,7 +90,7 @@ tracking. Add `override_room_schedule: true` to keep your requested settings
 while crediting compatible work. Only include each room once. See
 [Which cleans count?](room-schedules.md#which-cleans-count).
 
-Matic 0.6 removed `select_plan`, `save_plan_room`, `move_plan_room` and
+Matic (Unofficial) 0.6 removed `select_plan`, `save_plan_room`, `move_plan_room` and
 `delete_plan_room`. To change a plan's rooms, save the plan again with its whole
 list or edit it in Matic Map. To change the default plan, use
 `select.select_option` on **Default cleaning plan**. See
