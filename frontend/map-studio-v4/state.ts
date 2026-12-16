@@ -111,6 +111,7 @@ export const initialWorkspaceState = (): WorkspaceState => ({
   managedLock: false,
   batteryPercent: null,
   robotSettings: {},
+  robotDetails: {},
   currentArea: null,
   robotRun: null,
   robotAlert: null,

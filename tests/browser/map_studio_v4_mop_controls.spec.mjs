@@ -112,7 +112,7 @@ for (const failure of ["service", "unknown", "missing", "timeout"]) {
     }, failure);
     if (failure === "timeout") await page.clock.runFor(5100);
     await page.evaluate(() => window.__mop.operation);
-    expect(await writeState(page)).toMatchObject({ command: "idle", pending: null, notice: "v4_deep_mop_failed" });
+    expect(await writeState(page)).toMatchObject({ command: "idle", pending: null, notice: "v4_setting_failed" });
     if (failure === "service" || failure === "timeout") expect((await writeState(page)).enabled).toBe(false);
     await page.evaluate(() => window.__mop.effects.dispose());
   });

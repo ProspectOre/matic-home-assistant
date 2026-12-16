@@ -1,8 +1,9 @@
-import type { RobotSettingAction, RobotSettings, WorkspaceState } from "../map-studio-v4/contracts";
+import type { RobotDetails, RobotSettingAction, RobotSettings, WorkspaceState } from "../map-studio-v4/contracts";
 import { catalogActionNotices } from "../map-studio-v4/catalog-action-notices";
 import type { GalleryScenario } from "./gallery-scenarios";
 
 interface TiptoeFixture {
+  readonly childLock?: boolean;
   readonly enabled?: boolean;
   readonly active?: boolean;
   readonly restoring?: boolean;
@@ -16,8 +17,9 @@ const entity = (state: string, attributes: Readonly<Record<string, unknown>>) =>
  * The setting entities as Home Assistant reports them: Double-pass mopping
  * off, Tiptoe on from 10:00 PM to 7:00 AM robot time, not quiet now.
  */
-export const gallerySettings = ({ enabled = true, active = false, restoring = false, start = "22:00:00", end = "07:00:00" }: TiptoeFixture = {}): RobotSettings => ({
+export const gallerySettings = ({ childLock = false, enabled = true, active = false, restoring = false, start = "22:00:00", end = "07:00:00" }: TiptoeFixture = {}): RobotSettings => ({
   deep_mop: ["switch.synthetic_deep_mop", entity("off", { matic_setting: "deep_mop" })],
+  child_lock: ["switch.synthetic_child_lock", entity(childLock ? "on" : "off", { matic_setting: "child_lock" })],
   tiptoe: ["switch.synthetic_tiptoe", entity(enabled ? "on" : "off", { matic_setting: "tiptoe", active, restoration_pending: restoring })],
   tiptoe_start: ["time.synthetic_tiptoe_start", entity(start, { matic_setting: "tiptoe_start" })],
   tiptoe_end: ["time.synthetic_tiptoe_end", entity(end, { matic_setting: "tiptoe_end" })],
@@ -25,6 +27,13 @@ export const gallerySettings = ({ enabled = true, active = false, restoring = fa
 
 const withTiptoe = (state: WorkspaceState, fixture: TiptoeFixture): WorkspaceState =>
   ({ ...state, robotSettings: gallerySettings(fixture) });
+
+/** The firmware, its check status and the Matic app schedules calendar, as Home Assistant reports them. */
+export const GALLERY_DETAILS: RobotDetails = {
+  firmware: ["update.synthetic_firmware", entity("off", { matic_detail: "firmware", installed_version: "1.2.3" })],
+  firmware_check: ["sensor.synthetic_firmware_check", entity("compatible", { matic_detail: "firmware_check" })],
+  schedules: ["calendar.synthetic_schedules", entity("off", { matic_detail: "schedules" })],
+};
 
 /** Robot settings states: Tiptoe off, quiet now, saving, unconfirmed and restore pending. */
 export const gallerySettingsState = (scenario: GalleryScenario, state: WorkspaceState): WorkspaceState | null => {
@@ -39,7 +48,13 @@ export const gallerySettingsState = (scenario: GalleryScenario, state: Workspace
     case "robot-tiptoe-saving":
       return { ...robot, command: "pending", pendingAction: "setting:tiptoe_end" };
     case "robot-tiptoe-unconfirmed":
-      return { ...robot, notice: catalogActionNotices.tiptoeFailed };
+      return { ...robot, notice: catalogActionNotices.settingFailed };
+    case "robot-child-lock-on":
+      return withTiptoe(robot, { childLock: true });
+    case "robot-bag-full":
+      return { ...robot, robotAlert: "bag_full" };
+    case "robot-bag-missing":
+      return { ...robot, robotAlert: "bag_missing" };
     case "robot-tiptoe-restoring":
       return withTiptoe(robot, { active: true, restoring: true, end: "18:08:00" });
     default:

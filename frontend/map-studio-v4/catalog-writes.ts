@@ -145,7 +145,7 @@ export const setRobotSetting = async (context: CatalogWriteContext, action: Robo
   // A borrowed Tiptoe window is being restored; Home Assistant refuses changes until it is.
   if (!setting || setting.value === null || setting.value === action.value || !projection || !current()
     || settingValue(projection, key)?.entityId !== setting.entityId
-    || tiptoeState(state)?.restoring && key !== "deep_mop"
+    || key.startsWith("tiptoe") && tiptoeState(state)?.restoring
     || !store.value.host.administrator || context.helpers.hasStoppableWork(store.value)
     || settingValue(store.value, key)?.value !== setting.value) return;
   const { value } = action;

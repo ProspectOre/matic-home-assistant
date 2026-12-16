@@ -154,7 +154,7 @@ export interface AcknowledgeQueueUncertainAction {
 }
 
 /** A robot setting Home Assistant exposes as an entity, named by its `matic_setting` attribute. */
-export type RobotSettingKey = "deep_mop" | "tiptoe" | "tiptoe_start" | "tiptoe_end";
+export type RobotSettingKey = "deep_mop" | "child_lock" | "tiptoe" | "tiptoe_start" | "tiptoe_end";
 
 /** Set one robot setting through its entity: on or off, or a "HH:MM" time. */
 export interface RobotSettingAction {
@@ -447,6 +447,7 @@ export interface PhotoMarks {
 
 export interface ReportedState {
   readonly robotSettings: RobotSettings;
+  readonly robotDetails: RobotDetails;
   readonly roomsLastCleaned: Readonly<Record<string, string>>;
   readonly lastRun: ManagedRunSummary | null;
   /** The plan run the robot paused in, kept while it stays paused so an ending run shows (`pausedRunEnded`). */
@@ -815,6 +816,7 @@ export interface RobotRunStatus {
 
 export interface HassProjection {
   readonly robotSettings: RobotSettings;
+  readonly robotDetails: RobotDetails;
   readonly host: HostState;
   readonly activity: RobotActivity;
   readonly batteryPercent: number | null;
@@ -871,6 +873,14 @@ interface ManagedRunSummary {
  * as Home Assistant reports them; a value two entities share is left out.
  * The views that show or change them read their values (robot-setting-values.ts).
  */
+/**
+ * What Robot settings shows about the robot, from entities Home Assistant
+ * already has, by their `matic_detail` attribute: the Firmware update entity,
+ * the Firmware check status sensor while it is turned on, and the Matic app
+ * schedules calendar.
+ */
+export type RobotDetails = Readonly<Partial<Record<"firmware" | "firmware_check" | "schedules", readonly [entityId: string, entity: HassEntityLike]>>>;
+
 export type RobotSettings = Readonly<Partial<Record<RobotSettingKey, readonly [entityId: string, entity: HassEntityLike]>>>;
 
 export interface PanelLike {

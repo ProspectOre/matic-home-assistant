@@ -121,6 +121,9 @@ class MaticFirmwareUpdate(MaticEntity, UpdateEntity):
         """Expose the robot's own updater state for automations."""
         telemetry = self.session.telemetry.value
         return {
+            # Matic Map's Robot settings shows the installed version.
+            "matic_entry_id": self._config_entry.entry_id,
+            "matic_detail": "firmware",
             "update_state": telemetry.update_state,
             "update_channel": (
                 telemetry.update_channel

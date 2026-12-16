@@ -28,7 +28,7 @@ import {
 } from "./synthetic-fixtures";
 import { galleryLiveCleanState } from "./gallery-live-clean-state";
 import { galleryActivityState } from "./gallery-activity-state";
-import { gallerySettings, gallerySettingsState } from "./gallery-settings-state";
+import { GALLERY_DETAILS, gallerySettings, gallerySettingsState } from "./gallery-settings-state";
 import { withGalleryRoomPreview } from "./gallery-room-preview";
 export { withGalleryRoomPreview } from "./gallery-room-preview";
 import type { GalleryScenario } from "./gallery-scenarios";
@@ -36,6 +36,7 @@ import type { GalleryScenario } from "./gallery-scenarios";
 const verified = (): WorkspaceState => ({
   ...initialWorkspaceState(),
   robotSettings: gallerySettings(),
+  robotDetails: GALLERY_DETAILS,
   coherence: "current",
   activity: "docked",
   batteryPercent: 92,

@@ -610,6 +610,7 @@ export class EffectController {
       robotRun: projection.robotRun,
       robotAlert: projection.robotAlert,
       robotSettings: projection.robotSettings,
+      robotDetails: projection.robotDetails,
       roomsLastCleaned: projection.roomsLastCleaned ?? {},
       lastRun: projection.lastRun ?? null,
       heldRunId: projection.activity !== "paused" ? null
@@ -784,6 +785,7 @@ export class EffectController {
       ...(problem === "context-changed" ? { historyCameras: {}, heldRunId: null } : {}),
       dataMode: empty.dataMode,
       robotSettings: empty.robotSettings,
+      robotDetails: empty.robotDetails,
       floor: empty.floor,
       managedLock: false,
       workflow: "none",
@@ -1010,8 +1012,7 @@ export class EffectController {
     switch (id) {
       case "set-robot-setting":
         if (typeof idOrAction === "object" && "setting" in idOrAction) {
-          await this.#write("setting-mutation", idOrAction.setting === "deep_mop" ? "deepMopFailed" : "tiptoeFailed",
-            (writes, context) => writes.setRobotSetting(context, idOrAction));
+          await this.#write("setting-mutation", "settingFailed", (writes, context) => writes.setRobotSetting(context, idOrAction));
         }
         return;
       case "recheck-status": {

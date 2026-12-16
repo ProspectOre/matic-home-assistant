@@ -9,6 +9,7 @@ import type {
   RobotAlert,
   RobotChoice,
   RobotRunStatus,
+  RobotDetails,
   RobotSettings,
   ScheduledRun,
 } from "./contracts";
@@ -101,7 +102,7 @@ const robotAlertFor = (state: string | undefined): RobotAlert | null =>
 const entryEntities = (
   entities: readonly (readonly [string, HassEntityLike])[],
   entryKey: string | null,
-  attribute: "matic_metric" | "matic_setting",
+  attribute: "matic_metric" | "matic_setting" | "matic_detail",
 ): ReadonlyMap<string, readonly [string, HassEntityLike]> => {
   const found = new Map<string, readonly [string, HassEntityLike] | null>();
   if (entryKey === null) return new Map();
@@ -293,6 +294,7 @@ export class HassAdapter {
     const { lastRun = null, smartStop = null } = runProjection(history?.run, recent(metrics.get("current_room_estimated_progress")), activity === "docked");
     const projection: HassProjection = {
       robotSettings: Object.fromEntries(settings) as RobotSettings,
+      robotDetails: Object.fromEntries(entryEntities(entities, selectedVacuum && selectedEntryKey, "matic_detail")) as RobotDetails,
       host,
       activity,
       batteryPercent,

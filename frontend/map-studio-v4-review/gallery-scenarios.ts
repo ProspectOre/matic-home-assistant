@@ -111,7 +111,10 @@ export type GalleryScenario =
   | "robot-tiptoe-saving"
   | "robot-tiptoe-unconfirmed"
   | "robot-tiptoe-restoring"
-  | "home-tiptoe-active";
+  | "home-tiptoe-active"
+  | "robot-child-lock-on"
+  | "robot-bag-full"
+  | "robot-bag-missing";
 
 export const GALLERY_SCENARIOS: readonly GalleryScenario[] = [
   "ready",
@@ -225,6 +228,9 @@ export const GALLERY_SCENARIOS: readonly GalleryScenario[] = [
   "robot-tiptoe-unconfirmed",
   "robot-tiptoe-restoring",
   "home-tiptoe-active",
+  "robot-child-lock-on",
+  "robot-bag-full",
+  "robot-bag-missing",
 ];
 
 /** Every dialog the shell can show; the UX audit captures each one. */

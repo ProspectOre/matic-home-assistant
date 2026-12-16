@@ -75,7 +75,7 @@ test("a Tiptoe time being saved and a change Home Assistant can't confirm are bo
   await expect(ui.getByLabel("Quiet until")).toHaveAttribute("aria-busy", "true");
   await expect(ui.locator("#tiptoe-hours").first()).toHaveText("Saving…");
   ui = await gallery(page, "robot-tiptoe-unconfirmed");
-  await expect(ui.getByText("Home Assistant can't confirm the Tiptoe change. Check Tiptoe here, then try again.").first()).toBeVisible();
+  await expect(ui.getByText("Home Assistant can't confirm the setting change. Check the setting, then try again.").first()).toBeVisible();
 });
 
 test("Home says when quiet hours end while Tiptoe is on now", async ({ page }) => {
@@ -176,7 +176,7 @@ test("a refused Tiptoe change is reported as unconfirmed", async ({ page }) => {
   await expect.poll(() => state(page)).toMatchObject({ pending: "setting:tiptoe" });
   expect((await state(page)).calls[0].slice(0, 4)).toEqual(["switch", "turn_off", {}, "switch.quiet"]);
   await page.evaluate(async () => { const run = window.__tiptoe; run.release(true); await run.operation; });
-  expect(await state(page)).toMatchObject({ command: "idle", pending: null, notice: "v4_tiptoe_failed" });
+  expect(await state(page)).toMatchObject({ command: "idle", pending: null, notice: "v4_setting_failed" });
 });
 
 test("no Tiptoe change is sent while Home Assistant restores borrowed hours", async ({ page }) => {
