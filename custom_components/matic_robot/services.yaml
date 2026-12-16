@@ -60,8 +60,8 @@ run_photo_tour:
       required: false
       description: >-
         When provided with an AI Task entity, the full photo and question are
-        sent to that entity. Its provider may be cloud-based. Matic does not
-        select a provider automatically.
+        sent to that entity. Its provider may be cloud-based. The integration
+        does not select a provider automatically.
       example: Is water visible on the floor?
       selector:
         text:

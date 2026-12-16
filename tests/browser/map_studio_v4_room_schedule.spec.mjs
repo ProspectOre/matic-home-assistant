@@ -472,7 +472,7 @@ test.describe("room schedule model", () => {
         history: m.resetBlock(t, { ...state, dataMode: "history" }),
         command: m.resetBlock(t, { ...state, command: "pending" }),
       };`);
-    const busy = "Wait for Matic to be idle and the map to be live.";
+    const busy = "Wait for the robot to be idle and the map to be live.";
     expect(result).toEqual({
       none: { mop: false, coverage: false }, zero: { mop: false, coverage: false }, counted: { mop: true, coverage: false },
       flagged: { mop: false, coverage: true }, unverified: { mop: false, coverage: true },
@@ -887,7 +887,7 @@ test.describe("next clean, Advanced and joining", () => {
     await summary.click();
     await schedule.locator(".frequency-choice > summary").click();
     for (const radio of await schedule.getByRole("radio").all()) expect((await radio.locator("..").boundingBox()).height).toBeGreaterThanOrEqual(44);
-    await expect(schedule.getByText("Skipped work stays due until Matic confirms it.")).toBeVisible();
+    await expect(schedule.getByText("Skipped work stays due until the robot confirms it.")).toBeVisible();
   });
 
   test("inactive schedules hide all adjustments and explain shared progress", async ({ page }) => {
@@ -1064,7 +1064,7 @@ test.describe("room menu and Reset", () => {
 
   for (const [why, setup, reason] of [
     ["unsaved changes", "dirty", "Save or cancel your changes first."],
-    ["a busy robot", "{ ...s, activity: \"cleaning\" }", "Wait for Matic to be idle and the map to be live."],
+    ["a busy robot", "{ ...s, activity: \"cleaning\" }", "Wait for the robot to be idle and the map to be live."],
   ]) {
     test(`Reset waits for ${why}`, async ({ page }) => {
       const gallery = await loadGallery(page, { scenario: "plan-cadence-shared" });

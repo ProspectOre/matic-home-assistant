@@ -1035,7 +1035,7 @@ export class EffectController {
           && state.host.connected && state.host.robotConnected
           && state.coherence === "current" && state.command === "failed") {
           if (this.#motion.rechecked()) this.#store.dispatch({ type: "result", command: "idle", notice: statusRefreshedNotice });
-          else this.#store.dispatch({ type: "result", notice: notice("warning", "v4_no_new_report", "No new robot status. Check Matic before sending another command.") });
+          else this.#store.dispatch({ type: "result", notice: notice("warning", "v4_no_new_report", "No new robot status. Check the robot before sending another command.") });
         }
         return;
       }

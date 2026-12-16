@@ -41,7 +41,7 @@ PHONE = {"group": "matic_photo_check", "url": "/matic-map", "clickAction": "/mat
 SHOWN = {"url": OPEN, "clickAction": OPEN}
 PHOTO_BUTTONS = [
     {"action": "URI", "title": "Open photo", "uri": OPEN},
-    {"action": SEND_ANOTHER, "title": "Send Matic again"},
+    {"action": SEND_ANOTHER, "title": "Send robot again"},
 ]
 
 
@@ -171,7 +171,7 @@ async def test_phone_hears_at_once_then_sees_the_photo_in_place(
     on_the_way, taken = calls.notified
     assert on_the_way == {
         "title": "Front door",
-        "message": "Matic is on its way to take a photo.",
+        "message": "The robot is on its way to take a photo.",
         "data": {
             **PHONE,
             "tag": TAG,
@@ -247,7 +247,7 @@ async def test_plain_targets_get_text_only(hass: HomeAssistant) -> None:
 
     assert calls.tours[0].data["stops"] == [{"room": "Kitchen"}]
     assert [(sent["message"], sent["data"]) for sent in calls.notified] == [
-        ("Matic is on its way to take a photo.", {}),
+        ("The robot is on its way to take a photo.", {}),
         ("Kitchen, 1:01 AM", {}),
     ]
 
@@ -255,17 +255,20 @@ async def test_plain_targets_get_text_only(hass: HomeAssistant) -> None:
 @pytest.mark.parametrize(
     ("failure", "message"),
     [
-        ("photo_tour_no_arrival", "Matic couldn't reach Front door. Is a door closed?"),
-        ("photo_tour_low_battery", "Matic's battery is too low for a photo check."),
+        (
+            "photo_tour_no_arrival",
+            "The robot couldn't reach Front door. Is a door closed?",
+        ),
+        ("photo_tour_low_battery", "The robot's battery is too low for a photo check."),
         (
             "photo_tour_cooldown",
-            "Matic recently took photos. Wait a few minutes before trying again.",
+            "The robot recently took photos. Wait a few minutes before trying again.",
         ),
         ("viewpoint_other_floor", "Front door is on another floor."),
         # A reason without short words keeps the integration's message.
         ("photo_tour_timeout", "The integration's message for photo_tour_timeout."),
         # An error the tour could not report, such as a refused call.
-        (None, "Matic couldn't get a photo of Front door."),
+        (None, "The robot couldn't get a photo of Front door."),
     ],
 )
 async def test_the_notification_says_why_no_photo_was_taken(
@@ -285,11 +288,11 @@ async def test_the_notification_says_why_no_photo_was_taken(
 @pytest.mark.parametrize(
     ("state", "message"),
     [
-        ("cleaning", "Matic is cleaning, so the photo check was skipped."),
-        ("paused", "Matic is paused in the middle of a clean."),
-        ("error", "Matic needs help, so the photo check was skipped."),
-        ("unavailable", "Matic isn't reachable."),
-        ("returning", "Matic is busy, so the photo check was skipped."),
+        ("cleaning", "The robot is cleaning, so the photo check was skipped."),
+        ("paused", "The robot is paused in the middle of a clean."),
+        ("error", "The robot needs help, so the photo check was skipped."),
+        ("unavailable", "The robot isn't reachable."),
+        ("returning", "The robot is busy, so the photo check was skipped."),
     ],
 )
 async def test_a_busy_robot_is_left_alone_and_the_phone_hears_why(
@@ -323,7 +326,7 @@ async def test_send_home_during_a_check_says_it_stopped(hass: HomeAssistant) -> 
     calls = await setup_blueprint(hass, photos=[photo()], send_home=asyncio.Event())
     hass.states.async_set(DOOR, "on", {"friendly_name": "Front door"})
     await settle()
-    assert calls.notified[0]["message"] == "Matic is on its way to take a photo."
+    assert calls.notified[0]["message"] == "The robot is on its way to take a photo."
 
     hass.bus.async_fire("mobile_app_notification_action", {"action": SEND_HOME})
     await hass.async_block_till_done()
@@ -365,7 +368,7 @@ async def test_send_another_looks_again_during_the_cooldown(
     first, again = calls.tours
     assert (first.data["skip_cooldown"], again.data["skip_cooldown"]) == (False, True)
     on_the_way, taken = calls.notified[2:]
-    assert on_the_way["message"] == "Matic is on its way to take a photo."
+    assert on_the_way["message"] == "The robot is on its way to take a photo."
     # No sensor turned on, so the place names the notification.
     assert (taken["title"], taken["data"]["tag"]) == ("Front door", TAG)
 
@@ -381,7 +384,7 @@ async def test_send_another_while_the_robot_is_busy_says_why(
 
     assert calls.tours == []
     assert [sent["message"] for sent in calls.notified] == [
-        "Matic is cleaning, so the photo check was skipped."
+        "The robot is cleaning, so the photo check was skipped."
     ]
     # A pressed button doesn't hold back the next alert.
     hass.states.async_set(VACUUM, "docked")

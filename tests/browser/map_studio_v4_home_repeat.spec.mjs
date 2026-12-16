@@ -239,8 +239,8 @@ test("unrecognized Repeat failures retain the unconfirmed notice", async ({ page
   await page.evaluate(() => window.__panelFixture.failNextService("send_command", new Error("transport lost")));
   await panel.getByRole("button", { name: "Repeat", exact: true }).click();
   await panel.locator("[data-repeat-option]").first().click();
-  const message = "Command unconfirmed. Check Matic before sending another.";
-  await expect(panel.locator("[data-notice-slot]")).toHaveText("Check Matic before sending another command.");
+  const message = "Command unconfirmed. Check the robot before sending another.";
+  await expect(panel.locator("[data-notice-slot]")).toHaveText("Check the robot before sending another command.");
   await expect(panel.locator('[role="alert"].ms-sr-only').first()).toContainText(message);
   await expect(panel.locator("[data-notice-toast]")).toBeHidden();
   await expect(panel.getByRole("button", { name: "Clean everything", exact: true })).toHaveCount(0);

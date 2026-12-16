@@ -1175,7 +1175,7 @@ export const selectGlobalPrimaryAction = (state: WorkspaceState): PrimaryAction 
     // view renders an anchor and never dispatches it.
     return {
       id: "setup",
-      label: "Open Matic settings",
+      label: "Open integration settings",
       labelKey: "v4_open_integration",
       kind: "link",
       href: "/config/integrations/integration/matic_robot",

@@ -4,12 +4,12 @@
 
 `matic_robot.run_photo_tour` visits stops in order and returns up to 12 photos.
 
-- `room: Kitchen` lets Matic choose where to stop and face.
+- `room: Kitchen` lets the robot choose where to stop and face.
 - For one tour, an admin can send one robot a room ID and `pose` with `x` and `y` in metres, `heading` in radians and the current `map_session_key`.
 - `viewpoint: Front door` uses a saved position and direction. For either precise option, `look_around` takes 2 to 4 photos evenly spaced around a full turn.
 
 Precise stops have been tested in simulation. Testing on a robot is still pending.
-In **Photos**, choose **Take photo** where Matic stands or open **Photo tour** and tap rooms in visit order.
+In **Photos**, choose **Take photo** where the robot stands or open **Photo tour** and tap rooms in visit order.
 Tap a numbered room and choose **Set position**. Drag the camera to move it or use arrow keys for 5 cm steps.
 Aim with the dot or angle slider. The cone indicates direction only. Walls and the camera’s field of view affect the photo.
 Choose **Done** for this tour or **Save as viewpoint** to reuse the position.
@@ -119,9 +119,9 @@ false) and a short `summary`. The answer is returned to the caller only: it is
 not added to the photo event, an entity or the log. The copy handed to the
 entity is deleted when the answer arrives.
 
-The **Matic: Photo check on alert** blueprint sends Matic to a room or viewpoint
+The **Matic: Photo check on alert** blueprint sends the robot to a room or viewpoint
 when a sensor turns on or an alarm goes off. Tap **Send home** to stop the trip.
-Tap the notification or **Open photo** to see the saved image. **Send Matic again**
+Tap the notification or **Open photo** to see the saved image. **Send robot again**
 requests another trip, even during the cooldown. The caption shows the capture
 time or AI answer. Look-around photos stay together. If the check fails or stops,
 the notification explains why. Previews are pixelated unless you enable

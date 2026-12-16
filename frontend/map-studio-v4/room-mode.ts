@@ -27,6 +27,6 @@ export function modeChangeNote(room: PlanRoom, t: Translate): string | null {
   if (!original) return null;
   if (original.scope === "shared") return t("v4_mode_private", "This room now uses plan settings. The shared routine stays the same.");
   return room.cleaningMode === "mop"
-    ? t("v4_mode_mop_only", "Matic will mop every clean and skip vacuuming.")
-    : t("v4_mode_combined", "Matic will vacuum and mop every clean.");
+    ? t("v4_mode_mop_only", "The robot will mop every clean and skip vacuuming.")
+    : t("v4_mode_combined", "The robot will vacuum and mop every clean.");
 }

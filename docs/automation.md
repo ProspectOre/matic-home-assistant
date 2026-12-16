@@ -20,9 +20,9 @@ shown on your robot's device page.
 - Every cleaning blueprint starts only when the robot is docked or idle, and
   runs the plan in Smart Order, so the longest-waiting rooms and custom areas go
   first whatever the plan's saved order. Leave Plan empty to run the default plan.
-- A cleaning blueprint imported before Matic 0.5.4 calls Run Smart Order
+- A cleaning blueprint imported before Matic (Unofficial) 0.5.4 calls Run Smart Order
   (`intelligent_clean`), which 0.6 removed, so its automations can't start a
-  clean. Open Settings > Repairs and press Submit on **Matic blueprints need an
+  clean. Open Settings > Repairs and press Submit on **Robot blueprints need an
   update** to switch your copies to Run plan with the same cleaning order.
 - A household member is away unless their state is `home`, `unknown` or
   `unavailable`, so someone in a named zone such as Work counts as away. When

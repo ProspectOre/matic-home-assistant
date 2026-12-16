@@ -91,7 +91,7 @@ export const renderRoomCandidates = (
           <button class="ms-btn ms-btn--icon" type="button" aria-label=${t("v4_room_candidates_close", "Close room choices")} @click=${close}>×</button>
         </h2>
         ${hasDuplicateNames ? html`<p class="ms-meta" id="room-candidates-identity-help">
-          ${t("v4_room_candidates_identity_unresolved", "Matic can't tell these rooms apart. Rename them in the robot app and wait for the updated room names to appear.")}
+          ${t("v4_room_candidates_identity_unresolved", "The robot can't tell these rooms apart. Rename them in the Matic app and wait for the updated room names to appear.")}
         </p>` : nothing}
         ${candidates.length ? html`<ul class="room-candidates__list" role="list">
           ${candidates.map((candidate) => {

@@ -284,11 +284,11 @@ test("cold-start locating resets its delayed check when the robot changes @mobil
 test("first setup leads to the live map without a clean @mobile", async ({ page }) => {
   const gallery = await loadGallery(page, { scenario: "empty", narrow: true });
   await settleWorkspace(gallery);
-  const link = gallery.getByRole("link", { name: "Open Matic settings" });
+  const link = gallery.getByRole("link", { name: "Open integration settings" });
   const clean = gallery.getByRole("group", { name: "Ways to clean" });
   await expect(link).toBeInViewport({ ratio: 1 });
   await expect(gallery.locator(".robot-name, .workspace-toggle")).toHaveCount(0);
-  await expect(gallery.locator(".now-title")).toHaveText("Connect Matic");
+  await expect(gallery.locator(".now-title")).toHaveText("Connect a robot");
   await expect(gallery.locator(".now-detail")).toHaveText("Add a robot or check its connection.");
   await expect(gallery.locator(".map-message")).toHaveText("Your map will appear here");
   await expect(clean).toHaveCount(0);
@@ -483,7 +483,7 @@ for (const width of [320, 390]) {
     expect(await choices.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     await page.keyboard.press("Escape");
     await expect(choices.getByRole("button", { name: "Custom" })).toBeFocused();
-    await expect(row.getByRole("switch", { name: "Smart Stop for Kitchen" })).toHaveAccessibleDescription(/This clean only.*Stop sends Matic straight to the dock/);
+    await expect(row.getByRole("switch", { name: "Smart Stop for Kitchen" })).toHaveAccessibleDescription(/This clean only.*Stop sends the robot straight to the dock/);
     await settleWorkspace(gallery);
     expect(await row.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     if (width === 390) await row.screenshot({ path: info.outputPath("expanded-room.png"), scale: "css", animations: "disabled" });

@@ -170,7 +170,7 @@ for (const target of ["robot", "Home Assistant"]) {
     const save = row.getByRole("button", { name: "Save", exact: true });
     await expect(save).toBeDisabled();
     await expect(row).toContainText("6 per day");
-    await expect(row).toContainText(target === "robot" ? "Wait for Matic to reconnect." : "Wait for Home Assistant to reconnect.");
+    await expect(row).toContainText(target === "robot" ? "Wait for the robot to reconnect." : "Wait for Home Assistant to reconnect.");
     await field.fill("9");
     await field.press("Enter");
     if (target === "robot") await panel.locator(".mobile-sheet").screenshot({ path: info.outputPath("limit-offline.png"), scale: "css", animations: "disabled" });

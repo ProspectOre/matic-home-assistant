@@ -128,9 +128,9 @@ actions:
         sequence:
           - variables:
               title: >-
-                {% if report.attention_required %}Matic firmware checks need attention
-                {% elif research_actionable %}Matic firmware investigation complete
-                {% else %}Matic firmware checks recovered{% endif %}
+                {% if report.attention_required %}Robot firmware checks need attention
+                {% elif research_actionable %}Robot firmware investigation complete
+                {% else %}Robot firmware checks recovered{% endif %}
               message: >-
                 Firmware {{ report.firmware_version }}.
                 {{ report.reachable_endpoints }} of {{ report.endpoint_count }} robot data checks succeeded.

@@ -465,7 +465,7 @@ export const resetBlock = (t: Translate, state: WorkspaceState): string | null =
   state.planDraft.dirty
     ? t("v4_reason_reset_unsaved", "Save or cancel your changes first.")
     : state.command !== "idle" || state.managedLock || (state.activity !== "idle" && state.activity !== "docked") || state.dataMode !== "live"
-      ? t("v4_reason_reset_busy", "Wait for Matic to be idle and the map to be live.")
+      ? t("v4_reason_reset_busy", "Wait for the robot to be idle and the map to be live.")
       : null;
 
 /** What the schedule block needs from the Edit view that shows it. */
@@ -799,7 +799,7 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
         : html`<p class="schedule-note">${t("v4_count_private", "Only this plan counts. Cleaning this room any other way leaves its progress unchanged.")}</p>`}
       <p class="schedule-note">${room.smartStop
         ? html`<strong>${t("v4_smart_stop", "Smart Stop")}</strong> ${t("v4_frequency_stop_count", "Confirmed rooms count. Skipped rooms keep their progress.")}`
-        : t("v4_cadence_description", "Skipped work stays due until Matic confirms it.")}</p>
+        : t("v4_cadence_description", "Skipped work stays due until the robot confirms it.")}</p>
     </details>`}
   </section>`;
 };

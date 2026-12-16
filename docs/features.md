@@ -2,7 +2,7 @@
 
 [Install](../README.md#install) · [Cleaning guide](cleaning.md) · [Automations](automation.md)
 
-Use Matic's cleaning in automations that respond to your home.
+Use the robot's cleaning in automations that respond to your home.
 These are the integration's main additions:
 
 | Feature | What you can do |

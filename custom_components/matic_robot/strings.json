@@ -195,7 +195,7 @@
     "v4_no_plans_hint": "Create a plan to reuse your rooms, areas, and cleaning settings.",
     "v4_no_robot": "Your map will appear here",
     "v4_no_robot_body": "Add a robot or check its connection.",
-    "v4_no_robot_short": "Connect Matic",
+    "v4_no_robot_short": "Connect a robot",
     "v4_ways_to_clean": "Ways to clean",
     "v4_clean_everything": "Clean everything",
     "v4_home_clean_area": "Clean an area",
@@ -207,7 +207,7 @@
     "v4_not_seen": "Not seen",
     "v4_nothing": "Nothing",
     "v4_offline": "Offline",
-    "v4_open_integration": "Open Matic settings",
+    "v4_open_integration": "Open integration settings",
     "v4_home_busy_detail": "You can start a new clean when it's done.",
     "v4_home_paused_detail": "Resume or stop this clean before starting a new one.",
     "v4_shortcuts_heading": "Shortcuts",
@@ -294,9 +294,9 @@
     "v4_key_stairs": "Stairs",
     "v4_key_pass_through": "Pass-through zone",
     "v4_inspect_zone_effect": "What it does",
-    "v4_zone_no_go_note": "Matic never goes in.",
-    "v4_zone_stairs_note": "Matic stays off the stairs.",
-    "v4_zone_pass_through_note": "Matic drives through without cleaning.",
+    "v4_zone_no_go_note": "The robot never goes in.",
+    "v4_zone_stairs_note": "The robot stays off the stairs.",
+    "v4_zone_pass_through_note": "The robot drives through without cleaning.",
     "v4_zone_unknown_note": "This version doesn't know what this zone does.",
     "v4_room_cleaned_when": "Cleaned {when}",
     "v4_room_mop_due": "Mop due",
@@ -396,7 +396,7 @@
     "v4_restore_area": "Continue your unsaved area on this device?",
     "v4_restore_draft": "Restore draft",
     "v4_discard_local": "Discard draft",
-    "v4_smart_stop_room_off": "Stop sends Matic straight to the dock.",
+    "v4_smart_stop_room_off": "Stop sends the robot straight to the dock.",
     "v4_smart_stop_threshold_named": "Minimum share of estimated cleaning time for {room}",
     "v4_smart_stop_always": "On Stop, always finish this room before docking, even without a time estimate.",
     "v4_smart_stop_room_row": "Smart Stop · {percent}% of estimated room time",
@@ -459,7 +459,7 @@
     "map_tilt_down": "Lower viewing angle",
     "map_tilt_up": "Raise viewing angle",
     "map_view_3d": "3D",
-    "map_viewport_aria": "Interactive Matic map",
+    "map_viewport_aria": "Interactive map",
     "v4_stop_cleaning_label": "Stop cleaning",
     "v4_copy_failed": "Automatic copy failed. Use Copy on the selected text.",
     "v4_map_tools": "Map tools",
@@ -532,12 +532,12 @@
     "v4_room_vacuum_coverage_named": "Vacuum coverage for {room}",
     "v4_cadence_coverage_requires_vacuum": "The vacuum rotation needs a cleaning mode that includes vacuuming, so change the mode or turn the rotation off.",
     "v4_cadence_coverage_available_modes": "Can't add a vacuum rotation until this room's cleaning mode includes vacuuming.",
-    "v4_notice_stop_unconfirmed": "Check whether Matic stopped.",
+    "v4_notice_stop_unconfirmed": "Check whether the robot stopped.",
     "v4_start_unconfirmed": "Command unconfirmed",
-    "v4_notice_action_unconfirmed": "Command unconfirmed. Check Matic before sending another.",
+    "v4_notice_action_unconfirmed": "Command unconfirmed. Check the robot before sending another.",
     "v4_notice_map_changed": "The map changed, so choose what to clean again.",
-    "v4_check_matic": "Check Matic before sending another command.",
-    "v4_no_new_report": "No new robot status. Check Matic before sending another command.",
+    "v4_check_matic": "Check the robot before sending another command.",
+    "v4_no_new_report": "No new robot status. Check the robot before sending another command.",
     "v4_notice_status_refreshed": "Status updated.",
     "v4_notice_saving": "Saving…",
     "v4_notice_plan_saved": "Plan saved",
@@ -578,7 +578,7 @@
     "v4_notice_shared_schedule_changed": "The shared routine changed. Review plans before trying again.",
     "v4_notice_shared_schedule_stale": "The shared routine changed. Reload plans before deleting it.",
     "v4_notice_shared_schedule_map_changed": "These rules belong to another map. Reload the current map and plans.",
-    "v4_notice_shared_schedule_blocked": "Matic is using these rules. Try again after cleaning.",
+    "v4_notice_shared_schedule_blocked": "The robot is using these rules. Try again after cleaning.",
     "v4_notice_saved_map": "Showing the saved map from {date} without the robot's position.",
     "v4_notice_coverage_task_unknown": "Home Assistant can't confirm the current clean, so check the robot first.",
     "v4_notice_coverage_activity_unknown": "Home Assistant can't confirm whether the robot is cleaning, so check it first.",
@@ -646,7 +646,7 @@
     "v4_sensor_unlisted": "This saved sensor isn’t listed. Check it in Home Assistant.",
     "v4_sensor_partial": "{ready} of {total} available",
     "v4_sensor_saved": "Saved sensor",
-    "v4_sensor_inactive": "Matic may clean this room even if someone’s here.",
+    "v4_sensor_inactive": "The robot may clean this room even if someone’s here.",
     "v4_sensor_none": "No sensor",
     "v4_sensor_unavailable": "Unavailable",
     "v4_sensor_auto": "Automatic",
@@ -658,7 +658,7 @@
     "v4_sensor_follow": "Use the sensors assigned to this room.",
     "v4_sensor_other": "Choose another sensor",
     "v4_sensor_choose": "Choose a sensor",
-    "v4_sensor_unassigned": "Matic won’t check for people in this room.",
+    "v4_sensor_unassigned": "The robot won’t check for people in this room.",
     "v4_sensor_setup": "No sensors found. Rooms will still be cleaned. Add an occupancy or presence sensor to a room in Home Assistant.",
     "v4_sensor_unknown": "Sensor list unavailable. Only rooms reporting occupancy are skipped. Check each room’s sensors in Home Assistant.",
     "v4_plan_skip_sensor_hint": "Checks for people when the clean starts.",
@@ -684,7 +684,7 @@
     "v4_cadence_stepper_max_reason": "Every 100 cleans is the longest schedule.",
     "v4_stepper_decrease": "Decrease {label}",
     "v4_stepper_increase": "Increase {label}",
-    "v4_cadence_description": "Skipped work stays due until Matic confirms it.",
+    "v4_cadence_description": "Skipped work stays due until the robot confirms it.",
     "v4_cadence_scope": "How should this plan clean?",
     "v4_frequency_shared_hint": "Count cleans from all plans using this routine.",
     "v4_frequency_private_hint": "Count only cleans from this plan.",
@@ -718,11 +718,11 @@
     "v4_cadence_shared_broken_reason": "Can't count across all plans until you fix this room's shared schedule in a plan that uses it.",
     "v4_cadence_next_hint": "Your usual schedule resumes afterward.",
     "v4_reason_reset_unsaved": "Save or cancel your changes first.",
-    "v4_reason_reset_busy": "Wait for Matic to be idle and the map to be live.",
+    "v4_reason_reset_busy": "Wait for the robot to be idle and the map to be live.",
     "v4_cadence_mop_requires_vacuum": "This mode already mops every clean. Choose Vacuum above for occasional mopping.",
     "v4_mode_private": "This room now uses plan settings. The shared routine stays the same.",
-    "v4_mode_mop_only": "Matic will mop every clean and skip vacuuming.",
-    "v4_mode_combined": "Matic will vacuum and mop every clean.",
+    "v4_mode_mop_only": "The robot will mop every clean and skip vacuuming.",
+    "v4_mode_combined": "The robot will vacuum and mop every clean.",
     "v4_reset_mop_cadence_button_named": "Reset mop count for {room}",
     "v4_reset_mop_cadence_button": "Reset mop count",
     "v4_reset_coverage_cadence_button_named": "Reset vacuum count for {room}",
@@ -733,7 +733,7 @@
     "v4_next_run_after_active": "After this run",
     "v4_part_break": "Part {number} starts here; the robot may stop at the dock first",
     "v4_run_stop_area": "Smart Stop · Finish this area",
-    "v4_room_parts": "{count} parts · Matic may dock between parts",
+    "v4_room_parts": "{count} parts · The robot may dock between parts",
     "v4_plan_summary_rooms": "{count} rooms",
     "v4_plan_summary_rooms_one": "1 room",
     "v4_plan_summary_rooms_estimate_duration": "{count} rooms · about {duration}",
@@ -790,7 +790,7 @@
     "v4_map_limited": "Map is read-only",
     "v4_check_map_again": "Check map again",
     "v4_locating_rechecking": "Checking again",
-    "v4_map_limited_body": "Wait for Matic to confirm the map before cleaning.",
+    "v4_map_limited_body": "Wait for the robot to confirm the map before cleaning.",
     "pending_firmware_version": "Newer than {installed}",
     "pending_firmware_version_unknown": "Newer firmware",
     "firmware_release_summary": "The robot installs firmware updates itself; Home Assistant only reports that one is waiting.",
@@ -803,9 +803,9 @@
     "v4_no_areas_hint": "Draw an area on the map to clean just that spot.",
     "v4_area_row_check": "Map changed · Check it before cleaning",
     "v4_area_row_redraw": "Redraw it before cleaning",
-    "v4_zone_overlap": "Overlaps a no-go zone · Matic skips that part",
-    "v4_zone_overlap_stairs": "Overlaps stairs · Matic skips that part",
-    "v4_zone_overlap_pass_through": "Crosses a pass-through zone · Matic doesn't clean that part",
+    "v4_zone_overlap": "Overlaps a no-go zone · The robot skips that part",
+    "v4_zone_overlap_stairs": "Overlaps stairs · The robot skips that part",
+    "v4_zone_overlap_pass_through": "Crosses a pass-through zone · The robot doesn't clean that part",
     "v4_reason_check_area": "Can't clean this area until you check it.",
     "v4_shortcuts_unavailable": "Home Assistant couldn't load your home shortcuts.",
     "v4_pins_unavailable": "Home shortcuts are still loading. Try again shortly.",
@@ -884,8 +884,8 @@
     "v4_run_finished": "Finished",
     "v4_repeat_clean": "Repeat",
     "v4_recent_cleans": "Recent cleans",
-    "v4_repeat_changed": "The last clean changed. Nothing started. Check Matic’s status before continuing.",
-    "v4_repeat_daily_limit": "A room has a daily clean limit. Check Matic’s status before choosing rooms.",
+    "v4_repeat_changed": "The last clean changed. Nothing started. Check the robot’s status before continuing.",
+    "v4_repeat_daily_limit": "A room has a daily clean limit. Check the robot’s status before choosing rooms.",
     "v4_last_clean": "Last clean",
     "v4_cleaning_stopped": "Cleaning stopped",
     "v4_last_clean_low_battery": "Low battery",
@@ -916,7 +916,7 @@
     "v4_run_interrupted": "Interrupted before it finished",
     "v4_run_not_finished": "Didn't finish; the reason wasn't reported",
     "v4_run_unknown": "Result not reported",
-    "v4_run_check_dock": "Check whether Matic docked before starting another clean.",
+    "v4_run_check_dock": "Check whether the robot docked before starting another clean.",
     "v4_run_stop_lost": "Connection lost during Smart Stop",
     "v4_run_stop_unknown": "Smart Stop result unknown",
     "v4_run_next_problem": "Check the robot, then clean the rest.",
@@ -1090,10 +1090,10 @@
     "v4_photo_complete": "Photo tour complete.",
     "v4_photo_privacy": "Photo privacy",
     "v4_photo_allow": "Allow photo tours",
-    "v4_photo_permission": "Let Matic visit stops and take photos automatically.",
+    "v4_photo_permission": "Let the robot visit stops and take photos automatically.",
     "v4_photo_interval": "Minutes between tours",
     "v4_photo_exclude": "No-photo rooms",
-    "v4_photo_door": "Home Assistant checks where Matic stands. The camera can still see through open doors. The Matic app has separate settings.",
+    "v4_photo_door": "Home Assistant checks where the robot stands. The camera can still see through open doors. The Matic app has separate settings.",
     "v4_photo_no_map": "The room map is unavailable. Existing room restrictions stay in place.",
     "v4_photo_removed": "Some blocked rooms are missing from this map. Block their replacements before clearing the old restrictions.",
     "v4_photo_cancel": "Cancel",
@@ -1104,7 +1104,7 @@
     "v4_photo_tour": "Photo tour",
     "v4_photo_off": "Tours are off. Allow unattended tours in Photo privacy to continue.",
     "v4_photo_no_stops": "No stops available. Check the robot, current map and no-photo rooms.",
-    "v4_photo_route": "Choose stops in order. Matic docks after the tour.",
+    "v4_photo_route": "Choose stops in order. The robot docks after the tour.",
     "v4_photo_turns": "Photos at this viewpoint",
     "v4_photo_single": "1 photo",
     "v4_photo_multiple": "{count} photos",
@@ -1170,11 +1170,11 @@
     "v4_ask_wait": "Waiting for an answer…",
     "v4_ask_send": "Send photo and question",
     "v4_live_changed": "The tour changed. Check the current tour before stopping it.",
-    "v4_live_reconnect": "Reconnecting to Matic…",
+    "v4_live_reconnect": "Reconnecting to the robot…",
     "v4_live_dock": "Requesting return to dock",
     "v4_live_finish": "Finishing tour",
     "v4_live_ai": "Analyzing photo",
-    "v4_live_start": "Waiting for Matic…",
+    "v4_live_start": "Waiting for the robot…",
     "v4_live_count": "{saved} of {total} saved",
     "v4_live_stopping": "Stopping…",
     "v4_live_saved": "Photos saved",
@@ -1235,7 +1235,7 @@
     "v4_viewpoint_in_no_go_zone": "That spot is in or next to a no-go zone or stairs. Move it at least 25 cm away.",
     "v4_viewpoint_zones_unavailable": "The robot's no-go zones can't be read right now. Try again shortly.",
     "v4_viewpoint_map_changed": "The robot's map changed. Cancel, then place the viewpoint again.",
-    "v4_viewpoint_place_first": "Tap the map to place Matic.",
+    "v4_viewpoint_place_first": "Tap the map to place the robot.",
     "v4_viewpoint_save_failed": "Couldn't save the viewpoint. Try again.",
     "v4_viewpoint_delete_failed": "Couldn't delete the viewpoint. Try again.",
     "v4_viewpoint_delete_confirm": "Delete {name}? Update any tours that use this stop before running them again.",
@@ -1278,7 +1278,7 @@
     "v4_daily_limit_blocker": "Daily limits reset at midnight.",
     "v4_daily_limit_room_named": "Daily clean limit for {room}",
     "v4_daily_limit_ha_offline": "Wait for Home Assistant to reconnect.",
-    "v4_daily_limit_robot_offline": "Wait for Matic to reconnect.",
+    "v4_daily_limit_robot_offline": "Wait for the robot to reconnect.",
     "v4_daily_limit_after_clean": "Edit after this clean ends.",
     "v4_daily_limit_saved": "Daily limit saved",
     "v4_daily_limit_save_failed": "Couldn’t confirm the daily limit. Try again.",
@@ -1333,7 +1333,7 @@
     "v4_archive_retry_access": "Retry access",
     "v4_follow_waiting": "Waiting for the robot's position…",
     "v4_last_seen_during_run": "Last seen during last clean",
-    "v4_room_candidates_identity_unresolved": "Matic can't tell these rooms apart. Rename them in the robot app and wait for the updated room names to appear.",
+    "v4_room_candidates_identity_unresolved": "The robot can't tell these rooms apart. Rename them in the Matic app and wait for the updated room names to appear.",
     "v4_daily_limit_reason_invalid_policy": "Home Assistant can't confirm this room's limit.",
     "v4_daily_limit_reason_room_identity_unconfirmed": "Map changed · Choose a limit",
     "v4_daily_limit_reason_timezone_unavailable": "Home Assistant can't confirm the local day.",
@@ -1425,7 +1425,7 @@
     "v4_wifi_estimate_source": "Nearest reading {distance} away",
     "v4_wifi_room_summaries": "Room summaries",
     "v4_ride_along_short": "Ride along",
-    "v4_ride_help": "Drag to rotate around Matic. In 3D, drag up or down to tilt. Use the arrow keys to adjust the angle. Select Ride along again to exit.",
+    "v4_ride_help": "Drag to rotate around the robot. In 3D, drag up or down to tilt. Use the arrow keys to adjust the angle. Select Ride along again to exit.",
     "v4_layer_trail_waiting": "The trail appears as the robot moves.",
     "v4_layer_zones_note": "Hidden on the map. Restrictions still apply."
   },
@@ -1603,7 +1603,7 @@
     },
     "step": {
       "init": {
-        "title": "Matic settings",
+        "title": "Matic (Unofficial) settings",
         "description": "Edit plans and custom areas on the [Matic Map](/matic-map) page in the sidebar. Choosing a default plan or resetting room cleaning history needs a saved plan (saved plans: {plan_count}).",
         "menu_options": {
           "native_cleanings": "App-started cleanings",
@@ -1660,7 +1660,7 @@
           "photo_cooldown_minutes": "Minimum time between photo tours (minutes)"
         },
         "data_description": {
-          "photo_allow_unattended": "Let Matic visit stops and take photos automatically. You can still take single photos when tours are off.",
+          "photo_allow_unattended": "Let the robot visit stops and take photos automatically. You can still take single photos when tours are off.",
           "photo_no_photo_rooms": "Photos taken through Home Assistant, tours included, are refused while the robot is in these rooms. The camera can still see into them through an open doorway. Names are saved as room IDs on the current map. An unavailable room stays selected and blocks photos until you review it.",
           "photo_cooldown_minutes": "Minimum delay between photo tours, including tours an automation starts."
         }
@@ -2271,10 +2271,10 @@
       "message": "This cleaning option can't be used. Check the cleaning mode and vacuum coverage, then try again.\nDetails: {error}"
     },
     "no_robot_target": {
-      "message": "Select at least one loaded Matic vacuum."
+      "message": "Select at least one robot set up in Matic (Unofficial)."
     },
     "no_rooms": {
-      "message": "Select at least one Matic room."
+      "message": "Select at least one room on the robot's map."
     },
     "ordered_must_be_boolean": {
       "message": "Clean in order must be true or false."
@@ -2403,7 +2403,7 @@
       "message": "Home Assistant couldn't save the cleaning plans. Check its storage and logs, then try again."
     },
     "integration_unloading": {
-      "message": "Matic is reloading or shutting down. Try again once it has started."
+      "message": "Matic (Unofficial) is reloading or shutting down. Try again once it has started."
     },
     "robot_credential_rejected": {
       "message": "The robot rejected Home Assistant's pairing. Pair the robot again to reconnect."
@@ -2445,7 +2445,7 @@
       "message": "No custom area matches {area}. Check the name, or choose from your custom areas."
     },
     "unsupported_command": {
-      "message": "That Matic command is not supported. Use resume, stay_put, sink_summon, go_to_room, redo_last_clean, skip_room, clean_room_next, clean_room_again or emote."
+      "message": "That robot command is not supported. Use resume, stay_put, sink_summon, go_to_room, redo_last_clean, skip_room, clean_room_next, clean_room_again or emote."
     },
     "managed_run_changed": {
       "message": "The cleaning plan changed before Stop could be sent, so Stop was not sent. Check the robot and press Stop again if it is still cleaning."
@@ -2535,7 +2535,7 @@
       "message": "These rules belong to another map. Reload the current map and plans."
     },
     "cadence_delete_blocked": {
-      "message": "Matic is using these rules. Try again after cleaning."
+      "message": "The robot is using these rules. Try again after cleaning."
     },
     "smart_stop_not_pending": {
       "message": "Smart Stop is no longer finishing this room or area. Check the robot before trying again."
@@ -2704,11 +2704,11 @@
       "description": "This update needs Matic (Unofficial) {version} or a later 0.5 release to have run first. This installation's saved data is from an older release, so the integration did not start. Nothing was changed or deleted.\n\nInstall {version} from HACS, restart Home Assistant once, then install this update again."
     },
     "blueprints_use_removed_action": {
-      "title": "Matic blueprints need an update",
+      "title": "Robot blueprints need an update",
       "fix_flow": {
         "step": {
           "confirm": {
-            "title": "Update Matic blueprints",
+            "title": "Update robot blueprints",
             "description": "These blueprints call `matic_robot.intelligent_clean`, which Matic (Unofficial) 0.6 removed, so their automations can't start a clean: {blueprints}. Submit to switch them to `matic_robot.run_selected_plan` with the same cleaning order, which rewrites their files and reloads your automations."
           }
         }

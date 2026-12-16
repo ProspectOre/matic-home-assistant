@@ -410,7 +410,7 @@ const sharedDeleteFailure = (helpers: CatalogWriteHelpers, error: unknown): Work
     case "cadence_delete_map_changed":
       return helpers.notice("warning", "v4_notice_shared_schedule_map_changed", "These rules belong to another map. Reload the current map and plans.");
     case "cadence_delete_blocked":
-      return helpers.notice("warning", "v4_notice_shared_schedule_blocked", "Matic is using these rules. Try again after cleaning.");
+      return helpers.notice("warning", "v4_notice_shared_schedule_blocked", "The robot is using these rules. Try again after cleaning.");
     default:
       return null;
   }

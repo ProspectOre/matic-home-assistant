@@ -57,7 +57,7 @@ test("a tap places a viewpoint, another aims it, and Save keeps it on the map", 
   await view.getByRole("button", { name: "Add viewpoint" }).click();
   await expect(view.getByRole("status")).toBeFocused();
   await expect(panel.getByRole("button", { name: "Take photo" })).toBeHidden();
-  await expect(view.getByRole("status")).toHaveText("Tap the map to place Matic.");
+  await expect(view.getByRole("status")).toHaveText("Tap the map to place the robot.");
 
   await tap(page, panel, 0.5, 0.9);
   let draft = (await marks(panel)).draft;
@@ -95,7 +95,7 @@ test("Save explains what is missing and what the robot refused, and keeps the pl
   const view = editor(panel);
   await view.getByRole("button", { name: "Add viewpoint" }).click();
   await view.getByRole("button", { name: "Save viewpoint" }).click();
-  await expect(view.getByRole("alert")).toHaveText("Tap the map to place Matic.");
+  await expect(view.getByRole("alert")).toHaveText("Tap the map to place the robot.");
   await tap(page, panel, 1.3, 0.5);
   await view.getByRole("button", { name: "Save viewpoint" }).click();
   await expect(view.getByRole("alert")).toHaveText("Give the viewpoint a name of up to 64 characters.");

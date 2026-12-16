@@ -485,7 +485,7 @@ export class MaticRunHistoryV4 extends LitElement {
   #nextStep(run: RunRecord): string | null {
     if (run.ending === "low_battery" || run.ending === "smart_stop") return null;
     if (run.smartStopTarget && ["connection_lost", "home_assistant", "unknown"].includes(run.ending)) {
-      return this.#t("v4_run_check_dock", "Check whether Matic docked before starting another clean.");
+      return this.#t("v4_run_check_dock", "Check whether the robot docked before starting another clean.");
     }
     if (run.ending === "robot_problem") return this.#t("v4_run_next_problem", "Check the robot, then clean the rest.");
     const unfinished = [...run.rooms, ...run.areas].some((item) => item.result !== "completed");

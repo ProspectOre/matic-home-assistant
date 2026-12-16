@@ -11,7 +11,7 @@ and choose at least one item. Open a room to change its cleaning mode, coverage 
 New rooms use the robot's defaults. **Smart Stop** is off by default for each room and custom area.
 Choose **Cleaning order** to use **Smart Order** or **Saved order**. With **Saved order**,
 drag the handle or tap a row to choose its position. Select **Save**.
-New plans ask Matic to return to the dock after cleaning.
+New plans ask the robot to return to the dock after cleaning.
 
 <a id="run-and-edit"></a>
 Tap a saved plan anywhere except **Run** to edit its settings. Choose **Next run**
@@ -21,7 +21,7 @@ in automations or through Home Assistant actions. Use **Pause** in the Now bar t
 **Show on Home** updates your [shortcuts](#home-shortcuts) immediately. Tap **Done** to leave an unchanged plan.
 After edits, tap **Save** or **Cancel**. Cancel asks before discarding changes. **More actions** > **Delete** removes the plan.
 
-**Matic settings** (Settings > Devices & services > Matic (Unofficial) >
+**Matic (Unofficial) settings** (Settings > Devices & services > Matic (Unofficial) >
 Configure) sets the default plan and resets room cleaning history. Rooms can
 also have [cleaning routines](room-schedules.md).
 
@@ -77,19 +77,19 @@ in automations follow the same rules. The Matic app and robot controls work inde
 
 - **Off** sends the robot to the dock immediately, without checking progress.
 - **On for a room** checks time once when you tap Stop. With the default
-  **50%**, if a room usually takes 10 minutes, Matic finishes it after 5 or
+  **50%**, if a room usually takes 10 minutes, the robot finishes it after 5 or
   more minutes of active cleaning. Before that, it docks immediately.
   Pauses don’t count. The percentage measures time, not floor coverage.
   **0%** always finishes the room, even without an estimate. **100%** requires
   the full estimated time to have elapsed. Without an estimate, any setting
-  above zero sends Matic straight to the dock.
+  above zero sends the robot straight to the dock.
 - **On for a custom area** finishes that area before docking.
 
 **Finish after this room** or **Finish after this area** ends the run there.
 Smart Stop estimates progress from earlier cleans. No further rooms start after Stop.
 Pause and resume keep the plan. A separate clean, Stop or Dock replaces it.
 If paused, **Resume** finishes that space before docking. **Stop now and dock**
-ends cleaning immediately. Both buttons disappear when Matic checks the result or heads back to the dock.
+ends cleaning immediately. Both buttons disappear when the robot checks the result or heads back to the dock.
 
 <a id="map-studio"></a>
 

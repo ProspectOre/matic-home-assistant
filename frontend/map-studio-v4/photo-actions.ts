@@ -841,7 +841,7 @@ export class PhotoActions extends LitElement {
         : !s.vacuum || !rooms.length ? html`<p>${this.#t("v4_photo_no_stops", "No stops available. Check the robot, current map and no-photo rooms.")}</p>`
         : html`<p class="ms-meta">${this.#selected ? this.#t("v4_camera_edit", "Adjust this stop, then tap Done.")
           : mapped && this.#stops.length ? this.#t("v4_camera_tap", "Tap a numbered room to adjust its camera.")
-          : this.#t("v4_photo_route", "Choose stops in order. Matic docks after the tour.")}</p>
+          : this.#t("v4_photo_route", "Choose stops in order. The robot docks after the tour.")}</p>
         ${floor}
         ${this.#selected && this.#stops.includes(this.#selected) ? this.#adjust(s, this.#selected, edit) : nothing}
         ${this.#stops.length && !valid ? html`<p role="alert">${this.#t("v4_tours_stale", "Remove unavailable stops or check Photo privacy before starting.")}</p>` : nothing}
@@ -909,11 +909,11 @@ export class PhotoActions extends LitElement {
 
   #live(s: Settings) {
     const p = s.running && !this.#failed ? s.progress : null;
-    const title = this.#failed ? this.#t("v4_live_reconnect", "Reconnecting to Matic…")
+    const title = this.#failed ? this.#t("v4_live_reconnect", "Reconnecting to the robot…")
       : p?.phase === "requesting_dock" ? this.#t("v4_live_dock", "Requesting return to dock")
       : p?.phase === "finishing" ? this.#t("v4_live_finish", "Finishing tour")
       : p?.phase === "analyzing" ? this.#t("v4_live_ai", "Analyzing photo")
-      : p?.current || (s.running ? this.#t("v4_photo_running", "Tour in progress") : this.#t("v4_live_start", "Waiting for Matic…"));
+      : p?.current || (s.running ? this.#t("v4_photo_running", "Tour in progress") : this.#t("v4_live_start", "Waiting for the robot…"));
     return html`<section class="live">
       <div class="row label"><span>${this.#t("v4_photo_tour", "Photo tour")}</span>
         ${p ? html`<span>${this.#t("v4_live_count", "{saved} of {total} saved", {saved:p.saved,total:p.total})}</span>` : nothing}</div>

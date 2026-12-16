@@ -3,7 +3,9 @@
 import re
 from pathlib import Path
 
-from tests.test_release_metadata import _DENYLIST
+import pytest
+
+from tests.test_release_metadata import _COPY_SURFACES, _DENYLIST
 
 ROOT = Path(__file__).parents[1]
 DOCS = ROOT / "docs"
@@ -16,6 +18,11 @@ PAGES = [
     *GUIDES,
 ]
 MAX_LINES = 150
+# "Matic" only as a brand prefix: Matic app, Matic Map, Matic (Unofficial) and
+# "Matic: {name}" blueprint names. Anything else uses it as the robot's noun.
+_MATIC_AS_NOUN = re.compile(r"\bMatic\b(?!\s+(?:app\b|Map\b|\(Unofficial\))|:)")
+# Rewritten by the Tiptoe change (PRO-299), which deletes this exemption.
+_TIPTOE_OWNED = {"common.v4_tiptoe_default", "common.v4_tiptoe_room"}
 _FENCE = re.compile(r"```.*?```", re.DOTALL)
 _TARGET = re.compile(r"\]\(([^)\s]+)\)")
 _SHIPPED = re.compile(r"docs/[a-z0-9-]+\.md(?:#[a-z0-9_-]+)?")
@@ -91,3 +98,30 @@ def test_copy_style_denylist_is_the_one_the_tests_enforce() -> None:
     documented = {term.strip() for row in rows for term in row.split(",")}
     assert documented == set(_DENYLIST)
     assert "every word starting `verif`" in guide
+
+
+@pytest.mark.parametrize("surface", sorted(_COPY_SURFACES))
+def test_copy_never_calls_the_robot_matic(surface: str) -> None:
+    hits = {
+        path: text
+        for path, text in _COPY_SURFACES[surface]()
+        if path not in _TIPTOE_OWNED and _MATIC_AS_NOUN.search(text)
+    }
+    assert hits == {}
+
+
+def test_blueprints_never_call_the_robot_matic() -> None:
+    """Covers notification text and comments the copy surfaces don't reach."""
+    hits = {
+        path.name: _MATIC_AS_NOUN.findall(path.read_text())
+        for path in sorted((ROOT / "blueprints").rglob("*.yaml"))
+    }
+    assert {name: found for name, found in hits.items() if found} == {}
+
+
+def test_matic_noun_guard_allows_only_the_brand_forms() -> None:
+    allowed = "Matic app, Matic Map, Matic (Unofficial), Matic: Clean when away"
+    assert _MATIC_AS_NOUN.search(allowed) is None
+    assert _MATIC_AS_NOUN.search("Needs Matic\n    (Unofficial) 0.5.4") is None
+    for text in ("Matic never goes in.", "Check Matic's status", "Connect Matic"):
+        assert _MATIC_AS_NOUN.search(text)
