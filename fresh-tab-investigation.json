@@ -1,0 +1,12 @@
+{
+  "head": "54e03d02d13bdca0f540e8e01625db05db1bff17",
+  "device": "Samsung SM-X210",
+  "fixture": "fresh packaged panel with synthetic plan and local services",
+  "start": "none",
+  "plansTapOpensFromFreshHome": true,
+  "homeTapReturnsHome": true,
+  "serviceCalls": 0,
+  "passed": true,
+  "mappingRemoved": true,
+  "launcherRestored": true
+}

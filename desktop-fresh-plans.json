@@ -1,0 +1,365 @@
+{
+  "head": "54e03d02d13bdca0f540e8e01625db05db1bff17",
+  "device": "desktop Chromium",
+  "fixture": "same synthetic plan and production package",
+  "network": [
+    {
+      "event": "request",
+      "url": "/map_studio_v4/index.js"
+    },
+    {
+      "event": "response",
+      "url": "/map_studio_v4/index.js",
+      "status": 200
+    },
+    {
+      "event": "request",
+      "url": "/map_studio_v4/chunks/chunk-RJJQQFFH.js"
+    },
+    {
+      "event": "response",
+      "url": "/map_studio_v4/chunks/chunk-RJJQQFFH.js",
+      "status": 200
+    },
+    {
+      "event": "request",
+      "url": "/map_studio_v4/chunks/renderer-overlay-view-FA3J2PHT.js"
+    },
+    {
+      "event": "response",
+      "url": "/map_studio_v4/chunks/renderer-overlay-view-FA3J2PHT.js",
+      "status": 200
+    },
+    {
+      "event": "request",
+      "url": "/map_studio_v4/chunks/chunk-BQ66LTQP.js"
+    },
+    {
+      "event": "request",
+      "url": "/map_studio_v4/chunks/workspace-transport-5Y623CB6.js"
+    },
+    {
+      "event": "request",
+      "url": "/map_studio_v4/chunks/pose-motion-K2EWMMIW.js"
+    },
+    {
+      "event": "request",
+      "url": "/map_studio_v4/chunks/photo-link-BFRIL5N5.js"
+    },
+    {
+      "event": "request",
+      "url": "/map_studio_v4/chunks/run-history-resources-7ZWQR2HU.js"
+    },
+    {
+      "event": "request",
+      "url": "/map_studio_v4/chunks/spatial-history-NMPJRTGH.js"
+    },
+    {
+      "event": "request",
+      "url": "/map_studio_v4/chunks/home-pin-admission-KKU22QSO.js"
+    },
+    {
+      "event": "request",
+      "url": "/map_studio_v4/chunks/home-clean-history-2WELKORX.js"
+    },
+    {
+      "event": "request",
+      "url": "/map_studio_v4/chunks/surface-geometry-KALMAEJD.js"
+    },
+    {
+      "event": "response",
+      "url": "/map_studio_v4/chunks/chunk-BQ66LTQP.js",
+      "status": 200
+    },
+    {
+      "event": "response",
+      "url": "/map_studio_v4/chunks/workspace-transport-5Y623CB6.js",
+      "status": 200
+    },
+    {
+      "event": "response",
+      "url": "/map_studio_v4/chunks/pose-motion-K2EWMMIW.js",
+      "status": 200
+    },
+    {
+      "event": "response",
+      "url": "/map_studio_v4/chunks/photo-link-BFRIL5N5.js",
+      "status": 200
+    },
+    {
+      "event": "response",
+      "url": "/map_studio_v4/chunks/home-clean-history-2WELKORX.js",
+      "status": 200
+    },
+    {
+      "event": "response",
+      "url": "/map_studio_v4/chunks/run-history-resources-7ZWQR2HU.js",
+      "status": 200
+    },
+    {
+      "event": "response",
+      "url": "/map_studio_v4/chunks/spatial-history-NMPJRTGH.js",
+      "status": 200
+    },
+    {
+      "event": "response",
+      "url": "/map_studio_v4/chunks/home-pin-admission-KKU22QSO.js",
+      "status": 200
+    },
+    {
+      "event": "response",
+      "url": "/map_studio_v4/chunks/surface-geometry-KALMAEJD.js",
+      "status": 200
+    },
+    {
+      "event": "request",
+      "url": "/map_studio_v4/chunks/chunk-V33RL5FJ.js"
+    },
+    {
+      "event": "request",
+      "url": "/map_studio_v4/chunks/chunk-LG2Q2MH6.js"
+    },
+    {
+      "event": "request",
+      "url": "/map_studio_v4/chunks/renderer-motion-74ZKPML5.js"
+    },
+    {
+      "event": "request",
+      "url": "/map_studio_v4/chunks/run-history-data-GD53H3I2.js"
+    },
+    {
+      "event": "request",
+      "url": "/map_studio_v4/chunks/history-catalog-M5WWXX6D.js"
+    },
+    {
+      "event": "request",
+      "url": "/map_studio_v4/chunks/home-pin-resources-ULYYMLBQ.js"
+    },
+    {
+      "event": "request",
+      "url": "/map_studio_v4/chunks/plans-effects-E4AS5W4G.js"
+    },
+    {
+      "event": "request",
+      "url": "/map_studio_v4/chunks/plans-space-T4S4B4W7.js"
+    },
+    {
+      "event": "response",
+      "url": "/map_studio_v4/chunks/chunk-V33RL5FJ.js",
+      "status": 200
+    },
+    {
+      "event": "response",
+      "url": "/map_studio_v4/chunks/chunk-LG2Q2MH6.js",
+      "status": 200
+    },
+    {
+      "event": "response",
+      "url": "/map_studio_v4/chunks/renderer-motion-74ZKPML5.js",
+      "status": 200
+    },
+    {
+      "event": "request",
+      "url": "/map_studio_v4/chunks/renderer-layers-UN4RHQXH.js"
+    },
+    {
+      "event": "response",
+      "url": "/map_studio_v4/chunks/run-history-data-GD53H3I2.js",
+      "status": 200
+    },
+    {
+      "event": "response",
+      "url": "/map_studio_v4/chunks/history-catalog-M5WWXX6D.js",
+      "status": 200
+    },
+    {
+      "event": "response",
+      "url": "/map_studio_v4/chunks/home-pin-resources-ULYYMLBQ.js",
+      "status": 200
+    },
+    {
+      "event": "response",
+      "url": "/map_studio_v4/chunks/plans-effects-E4AS5W4G.js",
+      "status": 200
+    },
+    {
+      "event": "response",
+      "url": "/map_studio_v4/chunks/plans-space-T4S4B4W7.js",
+      "status": 200
+    },
+    {
+      "event": "request",
+      "url": "/map_studio_v4/chunks/chunk-4YJQWKR6.js"
+    },
+    {
+      "event": "request",
+      "url": "/map_studio_v4/chunks/chunk-KSLAOENC.js"
+    },
+    {
+      "event": "request",
+      "url": "/map_studio_v4/chunks/chunk-75RN6YFK.js"
+    },
+    {
+      "event": "request",
+      "url": "/map_studio_v4/chunks/chunk-KEDRURZJ.js"
+    },
+    {
+      "event": "request",
+      "url": "/map_studio_v4/chunks/chunk-L5UZN4HI.js"
+    },
+    {
+      "event": "request",
+      "url": "/map_studio_v4/chunks/chunk-6OKFVVPI.js"
+    },
+    {
+      "event": "request",
+      "url": "/map_studio_v4/chunks/chunk-Z67SJIV3.js"
+    },
+    {
+      "event": "request",
+      "url": "/map_studio_v4/chunks/chunk-IRZZPALQ.js"
+    },
+    {
+      "event": "request",
+      "url": "/map_studio_v4/chunks/chunk-RL5R34OK.js"
+    },
+    {
+      "event": "request",
+      "url": "/map_studio_v4/chunks/chunk-2FPA67VR.js"
+    },
+    {
+      "event": "request",
+      "url": "/map_studio_v4/chunks/home-pins-FKQUIGXY.js"
+    },
+    {
+      "event": "request",
+      "url": "/map_studio_v4/chunks/catalog-writes-HVZEAP6S.js"
+    },
+    {
+      "event": "request",
+      "url": "/map_studio_v4/chunks/plan-catalog-VU3NINVT.js"
+    },
+    {
+      "event": "response",
+      "url": "/map_studio_v4/chunks/chunk-4YJQWKR6.js",
+      "status": 200
+    },
+    {
+      "event": "response",
+      "url": "/map_studio_v4/chunks/chunk-KSLAOENC.js",
+      "status": 200
+    },
+    {
+      "event": "response",
+      "url": "/map_studio_v4/chunks/renderer-layers-UN4RHQXH.js",
+      "status": 200
+    },
+    {
+      "event": "request",
+      "url": "/map_studio_v4/chunks/chunk-SMIDXLN6.js"
+    },
+    {
+      "event": "response",
+      "url": "/map_studio_v4/chunks/chunk-75RN6YFK.js",
+      "status": 200
+    },
+    {
+      "event": "response",
+      "url": "/map_studio_v4/chunks/chunk-L5UZN4HI.js",
+      "status": 200
+    },
+    {
+      "event": "response",
+      "url": "/map_studio_v4/chunks/chunk-Z67SJIV3.js",
+      "status": 200
+    },
+    {
+      "event": "response",
+      "url": "/map_studio_v4/chunks/chunk-IRZZPALQ.js",
+      "status": 200
+    },
+    {
+      "event": "response",
+      "url": "/map_studio_v4/chunks/chunk-6OKFVVPI.js",
+      "status": 200
+    },
+    {
+      "event": "response",
+      "url": "/map_studio_v4/chunks/chunk-KEDRURZJ.js",
+      "status": 200
+    },
+    {
+      "event": "response",
+      "url": "/map_studio_v4/chunks/chunk-RL5R34OK.js",
+      "status": 200
+    },
+    {
+      "event": "response",
+      "url": "/map_studio_v4/chunks/chunk-2FPA67VR.js",
+      "status": 200
+    },
+    {
+      "event": "response",
+      "url": "/map_studio_v4/chunks/home-pins-FKQUIGXY.js",
+      "status": 200
+    },
+    {
+      "event": "response",
+      "url": "/map_studio_v4/chunks/catalog-writes-HVZEAP6S.js",
+      "status": 200
+    },
+    {
+      "event": "response",
+      "url": "/map_studio_v4/chunks/plan-catalog-VU3NINVT.js",
+      "status": 200
+    },
+    {
+      "event": "response",
+      "url": "/map_studio_v4/chunks/chunk-SMIDXLN6.js",
+      "status": 200
+    },
+    {
+      "event": "request",
+      "url": "/map_studio_v4/chunks/chunk-6PYQNLQB.js"
+    },
+    {
+      "event": "request",
+      "url": "/map_studio_v4/chunks/area-resources-MVSIN65J.js"
+    },
+    {
+      "event": "response",
+      "url": "/map_studio_v4/chunks/chunk-6PYQNLQB.js",
+      "status": 200
+    },
+    {
+      "event": "response",
+      "url": "/map_studio_v4/chunks/area-resources-MVSIN65J.js",
+      "status": 200
+    },
+    {
+      "event": "request",
+      "url": "/map_studio_v4/chunks/area-catalog-MDP27GB7.js"
+    },
+    {
+      "event": "request",
+      "url": "/map_studio_v4/chunks/area-outline-PVZNGR3M.js"
+    },
+    {
+      "event": "response",
+      "url": "/map_studio_v4/chunks/area-catalog-MDP27GB7.js",
+      "status": 200
+    },
+    {
+      "event": "response",
+      "url": "/map_studio_v4/chunks/area-outline-PVZNGR3M.js",
+      "status": 200
+    }
+  ],
+  "console": [],
+  "pageErrors": [],
+  "before": "none",
+  "customAreasVisible": true,
+  "yourAreasVisible": true,
+  "serviceCalls": 0,
+  "pass": true
+}
