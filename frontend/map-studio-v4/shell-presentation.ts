@@ -74,7 +74,6 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
       ? t("v4_room_estimate", "About {percent}% of this room", { percent: timing.percent }) : undefined;
   };
   if (!state.host.connected) return { title: t("v4_reconnecting", "Reconnecting to Home Assistant"), detail: canShowLiveMap(state) ? t("v4_last_map_read_only", "Last known map · read only") : "" };
-  if (!state.host.administrator) return { title: t("v4_access_required", "Access required"), detail: t("v4_admin_only", "Administrator only") };
   if (state.host.robotCount === 0) return { title: t("v4_no_robot_short", "Connect Matic"), detail: t("v4_no_robot_body", "Add a robot or check its connection.") };
   if (isSelectedRobotUnavailable(state)) return { title: t("v4_selected_robot_unavailable", "Selected robot unavailable"), detail: t("v4_choose_another_robot", "Choose another robot to open its map.") };
   if (!state.host.robotConnected) return { title: t("v4_robot_offline", "Robot offline"), detail: canShowLiveMap(state)
@@ -281,7 +280,6 @@ const homeLine = (kind: HomeKind, state: WorkspaceState, t: (key: string, fallba
       return heldLine(state, t);
     // With nothing under way to show, a held Clean bar gives the robot's reason.
     case "busy": case "paused": return showsLiveClean(state) || motionOnly(state) ? "" : heldLine(state, t);
-    case "administrator": return t("v4_admin_body", "Ask a Home Assistant administrator to open this map.");
     case "robot-unavailable": return t("v4_choose_another_robot", "Choose another robot to open its map.");
     // A saved map or another floor is shown; else the live map is recovering.
     case "read-only": return state.dataMode === "history" ? t("v4_reason_clean_everything_floor", "Show the robot's current floor to clean everything.")

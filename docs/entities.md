@@ -56,7 +56,7 @@ to trigger on it.
 
 `camera.matic_map` provides a labeled room map for dashboards. The photographic
 SLAM camera is disabled by default; enable it from the device's entity list if
-needed. Both return PNG images. Administrators also get the **Matic Map** panel.
+needed. Both return PNG images. Every user gets [Matic Map](map.md), limited for non-administrators.
 
 ## Photos
 

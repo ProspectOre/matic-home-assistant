@@ -2,7 +2,8 @@
 
 [Cleaning and plans](cleaning.md) · [Entities](entities.md#maps) · [Privacy](privacy.md#map-access)
 
-Home Assistant administrators can open **Matic Map** in the sidebar.
+Every Home Assistant user can open **Matic Map** in the sidebar. Administrators get everything below. Other users get robot status, Stop, Pause and Resume, **Clean everything** (the vacuum's Start: every room, robot defaults), **Shortcuts** to run each enabled plan, and the room map from the `Map` camera, refreshed every 10 seconds while the robot is out.
+Editing, rooms, areas, Photos, Activity, saved maps and Robot settings are not shown to them. Their buttons call Home Assistant actions, so Home Assistant's permissions apply.
 For a shared dashboard, add `camera.matic_map` to a Picture Entity card.
 
 ## Home, Plans, Photos and Activity

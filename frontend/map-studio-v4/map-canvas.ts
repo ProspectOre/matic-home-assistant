@@ -690,7 +690,6 @@ export class MaticMapCanvasV4 extends LitElement {
   #message(showScene: boolean): string | null {
     const state = this.state;
     if (!state.host.connected && !showScene) return this.#t("v4_map_unavailable", "Map unavailable");
-    if (!state.host.administrator) return this.#t("v4_admin_required", "Administrator access required");
     if (state.host.robotCount === 0) return this.#t("v4_no_robot", "Your map will appear here");
     if (showScene) return null;
     if (state.dataMode === "history") {

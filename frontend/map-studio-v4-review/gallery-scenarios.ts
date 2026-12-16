@@ -34,7 +34,10 @@ export type GalleryScenario =
   | "problem"
   | "ha-offline"
   | "robot-offline"
-  | "access"
+  | "household"
+  | "household-cleaning"
+  | "household-paused"
+  | "household-map-off"
   | "empty"
   | "unsupported"
   | "multi-robot"
@@ -138,7 +141,10 @@ export const GALLERY_SCENARIOS: readonly GalleryScenario[] = [
   "problem",
   "ha-offline",
   "robot-offline",
-  "access",
+  "household",
+  "household-cleaning",
+  "household-paused",
+  "household-map-off",
   "empty",
   "unsupported",
   "multi-robot",

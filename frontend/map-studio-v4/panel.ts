@@ -31,6 +31,8 @@ import { initialWorkspaceState, WorkspaceStore } from "./state";
 import { editViewpoint, placeViewpoint } from "./viewpoint-draft";
 
 const shellTag = unsafeStatic(SHELL_TAG);
+// household.ts defines this tag; it stays out of element-tags.ts to keep startup bytes down.
+const householdTag = unsafeStatic(`${PANEL_TAG}-home`);
 // Match HA's own menu visibility. The drawer belongs to HA, and the panel
 // can be narrower than HA's viewport when the sidebar is docked.
 const needsDrawer = (hass: HassLike | undefined, narrow: boolean) =>
@@ -571,6 +573,12 @@ class MaticMapPanelV4 extends LitElement {
   }
 
   protected override render() {
+    // A user who is not an administrator gets the household view (household.ts).
+    if (this.hass?.user?.is_admin === false) {
+      void import("./household");
+      return html`<${householdTag} .hass=${this.hass} .state=${this._workspace} .drawer=${needsDrawer(this.hass, this.narrow)}
+        @matic-workspace-intent=${this.#intent}></${householdTag}>`;
+    }
     return html`
       <${shellTag}
         .state=${this._workspace}

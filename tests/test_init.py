@@ -194,10 +194,10 @@ async def test_setup_registers_map_studio_when_frontend_is_loaded() -> None:
         sidebar_title="Matic Map",
         sidebar_icon="matic:robot",
         module_url=MATIC_MAP_STUDIO_V4_PATH,
-        require_admin=True,
+        require_admin=False,
         handle_safe_area=True,
     )
-    assert panel.require_admin is True
+    assert panel.require_admin is False
     assert panel.sidebar_icon == "matic:robot"
     assert panel.config_panel_domain is None
     assert panel.config["_panel_custom"]["name"] == MATIC_MAP_PANEL_ELEMENT

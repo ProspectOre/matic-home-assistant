@@ -479,21 +479,15 @@ test.describe("home by state", () => {
     await expect(gallery.locator(".map-message")).toHaveText("Map unavailable");
   });
 
-  for (const [scenario, body] of [
-    ["access", "Ask a Home Assistant administrator to open this map."],
-    ["empty", null],
-  ]) {
-    test(`${scenario} states the problem once, with no cards and no spaces (H10, H11)`, async ({ page }) => {
-      const gallery = await loadGallery(page, { scenario });
-      await expect(home(gallery)).toBeAttached();
-      if (body) await expect(panelOf(gallery).locator(".panel-description")).toHaveText(body);
-      else await expect(panelOf(gallery).locator(".panel-description")).toHaveCount(0);
-      await expect(panelOf(gallery).locator("h3")).toHaveCount(0);
-      await expect(gallery.getByRole("group", { name: "Ways to clean" })).toHaveCount(0);
-      await expect(gallery.getByRole("tablist", { name: "Spaces" })).toHaveCount(0);
-      await expect(panelOf(gallery).locator(".host-state")).toHaveCount(0);
-    });
-  }
+  test("empty states the problem once, with no cards and no spaces (H10, H11)", async ({ page }) => {
+    const gallery = await loadGallery(page, { scenario: "empty" });
+    await expect(home(gallery)).toBeAttached();
+    await expect(panelOf(gallery).locator(".panel-description")).toHaveCount(0);
+    await expect(panelOf(gallery).locator("h3")).toHaveCount(0);
+    await expect(gallery.getByRole("group", { name: "Ways to clean" })).toHaveCount(0);
+    await expect(gallery.getByRole("tablist", { name: "Spaces" })).toHaveCount(0);
+    await expect(panelOf(gallery).locator(".host-state")).toHaveCount(0);
+  });
 
   test("an unavailable robot selection states it once and offers the switcher (H11) @household", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "multi-robot" });
@@ -930,7 +924,7 @@ test.describe("View, Layers and robot map settings", () => {
   });
 
   test("View and Layers are absent when there is no admitted scene", async ({ page }) => {
-    for (const scenario of ["empty", "access", "transition"]) {
+    for (const scenario of ["empty", "household", "transition"]) {
       const gallery = await loadGallery(page, { scenario });
       await expect(gallery.getByRole("combobox", { name: "Choose floor" })).toHaveCount(0);
       await expect(viewButton(gallery)).toHaveCount(0);

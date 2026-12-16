@@ -863,7 +863,7 @@ test("rows the spec marks No button render no footer button and carry no copy", 
   for (const [scenario, id] of [
     ["ready", "choose-cleaning"],
     ["ha-offline", "reconnecting"],
-    ["access", "administrator"],
+    ["household", "administrator"],
     ["robot-offline", "robot-offline"],
     ["problem", "problem"],
     ["map-unavailable", "map-unavailable"],
