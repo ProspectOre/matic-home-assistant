@@ -227,9 +227,10 @@ const planFocusTarget = (previous: WorkspaceState, state: WorkspaceState, root: 
   }
   if (previous.workflow === "draw") return null;
   const views = panel?.querySelector(PLAN_VIEWS_TAG)?.shadowRoot;
-  // Run's rows are never open, so an open row on entering Edit is Review's.
+  // Run's rows are never open, so an open room on entering Edit is Review's: its sheet, or its row.
   if (state.workflow === "plan" && state.planView === "edit" && state.expandedRoom) {
-    return views?.querySelector(`[data-room-disclosure="${CSS.escape(state.expandedRoom)}"]`);
+    return views?.querySelector<HTMLElement>("[data-room-sheet] h3")
+      ?? views?.querySelector(`[data-room-disclosure="${CSS.escape(state.expandedRoom)}"]`);
   }
   if (state.workflow === "plan" && previous.planView === "edit") {
     return root.querySelector(PLAN_TOOLS_TAG)?.shadowRoot?.querySelector("button");

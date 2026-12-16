@@ -55,13 +55,11 @@ for (const [width, height] of [[390, 844], [1024, 768], [1440, 900]]) {
   test(`plan item names wrap and hidden reasons stay inside the page at ${width}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await openFrame(page, "steps=plan-edit-area-stale");
-    await page.locator('[data-plan-edit-group="rooms"] > summary').click();
     const last = page.getByRole("button", { name: "Move Old rug later", exact: true });
     await expect(last).toHaveAccessibleDescription("Old rug is already last");
     expect(await page.evaluate(() => ({ width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight }))).toEqual({ width, height });
     await page.goto("about:blank");
     await openFrame(page, "steps=plan-edit-areas");
-    await page.locator('[data-plan-edit-group="rooms"] > summary').click();
     const name = page.getByRole("button", { name: /^Settings for Under the dining table/ }).getByText("Under the dining table", { exact: true });
     await expect(name).toBeVisible();
     const bounds = await name.evaluate((element) => {
@@ -154,7 +152,7 @@ test("the saved-map walkthrough opens a dated comparison", async ({ page }) => {
   await expect(comparison.getByRole("region", { name: "Compare saved maps" })).toBeVisible();
   const selected = await comparison.locator("select").evaluateAll((items) => items.map((item) => item.value));
   expect(selected).toEqual(["2".padStart(32, "0"), "1".padStart(32, "0")]);
-  await expect(comparison.getByRole("status")).toContainText("may not line up");
+  await expect(comparison.getByRole("status")).toContainText("shown side by side");
 });
 
 test("a precise tour stop sends the dragged position and heading without saving by default", async ({ page }) => {

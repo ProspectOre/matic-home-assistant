@@ -3,7 +3,7 @@ import { smartStopEnding } from "./stop-phase";
 import { clamp } from "./shared-primitives";
 import { normalizeCamera, liveCameraKey, cameraPreferences } from "./camera-preferences";
 import { isMapTask, taskPresentation } from "./task-presentation";
-import { needsDraftConfirmation } from "./draft-navigation";
+import { needsDraftConfirmation, roomSheetOpen } from "./draft-navigation";
 import { SPACE_ROOT, clearRoomSelectionOnHomeExit, parentOf, settleSpaces, spaceTarget } from "./spaces";
 import { PLAN_SETTING_DEFAULTS as planDefaults } from "./backend-schema";
 import {
@@ -481,6 +481,8 @@ const reduceIntent = (
         notice: state.notice?.tone === "success"
           && !(state.notice.key === "v4_notice_plan_saved" && parentOf(state) === intent.workflow) ? null : state.notice,
         precisionOpen: false,
+        // An area review opens in the panel, which Full map hides.
+        ...(intent.workflow === "areaReview" ? { fullMap: false } : {}),
       };
     case "enter-full-map":
       return state.host.administrator
@@ -732,7 +734,11 @@ const reduceIntent = (
         areaOrigin: intent.workflow === "areaReview" ? areaEntryOrigin(state) : state.areaOrigin,
         areaDraftFloorToken: null,
         workflow: intent.workflow === "areaReview" ? "areaReview" : state.workflow,
+        // The review opens in the panel, which Full map hides (as open-space).
+        ...(intent.workflow === "areaReview" ? { fullMap: false, precisionOpen: false } : {}),
       };
+    case "focus-area":
+      return { ...state, areaFocus: intent.areaId };
     case "patch-plan-draft":
       if (state.planWriteBlock) return state;
       if (intent.patch.rooms && intent.patch.rooms.length > MAX_ROOM_SEQUENCE_SIZE
@@ -767,6 +773,7 @@ const reduceIntent = (
       if (state.dialog) return { ...state, dialog: null };
       if (state.precisionOpen) return { ...state, precisionOpen: false };
       if (state.fullMap) return { ...state, fullMap: false };
+      if (roomSheetOpen(state)) return { ...state, expandedRoom: null };
       // Direct edits return to their launcher. Edits from a preview return there.
       if (state.workflow === "plan" && state.planView === "edit" && state.planDraft.id !== null) {
         return closePlanEditor(state);

@@ -190,17 +190,15 @@ export const confirmDialog = (
 
 /**
  * Where focus returns when a dialog closes, when that is not its launcher: a
- * schedule Reset returns to the header of the room that holds it, its
- * disclosure, since the menu or inline button may be gone.
+ * schedule Reset or shared routine delete returns to the heading of the room
+ * settings sheet that holds it, else the room's row, since the menu or inline
+ * button may be gone.
  */
 export const dialogReturnTarget = (previous: WorkspaceState, root: ParentNode): HTMLElement | null => {
-  const request = previous.cadenceResetRequest;
-  const sharedDelete = previous.scheduleDeleteRequest;
-  if (previous.dialog === "confirmDeleteSchedule" && sharedDelete) {
-    const views = root.querySelector(PLANS_SPACE_TAG)?.shadowRoot?.querySelector(PLAN_VIEWS_TAG)?.shadowRoot;
-    return views?.querySelector<HTMLElement>(`[data-room-disclosure="${CSS.escape(sharedDelete.roomId)}"]`) ?? null;
-  }
-  if (previous.dialog !== "confirmResetCadence" || !request) return null;
+  const roomId = previous.dialog === "confirmDeleteSchedule" ? previous.scheduleDeleteRequest?.roomId
+    : previous.dialog === "confirmResetCadence" ? previous.cadenceResetRequest?.roomId : undefined;
+  if (!roomId) return null;
   const views = root.querySelector(PLANS_SPACE_TAG)?.shadowRoot?.querySelector(PLAN_VIEWS_TAG)?.shadowRoot;
-  return views?.querySelector<HTMLElement>(`[data-room-disclosure="${CSS.escape(request.roomId)}"]`) ?? null;
+  return views?.querySelector<HTMLElement>(`[data-room-sheet="${CSS.escape(roomId)}"] h3`)
+    ?? views?.querySelector<HTMLElement>(`[data-room-disclosure="${CSS.escape(roomId)}"]`) ?? null;
 };

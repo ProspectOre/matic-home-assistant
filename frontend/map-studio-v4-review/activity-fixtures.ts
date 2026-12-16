@@ -1,7 +1,6 @@
 import type { MaticBackend } from "../map-studio-v4/backend";
-import type { SceneModel } from "../map-studio-v4/backend-contracts";
 import type { PhotoGallery } from "../map-studio-v4/photo-gallery-data";
-import { syntheticScene } from "./synthetic-fixtures";
+import { comparisonFrame, comparisonGroup, comparisonScene, type ComparisonFixture } from "./comparison-fixtures";
 
 const entryId = "synthetic-entry";
 const ids = ["1".padStart(32, "0"), "2".padStart(32, "0"), "3".padStart(32, "0")];
@@ -53,6 +52,7 @@ let activityEmpty = false;
 let captured = false;
 let retentionDays = 30;
 let capturePaused = false;
+let comparison: ComparisonFixture = "unaligned";
 
 export const setActivityFixtureScenario = (scenario: string): void => {
   photosEmpty = scenario === "photos-empty" || scenario === "activity-empty";
@@ -61,6 +61,15 @@ export const setActivityFixtureScenario = (scenario: string): void => {
   captured = false;
   retentionDays = 30;
   capturePaused = false;
+  comparison = scenario === "history-comparison-changed" ? "changed"
+    : scenario === "history-comparison-same" ? "same" : "unaligned";
+};
+
+/** The catalog, with the frame the comparison scenario gives its saved maps. */
+const catalog = async (includeCurrentCapture = false) => {
+  const value = management(includeCurrentCapture);
+  const frame = await comparisonFrame(comparison);
+  return { ...value, records: value.records.map((row) => ({ ...row, frame, comparison_group: comparisonGroup(comparison) })) };
 };
 
 // Fictional room illustrations for the walkthrough. No household images.
@@ -84,10 +93,6 @@ const image = (path: string) => {
   </svg>`], { type: "image/svg+xml" });
 };
 
-const scene = (revision: number, source: "live" | "history"): SceneModel => ({
-  ...syntheticScene(), revision, source, etag: null,
-});
-
 export const activityFixtureBackend = {
   photoGallery: async () => {
     if (photosAccessDenied) throw Object.assign(new Error("forbidden"), { status: 403 });
@@ -102,8 +107,8 @@ export const activityFixtureBackend = {
       ...(init.body ? JSON.parse(String(init.body)) : {}) };
   },
   photo: async (path: string) => image(path),
-  scene: async (_url: string, revision: number) => ({
-    scene: scene(revision, "history"), floorCoherent: true, revision, notModified: false,
+  scene: async (url: string, revision: number) => ({
+    scene: await comparisonScene(comparison, !url.endsWith(ids[0]!), revision), floorCoherent: true, revision, notModified: false,
   }),
   archiveRequest: async (_entry: string, operation: string, body?: unknown) => {
     if (operation === "current") {
@@ -113,7 +118,7 @@ export const activityFixtureBackend = {
       const capture = { created, snapshot: saved };
       const compareRequested = body !== null && typeof body === "object"
         && !Array.isArray(body) && "compare_record_id" in body;
-      return compareRequested ? { ...capture, catalog: management(true) } : capture;
+      return compareRequested ? { ...capture, catalog: await catalog(true) } : capture;
     }
     if (operation === "manage" && body && typeof body === "object" && "action" in body) {
       if (body.action === "set_retention" && "retention_days" in body) retentionDays = Number(body.retention_days);
@@ -121,7 +126,7 @@ export const activityFixtureBackend = {
     }
     if (operation === "manage" && body) return { generation: 5, request_id: (body as { request_id: string }).request_id };
     if (operation === "manage") {
-      const value = management(captured);
+      const value = await catalog(captured);
       if (activityEmpty) return {
         ...value,
         records: [],

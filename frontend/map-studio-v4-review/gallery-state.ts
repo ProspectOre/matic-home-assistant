@@ -818,6 +818,9 @@ export const createGalleryState = (scenario: GalleryScenario): WorkspaceState =>
       return { ...state, homePins: { status: "error", pins: [] } };
     case "areas-list":
       return { ...state, workflow: "areas", resources: { ...state.resources, areas: { status: "ready", value: galleryAreas(), problem: null } } };
+    case "areas-list-focus":
+      // The pointer on Under the dining table's row: its area is highlighted on the map.
+      return { ...createGalleryState("areas-list"), areaFocus: "dining" };
     case "areas-empty":
       return { ...state, workflow: "areas", resources: { ...state.resources, areas: { status: "ready", value: { ...syntheticAreas(), areas: [], selectedArea: null }, problem: null } } };
     case "areas-stale": {
@@ -905,6 +908,11 @@ export const createGalleryState = (scenario: GalleryScenario): WorkspaceState =>
       };
       return openPlan(withAreas(state), smartStopPlan, scenario === "plan-edit-smart-stop" ? "edit" : "run");
     }
+    case "plan-edit-room-sheet":
+      // Kitchen's settings sheet, opened from its row, with Smart Stop at 80%.
+      return { ...createGalleryState("plan-edit-smart-stop"), expandedRoom: "room-a" };
+    case "plan-edit-area-sheet":
+      return { ...createGalleryState("plan-edit-smart-stop"), expandedRoom: "area:entryway" };
     case "plan-edit-area-stale": {
       // Porch mat was drawn on another map and Old rug was deleted: both
       // need attention, and the changed plan can't save until they go.

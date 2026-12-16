@@ -212,7 +212,7 @@ export async function mountStageFrame(doc: Document): Promise<void> {
   const shadow = gallery.shadowRoot;
   if (shadow) shadow.adoptedStyleSheets = [...shadow.adoptedStyleSheets, fill];
   await gallery.updateComplete;
-  if (current.scenario === "history-comparison") {
+  if (current.scenario.startsWith("history-comparison")) {
     let compareButton: HTMLButtonElement | null = null;
     for (let attempt = 0; attempt < 100 && !compareButton; attempt += 1) {
       const archive = queryDeep<HTMLElement & { diagnostics: boolean }>(doc, ARCHIVE_PANEL_TAG);

@@ -98,9 +98,20 @@ export const openPlanPicker = (root) => root.locator("matic-map-shell-v4").first
   new CustomEvent("matic-workspace-intent", { detail: { type: "open-workflow", workflow: "plans" }, bubbles: true, composed: true }),
 ));
 
+/** Plan Edit's room list, leaving a room's settings sheet when one is open. */
 export async function openPlanRooms(root) {
-  const summary = root.locator('[data-plan-edit-group="rooms"] > summary');
-  if (await summary.getAttribute("aria-expanded") !== "true") await summary.click();
+  const back = root.locator("[data-room-sheet-back]");
+  if (await back.count()) await back.click();
+  await root.locator("#edit-rooms").waitFor();
+}
+
+/** A plan room's or custom area's settings sheet in Edit, opened from its row unless it is open. */
+export async function openRoomSettings(root, name) {
+  const heading = root.locator("#room-sheet-title", { hasText: name });
+  if (await heading.count()) return;
+  await openPlanRooms(root);
+  await root.getByRole("button", { name: `Settings for ${name}`, exact: true }).click();
+  await heading.waitFor();
 }
 
 export async function reportCurrentVacuum(panel) {

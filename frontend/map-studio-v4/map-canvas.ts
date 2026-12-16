@@ -224,7 +224,7 @@ export class MaticMapCanvasV4 extends LitElement {
   #zoneStyled = false;
   narrow = false;
   comparisonMode = false;
-  cameraChanged?: (camera: CameraState, zoom: number) => void;
+  cameraChanged?: (camera: CameraState) => void;
   help: TemplateResult | typeof nothing | null = null;
   recipes: TemplateResult | null = null;
   scheme: ColorScheme = "";
@@ -294,7 +294,7 @@ export class MaticMapCanvasV4 extends LitElement {
       onViewport: () => { this.outlineEditor?.cancel(); this.requestUpdate(); },
       onMotionChange: () => this.requestUpdate(),
       onCamera: (camera, zoomPercent, origin) => {
-        this.cameraChanged?.(camera, zoomPercent / 100);
+        this.cameraChanged?.(camera);
         this.#syncTurn(camera);
         if (this.comparisonMode || this.state.followMode !== "off") return;
         this.#intent({
@@ -351,11 +351,9 @@ export class MaticMapCanvasV4 extends LitElement {
       onRoomCandidates: (roomIds) => this.#intent({ type: "show-room-candidates", roomIds }),
       onFit: () => this.#unfollow(),
       onTap: (point) => {
-        if (this.state.workflow === "photos" && this.state.photoMarks?.draft) {
-          this.#intent({ type: "place-viewpoint", point });
-          return;
-        }
-        this.#inspectAt(point);
+        const tap = this.#renderer?.layers?.tapIntent(this.state, point);
+        if (tap) this.#intent(tap);
+        else this.#inspectAt(point);
       },
     });
     this.#renderer.setState(this.state);
