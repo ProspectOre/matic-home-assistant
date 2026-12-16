@@ -775,9 +775,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await openPlanPicker(gallery);
     await gallery.getByRole("button", { name: /^Daily clean/ }).click();
     const inspector = gallery.locator(".inspector");
-    const roomsGroup = inspector.locator('[data-plan-edit-group="rooms"]');
-    await roomsGroup.locator(" > summary").click();
-    await expect(roomsGroup).toHaveAttribute("open", "");
+    await expect(inspector.locator(".edit-rooms")).toBeVisible();
     // A room's schedule is inside its settings.
     await inspector.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
     // Reset lives in the room's "More for {room}" menu.
@@ -839,7 +837,6 @@ test.describe("Map Studio v0.4 foundation", () => {
     await openPlanPicker(gallery);
     await gallery.getByRole("button", { name: /^Daily clean/ }).click();
     const inspector = gallery.locator(".inspector");
-    await inspector.locator('[data-plan-edit-group="rooms"] > summary').click();
     await inspector.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
     await expect(inspector.getByRole("group", { name: "Cleaning routine for Kitchen" })).toBeVisible();
     await expect(inspector).toContainText("Reset the mop count to resume this routine.");
@@ -940,7 +937,6 @@ test.describe("Map Studio v0.4 foundation", () => {
         planDraft: { ...state.planDraft, id: null, name: "Capacity check", rooms: selected, dirty: false },
       });
     }, GALLERY_TAG);
-    await gallery.locator('[data-plan-edit-group="rooms"] > summary').click();
     const planRooms = gallery.getByRole("list", { name: "Rooms", exact: true });
     const planChoices = planRooms.getByRole("checkbox");
     await expect(planChoices).toHaveCount(101);
@@ -1006,7 +1002,6 @@ test.describe("Map Studio v0.4 foundation", () => {
         detail: { type: "set-plan-view", view: "edit" }, bubbles: true, composed: true,
       }));
     }, fixture.panelTag);
-    await gallery.locator('[data-plan-edit-group="rooms"] > summary').click();
     const rooms = gallery.getByRole("list", { name: "Rooms", exact: true });
     const draftRoomCount = () => page.evaluate(
       (tag) => document.querySelector(tag).getWorkspaceSnapshot().planDraft.rooms.length,
@@ -1041,7 +1036,6 @@ test.describe("Map Studio v0.4 foundation", () => {
         detail: { type: "set-plan-view", view: "edit" }, bubbles: true, composed: true,
       }));
     }, fixture.panelTag);
-    await gallery.locator('[data-plan-edit-group="rooms"] > summary').click();
 
     await gallery.getByRole("checkbox", { name: /Legacy room 2$/ }).uncheck();
     expect(await draftRoomCount()).toBe(100);
@@ -1065,7 +1059,6 @@ test.describe("Map Studio v0.4 foundation", () => {
 
     await gallery.getByRole("button", { name: "Back to Plans", exact: true }).click();
     await gallery.getByRole("button", { name: /^Legacy plan/ }).click();
-    await gallery.locator('[data-plan-edit-group="rooms"] > summary').click();
     await expect(gallery.getByRole("list", { name: "Rooms", exact: true })
       .getByRole("checkbox", { checked: true })).toHaveCount(100);
     await expect.poll(() => page.evaluate((tag) => {
@@ -1501,10 +1494,12 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(gallery.getByText("Reset Living room’s schedule progress to run this plan.").first()).toBeVisible();
     await gallery.getByRole("button", { name: "Review Living room", exact: true }).click();
     expect(await gallery.evaluate((element) => element.getWorkspaceSnapshot().planView)).toBe("edit");
-    // Edit opens with that room's settings open and focused.
+    // Edit opens that room's settings sheet with its heading focused; Back returns to the row.
+    await expect(gallery.locator("#room-sheet-title")).toHaveText("Living room");
+    await expect(gallery.locator("#room-sheet-title")).toBeFocused();
+    await gallery.locator("[data-room-sheet-back]").click();
     const settings = gallery.getByRole("list", { name: "Rooms", exact: true })
       .getByRole("button", { name: "Settings for Living room", exact: true });
-    await expect(settings).toHaveAttribute("aria-expanded", "true");
     await expect(settings).toBeFocused();
     await expect(settings).toContainText("Needs attention");
   });
@@ -2394,26 +2389,24 @@ test.describe("Map Studio v0.4 foundation", () => {
     await page.evaluate((tag) => {
       const element = document.querySelector(tag);
       const state = element.getWorkspaceSnapshot();
-      // A room open with its settings makes the form long.
+      // A room's settings sheet makes the form long.
       element.replaceWorkspaceState({
         ...state, workflow: "plan", planView: "edit", expandedRoom: state.planDraft.rooms[0].roomId,
         planDraft: { ...state.planDraft, dirty: true },
       });
     }, GALLERY_TAG);
-    const rooms = gallery.locator('[data-plan-edit-group="rooms"]');
-    await expect(rooms).toHaveAttribute("open", "");
-    await expect(rooms.getByRole("button", { name: "Settings for Kitchen", exact: true })).toBeVisible();
+    await expect(gallery.locator("#room-sheet-title")).toHaveText("Kitchen");
     const save = gallery.getByRole("button", { name: "Save", exact: true });
     await expect(save).toBeInViewport({ ratio: 1 });
     const body = gallery.locator(".workflow-body");
-    // replaceWorkspaceState schedules the Lit render; wait for its expanded
-    // room form to contribute overflow before asserting the body can scroll.
+    // replaceWorkspaceState schedules the Lit render; wait for the room
+    // sheet to contribute overflow before asserting the body can scroll.
     await expect.poll(() => body.evaluate((element) => element.scrollHeight > element.clientHeight), {
-      message: "the expanded plan form makes the workflow body scrollable",
+      message: "the room sheet makes the workflow body scrollable",
     }).toBe(true);
     await body.evaluate((element) => { element.scrollTop = element.scrollHeight; });
     await expect(save).toBeInViewport({ ratio: 1 });
-    await expect(gallery.getByRole("switch", { name: "Skip occupied rooms" })).toBeInViewport();
+    await expect(gallery.locator(".sheet-routine")).toBeInViewport();
   });
 
   test("a limited map while idle offers one map check", async ({ page }) => {
@@ -3030,7 +3023,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await page.evaluate((tag) => {
       const element = document.querySelector(tag);
       const state = element.getWorkspaceSnapshot();
-      element.replaceWorkspaceState({ ...state, command: "pending", pendingAction: "save-plan", expandedRoom: state.planDraft.rooms[0].roomId });
+      element.replaceWorkspaceState({ ...state, command: "pending", pendingAction: "save-plan" });
     }, GALLERY_TAG);
     // Every control stays readable and focusable, says why
     // once, and doesn't change.
@@ -3039,6 +3032,11 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(name).toHaveAttribute("aria-disabled", "true");
     await expect(name).toHaveAttribute("readonly", "");
     await expect(name).toHaveAccessibleDescription(held);
+    await page.evaluate((tag) => {
+      const element = document.querySelector(tag);
+      const state = element.getWorkspaceSnapshot();
+      element.replaceWorkspaceState({ ...state, expandedRoom: state.planDraft.rooms[0].roomId });
+    }, GALLERY_TAG);
     const mode = gallery.getByRole("combobox", { name: "Cleaning mode for Kitchen", exact: true });
     await expect(mode).toHaveAttribute("aria-disabled", "true");
     await expect(mode).toHaveAccessibleDescription(held);
@@ -5389,41 +5387,38 @@ test.describe("Map Studio v0.4 foundation", () => {
     await openPlanPicker(gallery);
     await gallery.getByRole("button", { name: /^Daily clean/ }).click();
     const inspector = gallery.locator(".inspector");
-    await inspector.locator('[data-plan-edit-group="rooms"] > summary').click();
     // Edit: one list named by its visible "Rooms" heading, the
     // plan's rooms first, then the rest.
     await expect(inspector.getByRole("heading", { name: "Rooms", level: 3, exact: true })).toBeVisible();
-    await expect(inspector.locator('[data-plan-edit-group="rooms"] > summary')).toContainText("3 rooms");
+    await expect(inspector.locator('.edit-rooms__head')).toContainText("3 rooms");
     const list = inspector.getByRole("list", { name: "Rooms", exact: true });
     await expect(list).toHaveCount(1);
     const rows = list.getByRole("listitem");
     await expect(rows).toHaveCount(4);
     await expect(list.getByRole("checkbox", { checked: true })).toHaveCount(3);
     await expect(list.getByRole("checkbox").nth(3)).not.toBeChecked();
-    // Settings stay closed until a row is opened, and one row is open at a time.
-    await expect(list.getByLabel(/^Cleaning mode for /)).toHaveCount(0);
+    // Room settings live in a sheet: the list shows none until a row is opened.
+    await expect(inspector.getByLabel(/^Cleaning mode for /)).toHaveCount(0);
     const kitchen = list.getByRole("button", { name: "Settings for Kitchen", exact: true });
-    await expect(kitchen).toHaveAttribute("aria-expanded", "false");
+    await expect(kitchen).not.toHaveAttribute("aria-expanded");
     await kitchen.click();
-    await expect(kitchen).toHaveAttribute("aria-expanded", "true");
-    await expect(list.getByLabel(/^Cleaning mode for /)).toHaveCount(1);
-    // The open room shows its Schedule group, headed, not a disclosure.
-    const cadenceSettings = list.getByRole("group", { name: "Cleaning routine for Kitchen" });
+    const sheet = inspector.locator("[data-room-sheet]");
+    await expect(sheet.locator("#room-sheet-title")).toHaveText("Kitchen");
+    await expect(inspector.getByRole("list", { name: "Rooms", exact: true })).toHaveCount(0);
+    await expect(sheet.getByLabel(/^Cleaning mode for /)).toHaveCount(1);
+    // The sheet shows its Cleaning routine group, headed, not a disclosure.
+    const cadenceSettings = sheet.getByRole("group", { name: "Cleaning routine for Kitchen" });
     await expect(cadenceSettings).toHaveCount(1);
     await expect(cadenceSettings.getByRole("heading", { level: 3, name: "Cleaning routine" })).toBeVisible();
     await expect(cadenceSettings.getByRole("spinbutton")).toHaveCount(0);
     await expect(cadenceSettings.locator(".frequency-choice > summary")).toHaveAccessibleName("Cleaning routine This plan only");
     await expect(cadenceSettings.getByRole("switch")).toHaveCount(0);
-    const second = list.getByRole("button", { name: /^Settings for / }).nth(1);
-    await second.click();
-    await expect(second).toHaveAttribute("aria-expanded", "true");
-    await expect(kitchen).toHaveAttribute("aria-expanded", "false");
-    await expect(list.getByLabel(/^Cleaning mode for /)).toHaveCount(1);
-    await second.click();
-    await expect(list.getByLabel(/^Cleaning mode for /)).toHaveCount(0);
+    await sheet.locator("[data-room-sheet-back]").click();
+    await expect(kitchen).toBeFocused();
+    await expect(inspector.getByLabel(/^Cleaning mode for /)).toHaveCount(0);
     await expect(inspector.locator('.plan-occupancy').getByRole("switch", { name: "Skip occupied rooms" })).toBeVisible();
     const groupLabels = await inspector.locator(".edit > details.edit-group > summary > span").allTextContents();
-    expect(groupLabels).toEqual(["Rooms", "Cleaning order"]);
+    expect(groupLabels).toEqual(["Cleaning order"]);
   });
 
   // The ready plan in Edit, with `patch` over its draft and `extra` over the state.
@@ -5470,17 +5465,19 @@ test.describe("Map Studio v0.4 foundation", () => {
   });
 
   test("opening a room's settings doesn't change whether it is in the plan", async ({ page }) => {
-    const { rooms } = await editDaily(page);
+    const { gallery, rooms } = await editDaily(page);
     const settings = rooms.getByRole("button", { name: "Settings for Kitchen", exact: true });
     await settings.click();
-    await expect(settings).toHaveAttribute("aria-expanded", "true");
-    await expect(rooms.getByRole("checkbox", { name: "Include Kitchen", exact: true })).toBeChecked();
+    await expect(gallery.locator("#room-sheet-title")).toHaveText("Kitchen");
     expect((await snapshot(page)).planDraft.rooms).toHaveLength(3);
+    await gallery.locator("[data-room-sheet-back]").click();
+    await expect(rooms.getByRole("checkbox", { name: "Include Kitchen", exact: true })).toBeChecked();
   });
 
   test("a room ticked again gets back the settings it had", async ({ page }) => {
-    const { rooms } = await editDaily(page, {}, { expandedRoom: "room-a" });
-    await rooms.getByRole("combobox", { name: "Cleaning mode for Kitchen", exact: true }).selectOption("vacuum_and_mop");
+    const { gallery, rooms } = await editDaily(page, {}, { expandedRoom: "room-a" });
+    await gallery.getByRole("combobox", { name: "Cleaning mode for Kitchen", exact: true }).selectOption("vacuum_and_mop");
+    await gallery.locator("[data-room-sheet-back]").click();
     const include = rooms.getByRole("checkbox", { name: "Include Kitchen", exact: true });
     await include.uncheck();
     await expect.poll(async () => (await snapshot(page)).planDraft.rooms.map((room) => room.roomId)).not.toContain("room-a");
@@ -5489,7 +5486,8 @@ test.describe("Map Studio v0.4 foundation", () => {
     await include.check();
     const kitchen = (await snapshot(page)).planDraft.rooms.find((room) => room.roomId === "room-a");
     expect(kitchen).toMatchObject({ cleaningMode: "vacuum_and_mop" });
-    await expect(rooms.getByRole("combobox", { name: "Cleaning mode for Kitchen", exact: true })).toHaveValue("vacuum_and_mop");
+    await rooms.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
+    await expect(gallery.getByRole("combobox", { name: "Cleaning mode for Kitchen", exact: true })).toHaveValue("vacuum_and_mop");
   });
 
   for (const [cadence, line] of [
@@ -5512,14 +5510,12 @@ test.describe("Map Studio v0.4 foundation", () => {
         return draftRooms.length;
       }, { tag: GALLERY_TAG, cadence });
       expect(rooms).toBe(3);
-      await gallery.locator('[data-plan-edit-group="rooms"] > summary').click();
       const settings = gallery.getByRole("button", { name: "Settings for Kitchen", exact: true });
-      if (await settings.getAttribute("aria-expanded") === "true") await settings.click();
       await expect(settings).toContainText(line);
-      // The second room has no schedule of its own: the common mode is omitted.
+      // The second room has no schedule of its own, so its summary has no routine.
       const second = gallery.getByRole("button", { name: "Settings for Living room", exact: true });
-      await expect(second).toHaveText("Living room");
-      await expect(second.getByText(line, { exact: true })).toHaveCount(0);
+      await expect(second).toContainText("Living room");
+      await expect(second).not.toContainText("every");
     });
   }
 
@@ -5544,8 +5540,9 @@ test.describe("Map Studio v0.4 foundation", () => {
 
   test("a save holds every Edit control with one shared reason", async ({ page }) => {
     const { gallery, rooms } = await editDaily(page, { runBehavior: "ordered", dirty: true },
-      { command: "pending", pendingAction: "save-plan", expandedRoom: "room-a" });
+      { command: "pending", pendingAction: "save-plan" });
     const held = "Waiting for Home Assistant to save the plan.";
+    const heldReason = new RegExp(held.replace(/\./gu, "\\."));
     await expect(gallery.getByText(held, { exact: true }).first()).toBeVisible();
     const controls = [
       gallery.getByRole("textbox", { name: "Plan name" }),
@@ -5553,21 +5550,30 @@ test.describe("Map Studio v0.4 foundation", () => {
       rooms.getByRole("checkbox", { name: "Include Kitchen", exact: true }),
       rooms.getByRole("button", { name: "Settings for Kitchen", exact: true }),
       rooms.getByRole("button", { name: "Move Kitchen later", exact: true }),
-      rooms.getByRole("combobox", { name: "Cleaning mode for Kitchen", exact: true }),
-      rooms.getByRole("switch", { name: "Smart Stop for Kitchen", exact: true }),
       gallery.getByRole("switch", { name: "Skip occupied rooms" }),
     ];
     for (const control of controls) {
       await expect(control).toHaveAttribute("aria-disabled", "true");
-      await expect(control).toHaveAccessibleDescription(new RegExp(held.replace(/\./gu, "\\.")));
+      await expect(control).toHaveAccessibleDescription(heldReason);
     }
     const before = await snapshot(page);
     await rooms.getByRole("checkbox", { name: "Include Kitchen", exact: true }).dispatchEvent("click");
     await rooms.getByRole("button", { name: "Move Kitchen later", exact: true }).dispatchEvent("click");
     await gallery.getByRole("switch", { name: "Skip occupied rooms" }).dispatchEvent("click");
-    const after = await snapshot(page);
-    expect(after.planDraft).toEqual(before.planDraft);
+    expect((await snapshot(page)).planDraft).toEqual(before.planDraft);
     await expect(rooms.getByRole("checkbox", { name: "Include Kitchen", exact: true })).toBeChecked();
+    // A sheet already open when the save starts holds its controls the same way.
+    await page.evaluate((tag) => {
+      const element = document.querySelector(tag);
+      element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), expandedRoom: "room-a" });
+    }, GALLERY_TAG);
+    for (const control of [
+      gallery.getByRole("combobox", { name: "Cleaning mode for Kitchen", exact: true }),
+      gallery.getByRole("switch", { name: "Smart Stop for Kitchen", exact: true }),
+    ]) {
+      await expect(control).toHaveAttribute("aria-disabled", "true");
+      await expect(control).toHaveAccessibleDescription(heldReason);
+    }
   });
 
   test("the workflow holds no fieldset; each control says why it is held", async ({ page }) => {
@@ -5635,17 +5641,16 @@ test.describe("Map Studio v0.4 foundation", () => {
       }, GALLERY_TAG);
       await openPlanPicker(gallery);
       await gallery.getByRole("button", { name: /^Daily clean/ }).click();
-      await gallery.locator('[data-plan-edit-group="rooms"] > summary').click();
       const rooms = gallery.getByRole("list", { name: "Rooms", exact: true });
       await rooms.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
-      const cadence = rooms.getByRole("group", { name: "Cleaning routine for Kitchen" });
+      const cadence = gallery.locator("[data-room-sheet]").getByRole("group", { name: "Cleaning routine for Kitchen" });
       const mopInterval = cadence.getByRole("spinbutton", { name: "Mop every 100 cleans" });
       const coverageInterval = cadence.getByRole("spinbutton", { name: "Heavy duty vacuum every 2 cleans" });
       const coverage = cadence.getByLabel("Vacuum level for Kitchen");
       await expect(mopInterval).toHaveValue("100");
       await expect(coverageInterval).toHaveValue("2");
       await expect(coverage).toHaveValue("heavy_duty");
-      // Every control sits inside the room card, at least 44 px, with no sideways scroll.
+      // Every control sits inside the room sheet, at least 44 px, with no sideways scroll.
       const bounds = await cadence.boundingBox();
       const controls = [
         ...await cadence.getByRole("button", { name: /^(Decrease|Increase) / }).all(),
@@ -6675,7 +6680,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       ["home-shortcuts", '[data-launcher^="run:plan:"] small'],
       ["plans", "[data-plan-row] .ms-row__detail"],
       ["plan-saved-intelligent", ".summary"],
-      ["plan-edit-ordered", '[data-plan-edit-group="rooms"] > summary small'],
+      ["plan-edit-ordered", '[data-rooms-summary]'],
       ["plan-dirty", "#dialog-title", "discardDraft"],
     ]) {
       test(`RTL copy isolates ${scenario} with ${translated ? "Arabic translation" : "English fallback"}`, async ({ page }) => {
@@ -10180,14 +10185,13 @@ test.describe("plan shell", () => {
     expect(await review.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
     await review.click();
     expect(await snapshot(page)).toMatchObject({ planView: "edit", expandedRoom: "room-a" });
-    const rooms = gallery.locator('[data-plan-edit-group="rooms"]');
-    await expect(rooms).toHaveAttribute("open", "");
-    await expect(rooms.getByRole("button", { name: "Settings for Kitchen", exact: true })).toBeVisible();
-    await rooms.locator(" > summary").click();
-    await expect(rooms).not.toHaveAttribute("open", "");
+    await expect(gallery.locator("#room-sheet-title")).toHaveText("Kitchen");
+    await gallery.locator("[data-room-sheet-back]").click();
+    const settings = gallery.locator(".edit-rooms").getByRole("button", { name: "Settings for Kitchen", exact: true });
+    await expect(settings).toBeFocused();
     await intent(page, { type: "patch-plan-draft", patch: { name: "Daily clean updated" } });
     await expect(gallery.getByRole("textbox", { name: "Plan name" })).toHaveValue("Daily clean updated");
-    await expect(rooms).not.toHaveAttribute("open", "");
+    await expect(gallery.locator("[data-room-sheet]")).toHaveCount(0);
   });
 
   test("the picker and Run open at half height and Edit at full, again on each view change", async ({ page }) => {

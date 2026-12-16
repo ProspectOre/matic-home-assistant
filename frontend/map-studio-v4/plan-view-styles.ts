@@ -65,11 +65,6 @@ export const planViewStyles = [tokens, base, controls, formControls, listStyles,
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.125rem var(--ms-space-2);
   min-block-size: var(--ms-control); padding: var(--ms-space-3); overflow-wrap: anywhere; cursor: pointer;
 }
-.edit-group[data-compact]:not([open]) > summary {
-  grid-template-columns: minmax(0, 1fr) fit-content(56%) auto; padding-block: var(--ms-space-2);
-}
-.edit-group[data-compact]:not([open]) > summary > small { grid-column: 2; text-align: end; }
-.edit-group[data-compact]:not([open]) > summary > .ms-icon { grid-column: 3; grid-row: 1; }
 .edit-group > summary:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: 2px; }
 .edit-group__body { display: grid; gap: var(--ms-space-3); padding-block-start: var(--ms-space-2); }
 [data-plan-edit-group="cleaning-order"][open] { background: var(--ms-surface-card); border-radius: var(--ms-radius-md); }
@@ -103,7 +98,6 @@ export const planViewStyles = [tokens, base, controls, formControls, listStyles,
 .order-step[data-dragging] { z-index: 1; box-shadow: 0 3px 12px rgb(0 0 0 / 15%); border-radius: var(--ms-radius-sm); }
 .order-step[data-dragging] .order-grip { cursor: grabbing; }
 .edit-group__body > .order { display: grid; gap: var(--ms-space-2); margin: 0; padding: 0; border: 0; font: var(--ms-t-meta); }
-.edit-group__body > .ms-group-title { margin-block: 0; }
 .plan-options > :is(.ms-switch-row, .plan-home, [data-plan-preview]) { padding-inline: var(--ms-space-3); }
 .plan-options > [data-plan-preview] { background: transparent; font: var(--ms-t-body); }
 .plan-options > [data-plan-preview] > .ms-icon { color: var(--ms-text-quiet); }
@@ -111,11 +105,30 @@ export const planViewStyles = [tokens, base, controls, formControls, listStyles,
 .plan-occupancy .sensor-rooms { margin-block-start: var(--ms-space-2); }
 .edit-disclosure { flex: 1; display: flex; gap: var(--ms-space-2); align-items: center; min-inline-size: 0; min-block-size: var(--ms-control); padding: var(--ms-space-2) var(--ms-space-1); border: 0; border-radius: var(--ms-radius-sm); color: inherit; background: transparent; font: inherit; text-align: start; cursor: pointer; }
 .edit-disclosure:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: -2px; }
-.edit-disclosure > .ms-icon { flex: none; transition: rotate var(--ms-d1) var(--ms-ease-out); }
-.edit-disclosure[aria-expanded="true"] > .ms-icon { rotate: 180deg; }
-.edit-group:not([open]) > summary bdi + bdi, .edit-group[open] > summary bdi:has(+ bdi) { display: none; }
 [aria-labelledby="edit-rooms"] > .ms-row { padding-block: 0; }
 [aria-labelledby="edit-rooms"] .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
+.edit-disclosure > .ms-icon { flex: none; color: var(--ms-text-quiet); }
+.edit-disclosure .ms-row__detail { white-space: normal; overflow-wrap: anywhere; }
+.edit-rooms { display: grid; gap: var(--ms-space-2); min-inline-size: 0; margin-block-start: var(--ms-space-2); }
+.edit-rooms__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--ms-space-2); }
+.edit-rooms__head h3 { margin: 0; font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
+.edit-rooms > p { margin: 0; }
+.edit-rooms .ms-group-title { margin-inline: 0; }
+/* One room's or custom area's settings, opened from its row. */
+.room-sheet { display: grid; gap: var(--ms-space-2); min-inline-size: 0; }
+.room-sheet__head { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--ms-space-1) var(--ms-space-3); }
+.room-sheet__head > button { gap: var(--ms-space-1); min-block-size: var(--ms-control); }
+.room-sheet__head h3 { margin: 0; font: var(--ms-t-head); overflow-wrap: anywhere; }
+.room-sheet__head h3:focus { outline: none; }
+.room-sheet__head h3:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: 2px; }
+.room-sheet__head p { grid-column: 1 / -1; margin: 0; }
+.sheet-group { min-inline-size: 0; }
+.sheet-group > .ms-group-title { margin-inline: 0; margin-block-start: var(--ms-space-2); }
+.sheet-group > .ms-group > :is(.ms-switch-row, .sheet-fields, .room-stop) { padding: var(--ms-space-2) var(--ms-space-3); }
+.sheet-group > .ms-group > * + * { border-block-start: 1px solid var(--ms-line); }
+.sheet-fields { display: grid; gap: var(--ms-space-2); }
+.sheet-routine { margin-block-start: var(--ms-space-2); }
+.sheet-routine > .schedule { border-block-start: 0; }
 .plan-room-search input { font-size: 1rem; min-inline-size: 0; }
 .edit-moves { display: flex; }
 .relink { margin-block: var(--ms-space-2); max-inline-size: 100%; overflow-wrap: anywhere; white-space: normal; }

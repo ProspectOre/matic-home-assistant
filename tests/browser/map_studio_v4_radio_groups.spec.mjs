@@ -58,7 +58,6 @@ for (const ordered of [false, true]) {
       } });
     }, { tag: GALLERY_TAG, ordered });
     await gallery.locator('[data-plan-edit-group="cleaning-order"] > summary').click();
-    await gallery.locator('[data-plan-edit-group="rooms"] > summary').click();
     const order = gallery.getByRole("radiogroup", { name: "Cleaning order" });
     const choice = order.getByRole("radio", { name: ordered ? "Saved order" : "Smart Order", exact: true });
     await choice.click();

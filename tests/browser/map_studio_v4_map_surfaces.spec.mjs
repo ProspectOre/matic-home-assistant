@@ -1027,10 +1027,11 @@ test.describe("Precision", () => {
 });
 
 // ---- Area review ----
-const overlayAlpha = (gallery, x, y) => canvasOf(gallery).locator(".overlay-canvas").evaluate((canvas, point) => {
+const overlayPixel = (gallery, x, y) => canvasOf(gallery).locator(".overlay-canvas").evaluate((canvas, point) => {
   const ratio = canvas.width / canvas.getBoundingClientRect().width;
-  return canvas.getContext("2d").getImageData(Math.round(point.x * ratio), Math.round(point.y * ratio), 1, 1).data[3];
+  return [...canvas.getContext("2d").getImageData(Math.round(point.x * ratio), Math.round(point.y * ratio), 1, 1).data];
 }, { x, y });
+const overlayAlpha = async (gallery, x, y) => (await overlayPixel(gallery, x, y))[3];
 
 test.describe("Area review", () => {
   test("a new area can be cleaned without naming it and saved after naming", async ({ page }) => {
@@ -1173,12 +1174,11 @@ test.describe("Area review", () => {
     const framed = await top();
     expect(framed.targetX).toBeCloseTo(expected.targetX, 1);
     expect(framed.targetZ).toBeCloseTo(expected.targetZ, 1);
-    expect(framed.zoom).toBeGreaterThan(before.zoom + 0.5);
-    expect(await overlayAlpha(gallery, corner.x, corner.y), "scrim outside the area").toBeGreaterThan(60);
-    // The area itself is cut out of the scrim: its centre pixel is not dimmed
-    // beyond the area fill the Draw view already paints.
-    const centre = await overlayAlpha(gallery, bounds.width / 2, bounds.height / 2);
-    expect(centre).toBeLessThan(await overlayAlpha(gallery, corner.x, corner.y) + 1);
+    expect(framed.zoom).toBeGreaterThan(before.zoom + 0.25);
+    // A light scrim keeps nearby rooms readable; the cut-out area keeps its accent fill.
+    const [scrim, centre] = [await overlayAlpha(gallery, corner.x, corner.y), await overlayPixel(gallery, bounds.width / 2, bounds.height / 2)];
+    expect(scrim > 30 && scrim < 60, `scrim outside the area: ${scrim}`).toBe(true);
+    expect(Math.max(...centre.slice(0, 3)), "area centre keeps the accent").toBeGreaterThan(40);
     await gallery.locator(".action-bar").getByRole("button", { name: "Redraw", exact: true }).click();
     await expect.poll(async () => (await snapshot(page)).workflow).toBe("draw");
     await page.waitForTimeout(150);
@@ -1203,7 +1203,7 @@ test.describe("Area review", () => {
       const before = await cameraZoom();
       await gallery.locator(".action-bar").getByRole("button", { name: "Name and save", exact: true }).click();
       await expect.poll(async () => (await snapshot(page)).workflow).toBe("areaReview");
-      await expect.poll(cameraZoom).toBeGreaterThan(before + 0.5);
+      await expect.poll(cameraZoom).toBeGreaterThan(before + 0.25);
       await gallery.getByRole("button", { name: "Back to Custom areas", exact: true }).click();
       await gallery.getByRole("dialog", { name: "Unsaved changes" })
         .getByRole("button", { name: "Discard", exact: true }).click();
@@ -1221,8 +1221,8 @@ test.describe("Area review", () => {
     const gallery = await loadGallery(page, { scenario: "draw", viewport: { width: 1024, height: 768 } });
     await page.waitForTimeout(150);
     await gallery.locator(".action-bar").getByRole("button", { name: "Name and save", exact: true }).click();
-    await expect.poll(async () => (await snapshot(page)).taskCameras.top?.zoom ?? 1).toBeGreaterThan(1.5);
-    await expect.poll(() => overlayAlpha(gallery, 4, 4)).toBeGreaterThan(60);
+    await expect.poll(async () => (await snapshot(page)).taskCameras.top?.zoom ?? 1).toBeGreaterThan(1.25);
+    await expect.poll(() => overlayAlpha(gallery, 4, 4)).toBeGreaterThan(30);
   });
 
   test("Redraw from a saved review keeps the outline and Done comes back to Redraw", async ({ page }) => {

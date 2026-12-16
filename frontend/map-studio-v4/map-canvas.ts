@@ -351,7 +351,9 @@ export class MaticMapCanvasV4 extends LitElement {
           this.#intent({ type: "place-viewpoint", point });
           return;
         }
-        this.#inspectAt(point);
+        const areaId = this.#renderer?.layers?.areaAt(this.state, point);
+        if (areaId) this.#intent({ type: "select-area", areaId, workflow: "areaReview" });
+        else this.#inspectAt(point);
       },
     });
     this.#renderer.setState(this.state);

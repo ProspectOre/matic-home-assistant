@@ -276,8 +276,9 @@ export class RendererCamera {
     const aspect = Math.max(0.2, viewport.width / Math.max(1, viewport.height));
     const width = maxX - minX;
     const depth = maxZ - minZ;
-    const horizontalContext = Math.max(1, width * 0.06);
-    const verticalContext = Math.max(1, depth * 0.06);
+    // Enough of the rooms around the area to read their names.
+    const horizontalContext = Math.max(2.5, width * 0.25);
+    const verticalContext = Math.max(2.5, depth * 0.25);
     const distance = Math.max(
       depth / 2 + verticalContext,
       (width / 2 + horizontalContext) / aspect,

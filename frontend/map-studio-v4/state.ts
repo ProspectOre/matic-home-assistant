@@ -733,6 +733,8 @@ const reduceIntent = (
         areaDraftFloorToken: null,
         workflow: intent.workflow === "areaReview" ? "areaReview" : state.workflow,
       };
+    case "focus-area":
+      return { ...state, areaFocus: intent.areaId };
     case "patch-plan-draft":
       if (state.planWriteBlock) return state;
       if (intent.patch.rooms && intent.patch.rooms.length > MAX_ROOM_SEQUENCE_SIZE

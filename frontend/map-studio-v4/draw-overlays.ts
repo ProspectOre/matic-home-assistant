@@ -2,6 +2,7 @@ import type { AreaCircle } from "./backend-contracts";
 import type { WorkspaceState } from "./contracts";
 import { rgba, type CanvasPalette } from "./theme-probe";
 import type { MapPoint } from "./renderer-controller";
+import { drawSavedAreas } from "./area-map";
 
 type ProjectMeters = (x: number, y: number, height?: number, clipToViewport?: boolean) => MapPoint | null;
 
@@ -25,8 +26,10 @@ export function drawTaskOverlays(
     context.arc(center.x, center.y, radius, 0, Math.PI * 2);
     if (paint) { context.fill(); context.stroke(); }
   };
+  drawSavedAreas(context, state, palette, project);
   if (state.workflow === "areaReview" && circles.length && !palette.forced) {
-    context.fillStyle = "rgba(0, 0, 0, 0.45)";
+    // A light scrim: the area stands out and room names stay readable.
+    context.fillStyle = "rgba(0, 0, 0, 0.16)";
     context.fillRect(0, 0, width, height);
     context.save();
     context.globalCompositeOperation = "destination-out";

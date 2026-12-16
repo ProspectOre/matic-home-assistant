@@ -345,7 +345,7 @@ test("Plan search preserves selected rooms and order on a 20-room floor @mobile"
       plans: { ...plans, value: { ...plans.value, rooms } },
     } });
   });
-  const editor = gallery.locator('[data-plan-edit-group="rooms"]');
+  const editor = gallery.locator('.edit-rooms');
   await editor.locator(":scope > summary").click();
   const search = editor.getByRole("searchbox", { name: "Find a room" });
   await search.fill("guest");
@@ -548,8 +548,7 @@ test("Save as plan returns to the original room selection on discard @mobile", a
   await panelOf(gallery).screenshot({ path: info.outputPath("smart-order.png"), scale: "css", animations: "disabled" });
   await orderHeader.click();
   await expect(orderHeader).toHaveAccessibleName("Cleaning order Smart Order");
-  await gallery.locator('[data-plan-edit-group="rooms"] > summary').click();
-  const editor = gallery.locator('[data-plan-edit-group="rooms"]');
+  const editor = gallery.locator('.edit-rooms');
   await expect(editor.getByText("4 rooms · Vacuum · Optimal", { exact: true })).toBeVisible();
   await expect(editor.locator("[data-room-disclosure]").getByText("Vacuum · Optimal", { exact: true })).toHaveCount(0);
   await expect(editor.getByRole("searchbox")).toHaveCount(0);

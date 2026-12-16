@@ -1,5 +1,5 @@
 // The Schedule block in dark, right-to-left and forced colors at 390 px: no
-// serious axe finding, and every control stays inside the room's card.
+// serious axe finding, and every control stays inside the room's settings sheet.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
@@ -38,21 +38,18 @@ test.describe("Schedule block appearance", () => {
       const builder = new AxeBuilder({ page });
       const { violations } = await (forced ? builder.disableRules(["color-contrast"]) : builder).analyze();
       expect(violations.filter(({ impact }) => impact === "serious" || impact === "critical").map(({ id, nodes }) => ({ id, nodes: nodes.map((node) => node.target) }))).toEqual([]);
-      // Forced colors: the stepper's border and the open row's text are both
-      // CanvasText, and the open row paints Canvas (WebKit doesn't expose
-      // forced-color-adjust, so the colours themselves are compared).
-      // The open row is the schedule's ancestor panel; it has no role of its own.
-      expect(await schedule.evaluate((element) => {
-        const row = getComputedStyle(element.closest(".ms-row--expanded"));
-        return getComputedStyle(element.querySelector(".ms-stepper")).borderTopColor === row.color && row.backgroundColor !== "rgba(0, 0, 0, 0)";
-      })).toBe(forced);
+      // Forced colors: the stepper's border and the room sheet's text are
+      // both CanvasText (WebKit doesn't expose forced-color-adjust, so the
+      // colours themselves are compared).
+      if (forced) expect(await schedule.evaluate((element) =>
+        getComputedStyle(element.querySelector(".ms-stepper")).borderTopColor === getComputedStyle(element.closest(".room-sheet")).color)).toBe(true);
       // Forced colours hide the picker’s SVG chevron, so there the
       // browser draws its own arrow.
       expect(await schedule.getByRole("combobox", { name: "Vacuum level for Kitchen", exact: true })
         .evaluate((select) => [getComputedStyle(select).appearance, getComputedStyle(select.nextElementSibling).display !== "none"]))
         .toEqual(forced ? ["auto", false] : ["none", true]);
       const escaped = await schedule.evaluate((element) => {
-        const card = element.closest("li").getBoundingClientRect();
+        const card = element.closest(".room-sheet").getBoundingClientRect();
         return [...element.querySelectorAll(".sched-picker, .ms-stepper button, .advanced > summary .ms-icon, .room-more > button")]
           .map((control) => control.getBoundingClientRect())
           .filter((box) => box.left < card.left - 1 || box.right > card.right + 1).length;

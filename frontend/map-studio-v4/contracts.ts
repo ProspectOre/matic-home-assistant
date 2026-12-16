@@ -556,6 +556,8 @@ export interface ViewState {
   readonly planOrigin: PlanOrigin;
   /** The Edit row whose settings are open; one at a time. */
   readonly expandedRoom: string | null;
+  /** Custom areas: the row in focus or under the pointer, its area highlighted on the map. */
+  readonly areaFocus?: string | null;
   readonly areaDraft: AreaDraft;
   readonly areaDraftFloorToken: string | null;
   /** Where a new custom area was opened, so Cancel and Back return there. */
@@ -656,6 +658,7 @@ export type WorkspaceIntent =
   | { readonly type: "set-comparison-active"; readonly value: boolean }
   | { readonly type: "select-plan"; readonly planId: string | null; readonly origin?: "home" | "rooms"; readonly edit?: boolean }
   | { readonly type: "select-area"; readonly areaId: string | null; readonly workflow?: "areaReview" }
+  | { readonly type: "focus-area"; readonly areaId: string | null }
   | { readonly type: "set-plan-view"; readonly view: PlanView; readonly roomId?: string | null }
   | { readonly type: "set-plan-enabled"; readonly enabled: boolean }
   | { readonly type: "patch-plan-draft"; readonly patch: Partial<PlanDraft> }
@@ -921,6 +924,7 @@ const workspaceIntentTypes: Readonly<Record<WorkspaceIntent["type"], true>> = {
   "set-comparison-active": true,
   "select-plan": true,
   "select-area": true,
+  "focus-area": true,
   "set-plan-view": true,
   "set-plan-enabled": true,
   "patch-plan-draft": true,
