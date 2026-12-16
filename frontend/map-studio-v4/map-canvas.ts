@@ -347,11 +347,9 @@ export class MaticMapCanvasV4 extends LitElement {
       onRoomCandidates: (roomIds) => this.#intent({ type: "show-room-candidates", roomIds }),
       onFit: () => this.#unfollow(),
       onTap: (point) => {
-        if (this.state.workflow === "photos" && this.state.photoMarks?.draft) {
-          this.#intent({ type: "place-viewpoint", point });
-          return;
-        }
-        this.#inspectAt(point);
+        const tap = this.#renderer?.layers?.tapIntent(this.state, point);
+        if (tap) this.#intent(tap);
+        else this.#inspectAt(point);
       },
     });
     this.#renderer.setState(this.state);

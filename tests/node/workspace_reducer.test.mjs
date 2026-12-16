@@ -7,11 +7,11 @@ import { build } from "esbuild";
 const frontend = fileURLToPath(new URL("../../frontend/map-studio-v4", import.meta.url));
 const { outputFiles } = await build({
   stdin: {
-    contents: 'export { WorkspaceStore, reduceWorkspace, canSelectRooms, topView } from "./state"; export { selectAllRooms, toggleRoom } from "./room-selection"; export { isWorkspaceIntent } from "./contracts"; export { layerDepth } from "./layer-history"; export { createGalleryState } from "../map-studio-v4-review/gallery-state"; export { roomBlocker } from "./workflow-actions"; export { SPACE_ROOT, spaceOf, parentOf } from "./spaces"; export { GALLERY_SCENARIOS } from "../map-studio-v4-review/gallery-scenarios";',
+    contents: 'export { WorkspaceStore, reduceWorkspace, canSelectRooms, topView } from "./state"; export { selectAllRooms, toggleRoom } from "./room-selection"; export { isWorkspaceIntent } from "./contracts"; export { layerDepth } from "./layer-history"; export { areaTap } from "./area-map"; export { createGalleryState } from "../map-studio-v4-review/gallery-state"; export { roomBlocker } from "./workflow-actions"; export { SPACE_ROOT, spaceOf, parentOf } from "./spaces"; export { GALLERY_SCENARIOS } from "../map-studio-v4-review/gallery-scenarios";',
     resolveDir: frontend, loader: "ts",
   }, bundle: true, write: false, platform: "node", format: "esm", target: "es2022",
 });
-const { WorkspaceStore, reduceWorkspace, canSelectRooms, selectAllRooms, toggleRoom, topView, isWorkspaceIntent, layerDepth, createGalleryState, roomBlocker,
+const { WorkspaceStore, reduceWorkspace, canSelectRooms, selectAllRooms, toggleRoom, topView, isWorkspaceIntent, layerDepth, areaTap, createGalleryState, roomBlocker,
   SPACE_ROOT, spaceOf, parentOf, GALLERY_SCENARIOS } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`);
 
 const dispatch = (store, intent) => {
@@ -294,6 +294,52 @@ test("set-plan-view edit opens, keeps or closes the room row", () => {
   has(run("plans", [open]), { unchanged: true, workflow: "plans" });
 });
 
+test("Escape and browser Back close an open room sheet before the editor, without asking to discard", () => {
+  const store = new WorkspaceStore(createGalleryState("plan-dirty"));
+  const editor = layerDepth(store.value);
+  store.dispatch({ type: "set-plan-view", view: "edit", roomId: store.value.planDraft.rooms[0].roomId });
+  assert.equal(layerDepth(store.value), editor + 1);
+  store.dispatch({ type: "dismiss-top-layer" });
+  has(store.value, { workflow: "plan", planView: "edit", expandedRoom: null, dialog: null, planDraft: { dirty: true } });
+  assert.equal(layerDepth(store.value), editor);
+  store.dispatch({ type: "dismiss-top-layer" });
+  assert.equal(store.value.dialog, "discardDraft");
+});
+
+test("a room the map no longer has opens no sheet, so it adds no Back step", () => {
+  const store = new WorkspaceStore(createGalleryState("plan-run-room-missing"));
+  store.dispatch({ type: "set-plan-view", view: "edit" });
+  const editor = layerDepth(store.value);
+  store.dispatch({ type: "set-plan-view", view: "edit", roomId: "room-gone" });
+  assert.equal(store.value.expandedRoom, "room-gone");
+  assert.equal(layerDepth(store.value), editor);
+  store.dispatch({ type: "dismiss-top-layer" });
+  has(store.value, { workflow: "plan", planView: "run" });
+});
+
+test("a map tap where custom areas overlap opens the one with the smaller footprint", () => {
+  const state = createGalleryState("areas-list");
+  const area = (id, circles) => ({ ...state.resources.areas.value.areas[0], id, name: id, outline: null, status: "current", circles });
+  // Two stacked unit circles cover less floor than one circle of radius 1.2,
+  // though their summed squared radii are larger.
+  const stacked = area("stacked", [{ x: 0, y: 0, radius: 1 }, { x: 0, y: 0, radius: 1 }]);
+  const single = area("single", [{ x: 0, y: 0, radius: 1.2 }]);
+  const areas = { ...state.resources.areas, value: { ...state.resources.areas.value, areas: [single, stacked] } };
+  has(areaTap({ ...state, resources: { ...state.resources, areas } }, { x: 0, y: 0 }), { type: "select-area", areaId: "stacked" });
+});
+
+test("a map tap on an area in Full map leaves Full map for its review", () => {
+  const state = { ...createGalleryState("areas-list"), fullMap: true, precisionOpen: true };
+  const area = state.resources.areas.value.areas[0];
+  const tap = areaTap(state, area.circles[0] ?? area.outline[0]);
+  has(tap, { type: "select-area", areaId: area.id, workflow: "areaReview" });
+  has(reduceWorkspace(state, tap), { workflow: "areaReview", fullMap: false, precisionOpen: false });
+  // The panel routes the tap as an area selection, then open-workflow.
+  const selected = reduceWorkspace(state, { type: "select-area", areaId: area.id });
+  has(selected, { fullMap: true });
+  has(reduceWorkspace(selected, { type: "open-workflow", workflow: "areaReview" }), { workflow: "areaReview", fullMap: false, precisionOpen: false });
+});
+
 test("set-plan-view run needs a saved, clean draft", () => {
   has(run("plan-saved-intelligent", [
     { type: "set-plan-view", view: "edit", roomId: "room-a" },
@@ -327,7 +373,9 @@ test("discarding returns a saved plan to Run and a new plan to the picker", () =
 
 test("dismissing steps Edit to Run, then Run or a new plan to the picker", () => {
   const dismiss = { type: "dismiss-top-layer" };
-  has(run("plan-saved-intelligent", [{ type: "set-plan-view", view: "edit", roomId: "room-a" }, dismiss]), { workflow: "plan", planView: "run", expandedRoom: null });
+  const sheet = { type: "set-plan-view", view: "edit", roomId: "room-a" };
+  has(run("plan-saved-intelligent", [sheet, dismiss]), { workflow: "plan", planView: "edit", expandedRoom: null });
+  has(run("plan-saved-intelligent", [sheet, dismiss, dismiss]), { workflow: "plan", planView: "run", expandedRoom: null });
   has(run("plan-saved-intelligent", [dismiss]), { workflow: "plans", planView: "run" });
   has(run("plan-new", [dismiss]), { workflow: "plans", planView: "run" });
   has(run("plan-dirty", [dismiss]), { workflow: "plan", planView: "edit", dialog: "discardDraft" });

@@ -178,6 +178,16 @@ export class MaticPlansSpaceV4 extends SpaceView {
     `;
   }
 
+  /** Highlights a row's area on the map while the row has focus or the pointer. */
+  #focusArea(areaId: string | null): void {
+    if ((this.state.areaFocus ?? null) !== areaId) this.emit({ type: "focus-area", areaId });
+  }
+
+  readonly #unfocusArea = (event: Event): void => {
+    const next = (event as FocusEvent).relatedTarget as Element | null;
+    if (!next?.closest?.("[data-area-row]")) this.#focusArea(null);
+  };
+
   /**
    * Your areas (owner, 2026-10-13), as the plan picker: one row per saved
    * custom area on this floor with its setting and, when the map moved under
@@ -213,8 +223,8 @@ export class MaticPlansSpaceV4 extends SpaceView {
     }
     return html`<div class="stack">
       ${problem}
-      <p class="ms-meta">${this.t("v4_choose_area_detail", "Open an area to clean it or edit its boundaries and settings.")}</p>
-      <ul class="ms-group" role="list">
+      <p class="ms-meta">${this.t("v4_choose_area_map_detail", "Open an area here or tap it on the map to clean it or edit its boundaries and settings.")}</p>
+      <ul class="ms-group" role="list" @focusout=${this.#unfocusArea} @mouseleave=${this.#unfocusArea}>
         ${areas.map((area) => {
           // As the area's screen reads it: changed, or unusable.
           const check = area.canRebind || area.status === "review";
@@ -224,6 +234,8 @@ export class MaticPlansSpaceV4 extends SpaceView {
             class="ms-row"
             type="button"
             data-area-row=${area.id}
+            @focus=${() => this.#focusArea(area.id)}
+            @mouseenter=${() => this.#focusArea(area.id)}
             aria-disabled=${disabled}
             aria-describedby=${heldBy}
             @click=${go({ type: "select-area", areaId: area.id, workflow: "areaReview" })}

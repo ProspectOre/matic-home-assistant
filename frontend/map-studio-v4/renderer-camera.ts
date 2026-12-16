@@ -260,7 +260,11 @@ export class RendererCamera {
     return world ? [world[0], world[2]] : null;
   }
 
-  /** Frames the circles with one metre or six percent of each full extent per side. */
+  /**
+   * Frames the circles with 1.5 metres or a quarter of each full extent per
+   * side: enough of the rooms around the area to read their names, and still
+   * closer than the whole map on a phone.
+   */
   frameCircles(circles: readonly AreaCircle[]): void {
     let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
     for (const circle of circles) {
@@ -276,8 +280,8 @@ export class RendererCamera {
     const aspect = Math.max(0.2, viewport.width / Math.max(1, viewport.height));
     const width = maxX - minX;
     const depth = maxZ - minZ;
-    const horizontalContext = Math.max(1, width * 0.06);
-    const verticalContext = Math.max(1, depth * 0.06);
+    const horizontalContext = Math.max(1.5, width * 0.25);
+    const verticalContext = Math.max(1.5, depth * 0.25);
     const distance = Math.max(
       depth / 2 + verticalContext,
       (width / 2 + horizontalContext) / aspect,

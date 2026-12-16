@@ -15,9 +15,8 @@ export const planLimitStyles = [dailyLimitStyles, css`
   .limits summary::-webkit-details-marker { display: none; }
   .limits[open] > summary .ms-row__trail svg { transform: rotate(180deg); }
   .limits .room-limit { padding: var(--ms-space-3); border: 0; }
-  .ms-row--expanded > .limits > summary.ms-row,
-  .ms-row--expanded > .limits .room-limit { padding-inline: 0; }
-  .ms-row--expanded > .limits .room-limit { padding-block-start: 0; }
+  .sheet-group .limits > summary.ms-row { padding-inline: var(--ms-space-3); }
+  .sheet-group .limits .room-limit { padding-block-start: 0; }
   .limits .limit-heading strong { display: none; }
   .limits .ms-row__body { overflow-wrap: anywhere; }
   .limits .limit-value { font: var(--ms-t-meta); color: var(--ms-text-quiet); }

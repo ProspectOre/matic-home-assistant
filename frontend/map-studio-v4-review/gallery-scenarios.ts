@@ -84,6 +84,7 @@ export type GalleryScenario =
   | "home-shortcut-running"
   | "home-pins-error"
   | "areas-list"
+  | "areas-list-focus"
   | "areas-empty"
   | "areas-stale"
   | "plan-run-areas"
@@ -92,6 +93,8 @@ export type GalleryScenario =
   | "plan-edit-areas-rotation"
   | "plan-edit-area-stale"
   | "plan-edit-smart-stop"
+  | "plan-edit-room-sheet"
+  | "plan-edit-area-sheet"
   | "plan-run-smart-stop"
   | "areas-in-plans"
   | "area-delete-refused"
@@ -186,6 +189,7 @@ export const GALLERY_SCENARIOS: readonly GalleryScenario[] = [
   "home-shortcut-running",
   "home-pins-error",
   "areas-list",
+  "areas-list-focus",
   "areas-empty",
   "areas-stale",
   "plan-run-areas",
@@ -194,6 +198,8 @@ export const GALLERY_SCENARIOS: readonly GalleryScenario[] = [
   "plan-edit-areas-rotation",
   "plan-edit-area-stale",
   "plan-edit-smart-stop",
+  "plan-edit-room-sheet",
+  "plan-edit-area-sheet",
   "plan-run-smart-stop",
   "areas-in-plans",
   "area-delete-refused",

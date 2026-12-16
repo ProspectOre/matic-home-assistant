@@ -1,7 +1,7 @@
 import { chooseFrequency } from "./map_studio_v4_frequency.mjs";
 import { expect, test } from "@playwright/test";
 import { build } from "esbuild";
-import { installPanelFixture, openPlanPicker } from "./map_studio_v4_panel_fixture.mjs";
+import { installPanelFixture, openPlanPicker, openPlanRooms, openRoomSettings } from "./map_studio_v4_panel_fixture.mjs";
 
 // The pure schedule model (plan-cadence.ts), tested through
 // an esbuild-bundled harness route, then the Schedule block in the gallery.
@@ -603,7 +603,7 @@ test.describe("Schedule block", () => {
   test("a new vacuum rotation is Heavy duty whatever the room's coverage", async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 768 });
     const gallery = await loadGallery(page, { scenario: "plan-cadence-shared" });
-    await gallery.getByRole("button", { name: "Settings for Living room", exact: true }).click();
+    await openRoomSettings(gallery, "Living room");
     const schedule = gallery.getByRole("group", { name: "Cleaning routine for Living room" });
     await chooseFrequency(schedule, "Shared across plans");
     await schedule.getByRole("switch", { name: "Vary vacuum coverage", exact: true }).click();
@@ -874,7 +874,7 @@ test.describe("next clean, Advanced and joining", () => {
 
   test("a new schedule counts across all plans, and Advanced holds the choice", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plan-cadence-shared" });
-    await gallery.getByRole("button", { name: "Settings for Living room", exact: true }).click();
+    await openRoomSettings(gallery, "Living room");
     const schedule = gallery.getByRole("group", { name: "Cleaning routine for Living room" });
     const summary = schedule.locator("details.advanced > summary");
     await chooseFrequency(schedule, "Shared across plans");
@@ -892,7 +892,7 @@ test.describe("next clean, Advanced and joining", () => {
 
   test("inactive schedules hide all adjustments and explain shared progress", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plan-cadence-shared" });
-    await gallery.getByRole("button", { name: "Settings for Living room", exact: true }).click();
+    await openRoomSettings(gallery, "Living room");
     const schedule = gallery.getByRole("group", { name: "Cleaning routine for Living room" });
     await expect(scheduleControls(schedule)).toHaveCount(0);
     await chooseFrequency(schedule, "Shared across plans");
@@ -935,7 +935,6 @@ test.describe("saving next to a shared schedule", () => {
     const panel = page.locator(fixture.panelTag);
     await openPlanPicker(panel);
     await panel.getByRole("button", { name: /^Daily clean/ }).click();
-    await panel.locator('[data-plan-edit-group="rooms"] > summary').click();
     await panel.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
     return { panel, schedule: panel.getByRole("group", { name: "Cleaning routine for Kitchen" }) };
   };
@@ -948,6 +947,7 @@ test.describe("saving next to a shared schedule", () => {
   test("inactive controls send no schedule", async ({ page }) => {
     const { panel, schedule } = await open(page);
     await expect(schedule.getByLabel("Vacuum level for Kitchen")).toHaveCount(0);
+    await openPlanRooms(panel);
     await panel.getByRole("textbox", { name: "Plan name" }).fill("Daily clean 2");
     expect(await saved(page, panel)).not.toHaveProperty("cadence");
   });
@@ -969,10 +969,12 @@ test.describe("saving next to a shared schedule", () => {
 
 test.describe("room menu and Reset", () => {
   test.beforeEach(({ page }) => page.setViewportSize({ width: 1024, height: 768 }));
+  // The room a dialog returned focus to: its settings sheet's heading, or its row.
   const focusedDisclosure = (page) => page.evaluate(() => {
     let active = document.activeElement;
     while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
-    return active?.getAttribute("data-room-disclosure") ?? active?.getAttribute("aria-label") ?? null;
+    return active?.closest("[data-room-sheet]")?.getAttribute("data-room-sheet")
+      ?? active?.getAttribute("data-room-disclosure") ?? active?.getAttribute("aria-label") ?? null;
   });
   const listenForAction = (page) => page.evaluate((tag) => {
     const element = document.querySelector(tag);
@@ -1119,7 +1121,6 @@ test.describe("Reset through Home Assistant", () => {
       const panel = page.locator(fixture.panelTag);
       await openPlanPicker(panel);
       await panel.getByRole("button", { name: /^Daily clean/ }).click();
-      await panel.locator('[data-plan-edit-group="rooms"] > summary').click();
       await panel.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
       if (failing) await page.evaluate(() => window.__panelFixture.failNextService("reset_room_cadence"));
       const schedule = panel.getByRole("group", { name: "Cleaning routine for Kitchen" });
