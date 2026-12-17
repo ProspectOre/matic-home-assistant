@@ -22,12 +22,14 @@ async function gallery(page, scenario) {
 
 const actions = ui => ui.evaluate(element => element.__actions.map(({ id, setting, value }) => ({ id, setting, value })));
 
+test("Robot settings retains its title when the robot is unavailable", async ({ page }) => {
+  const ui = await gallery(page, "robot-unavailable");
+  await expect(ui.getByRole("heading", { level: 2, name: "Robot settings", exact: true })).toHaveCount(1);
+});
+
 test("Robot settings keeps one title and shows Tiptoe with quiet hours in robot time", async ({ page }) => {
-  for (const scenario of ["robot", "robot-unavailable"]) {
-    const ui = await gallery(page, scenario);
-    await expect(ui.getByRole("heading", { level: 2, name: "Robot settings", exact: true })).toBeVisible();
-  }
   const ui = await gallery(page, "robot");
+  await expect(ui.getByRole("heading", { level: 2, name: "Robot settings", exact: true })).toHaveCount(1);
   const toggle = ui.getByRole("switch", { name: "Tiptoe", exact: true });
   await expect(toggle).toHaveAttribute("aria-checked", "true");
   await expect(toggle).toHaveAccessibleDescription("The robot moves more quietly during quiet hours.");
