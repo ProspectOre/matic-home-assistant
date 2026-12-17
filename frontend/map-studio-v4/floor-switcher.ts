@@ -32,3 +32,5 @@ export function floorSwitcher(
     `)}</select>
   `;
 }
+
+export { selectControls } from "./select-controls";

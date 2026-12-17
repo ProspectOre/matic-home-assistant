@@ -46,12 +46,12 @@ min-inline-size: var(--ms-control);
 min-block-size: var(--ms-control);
 padding-inline: var(--ms-space-3);
 border-radius: var(--ms-radius-sm);
-font: var(--ms-t-meta); font-weight: var(--ms-w-medium);
+font: var(--ms-t-body);
 white-space: nowrap;
 text-decoration: none;
 }
 .ms-btn--sm { min-inline-size: var(--ms-control-sm); min-block-size: var(--ms-control-sm); padding-inline: var(--ms-space-2); font: var(--ms-t-meta); }
-.ms-btn--lg { min-block-size: var(--ms-control-lg); font: var(--ms-t-body); }
+.ms-btn--lg { min-block-size: var(--ms-control-lg); }
 .ms-btn--block { inline-size: 100%; white-space: normal; }
 
 .ms-btn--icon { padding-inline: 0; inline-size: var(--ms-control); }
@@ -90,7 +90,7 @@ padding: var(--ms-space-2) var(--ms-space-3);
 border-radius: var(--ms-radius-md);
 background: var(--ms-local);
 text-align: start;
-font: var(--ms-t-meta);
+font: var(--ms-t-body);
 }
 .ms-row--menu { --ms-local: var(--ms-surface-card); border-color: transparent; border-radius: var(--ms-radius-sm); }
 @media (hover: hover) {
@@ -104,42 +104,10 @@ font: var(--ms-t-meta);
 .ms-surface { --ms-local: var(--ms-surface-card); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-lg); background: var(--ms-local); }
 .ms-surface--floating { box-shadow: var(--ms-shadow-2); }
 .ms-surface--overlay { border-radius: var(--ms-radius-md); box-shadow: var(--ms-shadow-3); }
-/* Child combinator, not descendant: .ms-field wraps a label and ITS
-   control. A descendant selector at (0,1,1) also matched inputs nested
-   inside composite controls -- precision-controls' .stepper > .number >
-   input -- and beat that component's own input { border: 0; background:
-   transparent } at (0,0,1), painting a second border and background
-   inside a wrapper that already had them, forcing 44px onto the inner
-   input, and drawing a second focus ring over .number:focus-within. */
-.ms-select {
---ms-local: var(--ms-surface-card);
-inline-size: 100%;
-min-block-size: var(--ms-control);
-padding-inline: var(--ms-space-3);
-border: 1px solid var(--ms-line-strong);
-border-radius: var(--ms-radius-sm);
-color: var(--ms-text);
-background: var(--ms-local);
-font: var(--ms-t-meta);
-/* The chevron uses the control's text color and moves to the start in RTL. */
-appearance: none;
-padding-inline-end: 2rem;
-background-image: conic-gradient(from -45deg at 50% 100%, currentColor 90deg, transparent 0);
-background-repeat: no-repeat;
-background-size: 0.625rem 0.625rem;
-background-position: calc(100% - var(--ms-space-3)) 50%;
-text-overflow: ellipsis;
-}
-.ms-select:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: 1px; border-color: var(--ms-resolved-indicator, var(--ms-accent)); }
-.ms-select:disabled { color: var(--ms-text-disabled); cursor: default; }
-.ms-select:dir(rtl) { background-position: var(--ms-space-3) 50%; }
 /* After every font shorthand, which would reset it. */
 .ms-num { font-variant-numeric: tabular-nums; }
 @media (forced-colors: active) {
-.ms-btn, .ms-row, .ms-chip, .ms-surface, .ms-segmented, .ms-select { border-color: ButtonBorder; }
-/* Forced colours drop the gradient chevron, so the select draws its own arrow
-   (and none is left beside it where an engine keeps the gradient). */
-.ms-select { appearance: auto; background-image: none; }
+.ms-segmented, .ms-btn, .ms-row, .ms-chip, .ms-surface { border-color: ButtonBorder; }
 .ms-btn--primary, .ms-btn[aria-pressed="true"], .ms-segmented > :is([aria-checked="true"], [aria-selected="true"]), .ms-row[aria-pressed="true"], .ms-row[aria-current="true"], .ms-row[data-selected="true"] { forced-color-adjust: none; color: HighlightText; background: Highlight; border-color: Highlight; }
 .ms-btn:disabled, .ms-row:disabled, .ms-btn[aria-disabled="true"], .ms-row[aria-disabled="true"] { color: GrayText; border-color: GrayText; }
 }

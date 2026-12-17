@@ -81,8 +81,8 @@ export const dialogCopy = (
           : t("v4_delete_area_detail", "Automations will no longer clean \"{name}\".", { name: subject.name }),
         ...(subject.successor === undefined ? {} : {
           consequence: subject.successor === null
-            ? t("v4_delete_area_none", "No custom area will be selected.")
-            : t("v4_delete_area_selected", "“{area}” will be selected.", { area: subject.successor }),
+            ? t("v4_delete_area_none", "Home Assistant's custom cleaning area setting will be empty until you choose another area.")
+            : t("v4_delete_area_selected", "Home Assistant's custom cleaning area setting will switch to “{area}”.", { area: subject.successor }),
         }),
         cancelLabel: t("v4_cancel", "Cancel"),
         confirmLabel: t("area_delete", "Delete"),

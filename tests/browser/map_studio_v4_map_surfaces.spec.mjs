@@ -1384,7 +1384,7 @@ test.describe("History", () => {
     await expect(strip.getByRole("button", { name: "Stop cleaning" })).toBeVisible();
     await expect(panel.getByText(RECOVERS, { exact: true })).toHaveText(RECOVERS);
     // Leaving History, here by its Back button, returns to the live current floor.
-    await patchState(gallery, { dataMode: "history", activity: "docked", selection: { ...(await snapshot(page)).selection, floorId: "saved-1", historyId: "saved-one" } });
+    await patchState(gallery, { dataMode: "history", activity: "docked", selection: { ...(await snapshot(page)).selection, floorId: "saved-1", historyId: (await snapshot(page)).resources.history.value.floors[1].snapshots[0].id } });
     await expect(chipOf(gallery)).toBeVisible();
     await panel.getByRole("button", { name: "Back to Activity" }).click();
     await expect.poll(async () => (await snapshot(page)).dataMode).toBe("live");

@@ -318,6 +318,20 @@ test.beforeEach(async ({ page, robot }) => {
             const message = JSON.parse(data);
             if (message.type === "matic_robot/workspace_snapshot") counts.snapshot += 1;
             if (message.type === "matic_robot/workspace_subscribe") counts.subscribe += 1;
+            if (message.type === "call_service" && message.domain === "matic_robot" && message.service === "skip_room") {
+              const summary = { sent: true, success: null, errorCode: null };
+              window.__maticSkipResult = summary;
+              const onReply = (event) => {
+                try {
+                  const reply = JSON.parse(event.data);
+                  if (reply.type !== "result" || reply.id !== message.id) return;
+                  summary.success = reply.success;
+                  summary.errorCode = reply.error?.code ?? null;
+                  this.removeEventListener("message", onReply);
+                } catch { /* non-JSON websocket payload */ }
+              };
+              this.addEventListener("message", onReply);
+            }
           } catch { /* non-JSON websocket payload */ }
         }
         return send.call(this, data);
@@ -480,11 +494,43 @@ test("Skip in Change this clean drops a room from a clean started in Matic Map",
   const queue = page.getByRole("region", { name: "This clean's queue" });
   await queue.getByRole("button", { name: "Change this clean", exact: true }).click();
   await queue.getByRole("combobox", { name: "Room", exact: true }).selectOption({ label: "Study" });
-  await queue.getByRole("button", { name: "Skip" }).click();
-  await expect(page.getByLabel("Cleaning panel").getByText("Study skipped.")).toBeVisible({
-    timeout: 30_000,
-  });
-  expect((await robotState(robot)).plan).toEqual(["Kitchen"]);
+  try {
+    await queue.getByRole("button", { name: "Skip" }).click();
+    // Verify the simulated robot's queue independently of the panel's notice.
+    await expect.poll(async () => {
+      const { phase, plan } = await robotState(robot);
+      return { phase, plan };
+    }, { timeout: 30_000 }).toEqual({ phase: "cleaning", plan: ["Kitchen"] });
+    await expect(panel.getByText("Study skipped.")).toBeVisible({ timeout: 30_000 });
+  } catch (error) {
+    try {
+      const { phase, plan } = await robotState(robot);
+      const state = await workspaceState(page);
+      console.error("Skip evidence:", JSON.stringify({
+        phase, plan, notice: state?.notice, queuePending: state?.queuePending,
+        queueSource: state?.resources.queue.value?.source, queueRevision: state?.resources.queue.value?.revision,
+        runId: state?.resources.queue.value?.runId, workspaceRunId: state?.lastRun?.runId,
+        service: await page.evaluate(() => window.__maticSkipResult ?? null),
+      }));
+    } catch (evidenceError) {
+      console.error("Could not collect Skip evidence:", evidenceError);
+    }
+    // The scenarios share a simulator. Attempt cleanup even if evidence
+    // collection failed, and report its failure without masking the assertion.
+    try {
+      const { phase, plan } = await robotState(robot);
+      if (phase === "cleaning") {
+        for (let remaining = plan.length; remaining > 0 && (await robotState(robot)).current_area; remaining--) {
+          await step(robot, "finish_room");
+        }
+        await step(robot, "finish_session");
+      }
+      if (phase === "cleaning" || phase === "returning") await step(robot, "arrive_at_dock");
+    } catch (cleanupError) {
+      console.error("Could not reset the simulated robot after Skip:", cleanupError);
+    }
+    throw error;
+  }
 
   await step(robot, "finish_room");
   await step(robot, "finish_session");

@@ -529,7 +529,8 @@ test.describe("home by state", () => {
   });
 
   // MS-HOME-01 / MS-STATUS-02: a notice is visible on home, under the heading,
-  // in every layout; at peek it toasts.
+  // in every layout; at peek it toasts. An error toasts first and moves under
+  // the heading when the toast hides, so it shows once.
   for (const scenario of ["ready", "cleaning"]) {
     test(`${scenario}: a notice shows under the home heading at 390 and 1024`, async ({ page }) => {
       const notice = { tone: "error", key: "v4_notice_stop_unconfirmed", fallback: "Home Assistant couldn't confirm the stop." };
@@ -539,6 +540,7 @@ test.describe("home by state", () => {
           const shell = document.querySelector(tag).shadowRoot.querySelector("matic-map-shell-v4");
           shell.dispatchEvent(new CustomEvent("matic-workspace-intent", { detail, bubbles: true, composed: true }));
         }, { tag: GALLERY_TAG, detail: { type: "set-notice", notice } });
+        await gallery.locator("[data-notice-toast]").getByRole("button", { name: "Hide notification", exact: true }).click();
         const slot = gallery.locator("[data-notice-slot]");
         await expect(slot).toBeVisible();
         await expect(slot).toContainText(notice.fallback);

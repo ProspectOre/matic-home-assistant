@@ -526,23 +526,23 @@ def test_one_switch_row_one_select_one_segmented() -> None:
     assert len(skins) == 2, skins
     assert "appearance: none;" in skins[0] and "conic-gradient(" in skins[0]
     forced = re.search(
-        r"@media \(forced-colors: active\) \{(.*?)\n\}", sources["controls.ts"], re.S
+        r"@media \(forced-colors: active\) \{(.*?)\n\}",
+        sources["select-controls.ts"],
+        re.S,
     )
-    assert forced and re.search(
-        r"^\.ms-select \{ appearance: auto; background-image: none; \}$",
-        forced.group(1),
-        re.M,
+    forced_select = (
+        ".ms-select { border-color: ButtonBorder; appearance: auto; "
+        "background-image: none; }"
     )
-    assert (
-        skins[1].strip() == ".ms-select { appearance: auto; background-image: none; }"
-    )
+    assert forced and forced_select in forced.group(1).splitlines()
+    assert skins[1].strip() == forced_select
     assert " linear-gradient(45deg, transparent 50%, currentColor 50%)" not in joined
     assert joined.count("conic-gradient(") == 1
     assert (
         len(
             re.findall(
                 r"^\s*(?:select)?\.ms-select:dir\(rtl\) \{",
-                sources["controls.ts"],
+                sources["select-controls.ts"],
                 re.M,
             )
         )
@@ -551,6 +551,8 @@ def test_one_switch_row_one_select_one_segmented() -> None:
     # The switch row is lazy: the startup modules do not carry it.
     for startup in ("shell.ts", "shell-styles.ts", "map-canvas.ts", "controls.ts"):
         assert ".ms-switch-row" not in sources[startup], startup
+        assert ".ms-select {" not in sources[startup], startup
+        assert 'from "./select-controls"' not in sources[startup], startup
 
 
 def test_tabular_numbers_are_one_shared_control_style() -> None:
