@@ -23,6 +23,8 @@ export const tiptoeState = (state: SettingSource) => {
     enabled: toggleValue(item[1]),
     active: attributes?.active === true,
     restoring: attributes?.restoration_pending === true,
+    // The reported hours belong to a plan room until they are put back.
+    borrowed: attributes?.room_hours === true,
     start: timeSetting(state, "tiptoe_start"),
     end: timeSetting(state, "tiptoe_end"),
   };

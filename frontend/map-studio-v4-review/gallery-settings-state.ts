@@ -23,7 +23,7 @@ export const gallerySettings = ({ childLock = false, enabled = true, active = fa
   ...restoring ? {
     tiptoe: ["switch.synthetic_tiptoe", entity("unknown", { matic_setting: "tiptoe", active: null, restoration_pending: true })],
   } : {
-    tiptoe: ["switch.synthetic_tiptoe", entity(enabled ? "on" : "off", { matic_setting: "tiptoe", active, restoration_pending: false })],
+    tiptoe: ["switch.synthetic_tiptoe", entity(enabled ? "on" : "off", { matic_setting: "tiptoe", active, restoration_pending: false, room_hours: false })],
     tiptoe_start: ["time.synthetic_tiptoe_start", entity("22:00:00", { matic_setting: "tiptoe_start" })],
     tiptoe_end: ["time.synthetic_tiptoe_end", entity("07:00:00", { matic_setting: "tiptoe_end" })],
   },

@@ -97,7 +97,7 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
 - **Rooms removed from the map.** If a map edit in the Matic app removes a room
   a plan uses, a Repair links to the affected plans; plan names appear after
   you open a plan in Matic Map.
-- **Tiptoe for one room.** Turn on **Tiptoe** for a room in a plan and Matic
+- **Tiptoe for one room.** Turn on **Tiptoe** for a room in a plan and the robot
   moves more quietly there, even outside its quiet hours. Home Assistant
   shifts the robot's quiet hours for that room and puts them back afterwards.
   The **Tiptoe** switch and **Tiptoe start** and **Tiptoe end** times set the

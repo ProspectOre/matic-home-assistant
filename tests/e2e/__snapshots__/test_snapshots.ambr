@@ -1197,6 +1197,7 @@
         'matic_entry_id': str,
         'matic_setting': 'tiptoe',
         'restoration_pending': False,
+        'room_hours': False,
       }),
       'device_class': None,
       'disabled_by': None,

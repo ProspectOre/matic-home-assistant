@@ -83,7 +83,7 @@ const homeAlert = (state: HomeRootHost["state"], status: StatusPresentation, t: 
 export const homeStatus = (state: HomeRootHost["state"], status: StatusPresentation, t: HomeRootHost["t"], localize: Localize | undefined, language?: string): StatusPresentation => {
   const shown = homeAlert(state, status, t, localize) ?? status;
   const tiptoe = tiptoeState(state);
-  const end = tiptoe?.active && tiptoe.end?.value;
+  const end = tiptoe?.active && !tiptoe.borrowed && tiptoe.end?.value;
   return shown.quiet && end ? {
     ...shown,
     detail: [shown.detail, t("v4_tiptoe_until", "Quiet hours until {time}", { time: formatClock(end, language) })].filter(Boolean).join(" · "),

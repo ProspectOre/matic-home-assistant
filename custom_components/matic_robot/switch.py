@@ -177,6 +177,10 @@ class TiptoeSwitch(MaticEntity, SwitchEntity):
             "matic_setting": "tiptoe",
             "active": state.active if state else None,
             "restoration_pending": self._restoring,
+            # A plan room has changed the robot's quiet hours, or they are
+            # being put back; the times it reports are the room's, not the
+            # household's.
+            "room_hours": self.session.tiptoe.pending,
         }
 
     async def async_turn_on(self, **kwargs: object) -> None:

@@ -150,6 +150,7 @@ async def test_switch_reports_a_restore_that_fails_as_a_room_ends(hass):
                 assert not hass.states.get(switch.entity_id).attributes[
                     "restoration_pending"
                 ]
+                assert hass.states.get(switch.entity_id).attributes["room_hours"]
                 online = False
     shown = hass.states.get(switch.entity_id)
     assert shown.state == "unknown"

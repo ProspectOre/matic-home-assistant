@@ -130,6 +130,26 @@ test("a time entered while the other one saves is sent once that write settles",
   ]);
 });
 
+test("a queued time the person refocuses is sent from blur once the write before it has settled", async ({ page }) => {
+  const ui = await gallery(page, "robot");
+  const from = ui.getByLabel("Quiet from");
+  const until = ui.getByLabel("Quiet until");
+  await from.fill("21:30");
+  await from.press("Enter");
+  await settle(ui, "setting:tiptoe_start");
+  await until.fill("06:30");
+  await until.blur();
+  await until.focus();
+  await report(ui, "tiptoe_start", "21:30");
+  await settle(ui, null);
+  expect(await actions(ui)).toEqual([{ id: "set-robot-setting", setting: "tiptoe_start", value: "21:30" }]);
+  await until.blur();
+  await expect.poll(() => actions(ui)).toEqual([
+    { id: "set-robot-setting", setting: "tiptoe_start", value: "21:30" },
+    { id: "set-robot-setting", setting: "tiptoe_end", value: "06:30" },
+  ]);
+});
+
 test("a time entered while the other one saves is dropped when that write fails, and its error stays", async ({ page }) => {
   const ui = await gallery(page, "robot");
   const from = ui.getByLabel("Quiet from");
@@ -164,6 +184,18 @@ test("Home says when quiet hours end while Tiptoe is on now", async ({ page }) =
   await expect(ui.getByText(/Quiet hours until 7:00 AM/).first()).toBeVisible();
   const ready = await gallery(page, "ready");
   await expect(ready.getByText(/Quiet hours until/)).toHaveCount(0);
+});
+
+test("Home does not give a plan room's borrowed end time as when quiet hours end", async ({ page }) => {
+  const ui = await gallery(page, "home-tiptoe-active");
+  await expect(ui.getByText(/Quiet hours until 7:00 AM/).first()).toBeVisible();
+  await ui.evaluate((element) => {
+    const state = element.getWorkspaceSnapshot();
+    const [id, entity] = state.robotSettings.tiptoe;
+    element.replaceWorkspaceState({ ...state, robotSettings: { ...state.robotSettings,
+      tiptoe: [id, { ...entity, attributes: { ...entity.attributes, room_hours: true } }] } });
+  });
+  await expect(ui.getByText(/Quiet hours until/)).toHaveCount(0);
 });
 
 async function harness(page) {

@@ -2270,7 +2270,7 @@
       "message": "The robot isn't cleaning, so there is nothing to stop."
     },
     "tiptoe_unavailable": {
-      "message": "Home Assistant couldn’t confirm Tiptoe for this room. Check the Tiptoe switch and times in Matic Map > Robot settings, then try again."
+      "message": "Home Assistant couldn’t confirm Tiptoe for this room. Check the Tiptoe switch and times in Matic Map > Robot settings."
     },
     "setting_unconfirmed": {
       "message": "The robot did not confirm the setting change. Check the robot's current setting before trying again."

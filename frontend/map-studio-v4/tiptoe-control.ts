@@ -62,10 +62,15 @@ export const tiptoeControl = (t: Translate, state: WorkspaceState, language?: st
           const input = event.currentTarget as HTMLInputElement;
           const changed = input.value !== focused.get(input);
           focused.delete(input);
-          if (!changed && queued.has(input)) return;
-          if (!held && changed && /^\d\d:\d\d$/u.test(input.value) && input.value !== setting.value) {
-            if (waiting) queued.set(input, input.value);
-            else sendSetting(input, key, input.value);
+          // Tabbing through a time that is queued keeps it queued while the
+          // write before it saves, and sends it once that write has settled.
+          const value = changed || queued.has(input) ? input.value : null;
+          if (!held && value !== null && /^\d\d:\d\d$/u.test(value) && value !== setting.value) {
+            if (waiting) queued.set(input, value);
+            else {
+              queued.delete(input);
+              sendSetting(input, key, value);
+            }
           } else {
             queued.delete(input);
             input.value = reported;
