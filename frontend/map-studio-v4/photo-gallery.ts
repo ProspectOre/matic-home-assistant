@@ -238,8 +238,6 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
       this._roomFilter = null;
       this._starredOnly = false;
       this._linkMissing = false;
-      // A live album belongs to the robot it was announced for; the new one's controls announce their own.
-      this._liveAlbum = null;
       void this.#read();
     }
   }
@@ -273,6 +271,8 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
   }
 
   #reset(): void {
+    // The action panel will announce any current live album when it mounts.
+    this._liveAlbum = null;
     this._tasks = {};
     this.#controller?.abort();
     this.#controller = null;

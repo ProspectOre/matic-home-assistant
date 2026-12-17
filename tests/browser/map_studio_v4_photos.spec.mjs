@@ -218,6 +218,12 @@ test("the live check does not use slots in the older photo grid", async ({ page 
   await expect(gallery.locator(".live-album .shot")).toHaveCount(1);
   await expect(gallery.locator("section:not(.live-album) .shot img")).toHaveCount(60);
   await expect(gallery.getByRole("button", { name: "Show older photos" })).toHaveCount(0);
+  await page.evaluate(() => {
+    history.pushState(null, "", "/matic-map?entry=synthetic-entry&photo=missing");
+    window.dispatchEvent(new Event("location-changed"));
+  });
+  await expect(gallery.getByText("This photo is no longer available.")).toBeVisible();
+  await expect(gallery.locator(".live-album")).toHaveCount(0);
 });
 
 test("the last filtered photo page receives focus when its button disappears", async ({ page }) => {
@@ -530,15 +536,20 @@ test("privacy saves exclusions and cooldown separately from motion or capture", 
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 });
 
-test("a check without AI sends no question and keeps the route after a battery refusal", async ({ page }) => {
+for (const [reason, notice] of [
+  ["photo_tour_low_battery", /so the check didn’t finish\. Charge the robot and check any photos below, then try again\./],
+  ["photo_tour_running", /A photo check is already running on this robot/],
+  ["photo_tour_timeout", /The check reached its time limit/],
+  ["viewpoint_other_floor", /A stop is on another floor/],
+]) test(`keeps the non-AI route after ${reason}`, async ({ page }) => {
   const controls = await photoActions(page);
   await controls.getByRole("button", { name: "Photo check" }).click();
   await controls.getByLabel("Add a stop").selectOption("r:r2");
-  await page.evaluate(() => {
-    window.__tourResponse = { robots: [{ entity_id: "vacuum.synthetic", photos: [], error: { reason: "photo_tour_low_battery" } }] };
-  });
+  await page.evaluate(reason => {
+    window.__tourResponse = { robots: [{ entity_id: "vacuum.synthetic", photos: [], error: { reason } }] };
+  }, reason);
   await controls.getByRole("button", { name: "Start check" }).click();
-  await expect(controls.getByRole("alert")).toHaveText(/so the check didn’t finish\. Charge the robot and check any photos below, then try again\./);
+  await expect(controls.getByRole("alert")).toHaveText(notice);
   await expect(controls.locator(".stop bdi")).toHaveText("Hall");
   // The notice points at the saved photos, so the gallery stays visible beside the kept route.
   await expect(page.locator("[data-test-panel=true] matic-photo-gallery-v4 .shot").first()).toBeVisible();

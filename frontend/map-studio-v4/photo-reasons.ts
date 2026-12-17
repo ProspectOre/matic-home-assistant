@@ -23,6 +23,9 @@ export function photoReason(t: Translate, key: string | undefined, tour: boolean
     }
   }
   switch (key) {
+    case "photo_tour_running": return t("v4_photo_running", "A photo check is already running on this robot. Wait for it to finish before starting another.");
+    case "photo_tour_timeout": return t("v4_photo_timeout", "The check reached its time limit. Check the robot and any photos below before starting another check.");
+    case "viewpoint_other_floor": return t("v4_photo_other_floor", "A stop is on another floor. Choose a stop on this floor or move the robot to the right floor before trying again.");
     case "photo_tour_battery_unknown": return t("v4_photo_battery", "The robot hasn’t reported its battery level, so the check didn’t finish. Check the robot and any photos below, then try again in a minute.");
     case "photo_tour_no_arrival": return t("v4_photo_arrival", "The robot couldn’t reach a stop, so the check ended there. Check its path or choose a different stop.");
     case "photo_tour_no_photo": return t("v4_photo_missing", "A photo didn’t arrive, so the check ended. Check the photos below before starting another check.");
