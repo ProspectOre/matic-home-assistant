@@ -198,6 +198,48 @@ test("Home does not give a plan room's borrowed end time as when quiet hours end
   await expect(ui.getByText(/Quiet hours until/)).toHaveCount(0);
 });
 
+async function setRoomHours(ui, borrowed) {
+  await ui.evaluate((element, roomHours) => {
+    const state = element.getWorkspaceSnapshot();
+    const base = state.robotSettings;
+    const setting = (attribute, value, attributes = {}) => [
+      `synthetic.${attribute}`, { state: value, attributes: { matic_setting: attribute, ...attributes } },
+    ];
+    element.replaceWorkspaceState({ ...state, robotSettings: {
+      ...base,
+      tiptoe: setting("tiptoe", "on", { active: roomHours, room_hours: roomHours }),
+      tiptoe_start: setting("tiptoe_start", roomHours ? "18:00:00" : "22:00:00"),
+      tiptoe_end: setting("tiptoe_end", roomHours ? "18:08:00" : "07:00:00"),
+    } });
+  }, borrowed);
+}
+
+test("Robot settings hides a room's temporary hours until household hours return", async ({ page }) => {
+  const ui = await gallery(page, "robot");
+  await expect(ui.getByLabel("Quiet until")).toHaveValue("07:00");
+  await setRoomHours(ui, true);
+  await expect(ui.getByText("This room is using temporary quiet hours.", { exact: true })).toBeVisible();
+  await expect(ui.getByRole("switch", { name: "Tiptoe", exact: true })).toHaveCount(0);
+  await expect(ui.getByLabel(/Quiet from|Quiet until/)).toHaveCount(0);
+  await expect(ui.getByText(/6:08 PM/)).toHaveCount(0);
+  await setRoomHours(ui, false);
+  await expect(ui.getByLabel("Quiet until")).toHaveValue("07:00");
+  expect(await actions(ui)).toEqual([]);
+});
+
+test("a room without a Tiptoe override does not show another room's temporary hours", async ({ page }) => {
+  const ui = await gallery(page, "plan-edit-smart-stop");
+  await ui.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
+  const sheet = ui.locator("[data-room-sheet]");
+  await setRoomHours(ui, false);
+  await expect(sheet.getByText(/Follows quiet hours.*7:00 AM/)).toBeVisible();
+  await setRoomHours(ui, true);
+  await expect(sheet.getByText("Follows the robot’s quiet hours.", { exact: true })).toBeVisible();
+  await expect(sheet.getByText(/6:08 PM/)).toHaveCount(0);
+  await setRoomHours(ui, false);
+  await expect(sheet.getByText(/Follows quiet hours.*7:00 AM/)).toBeVisible();
+});
+
 async function harness(page) {
   const bundle = await build({ stdin: { contents: `
     export { HassAdapter } from "./frontend/map-studio-v4/hass-adapter";

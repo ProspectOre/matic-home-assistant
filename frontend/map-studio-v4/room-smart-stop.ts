@@ -63,6 +63,7 @@ export const roomSmartStop = (
 /** The robot's quiet hours in its own time, saying when they run past midnight; null while either time is unknown. */
 export const tiptoeHours = (t: Translate, state: WorkspaceState, language?: string): string | null => {
   const tiptoe = tiptoeState(state);
+  if (tiptoe?.borrowed) return null;
   const start = tiptoe?.start?.value;
   const end = tiptoe?.end?.value;
   if (!start || !end) return null;
@@ -76,7 +77,8 @@ export const tiptoeHours = (t: Translate, state: WorkspaceState, language?: stri
 /** What a plan room without its own Tiptoe follows: the robot's quiet hours, or none. */
 export const tiptoeRoomDefault = (t: Translate, state: WorkspaceState, language?: string): string => {
   const hours = tiptoeHours(t, state, language);
-  return tiptoeState(state)?.enabled === false
+  const tiptoe = tiptoeState(state);
+  return !tiptoe?.borrowed && tiptoe?.enabled === false
     ? t("v4_tiptoe_default_off", "Tiptoe is off for the robot, so this room cleans at normal volume.")
     : hours ? t("v4_tiptoe_default", "Follows quiet hours, {hours}.", { hours })
       : t("v4_tiptoe_default_unknown", "Follows the robot’s quiet hours.");
