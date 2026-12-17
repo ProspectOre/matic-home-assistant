@@ -9,9 +9,10 @@ import type { DateFormat, Localize, NoticePlaceholders, WorkspaceState } from ".
 import { initialWorkspaceState } from "./state";
 import { base, tokens } from "./tokens";
 import { controls } from "./controls";
+import { selectControls } from "./select-controls";
 import { icon, iconClose } from "./icons";
 import { MAP_CANVAS_TAG, MAP_COMPARISON_TAG } from "./element-tags";
-import { REGISTERED_SHIFT, classifyStructuralGrid, comparisonDecision, decodeCoverageMask, enrichComparisonScene, framesRegistered, roomAnchorShift, synchronizedCamera, type ComparisonCamera, type ComparisonGrid, type MapShift } from "./map-comparison";
+import { REGISTERED_SHIFT, classifyStructuralGrid, comparisonBounds, comparisonDecision, decodeCoverageMask, enrichComparisonScene, framesRegistered, roomAnchorShift, synchronizedCamera, type ComparisonCamera, type ComparisonGrid, type MapShift } from "./map-comparison";
 import { byDate, changeOutlines, dividerStep, swipeStyles, type ChangeOutline, type MapProjection } from "./comparison-swipe";
 import { formatDateTime, translate } from "./localize";
 import { compareRooms, type RoomChangeStatus, type RoomComparison } from "./room-comparison";
@@ -28,7 +29,7 @@ export class MaticMapComparisonV4 extends LitElement {
     recordIds: { attribute: false }, onSelectionChange: { attribute: false }, onClose: { attribute: false },
     localize: { attribute: false }, dates: { attribute: false },
   };
-  static override styles = [tokens, base, controls, css`
+  static override styles = [tokens, base, controls, selectControls, css`
     :host { display: block; min-block-size: 0; color: var(--ms-text); font: var(--ms-t-body); }
     .wrap { display: grid; gap: var(--ms-space-3); min-block-size: 0; }
     .toolbar { display: flex; align-items: center; gap: var(--ms-space-2); }
@@ -83,7 +84,7 @@ export class MaticMapComparisonV4 extends LitElement {
   #dragging = false;
   #outlines: readonly ChangeOutline[] = [];
   #outlineFrame: number | null = null;
-  #resyncPending = false;
+  #framedPair: readonly [SceneModel, SceneModel] | null = null;
   #resize: ResizeObserver | null = null;
   #view: "top" | "three" = "top";
   #controller: AbortController | null = null;
@@ -163,9 +164,9 @@ export class MaticMapComparisonV4 extends LitElement {
   protected override firstUpdated(): void {
     const maps = this.renderRoot.querySelector(".maps");
     if (maps && typeof ResizeObserver !== "undefined") {
-      // The maps refit to a new size without reporting a camera move, so
-      // line the later map up again on the next frame.
-      this.#resize = new ResizeObserver(() => this.#scheduleOutlines(true));
+      // Both renderers refit the same floor bounds on resize. Refresh the
+      // outlines even when no gesture reports a camera change.
+      this.#resize = new ResizeObserver(() => this.#scheduleOutlines());
       this.#resize.observe(maps);
     }
   }
@@ -214,6 +215,7 @@ export class MaticMapComparisonV4 extends LitElement {
     this.#controller?.abort();
     this.#controller = null;
     this.#pairScenes = null;
+    this.#framedPair = null;
     this.#pairRecords = null;
     this.#loadingPair = null;
     this.#grid = null;
@@ -258,6 +260,7 @@ export class MaticMapComparisonV4 extends LitElement {
     const serial = ++this.#requestSerial;
     this.#loadingPair = records;
     this.#pairScenes = null;
+    this.#framedPair = null;
     this.#pairRecords = null;
     this.#grid = null;
     this.#rooms = null;
@@ -372,33 +375,40 @@ export class MaticMapComparisonV4 extends LitElement {
   }
 
   async #publishPreviews(): Promise<void> {
-    if (!this.#pairScenes || this.#status !== "ready") return;
+    const scenes = this.#pairScenes;
+    const records = this.#pairRecords;
+    if (!scenes || !records || this.#status !== "ready") return;
     const canvases = this.#previewElements();
+    const changedPair = this.#framedPair !== scenes || canvases.some((canvas, index) => canvas !== this.#boundCanvases[index]);
     this.#boundCanvases = canvases;
     for (const [index, canvas] of canvases.entries()) {
       if (!canvas) continue;
+      if (changedPair) canvas.rendererController?.setComparisonBounds(null);
       canvas.comparisonMode = true;
       canvas.cameraChanged = (camera) => this.#syncCamera(index as 0 | 1, camera);
-      canvas.state = this.#previewState(this.#pairScenes[index as 0 | 1], this.#pairRecords![index as 0 | 1]);
+      canvas.state = this.#previewState(scenes[index as 0 | 1], records[index as 0 | 1]);
     }
     await Promise.all(canvases.map((canvas) => canvas?.updateComplete));
-    this.#scheduleOutlines(true);
+    if (scenes !== this.#pairScenes || canvases.some((canvas, index) => canvas !== this.#boundCanvases[index])) return;
+    if (changedPair && this.#framedPair !== scenes) {
+      const first = canvases[0]?.rendererController;
+      const second = canvases[1]?.rendererController;
+      const a = first?.sceneFitBounds, b = second?.sceneFitBounds;
+      const shift = this.#shift;
+      const [left, right] = scenes;
+      if (first && second && a && b && shift && left.metadata.metersPerCell === right.metadata.metersPerCell) {
+        first.setComparisonBounds(comparisonBounds(a, b, right.metadata, left.metadata, { x: -shift.x, y: -shift.y }));
+        second.setComparisonBounds(comparisonBounds(b, a, left.metadata, right.metadata, shift));
+      }
+      if (!shift || (a && b)) this.#framedPair = scenes;
+    }
+    this.#scheduleOutlines();
   }
 
-  #resyncFromFirst(): void {
-    const first = this.#boundCanvases[0]?.rendererController;
-    if (first && this.#shift) this.#syncCamera(0, first.camera);
-  }
-
-  #scheduleOutlines(resync = false): void {
-    this.#resyncPending ||= resync;
+  #scheduleOutlines(): void {
     if (this.#outlineFrame !== null || typeof requestAnimationFrame === "undefined") return;
     this.#outlineFrame = requestAnimationFrame(() => {
       this.#outlineFrame = null;
-      if (this.#resyncPending) {
-        this.#resyncPending = false;
-        this.#resyncFromFirst();
-      }
       const scenes = this.#pairScenes;
       const changes = this.#rooms?.rooms ?? [];
       const projection = (index: 0 | 1): MapProjection | null => {
@@ -427,9 +437,13 @@ export class MaticMapComparisonV4 extends LitElement {
     const forward = sourceIndex === 0 ? shift : { x: -shift.x, y: -shift.y };
     const synchronized = synchronizedCamera(camera, source, target, forward);
     if (!synchronized || !targetRenderer) return;
+    if (sourceRenderer?.diagnostics().fitActive) {
+      targetRenderer.fit(false);
+      return;
+    }
     targetRenderer.setCamera(synchronized, false);
-    // Each map limits zoom and pan to its own extent. When the target stopped
-    // short, hold the source at the same place so the two views stay one view.
+    // Zoom around a pointer can move past the shared pan limit. Keep both
+    // views at the same clamped position.
     const placed = targetRenderer.camera;
     if (placed.distance === synchronized.distance && placed.targetX === synchronized.targetX
       && placed.targetZ === synchronized.targetZ) return;

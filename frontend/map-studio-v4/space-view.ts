@@ -1,5 +1,6 @@
 import { LitElement, css, html } from "lit";
 import { controls } from "./controls";
+import { selectControls } from "./select-controls";
 import { formControls } from "./form-controls";
 import { listStyles } from "./list-styles";
 import { base, tokens } from "./tokens";
@@ -26,7 +27,7 @@ export class SpaceView extends LitElement {
     narrow: { type: Boolean },
   };
 
-  static override styles = [tokens, base, controls, formControls, listStyles, css`
+  static override styles = [tokens, base, controls, selectControls, formControls, listStyles, css`
 :host { display: block; min-inline-size: 0; container-type: inline-size; }
 .ms-row--danger { color: var(--ms-resolved-danger-text, var(--ms-danger)); }
 button, select, input[type="checkbox"] { cursor: pointer; }

@@ -1,4 +1,4 @@
-import { PERSPECTIVE_FIELD_OF_VIEW } from "./renderer-math";
+import { PERSPECTIVE_FIELD_OF_VIEW, type SceneFitBounds } from "./renderer-math";
 import { liveCameraKey, mapCameraIdentity } from "./camera-preferences";
 import type { AreaCircle, PoseModel, SceneModel } from "./backend-contracts";
 import type { CameraPreference, CoordinateEditCapture, MapQuality, MapView, WorkspaceState } from "./contracts";
@@ -169,6 +169,10 @@ export class RendererController {
   get camera(): CameraState {
     return { ...this.#view.current };
   }
+
+  get sceneFitBounds(): SceneFitBounds | null { return this.#view.sceneFitBounds; }
+
+  setComparisonBounds(bounds: SceneFitBounds | null): void { this.#view.setComparisonBounds(bounds); }
 
   get robotMoving(): boolean {
     return this.#motion.moving;

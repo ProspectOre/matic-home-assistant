@@ -171,11 +171,14 @@ test("a time entered while the other one saves is dropped when that write fails,
   expect(await actions(ui)).toEqual([{ id: "set-robot-setting", setting: "tiptoe_start", value: "21:30" }]);
 });
 
-test("a Tiptoe time being saved and a change Home Assistant can't confirm are both shown", async ({ page }) => {
-  let ui = await gallery(page, "robot-tiptoe-saving");
+test("a Tiptoe time being saved is shown", async ({ page }) => {
+  const ui = await gallery(page, "robot-tiptoe-saving");
   await expect(ui.getByLabel("Quiet until")).toHaveAttribute("aria-busy", "true");
   await expect(ui.locator("#tiptoe-hours").first()).toHaveText("Saving…");
-  ui = await gallery(page, "robot-tiptoe-unconfirmed");
+});
+
+test("a Tiptoe change Home Assistant can't confirm is shown", async ({ page }) => {
+  const ui = await gallery(page, "robot-tiptoe-unconfirmed");
   await expect(ui.getByText("Home Assistant can't confirm the setting change. Check the setting, then try again.").first()).toBeVisible();
 });
 
