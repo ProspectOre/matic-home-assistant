@@ -184,35 +184,30 @@ export class RendererCamera {
       Math.max(this.radius * 8, home));
   }
 
-  #targetBounds(): { readonly x: number; readonly z: number } {
+  #clampTarget(x: number, z: number): Pick<CameraState, "targetX" | "targetZ"> {
     const scene = this.#host.scene();
-    const span = scene?.metadata.span;
-    const meters = scene?.metadata.metersPerCell;
     const floor = this.#comparisonBounds?.floor;
-    if (floor && meters !== undefined) return {
-      x: Math.max(0.5, (floor.maxX - floor.minX + 1) * meters * 0.55),
-      z: Math.max(0.5, (floor.maxY - floor.minY + 1) * meters * 0.55),
-    };
-    if (!span || meters === undefined) return { x: this.radius, z: this.radius };
+    const meters = scene?.metadata.metersPerCell ?? 0;
+    const centerX = floor ? this.homeTargetX : 0;
+    const centerZ = floor ? this.homeTargetZ : 0;
+    const width = floor ? floor.maxX - floor.minX + 1 : scene?.metadata.span[0];
+    const depth = floor ? floor.maxY - floor.minY + 1 : scene?.metadata.span[1];
+    const halfX = width === undefined ? this.radius : Math.max(0.5, width * meters * 0.55);
+    const halfZ = depth === undefined ? this.radius : Math.max(0.5, depth * meters * 0.55);
     return {
-      x: Math.max(0.5, span[0] * meters * 0.55),
-      z: Math.max(0.5, span[1] * meters * 0.55),
+      targetX: clamp(x, centerX - halfX, centerX + halfX),
+      targetZ: clamp(z, centerZ - halfZ, centerZ + halfZ),
     };
   }
 
   set(camera: CameraState, notify = true): void {
-    const target = this.#targetBounds();
-    // Both comparison canvases constrain pan around the same physical center.
-    const centerX = this.#comparisonBounds ? this.homeTargetX : 0;
-    const centerZ = this.#comparisonBounds ? this.homeTargetZ : 0;
     this.current = {
       yaw: angle(camera.yaw),
       pitch: camera.orthographic
         ? Math.PI / 2 - 0.018
         : clamp(camera.pitch, 0.18, 1.38),
       distance: this.clampDistance(camera.distance, camera.orthographic),
-      targetX: clamp(camera.targetX, centerX - target.x, centerX + target.x),
-      targetZ: clamp(camera.targetZ, centerZ - target.z, centerZ + target.z),
+      ...this.#clampTarget(camera.targetX, camera.targetZ),
       orthographic: camera.orthographic,
     };
     this.fitActive = false;
@@ -232,9 +227,6 @@ export class RendererCamera {
     const startY = anchorY ?? bounds.top + bounds.height / 2;
     const start = this.#screenToMapForPan(startX, startY, camera);
     const end = this.#screenToMapForPan(startX + deltaX, startY + deltaY, camera);
-    const target = this.#targetBounds();
-    const centerX = this.#comparisonBounds ? this.homeTargetX : 0;
-    const centerZ = this.#comparisonBounds ? this.homeTargetZ : 0;
     // Unproject both ends of the gesture onto the floor plane. This accounts
     // for perspective and pitch, where a fixed world-per-pixel scale can vary
     // dramatically between the foreground and horizon. Bound the result so
@@ -246,16 +238,7 @@ export class RendererCamera {
     const scale = length > maxPan ? maxPan / length : 1;
     return {
       ...camera,
-      targetX: clamp(
-        camera.targetX + rawX * scale,
-        centerX - target.x,
-        centerX + target.x,
-      ),
-      targetZ: clamp(
-        camera.targetZ + rawZ * scale,
-        centerZ - target.z,
-        centerZ + target.z,
-      ),
+      ...this.#clampTarget(camera.targetX + rawX * scale, camera.targetZ + rawZ * scale),
     };
   }
 
@@ -322,14 +305,12 @@ export class RendererCamera {
       this.fit(false, view);
       return;
     }
-    const target = this.#targetBounds();
     this.fitActive = cameraPreferenceIsHomeFit(view, preference, this.homeTargetX, this.homeTargetZ);
     this.current = {
       yaw: preference.yaw,
       pitch: top ? Math.PI / 2 - 0.018 : preference.pitch,
       distance: this.clampDistance(home / clamp(preference.zoom, 0.01, 100), top),
-      targetX: clamp(preference.targetX, -target.x, target.x),
-      targetZ: clamp(preference.targetZ, -target.z, target.z),
+      ...this.#clampTarget(preference.targetX, preference.targetZ),
       orthographic: top,
     };
   }
