@@ -1,3 +1,4 @@
+import type { SceneFitBounds, SceneGeometryBounds } from "./renderer-math";
 import { SCENE_HEADER_BYTES, SCENE_MAX_BYTES, type HistoryComparisonFrame, type HistorySnapshot, type SceneComparisonCoverage, type SceneModel, type Unchecked } from "./backend-contracts";
 import type * as wire from "./backend-schema";
 
@@ -155,6 +156,24 @@ export const synchronizedCamera = (
     targetX: ((target.span[0] - 1) / 2 + target.origin[0]) * meters - absoluteX,
     targetZ: absoluteY - ((target.span[1] - 1) / 2 + target.origin[1]) * meters,
   };
+};
+
+/** Fit and pan within both floors, expressed in the local grid of one map. */
+export const comparisonBounds = (
+  local: SceneFitBounds,
+  peer: SceneFitBounds,
+  source: Pick<SceneModel["metadata"], "metersPerCell" | "origin">,
+  target: Pick<SceneModel["metadata"], "origin">,
+  shift: MapShift,
+): SceneFitBounds => {
+  const x = source.origin[0] - target.origin[0] + shift.x / source.metersPerCell;
+  const y = source.origin[1] - target.origin[1] + shift.y / source.metersPerCell;
+  const union = (a: SceneGeometryBounds, b: SceneGeometryBounds): SceneGeometryBounds => ({
+    minX: Math.min(a.minX, b.minX + x), maxX: Math.max(a.maxX, b.maxX + x),
+    minY: Math.min(a.minY, b.minY + y), maxY: Math.max(a.maxY, b.maxY + y),
+    minHeight: Math.min(a.minHeight, b.minHeight), maxHeight: Math.max(a.maxHeight, b.maxHeight),
+  });
+  return { floor: union(local.floor, peer.floor), all: union(local.all, peer.all) };
 };
 
 export const comparisonDecision = (first: ComparableRecord, second: ComparableRecord): ComparisonDecision => {

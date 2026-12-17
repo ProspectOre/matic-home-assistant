@@ -7,13 +7,13 @@ import { build } from "esbuild";
 
 const { outputFiles } = await build({
   stdin: {
-    contents: 'export { comparisonDecision, classifyStructuralGrid, decodeCoverageMask, enrichComparisonScene, framesRegistered, roomAnchorShift, synchronizedCamera } from "./map-comparison"; export { parseSceneBuffer } from "./scene-parser";',
+    contents: 'export { comparisonBounds, comparisonDecision, classifyStructuralGrid, decodeCoverageMask, enrichComparisonScene, framesRegistered, roomAnchorShift, synchronizedCamera } from "./map-comparison"; export { parseSceneBuffer } from "./scene-parser";',
     resolveDir: fileURLToPath(new URL("../../frontend/map-studio-v4", import.meta.url)),
     loader: "ts",
   },
   bundle: true, write: false, platform: "node", format: "esm", target: "es2022",
 });
-const { comparisonDecision, classifyStructuralGrid, decodeCoverageMask, enrichComparisonScene, framesRegistered, roomAnchorShift, synchronizedCamera, parseSceneBuffer } = await import(
+const { comparisonBounds, comparisonDecision, classifyStructuralGrid, decodeCoverageMask, enrichComparisonScene, framesRegistered, roomAnchorShift, synchronizedCamera, parseSceneBuffer } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`,
 );
 
@@ -87,6 +87,20 @@ test("shifted origins normalize into a shared grid; unsupported cells remain Unk
     changed: result.changed, unchanged: result.unchanged, unknown: result.unknown },
   { minX: 0, minY: 0, width: 4, height: 1, changed: 1, unchanged: 1, unknown: 2 });
   assert.deepEqual([...result.cells], [0, 1, 2, 0]);
+});
+
+test("both comparison cameras fit the union in their own grid, including room-anchor shifts", () => {
+  const bounds = (minX, maxX, minY, maxY, maxHeight = 0) =>
+    ({ minX, maxX, minY, maxY, minHeight: 0, maxHeight });
+  const a = { floor: bounds(0, 20, 2, 16), all: bounds(0, 20, 0, 16, 28) };
+  const b = { floor: bounds(0, 25, 7, 18), all: bounds(0, 27, 4, 20, 32) };
+  const aGrid = { origin: [0, 4], metersPerCell: 0.05 };
+  const bGrid = { origin: [15, 2], metersPerCell: 0.05 };
+  const shift = { x: 0.1, y: -0.05 };
+  assert.deepEqual(comparisonBounds(a, b, bGrid, aGrid, { x: -shift.x, y: -shift.y }),
+    { floor: bounds(0, 38, 2, 17), all: bounds(0, 40, 0, 19, 32) });
+  assert.deepEqual(comparisonBounds(b, a, aGrid, bGrid, shift),
+    { floor: bounds(-13, 25, 3, 18), all: bounds(-13, 27, 1, 20, 32) });
 });
 
 test("only aligned maps synchronize camera center, at the source's scale", () => {

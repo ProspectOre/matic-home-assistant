@@ -1,6 +1,6 @@
 export const PERSPECTIVE_FIELD_OF_VIEW = Math.PI / 3.15;
 
-interface SceneGeometryBounds {
+export interface SceneGeometryBounds {
   readonly minX: number;
   readonly maxX: number;
   readonly minY: number;
@@ -19,7 +19,7 @@ interface PerspectiveFitBounds {
   readonly maxHeight: number;
 }
 
-interface SceneFitBounds {
+export interface SceneFitBounds {
   readonly floor: SceneGeometryBounds;
   readonly all: SceneGeometryBounds;
 }

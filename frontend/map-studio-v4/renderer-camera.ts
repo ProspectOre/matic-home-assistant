@@ -1,4 +1,4 @@
-import { PERSPECTIVE_FIELD_OF_VIEW, sceneGeometryBounds, perspectiveBoundsFitDistance, multiply, perspective, orthographic, lookAt } from "./renderer-math";
+import { PERSPECTIVE_FIELD_OF_VIEW, sceneGeometryBounds, perspectiveBoundsFitDistance, multiply, perspective, orthographic, lookAt, type SceneFitBounds } from "./renderer-math";
 import { clamp } from "./shared-primitives";
 import { cameraPreferences } from "./camera-preferences";
 import type { AreaCircle, SceneModel } from "./backend-contracts";
@@ -162,6 +162,7 @@ export class RendererCamera {
   viewport: ViewportBounds = { width: 1, height: 1, left: 0, top: 0 };
   /** False until the canvas has been measured once. */
   #measured = false;
+  #comparisonBounds: SceneFitBounds | null = null;
   /** The view-projection of the frame being drawn. */
   readonly matrix: Float32Array = new Float32Array(16);
   readonly #view = new Float32Array(16);
@@ -187,6 +188,11 @@ export class RendererCamera {
     const scene = this.#host.scene();
     const span = scene?.metadata.span;
     const meters = scene?.metadata.metersPerCell;
+    const floor = this.#comparisonBounds?.floor;
+    if (floor && meters !== undefined) return {
+      x: Math.max(0.5, (floor.maxX - floor.minX + 1) * meters * 0.55),
+      z: Math.max(0.5, (floor.maxY - floor.minY + 1) * meters * 0.55),
+    };
     if (!span || meters === undefined) return { x: this.radius, z: this.radius };
     return {
       x: Math.max(0.5, span[0] * meters * 0.55),
@@ -196,14 +202,17 @@ export class RendererCamera {
 
   set(camera: CameraState, notify = true): void {
     const target = this.#targetBounds();
+    // Both comparison canvases constrain pan around the same physical center.
+    const centerX = this.#comparisonBounds ? this.homeTargetX : 0;
+    const centerZ = this.#comparisonBounds ? this.homeTargetZ : 0;
     this.current = {
       yaw: angle(camera.yaw),
       pitch: camera.orthographic
         ? Math.PI / 2 - 0.018
         : clamp(camera.pitch, 0.18, 1.38),
       distance: this.clampDistance(camera.distance, camera.orthographic),
-      targetX: clamp(camera.targetX, -target.x, target.x),
-      targetZ: clamp(camera.targetZ, -target.z, target.z),
+      targetX: clamp(camera.targetX, centerX - target.x, centerX + target.x),
+      targetZ: clamp(camera.targetZ, centerZ - target.z, centerZ + target.z),
       orthographic: camera.orthographic,
     };
     this.fitActive = false;
@@ -224,6 +233,8 @@ export class RendererCamera {
     const start = this.#screenToMapForPan(startX, startY, camera);
     const end = this.#screenToMapForPan(startX + deltaX, startY + deltaY, camera);
     const target = this.#targetBounds();
+    const centerX = this.#comparisonBounds ? this.homeTargetX : 0;
+    const centerZ = this.#comparisonBounds ? this.homeTargetZ : 0;
     // Unproject both ends of the gesture onto the floor plane. This accounts
     // for perspective and pitch, where a fixed world-per-pixel scale can vary
     // dramatically between the foreground and horizon. Bound the result so
@@ -237,13 +248,13 @@ export class RendererCamera {
       ...camera,
       targetX: clamp(
         camera.targetX + rawX * scale,
-        -target.x,
-        target.x,
+        centerX - target.x,
+        centerX + target.x,
       ),
       targetZ: clamp(
         camera.targetZ + rawZ * scale,
-        -target.z,
-        target.z,
+        centerZ - target.z,
+        centerZ + target.z,
       ),
     };
   }
@@ -331,14 +342,7 @@ export class RendererCamera {
     rebasePreferences: boolean,
     preferenceView: MapView | null,
   ): Partial<Record<MapView, CameraPreference>> | null {
-    const meters = scene.metadata.metersPerCell;
-    const bounds = this.#sceneGeometryBounds(scene).floor;
-    const width = Math.max(1, bounds.maxX - bounds.minX + 1) * meters;
-    const depth = Math.max(1, bounds.maxY - bounds.minY + 1) * meters;
     const previousHomeTarget = { x: this.homeTargetX, z: this.homeTargetZ };
-    this.radius = Math.max(1, Math.hypot(width, depth) / 2);
-    this.homeTargetX = -((bounds.minX + bounds.maxX) / 2 - (scene.metadata.span[0] - 1) / 2) * meters;
-    this.homeTargetZ = ((bounds.minY + bounds.maxY) / 2 - (scene.metadata.span[1] - 1) / 2) * meters;
     const previousHome = { three: this.homeThree, top: this.homeTop } as const;
     this.updateHomeDistances();
     if (preserveCamera && previousScene) {
@@ -370,7 +374,7 @@ export class RendererCamera {
   updateHomeDistances(): void {
     const scene = this.#host.scene();
     if (!scene) return;
-    const { floor: bounds, all: sceneBounds } = this.#sceneGeometryBounds(scene);
+    const { floor: bounds, all: sceneBounds } = this.#comparisonBounds ?? this.#sceneGeometryBounds(scene);
     const meters = scene.metadata.metersPerCell;
     const width = Math.max(1, bounds.maxX - bounds.minX + 1) * meters;
     const depth = Math.max(1, bounds.maxY - bounds.minY + 1) * meters;
@@ -380,6 +384,9 @@ export class RendererCamera {
     // preserving the complete admitted scene footprint on first launch.
     const centerX = (bounds.minX + bounds.maxX) / 2;
     const centerZ = (bounds.minY + bounds.maxY) / 2;
+    this.radius = Math.max(1, Math.hypot(width, depth) / 2);
+    this.homeTargetX = -(centerX - (scene.metadata.span[0] - 1) / 2) * meters;
+    this.homeTargetZ = (centerZ - (scene.metadata.span[1] - 1) / 2) * meters;
     this.homeThree = perspectiveBoundsFitDistance({
       minX: -(sceneBounds.maxX - centerX) * meters,
       maxX: -(sceneBounds.minX - centerX) * meters,
@@ -389,6 +396,20 @@ export class RendererCamera {
       maxHeight: sceneBounds.maxHeight * meters,
     }, aspect, 1.12, -Math.PI / 4, 0.05);
     this.homeTop = Math.max(depth / 2, width / (2 * aspect)) * 1.12;
+  }
+
+  get sceneFitBounds(): SceneFitBounds | null {
+    const scene = this.#host.scene();
+    return scene ? this.#sceneGeometryBounds(scene) : null;
+  }
+
+  setComparisonBounds(bounds: SceneFitBounds | null): void {
+    if (this.#comparisonBounds === bounds) return;
+    this.#comparisonBounds = bounds;
+    // Loading a pair switches the previews from two columns to one viewport.
+    this.measureViewport();
+    this.updateHomeDistances();
+    this.fit(false);
   }
 
   #sceneGeometryBounds(scene: SceneModel): ReturnType<typeof sceneGeometryBounds> {

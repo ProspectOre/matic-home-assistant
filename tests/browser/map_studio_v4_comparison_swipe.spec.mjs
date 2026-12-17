@@ -17,12 +17,6 @@ const layerB = (comparison) => comparison.locator(".layer-b");
 // The comparison's own status line; each map preview has loading statuses of its own.
 const comparisonStatus = (comparison) => comparison.locator(".wrap > .status[role=status]");
 
-// Outline area in screen pixels; the earlier Bedroom is wider than the Guest room that replaced it.
-const outlineArea = (comparison, status) => comparison.locator(`.changes polygon.${status}`).evaluate((polygon) => {
-  const box = polygon.getBBox();
-  return box.width * box.height;
-});
-
 async function expectBedroomBecameGuestRoom(comparison) {
   const changes = comparison.getByRole("region", { name: "Room changes" });
   await expect(changes.getByRole("heading")).toHaveText("3 rooms changed");
@@ -31,7 +25,15 @@ async function expectBedroomBecameGuestRoom(comparison) {
   ]);
   await expect(comparison.locator(".changes polygon.removed")).toHaveCount(1);
   await expect(comparison.locator(".changes polygon.added")).toHaveCount(1);
-  expect(await outlineArea(comparison, "removed")).toBeGreaterThan(await outlineArea(comparison, "added"));
+  // Read both outlines in the same frame. The earlier Bedroom is wider
+  // than the Guest room that replaced it.
+  await expect.poll(() => comparison.locator(".changes").evaluate((svg) => {
+    const area = (status) => {
+      const box = svg.querySelector(`polygon.${status}`)?.getBBox();
+      return box ? box.width * box.height : 0;
+    };
+    return area("removed") > area("added");
+  })).toBe(true);
 }
 
 test("aligned maps with changed rooms share one view, outline the changes and list them", async ({ page }) => {
@@ -81,18 +83,66 @@ async function expectOneScale(comparison) {
   }).toBe(true);
 }
 
-test("maps with different floor extents share one scale in the swipe view, also after zooming", async ({ page }) => {
+async function expectAddedRoomInFrame(comparison) {
+  await expect.poll(() => comparison.locator(".changes polygon.added").evaluate((polygon) => {
+    const { x, y, width, height } = polygon.getBBox();
+    const viewport = polygon.ownerSVGElement.getBoundingClientRect();
+    return width > 0 && height > 0 && x >= 0 && y >= 0
+      && x + width <= viewport.width && y + height <= viewport.height;
+  })).toBe(true);
+}
+
+test("a smaller Map A leaves the added room in frame at one scale, including after refitting and panning", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   const comparison = await openComparison(page, "history-comparison-changed");
   await expect(comparison.locator(".changes polygon")).toHaveCount(3);
-  // The earlier map's floor ends sooner, so each map alone would fit at a different distance.
-  const [a, b] = await views(comparison);
-  expect(Math.abs(a.fit - b.fit)).toBeGreaterThan(0.5);
+  const [later, earlier] = await comparison.evaluate((element) => element.recordIds);
+  await comparison.evaluate((element, ids) => { element.recordIds = ids; }, [earlier, later]);
+  await expect(comparison.getByRole("combobox", { name: "Map A" })).toHaveValue(earlier);
+  await expectBedroomBecameGuestRoom(comparison);
+  // Map B has mapped more floor; its added outline must not be clipped by
+  // Map A's smaller extent. Reveal all of Map B before checking the room.
+  const divider = comparison.getByRole("slider", { name: "Swipe between maps" });
+  await divider.focus();
+  await page.keyboard.press("Home");
+  await expect(divider).toHaveAttribute("aria-valuenow", "0");
+  await expectAddedRoomInFrame(comparison);
   await expectOneScale(comparison);
+
+  await page.setViewportSize({ width: 640, height: 780 });
+  await expectAddedRoomInFrame(comparison);
+  await expectOneScale(comparison);
+  await comparison.getByRole("button", { name: "3D", exact: true }).click();
+  await expectAddedRoomInFrame(comparison);
+  await expectOneScale(comparison);
+  await comparison.getByRole("button", { name: "2D", exact: true }).click();
+  await expectAddedRoomInFrame(comparison);
+
+  const [before] = await views(comparison);
   const maps = await comparison.locator(".maps").boundingBox();
-  await page.mouse.move(maps.x + maps.width * 0.3, maps.y + maps.height / 2);
+  const x = maps.x + maps.width * 0.65;
+  const y = maps.y + maps.height * 0.65;
+  await page.mouse.move(x, y);
   await page.mouse.wheel(0, -400);
-  await expect.poll(async () => (await views(comparison))[0].distance).toBeLessThan(a.distance);
+  await expect.poll(async () => (await views(comparison))[0].distance).toBeLessThan(before.distance);
+  await expectOneScale(comparison);
+
+  const roomCenter = () => comparison.locator(".map-preview").nth(1).evaluate((canvas) => {
+    const renderer = canvas.rendererController;
+    const point = renderer.mapToScreen({ x: 6.55, y: 5.05 });
+    const bounds = canvas.getBoundingClientRect();
+    return { x: bounds.left + point.x, y: bounds.top + point.y };
+  });
+  const room = await roomCenter();
+  const target = { x: maps.x + maps.width / 2, y: maps.y + maps.height / 2 };
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + target.x - room.x, y + target.y - room.y, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(async () => {
+    const point = await roomCenter();
+    return Math.hypot(point.x - target.x, point.y - target.y);
+  }).toBeLessThan(3);
   await expectOneScale(comparison);
 });
 
