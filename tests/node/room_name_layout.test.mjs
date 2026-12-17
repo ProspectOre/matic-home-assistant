@@ -39,9 +39,9 @@ const room = (id, name, x, y) => ({ id, name, center: [x, y], boundary: [] });
 const identity = (x, y) => ({ x, y });
 const clear = ([left, top, width], [x0, y0, x1, y1]) => left >= x1 || left + width <= x0 || top >= y1 || top + 20 <= y0;
 
-const layout = ({ rooms, state, bounds = BOUNDS, floating = [], circles = [], previous = new Map() }) => {
+const layout = ({ rooms, state, bounds = BOUNDS, floating = [], circles = [], previous = new Map(), unplacedFresh = new Set() }) => {
   const ctx = context(floating);
-  const result = drawRoomNames(ctx, rooms, PALETTE, bounds, state, new Set(), previous, identity, circles, identity);
+  const result = drawRoomNames(ctx, rooms, PALETTE, bounds, state, new Set(), previous, identity, circles, identity, unplacedFresh);
   return { plates: ctx.plates, result };
 };
 const home = (patch = {}) => ({ ...createGalleryState("ready"), followMode: "off", ...patch });
@@ -87,4 +87,26 @@ test("a shallow map with no room for an ordered room's name keeps its number", (
   const { plates } = layout({ rooms: [room(first.roomId, name, 60, 30)], state: { ...state, followMode: "off" }, bounds: shallow });
   assert.equal(plates.length, 1);
   assert.ok(plates[0][2] < 40, `plate ${plates[0]} is wider than a number`);
+});
+
+test("a name plate moved off a cached spot keeps clear of the robot", () => {
+  const state = home();
+  const robot = { ...state.resources.pose.value, position: [400, 300] };
+  const posed = { ...state, map: { ...state.map, exactPose: true }, resources: { ...state.resources, pose: { ...state.resources.pose, value: robot } } };
+  // Pantry's cached spot is Kitchen's plate, so it searches afresh.
+  const kitchen = layout({ rooms: [room("kitchen", "Kitchen", 400, 300)], state: posed });
+  const [dx, dy] = kitchen.result.offsets.get("kitchen");
+  const previous = new Map([["pantry", [dx, dy]]]);
+  const { plates } = layout({ rooms: [room("kitchen", "Kitchen", 400, 300), room("pantry", "Pantry", 400, 300)], state: posed, previous });
+  assert.equal(plates.length, 2);
+  for (const plate of plates) assert.ok(clear(plate, [391, 291, 409, 309]), `plate ${plate} covers the robot`);
+});
+
+test("a name that a pass left unplaced without history is not repacked again", () => {
+  const rooms = Array.from({ length: 60 }, (_, index) => room("r" + index, "Room" + index, 400, 300));
+  const previous = new Map([["r0", [0, 0]]]);
+  const state = home();
+  assert.equal(layout({ rooms, state, previous }).result.retryWithoutHistory, true);
+  const ids = new Set(rooms.map((entry) => entry.id));
+  assert.equal(layout({ rooms, state, previous, unplacedFresh: ids }).result.retryWithoutHistory, false);
 });

@@ -1412,6 +1412,7 @@
     "v4_surface_limited": "Showing less detail for smoother movement.",
     "v4_camera_follow_loading": "Starting robot tracking…",
     "v4_camera_follow_failed": "Tracking couldn’t start. Reload, then turn tracking on again.",
+    "v4_camera_tools_failed": "Turn and Reset view didn’t load. Reload the page to try again.",
     "v4_draw_overlay_loading": "Loading map drawing…",
     "v4_draw_overlay_failed": "Map drawing isn't available, so edits are paused. Reload the page to try again.",
     "v4_area_preview_loading": "Loading the area preview…",

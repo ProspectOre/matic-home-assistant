@@ -55,7 +55,9 @@ export type OverlayShape = FillShape | StrokeShape | SurfaceShape;
 
 const ROOM_EDGE_DARK: Channel = [18, 22, 28];
 const ROOM_EDGE_LIGHT: Channel = [255, 255, 255];
+// Once rooms are chosen, the others' wash stays under the chosen fill (.26).
 const DARK_PHOTO_TINT = .5;
+const DARK_PHOTO_TINT_BESIDE_CHOSEN = .18;
 
 const hsl = (hue: number, saturation: number, lightness: number): Channel => {
   const amplitude = saturation * Math.min(lightness, 1 - lightness);
@@ -121,7 +123,7 @@ export const overlayShapes = (scene: SceneModel, state: WorkspaceState, palette:
       }
       shapes.push(selected
         ? { kind: "fill", rings, colour: palette.accent, alpha: .26, height }
-        : slots ? { kind: "fill", rings, colour: roomFill(slots.get(room.id)!, palette.roomFill), alpha: DARK_PHOTO_TINT, height }
+        : slots ? { kind: "fill", rings, colour: roomFill(slots.get(room.id)!, palette.roomFill), alpha: selectedNames.size ? DARK_PHOTO_TINT_BESIDE_CHOSEN : DARK_PHOTO_TINT, height }
           : { kind: "fill", rings, colour: palette.plate, alpha: .04, height });
       if (selected) outline(rings, palette.accent, 1, 3, height);
       else if (palette.forced) outline(rings, palette.text, 1, 1.5, height);

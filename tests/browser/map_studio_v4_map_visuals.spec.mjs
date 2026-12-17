@@ -1,6 +1,7 @@
 // The map's contextual camera controls, the room card's place and actions,
 // and the last map behind Locating and Map unavailable.
 import { expect, test } from "@playwright/test";
+import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
 
 const GALLERY = "matic-map-studio-gallery-v0-4-0";
 const PHONE = { width: 390, height: 844 };
@@ -39,7 +40,7 @@ test("Reset view appears once the map is turned, turns with it and puts the view
   await gallery.locator(".map-root").focus();
   await page.keyboard.press("]");
   await expect(reset).toBeVisible();
-  await expect.poll(() => gallery.locator("matic-map-canvas-v4").evaluate((canvas) => canvas.style.getPropertyValue("--map-turn")))
+  await expect.poll(() => gallery.locator(".map-root").evaluate((root) => root.style.getPropertyValue("--map-turn")))
     .not.toBe("0rad");
   await reset.click();
   await expect(reset).toHaveCount(0);
@@ -57,7 +58,7 @@ test("Reset view follows a view switch, which sets the camera without a camera r
   await gallery.getByRole("button", { name: "Map options", exact: true }).click();
   await gallery.getByRole("button", { name: "2D rooms", exact: true }).click();
   await expect(reset).toHaveCount(0);
-  await expect.poll(() => gallery.locator("matic-map-canvas-v4").evaluate((canvas) => canvas.style.getPropertyValue("--map-turn")))
+  await expect.poll(() => gallery.locator(".map-root").evaluate((root) => root.style.getPropertyValue("--map-turn")))
     .toMatch(/^-?0rad$/u);
   const options = gallery.getByRole("button", { name: "Map options", exact: true });
   if (await options.getAttribute("aria-expanded") !== "true") await options.click();
@@ -105,4 +106,16 @@ test("Locating and Map unavailable keep the last map behind the message, dimmed 
   const gallery = await stage(page, "map-unavailable", PHONE);
   await expect(gallery.locator(".scene-window")).toBeHidden();
   await expect(gallery.locator(".map-message")).toBeVisible();
+});
+
+test("a camera tools chunk that fails to load says so and offers Try again", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.route("**/map_studio_v4/chunks/camera-tools-*.js", (route) => route.abort());
+  const fixture = await installPanelFixture(page, { moduleSource: "packaged" });
+  await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
+  const panel = page.locator(fixture.panelTag);
+  await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().map.available)).toBe(true);
+  const problem = panel.getByRole("alert").filter({ hasText: "Turn and Reset view didn’t load" });
+  await expect(problem).toBeVisible();
+  await expect(problem.getByRole("button", { name: "Try again", exact: true })).toBeVisible();
 });

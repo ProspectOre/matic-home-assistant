@@ -205,6 +205,8 @@ export class RendererOverlay {
   /** The translated label beside the last-seen marker; the host sets it from Home Assistant's language. */
   #lastSeenLabel = "Last seen during last clean";
   #labelOffsets = new Map<string, readonly [x: number, y: number]>();
+  // Rooms the last pass without history could not name; repacking would repeat it.
+  #unplacedFresh: ReadonlySet<string> = new Set();
 
   constructor(canvas: HTMLCanvasElement, camera: RendererCamera, modules: RendererModules, raster: FallbackRaster, host: OverlayHost) {
     this.#context = canvas.getContext("2d", { alpha: true });
@@ -244,6 +246,7 @@ export class RendererOverlay {
 
   clearLabels(): void {
     this.#labelOffsets.clear();
+    this.#unplacedFresh = new Set();
   }
 
   /** `geometry` is null until the layers chunk that carries it has loaded. */
@@ -286,7 +289,9 @@ export class RendererOverlay {
         (x, y, height, clip) => camera.projectCell(x, y, height, clip),
         circles,
         projectMeters,
+        this.#unplacedFresh,
       );
+      if (!this.#labelOffsets.size) this.#unplacedFresh = result.unplaced;
       this.#labelOffsets = result.offsets;
       if (result.retryWithoutHistory) {
         this.#labelOffsets.clear();
@@ -327,5 +332,6 @@ export class RendererOverlay {
     this.#context = null;
     this.#circlePreview = null;
     this.#labelOffsets.clear();
+    this.#unplacedFresh = new Set();
   }
 }

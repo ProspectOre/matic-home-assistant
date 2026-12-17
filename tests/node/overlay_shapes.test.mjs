@@ -304,3 +304,13 @@ test("a chosen room's accent edge sits in a wide contrasting band in every room 
   assert.deepEqual(strokes.slice(-3).map(({ width }) => width), [11, 8, 5]);
   assert.deepEqual(strokes.at(-1).colour, PALETTE.accent);
 });
+
+test("on a dark surface the other rooms' wash stays under the chosen room's fill", () => {
+  const rooms = Array.from({ length: 3 }, (_, index) => room(`room-${index}`, `Room ${index}`, index * 6));
+  const settings = state({ labelsVisible: true, workflow: "rooms", selection: { floorId: "current", roomIds: ["room-1"] } });
+  settings.resources.plans.value = { rooms: rooms.map(({ roomId, name }) => ({ roomId, name })) };
+  const shapes = overlayShapes(scene(rooms), settings, DARK).filter(({ kind }) => kind === "fill");
+  const chosen = shapes.find(({ colour }) => colour === DARK.accent);
+  assert.ok(chosen);
+  for (const shape of shapes) if (shape !== chosen) assert.ok(shape.alpha < chosen.alpha, `wash ${shape.alpha} outweighs ${chosen.alpha}`);
+});

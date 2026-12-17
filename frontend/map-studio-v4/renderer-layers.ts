@@ -36,6 +36,8 @@ interface RoomLabelBounds {
 interface RoomLabelResult {
   readonly offsets: Map<string, readonly [x: number, y: number]>;
   readonly retryWithoutHistory: boolean;
+  /** Rooms that wanted a name and found no place on this pass. */
+  readonly unplaced: ReadonlySet<string>;
 }
 
 type ProjectCell = (x: number, y: number, height?: number, clipToViewport?: boolean) => MapPoint | null;
@@ -52,8 +54,11 @@ export function drawRoomNames(
   project: ProjectCell,
   circles: readonly AreaCircle[],
   projectMeters: ProjectMeters,
+  // Rooms a pass without history already left unplaced; repacking cannot help them.
+  unplacedFresh: ReadonlySet<string>,
 ): RoomLabelResult {
   const labelOffsets = new Map<string, readonly [x: number, y: number]>();
+  const unplaced = new Set<string>();
   const blocked = keepClear(context.canvas, bounds, state, circles, projectMeters);
   context.lineWidth = 1.5;
   context.font = "600 12px system-ui, sans-serif";
@@ -106,7 +111,7 @@ export function drawRoomNames(
     const maxDisplacement = compact ? (priority(room) ? 56 : 32) : Infinity;
     // A shallow map has too little room to move a chosen name off the robot.
     // `plates` false asks whether only the robot, controls or a drawn area block it.
-    const place = (width: number, robotToo = !previousOffsets.has(room.id) && !(compact && priority(room)), plates = true) => {
+    const place = (width: number, robotToo = !(compact && priority(room)), plates = true) => {
       // Keep plates clear of the canvas edge, even if the anchor just left it.
       const inset = 4;
       const right = bounds.width - width - inset;
@@ -151,11 +156,13 @@ export function drawRoomNames(
     if (!found) {
       // Repack a roomy viewport when retained offsets fragment it. A shallow
       // map deliberately omits crowded labels instead of making them jump,
-      // and a name that the robot, a control or a drawn area blocks stays
-      // unplaced without a repack, which would not free it.
-      if (!compact && previousOffsets.size && place(named, undefined, false)) {
-        return { offsets: new Map(), retryWithoutHistory: true };
+      // a name that the robot, a control or a drawn area blocks stays unplaced
+      // without a repack, which would not free it, and so does one a repack
+      // already left unplaced.
+      if (!compact && previousOffsets.size && !unplacedFresh.has(room.id) && place(named, undefined, false)) {
+        return { offsets: new Map(), retryWithoutHistory: true, unplaced };
       }
+      unplaced.add(room.id);
       continue;
     }
     const { at: placement, previous } = found;
@@ -199,7 +206,7 @@ export function drawRoomNames(
     });
   }
   for (const paint of labels) paint();
-  return { offsets: labelOffsets, retryWithoutHistory: false };
+  return { offsets: labelOffsets, retryWithoutHistory: false, unplaced };
 }
 
 /** How wide a room reads on screen, measured until it reaches `enough`. */
@@ -220,7 +227,9 @@ const roomSpan = (room: SceneRoom, enough: number, project: ProjectCell): number
 // hundreds of circles, so those block the 16 px cells under them: one pass,
 // and each plate checks only the cells under it.
 const CELL = 16;
-const FLOATING = ".map-context, .map-tools, .map-dock, .camera-steps, .map-legends > *";
+// An open Map options panel stretches .map-tools across the strip, so the
+// buttons and the panel are measured, not their container.
+const FLOATING = ".map-context, .map-tools > *, .map-control-panel, .map-controls-pending, .map-dock, .camera-steps, .map-legends > *";
 const keepClear = (canvas: HTMLCanvasElement | OffscreenCanvas, bounds: RoomLabelBounds, state: WorkspaceState,
   circles: readonly AreaCircle[], project: ProjectMeters) => {
   const boxes: (readonly [left: number, top: number, right: number, bottom: number])[] = [];

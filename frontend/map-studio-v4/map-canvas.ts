@@ -551,6 +551,11 @@ export class MaticMapCanvasV4 extends LitElement {
         loading: { key: "v4_camera_follow_loading", fallback: "Starting robot tracking…" },
         failed: { key: "v4_camera_follow_failed", fallback: "Tracking couldn’t start. Reload, then turn tracking on again." },
       }) : nothing;
+    // Failed only: a brief load needs no notice, a lost chunk needs a way out.
+    const tools = this.#cameraTools.status === "failed"
+      ? chunkStatus("failed", this.localize, retry, {
+        failed: { key: "v4_camera_tools_failed", fallback: "Turn and Reset view didn’t load. Reload the page to try again." },
+      }) : nothing;
     // The store keeps following on through a pose gap; say why the camera holds still.
     const waiting = state.followMode !== "off" && !canFollowRobot(state, state.followMode)
       ? html`<p class="detail-notice" role="status">${this.#t("v4_follow_waiting", "Waiting for the robot's position…")}</p>` : nothing;
@@ -566,8 +571,8 @@ export class MaticMapCanvasV4 extends LitElement {
       ? html`<p class="detail-notice" role="status">${this.#surfaceDetail === "sampled"
         ? this.#t("v4_surface_sampled", "This map is missing some detail.")
         : this.#t("v4_surface_limited", "Showing less detail for smoother movement.")}</p>` : nothing;
-    if ([layers, following, waiting, simplified, surface, limited].every((part) => part === nothing)) return nothing;
-    return html`<div class="renderer-status">${simplified}${surface}${limited}${layers}${following}${waiting}</div>`;
+    if ([layers, following, tools, waiting, simplified, surface, limited].every((part) => part === nothing)) return nothing;
+    return html`<div class="renderer-status">${simplified}${surface}${limited}${layers}${following}${tools}${waiting}</div>`;
   }
 
   #legends() {
@@ -645,7 +650,8 @@ export class MaticMapCanvasV4 extends LitElement {
   // with the map; no render runs while it moves.
   #syncTurn(camera: CameraState): void {
     const turn = cameraTurn(camera.yaw, camera.orthographic);
-    this.style.setProperty("--map-turn", `${-turn}rad`);
+    // On an element of our own: the shell rewrites this host's style attribute.
+    this.renderRoot.querySelector<HTMLElement>(".map-root")?.style.setProperty("--map-turn", `${-turn}rad`);
     const turned = Math.abs(turn) > .05 || !camera.orthographic && Math.abs(camera.pitch - 1.12) > .05;
     if (turned !== this.#turned) {
       this.#turned = turned;
