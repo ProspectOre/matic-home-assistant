@@ -1131,7 +1131,7 @@ export class MaticMapShellV4 extends LitElement {
         if (!repeat && this.#homeExtras.status === "failed") return chunkStatus("failed", this.localize, this.#retry);
         return this.#homeExtras.value?.renderHomeExtras(host, repeat, held);
       },
-      styled: () => (this.#homeExtras.request(), this.#homeExtras.status !== "loading"),
+      styled: () => state.optionalUiReady && (this.#homeExtras.request(), this.#homeExtras.status !== "loading"),
     });
   }
 
