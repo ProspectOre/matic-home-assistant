@@ -201,6 +201,25 @@ test("the grid shows sixty photos at a time and reads previews only for those sh
   expect(new Set(await photoReads(page)).size).toBe(65);
 });
 
+test("the live check does not use slots in the older photo grid", async ({ page }) => {
+  const photos = Array.from({ length: 60 }, (_, index) => shot(
+    `older-${index}`,
+    new Date(Date.UTC(2026, 10, 19, 12) - index * 60_000).toISOString(),
+  ));
+  const live = [shot("live-1", "2026-11-20T12:00:00Z")];
+  const panel = await mountPanel(page, { map: null, viewpoints: [], albums: [
+    { album: "tour-live", photos: live }, { album: "manual", photos },
+  ] });
+  await openPhotos(panel);
+  const gallery = panel.locator("matic-photo-gallery-v4");
+  await gallery.locator("matic-photo-actions-v4").evaluate(element => element.dispatchEvent(
+    new CustomEvent("photo-tour-live", { detail: "tour-live" }),
+  ));
+  await expect(gallery.locator(".live-album .shot")).toHaveCount(1);
+  await expect(gallery.locator("section:not(.live-album) .shot img")).toHaveCount(60);
+  await expect(gallery.getByRole("button", { name: "Show older photos" })).toHaveCount(0);
+});
+
 test("the last filtered photo page receives focus when its button disappears", async ({ page }) => {
   const photos = Array.from({ length: 121 }, (_, index) => shot(
     `filtered-${index}`,
