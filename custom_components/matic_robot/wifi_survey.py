@@ -106,6 +106,7 @@ class WifiSurveyStore:
         self._enabled = False
         self._floors: dict[int, dict[_CellKey, SignalCell]] = {}
         self._closed = False
+        self._save_pending = False
         # Each floor's cells belong to one map frame (mission and partition).
         self._frames: dict[int, str] = {}
         # Bumped by clear() and by turning the survey off, so a scan that
@@ -296,16 +297,26 @@ class WifiSurveyStore:
     async def async_shutdown(self) -> None:
         """Stop sampling and write pending cells."""
         self._closed = True
+        self._save_pending = False
         await self._store.async_save(self._data())
 
     async def async_remove(self) -> None:
         """Erase stored cells for a removed robot."""
         self._closed = True
+        self._save_pending = False
         await self._store.async_remove()
 
     def _schedule_save(self) -> None:
-        if not self._closed:
-            self._store.async_delay_save(self._data, SAVE_DELAY_SECONDS)
+        if self._closed or self._save_pending:
+            return
+        # Store delays again on each call. Keep the first deadline so continuous
+        # scans cannot postpone the write, and snapshot the latest cells at it.
+        self._save_pending = True
+        self._store.async_delay_save(self._pending_data, SAVE_DELAY_SECONDS)
+
+    def _pending_data(self) -> dict[str, Any]:
+        self._save_pending = False
+        return self._data()
 
     def _data(self) -> dict[str, Any]:
         return {

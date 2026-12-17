@@ -2,7 +2,7 @@ import { SheetController } from "./sheet-controller";
 import { LitElement, adoptStyles, nothing } from "lit";
 import { shellStyles } from "./shell-styles";
 import { html, unsafeStatic } from "lit/static-html.js";
-import type { PropertyValues } from "lit";
+import type { CSSResult, PropertyValues } from "lit";
 
 import type {
   DateFormat,
@@ -109,12 +109,7 @@ export class MaticMapShellV4 extends LitElement {
 
   static override styles = shellStyles;
 
-  readonly #dialogView = new LazyChunk(this, async () => {
-    const module = await import("./dialog-view");
-    const root = this.renderRoot as ShadowRoot;
-    adoptStyles(root, [...root.adoptedStyleSheets, module.dialogStyles]);
-    return module;
-  });
+  readonly #dialogView = new LazyChunk(this, () => this.#adopt(import("./dialog-view"), (module) => [module.dialogStyles]));
 
   state: WorkspaceState = initialWorkspaceState();
   backend: MaticBackend | null = null;
@@ -191,18 +186,13 @@ export class MaticMapShellV4 extends LitElement {
   // first workflow (Home's with a shortcut or a queue too), the outline editor
   // with Draw. The shell builds the editor and hands it to the canvas, so the
   // sheet is the one place a failure of either, building included, is said.
-  readonly #floorPicker = new LazyChunk(this, () => import("./floor-switcher"));
+  readonly #floorPicker = new LazyChunk(this, () => this.#adopt(import("./floor-switcher"), (module) => this.#selectStyles(module.selectControls)));
   readonly #home = new LazyChunk(this, () => this.#space(import("./home-space")));
-  readonly #homeExtras = new LazyChunk(this, () => import("./home-clean-history"));
+  readonly #homeExtras = new LazyChunk(this, () => this.#adopt(import("./home-clean-history"), (module) => [module.cleanBarStyles]));
   readonly #plans = new LazyChunk(this, () => this.#space(import("./plans-space")));
   readonly #activity = new LazyChunk(this, () => this.#space(import("./activity-space")));
   readonly #robot = new LazyChunk(this, () => this.#space(import("./robot-settings")));
-  readonly #candidates = new LazyChunk(this, async () => {
-    const module = await import("./room-candidates");
-    const root = this.renderRoot as ShadowRoot;
-    adoptStyles(root, [...root.adoptedStyleSheets, module.roomCandidateStyles]);
-    return module;
-  });
+  readonly #candidates = new LazyChunk(this, () => this.#adopt(import("./room-candidates"), (module) => [module.roomCandidateStyles]));
   readonly #drawTools = new LazyChunk(this, () => import("./draw-tools"));
   readonly #mapHelpView = new LazyChunk(this, async () => {
     const help = await import("./map-help");
@@ -258,17 +248,32 @@ export class MaticMapShellV4 extends LitElement {
   // Shared space code (space-shell.ts): the open space's, or any loaded one's, so Home keeps a visited space's lines.
   readonly #shared = (state = this.state): SpaceModule | undefined => this.#views(state).value ?? [this.#home, this.#plans, this.#activity, this.#robot].find((chunk) => chunk.value)?.value;
 
+  // A lazy module's rules join those already adopted, which stay: a space
+  // loaded after a dialog keeps the dialog's rules.
+  async #adopt<T>(loading: Promise<T>, styles: (module: T) => CSSResult[]): Promise<T> {
+    const module = await loading;
+    const root = this.renderRoot as ShadowRoot;
+    adoptStyles(root, [...root.adoptedStyleSheets, ...styles(module)]);
+    return module;
+  }
+
   // The first space brings the workflow, form and list rules (Home's queue
   // controls are a group of rows). The independent Map options module
   // renders its own menu and shared switch rules.
-  async #space<T extends SpaceModule>(loading: Promise<T>): Promise<T> {
-    const space = await loading;
-    if (!this.#workflowStyled) {
+  #selectStyled = false;
+
+  #selectStyles(styles: CSSResult): CSSResult[] {
+    if (this.#selectStyled) return [];
+    this.#selectStyled = true;
+    return [styles];
+  }
+
+  #space<T extends SpaceModule>(loading: Promise<T>): Promise<T> {
+    return this.#adopt(loading, (space) => {
+      if (this.#workflowStyled) return [];
       this.#workflowStyled = true;
-      adoptStyles(this.renderRoot as ShadowRoot, [...shellStyles, space.shellWorkflowStyles, space.formControls, space.listStyles,
-        ...(this.#candidates.value ? [this.#candidates.value.roomCandidateStyles] : [])]);
-    }
-    return space;
+      return [...this.#selectStyles(space.selectControls), space.shellWorkflowStyles, space.formControls, space.listStyles];
+    });
   }
 
   // Full map asks the browser for full screen
@@ -1138,6 +1143,11 @@ export class MaticMapShellV4 extends LitElement {
         if (!repeat && this.#homeExtras.status === "failed") return chunkStatus("failed", this.localize, this.#retry);
         return this.#homeExtras.value?.renderHomeExtras(host, repeat, held);
       },
+      styled: () => {
+        // Defer the first style request, but keep the core controls once it settles.
+        if (state.optionalUiReady) this.#homeExtras.request();
+        return this.#homeExtras.status === "ready" || this.#homeExtras.status === "failed";
+      },
     });
   }
 
@@ -1211,7 +1221,10 @@ export class MaticMapShellV4 extends LitElement {
     >${icon(iconBack, { directional: true })}<span class="ms-btn__label"><bdi>${name}</bdi></span></button>`;
   }
 
-  #panelTop(state: WorkspaceState, drawHint?: string) {
+  // An error shows in one place: the slot leaves one the toast is showing,
+  // and takes it when the toast closes. A comparison hides the map and its
+  // toast, so the slot keeps it then.
+  #panelTop(state: WorkspaceState, toast: WorkspaceNotice | null, drawHint?: string) {
     const plan = state.workflow === "plan";
     const title = this.#workflowCopy(state).title;
     return html`
@@ -1224,7 +1237,7 @@ export class MaticMapShellV4 extends LitElement {
         </div>
         ${state.unconfirmedStart && state.command === "failed" && (!state.notice || state.notice.key === unconfirmed.key)
           ? html`<p class="ms-meta" data-notice-slot>${this.#t("v4_check_matic", "Check the robot before sending another command.")}</p>`
-          : state.notice ? html`<div class="notice" data-notice-slot data-tone=${state.notice.tone}>${this.#noticeBody(state.notice, this.#closeNotice, this.#t("v4_close", "Close"))}</div>` : nothing}
+          : state.notice && !(state.notice === toast && toast.tone === "error" && !state.comparisonActive) ? html`<div class="notice" data-notice-slot data-tone=${state.notice.tone}>${this.#noticeBody(state.notice, this.#closeNotice, this.#t("v4_close", "Close"))}</div>` : nothing}
       </div>
     `;
   }
@@ -1419,7 +1432,7 @@ export class MaticMapShellV4 extends LitElement {
                   @pointercancel=${this.#sheet.gripUp}
                 >
                   <span class="sheet-handle" role="presentation"></span>
-                  ${state.fullMap || (state.workflow === "rooms" && this.#sheet.detent !== "peek" && state.activity === "idle" && state.coherence === "current" && !status.detail && !state.robotAlert && !nowParts.actions.length) ? nothing : now}
+                  ${state.fullMap ? nothing : now}
                   ${compact ? this.#actionBar(state, primary, secondary, tertiary) : nothing}
                   ${/* step is always +1 or -1 */ (compact ? [this.#sheet.detent === "full" ? -1 : 1] as const : [1, -1] as const).map((step) => html`<button
                     class="skip-link ms-btn ms-btn--primary"
@@ -1431,7 +1444,7 @@ export class MaticMapShellV4 extends LitElement {
                 </div>
                 ${showDrawTools ? html`
                   <div class="sheet-tools">
-                    ${this.#panelTop(state, sheetHint || "")}
+                    ${this.#panelTop(state, toast, sheetHint || "")}
                     ${this.#plans.value?.recover(this, this.#intent, this.#t)}
                     ${chunkStatus(this.#tools("draw"), this.localize, this.#retry, this.#workflowStatusCopy("draw"))}
                     ${precisionOpen ? html`<${precisionControlsTag} class="sheet-precision" .state=${state} .localize=${this.localize}></${precisionControlsTag}>` : nothing}
@@ -1444,7 +1457,7 @@ export class MaticMapShellV4 extends LitElement {
                 @pointermove=${narrow ? this.#sheet.bodyMove : nothing}
                 @pointerup=${narrow ? this.#sheet.bodyUp : nothing}
                 @pointercancel=${narrow ? this.#sheet.bodyUp : nothing}>
-                ${showDrawTools ? nothing : this.#panelTop(state)}
+                ${showDrawTools ? nothing : this.#panelTop(state, toast)}
                 <div class=${narrow ? "sheet-body" : "workflow-body"} role="region" aria-labelledby="workspace-title">${this.#panel(state, narrow)}</div>
                 ${narrow || (!shared && state.command === "failed" && this.#tools(state.workflow) === "loading") ? nothing : this.#actionBar(state, primary, secondary, tertiary)}
               </section>

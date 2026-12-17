@@ -447,19 +447,19 @@ test("slot Close clears the notice and the toast's Hide notification hides only 
   expect(await galleryNotice(page)).toBeNull();
 });
 
-test("Escape leaves the notice in place", async ({ page }) => {
+test("Escape leaves an error in the toast, then in the slot once the toast hides", async ({ page }) => {
   const gallery = await loadGallery(page);
   const toast = gallery.locator("[data-notice-toast]");
   const slot = gallery.locator("[data-notice-slot]");
   await setGalleryNotice(page, sampleNotice("error", "Escape sample"));
   await expect(toast).toBeVisible();
 
-  for (const close of [slot.getByRole("button", { name: "Close" }), toast.getByRole("button", { name: "Hide notification" })]) {
-    await close.focus();
+  for (const [surface, close] of [[toast, "Hide notification"], [slot, "Close"]]) {
+    await surface.getByRole("button", { name: close }).focus();
     await page.keyboard.press("Escape");
-    await expect(slot).toContainText("Escape sample");
-    await expect(toast).toBeVisible();
+    await expect(surface).toContainText("Escape sample");
     expect(await galleryNotice(page)).toMatchObject({ tone: "error", fallback: "Escape sample" });
+    if (surface === toast) await toast.getByRole("button", { name: close }).click();
   }
 });
 
@@ -472,13 +472,13 @@ test("Escape leaves a workflow without clearing its error notice", async ({ page
   expect((await page.evaluate((tag) =>
     document.querySelector(tag).getWorkspaceSnapshot().workflow, GALLERY_TAG)), "workflow before Escape").not.toBe("none");
 
-  await slot.getByRole("button", { name: "Close" }).focus();
+  await toast.getByRole("button", { name: "Hide notification" }).focus();
   await page.keyboard.press("Escape");
   await expect.poll(() => page.evaluate((tag) =>
     document.querySelector(tag).getWorkspaceSnapshot().workflow, GALLERY_TAG)).toBe("none");
   expect(await galleryNotice(page)).toMatchObject({ tone: "error", fallback: "Workflow escape sample" });
-  await expect(slot).toContainText("Workflow escape sample");
-  await expect(toast).toBeVisible();
+  await expect(toast).toContainText("Workflow escape sample");
+  await expect(slot).toHaveCount(0);
 });
 
 test("a detached and reattached shell does not keep a stale toast", async ({ page }) => {
@@ -584,7 +584,7 @@ test("@safety errors announce through the alert region and other tones through t
   await galleryIntent(page, { type: "toggle-labels" });
   await galleryIntent(page, { type: "toggle-labels" });
   await setLocalize({ "component.matic_robot.common.v4_notice_sample_error": "Arrêt échoué" });
-  await expect(page.locator(GALLERY_TAG).locator("[data-notice-slot]")).toContainText("Arrêt échoué");
+  await expect(page.locator(GALLERY_TAG).locator("[data-notice-toast]")).toContainText("Arrêt échoué");
   await setLocalize(null);
   expect(await announced("alert", "Stop failed sample")).toBe(1);
   expect(await announced("alert", "Arrêt échoué")).toBe(0);
@@ -935,7 +935,7 @@ test("a wide toast is centred over the canvas", async ({ page }) => {
 
 test("slot, toast and canvas chip carry no live role", async ({ page }) => {
   const gallery = await loadGallery(page);
-  await setGalleryNotice(page, sampleNotice("error", "Silent surfaces sample"));
+  await setGalleryNotice(page, sampleNotice("success", "Silent surfaces sample"));
   for (const surface of [gallery.locator("[data-notice-slot]"), gallery.locator("[data-notice-toast]")]) {
     await expect(surface).toBeVisible();
     expect(await surface.evaluate((element) => {

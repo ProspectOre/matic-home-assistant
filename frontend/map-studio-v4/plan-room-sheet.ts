@@ -1,6 +1,7 @@
 import { html, nothing } from "lit";
 import type { CleaningMode, CoverageSetting, PlanRoom } from "./backend-contracts";
 import type { PlanDraftArea } from "./contracts";
+import { isNativeSelectControl } from "./gesture-controller";
 import { icon, iconBack } from "./icons";
 import { COVERAGES, MODES, coverageLabel, modeLabel, scheduleLine, settingLabel } from "./plan-cadence";
 import { formatNumber, type Translate } from "./plan-copy";
@@ -107,7 +108,7 @@ export const roomSheet = (context: RoomSheetContext, target: RoomSheetTarget) =>
   const room = target.kind === "room" ? target.room : null;
   return html`<section class="room-sheet" data-room-sheet=${target.key} aria-labelledby="room-sheet-title"
     @keydown=${(event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (event.key !== "Escape" || event.defaultPrevented || isNativeSelectControl(event)) return;
       event.preventDefault();
       event.stopPropagation();
       context.close();

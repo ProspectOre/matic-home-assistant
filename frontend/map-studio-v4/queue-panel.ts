@@ -12,7 +12,6 @@ import type { CleaningMode, CoverageSetting, QueueSnapshot, QueueStep } from "./
 import { canReadFloorResources } from "./state";
 import { canChangeQueue, queueMotionHeld, queueTargetName } from "./queue-policy";
 import { translate } from "./localize";
-import { formatAge } from "./relative-age";
 import { roomKey } from "./shell-presentation";
 import { icon, iconChevronDown, iconChevronRight, iconChevronUp } from "./icons";
 
@@ -313,9 +312,7 @@ export const queueControls = ({
       <h3 class="ms-section-heading" id="queue-heading">${heading}</h3>
       ${unknown ? html`<p class="ms-meta">${t("v4_queue_unknown", "Home Assistant can't confirm which rooms are next.")}</p>` : nothing}
       ${!unknown && queue && steps.length > 0 ? html`
-        <p class="ms-meta">${sourceLabel(queue.source)}${queue.observedAt === null
-          ? ""
-          : ` · ${t("v4_queue_updated", "Updated {time}", { time: formatAge(queue.observedAt, dates?.language ?? state.locale) })}`}</p>
+        <p class="ms-meta">${sourceLabel(queue.source)}</p>
         <ol class="ms-group ms-surface" role="list" aria-label=${t("v4_queue_list", "This clean's queue")}>
           ${steps.map(stepRow)}
         </ol>

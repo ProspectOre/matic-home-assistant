@@ -355,7 +355,11 @@ const discardPlanDraft = (state: WorkspaceState): WorkspaceState => {
 export const reduceWorkspace = (
   state: WorkspaceState,
   intent: WorkspaceIntent | WorkspaceResult,
-): WorkspaceState => settleSpaces(state, reduceIntent(state, intent));
+): WorkspaceState => {
+  const next = settleSpaces(state, reduceIntent(state, intent));
+  // A highlighted row only exists in the list; removing the row needn't fire blur.
+  return next.workflow !== "areas" && next.areaFocus != null ? { ...next, areaFocus: null } : next;
+};
 
 const reduceIntent = (
   state: WorkspaceState,

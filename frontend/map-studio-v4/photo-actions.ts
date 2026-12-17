@@ -8,6 +8,7 @@ import { REFUSALS } from "./viewpoint-editor";
 import { mdiReplay, mdiFormatListNumbered, mdiLockOutline } from "@mdi/js";
 import { icon, iconClose, iconChevronDown } from "./icons";
 import { controls } from "./controls";
+import { selectControls } from "./select-controls";
 import { formControls } from "./form-controls";
 import { translate } from "./localize";
 import { base, tokens } from "./tokens";
@@ -71,7 +72,7 @@ export class PhotoActions extends LitElement {
   mapKey: string | null = null;
   mapData: SceneMetadata | null = null;
 
-  static override styles = [tokens, base, controls, formControls, cameraStyles, privacyStyles, css`
+  static override styles = [tokens, base, controls, selectControls, formControls, cameraStyles, privacyStyles, css`
     :host { display:block; min-inline-size:0 }
     .stack, form, label { display:grid; gap:var(--ms-space-2); min-inline-size:0 }
     form { gap:var(--ms-space-3) }

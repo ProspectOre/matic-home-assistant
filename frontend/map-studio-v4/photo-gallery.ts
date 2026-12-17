@@ -2,6 +2,7 @@ import type { SceneMetadata } from "./backend-contracts";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { BackendError, type MaticBackend } from "./backend";
 import { controls } from "./controls";
+import { selectControls } from "./select-controls";
 import { dialogStyles } from "./dialog-styles";
 import type { DateFormat, Localize, NoticePlaceholders, PhotoMarks, ViewpointDraft, WorkspaceIntent } from "./contracts";
 import { formatDateTime, translate } from "./localize";
@@ -76,7 +77,7 @@ export class MaticPhotoGalleryV4 extends LitElement {
   sessionKey: string | null = null;
   mapData: SceneMetadata | null = null;
 
-  static override styles = [tokens, base, controls, dialogStyles, css`
+  static override styles = [tokens, base, controls, selectControls, dialogStyles, css`
 :host { display: block; min-inline-size: 0; }
 .stack { display: grid; gap: var(--ms-space-4); }
 .placing > :not(matic-viewpoint-editor-v4),
@@ -777,7 +778,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     if (this._load === "loading") return html`<p class="ms-meta" role="status">${this.#t("v4_photos_loading", "Loading photos…")}</p>`;
     if (this._load === "failed" || !this._gallery) {
       return html`<div class="stack"><p role="alert">${this.#t("v4_photos_failed", "Couldn't load the photos.")}</p>
-        <button class="ms-btn" type="button" @click=${() => void this.#read()}>${this.#t("v4_retry", "Try again")}</button></div>`;
+        <button class="ms-btn ms-btn--secondary" type="button" @click=${() => void this.#read()}>${this.#t("v4_retry", "Try again")}</button></div>`;
     }
     const { viewpoints } = this._gallery;
     const hasPhotos = this.#photos().length > 0;
