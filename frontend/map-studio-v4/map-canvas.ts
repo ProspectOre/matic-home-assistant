@@ -232,8 +232,6 @@ export class MaticMapCanvasV4 extends LitElement {
   optionsSheet?: Pick<SheetController, "narrow" | "compact" | "detent" | "setDetent">;
   #mapOptionsOpen = false;
   #turned = false;
-  // The last map stays behind a message, dimmed, and takes no gestures.
-  #retained = false;
   readonly #mapControlPanels = new LazyChunk(this, async () => (await import("./map-control-panels")).mapControls(this));
   readonly #cameraTools = new LazyChunk(this, async () => (await import("./camera-tools")).cameraTools);
   #rendererMode: RendererDiagnostics["mode"] | null = null;
@@ -336,7 +334,7 @@ export class MaticMapCanvasV4 extends LitElement {
     });
     this.#gestures = new GestureController(root, this.#renderer, {
       state: () => this.state,
-      paused: () => this.#retained,
+      paused: () => !this.#showScene(),
       drawReady: () => this.#drawToolsReady(),
       onOutlinePoint: (point, coordinateEdit) => {
         this.outlineEditor?.addPoint(point, coordinateEdit);
@@ -821,7 +819,6 @@ export class MaticMapCanvasV4 extends LitElement {
     // While the map is located or unavailable, the last map it showed stays
     // behind the message, dimmed and inert, but not after the last robot leaves.
     const retained = state.host.robotCount > 0 && !showScene && message !== null && state.resources.scene.value !== null;
-    this.#retained = retained;
     const showDraw = state.workflow === "draw" && showScene;
     const description = describeMap(state, this.localize);
     return html`

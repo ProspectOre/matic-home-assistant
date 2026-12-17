@@ -132,6 +132,26 @@ test("the cached scene disappears when the last robot is removed", async ({ page
   await expect(scene).toBeHidden();
   await expect(scene).not.toHaveAttribute("data-retained", "true");
   await expect(gallery.locator(".map-message")).toHaveText("Your map will appear here");
+
+  const map = gallery.locator(".map-root");
+  const received = await map.evaluate((root) => {
+    const renderer = root.getRootNode().host.rendererController;
+    const hits = [];
+    renderer.screenToMap = () => { hits.push("point"); return null; };
+    renderer.zoomAt = () => { hits.push("zoom"); };
+    // Send input to the visible empty map surface, not the hidden scene.
+    root.setPointerCapture = () => {};
+    root.releasePointerCapture = () => {};
+    const pointer = { bubbles: true, cancelable: true, isPrimary: true, pointerType: "mouse",
+      pointerId: 1, clientX: 10, clientY: 10 };
+    for (const type of ["pointerdown", "pointermove", "pointerup"]) {
+      root.dispatchEvent(new PointerEvent(type, pointer));
+    }
+    root.dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: 100 }));
+    return hits;
+  });
+  expect(received).toEqual([]);
+  await expect(gallery.locator(".inspect")).toHaveCount(0);
 });
 
 test("a camera tools chunk that fails to load says so and offers Try again", async ({ page }) => {

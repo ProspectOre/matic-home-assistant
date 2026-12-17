@@ -237,10 +237,11 @@ export class GestureController {
     event.preventDefault();
   };
 
-  /** Drop coordinate work as soon as its verified map generation or edit
-   * admission changes. Navigation gestures remain owned by the renderer. */
+  /** Drop coordinate work when edit admission changes, and all gestures
+   * when the scene is no longer shown. */
   observeState(state: WorkspaceState): void {
-    if (!state.pageActive) {
+    if (!state.pageActive || this.#callbacks.paused()) {
+      this.#roomHitSequence += 1;
       this.#cancelMotion();
       this.#cancelTouchArm();
       this.#callbacks.onCirclePreview(null);
@@ -290,7 +291,7 @@ export class GestureController {
 
   readonly #pointerMove = (event: PointerEvent): void => {
     const currentState = this.#callbacks.state();
-    if (!currentState.pageActive) {
+    if (!currentState.pageActive || this.#callbacks.paused()) {
       this.observeState(currentState);
       return;
     }
@@ -414,7 +415,7 @@ export class GestureController {
 
   readonly #pointerUp = (event: PointerEvent): void => {
     const currentState = this.#callbacks.state();
-    if (!currentState.pageActive) {
+    if (!currentState.pageActive || this.#callbacks.paused()) {
       this.observeState(currentState);
       return;
     }
@@ -464,7 +465,7 @@ export class GestureController {
         const request = ++this.#roomHitSequence;
         void this.#renderer.roomCandidatesAt(pointer.x, pointer.y).then((result) => {
           const latest = this.#callbacks.state();
-          if (this.#disposed || request !== this.#roomHitSequence
+          if (this.#disposed || this.#callbacks.paused() || request !== this.#roomHitSequence
             || !sameRoomHitContext(admission, latest)) return;
           if (result.status === "resolved") this.#callbacks.onRoom(result.roomId);
           else if (result.status === "ambiguous") this.#callbacks.onRoomCandidates?.(result.roomIds);
