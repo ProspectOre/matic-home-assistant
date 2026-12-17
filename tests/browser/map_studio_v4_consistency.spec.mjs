@@ -185,34 +185,35 @@ test("a turned-off plan turns on from Run with one save", async ({ page }) => {
   await expect(panel.getByRole("button", { name: "Edit Daily", exact: true })).toBeVisible();
 });
 
-const areaCatalog = (status) => ({ rooms: [], selected_area: null,
+const areaCatalog = (status, canRebind = false) => ({ rooms: [], selected_area: null,
   scene_url: "/api/matic_robot/slam_scene/synthetic", floor_token: "a".repeat(64),
   areas: [{ id: "rug", name: "Rug", circles: [{ x: 0, y: 0, radius: 0.2 }], cleaning_mode: "vacuum",
-    coverage_setting: "standard", status, can_rebind: false }] });
+    coverage_setting: "standard", status, can_rebind: canRebind }] });
+
+const mountArea = async (tab, status, canRebind = false) => {
+  const { panelTag } = await installPanelFixture(tab, {
+    moduleSource: "packaged",
+    scenePoint: { x: 50, y: 40, color: [185, 219, 224] },
+    sceneRooms: [{ id: "kitchen", name: "Kitchen", center: [50, 40], boundary: [[0, 0], [100, 0], [100, 80], [0, 80]] }],
+    initialAreasCatalog: areaCatalog(status, canRebind),
+  });
+  await tab.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
+  const panel = tab.locator(panelTag);
+  await spaceTab(panel, "Plans").click();
+  await panel.getByRole("button", { name: "Custom areas", exact: true }).click();
+  await panel.locator('[data-area-row="rug"]').click();
+  await expect(panel.getByRole("textbox", { name: "Area name" })).toHaveValue("Rug");
+  return panel;
+};
 
 test("an area whose review asks for a redraw offers its unsaved draft in Draw, not in the review; one to confirm offers it there", async ({ page, context }) => {
-  const mount = async (tab, status) => {
-    const { panelTag } = await installPanelFixture(tab, {
-      moduleSource: "packaged",
-      scenePoint: { x: 50, y: 40, color: [185, 219, 224] },
-      sceneRooms: [{ id: "kitchen", name: "Kitchen", center: [50, 40], boundary: [[0, 0], [100, 0], [100, 80], [0, 80]] }],
-      initialAreasCatalog: areaCatalog(status),
-    });
-    await tab.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
-    const panel = tab.locator(panelTag);
-    await spaceTab(panel, "Plans").click();
-    await panel.getByRole("button", { name: "Custom areas", exact: true }).click();
-    await panel.locator('[data-area-row="rug"]').click();
-    await expect(panel.getByRole("textbox", { name: "Area name" })).toHaveValue("Rug");
-    return panel;
-  };
-  const first = await mount(page, "current");
+  const first = await mountArea(page, "current");
   await first.getByRole("textbox", { name: "Area name" }).fill("Kitchen rug");
   await expect.poll(() => page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("matic:draft:")).length)).toBe(1);
   await page.close({ runBeforeUnload: false });
 
   const next = await context.newPage();
-  const stale = await mount(next, "stale");
+  const stale = await mountArea(next, "stale");
   await expect(stale.getByText("Home Assistant can't use this area as it was saved, so redraw it.")).toBeVisible();
   await expect(stale.getByRole("button", { name: "Restore draft", exact: true })).toHaveCount(0);
   await stale.getByRole("button", { name: "Redraw", exact: true }).click();
@@ -221,7 +222,17 @@ test("an area whose review asks for a redraw offers its unsaved draft in Draw, n
   await next.close({ runBeforeUnload: false });
 
   // An area to check and confirm is confirmed in the review, so the draft is offered there.
-  const review = await mount(await context.newPage(), "review");
+  const review = await mountArea(await context.newPage(), "review");
+  await expect.poll(() => shown(review.getByRole("button", { name: "Restore draft", exact: true }))).toBe(1);
+});
+
+test("an area the robot reports as geometry_changed but can rebind offers its draft in the review", async ({ page, context }) => {
+  const first = await mountArea(page, "current", false);
+  await first.getByRole("textbox", { name: "Area name" }).fill("Kitchen rug");
+  await expect.poll(() => page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("matic:draft:")).length)).toBe(1);
+  await page.close({ runBeforeUnload: false });
+
+  const review = await mountArea(await context.newPage(), "geometry_changed", true);
   await expect.poll(() => shown(review.getByRole("button", { name: "Restore draft", exact: true }))).toBe(1);
 });
 
