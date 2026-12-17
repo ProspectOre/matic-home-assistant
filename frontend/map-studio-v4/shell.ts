@@ -186,7 +186,7 @@ export class MaticMapShellV4 extends LitElement {
   // first workflow (Home's with a shortcut or a queue too), the outline editor
   // with Draw. The shell builds the editor and hands it to the canvas, so the
   // sheet is the one place a failure of either, building included, is said.
-  readonly #floorPicker = new LazyChunk(this, () => import("./floor-switcher"));
+  readonly #floorPicker = new LazyChunk(this, () => this.#adopt(import("./floor-switcher"), (module) => this.#selectStyles(module.selectControls)));
   readonly #home = new LazyChunk(this, () => this.#space(import("./home-space")));
   readonly #homeExtras = new LazyChunk(this, () => this.#adopt(import("./home-clean-history"), (module) => [module.cleanBarStyles]));
   readonly #plans = new LazyChunk(this, () => this.#space(import("./plans-space")));
@@ -260,8 +260,20 @@ export class MaticMapShellV4 extends LitElement {
   // The first space brings the workflow, form and list rules (Home's queue
   // controls are a group of rows). The independent Map options module
   // renders its own menu and shared switch rules.
+  #selectStyled = false;
+
+  #selectStyles(styles: CSSResult): CSSResult[] {
+    if (this.#selectStyled) return [];
+    this.#selectStyled = true;
+    return [styles];
+  }
+
   #space<T extends SpaceModule>(loading: Promise<T>): Promise<T> {
-    return this.#adopt(loading, (space) => this.#workflowStyled ? [] : (this.#workflowStyled = true, [space.shellWorkflowStyles, space.formControls, space.listStyles]));
+    return this.#adopt(loading, (space) => {
+      if (this.#workflowStyled) return [];
+      this.#workflowStyled = true;
+      return [...this.#selectStyles(space.selectControls), space.shellWorkflowStyles, space.formControls, space.listStyles];
+    });
   }
 
   // Full map asks the browser for full screen

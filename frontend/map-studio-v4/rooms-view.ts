@@ -3,6 +3,7 @@ import { dailyLimitValue } from "./daily-limit-value";
 import { LitElement, css, html, nothing } from "lit";
 import type { PropertyValues, TemplateResult } from "lit";
 import { controls } from "./controls";
+import { selectControls } from "./select-controls";
 import { dialogStyles } from "./dialog-styles";
 import { formControls } from "./form-controls";
 import { listStyles } from "./list-styles";
@@ -113,7 +114,7 @@ export class MaticRoomsViewV4 extends LitElement {
     _selectedOnly: { state: true },
   };
 
-  static override styles = [tokens, base, controls, dailyLimitStyles, dialogStyles, formControls, listStyles, css`
+  static override styles = [tokens, base, controls, selectControls, dailyLimitStyles, dialogStyles, formControls, listStyles, css`
 :host { display: block; min-inline-size: 0; }
 .stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ms-space-2); }
 .list-header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ms-space-2); min-block-size: var(--ms-control-sm); }

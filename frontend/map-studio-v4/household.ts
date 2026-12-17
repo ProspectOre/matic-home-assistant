@@ -2,6 +2,7 @@ import { css, html, LitElement, nothing, type PropertyValues } from "lit";
 import { unsafeStatic } from "lit/static-html.js";
 import type { HassEntityLike, HassLike, WorkspaceIntent, WorkspaceState } from "./contracts";
 import { controls } from "./controls";
+import { selectControls } from "./select-controls";
 import { PANEL_TAG } from "./element-tags";
 
 import { icon, iconChevronDown, iconHome } from "./icons";
@@ -79,7 +80,7 @@ class MaticHousehold extends LitElement {
     _frame: { state: true },
   };
 
-  static override styles = [shellStyles, controls, css`
+  static override styles = [shellStyles, controls, selectControls, css`
 .workspace { overflow: auto; }
 .canvas { display: grid; place-items: center; padding: var(--ms-space-3); }
 .canvas img { display: block; max-inline-size: 100%; max-block-size: 100%; object-fit: contain; border-radius: var(--ms-radius-md); }
