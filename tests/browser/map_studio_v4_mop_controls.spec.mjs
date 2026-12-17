@@ -20,6 +20,8 @@ async function setupWrite(page) {
   await page.evaluate(async (url) => {
     const { EffectController, WorkspaceStore, createGalleryState } = await import(url);
     const initial = createGalleryState("ready");
+    const mopSetting = state => ({ deep_mop: ["switch.renamed_double_pass", { state, attributes: { matic_setting: "deep_mop" } }] });
+    const enabled = value => { const state = value.robotSettings.deep_mop?.[1].state; return state === "on" ? true : state === "off" ? false : state && null; };
     const store = new WorkspaceStore(initial);
     const calls = [];
     let release;
@@ -35,18 +37,20 @@ async function setupWrite(page) {
     const projection = { host: initial.host, activity: initial.activity, batteryPercent: 92,
       robotLabel: "Synthetic", robots: initial.robots, language: "en", userKey: "test",
       entryKey: initial.selection.entryId, vacuumEntityId: "vacuum.synthetic",
-      deepMop: { entityId: "switch.renamed_double_pass", enabled: false } };
+      robotSettings: mopSetting("off") };
     effects.sync(projection);
     await effects.refreshCatalog(true);
-    window.__mop = { store, effects, projection, calls, entry: initial.resources.entry, release: (fail = false) => release(fail) };
+    window.__mop = { store, effects, projection, calls, entry: initial.resources.entry, release: (fail = false) => release(fail),
+      mopSetting, enabled: () => enabled(store.value),
+      toggle: () => effects.executeAction({ id: "set-robot-setting", setting: "deep_mop", value: !enabled(store.value) }) };
   }, HARNESS);
 }
 const writeState = page => page.evaluate(() => {
   const { store, calls } = window.__mop;
-  return { calls: calls.length, enabled: store.value.deepMop?.enabled, command: store.value.command,
+  return { calls: calls.length, enabled: window.__mop.enabled(), command: store.value.command,
     pending: store.value.pendingAction, notice: store.value.notice?.key ?? null };
 });
-const startWrite = page => page.evaluate(() => { window.__mop.operation = window.__mop.effects.executeAction("toggle-deep-mop"); });
+const startWrite = page => page.evaluate(() => { window.__mop.operation = window.__mop.toggle(); });
 
 test("double-pass setting binds by selected robot metadata and tolerates renamed entities", async ({ page }) => {
   await harness(page);
@@ -55,11 +59,13 @@ test("double-pass setting binds by selected robot metadata and tolerates renamed
     const adapter = new HassAdapter();
     const vacuum = entry => ({ state: "docked", attributes: { matic_entry_id: entry } });
     const setting = (entry, state) => ({ state, attributes: { matic_entry_id: entry, matic_setting: "deep_mop" } });
+    const mop = (projection) => { const item = projection.robotSettings.deep_mop;
+      return item ? { entityId: item[0], enabled: item[1].state === "on" ? true : item[1].state === "off" ? false : null } : null; };
     const states = { "vacuum.one": vacuum("one"), "vacuum.two": vacuum("two"),
       "switch.renamed": setting("one", "off"), "switch.other": setting("two", "on"),
       "switch.deep_mop": { state: "on", attributes: {} } };
-    const project = () => adapter.project({ states, user: { is_admin: true } }, { config: { entry_id: "one" } }).deepMop;
-    const out = { selected: project(), other: adapter.project({ states }, undefined, "two").deepMop };
+    const project = () => mop(adapter.project({ states, user: { is_admin: true } }, { config: { entry_id: "one" } }));
+    const out = { selected: project(), other: mop(adapter.project({ states }, undefined, "two")) };
     states["switch.renamed"] = setting("one", "on"); out.updated = project();
     states["switch.renamed"] = setting("one", "unknown"); out.unknown = project();
     states["switch.duplicate"] = setting("one", "off"); out.duplicate = project();
@@ -75,14 +81,14 @@ test("double-pass setting binds by selected robot metadata and tolerates renamed
 test("double-pass write targets the live switch, waits for readback, and blocks duplicate sends", async ({ page }) => {
   await setupWrite(page);
   await startWrite(page);
-  await expect.poll(() => writeState(page)).toMatchObject({ calls: 1, enabled: false, command: "pending", pending: "set-deep-mop" });
-  await page.evaluate(() => window.__mop.effects.executeAction("toggle-deep-mop"));
+  await expect.poll(() => writeState(page)).toMatchObject({ calls: 1, enabled: false, command: "pending", pending: "setting:deep_mop" });
+  await page.evaluate(() => window.__mop.toggle());
   expect(await page.evaluate(() => window.__mop.calls)).toEqual([["switch", "turn_on", {}, "switch.renamed_double_pass", { acknowledgementTimeout: "mutation" }]]);
   await page.evaluate(() => window.__mop.release());
   expect(await writeState(page)).toMatchObject({ enabled: false, command: "pending" });
   await page.evaluate(async () => {
     const run = window.__mop;
-    run.effects.sync({ ...run.projection, deepMop: { ...run.projection.deepMop, enabled: true } });
+    run.effects.sync({ ...run.projection, robotSettings: run.mopSetting("on") });
     await run.operation;
   });
   expect(await writeState(page)).toMatchObject({ calls: 1, enabled: true, command: "idle", pending: null, notice: null });
@@ -102,11 +108,11 @@ for (const failure of ["service", "unknown", "missing", "timeout"]) {
       const run = window.__mop;
       run.release(kind === "service");
       if (kind === "unknown" || kind === "missing") run.effects.sync({ ...run.projection,
-        deepMop: kind === "missing" ? null : { ...run.projection.deepMop, enabled: null } });
+        robotSettings: kind === "missing" ? {} : run.mopSetting("unknown") });
     }, failure);
     if (failure === "timeout") await page.clock.runFor(5100);
     await page.evaluate(() => window.__mop.operation);
-    expect(await writeState(page)).toMatchObject({ command: "idle", pending: null, notice: "v4_deep_mop_failed" });
+    expect(await writeState(page)).toMatchObject({ command: "idle", pending: null, notice: "v4_setting_failed" });
     if (failure === "service" || failure === "timeout") expect((await writeState(page)).enabled).toBe(false);
     await page.evaluate(() => window.__mop.effects.dispose());
   });
@@ -120,15 +126,15 @@ for (const changed of ["robot", "user", "connection", "administrator"]) {
     const result = await page.evaluate(async (kind) => {
       const run = window.__mop;
       const next = { ...run.projection };
-      if (kind === "robot") { next.entryKey = "other"; next.vacuumEntityId = "vacuum.other"; next.deepMop = { entityId: "switch.other", enabled: true }; }
+      if (kind === "robot") { next.entryKey = "other"; next.vacuumEntityId = "vacuum.other"; next.robotSettings = { deep_mop: ["switch.other", { state: "on", attributes: {} }] }; }
       if (kind === "user") next.userKey = "other";
       if (kind === "connection") next.host = { ...next.host, connected: false };
       if (kind === "administrator") next.host = { ...next.host, administrator: false };
       run.effects.sync(next);
       if (kind === "robot") await run.effects.refreshCatalog(true);
-      const before = { owner: run.store.value.owner, deepMop: run.store.value.deepMop, notice: run.store.value.notice, command: run.store.value.command };
+      const before = { owner: run.store.value.owner, settings: run.store.value.robotSettings, notice: run.store.value.notice, command: run.store.value.command };
       run.release(); await run.operation;
-      const after = { owner: run.store.value.owner, deepMop: run.store.value.deepMop, notice: run.store.value.notice, command: run.store.value.command };
+      const after = { owner: run.store.value.owner, settings: run.store.value.robotSettings, notice: run.store.value.notice, command: run.store.value.command };
       run.effects.dispose(); return { before, after };
     }, changed);
     expect(result.after).toEqual(result.before);
@@ -142,12 +148,12 @@ for (const guard of ["missing", "unknown", "busy", "read-only"]) {
     const calls = await page.evaluate(async (kind) => {
       const run = window.__mop;
       const next = { ...run.projection };
-      if (kind === "missing") next.deepMop = null;
-      if (kind === "unknown") next.deepMop = { ...next.deepMop, enabled: null };
+      if (kind === "missing") next.robotSettings = {};
+      if (kind === "unknown") next.robotSettings = run.mopSetting("unknown");
       if (kind === "busy") next.activity = "cleaning";
       if (kind === "read-only") next.host = { ...next.host, administrator: false };
       run.effects.sync(next);
-      await run.effects.executeAction("toggle-deep-mop");
+      await run.toggle();
       run.effects.dispose(); return run.calls;
     }, guard);
     expect(calls).toEqual([]);
@@ -163,11 +169,11 @@ test("double-pass remains pending through a map session change and works without
     run.entry = { ...run.entry, mapSessionKey: "replacement-session", mapRevision: run.entry.mapRevision + 1 };
     await run.effects.refreshCatalog(true);
   });
-  expect(await writeState(page)).toMatchObject({ command: "pending", pending: "set-deep-mop", enabled: false });
+  expect(await writeState(page)).toMatchObject({ command: "pending", pending: "setting:deep_mop", enabled: false });
   await page.evaluate(async () => {
     const run = window.__mop;
     run.release();
-    run.effects.sync({ ...run.projection, deepMop: { ...run.projection.deepMop, enabled: true } });
+    run.effects.sync({ ...run.projection, robotSettings: run.mopSetting("on") });
     await run.operation;
     run.store.replace({ ...run.store.value, coherence: "unavailable", map: { ...run.store.value.map, complete: false } });
   });
@@ -220,22 +226,22 @@ for (const mobile of [false, true]) {
     });
     await expect(toggle).toHaveAttribute("aria-disabled", "false");
     await toggle.click();
-    expect(await ui.evaluate(element => element.__mopActions)).toEqual(["toggle-deep-mop"]);
-    await ui.evaluate(element => {
+    expect(await ui.evaluate(element => element.__mopActions)).toEqual(["set-robot-setting"]);
+    const mopState = (value) => ui.evaluate((element, value) => {
       const state = element.getWorkspaceSnapshot();
-      element.replaceWorkspaceState({ ...state, deepMop: { ...state.deepMop, enabled: null } });
-    });
+      const [id, entity] = state.robotSettings.deep_mop;
+      element.replaceWorkspaceState({ ...state, coherence: "current", map: { ...state.map, complete: true },
+        robotSettings: { ...state.robotSettings, deep_mop: [id, { ...entity, state: value }] } });
+    }, value);
+    await mopState("unknown");
     await expect(toggle).toHaveCount(0);
     await expect(ui.getByText("Double-pass mopping", { exact: true })).toBeVisible();
     await expect(ui.getByText("Unavailable", { exact: true })).toBeVisible();
-    await ui.evaluate(element => {
-      const state = element.getWorkspaceSnapshot();
-      element.replaceWorkspaceState({ ...state, coherence: "current", map: { ...state.map, complete: true }, deepMop: { ...state.deepMop, enabled: true } });
-    });
+    await mopState("on");
     await expect(toggle).toHaveAttribute("aria-checked", "true");
     await ui.evaluate(element => {
       const state = element.getWorkspaceSnapshot();
-      element.replaceWorkspaceState({ ...state, command: "pending", pendingAction: "set-deep-mop" });
+      element.replaceWorkspaceState({ ...state, command: "pending", pendingAction: "setting:deep_mop" });
     });
     await expect(toggle).toHaveAttribute("aria-disabled", "true");
     await expect(toggle).toHaveAttribute("aria-busy", "true");
@@ -272,7 +278,7 @@ for (const fence of ["stopSettlePending", "nativeReconciliationPending"]) {
       const run = window.__mop;
       run.entry = { ...run.entry, [field]: true };
       await run.effects.refreshCatalog(true);
-      await run.effects.executeAction("toggle-deep-mop");
+      await run.toggle();
       return { calls: run.calls.length, command: run.store.value.command, locked: run.store.value.managedLock };
     }, fence);
     expect(held).toEqual({ calls: 0, command: "idle", locked: true });
@@ -280,12 +286,12 @@ for (const fence of ["stopSettlePending", "nativeReconciliationPending"]) {
       const run = window.__mop;
       run.entry = { ...run.entry, [field]: false };
       await run.effects.refreshCatalog(true);
-      run.operation = run.effects.executeAction("toggle-deep-mop");
+      run.operation = run.toggle();
     }, fence);
     await expect.poll(() => page.evaluate(() => window.__mop.calls.length)).toBe(1);
     await page.evaluate(async () => {
       const run = window.__mop; run.release();
-      run.effects.sync({ ...run.projection, deepMop: { ...run.projection.deepMop, enabled: true } });
+      run.effects.sync({ ...run.projection, robotSettings: run.mopSetting("on") });
       await run.operation; run.effects.dispose();
     });
   });

@@ -841,12 +841,35 @@
     "v4_choose_area_map_detail": "Open an area here or tap it on the map to clean it or edit its boundaries and settings.",
     "v4_tiptoe": "Tiptoe",
     "v4_tiptoe_for_room": "Tiptoe for {room}",
-    "v4_tiptoe_room": "Matic moves more quietly here, even outside quiet hours. Your schedule resumes automatically.",
-    "v4_tiptoe_default": "Follow Matic’s quiet hours.",
+    "v4_tiptoe_room": "Always quiet in {room}. Quiet hours return after this room.",
+    "v4_tiptoe_default": "Follows quiet hours, {hours}.",
+    "v4_tiptoe_default_off": "Tiptoe is off for the robot, so this room cleans at normal volume.",
+    "v4_tiptoe_default_unknown": "Follows the robot’s quiet hours.",
+    "v4_tiptoe_hours": "{start} to {end}, robot time",
+    "v4_tiptoe_hours_overnight": "{start} to {end} the next day, robot time",
+    "v4_tiptoe_start": "Quiet from",
+    "v4_tiptoe_end": "Quiet until",
+    "v4_tiptoe_on": "The robot moves more quietly during quiet hours.",
+    "v4_tiptoe_off": "The robot cleans at normal volume at any hour.",
+    "v4_tiptoe_active": "Quiet now, until {time}",
+    "v4_tiptoe_until": "Quiet hours until {time}",
+    "v4_tiptoe_restoring": "Waiting for Home Assistant to restore Tiptoe.",
+    "v4_tiptoe_restore_notice": "Home Assistant couldn’t restore Tiptoe after a plan room and keeps trying. If this stays, check Tiptoe in the Matic app.",
     "v4_deep_mop": "Double-pass mopping",
     "v4_deep_mop_scope": "Mop each area twice on every run.",
-    "v4_deep_mop_failed": "Couldn't confirm double-pass mopping. Try again.",
     "v4_setting_unavailable": "Unavailable",
+    "v4_setting_failed": "Home Assistant can't confirm the setting change. Check the setting, then try again.",
+    "v4_child_lock": "Child lock",
+    "v4_bag": "Bag",
+    "v4_firmware": "Firmware",
+    "v4_firmware_version": "Firmware {version}",
+    "v4_firmware_check_pending": "Checking",
+    "v4_firmware_check_baseline": "Checks recorded for comparison",
+    "v4_firmware_check_compatible": "Compatible",
+    "v4_firmware_check_regression": "Some robot reads are failing",
+    "v4_firmware_check_current": "Up to date",
+    "v4_matic_app_schedules": "Matic app schedules",
+    "v4_matic_app_schedules_detail": "See the schedules the robot keeps itself.",
     "v4_setting_busy": "Available when cleaning stops",
     "v4_saving": "Saving…",
     "v4_erase_hint_pointer": "Drag to erase · right-drag or Space-drag to move the map",
@@ -2249,7 +2272,7 @@
       "message": "The robot isn't cleaning, so there is nothing to stop."
     },
     "tiptoe_unavailable": {
-      "message": "Check Tiptoe and quiet hours in the Matic app. Home Assistant couldn’t confirm the settings."
+      "message": "Home Assistant couldn’t confirm Tiptoe for this room. Check the Tiptoe switch and times in Matic Map > Robot settings."
     },
     "setting_unconfirmed": {
       "message": "The robot did not confirm the setting change. Check the robot's current setting before trying again."
@@ -2684,6 +2707,14 @@
     "robot_alert_bag_missing": {
       "title": "{name}: the bag is missing",
       "description": "Fully insert a bag, then close the lid. This Repair clears when the robot detects the bag."
+    },
+    "tiptoe_restore_on": {
+      "title": "{name}: check Tiptoe",
+      "description": "Home Assistant changed Tiptoe for a plan room and couldn’t change it back, so the robot may keep quiet hours at other times. Before the room, Tiptoe was on from {start} to {end}, robot time. Home Assistant keeps trying while the robot is connected; if this Repair stays, set Tiptoe back in the Matic app. It clears once Tiptoe is restored."
+    },
+    "tiptoe_restore_off": {
+      "title": "{name}: check Tiptoe",
+      "description": "Home Assistant changed Tiptoe for a plan room and couldn’t change it back, so the robot may keep quiet hours at other times. Before the room, Tiptoe was off, with quiet hours from {start} to {end}, robot time. Home Assistant keeps trying while the robot is connected; if this Repair stays, set Tiptoe back in the Matic app. It clears once Tiptoe is restored."
     },
     "time_zone_mismatch": {
       "title": "{name} uses a different time zone",

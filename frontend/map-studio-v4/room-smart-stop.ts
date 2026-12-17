@@ -1,6 +1,8 @@
 import { html, nothing } from "lit";
 import type { PlanRoom } from "./backend-contracts";
+import type { WorkspaceState } from "./contracts";
 import { formatNumber, type Translate } from "./plan-copy";
+import { formatClock, tiptoeState } from "./robot-setting-values";
 
 type Stop = Pick<PlanRoom, "smartStop" | "smartStopThreshold">;
 
@@ -58,11 +60,34 @@ export const roomSmartStop = (
   </div>`;
 };
 
-export const roomTiptoe = (t: Translate, name: string, room: PlanRoom, held: string | null, patch: (value: boolean) => void) => html`<label class="ms-switch-row">
+/** The robot's quiet hours in its own time, saying when they run past midnight; null while either time is unknown. */
+export const tiptoeHours = (t: Translate, state: WorkspaceState, language?: string): string | null => {
+  const tiptoe = tiptoeState(state);
+  const start = tiptoe?.start?.value;
+  const end = tiptoe?.end?.value;
+  if (!start || !end) return null;
+  const from = formatClock(start, language);
+  const until = formatClock(end, language);
+  return end < start
+    ? t("v4_tiptoe_hours_overnight", "{start} to {end} the next day, robot time", { start: from, end: until })
+    : t("v4_tiptoe_hours", "{start} to {end}, robot time", { start: from, end: until });
+};
+
+/** What a plan room without its own Tiptoe follows: the robot's quiet hours, or none. */
+export const tiptoeRoomDefault = (t: Translate, state: WorkspaceState, language?: string): string => {
+  const hours = tiptoeHours(t, state, language);
+  return tiptoeState(state)?.enabled === false
+    ? t("v4_tiptoe_default_off", "Tiptoe is off for the robot, so this room cleans at normal volume.")
+    : hours ? t("v4_tiptoe_default", "Follows quiet hours, {hours}.", { hours })
+      : t("v4_tiptoe_default_unknown", "Follows the robot’s quiet hours.");
+};
+
+/** A plan room's own Tiptoe; `fallback` says what the room follows without it (tiptoeRoomDefault). */
+export const roomTiptoe = (t: Translate, name: string, room: PlanRoom, held: string | null, patch: (value: boolean) => void, fallback: string) => html`<label class="ms-switch-row">
           <span class="ms-row__body">${t("v4_tiptoe", "Tiptoe")}
             <small class="ms-meta" id="tiptoe-detail">${room.tiptoe
-              ? t("v4_tiptoe_room", "Matic moves more quietly here, even outside quiet hours. Your schedule resumes automatically.")
-              : t("v4_tiptoe_default", "Follow Matic’s quiet hours.")}</small>
+              ? t("v4_tiptoe_room", "Always quiet in {room}. Quiet hours return after this room.", { room: name })
+              : fallback}</small>
           </span>
           <button type="button" class="ms-switch" role="switch" aria-label=${t("v4_tiptoe_for_room", "Tiptoe for {room}", {room:name})}
             aria-checked=${String(room.tiptoe === true)} aria-disabled=${String(!!held)} aria-describedby="tiptoe-detail"

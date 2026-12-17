@@ -15,7 +15,7 @@ Find the tabs below the [Now bar](#now-bar) on desktop or at the bottom of the p
 - **Photos** lets you browse photos and plan a photo tour.
 - **Activity** groups [cleans, photos, and saved maps](#activity) by day.
 
-The gear opens **Robot settings**. Change **Map display**, manage **Maps and storage** or copy **Map details** for support.
+The gear opens **Robot settings**. Turn **Double-pass mopping**, **Tiptoe** and **Child lock** on or off, set Tiptoe's quiet hours in the robot's time, see a full or missing bag, firmware and **Matic app schedules**, change **Map display**, manage **Maps and storage** or copy **Map details** for support. While quiet hours are on, Home says when they end.
 With multiple robots, the name appears beside the gear. Switch robots in settings. The area, device or entity ID distinguishes matching names.
 If the **Matic Map** title has a chevron, tap it to open the Home Assistant sidebar.
 

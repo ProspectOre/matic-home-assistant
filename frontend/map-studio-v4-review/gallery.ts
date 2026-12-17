@@ -8,6 +8,7 @@ import type { DateFormat, Localize, WorkspaceAction, WorkspaceIntent, WorkspaceS
 import { isWorkspaceIntent } from "../map-studio-v4/contracts";
 import { SHELL_TAG } from "../map-studio-v4/element-tags";
 import { GALLERY_SCENARIOS, type GalleryScenario } from "./gallery-scenarios";
+import { setGallerySetting } from "./gallery-settings-state";
 import { saveGalleryPlan, createGalleryState, galleryWifiSurvey, withGalleryRoomPreview } from "./gallery-state";
 import { selectAllRooms, toggleRoom } from "../map-studio-v4/room-selection";
 import { activityFixtureBackend, setActivityFixtureScenario } from "./activity-fixtures";
@@ -238,12 +239,9 @@ export class MaticMapStudioGalleryV4 extends LitElement {
       this.#store.replace(saveGalleryPlan(this.#store.value));
       return;
     }
-    if (this.simulateMotion && id === "toggle-deep-mop") {
+    if (this.simulateMotion && "setting" in event.detail) {
       event.stopPropagation();
-      const state = this.#store.value;
-      if (state.deepMop && state.deepMop.enabled !== null) {
-        this.#store.replace({ ...state, deepMop: { ...state.deepMop, enabled: !state.deepMop.enabled } });
-      }
+      this.#store.replace(setGallerySetting(this.#store.value, event.detail));
       return;
     }
     const action = event.detail;

@@ -110,7 +110,8 @@ export const initialWorkspaceState = (): WorkspaceState => ({
   historyCameras: {},
   managedLock: false,
   batteryPercent: null,
-  deepMop: null,
+  robotSettings: {},
+  robotDetails: {},
   currentArea: null,
   robotRun: null,
   robotAlert: null,
@@ -1006,7 +1007,6 @@ export const isSelectedRobotUnavailable = (state: WorkspaceState): boolean =>
 /** Robot-wide settings do not depend on the selected map or floor. */
 export const canChangeRobotSetting = (state: WorkspaceState): boolean =>
   hostCanMove(state) && state.command === "idle"
-  && state.deepMop != null && state.deepMop.enabled !== null
   && !state.managedLock && !hasStoppableWork(state);
 
 export const canEditCoordinates = (state: WorkspaceState): boolean =>

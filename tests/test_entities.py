@@ -861,6 +861,8 @@ async def test_update_entity_mirrors_robot_managed_ota_state(hass) -> None:
     assert entity.state == STATE_OFF
     assert entity.release_summary is None
     assert entity.extra_state_attributes == {
+        "matic_entry_id": "entry",
+        "matic_detail": "firmware",
         "update_state": "idle",
         "update_channel": "stable",
     }
@@ -1079,6 +1081,7 @@ def test_sensor_and_binary_sensor_values() -> None:
     assert compatibility.native_value == "baseline"
     assert compatibility.available is True
     assert compatibility.extra_state_attributes["endpoint_count"] == 40
+    assert compatibility.extra_state_attributes["matic_detail"] == "firmware_check"
     assert "firmware_report" in compatibility._unrecorded_attributes
     assert [
         sensor.MaticStateSensor(entry, description).native_value

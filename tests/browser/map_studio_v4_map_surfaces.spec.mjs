@@ -585,7 +585,7 @@ test.describe("Full map", () => {
       return [state.fullMap, state.workflow];
     }).toEqual([false, "robot"]);
     expect(await page.evaluate(() => window.__fs.exits)).toBe(1);
-    await expect(gallery.getByRole("heading", { level: 2, name: "Robot", exact: true })).toBeFocused();
+    await expect(gallery.getByRole("heading", { level: 2, name: "Robot settings", exact: true })).toBeFocused();
     await expect(gallery.getByRole("button", { name: /^Map details/ })).toBeVisible();
 
     // From robot settings in Full map, the robot's name still leaves Full map.

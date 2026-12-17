@@ -44,6 +44,7 @@ class MaticScheduleCalendar(MaticEntity, CalendarEntity):
             "end_time",
             "location",
             "matic_entry_id",
+            "matic_detail",
             "matic_next_run",
         }
     )
@@ -86,6 +87,8 @@ class MaticScheduleCalendar(MaticEntity, CalendarEntity):
         )
         return {
             "matic_entry_id": self._config_entry.entry_id,
+            # Matic Map's Robot settings opens this calendar.
+            "matic_detail": "schedules",
             "matic_next_run": (
                 {
                     "name": upcoming.summary,

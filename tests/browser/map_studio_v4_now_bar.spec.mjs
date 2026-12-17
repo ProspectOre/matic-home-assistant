@@ -229,7 +229,7 @@ test("Open this run from robot settings focuses the run's place, not the robot's
   const gallery = await loadGallery(page, "ready", false);
   await patchState(gallery, { activity: "docked", lastRun: { runId: "gallery-run", outcome: "partial", completedRoomCount: 1, roomCount: 3 } });
   await gallery.locator(".robot-name").click();
-  await expect(gallery.getByRole("heading", { level: 2, name: "Robot", exact: true })).toBeVisible();
+  await expect(gallery.getByRole("heading", { level: 2, name: "Robot settings", exact: true })).toBeVisible();
   await nowBar(gallery).getByRole("button", { name: "Open this run", exact: true }).click();
   await expect.poll(() => gallery.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("runs");
   await expect(gallery.locator(".robot-name")).not.toBeFocused();

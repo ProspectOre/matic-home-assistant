@@ -32,7 +32,7 @@ async def tiptoe_leg(run: PlanRun, leg: PlanLeg) -> AsyncIterator[None]:
     def guard() -> None:
         run.raise_if_cancelled()
         if run.floor_is_current and not run.floor_is_current():
-            raise validation_error("Check Matic's floor", "tiptoe_unavailable")
+            raise validation_error("Check the robot's floor", "tiptoe_unavailable")
 
     async def prepare(identity: bytes, *, recovering: bool = False) -> None:
         async def verify() -> None:
@@ -62,7 +62,7 @@ async def tiptoe_leg(run: PlanRun, leg: PlanLeg) -> AsyncIterator[None]:
             )
         except MaticError as err:
             raise validation_error(
-                "Check Tiptoe in the Matic app", "tiptoe_unavailable"
+                "Check Tiptoe in Robot settings", "tiptoe_unavailable"
             ) from err
 
     try:
