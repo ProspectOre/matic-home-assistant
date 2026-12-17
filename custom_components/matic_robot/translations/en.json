@@ -853,6 +853,7 @@
     "v4_tiptoe_off": "The robot cleans at normal volume at any hour.",
     "v4_tiptoe_active": "Quiet now, until {time}",
     "v4_tiptoe_until": "Quiet hours until {time}",
+    "v4_tiptoe_borrowed": "This room is using temporary quiet hours.",
     "v4_tiptoe_restoring": "Waiting for Home Assistant to restore Tiptoe.",
     "v4_tiptoe_restore_notice": "Home Assistant couldn’t restore Tiptoe after a plan room and keeps trying. If this stays, check Tiptoe in the Matic app.",
     "v4_deep_mop": "Double-pass mopping",

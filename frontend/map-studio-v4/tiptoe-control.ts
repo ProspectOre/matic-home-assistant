@@ -22,6 +22,16 @@ const focused = new WeakMap<HTMLInputElement, string>();
 export const tiptoeControl = (t: Translate, state: WorkspaceState, language?: string) => {
   const tiptoe = tiptoeState(state);
   if (!tiptoe) return nothing;
+  const restoreNotice = tiptoe.restoring ? html`<p class="notice" data-tone="warning" role="status">${t("v4_tiptoe_restore_notice",
+    "Home Assistant couldn’t restore Tiptoe after a plan room and keeps trying. If this stays, check Tiptoe in the Matic app.")}</p>` : nothing;
+  // The switch and times belong to the active room until its override clears.
+  if (tiptoe.borrowed) return html`<div class="ms-group settings-group tiptoe">
+    <div class="ms-row"><span class="ms-row__body">
+      <span>${t("v4_tiptoe", "Tiptoe")}</span>
+      <small class="ms-meta" role="status">${t("v4_tiptoe_borrowed", "This room is using temporary quiet hours.")}</small>
+    </span></div>
+    ${restoreNotice}
+  </div>`;
   const pending = state.pendingAction;
   const blocked = tiptoe.enabled === null || tiptoe.restoring || !state.host.robotConnected;
   const disabled = blocked || !canChangeRobotSetting(state);
@@ -92,7 +102,6 @@ export const tiptoeControl = (t: Translate, state: WorkspaceState, language?: st
       ${time("tiptoe_end", t("v4_tiptoe_end", "Quiet until"))}
       <small class="ms-meta" id="tiptoe-hours">${savingTime ? t("v4_saving", "Saving…") : hours ?? nothing}</small>
     </div>` : nothing}
-    ${tiptoe.restoring ? html`<p class="notice" data-tone="warning" role="status">${t("v4_tiptoe_restore_notice",
-      "Home Assistant couldn’t restore Tiptoe after a plan room and keeps trying. If this stays, check Tiptoe in the Matic app.")}</p>` : nothing}
+    ${restoreNotice}
   </div>`;
 };
