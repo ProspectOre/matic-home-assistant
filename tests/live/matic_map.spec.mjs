@@ -503,23 +503,32 @@ test("Skip in Change this clean drops a room from a clean started in Matic Map",
     }, { timeout: 30_000 }).toEqual({ phase: "cleaning", plan: ["Kitchen"] });
     await expect(panel.getByText("Study skipped.")).toBeVisible({ timeout: 30_000 });
   } catch (error) {
-    const { phase, plan } = await robotState(robot);
-    const state = await workspaceState(page);
-    console.error("Skip evidence:", JSON.stringify({
-      phase, plan, notice: state?.notice, queuePending: state?.queuePending,
-      queueSource: state?.resources.queue.value?.source, queueRevision: state?.resources.queue.value?.revision,
-      runId: state?.resources.queue.value?.runId, workspaceRunId: state?.lastRun?.runId,
-      service: await page.evaluate(() => window.__maticSkipResult ?? null),
-    }));
-    // The scenarios share a simulator. A failed Skip must not strand the
-    // following scenario in this clean.
-    if (phase === "cleaning") {
-      for (let remaining = plan.length; remaining > 0 && (await robotState(robot)).current_area; remaining--) {
-        await step(robot, "finish_room");
-      }
-      await step(robot, "finish_session");
+    try {
+      const { phase, plan } = await robotState(robot);
+      const state = await workspaceState(page);
+      console.error("Skip evidence:", JSON.stringify({
+        phase, plan, notice: state?.notice, queuePending: state?.queuePending,
+        queueSource: state?.resources.queue.value?.source, queueRevision: state?.resources.queue.value?.revision,
+        runId: state?.resources.queue.value?.runId, workspaceRunId: state?.lastRun?.runId,
+        service: await page.evaluate(() => window.__maticSkipResult ?? null),
+      }));
+    } catch (evidenceError) {
+      console.error("Could not collect Skip evidence:", evidenceError);
     }
-    if (phase === "cleaning" || phase === "returning") await step(robot, "arrive_at_dock");
+    // The scenarios share a simulator. Attempt cleanup even if evidence
+    // collection failed, and report its failure without masking the assertion.
+    try {
+      const { phase, plan } = await robotState(robot);
+      if (phase === "cleaning") {
+        for (let remaining = plan.length; remaining > 0 && (await robotState(robot)).current_area; remaining--) {
+          await step(robot, "finish_room");
+        }
+        await step(robot, "finish_session");
+      }
+      if (phase === "cleaning" || phase === "returning") await step(robot, "arrive_at_dock");
+    } catch (cleanupError) {
+      console.error("Could not reset the simulated robot after Skip:", cleanupError);
+    }
     throw error;
   }
 
