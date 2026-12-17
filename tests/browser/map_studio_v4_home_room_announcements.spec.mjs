@@ -271,7 +271,7 @@ test.describe("map parity and announcements", () => {
         });
         renderer.setState(store.value);
         let taps = 0;
-        const gestures = new GestureController(canvas, renderer, { state: () => store.value, drawReady: () => true, onRoom: (roomId) => { taps += 1; toggleRoom(store, roomId); }, onCircles: () => {}, onCirclePreview: () => {} });
+        const gestures = new GestureController(canvas, renderer, { state: () => store.value, drawReady: () => true, paused: () => false, onRoom: (roomId) => { taps += 1; toggleRoom(store, roomId); }, onCircles: () => {}, onCirclePreview: () => {} });
         const bounds = canvas.getBoundingClientRect();
         const tap = (x, y) => {
           for (const type of ["pointerdown", "pointerup"]) canvas.dispatchEvent(new PointerEvent(type, { pointerId: 1, isPrimary: true, pointerType: "mouse", clientX: x, clientY: y, bubbles: true }));
@@ -374,7 +374,7 @@ test("map taps select run and plan rooms in both views and clear old deletion no
       const renderer = new RendererController(canvas, overlay);
       renderer.setState(store.value);
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      const gestures = new GestureController(canvas, renderer, { state: () => store.value, drawReady: () => true, onRoom: roomId => workflow === "rooms" ? toggleRoom(store, roomId) : store.dispatch({ type: "toggle-room", roomId }), onCircles: () => {}, onCirclePreview: () => {} });
+      const gestures = new GestureController(canvas, renderer, { state: () => store.value, drawReady: () => true, paused: () => false, onRoom: roomId => workflow === "rooms" ? toggleRoom(store, roomId) : store.dispatch({ type: "toggle-room", roomId }), onCircles: () => {}, onCirclePreview: () => {} });
       const bounds = canvas.getBoundingClientRect();
       let hit;
       for (let y = 20; y < 520 && !hit; y += 10) for (let x = 20; x < 700 && !hit; x += 10) {

@@ -734,6 +734,11 @@ export const createGalleryState = (scenario: GalleryScenario): WorkspaceState =>
           scene: { status: "error", value: null, problem: "request-failed" },
         },
       };
+    // The map became unavailable after it was shown: the last one stays behind the message.
+    case "map-unavailable-retained": {
+      const unavailable = createGalleryState("map-unavailable");
+      return { ...unavailable, resources: { ...unavailable.resources, scene: { ...state.resources.scene, status: "error", problem: "request-failed" } } };
+    }
     case "map-limited":
       return { ...state, coherence: "degraded" };
     // The home plan card's third line kinds: due

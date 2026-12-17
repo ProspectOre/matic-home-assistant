@@ -332,7 +332,7 @@ test("neighbours among 256 rooms never share a color, colors follow room IDs, re
   for (const frame of [result.first, result.dark]) {
     const regularStrokes = 255 * 2;
     expect(frame.strokes[regularStrokes + 2]).toBe("#0c78c8");
-    expect(frame.widths.slice(regularStrokes, regularStrokes + 3)).toEqual([6, 4.5, 3]);
+    expect(frame.widths.slice(regularStrokes, regularStrokes + 3)).toEqual([11, 8, 5]);
     expect(frame.widths.slice(0, regularStrokes)).toEqual(Array.from({ length: regularStrokes }, (_, index) => index % 2 ? 2 : 4));
     for (let i = 0; i < regularStrokes + 2; i += 2) {
       expect([frame.strokes[i], frame.strokes[i + 1]].sort()).toEqual(["#12161c", "#ffffff"]);
@@ -364,7 +364,8 @@ test("neighbours among 256 rooms never share a color, colors follow room IDs, re
   expect(result.firstById).toEqual(result.reorderedById);
   expect(result.labeled.textCount).toBeGreaterThan(0);
   expect(result.first.textCount).toBe(0);
-  expect(result.labeled.fills).toEqual(result.first.fills);
+  // Names leave the room fills alone; the chosen room's name adds its check badge.
+  expect(result.labeled.fills).toEqual([...result.first.fills, "#0c78c8"]);
   const darkFills = result.dark.fills.slice(0, roomCount);
   const channelMean = (style) => style.match(/rgba\((\d+), (\d+), (\d+),/).slice(1, 4)
     .reduce((sum, channel) => sum + Number(channel), 0) / 3;
