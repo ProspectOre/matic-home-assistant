@@ -53,18 +53,23 @@ export const liveStyles = css`
 
 /**
  * Where each stop stands, from the count of photos saved so far. A stop is
- * done once all its photos are saved; the first stop that is not is the one
- * the robot is on. A tour that fails partway finishes with stops unsaved, so
- * the phase never marks a stop done.
+ * done once all its photos are saved; while visiting, the first stop that is
+ * not is the one the robot is on. While a photo is analyzed, the robot is
+ * still at the stop that photo belongs to: photo number `saved`. A check that
+ * fails partway finishes with stops unsaved, so the phase never marks a stop
+ * done, and no stop it has not started is ever current.
  */
 export function stopStates(stops: readonly LiveStop[], progress: TourProgress | null): ("done" | "now" | "waiting")[] {
   const saved = progress?.saved ?? 0;
+  const analyzing = progress?.phase === "analyzing";
+  const active = analyzing || progress?.phase === "visiting";
   let end = 0;
   let current = false;
   return stops.map(stop => {
+    const start = end;
     end += stop.photos;
-    if (saved >= end) return "done";
-    if (current || !progress || progress.phase !== "visiting" && progress.phase !== "analyzing") return "waiting";
+    if (analyzing ? saved > end : saved >= end) return "done";
+    if (current || !active || (analyzing && saved <= start)) return "waiting";
     current = true;
     return "now";
   });
@@ -86,16 +91,16 @@ export function tourLive(t: Translate, options: {
   const p = running && !failed ? options.progress : null;
   const title = failed ? t("v4_live_reconnect", "Reconnecting to the robot…")
     : p?.phase === "requesting_dock" ? t("v4_live_dock", "Requesting return to dock")
-    : p?.phase === "finishing" ? t("v4_live_finish", "Finishing tour")
+    : p?.phase === "finishing" ? t("v4_live_finish", "Finishing check")
     : p?.phase === "analyzing" ? t("v4_live_ai", "Analyzing photo")
-    : p?.current || (running ? t("v4_photo_running", "Tour in progress") : t("v4_live_start", "Waiting for the robot…"));
+    : p?.current || (running ? t("v4_photo_running", "Check in progress") : t("v4_live_start", "Waiting for the robot…"));
   const states = stops ? stopStates(stops, p) : [];
-  return html`<section class="live" aria-label=${t("v4_photo_tour", "Photo tour")}>
-    <div class="row label"><span>${t("v4_photo_tour", "Photo tour")}</span>
+  return html`<section class="live" aria-label=${t("v4_photo_tour", "Photo check")}>
+    <div class="row label"><span>${t("v4_photo_tour", "Photo check")}</span>
       ${p ? html`<span>${t("v4_live_count", "{saved} of {total} saved", {saved:p.saved, total:p.total})}</span>` : nothing}</div>
     <div class="row"><p class="destination grow" role="status" dir="auto">${title}</p>
       <button class="ms-btn ms-btn--secondary stop-tour" ?disabled=${stopping} @click=${options.stop}>
-        ${stopping ? t("v4_live_stopping", "Stopping…") : t("v4_photo_stop", "Stop tour")}</button></div>
+        ${stopping ? t("v4_live_stopping", "Stopping…") : t("v4_photo_stop", "Stop check")}</button></div>
     ${p ? html`<div class="track" role="progressbar" aria-label=${t("v4_live_saved", "Photos saved")}
       aria-valuemin="0" aria-valuemax=${p.total} aria-valuenow=${p.saved}>
       <span style=${`inline-size:${100 * p.saved / p.total}%`}></span></div>` : nothing}
@@ -120,7 +125,7 @@ export function tourResult(t: Translate, done: { count: number; first: string | 
   answers: readonly { place: string; summary: string }[], dismiss: () => void, open: (photo: string) => void) {
   const count = done.count === 1 ? t("v4_photo_single", "1 photo") : t("v4_photo_multiple", "{count} photos", {count:done.count});
   return html`<section class="result" aria-labelledby="tour-done">
-    <div class="row"><h3 id="tour-done" tabindex="-1">${t("v4_photo_done", "Tour finished")}</h3>
+    <div class="row"><h3 id="tour-done" tabindex="-1">${t("v4_photo_done", "Check finished")}</h3>
       <button class="ms-btn compact tool" aria-label=${t("v4_photo_dismiss", "Dismiss message")} @click=${dismiss}>${icon(iconClose)}</button></div>
     <p role="status">${t("v4_photo_done_detail", "{count} saved in a new album below. Check that the robot returns to the dock.", {count})}</p>
     ${answers.length ? html`<ul>${answers.map(({place, summary}) => html`<li class="summary" dir="auto">

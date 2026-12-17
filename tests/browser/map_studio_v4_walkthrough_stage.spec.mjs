@@ -158,7 +158,7 @@ test("the saved-map walkthrough opens a dated comparison", async ({ page }) => {
 test("a precise tour stop sends the dragged position and heading without saving by default", async ({ page }) => {
   await openFrame(page, "steps=photos");
   const gallery = page.locator("matic-photo-gallery-v4");
-  await gallery.getByRole("button", { name: "Photo tour", exact: true }).click();
+  await gallery.getByRole("button", { name: "Photo check", exact: true }).click();
   await gallery.evaluate(el => {
     window.cameraCalls = [];
     el.backend.service = async (domain, action, data) => {
@@ -194,7 +194,7 @@ test("a precise tour stop sends the dragged position and heading without saving 
   await expect(gallery.getByRole("slider")).toHaveValue(String(angle));
   await gallery.getByRole("button", { name: "Done", exact: true }).click();
   expect(await page.evaluate(() => window.cameraCalls)).toEqual([]);
-  await gallery.getByRole("button", {name:"Start tour"}).click();
+  await gallery.getByRole("button", {name:"Start check"}).click();
   await expect.poll(() => page.evaluate(() => window.cameraCalls.length)).toBe(1);
   const [call] = await page.evaluate(() => window.cameraCalls);
   expect(call.action).toBe("run_photo_tour");
@@ -205,10 +205,10 @@ test("a precise tour stop sends the dragged position and heading without saving 
   expect(Math.round(stop.pose.heading*180/Math.PI)).toBe(angle);
 });
 
-test("a saved camera can be reused and dragged earlier in a tour", async ({ page }) => {
+test("a saved camera can be reused and dragged earlier in a check", async ({ page }) => {
   await openFrame(page, "steps=photos");
   const gallery = page.locator("matic-photo-gallery-v4");
-  await gallery.getByRole("button", { name: "Photo tour", exact: true }).click();
+  await gallery.getByRole("button", { name: "Photo check", exact: true }).click();
   await gallery.evaluate(el => {
     window.cameraCalls = [];
     el.backend.saveViewpoint = async (_, value) => {
@@ -239,7 +239,7 @@ test("Photos walkthrough covers populated, empty and forbidden libraries", async
   await expect(page.getByRole("heading", { name: "Photos", exact: true })).toBeVisible();
   await expect(gallery.getByRole("group", { name: "Filter photos" })).toBeVisible();
 
-  await gallery.getByRole("button", { name: "Photo tour", exact: true }).click();
+  await gallery.getByRole("button", { name: "Photo check", exact: true }).click();
   const floor = gallery.locator("svg.floor");
   await expect(floor.getByRole("button", { name: "Bedroom" })).toHaveCount(0);
   await floor.getByRole("button", { name: "Kitchen" }).click();
@@ -273,7 +273,7 @@ test("Photos walkthrough covers populated, empty and forbidden libraries", async
   await expect(gallery.getByRole("button", { name: "Try again" })).toBeVisible();
 });
 
-test("Photo tour walkthrough stages setup, aim, running, finished and refused tours", async ({ page }) => {
+test("Photo check walkthrough stages setup, aim, running, finished and refused tours", async ({ page }) => {
   const staged = async (step) => {
     await openFrame(page, `steps=${step}`);
     expect(await page.locator("html").getAttribute("data-stage-error")).toBeNull();
@@ -281,26 +281,26 @@ test("Photo tour walkthrough stages setup, aim, running, finished and refused to
   };
   let gallery = await staged("photos-tour-setup");
   await expect(gallery.locator(".stop bdi")).toHaveText(["Kitchen", "Living room", "Office"]);
-  await expect(gallery.getByRole("button", { name: "Start tour" })).toBeEnabled();
+  await expect(gallery.getByRole("button", { name: "Start check" })).toBeEnabled();
 
   gallery = await staged("photos-tour-adjust");
   await expect(gallery.getByRole("slider", { name: "Camera direction" })).toBeVisible();
-  await expect(gallery.getByRole("button", { name: "Start tour" })).toBeHidden();
+  await expect(gallery.getByRole("button", { name: "Start check" })).toBeHidden();
 
   gallery = await staged("photos-tour-running");
   const live = gallery.locator("matic-photo-actions-v4");
   await expect(live.getByRole("status")).toHaveText("Living room");
   await expect(live.locator(".live li")).toHaveText([/Office\s*Saved/, /Kitchen\s*Saved/, /Living room\s*Now/]);
   await expect(gallery.locator(".live-album .shot")).toHaveCount(2);
-  await expect(live.getByRole("button", { name: "Stop tour" })).toBeInViewport();
+  await expect(live.getByRole("button", { name: "Stop check" })).toBeInViewport();
 
   gallery = await staged("photos-tour-done");
-  await expect(gallery.getByRole("heading", { name: "Tour finished" })).toBeVisible();
+  await expect(gallery.getByRole("heading", { name: "Check finished" })).toBeVisible();
   await expect(gallery.getByText("Office: Simulated answer: the window is closed.")).toBeVisible();
-  await expect(gallery.locator(".album-heading").first()).toHaveText(/^Photo tour .* · 2 photos$/);
+  await expect(gallery.locator(".album-heading").first()).toHaveText(/^Photo check .* · 2 photos$/);
 
   gallery = await staged("photos-tour-error");
-  await expect(gallery.getByRole("alert")).toHaveText(/below 20%, so the tour didn’t finish\. Charge the robot and check any photos below, then try again\./);
+  await expect(gallery.getByRole("alert")).toHaveText(/below 20%, so the check didn’t finish\. Charge the robot and check any photos below, then try again\./);
   await expect(gallery.locator(".stop bdi")).toHaveText(["Kitchen"]);
 });
 

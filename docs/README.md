@@ -17,7 +17,7 @@
 | Find your way around Home, Plans and Activity, the map and its layers | [Matic Map](map.md) |
 | Build a dashboard or use room statistics | [Entities](entities.md) |
 | Understand what actually finished | [Cleaning results](native-cleaning-results.md) |
-| Photograph rooms and viewpoints while respecting privacy settings | [Photo tours](photo-tours.md) |
+| Photograph rooms and viewpoints while respecting privacy settings | [Photo checks](photo-tours.md) |
 | Ask Assist about the robot or have it start a clean | [Assistant tools](assistant-tools.md) |
 
 ## Setup and help

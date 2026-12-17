@@ -1048,7 +1048,7 @@
     "v4_activity_filter_day": "Day",
     "v4_activity_all_days": "All days",
     "v4_activity_all_rooms": "All rooms",
-    "v4_activity_photo_tour": "Photo tour",
+    "v4_activity_photo_tour": "Photo check",
     "v4_activity_photos_one": "{count} photo",
     "v4_activity_photos_other": "{count} photos",
     "v4_activity_map_updated": "Map updated",
@@ -1056,7 +1056,7 @@
     "v4_activity_no_date": "Date not reported",
     "v4_activity_no_matches": "No activity matches these filters.",
     "v4_activity_photos_empty": "No photos are saved yet.",
-    "v4_activity_empty": "Cleans, photo tours, and saved maps will appear here.",
+    "v4_activity_empty": "Cleans, photo checks, and saved maps will appear here.",
     "v4_activity_show_more": "Show more",
     "v4_activity_photos_loading": "Loading photos…",
     "v4_activity_photos_unavailable": "Home Assistant can't load photos right now. Try again.",
@@ -1074,26 +1074,26 @@
     "v4_photo_saved": "Photo settings saved.",
     "v4_photo_stale": "The map or photo settings changed. Review privacy before continuing.",
     "v4_photo_unsaved": "Couldn’t save these settings. Check the connection and try again.",
-    "v4_photo_charge": "The battery is below 20%, so the tour didn’t finish. Charge the robot and check any photos below, then try again.",
+    "v4_photo_charge": "The battery is below 20%, so the check didn’t finish. Charge the robot and check any photos below, then try again.",
     "v4_photo_blocked": "Photos are off in this room. Choose another room.",
     "v4_snap_unconfirmed": "Home Assistant can’t confirm the photo. Check the robot and the photos below before trying again.",
     "v4_snap_map": "The map or photo privacy changed, so no photo was taken. Check the current map and excluded rooms in Photo privacy.",
     "v4_snap_offline": "The robot is offline, so no photo was taken. Check its connection, then try again.",
-    "v4_photo_conflict": "A scheduled clean starts soon, so the tour didn’t finish. Check any photos below, then try again after the clean.",
-    "v4_photo_stopped": "Tour stopped. Any photos it took are saved below.",
-    "v4_photo_busy": "The robot is busy with another task, so the tour didn’t finish. Check any photos below, then try again when the task ends.",
+    "v4_photo_conflict": "A scheduled clean starts soon, so the check didn’t finish. Check any photos below, then try again after the clean.",
+    "v4_photo_stopped": "Check stopped. Any photos it took are saved below.",
+    "v4_photo_busy": "The robot is busy with another task, so the check didn’t finish. Check any photos below, then try again when the task ends.",
     "v4_photo_ai_failed": "No answer received. Check the AI task in Home Assistant. Any saved photos are below.",
-    "v4_photo_map": "The map or photo privacy changed, so the tour didn’t finish. Check the current map, excluded rooms in Photo privacy and any photos below.",
-    "v4_photo_wait": "The last tour was too recent, so this one didn’t start. Wait for the time between tours to pass, then try again.",
-    "v4_photo_unconfirmed": "Home Assistant can’t confirm how the tour ended. Check the robot and the photos below before trying again.",
-    "v4_photo_stop_failed": "Stop wasn’t confirmed, so the tour may still be running. Check the robot, then press Stop tour again.",
+    "v4_photo_map": "The map or photo privacy changed, so the check didn’t finish. Check the current map, excluded rooms in Photo privacy and any photos below.",
+    "v4_photo_wait": "The last check was too recent, so this one didn’t start. Wait for the time between checks to pass, then try again.",
+    "v4_photo_unconfirmed": "Home Assistant can’t confirm how the check ended. Check the robot and the photos below before trying again.",
+    "v4_photo_stop_failed": "Stop wasn’t confirmed, so the check may still be running. Check the robot, then press Stop check again.",
     "v4_photo_waiting": "Waiting for the photo…",
     "v4_photo_added": "New photo saved.",
     "v4_photo_pending": "The photo hasn’t arrived yet. Check Photos again shortly.",
     "v4_photo_privacy": "Photo privacy",
-    "v4_photo_allow": "Allow photo tours",
+    "v4_photo_allow": "Allow photo checks",
     "v4_photo_permission": "Let Matic visit stops and take photos automatically.",
-    "v4_photo_interval": "Minutes between tours",
+    "v4_photo_interval": "Minutes between checks",
     "v4_photo_exclude": "No-photo rooms",
     "v4_photo_door": "Home Assistant checks where Matic stands. The camera can still see through open doors. The Matic app has separate settings.",
     "v4_photo_no_map": "The room map is unavailable. Existing room restrictions stay in place.",
@@ -1103,18 +1103,18 @@
     "v4_privacy_allowed": "Allowed",
     "v4_privacy_clear": "Remove restrictions for missing rooms when I save",
     "v4_photo_save": "Save settings",
-    "v4_photo_tour": "Photo tour",
-    "v4_photo_off": "Tours are off. Allow unattended tours in Photo privacy to continue.",
+    "v4_photo_tour": "Photo check",
+    "v4_photo_off": "Checks are off. Allow unattended checks in Photo privacy to continue.",
     "v4_photo_no_stops": "No stops available. Check the robot, current map and no-photo rooms.",
     "v4_photo_route": "Tap rooms in the order to visit. The robot docks after the last photo.",
     "v4_photos_album_meta": "{day}, {time} · {count}",
-    "v4_photos_live": "Photos from this tour",
+    "v4_photos_live": "Photos from this check",
     "v4_live_stop_now": "Now",
     "v4_live_stop_done": "Saved",
     "v4_photo_view": "View photos",
     "v4_photo_answer": "{place}: {summary}",
     "v4_photo_done_detail": "{count} saved in a new album below. Check that the robot returns to the dock.",
-    "v4_photo_done": "Tour finished",
+    "v4_photo_done": "Check finished",
     "v4_photo_route_list": "Add stops in the order to visit. The robot docks after the last photo.",
     "v4_camera_set": "Camera set",
     "v4_live_stops": "Stops",
@@ -1135,27 +1135,27 @@
     "v4_photo_no_ai": "No analysis",
     "v4_photo_add_ai": "Set up an AI Task entity in Home Assistant to ask a question.",
     "v4_photo_question": "Question",
-    "v4_photo_consent": "Send every full photo and my question to {task} for this tour. Its provider may use the cloud.",
-    "v4_photo_delay": "Next tour available in about {minutes} min.",
-    "v4_photo_start": "Start tour",
-    "v4_photo_robot_wait": "Photo tours need a connected robot.",
-    "v4_photo_rooms_wait": "Photo tours need the room map.",
+    "v4_photo_consent": "Send every full photo and my question to {task} for this check. Its provider may use the cloud.",
+    "v4_photo_delay": "Next check available in about {minutes} min.",
+    "v4_photo_start": "Start check",
+    "v4_photo_robot_wait": "Photo checks need a connected robot.",
+    "v4_photo_rooms_wait": "Photo checks need the room map.",
     "v4_photo_retry_controls": "Reload photo controls",
     "v4_photo_controls_failed": "Couldn’t load photo controls.",
-    "v4_photo_running": "Tour in progress",
-    "v4_photo_stop": "Stop tour",
+    "v4_photo_running": "Check in progress",
+    "v4_photo_stop": "Stop check",
     "v4_photo_take": "Take photo",
     "v4_photo_enable": "Check that the robot is online and its Take photo button is enabled in Home Assistant.",
-    "v4_photo_battery": "The robot hasn’t reported its battery level, so the tour didn’t finish. Check the robot and any photos below, then try again in a minute.",
-    "v4_photo_arrival": "The robot couldn’t reach a stop, so the tour ended there. Check its path or choose a different stop.",
-    "v4_photo_missing": "A photo didn’t arrive, so the tour ended. Check the photos below before starting another tour.",
-    "v4_photo_offline": "The robot is offline, so the tour didn’t finish. Check its connection and any photos below, then try again.",
-    "v4_photo_stop_check": "The robot hasn’t confirmed this tour. Check its status and try Stop again if needed.",
+    "v4_photo_battery": "The robot hasn’t reported its battery level, so the check didn’t finish. Check the robot and any photos below, then try again in a minute.",
+    "v4_photo_arrival": "The robot couldn’t reach a stop, so the check ended there. Check its path or choose a different stop.",
+    "v4_photo_missing": "A photo didn’t arrive, so the check ended. Check the photos below before starting another check.",
+    "v4_photo_offline": "The robot is offline, so the check didn’t finish. Check its connection and any photos below, then try again.",
+    "v4_photo_stop_check": "The robot hasn’t confirmed this check. Check its status and try Stop again if needed.",
     "v4_camera_moved": "This spot is outside the room. Move the camera or choose Automatic.",
     "v4_camera_position": "Camera position",
     "v4_camera_direction": "Camera direction",
     "v4_camera_saved": "Viewpoint saved.",
-    "v4_camera_save_error": "Couldn’t save this viewpoint. Your stop is still in the tour.",
+    "v4_camera_save_error": "Couldn’t save this viewpoint. Your stop is still in the check.",
     "v4_camera_no_center": "Choose a spot inside this room on the map.",
     "v4_camera_done": "Done",
     "v4_camera_auto": "Automatic",
@@ -1184,10 +1184,10 @@
     "v4_ask_obstacles": "Any obstacles?",
     "v4_ask_wait": "Waiting for an answer…",
     "v4_ask_send": "Send photo and question",
-    "v4_live_changed": "The tour changed. Check the current tour before stopping it.",
+    "v4_live_changed": "The check changed. Look at the current check before stopping it.",
     "v4_live_reconnect": "Reconnecting to the robot…",
     "v4_live_dock": "Requesting return to dock",
-    "v4_live_finish": "Finishing tour",
+    "v4_live_finish": "Finishing check",
     "v4_live_ai": "Analyzing photo",
     "v4_live_start": "Waiting for the robot…",
     "v4_live_count": "{saved} of {total} saved",
@@ -1196,24 +1196,24 @@
     "v4_live_next": "Next up · {place}",
     "v4_tours_storage": "Couldn’t save changes on this device. Check browser storage and try again.",
     "v4_tours_duplicate": "That name is already in use. Choose another name.",
-    "v4_tours_saved": "Tour saved on this device.",
+    "v4_tours_saved": "Check saved on this device.",
     "v4_tours_again": "Run again",
     "v4_tours_review": "Review unavailable stops",
     "v4_tours_delete": "Remove",
     "v4_tours_forget": "Remove {name}",
-    "v4_tours_title": "Saved tours",
-    "v4_tours_update": "Update tour",
-    "v4_tours_save": "Save tour",
-    "v4_tours_name": "Tour name",
+    "v4_tours_title": "Saved checks",
+    "v4_tours_update": "Update check",
+    "v4_tours_save": "Save check",
+    "v4_tours_name": "Check name",
     "v4_tours_local": "Saves stops and camera angles on this device. AI questions aren’t saved.",
-    "v4_tours_last_failed": "This device couldn’t remember the route, so Run again won’t offer it. Check browser storage before the next tour.",
+    "v4_tours_last_failed": "This device couldn’t remember the route, so Run again won’t offer it. Check browser storage before the next check.",
     "v4_tours_stale": "Remove unavailable stops or check Photo privacy before starting.",
     "v4_tours_missing": "Unavailable stop",
-    "v4_tours_recent": "Last tour",
-    "v4_tours_changed": "Saved tours changed in another tab. Review the updated list before saving.",
+    "v4_tours_recent": "Last check",
+    "v4_tours_changed": "Saved checks changed in another tab. Review the updated list before saving.",
     "v4_photos_empty": "No photos yet.",
     "v4_photos_show_all": "Show all photos",
-    "v4_photos_first": "Photos you take and photos from tours will appear here.",
+    "v4_photos_first": "Photos you take and photos from checks will appear here.",
     "v4_photos_failed": "Couldn't load the photos.",
     "v4_photos_from_app": "From the Matic app",
     "v4_photos_loading": "Loading photos…",
@@ -1223,7 +1223,7 @@
     "v4_photos_newer": "Newer",
     "v4_photos_older": "Older",
     "v4_photos_single": "Single photos",
-    "v4_photos_tour": "Photo tour",
+    "v4_photos_tour": "Photo check",
     "v4_photos_app_short": "Matic app",
     "v4_photos_open": "Open photo",
     "v4_photos_starred": "Starred",
@@ -1253,7 +1253,7 @@
     "v4_viewpoint_place_first": "Tap the map to place Matic.",
     "v4_viewpoint_save_failed": "Couldn't save the viewpoint. Try again.",
     "v4_viewpoint_delete_failed": "Couldn't delete the viewpoint. Try again.",
-    "v4_viewpoint_delete_confirm": "Delete {name}? Update any tours that use this stop before running them again.",
+    "v4_viewpoint_delete_confirm": "Delete {name}? Update any checks that use this stop before running them again.",
     "v4_viewpoint_delete": "Delete viewpoint",
     "v4_keep": "Keep",
     "v4_viewpoint_delete_named": "Delete {name}",
@@ -1264,7 +1264,7 @@
     "v4_viewpoint_move": "Move",
     "v4_viewpoint_name": "Name",
     "v4_viewpoint_save": "Save viewpoint",
-    "v4_viewpoint_none": "Save a camera position and angle for future tours.",
+    "v4_viewpoint_none": "Save a camera position and angle for future checks.",
     "v4_viewpoint_add": "Add viewpoint",
     "v4_viewpoint_no_map": "Connect to the live map to add a viewpoint.",
     "v4_robot_trail": "Robot trail",
@@ -1668,16 +1668,16 @@
       },
       "photo_settings": {
         "title": "Photo privacy and safety",
-        "description": "Photo tours move the robot on their own. Enable them only after reviewing these safeguards. The room list uses the current map.",
+        "description": "Photo checks move the robot on their own. Enable them only after reviewing these safeguards. The room list uses the current map.",
         "data": {
-          "photo_allow_unattended": "Allow photo tours",
+          "photo_allow_unattended": "Allow photo checks",
           "photo_no_photo_rooms": "No-photo rooms",
-          "photo_cooldown_minutes": "Minimum time between photo tours (minutes)"
+          "photo_cooldown_minutes": "Minimum time between photo checks (minutes)"
         },
         "data_description": {
-          "photo_allow_unattended": "Let Matic visit stops and take photos automatically. You can still take single photos when tours are off.",
-          "photo_no_photo_rooms": "Photos taken through Home Assistant, tours included, are refused while the robot is in these rooms. The camera can still see into them through an open doorway. Names are saved as room IDs on the current map. An unavailable room stays selected and blocks photos until you review it.",
-          "photo_cooldown_minutes": "Minimum delay between photo tours, including tours an automation starts."
+          "photo_allow_unattended": "Let Matic visit stops and take photos automatically. You can still take single photos when checks are off.",
+          "photo_no_photo_rooms": "Photos taken through Home Assistant, checks included, are refused while the robot is in these rooms. The camera can still see into them through an open doorway. Names are saved as room IDs on the current map. An unavailable room stays selected and blocks photos until you review it.",
+          "photo_cooldown_minutes": "Minimum delay between photo checks, including checks an automation starts."
         }
       },
       "native_cleanings": {
@@ -2556,13 +2556,13 @@
       "message": "Smart Stop is no longer finishing this room or area. Check the robot before trying again."
     },
     "photo_tour_running": {
-      "message": "A photo tour is already running on this robot."
+      "message": "A photo check is already running on this robot."
     },
     "photo_tour_not_opted_in": {
-      "message": "Unattended photo tours are disabled. Review the robot's privacy settings before enabling them."
+      "message": "Unattended photo checks are disabled. Review the robot's privacy settings before enabling them."
     },
     "photo_tour_rooms_unavailable": {
-      "message": "The current map or room is unavailable, so the photo tour was stopped without taking a photo."
+      "message": "The current map or room is unavailable, so the photo check was stopped without taking a photo."
     },
     "photo_tour_room_unknown": {
       "message": "Home Assistant can't match {room} to a room on the current map."
@@ -2571,28 +2571,28 @@
       "message": "Photos are disabled in this room."
     },
     "photo_tour_schedule_conflict": {
-      "message": "The photo tour could overlap a robot schedule. Try again after the schedule window."
+      "message": "The photo check could overlap a robot schedule. Try again after the schedule window."
     },
     "photo_tour_cooldown": {
-      "message": "Another photo tour ran recently. Wait {seconds} seconds before trying again."
+      "message": "Another photo check ran recently. Wait {seconds} seconds before trying again."
     },
     "photo_tour_timeout": {
-      "message": "The photo tour reached its time limit. The robot was returned to the dock when it was safe to do so."
+      "message": "The photo check reached its time limit. The robot was returned to the dock when it was safe to do so."
     },
     "photo_tour_dock_timeout": {
-      "message": "The photo tour finished, but Home Assistant could not confirm the robot's safe return to the dock within the time limit."
+      "message": "The photo check finished, but Home Assistant could not confirm the robot's safe return to the dock within the time limit."
     },
     "photo_tour_battery_unknown": {
-      "message": "The robot's battery level is unavailable, so the photo tour was not started."
+      "message": "The robot's battery level is unavailable, so the photo check was not started."
     },
     "photo_tour_stopped": {
-      "message": "The photo tour stopped because the robot was given another command or the integration was reloaded or disabled."
+      "message": "The photo check stopped because the robot was given another command or the integration was reloaded or disabled."
     },
     "photo_tour_robot_busy": {
       "message": "The robot is busy with a clean or on its way to the dock. Take photos once it has docked."
     },
     "photo_tour_low_battery": {
-      "message": "The battery is at {battery}%. A photo tour needs at least 20%."
+      "message": "The battery is at {battery}%. A photo check needs at least 20%."
     },
     "photo_tour_no_arrival": {
       "message": "The robot did not reach {room} in time, so no photo was taken there."
@@ -2601,7 +2601,7 @@
       "message": "The robot reached {room} but no new photo arrived."
     },
     "photo_tour_unreachable": {
-      "message": "The robot stopped answering during the photo tour."
+      "message": "The robot stopped answering during the photo check."
     },
     "daily_room_limit_reached": {
       "message": "The room has reached its daily completed-clean limit."
@@ -2770,7 +2770,7 @@
       }
     },
     "run_photo_tour": {
-      "name": "Run photo tour",
+      "name": "Run photo check",
       "description": "Sends the robot to each stop in turn, takes its photos, then docks. A stop is a room, where the robot picks the spot, or a saved viewpoint, where it faces the saved direction. Returns each photo's stop, capture time and link, and fires a photo taken event for each one.",
       "fields": {
         "stops": {
@@ -2779,11 +2779,11 @@
         },
         "report_failures": {
           "name": "Report failures in the response",
-          "description": "Instead of failing the action, return each robot whose tour could not finish with an error reason and message, and keep going with the other robots."
+          "description": "Instead of failing the action, return each robot whose check could not finish with an error reason and message, and keep going with the other robots."
         },
         "skip_cooldown": {
           "name": "Skip the cooldown",
-          "description": "Start even if a tour ran within the cooldown set in the integration's settings. Use it for a tour a person asked for, such as a button press, not for one a sensor started."
+          "description": "Start even if a check ran within the cooldown set in the integration's settings. Use it for a check a person asked for, such as a button press, not for one a sensor started."
         },
         "full_resolution": {
           "name": "Send the full photo",
@@ -2793,7 +2793,7 @@
     },
     "save_photo_viewpoint": {
       "name": "Save photo viewpoint",
-      "description": "Saves a named spot and direction on one robot's map for photo tours. Without x, y and heading it saves where the robot stands and the way it faces. Administrators only.",
+      "description": "Saves a named spot and direction on one robot's map for photo checks. Without x, y and heading it saves where the robot stands and the way it faces. Administrators only.",
       "fields": {
         "name": {
           "name": "Name",

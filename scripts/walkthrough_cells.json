@@ -176,11 +176,11 @@
         "photos-empty",
         "photos-access"
       ],
-      "check": "Photos remain separate from run history, group by tour and retain room, star and time captions. Empty, access-denied and retry states keep the data private and preserve the current view."
+      "check": "Photos remain separate from run history, group by photo check and retain room, star and time captions. Empty, access-denied and retry states keep the data private and preserve the current view."
     },
     {
       "id": "R17",
-      "journey": "Photo tour",
+      "journey": "Photo check",
       "steps": [
         "photos-tour-setup",
         "photos-tour-adjust",
@@ -188,7 +188,7 @@
         "photos-tour-done",
         "photos-tour-error"
       ],
-      "check": "Rooms tapped on the plan become numbered stops listed in order, each removable, and Start says why it is off. A stop's camera can be aimed. A running tour lists every stop with its state, shows each photo as it is saved, and keeps Stop tour on screen. A finished tour reports its photo count, AI answers and one album with room and time captions. A refusal keeps the route and says what happened and what to do next."
+      "check": "Rooms tapped on the plan become numbered stops listed in order, each removable, and Start says why it is off. A stop's camera can be aimed. A running check lists every stop with its state, shows each photo as it is saved, and keeps Stop check on screen. A finished check reports its photo count, AI answers and one album with room and time captions. A refusal keeps the route and says what happened and what to do next."
     }
   ],
   "columns": [

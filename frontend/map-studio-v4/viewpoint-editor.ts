@@ -202,7 +202,7 @@ li span { overflow-wrap:anywhere; }
 
   #row(viewpoint: GalleryViewpoint) {
     if (this._confirm === viewpoint.id) {
-      return html`<li class="confirm"><p>${this.#t("v4_viewpoint_delete_confirm", "Delete {name}? Update any tours that use this stop before running them again.", { name: viewpoint.name })}</p>
+      return html`<li class="confirm"><p>${this.#t("v4_viewpoint_delete_confirm", "Delete {name}? Update any checks that use this stop before running them again.", { name: viewpoint.name })}</p>
         <span class="actions">
           <button class="ms-btn ms-btn--sm ms-btn--primary ms-btn--danger" type="button" aria-disabled=${String(this._busy)} @click=${() => void this.#delete(viewpoint)}>${this.#t("v4_viewpoint_delete", "Delete viewpoint")}</button>
           <button class="ms-btn ms-btn--sm keep" type="button" ?disabled=${this._busy} @click=${async () => {
@@ -246,7 +246,7 @@ li span { overflow-wrap:anywhere; }
         @click=${() => { this._expanded = !this._expanded; this._confirm = null; }}>${this.#t("v4_photos_viewpoints", "Saved viewpoints")}</button></h3>
       ${this._expanded ? html`
       ${this.viewpoints.length ? html`<ul>${this.viewpoints.map((viewpoint) => this.#row(viewpoint))}</ul>`
-        : html`<p class="ms-meta">${this.#t("v4_viewpoint_none", "Save a camera position and angle for future tours.")}</p>`}
+        : html`<p class="ms-meta">${this.#t("v4_viewpoint_none", "Save a camera position and angle for future checks.")}</p>`}
       ${this._error ? html`<p role="alert">${this._error}</p>` : nothing}
       ${this.marks ? html`<div><button class="ms-btn ms-btn--secondary add" type="button" @click=${() => this.#start()}>${this.#t("v4_viewpoint_add", "Add viewpoint")}</button></div>`
         : html`<p class="ms-meta">${this.#t("v4_viewpoint_no_map", "Connect to the live map to add a viewpoint.")}</p>`}

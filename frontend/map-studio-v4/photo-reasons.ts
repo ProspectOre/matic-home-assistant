@@ -11,8 +11,8 @@ type Translate = (key: string, fallback: string) => string;
 export function photoReason(t: Translate, key: string | undefined, tour: boolean) {
   switch (key) {
     case "photo_tour_room_blocked": return t("v4_photo_blocked", "Photos are off in this room. Choose another room.");
-    case "photo_tour_stopped": return t("v4_photo_stopped", "Tour stopped. Any photos it took are saved below.");
-    case "photo_tour_cooldown": return t("v4_photo_wait", "The last tour was too recent, so this one didn’t start. Wait for the time between tours to pass, then try again.");
+    case "photo_tour_stopped": return t("v4_photo_stopped", "Check stopped. Any photos it took are saved below.");
+    case "photo_tour_cooldown": return t("v4_photo_wait", "The last check was too recent, so this one didn’t start. Wait for the time between checks to pass, then try again.");
   }
   if (!tour) {
     switch (key) {
@@ -23,21 +23,21 @@ export function photoReason(t: Translate, key: string | undefined, tour: boolean
     }
   }
   switch (key) {
-    case "photo_tour_battery_unknown": return t("v4_photo_battery", "The robot hasn’t reported its battery level, so the tour didn’t finish. Check the robot and any photos below, then try again in a minute.");
-    case "photo_tour_no_arrival": return t("v4_photo_arrival", "The robot couldn’t reach a stop, so the tour ended there. Check its path or choose a different stop.");
-    case "photo_tour_no_photo": return t("v4_photo_missing", "A photo didn’t arrive, so the tour ended. Check the photos below before starting another tour.");
-    case "photo_tour_unreachable": return t("v4_photo_offline", "The robot is offline, so the tour didn’t finish. Check its connection and any photos below, then try again.");
-    case "photo_tour_not_opted_in": return t("v4_photo_off", "Tours are off. Allow unattended tours in Photo privacy to continue.");
-    case "photo_tour_low_battery": return t("v4_photo_charge", "The battery is below 20%, so the tour didn’t finish. Charge the robot and check any photos below, then try again.");
-    case "photo_tour_schedule_conflict": return t("v4_photo_conflict", "A scheduled clean starts soon, so the tour didn’t finish. Check any photos below, then try again after the clean.");
-    case "photo_tour_robot_busy": return t("v4_photo_busy", "The robot is busy with another task, so the tour didn’t finish. Check any photos below, then try again when the task ends.");
+    case "photo_tour_battery_unknown": return t("v4_photo_battery", "The robot hasn’t reported its battery level, so the check didn’t finish. Check the robot and any photos below, then try again in a minute.");
+    case "photo_tour_no_arrival": return t("v4_photo_arrival", "The robot couldn’t reach a stop, so the check ended there. Check its path or choose a different stop.");
+    case "photo_tour_no_photo": return t("v4_photo_missing", "A photo didn’t arrive, so the check ended. Check the photos below before starting another check.");
+    case "photo_tour_unreachable": return t("v4_photo_offline", "The robot is offline, so the check didn’t finish. Check its connection and any photos below, then try again.");
+    case "photo_tour_not_opted_in": return t("v4_photo_off", "Checks are off. Allow unattended checks in Photo privacy to continue.");
+    case "photo_tour_low_battery": return t("v4_photo_charge", "The battery is below 20%, so the check didn’t finish. Charge the robot and check any photos below, then try again.");
+    case "photo_tour_schedule_conflict": return t("v4_photo_conflict", "A scheduled clean starts soon, so the check didn’t finish. Check any photos below, then try again after the clean.");
+    case "photo_tour_robot_busy": return t("v4_photo_busy", "The robot is busy with another task, so the check didn’t finish. Check any photos below, then try again when the task ends.");
     case "photo_tour_ai_failed":
     case "photo_tour_ai_unavailable": return t("v4_photo_ai_failed", "No answer received. Check the AI task in Home Assistant. Any saved photos are below.");
     case "photo_tour_viewpoint_in_no_go_zone": return t(...REFUSALS.viewpoint_in_no_go_zone!);
     case "photo_tour_zones_unavailable": return t(...REFUSALS.viewpoint_zones_unavailable!);
     case "photo_tour_viewpoint_room_gone": return t("v4_camera_moved", "This spot is outside the room. Move the camera or choose Automatic.");
     case "photo_tour_rooms_unavailable":
-    case "photo_tour_room_unknown": return t("v4_photo_map", "The map or photo privacy changed, so the tour didn’t finish. Check the current map, excluded rooms in Photo privacy and any photos below.");
-    default: return t("v4_photo_unconfirmed", "Home Assistant can’t confirm how the tour ended. Check the robot and the photos below before trying again.");
+    case "photo_tour_room_unknown": return t("v4_photo_map", "The map or photo privacy changed, so the check didn’t finish. Check the current map, excluded rooms in Photo privacy and any photos below.");
+    default: return t("v4_photo_unconfirmed", "Home Assistant can’t confirm how the check ended. Check the robot and the photos below before trying again.");
   }
 }

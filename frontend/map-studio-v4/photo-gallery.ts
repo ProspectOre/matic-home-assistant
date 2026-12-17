@@ -238,6 +238,8 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
       this._roomFilter = null;
       this._starredOnly = false;
       this._linkMissing = false;
+      // A live album belongs to the robot it was announced for; the new one's controls announce their own.
+      this._liveAlbum = null;
       void this.#read();
     }
   }
@@ -609,8 +611,8 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     const { photos } = album;
     const first = photos.reduce((a, b) => Date.parse(b.capturedAt) < Date.parse(a.capturedAt) ? b : a);
     const count = photos.length === 1 ? this.#t("v4_photo_single", "1 photo") : this.#t("v4_photo_multiple", "{count} photos", { count: photos.length });
-    return html`<h3 class="album-heading"><span class="album-title">${live ? this.#t("v4_photos_live", "Photos from this tour")
-      : this.#t("v4_photos_tour", "Photo tour")}</span> <span>${live ? count
+    return html`<h3 class="album-heading"><span class="album-title">${live ? this.#t("v4_photos_live", "Photos from this check")
+      : this.#t("v4_photos_tour", "Photo check")}</span> <span>${live ? count
       : this.#t("v4_photos_album_meta", "{day}, {time} · {count}", { day: this.#when(first).day, time: this.#when(first).time, count })}</span></h3>`;
   }
 
@@ -860,7 +862,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
           this.#filterChanged(null, false);
           void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLButtonElement>(".shot")?.focus());
         }}>${this.#t("v4_photos_show_all", "Show all photos")}</button>`
-          : html`<p class="ms-meta">${this.#t("v4_photos_first", "Photos you take and photos from tours will appear here.")}</p>`}
+          : html`<p class="ms-meta">${this.#t("v4_photos_first", "Photos you take and photos from checks will appear here.")}</p>`}
       </div>` : nothing}
       ${photos.length > this._shown ? html`<div><button class="ms-btn ms-btn--secondary" type="button" @click=${() => void this.#more()}>${this.#t("v4_photos_more", "Show older photos")}</button></div>` : nothing}
       <matic-viewpoint-editor-v4 .backend=${this.backend} .entryId=${this.entryId} .localize=${this.localize} .dates=${this.dates}

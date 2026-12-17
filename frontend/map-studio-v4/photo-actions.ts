@@ -188,7 +188,7 @@ export class PhotoActions extends LitElement {
     } else if (JSON.stringify(current) !== JSON.stringify(this.#tours)) {
       this.#tours = current;
       this.#editingRoute = this.#deleting = null;
-      this.#message = this.#t("v4_tours_changed", "Saved tours changed in another tab. Review the updated list before saving.");
+      this.#message = this.#t("v4_tours_changed", "Saved checks changed in another tab. Review the updated list before saving.");
       this.requestUpdate();
       return false;
     }
@@ -217,7 +217,7 @@ export class PhotoActions extends LitElement {
     if (!this.#storeTours({...this.#tours, saved:[route,...other]})) return;
     this.#editingRoute = this.#tours.saved[0] ?? null;
     this.#showSave = false;
-    this.#message = this.#t("v4_tours_saved", "Tour saved on this device.");
+    this.#message = this.#t("v4_tours_saved", "Check saved on this device.");
   }
 
   #reviewRoute(route: Route) {
@@ -240,7 +240,7 @@ export class PhotoActions extends LitElement {
     };
     const match = last && saved.find(r => JSON.stringify(r.stops) === JSON.stringify(last.stops));
     const row = (route: Route) => {
-      const title = route === last ? this.#t("v4_tours_recent", "Last tour") : route.name;
+      const title = route === last ? this.#t("v4_tours_recent", "Last check") : route.name;
       return html`<div class="row saved-route">
         <button class="ms-btn grow review" ?disabled=${this.#busy} @click=${() => this.#reviewRoute(route)}>
           <bdi>${title}</bdi><span class="ms-meta">${namesFor(route)}</span>
@@ -262,7 +262,7 @@ export class PhotoActions extends LitElement {
             <small>${match && this.#validRoute(s,last.stops) ? match.name : namesFor(last)}</small></span></button>` : nothing}
         <button class="ms-btn shelf" aria-expanded=${String(this.#libraryOpen)}
           @click=${() => { this.#libraryOpen = !this.#libraryOpen; this.#deleting = null; this.requestUpdate(); }}>
-          ${saved.length ? this.#t("v4_tours_title", "Saved tours") : this.#t("v4_tours_recent", "Last tour")} ${icon(iconChevronDown)}</button>
+          ${saved.length ? this.#t("v4_tours_title", "Saved checks") : this.#t("v4_tours_recent", "Last check")} ${icon(iconChevronDown)}</button>
       </div>
       ${this.#libraryOpen ? html`${saved.map(row)}${last ? row(last) : nothing}` : nothing}
     </div>`;
@@ -277,10 +277,10 @@ export class PhotoActions extends LitElement {
       this.requestUpdate();
       await this.updateComplete;
       this.renderRoot.querySelector<HTMLInputElement>(".name-tour input")?.focus();
-    }}>${this.#editingRoute ? this.#t("v4_tours_update", "Update tour") : this.#t("v4_tours_save", "Save tour")}</button>`;
+    }}>${this.#editingRoute ? this.#t("v4_tours_update", "Update check") : this.#t("v4_tours_save", "Save check")}</button>`;
     return html`<form class="name-tour stack" @submit=${this.#saveRoute}>
       <input type="text" required maxlength="64" pattern=".*\\S.*" .value=${this.#routeName}
-        placeholder=${this.#t("v4_tours_name", "Tour name")} aria-label=${this.#t("v4_tours_name", "Tour name")}
+        placeholder=${this.#t("v4_tours_name", "Check name")} aria-label=${this.#t("v4_tours_name", "Check name")}
         @input=${(e: Event) => { this.#routeName = (e.target as HTMLInputElement).value; }}>
       <p class="ms-meta">${this.#t("v4_tours_local", "Saves stops and camera angles on this device. AI questions aren’t saved.")}</p>
       <div class="row"><button type="button" class="ms-btn" @click=${() => { this.#showSave = false; this.#message = ""; this.requestUpdate(); }}>
@@ -428,7 +428,9 @@ export class PhotoActions extends LitElement {
       result.focus();
     }
     const wasEditing = this.hasAttribute("editing");
-    this.toggleAttribute("editing", this.#mode !== "home" && !this.#tour && !this.#state?.running && !this.#failed);
+    // A failure notice points at the photos below, so they stay visible while it shows; the route is kept either way.
+    const failure = !!this.#message && this.#message === this.#alertText;
+    this.toggleAttribute("editing", this.#mode !== "home" && !this.#tour && !this.#state?.running && !this.#failed && !failure);
     if (wasEditing !== this.hasAttribute("editing")) {
       this.dispatchEvent(new CustomEvent("photo-editing", { bubbles:true, composed:true, detail:!wasEditing }));
     }
@@ -509,12 +511,12 @@ export class PhotoActions extends LitElement {
       const current = await this.#request();
       if (signal.aborted) return;
       if (expected && current.progress?.id !== expected) {
-        this.#message = this.#t("v4_live_changed", "The tour changed. Check the current tour before stopping it.");
+        this.#message = this.#t("v4_live_changed", "The check changed. Check the current check before stopping it.");
         await this.#load();
         return;
       }
       if (this.#tour && !current.running) {
-        this.#message = this.#t("v4_photo_stop_check", "The robot hasn’t confirmed this tour. Check its status and try Stop again if needed.");
+        this.#message = this.#t("v4_photo_stop_check", "The robot hasn’t confirmed this check. Check its status and try Stop again if needed.");
         return;
       }
       if (current.running && (!current.vacuum || current.vacuum !== this.#state?.vacuum)) throw new Error("robot-changed");
@@ -523,7 +525,7 @@ export class PhotoActions extends LitElement {
       }
       if (!signal.aborted) await this.#load();
     } catch {
-      if (!signal.aborted) this.#message = this.#alertText = this.#t("v4_photo_stop_failed", "Stop wasn’t confirmed, so the tour may still be running. Check the robot, then press Stop tour again.");
+      if (!signal.aborted) this.#message = this.#alertText = this.#t("v4_photo_stop_failed", "Stop wasn’t confirmed, so the check may still be running. Check the robot, then press Stop check again.");
     } finally {
       if (!signal.aborted) { this.#stopping = false; this.requestUpdate(); }
     }
@@ -601,14 +603,14 @@ export class PhotoActions extends LitElement {
         } else this.#fail(robot?.error?.reason, true);
       } else {
         const last = {name:"", stops:structuredClone(this.#stops)};
-        const answers = robot.photos.flatMap(p => p.analysis?.summary ? [{place:p.viewpoint || p.room, summary:p.analysis.summary}] : []);
+        const answers = robot.photos.flatMap(p => p.analysis?.summary ? [{place:p.viewpoint || current.rooms[p.room] || p.room, summary:p.analysis.summary}] : []);
         this.#clear();
         this.#answers = answers;
         this.#done = {count:robot.photos.length, first:robot.photos[0]?.photo_id ?? null};
         this.#focusResult = true;
         this.#open("home");
         if (this.#libraryKey && !this.#storeTours({...this.#tours, last})) {
-          this.#message = this.#t("v4_tours_last_failed", "This device couldn’t remember the route, so Run again won’t offer it. Check browser storage before the next tour.");
+          this.#message = this.#t("v4_tours_last_failed", "This device couldn’t remember the route, so Run again won’t offer it. Check browser storage before the next check.");
         }
       }
       await this.refresh(false);
@@ -761,7 +763,7 @@ export class PhotoActions extends LitElement {
     } catch (error) {
       if (signal.aborted) return;
       const reason = error instanceof BackendError ? REFUSALS[error.code] : undefined;
-      this.#saveError = reason ? this.#t(...reason) : this.#t("v4_camera_save_error", "Couldn’t save this viewpoint. Your stop is still in the tour.");
+      this.#saveError = reason ? this.#t(...reason) : this.#t("v4_camera_save_error", "Couldn’t save this viewpoint. Your stop is still in the check.");
     } finally {
       if (!signal.aborted) { this.#busy = false; this.requestUpdate(); }
     }
@@ -875,10 +877,10 @@ export class PhotoActions extends LitElement {
     const valid = this.#validRoute(s,this.#stops);
     const why = this.#whyNot(s, wait);
     return html`<div class="stack tour">
-      <div class="row"><h3 class="grow" tabindex="-1">${this.#editingRoute?.name || this.#t("v4_photo_tour", "Photo tour")}</h3>
+      <div class="row"><h3 class="grow" tabindex="-1">${this.#editingRoute?.name || this.#t("v4_photo_tour", "Photo check")}</h3>
         <button class="ms-btn compact tool" aria-label=${this.#t("v4_photo_privacy", "Photo privacy")} title=${this.#t("v4_photo_privacy", "Photo privacy")} ?disabled=${this.#busy} @click=${() => this.#open("privacy")}>${icon(mdiLockOutline)}</button>
         <button class="ms-btn compact tool" aria-label=${this.#t("v4_photo_cancel", "Cancel")} ?disabled=${this.#busy} @click=${() => { this.#clear(); this.#open("home"); }}>${icon(iconClose)}</button></div>
-      ${!s.allowed ? html`<p>${this.#t("v4_photo_off", "Tours are off. Allow unattended tours in Photo privacy to continue.")}</p>`
+      ${!s.allowed ? html`<p>${this.#t("v4_photo_off", "Checks are off. Allow unattended checks in Photo privacy to continue.")}</p>`
         : !s.vacuum || !rooms.length ? html`<p>${this.#t("v4_photo_no_stops", "No stops available. Check the robot, current map and no-photo rooms.")}</p>`
         : html`<p class="ms-meta">${this.#selected ? this.#t("v4_camera_edit", "Adjust this stop, then tap Done.")
           : floor === nothing ? this.#t("v4_photo_route_list", "Add stops in the order to visit. The robot docks after the last photo.")
@@ -916,15 +918,15 @@ export class PhotoActions extends LitElement {
         </div></details>
         ${this.#task ? html`<label class="check"><input type="checkbox" ?disabled=${this.#busy} .checked=${this.#consent}
           @change=${(e: Event) => { this.#consent = (e.target as HTMLInputElement).checked; this.requestUpdate(); }}>
-          ${this.#t("v4_photo_consent", "Send every full photo and my question to {task} for this tour. Its provider may use the cloud.", { task: this.#task })}</label>` : nothing}
-        ${wait > 0 ? html`<p role="status">${this.#t("v4_photo_delay", "Next tour available in about {minutes} min.", { minutes: wait })}</p>` : nothing}
+          ${this.#t("v4_photo_consent", "Send every full photo and my question to {task} for this check. Its provider may use the cloud.", { task: this.#task })}</label>` : nothing}
+        ${wait > 0 ? html`<p role="status">${this.#t("v4_photo_delay", "Next check available in about {minutes} min.", { minutes: wait })}</p>` : nothing}
         `}
       <div class="row footer">
         ${s.allowed && rooms.length ? this.#saveControls(s) : nothing}
         ${s.allowed && s.vacuum && rooms.length && !(this.#showSave && valid) ? html`<button class="ms-btn ms-btn--primary" ?disabled=${this.#busy || wait > 0 || !this.#eligible(s)}
-          aria-describedby=${why ? "start-why" : nothing} @click=${() => void this.#start(true)}>${this.#t("v4_photo_start", "Start tour")}</button>` : nothing}
+          aria-describedby=${why ? "start-why" : nothing} @click=${() => void this.#start(true)}>${this.#t("v4_photo_start", "Start check")}</button>` : nothing}
       </div>
-      ${why && s.allowed && s.vacuum && rooms.length && !this.#showSave ? html`<p class="why" id="start-why">${why}</p>` : nothing}
+      ${why && s.allowed && s.vacuum && rooms.length && !(this.#showSave && valid) ? html`<p class="why" id="start-why">${why}</p>` : nothing}
     </div>`;
   }
 
@@ -953,13 +955,13 @@ export class PhotoActions extends LitElement {
         : this.#mode === "privacy" ? this.#privacy(s) : this.#mode === "tour" ? this.#builder(s)
         : html`${this.#result()}<div class="row">
           <button class="ms-btn ms-btn--primary" ?disabled=${this.#busy || !s.button} @click=${() => void this.#start(false)}>${this.#t("v4_photo_take", "Take photo")}</button>
-          <button class="ms-btn ms-btn--secondary" ?disabled=${this.#busy} @click=${() => this.#open("tour")}>${this.#t("v4_photo_tour", "Photo tour")}</button>
+          <button class="ms-btn ms-btn--secondary" ?disabled=${this.#busy} @click=${() => this.#open("tour")}>${this.#t("v4_photo_tour", "Photo check")}</button>
           <button class="ms-btn compact" aria-label=${this.#t("v4_photo_privacy", "Photo privacy")} title=${this.#t("v4_photo_privacy", "Photo privacy")} ?disabled=${this.#busy} @click=${() => this.#open("privacy")}>${icon(mdiLockOutline)}</button>
         </div>${this.#library(s)}${!s.button ? html`<p class="ms-meta">${this.#t("v4_photo_enable", "Check that the robot is online and its Take photo button is enabled in Home Assistant.")}</p>` : nothing}`}
       ${!this.#busy && !s.running && !this.#tour && this.#mode === "home" && (!s.button || !s.vacuum || !Object.keys(s.rooms).length)
         ? html`<p class="ms-meta" role="status">${!s.button ? nothing : !s.vacuum
-          ? this.#t("v4_photo_robot_wait", "Photo tours need a connected robot.")
-          : this.#t("v4_photo_rooms_wait", "Photo tours need the room map.")}
+          ? this.#t("v4_photo_robot_wait", "Photo checks need a connected robot.")
+          : this.#t("v4_photo_rooms_wait", "Photo checks need the room map.")}
           <button class="ms-btn" @click=${() => void this.#load()}>${this.#t("v4_photo_retry_controls", "Reload photo controls")}</button></p>` : nothing}
       ${this.#message ? this.#message === this.#alertText ? html`<p class="feedback notice error" role="alert">${this.#message}</p>`
         : html`<p class="feedback notice" role="status">${this.#message}</p>` : nothing}

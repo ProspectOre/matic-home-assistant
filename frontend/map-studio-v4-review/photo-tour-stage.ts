@@ -1,5 +1,5 @@
 // Drives Photos into each photo tour state for the walkthrough stage, the
-// way a person would: open Photo tour, tap rooms on the plan, then aim a
+// way a person would: open Photo check, tap rooms on the plan, then aim a
 // stop or start the tour. The fixture backend answers the tour
 // (activity-fixtures.ts). Selectors avoid text, so pseudo-language cells
 // reach the same states.
@@ -45,7 +45,7 @@ export async function stagePhotoTour(
     await pause();
   }
   const root = actions?.shadowRoot;
-  if (!actions || !root) return "Photos did not offer a photo tour.";
+  if (!actions || !root) return "Photos did not offer a photo check.";
   const step = async (selector: string) => {
     for (let attempt = 0; attempt < 100; attempt += 1) {
       const element = root.querySelector<HTMLElement>(selector);
