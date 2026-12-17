@@ -967,7 +967,6 @@
     "v4_queue_source_robot_plan": "Robot queue, then the plan",
     "v4_queue_custom_area": "Custom area",
     "v4_queue_unavailable": "The cleaning queue is unavailable right now.",
-    "v4_queue_updated": "Updated {time}",
     "v4_queue_waiting": "Waiting",
     "v4_mode_mop": "Mop",
     "v4_mode_vacuum": "Vacuum",
