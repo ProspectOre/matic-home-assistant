@@ -120,8 +120,14 @@ test("a tap inside an opened settings section stops holding it at the top @mobil
   await settleWorkspace(gallery);
   const row = gallery.getByRole("button", { name: /^Map details/ });
   await row.click();
-  // The person opens Technical details inside the section, then something in it grows.
-  await gallery.getByText("Technical details", { exact: true }).click();
+  // Let the nested disclosure finish its own scroll before testing a later resize.
+  const summary = gallery.getByText("Technical details", { exact: true });
+  await summary.evaluate((node) => {
+    const details = node.closest("details");
+    details.addEventListener("toggle", () => { details.dataset.testToggleSettled = "true"; }, { once: true });
+  });
+  await summary.click();
+  await expect(summary.locator("..")).toHaveAttribute("data-test-toggle-settled", "true");
   await expect(gallery.getByRole("heading", { name: "Live map", exact: true })).toBeVisible();
   const sheet = gallery.locator(".sheet-body");
   await sheet.evaluate((node) => { node.scrollTop = 0; });
