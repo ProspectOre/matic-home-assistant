@@ -10331,7 +10331,7 @@ const axeFindings = (results) => results.map(({ id, nodes }) => `${id}: ${nodes.
 test.describe("Map Studio accessibility baselines", () => {
   for (const scenario of ["ready", "rooms", "plans", "plan-saved-intelligent", "plan-saved-ordered", "plan-edit-ordered", "plan-run-paused", "plan-run-blocked", "plan-new", "plan-dirty",
     "plan-cadence-shared", "plan-cadence-blocked", "plan-schedule-available", "plan-schedule-joining", "plan-schedule-conflict",
-    "draw", "history", "cleaning", "access",
+    "draw", "history", "cleaning", "household", "household-cleaning",
     // The Draw, area review, history and Full map states.
     "draw-points", "draw-redraw", "area-review-saved", "area-review-stale", "history-floors", "full-map-cleaning",
     // Home by state and the Rooms states.
@@ -10524,7 +10524,6 @@ test.describe("Map Studio accessibility baselines", () => {
     const empty = await openScroller(page, "rooms-empty", 360, 480, null, longEmptyDescription);
     expect(await scrollerState(empty.body, false), "rooms-empty body with long localized copy").toEqual({ overflows: true, focusableChild: false, tabindex: "0", role: "region", named: true });
     expect(await scroller("plans", 360, 480, "body"), "plans body on a small phone").toEqual({ overflows: true, focusableChild: true, tabindex: null, role: "region", named: true });
-    expect(await scroller("access", 1440, 900, "body"), "access body on a desktop").toEqual({ overflows: false, focusableChild: false, tabindex: null, role: "region", named: true });
     const { heading } = await openScroller(page, "plans", 360, 480, LONG_TITLE);
     expect(await scrollerState(heading, true), "a long root title on a small phone").toEqual({ overflows: true, focusableChild: false, tabindex: "0", role: "group", named: true });
     expect(await scroller("ready", 360, 480, "top"), "ready pinned top on a small phone").toEqual({ overflows: false, focusableChild: false, tabindex: null, role: null, named: false });

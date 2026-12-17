@@ -21,8 +21,10 @@ timeouts, it stays in place. Otherwise, Home Assistant temporarily adjusts
 quiet hours and waits for the robot to confirm Tiptoe is active. Without that
 confirmation, the room does not start.
 On exit Home Assistant restores the fields it changed, leaving different values
-chosen in the Matic app alone. If communication fails, check quiet hours
-in the Matic app. Recovery resumes when Home Assistant reconnects.
+chosen in the Matic app alone. If communication fails, the Tiptoe switch's
+`restoration_pending` attribute stays true, Matic Map's **Robot settings** says
+so, and a Repair names the hours from before the room. Recovery resumes when Home
+Assistant reconnects; if the Repair stays, set Tiptoe back in the Matic app.
 
 ## Plans
 

@@ -60,6 +60,7 @@ async function runGesture(page, { kind, gap = 90, jitter = 0, lag = 0, commonDri
     const controller = new GestureController(host, renderer, {
       state: () => createGalleryState("ready"),
       drawReady: () => false,
+      paused: () => false,
       onCircles() {},
       onCirclePreview() {},
       onRoom() {},

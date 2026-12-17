@@ -196,7 +196,7 @@ for (const [active, action, service] of [[false, "Clean everything", "clean_room
   expect(await Promise.all(pages.map(calls))).toEqual([[],[]]);
   await release();
   await expect.poll(async () => (await Promise.all(panels.map(command))).sort()).toEqual(["failed","starting"]);
-  expect((await Promise.all(pages.map(calls))).flat()).toEqual([service]);
+  await expect.poll(async () => (await Promise.all(pages.map(calls))).flat()).toEqual([service]);
 });
 
 test("packaged Stop overtakes an unsent Start while another tab holds admission @safety", async ({page,context}) => {

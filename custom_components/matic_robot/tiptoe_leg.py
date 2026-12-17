@@ -62,7 +62,7 @@ async def tiptoe_leg(run: PlanRun, leg: PlanLeg) -> AsyncIterator[None]:
             )
         except MaticError as err:
             raise validation_error(
-                "Check Tiptoe in the Matic app", "tiptoe_unavailable"
+                "Check Tiptoe in Robot settings", "tiptoe_unavailable"
             ) from err
 
     try:

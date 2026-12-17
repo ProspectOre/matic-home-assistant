@@ -6,7 +6,7 @@ import { LitElement, html, nothing } from "lit";
 import type { PropertyValues } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { RovingFocusController } from "./roving-focus";
-import { roomStopSummary } from "./room-smart-stop";
+import { roomStopSummary, tiptoeRoomDefault } from "./room-smart-stop";
 import { areaSummary, roomSheet, roomSummary } from "./plan-room-sheet";
 import { icon, iconChevronDown, iconChevronRight, iconNewArea, iconNoticeWarning } from "./icons";
 import { iconDue, iconMoveDown, iconMoveUp, iconPlus } from "./workflow-icons";
@@ -631,6 +631,7 @@ export class MaticPlanViewsV4 extends LitElement {
     return roomSheet(context, {
       kind: "room", key, name, room,
       change: (patch) => this.#patchRoom(index, patch),
+      tiptoeDefault: tiptoeRoomDefault(this.#t, this.state, this.state.locale),
       limit: this.#limits.row(this.state, this.#t, key, { inline: true }),
       routine: scheduleBlock({
         t: this.#t,

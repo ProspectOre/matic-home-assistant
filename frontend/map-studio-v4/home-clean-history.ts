@@ -13,6 +13,7 @@ import { homeRetry } from "./home-retry";
 import { liveCleanReason, renderLiveClean } from "./live-clean";
 import { icon, iconChevronRight, iconHistory } from "./icons";
 import { formatDateTime, formatRelativeDate } from "./localize";
+import { formatClock, tiptoeState } from "./robot-setting-values";
 
 // Measure the trigger in the moving sheet, including before the first tap.
 const placeRecentCleans = (menu: HTMLElement) => {
@@ -57,7 +58,7 @@ const trackRecentCleans = () => {
   };
 };
 
-export const homeAlert = (state: HomeRootHost["state"], status: StatusPresentation, t: HomeRootHost["t"], localize: Localize | undefined) => {
+const homeAlert = (state: HomeRootHost["state"], status: StatusPresentation, t: HomeRootHost["t"], localize: Localize | undefined) => {
   if (!status.history && status.batteryPercent === undefined) return;
   const { runs, entry } = state.resources;
   if (state.workflow !== "none" || state.fullMap || homeState(state) !== "ready" ||
@@ -73,6 +74,20 @@ export const homeAlert = (state: HomeRootHost["state"], status: StatusPresentati
   const title = run.outcome === "not_finished" && !["connection_lost", "home_assistant"].includes(run.ending)
     ? t("v4_cleaning_stopped", "Cleaning stopped") : t("v4_last_clean", "Last clean");
   return { title, detail: lastCleanParts(run, t, undefined, ending).summary, history: run.id };
+};
+
+/**
+ * Home's status line: a last clean's problem in place of Ready, and while
+ * Tiptoe's quiet hours are on now, when they end after a detail that takes it.
+ */
+export const homeStatus = (state: HomeRootHost["state"], status: StatusPresentation, t: HomeRootHost["t"], localize: Localize | undefined, language?: string): StatusPresentation => {
+  const shown = homeAlert(state, status, t, localize) ?? status;
+  const tiptoe = tiptoeState(state);
+  const end = tiptoe?.active && !tiptoe.borrowed && tiptoe.end?.value;
+  return shown.quiet && end ? {
+    ...shown,
+    detail: [shown.detail, t("v4_tiptoe_until", "Quiet hours until {time}", { time: formatClock(end, language) })].filter(Boolean).join(" · "),
+  } : shown;
 };
 
 /** Render the optional Home actions after the map's first frame. */

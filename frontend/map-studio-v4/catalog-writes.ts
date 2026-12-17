@@ -2,12 +2,13 @@ import { dailyLimitValue } from "./daily-limit-value";
 import { sharedRulePlans } from "./shared-room-rules";
 // Plan, area, robot-setting and queue writes. effects.ts loads this module
 // only when one of those controls is used, keeping it out of startup.
-import type { DeleteSharedCadenceAction, HassProjection, PlanDraft, PlanOrigin, ResetCadenceAction, WorkspaceNotice, WorkspaceState } from "./contracts";
+import type { DeleteSharedCadenceAction, HassProjection, PlanDraft, PlanOrigin, ResetCadenceAction, RobotSettingAction, WorkspaceNotice, WorkspaceState } from "./contracts";
 import type { AreasCatalog, PlansCatalog, NextRunPreview, Unchecked } from "./backend-contracts";
 import type * as wire from "./backend-schema";
 import type { MaticBackend } from "./backend";
 import type { WorkspaceStore } from "./state";
 import { QueueActionController } from "./queue-action-controller";
+import { settingValue, tiptoeState } from "./robot-setting-values";
 
 interface CatalogWorkflowActions {
   loadPlans(options?: { force?: boolean; inPlace?: boolean; onError?: () => void }): Promise<PlansCatalog | null>;
@@ -132,23 +133,28 @@ export const setDailyRoomLimit = async (context: CatalogWriteContext, roomId: st
   context.settled(confirmed);
 };
 
-/** Change the existing robot setting; never store it in a room or plan draft. */
-export const setDeepMop = async (context: CatalogWriteContext): Promise<void> => {
+/** Change an existing robot setting through its entity; never store it in a room or plan draft. */
+export const setRobotSetting = async (context: CatalogWriteContext, action: RobotSettingAction): Promise<void> => {
   const { state, store, signal, backend } = context;
-  const setting = state.deepMop;
+  const key = action.setting;
+  const setting = settingValue(state, key);
   const projection = context.projection();
   const current = (): boolean => !context.disposed() && !signal.aborted
     && context.projection()?.entryKey === projection?.entryKey
     && context.projection()?.userKey === projection?.userKey;
-  if (!setting || setting.enabled === null || !projection || !current()
-    || projection.deepMop?.entityId !== setting.entityId
+  // A borrowed Tiptoe window is being restored; Home Assistant refuses changes until it is.
+  if (!setting || setting.value === null || setting.value === action.value || !projection || !current()
+    || settingValue(projection, key)?.entityId !== setting.entityId
+    || key.startsWith("tiptoe") && tiptoeState(state)?.restoring
     || !store.value.host.administrator || context.helpers.hasStoppableWork(store.value)
-    || store.value.deepMop?.enabled !== setting.enabled) return;
-  const enabled = !setting.enabled;
-  store.dispatch({ type: "result", command: "pending", pendingAction: "set-deep-mop", notice: null });
+    || settingValue(store.value, key)?.value !== setting.value) return;
+  const { value } = action;
+  store.dispatch({ type: "result", command: "pending", pendingAction: `setting:${key}`, notice: null });
   try {
     context.markSent();
-    await backend.service("switch", enabled ? "turn_on" : "turn_off", {}, setting.entityId, { acknowledgementTimeout: "mutation" });
+    await (typeof value === "boolean"
+      ? backend.service("switch", value ? "turn_on" : "turn_off", {}, setting.entityId, { acknowledgementTimeout: "mutation" })
+      : backend.service("time", "set_value", { time: `${value}:00` }, setting.entityId, { acknowledgementTimeout: "mutation" }));
     if (!current()) return;
     // HA's service acknowledgement can precede its state_changed delivery.
     // Keep the last observed value until the selected entity confirms it.
@@ -167,9 +173,10 @@ export const setDeepMop = async (context: CatalogWriteContext): Promise<void> =>
       const timer = window.setTimeout(() => finish(false), 5_000);
       signal.addEventListener("abort", abort, { once: true });
       unsubscribe = store.subscribe((live) => {
+        const reported = settingValue(live, key);
         if (!current() || !live.host.connected || !live.host.administrator || !live.host.robotConnected
-          || live.deepMop?.entityId !== setting.entityId || live.deepMop.enabled === null) finish(false);
-        else if (live.deepMop?.entityId === setting.entityId && live.deepMop.enabled === enabled) finish(true);
+          || reported?.entityId !== setting.entityId || reported.value === null) finish(false);
+        else if (reported.value === value) finish(true);
       });
       if (done) unsubscribe();
     });

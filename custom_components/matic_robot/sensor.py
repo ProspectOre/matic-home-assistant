@@ -386,7 +386,9 @@ class MaticFirmwareCompatibilitySensor(MaticEntity, SensorEntity):
     entity_description = FIRMWARE_COMPATIBILITY_DESCRIPTION
     # Keep the bounded evidence inbox available to automations without exceeding
     # Recorder's state-attribute limit or duplicating the durable report store.
-    _unrecorded_attributes = frozenset({"firmware_report"})
+    _unrecorded_attributes = frozenset(
+        {"firmware_report", "matic_entry_id", "matic_detail"}
+    )
 
     def __init__(self, entry: MaticConfigEntry) -> None:
         super().__init__(entry)
@@ -425,7 +427,12 @@ class MaticFirmwareCompatibilitySensor(MaticEntity, SensorEntity):
     @property
     def extra_state_attributes(self) -> dict[str, object]:
         """Return only payload-free snapshot counts and versions."""
-        return self._tracker.summary(self._entry_id)
+        return {
+            **self._tracker.summary(self._entry_id),
+            # Matic Map shows the status in Robot settings.
+            "matic_entry_id": self._entry_id,
+            "matic_detail": "firmware_check",
+        }
 
 
 # Matic Map finds these sensors by entry and key and shows their states.

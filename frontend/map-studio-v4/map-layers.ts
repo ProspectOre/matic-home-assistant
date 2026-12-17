@@ -99,6 +99,7 @@ export const mapLegends = (context: MapLegendsContext) => {
     <style>
       .map-legends { position: absolute; z-index: 4; inset-inline-start: max(0.75rem, var(--ms-safe-left, 0px)); inset-block-end: calc(4.5rem + var(--map-sheet-offset, 0px)); display: flex; flex-direction: column; align-items: start; gap: var(--ms-space-2); inline-size: min(17rem, calc(100% - 1.5rem)); max-block-size: calc(100% - 9rem - var(--map-sheet-offset, 0px)); overflow-y: auto; overscroll-behavior: contain; pointer-events: none; }
       .map-legends:has(.wifi-legend, .inspect) { inset-block-end: calc(1rem + var(--map-sheet-offset, 0px)); max-block-size: calc(100% - 5.5rem - var(--map-sheet-offset, 0px)); inline-size: min(17rem, calc(100% - 5.5rem)); }
+      @container (max-width: 34rem) { .map-legends:has(.inspect) { inset-block-end: calc(4.5rem + var(--map-sheet-offset, 0px)); max-block-size: calc(100% - 9rem - var(--map-sheet-offset, 0px)); inline-size: calc(100% - 1.5rem); } }
       .map-legends > * { flex: none; pointer-events: auto; max-inline-size: 100%; box-sizing: border-box; }
       .map-key { font: var(--ms-t-meta); }
       .map-legends summary { line-height: var(--ms-control); font-weight: var(--ms-w-medium); cursor: pointer; }

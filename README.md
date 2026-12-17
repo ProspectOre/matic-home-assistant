@@ -43,7 +43,7 @@ has no telemetry and no cloud service: maps and plans stay in Home Assistant
 | Home Assistant | Home Assistant 2026.10+ |
 | Bluetooth | An adapter built into or attached to the Home Assistant host, used for pairing only. Bluetooth proxies can't pair. Home Assistant Container needs a [host setup](docs/hermes-pairing.md#home-assistant-container); a host with no adapter can try the [experimental pairing import](docs/hermes-pairing.md#pair-on-another-device). |
 | Robot firmware | The robot updates itself. [Compatibility](docs/firmware-compatibility.md) lists the versions tried so far and the known limits. |
-| Access | A Home Assistant administrator, for Matic Map and the assistant tools. |
+| Access | A Home Assistant administrator, for the assistant tools and everything in Matic Map. Other users get a [limited Matic Map](docs/map.md). |
 | Language | English |
 
 ## Install

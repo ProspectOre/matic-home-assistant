@@ -1257,7 +1257,7 @@ export class MaticMapShellV4 extends LitElement {
             : state.workflow === "areas" ? this.#t("v4_custom_areas", "Custom areas")
               : state.workflow === "areaReview" ? this.#t("v4_name_this_area", "Name this area")
                 : state.workflow === "history" ? this.#t("v4_map_history", "Map history")
-                  : state.workflow === "robot" ? robotName(state) ?? this.#t("v4_robot_settings", "Robot settings")
+                  : state.workflow === "robot" ? this.#t("v4_robot_settings", "Robot settings")
                     : state.workflow === "photos" ? this.#t("v4_photos", "Photos")
                       : this.#t("v4_space_activity", "Activity");
     return { title, description: "" };
@@ -1275,7 +1275,7 @@ export class MaticMapShellV4 extends LitElement {
     const compact = narrow && this.#sheet.compact;
     const fullSheet = narrow && !state.fullMap && this.#sheet.detent === "full";
     const liveStatus = statusCopy(state, this.localize, this.dates);
-    const status = this.#homeExtras.value?.homeAlert(state, liveStatus, this.#t, this.localize) ?? liveStatus;
+    const status = this.#homeExtras.value?.homeStatus(state, liveStatus, this.#t, this.localize, this.dates?.language) ?? liveStatus;
     const nowParts = { status, actions: selectNowActions(state), localize: this.localize,
       onAction: (id: NowActionId) => this.#dispatchAction(id),
       onOpen: status.history ? () => this.#intent({ type: "open-run", runId: status.history! }) : null };

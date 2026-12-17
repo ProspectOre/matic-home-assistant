@@ -1,11 +1,13 @@
-import { html, nothing } from "lit";
+import { css, html, nothing } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 import { ARCHIVE_WORKSPACE_TAG, ROBOT_SETTINGS_TAG } from "./element-tags";
 import { icon, iconChevronDown, iconChevronUp } from "./icons";
 import { LazyChunk, chunkStatus } from "./lazy-chunk";
 import { SpaceView } from "./space-view";
 import { isSelectedRobotUnavailable } from "./state";
-import { mopControl } from "./mop-control";
+import { robotDetails } from "./robot-details";
+import { settingSwitch } from "./setting-switch";
+import { tiptoeControl } from "./tiptoe-control";
 import { MapOptions } from "./map-options";
 import type { MaticMapCanvasV4 } from "./map-canvas";
 
@@ -14,11 +16,14 @@ import type { MaticMapCanvasV4 } from "./map-canvas";
 export * from "./space-shell";
 
 const archiveWorkspaceTag = unsafeStatic(ARCHIVE_WORKSPACE_TAG);
+// Input that means the person has taken over the scroll position.
+const REVEAL_STOPPERS = ["wheel", "touchmove", "keydown", "pointerdown"] as const;
 
 /**
  * Robot settings: the robot switcher, when there is a robot to switch to,
- * and Map details, the one entry to the map's support information, which
- * load as the row opens.
+ * the robot's own settings (Double-pass mopping, Tiptoe, Child lock), the
+ * bag, firmware and Matic app schedules, and Map details,
+ * the one entry to the map's support information, which load as the row opens.
  */
 export class MaticRobotSettingsV4 extends SpaceView {
   static override properties = {
@@ -27,6 +32,13 @@ export class MaticRobotSettingsV4 extends SpaceView {
     _mapsStorage: { state: true },
     mapCanvas: { attribute: false },
   };
+
+  static override styles = [...SpaceView.styles, css`
+.ms-row__trail.warning { color: var(--ms-warning); }
+.tiptoe-times { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--ms-space-2) var(--ms-space-3); padding: 0 var(--ms-space-4) var(--ms-space-3); }
+.tiptoe-times > small { grid-column: 1 / -1; }
+.tiptoe > .notice { margin: 0 var(--ms-space-4) var(--ms-space-3); }
+`];
 
   _diagnostics = false;
   _mapsStorage = false;
@@ -76,17 +88,52 @@ export class MaticRobotSettingsV4 extends SpaceView {
       .detailId=""></${archiveWorkspaceTag}>`;
   }
 
+  // The robot's settings come first, so a section opened below them would
+  // start under the fold on a phone: its row moves to the top of the view,
+  // and stays there while the section's chunk and data load and it grows,
+  // until the person scrolls, types, taps or the section closes. A tap inside
+  // the section, such as opening Technical details, places its own content.
+  #revealing: { readonly observer: ResizeObserver; readonly stop: () => void } | null = null;
+
+  #reveal(event: Event): void {
+    this.#stopReveal();
+    const section = (event.currentTarget as HTMLElement).parentElement;
+    if (!section) return;
+    const observer = new ResizeObserver(() => section.scrollIntoView({ block: "start" }));
+    const stop = () => this.#stopReveal();
+    this.#revealing = { observer, stop };
+    for (const type of REVEAL_STOPPERS) window.addEventListener(type, stop, { capture: true, passive: true });
+    observer.observe(section);
+  }
+
+  #stopReveal(): void {
+    if (!this.#revealing) return;
+    const { observer, stop } = this.#revealing;
+    this.#revealing = null;
+    observer.disconnect();
+    for (const type of REVEAL_STOPPERS) window.removeEventListener(type, stop, { capture: true });
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.#stopReveal();
+  }
+
   protected override render() {
     const open = this._diagnostics;
     return html`<div class="stack">
       ${this.#robots()}
       ${this.state.host.administrator && this.state.host.robotCount && !isSelectedRobotUnavailable(this.state)
-        ? html`<div class="ms-group settings-group">${mopControl(this.tr, this.state)}</div>` : nothing}
+        ? html`<div class="ms-group settings-group">${settingSwitch(this.tr, this.state, {
+            key: "deep_mop", label: this.t("v4_deep_mop", "Double-pass mopping"), scope: this.t("v4_deep_mop_scope", "Mop each area twice on every run."),
+          })}</div>
+          ${tiptoeControl(this.tr, this.state, this.state.locale)}
+          ${robotDetails(this.tr, this.state)}` : nothing}
       <div class="ms-group settings-group">
         ${this.#mapOptions.render({ state: this.state, t: this.tr, intent: this.emit })}
         ${this.state.host.administrator ? html`<div>
           <button class="ms-row" type="button" aria-expanded=${String(this._mapsStorage)}
-            @click=${() => { this._mapsStorage = !this._mapsStorage; }}>
+            @click=${(event: Event) => { this._mapsStorage = !this._mapsStorage; if (this._mapsStorage) this.#reveal(event); else this.#stopReveal(); }}>
             <span class="ms-row__body"><strong>${this.t("v4_archive_title", "Map history")}</strong>
               ${this._mapsStorage ? nothing : html`<small>${this.t("v4_archive_settings_detail", "Choose whether to save map changes.")}</small>`}</span>
             <span class="ms-row__trail">${icon(this._mapsStorage ? iconChevronUp : iconChevronDown)}</span>
@@ -94,7 +141,7 @@ export class MaticRobotSettingsV4 extends SpaceView {
           ${this.#storage()}
         </div>` : nothing}
         <div>
-          <button class="ms-row" type="button" aria-expanded=${String(open)} @click=${() => { this._diagnostics = !open; }}>
+          <button class="ms-row" type="button" aria-expanded=${String(open)} @click=${(event: Event) => { this._diagnostics = !open; if (open) this.#stopReveal(); else this.#reveal(event); }}>
             <span class="ms-row__body"><strong>${this.t("v4_map_details", "Map details")}</strong>${open ? nothing : html`<small>${this.t("v4_diagnostics_quick_detail", "Map status and support")}</small>`}</span>
             <span class="ms-row__trail">${icon(open ? iconChevronUp : iconChevronDown)}</span>
           </button>
