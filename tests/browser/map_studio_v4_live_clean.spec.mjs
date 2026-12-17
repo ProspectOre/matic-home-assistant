@@ -46,10 +46,10 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     await expect(block).toContainText("55%");
     await expect(block).toContainText("About 44 min left");
     expect(await facts(gallery)).toEqual([["Cleaning phase", "Edges"], ["Rooms", "2 of 5 done"], ["Current room", "Office"]]);
-    // The queue follows the progress, with the robot's report time relative to now.
+    // The queue follows the progress and identifies its source, not a snapshot age.
     expect(await block.evaluate((element, other) => Boolean(element.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING),
       await queue(gallery).elementHandle())).toBe(true);
-    await expect(queue(gallery)).toContainText("Robot queue · Updated 2 minutes ago");
+    await expect(queue(gallery).locator(".ms-meta").first()).toHaveText("Robot queue");
     await expect(queue(gallery).getByRole("listitem")).toHaveCount(3);
     // Nothing in the block is a live region: progress ticks are never read out.
     await expect(block.locator('[aria-live], [role="status"], [role="alert"]')).toHaveCount(0);
