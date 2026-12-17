@@ -1,5 +1,5 @@
 // One rule each, on every screen: the status card in one place, one Clean bar
-// style, a problem said once, one access message, a turned-off plan that turns
+// style, a problem said once, a turned-off plan that turns
 // on where it is shown, a draft offered where it resumes, a saved map that
 // opens, and the body type on buttons and rows (docs/redesign/visual-system.md).
 import { expect, test } from "@playwright/test";
@@ -93,20 +93,6 @@ test("Choose rooms gives one visible reason while the robot cleans or after a fa
   expect(await shown(reason)).toBe(1);
   const [reasonBox, cleanBox] = [await reason.boundingBox(), await clean.boundingBox()];
   expect(reasonBox.y + reasonBox.height <= cleanBox.y || cleanBox.y + cleanBox.height <= reasonBox.y).toBe(true);
-});
-
-test("without administrator access every space shows Home's one message and none of its data", async ({ page }) => {
-  for (const scenario of ["access", "activity-access", "photos-access"]) {
-    const gallery = await loadGallery(page, { scenario, narrow: true });
-    await settleWorkspace(gallery);
-    await expect(gallery.locator(".now-bar .now-title"), scenario).toHaveText("Administrator access required");
-    await expect(gallery.locator(".now-bar .now-detail"), scenario).toHaveCount(0);
-    expect(await shown(gallery.getByText("Ask a Home Assistant administrator to open this map.", { exact: true })), scenario).toBe(1);
-    await expect(gallery.locator("matic-map-canvas-v4 .map-message"), scenario).toHaveCount(0);
-    await expect(gallery.locator(".robot-name"), scenario).toHaveCount(0);
-    await expect(gallery.getByText(/Couldn.t load the photos/u), scenario).toHaveCount(0);
-    await expect(gallery.getByText("Daily clean"), scenario).toHaveCount(0);
-  }
 });
 
 test("a photo library that fails to load offers a real Try again button", async ({ page }) => {

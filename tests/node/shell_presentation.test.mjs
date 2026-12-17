@@ -10,7 +10,7 @@ const { outputFiles } = await build({
 });
 const { mapOffsets, statusCopy, shouldToast, createGalleryState } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`);
 
-test("comparison status is read-only and authorization/connectivity gates retain priority", () => {
+test("comparison status is read-only and connectivity gates retain priority", () => {
   const ready = createGalleryState("ready");
   const comparing = { ...ready, comparisonActive: true };
   assert.equal(statusCopy(comparing).title, "Comparing saved maps");
@@ -20,7 +20,8 @@ test("comparison status is read-only and authorization/connectivity gates retain
   assert.equal(statusCopy(locating).title, "Locating");
 
   assert.equal(statusCopy({ ...comparing, host: { ...comparing.host, connected: false } }).title, "Reconnecting to Home Assistant");
-  assert.equal(statusCopy({ ...comparing, host: { ...comparing.host, administrator: false } }).title, "Administrator access required");
+  // The household view shows a user who is not an administrator the same robot status.
+  assert.equal(statusCopy({ ...comparing, host: { ...comparing.host, administrator: false } }).title, "Comparing saved maps");
   assert.equal(statusCopy({ ...comparing, host: { ...comparing.host, robotConnected: false } }).title, "Robot offline");
   assert.equal(statusCopy({ ...comparing, activity: "problem" }).title, "Robot needs help");
   assert.equal(statusCopy({ ...comparing, command: "settling" }).title, "Stopping");

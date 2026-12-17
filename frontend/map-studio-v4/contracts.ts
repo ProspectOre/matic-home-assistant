@@ -153,10 +153,20 @@ export interface AcknowledgeQueueUncertainAction {
   readonly scope: QueueChangeAction["scope"];
 }
 
+/** A robot setting Home Assistant exposes as an entity, named by its `matic_setting` attribute. */
+export type RobotSettingKey = "deep_mop" | "child_lock" | "tiptoe" | "tiptoe_start" | "tiptoe_end";
+
+/** Set one robot setting through its entity: on or off, or a "HH:MM" time. */
+export interface RobotSettingAction {
+  readonly id: "set-robot-setting";
+  readonly setting: RobotSettingKey;
+  readonly value: boolean | string;
+}
+
 /** Told once whether this save was acknowledged, so Discard changes? settles on its own save. */
 export type SaveSettled = (saved: boolean) => void;
 
-export type WorkspaceAction = { readonly id: string; readonly settled?: SaveSettled } | ResetCadenceAction | DeleteSharedCadenceAction | QueueChangeAction | AcknowledgeQueueUncertainAction | RepeatCleanAction;
+export type WorkspaceAction = { readonly id: string; readonly settled?: SaveSettled } | ResetCadenceAction | DeleteSharedCadenceAction | QueueChangeAction | AcknowledgeQueueUncertainAction | RepeatCleanAction | RobotSettingAction;
 
 export interface ResourceStamp {
   readonly entryKey: string;
@@ -271,7 +281,7 @@ export interface FloorTypesLayer {
   readonly vent: readonly FloorTypeOutline[];
 }
 
-type PendingAction = "run-plan" | "save-plan" | "set-deep-mop";
+type PendingAction = "run-plan" | "save-plan" | `setting:${RobotSettingKey}`;
 
 export interface PlanDraft {
   readonly id: string | null;
@@ -436,7 +446,8 @@ export interface PhotoMarks {
 }
 
 export interface ReportedState {
-  readonly deepMop: RobotSetting | null;
+  readonly robotSettings: RobotSettings;
+  readonly robotDetails: RobotDetails;
   readonly roomsLastCleaned: Readonly<Record<string, string>>;
   readonly lastRun: ManagedRunSummary | null;
   /** The plan run the robot paused in, kept while it stays paused so an ending run shows (`pausedRunEnded`). */
@@ -753,7 +764,10 @@ export interface HassLike {
   readonly themes?: { readonly darkMode?: boolean };
   readonly states?: Readonly<Record<string, HassEntityLike>>;
   /** Home Assistant's entity, device and area registries, as its frontend holds them. */
-  readonly entities?: Readonly<Record<string, { readonly device_id?: string | null; readonly area_id?: string | null }>>;
+  readonly entities?: Readonly<Record<string, {
+    readonly device_id?: string | null; readonly area_id?: string | null;
+    readonly platform?: string; readonly translation_key?: string | null;
+  }>>;
   readonly devices?: Readonly<Record<string, {
     readonly name?: string | null; readonly name_by_user?: string | null; readonly area_id?: string | null;
   }>>;
@@ -804,7 +818,8 @@ export interface RobotRunStatus {
 }
 
 export interface HassProjection {
-  readonly deepMop: RobotSetting | null;
+  readonly robotSettings: RobotSettings;
+  readonly robotDetails: RobotDetails;
   readonly host: HostState;
   readonly activity: RobotActivity;
   readonly batteryPercent: number | null;
@@ -855,10 +870,21 @@ interface ManagedRunSummary {
   readonly estimate?: { readonly roomId: string; readonly room: string; readonly percent: number };
 }
 
-interface RobotSetting {
-  readonly entityId: string;
-  readonly enabled: boolean | null;
-}
+
+/**
+ * The selected robot's setting entities by their `matic_setting` attribute,
+ * as Home Assistant reports them; a value two entities share is left out.
+ * The views that show or change them read their values (robot-setting-values.ts).
+ */
+/**
+ * What Robot settings shows about the robot, from entities Home Assistant
+ * already has, by their `matic_detail` attribute: the Firmware update entity,
+ * the Firmware check status sensor while it is turned on, and the Matic app
+ * schedules calendar.
+ */
+export type RobotDetails = Readonly<Partial<Record<"firmware" | "firmware_check" | "schedules", readonly [entityId: string, entity: HassEntityLike]>>>;
+
+export type RobotSettings = Readonly<Partial<Record<RobotSettingKey, readonly [entityId: string, entity: HassEntityLike]>>>;
 
 export interface PanelLike {
   readonly config?: Readonly<Record<string, unknown>>;

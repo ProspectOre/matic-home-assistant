@@ -78,7 +78,9 @@ test("ride camera uses admitted heading, stays close, and restores on explicit e
       Object.assign(canvas.style, { width: "800px", height: "600px" });
       document.body.append(canvas);
     }
-    const renderer = new RendererController(...canvases);
+    // The compass needle and Reset view read the camera each follow frame reports.
+    let reported = null;
+    const renderer = new RendererController(...canvases, { onCamera: (camera) => { reported = camera; } });
     const base = createGalleryState("ready");
     const entry = { ...base.resources.entry, mapSessionKey: "session-a", mapSessionVerified: true };
     const state = {
@@ -110,12 +112,14 @@ test("ride camera uses admitted heading, stays close, and restores on explicit e
       waitForRide();
     });
     const ride = renderer.camera;
+    const rideReported = reported;
     renderer.updateFollow(pose, "off", true);
     const restored = renderer.camera;
     renderer.dispose();
     canvases.forEach((canvas) => canvas.remove());
-    return { overview, ride, restored };
+    return { overview, ride, rideReported, restored };
   });
+  expect(result.rideReported).toEqual(result.ride);
   expect(result.ride.orthographic).toBe(false);
   expect(result.ride.pitch).toBeCloseTo(1.04, 6);
   expect(result.ride.yaw).toBeCloseTo(Math.PI / 2, 6);

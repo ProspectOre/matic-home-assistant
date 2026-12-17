@@ -305,7 +305,7 @@ test("robot settings open from the settings button and Back returns to the space
   await expect(robot).toHaveAttribute("title", "Robot settings");
   await robot.click();
   await expect.poll(() => snapshot(page)).toMatchObject({ workflow: "robot" });
-  await expect(heading(panel, name)).toBeVisible();
+  await expect(heading(panel, "Robot settings")).toBeVisible();
   await expect(tab(panel, "Plans")).toHaveAttribute("aria-selected", "true");
   await panel.getByRole("button", { name: "Back to Plans", exact: true }).click();
   await expect.poll(() => snapshot(page)).toMatchObject({ workflow: "plans" });
@@ -342,7 +342,7 @@ test("the robot switcher is a row of robot settings when there are two robots", 
   const gallery = await stage(page, "steps=multi-robot", { width: 1280, height: 800 });
   await expect(gallery.getByRole("combobox", { name: "Choose robot" })).toHaveCount(0);
   await gallery.getByRole("banner").getByRole("button", { name: "Settings Robot", exact: true }).click();
-  await expect(heading(gallery, "Robot")).toBeVisible();
+  await expect(heading(gallery, "Robot settings")).toBeVisible();
   const choose = gallery.getByRole("combobox", { name: "Robot", exact: true });
   await expect(choose.locator("option")).toHaveText(["Robot", "Second robot"]);
   await choose.selectOption("synthetic-entry-two");

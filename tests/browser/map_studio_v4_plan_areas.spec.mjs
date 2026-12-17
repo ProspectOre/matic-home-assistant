@@ -165,14 +165,14 @@ test.describe("plan Edit with custom areas", () => {
     await expect(toggle).not.toBeChecked();
     await toggle.press("Space");
     await expect(toggle).toBeChecked();
-    await expect(toggle).toHaveAccessibleDescription(/outside quiet hours/);
+    await expect(toggle).toHaveAccessibleDescription("Always quiet in Kitchen. Quiet hours return after this room.");
     await back(gallery);
     await expect(kitchen).toContainText("Tiptoe");
     await expect(kitchen).toContainText("Smart Stop");
     await kitchen.click();
     await toggle.click();
     await expect(toggle).not.toBeChecked();
-    await expect(toggle).toHaveAccessibleDescription(/Follow Matic/);
+    await expect(toggle).toHaveAccessibleDescription("Follows quiet hours, 10:00 PM to 7:00 AM the next day, robot time.");
   });
 
   test("Smart Stop shows the threshold without repeating the plan scope @mobile", async ({ page }) => {

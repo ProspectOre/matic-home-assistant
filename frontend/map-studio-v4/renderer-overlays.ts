@@ -205,6 +205,8 @@ export class RendererOverlay {
   /** The translated label beside the last-seen marker; the host sets it from Home Assistant's language. */
   #lastSeenLabel = "Last seen during last clean";
   #labelOffsets = new Map<string, readonly [x: number, y: number]>();
+  // Rooms the last pass without history could not name; repacking would repeat it.
+  #unplacedFresh: ReadonlySet<string> = new Set();
 
   constructor(canvas: HTMLCanvasElement, camera: RendererCamera, modules: RendererModules, raster: FallbackRaster, host: OverlayHost) {
     this.#context = canvas.getContext("2d", { alpha: true });
@@ -244,6 +246,7 @@ export class RendererOverlay {
 
   clearLabels(): void {
     this.#labelOffsets.clear();
+    this.#unplacedFresh = new Set();
   }
 
   /** `geometry` is null until the layers chunk that carries it has loaded. */
@@ -269,6 +272,11 @@ export class RendererOverlay {
       context.drawImage(this.#raster.canvas, 0, 0, bounds.width, bounds.height);
     }
     if (geometry?.painted) geometry.paint(context, (x, height, z) => camera.projectWorld(x, height, z, false));
+    const preview = this.#circlePreview;
+    const circles = preview && hasCoordinateEditAdmission(state, preview.capture)
+      ? preview.circles
+      : state.draw.circles;
+    const projectMeters = (x: number, y: number, height?: number, clip?: boolean) => camera.projectMeters(x, y, height, clip);
     if (state.labelsVisible && state.optionalUiReady && this.#modules.layers) {
       const result = this.#modules.layers.drawRoomNames(
         context,
@@ -279,7 +287,11 @@ export class RendererOverlay {
         selectedRoomNames(state),
         this.#labelOffsets,
         (x, y, height, clip) => camera.projectCell(x, y, height, clip),
+        circles,
+        projectMeters,
+        this.#unplacedFresh,
       );
+      if (!this.#labelOffsets.size) this.#unplacedFresh = result.unplaced;
       this.#labelOffsets = result.offsets;
       if (result.retryWithoutHistory) {
         this.#labelOffsets.clear();
@@ -288,13 +300,8 @@ export class RendererOverlay {
       }
     }
     if (!state.labelsVisible) this.#labelOffsets.clear();
-    const preview = this.#circlePreview;
-    const circles = preview && hasCoordinateEditAdmission(state, preview.capture)
-      ? preview.circles
-      : state.draw.circles;
     this.#modules.drawOverlays?.drawTaskOverlays(context, state, circles, this.#cursor, palette,
-      bounds.width, bounds.height,
-      (x, y, height, clip) => camera.projectMeters(x, y, height, clip));
+      bounds.width, bounds.height, projectMeters);
     this.#modules.layers?.drawMapMarkers(context, state, palette, camera, this.#marker, this.#lastSeenLabel);
     const pose = state.resources.pose.value;
     if (canShowExactPose(state) && pose?.position) {
@@ -325,5 +332,6 @@ export class RendererOverlay {
     this.#context = null;
     this.#circlePreview = null;
     this.#labelOffsets.clear();
+    this.#unplacedFresh = new Set();
   }
 }

@@ -34,11 +34,6 @@ export class MaticRunHistoryV4 extends LitElement {
     filters: Pick<MaticRunHistoryV4["filters"], "kind" | "room" | "day" | "shown">;
   }>();
 
-  /** Forgets the filters a removed timeline left for this backend. */
-  static forget(backend: MaticBackend): void {
-    MaticRunHistoryV4.#remembered.delete(backend);
-  }
-
   #scope() {
     const { host, owner, selection } = this.state;
     return host.connected && host.administrator && selection.entryId

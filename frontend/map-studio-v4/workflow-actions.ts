@@ -4,7 +4,6 @@ import type { CadenceReason, NextRunPreviewBlocker, SavedPlan } from "./backend-
 import { MAX_ROOM_SEQUENCE_SIZE, type Localize, type NoticePlaceholders, type NoButtonAction, type PrimaryAction, type WorkspaceIntent, type WorkspaceState } from "./contracts";
 import { translate } from "./localize";
 import { allRoomsOccupied, type Translate } from "./plan-copy";
-import { robotName } from "./shell-presentation";
 import {
   canEditCoordinates,
   canStartMotion,
@@ -263,7 +262,7 @@ export const workflowCopy = (state: WorkspaceState, localize?: Localize): {
       return { title: draft.canRebind || draft.status === "review" ? t("v4_check_area", "Check {name}", { name: draft.name }) : draft.name, description: "" };
     }
     case "history": return { title: t("v4_map_history", "Map history"), description: t("v4_map_history_detail", "Saved maps don’t show the robot’s current location.") };
-    case "robot": return { title: robotName(state) ?? t("v4_robot_settings", "Robot settings"), description: "" };
+    case "robot": return { title: t("v4_robot_settings", "Robot settings"), description: "" };
     case "runs": return { title: t("v4_space_activity", "Activity"), description: "" };
     case "photos": return { title: t("v4_photos", "Photos"), description: "" };
     case "none": return { title: "", description: "" };

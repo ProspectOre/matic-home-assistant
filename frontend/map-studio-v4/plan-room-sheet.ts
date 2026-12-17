@@ -44,6 +44,8 @@ export type RoomSheetTarget =
     readonly name: string;
     readonly room: PlanRoom;
     readonly change: (patch: Partial<PlanRoom>) => void;
+    /** What Tiptoe off means for the room: the robot's own quiet hours (tiptoeRoomDefault). */
+    readonly tiptoeDefault: string;
     /** The room's daily clean limit row (plan-limits.ts). */
     readonly limit: unknown;
     /** The room's cleaning routine block (plan-cadence.ts scheduleBlock). */
@@ -119,7 +121,7 @@ export const roomSheet = (context: RoomSheetContext, target: RoomSheetTarget) =>
     </div>
     ${group("sheet-cleaning", t("v4_room_sheet_cleaning", "Cleaning"), html`<div class="sheet-fields">
       ${modeFields(context, target, room ? modeChangeNote(room, t) : null)}</div>
-      ${room && target.kind === "room" ? roomTiptoe(t, target.name, room, held, (tiptoe) => target.change({ tiptoe })) : nothing}`)}
+      ${room && target.kind === "room" ? roomTiptoe(t, target.name, room, held, (tiptoe) => target.change({ tiptoe }), target.tiptoeDefault) : nothing}`)}
     ${group("sheet-stopping", t("v4_room_sheet_stopping", "Stopping"), target.kind === "room"
       ? roomSmartStop(t, context.locale, target.name, target.room, held, target.change, "plan")
       : html`<label class="ms-switch-row">

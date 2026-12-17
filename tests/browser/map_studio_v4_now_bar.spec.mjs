@@ -118,17 +118,14 @@ test("the Now bar stays live on a saved map", async ({ page }) => {
   await expect.poll(() => page.evaluate(() => window.__actions)).toEqual(["stop"]);
 });
 
-for (const scenario of ["access", "robot-offline"]) {
-  test(`someone without access sees no actions and one reason: ${scenario}`, async ({ page }) => {
-    const gallery = await loadGallery(page, scenario, false);
-    await patchState(gallery, { activity: "cleaning" });
-    const reason = scenario === "access" ? "Ask a Home Assistant administrator to open this map." : "Showing the last map. Check power and Wi-Fi.";
-    await expect(nowBar(gallery).locator(".now-title")).toHaveText(scenario === "access" ? "Administrator access required" : "Robot offline");
-    await expect(nowBar(gallery).getByRole("button")).toHaveCount(0);
-    await expect(gallery.getByText(reason, { exact: true })).toHaveCount(1);
-    await expect(gallery.locator(".action-bar").getByRole("button")).toHaveCount(0);
-  });
-}
+test("an offline robot shows no actions and one reason", async ({ page }) => {
+  const gallery = await loadGallery(page, "robot-offline", false);
+  await patchState(gallery, { activity: "cleaning" });
+  await expect(nowBar(gallery).locator(".now-title")).toHaveText("Robot offline");
+  await expect(nowBar(gallery).getByRole("button")).toHaveCount(0);
+  await expect(gallery.getByText("Showing the last map. Check power and Wi-Fi.", { exact: true })).toHaveCount(1);
+  await expect(gallery.locator(".action-bar").getByRole("button")).toHaveCount(0);
+});
 
 async function openPanel(page, states = {}, initialPlanCatalog = undefined) {
   const fixture = await installPanelFixture(page, { moduleSource: "packaged", sceneRooms: [KITCHEN], initialPlanCatalog, initialRobotStates: {
@@ -232,7 +229,7 @@ test("Open this run from robot settings focuses the run's place, not the robot's
   const gallery = await loadGallery(page, "ready", false);
   await patchState(gallery, { activity: "docked", lastRun: { runId: "gallery-run", outcome: "partial", completedRoomCount: 1, roomCount: 3 } });
   await gallery.locator(".robot-name").click();
-  await expect(gallery.getByRole("heading", { level: 2, name: "Robot", exact: true })).toBeVisible();
+  await expect(gallery.getByRole("heading", { level: 2, name: "Robot settings", exact: true })).toBeVisible();
   await nowBar(gallery).getByRole("button", { name: "Open this run", exact: true }).click();
   await expect.poll(() => gallery.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("runs");
   await expect(gallery.locator(".robot-name")).not.toBeFocused();

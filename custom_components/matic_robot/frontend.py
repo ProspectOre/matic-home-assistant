@@ -1,4 +1,4 @@
-"""Register the administrator-only local Map Studio frontend."""
+"""Register the local Matic Map frontend and its administrator-only data views."""
 
 from __future__ import annotations
 
@@ -194,6 +194,10 @@ async def async_register_frontend(hass: HomeAssistant) -> None:
             sidebar_title="Matic Map",
             sidebar_icon="matic:robot",
             module_url=MATIC_MAP_STUDIO_V4_PATH,
-            require_admin=True,
+            # Every user sees the panel. A user who is not an administrator
+            # gets the household view, which reads only Home Assistant states
+            # and calls only Home Assistant actions; every view registered
+            # above keeps requiring an administrator.
+            require_admin=False,
             handle_safe_area=True,
         )

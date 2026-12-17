@@ -271,10 +271,10 @@ test("Photos walkthrough covers populated, empty and forbidden libraries", async
   gallery = page.locator("matic-photo-gallery-v4");
   await expect(gallery).toContainText("No photos yet.");
 
-  // Without administrator access Home's message stands in for the library.
   await openFrame(page, "steps=photos,photos-access&step=2");
-  await expect(page.getByText("Ask a Home Assistant administrator to open this map.", { exact: true })).toBeVisible();
-  await expect(page.locator("matic-photo-gallery-v4")).toHaveCount(0);
+  gallery = page.locator("matic-photo-gallery-v4");
+  await expect(gallery.getByRole("alert")).toContainText("Couldn't load the photos.");
+  await expect(gallery.getByRole("button", { name: "Try again" })).toBeVisible();
 });
 
 test("theme and direction stage Home Assistant's dark palette and RTL", async ({ page }) => {
@@ -334,13 +334,13 @@ test("forced colours are flagged unless the browser has them on", async ({ page,
 test("every walkthrough cell's hash parses without an error", async ({ page }) => {
   await page.goto("/");
   const ids = cellIds();
-  expect(ids).toHaveLength(144);
+  expect(ids).toHaveLength(153);
   const errors = await page.evaluate(async (hashes) => {
     const { parseStageHash } = await import("/map_studio_v4-review/stage.js");
     return hashes.flatMap((hash) => parseStageHash(hash).errors.map((error) => `${hash}: ${error}`));
   }, ids.map((id) => cellHash(id)));
   expect(errors).toEqual([]);
-  expect(findCell("R17-C01")).toBeNull();
+  expect(findCell("R18-C01")).toBeNull();
 });
 
 test("a cell ID staged with another cell's settings is refused, not labelled as that cell", async ({ page }) => {
@@ -354,9 +354,9 @@ test("a cell ID staged with another cell's settings is refused, not labelled as 
   const errors = await page.evaluate(async (hashes) => {
     const { parseStageHash } = await import("/map_studio_v4-review/stage.js");
     return hashes.map((hash) => parseStageHash(hash).errors);
-  }, [`${cellHash("R01-C01")}&step=2`, "cell=R17-C01&steps=ready", "steps=plans&w=1024&h=768"]);
+  }, [`${cellHash("R01-C01")}&step=2`, "cell=R18-C01&steps=ready", "steps=plans&w=1024&h=768"]);
   expect(errors[0]).toEqual([]);
-  expect(errors[1].join()).toContain("R17-C01 is not a walkthrough cell");
+  expect(errors[1].join()).toContain("R18-C01 is not a walkthrough cell");
   expect(errors[2]).toEqual([]);
 });
 

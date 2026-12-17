@@ -1,3 +1,4 @@
+import { householdState } from "./gallery-household";
 import { draftSteps } from "../map-studio-v4/plan-copy";
 import { parseWifiSignal } from "../map-studio-v4/wifi-signal";
 import { liveCameraKey } from "../map-studio-v4/camera-preferences";
@@ -28,13 +29,15 @@ import {
 } from "./synthetic-fixtures";
 import { galleryLiveCleanState } from "./gallery-live-clean-state";
 import { galleryActivityState } from "./gallery-activity-state";
+import { GALLERY_DETAILS, gallerySettings, gallerySettingsState } from "./gallery-settings-state";
 import { withGalleryRoomPreview } from "./gallery-room-preview";
 export { withGalleryRoomPreview } from "./gallery-room-preview";
 import type { GalleryScenario } from "./gallery-scenarios";
 
 const verified = (): WorkspaceState => ({
   ...initialWorkspaceState(),
-  deepMop: { entityId: "switch.synthetic_deep_mop", enabled: false },
+  robotSettings: gallerySettings(),
+  robotDetails: GALLERY_DETAILS,
   coherence: "current",
   activity: "docked",
   batteryPercent: 92,
@@ -266,8 +269,11 @@ export const galleryWifiSurvey = () => parseWifiSignal({
 export const createGalleryState = (scenario: GalleryScenario): WorkspaceState => {
   const base = verified();
   const state = { ...base, cameraKey: liveCameraKey(base) };
-  const activityState = galleryActivityState(scenario, state, createGalleryState) ?? galleryLiveCleanState(scenario, state);
+  const activityState = galleryActivityState(scenario, state, createGalleryState) ?? galleryLiveCleanState(scenario, state)
+    ?? householdState(scenario, createGalleryState);
   if (activityState) return activityState;
+  const settingsState = gallerySettingsState(scenario, state, createGalleryState);
+  if (settingsState) return settingsState;
   switch (scenario) {
     case "ready": {
       const history = syntheticRuns();
@@ -396,13 +402,6 @@ export const createGalleryState = (scenario: GalleryScenario): WorkspaceState =>
         coherence: "degraded",
         host: { ...state.host, robotConnected: false },
         map: { ...state.map, exactPose: false },
-      };
-    case "access":
-      return {
-        ...state,
-        coherence: "blocked",
-        host: { ...state.host, administrator: false },
-        map: { ...state.map, available: false, exactPose: false },
       };
     case "empty":
       return {
@@ -739,6 +738,11 @@ export const createGalleryState = (scenario: GalleryScenario): WorkspaceState =>
           scene: { status: "error", value: null, problem: "request-failed" },
         },
       };
+    // The map became unavailable after it was shown: the last one stays behind the message.
+    case "map-unavailable-retained": {
+      const unavailable = createGalleryState("map-unavailable");
+      return { ...unavailable, resources: { ...unavailable.resources, scene: { ...state.resources.scene, status: "error", problem: "request-failed" } } };
+    }
     case "map-limited":
       return { ...state, coherence: "degraded" };
     // The home plan card's third line kinds: due

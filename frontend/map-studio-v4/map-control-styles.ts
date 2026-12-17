@@ -70,6 +70,7 @@ const layout = css`
   }
   .view-hint { margin: var(--ms-space-2) 0 0; }
   .camera-tools { margin-block-start: var(--ms-space-2); justify-content: space-between; }
+  .turn-steps .orbit-left .ms-icon { transform: scaleX(-1); }
   .camera-tools .zoom-steps { flex-wrap: nowrap; gap: 0; border-radius: var(--ms-radius-md); background: var(--ms-surface-sunken); }
   .zoom-steps output { min-inline-size: 5ch; text-align: center; }
   .layer-count { margin-inline-start: var(--ms-space-1); }

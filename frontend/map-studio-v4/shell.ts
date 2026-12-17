@@ -362,9 +362,6 @@ export class MaticMapShellV4 extends LitElement {
       this.#sheet.measure(this.getBoundingClientRect());
     }
     if (!previous) this.#sheet.resetForWorkflow(this.state, false);
-    if (previous?.host.administrator && !this.state.host.administrator && this.backend) {
-      void this.#activity.value?.forgetActivityFilters(this.backend);
-    }
     // The untranslated title names the Now bar's status, so only a new status
     // is announced, in the current language.
     const row = statusCopy(this.state).title;
@@ -1257,7 +1254,7 @@ export class MaticMapShellV4 extends LitElement {
             : state.workflow === "areas" ? this.#t("v4_custom_areas", "Custom areas")
               : state.workflow === "areaReview" ? this.#t("v4_name_this_area", "Name this area")
                 : state.workflow === "history" ? this.#t("v4_map_history", "Map history")
-                  : state.workflow === "robot" ? robotName(state) ?? this.#t("v4_robot_settings", "Robot settings")
+                  : state.workflow === "robot" ? this.#t("v4_robot_settings", "Robot settings")
                     : state.workflow === "photos" ? this.#t("v4_photos", "Photos")
                       : this.#t("v4_space_activity", "Activity");
     return { title, description: "" };
@@ -1267,16 +1264,15 @@ export class MaticMapShellV4 extends LitElement {
   // narrow bottom sheet. Duplicate hidden panels break launcher focus return
   // and make primary actions ambiguous.
   protected override render() {
-    // Home stands in for the Run view while a shortcut's run starts (#pinRun),
-    // and for every space without administrator access, which Home explains.
-    const state: WorkspaceState = this.#pinRun || homeState(this.state) === "administrator" ? { ...this.state, workflow: "none" } : this.state;
+    // Home stands in for the Run view while a shortcut's run starts (#pinRun).
+    const state: WorkspaceState = this.#pinRun ? { ...this.state, workflow: "none" } : this.state;
     const title = this.#t("map_studio_title", "Matic Map");
     const openDrawer = this.drawer && !state.fullMap ? this.#t("v4_open_navigation", "Open Home Assistant sidebar") : null;
     const narrow = this.#sheet.narrow ?? state.narrowHint;
     const compact = narrow && this.#sheet.compact;
     const fullSheet = narrow && !state.fullMap && this.#sheet.detent === "full";
     const liveStatus = statusCopy(state, this.localize, this.dates);
-    const status = this.#homeExtras.value?.homeAlert(state, liveStatus, this.#t, this.localize) ?? liveStatus;
+    const status = this.#homeExtras.value?.homeStatus(state, liveStatus, this.#t, this.localize, this.dates?.language) ?? liveStatus;
     const nowParts = { status, actions: selectNowActions(state), localize: this.localize,
       onAction: (id: NowActionId) => this.#dispatchAction(id),
       onOpen: status.history ? () => this.#intent({ type: "open-run", runId: status.history! }) : null };
@@ -1284,7 +1280,7 @@ export class MaticMapShellV4 extends LitElement {
     // No access, no robot or the selected one gone: Home says so, and no space opens.
     const tabs = spacesClosed(state) ? nothing : spaceTabs(activeSpace(state), narrow, this.#t, this.#openSpace);
     const selectedRobotUnavailable = isSelectedRobotUnavailable(state);
-    const robot = !state.host.robotCount || homeState(state) === "administrator" ? null : selectedRobotUnavailable ? this.#t("v4_selected_robot_unavailable", "Selected robot unavailable") : robotName(state);
+    const robot = !state.host.robotCount ? null : selectedRobotUnavailable ? this.#t("v4_selected_robot_unavailable", "Selected robot unavailable") : robotName(state);
     const shared = this.#shared(state);
     const selectedPrimary: PrimaryAction | NoButtonAction = selectGlobalPrimaryAction(state)
       ?? shared?.selectPrimaryAction(state) ?? { id: "workflow-loading", enabled: false };

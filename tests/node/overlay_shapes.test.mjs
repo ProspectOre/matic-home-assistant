@@ -275,3 +275,42 @@ test("live passes align to the same floor cells in 2D and 3D with distinct outli
     assert.deepEqual(overlayShapes(scene(), state({liveCoverage, activity:"cleaning", ...patch}), PALETTE), []);
   }
 });
+
+// The dark theme's default tokens (tokens.ts): sunken surface, card and text.
+const DARK = { ...PALETTE, plate: [26, 38, 45], roomFill: [20, 30, 35], text: [238, 244, 247] };
+
+test("on a dark surface named rooms take a wash of their room colour over the photo; light keeps it clear", () => {
+  const rooms = Array.from({ length: 15 }, (_, index) => room(`room-${index}`, `Room ${index}`, index * 6));
+  const fills = (palette) => overlayShapes(scene(rooms), state({ labelsVisible: true }), palette)
+    .filter(({ kind }) => kind === "fill");
+  assert.ok(fills(PALETTE).every(({ colour, alpha }) => colour === PALETTE.plate && alpha === 0.04));
+  const dark = fills(DARK);
+  assert.equal(new Set(dark.map(({ colour }) => colour.join())).size, rooms.length);
+  for (const { colour, alpha } of dark) {
+    assert.equal(alpha, 0.5);
+    // A name plate (88 % card) over the wash over the palest photo point
+    // keeps its text at 4.5:1 or more.
+    const washed = colour.map((value) => value * alpha + 255 * (1 - alpha));
+    const plate = DARK.plate.map((value, channel) => value * 0.88 + washed[channel] * 0.12);
+    assert.ok(contrast(plate, DARK.text) >= 4.5, `${colour}: ${contrast(plate, DARK.text)}`);
+  }
+  // Forced colours and Room colors keep their own fills.
+  assert.ok(fills({ ...DARK, forced: true }).every(({ colour }) => colour === DARK.plate));
+});
+
+test("a chosen room's accent edge sits in a wide contrasting band in every room colour", () => {
+  const settings = state({ appearance: "rooms", workflow: "rooms", selection: { floorId: "current", roomIds: ["room-a"] } });
+  const strokes = overlayShapes(scene(), settings, PALETTE).filter(({ kind }) => kind === "stroke");
+  assert.deepEqual(strokes.slice(-3).map(({ width }) => width), [11, 8, 5]);
+  assert.deepEqual(strokes.at(-1).colour, PALETTE.accent);
+});
+
+test("on a dark surface the other rooms' wash stays under the chosen room's fill", () => {
+  const rooms = Array.from({ length: 3 }, (_, index) => room(`room-${index}`, `Room ${index}`, index * 6));
+  const settings = state({ labelsVisible: true, workflow: "rooms", selection: { floorId: "current", roomIds: ["room-1"] } });
+  settings.resources.plans.value = { rooms: rooms.map(({ roomId, name }) => ({ roomId, name })) };
+  const shapes = overlayShapes(scene(rooms), settings, DARK).filter(({ kind }) => kind === "fill");
+  const chosen = shapes.find(({ colour }) => colour === DARK.accent);
+  assert.ok(chosen);
+  for (const shape of shapes) if (shape !== chosen) assert.ok(shape.alpha < chosen.alpha, `wash ${shape.alpha} outweighs ${chosen.alpha}`);
+});
