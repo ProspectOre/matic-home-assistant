@@ -661,6 +661,7 @@
     }),
     'calendar.simulated_matic_native_schedules': dict({
       'attributes': dict({
+        'matic_detail': 'schedules',
         'matic_entry_id': str,
         'matic_next_run': None,
       }),
@@ -1196,6 +1197,7 @@
         'matic_entry_id': str,
         'matic_setting': 'tiptoe',
         'restoration_pending': False,
+        'room_hours': False,
       }),
       'device_class': None,
       'disabled_by': None,
@@ -1271,6 +1273,8 @@
     }),
     'update.simulated_matic_firmware': dict({
       'attributes': dict({
+        'matic_detail': 'firmware',
+        'matic_entry_id': str,
         'update_channel': None,
         'update_state': None,
       }),

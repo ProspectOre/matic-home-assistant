@@ -97,18 +97,18 @@
     },
     {
       "id": "R10",
-      "journey": "Offline, locating, error and access states",
+      "journey": "Offline, locating and error states",
       "steps": [
         "ha-offline",
         "robot-offline",
         "transition",
         "problem",
         "map-unavailable",
+        "map-unavailable-retained",
         "map-limited",
-        "access",
         "unsupported"
       ],
-      "check": "Each state says what is true, what it stops and one next action"
+      "check": "Each state says what is true, what it stops and one next action; a map shown before stays behind the message, dimmed"
     },
     {
       "id": "R11",
@@ -157,10 +157,19 @@
         "robot-from-plans",
         "robot-robots",
         "robot-unavailable",
+        "robot-tiptoe-off",
+        "robot-tiptoe-active",
+        "robot-tiptoe-saving",
+        "robot-tiptoe-unconfirmed",
+        "robot-tiptoe-restoring",
+        "home-tiptoe-active",
+        "robot-child-lock-on",
+        "robot-bag-full",
+        "robot-bag-missing",
         "robot-storage",
         "robot-map-details"
       ],
-      "check": "Tabs open their own roots, including truthful empty and access states. Plans ends with Custom areas. Robot settings preserve the source tab in Back, and show a Robot choice only when needed."
+      "check": "Tabs open their own roots, including truthful empty and access states. Plans ends with Custom areas. Robot settings preserve the source tab in Back, and show a Robot choice only when needed. Tiptoe shows its switch, quiet hours in robot time, saving, an unconfirmed change and a restore that is still pending; Home says when quiet hours end. Child lock, the bag with what to do, firmware and Matic app schedules come from the robot's existing entities."
     },
     {
       "id": "R15",
@@ -180,6 +189,19 @@
     },
     {
       "id": "R17",
+      "journey": "Household view for a user who is not an administrator",
+      "steps": [
+        "household",
+        "household-cleaning",
+        "household-paused",
+        "household-map-off",
+        "household-plan-running",
+        "household-areas-running"
+      ],
+      "check": "Status, Stop, Pause or Resume, Clean everything, the saved plans and the room map only; no Plans, Activity, Photos, editing or robot settings; Clean everything and plans are held with a reason while the robot is busy or a saved plan runs between legs, including one of areas only; Stop stays available while a start is unanswered"
+    },
+    {
+      "id": "R18",
       "journey": "Photo check",
       "steps": [
         "photos-tour-setup",

@@ -199,6 +199,7 @@ async def test_entity_reports_the_next_run_and_window_events(hass) -> None:
         assert entity.event is None
         assert entity.extra_state_attributes == {
             "matic_entry_id": "entry",
+            "matic_detail": "schedules",
             "matic_next_run": None,
         }
 

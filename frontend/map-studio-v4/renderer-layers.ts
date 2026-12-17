@@ -2,7 +2,7 @@ import type { WorkspaceIntent, WorkspaceState } from "./contracts";
 import { drawViewpoints } from "./photo-marks";
 import { drawInspectMarker } from "./map-inspect";
 import type { RendererCamera } from "./renderer-camera";
-import type { SceneRoom } from "./backend-contracts";
+import type { AreaCircle, SceneRoom } from "./backend-contracts";
 import type { CanvasPalette } from "./theme-probe";
 import { rgba } from "./theme-probe";
 import { clamp } from "./shared-primitives";
@@ -36,6 +36,8 @@ interface RoomLabelBounds {
 interface RoomLabelResult {
   readonly offsets: Map<string, readonly [x: number, y: number]>;
   readonly retryWithoutHistory: boolean;
+  /** Rooms that wanted a name and found no place on this pass. */
+  readonly unplaced: ReadonlySet<string>;
 }
 
 type ProjectCell = (x: number, y: number, height?: number, clipToViewport?: boolean) => MapPoint | null;
@@ -50,8 +52,14 @@ export function drawRoomNames(
   selectedNames: ReadonlySet<string>,
   previousOffsets: ReadonlyMap<string, readonly [x: number, y: number]>,
   project: ProjectCell,
+  circles: readonly AreaCircle[],
+  projectMeters: ProjectMeters,
+  // Rooms a pass without history already left unplaced; repacking cannot help them.
+  unplacedFresh: ReadonlySet<string>,
 ): RoomLabelResult {
   const labelOffsets = new Map<string, readonly [x: number, y: number]>();
+  const unplaced = new Set<string>();
+  const blocked = keepClear(context.canvas, bounds, state, circles, projectMeters);
   context.lineWidth = 1.5;
   context.font = "600 12px system-ui, sans-serif";
   context.textAlign = "center";
@@ -77,78 +85,87 @@ export function drawRoomNames(
     const name = room.name.toLocaleLowerCase();
     return +selectedNames.has(name) * 2 + +(name === currentName);
   };
+  // A shallow map, such as the strip above a full sheet or a phone in
+  // landscape, cannot usefully show distant callouts for every room. Keep
+  // names near their rooms and favor the active choice.
+  const compact = bounds.height < 160 || (bounds.height < 360 && rooms.length >= 8);
+  // Selected rooms and the robot's room always get a name. On dense picker
+  // maps and shallow maps the others are named only when the name fits inside
+  // the room, and on a shallow map with rooms chosen not at all, so plates
+  // never cover the map. Zooming in reveals more names.
+  const inside = compact || (state.workflow === "rooms" && rooms.length >= 8);
   for (const room of [...rooms].sort((a, b) => priority(b) - priority(a))) {
     const center = project(room.center[0], room.center[1], 1);
     if (!center) continue;
     const position = selectedPositions?.get(room.id);
     const badgeWidth = position ? Math.max(16, context.measureText(position).width + 10) : 0;
     const badgeSpace = position ? badgeWidth + 4 : 0;
+    // A chosen room's check mark sits beside its name, like an order number.
+    const checked = !position && selectedNames.has(room.name.toLocaleLowerCase());
+    const markSpace = checked ? 20 : badgeSpace;
     // Search nearby slots in both axes, keeping each complete plate on screen.
     // Never paint a colliding fallback when the viewport is full.
-    const width = badgeSpace + context.measureText(room.name).width + 12;
-    // On dense picker maps, keep labels inside their rooms. Selected rooms
-    // and the robot's room still get callouts. Zooming in reveals more names.
-    if (state.workflow === "rooms" && rooms.length >= 8 && !priority(room) && room.boundary.length) {
-      let left = Infinity, rightEdge = -Infinity;
-      for (const [x, y] of room.boundary) {
-        const point = project(x, y, 1, false);
-        if (!point) continue;
-        left = Math.min(left, point.x);
-        rightEdge = Math.max(rightEdge, point.x);
-        if (rightEdge - left >= width) break;
-      }
-      if (rightEdge - left < width) continue;
-    }
-    // Keep plates clear of the canvas edge, even if the anchor just left it.
-    const inset = 4;
-    const right = bounds.width - width - inset;
-    const bottom = bounds.height - 20 - inset;
-    if (right < inset || bottom < inset) continue;
-    // A shallow landscape map cannot usefully show distant callouts for every
-    // room. Keep names near their rooms and favor the active choice.
-    const compact = bounds.height < 160 || (bounds.height < 360 && rooms.length >= 8);
+    const named = markSpace + context.measureText(room.name).width + 12;
+    if (inside && !priority(room) && (compact && selectedNames.size
+      || room.boundary.length && roomSpan(room, named, project) < named)) continue;
     const maxDisplacement = compact ? (priority(room) ? 56 : 32) : Infinity;
-    let placement: readonly [number, number] | undefined;
-    const fits = (x: number, y: number, gapX = 8, gapY = 4) => !occupied.some(([left, top, otherWidth]) => x < left + otherWidth + gapX
-      && x + width + gapX > left && y < top + 20 + gapY && y + 20 + gapY > top);
-    let previous = previousOffsets.get(room.id);
-    if (previous) {
-      const x = clamp(center.x + previous[0] - width / 2, inset, right);
-      const y = clamp(center.y + previous[1] - 10, inset, bottom);
-      // Cached plates may use their physical gap as hysteresis to avoid row swaps.
-      const cachedFits = !compact ? fits(x, y, 0, 0) : fits(x, y);
-      if (Math.hypot(x + width / 2 - center.x, y + 10 - center.y) <= maxDisplacement + 24
-        && cachedFits) placement = [x, y];
-      else {
+    // A shallow map has too little room to move a chosen name off the robot.
+    // `plates` false asks whether only the robot, controls or a drawn area block it.
+    const place = (width: number, robotToo = !(compact && priority(room)), plates = true) => {
+      // Keep plates clear of the canvas edge, even if the anchor just left it.
+      const inset = 4;
+      const right = bounds.width - width - inset;
+      const bottom = bounds.height - 20 - inset;
+      if (right < inset || bottom < inset) return null;
+      const fits = (x: number, y: number, gapX = 8, gapY = 4, cached = false) => !blocked(x, y, width, robotToo && !cached) && !(plates && occupied.some(([left, top, otherWidth]) => x < left + otherWidth + gapX
+        && x + width + gapX > left && y < top + 20 + gapY && y + 20 + gapY > top));
+      const previous = previousOffsets.get(room.id);
+      if (previous) {
+        const x = clamp(center.x + previous[0] - width / 2, inset, right);
+        const y = clamp(center.y + previous[1] - 10, inset, bottom);
+        // Cached plates may use their physical gap as hysteresis to avoid row swaps.
+        const cachedFits = !compact ? fits(x, y, 0, 0, true) : fits(x, y, 8, 4, true);
+        if (Math.hypot(x + width / 2 - center.x, y + 10 - center.y) <= maxDisplacement + 24
+          && cachedFits) return { at: [x, y] as const, previous };
         // At a viewport edge, a one-pixel adjustment can preserve spacing.
         if (compact) for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
           const nextX = x + dx;
           const nextY = y + dy;
           if (nextX < inset || nextY < inset || nextX > right || nextY > bottom) continue;
-          if (Math.hypot(nextX + width / 2 - center.x, nextY + 10 - center.y) > maxDisplacement + 24 || !fits(nextX, nextY)) continue;
-          placement = [nextX, nextY];
-          break;
+          if (Math.hypot(nextX + width / 2 - center.x, nextY + 10 - center.y) > maxDisplacement + 24 || !fits(nextX, nextY, 8, 4, true)) continue;
+          return { at: [nextX, nextY] as const, previous: undefined };
         }
-        previous = undefined;
       }
-    }
-    let nearest = Infinity;
-    if (!placement) for (let row = -4; row <= 4; row++) for (let column = -2; column <= 2; column++) {
-      const x = clamp(center.x - width / 2 + column * (width + 8), inset, right);
-      const y = clamp((Math.round((center.y - 10) / 24) + row) * 24, inset, bottom);
-      const distance = Math.hypot(x + width / 2 - center.x, y + 10 - center.y);
-      if (distance > maxDisplacement || distance >= nearest || !fits(x, y)) continue;
-      placement = [x, y];
-      nearest = distance;
-    }
-    if (!placement) {
+      let nearest = Infinity;
+      let placement: readonly [number, number] | null = null;
+      for (let row = -4; row <= 4; row++) for (let column = -2; column <= 2; column++) {
+        const x = clamp(center.x - width / 2 + column * (width + 8), inset, right);
+        const y = clamp((Math.round((center.y - 10) / 24) + row) * 24, inset, bottom);
+        const distance = Math.hypot(x + width / 2 - center.x, y + 10 - center.y);
+        if (distance > maxDisplacement || distance >= nearest || !fits(x, y)) continue;
+        placement = [x, y];
+        nearest = distance;
+      }
+      return placement && { at: placement, previous: undefined };
+    };
+    // A shallow map with no room for an ordered room's name keeps its number.
+    let width = named;
+    let found = place(width);
+    if (!found && compact && position) found = place(width = badgeWidth + 8);
+    if (!found && priority(room)) found = place(width = named, false);
+    if (!found) {
       // Repack a roomy viewport when retained offsets fragment it. A shallow
-      // map deliberately omits crowded labels instead of making them jump.
-      if (!compact && previousOffsets.size) {
-        return { offsets: new Map(), retryWithoutHistory: true };
+      // map deliberately omits crowded labels instead of making them jump,
+      // a name that the robot, a control or a drawn area blocks stays unplaced
+      // without a repack, which would not free it, and so does one a repack
+      // already left unplaced.
+      if (!compact && previousOffsets.size && !unplacedFresh.has(room.id) && place(named, undefined, false)) {
+        return { offsets: new Map(), retryWithoutHistory: true, unplaced };
       }
+      unplaced.add(room.id);
       continue;
     }
+    const { at: placement, previous } = found;
     const [left, top] = placement;
     labelOffsets.set(room.id, previous ?? [left + width / 2 - center.x, top + 10 - center.y]);
     occupied.push([left, top, width]);
@@ -166,22 +183,102 @@ export function drawRoomNames(
       const y = top + 10;
       context.fillStyle = rgba(palette.plate, .88);
       context.fillRect(left, top, width, 20);
-      if (position) {
-        const badgeX = left + 6 + badgeWidth / 2;
+      if (position || checked) {
+        const badgeX = left + (width === named ? 6 : 4) + (checked ? 8 : badgeWidth / 2);
         context.beginPath();
-        context.roundRect(badgeX - badgeWidth / 2, y - 8, badgeWidth, 16, 8);
+        context.roundRect(badgeX - (checked ? 8 : badgeWidth / 2), y - 8, checked ? 16 : badgeWidth, 16, 8);
         context.fillStyle = rgba(palette.accent, 1);
         context.fill();
-        context.fillStyle = rgba(palette.onAccent, 1);
-        context.fillText(position, badgeX, y);
+        context.fillStyle = context.strokeStyle = rgba(palette.onAccent, 1);
+        if (position) context.fillText(position, badgeX, y);
+        else {
+          context.beginPath();
+          context.moveTo(badgeX - 4, y);
+          context.lineTo(badgeX - 1, y + 3);
+          context.lineTo(badgeX + 4, y - 3);
+          context.lineWidth = 2;
+          context.stroke();
+        }
       }
+      if (width !== named) return;
       context.fillStyle = rgba(palette.text, 1);
-      context.fillText(room.name, left + width / 2 + badgeSpace / 2, y);
+      context.fillText(room.name, left + width / 2 + markSpace / 2, y);
     });
   }
   for (const paint of labels) paint();
-  return { offsets: labelOffsets, retryWithoutHistory: false };
+  return { offsets: labelOffsets, retryWithoutHistory: false, unplaced };
 }
+
+/** How wide a room reads on screen, measured until it reaches `enough`. */
+const roomSpan = (room: SceneRoom, enough: number, project: ProjectCell): number => {
+  let left = Infinity, right = -Infinity;
+  for (const [x, y] of room.boundary) {
+    const point = project(x, y, 1, false);
+    if (!point) continue;
+    left = Math.min(left, point.x);
+    right = Math.max(right, point.x);
+    if (right - left >= enough) break;
+  }
+  return right - left;
+};
+
+// Plates keep clear of the robot, of the controls and cards floating over the
+// map and of the custom area being drawn or reviewed. A brush stroke can hold
+// hundreds of circles, so those block the 16 px cells under them: one pass,
+// and each plate checks only the cells under it.
+const CELL = 16;
+// An open Map options panel stretches .map-tools across the strip, so the
+// buttons and the panel are measured, not their container.
+const FLOATING = ".map-context, .map-tools > *, .map-control-panel, .map-controls-pending, .map-dock, .camera-steps, .map-legends > *";
+const keepClear = (canvas: HTMLCanvasElement | OffscreenCanvas, bounds: RoomLabelBounds, state: WorkspaceState,
+  circles: readonly AreaCircle[], project: ProjectMeters) => {
+  const boxes: (readonly [left: number, top: number, right: number, bottom: number])[] = [];
+  const pose = state.resources.pose.value;
+  const robot = canShowExactPose(state) && pose?.position ? project(pose.position[0], pose.position[1], 3, false) : null;
+  if (robot) boxes.push([robot.x - 9, robot.y - 9, robot.x + 9, robot.y + 9]);
+  const root = "getRootNode" in canvas ? canvas.getRootNode() : null;
+  const floating = root instanceof ShadowRoot ? root.querySelectorAll(FLOATING) : [];
+  if (floating.length) {
+    const origin = (canvas as HTMLCanvasElement).getBoundingClientRect();
+    for (const element of floating) {
+      const { left, top, right, bottom, width } = element.getBoundingClientRect();
+      if (width) boxes.push([left - origin.left, top - origin.top, right - origin.left, bottom - origin.top]);
+    }
+  }
+  const cells = new Set<number>();
+  const columns = Math.floor(bounds.width / CELL), rows = Math.floor(bounds.height / CELL);
+  if (state.workflow === "draw" || state.workflow === "areaReview") {
+    for (const circle of circles) {
+      const center = project(circle.x, circle.y, 0, false);
+      const edge = project(circle.x + circle.radius, circle.y, 0, false);
+      if (!center || !edge) continue;
+      const radius = Math.hypot(edge.x - center.x, edge.y - center.y);
+      // Only cells on the canvas, where a plate can sit.
+      const firstColumn = Math.max(0, Math.floor((center.x - radius) / CELL));
+      const lastColumn = Math.min(columns, Math.floor((center.x + radius) / CELL));
+      const firstRow = Math.max(0, Math.floor((center.y - radius) / CELL));
+      const lastRow = Math.min(rows, Math.floor((center.y + radius) / CELL));
+      for (let column = firstColumn; column <= lastColumn; column += 1) {
+        for (let row = firstRow; row <= lastRow; row += 1) {
+          cells.add(row * 4096 + column);
+        }
+      }
+    }
+  }
+  // The robot is the first box. Only a plate placed afresh avoids it, so
+  // names hold still as the robot drives past; a selected room's name may
+  // sit over it when nothing else fits.
+  return (x: number, y: number, width: number, robotToo: boolean): boolean => {
+    if (boxes.slice(robot && !robotToo ? 1 : 0).some(([left, top, right, bottom]) => x < right && x + width > left && y < bottom && y + 20 > top)) return true;
+    if (!cells.size) return false;
+    for (let column = Math.floor(x / CELL); column <= Math.floor((x + width) / CELL); column += 1) {
+      for (let row = Math.floor(y / CELL); row <= Math.floor((y + 20) / CELL); row += 1) {
+        if (cells.has(row * 4096 + column)) return true;
+      }
+    }
+    return false;
+  };
+};
 
 /**
  * What a map tap does before it inspects the spot: it places the viewpoint

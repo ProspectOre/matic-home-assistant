@@ -24,6 +24,8 @@ interface GestureCallbacks {
   readonly onFit?: () => void;
   /** A tap or click that moved the camera no further than a tap may. */
   readonly onTap?: (point: MapPoint) => void;
+  /** The map stays behind a message, dimmed: it takes no gestures. */
+  readonly paused: () => boolean;
 }
 
 interface PointerRecord {
@@ -145,7 +147,7 @@ export class GestureController {
       return;
     }
     if (!event.isPrimary && event.pointerType === "mouse") return;
-    if (isInteractiveControl(event)) return;
+    if (isInteractiveControl(event) || this.#callbacks.paused()) return;
     this.observeState(currentState);
     this.#host.focus({ preventScroll: true, focusVisible: false });
     this.#cancelMotion();
@@ -540,7 +542,7 @@ export class GestureController {
   }
 
   readonly #wheel = (event: WheelEvent): void => {
-    if (this.#disposed || !this.#callbacks.state().pageActive || isInteractiveControl(event)) return;
+    if (this.#disposed || !this.#callbacks.state().pageActive || isInteractiveControl(event) || this.#callbacks.paused()) return;
     event.preventDefault();
     this.#host.focus({ preventScroll: true, focusVisible: false });
     this.#cancelMotion();
@@ -577,7 +579,7 @@ export class GestureController {
   };
 
   readonly #gestureStart = (event: SafariGestureEvent): void => {
-    if (this.#disposed || !this.#callbacks.state().pageActive || isInteractiveControl(event)) return;
+    if (this.#disposed || !this.#callbacks.state().pageActive || isInteractiveControl(event) || this.#callbacks.paused()) return;
     this.#host.focus({ preventScroll: true, focusVisible: false });
     this.#cancelMotion();
     this.#host.classList.add("navigating");
@@ -587,7 +589,7 @@ export class GestureController {
   };
 
   readonly #gestureChange = (event: SafariGestureEvent): void => {
-    if (this.#disposed || !this.#callbacks.state().pageActive || isInteractiveControl(event)) return;
+    if (this.#disposed || !this.#callbacks.state().pageActive || isInteractiveControl(event) || this.#callbacks.paused()) return;
     const start = this.#gestureCamera;
     if (!start || this.#pointers.size >= 2) return;
     const scale = Number.isFinite(event.scale) && event.scale > 0 ? Math.max(0.1, event.scale) : 1;
@@ -646,7 +648,7 @@ export class GestureController {
   }
 
   readonly #keyDown = (event: KeyboardEvent): void => {
-    if (this.#disposed || !this.#callbacks.state().pageActive || isInteractiveControl(event)) return;
+    if (this.#disposed || !this.#callbacks.state().pageActive || isInteractiveControl(event) || this.#callbacks.paused()) return;
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.key === "Enter") {
       this.#keyboardBrush(event);
@@ -712,7 +714,7 @@ export class GestureController {
   };
 
   readonly #doubleClick = (event: MouseEvent): void => {
-    if (this.#disposed || !this.#callbacks.state().pageActive || isInteractiveControl(event)) return;
+    if (this.#disposed || !this.#callbacks.state().pageActive || isInteractiveControl(event) || this.#callbacks.paused()) return;
     const point = this.#renderer.screenToMap(event.clientX, event.clientY);
     if (!point) return;
     this.#cancelMotion();

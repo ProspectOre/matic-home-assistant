@@ -144,6 +144,7 @@ test("late room hits do not apply after a plan or room catalog changes", async (
       const gestures = new GestureController(host, renderer, {
         state: () => state,
         drawReady: () => true,
+        paused: () => false,
         onCircles: () => undefined,
         onCirclePreview: () => undefined,
         onRoom: (roomId) => calls.push(["room", roomId]),

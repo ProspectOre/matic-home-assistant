@@ -511,7 +511,7 @@ export class PhotoActions extends LitElement {
       const current = await this.#request();
       if (signal.aborted) return;
       if (expected && current.progress?.id !== expected) {
-        this.#message = this.#t("v4_live_changed", "The check changed. Check the current check before stopping it.");
+        this.#message = this.#t("v4_live_changed", "The check changed. Look at the current check before stopping it.");
         await this.#load();
         return;
       }

@@ -115,6 +115,21 @@ test("Map history settings show the policy without individual map controls @mobi
   await page.screenshot({ path: test.info().outputPath("map-settings.png"), scale: "css", animations: "disabled" });
 });
 
+test("a tap inside an opened settings section stops holding it at the top @mobile", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "robot-map-details", narrow: true });
+  await settleWorkspace(gallery);
+  const row = gallery.getByRole("button", { name: /^Map details/ });
+  await row.click();
+  // The person opens Technical details inside the section, then something in it grows.
+  await gallery.getByText("Technical details", { exact: true }).click();
+  await expect(gallery.getByRole("heading", { name: "Live map", exact: true })).toBeVisible();
+  const sheet = gallery.locator(".sheet-body");
+  await sheet.evaluate((node) => { node.scrollTop = 0; });
+  await row.evaluate((node) => node.parentElement.append(Object.assign(document.createElement("div"), { style: "block-size: 300px" })));
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  expect(await sheet.evaluate((node) => node.scrollTop)).toBe(0);
+});
+
 test("Technical details distinguish unknown readings from zero failures @mobile", async ({ page }) => {
   const gallery = await loadGallery(page, { scenario: "robot-map-details", narrow: true });
   await settleWorkspace(gallery);

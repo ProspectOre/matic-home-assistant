@@ -55,10 +55,19 @@ and downloaded diagnostics; automations refer to areas by name.
 
 ## Map access
 
-The room camera shows geometry and position. The photographic map can reveal
-the interior of your home; its camera is disabled by default. The interactive
-map and scene endpoints require an administrator. If you enable the camera,
-Home Assistant's camera permissions govern access.
+Every Home Assistant user can open Matic Map. A user who is not an
+administrator sees the room camera's picture: room outlines, room names and the
+robot's position. They also see the robot's status, the names of enabled plans
+and the controls listed in [Matic Map](map.md). That view
+reads only Home Assistant entity states and calls Home Assistant actions, so
+Home Assistant's entity permissions apply.
+
+The photographic map can reveal the interior of your home; its camera is
+disabled by default and Matic Map never shows it to other users. The
+interactive map, scene, saved-map, area, plan, queue, photo gallery, Wi-Fi,
+floor layer and history endpoints, and the workspace updates, require an
+administrator. If you enable the photographic camera, Home Assistant's camera
+permissions govern access.
 
 Map responses are not browser-cached. An ordinary reload preserves the local
 map store; removing the integration deletes it.

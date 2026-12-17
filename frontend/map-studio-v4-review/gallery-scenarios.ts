@@ -39,7 +39,12 @@ export type GalleryScenario =
   | "problem"
   | "ha-offline"
   | "robot-offline"
-  | "access"
+  | "household"
+  | "household-cleaning"
+  | "household-paused"
+  | "household-map-off"
+  | "household-plan-running"
+  | "household-areas-running"
   | "empty"
   | "unsupported"
   | "multi-robot"
@@ -73,6 +78,7 @@ export type GalleryScenario =
   | "stopping-command"
   | "task-in-progress"
   | "map-unavailable"
+  | "map-unavailable-retained"
   | "map-limited"
   | "room-limit"
   | "rooms-ready"
@@ -110,7 +116,16 @@ export type GalleryScenario =
   | "runs-empty"
   | "robot-from-plans"
   | "robot-robots"
-  | "robot-unavailable";
+  | "robot-unavailable"
+  | "robot-tiptoe-off"
+  | "robot-tiptoe-active"
+  | "robot-tiptoe-saving"
+  | "robot-tiptoe-unconfirmed"
+  | "robot-tiptoe-restoring"
+  | "home-tiptoe-active"
+  | "robot-child-lock-on"
+  | "robot-bag-full"
+  | "robot-bag-missing";
 
 export const GALLERY_SCENARIOS: readonly GalleryScenario[] = [
   "ready",
@@ -148,7 +163,12 @@ export const GALLERY_SCENARIOS: readonly GalleryScenario[] = [
   "problem",
   "ha-offline",
   "robot-offline",
-  "access",
+  "household",
+  "household-cleaning",
+  "household-paused",
+  "household-map-off",
+  "household-plan-running",
+  "household-areas-running",
   "empty",
   "unsupported",
   "multi-robot",
@@ -185,6 +205,7 @@ export const GALLERY_SCENARIOS: readonly GalleryScenario[] = [
   "stopping-command",
   "task-in-progress",
   "map-unavailable",
+  "map-unavailable-retained",
   "map-limited",
   "room-limit",
   "rooms-ready",
@@ -223,6 +244,15 @@ export const GALLERY_SCENARIOS: readonly GalleryScenario[] = [
   "robot-from-plans",
   "robot-robots",
   "robot-unavailable",
+  "robot-tiptoe-off",
+  "robot-tiptoe-active",
+  "robot-tiptoe-saving",
+  "robot-tiptoe-unconfirmed",
+  "robot-tiptoe-restoring",
+  "home-tiptoe-active",
+  "robot-child-lock-on",
+  "robot-bag-full",
+  "robot-bag-missing",
 ];
 
 /** Every dialog the shell can show; the UX audit captures each one. */
