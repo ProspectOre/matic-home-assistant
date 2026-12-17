@@ -217,7 +217,7 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
  */
 type HomeKind =
   | "ready" | "locating" | "busy" | "paused" | "problem" | "map-unavailable" | "map-limited"
-  | "offline" | "reconnecting" | "administrator" | "robot-unavailable" | "read-only" | "setup";
+  | "offline" | "reconnecting" | "robot-unavailable" | "read-only" | "setup";
 
 // Home reads the catalog only once it is ready: a read
 // in flight or failed keeps the last catalog (loadPlans) but shows as such,
@@ -227,7 +227,6 @@ export const readyPlans = (state: WorkspaceState) => (state.resources.plans.stat
 export const homeState = (state: WorkspaceState): HomeKind => {
   const { host } = state;
   if (!host.connected) return "reconnecting";
-  if (!host.administrator) return "administrator";
   if (host.robotCount === 0) return "setup";
   if (isSelectedRobotUnavailable(state)) return "robot-unavailable";
   if (!host.robotConnected) return "offline";
@@ -304,7 +303,7 @@ export const robotName = (state: WorkspaceState): string | null =>
 /** Home shows nothing to act on, so no space opens: no access, no robot, or the selected one gone. */
 export const spacesClosed = (state: WorkspaceState): boolean => {
   const kind = homeState(state);
-  return kind === "administrator" || kind === "setup" || kind === "robot-unavailable";
+  return kind === "setup" || kind === "robot-unavailable";
 };
 
 /** Whether the selected robot's confirmed queue names a custom area. */

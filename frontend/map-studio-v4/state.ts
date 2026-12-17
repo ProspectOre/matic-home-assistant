@@ -1167,9 +1167,6 @@ export const selectGlobalPrimaryAction = (state: WorkspaceState): PrimaryAction 
   if (!state.host.connected) {
     return noButton("reconnecting");
   }
-  if (!state.host.administrator) {
-    return noButton("administrator");
-  }
   if (state.host.robotCount === 0) {
     // The one primary that is a link: it opens the integration page, so the
     // view renders an anchor and never dispatches it.

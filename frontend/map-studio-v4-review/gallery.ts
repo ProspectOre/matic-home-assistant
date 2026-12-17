@@ -12,13 +12,11 @@ import { saveGalleryPlan, createGalleryState, galleryWifiSurvey, withGalleryRoom
 import { selectAllRooms, toggleRoom } from "../map-studio-v4/room-selection";
 import { activityFixtureBackend, setActivityFixtureScenario } from "./activity-fixtures";
 import "../map-studio-v4/shell";
-import "../map-studio-v4/household";
+import { householdTag } from "../map-studio-v4/household";
 import { householdHass, isHouseholdScenario, type HouseholdCall } from "./gallery-household";
-import { PANEL_TAG } from "../map-studio-v4/element-tags";
 import { WorkspaceStore, areaSelection } from "../map-studio-v4/state";
 
 const shellTag = unsafeStatic(SHELL_TAG);
-const householdTag = unsafeStatic(`${PANEL_TAG}-home`);
 
 export class MaticMapStudioGalleryV4 extends LitElement {
   static override properties = {

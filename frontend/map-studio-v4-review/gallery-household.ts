@@ -6,7 +6,7 @@ import type { GalleryScenario } from "./gallery-scenarios";
  * household view reads Home Assistant states, so each scenario pairs a
  * workspace state with the synthetic states its user receives.
  */
-export const HOUSEHOLD_SCENARIOS = ["household", "household-cleaning", "household-paused", "household-map-off", "household-plan-running"] as const;
+export const HOUSEHOLD_SCENARIOS = ["household", "household-cleaning", "household-paused", "household-map-off", "household-plan-running", "household-areas-running"] as const;
 export type HouseholdScenario = typeof HOUSEHOLD_SCENARIOS[number];
 
 export const isHouseholdScenario = (scenario: GalleryScenario): scenario is HouseholdScenario =>
@@ -70,6 +70,9 @@ export const householdHass = (
       [VACUUM]: { state: state.activity === "paused" ? "paused" : state.activity === "cleaning" ? "cleaning" : "docked",
         attributes: { matic_entry_id: entry, battery_level: state.batteryPercent } },
       "select.synthetic_robot_default_cleaning_plan": { state: "Weekday", attributes: { options: ["Weekday", "Kitchen after dinner"] } },
+      // A plan of custom areas only has no rooms to count, so only `plan_running` shows it.
+      "sensor.synthetic_robot_rooms_cleaned_by_plans": { state: "3", attributes: {
+        matic_entry_id: entry, plan_running: scenario === "household-areas-running" } },
       ...camera,
     },
     entities: {

@@ -185,9 +185,10 @@
         "household-cleaning",
         "household-paused",
         "household-map-off",
-        "household-plan-running"
+        "household-plan-running",
+        "household-areas-running"
       ],
-      "check": "Status, Stop, Pause or Resume, Clean everything, the saved plans and the room map only; no Plans, Activity, Photos, editing or robot settings; Clean everything and plans are held with a reason while the robot is busy or a saved plan runs between legs; Stop stays available while a start is unanswered"
+      "check": "Status, Stop, Pause or Resume, Clean everything, the saved plans and the room map only; no Plans, Activity, Photos, editing or robot settings; Clean everything and plans are held with a reason while the robot is busy or a saved plan runs between legs, including one of areas only; Stop stays available while a start is unanswered"
     }
   ],
   "columns": [
