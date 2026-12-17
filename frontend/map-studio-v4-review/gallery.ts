@@ -12,6 +12,8 @@ import { saveGalleryPlan, createGalleryState, galleryWifiSurvey, withGalleryRoom
 import { selectAllRooms, toggleRoom } from "../map-studio-v4/room-selection";
 import { activityFixtureBackend, setActivityFixtureScenario } from "./activity-fixtures";
 import "../map-studio-v4/shell";
+import { householdTag } from "../map-studio-v4/household";
+import { householdHass, isHouseholdScenario, type HouseholdCall } from "./gallery-household";
 import { WorkspaceStore, areaSelection } from "../map-studio-v4/state";
 
 const shellTag = unsafeStatic(SHELL_TAG);
@@ -86,6 +88,11 @@ export class MaticMapStudioGalleryV4 extends LitElement {
    * robot behind it. Tests leave it off and drive the state themselves.
    */
   simulateMotion = false;
+  /** Household scenarios record their Home Assistant action calls here; a test can make the next ones fail. */
+  householdCalls: HouseholdCall[] = [];
+  householdFails = false;
+  /** Home Assistant never answers a household call. */
+  householdHangs = false;
   #liveFloor: WorkspaceState | null = null;
   #motion: ReturnType<typeof setTimeout>[] = [];
   protected _workspace: WorkspaceState = { ...createGalleryState("ready"), optionalUiReady: true, queueControllerStatus: "ready" };
@@ -316,7 +323,16 @@ export class MaticMapStudioGalleryV4 extends LitElement {
         </nav>
       ` : null}
       <div class="stage">
-        <${shellTag}
+        ${isHouseholdScenario(this.scenario) ? html`<${householdTag}
+          class="shell"
+          .state=${this._workspace}
+          .hass=${householdHass(this.scenario, this._workspace, this.localize, (call) => {
+            this.householdCalls.push(call);
+            if (this.householdHangs) return new Promise(() => undefined);
+            return this.householdFails ? Promise.reject(new Error("synthetic refusal")) : Promise.resolve();
+          })}
+          @matic-workspace-intent=${this.#intent}
+        ></${householdTag}>` : html`<${shellTag}
           class="shell"
           .state=${this._workspace}
           .backend=${activityFixtureBackend}
@@ -324,7 +340,7 @@ export class MaticMapStudioGalleryV4 extends LitElement {
           .localize=${this.localize}
           @matic-workspace-intent=${this.#intent}
           @matic-workspace-action=${this.#action}
-        ></${shellTag}>
+        ></${shellTag}>`}
       </div>
     `;
   }

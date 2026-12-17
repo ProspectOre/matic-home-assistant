@@ -27,7 +27,6 @@
     "undo": "Undo",
     "vacuum": "Vacuum",
     "vacuum_and_mop": "Vacuum and mop",
-    "v4_access_required": "Access required",
     "v4_action_clean_rooms": "Clean rooms",
     "v4_action_go_to_room": "Go to room",
     "v4_action_clean_rooms_count": "Clean {count} rooms",
@@ -57,9 +56,6 @@
     "v4_stop_room": "Finishing this room",
     "v4_stop_area": "Finishing this area",
     "v4_stop_paused": "Resume to finish, then dock.",
-    "v4_admin_body": "Ask a Home Assistant administrator to open this map.",
-    "v4_admin_only": "Administrator only",
-    "v4_admin_required": "Administrator access required",
     "v4_robot_help": "Robot needs help",
     "v4_attention_body": "Check for alerts in the Matic app.",
     "v4_bag_replace": "Replace the bag and close the lid.",
@@ -1427,7 +1423,11 @@
     "v4_ride_along_short": "Ride along",
     "v4_ride_help": "Drag to rotate around Matic. In 3D, drag up or down to tilt. Use the arrow keys to adjust the angle. Select Ride along again to exit.",
     "v4_layer_trail_waiting": "The trail appears as the robot moves.",
-    "v4_layer_zones_note": "Hidden on the map. Restrictions still apply."
+    "v4_layer_zones_note": "Hidden on the map. Restrictions still apply.",
+    "v4_household_map_heading": "Room map",
+    "v4_household_map_alt": "Room map with the robot's position",
+    "v4_household_map_unavailable": "Home Assistant can't show the room map right now. If this lasts, ask a Home Assistant administrator to check the robot's Map camera.",
+    "v4_household_note": "Ask a Home Assistant administrator to change plans, photos or robot settings."
   },
   "config": {
     "flow_title": "{name}",

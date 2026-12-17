@@ -1,3 +1,4 @@
+import { householdState } from "./gallery-household";
 import { draftSteps } from "../map-studio-v4/plan-copy";
 import { parseWifiSignal } from "../map-studio-v4/wifi-signal";
 import { liveCameraKey } from "../map-studio-v4/camera-preferences";
@@ -266,7 +267,8 @@ export const galleryWifiSurvey = () => parseWifiSignal({
 export const createGalleryState = (scenario: GalleryScenario): WorkspaceState => {
   const base = verified();
   const state = { ...base, cameraKey: liveCameraKey(base) };
-  const activityState = galleryActivityState(scenario, state, createGalleryState) ?? galleryLiveCleanState(scenario, state);
+  const activityState = galleryActivityState(scenario, state, createGalleryState) ?? galleryLiveCleanState(scenario, state)
+    ?? householdState(scenario, createGalleryState);
   if (activityState) return activityState;
   switch (scenario) {
     case "ready": {
@@ -396,13 +398,6 @@ export const createGalleryState = (scenario: GalleryScenario): WorkspaceState =>
         coherence: "degraded",
         host: { ...state.host, robotConnected: false },
         map: { ...state.map, exactPose: false },
-      };
-    case "access":
-      return {
-        ...state,
-        coherence: "blocked",
-        host: { ...state.host, administrator: false },
-        map: { ...state.map, available: false, exactPose: false },
       };
     case "empty":
       return {

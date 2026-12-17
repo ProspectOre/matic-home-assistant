@@ -16,12 +16,12 @@ import type {
 } from "./contracts";
 import { isWorkspaceIntent } from "./contracts";
 import { PANEL_TAG, SHELL_TAG } from "./element-tags";
-import { HassAdapter } from "./hass-adapter";
+import { HassAdapter, needsDrawer } from "./hass-adapter";
 import { MaticBackend } from "./backend";
 import { EffectController } from "./effects";
 import { LayerHistoryController, LINK_HASH } from "./layer-history";
 import { LayerRestore, rememberLayer } from "./layer-choices";
-import { takeResume, type ChunkStatus } from "./lazy-chunk";
+import { chunkStatus, LazyChunk, reloadInto, takeResume, type ChunkStatus } from "./lazy-chunk";
 import type { PhotoLinkOpener } from "./photo-link";
 import { POSE_MOTION_EVENT, type PoseMotionRequest } from "./map-canvas";
 import type { PoseMotion } from "./pose-motion";
@@ -31,11 +31,6 @@ import { initialWorkspaceState, WorkspaceStore } from "./state";
 import { editViewpoint, placeViewpoint } from "./viewpoint-draft";
 
 const shellTag = unsafeStatic(SHELL_TAG);
-// Match HA's own menu visibility. The drawer belongs to HA, and the panel
-// can be narrower than HA's viewport when the sidebar is docked.
-const needsDrawer = (hass: HassLike | undefined, narrow: boolean) =>
-  !hass?.kioskMode && !hass?.auth?.external?.config?.hasSidebar
-    && (narrow || hass?.dockedSidebar === "always_hidden");
 
 type RoomSelectionModule = typeof import("./room-selection");
 type RoomSelectionContext = Readonly<{
@@ -113,6 +108,8 @@ class MaticMapPanelV4 extends LitElement {
   #photoLinkLoad: Promise<void> | null = null;
   // The link opener loads with the first link in the address (space-link.ts).
   #spaceLink: SpaceLinkOpener | null = null;
+  // household.ts holds the view for a user who is not an administrator; the value is its tag.
+  readonly #household = new LazyChunk(this, () => import("./household"));
   #spaceLinkLoad: Promise<void> | null = null;
   #stopViewport: (() => void) | null = null;
   // HA's layout viewport can extend below Safari's visible viewport. Cap only
@@ -180,7 +177,8 @@ class MaticMapPanelV4 extends LitElement {
     if (needsDrawer(previousHass, this.narrow) !== needsDrawer(this.hass, this.narrow)
       || previousHass?.connection !== this.hass?.connection
       || previousHass?.localize !== this.hass?.localize) return true;
-    return this.#project() !== this.#projection;
+    // The household view reads plan options and the camera picture directly.
+    return this.#project() !== this.#projection || this.hass?.user?.is_admin === false;
   }
 
   override connectedCallback(): void {
@@ -571,10 +569,17 @@ class MaticMapPanelV4 extends LitElement {
   }
 
   protected override render() {
+    // A user who is not an administrator gets the household view
+    // (household.ts), which reads Home Assistant states and gets no backend.
+    const household = this.hass?.user?.is_admin === false;
+    if (household) this.#household.request();
+    const tag = household ? this.#household.value?.householdTag : shellTag;
+    if (!tag) return chunkStatus(this.#household.status, this.hass?.localize, () => reloadInto("none"));
     return html`
-      <${shellTag}
+      <${tag}
         .state=${this._workspace}
-        .backend=${this.#backend}
+        .hass=${this.hass}
+        .backend=${household ? null : this.#backend}
         .drawer=${needsDrawer(this.hass, this.narrow)}
         .localize=${this.hass?.localize}
         .dates=${this.#projection?.dates}
@@ -582,7 +587,7 @@ class MaticMapPanelV4 extends LitElement {
         .roomSelectionStatus=${this.#roomSelectionStatus}
         @matic-workspace-intent=${this.#intent}
         @matic-workspace-action=${this.#action}
-      ></${shellTag}>
+      ></${tag}>
     `;
   }
 }

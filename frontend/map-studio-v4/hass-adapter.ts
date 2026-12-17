@@ -217,6 +217,12 @@ const robotChoices = (hass: HassLike | undefined, robots: ReadonlyMap<string, st
     .map(({ entryId, label }) => ({ entryId, label }));
 };
 
+// Match HA's own menu visibility. The drawer belongs to HA, and the panel
+// can be narrower than HA's viewport when the sidebar is docked.
+export const needsDrawer = (hass: HassLike | undefined, narrow: boolean) =>
+  !hass?.kioskMode && !hass?.auth?.external?.config?.hasSidebar
+    && (narrow || hass?.dockedSidebar === "always_hidden");
+
 export class HassAdapter {
   #signature = "";
   #projection: HassProjection | null = null;

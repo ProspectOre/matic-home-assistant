@@ -12,6 +12,14 @@ const checkout = createHash("sha256").update(repositoryRoot).digest("hex").slice
 export const GALLERY_PORT = 20_000 + (Number.parseInt(checkout, 16) % 10_000);
 export const GALLERY_ORIGIN = `http://127.0.0.1:${GALLERY_PORT}`;
 export const GALLERY_HEALTH = `/health/${checkout}`;
+const SYNTHETIC_ROOM_MAP = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="800" height="600">
+<rect width="400" height="300" fill="#f3f6f8"/>
+<rect x="30" y="40" width="180" height="220" fill="#cfe5f7" stroke="#5b6b75" stroke-width="3"/>
+<rect x="210" y="40" width="160" height="220" fill="#d8eedd" stroke="#5b6b75" stroke-width="3"/>
+<text x="120" y="155" font-family="sans-serif" font-size="18" text-anchor="middle" fill="#1f2933">Kitchen</text>
+<text x="290" y="155" font-family="sans-serif" font-size="18" text-anchor="middle" fill="#1f2933">Study</text>
+<circle cx="160" cy="210" r="12" fill="#0678ce" stroke="#fff" stroke-width="3"/>
+</svg>`;
 const isFile = (path) => Boolean(path && statSync(path, { throwIfNoEntry: false })?.isFile());
 const scripts = new Map([
   [
@@ -127,6 +135,13 @@ export function createGalleryServer() {
       response.end(path === "/"
         ? "<!doctype html><html lang=\"en\"><head><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Matic UI test</title></head><body></body></html>"
         : "ok");
+      return;
+    }
+    // The household view's room map: Home Assistant's camera proxy, here a
+    // synthetic two-room picture with the robot's position.
+    if (path.startsWith("/api/camera_proxy/")) {
+      response.writeHead(200, { "Content-Type": "image/svg+xml", "Cache-Control": "no-store" });
+      response.end(SYNTHETIC_ROOM_MAP);
       return;
     }
     let file = scripts.get(path);

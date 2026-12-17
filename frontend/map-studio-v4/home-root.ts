@@ -42,7 +42,7 @@ export const renderHomeRoot = (host: HomeRootHost): TemplateResult | typeof noth
   if (kind === "map-unavailable" || kind === "map-limited" || kind === "locating") {
     return state.optionalUiReady ? html`${host.extras(host, false, true)}` : nothing;
   }
-  if (["reconnecting", "offline", "administrator", "setup", "problem"].includes(kind)
+  if (["reconnecting", "offline", "setup", "problem"].includes(kind)
     || (kind === "read-only" && state.dataMode !== "history" && !canShowLiveMap(state))) return nothing;
   // During recovery keep the live queue, but offer no competing starts.
   if (motionOnly(state)) return html`${host.queue()}`;
