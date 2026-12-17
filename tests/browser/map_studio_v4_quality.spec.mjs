@@ -524,7 +524,8 @@ test("Back returns from area review to Custom areas, then to the task chooser", 
   const gallery = page.locator("matic-map-studio-gallery-v0-4-0");
   await gallery.evaluate(async (element) => {
     const module = await import("/map_studio_v4-review/review.js");
-    element.replaceWorkspaceState({ ...module.createGalleryState("ready"), workflow: "areaReview" });
+    // This starts on area review after the initial map has already loaded.
+    element.replaceWorkspaceState({ ...module.createGalleryState("ready"), optionalUiReady: true, workflow: "areaReview" });
   });
   await gallery.getByRole("button", { name: "Back to Custom areas", exact: true }).click();
   await expect(gallery.getByRole("heading", { level: 2, name: "Custom areas" })).toBeVisible();
