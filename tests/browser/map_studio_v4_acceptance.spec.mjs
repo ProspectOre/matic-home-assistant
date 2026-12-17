@@ -1,3 +1,4 @@
+import { writeFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { installPanelFixture, openQueueChanges, reportCurrentVacuum } from "./map_studio_v4_panel_fixture.mjs";
 
@@ -482,9 +483,39 @@ test("packaged narrow recovery keeps only status and Stop after reload @mobile @
   await page.setViewportSize({width: 390, height: 800});
   await page.emulateMedia({colorScheme: "dark"});
   const panel = await mount(page);
-  await page.evaluate(() => window.__panelFixture.deferNextService());
-  await button(panel, "Clean everything").click();
-  await expect.poll(() => calls(page)).toEqual(["clean_room_sequence"]);
+  const clean = button(panel, "Clean everything");
+  await page.evaluate(() => {
+    window.__panelFixture.deferNextService();
+    window.__narrowStartActions = [];
+    window.__narrowStartClicks = 0;
+    document.addEventListener("matic-workspace-action", (event) => {
+      window.__narrowStartActions.push(event.detail.id);
+    }, { capture: true });
+    document.addEventListener("click", (event) => {
+      if (event.composedPath().some((node) =>
+        node instanceof HTMLButtonElement && node.textContent.trim() === "Clean everything")) {
+        window.__narrowStartClicks += 1;
+      }
+    }, { capture: true });
+  });
+  await clean.click();
+  await expect.poll(() => calls(page)).toEqual(["clean_room_sequence"]).catch(async (error) => {
+    // Save first-attempt evidence even though Playwright traces only the retry.
+    const details = await panel.evaluate((node) => {
+      const state = node.getWorkspaceSnapshot();
+      return {
+        clicks: window.__narrowStartClicks,
+        actions: window.__narrowStartActions,
+        reads: window.reads,
+        command: state.command,
+        coherence: state.coherence,
+        workflow: state.workflow,
+        plans: state.resources.plans.status,
+      };
+    });
+    await writeFile(test.info().outputPath("narrow-start-diagnostics.json"), JSON.stringify(details, null, 2));
+    throw error;
+  });
   await page.reload();
   const restored = await mount(page);
   const check = button(restored, "Check robot status");
