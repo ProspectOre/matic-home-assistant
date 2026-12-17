@@ -7,6 +7,7 @@ import { repeat } from "lit/directives/repeat.js";
 import { icon, iconChevronDown, iconChevronRight, iconChevronUp } from "./icons";
 import { mdiCheckCircleOutline, mdiPause, mdiPlay } from "@mdi/js";
 import { controls } from "./controls";
+import { selectControls } from "./select-controls";
 import { rowContentStyles } from "./list-styles";
 import { base, tokens } from "./tokens";
 import type { DateFormat, Localize, NoticePlaceholders, WorkspaceIntent, WorkspaceState } from "./contracts";
@@ -59,7 +60,7 @@ export class MaticRunHistoryV4 extends LitElement {
     _viewer: { state: true },
   };
 
-  static override styles = [tokens, base, controls, rowContentStyles, css`
+  static override styles = [tokens, base, controls, selectControls, rowContentStyles, css`
 :host { display: block; min-inline-size: 0; }
 .stack { display: grid; gap: var(--ms-space-3); }
 .feed { display: grid; gap: var(--ms-space-4); }

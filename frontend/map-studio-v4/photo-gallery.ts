@@ -2,6 +2,7 @@ import type { SceneMetadata } from "./backend-contracts";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { BackendError, type MaticBackend } from "./backend";
 import { controls } from "./controls";
+import { selectControls } from "./select-controls";
 import { dialogStyles } from "./dialog-styles";
 import type { DateFormat, Localize, NoticePlaceholders, PhotoMarks, ViewpointDraft, WorkspaceIntent } from "./contracts";
 import { formatDateTime, translate } from "./localize";
@@ -76,7 +77,7 @@ export class MaticPhotoGalleryV4 extends LitElement {
   sessionKey: string | null = null;
   mapData: SceneMetadata | null = null;
 
-  static override styles = [tokens, base, controls, dialogStyles, css`
+  static override styles = [tokens, base, controls, selectControls, dialogStyles, css`
 :host { display: block; min-inline-size: 0; }
 .stack { display: grid; gap: var(--ms-space-4); }
 .placing > :not(matic-viewpoint-editor-v4),

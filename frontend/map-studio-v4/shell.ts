@@ -2,7 +2,7 @@ import { SheetController } from "./sheet-controller";
 import { LitElement, adoptStyles, nothing } from "lit";
 import { shellStyles } from "./shell-styles";
 import { html, unsafeStatic } from "lit/static-html.js";
-import type { PropertyValues } from "lit";
+import type { CSSResult, PropertyValues } from "lit";
 
 import type {
   DateFormat,
@@ -191,7 +191,7 @@ export class MaticMapShellV4 extends LitElement {
   // first workflow (Home's with a shortcut or a queue too), the outline editor
   // with Draw. The shell builds the editor and hands it to the canvas, so the
   // sheet is the one place a failure of either, building included, is said.
-  readonly #floorPicker = new LazyChunk(this, () => import("./floor-switcher"));
+  readonly #floorPicker = new LazyChunk(this, () => this.#adopt(import("./floor-switcher"), (module) => this.#selectStyles(module.selectControls)));
   readonly #home = new LazyChunk(this, () => this.#space(import("./home-space")));
   readonly #homeExtras = new LazyChunk(this, () => import("./home-clean-history"));
   readonly #plans = new LazyChunk(this, () => this.#space(import("./plans-space")));
@@ -261,14 +261,30 @@ export class MaticMapShellV4 extends LitElement {
   // The first space brings the workflow, form and list rules (Home's queue
   // controls are a group of rows). The independent Map options module
   // renders its own menu and shared switch rules.
-  async #space<T extends SpaceModule>(loading: Promise<T>): Promise<T> {
-    const space = await loading;
-    if (!this.#workflowStyled) {
-      this.#workflowStyled = true;
-      adoptStyles(this.renderRoot as ShadowRoot, [...shellStyles, space.shellWorkflowStyles, space.formControls, space.listStyles,
-        ...(this.#candidates.value ? [this.#candidates.value.roomCandidateStyles] : [])]);
+  #selectStyled = false;
+
+  #selectStyles(styles: CSSResult): CSSResult[] {
+    if (this.#selectStyled) return [];
+    this.#selectStyled = true;
+    return [styles];
+  }
+
+  async #adopt<T>(loading: Promise<T>, styles: (module: T) => CSSResult[]): Promise<T> {
+    const module = await loading;
+    const additions = styles(module);
+    if (additions.length) {
+      const root = this.renderRoot as ShadowRoot;
+      adoptStyles(root, [...root.adoptedStyleSheets, ...additions]);
     }
-    return space;
+    return module;
+  }
+
+  #space<T extends SpaceModule>(loading: Promise<T>): Promise<T> {
+    return this.#adopt(loading, (space) => {
+      if (this.#workflowStyled) return [];
+      this.#workflowStyled = true;
+      return [...this.#selectStyles(space.selectControls), space.shellWorkflowStyles, space.formControls, space.listStyles];
+    });
   }
 
   // Full map asks the browser for full screen

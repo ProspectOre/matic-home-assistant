@@ -1,11 +1,12 @@
 import { css } from "lit";
 import { controls } from "./controls";
+import { selectControls } from "./select-controls";
 import { formControls } from "./form-controls";
 import { listStyles } from "./list-styles";
 import { base, tokens } from "./tokens";
 import { stepperStyles } from "./stepper";
 
-export const planViewStyles = [tokens, base, controls, formControls, listStyles, stepperStyles, css`
+export const planViewStyles = [tokens, base, controls, selectControls, formControls, listStyles, stepperStyles, css`
 :host { display: block; }
 .ms-chip--attention { gap: var(--ms-space-1); background: color-mix(in srgb, var(--ms-warning) 14%, var(--ms-surface-sunken)); }
 .ms-chip--attention .ms-icon { inline-size: 1rem; block-size: 1rem; color: var(--ms-warning); }

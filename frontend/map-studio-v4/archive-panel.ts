@@ -3,6 +3,7 @@ import { repeat } from "lit/directives/repeat.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { base, tokens } from "./tokens";
 import { controls } from "./controls";
+import { selectControls } from "./select-controls";
 import type { DateFormat, Localize, NoticePlaceholders } from "./contracts";
 import { formatDateTime, translate } from "./localize";
 import { archiveAction } from "./archive-actions";
@@ -21,7 +22,7 @@ class MaticArchivePanelV4 extends LitElement {
     onView: { attribute: false }, onCompare: { attribute: false }, onCompareNow: { attribute: false }, onRefresh: { attribute: false },
     _selected: { state: true }, _names: { state: true }, _otherDate: { state: true },
   };
-  static override styles = [tokens, base, controls, switchStyles, css`
+  static override styles = [tokens, base, controls, selectControls, switchStyles, css`
     :host { display: block; min-inline-size: 0; }
     .stack, .records { display: grid; gap: var(--ms-space-3); }
     .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ms-space-2); }
