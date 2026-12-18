@@ -30,11 +30,14 @@ async function recheckMotion(store: WorkspaceStore, motion: RobotMotionControlle
   disposed: () => boolean): Promise<boolean> {
   const [start, revision, scope] = motion.motionFence();
   const p = projection();
-  if (!p?.entryKey || (p.activity !== "idle" && p.activity !== "docked")) return false;
+  if (!p?.entryKey) return !start;
   try {
     const keys = auxiliaryFences(p.entryKey);
     const sent = Math.max(start, ...keys.map(fenceTime));
+    // A reservation that failed before dispatch leaves no fence. Clear only
+    // the failed UI state even when the robot is still cleaning or paused.
     if (!sent) return true;
+    if (p.activity !== "idle" && p.activity !== "docked") return false;
     const generation = store.value.generation;
     const direct = !fresh(p.vacuumReportedAt, sent);
     if (direct) {

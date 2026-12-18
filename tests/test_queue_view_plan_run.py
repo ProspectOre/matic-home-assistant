@@ -90,6 +90,12 @@ def _runtime(checkpoint, *, current_area="Rug", queue=None):
     )
     run = SimpleNamespace(run_id="run-1", live_checkpoint=checkpoint)
     history = SimpleNamespace(running_run=lambda _serial: run)
+    editor = SimpleNamespace(
+        run=SimpleNamespace(
+            run_id=run.run_id, progress=SimpleNamespace(checkpoint=checkpoint)
+        )
+    )
+    actor = SimpleNamespace(queue_editor=editor)
     return SimpleNamespace(
         session=SimpleNamespace(
             floor=SimpleNamespace(value=floor),
@@ -97,7 +103,9 @@ def _runtime(checkpoint, *, current_area="Rug", queue=None):
             state=SimpleNamespace(value=SimpleNamespace(operational=operational)),
         ),
         slam_map=SimpleNamespace(floor_plan_is_current=lambda _floor: True),
-        cleaning_plans=SimpleNamespace(history=history),
+        cleaning_plans=SimpleNamespace(
+            history=history, control=SimpleNamespace(actor=lambda _serial: actor)
+        ),
         client=SimpleNamespace(async_get_active_queue=AsyncMock(return_value=queue)),
     )
 
@@ -242,10 +250,10 @@ async def test_a_run_that_reaches_an_area_during_the_read_is_withheld(monkeypatc
     before = _checkpoint([_room("room-kitchen"), RUG], leg_index=0)
     after = _checkpoint([_room("room-kitchen"), RUG], leg_index=1)
     runtime = _runtime(before, current_area="Kitchen")
-    run = runtime.cleaning_plans.history.running_run("private-serial")
+    actor = runtime.cleaning_plans.control.actor("private-serial")
 
     async def area_starts(_floor):
-        run.live_checkpoint = after
+        actor.queue_editor.run.progress.checkpoint = after
 
     runtime.client.async_get_active_queue.side_effect = area_starts
 
