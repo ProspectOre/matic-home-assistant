@@ -377,8 +377,8 @@ export class MaticMapShellV4 extends LitElement {
     const previous = changed.get("state") as WorkspaceState | undefined;
     // The lazy Activity module owns the photo draft's scope. Before it loads,
     // no Photos editor can hold a draft.
-    if (previous && this.#activity.value?.photoDraftScopeChanged(previous, this.state)) {
-      this.#photoDraftOwner = {};
+    if (previous && this.#activity.value) {
+      this.#photoDraftOwner = this.#activity.value.updatePhotoDraftScope(previous, this.state, this.#photoDraftOwner);
     }
     if (this.isConnected && (!previous || previous.narrowHint !== this.state.narrowHint)) {
       this.#sheet.measure(this.getBoundingClientRect());

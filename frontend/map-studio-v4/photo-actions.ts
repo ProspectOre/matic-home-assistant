@@ -15,6 +15,7 @@ import { translate } from "./localize";
 import { base, tokens } from "./tokens";
 import { tourKey, readTours, writeTours, type Route, type Tours } from "./tour-library";
 import type { PhotoGallery } from "./photo-gallery-data";
+import { drafts, offlineDraftOwners } from "./photo-draft";
 import { liveStyles, tourLive, tourResult, type LiveStop, type TourProgress as Progress } from "./tour-live";
 
 interface Settings {
@@ -34,8 +35,6 @@ interface Settings {
 
 type Result = { entity_id: string; error?: { reason: string };
   photos: { room: string; viewpoint?: string; photo_id?: string; analysis?: { summary: string } }[] };
-// A shell-owned scope lasts across Photos navigation, not authorization changes.
-const drafts = new WeakMap<object, { key: string; revision: string; stops: Stop[] }>();
 
 type Mode = "home" | "tour" | "privacy";
 
@@ -357,7 +356,7 @@ export class PhotoActions extends LitElement {
   override disconnectedCallback() {
     super.disconnectedCallback();
     window.clearTimeout(this.#roomTimer);
-    if (this.draftOwner && this.#libraryKey && this.#state && !this.#failed && !this.#busy && !this.#tour
+    if (this.draftOwner && !offlineDraftOwners.has(this.draftOwner) && this.#libraryKey && this.#state && !this.#failed && !this.#busy && !this.#tour
       && (this.#mode === "tour" || (this.#mode === "privacy" && this.#returnTo === "tour"))
       && this.#validRoute(this.#state, this.#stops)) {
       drafts.set(this.draftOwner, {key:this.#libraryKey, revision:this.#state.revision, stops:structuredClone(this.#stops)});

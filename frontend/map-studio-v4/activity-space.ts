@@ -8,6 +8,7 @@ import { ACTIVITY_SPACE_TAG, ARCHIVE_WORKSPACE_TAG } from "./element-tags";
 import { formatDateTime } from "./localize";
 import { LazyChunk, chunkStatus } from "./lazy-chunk";
 import { SpaceView } from "./space-view";
+import { setDraftConnection } from "./photo-draft";
 
 // Activity's chunk: its workflows' frames; each list, the gallery and the
 // saved-map tools load as they open.
@@ -36,13 +37,20 @@ export const focusActivityTarget = (
 };
 
 /** A retained draft only belongs to one live, connected owner and map. */
-export const photoDraftScopeChanged = (previous: WorkspaceState, current: WorkspaceState): boolean =>
-  previous.owner?.userKey !== current.owner?.userKey
-  || previous.host.administrator !== current.host.administrator || previous.host.connected !== current.host.connected
-  || previous.host.robotConnected !== current.host.robotConnected || previous.selection.entryId !== current.selection.entryId
-  || previous.resources.entry?.entryId !== current.resources.entry?.entryId
-  || previous.resources.entry?.mapSessionKey !== current.resources.entry?.mapSessionKey
-  || previous.selection.floorId !== current.selection.floorId || previous.dataMode !== current.dataMode;
+export function updatePhotoDraftScope(previous: WorkspaceState, current: WorkspaceState, owner: object): object {
+  const changed = previous.owner?.userKey !== current.owner?.userKey
+    || previous.host.administrator !== current.host.administrator || previous.host.connected !== current.host.connected
+    || previous.selection.entryId !== current.selection.entryId
+    || previous.resources.entry?.entryId !== current.resources.entry?.entryId
+    || previous.resources.entry?.mapSessionKey !== current.resources.entry?.mapSessionKey
+    || previous.selection.floorId !== current.selection.floorId || previous.dataMode !== current.dataMode;
+  if (changed) owner = {};
+  // Clear the parked copy without unmounting/resetting an editor in use.
+  if (changed || previous.host.robotConnected !== current.host.robotConnected) {
+    setDraftConnection(owner, current.host.robotConnected);
+  }
+  return owner;
+}
 
 /** Activity and Photos share the lazy media bundle. */
 export class MaticActivitySpaceV4 extends SpaceView {

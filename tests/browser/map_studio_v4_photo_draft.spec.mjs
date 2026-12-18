@@ -196,3 +196,28 @@ for (const change of ["role", "connection", "robot connection", "robot selection
   await check.click();
   await expect(actions.locator(".stop bdi")).toHaveCount(0);
 });
+
+test("a transient robot disconnect keeps the active photo editor's stops", async ({page}) => {
+  const panel = await mountPanel(page,GALLERY);
+  await openPhotos(panel);
+  const actions = panel.locator("matic-photo-actions-v4");
+  await actions.getByRole("button", {name:"Photo check"}).click();
+  await actions.getByLabel("Add a stop").selectOption("r:r1");
+
+  const online = await panel.evaluate(async element => {
+    const shell = element.shadowRoot.querySelector("matic-map-shell-v4");
+    const state = element.getWorkspaceSnapshot();
+    shell.state = {...state, host:{...state.host, robotConnected:false}};
+    await shell.updateComplete;
+    return state.host.robotConnected;
+  });
+  expect(online).toBe(true);
+  await expect(actions.locator(".stop bdi")).toHaveText(["Kitchen"]);
+  await panel.evaluate(async element => {
+    const shell = element.shadowRoot.querySelector("matic-map-shell-v4");
+    shell.state = element.getWorkspaceSnapshot();
+    await shell.updateComplete;
+  });
+  await expect(actions.locator(".stop bdi")).toHaveText(["Kitchen"]);
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+});
