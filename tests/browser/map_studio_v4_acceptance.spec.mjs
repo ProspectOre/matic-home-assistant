@@ -190,6 +190,29 @@ test("packaged status recheck reads the selected robot when its HA report stays 
   expect(await calls(page)).toEqual([]);
 });
 
+test("a failed recovery chunk leaves the command hold in place @safety", async ({page}) => {
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.route("**/map_studio_v4/chunks/motion-status-*.js", route => route.abort());
+  await page.clock.install();
+  const panel = await mount(page);
+  await page.evaluate(() => window.__panelFixture.deferNextService());
+  await button(panel, "Clean everything").click();
+  await expect.poll(() => calls(page)).toEqual(["clean_room_sequence"]);
+  await page.reload();
+  const restored = await mount(page);
+  await expect.poll(() => restored.evaluate(el => el.getWorkspaceSnapshot().coherence)).toBe("current");
+  await page.clock.fastForward(25000);
+  const blocked = page.waitForEvent("requestfailed", { predicate: request => request.url().includes("/motion-status-") });
+  const check = button(restored, "Check robot status");
+  await check.click();
+  await blocked;
+  await expect(check).toBeEnabled();
+  await expect(restored.locator(".now-bar").first()).toContainText("Command unconfirmed");
+  expect(await calls(page)).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
 test("packaged unresolved start blocks another tab and survives closing the sender @safety", async ({page, context}) => {
   const other = await context.newPage();
   const second = await mount(other);

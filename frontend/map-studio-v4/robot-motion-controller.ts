@@ -90,29 +90,12 @@ export class RobotMotionController {
     }
   }
 
-  async rechecked(): Promise<boolean> {
+  motionFence(): readonly [number, number, string] {
     this.observe();
-    if (!this.#sent) return true;
-    const p = this.#callbacks.projection();
-    if (!p?.entryKey || (p.activity !== "idle" && p.activity !== "docked")) return false;
-    if (this.#fresh(p.vacuumReportedAt, 20_000)) {
-      this.#remember(0);
-      return true;
-    }
-    const sent = this.#sent, revision = this.#revision, scope = this.#scope;
-    if (!this.#fresh(Date.now(), 20_000)) return false;
-    try {
-      const { quietMotionStillCurrent, readQuietMotion } = await import("./motion-status");
-      if (!await readQuietMotion(p.entryKey, path => this.#backend.readMotionStatus(path))) return false;
-      this.observe();
-      if (this.#callbacks.disposed() || this.#sent !== sent || this.#revision !== revision || this.#scope !== scope
-        || !quietMotionStillCurrent(p, this.#callbacks.projection(), this.#store.value)) return false;
-      this.#remember(0);
-      return true;
-    } catch {
-      return false;
-    }
+    return [this.#sent, this.#revision, this.#scope];
   }
+
+  releaseMotionFence(): void { this.#remember(0); }
   #settleTimer: number | null = null;
 
   constructor(store: WorkspaceStore, backend: MaticBackend, callbacks: MotionCallbacks) {

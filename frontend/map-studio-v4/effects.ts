@@ -1033,7 +1033,12 @@ export class EffectController {
           }
           if (!this.#accessDenied && state.resources.catalog.status === "ready") this.#workspace.retry();
           const { settleStatusRecheck } = await import("./motion-status");
-          await settleStatusRecheck(this.#store, entryId, () => this.#motion.rechecked(), () => this.#disposed);
+          await settleStatusRecheck(this.#store, entryId, this.#motion, () => this.#projection,
+            path => this.#backend.readMotionStatus(path), () => this.#disposed);
+        } catch {
+          if (!this.#disposed && this.#store.value.selection.entryId === entryId && this.#store.value.unconfirmedStart) {
+            this.#store.dispatch({ type: "result", notice: actionUnconfirmedNotice });
+          }
         } finally {
           if (!this.#disposed) this.#store.dispatch({ type: "result", rechecking: false });
         }
