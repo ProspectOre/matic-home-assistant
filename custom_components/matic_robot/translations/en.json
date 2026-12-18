@@ -1109,6 +1109,7 @@
     "v4_photo_already_running": "A photo check is already running on this robot. Wait for it to finish before starting another.",
     "v4_photo_timeout": "The check reached its time limit. Check the robot and any photos below before starting another check.",
     "v4_photo_other_floor": "A stop is on another floor. Choose a stop on this floor or move the robot to the right floor before trying again.",
+    "v4_photo_not_sent": "Not sent. Home Assistant disconnected. Try again after it reconnects.",
     "v4_photo_unconfirmed": "Home Assistant can’t confirm how the check ended. Check the robot and the photos below before trying again.",
     "v4_photo_stop_failed": "Stop wasn’t confirmed, so the check may still be running. Check the robot, then press Stop check again.",
     "v4_photo_waiting": "Waiting for the photo…",

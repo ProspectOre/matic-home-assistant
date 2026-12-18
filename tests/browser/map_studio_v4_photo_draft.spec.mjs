@@ -252,3 +252,104 @@ test("a resumed saved check updates the same named check", async ({page}) => {
   await expect(button(/^Hall check Hall, Kitchen/)).toHaveCount(1);
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 });
+
+const haLink = (panel, connected) => panel.evaluate(async (element, up) => {
+  const shell = element.shadowRoot.querySelector("matic-map-shell-v4");
+  const state = element.getWorkspaceSnapshot();
+  shell.state = {...state, host:{...state.host, connected:up}};
+  await shell.updateComplete;
+}, connected);
+
+for (const failRead of [false, true]) test(`a disconnected Start preflight never launches a check (read failure: ${failRead})`, async ({page}) => {
+  const panel = await mountPanel(page,GALLERY);
+  await openPhotos(panel);
+  const actions = panel.locator("matic-photo-actions-v4");
+  await actions.getByRole("button",{name:"Photo check"}).click();
+  await actions.getByLabel("Add a stop").selectOption("r:r1");
+  await page.evaluate(() => { window.__holdNextPhotoControls = true; });
+  const start = actions.getByRole("button",{name:"Start check"});
+  await start.click();
+  await page.waitForFunction(() => !!window.__releasePhotoControls);
+  await haLink(panel,false);
+  await expect(start).toBeDisabled();
+  await haLink(panel,true);
+  await page.evaluate(fail => window.__releasePhotoControls(fail),failRead);
+  await expect(actions.getByRole("alert")).toHaveText(/Not sent.*try again/i);
+  await expect(actions.locator(".stop bdi")).toHaveText(["Kitchen"]);
+  await expect(start).toBeEnabled();
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+});
+
+test("a sent Start with lost acknowledgment stays unconfirmed and is not replayed", async ({page}) => {
+  const panel = await mountPanel(page,GALLERY);
+  await openPhotos(panel);
+  const actions = panel.locator("matic-photo-actions-v4");
+  await actions.getByRole("button",{name:"Photo check"}).click();
+  await actions.getByLabel("Add a stop").selectOption("r:r1");
+  await page.evaluate(() => {
+    window.__tourResponse = new Promise((_, reject) => { window.__loseTourReply = () => reject(new Error("lost acknowledgment")); });
+  });
+  await actions.getByRole("button",{name:"Start check"}).click();
+  await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls.length)).toBe(1);
+  await haLink(panel,false);
+  await haLink(panel,true);
+  await page.evaluate(() => window.__loseTourReply());
+  await expect(actions.getByRole("alert")).toHaveText(/can’t confirm/i);
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls.map(call => call.service))).toEqual(["run_photo_tour"]);
+});
+
+test("Stop is disabled offline and a disconnected Stop preflight does not send a command", async ({page}) => {
+  const panel = await mountPanel(page,GALLERY);
+  await page.evaluate(() => {
+    window.__photoControls = {revision:"preview",vacuum:"vacuum.synthetic",button:"button.snap",
+      rooms:{r1:"Kitchen"},tasks:{},allowed:true,blocked:[],seconds:900,wait:0,running:true,
+      progress:{id:"active",phase:"visiting",current:"Kitchen",next:null,saved:0,total:1}};
+  });
+  await openPhotos(panel);
+  const actions = panel.locator("matic-photo-actions-v4");
+  const stop = actions.getByRole("button",{name:"Stop check",exact:true});
+  await haLink(panel,false);
+  await expect(stop).toBeDisabled();
+  await haLink(panel,true);
+  await expect(stop).toBeEnabled();
+  await page.evaluate(() => { window.__holdNextPhotoControls = true; });
+  await stop.click();
+  await page.waitForFunction(() => !!window.__releasePhotoControls);
+  await haLink(panel,false);
+  await haLink(panel,true);
+  await page.evaluate(() => window.__releasePhotoControls());
+  await expect(actions.getByRole("alert")).toHaveText(/Stop wasn’t confirmed/);
+  await expect(stop).toBeEnabled();
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+});
+
+test("Privacy Save is disabled offline and leaving privacy keeps only unsent check stops", async ({page}) => {
+  const panel = await mountPanel(page,GALLERY);
+  await openPhotos(panel);
+  const actions = panel.locator("matic-photo-actions-v4");
+  const button = name => actions.getByRole("button",{name,exact:true});
+  await button("Photo check").click();
+  await actions.getByLabel("Add a stop").selectOption("r:r1");
+  await actions.locator("summary").click();
+  await actions.getByLabel("AI task").selectOption("ai_task.test");
+  await actions.getByRole("textbox",{name:"Question"}).fill("Private draft question");
+  await actions.getByRole("checkbox").check();
+  await button("Photo privacy").click();
+  await actions.getByLabel("Minutes between checks").fill("25");
+  await haLink(panel,false);
+  await expect(button("Save settings")).toBeDisabled();
+  await haLink(panel,true);
+  await expect(button("Save settings")).toBeEnabled();
+  await spaceTab(panel,"Home").click();
+  await openPhotos(panel);
+  await button("Photo check").click();
+  await expect(actions.locator(".stop bdi")).toHaveText(["Kitchen"]);
+  await actions.locator("summary").click();
+  await expect(actions.getByLabel("AI task")).toHaveValue("");
+  await actions.getByLabel("AI task").selectOption("ai_task.test");
+  await expect(actions.getByRole("textbox",{name:"Question"})).toHaveValue("");
+  await expect(actions.getByRole("checkbox")).not.toBeChecked();
+  await button("Photo privacy").click();
+  await expect(actions.getByLabel("Minutes between checks")).toHaveValue("15");
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+});
