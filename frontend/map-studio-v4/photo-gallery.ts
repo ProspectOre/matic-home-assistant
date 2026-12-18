@@ -852,7 +852,8 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
       </div>` : nothing}
       <matic-photo-actions-v4 .draftOwner=${this.draftOwner} .haConnected=${this.haConnected} .hasPhotos=${hasPhotos}
         @photo-browse=${() => {
-          const target = this.renderRoot.querySelector<HTMLElement>(".shot, .filters select, .filters button");
+          const target = this.renderRoot.querySelector<HTMLElement>(".filters select, .filters button")
+            ?? this.renderRoot.querySelector<HTMLElement>(".shot");
           target?.focus({ preventScroll: true });
           target?.scrollIntoView({ block: "nearest" });
         }} .userKey=${this.userKey}

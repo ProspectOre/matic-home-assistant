@@ -166,7 +166,20 @@ test("short landscape offers a keyboard and touch-sized shortcut to browse", asy
   await expect(gallery.getByRole("combobox",{name:"Room or viewpoint"})).toBeInViewport();
 });
 
-for (const change of ["role", "connection", "robot connection", "robot selection", "robot", "map"]) test(`a temporary ${change} change invalidates a parked photo draft`, async ({page}) => {
+test("Browse prefers the filters even when a live album is first", async ({page}) => {
+  await page.setViewportSize({width:568,height:320});
+  const panel = await mountPanel(page,GALLERY);
+  await openPhotos(panel);
+  const gallery = panel.locator("matic-photo-gallery-v4");
+  // Stage an album arriving before the photo controls refresh their mode.
+  await gallery.locator("matic-photo-actions-v4").evaluate(actions =>
+    actions.dispatchEvent(new CustomEvent("photo-tour-live",{detail:"tour-2"})));
+  await expect(gallery.locator(".live-album .shot").first()).toBeVisible();
+  await gallery.getByRole("button",{name:"Browse",exact:true}).press("Enter");
+  await expect(gallery.getByRole("combobox",{name:"Room or viewpoint"})).toBeFocused();
+});
+
+for (const change of ["role", "connection", "robot connection", "robot selection", "robot", "map", "floor", "data mode", "user"]) test(`a temporary ${change} change invalidates a parked photo draft`, async ({page}) => {
   const panel=await mountPanel(page,GALLERY);
   await openPhotos(panel);
   const actions=panel.locator("matic-photo-actions-v4");
@@ -184,8 +197,12 @@ for (const change of ["role", "connection", "robot connection", "robot selection
     if (change === "robot connection") host.robotConnected=false;
     if (change === "robot") entry.entryId="another-robot";
     if (change === "map") entry.mapSessionKey="b".repeat(64);
-    const selection=change === "robot selection" ? {...state.selection,entryId:"another-robot"} : state.selection;
-    shell.state={...state, host, selection, resources:{...state.resources,entry}};
+    const selection={...state.selection};
+    if (change === "robot selection") selection.entryId="another-robot";
+    if (change === "floor") selection.floorId="another-floor";
+    const owner=change === "user" ? {...state.owner,userKey:"another-admin"} : state.owner;
+    const dataMode=change === "data mode" ? "history" : state.dataMode;
+    shell.state={...state, host, selection, owner, dataMode, resources:{...state.resources,entry}};
     await element.updateComplete;
     await shell.updateComplete;
     shell.state=state;
