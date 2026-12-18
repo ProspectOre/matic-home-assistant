@@ -26,7 +26,7 @@ export const cameraTools = ({ t, orbit }: {
 }) => html`
   <style>
     .camera-steps .orbit-left .ms-icon { transform: scaleX(-1); }
-    @media (hover: none) and (pointer: coarse) { .camera-steps { display: none; } }
+    @media (hover: none) and (pointer: coarse) { .camera-steps.ms-cluster { display: none; } }
   </style>
   <div class="camera-steps ms-cluster ms-surface ms-surface--floating" role="toolbar" aria-orientation="horizontal" aria-label=${t("map_camera_controls", "Map camera controls")}>
     ${cameraSteps(t, orbit)}
