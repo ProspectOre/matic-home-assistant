@@ -140,6 +140,56 @@ test("packaged unconfirmed start survives reload and needs a newer robot report"
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 });
 
+test("packaged status recheck reads the selected robot when its HA report stays stale @safety", async ({page}) => {
+  await page.clock.install();
+  const panel = await mount(page);
+  await page.evaluate(() => window.__panelFixture.deferNextService());
+  await button(panel, "Clean everything").click();
+  await expect.poll(() => calls(page)).toEqual(["clean_room_sequence"]);
+  await page.reload();
+  const restored = await mount(page);
+  const check = button(restored, "Check robot status");
+  await expect.poll(() => restored.evaluate(el => el.getWorkspaceSnapshot().coherence)).toBe("current");
+  const endpoint = "/api/matic_robot/motion_status/synthetic-entry";
+  await restored.evaluate((el, target) => {
+    const h = el.hass;
+    window.statusReads = [];
+    el.hass = { ...h, fetchWithAuth: (url, init) => {
+      if (url !== target) return h.fetchWithAuth(url, init);
+      window.statusReads.push([url, init?.method ?? "GET"]);
+      return new Promise(resolve => { window.statusReply = quiet => resolve(Response.json({quiet})); });
+    }};
+  }, endpoint);
+  await check.click();
+  await expect(restored.getByText(/No new robot status/).first()).toBeVisible();
+  expect(await page.evaluate(() => window.statusReads)).toEqual([]);
+
+  await page.clock.fastForward(25000);
+  await check.click();
+  await expect.poll(() => page.evaluate(() => window.statusReads.length)).toBe(1);
+  await page.evaluate(() => window.statusReply(false));
+  await expect(check).toBeEnabled();
+  await expect(restored.locator(".now-bar").first()).toContainText("Command unconfirmed");
+
+  await check.click();
+  await expect.poll(() => page.evaluate(() => window.statusReads.length)).toBe(2);
+  await page.evaluate(() => {
+    const key = Object.keys(localStorage).find(key => key.startsWith("matic.start."));
+    localStorage.setItem(key, String(Date.now()));
+    window.statusReply(true);
+  });
+  await expect(check).toBeEnabled();
+  await expect(restored.locator(".now-bar").first()).toContainText("Command unconfirmed");
+
+  await page.clock.fastForward(25000);
+  await check.click();
+  await expect.poll(() => page.evaluate(() => window.statusReads.length)).toBe(3);
+  await page.evaluate(() => window.statusReply(true));
+  await expect(check).toHaveCount(0);
+  expect(await page.evaluate(() => window.statusReads)).toEqual(Array(3).fill([endpoint, "GET"]));
+  expect(await calls(page)).toEqual([]);
+});
+
 test("packaged unresolved start blocks another tab and survives closing the sender @safety", async ({page, context}) => {
   const other = await context.newPage();
   const second = await mount(other);

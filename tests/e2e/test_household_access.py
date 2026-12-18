@@ -73,7 +73,7 @@ async def test_a_household_user_opens_the_panel_but_no_data_view(
         )
         and not SIGNED_IN_PATHS.match(path)
     ]
-    assert len({route.resource.canonical for route in routes}) == 24
+    assert len({route.resource.canonical for route in routes}) == 25
     for route in routes:
         path = re.sub(r"\{[^}]+\}", loaded_entry.entry_id, route.resource.canonical)
         response = await household.request(route.method, path)
@@ -82,6 +82,13 @@ async def test_a_household_user_opens_the_panel_but_no_data_view(
     # about the user, not a missing route.
     response = await administrator.get(f"/api/{DOMAIN}/slam_entries")
     assert response.status == HTTPStatus.OK
+
+    response = await administrator.get(
+        f"/api/{DOMAIN}/motion_status/{loaded_entry.entry_id}"
+    )
+    assert response.status == HTTPStatus.OK
+    assert await response.json() == {"quiet": True}
+    assert "no-store" in response.headers["Cache-Control"]
 
 
 async def test_a_household_user_sees_only_the_room_map_camera(

@@ -1,0 +1,99 @@
+"""The command-recovery read uses private and current robot evidence."""
+
+import json
+from http import HTTPStatus
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import pytest
+from homeassistant.exceptions import Unauthorized
+
+from custom_components.matic_robot.client import MaticError, RobotActivity
+from custom_components.matic_robot.motion_status_view import MaticMotionStatusView
+from tests.test_slam_scene import _entry, _hass, _request, _runtime
+
+
+def _endpoint(activity=RobotActivity.DOCKED, active=False):
+    runtime = _runtime()
+    runtime.session.error = SimpleNamespace(value=None)
+    runtime.client.async_get_state = AsyncMock(
+        return_value=SimpleNamespace(
+            activity=activity, native_session_activity=lambda: active
+        )
+    )
+    hass = _hass(_entry(runtime))
+    return runtime, hass, MaticMotionStatusView()
+
+
+async def test_motion_status_requires_admin_and_loaded_entry():
+    runtime, hass, view = _endpoint()
+    with pytest.raises(Unauthorized):
+        await view.get(_request(hass, admin=False), "entry")
+    response = await view.get(_request(_hass(None)), "entry")
+    assert response.status == HTTPStatus.NOT_FOUND
+    assert "no-store" in response.headers["Cache-Control"]
+    runtime.client.async_get_state.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    ("activity", "active", "quiet"),
+    [
+        (RobotActivity.DOCKED, False, True),
+        (RobotActivity.CHARGING, True, False),
+        (RobotActivity.READY, None, False),
+        (RobotActivity.RETURNING, False, False),
+    ],
+)
+async def test_only_fresh_idle_robot_with_no_native_task_is_quiet(
+    activity, active, quiet
+):
+    runtime, hass, view = _endpoint(activity, active)
+    response = await view.get(_request(hass), "entry")
+    assert json.loads(response.body) == {"quiet": quiet}
+    assert "no-store" in response.headers["Cache-Control"]
+    runtime.client.async_get_state.assert_awaited_once_with()
+
+
+@pytest.mark.parametrize("block", ["offline", "locked", "stop", "running", "reconcile"])
+async def test_status_read_does_not_admit_locally_busy_robot(block):
+    runtime, hass, view = _endpoint()
+    plans = runtime.cleaning_plans
+    match block:
+        case "offline":
+            runtime.session.error.value = MaticError("offline")
+        case "locked":
+            plans.control.lock.return_value.locked.return_value = True
+        case "stop":
+            plans.control.stop_pending.return_value = True
+        case "running":
+            plans.history.running_run.return_value = object()
+        case "reconcile":
+            plans.ledger.pending_native_reconciliation.return_value = object()
+    response = await view.get(_request(hass), "entry")
+    assert json.loads(response.body) == {"quiet": False}
+    runtime.client.async_get_state.assert_not_awaited()
+
+
+@pytest.mark.parametrize("failure", [MaticError("read failed"), TimeoutError()])
+async def test_failed_fresh_read_never_substitutes_a_dock_report(failure):
+    runtime, hass, view = _endpoint()
+    runtime.client.async_get_state.side_effect = failure
+    response = await view.get(_request(hass), "entry")
+    assert json.loads(response.body) == {"quiet": False}
+
+
+@pytest.mark.parametrize("change", ["unload", "new_stop"])
+async def test_status_result_is_discarded_if_ownership_or_stop_changes(change):
+    runtime, hass, view = _endpoint()
+    read = runtime.client.async_get_state
+
+    async def changed():
+        if change == "unload":
+            hass.config_entries.async_get_entry.return_value = None
+        else:
+            runtime.cleaning_plans.control.stop_pending.return_value = True
+        return read.return_value
+
+    read.side_effect = changed
+    response = await view.get(_request(hass), "entry")
+    assert json.loads(response.body) == {"quiet": False}
