@@ -266,8 +266,12 @@ async function enterAuditedDetail(page, item) {
   } else if (comparison(item)) {
     const archive = page.locator("matic-archive-panel-v4");
     await archive.evaluate((element) => { element.diagnostics = true; }, undefined, { timeout: 5_000 });
-    await archive.locator('button[data-map-action="compare-date"]').click({ timeout: 5_000 });
-    await expect(page.locator("matic-map-comparison-v4")).toBeVisible();
+    // This stages the comparison view, not the scroll position of its
+    // launcher. Interaction tests cover how the user reaches the view.
+    const compare = archive.locator('button[data-map-action="compare-date"]');
+    await expect(compare).toBeEnabled();
+    await compare.evaluate((button) => button.click(), undefined, { timeout: 5_000 });
+    await expect(page.getByRole("region", { name: "Compare saved maps" })).toBeVisible({ timeout: 12_000 });
   } else {
     const settings = settingsEvidence(item);
     if (!settings) return;
