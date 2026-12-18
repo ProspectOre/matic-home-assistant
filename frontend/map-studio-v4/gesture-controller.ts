@@ -118,36 +118,45 @@ export class GestureController {
   #touchArmTimer: number | null = null;
   #coordinateCapture: CoordinateEditCapture | null = null;
   #roomHitSequence = 0;
-  #disposed = false;
+  readonly #listeners = new AbortController();
 
   constructor(host: HTMLElement, renderer: RendererController, callbacks: GestureCallbacks) {
     this.#host = host;
     this.#renderer = renderer;
     this.#callbacks = callbacks;
-    host.addEventListener("pointerdown", this.#pointerDown);
-    host.addEventListener("pointermove", this.#pointerMove);
-    host.addEventListener("pointerup", this.#pointerUp);
-    host.addEventListener("pointercancel", this.#pointerUp);
-    host.addEventListener("wheel", this.#wheel, { passive: false });
-    host.addEventListener("gesturestart", this.#gestureStart as EventListener, { passive: false });
-    host.addEventListener("gesturechange", this.#gestureChange as EventListener, { passive: false });
-    host.addEventListener("gestureend", this.#gestureEnd as EventListener, { passive: false });
-    host.addEventListener("dblclick", this.#doubleClick);
-    host.addEventListener("contextmenu", this.#contextMenu);
-    host.addEventListener("keydown", this.#keyDown);
-    host.addEventListener("keyup", this.#keyUp);
-    host.addEventListener("blur", this.#blur);
+    const options = { passive: false, signal: this.#listeners.signal };
+    host.addEventListener("pointerdown", this.#pointerDown, options);
+    host.addEventListener("pointermove", this.#pointerMove, options);
+    host.addEventListener("pointerup", this.#pointerUp, options);
+    host.addEventListener("pointercancel", this.#pointerUp, options);
+    host.addEventListener("wheel", this.#wheel, options);
+    host.addEventListener("gesturestart", this.#gestureStart as EventListener, options);
+    host.addEventListener("gesturechange", this.#gestureChange as EventListener, options);
+    host.addEventListener("gestureend", this.#gestureEnd as EventListener, options);
+    host.addEventListener("dblclick", this.#doubleClick, options);
+    host.addEventListener("contextmenu", this.#contextMenu, options);
+    host.addEventListener("keydown", this.#keyDown, options);
+    host.addEventListener("keyup", this.#keyUp, options);
+    host.addEventListener("blur", this.#blur, options);
+  }
+
+  #paused(state = this.#callbacks.state()): boolean {
+    return !state.pageActive || this.#callbacks.paused();
+  }
+
+  #blocks(event: Event): boolean {
+    return this.#listeners.signal.aborted || this.#paused() || isInteractiveControl(event);
   }
 
   readonly #pointerDown = (event: PointerEvent): void => {
-    if (this.#disposed) return;
+    if (this.#listeners.signal.aborted) return;
     const currentState = this.#callbacks.state();
-    if (!currentState.pageActive) {
+    if (this.#paused(currentState)) {
       this.observeState(currentState);
       return;
     }
     if (!event.isPrimary && event.pointerType === "mouse") return;
-    if (isInteractiveControl(event) || this.#callbacks.paused()) return;
+    if (isInteractiveControl(event)) return;
     this.observeState(currentState);
     this.#host.focus({ preventScroll: true, focusVisible: false });
     this.#cancelMotion();
@@ -237,28 +246,11 @@ export class GestureController {
     event.preventDefault();
   };
 
-  /** Drop coordinate work as soon as its verified map generation or edit
-   * admission changes. Navigation gestures remain owned by the renderer. */
+  /** Drop coordinate work when edit admission changes, and all gestures
+   * when the scene is no longer shown. */
   observeState(state: WorkspaceState): void {
-    if (!state.pageActive) {
-      this.#cancelMotion();
-      this.#cancelTouchArm();
-      this.#callbacks.onCirclePreview(null);
-      this.#renderer.setCursor(null);
-      this.#coordinateCapture = null;
-      this.#draft = [];
-      this.#lastMapPoint = null;
-      this.#dragCamera = null;
-      this.#gestureCamera = null;
-      this.#gestureRotation = 0;
-      this.#spacePressed = false;
-      this.#navigationUntilRelease = false;
-      this.#mode = "idle";
-      this.#host.classList.remove("navigating");
-      for (const id of this.#pointers.keys()) {
-        if (this.#host.hasPointerCapture?.(id)) this.#host.releasePointerCapture?.(id);
-      }
-      this.#pointers.clear();
+    if (this.#paused(state)) {
+      this.#resetGestures();
       return;
     }
     if (this.#coordinateCapture && (!this.#callbacks.drawReady()
@@ -290,7 +282,7 @@ export class GestureController {
 
   readonly #pointerMove = (event: PointerEvent): void => {
     const currentState = this.#callbacks.state();
-    if (!currentState.pageActive) {
+    if (this.#paused(currentState)) {
       this.observeState(currentState);
       return;
     }
@@ -414,7 +406,7 @@ export class GestureController {
 
   readonly #pointerUp = (event: PointerEvent): void => {
     const currentState = this.#callbacks.state();
-    if (!currentState.pageActive) {
+    if (this.#paused(currentState)) {
       this.observeState(currentState);
       return;
     }
@@ -464,7 +456,7 @@ export class GestureController {
         const request = ++this.#roomHitSequence;
         void this.#renderer.roomCandidatesAt(pointer.x, pointer.y).then((result) => {
           const latest = this.#callbacks.state();
-          if (this.#disposed || request !== this.#roomHitSequence
+          if (this.#listeners.signal.aborted || this.#callbacks.paused() || request !== this.#roomHitSequence
             || !sameRoomHitContext(admission, latest)) return;
           if (result.status === "resolved") this.#callbacks.onRoom(result.roomId);
           else if (result.status === "ambiguous") this.#callbacks.onRoomCandidates?.(result.roomIds);
@@ -542,7 +534,7 @@ export class GestureController {
   }
 
   readonly #wheel = (event: WheelEvent): void => {
-    if (this.#disposed || !this.#callbacks.state().pageActive || isInteractiveControl(event) || this.#callbacks.paused()) return;
+    if (this.#blocks(event)) return;
     event.preventDefault();
     this.#host.focus({ preventScroll: true, focusVisible: false });
     this.#cancelMotion();
@@ -579,7 +571,7 @@ export class GestureController {
   };
 
   readonly #gestureStart = (event: SafariGestureEvent): void => {
-    if (this.#disposed || !this.#callbacks.state().pageActive || isInteractiveControl(event) || this.#callbacks.paused()) return;
+    if (this.#blocks(event)) return;
     this.#host.focus({ preventScroll: true, focusVisible: false });
     this.#cancelMotion();
     this.#host.classList.add("navigating");
@@ -589,7 +581,7 @@ export class GestureController {
   };
 
   readonly #gestureChange = (event: SafariGestureEvent): void => {
-    if (this.#disposed || !this.#callbacks.state().pageActive || isInteractiveControl(event) || this.#callbacks.paused()) return;
+    if (this.#blocks(event)) return;
     const start = this.#gestureCamera;
     if (!start || this.#pointers.size >= 2) return;
     const scale = Number.isFinite(event.scale) && event.scale > 0 ? Math.max(0.1, event.scale) : 1;
@@ -603,7 +595,7 @@ export class GestureController {
   };
 
   readonly #gestureEnd = (event: SafariGestureEvent): void => {
-    if (!this.#callbacks.state().pageActive) {
+    if (this.#paused()) {
       this.observeState(this.#callbacks.state());
       return;
     }
@@ -616,7 +608,7 @@ export class GestureController {
 
   #keyboardBrush(event: KeyboardEvent): void {
     const state = this.#callbacks.state();
-    if (event.repeat || this.#disposed || this.#pointers.size
+    if (event.repeat || this.#listeners.signal.aborted || this.#pointers.size
       || event.composedPath()[0] !== this.#host || !this.#host.matches(":focus")
       || state.workflow !== "draw" || !this.#callbacks.drawReady() || !canEditCoordinates(state)
       || (state.command !== "idle" && state.command !== "failed")
@@ -648,7 +640,7 @@ export class GestureController {
   }
 
   readonly #keyDown = (event: KeyboardEvent): void => {
-    if (this.#disposed || !this.#callbacks.state().pageActive || isInteractiveControl(event) || this.#callbacks.paused()) return;
+    if (this.#blocks(event)) return;
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.key === "Enter") {
       this.#keyboardBrush(event);
@@ -699,22 +691,32 @@ export class GestureController {
     if (event.code === "Space") this.#spacePressed = false;
   };
 
-  readonly #blur = (): void => {
-    this.#spacePressed = false;
-    this.#cancelCoordinateGesture();
+  readonly #blur = (): void => this.#resetGestures();
+
+  #resetGestures(): void {
+    this.#roomHitSequence += 1;
     this.#cancelMotion();
+    this.#cancelTouchArm();
+    this.#callbacks.onCirclePreview(null);
+    this.#renderer.setCursor(null);
+    this.#coordinateCapture = null;
+    this.#draft = [];
+    this.#lastMapPoint = null;
+    this.#dragCamera = null;
+    this.#gestureCamera = null;
+    this.#gestureRotation = 0;
+    this.#spacePressed = false;
+    this.#navigationUntilRelease = false;
+    this.#mode = "idle";
+    this.#host.classList.remove("navigating");
     for (const id of this.#pointers.keys()) {
       if (this.#host.hasPointerCapture?.(id)) this.#host.releasePointerCapture?.(id);
     }
-    this.#mode = "idle";
-    this.#navigationUntilRelease = false;
     this.#pointers.clear();
-    this.#renderer.setCursor(null);
-    this.#host.classList.remove("navigating");
-  };
+  }
 
   readonly #doubleClick = (event: MouseEvent): void => {
-    if (this.#disposed || !this.#callbacks.state().pageActive || isInteractiveControl(event) || this.#callbacks.paused()) return;
+    if (this.#blocks(event)) return;
     const point = this.#renderer.screenToMap(event.clientX, event.clientY);
     if (!point) return;
     this.#cancelMotion();
@@ -770,24 +772,10 @@ export class GestureController {
   }
 
   dispose(): void {
-    if (this.#disposed) return;
+    if (this.#listeners.signal.aborted) return;
     this.#cancelCoordinateGesture();
-    this.#disposed = true;
-    this.#roomHitSequence += 1;
+    this.#listeners.abort();
     this.#cancelMotion();
-    this.#host.removeEventListener("pointerdown", this.#pointerDown);
-    this.#host.removeEventListener("pointermove", this.#pointerMove);
-    this.#host.removeEventListener("pointerup", this.#pointerUp);
-    this.#host.removeEventListener("pointercancel", this.#pointerUp);
-    this.#host.removeEventListener("wheel", this.#wheel);
-    this.#host.removeEventListener("gesturestart", this.#gestureStart as EventListener);
-    this.#host.removeEventListener("gesturechange", this.#gestureChange as EventListener);
-    this.#host.removeEventListener("gestureend", this.#gestureEnd as EventListener);
-    this.#host.removeEventListener("dblclick", this.#doubleClick);
-    this.#host.removeEventListener("contextmenu", this.#contextMenu);
-    this.#host.removeEventListener("keydown", this.#keyDown);
-    this.#host.removeEventListener("keyup", this.#keyUp);
-    this.#host.removeEventListener("blur", this.#blur);
     this.#pointers.clear();
   }
 }

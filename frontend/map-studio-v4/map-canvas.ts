@@ -232,8 +232,6 @@ export class MaticMapCanvasV4 extends LitElement {
   optionsSheet?: Pick<SheetController, "narrow" | "compact" | "detent" | "setDetent">;
   #mapOptionsOpen = false;
   #turned = false;
-  // The last map stays behind a message, dimmed, and takes no gestures.
-  #retained = false;
   readonly #mapControlPanels = new LazyChunk(this, async () => (await import("./map-control-panels")).mapControls(this));
   readonly #cameraTools = new LazyChunk(this, async () => (await import("./camera-tools")).cameraTools);
   #rendererMode: RendererDiagnostics["mode"] | null = null;
@@ -336,7 +334,7 @@ export class MaticMapCanvasV4 extends LitElement {
     });
     this.#gestures = new GestureController(root, this.#renderer, {
       state: () => this.state,
-      paused: () => this.#retained,
+      paused: () => !this.#showScene(),
       drawReady: () => this.#drawToolsReady(),
       onOutlinePoint: (point, coordinateEdit) => {
         this.outlineEditor?.addPoint(point, coordinateEdit);
@@ -695,7 +693,7 @@ export class MaticMapCanvasV4 extends LitElement {
       return;
     }
     // Enter on the map itself inspects what sits under the middle of the view.
-    if (event.key === "Enter" && event.target === event.currentTarget && this.state.workflow !== "draw") {
+    if (event.key === "Enter" && event.target === event.currentTarget && this.state.workflow !== "draw" && this.#showScene()) {
       const box = this.renderRoot.querySelector(".scene-window")?.getBoundingClientRect();
       if (box) this.#inspectAt(this.#renderer?.screenToMap(box.left + box.width / 2, box.top + box.height / 2) ?? null);
     }
@@ -808,14 +806,19 @@ export class MaticMapCanvasV4 extends LitElement {
     return nothing;
   }
 
+  #showScene(): boolean {
+    const state = this.state;
+    return state.host.robotCount > 0 && state.map.available
+      && (canShowLiveMap(state) || state.dataMode === "history");
+  }
+
   protected override render() {
     const state = this.state;
-    const showScene = state.map.available && (canShowLiveMap(state) || state.dataMode === "history");
+    const showScene = this.#showScene();
     const message = this.#message(showScene);
     // While the map is located or unavailable, the last map it showed stays
-    // behind the message, dimmed and inert.
-    const retained = !showScene && message !== null && state.resources.scene.value !== null;
-    this.#retained = retained;
+    // behind the message, dimmed and inert, but not after the last robot leaves.
+    const retained = state.host.robotCount > 0 && !showScene && message !== null && state.resources.scene.value !== null;
     const showDraw = state.workflow === "draw" && showScene;
     const description = describeMap(state, this.localize);
     return html`
@@ -824,7 +827,7 @@ export class MaticMapCanvasV4 extends LitElement {
         tabindex="0"
         aria-label=${this.#t("map_viewport_aria", "Interactive Matic map")}
         aria-describedby=${showDraw ? (state.draw.tool === "outline" ? "zone-keyboard-help" : state.draw.tool === "pan" ? "keyboard-draw-pan-help" : "keyboard-draw-help") : nothing}
-        aria-keyshortcuts=${state.workflow === "none" || state.workflow === "runs" ? "Enter" : nothing}
+        aria-keyshortcuts=${showScene && (state.workflow === "none" || state.workflow === "runs") ? "Enter" : nothing}
         data-full-map=${String(state.fullMap)}
         data-workflow=${state.workflow}
         data-draw-tool=${state.draw.tool}

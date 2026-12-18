@@ -102,10 +102,56 @@ test("Locating and Map unavailable keep the last map behind the message, dimmed 
     await expect(scene).toHaveAttribute("inert", "");
     expect(Number(await scene.evaluate((element) => getComputedStyle(element).opacity))).toBeLessThan(0.5);
     await expect(gallery.locator(".map-message")).toBeVisible();
+    const map = gallery.locator(".map-root");
+    await expect(map).not.toHaveAttribute("aria-keyshortcuts", "Enter");
+    // A hidden canvas still has a renderer. The root remains focusable but
+    // must not ask that renderer to inspect the stale map.
+    await map.evaluate((root) => {
+      const renderer = root.getRootNode().host.rendererController;
+      renderer.screenToMap = () => {
+        root.dataset.staleInspect = "true";
+        return null;
+      };
+    });
+    await map.press("Enter");
+    await expect(map).not.toHaveAttribute("data-stale-inspect", "true");
   }
   const gallery = await stage(page, "map-unavailable", PHONE);
   await expect(gallery.locator(".scene-window")).toBeHidden();
   await expect(gallery.locator(".map-message")).toBeVisible();
+});
+
+test("the cached scene disappears when the last robot is removed", async ({ page }) => {
+  const gallery = await stage(page, "map-unavailable-retained", PHONE);
+  const scene = gallery.locator(".scene-window");
+  await expect(scene).toBeVisible();
+  await gallery.evaluate((element) => {
+    const state = element.getWorkspaceSnapshot();
+    element.replaceWorkspaceState({ ...state, host: { ...state.host, robotCount: 0, robotConnected: false } });
+  });
+  await expect(scene).toBeHidden();
+  await expect(scene).not.toHaveAttribute("data-retained", "true");
+  await expect(gallery.locator(".map-message")).toHaveText("Your map will appear here");
+
+  const map = gallery.locator(".map-root");
+  const received = await map.evaluate((root) => {
+    const renderer = root.getRootNode().host.rendererController;
+    const hits = [];
+    renderer.screenToMap = () => { hits.push("point"); return null; };
+    renderer.zoomAt = () => { hits.push("zoom"); };
+    // Send input to the visible empty map surface, not the hidden scene.
+    root.setPointerCapture = () => {};
+    root.releasePointerCapture = () => {};
+    const pointer = { bubbles: true, cancelable: true, isPrimary: true, pointerType: "mouse",
+      pointerId: 1, clientX: 10, clientY: 10 };
+    for (const type of ["pointerdown", "pointermove", "pointerup"]) {
+      root.dispatchEvent(new PointerEvent(type, pointer));
+    }
+    root.dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: 100 }));
+    return hits;
+  });
+  expect(received).toEqual([]);
+  await expect(gallery.locator(".inspect")).toHaveCount(0);
 });
 
 test("a camera tools chunk that fails to load says so and offers Try again", async ({ page }) => {
