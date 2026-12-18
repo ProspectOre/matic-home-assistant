@@ -327,6 +327,8 @@ export class MaticMapShellV4 extends LitElement {
   }
 
   override disconnectedCallback(): void {
+    this.#photoDraftOwner = {};
+
     // Nothing re-arms a toast on reconnect, so it must not outlive the detach.
     this.#hideToast();
     this.#sheet.disconnect();
@@ -359,17 +361,28 @@ export class MaticMapShellV4 extends LitElement {
   // A status title change, then each new notice object (never a re-render or
   // a language swap), is announced once; a new notice also restarts the toast.
   // Clearing a notice announces nothing.
+  #photoDraftOwner = {};
+
   protected override willUpdate(changed: PropertyValues<this>): void {
     // The control holding focus before this render. If the render removes or
     // hides it (Stop on its "No button" row, a closed notice or toast),
     // updated() hands focus to the heading rather than let it fall to the
     // page.
     this.#sheet.captureFocus();
+    if (changed.has("backend")) this.#photoDraftOwner = {};
     if (!changed.has("state")) return;
     // Home Assistant flips its narrow hint as the panel resizes, but the
     // ResizeObserver can report frames later. Measure now so this render
     // never lays out from the old size and moves a control under a key press.
     const previous = changed.get("state") as WorkspaceState | undefined;
+    const nextState = this.state;
+    if (previous && (previous.owner?.userKey !== nextState.owner?.userKey
+      || previous.host.administrator !== nextState.host.administrator || previous.host.connected !== nextState.host.connected
+      || previous.resources.entry?.entryId !== nextState.resources.entry?.entryId
+      || previous.resources.entry?.mapSessionKey !== nextState.resources.entry?.mapSessionKey
+      || previous.selection.floorId !== nextState.selection.floorId || previous.dataMode !== nextState.dataMode)) {
+      this.#photoDraftOwner = {};
+    }
     if (this.isConnected && (!previous || previous.narrowHint !== this.state.narrowHint)) {
       this.#sheet.measure(this.getBoundingClientRect());
     }
@@ -1190,7 +1203,7 @@ export class MaticMapShellV4 extends LitElement {
         : chunkStatus(tools, this.localize, this.#retry, this.#workflowStatusCopy(state.workflow));
     }
     return this.#views(state).value?.renderWorkflow(state, narrow, {
-      draftOwner: this,
+      draftOwner: state.workflow === "photos" ? this.#photoDraftOwner : this,
       backend: this.backend, localize: this.localize, dates: this.dates, retry: this.#retry,
       mapCanvas: state.workflow === "robot" ? this.renderRoot.querySelector(".map-canvas") : null,
       captureDialogLauncher: this.#spaceIntent,

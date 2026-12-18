@@ -34,6 +34,9 @@ interface Settings {
 
 type Result = { entity_id: string; error?: { reason: string };
   photos: { room: string; viewpoint?: string; photo_id?: string; analysis?: { summary: string } }[] };
+// A shell-owned scope lasts across Photos navigation, not authorization changes.
+const drafts = new WeakMap<object, { key: string; revision: string; stops: Stop[] }>();
+
 type Mode = "home" | "tour" | "privacy";
 
 function settings(value: unknown): Settings {
@@ -57,11 +60,14 @@ function settings(value: unknown): Settings {
 
 export class PhotoActions extends LitElement {
   static override properties = {
+    draftOwner: {attribute:false}, hasPhotos: {attribute:false},
     userKey: {attribute:false}, mapKey: {attribute:false},
     mapData: { attribute: false },
     backend: { attribute: false }, entryId: { attribute: false }, gallery: { attribute: false },
     localize: { attribute: false }, refresh: { attribute: false },
   };
+  draftOwner: object | null = null;
+  hasPhotos = false;
   userKey: string | null = null;
   mapKey: string | null = null;
   mapData: SceneMetadata | null = null;
@@ -74,6 +80,10 @@ export class PhotoActions extends LitElement {
     .row > .grow { flex:1 1 8rem; min-inline-size:0 }
     .row > .ms-btn { flex:1 1 auto }
     .row > .compact { flex:none }
+    .row > .browse { display:none }
+    @media (orientation:landscape) and (max-height: 440px) {
+      .row > .browse { display:inline-flex; min-block-size:2.75rem }
+    }
     @media (min-height: 600px) {
       .footer { position:sticky; inset-block-end:0; background:color-mix(in srgb, var(--ms-surface-card) 95%, var(--ms-text)); padding-block:var(--ms-space-1); z-index:1 }
       input, textarea, summary, select { scroll-margin-block-end:4rem }
@@ -320,7 +330,7 @@ export class PhotoActions extends LitElement {
   protected override willUpdate(changed: PropertyValues<this>) {
     if (changed.has("mapData") && !this.mapData && this.#selected) this.#choose(null);
     const key = tourKey(this.userKey, this.entryId, this.mapKey);
-    if (key !== this.#libraryKey || changed.has("entryId") || changed.has("userKey") || changed.has("backend") || this.#life.signal.aborted) {
+    if (key !== this.#libraryKey || changed.has("draftOwner") || changed.has("entryId") || changed.has("userKey") || changed.has("backend") || this.#life.signal.aborted) {
       this.#libraryKey = key;
       this.#tours = readTours(key,this.mapKey ?? "");
       this.#libraryOpen = this.#failed = false;
@@ -346,6 +356,11 @@ export class PhotoActions extends LitElement {
   override disconnectedCallback() {
     super.disconnectedCallback();
     window.clearTimeout(this.#roomTimer);
+    if (this.draftOwner && this.#libraryKey && this.#state && !this.#failed && !this.#busy && !this.#tour
+      && (this.#mode === "tour" || (this.#mode === "privacy" && this.#returnTo === "tour"))
+      && this.#validRoute(this.#state, this.#stops)) {
+      drafts.set(this.draftOwner, {key:this.#libraryKey, revision:this.#state.revision, stops:structuredClone(this.#stops)});
+    }
     this.#life.abort();
     this.#clear();
     this.#answers = [];
@@ -448,6 +463,10 @@ export class PhotoActions extends LitElement {
   #open(mode: Mode) {
     this.#message = "";
     if (mode === "tour") {
+      const draft = this.draftOwner ? drafts.get(this.draftOwner) : null;
+      if (this.draftOwner) drafts.delete(this.draftOwner);
+      if (draft && this.#state?.allowed && draft.key === this.#libraryKey && draft.revision === this.#state.revision
+        && this.#validRoute(this.#state, draft.stops)) this.#stops = draft.stops;
       this.#done = null;
       this.#answers = [];
     }
@@ -958,6 +977,7 @@ export class PhotoActions extends LitElement {
           <button class="ms-btn ms-btn--primary" ?disabled=${this.#busy || !s.button} @click=${() => void this.#start(false)}>${this.#t("v4_photo_take", "Take photo")}</button>
           <button class="ms-btn ms-btn--secondary" ?disabled=${this.#busy} @click=${() => this.#open("tour")}>${this.#t("v4_photo_tour", "Photo check")}</button>
           <button class="ms-btn compact" aria-label=${this.#t("v4_photo_privacy", "Photo privacy")} title=${this.#t("v4_photo_privacy", "Photo privacy")} ?disabled=${this.#busy} @click=${() => this.#open("privacy")}>${icon(mdiLockOutline)}</button>
+          ${this.hasPhotos ? html`<button class="ms-btn compact browse" type="button" @click=${() => this.dispatchEvent(new Event("photo-browse"))}>${this.#t("v4_photos_browse", "Browse")}</button>` : nothing}
         </div>${this.#library(s)}${!s.button ? html`<p class="ms-meta">${this.#t("v4_photo_enable", "Check that the robot is online and its Take photo button is enabled in Home Assistant.")}</p>` : nothing}`}
       ${!this.#busy && !s.running && !this.#tour && this.#mode === "home" && (!s.button || !s.vacuum || !Object.keys(s.rooms).length)
         ? html`<p class="ms-meta" role="status">${!s.button ? nothing : !s.vacuum

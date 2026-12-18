@@ -42,6 +42,7 @@ export class MaticActivitySpaceV4 extends SpaceView {
     _historyPreviewPosition: { state: true },
   };
 
+  declare draftOwner: object;
   _historyPreviewPosition: number | null = null;
   readonly #runHistory = new LazyChunk(this, () => import("./run-history"));
   readonly #photos = new LazyChunk(this, () => import("./photo-gallery"));
@@ -209,7 +210,7 @@ export class MaticActivitySpaceV4 extends SpaceView {
   #photoGallery() {
     this.#photos.request();
     if (this.#photos.status !== "ready") return chunkStatus(this.#photos.status, this.localize, this.retry);
-    return html`<matic-photo-gallery-v4 .activityPhotoId=${this.state.photoFromActivity ? this.#filters?.photoId ?? null : null}
+    return html`<matic-photo-gallery-v4 .draftOwner=${this.state.host.administrator && this.state.host.connected ? this.draftOwner : null} .activityPhotoId=${this.state.photoFromActivity ? this.#filters?.photoId ?? null : null}
       @photo-editing=${(e: CustomEvent<boolean>) => this.toggleAttribute("photo-editing", e.detail)} .backend=${this.backend} .entryId=${this.state.resources.entry?.entryId ?? null}
       .localize=${this.localize} .dates=${this.dates} .emit=${this.emit} .marks=${this.#shownMarks()}
       .userKey=${this.state.owner?.userKey ?? null} .sessionKey=${this.state.resources.entry?.mapSessionKey ?? null}
