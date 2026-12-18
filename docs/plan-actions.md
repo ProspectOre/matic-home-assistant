@@ -5,20 +5,20 @@
 ## Tiptoe for one room
 
 In **Plans**, open a plan, expand a room, turn on **Tiptoe** and save.
-Matic moves more quietly for that room even outside quiet hours. Leave it
-off to follow Matic’s usual schedule. The same room can use different
+The robot moves more quietly for that room even outside quiet hours. Leave it
+off to follow the robot’s usual schedule. The same room can use different
 settings in different plans. For `save_plan`, set `tiptoe: true` on the room
 entry. Send `tiptoe: false` to remove an existing override.
 
 The **Tiptoe** switch and **Tiptoe start** and **Tiptoe end** times on the
 Home Assistant device control the daily schedule for the entire robot.
-Times use Matic’s local clock and can span midnight.
+Times use the robot’s local clock and can span midnight.
 
 If a selected room requests Tiptoe, Home Assistant runs rooms separately.
-Home Assistant checks Matic’s time zone and quiet hours before each marked
+Home Assistant checks the robot’s time zone and quiet hours before each marked
 room. If the schedule already covers setup and the full start and completion
 timeouts, it stays in place. Otherwise, Home Assistant temporarily adjusts
-quiet hours and waits for Matic to confirm Tiptoe is active. Without that
+quiet hours and waits for the robot to confirm Tiptoe is active. Without that
 confirmation, the room does not start.
 On exit Home Assistant restores the fields it changed, leaving different values
 chosen in the Matic app alone. If communication fails, the Tiptoe switch's
@@ -84,7 +84,7 @@ Saving replaces the whole list, so include every room and custom area to keep.
 - For the same clean every time, use `cadence: {scope: plan}` with no intervals.
   Omitting `cadence` on replacement can preserve the old policy.
 - **Smart Stop** in this example finishes Kitchen if progress is at least 80%.
-  Lower or unknown progress sends Matic to the dock immediately. Omitting Smart Stop fields on
+  Lower or unknown progress sends the robot to the dock immediately. Omitting Smart Stop fields on
   replacement preserves matching entries unless legacy inputs supply them.
 
 For `matic_robot.clean_room_sequence`, `use_room_schedule: true` enables shared
@@ -92,7 +92,7 @@ tracking. Add `override_room_schedule: true` to keep your requested settings
 while crediting compatible work. Only include each room once. See
 [Which cleans count?](room-schedules.md#which-cleans-count).
 
-Matic 0.6 removed `select_plan`, `save_plan_room`, `move_plan_room` and
+Matic (Unofficial) 0.6 removed `select_plan`, `save_plan_room`, `move_plan_room` and
 `delete_plan_room`. To change a plan's rooms, save the plan again with its whole
 list or edit it in Matic Map. To change the default plan, use
 `select.select_option` on **Default cleaning plan**. See

@@ -1,8 +1,8 @@
 # Cleaning routine
 
-[Cleaning guide](cleaning.md) · [Plan actions](plan-actions.md#cleaning-routine-and-smart-stop) · [How Matic confirms results](native-cleaning-results.md)
+[Cleaning guide](cleaning.md) · [Plan actions](plan-actions.md#cleaning-routine-and-smart-stop) · [How the robot confirms results](native-cleaning-results.md)
 
-A cleaning routine controls **what Matic does each time it cleans**. To start a
+A cleaning routine controls **what the robot does each time it cleans**. To start a
 clean at a particular time, schedule the plan in Home Assistant.
 
 ## Choose a cleaning routine
@@ -13,7 +13,7 @@ then open **Cleaning routine**.
 | Choice | If you set mopping to every third clean |
 | --- | --- |
 | **Shared across plans** | Two cleans in the morning plan and one in the evening plan trigger mopping on the third clean if both plans share this routine. |
-| **This plan only** | Matic mops on this plan’s third clean. Cleans in other plans don’t advance its count. |
+| **This plan only** | The robot mops on this plan’s third clean. Cleans in other plans don’t advance its count. |
 
 For the same clean every time, choose **This plan only** and leave both options off.
 To share the cleaning routine for Kitchen, open Kitchen in another plan and choose
@@ -128,9 +128,9 @@ finishes, even if the result arrives later. With one clean per room, Kitchen fin
 - Completed work counts once, even if the result arrives late or Home Assistant restarts.
 - Stopped, failed, skipped and unconfirmed rooms earn no credit.
 - A plan that ends normally can count a partly cleaned room. If mopping was
-  due and Matic started mopping, that satisfies the due mop. Partial work
+  due and the robot started mopping, that satisfies the due mop. Partial work
   cannot confirm a vacuum level or restart the mop count early.
-- A due vacuum rotation stays due until Matic confirms the requested coverage.
+- A due vacuum rotation stays due until the robot confirms the requested coverage.
 
 Changing how often keeps progress. Turning a rule off pauses it. To start
 one fresh, open the room’s menu and choose **Reset mop count** or

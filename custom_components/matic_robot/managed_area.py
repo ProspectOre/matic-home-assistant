@@ -55,7 +55,7 @@ def _running_area_state(
     state = robot.observed()
     if state is not None and state.activity is RobotActivity.ERROR:
         raise managed_run.validation_error(
-            "The selected Matic robot reported an error", "robot_error"
+            "The selected robot reported an error", "robot_error"
         )
     return state
 

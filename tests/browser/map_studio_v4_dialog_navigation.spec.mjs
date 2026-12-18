@@ -552,7 +552,7 @@ for (const draft of ["plan","area"]) {
       await panel.getByRole("button",{name:"Clean an area",exact:true}).click();
       await expect.poll(() => panel.evaluate(el => el.getWorkspaceSnapshot().resources.areas.status)).toBe("ready");
       await panel.getByRole("button",{name:"Paint",exact:true}).click();
-      const map = panel.getByRole("region",{name:"Interactive Matic map"});
+      const map = panel.getByRole("region",{name:"Interactive map"});
       await map.focus();
       await expect(map).toBeFocused();
       await map.press("Enter");
@@ -636,7 +636,7 @@ for (const scenario of ["plan", "area", "area with early focus"]) {
     if (kind === "plan") {
       await first.getByRole("textbox", { name: "Plan name" }).fill("Kitchen 🌙");
     } else {
-      await first.getByRole("region", { name: "Interactive Matic map" }).press("Enter");
+      await first.getByRole("region", { name: "Interactive map" }).press("Enter");
       const review = first.getByRole("button", { name: "Name and save" });
       const name = first.getByRole("textbox", { name: "Area name" });
       if (scenario === "area") {
@@ -695,7 +695,7 @@ for (const scenario of ["plan", "area", "area with early focus"]) {
     if (kind === "plan") {
       await finalPanel.getByRole("textbox", { name: "Plan name" }).fill("Replacement plan");
     } else {
-      await finalPanel.getByRole("region", { name: "Interactive Matic map" }).press("Enter");
+      await finalPanel.getByRole("region", { name: "Interactive map" }).press("Enter");
       await finalPanel.getByRole("button", { name: "Name and save" }).click();
       await finalPanel.getByRole("textbox", { name: "Area name" }).fill("Replacement area");
     }

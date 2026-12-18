@@ -2,7 +2,7 @@
 
 # Matic for Home Assistant
 
-Make Matic part of your home: rotate fairly through rooms, save each room's
+Make your robot part of your home: rotate fairly through rooms, save each room's
 cleaning preferences, and start or stop plans as your household comes and goes.
 Pair once over Bluetooth; everyday control, maps and state use your local network.
 
@@ -25,7 +25,7 @@ Matic Map, the sidebar page the integration adds, shown here with a sample home.
 - **Clean around your life.** Run plans when everyone leaves, during quiet
   hours or after a litter-box cycle, with ready-to-import blueprints.
 - **Set Smart Stop per room.** Choose how far along a room should be for
-  Matic to finish it before docking.
+  the robot to finish it before docking.
 - **Matic Map.** A photographic 3D map and a 2D plan with the live robot,
   custom areas you draw, cleaning history, saved maps and a Wi-Fi signal layer.
 - **Results you can automate.** Events when a room, plan or clean finishes, and
@@ -39,7 +39,7 @@ has no telemetry and no cloud service: maps and plans stay in Home Assistant
 
 | | Supported |
 | --- | --- |
-| Robot | A Matic robot on the same local network as Home Assistant. Add each robot separately. |
+| Robot | A robot made by Matic Robots on the same local network as Home Assistant. Add each robot separately. |
 | Home Assistant | Home Assistant 2026.10+ |
 | Bluetooth | An adapter built into or attached to the Home Assistant host, used for pairing only. Bluetooth proxies can't pair. Home Assistant Container needs a [host setup](docs/hermes-pairing.md#home-assistant-container); a host with no adapter can try the [experimental pairing import](docs/hermes-pairing.md#pair-on-another-device). |
 | Robot firmware | The robot updates itself. [Compatibility](docs/firmware-compatibility.md) lists the versions tried so far and the known limits. |
@@ -51,7 +51,7 @@ has no telemetry and no cloud service: maps and plans stay in Home Assistant
 1. In HACS, add [this repository](https://github.com/ProspectOre/matic-home-assistant)
    as a custom **Integration** repository.
 2. Download **Matic (Unofficial)** and restart Home Assistant.
-3. Open **Settings > Devices & services** and add the discovered Matic. If no
+3. Open **Settings > Devices & services** and add the discovered robot. If no
    robot is found, add the integration yourself and enter the robot's address
    and port.
 4. Place the robot near Home Assistant's Bluetooth adapter. In the Matic app,

@@ -146,7 +146,7 @@ def _firmware_entry(hass: HomeAssistant, call: ServiceCall) -> MaticConfigEntry:
     )
     if len(entity_ids) != 1:
         raise validation_error(
-            "Firmware actions require exactly one Matic robot",
+            "Firmware actions require exactly one robot",
             "single_robot_required",
         )
     return context.entry_for_entity(hass, entity_ids[0])
@@ -158,7 +158,7 @@ async def _async_inspect_endpoint(
     """Return payload-free fingerprints from the Hermes allowlist."""
     if len(entity_ids) != 1:
         raise validation_error(
-            "Hermes endpoint inspection requires exactly one Matic robot",
+            "Hermes endpoint inspection requires exactly one robot",
             "single_robot_required",
         )
     entry = context.entry_for_entity(hass, entity_ids[0])
@@ -193,7 +193,7 @@ async def _async_firmware_snapshot(
     """Capture and persist one payload-free compatibility snapshot."""
     if len(entity_ids) != 1:
         raise validation_error(
-            "Firmware snapshots require exactly one Matic robot",
+            "Firmware snapshots require exactly one robot",
             "single_robot_required",
         )
     entry = context.entry_for_entity(hass, entity_ids[0])

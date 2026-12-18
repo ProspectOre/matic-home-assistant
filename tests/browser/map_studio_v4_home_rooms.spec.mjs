@@ -230,11 +230,11 @@ test.describe("no robot", () => {
   for (const narrow of [true, false]) {
     test(`the primary action is a link to the integration page (narrow: ${narrow})`, async ({ page }) => {
       const gallery = await loadGallery(page, { scenario: "empty", narrow });
-      const link = gallery.locator(".action-bar").getByRole("link", { name: "Open Matic settings" });
+      const link = gallery.locator(".action-bar").getByRole("link", { name: "Open integration settings" });
       await expect(link).toBeVisible();
       await expect(link).toHaveAttribute("href", "/config/integrations/integration/matic_robot");
       await expect(link).toHaveClass(/ms-btn--primary/);
-      await expect(gallery.getByRole("link", { name: "Open Matic settings" })).toHaveCount(1);
+      await expect(gallery.getByRole("link", { name: "Open integration settings" })).toHaveCount(1);
       await expect(gallery.locator(".action-bar button")).toHaveCount(0);
       await recordActions(page);
       await link.evaluate((element) => element.addEventListener("click", (event) => event.preventDefault()));
@@ -412,7 +412,7 @@ test.describe("home by state", () => {
 
   test("a limited map keeps the reason and one map check", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "map-limited" });
-    await expect(panelOf(gallery).locator(".now-detail")).toHaveText("Wait for Matic to confirm the map before cleaning.");
+    await expect(panelOf(gallery).locator(".now-detail")).toHaveText("Wait for the robot to confirm the map before cleaning.");
     await expect(panelOf(gallery).getByRole("button", { name: "Check map again", exact: true })).toBeVisible();
     await expect(chooseRooms(gallery)).toHaveCount(0);
     await expect(homeCards(gallery)).toHaveCount(0);
@@ -1573,7 +1573,7 @@ test.describe("cleaning history", () => {
         } } });
       }, ending);
       await expect(entry.locator(".result")).toHaveText(label);
-      await expect(entry.locator(".guidance")).toHaveText("Check whether Matic docked before starting another clean.");
+      await expect(entry.locator(".guidance")).toHaveText("Check whether the robot docked before starting another clean.");
       await expect(entry.locator("dd")).toHaveText(["Done", "Not reported", "Skipped"]);
     }
     await entry.screenshot({ path: test.info().outputPath("stop-interrupted.png"), scale: "css", animations: "disabled" });

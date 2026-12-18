@@ -221,7 +221,7 @@ async def test_malformed_commands_are_refused_before_anything_is_sent(
     coverage = r"^Vacuum coverage must be one of: quick, standard, heavy_duty\.$"
     for command, params, message, key in (
         ("clean_rooms", {"rooms": []}, "Select at least one", "no_rooms"),
-        ("clean_rooms", {"rooms": ["Garage"]}, "Unknown Matic room", "unknown_rooms"),
+        ("clean_rooms", {"rooms": ["Garage"]}, "Unknown room", "unknown_rooms"),
         ("clean_rooms", {"rooms": "Kitchen"}, "params.rooms", "rooms_must_be_list"),
         (
             "clean_rooms",
@@ -241,7 +241,7 @@ async def test_malformed_commands_are_refused_before_anything_is_sent(
         ),
         ("emote", None, "emote requires", "emote_kind_required"),
         ("emote", {"kind": "wave"}, "emote requires", "emote_kind_required"),
-        ("unknown", None, "Unsupported Matic command", "unsupported_command"),
+        ("unknown", None, "Unsupported robot command", "unsupported_command"),
         # A plan run's private keys are not a command anyone else may send.
         *(
             (

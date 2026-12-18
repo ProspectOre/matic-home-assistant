@@ -147,7 +147,7 @@ li span { overflow-wrap:anywhere; }
     if (!backend || !entryId || !draft || this._busy) return;
     const name = this._name.trim();
     if (!draft.spot) {
-      this._error = this.#t("v4_viewpoint_place_first", "Tap the map to place Matic.");
+      this._error = this.#t("v4_viewpoint_place_first", "Tap the map to place the robot.");
       return;
     }
     if (!name) {
@@ -223,7 +223,7 @@ li span { overflow-wrap:anywhere; }
     return html`<form class="draft" @submit=${(event: Event) => void this.#save(event)}>
       <p role="status" tabindex="-1">${spot
         ? this.#t("v4_viewpoint_aim", "Tap the map to aim the camera.")
-        : this.#t("v4_viewpoint_place_first", "Tap the map to place Matic.")}</p>
+        : this.#t("v4_viewpoint_place_first", "Tap the map to place the robot.")}</p>
       ${spot ? html`<div class="actions">
         <button class="ms-btn ms-btn--sm ms-btn--secondary" type="button" @click=${() => this.#turn(1)}>${this.#t("v4_viewpoint_turn_left", "Turn left 15°")}</button>
         <button class="ms-btn ms-btn--sm ms-btn--secondary" type="button" @click=${() => this.#turn(-1)}>${this.#t("v4_viewpoint_turn_right", "Turn right 15°")}</button>

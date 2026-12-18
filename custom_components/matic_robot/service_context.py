@@ -186,7 +186,7 @@ def saved_plan_context(
     """Return the one targeted robot and its current stable room inventory."""
     if len(entity_ids) != 1:
         raise validation_error(
-            "Saved cleaning plans require exactly one Matic robot",
+            "Select exactly one robot.",
             "single_robot_required",
         )
     entity_id = entity_ids[0]
@@ -242,7 +242,7 @@ def resolve_loaded_matic_vacuums(
             )
         ):
             raise ServiceValidationError(
-                "The selected Matic robot is unavailable",
+                "The selected robot is unavailable",
                 translation_domain=DOMAIN,
                 translation_key="robot_unavailable",
             )
@@ -250,7 +250,7 @@ def resolve_loaded_matic_vacuums(
 
     if not entity_ids:
         raise ServiceValidationError(
-            "Select at least one loaded Matic vacuum",
+            "Select at least one robot set up in Matic (Unofficial).",
             translation_domain=DOMAIN,
             translation_key="no_robot_target",
         )
@@ -261,12 +261,8 @@ def entry_for_entity(hass: HomeAssistant, entity_id: str) -> MaticConfigEntry:
     """Return the loaded typed Matic config entry behind a vacuum entity."""
     registry_entry = er.async_get(hass).async_get(entity_id)
     if registry_entry is None or registry_entry.config_entry_id is None:
-        raise validation_error(
-            "The selected Matic robot is unavailable", "robot_unavailable"
-        )
+        raise validation_error("The selected robot is unavailable", "robot_unavailable")
     entry = hass.config_entries.async_get_entry(registry_entry.config_entry_id)
     if entry is None:
-        raise validation_error(
-            "The selected Matic robot is unavailable", "robot_unavailable"
-        )
+        raise validation_error("The selected robot is unavailable", "robot_unavailable")
     return entry

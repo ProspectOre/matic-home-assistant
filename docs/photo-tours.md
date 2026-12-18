@@ -119,9 +119,9 @@ false) and a short `summary`. The answer is returned to the caller only: it is
 not added to the photo event, an entity or the log. The copy handed to the
 entity is deleted when the answer arrives.
 
-The **Matic: Photo check on alert** blueprint sends Matic to a room or viewpoint
+The **Matic: Photo check on alert** blueprint sends the robot to a room or viewpoint
 when a sensor turns on or an alarm goes off. Tap **Send home** to stop the trip.
-Tap the notification or **Open photo** to see the saved image. **Send Matic again**
+Tap the notification or **Open photo** to see the saved image. **Send robot again**
 requests another trip, even during the cooldown. The caption shows the capture
 time or AI answer. Look-around photos stay together. If the check fails or stops,
 the notification explains why. Previews are pixelated unless you enable

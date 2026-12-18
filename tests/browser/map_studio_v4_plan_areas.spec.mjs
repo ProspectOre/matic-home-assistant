@@ -212,7 +212,7 @@ test.describe("plan Edit with custom areas", () => {
     const sliderBox = await gallery.getByRole("slider").boundingBox();
     expect(sliderBox.height).toBeGreaterThanOrEqual(44);
     await roomSwitch.click();
-    await expect(roomSwitch).toHaveAccessibleDescription("Stop sends Matic straight to the dock.");
+    await expect(roomSwitch).toHaveAccessibleDescription("Stop sends the robot straight to the dock.");
     await expect(gallery.getByRole("slider")).toHaveCount(0);
     let draft = await gallery.evaluate((element) => element.getWorkspaceSnapshot().planDraft);
     expect(draft.rooms.find((room) => room.roomId === "room-a")).toMatchObject({ smartStop: false, smartStopThreshold: changedThreshold });
@@ -515,7 +515,7 @@ test.describe("Run and home with custom areas", () => {
     await expect(runList(gallery).locator("bdi")).toHaveText(["Kitchen", "Entryway", "Living room", "Office", "Under the dining table"]);
     await expect(runList(gallery).getByRole("listitem").filter({ hasText: "Kitchen" }).locator(".ms-chip.ms-num")).toHaveCSS("font-variant-numeric", "tabular-nums");
     await expect(partBreaks(gallery)).toHaveCount(3);
-    await expect(gallery.getByText("4 parts · Matic may dock between parts", { exact: true })).toBeVisible();
+    await expect(gallery.getByText("4 parts · The robot may dock between parts", { exact: true })).toBeVisible();
   });
 
   test("Run explains rooms held by the daily limit", async ({ page }) => {
@@ -549,7 +549,7 @@ test.describe("Run and home with custom areas", () => {
     const gallery = await loadGallery(page, { scenario: "plan-run-areas-only" });
     await expect(gallery.getByText("2 custom areas", { exact: true })).toBeVisible();
     await expect(gallery.getByText("0 rooms", { exact: true })).toHaveCount(0);
-    await expect(gallery.getByText("2 parts · Matic may dock between parts", { exact: true })).toBeVisible();
+    await expect(gallery.getByText("2 parts · The robot may dock between parts", { exact: true })).toBeVisible();
     await expect(runList(gallery).locator("bdi")).toHaveText(["Entryway", "Under the dining table"]);
   });
 

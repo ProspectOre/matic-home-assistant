@@ -78,7 +78,7 @@ class RunFloor:
                                 and state.activity is RobotActivity.ERROR
                             ):
                                 raise validation_error(
-                                    "The selected Matic robot reported an error",
+                                    "The selected robot reported an error",
                                     "robot_error",
                                 )
                         if not self.awaiting_layers():

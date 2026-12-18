@@ -37,7 +37,7 @@ export const roomSmartStop = (
       : value === 100
         ? t("v4_stop_full_threshold", "On Stop, finish this room only if its full estimated cleaning time has elapsed. Otherwise, dock immediately.")
         : t("v4_stop_threshold_detail", "On Stop, finish this room if at least {percent}% of its estimated cleaning time has elapsed. Otherwise, dock immediately.", { percent })
-        : t("v4_smart_stop_room_off", "Stop sends Matic straight to the dock.")}</small>
+        : t("v4_smart_stop_room_off", "Stop sends the robot straight to the dock.")}</small>
       </span>
       <button type="button" class="ms-switch" role="switch" aria-label=${label}
         aria-checked=${String(enabled)} aria-disabled=${held ? "true" : nothing}

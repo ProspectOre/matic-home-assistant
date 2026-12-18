@@ -1,4 +1,4 @@
-"""Administrator-only photo controls for the selected Matic robot."""
+"""Administrator-only photo controls for the selected robot."""
 
 from __future__ import annotations
 

@@ -689,7 +689,7 @@ class RunControl:
             or (admission == "managed_only" and not managed_owner)
         ):
             raise HomeAssistantError(
-                "Matic commands are unavailable during unload",
+                "Robot commands are unavailable during unload",
                 translation_domain=DOMAIN,
                 translation_key="integration_unloading",
             )

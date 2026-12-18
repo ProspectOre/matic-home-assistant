@@ -21,11 +21,11 @@ interface MotionRequest {
   readonly data: Readonly<Record<string, unknown>>;
 }
 
-export const unconfirmed = notice("error", "v4_notice_action_unconfirmed", "Command unconfirmed. Check Matic before sending another.");
+export const unconfirmed = notice("error", "v4_notice_action_unconfirmed", "Command unconfirmed. Check the robot before sending another.");
 export const STOP_UNCONFIRMED = notice(
   "error",
   "v4_notice_stop_unconfirmed",
-  "Check whether Matic stopped.",
+  "Check whether the robot stopped.",
 );
 /** Owns command admission, supersession, and the transient motion indicator. */
 export class RobotMotionController {

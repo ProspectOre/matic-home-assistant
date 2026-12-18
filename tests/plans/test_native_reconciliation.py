@@ -103,7 +103,7 @@ async def test_pending_native_stop_completion_is_reconciled_on_history_import(
         "serial",
         "away",
         room,
-        "The selected Matic robot reported an error",
+        "The selected robot reported an error",
         native_reconciliation={
             "plan_id": "away",
             "room_id": room.room_id,
@@ -207,7 +207,7 @@ async def test_expired_native_reconciliation_is_cleared_without_plan_credit(
         "serial",
         "away",
         room,
-        "The selected Matic robot reported an error",
+        "The selected robot reported an error",
         native_reconciliation={
             "plan_id": "away",
             "room_id": room.room_id,
@@ -277,7 +277,7 @@ async def test_late_native_completion_repairs_terminal_run_summary(hass) -> None
         "serial",
         "away",
         second,
-        "The selected Matic robot reported an error",
+        "The selected robot reported an error",
         native_reconciliation={
             "plan_id": "away",
             "room_id": second.room_id,

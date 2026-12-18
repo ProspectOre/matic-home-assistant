@@ -200,7 +200,7 @@ def _saved_area(
         return manager.catalog.area(serial_number, name)
     except KeyError as err:
         raise validation_error(
-            f"Unknown Matic custom area: {name}",
+            f"Unknown custom area: {name}",
             "unknown_area",
             {"area": str(name)},
         ) from err

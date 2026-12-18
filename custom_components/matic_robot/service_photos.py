@@ -185,6 +185,6 @@ def _one_robot(entity_ids: list[str]) -> str:
     """A viewpoint is a spot on one robot's map, so its actions take one robot."""
     if len(entity_ids) != 1:
         raise validation_error(
-            "Viewpoints belong to exactly one Matic robot", "single_robot_required"
+            "Viewpoints belong to exactly one robot", "single_robot_required"
         )
     return entity_ids[0]

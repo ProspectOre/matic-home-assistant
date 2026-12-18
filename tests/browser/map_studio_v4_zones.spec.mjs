@@ -60,10 +60,10 @@ test("Custom areas notes a saved area that reaches into a no-go zone, stairs or 
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.areas.value?.zones.length)).toBe(4);
   // A zone of unknown kind adds no note; an area in two zones gets one line each.
   await expect.poll(() => rowTexts(panel)).toEqual([
-    { id: "rug", notes: ["Overlaps a no-go zone · Matic skips that part"] },
+    { id: "rug", notes: ["Overlaps a no-go zone · The robot skips that part"] },
     { id: "desk", notes: [] },
-    { id: "steps", notes: ["Overlaps stairs · Matic skips that part", "Crosses a pass-through zone · Matic doesn't clean that part"] },
-    { id: "hall", notes: ["Crosses a pass-through zone · Matic doesn't clean that part"] },
+    { id: "steps", notes: ["Overlaps stairs · The robot skips that part", "Crosses a pass-through zone · The robot doesn't clean that part"] },
+    { id: "hall", notes: ["Crosses a pass-through zone · The robot doesn't clean that part"] },
   ]);
 });
 

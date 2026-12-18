@@ -308,17 +308,26 @@ test.describe("Map Studio v0.4 foundation", () => {
     test(`a ${chunk} chunk that fails in ${workflow}${narrow ? " on a phone" : ""} says so once, and Try again reloads into it${narrow ? " @mobile" : ""}`, async ({ page }) => {
       if (narrow) await page.setViewportSize({ width: 390, height: 844 });
       const pattern = `**/chunks/${chunk}-*.js`;
-      await page.route(pattern, (route) => route.abort());
+      let intercepted = 0;
+      await page.route(pattern, (route) => {
+        intercepted += 1;
+        return route.abort();
+      });
       await page.goto("/map-studio-v4-audit");
       const gallery = page.locator(GALLERY_TAG);
-      await gallery.evaluate((element, [selected, phone]) => {
+      await gallery.evaluate(async (element, [selected, phone]) => {
+        // The first Lit update initializes the gallery scenario and can
+        // otherwise replace the workflow this test just selected.
+        await element.updateComplete;
         element.narrow = phone;
         element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), workflow: selected });
       }, [workflow, narrow]);
+      await expect.poll(() => gallery.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe(workflow);
       // The diagnostics load as robot settings' row opens.
       if (chunk === "diagnostics-panel") await gallery.getByRole("button", { name: /^Map details/ }).click();
       const failure = gallery.getByRole("alert").filter({ hasText: "The cleaning tools didn't load. Reload the page to try again." });
       await expect(failure).toHaveCount(1);
+      expect(intercepted, `blocked ${chunk} requests`).toBe(1);
       await expect(failure).toBeInViewport();
       await expect(gallery.locator(".loading[role=status]", { hasText: "Loading…" })).toHaveCount(0);
       if (workflow === "draw") {
@@ -633,7 +642,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     ]);
     await page.unroute("**/chunks/home-space-*.js");
     const limited = await loadGallery(page, { scenario: "map-limited" });
-    await expect(limited.locator(".now-detail")).toContainText("Wait for Matic to confirm the map before cleaning.");
+    await expect(limited.locator(".now-detail")).toContainText("Wait for the robot to confirm the map before cleaning.");
     expect(await limited.evaluate((element) => {
       const { workflow, notice } = element.getWorkspaceSnapshot();
       return { workflow, notice };
@@ -878,7 +887,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     ]);
     await expect(gallery.getByText("Mop due in Living room", { exact: true })).toBeVisible();
     await expect(gallery.getByText("Quick vacuum due in Kitchen", { exact: true })).toBeVisible();
-    await expect(gallery.getByText("3 parts · Matic may dock between parts", { exact: true })).toBeVisible();
+    await expect(gallery.getByText("3 parts · The robot may dock between parts", { exact: true })).toBeVisible();
     // `v4_action_run_plan_named`: Run plan is named with the plan.
     await expect(gallery.getByRole("button", { name: "Run plan Daily clean", exact: true })).toBeEnabled();
   });
@@ -1394,7 +1403,7 @@ test.describe("Map Studio v0.4 foundation", () => {
 
     await gallery.evaluate((element) => element.setScenario("plan-run-areas"));
     await settleWorkspace(gallery);
-    await expect(gallery.getByText("4 parts · Matic may dock between parts", { exact: true })).toBeVisible();
+    await expect(gallery.getByText("4 parts · The robot may dock between parts", { exact: true })).toBeVisible();
     await expect(gallery.getByText("Mop due in Kitchen", { exact: true })).toBeVisible();
     const rows = runList(gallery).getByRole("listitem");
     await expect(rows).toHaveText([
@@ -1429,7 +1438,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       "Part 3 starts here; the robot may stop at the dock first 3 Hall runner Vacuum · Optimal",
     ]);
     await expect(gallery.getByText("1 room · 2 custom areas", { exact: true })).toBeVisible();
-    await expect(gallery.getByText("3 parts · Matic may dock between parts", { exact: true })).toBeVisible();
+    await expect(gallery.getByText("3 parts · The robot may dock between parts", { exact: true })).toBeVisible();
     // A plan with custom areas runs like any other.
     await expect(gallery.getByRole("button", { name: /^Run plan/ })).toBeEnabled();
 
@@ -2412,7 +2421,7 @@ test.describe("Map Studio v0.4 foundation", () => {
   test("a limited map while idle offers one map check", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "map-limited" });
     await expect(gallery.locator(".now-title")).toHaveText("Map is read-only");
-    await expect(gallery.locator(".now-detail")).toHaveText("Wait for Matic to confirm the map before cleaning.");
+    await expect(gallery.locator(".now-detail")).toHaveText("Wait for the robot to confirm the map before cleaning.");
     await expect(gallery.locator("#home-reason, .clean-bar, .home-shortcuts")).toHaveCount(0);
     const retry = gallery.locator(".home-actions").getByRole("button", { name: "Check map again", exact: true });
     await expect(retry).not.toHaveAttribute("aria-disabled", "true");
@@ -2433,7 +2442,7 @@ test.describe("Map Studio v0.4 foundation", () => {
         resources: { ...state.resources, catalog: { ...state.resources.catalog, status: "loading" } },
       });
     });
-    await expect(gallery.locator(".now-detail")).toHaveText("Wait for Matic to confirm the map before cleaning.");
+    await expect(gallery.locator(".now-detail")).toHaveText("Wait for the robot to confirm the map before cleaning.");
     await expect(retry).not.toHaveAttribute("aria-disabled", "true");
 
     // While the user's recheck runs the button stays, disabled, and the strip says so.
@@ -2449,7 +2458,7 @@ test.describe("Map Studio v0.4 foundation", () => {
   test("distinguishes setup, robot problems and unavailable maps from localization", async ({ page }) => {
     // These rows have no footer button; the strip says the state.
     const gallery = await loadGallery(page, { scenario: "empty" });
-    await expect(gallery.locator(".now-title")).toHaveText("Connect Matic");
+    await expect(gallery.locator(".now-title")).toHaveText("Connect a robot");
     await expect(gallery.locator(".action-bar")).not.toContainText("Check the integration");
     await page.evaluate((tag) => document.querySelector(tag).setScenario("problem"), GALLERY_TAG);
     await expect(gallery.locator(".now-title")).toHaveText("Bag is full");

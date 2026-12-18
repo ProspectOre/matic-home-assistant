@@ -109,7 +109,7 @@ async def test_the_phone_gets_a_photo_it_can_open_without_signing_in(
     hass.states.async_set(DOOR, "on", {"friendly_name": "Front door"})
     on_the_way, taken = await phone.wait_for(2)
 
-    assert on_the_way["message"] == "Matic is on its way to take a photo."
+    assert on_the_way["message"] == "The robot is on its way to take a photo."
     assert taken["title"] == "Front door"
     assert taken["message"].startswith("Study, ")
     client = await hass_client_no_auth()
@@ -143,13 +143,13 @@ async def test_send_another_looks_again_within_the_tour_cooldown(
     shown = await phone.wait_for(4)
     assert (
         shown[-1]["message"]
-        == "Matic recently took photos. Wait a few minutes before trying again."
+        == "The robot recently took photos. Wait a few minutes before trying again."
     )
     # Send another on the photo still goes.
     robot.queue_photo(_webp((200, 60, 40)))
     sent = len(robot.received())
     send_another = first["data"]["actions"][1]
-    assert send_another["title"] == "Send Matic again"
+    assert send_another["title"] == "Send robot again"
     hass.bus.async_fire(
         "mobile_app_notification_action", {"action": send_another["action"]}
     )
@@ -173,7 +173,7 @@ async def test_a_low_battery_is_reported_and_the_robot_stays_put(
     hass.states.async_set(DOOR, "on", {"friendly_name": "Front door"})
     shown = await phone.wait_for(2)
 
-    assert shown[-1]["message"] == "Matic's battery is too low for a photo check."
+    assert shown[-1]["message"] == "The robot's battery is too low for a photo check."
     assert robot.received() == []
 
 

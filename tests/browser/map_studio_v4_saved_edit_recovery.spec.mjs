@@ -32,7 +32,7 @@ for (const redraw of [false, true]) {
     if (redraw) {
       await first.getByRole("button", { name: "Redraw" }).click();
       await first.getByRole("button", { name: "Paint", exact: true }).click();
-      await first.getByRole("region", { name: "Interactive Matic map" }).press("Enter");
+      await first.getByRole("region", { name: "Interactive map" }).press("Enter");
       await expect.poll(() => circles(first)).not.toEqual(initial);
     }
     const expected = await circles(first);

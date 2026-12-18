@@ -86,9 +86,9 @@ The card's actions match what the robot is doing:
   times. The robot doesn't report its cleaning mode with its position, so the trail can't
   show vacuuming and mopping apart.
 
-- **Ride along** keeps Matic centered. Drag with one finger to rotate the view.
+- **Ride along** keeps the robot centered. Drag with one finger to rotate the view.
   In 3D, drag up or down to tilt. Pinch to zoom. The camera keeps your angle
-  as Matic turns. If position is lost, the view waits for a new reading.
+  as the robot turns. If position is lost, the view waits for a new reading.
   Tap **Ride along** again to restore your previous view, or choose **Fit map**.
 - **Live cleaning coverage** shows new passes observed on this floor since
   tracking began. Solid outlines mean vacuumed, dashed mean mopped and double

@@ -41,9 +41,9 @@ async def tiptoe_leg(run: PlanRun, leg: PlanLeg) -> AsyncIterator[None]:
             # an idle robot at every temporary schedule write.
             if recovering:
                 if await port.session_identity() != identity:
-                    raise MaticError("Matic's mission changed")
+                    raise MaticError("The robot's mission changed")
             elif not await port.still_idle(identity):
-                raise MaticError("Matic is not confirmed idle")
+                raise MaticError("The robot is not confirmed idle")
             guard()
 
         try:

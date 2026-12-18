@@ -9,7 +9,7 @@ blueprint:
     add its answer to a question about the photo; that entity receives the full
     photo and the question, and its provider may be cloud-based. The robot
     starts only from the dock or idle, and not again until the cooldown has
-    passed, unless you press Send Matic again on the photo.
+    passed, unless you press Send robot again on the photo.
   domain: automation
   source_url: https://github.com/ProspectOre/matic-home-assistant/blob/main/blueprints/automation/matic_robot/photo_on_alert.yaml
   input:
@@ -99,7 +99,7 @@ blueprint:
       name: Cooldown
       description: >-
         How long to wait after a check before another can start. Alerts during
-        the cooldown are ignored. Send Matic again starts a new check immediately.
+        the cooldown are ignored. Send robot again starts a new check immediately.
       default:
         minutes: 15
       selector:
@@ -169,11 +169,11 @@ actions:
       busy: >-
         {% set state = states(vacuum) %}
         {% if state in ['docked', 'idle'] %}
-        {% elif state == 'cleaning' %}Matic is cleaning, so the photo check was skipped.
-        {% elif state == 'paused' %}Matic is paused in the middle of a clean.
-        {% elif state == 'error' %}Matic needs help, so the photo check was skipped.
-        {% elif state in ['unavailable', 'unknown'] %}Matic isn't reachable.
-        {% else %}Matic is busy, so the photo check was skipped.
+        {% elif state == 'cleaning' %}The robot is cleaning, so the photo check was skipped.
+        {% elif state == 'paused' %}The robot is paused in the middle of a clean.
+        {% elif state == 'error' %}The robot needs help, so the photo check was skipped.
+        {% elif state in ['unavailable', 'unknown'] %}The robot isn't reachable.
+        {% else %}The robot is busy, so the photo check was skipped.
         {% endif %}
   - if: "{{ busy | length > 0 }}"
     then:
@@ -189,7 +189,7 @@ actions:
   - action: "{{ notify_service }}"
     data:
       title: "{{ sensor_name }}"
-      message: Matic is on its way to take a photo.
+      message: The robot is on its way to take a photo.
       data: >-
         {{ dict(phone_data, tag=tag,
                 actions=[{'action': send_home, 'title': 'Send home'}])
@@ -216,21 +216,21 @@ actions:
         {% set reason = result.error.reason if result.error is defined else '' %}
         {{ {
           'photo_tour_stopped': 'Photo check stopped.',
-          'photo_tour_low_battery': "Matic's battery is too low for a photo check.",
-          'photo_tour_battery_unknown': "Matic's battery level is unknown, so it stayed docked.",
-          'photo_tour_robot_busy': 'Matic is busy, so the photo check was skipped.',
-          'photo_tour_running': 'Matic is already taking photos.',
-          'photo_tour_cooldown': "Matic recently took photos. Wait a few minutes before trying again.",
-          'photo_tour_schedule_conflict': 'A scheduled clean is due, so Matic stayed docked.',
-          'photo_tour_not_opted_in': "Photo checks are off in Matic's settings.",
+          'photo_tour_low_battery': "The robot's battery is too low for a photo check.",
+          'photo_tour_battery_unknown': "The robot's battery level is unknown, so it stayed docked.",
+          'photo_tour_robot_busy': 'The robot is busy, so the photo check was skipped.',
+          'photo_tour_running': 'The robot is already taking photos.',
+          'photo_tour_cooldown': "The robot recently took photos. Wait a few minutes before trying again.",
+          'photo_tour_schedule_conflict': 'A scheduled clean is due, so the robot stayed docked.',
+          'photo_tour_not_opted_in': "Photo checks are off in the integration's settings.",
           'photo_tour_room_blocked': 'Photos are off in ' ~ place ~ '.',
-          'photo_tour_no_arrival': "Matic couldn't reach " ~ place ~ '. Is a door closed?',
+          'photo_tour_no_arrival': "The robot couldn't reach " ~ place ~ '. Is a door closed?',
           'photo_tour_no_photo': "The camera didn't respond in " ~ place ~ '.',
-          'photo_tour_unreachable': "Matic isn't reachable.",
+          'photo_tour_unreachable': "The robot isn't reachable.",
           'viewpoint_unknown': 'There is no viewpoint called ' ~ place ~ '.',
           'viewpoint_other_floor': place ~ ' is on another floor.',
         }.get(reason, result.error.message if result.error is defined
-                      else "Matic couldn't get a photo of " ~ place ~ '.') }}
+                      else "The robot couldn't get a photo of " ~ place ~ '.') }}
   - if: "{{ photos | length == 0 }}"
     then:
       - action: "{{ notify_service }}"
@@ -240,7 +240,7 @@ actions:
           data: "{{ dict(phone_data, tag=tag) if phone_app else {} }}"
     else:
       # The first photo replaces the notification; a look-around adds the rest
-      # to the same stack. Open photo shows the saved image. Send Matic
+      # to the same stack. Open photo shows the saved image. Send robot
       # again requests a new trip.
       - repeat:
           for_each: "{{ photos }}"
@@ -263,7 +263,7 @@ actions:
                           actions=[{'action': 'URI', 'title': 'Open photo',
                                     'uri': repeat.item.map_url},
                                    {'action': send_another,
-                                    'title': 'Send Matic again'}])
+                                    'title': 'Send robot again'}])
                      if phone_app else {} }}
   # Only an alert holds back the next alert; a button run ends here, so
   # repeated presses never use up the parallel runs.

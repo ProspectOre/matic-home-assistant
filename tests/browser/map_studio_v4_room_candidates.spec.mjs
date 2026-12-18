@@ -76,7 +76,7 @@ test("duplicate candidate names are distinguished in visible and accessible labe
   await expect(second).toContainText("Candidate 2");
   await expect(first).toBeDisabled();
   await expect(second).toBeDisabled();
-  await expect(dialog).toContainText("Matic can't tell these rooms apart. Rename them in the robot app and wait for the updated room names to appear.");
+  await expect(dialog).toContainText("The robot can't tell these rooms apart. Rename them in the Matic app and wait for the updated room names to appear.");
   await first.evaluate((button) => button.dispatchEvent(new MouseEvent("click", { bubbles: true })));
   expect(await page.evaluate(() => window.__roomCandidateIntents)).toEqual([]);
 });

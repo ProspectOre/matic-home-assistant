@@ -100,7 +100,7 @@ test("packaged unconfirmed start survives reload and needs a newer robot report"
   await expect(restored.locator("[data-notice-toast]")).toBeHidden();
   const guidance = restored.locator("[data-notice-slot]");
   await expect(guidance).toBeVisible();
-  await expect(guidance).toHaveText("Check Matic before sending another command.");
+  await expect(guidance).toHaveText("Check the robot before sending another command.");
   await expect(guidance.locator("button")).toHaveCount(0);
   await expect(restored.getByRole("button", {name:/^(Clean everything|Choose rooms|Clean an area|Load cleaning history|Repeat)$/})).toHaveCount(0);
   await expect(button(restored,"Stop cleaning")).toBeEnabled();
@@ -452,7 +452,7 @@ for (const [action, activity, service] of [["Pause", true, "pause"], ["Resume", 
     await expect(button(restored, "Stop cleaning")).toBeEnabled();
     await button(restored, "Check robot status").click();
     await expect(restored.locator("[data-notice-slot]")).toContainText(
-      "No new robot status. Check Matic before sending another command.");
+      "No new robot status. Check the robot before sending another command.");
     await expect(button(restored, "Stop cleaning")).toBeEnabled();
     await page.clock.fastForward(25000);
     await expect(button(restored, action)).toBeDisabled();
@@ -495,13 +495,13 @@ test("packaged narrow recovery keeps only status and Stop after reload @mobile @
   await expect(stop).toBeInViewport({ratio: 0.99});
   await expect(restored.locator(".clean-bar, [data-notice-slot] button")).toHaveCount(0);
   await expect(restored.locator("[data-notice-toast]")).toBeHidden();
-  await expect(restored.locator("[data-notice-slot]")).toHaveText("Check Matic before sending another command.");
+  await expect(restored.locator("[data-notice-slot]")).toHaveText("Check the robot before sending another command.");
   await page.screenshot({path:test.info().outputPath("command-recovery.png")});
   await check.click();
   await expect(restored.locator("[data-notice-slot]")).toContainText("No new robot status");
   await expect(restored.locator(".clean-bar")).toHaveCount(0);
   await restored.locator("[data-notice-slot] button").click();
-  await expect(restored.locator("[data-notice-slot]")).toHaveText("Check Matic before sending another command.");
+  await expect(restored.locator("[data-notice-slot]")).toHaveText("Check the robot before sending another command.");
   await expect(restored.locator(".clean-bar")).toHaveCount(0);
   await expect(check).toBeEnabled();
   await expect(stop).toBeEnabled();
@@ -532,7 +532,7 @@ for (const activity of ["cleaning", "paused"]) {
     await expect(button(panel, "Stop cleaning")).toBeEnabled();
     await check.click();
     await panel.locator("[data-notice-slot] button").click();
-    await expect(panel.locator("[data-notice-slot]")).toHaveText("Check Matic before sending another command.");
+    await expect(panel.locator("[data-notice-slot]")).toHaveText("Check the robot before sending another command.");
     if (activity === "cleaning") {
       await expect(panel.locator(".queue [data-queue-kind]")).toHaveCount(2);
       await panel.locator(".queue [data-queue-kind]").first().click();

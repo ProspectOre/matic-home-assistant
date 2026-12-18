@@ -327,7 +327,7 @@ async def test_attention_report_uses_active_mobile_priority(
     await run_script(script, trigger_id="reconcile")
 
     mobile = next(data for name, data in calls if name == NOTIFY)
-    assert mobile["title"] == "Matic firmware checks need attention"
+    assert mobile["title"] == "Robot firmware checks need attention"
     assert mobile["data"]["push"]["interruption-level"] == "active"
 
 
@@ -547,9 +547,9 @@ async def test_read_failure_alert_is_not_mislabeled_as_unknown_protocol_field(
     await run_script(script, trigger_id="reconcile")
     mobile = next(data for name, data in calls if name == NOTIFY)
     assert mobile["title"] == (
-        "Matic firmware checks need attention"
+        "Robot firmware checks need attention"
         if status == "observed_again"
-        else "Matic firmware checks recovered"
+        else "Robot firmware checks recovered"
     )
     assert "newly observed" not in mobile["message"]
     assert calls[-1][0] == "matic_robot.firmware_notification"

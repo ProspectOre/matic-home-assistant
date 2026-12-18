@@ -25,7 +25,7 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   keep their original credit.
 - **[Smart Stop](cleaning.md#stopping-a-plan).** Set a separate percentage for
   each room in a plan or one-time clean. If the room’s progress is unknown,
-  Matic docks immediately unless you chose 0% to always finish the room.
+  the robot docks immediately unless you chose 0% to always finish the room.
 
 - **Interrupted edits.** Reopen the same plan or area editor on the same
   browser and floor within 24 hours to [restore a local draft](privacy.md#recover-an-interrupted-edit).
@@ -51,7 +51,7 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   it. The trail keeps more detail around tight turns, and keeps the robot's
   short steps back and aside.
 - **3D robot.** The live robot is a 3D model that turns with its heading.
-- **Ride along** keeps Matic centered in 2D and 3D. Drag to rotate, tilt in 3D
+- **Ride along** keeps the robot centered in 2D and 3D. Drag to rotate, tilt in 3D
   or pinch to zoom. Tap **Ride along** again to restore your previous view.
 - **Floors.** In a home with more than one mapped floor, the floor menu lists
   them and the live map follows the robot to its floor. If the map doesn't
@@ -79,7 +79,7 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
 - **Large maps.** Home Assistant saves the robot's map one page at a time in
   its own file, so saving a large photographic floor no longer rewrites and
   copies the whole map.
-- **Live cleaning coverage.** While Matic cleans, the live map outlines the
+- **Live cleaning coverage.** While the robot cleans, the live map outlines the
   floor it has covered since tracking began: solid for vacuumed, dashed for
   mopped, double for both. See [Matic Map](map.md).
 - **Reconnecting.** The live map updates as the robot maps. If the connection
@@ -206,19 +206,19 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
 
 ## Removed in 0.6
 
-Matic 0.6 removes 14 entities, 6 actions and 4 vacuum attributes that repeated
+Matic (Unofficial) 0.6 removes 14 entities, 6 actions and 4 vacuum attributes that repeated
 something else. Each time it starts, 0.6 deletes any of the 14 entities it
 finds in Home Assistant, enabled or not, so going back to 0.5 and updating
-again leaves none behind. A call to a removed action fails. Matic 0.5.4
-and 0.5.5 show a Repair for a removed action when it runs and for a removed
+again leaves none behind. A call to a removed action fails. Matic
+(Unofficial) 0.5.4 and 0.5.5 show a Repair for a removed action when it runs and for a removed
 entity something still uses. Update the automations, scripts, dashboards and
 templates that use one.
 
 - **Cleaning order for one run.** Run plan (`run_selected_plan`) takes an
   optional `run_behavior`: `intelligent` for Smart Order or `ordered` for Saved
   order. Leave it out to use the order saved with the plan.
-- **Imported blueprints.** A Matic cleaning blueprint imported before 0.5.4
-  calls a removed action. The Repair **Matic blueprints need an update** has a
+- **Imported blueprints.** A Matic (Unofficial) cleaning blueprint imported before 0.5.4
+  calls a removed action. The Repair **Robot blueprints need an update** has a
   Submit button that switches your copies to Run plan with the same cleaning
   order and reloads your automations.
 - **Runs in progress.** A plan run started with a removed action carries on
@@ -250,7 +250,7 @@ Entity IDs assume a robot named "Matic".
 
 `vacuum.send_command` with `start`, `clean_all`, `clean_rooms`,
 `clean_segments`, `pause`, `stop`, `dock` or `return_home` still works in 0.6,
-and the first use of each logs a warning. Matic 0.7 removes them.
+and the first use of each logs a warning. Matic (Unofficial) 0.7 removes them.
 
 | Deprecated | Use instead |
 | --- | --- |
@@ -277,10 +277,10 @@ and the first use of each logs a warning. Matic 0.7 removes them.
   that waited for the clean to finish, or caught a failed run as a failed
   action, needs `wait: true`; see [actions](actions.md#cleaning).
 - **Assistant tools follow exposure.** An MCP client or conversation agent
-  using the Matic assistant tools sees only robots whose vacuum is exposed
+  using the Matic (Unofficial) assistant tools sees only robots whose vacuum is exposed
   under **Settings > Voice assistants > Expose**. Expose the vacuum if a tool
   says no robot is exposed.
-- **Actions belong to the vacuum.** Matic actions are now actions of the
+- **Actions belong to the vacuum.** Matic (Unofficial) actions are now actions of the
   robot's vacuum entity, with the same fields, targets and responses. A user
   who isn't an administrator needs control of every entity a target names, not
   only the vacuum.

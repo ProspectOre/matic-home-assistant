@@ -273,8 +273,8 @@ class MaticHousehold extends LitElement {
             <section class="inspector" aria-label=${t("v4_space_home", "Home")}>
               ${now}
               ${unanswered ? html`<p class="notice" data-tone="error" role="alert">${unanswered === "stop"
-                ? t("v4_notice_stop_unconfirmed", "Check whether Matic stopped.")
-                : t("v4_notice_action_unconfirmed", "Command unconfirmed. Check Matic before sending another.")}</p>` : nothing}
+                ? t("v4_notice_stop_unconfirmed", "Check whether the robot stopped.")
+                : t("v4_notice_action_unconfirmed", "Command unconfirmed. Check the robot before sending another.")}</p>` : nothing}
               ${vacuum ? html`<div class="household-actions" role="group" aria-label=${t("v4_ways_to_clean", "Ways to clean")}>
                 ${button(t("v4_clean_everything", "Clean everything"), ["vacuum", "start", {}], true)}
               </div>

@@ -58,7 +58,7 @@ export function privacyForm(
     <h3 tabindex="-1">${t("v4_photo_privacy", "Photo privacy")}</h3>
     <div class="card">
       <label class="setting"><span class="copy">${t("v4_photo_allow", "Allow photo checks")}
-        <span class="ms-meta" id="tour-help">${t("v4_photo_permission", "Let Matic visit stops and take photos automatically.")}</span></span>
+        <span class="ms-meta" id="tour-help">${t("v4_photo_permission", "Let the robot visit stops and take photos automatically.")}</span></span>
         <input type="checkbox" class="switch" aria-label=${t("v4_photo_allow", "Allow photo checks")} aria-describedby="tour-help"
           .checked=${d.allowed} ?disabled=${busy || (!rooms.length && !s.allowed)}
           @change=${(e:Event) => { d.allowed = (e.target as HTMLInputElement).checked;
@@ -74,7 +74,7 @@ export function privacyForm(
     </div>
     <section class="stack">
       <h3>${t("v4_photo_exclude", "No-photo rooms")}</h3>
-      <p class="ms-meta">${t("v4_photo_door", "Home Assistant checks where Matic stands. The camera can still see through open doors. The Matic app has separate settings.")}</p>
+      <p class="ms-meta">${t("v4_photo_door", "Home Assistant checks where the robot stands. The camera can still see through open doors. The Matic app has separate settings.")}</p>
       ${rooms.length ? html`<div class="card">${rooms.map((id,index) => {
         const blocked = d.blocked.includes(id);
         const state = blocked ? t("v4_privacy_blocked", "Blocked") : t("v4_privacy_allowed", "Allowed");

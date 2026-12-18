@@ -105,7 +105,7 @@ When a ready floor has no named rooms, Home offers **Clean an area** and any ava
 
 Once the floor is verified, **Loading the current map** appears until the first live map arrives. An active clean keeps its Pause and Stop controls.
 
-While locating, Home shows whether Matic is confirming the floor or checking the live map. If verification lasts eight seconds after the Home tools load, **Check map again** becomes available. Switching robots resets that wait.
+While locating, Home shows whether the robot is confirming the floor or checking the live map. If verification lasts eight seconds after the Home tools load, **Check map again** becomes available. Switching robots resets that wait.
 
 When Home can display the map but cannot verify it, **Check map again** refreshes its status without starting a clean. The map controls remain available. Cleaning shortcuts return when the map is verified and the robot is ready.
 

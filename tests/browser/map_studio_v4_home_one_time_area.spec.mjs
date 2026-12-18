@@ -46,7 +46,7 @@ async function drawPaintedArea(page, panel) {
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.areas.status))
     .toBe("ready");
   await shell.getByRole("button", { name: "Paint", exact: true }).click();
-  const map = shell.getByRole("region", { name: "Interactive Matic map" });
+  const map = shell.getByRole("region", { name: "Interactive map" });
   await map.focus();
   await expect(map).toBeFocused();
   await map.press("Enter");

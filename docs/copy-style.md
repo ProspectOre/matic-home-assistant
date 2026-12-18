@@ -29,6 +29,7 @@ One term per concept. Use the "Use" column everywhere, including code comments t
 | Concept | Use | Also avoid |
 |---|---|---|
 | The device | robot; "Matic" is a brand prefix on names (Matic app, Matic (Unofficial), Matic Map, "Matic: {name}" blueprints), never the noun for the robot in a sentence | device, unit, vacuum, "Matic robot", "the Matic" |
+| This integration | Matic (Unofficial), or "the integration" in a sentence; its options are "Matic (Unofficial) settings", reached with "Open integration settings" | "Matic" alone, "Matic settings" |
 | Home Assistant | Home Assistant, spelled out; paths as "Settings > Devices & services" | HA, arrows in paths |
 | One level / its picture | floor / map; "saved map" in history | floor plan |
 | Space on the map | room | zone, task area |
@@ -53,6 +54,8 @@ One term per concept. Use the "Use" column everywhere, including code comments t
 | Software cannot tell | "Home Assistant can't confirm {thing}" or "can't match {thing}" | can't trust, invalid, illegal |
 | Robot data checks | robot data check, item | ping, probe, poll |
 | Developer actions | name starts "Advanced:" | unprefixed |
+
+`tests/test_docs.py` fails on any "Matic" in displayed strings and blueprints that is not one of those brand forms.
 
 **Denylist.** Never shown to users. Matching is whole-word plus plural `s`/`es`, case-insensitive, and every word starting `verif`; other inflections ("rechecked") are not caught, so reviewers still read. `tests/test_docs.py` keeps this table and the test's list identical.
 

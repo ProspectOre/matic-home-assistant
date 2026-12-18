@@ -357,7 +357,7 @@ export class MaticPlanViewsV4 extends LitElement {
           : this.#t("v4_next_run_preview", "Next run")}</h3>
         ${ready ? html`<span class="ms-meta" data-preview-order>${order}</span>` : nothing}
       </div>
-      ${boundaries.length ? html`<p class="ms-meta">${this.#t("v4_room_parts", "{count} parts · Matic may dock between parts", {
+      ${boundaries.length ? html`<p class="ms-meta">${this.#t("v4_room_parts", "{count} parts · The robot may dock between parts", {
         count: this.#count(boundaries.length + 1),
       })}</p>` : nothing}
       ${problem ? html`<p class="problem">${this.#t(problem.reasonKey, problem.reason)}</p>

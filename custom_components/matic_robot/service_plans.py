@@ -209,7 +209,7 @@ def preview_has_area(preview: Mapping[str, Any]) -> bool:
 def unknown_plan_error(err: KeyError) -> ServiceValidationError:
     """Name the plan a catalog lookup did not find."""
     return validation_error(
-        f"Unknown Matic cleaning plan: {err.args[0]}",
+        f"Unknown cleaning plan: {err.args[0]}",
         "unknown_plan",
         {"plan": str(err.args[0])},
     )
@@ -273,7 +273,7 @@ def resolve_saved_plan(
         return manager.catalog.plan(serial_number, reference)
     except KeyError as err:
         raise validation_error(
-            f"Unknown Matic cleaning plan: {reference}",
+            f"Unknown cleaning plan: {reference}",
             "unknown_plan",
             {"plan": reference},
         ) from err
@@ -370,7 +370,7 @@ def normalize_saved_area(
         area = manager.catalog.area(serial_number, item["area"])
     except KeyError as err:
         raise validation_error(
-            f"Unknown Matic custom area: {item['area']}",
+            f"Unknown custom area: {item['area']}",
             "unknown_area",
             {"area": str(item["area"])},
         ) from err
@@ -397,13 +397,13 @@ def resolve_room_id(identifier: str, room_map: Mapping[str, str]) -> str:
         room_id, _room_name = resolve_room_reference(identifier, room_map)
     except AmbiguousRoomError as err:
         raise validation_error(
-            f"Ambiguous Matic room: {identifier}",
+            f"Ambiguous room: {identifier}",
             "ambiguous_room",
             {"room": identifier},
         ) from err
     except ValueError as err:
         raise validation_error(
-            f"Unknown Matic room: {identifier}",
+            f"Unknown room: {identifier}",
             "unknown_rooms",
             {"rooms": identifier},
         ) from err

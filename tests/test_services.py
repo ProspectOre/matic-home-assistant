@@ -377,7 +377,7 @@ def test_room_management_reference_is_stable_and_fail_closed() -> None:
         == "stable-bedroom"
     )
 
-    with pytest.raises(ServiceValidationError, match="Ambiguous Matic room") as err:
+    with pytest.raises(ServiceValidationError, match="Ambiguous room") as err:
         resolve_room_id(
             "Bedroom",
             {
@@ -388,7 +388,7 @@ def test_room_management_reference_is_stable_and_fail_closed() -> None:
     assert err.value.translation_key == "ambiguous_room"
     assert err.value.translation_placeholders == {"room": "Bedroom"}
 
-    with pytest.raises(ServiceValidationError, match="Unknown Matic room"):
+    with pytest.raises(ServiceValidationError, match="Unknown room"):
         resolve_room_id("Missing", {"room-bedroom": "Bedroom"})
 
 
@@ -4235,9 +4235,9 @@ async def test_plan_edits_reject_unknown_rooms_and_plans(hass) -> None:
         "custom_components.matic_robot.service_context.saved_plan_context",
         return_value=context,
     ):
-        with pytest.raises(ServiceValidationError, match="Unknown Matic room"):
+        with pytest.raises(ServiceValidationError, match="Unknown room"):
             await _registered_handler(services, "save_plan")(bad_room)
-        with pytest.raises(ServiceValidationError, match="Unknown Matic cleaning"):
+        with pytest.raises(ServiceValidationError, match="Unknown cleaning"):
             await _registered_handler(services, "delete_plan")(unknown)
     assert manager.catalog.plans("serial") == {}
 
@@ -5044,7 +5044,7 @@ async def test_plan_runs_reject_disabled_plans_and_unknown_selection(hass) -> No
     ):
         with pytest.raises(ServiceValidationError, match="turned off"):
             await _registered_handler(services, "run_selected_plan")(disabled)
-        with pytest.raises(ServiceValidationError, match="Unknown Matic cleaning"):
+        with pytest.raises(ServiceValidationError, match="Unknown cleaning"):
             await _registered_handler(services, "run_selected_plan")(missing)
 
 
@@ -5128,7 +5128,7 @@ async def test_oem_stop_reconciliation_credits_late_native_session(
         "serial",
         "away",
         room,
-        "The selected Matic robot reported an error",
+        "The selected robot reported an error",
         native_reconciliation={
             "plan_id": "away",
             "room_id": room.room_id,
@@ -5254,7 +5254,7 @@ async def test_native_stop_reconciliation_handles_transport_and_timeout(hass) ->
         "serial",
         "away",
         room,
-        "The selected Matic robot reported an error",
+        "The selected robot reported an error",
         native_reconciliation={
             "plan_id": "away",
             "room_id": room.room_id,
@@ -5312,7 +5312,7 @@ async def test_native_stop_reconciliation_expires_without_history_baseline(
         "serial",
         "away",
         room,
-        "The selected Matic robot reported an error",
+        "The selected robot reported an error",
         native_reconciliation={
             "plan_id": "away",
             "room_id": room.room_id,
@@ -5356,7 +5356,7 @@ async def test_clear_native_reconciliation_requires_the_exact_marker(hass) -> No
         "serial",
         "away",
         room,
-        "The selected Matic robot reported an error",
+        "The selected robot reported an error",
         native_reconciliation={
             "plan_id": "away",
             "room_id": room.room_id,

@@ -50,7 +50,7 @@ export const dailyLimitControl = (
   const after = !host.connected
     ? t("v4_daily_limit_ha_offline", "Wait for Home Assistant to reconnect.")
     : !host.robotConnected
-      ? t("v4_daily_limit_robot_offline", "Wait for Matic to reconnect.")
+      ? t("v4_daily_limit_robot_offline", "Wait for the robot to reconnect.")
       : reserved ? t("v4_daily_limit_after_clean", "Edit after this clean ends.") : null;
   if (after && !editing) return html`<div class="room-limit" role="group" aria-label=${name}>
     <div class="limit-heading">
