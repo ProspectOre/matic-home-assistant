@@ -58,6 +58,7 @@ export class MaticPhotoGalleryV4 extends LitElement {
     _previews: { state: true },
     _open: { state: true },
     _ask: { state:true },
+    draftOwner: { attribute: false }, haConnected: { attribute: false },
     _tasks: { state:true },
     _full: { state: true },
     _fullFailed: { state: true },
@@ -74,6 +75,8 @@ export class MaticPhotoGalleryV4 extends LitElement {
   };
 
   runViewer: { gallery: PhotoGallery; ids: ReadonlySet<string>; photo: GalleryPhoto; opener: HTMLElement } | null = null;
+  draftOwner: object | null = null;
+  haConnected = true;
   userKey: string | null = null;
   sessionKey: string | null = null;
   mapData: SceneMetadata | null = null;
@@ -847,7 +850,13 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
           this.renderRoot.querySelector<HTMLElement>(".filters select, .filters button, .empty-library, .shot")?.focus();
         }}>${icon(iconClose)}</button>
       </div>` : nothing}
-      <matic-photo-actions-v4 .userKey=${this.userKey}
+      <matic-photo-actions-v4 .draftOwner=${this.draftOwner} .haConnected=${this.haConnected} .hasPhotos=${hasPhotos}
+        @photo-browse=${() => {
+          const target = this.renderRoot.querySelector<HTMLElement>(".filters select, .filters button")
+            ?? this.renderRoot.querySelector<HTMLElement>(".shot");
+          target?.focus({ preventScroll: true });
+          target?.scrollIntoView({ block: "nearest" });
+        }} .userKey=${this.userKey}
         .mapKey=${this.sessionKey && this.sessionKey === this._gallery?.map?.mapSessionKey ? this.sessionKey : null}
         @photo-tasks=${(e: CustomEvent<Record<string,string>>) => { this._tasks = e.detail; }} @viewpoints-changed=${this.#viewpointsChanged}
         .mapData=${this.sessionKey && this.sessionKey === this._gallery?.map?.mapSessionKey ? this.mapData : null} .backend=${this.backend} .entryId=${this.entryId} .gallery=${this._gallery}

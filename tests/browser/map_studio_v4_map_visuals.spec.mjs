@@ -103,6 +103,7 @@ test("Locating and Map unavailable keep the last map behind the message, dimmed 
     expect(Number(await scene.evaluate((element) => getComputedStyle(element).opacity))).toBeLessThan(0.5);
     await expect(gallery.locator(".map-message")).toBeVisible();
     const map = gallery.locator(".map-root");
+    await expect(map).toHaveAttribute("tabindex", "-1");
     await expect(map).not.toHaveAttribute("aria-keyshortcuts", "Enter");
     // A hidden canvas still has a renderer. The root remains focusable but
     // must not ask that renderer to inspect the stale map.
@@ -113,11 +114,14 @@ test("Locating and Map unavailable keep the last map behind the message, dimmed 
         return null;
       };
     });
+    await map.focus();
+    await expect(map).toBeFocused();
     await map.press("Enter");
     await expect(map).not.toHaveAttribute("data-stale-inspect", "true");
   }
   const gallery = await stage(page, "map-unavailable", PHONE);
   await expect(gallery.locator(".scene-window")).toBeHidden();
+  await expect(gallery.locator(".map-root")).toHaveAttribute("tabindex", "-1");
   await expect(gallery.locator(".map-message")).toBeVisible();
 });
 

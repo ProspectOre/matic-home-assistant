@@ -34,7 +34,11 @@ export class MaticMapComparisonV4 extends LitElement {
     .wrap { display: grid; gap: var(--ms-space-3); min-block-size: 0; }
     .toolbar { display: flex; align-items: center; gap: var(--ms-space-2); }
     .toolbar h2 { flex: 1 1 auto; min-inline-size: 0; margin: 0; font: var(--ms-t-head); }
-    .toolbar > .ms-btn { margin-inline-start: auto; }
+    .toolbar > .ms-btn--icon { margin-inline-start: auto; }
+    .toolbar .change-jump { display: none; }
+    @media (max-width: 767px) {
+      .toolbar .change-jump { display: inline-flex; min-block-size: 44px; white-space: normal; }
+    }
     .view { flex: none; padding: 2px; }
     .view > .ms-btn { min-inline-size: 3rem; }
     .pickers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ms-space-3); }
@@ -551,9 +555,9 @@ export class MaticMapComparisonV4 extends LitElement {
       </div>`;
   }
 
-  #renderChanges() {
+  #changeSummary() {
     const rooms = this.#rooms?.rooms ?? [];
-    if (!rooms.some((room) => room.status !== "unknown")) return nothing;
+    if (!rooms.some((room) => room.status !== "unknown")) return null;
     const changed = rooms.filter((room) => room.status === "added" || room.status === "removed" || room.status === "changed");
     const known = this.#rooms?.status === "ready";
     const heading = changed.length === 1
@@ -561,9 +565,21 @@ export class MaticMapComparisonV4 extends LitElement {
       : changed.length
         ? this.#t("v4_comparison_rooms_changed_other", "{count} rooms changed", { count: changed.length })
         : known ? this.#t("v4_comparison_rooms_none", "No room changes") : this.#t("v4_comparison_rooms_title", "Room changes");
+    return { rooms, changed, heading };
+  }
+
+  #jumpToChanges(): void {
+    const heading = this.renderRoot.querySelector<HTMLElement>("#comparison-room-changes");
+    heading?.focus({ preventScroll: true });
+    heading?.scrollIntoView({ block: "nearest" });
+  }
+
+  #renderChanges(summary: { rooms: RoomComparison["rooms"]; changed: RoomComparison["rooms"]; heading: string } | null) {
+    if (!summary) return nothing;
+    const { rooms, changed, heading } = summary;
     const statuses = (["added", "removed", "changed"] as const).filter((status) => changed.some((room) => room.status === status));
     return html`<section class="result ms-surface" aria-label=${this.#t("v4_comparison_rooms_aria", "Room changes")}>
-      <h3>${heading}</h3>
+      <h3 id="comparison-room-changes" tabindex="-1">${heading}</h3>
       ${statuses.length && this.#shift ? html`<ul class="legend" aria-hidden="true">${statuses.map((status) => html`<li>
         <svg viewBox="0 0 24 12">${svg`<line class=${status} x1="1" y1="6" x2="23" y2="6"></line>`}</svg>${this.#roomStatusText(status)}
       </li>`)}</ul>` : nothing}
@@ -582,6 +598,7 @@ export class MaticMapComparisonV4 extends LitElement {
     })) ?? [this.#t("v4_comparison_map_a", "Map A"), this.#t("v4_comparison_map_b", "Map B")];
     const names = [this.#t("v4_comparison_map_a", "Map A"), this.#t("v4_comparison_map_b", "Map B")];
     const swipe = this.#status === "ready" && this.#shift !== null;
+    const summary = this.#changeSummary();
     return html`<section class="wrap" aria-label=${this.#t("v4_comparison_aria", "Compare saved maps")}>
       <header class="toolbar">
         <h2 class=${this.state.comparisonActive ? "ms-sr-only" : ""}>${this.#t("v4_comparison_title", "Compare saved maps")}</h2>
@@ -589,6 +606,7 @@ export class MaticMapComparisonV4 extends LitElement {
           <button class="ms-btn ms-btn--sm" type="button" aria-pressed=${String(this.#view === "top")} @click=${() => this.#setView("top")}>${this.#t("v4_comparison_2d", "2D")}</button>
           <button class="ms-btn ms-btn--sm" type="button" aria-pressed=${String(this.#view === "three")} @click=${() => this.#setView("three")}>${this.#t("v4_comparison_3d", "3D")}</button>
         </div>
+        ${summary ? html`<button class="ms-btn ms-btn--secondary change-jump" type="button" @click=${this.#jumpToChanges}>${summary.heading}</button>` : nothing}
         <button class="ms-btn ms-btn--icon" type="button" aria-label=${this.#t("v4_comparison_close", "Close comparison")} title=${this.#t("v4_comparison_close", "Close comparison")} @click=${() => this.onClose?.()}>${icon(iconClose)}</button>
       </header>
       ${records.length < 2 && this.#statusCopy.key !== "v4_comparison_map_missing"
@@ -618,7 +636,7 @@ export class MaticMapComparisonV4 extends LitElement {
         </div>
         <p class="ms-meta">${this.#t("v4_comparison_unknown_explainer", "Only map cells observed in both saved maps are counted. Unknown cells may have changed.")}</p>
       </section>` : nothing}
-      ${this.#renderChanges()}
+      ${this.#renderChanges(summary)}
       ${this.#pairRecords ? html`<p class="ms-sr-only">${this.#t("v4_comparison_compared_with", "{first} compared with {second}", {
         first: labels[0]!, second: labels[1]!,
       })}</p>` : nothing}

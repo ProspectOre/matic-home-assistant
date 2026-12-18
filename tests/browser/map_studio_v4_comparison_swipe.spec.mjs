@@ -299,3 +299,16 @@ test("on a phone the aligned view fills the width with the divider in reach @mob
   expect(handle.width).toBeGreaterThanOrEqual(44);
   expect(handle.height).toBeGreaterThanOrEqual(44);
 });
+
+test("on a phone the room change count jumps to the change details @mobile", async ({ page }) => {
+  const comparison = await openComparison(page, "history-comparison-changed");
+  const count = comparison.getByRole("button", { name: "3 rooms changed", exact: true });
+  await expect(count).toBeInViewport();
+  expect((await count.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await expect(comparison.getByRole("button", { name: "Close comparison" })).toBeInViewport();
+  await expect(comparison.getByRole("slider", { name: "Swipe between maps" })).toBeInViewport();
+  await count.click();
+  const heading = comparison.getByRole("heading", { name: "3 rooms changed" });
+  await expect(heading).toBeFocused();
+  await expect(heading).toBeInViewport();
+});

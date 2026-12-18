@@ -8,6 +8,7 @@ import { ACTIVITY_SPACE_TAG, ARCHIVE_WORKSPACE_TAG } from "./element-tags";
 import { formatDateTime } from "./localize";
 import { LazyChunk, chunkStatus } from "./lazy-chunk";
 import { SpaceView } from "./space-view";
+import { setDraftConnection } from "./photo-draft";
 
 // Activity's chunk: its workflows' frames; each list, the gallery and the
 // saved-map tools load as they open.
@@ -35,6 +36,22 @@ export const focusActivityTarget = (
   return true;
 };
 
+/** A retained draft only belongs to one live, connected owner and map. */
+export function updatePhotoDraftScope(previous: WorkspaceState, current: WorkspaceState, owner: object): object {
+  const changed = previous.owner?.userKey !== current.owner?.userKey
+    || previous.host.administrator !== current.host.administrator
+    || previous.selection.entryId !== current.selection.entryId
+    || previous.resources.entry?.entryId !== current.resources.entry?.entryId
+    || previous.resources.entry?.mapSessionKey !== current.resources.entry?.mapSessionKey
+    || previous.selection.floorId !== current.selection.floorId || previous.dataMode !== current.dataMode;
+  if (changed) owner = {};
+  // Clear the parked copy without unmounting/resetting an editor in use.
+  if (changed || previous.host.robotConnected !== current.host.robotConnected || previous.host.connected !== current.host.connected) {
+    setDraftConnection(owner, current.host.connected && current.host.robotConnected);
+  }
+  return owner;
+}
+
 /** Activity and Photos share the lazy media bundle. */
 export class MaticActivitySpaceV4 extends SpaceView {
   static override properties = {
@@ -42,6 +59,7 @@ export class MaticActivitySpaceV4 extends SpaceView {
     _historyPreviewPosition: { state: true },
   };
 
+  declare draftOwner: object;
   _historyPreviewPosition: number | null = null;
   readonly #runHistory = new LazyChunk(this, () => import("./run-history"));
   readonly #photos = new LazyChunk(this, () => import("./photo-gallery"));
@@ -209,7 +227,7 @@ export class MaticActivitySpaceV4 extends SpaceView {
   #photoGallery() {
     this.#photos.request();
     if (this.#photos.status !== "ready") return chunkStatus(this.#photos.status, this.localize, this.retry);
-    return html`<matic-photo-gallery-v4 .activityPhotoId=${this.state.photoFromActivity ? this.#filters?.photoId ?? null : null}
+    return html`<matic-photo-gallery-v4 .draftOwner=${this.state.host.administrator ? this.draftOwner : null} .haConnected=${this.state.host.connected} .activityPhotoId=${this.state.photoFromActivity ? this.#filters?.photoId ?? null : null}
       @photo-editing=${(e: CustomEvent<boolean>) => this.toggleAttribute("photo-editing", e.detail)} .backend=${this.backend} .entryId=${this.state.resources.entry?.entryId ?? null}
       .localize=${this.localize} .dates=${this.dates} .emit=${this.emit} .marks=${this.#shownMarks()}
       .userKey=${this.state.owner?.userKey ?? null} .sessionKey=${this.state.resources.entry?.mapSessionKey ?? null}

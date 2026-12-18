@@ -606,3 +606,24 @@ test("three Home shortcuts clear the navigation bar on a phone", async ({ page }
   await reorder.press("Enter");
   await expect(gallery.getByRole("button", { name: "Done reordering shortcuts" })).toBeVisible();
 });
+
+test("the first Home shortcut is discoverable without scrolling on a landscape phone @mobile", async ({ page }) => {
+  const gallery = await stage(page, { width: 844, height: 390 });
+  const section = gallery.getByRole("group", { name: "Ways to clean" });
+  await expect(section.getByRole("button")).toHaveCount(4);
+  const run = gallery.getByRole("button", { name: "Run Daily clean", exact: true });
+  const nav = gallery.getByRole("navigation", { name: "Spaces" });
+  await expect.poll(async () => {
+    const shortcut = await run.boundingBox();
+    const tabs = await nav.boundingBox();
+    return !!shortcut && !!tabs && shortcut.y + shortcut.height <= tabs.y;
+  }).toBe(true);
+  expect(await run.evaluate(button => {
+    const box = button.getBoundingClientRect();
+    return button.contains(button.getRootNode().elementFromPoint(box.right - 20, box.top + box.height / 2));
+  })).toBe(true);
+  await run.focus();
+  await expect(run).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => page.evaluate(() => window.__actions)).toContain("run-plan");
+});

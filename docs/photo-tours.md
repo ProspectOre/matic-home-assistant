@@ -13,7 +13,7 @@ In **Photos**, choose **Take photo** where the robot stands or open **Photo chec
 Each tap adds a numbered stop to the list below the plan; drag to reorder. **Add a stop** adds a viewpoint or a repeat visit. Tap a stop and choose **Set position**. Drag the camera to move it or use arrow keys for 5 cm steps.
 Aim with the dot or angle slider. The cone indicates direction only. Walls and the camera’s field of view affect the photo.
 Choose **Done** for this check or **Save as viewpoint** to reuse the position. **Save check** keeps a named route in this browser for your account, robot and map. **Run again** opens the last successful check for review.
-Both keep positions and angles without AI questions or consent. Check the route and choose **Start check** to send it.
+Both keep positions and angles without AI questions or consent. Check the route and choose **Start check** to send it. If you switch tabs while drafting a check, reopen **Photo check** to pick up the stops on the same connected robot and map. The draft does not keep the AI task, question or consent. **Cancel** clears the draft; **Save check** keeps it for later. On a short landscape screen, **Browse** jumps to the gallery filters.
 Review **Photo privacy** for exclusions, check permission and cooldown. Under **Ask AI about each photo**, choose a task
 and confirm sharing for this check. Answers appear only while Photos stays open. **Start check** says why it is off.
 While a check you started runs, Photos marks each stop saved, now or waiting and shows its photos as they arrive.

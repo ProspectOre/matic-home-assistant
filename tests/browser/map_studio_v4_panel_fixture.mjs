@@ -367,6 +367,13 @@ export async function installPanelFixture(page, {
           if (window.__holdQuestion) await window.__holdQuestion;
           return json({summary:"The door is closed."});
         }
+        if (options.method === "GET" && window.__holdNextPhotoControls) {
+          window.__holdNextPhotoControls = false;
+          const reply = json(controls);
+          return new Promise(resolve => {
+            window.__releasePhotoControls = (fail = false) => resolve(fail ? new Response("{}", {status:503}) : reply);
+          });
+        }
         if (options.method === "PUT" && window.__rejectPrivacy) return new Response("{}", { status: 503 });
         if (options.method === "PUT" && JSON.parse(options.body).revision !== controls.revision) {
           return new Response(JSON.stringify({ error: "map_changed" }), { status: 409, headers: { "Content-Type": "application/json" } });

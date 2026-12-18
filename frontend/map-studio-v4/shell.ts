@@ -327,6 +327,8 @@ export class MaticMapShellV4 extends LitElement {
   }
 
   override disconnectedCallback(): void {
+    this.#photoDraftOwner = {};
+
     // Nothing re-arms a toast on reconnect, so it must not outlive the detach.
     this.#hideToast();
     this.#sheet.disconnect();
@@ -356,6 +358,8 @@ export class MaticMapShellV4 extends LitElement {
     });
   }
 
+  #photoDraftOwner = {};
+
   // A status title change, then each new notice object (never a re-render or
   // a language swap), is announced once; a new notice also restarts the toast.
   // Clearing a notice announces nothing.
@@ -365,11 +369,17 @@ export class MaticMapShellV4 extends LitElement {
     // updated() hands focus to the heading rather than let it fall to the
     // page.
     this.#sheet.captureFocus();
+    if (changed.has("backend")) this.#photoDraftOwner = {};
     if (!changed.has("state")) return;
     // Home Assistant flips its narrow hint as the panel resizes, but the
     // ResizeObserver can report frames later. Measure now so this render
     // never lays out from the old size and moves a control under a key press.
     const previous = changed.get("state") as WorkspaceState | undefined;
+    // The lazy Activity module owns the photo draft's scope. Before it loads,
+    // no Photos editor can hold a draft.
+    if (previous && this.#activity.value) {
+      this.#photoDraftOwner = this.#activity.value.updatePhotoDraftScope(previous, this.state, this.#photoDraftOwner);
+    }
     if (this.isConnected && (!previous || previous.narrowHint !== this.state.narrowHint)) {
       this.#sheet.measure(this.getBoundingClientRect());
     }
@@ -1190,7 +1200,7 @@ export class MaticMapShellV4 extends LitElement {
         : chunkStatus(tools, this.localize, this.#retry, this.#workflowStatusCopy(state.workflow));
     }
     return this.#views(state).value?.renderWorkflow(state, narrow, {
-      draftOwner: this,
+      draftOwner: state.workflow === "photos" ? this.#photoDraftOwner : this,
       backend: this.backend, localize: this.localize, dates: this.dates, retry: this.#retry,
       mapCanvas: state.workflow === "robot" ? this.renderRoot.querySelector(".map-canvas") : null,
       captureDialogLauncher: this.#spaceIntent,

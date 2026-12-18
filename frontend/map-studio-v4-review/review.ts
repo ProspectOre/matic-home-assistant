@@ -10,3 +10,4 @@ export * from "../map-studio-v4/panel";
 export * from "./gallery-scenarios";
 export * from "./gallery-state";
 export * from "./gallery";
+export { PHOTO_TOUR_SCENARIOS, stagePhotoTour } from "./photo-tour-stage";

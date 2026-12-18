@@ -1,0 +1,35 @@
+import type { TourProgress } from "./tour-live";
+
+export interface Settings {
+  progress?: TourProgress | null;
+  revision: string;
+  allowed: boolean;
+  blocked: string[];
+  seconds: number;
+  rooms: Record<string, string>;
+  tasks: Record<string, string>;
+  refusal?: string | null;
+  running: boolean;
+  wait: number;
+  vacuum: string | null;
+  button: string | null;
+}
+
+export function settings(value: unknown): Settings {
+  const s = value as Settings;
+  const names = (v: unknown) => !!v && typeof v === "object" && !Array.isArray(v) && Object.values(v).every(x => typeof x === "string");
+  if (!s || !names(s.rooms) || !names(s.tasks) || typeof s.revision !== "string" ||
+    !Array.isArray(s.blocked) || !s.blocked.every(id => typeof id === "string") ||
+    typeof s.allowed !== "boolean" || typeof s.running !== "boolean" ||
+    !Number.isInteger(s.seconds) || !Number.isInteger(s.wait) ||
+    (s.vacuum !== null && !/^vacuum\.[a-z0-9_]+$/.test(s.vacuum)) ||
+    (s.button !== null && !/^button\.[a-z0-9_]+$/.test(s.button))) throw new Error("invalid-controls");
+  const p = s.progress;
+  if (p && (typeof p.id !== "string" || !p.id || !Number.isInteger(p.saved) || !Number.isInteger(p.total)
+    || p.total < 1 || p.total > 12 || p.saved < 0 || p.saved > p.total
+    || ![p.current, p.next].every(label => label === null || typeof label === "string")
+    || !["preparing","visiting","analyzing","finishing","requesting_dock"].includes(p.phase))) {
+    return {...s, progress:null};
+  }
+  return s;
+}
