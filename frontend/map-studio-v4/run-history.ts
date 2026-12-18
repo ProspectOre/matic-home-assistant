@@ -863,7 +863,7 @@ export class MaticRunHistoryV4 extends LitElement {
               const photos = matches.slice(0, 3);
               const single = entry.album.id === "manual" && matches.length === 1;
               const title = single ? this.#t("v4_photo_alt", "Photo") : entry.album.id === "manual"
-                ? this.#t("v4_photos_single", "Single photos") : this.#t("v4_activity_photo_tour", "Photo tour");
+                ? this.#t("v4_photos_single", "Single photos") : this.#t("v4_activity_photo_tour", "Photo check");
               const detail = single ? photos[0]?.area : this.#photoCount(matches.length);
               return html`<article class="entry photo-entry">
                 <button class="ms-row" type="button" data-photo-row=${entry.id} @click=${() => this.#openPhoto(entry.id, photos[0])}>
@@ -902,7 +902,7 @@ export class MaticRunHistoryV4 extends LitElement {
             ? html`<p>${this.#t("v4_activity_maps_empty", "No saved maps yet.")}</p>`
           : !canShowEmpty ? nothing : html`<p>${all.length
             ? this.#t("v4_activity_no_matches", "No activity matches these filters.")
-            : this.#t("v4_activity_empty", "Cleans, photo tours, and saved maps will appear here.")}</p>`}
+            : this.#t("v4_activity_empty", "Cleans, photo checks, and saved maps will appear here.")}</p>`}
         ${this._shown < filtered.length
           ? html`<button class="ms-btn ms-btn--secondary more" type="button" @click=${() => { this._shown += 50; }}>${this.#t("v4_activity_show_more", "Show more")}</button>` : nothing}
         ${photos && this._galleryStatus === "loading" ? html`<p class="ms-meta" role="status">${this.#t("v4_activity_photos_loading", "Loading photos…")}</p>` : nothing}

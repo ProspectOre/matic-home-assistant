@@ -9,7 +9,7 @@
 | --- | --- | --- |
 | **Home** | What is the robot doing, and what should it do now? | The live map, the Now bar, the Clean bar, shortcuts, the next scheduled run, an interrupted clean when relevant. While a clean is under way, the clean takes the Clean bar's place: the robot's progress, the run's confirmed rooms and the live queue. |
 | **Plans** | What repeats? | Plans, custom areas, their rules. Each plan opens to its next run. |
-| **Photos** | What can I see? | Gallery, camera, photo tours, saved viewpoints and privacy. Select a room on the map or choose a stop from the list. |
+| **Photos** | What can I see? | Gallery, camera, photo checks, saved viewpoints and privacy. Select a room on the map or choose a stop from the list. |
 | **Activity** | What happened in my home? | One timeline of cleans, photos and map changes, filtered by kind or room. Each item opens a detail with its map. |
 
 Home Assistant owns sidebar navigation. When its sidebar is hidden, the
@@ -99,8 +99,8 @@ Keep one state machine (`selectGlobalPrimaryAction`); change what it governs:
 
 ## Empty, offline and access states
 
-Each space has one empty state with a single action: no robot → **Open integration settings** to add a robot or check its connection; a failed map request → **Try again**;
-no plans → Create a plan; no activity → "Cleans, photo tours, and saved maps will appear here."
+Each space has one empty state with a single action: no robot → **Open Matic settings** to add a robot or check its connection; a failed map request → **Try again**;
+no plans → Create a plan; no activity → "Cleans, photo checks, and saved maps will appear here."
 When a ready floor has no named rooms, Home offers **Clean an area** and any available **Repeat** action. **Choose rooms** and **Clean everything** return when named rooms arrive.
 
 Once the floor is verified, **Loading the current map** appears until the first live map arrives. An active clean keeps its Pause and Stop controls.

@@ -30,7 +30,7 @@ shown on your robot's device page.
 - Clean after pets leave runs at most once a day. Clean during quiet hours
   checks the battery only when you choose a sensor.
 - Send firmware alerts finds the robot from the Firmware check status sensor.
-- Photo check on alert runs a [photo tour](actions.md#photo-tours) to one
+- Photo check on alert runs a [photo check](actions.md#photo-checks) to one
   viewpoint or room when any chosen sensor turns on or alarm goes off. Your
   phone hears at once and then sees the photo in the same notification, or
   why there is none; tapping the photo opens it in Matic Map, and Send

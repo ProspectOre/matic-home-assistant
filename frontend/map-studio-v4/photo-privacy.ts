@@ -57,14 +57,14 @@ export function privacyForm(
   }}>
     <h3 tabindex="-1">${t("v4_photo_privacy", "Photo privacy")}</h3>
     <div class="card">
-      <label class="setting"><span class="copy">${t("v4_photo_allow", "Allow photo tours")}
-        <span class="ms-meta" id="tour-help">${t("v4_photo_permission", "Let the robot visit stops and take photos automatically.")}</span></span>
-        <input type="checkbox" class="switch" aria-label=${t("v4_photo_allow", "Allow photo tours")} aria-describedby="tour-help"
+      <label class="setting"><span class="copy">${t("v4_photo_allow", "Allow photo checks")}
+        <span class="ms-meta" id="tour-help">${t("v4_photo_permission", "Let Matic visit stops and take photos automatically.")}</span></span>
+        <input type="checkbox" class="switch" aria-label=${t("v4_photo_allow", "Allow photo checks")} aria-describedby="tour-help"
           .checked=${d.allowed} ?disabled=${busy || (!rooms.length && !s.allowed)}
           @change=${(e:Event) => { d.allowed = (e.target as HTMLInputElement).checked;
             if (!d.allowed && !ready) d.seconds = s.seconds;
             change(); }}></label>
-      ${d.allowed ? html`<label class="setting">${t("v4_photo_interval", "Minutes between tours")}
+      ${d.allowed ? html`<label class="setting">${t("v4_photo_interval", "Minutes between checks")}
         <input type="number" min="0" max="1440" step="any" inputmode="decimal" required ?disabled=${busy || !rooms.length}
           .value=${String(d.seconds / 60)} @input=${(e:Event) => {
             const input = e.target as HTMLInputElement;
