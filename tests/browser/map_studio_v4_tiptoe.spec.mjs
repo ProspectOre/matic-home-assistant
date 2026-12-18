@@ -9,9 +9,10 @@ const HARNESS = "/tiptoe-test.js";
 
 async function gallery(page, scenario) {
   await page.goto("/", { waitUntil: "domcontentloaded" });
-  await page.evaluate(async ({ tag, scenario }) => {
-    await import("/map_studio_v4-review/review.js");
-    await customElements.whenDefined(tag);
+  // Browser-owned module loading avoids an async promise held only by page.evaluate.
+  await page.addScriptTag({ type: "module", url: "/map_studio_v4-review/review.js" });
+  await page.waitForFunction((tag) => Boolean(customElements.get(tag)), TAG);
+  await page.evaluate(({ tag, scenario }) => {
     const element = document.createElement(tag); element.controls = false; element.scenario = scenario;
     element.__actions = [];
     element.addEventListener("matic-workspace-action", event => element.__actions.push(event.detail));
@@ -177,11 +178,14 @@ test("a time entered while the other one saves is dropped when that write fails,
   expect(await actions(ui)).toEqual([{ id: "set-robot-setting", setting: "tiptoe_start", value: "21:30" }]);
 });
 
-test("a Tiptoe time being saved and a change Home Assistant can't confirm are both shown", async ({ page }) => {
-  let ui = await gallery(page, "robot-tiptoe-saving");
+test("a Tiptoe time being saved is shown", async ({ page }) => {
+  const ui = await gallery(page, "robot-tiptoe-saving");
   await expect(ui.getByLabel("Quiet until")).toHaveAttribute("aria-busy", "true");
   await expect(ui.locator("#tiptoe-hours").first()).toHaveText("Saving…");
-  ui = await gallery(page, "robot-tiptoe-unconfirmed");
+});
+
+test("a Tiptoe change Home Assistant can't confirm is shown", async ({ page }) => {
+  const ui = await gallery(page, "robot-tiptoe-unconfirmed");
   await expect(ui.getByText("Home Assistant can't confirm the setting change. Check the setting, then try again.").first()).toBeVisible();
 });
 

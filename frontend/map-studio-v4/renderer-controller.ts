@@ -1,4 +1,4 @@
-import { PERSPECTIVE_FIELD_OF_VIEW } from "./renderer-math";
+import { PERSPECTIVE_FIELD_OF_VIEW, type SceneFitBounds } from "./renderer-math";
 import { liveCameraKey, mapCameraIdentity } from "./camera-preferences";
 import type { AreaCircle, PoseModel, SceneModel } from "./backend-contracts";
 import type { CameraPreference, CoordinateEditCapture, MapQuality, MapView, WorkspaceState } from "./contracts";
@@ -41,6 +41,7 @@ interface RendererCallbacks extends ModuleCallbacks {
   readonly onCameraPreferences?: (
     cameras: Readonly<Partial<Record<MapView, CameraPreference>>>,
   ) => void;
+  readonly onScene?: (scene: SceneModel) => void;
   readonly onViewport?: () => void;
   readonly onMotionChange?: (moving: boolean) => void;
   readonly onProblem?: (problem: string) => void;
@@ -169,6 +170,10 @@ export class RendererController {
   get camera(): CameraState {
     return { ...this.#view.current };
   }
+
+  get sceneFitBounds(): SceneFitBounds | null { return this.#view.sceneFitBounds; }
+  fitBoundsFor(scene: SceneModel): SceneFitBounds | null { return this.#scene === scene ? this.sceneFitBounds : null; }
+  setComparisonBounds(bounds: SceneFitBounds | null): void { this.#view.setComparisonBounds(bounds); }
 
   get robotMoving(): boolean {
     return this.#motion.moving;
@@ -580,7 +585,9 @@ export class RendererController {
       this.requestRender();
       return null;
     }
-    return this.#view.installScene(scene, preserveCamera, previousScene, rebasePreferences, preferenceView);
+    const result = this.#view.installScene(scene, preserveCamera, previousScene, rebasePreferences, preferenceView);
+    this.#callbacks.onScene?.(scene);
+    return result;
   }
 
   #transitionToFallback(): void {
