@@ -84,6 +84,16 @@ test.describe("plan room sheet", () => {
     expect((await snapshot(page)).planDraft.rooms[0].cleaningMode).toBe("vacuum");
   });
 
+  test("Escape on a native select leaves the room sheet open", async ({ page }) => {
+    const gallery = await loadGallery(page, { scenario: "plan-edit-room-sheet" });
+    const sheet = gallery.locator("[data-room-sheet]");
+    const mode = sheet.getByRole("combobox", { name: "Cleaning mode for Kitchen" });
+    await mode.focus();
+    await page.keyboard.press("Escape");
+    await expect(sheet).toBeVisible();
+    await expect(mode).toBeFocused();
+  });
+
   test("Escape on the map closes the sheet, not the editor", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plan-edit-smart-stop" });
     const kitchen = gallery.getByRole("button", { name: "Settings for Kitchen", exact: true });
@@ -165,16 +175,25 @@ test.describe("custom areas on the map", () => {
     await expect.poll(async () => (await snapshot(page)).areaFocus).toBe(null);
 
     const at = await onPage(gallery, { x: 5.5, y: 2 });
+    // Seed the visual focus without DOM focus, so this exercises state cleanup
+    // even when leaving the list produces no blur or pointerleave event.
+    await gallery.evaluate((element) => element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), areaFocus: "dining" }));
     await page.mouse.click(at.x, at.y);
     await expect.poll(async () => {
       const { workflow, selection } = await snapshot(page);
       return { workflow, areaId: selection.areaId };
     }).toEqual({ workflow: "areaReview", areaId: "dining" });
+    expect((await snapshot(page)).areaFocus).toBe(null);
   });
 
   test("a tap off every area keeps the list; a held list opens nothing", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "areas-list" });
     await expect(gallery.locator('[data-area-row="dining"]')).toBeVisible();
+    // This point is between the synthetic areas, not the dining area below.
+    const outside = await onPage(gallery, { x: 5.5, y: 3 });
+    await page.mouse.click(outside.x, outside.y);
+    expect((await snapshot(page)).workflow).toBe("areas");
+
     await gallery.evaluate((element) => element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), command: "pending" }));
     const at = await onPage(gallery, { x: 5.5, y: 2 });
     await page.mouse.click(at.x, at.y);

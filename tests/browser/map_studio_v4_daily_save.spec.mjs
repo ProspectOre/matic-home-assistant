@@ -108,7 +108,8 @@ test("daily limit keeps the draft if verification fails @mobile", async ({ page 
     window.__panelFixture.failNextPlansRead();
     window.__respond("saved");
   });
-  await expect(panel.locator(".mobile-sheet").getByText("Couldn’t confirm the daily limit. Try again.")).toBeVisible();
+  // The toast says it first; the panel slot takes it once the toast hides.
+  await expect(panel.locator("[data-notice-toast]").getByText("Couldn’t confirm the daily limit. Try again.")).toBeVisible();
   await expect(field).toHaveValue("9");
   await expect(row.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
   expect(await page.evaluate(() => window.__limits)).toEqual([9]);

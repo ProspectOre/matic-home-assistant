@@ -1,3 +1,4 @@
+import type { HistoryCatalog } from "../map-studio-v4/backend-contracts";
 import type { WorkspaceState } from "../map-studio-v4/contracts";
 import { syntheticHistory, syntheticRuns } from "./synthetic-fixtures";
 import { activityFixtureHistory } from "./activity-fixtures";
@@ -8,6 +9,23 @@ const requireFixture = <T>(value: T | undefined, name: string): T => {
   return value;
 };
 
+// Map history lists the archive's own records, whose IDs are 32 hex digits;
+// the saved-map detail opens only a record the archive lists.
+const withArchiveIds = (state: WorkspaceState): WorkspaceState => {
+  const history = state.resources.history.value;
+  if (!history) return state;
+  const ids = new Map<string, string>();
+  const archived: HistoryCatalog = { ...history, floors: history.floors.map((floor) => ({ ...floor,
+    snapshots: floor.snapshots.map((snapshot) => {
+      const id = (ids.size + 16).toString(16).padStart(32, "f");
+      ids.set(snapshot.id, id);
+      return { ...snapshot, id };
+    }) })) };
+  const historyId = state.selection.historyId === null ? null : ids.get(state.selection.historyId) ?? null;
+  return { ...state, resources: { ...state.resources, history: { ...state.resources.history, value: archived } },
+    selection: { ...state.selection, historyId } };
+};
+
 /** Activity, saved-map and Photos states used by the review walkthrough. */
 export const galleryActivityState = (
   scenario: GalleryScenario,
@@ -16,19 +34,19 @@ export const galleryActivityState = (
 ): WorkspaceState | null => {
   switch (scenario) {
     case "history":
-      return {
+      return withArchiveIds({
         ...state,
         dataMode: "history",
         workflow: "history",
         floor: { ...state.floor, displayName: "Shed", readOnly: true },
         map: { ...state.map, exactPose: false },
         selection: { ...state.selection, floorId: "saved-1", historyId: "saved-one" },
-      };
+      });
     case "history-floors": {
       const history = syntheticHistory();
       const earlier = requireFixture(history.floors[0], "floor");
       const saved = requireFixture(history.floors[1], "floor");
-      return {
+      return withArchiveIds({
         ...createState("history"),
         floor: { ...state.floor, displayName: "Saved floor 1", readOnly: true },
         resources: {
@@ -47,7 +65,7 @@ export const galleryActivityState = (
           } },
         },
         selection: { ...state.selection, floorId: "saved-1", historyId: "saved-two" },
-      };
+      });
     }
     case "history-detail":
     case "history-comparison":

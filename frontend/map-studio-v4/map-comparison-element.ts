@@ -9,6 +9,7 @@ import type { DateFormat, Localize, NoticePlaceholders, WorkspaceState } from ".
 import { initialWorkspaceState } from "./state";
 import { base, tokens } from "./tokens";
 import { controls } from "./controls";
+import { selectControls } from "./select-controls";
 import { icon, iconClose } from "./icons";
 import { MAP_CANVAS_TAG, MAP_COMPARISON_TAG } from "./element-tags";
 import { REGISTERED_SHIFT, classifyStructuralGrid, comparisonDecision, decodeCoverageMask, enrichComparisonScene, framesRegistered, roomAnchorShift, synchronizedCamera, type ComparisonCamera, type ComparisonGrid, type MapShift } from "./map-comparison";
@@ -28,7 +29,7 @@ export class MaticMapComparisonV4 extends LitElement {
     recordIds: { attribute: false }, onSelectionChange: { attribute: false }, onClose: { attribute: false },
     localize: { attribute: false }, dates: { attribute: false },
   };
-  static override styles = [tokens, base, controls, css`
+  static override styles = [tokens, base, controls, selectControls, css`
     :host { display: block; min-block-size: 0; color: var(--ms-text); font: var(--ms-t-body); }
     .wrap { display: grid; gap: var(--ms-space-3); min-block-size: 0; }
     .toolbar { display: flex; align-items: center; gap: var(--ms-space-2); }

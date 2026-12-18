@@ -195,6 +195,9 @@ export async function mountStageFrame(doc: Document): Promise<void> {
     return;
   }
   const current = params.steps[params.step]!;
+  // Each step shows its own fixture: an unsaved draft another step's dirty
+  // editor stored would otherwise be offered for restore on every later step.
+  for (const key of Object.keys(view.localStorage)) if (key.startsWith("matic:draft:")) view.localStorage.removeItem(key);
   const gallery = doc.createElement(GALLERY_TAG) as MaticMapStudioGalleryV4;
   gallery.controls = false;
   gallery.simulateMotion = true;
