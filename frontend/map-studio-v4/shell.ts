@@ -1237,6 +1237,7 @@ export class MaticMapShellV4 extends LitElement {
   #panelTop(state: WorkspaceState, toast: WorkspaceNotice | null, drawHint?: string) {
     const plan = state.workflow === "plan";
     const title = this.#workflowCopy(state).title;
+    const notice = state.notice?.key === "v4_notice_command_hold_cleared" ? null : state.notice;
     return html`
       <div class="panel-top">
         <div class="panel-heading">
@@ -1247,7 +1248,7 @@ export class MaticMapShellV4 extends LitElement {
         </div>
         ${state.unconfirmedStart && state.command === "failed" && (!state.notice || state.notice.key === unconfirmed.key)
           ? html`<p class="ms-meta" data-notice-slot>${this.#t("v4_check_matic", "Check the robot before sending another command.")}</p>`
-          : state.notice && !(state.notice === toast && toast.tone === "error" && !state.comparisonActive) ? html`<div class="notice" data-notice-slot data-tone=${state.notice.tone}>${this.#noticeBody(state.notice, this.#closeNotice, this.#t("v4_close", "Close"))}</div>` : nothing}
+          : notice && !(notice === toast && toast.tone === "error" && !state.comparisonActive) ? html`<div class="notice" data-notice-slot data-tone=${notice.tone}>${this.#noticeBody(notice, this.#closeNotice, this.#t("v4_close", "Close"))}</div>` : nothing}
       </div>
     `;
   }

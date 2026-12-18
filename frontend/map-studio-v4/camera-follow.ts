@@ -185,7 +185,6 @@ export class CameraFollowController {
     });
     this.#host.setFitActive(false);
     this.#host.requestRender();
-    // The compass needle and Reset view turn with each frame.
     this.#host.notifyCamera();
     return remaining > 0.01;
   }

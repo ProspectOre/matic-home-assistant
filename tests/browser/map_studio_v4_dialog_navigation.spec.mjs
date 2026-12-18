@@ -90,7 +90,7 @@ test.describe("UX2 discard dialog navigation", () => {
   test("announcements reach a live region that is not inert while the dialog is open", async ({ page }) => {
     const { panel, fixture, dialog } = await openDiscard(page);
     await sendIntent(page, fixture.panelTag, {
-      type: "set-notice", notice: { tone: "error", key: "v4_notice_status_refreshed", fallback: "Status refreshed" },
+      type: "set-notice", notice: { tone: "error", key: "v4_test_notice_status_refreshed", fallback: "Status refreshed" },
     });
     const region = dialog.locator('[role="alert"][aria-atomic]');
     await expect(region).toHaveText("Status refreshed");
@@ -117,7 +117,7 @@ test.describe("UX2 discard dialog navigation", () => {
     const { panel, fixture } = await setup(page);
     await panel.getByRole("textbox", { name: "Plan name" }).fill("Daily, renamed");
     await sendIntent(page, fixture.panelTag, {
-      type: "set-notice", notice: { tone: "error", key: "v4_notice_status_refreshed", fallback: "Status refreshed" },
+      type: "set-notice", notice: { tone: "error", key: "v4_test_notice_status_refreshed", fallback: "Status refreshed" },
     });
     await expect(panel.getByRole("alert")).toHaveText("Status refreshed");
     await watchLiveInsertions(page, fixture.panelTag);
@@ -142,7 +142,7 @@ test.describe("UX2 discard dialog navigation", () => {
       const shell = document.querySelector(tag).shadowRoot.querySelector("matic-map-shell-v4");
       const send = (detail) => shell.dispatchEvent(new CustomEvent("matic-workspace-intent", { detail, bubbles: true, composed: true }));
       send({ type: "open-dialog", dialog: "discardDraft" });
-      send({ type: "set-notice", notice: { tone: "error", key: "v4_notice_status_refreshed", fallback: "Status refreshed" } });
+      send({ type: "set-notice", notice: { tone: "error", key: "v4_test_notice_status_refreshed", fallback: "Status refreshed" } });
     }, fixture.panelTag);
     const dialog = panel.getByRole("dialog", { name: "Unsaved changes" });
     await expect(dialog.locator('[role="alert"][aria-atomic]')).toHaveText("Status refreshed");
@@ -265,7 +265,7 @@ test.describe("UX2 discard dialog navigation", () => {
       const dialog = panel.getByRole("dialog", { name: "Unsaved changes" });
       await dialog.getByRole("button", { name: "Save", exact: true }).click();
       await sendIntent(page, fixture.panelTag, {
-        type: "set-notice", notice: { tone, key: "v4_notice_status_refreshed", fallback: "Status refreshed" },
+        type: "set-notice", notice: { tone, key: "v4_test_notice_status_refreshed", fallback: "Status refreshed" },
       });
       await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().notice?.tone ?? null)).toBe(tone);
       // Let any settle rule run before checking the dialog held.
@@ -310,13 +310,13 @@ test.describe("UX2 discard dialog navigation", () => {
     const { panel, fixture } = await setup(page);
     await panel.getByRole("textbox", { name: "Plan name" }).fill("Notice kept");
     await sendIntent(page, fixture.panelTag, {
-      type: "set-notice", notice: { tone: "info", key: "v4_notice_status_refreshed", fallback: "Status refreshed" },
+      type: "set-notice", notice: { tone: "info", key: "v4_test_notice_status_refreshed", fallback: "Status refreshed" },
     });
     await panel.getByRole("button", { name: "Cancel", exact: true }).click();
     const dialog = panel.getByRole("dialog", { name: "Unsaved changes" });
     await dialog.getByRole("button", { name: "Save", exact: true }).click();
     await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-    expect(await panel.evaluate((element) => element.getWorkspaceSnapshot().notice?.key ?? null)).toBe("v4_notice_status_refreshed");
+    expect(await panel.evaluate((element) => element.getWorkspaceSnapshot().notice?.key ?? null)).toBe("v4_test_notice_status_refreshed");
     await expect(dialog).toBeVisible();
     release();
     await expect(dialog).toHaveCount(0);

@@ -13,7 +13,7 @@ import { MAP_CANVAS_TAG } from "./element-tags";
 import type { PoseMotion } from "./pose-motion";
 import { GestureController, isNativeSelectControl } from "./gesture-controller";
 import { RendererController, topView, type CameraState, type RendererDiagnostics, type RendererModuleName, type RendererModuleStatus, type RendererSurfaceDetail } from "./renderer-controller";
-import { cameraTurn, type MapPoint } from "./renderer-camera";
+import { type MapPoint } from "./renderer-camera";
 import type { Inspected } from "./map-inspect";
 import { layersNeeded, trailVisible } from "./renderer-overlays";
 import {
@@ -146,7 +146,6 @@ export class MaticMapCanvasV4 extends LitElement {
     /* Only the saved date needs a second row. Keep room selection above the labels. */
     .map-rail > .ms-chip { position: absolute; inset-block-start: var(--row); inset-inline: 0; margin-inline: auto; inline-size: fit-content; max-inline-size: 100%; white-space: nowrap; pointer-events: none; }
     .map-rail > .ms-chip > span { overflow: hidden; text-overflow: ellipsis; }
-    .map-rail:has(> .ms-chip) .map-tools { inset-block-start: var(--row); }
     .choosing { align-items: center; min-inline-size: 0; }
     .choosing .ms-chip { block-size: auto; min-block-size: 1.5rem; overflow-wrap: anywhere; }
 
@@ -232,7 +231,6 @@ export class MaticMapCanvasV4 extends LitElement {
   #renderer: RendererController | null = null;
   optionsSheet?: Pick<SheetController, "narrow" | "compact" | "detent" | "setDetent">;
   #mapOptionsOpen = false;
-  #turned = false;
   readonly #mapControlPanels = new LazyChunk(this, async () => (await import("./map-control-panels")).mapControls(this));
   readonly #cameraTools = new LazyChunk(this, async () => (await import("./camera-tools")).cameraTools);
   #rendererMode: RendererDiagnostics["mode"] | null = null;
@@ -295,7 +293,6 @@ export class MaticMapCanvasV4 extends LitElement {
       onMotionChange: () => this.requestUpdate(),
       onCamera: (camera, zoomPercent, origin) => {
         this.cameraChanged?.(camera);
-        this.#syncTurn(camera);
         if (this.comparisonMode || this.state.followMode !== "off") return;
         this.#intent({
           type: "set-camera",
@@ -431,8 +428,6 @@ export class MaticMapCanvasV4 extends LitElement {
     this.#gestures?.observeState(this.state);
     this.outlineEditor?.observeState(this.state);
     this.#renderer?.setState(this.state);
-    // A view switch or a task's forced view sets the camera without onCamera.
-    if (this.#renderer) this.#syncTurn(this.#renderer.camera);
     this.#follow();
     this.#renderer?.setInspectMarker(this.#renderer.layers?.inspectMarker(this.state, this.#inspected) ?? null);
   }
@@ -554,7 +549,7 @@ export class MaticMapCanvasV4 extends LitElement {
     // Failed only: a brief load needs no notice, a lost chunk needs a way out.
     const tools = this.#cameraTools.status === "failed"
       ? chunkStatus("failed", this.localize, retry, {
-        failed: { key: "v4_camera_tools_failed", fallback: "Turn and Reset view didn’t load. Reload the page to try again." },
+        failed: { key: "v4_camera_tools_failed", fallback: "Map camera controls didn’t load. Reload the page to try again." },
       }) : nothing;
     // The store keeps following on through a pose gap; say why the camera holds still.
     const waiting = state.followMode !== "off" && !canFollowRobot(state, state.followMode)
@@ -646,25 +641,6 @@ export class MaticMapCanvasV4 extends LitElement {
     this.#renderer?.orbitBy(horizontal, vertical);
   }
 
-  // Reset view appears once the map is turned or tilted, its needle turning
-  // with the map; no render runs while it moves.
-  #syncTurn(camera: CameraState): void {
-    const turn = cameraTurn(camera.yaw, camera.orthographic);
-    // On an element of our own: the shell rewrites this host's style attribute.
-    this.renderRoot.querySelector<HTMLElement>(".map-root")?.style.setProperty("--map-turn", `${-turn}rad`);
-    const turned = Math.abs(turn) > .05 || !camera.orthographic && Math.abs(camera.pitch - 1.12) > .05;
-    if (turned !== this.#turned) {
-      this.#turned = turned;
-      this.requestUpdate();
-    }
-  }
-
-  // Reset view leaves once the map is fitted, so focus goes to the map.
-  #reset(): void {
-    this.#fit();
-    this.renderRoot.querySelector<HTMLElement>(".map-root")?.focus({ preventScroll: true });
-  }
-
   #fit(): void {
     this.#unfollow();
     this.#renderer?.fit();
@@ -749,7 +725,7 @@ export class MaticMapCanvasV4 extends LitElement {
     // The steps float on Home and Full map; elsewhere a phone's map is a
     // preview and the View menu keeps them.
     const steps = view === "three" && (!this.narrow || state.fullMap || (state.workflow === "none" && !saved));
-    const tools = state.optionalUiReady && (steps || this.#turned) ? this.#cameraTools : null;
+    const tools = state.optionalUiReady && steps ? this.#cameraTools : null;
     tools?.request();
     const showMapChoices = state.workflow !== "areaReview";
     // Ride along comes and goes with the robot's motion, so it renders before
@@ -774,8 +750,7 @@ export class MaticMapCanvasV4 extends LitElement {
           ` : nothing}
         </div>
 
-        ${tools?.value?.({ t: (key, fallback) => this.#t(key, fallback), steps, turned: this.#turned,
-          orbit: (horizontal, vertical) => this.orbitBy(horizontal, vertical), reset: () => this.#reset() }) ?? nothing}
+        ${tools?.value?.({ t: (key, fallback) => this.#t(key, fallback), orbit: (horizontal, vertical) => this.orbitBy(horizontal, vertical) }) ?? nothing}
 
         <div class="map-tools" role="group" aria-label=${this.#t("v4_map_tools", "Map tools")}>
           ${followAvailable ? html`<button class="ms-btn ms-surface ms-surface--floating" type="button" aria-pressed=${String(state.followMode !== "off")} data-follow-map @click=${() => this.#intent({ type: "set-follow-mode", mode: state.followMode !== "off" ? "off" : "follow" })}>${this.#t("v4_ride_along_short", "Ride along")}</button>` : nothing}

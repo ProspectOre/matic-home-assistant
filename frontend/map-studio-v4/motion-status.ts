@@ -64,7 +64,7 @@ export async function settleStatusRecheck(store: WorkspaceStore, entryId: string
   const current = store.value;
   if (disposed() || current.selection.entryId !== entryId || current.command !== "failed") return;
   if (recovered && !current.unconfirmedStart) {
-    store.dispatch({ type: "result", command: "idle", notice: notice("info", "v4_notice_status_refreshed", "Status updated.") });
+    store.dispatch({ type: "result", command: "idle", notice: notice("success", "v4_notice_command_hold_cleared", "Command hold cleared.") });
   } else {
     store.dispatch({ type: "result", notice: notice("warning", "v4_no_new_report", "No new robot status. Check the robot before sending another command.") });
   }

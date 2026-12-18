@@ -39,6 +39,10 @@ test.describe("History", () => {
     const box = await chip.boundingBox();
     expect(Math.abs(box.x + box.width / 2 - (root.x + root.width / 2)), "top centre").toBeLessThan(2);
     expect(box.y - root.y).toBeLessThan(root.height / 4);
+    const tools = await canvasOf(gallery).getByRole("button", { name: "Map options", exact: true }).boundingBox();
+    expect(tools.y - root.y).toBeLessThan(18);
+    expect(root.x + root.width - (tools.x + tools.width)).toBeLessThan(18);
+    expect(tools.y + tools.height).toBeLessThanOrEqual(box.y);
     expect(await canvasOf(gallery).locator(".scene-canvas").evaluate((canvas) => getComputedStyle(canvas).filter), "the renderer fades only the photo").toBe("none");
     await expect(gallery.getByText("Read only", { exact: true })).toHaveCount(0);
     await gallery.getByRole("button", { name: "Full map", exact: true }).click();

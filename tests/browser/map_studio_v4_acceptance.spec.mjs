@@ -193,6 +193,11 @@ test("packaged status recheck reads the selected robot when its HA report stays 
   await expect.poll(() => page.evaluate(() => window.statusReads.length)).toBe(3);
   await page.evaluate(() => window.statusReply(true));
   await expect(check).toHaveCount(0);
+  const feedback = restored.locator("[data-notice-toast]").getByText("Command hold cleared.");
+  await expect(feedback).toBeVisible();
+  await expect(restored.locator("[data-notice-slot]")).toHaveCount(0);
+  await page.clock.fastForward(15000);
+  await expect(feedback).toHaveCount(0);
   expect(await page.evaluate(() => window.statusReads)).toEqual(Array(3).fill([endpoint, "GET"]));
   expect(await calls(page)).toEqual([]);
 });

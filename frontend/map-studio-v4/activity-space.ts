@@ -9,6 +9,7 @@ import { formatDateTime } from "./localize";
 import { LazyChunk, chunkStatus } from "./lazy-chunk";
 import { SpaceView } from "./space-view";
 import { setDraftConnection } from "./photo-draft";
+import { floorSelectionAllowed } from "./state";
 
 // Activity's chunk: its workflows' frames; each list, the gallery and the
 // saved-map tools load as they open.
@@ -131,7 +132,17 @@ export class MaticActivitySpaceV4 extends SpaceView {
     const readOnlyLive = this.state.dataMode === "live" && this.state.floor.readOnly;
     const detail = this.state.host.administrator && this.state.host.connected && this.state.selection.historyId
       ? this.#savedMapDetail() : nothing;
-    return html`${detail}${this.state.comparisonActive ? nothing : this.resource(resource, html`
+    const savedDuringClean = this.state.dataMode === "history" && this.state.activity === "cleaning"
+      && floorSelectionAllowed(this.state, "current");
+    const liveCoverageLink = savedDuringClean && !this.state.comparisonActive ? html`
+      <div class="group">
+        <button class="ms-btn ms-btn--secondary" type="button" ?disabled=${Boolean(held)}
+          @click=${() => this.emit({ type: "set-floor", floorId: "current" })}>
+          ${this.t("v4_view_live_map", "View live map")}
+        </button>
+      </div>
+    ` : nothing;
+    return html`${liveCoverageLink}${detail}${this.state.comparisonActive ? nothing : this.resource(resource, html`
       <div class="stack">
         ${readOnlyLive ? html`<p class="ms-meta">${this.t("v4_map_recovery_automatic", "The live map will return automatically.")}</p>` : nothing}
         ${(catalog?.floors.length || 0) > 1 ? html`
