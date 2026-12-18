@@ -60,6 +60,30 @@ def test_night_mode_fields():
             encode_tiptoe(key, value)
 
 
+def test_extended_night_mode_settings_preserve_known_values():
+    # Extended layout observed on hardware; use the synthetic fixture hours.
+    extended = bytes.fromhex("0a120a020801120408c0b2041a0408e8b601200112020801")
+    assert decode_tiptoe(extended) == Tiptoe(True, 72000, 23400, True)
+    assert decode_tiptoe(extended.replace(b"\x20\x01", b"\x20\x00")) == Tiptoe(
+        True, 72000, 23400, True
+    )
+    for invalid in (
+        extended.replace(b"\x20\x01", b"\x20\x02"),
+        extended.replace(b"\x20\x01", b"\x28\x01"),
+        extended.replace(b"\x20\x01", b"\x22\x00"),
+        bytes.fromhex("0a142001") + extended[2:],  # duplicate extension
+        bytes.fromhex("0a102001") + extended[6:],  # missing enabled wrapper
+    ):
+        assert decode_tiptoe(invalid) is None
+
+
+def test_duplicate_schedule_extension_rejected_within_field_budget():
+    # Field 3 is absent, leaving room for two copies of field 4.
+    settings = bytes.fromhex("200120000a020801120408c0b204")
+    with pytest.raises(DecodeError, match="Invalid Tiptoe schedule extension"):
+        _messages(settings, 3, allow_schedule_extension=True)
+
+
 def test_duplicate_settings_rejected_within_field_budget():
     # Distinguish duplicate detection from a missing activity or excess fields.
     with pytest.raises(DecodeError, match="Invalid Tiptoe message"):
