@@ -100,6 +100,11 @@ export const galleryActivityState = (
     case "photos":
     case "photos-empty":
     case "photos-access":
+    case "photos-tour-setup":
+    case "photos-tour-adjust":
+    case "photos-tour-running":
+    case "photos-tour-done":
+    case "photos-tour-error":
       return {
         ...state,
         owner: { userKey: "walkthrough-owner", entryKey: "synthetic-entry" },

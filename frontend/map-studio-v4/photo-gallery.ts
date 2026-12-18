@@ -70,6 +70,7 @@ export class MaticPhotoGalleryV4 extends LitElement {
     _roomFilter: { state: true },
     _starredOnly: { state: true },
     _linkMissing: { state: true },
+    _liveAlbum: { state: true },
   };
 
   runViewer: { gallery: PhotoGallery; ids: ReadonlySet<string>; photo: GalleryPhoto; opener: HTMLElement } | null = null;
@@ -82,6 +83,10 @@ export class MaticPhotoGalleryV4 extends LitElement {
 .stack { display: grid; gap: var(--ms-space-4); }
 .placing > :not(matic-viewpoint-editor-v4),
 matic-photo-actions-v4[editing] ~ :not(dialog) { display: none; }
+/* Stop tour stays on screen while the photos below scroll, on the inspector's own surface (shell-styles.ts). */
+matic-photo-actions-v4[live] { position: sticky; inset-block-start: 0; z-index: 2; padding-block-end: var(--ms-space-2); background: color-mix(in srgb, var(--ms-surface-card) 95%, var(--ms-text)); }
+.album-heading .album-title { font:var(--ms-t-body); font-weight:var(--ms-w-medium); color:var(--ms-text); }
+.live-album { padding:.75rem; border-radius:1rem; background:var(--ms-surface-sunken); }
 h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
 .link-notice { display:flex; align-items:center; gap:.625rem; padding:.375rem .5rem .375rem 1rem; border-radius:1rem; background:var(--ms-surface-card); }
 .link-notice p { margin:0; flex:1; font:var(--ms-t-body); }
@@ -199,6 +204,8 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
   _starredOnly = false;
   /** A link named a photo the library no longer holds. */
   _linkMissing = false;
+  /** The album of the tour running now, shown under its progress as photos arrive. */
+  _liveAlbum: string | null = null;
   #controller: AbortController | null = null;
   /** The open photo's full-size read; a step or close aborts it. */
   _ask = false;
@@ -265,6 +272,8 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
   }
 
   #reset(): void {
+    // The action panel will announce any current live album when it mounts.
+    this._liveAlbum = null;
     this._tasks = {};
     this.#controller?.abort();
     this.#controller = null;
@@ -302,7 +311,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
       this.#activityConsumed = true;
       if (photoLink()?.entryId === entryId) await this.#openLinked(true);
       else if (requested) await this.#openLinked(true, requested);
-      else await this.#readPreviews(this.#filteredPhotos().slice(0, this._shown));
+      else await this.#readPreviews(this.#olderPhotos().slice(0, this._shown));
     } catch {
       if (!controller.signal.aborted) this._load = "failed";
     }
@@ -331,7 +340,8 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
       this._gallery = gallery;
       this.emit({ type: "show-photo-marks", marks: photoMarks(gallery, this.marks?.draft ?? null) });
       if (manual && added) { this._roomFilter = null; this._starredOnly = false; }
-      void this.#readPreviews(this.#filteredPhotos().slice(0, this._shown));
+      void this.#readPreviews(this.#olderPhotos().slice(0, this._shown));
+      void this.#readPreviews(this.#liveAlbum()?.photos ?? []);
       return added;
     }
     return false;
@@ -357,11 +367,13 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
   async #more(): Promise<void> {
     const from = this._shown;
     this._shown += PAGE;
-    void this.#readPreviews(this.#filteredPhotos().slice(from, this._shown));
+    const photos = this.#olderPhotos();
+    void this.#readPreviews(photos.slice(from, this._shown));
     // The last page removes the button; keep focus on the first photo it added.
-    if (this.#filteredPhotos().length > this._shown) return;
+    if (photos.length > this._shown) return;
     await this.updateComplete;
-    this.renderRoot.querySelectorAll<HTMLElement>(".shot")[from]?.focus();
+    const first = photos[from];
+    if (first) this.#tile(first.id)?.focus();
   }
 
   /**
@@ -381,8 +393,22 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
   }
 
   #filteredPhotos(keep?: GalleryPhoto): readonly GalleryPhoto[] {
-    return this.#photos().filter((photo) => (!this._roomFilter || photo.area === this._roomFilter)
-      && (!this._starredOnly || photo.starred || photo.id === keep?.id));
+    return this.#photos().filter((photo) => this.#matches(photo, keep));
+  }
+
+  #olderPhotos(photos = this.#filteredPhotos()): readonly GalleryPhoto[] {
+    const live = this.#liveAlbum();
+    if (!live) return photos;
+    const liveIds = new Set(live.photos.map(({ id }) => id));
+    return photos.filter(({ id }) => !liveIds.has(id));
+  }
+
+  #tile(id: string): HTMLElement | null {
+    return this.renderRoot.querySelector<HTMLElement>(`.shot[data-photo-id="${CSS.escape(id)}"]`);
+  }
+
+  #matches(photo: GalleryPhoto, keep?: GalleryPhoto): boolean {
+    return (!this._roomFilter || photo.area === this._roomFilter) && (!this._starredOnly || photo.starred || photo.id === keep?.id);
   }
 
   #roomOptions(): readonly string[] {
@@ -394,10 +420,10 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     this._roomFilter = room;
     this._starredOnly = starred;
     this._shown = PAGE;
-    void this.#readPreviews(this.#filteredPhotos().slice(0, PAGE));
+    void this.#readPreviews(this.#olderPhotos().slice(0, PAGE));
   }
 
-  /** The newest `_shown` photos, in runs of consecutive photos from one album. */
+  /** The newest `_shown` photos, in runs of consecutive photos from one tour, or from one day of single photos. */
   #sections(photos: readonly GalleryPhoto[]) {
     const albumOf = new Map(this._gallery?.albums.flatMap((album) => album.photos.map((photo) => [photo.id, album] as const)));
     const sections: { album: PhotoAlbum; day: string; photos: GalleryPhoto[] }[] = [];
@@ -405,7 +431,8 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
       const album = albumOf.get(photo.id)!;
       const last = sections.at(-1);
       const { day } = this.#when(photo);
-      if (last?.album === album && last.day === day) last.photos.push(photo);
+      // A tour is one album, even across midnight; single photos group by day.
+      if (last?.album === album && (album.id !== MANUAL_ALBUM || last.day === day)) last.photos.push(photo);
       else sections.push({ album, day, photos: [photo] });
     }
     return sections;
@@ -423,26 +450,26 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     if (!link || link.entryId !== this.entryId || !this._gallery) return;
     this._roomFilter = null;
     this._starredOnly = false;
-    const photos = this.#photos();
-    const index = photos.findIndex((photo) => photo.id === link.photoId);
-    if (index < 0 && !fresh) return this.#read();
+    const linked = this.#photos().find((photo) => photo.id === link.photoId);
+    if (!linked && !fresh) return this.#read();
     if (!requested) forgetPhotoLink();
-    this._linkMissing = index < 0;
-    if (index < 0) {
-      void this.#readPreviews(photos.slice(0, this._shown));
+    this._linkMissing = !linked;
+    const older = this.#olderPhotos();
+    if (!linked) {
+      void this.#readPreviews(older.slice(0, this._shown));
       await this.updateComplete;
       this.renderRoot.querySelector<HTMLElement>(".link-notice")?.focus();
       return;
     }
-    const linked = photos[index]!;
+    const index = older.indexOf(linked);
     this._shown = Math.max(this._shown, Math.ceil((index + 1) / PAGE) * PAGE);
     void this.#show(linked);
     // Use one bounded queue even for links deep in the gallery.
-    void this.#readPreviews(photos.slice(0, this._shown));
+    void this.#readPreviews(older.slice(0, this._shown));
     await this.updateComplete;
     if (this._open?.id !== linked.id) return;
     // Closing the viewer returns focus to the photo's tile, as after a tap.
-    this.#opener = this.renderRoot.querySelectorAll<HTMLElement>(".shot")[index] ?? null;
+    this.#opener = this.#tile(linked.id);
   }
 
 
@@ -582,15 +609,34 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     return where ? `${where} · ${when}` : when;
   }
 
-  #album(album: PhotoAlbum, day: string, photos: readonly GalleryPhoto[]) {
-    return html`<section>
-      <h3 class="album-heading">${day} <span>${album.id === MANUAL_ALBUM
-        ? this.#t("v4_photos_single", "Single photos") : this.#t("v4_photos_tour", "Photo tour")}</span></h3>
+  #liveAlbum(): PhotoAlbum | null {
+    return this._gallery?.albums.find(album => album.id === this._liveAlbum) ?? null;
+  }
+
+  /**
+   * A tour's heading names it, when it started and how many photos it holds,
+   * from the whole album whatever the filters or page show; single photos name their day.
+   */
+  #albumHeading(album: PhotoAlbum, day: string, live: boolean) {
+    if (album.id === MANUAL_ALBUM) {
+      return html`<h3 class="album-heading"><span class="album-title">${this.#t("v4_photos_single", "Single photos")}</span> <span>${day}</span></h3>`;
+    }
+    const { photos } = album;
+    const first = photos.reduce((a, b) => Date.parse(b.capturedAt) < Date.parse(a.capturedAt) ? b : a);
+    const count = photos.length === 1 ? this.#t("v4_photo_single", "1 photo") : this.#t("v4_photo_multiple", "{count} photos", { count: photos.length });
+    return html`<h3 class="album-heading"><span class="album-title">${live ? this.#t("v4_photos_live", "Photos from this check")
+      : this.#t("v4_photos_tour", "Photo check")}</span> <span>${live ? count
+      : this.#t("v4_photos_album_meta", "{day}, {time} · {count}", { day: this.#when(first).day, time: this.#when(first).time, count })}</span></h3>`;
+  }
+
+  #album(album: PhotoAlbum, day: string, photos: readonly GalleryPhoto[], live = false) {
+    return html`<section class=${live ? "live-album" : ""}>
+      ${this.#albumHeading(album, day, live)}
       <ul class="grid">${photos.map((photo) => {
         const preview = Object.hasOwn(this._previews, photo.id) ? this._previews[photo.id] : undefined;
         const location = photo.area ?? (photo.fromMaticApp ? this.#t("v4_photos_app_short", "Matic app") : null);
         return html`<li>
-        <button class="shot" type="button" aria-label=${photo.starred
+        <button class="shot" data-photo-id=${photo.id} type="button" aria-label=${photo.starred
           ? this.#t("v4_photos_starred_caption", "{caption}, starred", { caption: this.#caption(photo) }) : this.#caption(photo)}
           @click=${(event: Event) => void this.#show(photo, event.currentTarget as HTMLElement)}>
           <span class="preview">${preview ? html`<img src=${preview} alt="">`
@@ -773,6 +819,13 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     this.emit({ type: "show-photo-marks", marks: photoMarks(this._gallery, this.marks?.draft ?? null) });
   };
 
+  #liveSection() {
+    const album = this.#liveAlbum();
+    // The filters apply here too, so Newer and Older step through what is shown.
+    const photos = album?.photos.filter((photo) => this.#matches(photo)) ?? [];
+    return album && photos.length ? this.#album(album, "", photos, true) : nothing;
+  }
+
   protected override render() {
     if (this.runViewer) return this._open ? this.#viewer(this._open) : nothing;
     if (this._load === "loading") return html`<p class="ms-meta" role="status">${this.#t("v4_photos_loading", "Loading photos…")}</p>`;
@@ -783,6 +836,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     const { viewpoints } = this._gallery;
     const hasPhotos = this.#photos().length > 0;
     const photos = this.#filteredPhotos();
+    const older = this.#olderPhotos(photos);
     const rooms = this.#roomOptions();
     return html`<div class="stack ${this.marks?.draft ? "placing" : ""}">
       ${this._linkMissing ? html`<div class="link-notice" tabindex="-1">
@@ -797,7 +851,15 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
         .mapKey=${this.sessionKey && this.sessionKey === this._gallery?.map?.mapSessionKey ? this.sessionKey : null}
         @photo-tasks=${(e: CustomEvent<Record<string,string>>) => { this._tasks = e.detail; }} @viewpoints-changed=${this.#viewpointsChanged}
         .mapData=${this.sessionKey && this.sessionKey === this._gallery?.map?.mapSessionKey ? this.mapData : null} .backend=${this.backend} .entryId=${this.entryId} .gallery=${this._gallery}
-        .localize=${this.localize} .refresh=${this.#refreshPhotos}></matic-photo-actions-v4>
+        .localize=${this.localize} .refresh=${this.#refreshPhotos}
+        @photo-tour-live=${(e: CustomEvent<string | null>) => {
+          if (this._liveAlbum === e.detail) return;
+          this._liveAlbum = e.detail;
+          void this.#readPreviews(this.#olderPhotos().slice(0, this._shown));
+          void this.#readPreviews(this.#liveAlbum()?.photos ?? []);
+        }}
+        @photo-open=${(e: CustomEvent<string>) => void this.#openLinked(true, e.detail)}></matic-photo-actions-v4>
+      ${this.#liveSection()}
       ${hasPhotos ? html`<div class="filters" role="group" aria-label=${this.#t("v4_photos_filters", "Filter photos")}>
         ${rooms.length ? html`<label>
           <select class="ms-select" aria-label=${this.#t("v4_photos_filter_room", "Room or viewpoint")} .value=${this._roomFilter ?? ""} @change=${(event: Event) => this.#filterChanged((event.currentTarget as HTMLSelectElement).value || null, this._starredOnly)}>
@@ -808,7 +870,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
         <button class="ms-btn ms-btn--secondary" type="button" aria-label=${this.#t("v4_photos_filter_starred", "Starred only")} aria-pressed=${String(this._starredOnly)}
           @click=${() => this.#filterChanged(this._roomFilter, !this._starredOnly)}>${icon(this._starredOnly ? mdiStar : mdiStarOutline)}${this.#t("v4_photos_starred", "Starred")}</button>
       </div>` : nothing}
-      ${this.#sections(photos).map(({ album, day, photos: sectionPhotos }) => this.#album(album, day, sectionPhotos))}
+      ${this.#sections(older).map(({ album, day, photos: sectionPhotos }) => this.#album(album, day, sectionPhotos))}
       ${!photos.length ? html`<div class="empty-library" tabindex="-1">
         <p role="status">${hasPhotos ? this.#t("v4_photos_no_matches", "No photos match these filters.")
           : this.#t("v4_photos_empty", "No photos yet.")}</p>
@@ -816,9 +878,9 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
           this.#filterChanged(null, false);
           void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLButtonElement>(".shot")?.focus());
         }}>${this.#t("v4_photos_show_all", "Show all photos")}</button>`
-          : html`<p class="ms-meta">${this.#t("v4_photos_first", "Photos you take and photos from tours will appear here.")}</p>`}
+          : html`<p class="ms-meta">${this.#t("v4_photos_first", "Photos you take and photos from checks will appear here.")}</p>`}
       </div>` : nothing}
-      ${photos.length > this._shown ? html`<div><button class="ms-btn ms-btn--secondary" type="button" @click=${() => void this.#more()}>${this.#t("v4_photos_more", "Show older photos")}</button></div>` : nothing}
+      ${older.length > this._shown ? html`<div><button class="ms-btn ms-btn--secondary" type="button" @click=${() => void this.#more()}>${this.#t("v4_photos_more", "Show older photos")}</button></div>` : nothing}
       <matic-viewpoint-editor-v4 .backend=${this.backend} .entryId=${this.entryId} .localize=${this.localize} .dates=${this.dates}
         .emit=${this.emit} .viewpoints=${viewpoints} .marks=${this.marks} @viewpoints-changed=${this.#viewpointsChanged}></matic-viewpoint-editor-v4>
       ${this._open ? this.#viewer(this._open) : nothing}

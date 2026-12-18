@@ -151,7 +151,7 @@ test("Delete asks once more, then removes the viewpoint from the list and the ma
   const panel = await mount(page);
   const view = editor(panel);
   await view.getByRole("button", { name: "Delete Back door" }).click();
-  await expect(view.getByText("Delete Back door? Update any tours that use this stop before running them again.")).toBeVisible();
+  await expect(view.getByText("Delete Back door? Update any checks that use this stop before running them again.")).toBeVisible();
   await expect(view.getByRole("button", { name: "Keep" })).toBeFocused();
   await view.getByRole("button", { name: "Keep" }).click();
   await expect(view.getByRole("button", { name: "Delete Back door" })).toBeFocused();

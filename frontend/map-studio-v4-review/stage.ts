@@ -10,6 +10,7 @@ import { ARCHIVE_PANEL_TAG, SHELL_TAG } from "../map-studio-v4/element-tags";
 import type { MaticMapStudioGalleryV4 } from "./gallery";
 import { GALLERY_DIALOGS, GALLERY_SCENARIOS, type GalleryScenario } from "./gallery-scenarios";
 import { HA_THEMES } from "./themes";
+import { PHOTO_TOUR_SCENARIOS, stagePhotoTour, type PhotoTourScenario } from "./photo-tour-stage";
 // The walkthrough matrix (scripts/walkthrough_cells.json); only this
 // review entry imports it, so it stays out of the panel's startup graph.
 import WALKTHROUGH from "../../scripts/walkthrough_cells.json";
@@ -230,6 +231,9 @@ export async function mountStageFrame(doc: Document): Promise<void> {
       }
       if (!queryDeep(doc, "matic-map-comparison-v4")) root.dataset["stageError"] = "The saved-map comparison did not open.";
     } else root.dataset["stageError"] = "The saved-map detail did not offer date comparison.";
+  } else if ((PHOTO_TOUR_SCENARIOS as readonly string[]).includes(current.scenario)) {
+    const problem = await stagePhotoTour(current.scenario as PhotoTourScenario, (selector) => queryDeep(doc, selector));
+    if (problem) root.dataset["stageError"] = problem;
   } else if (current.scenario === "home-room-card") {
     const shell = gallery.shadowRoot?.querySelector<MaticMapShellV4>(SHELL_TAG);
     if (shell) {
