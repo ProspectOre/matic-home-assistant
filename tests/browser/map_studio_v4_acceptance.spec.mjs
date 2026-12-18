@@ -95,6 +95,12 @@ test("packaged unconfirmed start survives reload and needs a newer robot report"
   await page.reload();
   const restored = await mount(page);
   const check = restored.getByRole("button", {name:"Check robot status"});
+  // Each click starts an asynchronous catalog and status refresh. Finish it
+  // before injecting the next robot report so it cannot consume a later frame.
+  const recheck = async () => {
+    await check.click();
+    await expect.poll(() => restored.evaluate(el => el.getWorkspaceSnapshot().rechecking)).toBe(false);
+  };
   await expect(check).toBeVisible();
   await expect(restored.locator(".now-bar").first()).toContainText("Command unconfirmed");
   await expect(restored.locator("[data-notice-toast]")).toBeHidden();
@@ -116,10 +122,10 @@ test("packaged unconfirmed start survives reload and needs a newer robot report"
     const h = el.hass, id = "vacuum.synthetic";
     el.hass = {...h,states:{...h.states,[id]:{...h.states[id],last_reported:new Date(Date.now()-seconds*1000).toISOString()}}};
   },secondsAgo);
-  await check.click();
+  await recheck();
   await expect(restored.getByText(/No new robot status/).first()).toBeVisible();
   await report(120);
-  await check.click();
+  await recheck();
   await expect(check).toBeVisible();
   await expect(restored.locator(".now-bar").first()).toContainText("Command unconfirmed");
   await expect(restored).not.toContainText("You can start a new clean when");
@@ -130,13 +136,14 @@ test("packaged unconfirmed start survives reload and needs a newer robot report"
       el.hass = {...h, states: {...h.states, [id]: {...h.states[id], state}}};
     }
   });
-  await check.click();
+  await recheck();
   await expect(check).toBeVisible();
   await expect(restored.locator(".now-bar").first()).toContainText("Command unconfirmed");
   await expect(restored).not.toContainText("You can start a new clean when");
   await report(1);
-  await check.click();
+  await recheck();
   await expect(check).toHaveCount(0);
+  await expect.poll(() => command(restored)).toBe("idle");
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 });
 
