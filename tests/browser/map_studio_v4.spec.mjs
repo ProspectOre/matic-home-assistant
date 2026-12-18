@@ -308,17 +308,26 @@ test.describe("Map Studio v0.4 foundation", () => {
     test(`a ${chunk} chunk that fails in ${workflow}${narrow ? " on a phone" : ""} says so once, and Try again reloads into it${narrow ? " @mobile" : ""}`, async ({ page }) => {
       if (narrow) await page.setViewportSize({ width: 390, height: 844 });
       const pattern = `**/chunks/${chunk}-*.js`;
-      await page.route(pattern, (route) => route.abort());
+      let intercepted = 0;
+      await page.route(pattern, (route) => {
+        intercepted += 1;
+        return route.abort();
+      });
       await page.goto("/map-studio-v4-audit");
       const gallery = page.locator(GALLERY_TAG);
-      await gallery.evaluate((element, [selected, phone]) => {
+      await gallery.evaluate(async (element, [selected, phone]) => {
+        // The first Lit update initializes the gallery scenario and can
+        // otherwise replace the workflow this test just selected.
+        await element.updateComplete;
         element.narrow = phone;
         element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), workflow: selected });
       }, [workflow, narrow]);
+      await expect.poll(() => gallery.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe(workflow);
       // The diagnostics load as robot settings' row opens.
       if (chunk === "diagnostics-panel") await gallery.getByRole("button", { name: /^Map details/ }).click();
       const failure = gallery.getByRole("alert").filter({ hasText: "The cleaning tools didn't load. Reload the page to try again." });
       await expect(failure).toHaveCount(1);
+      expect(intercepted, `blocked ${chunk} requests`).toBe(1);
       await expect(failure).toBeInViewport();
       await expect(gallery.locator(".loading[role=status]", { hasText: "Loading…" })).toHaveCount(0);
       if (workflow === "draw") {
