@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -91,14 +91,14 @@ async function loadSourceStamp() {
 // test also verifies that bundle exposes the same lists (see `assertFreshBundle`).
 const sourceModule = await build({
   stdin: {
-    contents: 'export { GALLERY_SCENARIOS, GALLERY_DIALOGS, GALLERY_NOTICE_TONES } from "./frontend/map-studio-v4-review/gallery-scenarios";',
+    contents: 'export { GALLERY_SCENARIOS, GALLERY_DIALOGS, GALLERY_NOTICE_TONES } from "./frontend/map-studio-v4-review/gallery-scenarios"; export { PHOTO_TOUR_SCENARIOS } from "./frontend/map-studio-v4-review/photo-tour-stage";',
     resolveDir: REPOSITORY_ROOT,
   },
   bundle: true,
   format: "esm",
   write: false,
 });
-const { GALLERY_SCENARIOS, GALLERY_DIALOGS, GALLERY_NOTICE_TONES } = await import(
+const { GALLERY_SCENARIOS, GALLERY_DIALOGS, GALLERY_NOTICE_TONES, PHOTO_TOUR_SCENARIOS } = await import(
   `data:text/javascript;base64,${Buffer.from(sourceModule.outputFiles[0].text).toString("base64")}`
 );
 
@@ -216,12 +216,14 @@ async function assertFreshBundle(page) {
       scenarios: module.GALLERY_SCENARIOS,
       dialogs: module.GALLERY_DIALOGS,
       tones: module.GALLERY_NOTICE_TONES,
+      photoTours: module.PHOTO_TOUR_SCENARIOS,
     };
   });
   const same = JSON.stringify(bundled) === JSON.stringify({
     scenarios: GALLERY_SCENARIOS,
     dialogs: GALLERY_DIALOGS,
     tones: GALLERY_NOTICE_TONES,
+    photoTours: PHOTO_TOUR_SCENARIOS,
   });
   if (!same) {
     throw new Error("The Map Studio review bundle is stale. Run `npm run build:map-studio-v4` before `npm run audit:ux`.");
@@ -234,6 +236,49 @@ async function assertFreshBundle(page) {
 // layout, and a stage resized afterwards refits differently depending on which
 // state changes follow (a wide map sat at x=66 in `ready` but x=2 after a
 // scenario switch). Every capture therefore gets one first fit at final size.
+const SETTINGS_EVIDENCE = {
+  "robot-storage": { control: /^Map history(?: Choose whether to save map changes\.)?$/u, target: "matic-archive-workspace-v4" },
+  "robot-map-details": { control: /^Map details(?: Map status and support)?$/u, target: "matic-map-diagnostics-v4" },
+};
+
+const photoTour = (item) => !item.patch && PHOTO_TOUR_SCENARIOS.includes(item.scenario);
+const comparison = (item) => !item.patch && item.scenario.startsWith("history-comparison");
+const settingsEvidence = (item) => !item.patch && SETTINGS_EVIDENCE[item.scenario];
+const requiresWitness = (item) => photoTour(item) || comparison(item) || Boolean(settingsEvidence(item));
+
+async function enterAuditedDetail(page, item) {
+  if (photoTour(item)) {
+    const problem = await page.evaluate(async (scenario) => {
+      const { stagePhotoTour } = await import("/map_studio_v4-review/review.js");
+      const find = (selector, root = document) => {
+        const direct = root.querySelector(selector);
+        if (direct) return direct;
+        for (const element of root.querySelectorAll("*")) {
+          if (!element.shadowRoot) continue;
+          const nested = find(selector, element.shadowRoot);
+          if (nested) return nested;
+        }
+        return null;
+      };
+      return stagePhotoTour(scenario, find);
+    }, item.scenario);
+    if (problem) throw new Error(problem);
+  } else if (comparison(item)) {
+    const archive = page.locator("matic-archive-panel-v4");
+    await archive.evaluate((element) => { element.diagnostics = true; }, undefined, { timeout: 5_000 });
+    await archive.locator('button[data-map-action="compare-date"]').click({ timeout: 5_000 });
+    await expect(page.locator("matic-map-comparison-v4")).toBeVisible();
+  } else {
+    const settings = settingsEvidence(item);
+    if (!settings) return;
+    const section = page.getByRole("button", { name: settings.control });
+    await section.click({ timeout: 5_000 });
+    await expect(section).toHaveAttribute("aria-expanded", "true");
+    await expect(page.locator(settings.target)).toBeVisible();
+  }
+  await settle(page);
+}
+
 async function openScenario(page, item, size) {
   await page.setViewportSize({ width: size.width, height: size.height });
   await page.emulateMedia({
@@ -249,7 +294,7 @@ async function openScenario(page, item, size) {
   // The panel fills the viewport in Home Assistant; hide the harness banner and
   // let the gallery stage do the same so each size shows the real layout.
   await page.addStyleTag({ content: "body > aside[role='note'] { display: none !important; }" });
-  await page.evaluate(async ({ tag, scenario, narrow, dir, patch }) => {
+  await page.evaluate(async ({ tag, scenario, narrow, dir, patch, staged }) => {
     document.documentElement.dir = dir;
     // Replace the page's own gallery (rendered at the default stage size) with
     // one whose stage override is adopted right after Lit creates the render
@@ -258,6 +303,7 @@ async function openScenario(page, item, size) {
     const gallery = document.createElement(tag);
     gallery.controls = false;
     gallery.narrow = narrow;
+    gallery.simulateMotion = staged;
     gallery.scenario = scenario;
     document.body.append(gallery);
     const stage = new CSSStyleSheet();
@@ -274,8 +320,10 @@ async function openScenario(page, item, size) {
     narrow: size.narrow,
     dir: size.dir,
     patch: item.patch ?? null,
+    staged: requiresWitness(item),
   });
   await settle(page);
+  if (requiresWitness(item)) await enterAuditedDetail(page, item);
 }
 
 // Waits for lazy workflow chunks, Lit updates, and transitions to finish.
@@ -678,6 +726,10 @@ test.describe("@audit Map Studio UX capture", () => {
       }
       await writeFile(join(directory, "records.json"), `${JSON.stringify(records, null, 2)}\n`);
       await writeIndex();
+      if (requiresWitness(item)) {
+        const unstaged = records.filter((record) => record.kind === "viewport" && !record.path);
+        expect(unstaged, `${item.id} must reach its named detail before capture`).toEqual([]);
+      }
     });
   }
 });
