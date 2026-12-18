@@ -1,24 +1,24 @@
-# Photo tours
+# Photo checks
 
-[Actions](actions.md#photo-tours) · [Privacy](privacy.md) · [Automation blueprints](automation.md)
+[Actions](actions.md#photo-checks) · [Privacy](privacy.md) · [Automation blueprints](automation.md)
 
 `matic_robot.run_photo_tour` visits stops in order and returns up to 12 photos.
 
 - `room: Kitchen` lets Matic choose where to stop and face.
-- For one tour, an admin can send one robot a room ID and `pose` with `x` and `y` in metres, `heading` in radians and the current `map_session_key`.
+- For one check, an admin can send one robot a room ID and `pose` with `x` and `y` in metres, `heading` in radians and the current `map_session_key`.
 - `viewpoint: Front door` uses a saved position and direction. For either precise option, `look_around` takes 2 to 4 photos evenly spaced around a full turn.
 
 Precise stops have been tested in simulation. Testing on a robot is still pending.
-In **Photos**, choose **Take photo** where Matic stands or open **Photo tour** and tap rooms in visit order.
-Tap a numbered room and choose **Set position**. Drag the camera to move it or use arrow keys for 5 cm steps.
+In **Photos**, choose **Take photo** where the robot stands or open **Photo check** and tap rooms on the plan in visit order.
+Each tap adds a numbered stop to the list below the plan; drag to reorder. **Add a stop** adds a viewpoint or a repeat visit. Tap a stop and choose **Set position**. Drag the camera to move it or use arrow keys for 5 cm steps.
 Aim with the dot or angle slider. The cone indicates direction only. Walls and the camera’s field of view affect the photo.
-Choose **Done** for this tour or **Save as viewpoint** to reuse the position.
-Use **Stop list** for saved viewpoints, repeated rooms and drag reordering. Each stop also offers **Earlier**, **Later** or **Remove**.
-**Save tour** keeps a named route in this browser for your account, robot and map. **Run again** opens the last successful tour for review.
-Both keep positions and angles without AI questions or consent. Check the route and choose **Start tour** to send it.
-Review **Photo privacy** for exclusions, tour permission and cooldown. Under **Ask AI about each photo**, choose a task
-and confirm sharing for this tour. Answers appear only while Photos stays open.
-Choose **Start tour** to begin and **Stop tour** to interrupt. Leaving Photos does not stop the robot.
+Choose **Done** for this check or **Save as viewpoint** to reuse the position. **Save check** keeps a named route in this browser for your account, robot and map. **Run again** opens the last successful check for review.
+Both keep positions and angles without AI questions or consent. Check the route and choose **Start check** to send it.
+Review **Photo privacy** for exclusions, check permission and cooldown. Under **Ask AI about each photo**, choose a task
+and confirm sharing for this check. Answers appear only while Photos stays open. **Start check** says why it is off.
+While a check you started runs, Photos marks each stop saved, now or waiting and shows its photos as they arrive.
+**Stop check** stays on screen; leaving Photos does not stop the robot. A finished check reports its photo count and
+AI answers, and becomes one album captioned by room and time. A refused check keeps its route and says what to do next.
 
 Open a photo and choose **Ask AI**. This appears when an available Home Assistant AI task supports images.
 Review the task before choosing **Send photo and question**. Its provider may use the cloud.
@@ -43,12 +43,12 @@ floor is refused until the robot is on that floor.
 ## Set up privacy and safety
 
 Open the integration's settings and choose **Photo privacy and safety**.
-Tours are disabled until **Allow unattended photo tours** is enabled.
-This applies to every tour, including one from an automation or assistant.
-The manual **Take photo** button does not enable tours.
+Checks are disabled until **Allow unattended photo checks** is enabled.
+This applies to every check, including one from an automation or assistant.
+The manual **Take photo** button does not enable checks.
 
 Choose the rooms where Home Assistant must not take photos. The restriction
-applies to tours, viewpoints and manual snapshots. With no-photo rooms
+applies to checks, viewpoints and manual snapshots. With no-photo rooms
 configured, an unknown room or an unavailable map stops a snapshot; a room
 removed by remapping must be reviewed in settings before photo commands resume.
 The check is on the room the robot stands in, not what the camera sees: a photo
@@ -56,11 +56,11 @@ from a permitted room can show a no-photo room through an open doorway, so aim
 viewpoints away from one. A stop with `look_around` above 1 faces every
 direction, so do not use it beside a doorway into a no-photo room. These settings do not control photos requested in the Matic app.
 
-The minimum time between tours defaults to 15 minutes; `skip_cooldown: true`
-starts one anyway, for a tour a person asked for. Only one tour may run per
+The minimum time between checks defaults to 15 minutes; `skip_cooldown: true`
+starts one anyway, for a check a person asked for. Only one check may run per
 robot. It requires at least 20% battery, checks again between stops,
-and stops after 15 minutes. A robot schedule due soon also prevents a tour
-from starting. If another clean or navigation takes over, the tour yields.
+and stops after 15 minutes. A robot schedule due soon also prevents a check
+from starting. If another clean or navigation takes over, the check yields.
 
 ## Results and notifications
 
@@ -75,7 +75,7 @@ same fields, with links that need a signed-in user.
 
 In Matic Map, Photos and Activity show sharp thumbnails from the original photos. Notification previews stay unchanged.
 
-With `report_failures: true`, a robot whose tour could not finish is returned
+With `report_failures: true`, a robot whose check could not finish is returned
 with no photos and `error`: its `reason` (for example
 `photo_tour_low_battery`) and a plain-language `message`. The other robots
 still run, and the action itself does not fail.
@@ -85,7 +85,7 @@ for 24 hours, so a phone or other notify target can fetch it. Browsers never
 cache them.
 Home Assistant saves every photo it reads from the robot to
 `matic_robot/photos/<entry id>` in its configuration folder, so links survive a
-restart. Each tour files its photos in an album of its own; other snaps go
+restart. Each check files its photos in an album of its own; other snaps go
 to the Manual album. Photos older than 30 days are removed, and the oldest go
 first once the folder passes 500 MB. Home Assistant does not delete images
 from the robot; manage those in the Matic app. If a photo can't be written, a
@@ -129,21 +129,21 @@ the notification explains why. Previews are pixelated unless you enable
 delivery on iPhone and high priority on Android.
 
 Admins using Assist or MCP can request a pixelated preview with `MaticTakePhoto` or ask an AI Task entity a question with `MaticInvestigate`.
-Both run a one-stop tour with every check above.
+Both run a one-stop check with every check above.
 
 ## Stops and errors
 
-The tour requests docking when it finishes, or after an error, only while
-the robot is still parked where the tour left it. Start, Pause, Stop or Return
-to dock on the robot's Home Assistant entity ends a running tour with an error
+The check requests docking when it finishes, or after an error, only while
+the robot is still parked where the check left it. Start, Pause, Stop or Return
+to dock on the robot's Home Assistant entity ends a running check with an error
 before it sends the robot anywhere else; photos it already took are kept. It does not send a stop
 or dock command to interrupt a task that took over. Reloading or disabling
-the integration ends a running tour the same way, and sends the robot
+the integration ends a running check the same way, and sends the robot
 nothing: a robot parked at a stop docks on its own after its ten-minute
 countdown, as it does after any Go to room. Docking is a request, not
 proof that the robot physically reached the dock.
 
 No photo is returned for an unknown or mismatched room, an old capture, or an
 unconfirmed arrival. Arrival has a three-minute limit and a new photo has a
-40-second limit within the overall tour deadline. These conditions produce
+40-second limit within the overall check deadline. These conditions produce
 an error instead of attaching an incorrect label.

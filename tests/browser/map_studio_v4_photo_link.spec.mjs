@@ -232,7 +232,7 @@ test("partial bootstrap keeps photos usable through delayed map and room reads",
   const controls = panel.locator("matic-photo-actions-v4");
   await expect(panel.locator(".shot").first()).toBeVisible();
   await expect(controls.getByRole("button", {name:"Try again"})).toHaveCount(0);
-  await expect(controls.getByText(/Photo tours need the room map/)).toBeVisible();
+  await expect(controls.getByText(/Photo checks need the room map/)).toBeVisible();
   await page.evaluate(() => {
     window.__photoControls.rooms = { r1:"Kitchen" };
   });

@@ -52,6 +52,9 @@ const photos: PhotoGallery = {
 };
 
 let photosEmpty = false;
+/** The staged photo tour (photo-tour-stage.ts), and whether this one has started. */
+let tourScenario: string | null = null;
+let tourRunning = false;
 let photosAccessDenied = false;
 let activityEmpty = false;
 let captured = false;
@@ -70,6 +73,8 @@ export const setActivityFixtureScenario = (scenario: string, history: HistoryCat
   photosEmpty = scenario === "photos-empty" || scenario === "activity-empty";
   photosAccessDenied = scenario === "photos-access";
   activityEmpty = scenario === "activity-empty";
+  tourScenario = scenario.startsWith("photos-tour-") ? scenario : null;
+  tourRunning = false;
   captured = false;
   retentionDays = 30;
   capturePaused = false;
@@ -116,7 +121,24 @@ export const activityFixtureBackend = {
     return { revision: "preview", vacuum: "vacuum.preview", button: "button.preview", running: false, wait: 0,
       rooms: { "room-a": "Kitchen", "room-b": "Living room", "room-c": "Office", "room-d": "Bedroom" },
       tasks: { "ai_task.example": "Example task" }, allowed: true, blocked: ["room-d"], seconds: 900,
+      // Two of the staged tour's three photos are saved: tour-2's Office and Kitchen.
+      ...(tourRunning ? { running: true, progress: { id: "tour-2", phase: "visiting", saved: 2, total: 3, current: "Living room", next: null } } : {}),
       ...(init.body ? JSON.parse(String(init.body)) : {}) };
+  },
+  // Only a staged photo tour calls a service: it runs until the page closes, fails, or returns tour-2.
+  service: async (_domain: string, service: string) => {
+    if (service !== "run_photo_tour" || !tourScenario) throw new Error("unsupported walkthrough action");
+    if (tourScenario === "photos-tour-running") {
+      tourRunning = true;
+      return new Promise(() => undefined);
+    }
+    if (tourScenario === "photos-tour-error") {
+      return { robots: [{ entity_id: "vacuum.preview", photos: [], error: { reason: "photo_tour_low_battery" } }] };
+    }
+    return { robots: [{ entity_id: "vacuum.preview", photos: [
+      { room: "Office", photo_id: "tour-old", analysis: { summary: "Simulated answer: the window is closed." } },
+      { room: "Kitchen", photo_id: "tour-new", analysis: { summary: "Simulated answer: nothing on the floor." } },
+    ] }] };
   },
   photo: async (path: string) => image(path),
   scene: async (url: string, revision: number) => ({

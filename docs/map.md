@@ -12,7 +12,7 @@ Find the tabs below the [Now bar](#now-bar) on desktop or at the bottom of the p
 
 - **Home** lets you clean everything, choose rooms or draw a one-time area. **Repeat** shows which clean you can run again. **Last clean** shows how the most recent clean ended.
 - **Plans** holds reusable cleaning settings and **Custom areas**. Open a plan to preview it or choose **Run plan** to start it.
-- **Photos** lets you browse photos and plan a photo tour.
+- **Photos** lets you browse photos and plan a photo check.
 - **Activity** groups [cleans, photos, and saved maps](#activity) by day.
 
 The gear opens **Robot settings**. Turn **Double-pass mopping**, **Tiptoe** and **Child lock** on or off, set Tiptoe's quiet hours in the robot's time, see a full or missing bag, firmware and **Matic app schedules**, change **Map display**, manage **Maps and storage** or copy **Map details** for support. While quiet hours are on, Home says when they end.
@@ -111,7 +111,7 @@ colours. A room or area that overlaps one says what the robot skips there.
 
 ## Activity
 
-**Activity** groups cleans, photo tours and map updates by day, newest first. Open **All types** and choose
+**Activity** groups cleans, photo checks and map updates by day, newest first. Open **All types** and choose
 **Cleans**, **Photos** or **Maps** to narrow the list. Filter by room or day, or use
 **Clear filters** to see everything again.
 

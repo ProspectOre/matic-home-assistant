@@ -224,7 +224,9 @@ async def test_a_reported_failure_carries_the_translated_message(
                 "photos": [],
                 "error": {
                     "reason": "photo_tour_low_battery",
-                    "message": "The battery is at 10%. A photo tour needs at least 20%",
+                    "message": (
+                        "The battery is at 10%. A photo check needs at least 20%"
+                    ),
                 },
             }
         ]
