@@ -250,6 +250,13 @@ export class MaticMapShellV4 extends LitElement {
 
   // A lazy module's rules join those already adopted, which stay: a space
   // loaded after a dialog keeps the dialog's rules.
+  async #adopt<T>(loading: Promise<T>, styles: (module: T) => CSSResult[]): Promise<T> {
+    const module = await loading;
+    const root = this.renderRoot as ShadowRoot;
+    adoptStyles(root, [...root.adoptedStyleSheets, ...styles(module)]);
+    return module;
+  }
+
   // The first space brings the workflow, form and list rules (Home's queue
   // controls are a group of rows). The independent Map options module
   // renders its own menu and shared switch rules.
@@ -259,16 +266,6 @@ export class MaticMapShellV4 extends LitElement {
     if (this.#selectStyled) return [];
     this.#selectStyled = true;
     return [styles];
-  }
-
-  async #adopt<T>(loading: Promise<T>, styles: (module: T) => CSSResult[]): Promise<T> {
-    const module = await loading;
-    const additions = styles(module);
-    if (additions.length) {
-      const root = this.renderRoot as ShadowRoot;
-      adoptStyles(root, [...root.adoptedStyleSheets, ...additions]);
-    }
-    return module;
   }
 
   #space<T extends SpaceModule>(loading: Promise<T>): Promise<T> {
