@@ -129,7 +129,7 @@ test("short landscape offers a keyboard and touch-sized shortcut to browse", asy
   await expect(gallery.getByRole("combobox",{name:"Room or viewpoint"})).toBeInViewport();
 });
 
-for (const change of ["role", "connection", "robot", "map"]) test(`a temporary ${change} change invalidates a parked photo draft`, async ({page}) => {
+for (const change of ["role", "connection", "robot connection", "robot selection", "robot", "map"]) test(`a temporary ${change} change invalidates a parked photo draft`, async ({page}) => {
   const panel=await mountPanel(page,GALLERY);
   await openPhotos(panel);
   const actions=panel.locator("matic-photo-actions-v4");
@@ -144,9 +144,11 @@ for (const change of ["role", "connection", "robot", "map"]) test(`a temporary $
     const host={...state.host};
     if (change === "role") host.administrator=false;
     if (change === "connection") host.connected=false;
+    if (change === "robot connection") host.robotConnected=false;
     if (change === "robot") entry.entryId="another-robot";
     if (change === "map") entry.mapSessionKey="b".repeat(64);
-    shell.state={...state, host, resources:{...state.resources,entry}};
+    const selection=change === "robot selection" ? {...state.selection,entryId:"another-robot"} : state.selection;
+    shell.state={...state, host, selection, resources:{...state.resources,entry}};
     await element.updateComplete;
     await shell.updateComplete;
     shell.state=state;

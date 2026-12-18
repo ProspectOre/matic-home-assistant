@@ -39,6 +39,7 @@ export const focusActivityTarget = (
 export const photoDraftScopeChanged = (previous: WorkspaceState, current: WorkspaceState): boolean =>
   previous.owner?.userKey !== current.owner?.userKey
   || previous.host.administrator !== current.host.administrator || previous.host.connected !== current.host.connected
+  || previous.host.robotConnected !== current.host.robotConnected || previous.selection.entryId !== current.selection.entryId
   || previous.resources.entry?.entryId !== current.resources.entry?.entryId
   || previous.resources.entry?.mapSessionKey !== current.resources.entry?.mapSessionKey
   || previous.selection.floorId !== current.selection.floorId || previous.dataMode !== current.dataMode;
