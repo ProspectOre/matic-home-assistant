@@ -307,12 +307,8 @@ export class MaticBackend {
     return parseCatalog(await this.#json("catalog", CATALOG_URL, REQUEST_TIMEOUTS.catalog, signal));
   }
 
-  async confirmQuietMotion(entryId: string): Promise<boolean> {
-    const response = await this.#json(
-      "motionStatus", `/api/matic_robot/motion_status/${encodeURIComponent(entryId)}`, REQUEST_TIMEOUTS.catalog,
-      undefined, { cache: "no-store" },
-    );
-    return !!response && typeof response === "object" && "quiet" in response && response.quiet === true;
+  readMotionStatus(path: string): Promise<unknown> {
+    return this.#json("motionStatus", path, REQUEST_TIMEOUTS.catalog, undefined, { cache: "no-store" });
   }
 
   pose(entryId: string, signal?: AbortSignal): Promise<import("./backend-contracts").PoseModel> {

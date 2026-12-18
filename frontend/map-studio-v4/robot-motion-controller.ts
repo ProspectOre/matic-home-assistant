@@ -94,7 +94,7 @@ export class RobotMotionController {
     this.observe();
     if (!this.#sent) return true;
     const p = this.#callbacks.projection();
-    if (!p || !p.entryKey || !["idle", "docked"].includes(p.activity)) return false;
+    if (!p?.entryKey || (p.activity !== "idle" && p.activity !== "docked")) return false;
     if (this.#fresh(p.vacuumReportedAt, 20_000)) {
       this.#remember(0);
       return true;
@@ -102,19 +102,16 @@ export class RobotMotionController {
     const sent = this.#sent, revision = this.#revision, scope = this.#scope;
     if (!this.#fresh(Date.now(), 20_000)) return false;
     try {
-      if (await this.#backend.confirmQuietMotion(p.entryKey) !== true) return false;
+      const { quietMotionStillCurrent, readQuietMotion } = await import("./motion-status");
+      if (!await readQuietMotion(p.entryKey, path => this.#backend.readMotionStatus(path))) return false;
+      this.observe();
+      if (this.#callbacks.disposed() || this.#sent !== sent || this.#revision !== revision || this.#scope !== scope
+        || !quietMotionStillCurrent(p, this.#callbacks.projection(), this.#store.value)) return false;
+      this.#remember(0);
+      return true;
     } catch {
       return false;
     }
-    this.observe();
-    const current = this.#callbacks.projection(), state = this.#store.value;
-    if (this.#callbacks.disposed() || this.#sent !== sent || this.#revision !== revision
-      || this.#scope !== scope || current?.entryKey !== p.entryKey || current.userKey !== p.userKey
-      || !state.host.administrator || !state.host.connected || !state.host.robotConnected
-      || state.resources.catalog.status !== "ready" || state.coherence !== "current"
-      || !["idle", "docked"].includes(current.activity)) return false;
-    this.#remember(0);
-    return true;
   }
   #settleTimer: number | null = null;
 
