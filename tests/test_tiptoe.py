@@ -77,6 +77,13 @@ def test_extended_night_mode_settings_preserve_known_values():
         assert decode_tiptoe(invalid) is None
 
 
+def test_duplicate_schedule_extension_rejected_within_field_budget():
+    # Field 3 is absent, leaving room for two copies of field 4.
+    settings = bytes.fromhex("200120000a020801120408c0b204")
+    with pytest.raises(DecodeError, match="Invalid Tiptoe schedule extension"):
+        _messages(settings, 3, allow_schedule_extension=True)
+
+
 def test_duplicate_settings_rejected_within_field_budget():
     # Distinguish duplicate detection from a missing activity or excess fields.
     with pytest.raises(DecodeError, match="Invalid Tiptoe message"):
