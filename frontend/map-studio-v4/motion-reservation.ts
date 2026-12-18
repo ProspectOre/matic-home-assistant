@@ -1,6 +1,7 @@
 import type { HassProjection, WorkspaceState } from "./contracts";
 import { canPauseMotion, canResumeMotion, canStartMotion, type WorkspaceStore } from "./state";
 import { entryCoherenceIdentity } from "./backend-contracts";
+import { quietCovers, renewQuiet, type ReadMotionStatus } from "./motion-recovery-evidence";
 
 // A single record per robot, never an instruction to execute. IndexedDB
 // serializes read/write transactions even for HA served over plain HTTP.
@@ -9,10 +10,10 @@ type Decision = boolean | number; // a timestamp requires a newer robot report
 const fresh = (reported: number, now: number) => reported <= now && now - reported < 90_000;
 const identity = (state: WorkspaceState) => state.resources.entry && entryCoherenceIdentity(state.resources.entry);
 
-export function reserveMotion(store: WorkspaceStore, projection: HassProjection, kind: string,
-  at: number, initial: WorkspaceState, revision: number, current: () => boolean): Promise<Decision> {
+export async function reserveMotion(store: WorkspaceStore, projection: HassProjection, kind: string,
+  at: number, initial: WorkspaceState, revision: number, current: () => boolean, read: ReadMotionStatus): Promise<Decision> {
   const robot = projection.entryKey;
-  if (!robot) return Promise.resolve(false);
+  if (!robot) return false;
   const reported = projection.vacuumReportedAt ?? 0;
   const validate = (previous?: Claim): Decision => {
     const state = store.value, now = Date.now();
@@ -32,6 +33,9 @@ export function reserveMotion(store: WorkspaceStore, projection: HassProjection,
 
     const stopped = Number(localStorage.getItem("matic.stop." + robot));
     const fence = Math.max(previous?.at ?? 0, stopped);
+    const toggle = Number(localStorage.getItem("matic.toggle." + robot));
+    if (kind === "start" && Math.max(fence, toggle) < at
+      && quietCovers(store, projection, Math.max(fence, toggle), now)) return true;
     // A status received after the last command can authorize a different
     // action. An unchanged state must also outlast the acknowledgement wait.
     if (fence && (fence >= at || !fresh(reported, now) || reported <= fence
@@ -40,7 +44,7 @@ export function reserveMotion(store: WorkspaceStore, projection: HassProjection,
     return !reported || fresh(reported, now);
   };
 
-  return new Promise(resolve => {
+  const reserve = () => new Promise<Decision>(resolve => {
     const open = indexedDB.open("matic.motion", 1);
     let transaction: IDBTransaction | undefined;
     let done = false;
@@ -104,4 +108,9 @@ export function reserveMotion(store: WorkspaceStore, projection: HassProjection,
       } catch { db.close(); finish(false); }
     };
   });
+  // An ordinary Start need not wait for a robot read. Retry only a rejected
+  // reservation covered by earlier evidence, in a new atomic transaction.
+  const decision = await reserve();
+  return kind === "start" && typeof decision === "number"
+    && await renewQuiet(store, projection, decision, at, current, read) ? reserve() : decision;
 }

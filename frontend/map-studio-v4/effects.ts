@@ -65,7 +65,6 @@ const CATALOG_WRITE_HELPERS: CatalogWriteHelpers = {
 };
 
 // Effects name every notice by its key; views translate it at render time.
-const statusRefreshedNotice = notice("info", "v4_notice_status_refreshed", "Status updated.");
 
 const MUTATION_RESOURCES = ["plan-mutation", "area-mutation", "setting-mutation"] as const;
 
@@ -1021,26 +1020,27 @@ export class EffectController {
         this.#store.dispatch({ type: "result", rechecking: true });
         try {
           await this.refreshCatalog(true);
+          const state = this.#store.value;
+
+          if (this.#accessDenied && !this.#disposed && state.selection.entryId === entryId
+            && state.resources.catalog.status === "ready" && this.#projection?.host.administrator
+            && this.#projection.host.connected) {
+            this.#accessDenied = false;
+            this.#pinImportFailureScope = null;
+            this.#startPinsAdmission();
+            this.sync(this.#projection);
+            void this.loadHomePins();
+          }
+          if (!this.#accessDenied && state.resources.catalog.status === "ready") this.#workspace.retry();
+          const { settleStatusRecheck } = await import("./motion-status");
+          await settleStatusRecheck(this.#store, entryId, this.#motion, () => this.#projection,
+            path => this.#backend.readMotionStatus(path), () => this.#disposed);
+        } catch {
+          if (!this.#disposed && this.#store.value.selection.entryId === entryId && this.#store.value.unconfirmedStart) {
+            this.#store.dispatch({ type: "result", notice: actionUnconfirmedNotice });
+          }
         } finally {
           if (!this.#disposed) this.#store.dispatch({ type: "result", rechecking: false });
-        }
-        const state = this.#store.value;
-        if (this.#accessDenied && !this.#disposed && state.selection.entryId === entryId
-          && state.resources.catalog.status === "ready" && this.#projection?.host.administrator
-          && this.#projection.host.connected) {
-          this.#accessDenied = false;
-          this.#pinImportFailureScope = null;
-          this.#startPinsAdmission();
-          this.sync(this.#projection);
-          void this.loadHomePins();
-        }
-        if (!this.#accessDenied && state.resources.catalog.status === "ready") this.#workspace.retry();
-        if (!this.#disposed && state.selection.entryId === entryId
-          && state.resources.catalog.status === "ready"
-          && state.host.connected && state.host.robotConnected
-          && state.coherence === "current" && state.command === "failed") {
-          if (this.#motion.rechecked()) this.#store.dispatch({ type: "result", command: "idle", notice: statusRefreshedNotice });
-          else this.#store.dispatch({ type: "result", notice: notice("warning", "v4_no_new_report", "No new robot status. Check the robot before sending another command.") });
         }
         return;
       }

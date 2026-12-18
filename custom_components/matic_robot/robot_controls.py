@@ -203,6 +203,7 @@ class RobotControls(RobotCommands):
                 next(room for room in floor_plan.rooms if room.id == target.id),
                 floor_plan,
                 expected=expected,
+                revision_current=revision_current if revision is not None else None,
                 cleaning_mode=cleaning_mode,
                 coverage_setting=coverage_setting,
             )
@@ -236,6 +237,7 @@ class RobotControls(RobotCommands):
         cleaning_mode: CleaningMode | None,
         coverage_setting: CoverageSetting | None,
         expected: bytes | None,
+        revision_current: Callable[[], bool] | None,
     ) -> None:
         """Change a room in the robot's own queue of the running clean."""
         serial_number = self._session.info.serial_number
@@ -243,7 +245,9 @@ class RobotControls(RobotCommands):
             raise _queue_error("no_clean_running", target.name)
         # The robot keeps the task, so the plan run driving it keeps ownership.
         async with self._plans.control.external_command(serial_number):
-            if not self._session.state.value.operational.cleaning:
+            if not self._session.state.value.operational.cleaning or (
+                revision_current is not None and not revision_current()
+            ):
                 raise _queue_error("no_clean_running", target.name)
             if action is not QueueAction.SKIP:
                 editor = self._plans.control.actor(serial_number).queue_editor

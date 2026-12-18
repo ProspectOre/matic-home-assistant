@@ -95,6 +95,12 @@ test("packaged unconfirmed start survives reload and needs a newer robot report"
   await page.reload();
   const restored = await mount(page);
   const check = restored.getByRole("button", {name:"Check robot status"});
+  // Each click starts an asynchronous catalog and status refresh. Finish it
+  // before injecting the next robot report so it cannot consume a later frame.
+  const recheck = async () => {
+    await check.click();
+    await expect.poll(() => restored.evaluate(el => el.getWorkspaceSnapshot().rechecking)).toBe(false);
+  };
   await expect(check).toBeVisible();
   await expect(restored.locator(".now-bar").first()).toContainText("Command unconfirmed");
   await expect(restored.locator("[data-notice-toast]")).toBeHidden();
@@ -116,10 +122,10 @@ test("packaged unconfirmed start survives reload and needs a newer robot report"
     const h = el.hass, id = "vacuum.synthetic";
     el.hass = {...h,states:{...h.states,[id]:{...h.states[id],last_reported:new Date(Date.now()-seconds*1000).toISOString()}}};
   },secondsAgo);
-  await check.click();
+  await recheck();
   await expect(restored.getByText(/No new robot status/).first()).toBeVisible();
   await report(120);
-  await check.click();
+  await recheck();
   await expect(check).toBeVisible();
   await expect(restored.locator(".now-bar").first()).toContainText("Command unconfirmed");
   await expect(restored).not.toContainText("You can start a new clean when");
@@ -130,14 +136,209 @@ test("packaged unconfirmed start survives reload and needs a newer robot report"
       el.hass = {...h, states: {...h.states, [id]: {...h.states[id], state}}};
     }
   });
-  await check.click();
+  await recheck();
   await expect(check).toBeVisible();
   await expect(restored.locator(".now-bar").first()).toContainText("Command unconfirmed");
   await expect(restored).not.toContainText("You can start a new clean when");
   await report(1);
-  await check.click();
+  await recheck();
   await expect(check).toHaveCount(0);
+  await expect.poll(() => command(restored)).toBe("idle");
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+});
+
+test("packaged status recheck reads the selected robot when its HA report stays stale @safety", async ({page}) => {
+  await page.clock.install();
+  const panel = await mount(page);
+  await page.evaluate(() => window.__panelFixture.deferNextService());
+  await button(panel, "Clean everything").click();
+  await expect.poll(() => calls(page)).toEqual(["clean_room_sequence"]);
+  await page.reload();
+  const restored = await mount(page);
+  const check = button(restored, "Check robot status");
+  await expect.poll(() => restored.evaluate(el => el.getWorkspaceSnapshot().coherence)).toBe("current");
+  const endpoint = "/api/matic_robot/motion_status/synthetic-entry";
+  await restored.evaluate((el, target) => {
+    const h = el.hass;
+    window.statusReads = [];
+    el.hass = { ...h, fetchWithAuth: (url, init) => {
+      if (url !== target) return h.fetchWithAuth(url, init);
+      window.statusReads.push([url, init?.method ?? "GET"]);
+      return new Promise(resolve => { window.statusReply = quiet => resolve(Response.json({quiet})); });
+    }};
+  }, endpoint);
+  await check.click();
+  await expect(restored.getByText(/No new robot status/).first()).toBeVisible();
+  expect(await page.evaluate(() => window.statusReads)).toEqual([]);
+
+  await page.clock.fastForward(25000);
+  await check.click();
+  await expect.poll(() => page.evaluate(() => window.statusReads.length)).toBe(1);
+  await page.evaluate(() => window.statusReply(false));
+  await expect(check).toBeEnabled();
+  await expect(restored.locator(".now-bar").first()).toContainText("Command unconfirmed");
+
+  await check.click();
+  await expect.poll(() => page.evaluate(() => window.statusReads.length)).toBe(2);
+  await page.evaluate(() => {
+    const key = Object.keys(localStorage).find(key => key.startsWith("matic.start."));
+    localStorage.setItem(key, String(Date.now()));
+    window.statusReply(true);
+  });
+  await expect(check).toBeEnabled();
+  await expect(restored.locator(".now-bar").first()).toContainText("Command unconfirmed");
+
+  await page.clock.fastForward(25000);
+  await check.click();
+  await expect.poll(() => page.evaluate(() => window.statusReads.length)).toBe(3);
+  await page.evaluate(() => window.statusReply(true));
+  await expect(check).toHaveCount(0);
+  expect(await page.evaluate(() => window.statusReads)).toEqual(Array(3).fill([endpoint, "GET"]));
+  expect(await calls(page)).toEqual([]);
+});
+
+test("verified status retires an old claim but never a newer Stop @safety", async ({page}) => {
+  await page.clock.install();
+  const panel = await mount(page);
+  await page.evaluate(() => window.__panelFixture.deferNextService());
+  await button(panel, "Clean everything").click();
+  await expect.poll(() => calls(page)).toEqual(["clean_room_sequence"]);
+  await page.reload();
+  const restored = await mount(page);
+  await expect.poll(() => restored.evaluate(el => el.getWorkspaceSnapshot().coherence)).toBe("current");
+  await page.clock.fastForward(25_000);
+  const check = button(restored, "Check robot status");
+  await restored.evaluate(el => {
+    const h = el.hass;
+    el.hass = { ...h, fetchWithAuth: (url, init) => {
+      if (!url.startsWith("/api/matic_robot/motion_status/")) return h.fetchWithAuth(url, init);
+      return new Promise(resolve => { window.statusReply = () => resolve(Response.json({quiet: true})); });
+    }};
+  });
+  await check.click();
+  await expect.poll(() => page.evaluate(() => !!window.statusReply)).toBe(true);
+  await page.evaluate(() => {
+    localStorage.setItem("matic.stop.synthetic-entry", String(Date.now()));
+    window.statusReply();
+    delete window.statusReply;
+  });
+  await expect(check).toBeEnabled();
+  expect(await page.evaluate(() => localStorage.getItem("matic.stop.synthetic-entry"))).not.toBeNull();
+  expect(await calls(page)).toEqual([]);
+
+  await page.clock.fastForward(25_000);
+  await check.click();
+  await expect.poll(() => page.evaluate(() => !!window.statusReply)).toBe(true);
+  await page.evaluate(() => window.statusReply());
+  await expect(check).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem("matic.stop.synthetic-entry"))).toBeNull();
+  await button(restored, "Clean everything").click();
+  await expect.poll(() => calls(page)).toEqual(["clean_room_sequence"]);
+});
+
+for (const result of ["quiet", "busy", "newer Stop", "newer claim"]) {
+  test("packaged delayed Start refreshes old quiet proof and respects " + result + " @safety", async ({page}) => {
+    await page.clock.install();
+    const panel = await mount(page);
+    await page.evaluate(() => window.__panelFixture.deferNextService());
+    await button(panel, "Clean everything").click();
+    await expect.poll(() => calls(page)).toEqual(["clean_room_sequence"]);
+    await page.reload();
+    const restored = await mount(page);
+    await expect.poll(() => restored.evaluate(el => el.getWorkspaceSnapshot().coherence)).toBe("current");
+    const advanceEvidenceTime = async ms => page.clock.setSystemTime(await page.evaluate(ms => Date.now() + ms, ms));
+    // Change evidence timestamps without firing unrelated map polling timers.
+    await advanceEvidenceTime(25_000);
+    await restored.evaluate(el => {
+      const hass = el.hass;
+      window.statusReads = 0;
+      const id = "vacuum.synthetic";
+      el.hass = { ...hass, states: { ...hass.states, [id]: { ...hass.states[id],
+        last_reported: new Date(Date.now() - 120_000).toISOString() } }, fetchWithAuth: (url, init) => {
+        if (!url.startsWith("/api/matic_robot/motion_status/")) return hass.fetchWithAuth(url, init);
+        window.statusReads++;
+        if (window.statusReads === 1) return Promise.resolve(Response.json({quiet: true}));
+        return new Promise(resolve => { window.statusReply = quiet => resolve(Response.json({quiet})); });
+      }};
+    });
+    const check = button(restored, "Check robot status");
+    await check.click();
+    await expect.poll(() => restored.evaluate(el => {
+      const { command, rechecking, coherence } = el.getWorkspaceSnapshot();
+      return [command, rechecking, coherence, window.statusReads];
+    })).toEqual(["idle", false, "current", 1]);
+    await expect(check).toHaveCount(0);
+    await advanceEvidenceTime(90_001);
+    if (result === "newer claim") {
+      await page.evaluate(() => new Promise((resolve, reject) => {
+        const open = indexedDB.open("matic.motion", 1);
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result, tx = db.transaction("claims", "readwrite");
+          tx.onabort = () => { db.close(); reject(tx.error); };
+          tx.oncomplete = () => { db.close(); resolve(); };
+          tx.objectStore("claims").put({ at: Date.now(), activity: "idle" }, "synthetic-entry");
+        };
+      }));
+    }
+    await button(restored, "Clean everything").click();
+    if (result === "newer claim") {
+      await expect(check).toBeVisible();
+      expect(await page.evaluate(() => window.statusReads)).toBe(1);
+      expect(await calls(page)).toEqual([]);
+      return;
+    }
+    await expect.poll(() => page.evaluate(() => window.statusReads)).toBe(2);
+    expect(await calls(page)).toEqual([]);
+    await page.evaluate(outcome => {
+      if (outcome === "newer Stop") localStorage.setItem("matic.stop.synthetic-entry", String(Date.now()));
+      window.statusReply(outcome !== "busy");
+    }, result);
+    if (result === "quiet") {
+      await expect.poll(() => calls(page)).toEqual(["clean_room_sequence"]);
+      const report = state => restored.evaluate((el, state) => {
+        const h = el.hass, id = "vacuum.synthetic";
+        el.hass = { ...h, states: { ...h.states, [id]: { ...h.states[id], state,
+          last_reported: new Date().toISOString() } } };
+      }, state);
+      await advanceEvidenceTime(1_000);
+      await report("cleaning");
+      await expect.poll(() => command(restored)).toBe("idle");
+      await advanceEvidenceTime(22_000);
+      await report("idle");
+      // After another command and a fresh HA report, the old proof cannot
+      // turn a normal Start into a new (unanswered) robot status read.
+      await button(restored, "Clean everything").click();
+      await expect.poll(() => calls(page)).toEqual(["clean_room_sequence", "clean_room_sequence"]);
+      expect(await page.evaluate(() => window.statusReads)).toBe(2);
+    } else {
+      await expect(check).toBeVisible();
+      expect(await calls(page)).toEqual([]);
+    }
+  });
+}
+
+test("a failed recovery chunk leaves the command hold in place @safety", async ({page}) => {
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.route("**/map_studio_v4/chunks/motion-status-*.js", route => route.abort());
+  await page.clock.install();
+  const panel = await mount(page);
+  await page.evaluate(() => window.__panelFixture.deferNextService());
+  await button(panel, "Clean everything").click();
+  await expect.poll(() => calls(page)).toEqual(["clean_room_sequence"]);
+  await page.reload();
+  const restored = await mount(page);
+  await expect.poll(() => restored.evaluate(el => el.getWorkspaceSnapshot().coherence)).toBe("current");
+  await page.clock.fastForward(25000);
+  const blocked = page.waitForEvent("requestfailed", { predicate: request => request.url().includes("/motion-status-") });
+  const check = button(restored, "Check robot status");
+  await check.click();
+  await blocked;
+  await expect(check).toBeEnabled();
+  await expect(restored.locator(".now-bar").first()).toContainText("Command unconfirmed");
+  expect(await calls(page)).toEqual([]);
+  expect(errors).toEqual([]);
 });
 
 test("packaged unresolved start blocks another tab and survives closing the sender @safety", async ({page, context}) => {

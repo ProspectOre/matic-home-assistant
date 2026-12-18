@@ -90,13 +90,12 @@ export class RobotMotionController {
     }
   }
 
-  rechecked(): boolean {
-    if (!this.#sent) return true;
-    const p = this.#callbacks.projection();
-    if (!p || !["idle", "docked"].includes(p.activity) || !this.#fresh(p.vacuumReportedAt, 20_000)) return false;
-    this.#remember(0);
-    return true;
+  motionFence(): readonly [number, number, string] {
+    this.observe();
+    return [this.#sent, this.#revision, this.#scope];
   }
+
+  releaseMotionFence(): void { this.#remember(0); }
   #settleTimer: number | null = null;
 
   constructor(store: WorkspaceStore, backend: MaticBackend, callbacks: MotionCallbacks) {

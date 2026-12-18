@@ -455,3 +455,32 @@ async def test_panel_queue_revision_cannot_follow_a_replacement_clean(hass):
     session.client.async_change_queue.assert_not_awaited()
     await controls.async_change_queue(QueueAction.SKIP, "Study", revision=revision)
     assert session.client.async_change_queue.await_args.kwargs["expected"] == b"before"
+
+
+async def test_native_queue_rejects_an_edit_superseded_while_waiting_for_dispatch(hass):
+    from custom_components.matic_robot.client import queue_session_tag
+    from custom_components.matic_robot.queue_revision import queue_revision
+
+    entity, session, manager = _cleaning_entity(hass)
+    controls = entity._commands
+    identity = b"active-session"
+    revision = queue_revision(
+        SERIAL, controls.current_floor_plan(), None, queue_session_tag(identity)
+    )
+    session.client.async_get_cleaning_session_identity = AsyncMock(
+        return_value=identity
+    )
+
+    @asynccontextmanager
+    async def replaced_while_waiting(_serial):
+        await manager.ledger.async_begin_run(
+            SERIAL, "plan", "new-run", 2, trigger="user", service="run_selected_plan"
+        )
+        yield
+
+    with (
+        patch.object(manager.control, "external_command", replaced_while_waiting),
+        pytest.raises(ServiceValidationError),
+    ):
+        await controls.async_change_queue(QueueAction.SKIP, "Study", revision=revision)
+    session.client.async_change_queue.assert_not_awaited()

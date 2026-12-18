@@ -307,6 +307,10 @@ export class MaticBackend {
     return parseCatalog(await this.#json("catalog", CATALOG_URL, REQUEST_TIMEOUTS.catalog, signal));
   }
 
+  readMotionStatus(path: string, signal?: AbortSignal): Promise<unknown> {
+    return this.#json("motionStatus", path, REQUEST_TIMEOUTS.catalog, signal, { cache: "no-store" });
+  }
+
   pose(entryId: string, signal?: AbortSignal): Promise<import("./backend-contracts").PoseModel> {
     return import("./pose-fallback").then(({ requestPose }) =>
       requestPose(entryId, signal, (path, requestSignal) =>
@@ -596,7 +600,7 @@ export class MaticBackend {
         import("./motion-reservation"),
         new Promise<null>(resolve => { timer = window.setTimeout(() => resolve(null), 3000); }),
       ]);
-      return !!guard && guard.reserveMotion(store, projection, kind, at, initial, revision, current);
+      return !!guard && guard.reserveMotion(store, projection, kind, at, initial, revision, current, this.readMotionStatus.bind(this));
     } finally { clearTimeout(timer); }
   }
 
