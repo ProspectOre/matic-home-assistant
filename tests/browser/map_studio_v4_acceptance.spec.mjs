@@ -229,6 +229,47 @@ test("verified status retires an old claim but never a newer Stop @safety", asyn
   await expect.poll(() => calls(page)).toEqual(["clean_room_sequence"]);
 });
 
+for (const result of ["quiet", "busy", "newer Stop"]) {
+  test("packaged delayed Start refreshes old quiet proof and respects " + result + " @safety", async ({page}) => {
+    await page.clock.install();
+    const panel = await mount(page);
+    await page.evaluate(() => window.__panelFixture.deferNextService());
+    await button(panel, "Clean everything").click();
+    await expect.poll(() => calls(page)).toEqual(["clean_room_sequence"]);
+    await page.reload();
+    const restored = await mount(page);
+    await expect.poll(() => restored.evaluate(el => el.getWorkspaceSnapshot().coherence)).toBe("current");
+    await page.clock.fastForward(25_000);
+    await restored.evaluate(el => {
+      const hass = el.hass;
+      window.statusReads = 0;
+      el.hass = { ...hass, fetchWithAuth: (url, init) => {
+        if (!url.startsWith("/api/matic_robot/motion_status/")) return hass.fetchWithAuth(url, init);
+        window.statusReads++;
+        if (window.statusReads === 1) return Promise.resolve(Response.json({quiet: true}));
+        return new Promise(resolve => { window.statusReply = quiet => resolve(Response.json({quiet})); });
+      }};
+    });
+    const check = button(restored, "Check robot status");
+    await check.click();
+    await expect(check).toHaveCount(0);
+    await page.clock.fastForward(90_001);
+    await button(restored, "Clean everything").click();
+    await expect.poll(() => page.evaluate(() => window.statusReads)).toBe(2);
+    expect(await calls(page)).toEqual([]);
+    await page.evaluate(outcome => {
+      if (outcome === "newer Stop") localStorage.setItem("matic.stop.synthetic-entry", String(Date.now()));
+      window.statusReply(outcome !== "busy");
+    }, result);
+    if (result === "quiet") {
+      await expect.poll(() => calls(page)).toEqual(["clean_room_sequence"]);
+    } else {
+      await expect(check).toBeVisible();
+      expect(await calls(page)).toEqual([]);
+    }
+  });
+}
+
 test("a failed recovery chunk leaves the command hold in place @safety", async ({page}) => {
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));

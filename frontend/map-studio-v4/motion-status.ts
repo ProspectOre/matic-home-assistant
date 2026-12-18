@@ -1,13 +1,7 @@
 import { notice, type HassProjection } from "./contracts";
 import type { WorkspaceStore } from "./state";
-import { auxiliaryFences, fenceTime, rememberQuiet } from "./motion-recovery-evidence";
+import { auxiliaryFences, fenceTime, readQuietMotion, rememberQuiet } from "./motion-recovery-evidence";
 import type { RobotMotionController } from "./robot-motion-controller";
-
-/** Loaded only when the command guard needs a fresh robot read. */
-async function readQuietMotion(entryId: string, read: (path: string) => Promise<unknown>): Promise<boolean> {
-  const response = await read(`/api/matic_robot/motion_status/${encodeURIComponent(entryId)}`);
-  return !!response && typeof response === "object" && "quiet" in response && response.quiet === true;
-}
 
 export function quietMotionStillCurrent(previous: HassProjection, current: HassProjection | null,
   state: WorkspaceStore["value"]): boolean {
