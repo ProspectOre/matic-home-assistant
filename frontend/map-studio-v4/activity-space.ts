@@ -35,6 +35,14 @@ export const focusActivityTarget = (
   return true;
 };
 
+/** A retained draft only belongs to one live, connected owner and map. */
+export const photoDraftScopeChanged = (previous: WorkspaceState, current: WorkspaceState): boolean =>
+  previous.owner?.userKey !== current.owner?.userKey
+  || previous.host.administrator !== current.host.administrator || previous.host.connected !== current.host.connected
+  || previous.resources.entry?.entryId !== current.resources.entry?.entryId
+  || previous.resources.entry?.mapSessionKey !== current.resources.entry?.mapSessionKey
+  || previous.selection.floorId !== current.selection.floorId || previous.dataMode !== current.dataMode;
+
 /** Activity and Photos share the lazy media bundle. */
 export class MaticActivitySpaceV4 extends SpaceView {
   static override properties = {

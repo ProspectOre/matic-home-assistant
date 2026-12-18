@@ -358,11 +358,11 @@ export class MaticMapShellV4 extends LitElement {
     });
   }
 
+  #photoDraftOwner = {};
+
   // A status title change, then each new notice object (never a re-render or
   // a language swap), is announced once; a new notice also restarts the toast.
   // Clearing a notice announces nothing.
-  #photoDraftOwner = {};
-
   protected override willUpdate(changed: PropertyValues<this>): void {
     // The control holding focus before this render. If the render removes or
     // hides it (Stop on its "No button" row, a closed notice or toast),
@@ -375,12 +375,9 @@ export class MaticMapShellV4 extends LitElement {
     // ResizeObserver can report frames later. Measure now so this render
     // never lays out from the old size and moves a control under a key press.
     const previous = changed.get("state") as WorkspaceState | undefined;
-    const nextState = this.state;
-    if (previous && (previous.owner?.userKey !== nextState.owner?.userKey
-      || previous.host.administrator !== nextState.host.administrator || previous.host.connected !== nextState.host.connected
-      || previous.resources.entry?.entryId !== nextState.resources.entry?.entryId
-      || previous.resources.entry?.mapSessionKey !== nextState.resources.entry?.mapSessionKey
-      || previous.selection.floorId !== nextState.selection.floorId || previous.dataMode !== nextState.dataMode)) {
+    // The lazy Activity module owns the photo draft's scope. Before it loads,
+    // no Photos editor can hold a draft.
+    if (previous && this.#activity.value?.photoDraftScopeChanged(previous, this.state)) {
       this.#photoDraftOwner = {};
     }
     if (this.isConnected && (!previous || previous.narrowHint !== this.state.narrowHint)) {
