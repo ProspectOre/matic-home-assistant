@@ -19,6 +19,8 @@ export interface HomeRootHost {
   readonly queue: () => unknown;
   /** The optional Home chunk: with `repeat`, what sits in the Clean bar's place (Repeat, or a live clean); else the rest. */
   readonly extras: (host: HomeRootHost, repeat: boolean, held: boolean) => unknown;
+  /** Whether the Clean bar's rules have loaded (or failed to), so it never changes layout under a tap. */
+  readonly styled: () => boolean;
 }
 
 /** Whether Home offers Choose rooms, enabled; a reload resumes Rooms only then. */
@@ -60,13 +62,13 @@ export const renderHomeRoot = (host: HomeRootHost): TemplateResult | typeof noth
     @click=${onClick}>${icon(launcher === "rooms" ? iconRooms : launcher ? iconNewArea : iconHome)}<span>${label}</span></button>`;
   const areaHeld = !canStartMotion(state) || !canEditCoordinates(state);
   return html`
-    <div class="clean-bar" role="group" aria-label=${t("v4_ways_to_clean", "Ways to clean")}>
+    ${host.styled() ? html`<div class="clean-bar" role="group" aria-label=${t("v4_ways_to_clean", "Ways to clean")}>
       ${showRooms ? button(t("v4_clean_everything", "Clean everything"), everything,
         () => { if (!everything) host.dispatchAction("clean-everything"); }) : nothing}
       ${showRooms ? button(t("v4_choose_rooms", "Choose rooms"), held, host.launch("rooms", held), "rooms") : nothing}
       ${button(t("v4_home_clean_area", "Clean an area"), areaHeld, host.launch("draw", areaHeld), "draw")}
       ${state.optionalUiReady ? host.extras(host, true, held) : nothing}
-    </div>
+    </div>` : nothing}
     ${state.optionalUiReady ? host.extras(host, false, held) : nothing}
   `;
 };

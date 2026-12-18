@@ -400,9 +400,9 @@ export class MaticMapComparisonV4 extends LitElement {
     if (scenes !== this.#pairScenes || scenes === this.#framedPair ||
       canvases.some((canvas, index) => canvas !== this.#boundCanvases[index])) return;
     const first = canvases[0]?.rendererController, second = canvases[1]?.rendererController;
-    const a = first?.sceneFitBounds, b = second?.sceneFitBounds;
     const shift = this.#shift;
     const [left, right] = scenes;
+    const a = first?.fitBoundsFor(left), b = second?.fitBoundsFor(right);
     if (!shift || left.metadata.metersPerCell !== right.metadata.metersPerCell) {
       this.#framedPair = scenes;
     } else if (first && second && a && b) {

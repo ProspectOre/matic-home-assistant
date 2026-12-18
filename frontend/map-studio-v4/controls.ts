@@ -46,12 +46,12 @@ min-inline-size: var(--ms-control);
 min-block-size: var(--ms-control);
 padding-inline: var(--ms-space-3);
 border-radius: var(--ms-radius-sm);
-font: var(--ms-t-meta); font-weight: var(--ms-w-medium);
+font: var(--ms-t-body);
 white-space: nowrap;
 text-decoration: none;
 }
 .ms-btn--sm { min-inline-size: var(--ms-control-sm); min-block-size: var(--ms-control-sm); padding-inline: var(--ms-space-2); font: var(--ms-t-meta); }
-.ms-btn--lg { min-block-size: var(--ms-control-lg); font: var(--ms-t-body); }
+.ms-btn--lg { min-block-size: var(--ms-control-lg); }
 .ms-btn--block { inline-size: 100%; white-space: normal; }
 
 .ms-btn--icon { padding-inline: 0; inline-size: var(--ms-control); }
@@ -90,7 +90,7 @@ padding: var(--ms-space-2) var(--ms-space-3);
 border-radius: var(--ms-radius-md);
 background: var(--ms-local);
 text-align: start;
-font: var(--ms-t-meta);
+font: var(--ms-t-body);
 }
 .ms-row--menu { --ms-local: var(--ms-surface-card); border-color: transparent; border-radius: var(--ms-radius-sm); }
 @media (hover: hover) {

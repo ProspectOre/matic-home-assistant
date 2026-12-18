@@ -104,7 +104,7 @@ test("Choose rooms keeps its own action while cleaning", async ({ page }) => {
   await patchState(gallery, { activity: "cleaning", selection: { ...selection, roomIds: selection.roomIds.slice(0, 2), roomSettings: selection.roomSettings.slice(0, 2) } });
   const primary = gallery.locator(".action-bar").getByRole("button", { name: "Clean 2 rooms", exact: true });
   await expect(primary).toHaveAttribute("aria-disabled", "true");
-  await expect(primary).toHaveAccessibleDescription("Stop the current clean first.");
+  await expect(primary).toHaveAccessibleDescription("Can't change rooms until the robot finishes or stops.");
   await expect(stopButton(gallery)).toBeEnabled();
 });
 

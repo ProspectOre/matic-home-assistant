@@ -172,7 +172,7 @@ export class RendererController {
   }
 
   get sceneFitBounds(): SceneFitBounds | null { return this.#view.sceneFitBounds; }
-
+  fitBoundsFor(scene: SceneModel): SceneFitBounds | null { return this.#scene === scene ? this.sceneFitBounds : null; }
   setComparisonBounds(bounds: SceneFitBounds | null): void { this.#view.setComparisonBounds(bounds); }
 
   get robotMoving(): boolean {
