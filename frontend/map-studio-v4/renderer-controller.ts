@@ -41,6 +41,7 @@ interface RendererCallbacks extends ModuleCallbacks {
   readonly onCameraPreferences?: (
     cameras: Readonly<Partial<Record<MapView, CameraPreference>>>,
   ) => void;
+  readonly onScene?: (scene: SceneModel) => void;
   readonly onViewport?: () => void;
   readonly onMotionChange?: (moving: boolean) => void;
   readonly onProblem?: (problem: string) => void;
@@ -584,7 +585,9 @@ export class RendererController {
       this.requestRender();
       return null;
     }
-    return this.#view.installScene(scene, preserveCamera, previousScene, rebasePreferences, preferenceView);
+    const result = this.#view.installScene(scene, preserveCamera, previousScene, rebasePreferences, preferenceView);
+    this.#callbacks.onScene?.(scene);
+    return result;
   }
 
   #transitionToFallback(): void {

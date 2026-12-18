@@ -224,6 +224,7 @@ export class MaticMapCanvasV4 extends LitElement {
   #zoneStyled = false;
   narrow = false;
   comparisonMode = false;
+  sceneInstalled?: (scene: WorkspaceState["resources"]["scene"]["value"]) => void;
   cameraChanged?: (camera: CameraState) => void;
   help: TemplateResult | typeof nothing | null = null;
   recipes: TemplateResult | null = null;
@@ -291,6 +292,7 @@ export class MaticMapCanvasV4 extends LitElement {
     const overlay = this.renderRoot.querySelector<HTMLCanvasElement>(".overlay-canvas");
     if (!root || !scene || !overlay) return;
     this.#renderer = new RendererController(scene, overlay, {
+      onScene: (scene) => this.sceneInstalled?.(scene),
       onViewport: () => { this.outlineEditor?.cancel(); this.requestUpdate(); },
       onMotionChange: () => this.requestUpdate(),
       onCamera: (camera, zoomPercent, origin) => {

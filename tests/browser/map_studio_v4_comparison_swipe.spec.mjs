@@ -92,6 +92,41 @@ async function expectAddedRoomInFrame(comparison) {
   })).toBe(true);
 }
 
+test("late renderer bounds frame only the current pair", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  const comparison = await openComparison(page, "history-comparison-changed");
+  await expectOneScale(comparison);
+  const [later, earlier] = await comparison.evaluate((element) => {
+    const canvas = element.shadowRoot.querySelector(".map-preview");
+    const prototype = Object.getPrototypeOf(canvas.rendererController);
+    const descriptor = Object.getOwnPropertyDescriptor(prototype, "sceneFitBounds");
+    const set = prototype.setComparisonBounds;
+    window.__lateFit = { prototype, descriptor, old: canvas.sceneInstalled, oldScene: canvas.state.resources.scene.value, calls: 0 };
+    Object.defineProperty(prototype, "sceneFitBounds", { ...descriptor, get: () => null });
+    prototype.setComparisonBounds = function (bounds) {
+      if (bounds) window.__lateFit.calls += 1;
+      return set.call(this, bounds);
+    };
+    return element.recordIds;
+  });
+  await comparison.evaluate((element, ids) => { element.recordIds = ids; }, [earlier, later]);
+  await expect(comparison.getByRole("combobox", { name: "Map A" })).toHaveValue(earlier);
+  await expect(comparison.locator(".changes polygon")).toHaveCount(3);
+  expect(await comparison.evaluate(async (element, first) => {
+    const late = window.__lateFit;
+    Object.defineProperty(late.prototype, "sceneFitBounds", late.descriptor);
+    late.old?.(late.oldScene);
+    await Promise.resolve();
+    const stale = late.calls;
+    const canvas = element.shadowRoot.querySelector(".map-preview");
+    if (canvas.state.selection.historyId !== first) throw new Error("Wrong pair installed");
+    canvas.sceneInstalled?.(canvas.state.resources.scene.value);
+    await Promise.resolve();
+    return { stale, current: late.calls };
+  }, earlier)).toEqual({ stale: 0, current: 2 });
+  await expectOneScale(comparison);
+});
+
 test("a smaller Map A leaves the added room in frame at one scale, including after refitting and panning", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   const comparison = await openComparison(page, "history-comparison-changed");

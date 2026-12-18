@@ -386,23 +386,31 @@ export class MaticMapComparisonV4 extends LitElement {
       if (changedPair) canvas.rendererController?.setComparisonBounds(null);
       canvas.comparisonMode = true;
       canvas.cameraChanged = (camera) => this.#syncCamera(index as 0 | 1, camera);
+      canvas.sceneInstalled = (scene) => {
+        if (scenes[index] === scene) queueMicrotask(() => this.#framePreviews(scenes, canvases));
+      };
       canvas.state = this.#previewState(scenes[index as 0 | 1], records[index as 0 | 1]);
     }
     await Promise.all(canvases.map((canvas) => canvas?.updateComplete));
-    if (scenes !== this.#pairScenes || canvases.some((canvas, index) => canvas !== this.#boundCanvases[index])) return;
-    if (changedPair && this.#framedPair !== scenes) {
-      const first = canvases[0]?.rendererController;
-      const second = canvases[1]?.rendererController;
-      const a = first?.sceneFitBounds, b = second?.sceneFitBounds;
-      const shift = this.#shift;
-      const [left, right] = scenes;
-      if (first && second && a && b && shift && left.metadata.metersPerCell === right.metadata.metersPerCell) {
-        first.setComparisonBounds(comparisonBounds(a, b, right.metadata, left.metadata, { x: -shift.x, y: -shift.y }));
-        second.setComparisonBounds(comparisonBounds(b, a, left.metadata, right.metadata, shift));
-      }
-      if (!shift || (a && b)) this.#framedPair = scenes;
-    }
+    this.#framePreviews(scenes, canvases);
     this.#scheduleOutlines();
+  }
+
+  #framePreviews(scenes: readonly [SceneModel, SceneModel], canvases: readonly [MaticMapCanvasV4 | null, MaticMapCanvasV4 | null]): void {
+    if (scenes !== this.#pairScenes || scenes === this.#framedPair ||
+      canvases.some((canvas, index) => canvas !== this.#boundCanvases[index])) return;
+    const first = canvases[0]?.rendererController, second = canvases[1]?.rendererController;
+    const a = first?.sceneFitBounds, b = second?.sceneFitBounds;
+    const shift = this.#shift;
+    const [left, right] = scenes;
+    if (!shift || left.metadata.metersPerCell !== right.metadata.metersPerCell) {
+      this.#framedPair = scenes;
+    } else if (first && second && a && b) {
+      this.#framedPair = scenes;
+      first.setComparisonBounds(comparisonBounds(a, b, right.metadata, left.metadata, { x: -shift.x, y: -shift.y }));
+      second.setComparisonBounds(comparisonBounds(b, a, left.metadata, right.metadata, shift));
+      this.#scheduleOutlines();
+    }
   }
 
   #scheduleOutlines(): void {
