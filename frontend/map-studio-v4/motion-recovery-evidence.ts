@@ -37,16 +37,23 @@ export function quietCovers(store: WorkspaceStore, p: HassProjection, fence: num
 }
 
 /** A later Start can recheck the same settled fence, never a newer command. */
-export async function renewQuiet(store: WorkspaceStore, p: HassProjection, at: number,
-  current: () => boolean, read: ReadMotionStatus): Promise<void> {
+export async function renewQuiet(store: WorkspaceStore, p: HassProjection, fence: number, at: number,
+  current: () => boolean, read: ReadMotionStatus): Promise<boolean> {
   const sample = quiet.get(store);
   if (!sample || !p.entryKey || sample.entry !== p.entryKey || sample.user !== p.userKey
-    || sample.generation !== store.value.generation || quietCovers(store, p, sample.through, at)) return;
-  const remaining = 3000 - (Date.now() - at);
-  if (remaining <= 0 || !current()) return;
+    || sample.generation !== store.value.generation || fence >= at || !current()) return false;
+  // Reserve at least 750 ms for the next storage transaction, and never read
+  // when the recorded evidence cannot cover the current auxiliary fences.
+  const remaining = 2250 - (Date.now() - at);
+  if (remaining <= 0) return false;
   try {
-    if (await readQuietMotion(p.entryKey, read, AbortSignal.timeout(remaining))
+    if (Math.max(fence, ...auxiliaryFences(p.entryKey).map(fenceTime)) <= sample.through
+      && await readQuietMotion(p.entryKey, read, AbortSignal.timeout(remaining))
       && current() && sample.generation === store.value.generation && quiet.get(store) === sample
-      && Date.now() - at < 3000) rememberQuiet(store, p, sample.through);
+      && Date.now() - at < 2250) {
+      rememberQuiet(store, p, sample.through);
+      return true;
+    }
   } catch { /* An unavailable read leaves any old reservation untouched. */ }
+  return false;
 }

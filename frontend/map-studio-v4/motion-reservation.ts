@@ -44,8 +44,7 @@ export async function reserveMotion(store: WorkspaceStore, projection: HassProje
     return !reported || fresh(reported, now);
   };
 
-  if (kind === "start") await renewQuiet(store, projection, at, current, read);
-  return new Promise(resolve => {
+  const reserve = () => new Promise<Decision>(resolve => {
     const open = indexedDB.open("matic.motion", 1);
     let transaction: IDBTransaction | undefined;
     let done = false;
@@ -109,4 +108,9 @@ export async function reserveMotion(store: WorkspaceStore, projection: HassProje
       } catch { db.close(); finish(false); }
     };
   });
+  // An ordinary Start need not wait for a robot read. Retry only a rejected
+  // reservation covered by earlier evidence, in a new atomic transaction.
+  const decision = await reserve();
+  return kind === "start" && typeof decision === "number"
+    && await renewQuiet(store, projection, decision, at, current, read) ? reserve() : decision;
 }

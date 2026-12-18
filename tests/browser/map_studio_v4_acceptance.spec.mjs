@@ -236,7 +236,7 @@ test("verified status retires an old claim but never a newer Stop @safety", asyn
   await expect.poll(() => calls(page)).toEqual(["clean_room_sequence"]);
 });
 
-for (const result of ["quiet", "busy", "newer Stop"]) {
+for (const result of ["quiet", "busy", "newer Stop", "newer claim"]) {
   test("packaged delayed Start refreshes old quiet proof and respects " + result + " @safety", async ({page}) => {
     await page.clock.install();
     const panel = await mount(page);
@@ -261,7 +261,25 @@ for (const result of ["quiet", "busy", "newer Stop"]) {
     await check.click();
     await expect(check).toHaveCount(0);
     await page.clock.fastForward(90_001);
+    if (result === "newer claim") {
+      await page.evaluate(() => new Promise((resolve, reject) => {
+        const open = indexedDB.open("matic.motion", 1);
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result, tx = db.transaction("claims", "readwrite");
+          tx.onabort = () => { db.close(); reject(tx.error); };
+          tx.oncomplete = () => { db.close(); resolve(); };
+          tx.objectStore("claims").put({ at: Date.now(), activity: "idle" }, "synthetic-entry");
+        };
+      }));
+    }
     await button(restored, "Clean everything").click();
+    if (result === "newer claim") {
+      await expect(check).toBeVisible();
+      expect(await page.evaluate(() => window.statusReads)).toBe(1);
+      expect(await calls(page)).toEqual([]);
+      return;
+    }
     await expect.poll(() => page.evaluate(() => window.statusReads)).toBe(2);
     expect(await calls(page)).toEqual([]);
     await page.evaluate(outcome => {
@@ -270,6 +288,21 @@ for (const result of ["quiet", "busy", "newer Stop"]) {
     }, result);
     if (result === "quiet") {
       await expect.poll(() => calls(page)).toEqual(["clean_room_sequence"]);
+      const report = state => restored.evaluate((el, state) => {
+        const h = el.hass, id = "vacuum.synthetic";
+        el.hass = { ...h, states: { ...h.states, [id]: { ...h.states[id], state,
+          last_reported: new Date().toISOString() } } };
+      }, state);
+      await page.clock.fastForward(1_000);
+      await report("cleaning");
+      await expect.poll(() => command(restored)).toBe("idle");
+      await page.clock.fastForward(22_000);
+      await report("idle");
+      // After another command and a fresh HA report, the old proof cannot
+      // turn a normal Start into a new (unanswered) robot status read.
+      await button(restored, "Clean everything").click();
+      await expect.poll(() => calls(page)).toEqual(["clean_room_sequence", "clean_room_sequence"]);
+      expect(await page.evaluate(() => window.statusReads)).toBe(2);
     } else {
       await expect(check).toBeVisible();
       expect(await calls(page)).toEqual([]);
