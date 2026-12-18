@@ -238,6 +238,7 @@ export class PhotoActions extends LitElement {
     this.#done = null;
     this.#editingRoute = route === this.#tours.last ? null : route;
     this.#stops = structuredClone(route.stops);
+    if (this.draftOwner) drafts.delete(this.draftOwner);
     this.#open("tour");
   }
 
@@ -460,13 +461,17 @@ export class PhotoActions extends LitElement {
     }
   }
 
+  #resumeCheck() {
+    const draft = this.draftOwner ? drafts.get(this.draftOwner) : null;
+    if (this.draftOwner) drafts.delete(this.draftOwner);
+    if (draft && this.#state?.allowed && draft.key === this.#libraryKey && draft.revision === this.#state.revision
+      && this.#validRoute(this.#state, draft.stops)) this.#stops = draft.stops;
+    this.#open("tour");
+  }
+
   #open(mode: Mode) {
     this.#message = "";
     if (mode === "tour") {
-      const draft = this.draftOwner ? drafts.get(this.draftOwner) : null;
-      if (this.draftOwner) drafts.delete(this.draftOwner);
-      if (draft && this.#state?.allowed && draft.key === this.#libraryKey && draft.revision === this.#state.revision
-        && this.#validRoute(this.#state, draft.stops)) this.#stops = draft.stops;
       this.#done = null;
       this.#answers = [];
     }
@@ -975,7 +980,7 @@ export class PhotoActions extends LitElement {
         : this.#mode === "privacy" ? this.#privacy(s) : this.#mode === "tour" ? this.#builder(s)
         : html`${this.#result()}<div class="row">
           <button class="ms-btn ms-btn--primary" ?disabled=${this.#busy || !s.button} @click=${() => void this.#start(false)}>${this.#t("v4_photo_take", "Take photo")}</button>
-          <button class="ms-btn ms-btn--secondary" ?disabled=${this.#busy} @click=${() => this.#open("tour")}>${this.#t("v4_photo_tour", "Photo check")}</button>
+          <button class="ms-btn ms-btn--secondary" ?disabled=${this.#busy} @click=${() => this.#resumeCheck()}>${this.#t("v4_photo_tour", "Photo check")}</button>
           <button class="ms-btn compact" aria-label=${this.#t("v4_photo_privacy", "Photo privacy")} title=${this.#t("v4_photo_privacy", "Photo privacy")} ?disabled=${this.#busy} @click=${() => this.#open("privacy")}>${icon(mdiLockOutline)}</button>
           ${this.hasPhotos ? html`<button class="ms-btn compact browse" type="button" @click=${() => this.dispatchEvent(new Event("photo-browse"))}>${this.#t("v4_photos_browse", "Browse")}</button>` : nothing}
         </div>${this.#library(s)}${!s.button ? html`<p class="ms-meta">${this.#t("v4_photo_enable", "Check that the robot is online and its Take photo button is enabled in Home Assistant.")}</p>` : nothing}`}

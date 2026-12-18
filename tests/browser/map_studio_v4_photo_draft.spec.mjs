@@ -100,6 +100,43 @@ test("Photo Check keeps stops but never saves AI consent or question; Cancel dis
   await expect(actions.locator(".stop bdi")).toHaveCount(0);
 });
 
+for (const kind of ["saved", "last"]) test(`opening a ${kind} check never substitutes a parked draft`, async ({page}) => {
+  const panel = await mountPanel(page,GALLERY);
+  await openPhotos(panel);
+  const actions = panel.locator("matic-photo-actions-v4");
+  const button = name => actions.getByRole("button", {name, exact:typeof name === "string"});
+  const add = actions.getByLabel("Add a stop");
+  await button("Photo check").click();
+  await add.selectOption("r:r2");
+  if (kind === "saved") {
+    await button("Save check").click();
+    await actions.getByLabel("Check name").fill("Hall check");
+    await button("Save").click();
+    await expect(actions.getByText("Check saved on this device.")).toBeVisible();
+  } else {
+    await page.evaluate(() => { window.__tourResponse = {robots:[{entity_id:"vacuum.synthetic",photos:[{room:"Hall"}]}]}; });
+    await button("Start check").click();
+    await expect(button(/^Run again/)).toBeVisible();
+  }
+  if (kind === "saved") await button("Cancel").click();
+  await button("Photo check").click();
+  await add.selectOption("r:r1");
+  await spaceTab(panel,"Home").click();
+  await openPhotos(panel);
+  if (kind === "saved") {
+    await button(/^Saved checks/).click();
+    await button(/^Hall check Hall/).click();
+  } else {
+    await button(/^Run again/).click();
+  }
+  await expect(actions.locator(".stop bdi")).toHaveText(["Hall"]);
+  if (kind === "saved") await expect(button("Update check")).toBeVisible();
+  await button("Cancel").click();
+  await button("Photo check").click();
+  await expect(actions.locator(".stop bdi")).toHaveCount(0);
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls.length)).toBe(kind === "saved" ? 0 : 1);
+});
+
 test("Photo Check does not restore a stale settings revision", async ({page}) => {
   const panel=await mountPanel(page,GALLERY);
   await openPhotos(panel);
