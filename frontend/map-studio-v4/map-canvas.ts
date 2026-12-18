@@ -826,7 +826,7 @@ export class MaticMapCanvasV4 extends LitElement {
     return html`
       <section
         class="map-root"
-        tabindex="0"
+        tabindex=${showScene ? 0 : -1}
         aria-label=${this.#t("map_viewport_aria", "Interactive map")}
         aria-describedby=${showDraw ? (state.draw.tool === "outline" ? "zone-keyboard-help" : state.draw.tool === "pan" ? "keyboard-draw-pan-help" : "keyboard-draw-help") : nothing}
         aria-keyshortcuts=${showScene && (state.workflow === "none" || state.workflow === "runs") ? "Enter" : nothing}
