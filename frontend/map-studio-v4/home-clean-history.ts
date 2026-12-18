@@ -101,6 +101,10 @@ export const cleanBarStyles = css`
   .clean-bar .ms-btn--secondary:not([aria-disabled]) .ms-icon { color: var(--ms-resolved-indicator, var(--ms-accent)); }
   @container (max-width: 359px) { .clean-bar .ms-btn { padding: var(--ms-space-1); } }
   .clean-bar:has([data-repeat-clean]) { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; }
+  /* A short, wide Home has room across, not below the tab rail. */
+  @container (min-width: 42rem) {
+    .compact .clean-bar:has([data-repeat-clean]) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
   .clean-bar:has([data-repeat-clean]) .ms-btn { gap: var(--ms-space-1); }
   .clean-bar .ms-btn:only-child,
   .narrow .clean-bar:has([data-repeat-clean]) .ms-btn { min-block-size: var(--ms-control); flex-direction: row; align-items: center; gap: var(--ms-space-2); padding-block: var(--ms-space-1); }
