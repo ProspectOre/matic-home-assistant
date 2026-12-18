@@ -21,8 +21,6 @@ MAX_LINES = 150
 # "Matic" only as a brand prefix: Matic app, Matic Map, Matic (Unofficial) and
 # "Matic: {name}" blueprint names. Anything else uses it as the robot's noun.
 _MATIC_AS_NOUN = re.compile(r"\bMatic\b(?!\s+(?:app\b|Map\b|\(Unofficial\))|:)")
-# Rewritten by the Tiptoe change (PRO-299), which deletes this exemption.
-_TIPTOE_OWNED = {"common.v4_tiptoe_default", "common.v4_tiptoe_room"}
 _FENCE = re.compile(r"```.*?```", re.DOTALL)
 _TARGET = re.compile(r"\]\(([^)\s]+)\)")
 _SHIPPED = re.compile(r"docs/[a-z0-9-]+\.md(?:#[a-z0-9_-]+)?")
@@ -105,7 +103,7 @@ def test_copy_never_calls_the_robot_matic(surface: str) -> None:
     hits = {
         path: text
         for path, text in _COPY_SURFACES[surface]()
-        if path not in _TIPTOE_OWNED and _MATIC_AS_NOUN.search(text)
+        if _MATIC_AS_NOUN.search(text)
     }
     assert hits == {}
 

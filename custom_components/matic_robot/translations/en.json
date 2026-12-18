@@ -1116,7 +1116,7 @@
     "v4_photo_pending": "The photo hasn’t arrived yet. Check Photos again shortly.",
     "v4_photo_privacy": "Photo privacy",
     "v4_photo_allow": "Allow photo checks",
-    "v4_photo_permission": "Let Matic visit stops and take photos automatically.",
+    "v4_photo_permission": "Let the robot visit stops and take photos automatically.",
     "v4_photo_interval": "Minutes between checks",
     "v4_photo_exclude": "No-photo rooms",
     "v4_photo_door": "Home Assistant checks where the robot stands. The camera can still see through open doors. The Matic app has separate settings.",
@@ -1704,7 +1704,7 @@
           "photo_cooldown_minutes": "Minimum time between photo checks (minutes)"
         },
         "data_description": {
-          "photo_allow_unattended": "Let Matic visit stops and take photos automatically. You can still take single photos when checks are off.",
+          "photo_allow_unattended": "Let the robot visit stops and take photos automatically. You can still take single photos when checks are off.",
           "photo_no_photo_rooms": "Photos taken through Home Assistant, checks included, are refused while the robot is in these rooms. The camera can still see into them through an open doorway. Names are saved as room IDs on the current map. An unavailable room stays selected and blocks photos until you review it.",
           "photo_cooldown_minutes": "Minimum delay between photo checks, including checks an automation starts."
         }
