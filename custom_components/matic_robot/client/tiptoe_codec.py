@@ -20,9 +20,21 @@ class Tiptoe:
     active: bool
 
 
-def _messages(data: bytes, count: int) -> dict[int, bytes]:
+def _messages(
+    data: bytes, count: int, *, allow_schedule_extension: bool = False
+) -> dict[int, bytes]:
     result: dict[int, bytes] = {}
-    for field in bounded_fields(data, max_bytes=128, max_fields=count):
+    extension_seen = False
+    for field in bounded_fields(
+        data, max_bytes=128, max_fields=count + int(allow_schedule_extension)
+    ):
+        # An extended schedule report has one additional Boolean. Its
+        # meaning is unverified and it is not part of our write contract.
+        if allow_schedule_extension and field.number == 4:
+            if extension_seen or field.wire_type != 0 or field.value not in (0, 1):
+                raise DecodeError("Invalid Tiptoe schedule extension")
+            extension_seen = True
+            continue
         if (
             not 1 <= field.number <= count
             or field.number in result
@@ -58,7 +70,7 @@ def decode_tiptoe(data: object) -> Tiptoe | None:
         return None
     try:
         status = _messages(data, 2)
-        settings = _messages(status[1], 3)
+        settings = _messages(status[1], 3, allow_schedule_extension=True)
         return Tiptoe(
             bool(_scalar(settings[1], 1)),
             _scalar(settings[2], 86399),

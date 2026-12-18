@@ -23,7 +23,7 @@ anything that names a home stay out of this repository.
 
 Android 1.188.3 (123) arm64 `libmegazord.so` SHA-256 `77675ee9e45a639ad6e3804e1c8986c623c73bdd789adae9dfbcfd758229f755`.
 On v188.10, `night_mode_state` matched both OEM time pickers and enabled and active states.
-Field 1 holds settings (1 enabled, 2 start, 3 end). Field 2 reports activity. Scalars use field 1 wrappers, empty for zero. Times count seconds from local midnight.
+Field 1 holds settings (1 enabled, 2 start, 3 end). Field 2 reports activity. Scalars use field 1 wrappers, empty for zero. Times count seconds from local midnight. A live extended report also includes an optional Boolean as settings field 4. Its meaning is unverified; decode only the three known settings and do not write field 4.
 Sender `0xcd6098` uses `night_mode_command`. Encoder `0xe82e20` calls `0xf058b8` for one setting and `0xe631c4` for times. Only simulated writes have been tested.
 
 [Plan overrides](plan-actions.md#tiptoe-for-one-room) borrow the global schedule for the configured start and completion timeouts, plus five minutes for setup, rounded to the next local minute. The window accounts for daylight-saving changes. It is prepared once per dispatch, so an extended interruption beyond the budget can outlast it.
