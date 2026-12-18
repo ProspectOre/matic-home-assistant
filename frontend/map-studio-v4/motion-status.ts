@@ -1,5 +1,6 @@
 import { notice, type HassProjection } from "./contracts";
 import type { WorkspaceStore } from "./state";
+import { auxiliaryFences, fenceTime, rememberQuiet } from "./motion-recovery-evidence";
 import type { RobotMotionController } from "./robot-motion-controller";
 
 /** Loaded only when the command guard needs a fresh robot read. */
@@ -27,17 +28,27 @@ const fresh = (reported: number | undefined, sent: number): boolean => {
 async function recheckMotion(store: WorkspaceStore, motion: RobotMotionController,
   projection: () => HassProjection | null, read: (path: string) => Promise<unknown>,
   disposed: () => boolean): Promise<boolean> {
-  const [sent, revision, scope] = motion.motionFence();
-  if (!sent) return true;
+  const [start, revision, scope] = motion.motionFence();
   const p = projection();
   if (!p?.entryKey || (p.activity !== "idle" && p.activity !== "docked")) return false;
   try {
-    if (!fresh(p.vacuumReportedAt, sent)) {
+    const keys = auxiliaryFences(p.entryKey);
+    const sent = Math.max(start, ...keys.map(fenceTime));
+    if (!sent) return true;
+    const generation = store.value.generation;
+    const direct = !fresh(p.vacuumReportedAt, sent);
+    if (direct) {
       if (!fresh(Date.now(), sent) || !await readQuietMotion(p.entryKey, read)) return false;
       const [currentSent, currentRevision, currentScope] = motion.motionFence();
-      if (disposed() || currentSent !== sent || currentRevision !== revision || currentScope !== scope
+      if (disposed() || currentSent !== start || currentRevision !== revision || currentScope !== scope
+        || store.value.generation !== generation
         || !quietMotionStillCurrent(p, projection(), store.value)) return false;
     }
+    // Re-read all tabs' Stop and Pause/Resume fences after the robot evidence.
+    // Never erase a newer timestamp or use it as proof of the earlier command.
+    if (keys.some(key => fenceTime(key) > sent)) return false;
+    for (const key of keys) localStorage.removeItem(key);
+    if (direct) rememberQuiet(store, p, sent);
     motion.releaseMotionFence();
     return true;
   } catch {

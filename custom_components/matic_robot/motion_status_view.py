@@ -23,6 +23,7 @@ def _locally_quiet(runtime: MaticRuntimeData) -> bool:
     return (
         runtime.session.error.value is None
         and not plans.control.lock(serial).locked()
+        and not plans.control.command_lock(serial).locked()
         and not plans.control.stop_pending(serial)
         and plans.history.running_run(serial) is None
         and plans.ledger.pending_native_reconciliation(serial) is None
@@ -46,6 +47,10 @@ class MaticMotionStatusView(HomeAssistantView):
             )
         quiet = False
         if _locally_quiet(runtime):
+            serial = runtime.session.info.serial_number
+            control = runtime.cleaning_plans.control
+            generation = control.motion_generation(serial)
+            stop_generation = control.stop_request_generation(serial)
             try:
                 async with asyncio.timeout(8):
                     state = await runtime.client.async_get_state()
@@ -59,6 +64,8 @@ class MaticMotionStatusView(HomeAssistantView):
                     and state.native_session_activity() is False
                     and runtime_for_entry(hass, entry_id) is runtime
                     and _locally_quiet(runtime)
+                    and control.motion_generation(serial) == generation
+                    and control.stop_request_generation(serial) == stop_generation
                 )
             except MaticError, TimeoutError:
                 pass

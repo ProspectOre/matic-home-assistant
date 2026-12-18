@@ -1,6 +1,7 @@
 import type { HassProjection, WorkspaceState } from "./contracts";
 import { canPauseMotion, canResumeMotion, canStartMotion, type WorkspaceStore } from "./state";
 import { entryCoherenceIdentity } from "./backend-contracts";
+import { quietCovers } from "./motion-recovery-evidence";
 
 // A single record per robot, never an instruction to execute. IndexedDB
 // serializes read/write transactions even for HA served over plain HTTP.
@@ -32,6 +33,7 @@ export function reserveMotion(store: WorkspaceStore, projection: HassProjection,
 
     const stopped = Number(localStorage.getItem("matic.stop." + robot));
     const fence = Math.max(previous?.at ?? 0, stopped);
+    if (fence < at && quietCovers(store, projection, fence, now)) return true;
     // A status received after the last command can authorize a different
     // action. An unchanged state must also outlast the acknowledgement wait.
     if (fence && (fence >= at || !fresh(reported, now) || reported <= fence

@@ -3,7 +3,7 @@
 import json
 from http import HTTPStatus
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from homeassistant.exceptions import Unauthorized
@@ -15,6 +15,12 @@ from tests.test_slam_scene import _entry, _hass, _request, _runtime
 
 def _endpoint(activity=RobotActivity.DOCKED, active=False):
     runtime = _runtime()
+    control = runtime.cleaning_plans.control
+    control.command_lock = MagicMock(
+        return_value=SimpleNamespace(locked=MagicMock(return_value=False))
+    )
+    control.motion_generation = MagicMock(return_value=0)
+    control.stop_request_generation = MagicMock(return_value=0)
     runtime.session.error = SimpleNamespace(value=None)
     runtime.client.async_get_state = AsyncMock(
         return_value=SimpleNamespace(
@@ -54,7 +60,9 @@ async def test_only_fresh_idle_robot_with_no_native_task_is_quiet(
     runtime.client.async_get_state.assert_awaited_once_with()
 
 
-@pytest.mark.parametrize("block", ["offline", "locked", "stop", "running", "reconcile"])
+@pytest.mark.parametrize(
+    "block", ["offline", "locked", "dispatching", "stop", "running", "reconcile"]
+)
 async def test_status_read_does_not_admit_locally_busy_robot(block):
     runtime, hass, view = _endpoint()
     plans = runtime.cleaning_plans
@@ -63,6 +71,8 @@ async def test_status_read_does_not_admit_locally_busy_robot(block):
             runtime.session.error.value = MaticError("offline")
         case "locked":
             plans.control.lock.return_value.locked.return_value = True
+        case "dispatching":
+            plans.control.command_lock.return_value.locked.return_value = True
         case "stop":
             plans.control.stop_pending.return_value = True
         case "running":
@@ -82,7 +92,10 @@ async def test_failed_fresh_read_never_substitutes_a_dock_report(failure):
     assert json.loads(response.body) == {"quiet": False}
 
 
-@pytest.mark.parametrize("change", ["unload", "new_stop"])
+@pytest.mark.parametrize(
+    "change",
+    ["unload", "new_stop", "dispatching", "motion_generation", "stop_generation"],
+)
 async def test_status_result_is_discarded_if_ownership_or_stop_changes(change):
     runtime, hass, view = _endpoint()
     read = runtime.client.async_get_state
@@ -91,7 +104,16 @@ async def test_status_result_is_discarded_if_ownership_or_stop_changes(change):
         if change == "unload":
             hass.config_entries.async_get_entry.return_value = None
         else:
-            runtime.cleaning_plans.control.stop_pending.return_value = True
+            control = runtime.cleaning_plans.control
+            match change:
+                case "new_stop":
+                    control.stop_pending.return_value = True
+                case "dispatching":
+                    control.command_lock.return_value.locked.return_value = True
+                case "motion_generation":
+                    control.motion_generation.return_value = 1
+                case "stop_generation":
+                    control.stop_request_generation.return_value = 1
         return read.return_value
 
     read.side_effect = changed

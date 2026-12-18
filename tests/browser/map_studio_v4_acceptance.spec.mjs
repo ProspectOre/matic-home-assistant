@@ -190,6 +190,45 @@ test("packaged status recheck reads the selected robot when its HA report stays 
   expect(await calls(page)).toEqual([]);
 });
 
+test("verified status retires an old claim but never a newer Stop @safety", async ({page}) => {
+  await page.clock.install();
+  const panel = await mount(page);
+  await page.evaluate(() => window.__panelFixture.deferNextService());
+  await button(panel, "Clean everything").click();
+  await expect.poll(() => calls(page)).toEqual(["clean_room_sequence"]);
+  await page.reload();
+  const restored = await mount(page);
+  await expect.poll(() => restored.evaluate(el => el.getWorkspaceSnapshot().coherence)).toBe("current");
+  await page.clock.fastForward(25_000);
+  const check = button(restored, "Check robot status");
+  await restored.evaluate(el => {
+    const h = el.hass;
+    el.hass = { ...h, fetchWithAuth: (url, init) => {
+      if (!url.startsWith("/api/matic_robot/motion_status/")) return h.fetchWithAuth(url, init);
+      return new Promise(resolve => { window.statusReply = () => resolve(Response.json({quiet: true})); });
+    }};
+  });
+  await check.click();
+  await expect.poll(() => page.evaluate(() => !!window.statusReply)).toBe(true);
+  await page.evaluate(() => {
+    localStorage.setItem("matic.stop.synthetic-entry", String(Date.now()));
+    window.statusReply();
+    delete window.statusReply;
+  });
+  await expect(check).toBeEnabled();
+  expect(await page.evaluate(() => localStorage.getItem("matic.stop.synthetic-entry"))).not.toBeNull();
+  expect(await calls(page)).toEqual([]);
+
+  await page.clock.fastForward(25_000);
+  await check.click();
+  await expect.poll(() => page.evaluate(() => !!window.statusReply)).toBe(true);
+  await page.evaluate(() => window.statusReply());
+  await expect(check).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem("matic.stop.synthetic-entry"))).toBeNull();
+  await button(restored, "Clean everything").click();
+  await expect.poll(() => calls(page)).toEqual(["clean_room_sequence"]);
+});
+
 test("a failed recovery chunk leaves the command hold in place @safety", async ({page}) => {
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));

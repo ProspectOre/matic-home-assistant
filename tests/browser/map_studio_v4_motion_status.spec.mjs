@@ -14,14 +14,14 @@ test("command recovery rejects a read superseded before its result @safety", asy
   const results = await page.evaluate(async () => {
     const { settleStatusRecheck } = await import("/motion-status-harness.js");
     const results = {};
-    for (const change of ["none", "disposed", "entry", "user", "peer", "unknown", "unreachable"]) {
+    for (const change of ["none", "disposed", "entry", "user", "peer", "generation", "unknown", "unreachable"]) {
       const entryId = "robot-a", sent = Date.now() - 25_000;
       let projection = { entryKey: entryId, userKey: "one", activity: "docked" };
       let fence = [sent, 1, "robot-a/one"];
       let disposed = false, releases = 0, request;
       const replies = [];
       const store = { value: {
-        command: "failed", unconfirmedStart: true, selection: { entryId }, coherence: "current",
+        command: "failed", generation: 1, unconfirmedStart: true, selection: { entryId }, coherence: "current",
         host: { administrator: true, connected: true, robotConnected: true },
         resources: { catalog: { status: "ready" } },
       }, dispatch: reply => replies.push(reply) };
@@ -37,6 +37,7 @@ test("command recovery rejects a read superseded before its result @safety", asy
           projection = { ...projection, entryKey: "robot-b" };
         }
         if (change === "user") projection = { ...projection, userKey: "two" };
+        if (change === "generation") store.value.generation++;
         if (change === "peer") fence = [Date.now(), 1, fence[2]];
         if (change === "unreachable") throw Error("robot offline");
         return { quiet: change !== "unknown" };
