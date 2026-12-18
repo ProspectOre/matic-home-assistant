@@ -59,13 +59,15 @@ function settings(value: unknown): Settings {
 
 export class PhotoActions extends LitElement {
   static override properties = {
-    draftOwner: {attribute:false}, hasPhotos: {attribute:false},
+    draftOwner: {attribute:false}, haConnected: {attribute:false}, hasPhotos: {attribute:false},
     userKey: {attribute:false}, mapKey: {attribute:false},
     mapData: { attribute: false },
     backend: { attribute: false }, entryId: { attribute: false }, gallery: { attribute: false },
     localize: { attribute: false }, refresh: { attribute: false },
   };
   draftOwner: object | null = null;
+  haConnected = true;
+  #linkEpoch = 0;
   hasPhotos = false;
   userKey: string | null = null;
   mapKey: string | null = null;
@@ -329,6 +331,10 @@ export class PhotoActions extends LitElement {
 
   protected override willUpdate(changed: PropertyValues<this>) {
     if (changed.has("mapData") && !this.mapData && this.#selected) this.#choose(null);
+    if (changed.has("haConnected") && !this.haConnected) {
+      this.#linkEpoch++;
+      this.#consent = false;
+    }
     const key = tourKey(this.userKey, this.entryId, this.mapKey);
     if (key !== this.#libraryKey || changed.has("draftOwner") || changed.has("entryId") || changed.has("userKey") || changed.has("backend") || this.#life.signal.aborted) {
       this.#libraryKey = key;
@@ -345,7 +351,7 @@ export class PhotoActions extends LitElement {
       this.#clear();
       this.#busy = this.#tour = this.#stopping = false;
       void this.#load();
-    }
+    } else if (changed.has("haConnected") && this.haConnected) void this.#load();
   }
 
   override connectedCallback() {
@@ -359,7 +365,7 @@ export class PhotoActions extends LitElement {
     if (this.draftOwner && !offlineDraftOwners.has(this.draftOwner) && this.#libraryKey && this.#state && !this.#failed && !this.#busy && !this.#tour
       && (this.#mode === "tour" || (this.#mode === "privacy" && this.#returnTo === "tour"))
       && this.#validRoute(this.#state, this.#stops)) {
-      drafts.set(this.draftOwner, {key:this.#libraryKey, revision:this.#state.revision, stops:structuredClone(this.#stops)});
+      drafts.set(this.draftOwner, {key:this.#libraryKey, revision:this.#state.revision, stops:structuredClone(this.#stops), editing:structuredClone(this.#editingRoute)});
     }
     this.#life.abort();
     this.#clear();
@@ -406,9 +412,10 @@ export class PhotoActions extends LitElement {
     const { signal } = this.#life;
     const version = ++this.#readVersion;
     window.clearTimeout(this.#timer);
+    if (!this.haConnected) return;
     try {
       const state = await this.#request();
-      if (signal.aborted || version !== this.#readVersion) return;
+      if (signal.aborted || !this.haConnected || version !== this.#readVersion) return;
       const previous = this.#state;
       const finished = previous?.running && !state.running;
       const added = state.running && state.progress && state.progress.saved > 0 &&
@@ -425,7 +432,7 @@ export class PhotoActions extends LitElement {
       }
       if (added || (finished && !this.#tour)) await this.refresh(false);
     } catch {
-      if (signal.aborted || version !== this.#readVersion) return;
+      if (signal.aborted || !this.haConnected || version !== this.#readVersion) return;
       this.#failed = true;
       if (this.#tour || this.#state?.running) this.#timer = window.setTimeout(() => void this.#load(), 5000);
       this.requestUpdate();
@@ -464,7 +471,12 @@ export class PhotoActions extends LitElement {
     const draft = this.draftOwner ? drafts.get(this.draftOwner) : null;
     if (this.draftOwner) drafts.delete(this.draftOwner);
     if (draft && this.#state?.allowed && draft.key === this.#libraryKey && draft.revision === this.#state.revision
-      && this.#validRoute(this.#state, draft.stops)) this.#stops = draft.stops;
+      && this.#validRoute(this.#state, draft.stops)) {
+      this.#stops = draft.stops;
+      // Do not overwrite a route another tab removed or changed meanwhile.
+      this.#editingRoute = draft.editing
+        ? this.#tours.saved.find(route => JSON.stringify(route) === JSON.stringify(draft.editing)) ?? null : null;
+    }
     this.#open("tour");
   }
 
@@ -488,7 +500,7 @@ export class PhotoActions extends LitElement {
 
   async #save(event: SubmitEvent) {
     event.preventDefault();
-    if (this.#busy || !this.#draft) return;
+    if (this.#busy || !this.haConnected || !this.#draft) return;
     const { revision, allowed, blocked, seconds } = this.#draft;
     const { signal } = this.#life;
     this.#busy = true;
@@ -525,8 +537,9 @@ export class PhotoActions extends LitElement {
   }
 
   async #stop() {
-    if (this.#stopping) return;
+    if (this.#stopping || !this.haConnected) return;
     const { signal } = this.#life;
+    const epoch = this.#linkEpoch;
     const expected = this.#state?.progress?.id;
     this.#stopping = true;
     this.#message = "";
@@ -534,6 +547,7 @@ export class PhotoActions extends LitElement {
     try {
       const current = await this.#request();
       if (signal.aborted) return;
+      if (epoch !== this.#linkEpoch) throw new Error("connection-changed");
       if (expected && current.progress?.id !== expected) {
         this.#message = this.#t("v4_live_changed", "The check changed. Look at the current check before stopping it.");
         await this.#load();
@@ -576,8 +590,9 @@ export class PhotoActions extends LitElement {
 
   async #start(tour: boolean) {
     const state = this.#state;
-    if (!state || this.#busy || state.running || (tour ? !this.#eligible(state) : !state.button)) return;
+    if (!state || !this.haConnected || this.#busy || state.running || (tour ? !this.#eligible(state) : !state.button)) return;
     const { signal } = this.#life;
+    const epoch = this.#linkEpoch;
     this.#busy = true;
     this.#answers = [];
     this.#done = null;
@@ -585,7 +600,7 @@ export class PhotoActions extends LitElement {
     this.requestUpdate();
     try {
       const current = await this.#request();
-      if (signal.aborted) return;
+      if (signal.aborted || epoch !== this.#linkEpoch) return;
       this.#set(current);
       if (current.revision !== state.revision || current.button !== state.button || current.vacuum !== state.vacuum ||
         current.running || (tour && (!this.#eligible(current) || current.wait || current.tasks[this.#task] !== state.tasks[this.#task]))) {
@@ -650,7 +665,7 @@ export class PhotoActions extends LitElement {
   }
 
   #privacy(s: Settings) {
-    return privacyForm(s, this.#draft!, this.#busy, (key, fallback) => this.#t(key, fallback),
+    return privacyForm(s, this.#draft!, this.#busy || !this.haConnected, (key, fallback) => this.#t(key, fallback),
       () => { this.#message = ""; this.requestUpdate(); },
       () => this.#open(this.#returnTo), event => void this.#save(event), () => void this.#reloadPrivacy());
   }
@@ -861,6 +876,7 @@ export class PhotoActions extends LitElement {
 
   /** Why Start is off, when the screen doesn't already say so. */
   #whyNot(s: Settings, wait: number) {
+    if (!this.haConnected) return this.#t("v4_live_reconnect", "Reconnecting to the robot…");
     if (!this.#stops.length) return this.#t("v4_photo_why_empty", "Can’t start until you add a stop.");
     if (!this.#validRoute(s,this.#stops) || wait > 0 || !this.#task) return null;
     if (!this.#question.trim()) return this.#t("v4_photo_why_question", "Can’t start until you write a question for the AI task.");
@@ -947,7 +963,7 @@ export class PhotoActions extends LitElement {
         `}
       <div class="row footer">
         ${s.allowed && rooms.length ? this.#saveControls(s) : nothing}
-        ${s.allowed && s.vacuum && rooms.length && !(this.#showSave && valid) ? html`<button class="ms-btn ms-btn--primary" ?disabled=${this.#busy || wait > 0 || !this.#eligible(s)}
+        ${s.allowed && s.vacuum && rooms.length && !(this.#showSave && valid) ? html`<button class="ms-btn ms-btn--primary" ?disabled=${this.#busy || !this.haConnected || wait > 0 || !this.#eligible(s)}
           aria-describedby=${why ? "start-why" : nothing} @click=${() => void this.#start(true)}>${this.#t("v4_photo_start", "Start check")}</button>` : nothing}
       </div>
       ${why && s.allowed && s.vacuum && rooms.length && !(this.#showSave && valid) ? html`<p class="why" id="start-why">${why}</p>` : nothing}
@@ -959,7 +975,7 @@ export class PhotoActions extends LitElement {
     const stops: LiveStop[] | null = this.#tour && this.#stops.length
       ? this.#stops.map(stop => ({name:this.#stopName(s, stop), photos:stop.look_around ?? 1})) : null;
     return tourLive((key, fallback, values) => this.#t(key, fallback, values), {
-      progress:s.progress ?? null, running:s.running, failed:this.#failed, stopping:this.#stopping, stops, stop:() => void this.#stop(),
+      progress:s.progress ?? null, running:s.running, failed:this.#failed || !this.haConnected, offline:!this.haConnected, stopping:this.#stopping, stops, stop:() => void this.#stop(),
     });
   }
 
@@ -978,7 +994,7 @@ export class PhotoActions extends LitElement {
       ${this.#tour || s.running ? this.#live(s)
         : this.#mode === "privacy" ? this.#privacy(s) : this.#mode === "tour" ? this.#builder(s)
         : html`${this.#result()}<div class="row">
-          <button class="ms-btn ms-btn--primary" ?disabled=${this.#busy || !s.button} @click=${() => void this.#start(false)}>${this.#t("v4_photo_take", "Take photo")}</button>
+          <button class="ms-btn ms-btn--primary" ?disabled=${this.#busy || !this.haConnected || !s.button} @click=${() => void this.#start(false)}>${this.#t("v4_photo_take", "Take photo")}</button>
           <button class="ms-btn ms-btn--secondary" ?disabled=${this.#busy} @click=${() => this.#resumeCheck()}>${this.#t("v4_photo_tour", "Photo check")}</button>
           <button class="ms-btn compact" aria-label=${this.#t("v4_photo_privacy", "Photo privacy")} title=${this.#t("v4_photo_privacy", "Photo privacy")} ?disabled=${this.#busy} @click=${() => this.#open("privacy")}>${icon(mdiLockOutline)}</button>
           ${this.hasPhotos ? html`<button class="ms-btn compact browse" type="button" @click=${() => this.dispatchEvent(new Event("photo-browse"))}>${this.#t("v4_photos_browse", "Browse")}</button>` : nothing}

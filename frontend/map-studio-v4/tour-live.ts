@@ -84,6 +84,7 @@ export function tourLive(t: Translate, options: {
   running: boolean;
   failed: boolean;
   stopping: boolean;
+  offline?: boolean;
   stops: readonly LiveStop[] | null;
   stop: () => void;
 }) {
@@ -99,7 +100,7 @@ export function tourLive(t: Translate, options: {
     <div class="row label"><span>${t("v4_photo_tour", "Photo check")}</span>
       ${p ? html`<span>${t("v4_live_count", "{saved} of {total} saved", {saved:p.saved, total:p.total})}</span>` : nothing}</div>
     <div class="row"><p class="destination grow" role="status" dir="auto">${title}</p>
-      <button class="ms-btn ms-btn--secondary stop-tour" ?disabled=${stopping} @click=${options.stop}>
+      <button class="ms-btn ms-btn--secondary stop-tour" ?disabled=${stopping || options.offline} @click=${options.stop}>
         ${stopping ? t("v4_live_stopping", "Stopping…") : t("v4_photo_stop", "Stop check")}</button></div>
     ${p ? html`<div class="track" role="progressbar" aria-label=${t("v4_live_saved", "Photos saved")}
       aria-valuemin="0" aria-valuemax=${p.total} aria-valuenow=${p.saved}>

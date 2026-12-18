@@ -197,27 +197,58 @@ for (const change of ["role", "connection", "robot connection", "robot selection
   await expect(actions.locator(".stop bdi")).toHaveCount(0);
 });
 
-test("a transient robot disconnect keeps the active photo editor's stops", async ({page}) => {
+for (const link of ["robotConnected", "connected"]) test(`a transient ${link} drop keeps the active photo editor’s stops`, async ({page}) => {
   const panel = await mountPanel(page,GALLERY);
   await openPhotos(panel);
   const actions = panel.locator("matic-photo-actions-v4");
   await actions.getByRole("button", {name:"Photo check"}).click();
   await actions.getByLabel("Add a stop").selectOption("r:r1");
 
-  const online = await panel.evaluate(async element => {
+  const online = await panel.evaluate(async (element, link) => {
     const shell = element.shadowRoot.querySelector("matic-map-shell-v4");
     const state = element.getWorkspaceSnapshot();
-    shell.state = {...state, host:{...state.host, robotConnected:false}};
+    shell.state = {...state, host:{...state.host, [link]:false}};
     await shell.updateComplete;
-    return state.host.robotConnected;
-  });
+    return state.host[link];
+  },link);
   expect(online).toBe(true);
   await expect(actions.locator(".stop bdi")).toHaveText(["Kitchen"]);
+  if (link === "connected") await expect(actions.getByRole("button",{name:"Start check"})).toBeDisabled();
   await panel.evaluate(async element => {
     const shell = element.shadowRoot.querySelector("matic-map-shell-v4");
     shell.state = element.getWorkspaceSnapshot();
     await shell.updateComplete;
   });
   await expect(actions.locator(".stop bdi")).toHaveText(["Kitchen"]);
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+});
+
+test("a resumed saved check updates the same named check", async ({page}) => {
+  const panel = await mountPanel(page,GALLERY);
+  await openPhotos(panel);
+  const actions = panel.locator("matic-photo-actions-v4");
+  const button = name => actions.getByRole("button", {name, exact:typeof name === "string"});
+  const add = actions.getByLabel("Add a stop");
+  await button("Photo check").click();
+  await add.selectOption("r:r2");
+  await button("Save check").click();
+  await actions.getByLabel("Check name").fill("Hall check");
+  await button("Save").click();
+  await expect(actions.getByText("Check saved on this device.")).toBeVisible();
+  await button("Cancel").click();
+  await button(/^Saved checks/).click();
+  await button(/^Hall check Hall/).click();
+  await add.selectOption("r:r1");
+  await spaceTab(panel,"Home").click();
+  await openPhotos(panel);
+  await button("Photo check").click();
+  await expect(actions.locator(".stop bdi")).toHaveText(["Hall", "Kitchen"]);
+  await button("Update check").click();
+  await expect(actions.getByLabel("Check name")).toHaveValue("Hall check");
+  await button("Save").click();
+  await expect(actions.getByText("Check saved on this device.")).toBeVisible();
+  await button("Cancel").click();
+  await button(/^Saved checks/).click();
+  await expect(button(/^Hall check Hall, Kitchen/)).toHaveCount(1);
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 });
