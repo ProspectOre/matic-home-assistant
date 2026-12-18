@@ -14,6 +14,7 @@ from custom_components.matic_robot.client.models import Room
 from custom_components.matic_robot.client.queue_snapshot import QueueRoom, QueueSnapshot
 from custom_components.matic_robot.plan_model import CleaningRoom
 from custom_components.matic_robot.plan_records import RecoveryCheckpoint
+from custom_components.matic_robot.queue_revision import queue_revision
 from custom_components.matic_robot.queue_steps import run_steps
 from custom_components.matic_robot.queue_view import (
     MaticQueueView,
@@ -135,6 +136,7 @@ def _active_runtime(*, run_id=None, queue=None):
         None if run_id is None else SimpleNamespace(run_id=run_id, live_checkpoint=None)
     )
     history = SimpleNamespace(running_run=lambda _serial: run)
+    actor = SimpleNamespace(queue_editor=None)
     runtime = SimpleNamespace(
         session=SimpleNamespace(
             floor=SimpleNamespace(value=floor),
@@ -142,7 +144,9 @@ def _active_runtime(*, run_id=None, queue=None):
             state=SimpleNamespace(value=SimpleNamespace(operational=operational)),
         ),
         slam_map=SimpleNamespace(floor_plan_is_current=lambda _floor: True),
-        cleaning_plans=SimpleNamespace(history=history),
+        cleaning_plans=SimpleNamespace(
+            history=history, control=SimpleNamespace(actor=lambda _serial: actor)
+        ),
         client=SimpleNamespace(async_get_active_queue=AsyncMock(return_value=queue)),
     )
     return runtime, history
@@ -176,6 +180,35 @@ async def test_queue_route_returns_private_robot_readback(monkeypatch, current_a
     assert body["run_id"] == "run-1"
     assert body["steps"][0]["name"] == "Room A"
     assert "private-serial" not in response.text
+
+
+async def test_native_queue_uses_editor_revision_not_its_persisted_copy(monkeypatch):
+    snapshot = QueueSnapshot(
+        current_region_id=CURRENT,
+        rooms=(QueueRoom(CURRENT, CleaningMode.VACUUM, CoverageSetting.STANDARD),),
+        session_tag="native",
+    )
+    runtime, history = _active_runtime(run_id="run-1", queue=snapshot)
+    actor = runtime.cleaning_plans.control.actor("private-serial")
+    persisted = _checkpoint([], phase="verifying", leg_index=1)
+    live = _checkpoint([], phase="accepted", leg_index=1)
+    history.running_run = lambda _: SimpleNamespace(
+        run_id="run-1", live_checkpoint=persisted
+    )
+    actor.queue_editor = SimpleNamespace(
+        run=SimpleNamespace(run_id="run-1", progress=SimpleNamespace(checkpoint=live))
+    )
+    monkeypatch.setattr(
+        "custom_components.matic_robot.queue_view.runtime_for_entry", lambda *_: runtime
+    )
+
+    response = await MaticQueueView().get(_request(), "entry-1")
+    floor = runtime.session.floor.value
+    revision = json.loads(response.body)["queue_revision"]
+    assert revision == queue_revision("private-serial", floor, "run-1", "native", live)
+    assert revision != queue_revision(
+        "private-serial", floor, "run-1", "native", persisted
+    )
 
 
 async def test_queue_route_withholds_a_replaced_run(monkeypatch):

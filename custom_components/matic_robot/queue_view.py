@@ -48,16 +48,21 @@ class MaticQueueView(HomeAssistantView):
                 status=HTTPStatus.CONFLICT, headers=PRIVATE_NO_STORE_HEADERS
             )
         serial = str(runtime.session.info.serial_number)
-        run = runtime.cleaning_plans.history.running_run(serial)
+        plans = runtime.cleaning_plans
+        actor = plans.control.actor(serial)
+        editor = actor.queue_editor
+        run = plans.history.running_run(serial)
         run_id = run.run_id if run is not None else None
         operational = runtime.session.state.value.operational
         if (
-            not operational.cleaning
+            (editor is not None and editor.run.run_id != run_id)
+            or not operational.cleaning
             or operational.native_session_activity() is not True
         ):
             return _response(entry_id, run_id, "unavailable", None, [], None)
         room_names = {room.id: room.name for room in floor.rooms}
-        steps = run_steps(_checkpoint(run), room_names)
+        checkpoint = editor.run.progress.checkpoint if editor else None
+        steps = run_steps(checkpoint if editor else _checkpoint(run), room_names)
         if steps is not None and steps.on_area:
             # The robot's queue holds only the area's own mission, so the
             # run's checkpoint gives the order, with no room to read back.
@@ -70,21 +75,27 @@ class MaticQueueView(HomeAssistantView):
                 None,
                 rows,
                 steps,
-                queue_revision(serial, floor, run_id, "", _checkpoint(run)),
+                queue_revision(serial, floor, run_id, "", checkpoint),
             )
         try:
             async with asyncio.timeout(QUEUE_READ_SECONDS):
                 snapshot = await runtime.client.async_get_active_queue(floor)
         except MaticError, TimeoutError:
             snapshot = None
-        current_run = runtime.cleaning_plans.history.running_run(serial)
+        current_run = plans.history.running_run(serial)
         latest_operational = runtime.session.state.value.operational
         current = resolve_current_queue_room(
             floor.rooms, latest_operational.current_area
         )
-        steps = run_steps(_checkpoint(current_run), room_names)
+        # The editor revalidates against its live checkpoint, not the recovery
+        # copy. During dispatch/readback those can briefly be different.
+        checkpoint = editor.run.progress.checkpoint if editor else None
+        steps = run_steps(
+            checkpoint if editor else _checkpoint(current_run), room_names
+        )
         if (
-            not runtime.slam_map.floor_plan_is_current(floor)
+            actor.queue_editor is not editor
+            or not runtime.slam_map.floor_plan_is_current(floor)
             or not latest_operational.cleaning
             or latest_operational.native_session_activity() is not True
             or current is None
@@ -112,7 +123,7 @@ class MaticQueueView(HomeAssistantView):
                         floor,
                         run_id,
                         snapshot.session_tag,
-                        _checkpoint(current_run),
+                        checkpoint,
                     ),
                 )
         fallback = _managed_rows(
