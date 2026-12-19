@@ -145,6 +145,9 @@ async def test_state_read_is_repeated_once_after_a_reset(
 ) -> None:
     robot.faults.reset("kabuki_state")
     assert (await client.async_get_state()).activity is RobotActivity.DOCKED
+    task = asyncio.current_task()
+    assert task is not None
+    assert task.cancelling() == 0
 
     robot.faults.reset("kabuki_state")
     robot.faults.reset("kabuki_state")
