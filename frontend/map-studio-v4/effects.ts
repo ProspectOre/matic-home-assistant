@@ -589,6 +589,7 @@ export class EffectController {
       this.#catalog.ownerChanged();
     }
     const wasConnected = this.#hostConnected;
+    if (!projection.host.connected || !projection.host.robotConnected) this.#spatialResources.resetPose();
     const robotReconnected = this.#workspace.sync(projection);
     this.#hostConnected = projection.host.connected;
     this.#projection = projection;
@@ -653,7 +654,6 @@ export class EffectController {
         this.#store.dispatch({ type: "result", generation: this.#coherence.invalidate() });
         this.#spatialResources.stopSceneUpdates();
         this.#spatialResources.resetIdentity();
-        this.#spatialResources.resetPose();
       }
       this.#stopPolling();
       this.#catalog.cancelQueued();
@@ -690,7 +690,6 @@ export class EffectController {
         // last frame for context, but invalidate its generation before any
         // pending read can settle into actionable state.
         this.#spatialResources.invalidateFence();
-        this.#spatialResources.resetPose();
         this.#abortResources();
         this.#catalog.cancelQueued();
         this.#poseMotion()?.clear();

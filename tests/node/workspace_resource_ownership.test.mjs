@@ -431,18 +431,24 @@ test("a catalog refresh re-admits the newest pose without extending its deadline
   owner.dispose();
 });
 
-test("a catalog refresh cannot promote an unknown-age or stale pose to exact", async () => {
-  for (const retained of [livePose({ ageSeconds: null }), livePose({ ageSeconds: 6 })]) {
+test("a catalog refresh cannot promote stale, unknown-age or offline poses to exact", async () => {
+  for (const [retained, link] of [[livePose({ ageSeconds: null })], [livePose({ ageSeconds: 6 })],
+    [livePose(), "connected"], [livePose(), "robotConnected"]]) {
     const f = fixture();
     const owner = spatialOwner(f);
+    const { host } = f.store.value;
+    if (link) f.store.replace({ ...f.store.value, host: { ...host, [link]: false } });
     owner.receivePose("robot-a", retained);
+    if (link) f.store.replace({ ...f.store.value, host });
     owner.admitCatalog(f.entry, null, true, false, false);
     await flush();
     assert.equal(f.store.value.map.exactPose, false);
     owner.admitCatalog(f.entry, f.entry, true, false, false);
     await flush();
-    assert.equal(f.store.value.map.exactPose, false); // An observation older than the window keeps only its session:
-    assert.deepEqual(f.store.value.resources.pose.value, retained.ageSeconds === null ? retained : { ...retained, position: null, heading: null });
+    assert.equal(f.store.value.map.exactPose, false);
+    const expected = link ? null : retained.ageSeconds === null ? retained : { ...retained, position: null, heading: null };
+    assert.deepEqual(f.store.value.resources.pose.value, expected);
+    owner.dispose();
   }
 });
 

@@ -21,7 +21,7 @@ Home Assistant raises a Repair for most things it needs from you. Check
 | What you see | What to do |
 | --- | --- |
 | Entities are unavailable, or Matic Map says **Robot offline** | Check that the robot is on and on Wi-Fi. If its address changed, open the integration's ⋮ menu, choose **Reconfigure** and update the address. |
-| **Ride along** pauses during a clean | A map or position can stop updating while the robot keeps cleaning. Matic Map keeps the last map and resumes tracking once the same live map and a fresh position are verified. If the Matic app is still updating but this view does not recover, [report it](#report-a-problem). |
+| **Ride along** pauses during a clean | A map or position can stop updating while the robot keeps cleaning. Matic Map keeps the last map and resumes when the same live map is back and a new robot position arrives. If the Matic app is still updating but this view does not recover, [report it](#report-a-problem). |
 | **Locating** | The robot is confirming which floor it is on. Cleaning comes back by itself once it has. |
 | **Map limited** or **Map unavailable** | Home Assistant can't confirm the map well enough to start a clean. Cleaning comes back by itself when the live map is ready, and Stop keeps working. If it doesn't clear, [report it](#report-a-problem). |
 | A custom area says **Map changed · Check it before cleaning** | Open it and choose **Confirm area on current map** or **Redraw** ([custom areas](cleaning.md#custom-areas)). |
