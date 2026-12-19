@@ -246,7 +246,7 @@ test.describe("map parity and announcements", () => {
   });
 
   test("an uncatalogued room cannot be tapped, a held tap reaches the reducer, and the selection draws with Room names off (R9, Review Focus 1)", async ({ page }) => {
-    // The selection's fill is counted on the 2D canvas.
+    // The photo appearance marks selection with an outline, even without names.
     await paintOverlayOnCanvas(page);
     await loadStoreHarness(page);
     const result = await page.evaluate(async (harness) => {
@@ -259,11 +259,11 @@ test.describe("map parity and announcements", () => {
           document.body.append(element);
         }
         canvas.setPointerCapture = () => {}; canvas.releasePointerCapture = () => {};
-        // Each redraw starts by clearing the canvas; the shapes' fills are the even-odd ones.
-        let fills = 0;
-        const context = overlay.getContext("2d"), { fill, clearRect } = context;
-        context.clearRect = function(...args) { fills = 0; return clearRect.apply(this, args); };
+        let fills = 0, outlines = 0;
+        const context = overlay.getContext("2d"), { fill, stroke, clearRect } = context;
+        context.clearRect = function(...args) { fills = 0; outlines = 0; return clearRect.apply(this, args); };
         context.fill = function(rule, ...rest) { if (rule === "evenodd") fills += 1; return fill.call(this, rule, ...rest); };
+        context.stroke = function(...args) { if (this.lineWidth === 3) outlines += 1; return stroke.apply(this, args); };
         const store = new WorkspaceStore(state);
         let layers = "idle";
         const renderer = new RendererController(canvas, overlay, {
@@ -291,7 +291,7 @@ test.describe("map parity and announcements", () => {
           return null;
         };
         const dispose = () => { gestures.dispose(); renderer.dispose(); canvas.remove(); overlay.remove(); };
-        return { store, renderer, tap, settle, scan, fills: () => fills, taps: () => taps, dispose };
+        return { store, renderer, tap, settle, scan, fills: () => fills, outlines: () => outlines, taps: () => taps, dispose };
       };
       const base = createGalleryState("rooms");
       const bare = { ...base, optionalUiReady: true, view: "top", labelsVisible: false, appearance: "photo", selection: { ...base.selection, roomIds: [], roomSettings: [] } };
@@ -311,15 +311,16 @@ test.describe("map parity and announcements", () => {
       await h.settle();
       const hit = h.scan("hit");
       out.hit = hit?.room ?? null;
-      out.fillsBefore = h.fills();
+      out.outlinesBefore = h.outlines();
       h.tap(hit.x, hit.y);
       out.selected = h.store.value.selection.roomIds;
       h.renderer.setState(h.store.value);
       await h.settle();
       out.fillsSelected = h.fills();
+      out.outlinesSelected = h.outlines();
       h.renderer.setState({ ...h.store.value, workflow: "none" });
       await h.settle();
-      out.fillsHome = h.fills();
+      out.outlinesHome = h.outlines();
       h.dispose();
 
       h = mount({ ...bare, coherence: "verifying" });
@@ -341,8 +342,9 @@ test.describe("map parity and announcements", () => {
     expect(result.orphanSelection).toEqual([]);
     expect(result.hit).toMatch(/^room-/);
     expect(result.selected).toEqual([result.hit]);
-    expect(result.fillsSelected).toBe(result.fillsBefore + 1);
-    expect(result.fillsHome).toBe(result.fillsBefore);
+    expect(result.fillsSelected).toBe(0);
+    expect(result.outlinesSelected).toBe(result.outlinesBefore + 1);
+    expect(result.outlinesHome).toBe(result.outlinesBefore);
     expect(result.heldTaps).toBe(1);
     expect(result.heldSelection).toEqual([]);
     expect(result.planTaps).toBe(0);

@@ -107,13 +107,13 @@ test("an outline keeps one opacity at its corners and where it crosses itself", 
   const rooms = [{ id: "room", roomId: "room", name: "Room", center: [14, 14], boundary }];
   const [edge, corner, crossing, beside] = await sample(page, rooms, { labelsVisible: true },
     [[70, 100], [160, 100], [100, 100], [70, 97]]);
-  // The room's 4 % plate fill lies under half of each outline pixel at most.
+  // The photo appearance leaves the floor visible on both sides of the outline.
   const quiet = over(PALETTE.quiet, 0.7);
   for (const path of ["webgl", "canvas"]) {
     expectColour(edge[path], quiet, 4, `${path} edge`);
     expectColour(corner[path], quiet, 4, `${path} corner`);
     expectColour(crossing[path], quiet, 4, `${path} crossing`);
-    expectColour(beside[path], over(PALETTE.plate, 0.04), 1, `${path} three pixels inside the 1.5 px line`);
+    expectColour(beside[path], GREY, 0, `${path} three pixels inside the 1.5 px line`);
   }
 });
 

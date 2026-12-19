@@ -599,11 +599,11 @@ test("@safety errors announce through the alert region and other tones through t
     expect(await announced("alert", text)).toBe(0);
   }
 
-  // Clearing announces nothing: both regions keep their last message.
+  // Clearing announces nothing. A superseded alert is no longer in the accessibility tree.
   await setGalleryNotice(page, null);
   await expect(page.locator(GALLERY_TAG).locator("[data-notice-slot]")).toHaveCount(0);
   expect(await current("polite")).toBe("Polite warning sample");
-  expect(await current("alert")).toBe("Stop failed sample");
+  expect(await current("alert")).toBe("");
 });
 
 // Starts recording each text a shell live region changes to; readRegion()
