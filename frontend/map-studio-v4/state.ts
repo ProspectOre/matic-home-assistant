@@ -1156,9 +1156,10 @@ export const selectGlobalPrimaryAction = (state: WorkspaceState): PrimaryAction 
       label: "Check robot status",
       labelKey: "v4_recheck_robot",
       kind: "primary",
-      enabled: state.host.connected && state.host.administrator && state.host.robotConnected,
-      reason: "Refresh the robot state before trying the action again.",
-      reasonKey: "v4_recheck_robot_reason",
+      enabled: !state.rechecking && state.host.connected && state.host.administrator && state.host.robotConnected,
+      ...(state.rechecking ? {} : {
+        reason: "Refresh the robot state before trying the action again.", reasonKey: "v4_recheck_robot_reason",
+      }),
     };
   }
   if (state.activity === "stopping" || state.command === "settling") {
