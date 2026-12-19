@@ -34,16 +34,21 @@ export const canFollowRobot = (state: WorkspaceState, mode: "follow" | "ride"): 
     && (mode !== "ride" || Number.isFinite(pose.heading));
 };
 
-/** Following pauses, rather than ends, while the same robot's live map waits for its next pose. */
+/** Keep camera intent through a transport or pose gap, not across a map or owner change. */
 export const followView = (before: WorkspaceState, state: WorkspaceState): WorkspaceState => {
   if (state.followMode === "off") return state;
-  if (!canFollowRobot(state, "follow")) return followWaitsForPose(before, state) ? state : { ...state, followMode: "off" };
+  const entry = state.resources.entry;
+  const previousEntry = before.resources.entry;
+  if (state.dataMode !== "live" || isMapTask(state.workflow) || state.comparisonActive
+    || !state.host.administrator || state.resources.scene.value?.source !== "live"
+    || state.owner?.userKey !== before.owner?.userKey || state.owner?.entryKey !== before.owner?.entryKey
+    || !entry?.mapSessionKey || !previousEntry
+    || entryCoherenceIdentity(previousEntry) !== entryCoherenceIdentity(entry)) {
+    return { ...state, followMode: "off", followOrigin: undefined };
+  }
+  // The existing pose gate still requires a fresh, verified, writable frame.
+  // Keep only the requested camera mode when Home Assistant is revalidating it.
+  if (!canFollowRobot(state, "follow")) return state;
   const followMode = state.view === "three" && Number.isFinite(state.resources.pose.value?.heading) ? "ride" : "follow";
   return state.followMode === followMode ? state : { ...state, followMode };
-};
-const followWaitsForPose = (before: WorkspaceState, state: WorkspaceState): boolean => {
-  const entry = state.resources.entry;
-  return state.followMode === before.followMode
-    && hasLiveFollowFrame(state) && Boolean(entry?.mapSessionKey && before.resources.entry)
-    && entryCoherenceIdentity(before.resources.entry!) === entryCoherenceIdentity(entry!);
 };

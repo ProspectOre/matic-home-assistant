@@ -120,7 +120,7 @@ export class SpatialResources {
     });
   }
 
-  clearPoseExpiry(): void { this.#pose.clearExpiry(); }
+  resetPose(): void { this.#pose.reset(); }
   receivePose(entryId: string, pose: PoseModel): void { this.#pose.receive(entryId, pose); }
   stopSceneUpdates(): void { this.#scene.stop(); }
   ownsLiveScene(entry: MapEntry): boolean { return this.#scene.owns(entry); }
@@ -265,7 +265,7 @@ export class SpatialResources {
     this.stopPolling();
     this.#stopWifiSignal();
     this.#stopFloorTypes();
-    this.#pose.clearExpiry();
+    this.#pose.reset();
   }
 
   invalidateFence(

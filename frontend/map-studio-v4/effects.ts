@@ -480,7 +480,7 @@ export class EffectController {
     // abort. Retained geometry and drafts stay available as read-only context.
     this.#spatialResources.invalidateFence(false, MUTATION_RESOURCES);
     this.#stopPolling();
-    this.#spatialResources.clearPoseExpiry();
+    this.#spatialResources.resetPose();
     // A transmitted write cannot be undone by aborting its acknowledgement.
     // Keep its independent owner until it settles or its scope changes.
     // Robot settings survive map changes; coordinate writes keep their frame.
@@ -653,6 +653,7 @@ export class EffectController {
         this.#store.dispatch({ type: "result", generation: this.#coherence.invalidate() });
         this.#spatialResources.stopSceneUpdates();
         this.#spatialResources.resetIdentity();
+        this.#spatialResources.resetPose();
       }
       this.#stopPolling();
       this.#catalog.cancelQueued();
@@ -689,6 +690,7 @@ export class EffectController {
         // last frame for context, but invalidate its generation before any
         // pending read can settle into actionable state.
         this.#spatialResources.invalidateFence();
+        this.#spatialResources.resetPose();
         this.#abortResources();
         this.#catalog.cancelQueued();
         this.#poseMotion()?.clear();
@@ -762,6 +764,7 @@ export class EffectController {
   }
 
   #clearPrivate(problem: string, selectedEntryId: string | null = null): void {
+    this.#spatialResources.resetPose();
     this.#spatialResources.clearRecovery();
     this.#motion.invalidate();
     const generation = this.#coherence.invalidate();

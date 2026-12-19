@@ -428,7 +428,7 @@ test("a catalog refresh re-admits the newest pose without extending its deadline
   owner.receivePose("robot-a", current);
   assert.equal(f.store.value.resources.pose.value, current);
   assert.equal(f.store.value.map.exactPose, true);
-  owner.clearPoseExpiry();
+  owner.dispose();
 });
 
 test("a catalog refresh cannot promote an unknown-age or stale pose to exact", async () => {

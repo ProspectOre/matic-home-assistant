@@ -44,6 +44,10 @@ export class SpatialPose {
   }
 
   receive(entryId: string, pose: PoseModel): void {
+    // A still-open Home Assistant subscription may deliver buffered poses
+    // while the robot is unavailable. Do not admit them after reconnect.
+    const { host } = this.#store.value;
+    if (!host.connected || !host.robotConnected || !host.administrator || !this.#callbacks.pageActive()) return;
     const previous = this.#received;
     if (previous?.entryId === entryId
       && (pose.observedAt ?? Infinity) < (previous.pose.observedAt ?? -Infinity)) return;
@@ -91,13 +95,18 @@ export class SpatialPose {
     }, freshMs);
   }
 
-  clearExpiry(): void {
+  reset(): void {
+    this.#received = this.#rejected = null;
+    this.#clearExpiry();
+  }
+
+  #clearExpiry(): void {
     if (this.#expiry !== null) window.clearTimeout(this.#expiry);
     this.#expiry = null;
   }
 
   #show(pose: PoseModel | null, exact: boolean): void {
-    this.clearExpiry();
+    this.#clearExpiry();
     const state = this.#store.value;
     if (state.resources.pose.status !== (pose ? "ready" : "idle")
       || !sameAdmission(state.resources.pose.value, pose) || state.map.exactPose !== exact) {

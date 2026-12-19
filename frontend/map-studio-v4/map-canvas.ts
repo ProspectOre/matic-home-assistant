@@ -460,9 +460,10 @@ export class MaticMapCanvasV4 extends LitElement {
 
   // Camera motion is transient; the renderer validates pose/frame admission.
   #follow(): void {
+    const mode = this.state.followMode;
     this.#renderer?.updateFollow(
-      this.state.resources.pose.value,
-      this.state.followMode,
+      mode !== "off" && canFollowRobot(this.state, mode) ? this.state.resources.pose.value : null,
+      mode,
       window.matchMedia("(prefers-reduced-motion: reduce)").matches,
     );
   }
