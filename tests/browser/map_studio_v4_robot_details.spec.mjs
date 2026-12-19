@@ -7,10 +7,12 @@ const TAG = "matic-map-studio-gallery-v0-4-0";
 
 async function gallery(page, scenario) {
   await page.goto("/", { waitUntil: "domcontentloaded" });
-  await page.evaluate(async ({ tag, scenario }) => {
-    await import("/map_studio_v4-review/review.js");
-    await customElements.whenDefined(tag);
-    const element = document.createElement(tag); element.controls = false; element.scenario = scenario;
+  await page.addScriptTag({ url: "/map_studio_v4-review/review.js", type: "module" });
+  await page.evaluate(({ tag, scenario }) => {
+    if (!customElements.get(tag)) throw new Error("The review module did not register the gallery");
+    const element = document.createElement(tag);
+    element.controls = false;
+    element.scenario = scenario;
     element.__events = [];
     element.addEventListener("matic-workspace-action", event => element.__events.push({ setting: event.detail.setting, value: event.detail.value }));
     window.addEventListener("hass-more-info", event => element.__events.push({ moreInfo: event.detail.entityId }));
@@ -23,6 +25,10 @@ const events = ui => ui.evaluate(element => element.__events);
 
 test("Child lock writes through its switch and firmware and schedules open their entities", async ({ page }) => {
   const ui = await gallery(page, "robot");
+  let documentNavigations = 0;
+  page.on("framenavigated", (frame) => {
+    if (frame === page.mainFrame()) documentNavigations += 1;
+  });
   const lock = ui.getByRole("switch", { name: "Child lock", exact: true });
   await expect(lock).toHaveAttribute("aria-checked", "false");
   await lock.click();
@@ -36,8 +42,10 @@ test("Child lock writes through its switch and firmware and schedules open their
     { moreInfo: "update.synthetic_firmware" },
     { moreInfo: "calendar.synthetic_schedules" },
   ]);
-  const on = await gallery(page, "robot-child-lock-on");
-  await expect(on.getByRole("switch", { name: "Child lock", exact: true })).toHaveAttribute("aria-checked", "true");
+  // Change the fixture state, not the document that owns its modules.
+  await ui.evaluate(element => element.setScenario("robot-child-lock-on"));
+  await expect(lock).toHaveAttribute("aria-checked", "true");
+  expect(documentNavigations).toBe(0);
 });
 
 for (const [scenario, state, action] of [
