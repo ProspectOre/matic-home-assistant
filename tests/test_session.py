@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from asyncio import Event
 from dataclasses import replace
 from datetime import timedelta
 from types import SimpleNamespace
@@ -32,8 +33,8 @@ from custom_components.matic_robot.session import (
     HEALTH_SAMPLE_SECONDS,
     MAX_POSE_MISSIONS,
     POSE_PUBLISH_SECONDS,
+    STATE_PROBE_INTERVAL_SECONDS,
     STATE_PUBLISH_SECONDS,
-    UNREACHABLE_AFTER_SECONDS,
     RobotSession,
     Store,
 )
@@ -360,18 +361,91 @@ async def test_a_watch_without_a_live_subscription_becomes_an_outage(hass) -> No
 
     robot.status("retrying")
     robot.status("connecting")
-    await robot.wait(UNREACHABLE_AFTER_SECONDS / 2)
+    await robot.wait(STATE_PROBE_INTERVAL_SECONDS / 2)
     assert session.error.value is None
     robot.status("connected")
-    await robot.wait(UNREACHABLE_AFTER_SECONDS)
+    await robot.wait(STATE_PROBE_INTERVAL_SECONDS)
     assert session.error.value is None
 
+    failure = TransportError("state read failed")
+    robot.client.async_get_state.side_effect = failure
     robot.status("retrying")
-    await robot.wait(UNREACHABLE_AFTER_SECONDS)
-    assert str(session.error.value) == "The robot stopped sending its state"
+    await robot.wait(STATE_PROBE_INTERVAL_SECONDS)
+    assert session.error.value is failure
     robot.status("retrying")
-    await robot.wait(UNREACHABLE_AFTER_SECONDS)
+    await robot.wait(STATE_PROBE_INTERVAL_SECONDS)
     assert session.error.value is not None
+
+
+async def test_only_the_state_stream_can_fail_while_the_robot_remains_live(
+    hass,
+) -> None:
+    robot = await _started(hass)
+    session = robot.session
+    changes: list[Exception | None] = []
+    session.error.subscribe(lambda: changes.append(session.error.value))
+    robot.client.async_get_state.return_value = replace(
+        DOCKED, charging_idle=False, cleaning=True
+    )
+
+    robot.status("retrying", TransportError("only the subscription was reset"))
+    await robot.wait(STATE_PROBE_INTERVAL_SECONDS)
+    assert session.state.value.session_active is True
+    assert changes == []
+
+    robot.client.async_get_state.return_value = DOCKED
+    robot.status("connecting")
+    await robot.wait(STATE_PROBE_INTERVAL_SECONDS)
+    assert session.state.value.session_active is False
+    assert robot.client.async_get_state.await_count == 3
+
+    robot.status("connected")
+    await robot.push(DOCKED)
+    await robot.wait(STATE_PROBE_INTERVAL_SECONDS)
+    assert robot.client.async_get_state.await_count == 3
+
+
+@pytest.mark.parametrize("outcome", ["push", "late_failure", "auth", "stop"])
+async def test_in_flight_state_read_cannot_override_newer_evidence(
+    hass, outcome
+) -> None:
+    robot = await _started(hass)
+    session = robot.session
+    started, release, completed = Event(), Event(), Event()
+
+    async def delayed_read():
+        started.set()
+        await release.wait()
+        completed.set()
+        if outcome == "late_failure":
+            raise TransportError("stale read failed")
+        return replace(DOCKED, battery_percentage=10)
+
+    robot.client.async_get_state.side_effect = delayed_read
+    robot.status("retrying")
+    robot._now += timedelta(seconds=STATE_PROBE_INTERVAL_SECONDS)
+    async_fire_time_changed(hass, robot._now)
+    await started.wait()
+    robot.status("connecting")
+    if outcome in {"push", "late_failure"}:
+        robot.status("connected")
+        await robot.push(replace(DOCKED, battery_percentage=70))
+        expected, error = 70, None
+    elif outcome == "auth":
+        error = AuthenticationRequiredError("revoked")
+        robot.status("retrying", error)
+        expected = 50
+    else:
+        await session.async_stop()
+        expected, error = 50, None
+
+    release.set()
+    await completed.wait()
+    await hass.async_block_till_done()
+    await robot.wait(STATE_PROBE_INTERVAL_SECONDS)
+    assert session.state.value.operational.battery_percentage == expected
+    assert session.error.value is error
+    assert robot.client.async_get_state.await_count == 2
 
 
 async def test_a_rejected_credential_starts_reauthentication(hass) -> None:
@@ -432,7 +506,7 @@ async def test_stop_closes_the_client_and_ignores_what_arrives_later(hass) -> No
     await robot.push(replace(DOCKED, battery_percentage=47))
     robot.pose(_pose(42, 3.0))
     robot.status("retrying")
-    await robot.wait(UNREACHABLE_AFTER_SECONDS + HEALTH_SAMPLE_SECONDS)
+    await robot.wait(STATE_PROBE_INTERVAL_SECONDS + HEALTH_SAMPLE_SECONDS)
 
     robot.client.async_shutdown.assert_awaited_once()
     remove_listener.assert_called_once_with()

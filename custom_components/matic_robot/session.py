@@ -52,8 +52,8 @@ MAX_POSE_MISSIONS = 64
 # An error code or bag flag is shown once two samples this far apart carry it.
 HEALTH_SAMPLE_SECONDS = 30
 # The robot ends a healthy connection about once an hour and the redial takes
-# a moment. Only a state watch that stays down this long is an outage.
-UNREACHABLE_AFTER_SECONDS = 10.0
+# a moment. Give push this long to recover before reading state directly.
+STATE_PROBE_INTERVAL_SECONDS = 10.0
 
 # A push may leave these out; the robot still has them.
 _KEPT_WHEN_OMITTED = (
@@ -118,13 +118,12 @@ class _Throttle:
 class RobotSession:
     """Own one robot's client and a store for each kind of data read from it.
 
-    The ``kabuki_state`` watch is the only writer of ``state``, and the
-    ``latest_pose`` watch of ``poses``, the newest pose on each mission's map.
+    The ``kabuki_state`` watch supplies ``state``, with an authenticated read
+    while the watch is down. The ``latest_pose`` watch supplies ``poses``.
     ``heartbeat`` reads what the robot does not push into ``floor``,
     ``telemetry``, ``progress`` (the running clean's time) and ``history``.
-    ``error`` holds why the robot cannot be reached: a dial failed, or the
-    state watch has had no live subscription for ``UNREACHABLE_AFTER_SECONDS``.
-    The next snapshot from a live subscription clears it.
+    ``error`` holds why live state could not be verified. A failed dial or
+    state read sets it; a current authenticated snapshot clears it.
     """
 
     info: RobotInfo
@@ -158,7 +157,9 @@ class RobotSession:
             lambda: self.poses.set(dict(self._pending_poses)),
         )
         self._state_live = False
-        self._unreachable_timer: CALLBACK_TYPE | None = None
+        self._state_probe_timer: CALLBACK_TYPE | None = None
+        self._state_probe_running = False
+        self._state_source_generation = 0
         self._identity_issue_active = False
         self._stop: list[CALLBACK_TYPE] = []
         self._stopped = False
@@ -229,7 +230,7 @@ class RobotSession:
             self._stop.pop()()
         self._state_publish.cancel()
         self._pose_publish.cancel()
-        self._async_cancel_unreachable_timer()
+        self._async_cancel_state_probe_timer()
         await self.heartbeat.async_stop()
         await self.client.async_shutdown()
 
@@ -309,24 +310,54 @@ class RobotSession:
 
     @callback
     def _async_watch_status(self, status: WatchStatus, error: Exception | None) -> None:
-        """Start or end the wait that turns a dead state watch into an outage."""
-        self._state_live = status == "connected"
-        if self._state_live:
-            self._async_cancel_unreachable_timer()
-        elif self._stopped:
+        """Keep a state-stream interruption separate from robot reachability."""
+        if self._stopped:
             return
+        self._state_live = status == "connected"
+        if not self._state_live:
+            self._state_publish.cancel()
+            self._pending = None
+        if self._state_live:
+            self._state_source_generation += 1
+            self._async_cancel_state_probe_timer()
         elif isinstance(error, AuthenticationRequiredError):
-            # Waiting does not help a refused credential.
             self._async_set_unreachable(error)
-        elif self._unreachable_timer is None and self.error.value is None:
-            self._unreachable_timer = async_call_later(
-                self.hass, UNREACHABLE_AFTER_SECONDS, self._async_watch_timed_out
-            )
+        else:
+            self._async_schedule_state_probe()
 
     @callback
-    def _async_watch_timed_out(self, _now: datetime) -> None:
-        self._unreachable_timer = None
-        self._async_set_unreachable(MaticError("The robot stopped sending its state"))
+    def _async_schedule_state_probe(self) -> None:
+        if (
+            not self._stopped
+            and not self._state_live
+            and not self._state_probe_running
+            and self._state_probe_timer is None
+            and self.client.connection_error is None
+            and not isinstance(self.error.value, AuthenticationRequiredError)
+        ):
+            self._state_probe_timer = async_call_later(
+                self.hass, STATE_PROBE_INTERVAL_SECONDS, self._async_verify_state
+            )
+
+    async def _async_verify_state(self, _now: datetime) -> None:
+        """Use a current authenticated read only while push cannot supply state."""
+        self._state_probe_timer = None
+        self._state_probe_running = True
+        generation = self._state_source_generation
+        try:
+            snapshot = await self.client.async_get_state()
+        except MaticError as error:
+            if not self._stopped and generation == self._state_source_generation:
+                self._async_set_unreachable(error)
+        else:
+            if not self._stopped and generation == self._state_source_generation:
+                self._pending = snapshot
+                self._state_publish.cancel()
+                self._async_publish_pending()
+                self.error.set(None)
+        finally:
+            self._state_probe_running = False
+            self._async_schedule_state_probe()
 
     @callback
     def _async_connection_changed(self) -> None:
@@ -335,22 +366,24 @@ class RobotSession:
         if error is None:
             if self.client.connected:
                 self._async_track_identity(None)
+                self._async_schedule_state_probe()
             return
         self._async_track_identity(error)
         self._async_set_unreachable(error)
 
     @callback
     def _async_set_unreachable(self, error: Exception) -> None:
-        self._async_cancel_unreachable_timer()
+        self._state_source_generation += 1
+        self._async_cancel_state_probe_timer()
         self.error.set(error)
         if isinstance(error, AuthenticationRequiredError):
             self._entry.async_start_reauth(self.hass)
 
     @callback
-    def _async_cancel_unreachable_timer(self) -> None:
-        if self._unreachable_timer is not None:
-            self._unreachable_timer()
-            self._unreachable_timer = None
+    def _async_cancel_state_probe_timer(self) -> None:
+        if self._state_probe_timer is not None:
+            self._state_probe_timer()
+            self._state_probe_timer = None
 
     @callback
     def _async_track_identity(self, error: Exception | None) -> None:

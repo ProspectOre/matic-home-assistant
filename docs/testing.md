@@ -56,6 +56,15 @@ a cleaning run or a device is unavailable, record what remains unverified.
 Matic's published documentation can establish intended behavior; a device
 comparison requires observations from both apps.
 
+For Ride Along and live coverage, watch both views during the same clean,
+from start through dock, with no manual refresh. Record when a position,
+trail, or coverage stops advancing in either view. At that time compare
+Home Assistant's robot state, its map and pose samples, and the browser's
+last update. A fresh state read during a stalled state subscription shows
+the robot is reachable; it does not prove that the pose or map stream is
+healthy. Distinguish expected pauses, refills, or docking from a stalled
+stream, and include recovery time if a stall occurs.
+
 ## Interface stage
 
 The stage shows the shipped Matic Map code on synthetic data, one journey at
