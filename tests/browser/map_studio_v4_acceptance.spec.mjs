@@ -244,6 +244,61 @@ test("verified status retires an old claim but never a newer Stop @safety", asyn
   await expect.poll(() => calls(page)).toEqual(["clean_room_sequence"]);
 });
 
+for (const outcome of ["quiet", "settled claim", "recent claim", "busy", "unavailable", "newer Stop", "competing claim", "room changed"]) {
+  test("packaged room Start checks a long-docked robot before dispatch: " + outcome + " @safety", async ({page}) => {
+    const panel = await mount(page);
+    await panel.evaluate(el => {
+      const hass = el.hass, id = "vacuum.synthetic";
+      window.statusReads = 0;
+      el.hass = { ...hass, states: { ...hass.states, [id]: { ...hass.states[id], state: "docked",
+        last_reported: new Date(Date.now() - 20 * 60_000).toISOString() } }, fetchWithAuth: (url, init) => {
+        if (url !== "/api/matic_robot/motion_status/synthetic-entry") return hass.fetchWithAuth(url, init);
+        window.statusReads++;
+        return new Promise(resolve => { window.statusReply = (quiet, status = 200) =>
+          resolve(Response.json({quiet}, {status})); });
+      }};
+    });
+    await button(panel, "Choose rooms").click();
+    const room = panel.getByRole("checkbox", {name:"Kitchen",exact:true});
+    await room.check();
+    const setClaim = age => page.evaluate(age => new Promise((resolve, reject) => {
+      const open = indexedDB.open("matic.motion", 1);
+      open.onupgradeneeded = () => open.result.createObjectStore("claims");
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const db = open.result, tx = db.transaction("claims", "readwrite");
+        tx.onabort = () => { db.close(); reject(tx.error); };
+        tx.oncomplete = () => { db.close(); resolve(); };
+        tx.objectStore("claims").put({at: Date.now() - age, activity: "docked"}, "synthetic-entry");
+      };
+    }), age);
+    if (outcome === "settled claim") await setClaim(120_000);
+    if (outcome === "recent claim") await setClaim(0);
+    await button(panel, "Clean 1 room").click();
+    if (outcome === "recent claim") {
+      await expect.poll(() => command(panel)).toBe("failed");
+      expect(await page.evaluate(() => window.statusReads)).toBe(0);
+      expect(await calls(page)).toEqual([]);
+      return;
+    }
+    await expect.poll(() => page.evaluate(() => window.statusReads), {timeout:2000}).toBe(1);
+    expect(await calls(page)).toEqual([]);
+    if (outcome === "room changed") await room.uncheck();
+    if (outcome === "competing claim") await setClaim(0);
+    await page.evaluate(outcome => {
+      if (outcome === "newer Stop") localStorage.setItem("matic.stop.synthetic-entry", String(Date.now() + 1));
+      window.statusReply(outcome !== "busy", outcome === "unavailable" ? 503 : 200);
+    }, outcome);
+    if (outcome === "quiet" || outcome === "settled claim") {
+      await expect.poll(() => calls(page)).toEqual(["clean_room_sequence"]);
+    } else {
+      await expect.poll(() => command(panel)).toBe("failed");
+      expect(await calls(page)).toEqual([]);
+    }
+    expect(await page.evaluate(() => window.statusReads)).toBe(1);
+  });
+}
+
 for (const result of ["quiet", "busy", "newer Stop", "newer claim"]) {
   test("packaged delayed Start refreshes old quiet proof and respects " + result + " @safety", async ({page}) => {
     await page.clock.install();
