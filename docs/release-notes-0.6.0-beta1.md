@@ -27,6 +27,13 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   each room in a plan or one-time clean. If the room’s progress is unknown,
   the robot docks immediately unless you chose 0% to always finish the room.
 
+- **Recovering the live map.** Ride Along keeps the last map in view during a
+  disconnect, then resumes on the same floor after a fresh robot position.
+  A saved map links back to the live floor for the current clean's coverage.
+- **Starting after a long idle.** Before a Start can use an old Home Assistant
+  status, Matic Map checks the robot directly. It does not automatically
+  resend a command after a disconnect.
+
 - **Interrupted edits.** Reopen the same plan or area editor on the same
   browser and floor within 24 hours to [restore a local draft](privacy.md#recover-an-interrupted-edit).
   You choose whether to restore or discard it.
