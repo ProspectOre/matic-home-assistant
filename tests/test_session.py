@@ -15,6 +15,7 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
+from custom_components.matic_robot import session as session_module
 from custom_components.matic_robot.client.exceptions import (
     AuthenticationRequiredError,
     CertificateMismatchError,
@@ -316,12 +317,49 @@ async def test_a_watch_that_is_down_is_not_sampled(hass) -> None:
     robot = await _started(hass, client)
 
     robot.status("retrying")
+    robot.client.async_get_state.side_effect = TransportError("no state read")
     await robot.wait(HEALTH_SAMPLE_SECONDS)
     assert robot.session.state.value.operational.error_codes == ()
 
     robot.status("connected")
     await robot.wait(HEALTH_SAMPLE_SECONDS)
     assert robot.session.state.value.operational.error_codes == (207,)
+
+
+async def test_fallback_health_counts_only_a_fresh_read_on_each_tick(
+    hass, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Drive the health ticks separately from the probe clock.
+    track = MagicMock()
+    monkeypatch.setattr(session_module, "async_track_time_interval", track)
+    robot = await _started(hass)
+    session = robot.session
+    _, sample, interval = track.call_args.args
+    assert interval == timedelta(seconds=HEALTH_SAMPLE_SECONDS)
+    fault = replace(DOCKED, error_codes=(206,), bag_full=True)
+    robot.client.async_get_state.return_value = fault
+    robot.status("retrying")
+
+    await robot.wait(STATE_PROBE_INTERVAL_SECONDS)
+    assert session.state.value.operational.bag_full is None
+    sample(dt_util.utcnow())
+    assert session.state.value.operational.error_codes == ()
+
+    # A later health tick cannot count the same cached probe again.
+    sample(dt_util.utcnow())
+    assert session.state.value.operational.error_codes == ()
+
+    await robot.wait(STATE_PROBE_INTERVAL_SECONDS)
+    assert session.state.value.operational.error_codes == ()
+    sample(dt_util.utcnow())
+    assert session.state.value.operational.error_codes == (206,)
+    assert session.state.value.operational.bag_full is True
+
+    robot.client.async_get_state.return_value = DOCKED
+    await robot.wait(STATE_PROBE_INTERVAL_SECONDS)
+    sample(dt_util.utcnow())
+    assert session.state.value.operational.error_codes == ()
+    assert session.state.value.operational.bag_full is False
 
 
 async def test_a_failed_dial_is_an_outage_until_the_next_live_snapshot(hass) -> None:

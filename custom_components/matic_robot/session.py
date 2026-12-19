@@ -159,6 +159,7 @@ class RobotSession:
         self._state_live = False
         self._state_probe_timer: CALLBACK_TYPE | None = None
         self._state_probe_running = False
+        self._probe_health_pending = False
         self._state_source_generation = 0
         self._identity_issue_active = False
         self._stop: list[CALLBACK_TYPE] = []
@@ -303,8 +304,9 @@ class RobotSession:
 
     @callback
     def _async_sample_health(self, _now: datetime) -> None:
-        """Count the newest snapshot as one sighting of its errors and bag flags."""
-        if self._state_live:
+        """Count a live push snapshot or a fresh read, at the same cadence."""
+        if self._state_live or self._probe_health_pending:
+            self._probe_health_pending = False
             self.async_flush_state()
             self.state.set(self._live(self.health.observe(self._raw)))
 
@@ -319,6 +321,7 @@ class RobotSession:
             self._pending = None
         if self._state_live:
             self._state_source_generation += 1
+            self._probe_health_pending = False
             self._async_cancel_state_probe_timer()
         elif isinstance(error, AuthenticationRequiredError):
             self._async_set_unreachable(error)
@@ -352,6 +355,8 @@ class RobotSession:
         else:
             if not self._stopped and generation == self._state_source_generation:
                 self._pending = snapshot
+                # A probe counts once, even if a later read stalls across ticks.
+                self._probe_health_pending = True
                 self._state_publish.cancel()
                 self._async_publish_pending()
                 self.error.set(None)
@@ -374,6 +379,7 @@ class RobotSession:
     @callback
     def _async_set_unreachable(self, error: Exception) -> None:
         self._state_source_generation += 1
+        self._probe_health_pending = False
         self._async_cancel_state_probe_timer()
         self.error.set(error)
         if isinstance(error, AuthenticationRequiredError):
