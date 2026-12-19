@@ -7,6 +7,7 @@ import socket
 import ssl
 import struct
 from time import get_clock_info, monotonic
+from types import TracebackType
 from typing import Any, cast
 
 import grpclib
@@ -15,6 +16,7 @@ from grpclib.config import Configuration
 from grpclib.exceptions import ProtocolError as GrpcProtocolError
 from grpclib.exceptions import StreamTerminatedError
 from grpclib.protocol import Connection, H2Protocol
+from grpclib.utils import DeadlineWrapper, Wrapper
 from h2.errors import ErrorCodes
 from h2.events import ConnectionTerminated
 from h2.exceptions import H2Error
@@ -100,6 +102,61 @@ async def _async_recv_bounded_message(
     return codec.decode(message_bytes, message_type)
 
 
+class _StreamWakeup(Wrapper):
+    """Balance only the cancellation requests used to wake broken streams."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._entered: dict[asyncio.Task[Any], tuple[int, int]] = {}
+        self._wakes: dict[asyncio.Task[Any], int] = {}
+
+    def __enter__(self) -> None:
+        super().__enter__()
+        task = asyncio.current_task()
+        assert task is not None
+        depth, baseline = self._entered.get(task, (0, task.cancelling()))
+        self._entered[task] = (depth + 1, baseline)
+
+    def cancel(self, error: Exception) -> None:
+        self._error = error
+        for task in self._tasks:
+            # Registered tasks are still inside their synchronous wrapper.
+            task.cancel()
+            self._wakes[task] = self._wakes.get(task, 0) + 1
+        self.cancelled = True
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_value: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None:
+        task = asyncio.current_task()
+        assert task is not None
+        depth, baseline = self._entered[task]
+        if depth == 1:
+            del self._entered[task]
+            self._tasks.discard(task)
+        else:
+            self._entered[task] = (depth - 1, baseline)
+        for _ in range(self._wakes.pop(task, 0)):
+            task.uncancel()
+        if self._error is None:
+            return
+        # A close can share an event-loop tick with a caller cancellation or
+        # its enclosing asyncio.timeout(). Never replace that cancellation.
+        if task.cancelling() > baseline:
+            if not isinstance(exc_value, asyncio.CancelledError):
+                raise asyncio.CancelledError
+            return
+        self.cancel_failed = exc_type is not asyncio.CancelledError
+        raise self._error
+
+
+class _DeadlineStreamWakeup(_StreamWakeup, DeadlineWrapper):
+    """Retain grpclib's deadline timer with the same wakeup ownership."""
+
+
 class BoundedStream(Stream[Any, Any]):
     """grpclib client stream with a preallocation message-size guard.
 
@@ -107,6 +164,20 @@ class BoundedStream(Stream[Any, Any]):
     """
 
     message_byte_limit: int | None = None
+
+    async def __aenter__(self) -> BoundedStream:
+        # grpclib pins its deadline callback to the wrapper at stream entry.
+        if self._deadline is None:
+            self._wrapper = _StreamWakeup()
+        else:
+            wrapper = _DeadlineStreamWakeup()
+            self._wrapper = wrapper
+            scope = wrapper.start(self._deadline)
+            cast(Any, self)._wrapper_ctx = scope
+            scope.__enter__()
+        self._channel._calls_started += 1
+        self._channel._last_call_started = monotonic()
+        return self
 
     async def recv_message(self) -> Any | None:
         if not self._recv_initial_metadata_done:
