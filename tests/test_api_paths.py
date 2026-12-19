@@ -14,6 +14,7 @@ import pytest
 from google.protobuf.message import DecodeError
 from grpclib.const import Cardinality, Status
 from grpclib.exceptions import GRPCError, ProtocolError, StreamTerminatedError
+from grpclib.metadata import Deadline
 from h2.exceptions import H2Error
 
 from custom_components.matic_robot.client.api import (
@@ -27,6 +28,8 @@ from custom_components.matic_robot.client.api import (
     _decode_schedule,
     _decode_text_field,
     _schedule_room_ids,
+    _UncancellingDeadlineWrapper,
+    _UncancellingWrapper,
     _uuid_candidates,
 )
 from custom_components.matic_robot.client.auth import HermesCredential
@@ -592,6 +595,144 @@ def test_pinned_channel_uses_bounded_stream_for_every_rpc() -> None:
     assert isinstance(stream, _BoundedStream)
     assert MAX_HERMES_MESSAGE_BYTES > 0
     channel.close()
+
+
+async def test_bounded_stream_uncancels_task_across_termination_and_deadline() -> None:
+    from custom_components.matic_robot.client.api import _PinnedChannel
+
+    current = asyncio.current_task()
+    assert current is not None
+
+    channel = _PinnedChannel(
+        "192.0.2.1",
+        16320,
+        ssl=object(),
+        expected_hostname=None,
+        expected_serial=None,
+        expected_fingerprint=None,
+    )
+    stream = channel.request("/hermes.Test/Read", Cardinality.UNARY_UNARY, bytes, bytes)
+    async with stream as entered:
+        assert entered is stream
+        assert isinstance(stream._wrapper, _UncancellingWrapper)
+        with stream._wrapper:
+            with stream._wrapper:
+                assert current in stream._wrapper._tasks
+            assert current in stream._wrapper._tasks
+        assert current not in stream._wrapper._tasks
+        with pytest.raises(StreamTerminatedError, match="nested reset"):
+            with stream._wrapper, stream._wrapper:
+                stream._wrapper.cancel(StreamTerminatedError("nested reset"))
+        assert current.cancelling() == 0
+        await asyncio.sleep(0)
+
+    stream = channel.request("/hermes.Test/Read", Cardinality.UNARY_UNARY, bytes, bytes)
+    async with stream:
+        loop = asyncio.get_running_loop()
+        err = StreamTerminatedError("timeout race")
+        with pytest.raises((TimeoutError, StreamTerminatedError)):
+            async with asyncio.timeout(0):
+                with stream._wrapper:
+                    loop.call_soon(stream._wrapper.cancel, err)
+                    await asyncio.Event().wait()
+        assert current.cancelling() == 0
+        await asyncio.sleep(0)
+
+    stream = channel.request("/hermes.Test/Read", Cardinality.UNARY_UNARY, bytes, bytes)
+    ready = asyncio.Event()
+
+    async def wait_inside_wrapper() -> None:
+        async with stream:
+            with stream._wrapper:
+                ready.set()
+                await asyncio.Event().wait()
+
+    external_task = asyncio.create_task(wait_inside_wrapper())
+    await ready.wait()
+    external_task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await external_task
+
+    deadline = Deadline.from_timeout(0.02)
+    deadline_stream = channel.request(
+        "/hermes.Test/Read",
+        Cardinality.UNARY_UNARY,
+        bytes,
+        bytes,
+        deadline=deadline,
+    )
+    async with deadline_stream:
+        assert isinstance(deadline_stream._wrapper, _UncancellingDeadlineWrapper)
+        with pytest.raises(TimeoutError, match="Deadline exceeded"):
+            with deadline_stream._wrapper:
+                await asyncio.Event().wait()
+        assert current.cancelling() == 0
+        await asyncio.sleep(0)
+    channel.close()
+
+
+async def test_state_read_recovers_when_stream_wrapper_cancels_active_task(
+    monkeypatch,
+) -> None:
+    from custom_components.matic_robot.client.api import _PinnedChannel
+
+    current = asyncio.current_task()
+    assert current is not None
+
+    stale_channel = _PinnedChannel(
+        "192.0.2.1",
+        16320,
+        ssl=object(),
+        expected_hostname=None,
+        expected_serial=None,
+        expected_fingerprint=None,
+    )
+    stale_stream = stale_channel.request(
+        "/hermes.Hermes/FetchCollection",
+        Cardinality.STREAM_STREAM,
+        bytes,
+        bytes,
+    )
+
+    async def fail_on_stale_send(request, *, end) -> None:
+        await asyncio.sleep(0)
+        assert request is not None
+        assert end is True
+        err = StreamTerminatedError("session closed")
+        with stale_stream._wrapper:
+            stale_stream._wrapper.cancel(err)
+
+    monkeypatch.setattr(stale_stream, "send_message", fail_on_stale_send)
+    payload = KabukiOutputWire(states=[106]).SerializeToString()
+    fresh_stream = _Stream(_collection_response(direct=payload))
+    fresh_channel = SimpleNamespace(close=MagicMock())
+    streams = iter((stale_stream, fresh_stream))
+
+    def open_stream(*, metadata):
+        assert metadata is not None
+        return next(streams)
+
+    stub = SimpleNamespace(FetchCollection=SimpleNamespace(open=open_stream))
+    monkeypatch.setattr(
+        "custom_components.matic_robot.client.api.HermesStub",
+        lambda _channel: stub,
+    )
+
+    client = MaticHermesClient("robot.invalid", 16320)
+    client._channel = stale_channel
+
+    async def connect_fresh_channel() -> None:
+        client._channel = fresh_channel
+
+    client._async_connect_locked = AsyncMock(side_effect=connect_fresh_channel)
+
+    state = await client.async_get_state()
+
+    assert state.activity is RobotActivity.DOCKED
+    assert client._channel is fresh_channel
+    assert current.cancelling() == 0
+    client._async_connect_locked.assert_awaited_once_with()
+    fresh_channel.close.assert_not_called()
 
 
 async def test_rpc_entry_points_reconnect_and_reject_unopened_channels() -> None:
