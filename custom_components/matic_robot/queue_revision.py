@@ -23,10 +23,11 @@ def queue_revision(
         if checkpoint is None
         else (
             checkpoint.leg_index,
-            # A native queue can be visible before the Start reply is saved.
-            # Its session tag already identifies that same mission.
+            # A verified native queue can be visible before dispatch readback
+            # or before its completion deadline is saved. Neither bookkeeping
+            # transition changes this mission, already bound by its session tag.
             RunPhase.ACCEPTED.value
-            if tag and checkpoint.phase == RunPhase.DISPATCHING
+            if tag and checkpoint.phase in {RunPhase.DISPATCHING, RunPhase.STARTING}
             else checkpoint.phase,
             checkpoint.entries,
             checkpoint.rooms,

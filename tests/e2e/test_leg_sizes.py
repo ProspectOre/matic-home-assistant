@@ -235,7 +235,7 @@ async def test_lost_contact_sends_nothing(
 ) -> None:
     monkeypatch.setattr(hermes_collections, "RPC_TIMEOUT", 0.2)
     monkeypatch.setattr(hermes_connection, "RPC_TIMEOUT", 0.2)
-    monkeypatch.setattr(session, "UNREACHABLE_AFTER_SECONDS", 0.2)
+    monkeypatch.setattr(session, "STATE_PROBE_INTERVAL_SECONDS", 0.2)
     monkeypatch.setattr(managed_run, "RECONNECT_SECONDS", 0.5)
     await _start(plan, rooms)
     received = robot.received()
