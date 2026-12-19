@@ -24,6 +24,7 @@ from grpclib.client import Channel, Stream
 from grpclib.const import Status
 from grpclib.exceptions import GRPCError, ProtocolError, StreamTerminatedError
 from grpclib.protocol import H2Protocol
+from grpclib.utils import DeadlineWrapper, Wrapper
 from h2.exceptions import H2Error
 
 from .auth import HermesCredential
@@ -353,10 +354,82 @@ async def _async_recv_bounded_message(
     return codec.decode(message_bytes, message_type)
 
 
+class _UncancellingWrapper(Wrapper):
+    """grpclib stream wrapper that balances task.cancel() with task.uncancel().
+
+    grpclib.utils.Wrapper.cancel() wakes blocked stream coroutines via
+    task.cancel(), incrementing Task.cancelling(), then raises self._error from
+    __exit__ without calling task.uncancel(). Balancing those internal cancel
+    requests prevents leaked cancellations from aborting follow-up reconnect
+    awaits or causing enclosing asyncio.timeout blocks to propagate raw
+    asyncio.CancelledError.
+    """
+
+    _task_depths: dict[asyncio.Task[Any], int]
+    _cancelled_tasks: dict[asyncio.Task[Any], int]
+
+    @classmethod
+    def _upgrade(cls, wrapper: Wrapper) -> _UncancellingWrapper:
+        target_cls = (
+            _UncancellingDeadlineWrapper
+            if isinstance(wrapper, DeadlineWrapper)
+            else cls
+        )
+        cast(Any, wrapper).__class__ = target_cls
+        upgraded = cast(_UncancellingWrapper, wrapper)
+        upgraded._task_depths = {}
+        upgraded._cancelled_tasks = {}
+        return upgraded
+
+    def __enter__(self) -> None:
+        super().__enter__()
+        task = asyncio.current_task()
+        assert task is not None
+        self._task_depths[task] = self._task_depths.get(task, 0) + 1
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: TracebackType | None,
+    ) -> None:
+        task = asyncio.current_task()
+        assert task is not None
+        depth = self._task_depths.get(task, 1) - 1
+        if depth <= 0:
+            self._task_depths.pop(task, None)
+        else:
+            self._task_depths[task] = depth
+        for _ in range(self._cancelled_tasks.pop(task, 0)):
+            task.uncancel()
+        try:
+            super().__exit__(exc_type, exc_val, exc_tb)
+        finally:
+            if depth > 0 and self._error is None:
+                self._tasks.add(task)
+
+    def cancel(self, error: Exception) -> None:
+        before = {task: task.cancelling() for task in tuple(self._tasks)}
+        super().cancel(error)
+        for task, prev_cancelling in before.items():
+            delta = task.cancelling() - prev_cancelling
+            if delta > 0:
+                self._cancelled_tasks[task] = self._cancelled_tasks.get(task, 0) + delta
+
+
+class _UncancellingDeadlineWrapper(_UncancellingWrapper, DeadlineWrapper):
+    """DeadlineWrapper variant that balances task.cancel() with uncancel()."""
+
+
 class _BoundedStream(Stream[Any, Any]):
     """grpclib client stream with a preallocation message-size guard."""
 
     message_byte_limit: int | None = None
+
+    async def __aenter__(self) -> _BoundedStream:
+        await super().__aenter__()
+        _UncancellingWrapper._upgrade(self._wrapper)
+        return self
 
     async def recv_message(self) -> Any | None:
         if not self._recv_initial_metadata_done:
