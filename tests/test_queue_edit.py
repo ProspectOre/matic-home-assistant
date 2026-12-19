@@ -613,7 +613,17 @@ async def test_skip_rechecks_displayed_leg_after_waiting_for_lock(hass):
     session.client.async_change_queue.assert_not_awaited()
 
 
-async def test_native_queue_survives_dispatch_acknowledgement(hass):
+@pytest.mark.parametrize(
+    ("displayed_phase", "current_phase"),
+    [
+        ("dispatching", "starting"),
+        ("starting", "accepted"),
+        ("dispatching", "accepted"),
+    ],
+)
+async def test_native_queue_survives_dispatch_acknowledgement(
+    hass, displayed_phase, current_phase
+):
     from custom_components.matic_robot.client import queue_session_tag
     from custom_components.matic_robot.queue_revision import queue_revision
 
@@ -637,14 +647,15 @@ async def test_native_queue_survives_dispatch_acknowledgement(hass):
     def revision(checkpoint, tag=session_tag):
         return queue_revision(SERIAL, floor, editor.run.run_id, tag, checkpoint)
 
-    displayed = revision(sending)
-    assert displayed == revision(accepted)
+    displayed = revision(replace(sending, phase=displayed_phase))
+    current = replace(sending, phase=current_phase)
+    assert displayed == revision(current)
     assert displayed != revision(replace(accepted, leg_index=1))
     assert displayed != revision(replace(accepted, phase="handoff"))
     assert displayed != revision(replace(accepted, stop_intent="stop"))
     assert revision(sending, "") != revision(accepted, "")
 
-    editor.run.progress.checkpoint = accepted
+    editor.run.progress.checkpoint = current
     session.client.async_get_cleaning_session_identity = AsyncMock(
         side_effect=[b"different-session", identity]
     )
