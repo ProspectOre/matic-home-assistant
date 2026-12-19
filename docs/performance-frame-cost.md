@@ -48,10 +48,14 @@ view.
 | Buffer and texture uploads | 0 | 0 |
 | Shader and program calls | 0 | 0 |
 | 2D canvas redraws | 1 | 1 |
-| Draw calls | 40 | 40 |
+| Draw calls | 32 | 32 |
 | WebGL calls | 385 | 381 to 385 |
 | Text measurements | 4 | 4 |
 | Median script time | 8 ms | 0.5 ms |
+
+The photo appearance draws room outlines without filling their interiors,
+which removed eight draw calls from this fixture. The WebGL call limit and
+original timing measurements above are unchanged.
 
 The counts are limits on this fixture: a change that adds a draw call fails
 until the limit is raised on purpose. Script time is the one measure that

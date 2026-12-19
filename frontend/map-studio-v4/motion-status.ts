@@ -53,19 +53,25 @@ async function recheckMotion(store: WorkspaceStore, motion: RobotMotionControlle
   }
 }
 
+const noNewReport = notice("warning", "v4_no_new_report", "No new robot status. Check the robot before sending another command.");
+
 export async function settleStatusRecheck(store: WorkspaceStore, entryId: string | null,
   motion: RobotMotionController, projection: () => HassProjection | null,
   read: (path: string) => Promise<unknown>, disposed: () => boolean): Promise<void> {
   const state = store.value;
-  if (disposed() || state.selection.entryId !== entryId || state.resources.catalog.status !== "ready"
-    || !state.host.connected || !state.host.robotConnected
-    || state.coherence !== "current" || state.command !== "failed") return;
+  if (disposed() || state.selection.entryId !== entryId || state.command !== "failed") return;
+  if (!state.host.administrator) return;
+  if (state.resources.catalog.status !== "ready" || !state.host.connected || !state.host.robotConnected
+    || state.coherence !== "current") {
+    store.dispatch({ type: "result", notice: { ...noNewReport } });
+    return;
+  }
   const recovered = await recheckMotion(store, motion, projection, read, disposed);
   const current = store.value;
   if (disposed() || current.selection.entryId !== entryId || current.command !== "failed") return;
   if (recovered && !current.unconfirmedStart) {
-    store.dispatch({ type: "result", command: "idle", notice: notice("info", "v4_notice_status_refreshed", "Status updated.") });
+    store.dispatch({ type: "result", command: "idle", notice: notice("success", "v4_notice_command_hold_cleared", "Command hold cleared.") });
   } else {
-    store.dispatch({ type: "result", notice: notice("warning", "v4_no_new_report", "No new robot status. Check the robot before sending another command.") });
+    store.dispatch({ type: "result", notice: { ...noNewReport } });
   }
 }

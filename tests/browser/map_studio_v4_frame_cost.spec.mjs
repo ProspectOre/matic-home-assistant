@@ -18,7 +18,7 @@ const CAMERA_FRAME = {
   // The 2D canvas holds labels and markers, which follow the camera.
   overlayRedraws: 1,
   // The robot's mesh is one draw call and six WebGL calls.
-  drawCalls: 40,
+  drawCalls: 32,
   glCalls: 385,
   textMeasures: 4,
 };

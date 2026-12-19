@@ -342,9 +342,10 @@ export class MaticMapShellV4 extends LitElement {
   // written as empty first and set again after that render. A region gets one
   // message per render; a second one waits for the next render, so both are
   // spoken in order.
-  #announce(region: "_polite" | "_alert", text: string): void {
+  #announce(region: "_polite" | "_alert", text: string, current?: () => boolean): void {
+    if (current && !current()) return;
     if (this.#announced.has(region)) {
-      void this.updateComplete.then(() => this.#announce(region, text));
+      void this.updateComplete.then(() => this.#announce(region, text, current));
       return;
     }
     this.#announced.add(region);
@@ -354,7 +355,7 @@ export class MaticMapShellV4 extends LitElement {
     // Read after the write, so this is the render that shows it.
     void this.updateComplete.then(() => {
       this.#announced.delete(region);
-      if (repeat && !this[region]) this.#announce(region, text);
+      if (repeat && !this[region]) this.#announce(region, text, current);
     });
   }
 
@@ -393,6 +394,7 @@ export class MaticMapShellV4 extends LitElement {
     this.#statusRow = row;
     const next = this.state.notice;
     if (next === previous?.notice) return;
+    if (next?.tone !== "error") this._alert = "";
     // A workflow change clears a success notice from the slot, but a toast
     // already showing it finishes its timer.
     if (!next && previous?.notice?.tone === "success" && previous.workflow !== this.state.workflow) return;
@@ -400,7 +402,7 @@ export class MaticMapShellV4 extends LitElement {
     if (!next) return;
     this._toast = next;
     this.#toastRemaining = TOAST_MS[next.tone];
-    this.#announce(next.tone === "error" ? "_alert" : "_polite", this.#t(next.key, next.fallback, next.placeholders));
+    this.#announce(next.tone === "error" ? "_alert" : "_polite", this.#t(next.key, next.fallback, next.placeholders), () => this.state.notice === next);
     void this.updateComplete.then(() => {
       if (this.state.notice !== next) return;
       // A toast replaced in place gets no new pointerenter or focusin, so
@@ -1021,6 +1023,7 @@ export class MaticMapShellV4 extends LitElement {
         type="button"
         aria-disabled=${action.enabled ? nothing : "true"}
         aria-describedby=${reason ? reasonId : nothing}
+        aria-busy=${action.id === "recheck-status" && this.state.rechecking ? "true" : nothing}
         data-redraw=${action.id === "redraw" ? "" : nothing}
         aria-label=${action.id === "run-plan" ? this.#t("v4_action_run_plan_named", "Run plan {plan}", { plan: this.state.planDraft.name }) : nothing}
         @click=${() => this.#action(action)}
@@ -1237,6 +1240,7 @@ export class MaticMapShellV4 extends LitElement {
   #panelTop(state: WorkspaceState, toast: WorkspaceNotice | null, drawHint?: string) {
     const plan = state.workflow === "plan";
     const title = this.#workflowCopy(state).title;
+    const notice = state.notice?.key === "v4_notice_command_hold_cleared" ? null : state.notice;
     return html`
       <div class="panel-top">
         <div class="panel-heading">
@@ -1245,9 +1249,9 @@ export class MaticMapShellV4 extends LitElement {
           ${plan || state.workflow === "areaReview" ? this.#plans.value?.planTools(state, this.localize, this.#captureDialogLauncher) : nothing}
           ${drawHint ? html`<p class="ms-meta draw-hint">${drawHint}</p>` : nothing}
         </div>
-        ${state.unconfirmedStart && state.command === "failed" && (!state.notice || state.notice.key === unconfirmed.key)
+        ${state.command === "failed" && (state.notice?.key === unconfirmed.key || (state.unconfirmedStart && !state.notice))
           ? html`<p class="ms-meta" data-notice-slot>${this.#t("v4_check_matic", "Check the robot before sending another command.")}</p>`
-          : state.notice && !(state.notice === toast && toast.tone === "error" && !state.comparisonActive) ? html`<div class="notice" data-notice-slot data-tone=${state.notice.tone}>${this.#noticeBody(state.notice, this.#closeNotice, this.#t("v4_close", "Close"))}</div>` : nothing}
+          : notice && !(notice === toast && toast.tone === "error" && !state.comparisonActive) ? html`<div class="notice" data-notice-slot data-tone=${notice.tone}>${this.#noticeBody(notice, this.#closeNotice, this.#t("v4_close", "Close"))}</div>` : nothing}
       </div>
     `;
   }

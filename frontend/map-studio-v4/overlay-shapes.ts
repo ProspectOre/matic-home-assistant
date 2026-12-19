@@ -55,9 +55,6 @@ export type OverlayShape = FillShape | StrokeShape | SurfaceShape;
 
 const ROOM_EDGE_DARK: Channel = [18, 22, 28];
 const ROOM_EDGE_LIGHT: Channel = [255, 255, 255];
-// Once rooms are chosen, the others' wash stays under the chosen fill (.26).
-const DARK_PHOTO_TINT = .5;
-const DARK_PHOTO_TINT_BESIDE_CHOSEN = .18;
 
 const hsl = (hue: number, saturation: number, lightness: number): Channel => {
   const amplitude = saturation * Math.min(lightness, 1 - lightness);
@@ -105,10 +102,7 @@ export const overlayShapes = (scene: SceneModel, state: WorkspaceState, palette:
   // the selected ones.
   const allRooms = state.labelsVisible || colours;
   if (allRooms || selectedNames.size) {
-    // On a dark surface the photo's pale points read as grey dots, so named
-    // rooms take a wash of their Room colors fill there.
-    const tint = !colours && !palette.forced && contrast(palette.roomFill, ROOM_EDGE_LIGHT) > contrast(palette.roomFill, ROOM_EDGE_DARK);
-    const slots = colours || tint ? roomSlots(scene.metadata.rooms, meters) : null;
+    const slots = colours ? roomSlots(scene.metadata.rooms, meters) : null;
     const height = 0.2 * meters;
     const boundaries: { rings: Ring[]; colour: Channel; selected: boolean }[] = [];
     for (const room of scene.metadata.rooms) {
@@ -121,10 +115,6 @@ export const overlayShapes = (scene: SceneModel, state: WorkspaceState, palette:
         boundaries.push({ rings, colour, selected });
         continue;
       }
-      shapes.push(selected
-        ? { kind: "fill", rings, colour: palette.accent, alpha: .26, height }
-        : slots ? { kind: "fill", rings, colour: roomFill(slots.get(room.id)!, palette.roomFill), alpha: selectedNames.size ? DARK_PHOTO_TINT_BESIDE_CHOSEN : DARK_PHOTO_TINT, height }
-          : { kind: "fill", rings, colour: palette.plate, alpha: .04, height });
       if (selected) outline(rings, palette.accent, 1, 3, height);
       else if (palette.forced) outline(rings, palette.text, 1, 1.5, height);
       else outline(rings, palette.quiet, .7, 1.5, height);

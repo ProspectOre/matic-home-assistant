@@ -261,7 +261,9 @@ export const workflowCopy = (state: WorkspaceState, localize?: Localize): {
         : t("v4_review_area_detail", "Check its coverage and cleaning settings. Name it only if you want to save it.") };
       return { title: draft.canRebind || draft.status === "review" ? t("v4_check_area", "Check {name}", { name: draft.name }) : draft.name, description: "" };
     }
-    case "history": return { title: t("v4_map_history", "Map history"), description: t("v4_map_history_detail", "Saved maps don’t show the robot’s current location.") };
+    case "history": return { title: t("v4_map_history", "Map history"), description: state.dataMode === "history" && state.activity === "cleaning"
+      ? t("v4_saved_map_no_live_coverage", "This saved map doesn’t show the current clean’s coverage.")
+      : t("v4_map_history_detail", "Saved maps don’t show the robot’s current location.") };
     case "robot": return { title: t("v4_robot_settings", "Robot settings"), description: "" };
     case "runs": return { title: t("v4_space_activity", "Activity"), description: "" };
     case "photos": return { title: t("v4_photos", "Photos"), description: "" };

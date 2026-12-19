@@ -143,3 +143,29 @@ test("packaged live coverage clears on wrong floor, unavailable reads and layer 
   await expect.poll(coverage).toBe(0);
   await expect(toggle).toHaveAttribute("aria-pressed","false");
 });
+
+test("saved map explains missing live coverage and returns to the current floor", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "history-floors", viewport: { width: 1024, height: 768 } });
+  const liveMap = gallery.getByRole("button", { name: "View live map", exact: true });
+  await expect(liveMap).toHaveCount(0);
+  await gallery.evaluate(el => {
+    const state = el.getWorkspaceSnapshot();
+    el.replaceWorkspaceState({ ...state, activity: "cleaning", command: "pending" });
+  });
+  await expect(gallery.getByText("This saved map doesn’t show the current clean’s coverage.")).toBeVisible();
+  await expect(liveMap).toBeVisible();
+  await liveMap.focus();
+  await expect(liveMap).toBeFocused();
+  await expect(liveMap).toBeDisabled();
+  await expect(liveMap).toHaveAccessibleDescription("Waiting for the current change to finish.");
+  await page.keyboard.press("Enter");
+  expect(await gallery.evaluate(el => el.getWorkspaceSnapshot().dataMode)).toBe("history");
+  await gallery.evaluate(el => el.replaceWorkspaceState({ ...el.getWorkspaceSnapshot(), command: "idle" }));
+  await expect(liveMap).toBeEnabled();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => gallery.evaluate(el => {
+    const { dataMode, selection } = el.getWorkspaceSnapshot();
+    return [dataMode, selection.floorId, selection.historyId];
+  })).toEqual(["live", "current", null]);
+  await expect(liveMap).toHaveCount(0);
+});

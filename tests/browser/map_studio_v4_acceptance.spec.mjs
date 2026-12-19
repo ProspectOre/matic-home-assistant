@@ -144,6 +144,7 @@ test("packaged unconfirmed start survives reload and needs a newer robot report"
   await recheck();
   await expect(check).toHaveCount(0);
   await expect.poll(() => command(restored)).toBe("idle");
+  await expect(restored.locator('[role="alert"].ms-sr-only').first()).toBeEmpty();
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 });
 
@@ -191,8 +192,15 @@ test("packaged status recheck reads the selected robot when its HA report stays 
   await page.clock.fastForward(25000);
   await check.click();
   await expect.poll(() => page.evaluate(() => window.statusReads.length)).toBe(3);
+  await expect(check).toBeDisabled();
+  await expect(check).toHaveAttribute("aria-busy", "true");
   await page.evaluate(() => window.statusReply(true));
   await expect(check).toHaveCount(0);
+  const feedback = restored.locator("[data-notice-toast]").getByText("Command hold cleared.");
+  await expect(feedback).toBeVisible();
+  await expect(restored.locator("[data-notice-slot]")).toHaveCount(0);
+  await page.clock.fastForward(15000);
+  await expect(feedback).toHaveCount(0);
   expect(await page.evaluate(() => window.statusReads)).toEqual(Array(3).fill([endpoint, "GET"]));
   expect(await calls(page)).toEqual([]);
 });
@@ -474,9 +482,13 @@ test("packaged admission timeout never sends a queued start when storage recover
   await button(panel,"Clean everything").click();
   await expect.poll(() => command(panel)).toBe("starting");
   await expect.poll(() => command(panel), {timeout:7000}).toBe("failed");
+  await expect(panel.locator(".now-bar").first()).toContainText("Command unconfirmed");
+  await expect(panel.locator(".clean-bar")).toHaveCount(0);
   await release();
   await button(panel,"Check robot status").click();
   await expect.poll(() => command(panel)).toBe("idle");
+  await expect(button(panel, "Clean everything")).toBeEnabled();
+  await expect(panel.locator('[role="alert"].ms-sr-only').first()).toBeEmpty();
   expect(await calls(page)).toEqual([]);
 });
 

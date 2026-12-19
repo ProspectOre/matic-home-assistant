@@ -12,7 +12,7 @@ for (const [width, height, count, expected, mobile] of [
   [390, 126, 12, null, true],
 ]) {
   test(`room labels stay readable at ${width}x${height}${mobile ? " @mobile" : ""}`, async ({ page }) => {
-    // The room fills this reads its anchors from.
+    // Record label plates and connectors on the overlay canvas.
     await paintOverlayOnCanvas(page);
     const bundle = await build({
       stdin: {
@@ -46,11 +46,11 @@ for (const [width, height, count, expected, mobile] of [
       const overlay = canvases[1];
       const captures = [];
       let expandedNames = null;
-      let plates = [], labels = [], leaders = [], path = [], anchors = [];
+      let plates = [], labels = [], leaders = [], path = [];
       const proto = CanvasRenderingContext2D.prototype;
-      const original = Object.fromEntries(["clearRect", "fillRect", "fillText", "beginPath", "moveTo", "lineTo", "stroke", "fill"].map((name) => [name, proto[name]]));
+      const original = Object.fromEntries(["clearRect", "fillRect", "fillText", "beginPath", "moveTo", "lineTo", "stroke"].map((name) => [name, proto[name]]));
       proto.clearRect = function (...args) {
-        if (this.canvas === overlay) { plates = []; labels = []; leaders = []; anchors = []; }
+        if (this.canvas === overlay) { plates = []; labels = []; leaders = []; }
         return original.clearRect.apply(this, args);
       };
       proto.beginPath = function (...args) {
@@ -60,13 +60,6 @@ for (const [width, height, count, expected, mobile] of [
       for (const method of ["moveTo", "lineTo"]) proto[method] = function (x, y) {
         if (this.canvas === overlay) path.push({ x, y });
         return original[method].call(this, x, y);
-      };
-      proto.fill = function (...args) {
-        if (this.canvas === overlay && path.length === 4 && anchors.length < count) anchors.push({
-          x: path.reduce((sum, p) => sum + p.x, 0) / 4,
-          y: path.reduce((sum, p) => sum + p.y, 0) / 4,
-        });
-        return original.fill.apply(this, args);
       };
       proto.stroke = function (...args) {
         if (this.canvas === overlay && path.length === 2) leaders.push({ from: path[0], to: path[1], platesBefore: plates.length });
@@ -82,6 +75,12 @@ for (const [width, height, count, expected, mobile] of [
       };
       const statuses = [];
       const renderer = new RendererController(...canvases, { onModuleStatus: (module, status) => statuses.push(`${module}:${status}`) });
+      // The fixture uses an orthographic top view, so the label and its
+      // floor position share the same screen coordinates regardless of height.
+      const { origin, metersPerCell } = base.resources.scene.value.metadata;
+      const anchors = () => rooms.map(({ center: [x, y] }) => renderer.mapToScreen({
+        x: (x + origin[0]) * metersPerCell, y: (y + origin[1]) * metersPerCell,
+      }));
       const frame = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       try {
         for (const appearance of ["photo", "rooms"]) {
@@ -99,7 +98,7 @@ for (const [width, height, count, expected, mobile] of [
           await frame();
           for (let attempt = 0; attempt < 10 && !statuses.includes("renderer-layers:ready") && !statuses.includes("renderer-layers:failed"); attempt += 1) await frame();
           if (statuses.includes("renderer-layers:ready")) await frame();
-          captures.push({ appearance, labels: structuredClone(labels), leaders: structuredClone(leaders), anchors: structuredClone(anchors), png: overlay.toDataURL() });
+          captures.push({ appearance, labels: structuredClone(labels), leaders: structuredClone(leaders), anchors: anchors(), png: overlay.toDataURL() });
           // The 24 px candidate rows leave only a 4 px gutter. A one-pixel
           // pan must retain cached label slots instead of swapping near-tied
           // rows; the margin is still enforced for newly placed labels.
@@ -107,7 +106,7 @@ for (const [width, height, count, expected, mobile] of [
             renderer.panBy(0, 1);
             await frame();
             captures.push({ appearance: `${appearance}-pan-${step}`, labels: structuredClone(labels),
-              leaders: structuredClone(leaders), anchors: structuredClone(anchors) });
+              leaders: structuredClone(leaders), anchors: anchors() });
           }
           if (width === 900 && appearance === "photo") {
             // A substantial zoom-out can make cached plates physically
@@ -115,7 +114,7 @@ for (const [width, height, count, expected, mobile] of [
             renderer.zoomAt(0.05);
             await frame();
             captures.push({ appearance: "photo-zoom-out", labels: structuredClone(labels),
-              leaders: structuredClone(leaders), anchors: structuredClone(anchors) });
+              leaders: structuredClone(leaders), anchors: anchors() });
           }
         }
         if (width === 390 && height === 126) {

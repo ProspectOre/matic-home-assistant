@@ -126,7 +126,7 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
     return { title: t("v4_locating", "Locating"), detail: state.map.floorCoherent
       ? t("v4_finding_map", "Checking the live map") : t("v4_reason_locating", "Confirming the current floor") };
   }
-  if (state.unconfirmedStart && state.command === "failed")
+  if (state.command === "failed" && (state.unconfirmedStart || state.notice?.key === unconfirmed.key))
     return { title: t("v4_start_unconfirmed", "Command unconfirmed"), detail: "" };
   const idle = state.activity === "idle" || state.activity === "docked" || state.activity === "unknown";
   if ((state.resources.entry?.planRunning || state.resources.entry?.runnerLocked || state.resources.entry?.nativeSessionActive)
@@ -260,6 +260,7 @@ export const showsLiveClean = (state: WorkspaceState): boolean => {
 // Keep a specific refusal beside its originating shortcut.
 export const motionOnly = (state: WorkspaceState): boolean =>
   state.command === "starting" || state.command === "settling" ||
+  (state.command === "failed" && (state.notice?.key === unconfirmed.key || state.notice?.key === "v4_no_new_report")) ||
   (!!state.unconfirmedStart && (state.notice?.tone !== "error" || state.notice.key === unconfirmed.key || state.notice.key === STOP_UNCONFIRMED.key));
 
 const heldLine = (state: WorkspaceState, t: (key: string, fallback: string) => string): string => {
@@ -278,6 +279,7 @@ const homeLine = (kind: HomeKind, state: WorkspaceState, t: (key: string, fallba
   switch (kind) {
     // Explain how to enable room cleaning or why a start is on hold.
     case "ready":
+      if (motionOnly(state)) return "";
       if (readyPlans(state)?.rooms.length === 0) return t("v4_no_rooms_reason", "Name rooms in the Matic app to clean by room.");
       if (canStartMotion(state)) return "";
       return heldLine(state, t);
