@@ -480,7 +480,7 @@ export class EffectController {
     // abort. Retained geometry and drafts stay available as read-only context.
     this.#spatialResources.invalidateFence(false, MUTATION_RESOURCES);
     this.#stopPolling();
-    this.#spatialResources.clearPoseExpiry();
+    this.#spatialResources.resetPose();
     // A transmitted write cannot be undone by aborting its acknowledgement.
     // Keep its independent owner until it settles or its scope changes.
     // Robot settings survive map changes; coordinate writes keep their frame.
@@ -589,6 +589,7 @@ export class EffectController {
       this.#catalog.ownerChanged();
     }
     const wasConnected = this.#hostConnected;
+    if (!projection.host.connected || !projection.host.robotConnected) this.#spatialResources.resetPose();
     const robotReconnected = this.#workspace.sync(projection);
     this.#hostConnected = projection.host.connected;
     this.#projection = projection;
@@ -762,6 +763,7 @@ export class EffectController {
   }
 
   #clearPrivate(problem: string, selectedEntryId: string | null = null): void {
+    this.#spatialResources.resetPose();
     this.#spatialResources.clearRecovery();
     this.#motion.invalidate();
     const generation = this.#coherence.invalidate();

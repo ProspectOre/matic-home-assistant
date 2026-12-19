@@ -18,32 +18,34 @@ export const canShowPoseFrame = (state: WorkspaceState): boolean =>
   && state.coherence !== "verifying"
   && state.map.floorCoherent
   && state.map.sessionVerified
-  && state.host.connected
-  && state.host.robotConnected;
+  && state.host.connected && state.host.robotConnected;
 
 export const canShowExactPose = (state: WorkspaceState): boolean => canShowPoseFrame(state) && state.map.exactPose;
 
-const hasLiveFollowFrame = (state: WorkspaceState): boolean =>
-  state.pageActive && !isMapTask(state.workflow) && canShowPoseFrame(state) && state.resources.scene.value?.source === "live";
+const liveFollowView = (state: WorkspaceState): boolean =>
+  !state.comparisonActive && state.resources.scene.value?.source === "live";
 
 export const canFollowRobot = (state: WorkspaceState, mode: "follow" | "ride"): boolean => {
   const pose = state.resources.pose.value;
-  return hasLiveFollowFrame(state) && state.map.exactPose && pose !== null
+  return state.pageActive && !isMapTask(state.workflow) && liveFollowView(state) && canShowExactPose(state) && pose !== null
     && pose.position !== null && pose.floorCoherent && pose.mapSessionKey !== null
     && pose.mapSessionKey === state.resources.entry?.mapSessionKey
     && (mode !== "ride" || Number.isFinite(pose.heading));
 };
 
-/** Following pauses, rather than ends, while the same robot's live map waits for its next pose. */
+/** Keep camera intent through a transport or pose gap, not across a map or owner change. */
 export const followView = (before: WorkspaceState, state: WorkspaceState): WorkspaceState => {
-  if (state.followMode === "off") return state;
-  if (!canFollowRobot(state, "follow")) return followWaitsForPose(before, state) ? state : { ...state, followMode: "off" };
-  const followMode = state.view === "three" && Number.isFinite(state.resources.pose.value?.heading) ? "ride" : "follow";
-  return state.followMode === followMode ? state : { ...state, followMode };
-};
-const followWaitsForPose = (before: WorkspaceState, state: WorkspaceState): boolean => {
+  let followMode = state.followMode;
+  if (followMode === "off") return state;
   const entry = state.resources.entry;
-  return state.followMode === before.followMode
-    && hasLiveFollowFrame(state) && Boolean(entry?.mapSessionKey && before.resources.entry)
-    && entryCoherenceIdentity(before.resources.entry!) === entryCoherenceIdentity(entry!);
+  const previousEntry = before.resources.entry;
+  if (!state.host.administrator || !liveFollowView(state) || state.owner?.userKey !== before.owner?.userKey || state.owner?.entryKey !== before.owner?.entryKey
+    || !entry?.mapSessionKey || !previousEntry
+    || entryCoherenceIdentity(previousEntry) !== entryCoherenceIdentity(entry)) {
+    followMode = "off";
+  } else if (canFollowRobot(state, "follow")) {
+    followMode = state.view === "three" && Number.isFinite(state.resources.pose.value?.heading) ? "ride" : "follow";
+  }
+  // Otherwise keep only the requested camera mode during revalidation.
+  return state.followMode === followMode ? state : { ...state, followMode };
 };

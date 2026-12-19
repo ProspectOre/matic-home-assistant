@@ -1,5 +1,6 @@
 import type { PoseModel } from "./backend-contracts";
 import type { WorkspaceState } from "./contracts";
+import { canShowExactPose } from "./map-follow-state";
 import { clamp } from "./shared-primitives";
 
 interface CameraState {
@@ -57,20 +58,15 @@ export class CameraFollowController {
     }
     const state = this.#host.state();
     const entry = state?.resources.entry;
-    const admitted = Boolean(state && state.dataMode === "live" && state.map.exactPose
-      && state.map.floorCoherent && state.map.sessionVerified
+    const admitted = Boolean(state?.pageActive && canShowExactPose(state)
       && state.resources.scene.value?.source === "live"
       && pose && pose.position && pose.floorCoherent
       && pose.mapSessionKey !== null && pose.mapSessionKey === entry?.mapSessionKey
       && (mode !== "ride" || (typeof pose.heading === "number" && Number.isFinite(pose.heading))));
     // The store keeps a mode on only while the same map waits for its next
     // pose: hold the camera, and the view to restore, until the pose returns.
-    if (!admitted || !pose?.position) {
+    if (!admitted || !state || !pose?.position) {
       this.#stop();
-      return;
-    }
-    if (!state || !state.pageActive) {
-      this.cancel(false);
       return;
     }
     let camera = this.#host.camera();

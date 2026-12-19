@@ -24,7 +24,7 @@ import {
   savedMapPosition,
 } from "./state";
 import { translate } from "./localize";
-import { chunkStatus, LazyChunk } from "./lazy-chunk";
+import { chunkStatus, LazyChunk, type ChunkStatusCopy } from "./lazy-chunk";
 import type { SheetController } from "./sheet-controller";
 
 export const WORKSPACE_INTENT_EVENT = "matic-workspace-intent";
@@ -536,38 +536,41 @@ export class MaticMapCanvasV4 extends LitElement {
     const state = this.state;
     const needed = layersNeeded(state, state.resources.scene.value);
     const retry = (event: Event) => this.retry ? this.retry(event) : window.location.reload();
-    const layers = (needed === "now" || (needed && showScene)) && this.#rendererLayersStatus !== "idle"
-      ? chunkStatus(this.#rendererLayersStatus, this.localize, retry, {
+    const status = (phase: RendererModuleStatus, copy: ChunkStatusCopy) =>
+      phase === "idle" ? nothing : chunkStatus(phase, this.localize, retry, copy);
+    const layers = needed === "now" || (needed && showScene)
+      ? status(this.#rendererLayersStatus, {
         loading: { key: "v4_renderer_layers_loading", fallback: "Loading map details and room names…" },
         failed: { key: "v4_renderer_layers_failed", fallback: "Some map details or room names are missing. Reload to try again." },
       }) : nothing;
-    const following = state.followMode !== "off" && this.#cameraFollowStatus !== "idle"
-      ? chunkStatus(this.#cameraFollowStatus, this.localize, retry, {
+    const following = state.followMode !== "off"
+      ? status(this.#cameraFollowStatus, {
         loading: { key: "v4_camera_follow_loading", fallback: "Starting robot tracking…" },
         failed: { key: "v4_camera_follow_failed", fallback: "Tracking couldn’t start. Reload, then turn tracking on again." },
       }) : nothing;
     // Failed only: a brief load needs no notice, a lost chunk needs a way out.
     const tools = this.#cameraTools.status === "failed"
-      ? chunkStatus("failed", this.localize, retry, {
+      ? status("failed", {
         failed: { key: "v4_camera_tools_failed", fallback: "Map camera controls didn’t load. Reload the page to try again." },
       }) : nothing;
+    const detail = (message: string) => html`<p class="detail-notice" role="status">${message}</p>`;
     // The store keeps following on through a pose gap; say why the camera holds still.
     const waiting = state.followMode !== "off" && !canFollowRobot(state, state.followMode)
-      ? html`<p class="detail-notice" role="status">${this.#t("v4_follow_waiting", "Waiting for the robot's position…")}</p>` : nothing;
-    const surface = showScene && this.#surfaceGeometryStatus !== "idle"
-      ? chunkStatus(this.#surfaceGeometryStatus, this.localize, retry, {
+      ? detail(this.#t("v4_follow_waiting", "Waiting for the robot's position…")) : nothing;
+    const surface = showScene
+      ? status(this.#surfaceGeometryStatus, {
         loading: { key: "v4_surface_loading", fallback: "Loading detailed map…" },
         failed: { key: "v4_surface_failed", fallback: "Showing a simplified map. Reload to try loading details again." },
       }) : nothing;
     const simplified = showScene && this.#rendererMode === "canvas2d"
       && (topView(state) !== "top" || state.appearance === "photo")
-      ? html`<p class="detail-notice" role="status">${this.#t("v4_map_simplified_detail", "Showing a simplified map because full graphics support is unavailable.")}</p>` : nothing;
+      ? detail(this.#t("v4_map_simplified_detail", "Showing a simplified map because full graphics support is unavailable.")) : nothing;
     const limited = showScene && this.#surfaceDetail
-      ? html`<p class="detail-notice" role="status">${this.#surfaceDetail === "sampled"
+      ? detail(this.#surfaceDetail === "sampled"
         ? this.#t("v4_surface_sampled", "This map is missing some detail.")
-        : this.#t("v4_surface_limited", "Showing less detail for smoother movement.")}</p>` : nothing;
-    if ([layers, following, tools, waiting, simplified, surface, limited].every((part) => part === nothing)) return nothing;
-    return html`<div class="renderer-status">${simplified}${surface}${limited}${layers}${following}${tools}${waiting}</div>`;
+        : this.#t("v4_surface_limited", "Showing less detail for smoother movement.")) : nothing;
+    const notices = [simplified, surface, limited, layers, following, tools, waiting].filter((part) => part !== nothing);
+    return notices.length ? html`<div class="renderer-status">${notices}</div>` : nothing;
   }
 
   #legends() {

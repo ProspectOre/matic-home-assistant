@@ -116,6 +116,66 @@ test("a gap in the robot's position pauses following until the position returns"
   expect(await following()).toBe(true);
 });
 
+for (const link of ["Home Assistant", "robot"]) {
+  test(`packaged Ride along pauses through a ${link} disconnect and resumes on a verified map`, async ({ page }) => {
+    const { panelTag } = await installPanelFixture(page, {
+      moduleSource: "packaged",
+      posePosition: null,
+      liveManifest: true,
+
+      initialRobotStates: { "vacuum.synthetic": { state: "cleaning", attributes: { matic_entry_id: "synthetic-entry" } } },
+    });
+    await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
+    const panel = page.locator(panelTag);
+    const state = () => panel.evaluate(el => {
+      const s = el.getWorkspaceSnapshot();
+      return { follow: s.followMode, exactPose: s.map.exactPose, map: s.map.available };
+    });
+    const setOffline = offline => panel.evaluate((el, { link, offline }) => {
+      const hass = el.hass;
+      const id = "vacuum.synthetic";
+      el.hass = link === "robot"
+        ? { ...hass, states: { ...hass.states, [id]: { ...hass.states[id], state: offline ? "unavailable" : "cleaning" } } }
+        : { ...hass, connected: !offline };
+    }, { link, offline });
+    const push = (x) => page.evaluate(x => window.__panelFixture.pushPose([x, 1], { heading: 1 }), x);
+    const ride = panel.locator("[data-follow-map]");
+    const ready = async () => {
+      await expect.poll(() => panel.evaluate(el => el.getWorkspaceSnapshot().coherence)).toBe("current");
+      await expect.poll(() => page.evaluate(() => window.__panelFixture.openSubscriptions)).toBeGreaterThan(0);
+    };
+    await ready();
+    await push(1);
+    await expect(ride).toBeVisible();
+    await ride.click();
+    await expect.poll(state).toEqual({ follow: "ride", exactPose: true, map: true });
+
+    await setOffline(true);
+    await expect.poll(state).toEqual({ follow: "ride", exactPose: false, map: true });
+    await expect(ride).toHaveAttribute("aria-pressed", "true");
+    await push(2);
+    expect(await state()).toEqual({ follow: "ride", exactPose: false, map: true });
+
+    await setOffline(false);
+    const waiting = panel.getByText("Waiting for the robot's position…");
+    await expect(waiting).toBeVisible();
+    await expect.poll(state).toEqual({ follow: "ride", exactPose: false, map: true });
+    await ready();
+    await push(3);
+    await expect.poll(state).toEqual({ follow: "ride", exactPose: true, map: true });
+    await expect(waiting).toHaveCount(0);
+
+    await setOffline(true);
+    await ride.click();
+    await expect.poll(async () => (await state()).follow).toBe("off");
+    await setOffline(false);
+    await ready();
+    await push(4);
+    await expect.poll(state).toEqual({ follow: "off", exactPose: true, map: true });
+    expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+  });
+}
+
 test("packaged Ride along survives heading loss and exits without a position at narrow width", async ({page}) => {
   await page.setViewportSize({width:390,height:844});
   await page.emulateMedia({reducedMotion:"reduce"});
