@@ -42,15 +42,13 @@ class MaticRunHistoryView(HomeAssistantView):
             return web.Response(
                 status=HTTPStatus.NOT_FOUND, headers=PRIVATE_NO_STORE_HEADERS
             )
-        trails = runtime.run_trails
-        map_key = map_session_key(runtime)
         if request.query.get("coverage") == "live":
-            hass = request.app[KEY_HASS]
-            payload = await runtime.live_coverage.read(hass, runtime)
             return self.json(
-                payload if runtime_for_entry(hass, entry_id) is runtime else {},
+                runtime.live_coverage.snapshot(runtime),
                 headers=PRIVATE_NO_STORE_HEADERS,
             )
+        trails = runtime.run_trails
+        map_key = map_session_key(runtime)
         trail_id = request.query.get("trail")
         if trail_id is not None:
             if trail_id != LIVE_TRAIL_ID:

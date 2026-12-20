@@ -9,17 +9,19 @@ from typing import TYPE_CHECKING
 import numpy as np
 from google.protobuf.message import DecodeError
 
-from .client import VOXEL_SCALE_METERS, MaticError, decode_coverage_tiles
+from .client import VOXEL_SCALE_METERS, MaticError
+from .coverage_stream import TilePosition, Tiles, async_track_tiles, coverage_maxima
 from .slam_geometry import mask_contours
 from .slam_view_data import map_session_key
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from homeassistant.core import HomeAssistant
 
     from . import MaticRuntimeData
 
 
-type Tiles = dict[tuple[int, int], bytes]
 type Layers = dict[str, list[list[tuple[float, float]]]]
 type Evidence = dict[str, int | str]
 
@@ -64,7 +66,7 @@ def _layers(pages: Tiles, baseline: Tiles) -> Layers:
 
 
 def _coverage_snapshot(
-    pages: Tiles, baseline: Tiles, previous: Tiles
+    pages: Tiles, maxima: Tiles, baseline: Tiles, previous: Tiles
 ) -> tuple[Tiles, Layers, Evidence]:
     """Retain proved increases and count raw evidence without revealing a map."""
     peak = previous.copy()
@@ -74,13 +76,7 @@ def _coverage_snapshot(
         new = np.frombuffer(cells, dtype=np.uint8)
         raw_swept += int(np.count_nonzero(new & 15))
         raw_mopped += int(np.count_nonzero(new >> 4))
-        earlier = peak.get(key, initial)
-        if earlier == cells or initial == cells:
-            continue
-        old = np.frombuffer(earlier, dtype=np.uint8)
-        sweep = np.maximum(old & 15, new & 15)
-        mop = np.maximum(old >> 4, new >> 4)
-        peak[key] = (sweep | (mop << 4)).tobytes()
+        peak[key] = coverage_maxima(peak.get(key, initial), maxima[key])
     confirmed = {key: cells for key, cells in peak.items() if cells != baseline[key]}
     layers = _layers(confirmed, baseline)
     return (
@@ -104,16 +100,15 @@ class LiveCoverage:
         self._scope: tuple[bytes, str] | None = None
         self._baseline: Tiles = {}
         self._peak: Tiles = {}
-        self._in_flight: tuple[str, asyncio.Future[dict[str, object]]] | None = None
         self._evidence: deque[Evidence] = deque(maxlen=12)
+        self._stream_snapshot: tuple[tuple[str, int], dict[str, object]] | None = None
 
     def evidence(self) -> list[Evidence]:
         """Return bounded counts and fixed labels, never private data."""
         return [row.copy() for row in self._evidence]
 
-    def _unavailable(self, status: str, **detail: str) -> dict[str, object]:
+    def _unavailable(self, status: str, **detail: str) -> None:
         self._evidence.append({"status": status, **detail})
-        return {}
 
     @staticmethod
     def _current_frame(runtime: MaticRuntimeData) -> tuple[str, int] | None:
@@ -128,76 +123,125 @@ class LiveCoverage:
             return (key, mission.mission_id) if key else None
         return None
 
-    async def read(
+    def snapshot(self, runtime: MaticRuntimeData) -> dict[str, object]:
+        """Return only the current entry-owned snapshot, without robot I/O."""
+        published = self._stream_snapshot
+        if (
+            published is not None
+            and runtime.client.connected
+            and self._current_frame(runtime) == published[0]
+        ):
+            return published[1]
+        return {}
+
+    async def async_collect(
         self, hass: HomeAssistant, runtime: MaticRuntimeData
-    ) -> dict[str, object]:
-        """Share one bounded snapshot among simultaneous readers of its frame."""
-        frame = self._current_frame(runtime)
-        if not frame:
-            return self._unavailable("no_current_frame")
-        key, _ = frame
-        if self._in_flight is not None:
-            reading_key, pending = self._in_flight
-            if reading_key != key:
-                return self._unavailable("scope_changed")
-            shared = await asyncio.shield(pending)
-            return shared if self._current_frame(runtime) == frame else {}
+    ) -> None:
+        """Own one authenticated tracked stream independently of all viewers."""
+        changed = asyncio.Event()
+        frame = None
+        generation = 0
 
-        pending = asyncio.get_running_loop().create_future()
-        self._in_flight = (key, pending)
-        result: dict[str, object] = {}
+        def observe() -> None:
+            nonlocal frame, generation
+            current = self._current_frame(runtime) if runtime.client.connected else None
+            if current != frame:
+                frame = current
+                generation += 1
+                self._stream_snapshot = None
+                changed.set()
+
+        remove = (
+            runtime.session.state.subscribe(observe),
+            runtime.session.floor.subscribe(observe),
+            runtime.slam_map.async_add_listener(observe),
+            runtime.client.add_connection_listener(observe),
+        )
         try:
-            result = await self._read_once(hass, runtime, frame)
-            return result
+            observe()
+            while True:
+                changed.clear()
+                if frame is None:
+                    await changed.wait()
+                    continue
+                observed_generation = generation
+                current_frame = frame
+
+                def current(owner: int = observed_generation) -> bool:
+                    return owner == generation
+
+                try:
+                    await self._collect_frame(hass, runtime, current_frame, current)
+                finally:
+                    self._stream_snapshot = None
+                if observed_generation == generation:
+                    # A stream that ends immediately must not create a busy loop.
+                    try:
+                        async with asyncio.timeout(1):
+                            await changed.wait()
+                    except TimeoutError:
+                        pass
         finally:
-            # A dropped follower cannot cancel the native read. If its owner
-            # leaves, other readers receive no frame; no task outlives the owner.
-            self._in_flight = None
-            pending.set_result(result)
+            for unsubscribe in remove:
+                unsubscribe()
 
-    async def _read_once(
-        self, hass: HomeAssistant, runtime: MaticRuntimeData, frame: tuple[str, int]
-    ) -> dict[str, object]:
-        """Bracket one native read by active task and verified map identity."""
-        key, mission_id = frame
+    async def _collect_frame(
+        self,
+        hass: HomeAssistant,
+        runtime: MaticRuntimeData,
+        frame: tuple[str, int],
+        current: Callable[[], bool],
+    ) -> None:
+        client = runtime.client
+        key, mission = frame
         stage = "verify_start"
-        try:
-            async with asyncio.timeout(10):
-                client = runtime.client
-                run = await client.async_get_cleaning_session_identity()
-                if not run:
-                    return self._unavailable("no_active_run")
-                # Coverage is a tracked collection: the robot can stop
-                # after its first tile until that sequence is acknowledged.
-                stage = "read_tiles"
-                entries = await client.async_get_tracked_collection_entries(
-                    "map_combined_coverage",
-                    limit=4096,
-                    first_timeout=2,
-                    idle_timeout=0.5,
-                )
-                if not entries:
-                    return self._unavailable("no_tile_entries")
+        run = b""
+
+        async def accept(
+            first_seen: Tiles, pages: Tiles, maxima: Tiles, deleted: set[TilePosition]
+        ) -> bool:
+            nonlocal stage
+            if not current():
+                return False
+            same_run = self._scope == (run, key)
+            if pages or deleted:
                 stage = "decode_tiles"
-                pages = await hass.async_add_executor_job(
-                    decode_coverage_tiles, tuple(entries), mission_id
-                )
-                # A bounded collection can be partial. A page first seen
-                # later also needs a baseline before it proves a new pass.
-                same_run = self._scope == (run, key)
-                baseline = pages | self._baseline if same_run else pages
+                baseline = first_seen.copy()
+                previous: Tiles = {}
+                if same_run:
+                    baseline.update(
+                        (tile, cells)
+                        for tile, cells in self._baseline.items()
+                        if tile not in deleted
+                    )
+                    previous = {
+                        tile: cells
+                        for tile, cells in self._peak.items()
+                        if tile not in deleted
+                    }
                 if len(baseline) > 4096:
-                    return self._unavailable("tile_limit")
+                    raise ValueError
                 peak, layers, evidence = await hass.async_add_executor_job(
-                    _coverage_snapshot, pages, baseline, self._peak if same_run else {}
+                    _coverage_snapshot,
+                    pages,
+                    maxima,
+                    baseline,
+                    previous,
                 )
-                stage = "verify_end"
-                if (
-                    await client.async_get_cleaning_session_identity() != run
-                    or self._current_frame(runtime) != frame
-                ):
-                    return self._unavailable("scope_changed")
+            stage = "verify_end"
+            async with asyncio.timeout(3):
+                verified = await client.async_get_cleaning_session_identity()
+            if verified != run or not current():
+                # Invalidate before the socket finishes cancelling its pending read.
+                self._stream_snapshot = None
+                self._unavailable("scope_changed")
+                return False
+            if pages or deleted:
                 self._scope, self._baseline, self._peak = (run, key), baseline, peak
+                self._stream_snapshot = (
+                    frame,
+                    {"map_session_key": key, "layers": layers},
+                )
                 self._evidence.append(
                     {
                         "status": "current" if same_run else "baseline",
@@ -205,10 +249,25 @@ class LiveCoverage:
                         **evidence,
                     }
                 )
-                return {"map_session_key": key, "layers": layers}
+            stage = "read_tiles"
+            return True
+
+        try:
+            async with asyncio.timeout(3):
+                initial_run = await client.async_get_cleaning_session_identity()
+            if not initial_run or not current():
+                self._unavailable("no_active_run")
+                return
+            run = initial_run
+            stage = "read_tiles"
+            await async_track_tiles(
+                client.async_subscribe_collection_entries("map_combined_coverage"),
+                mission,
+                accept,
+            )
         except TimeoutError:
-            return self._unavailable("timed_out", stage=stage)
+            self._unavailable("timed_out", stage=stage)
         except MaticError:
-            return self._unavailable("robot_read_failed", stage=stage)
+            self._unavailable("robot_read_failed", stage=stage)
         except ValueError, DecodeError:
-            return self._unavailable("invalid_tile_frame")
+            self._unavailable("invalid_tile_frame")

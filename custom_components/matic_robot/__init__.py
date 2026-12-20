@@ -306,6 +306,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: MaticConfigEntry) -> boo
             serial_number,
             upgrade_pending=area_binding_upgrade.pending,
         ).async_start()
+        _start_live_coverage(hass, entry)
     except BaseException:
         if photos is not None:
             await photos.async_shutdown()
@@ -323,6 +324,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: MaticConfigEntry) -> boo
         photo_source.activate_entry(entry.entry_id)
     track_floor_layers(hass, entry)
     return True
+
+
+def _start_live_coverage(hass: HomeAssistant, entry: MaticConfigEntry) -> None:
+    runtime = entry.runtime_data
+    entry.async_create_background_task(
+        hass,
+        runtime.live_coverage.async_collect(hass, runtime),
+        f"{DOMAIN} live coverage collector",
+    )
 
 
 def _subscribe_trail(entry: MaticConfigEntry, serial_number: str) -> None:
