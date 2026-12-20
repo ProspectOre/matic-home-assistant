@@ -407,12 +407,10 @@ export class MaticRunHistoryV4 extends LitElement {
     }
 
     this.#clearFilters();
-    const maps = this.state.resources.history.value?.entryId === this.state.resources.entry?.entryId
-      ? this.state.resources.history.value : null;
     const items = activityTimeline(
       history.runs,
       this._gallery,
-      maps,
+      null,
       this.dates ?? { language: "en", timeZone: "UTC" },
     );
     const index = items.findIndex((entry) => entry.kind === "cleans" && entry.run.id === focus);
@@ -782,7 +780,9 @@ export class MaticRunHistoryV4 extends LitElement {
   }
 
   #timeline(history: RunHistory | null) {
-    const maps = this.state.resources.history.value?.entryId === this.state.resources.entry?.entryId
+    const mapsOnly = this._kind === "maps";
+    // Saved versions are an archive, not events in the everyday feed.
+    const maps = mapsOnly && this.state.resources.history.value?.entryId === this.state.resources.entry?.entryId
       ? this.state.resources.history.value : null;
     const all = activityTimeline(history?.runs ?? [], this._gallery, maps,
       this.dates ?? { language: "en", timeZone: "UTC" }, new Date(), this.#t("v4_activity_no_date", "Date not reported"));
@@ -798,13 +798,11 @@ export class MaticRunHistoryV4 extends LitElement {
         : formatDateTime(this._day, { language, timeZone: "UTC" }, { dateStyle: "long" }));
     }
     const photos = this._kind === "all" || this._kind === "photos";
-    const savedMaps = this._kind === "all" || this._kind === "maps";
-    const mapsOnly = this._kind === "maps";
     const historyAccess = mapsOnly && this.state.host.administrator && this.state.host.connected;
     const showDay = mapsOnly ? days.size > 1 || !!this._day : days.size > 0;
     const canShowEmpty = ((this._kind !== "cleans" && this._kind !== "all") || this.state.resources.runs.status === "ready")
       && (!photos || (this._galleryStatus !== "loading" && this._galleryStatus !== "error"))
-      && (!savedMaps || !["loading", "error"].includes(this.state.resources.history.status));
+      && (!mapsOnly || !["loading", "error"].includes(this.state.resources.history.status));
     const filtered = filterActivityTimeline(all, this._kind, this._room, this._day);
     const grouped = groupActivityDays(filtered.slice(0, this._shown));
     return html`
@@ -817,7 +815,7 @@ export class MaticRunHistoryV4 extends LitElement {
               this._shown = 50;
             }}>
             ${([
-              ["all", this.#t("v4_activity_all", "All types")],
+              ["all", this.#t("v4_activity_all", "Overview")],
               ["cleans", this.#t("v4_activity_cleans", "Cleans")],
               ["photos", this.#t("v4_activity_photos", "Photos")],
               ["maps", this.#t("v4_activity_maps", "Maps")],
@@ -887,8 +885,8 @@ export class MaticRunHistoryV4 extends LitElement {
                 this.emit({ type: "set-history", historyId: entry.snapshot.id });
               }}>
                 <span class="ms-row__body">
-                  <strong><bdi>${mapsOnly ? name || floor : this.#t("v4_activity_map_updated", "Map updated")}</bdi></strong>
-                  ${!mapsOnly || name && name !== floor ? html`<small><bdi>${floor}</bdi></small>` : nothing}
+                  <strong><bdi>${name || floor}</bdi></strong>
+                  ${name && name !== floor ? html`<small><bdi>${floor}</bdi></small>` : nothing}
                 </span>
                 <time class="ms-meta ms-num" datetime=${entry.snapshot.createdAt}>${time}</time>
                 ${icon(iconChevronRight, { directional: true })}
@@ -902,7 +900,7 @@ export class MaticRunHistoryV4 extends LitElement {
             ? html`<p>${this.#t("v4_activity_maps_empty", "No saved maps yet.")}</p>`
           : !canShowEmpty ? nothing : html`<p>${all.length
             ? this.#t("v4_activity_no_matches", "No activity matches these filters.")
-            : this.#t("v4_activity_empty", "Cleans, photo checks, and saved maps will appear here.")}</p>`}
+            : this.#t("v4_activity_empty", "Cleans and photo checks will appear here.")}</p>`}
         ${this._shown < filtered.length
           ? html`<button class="ms-btn ms-btn--secondary more" type="button" @click=${() => { this._shown += 50; }}>${this.#t("v4_activity_show_more", "Show more")}</button>` : nothing}
         ${photos && this._galleryStatus === "loading" ? html`<p class="ms-meta" role="status">${this.#t("v4_activity_photos_loading", "Loading photos…")}</p>` : nothing}
@@ -911,7 +909,7 @@ export class MaticRunHistoryV4 extends LitElement {
           </div>` : nothing}
         ${historyAccess && !scoped.length && this.state.resources.history.status === "loading"
           ? html`<p class="ms-meta" role="status">${this.#t("v4_loading_history", "Loading map history…")}</p>` : nothing}
-        ${savedMaps && this.state.host.administrator && this.state.host.connected && this.state.resources.history.status === "error"
+        ${mapsOnly && this.state.host.administrator && this.state.host.connected && this.state.resources.history.status === "error"
           ? html`<div><p class="ms-meta" id="maps-error" role="status">${this.#t("v4_activity_maps_unavailable", "Home Assistant can't load saved maps right now. Try again.")}</p>
             <button class="ms-btn ms-btn--secondary" type="button" aria-describedby="maps-error" @click=${() => this.emit({ type: "refresh-history" })}>${this.#t("v4_retry", "Try again")}</button></div>` : nothing}
       </section>
