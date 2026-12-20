@@ -26,12 +26,14 @@ def _field(n, data):
     return bytes([n * 8 + 2]) + _VarintBytes(len(data)) + data
 
 
-def _page(data, mission=1):
+def _page(data, mission=1, *, x=-1):
     frame = b"\x15" + struct.pack("<I", mission)
-    key = _field(1, b"\x18\x01") + _field(2, frame)
+    index = _VarintBytes(-(x * 2) - 1 if x < 0 else x * 2)
+    origin = _VarintBytes(-(x * 64) - 1 if x < 0 else x * 64)
+    key = _field(1, b"\x18" + index) + _field(2, frame)
     image = _field(4, b"\x08\x01\x10\x01\x18\x20\x20\x20") + _field(5, _field(1, data))
     return HermesCollectionEntry(
-        key, _field(1, image) + _field(4, b"\x20\x3f") + _field(8, frame)
+        key, _field(1, image) + _field(4, b"\x20" + origin) + _field(8, frame)
     )
 
 
@@ -123,3 +125,35 @@ async def test_private_coverage_discards_run_and_floor_changes():
     runtime.session.state.value.session_active = True
     runtime.slam_map.floor_plan_is_current = lambda _: False
     assert await read() == {}
+
+
+async def test_verified_passes_survive_partial_and_decreasing_coverage_frames():
+    runtime = _runtime()
+    runtime.session.state.value = SimpleNamespace(session_active=True)
+    coverage = LiveCoverage()
+    client = runtime.client = SimpleNamespace(
+        async_get_cleaning_session_identity=AsyncMock(return_value=b"run-one"),
+        async_get_collection_entries=AsyncMock(),
+    )
+    hass = _hass(_entry(runtime))
+    hass.async_add_executor_job = AsyncMock(side_effect=lambda fn, *args: fn(*args))
+
+    async def read(*pages):
+        client.async_get_collection_entries.return_value = pages
+        return await coverage.read(hass, runtime)
+
+    first, second = _page(bytes(1024)), _page(bytes(1024), x=0)
+    vacuum = _page(bytes([1]) * 1024)
+    mop = _page(bytes([16]) * 1024)
+    empty = await read(first, second)
+    assert not any(empty["layers"].values())
+    swept = await read(vacuum, second)
+    assert swept["layers"]["vacuum"]
+    assert await read(second) == swept  # The next bounded read omitted a tile.
+    assert await read() == {}  # An unverified frame is still not displayed.
+    assert await read(first, second) == swept  # Lower counters cannot undo evidence.
+    combined = await read(mop, second)
+    assert combined["layers"]["both"] == swept["layers"]["vacuum"]
+    assert not combined["layers"]["vacuum"] and not combined["layers"]["mop"]
+    client.async_get_cleaning_session_identity.return_value = b"run-two"
+    assert await read(mop, second) == empty  # Same floor, distinct clean.

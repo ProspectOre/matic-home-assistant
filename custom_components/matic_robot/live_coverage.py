@@ -24,6 +24,8 @@ type Layers = dict[str, list[list[tuple[float, float]]]]
 
 def _layers(pages: Tiles, baseline: Tiles) -> Layers:
     """Only increases since the first verified read count toward this clean."""
+    if not pages:
+        return {"vacuum": [], "mop": [], "both": []}
     xs, ys = zip(*pages, strict=True)
     left, top = min(xs), min(ys)
     width, height = max(xs) - left + 1, max(ys) - top + 1
@@ -59,12 +61,32 @@ def _layers(pages: Tiles, baseline: Tiles) -> Layers:
     return result
 
 
+def _coverage_snapshot(
+    pages: Tiles, baseline: Tiles, previous: Tiles
+) -> tuple[Tiles, Layers]:
+    """Retain each mode's proved increases in the same run and map frame."""
+    peak = previous.copy()
+    for key, cells in pages.items():
+        initial = baseline[key]
+        earlier = peak.get(key, initial)
+        if earlier == cells or initial == cells:
+            continue
+        old = np.frombuffer(earlier, dtype=np.uint8)
+        new = np.frombuffer(cells, dtype=np.uint8)
+        sweep = np.maximum(old & 15, new & 15)
+        mop = np.maximum(old >> 4, new >> 4)
+        peak[key] = (sweep | (mop << 4)).tobytes()
+    confirmed = {key: cells for key, cells in peak.items() if cells != baseline[key]}
+    return confirmed, _layers(confirmed, baseline)
+
+
 class LiveCoverage:
-    """Keep one private baseline for the lifetime of this runtime and run."""
+    """Keep private coverage evidence for one verified run and map frame."""
 
     def __init__(self) -> None:
         self._scope: tuple[bytes, str] | None = None
         self._baseline: Tiles = {}
+        self._peak: Tiles = {}
         self._lock = asyncio.Lock()
 
     async def read(
@@ -101,18 +123,19 @@ class LiveCoverage:
                 )
                 # A bounded collection can be partial. A page first seen
                 # later also needs a baseline before it proves a new pass.
-                baseline = (
-                    pages | self._baseline if self._scope == (run, key) else pages
-                )
+                same_run = self._scope == (run, key)
+                baseline = pages | self._baseline if same_run else pages
                 if len(baseline) > 4096:
                     return {}
-                layers = await hass.async_add_executor_job(_layers, pages, baseline)
+                peak, layers = await hass.async_add_executor_job(
+                    _coverage_snapshot, pages, baseline, self._peak if same_run else {}
+                )
                 if (
                     await client.async_get_cleaning_session_identity() != run
                     or frame() != key
                 ):
                     return {}
-                self._scope, self._baseline = (run, key), baseline
+                self._scope, self._baseline, self._peak = (run, key), baseline, peak
                 return {"map_session_key": key, "layers": layers}
         except TimeoutError, MaticError, ValueError, DecodeError:
             return {}
