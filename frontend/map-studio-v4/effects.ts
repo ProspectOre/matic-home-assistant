@@ -458,15 +458,12 @@ export class EffectController {
     if (this.#runs) return Promise.resolve(this.#runs);
     if (this.#disposed) return Promise.resolve(null);
     this.#runsLoad ??= this.#effectsChunk(import("./run-history-resources")).then((module) => {
-      if (!module) return null;
-      const { RunHistoryResources } = module;
-      if (this.#disposed) return null;
-      this.#runs ??= new RunHistoryResources(this.#store, this.#backend, this.#requests, {
+      if (!module || this.#disposed) return null;
+      return this.#runs = new module.RunHistoryResources(this.#store, this.#backend, this.#requests, {
         disposed: () => this.#disposed,
         pageActive: () => this.#pageLifecycle.active,
         selectTrailMap: (id) => this.#spatialResources.selectHistory(id, true),
       });
-      return this.#runs;
     }).catch(() => null);
     return this.#runsLoad.then((runs) => {
       if (!runs) this.#unavailable("runs", "runs-module-unavailable");

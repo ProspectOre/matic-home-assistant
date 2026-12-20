@@ -157,11 +157,14 @@ test("verified live coverage updates on the workspace revision before the pollin
   const count = (mode) => panel.evaluate((el, mode) => el.getWorkspaceSnapshot().liveCoverage?.[mode].length ?? 0, mode);
   await expect.poll(() => count("vacuum")).toBe(1);
   await expect.poll(() => page.evaluate(() => window.__panelFixture.openSubscriptions)).toBe(1);
-  await page.evaluate(() => {
+  const before = await page.evaluate(() => {
+    const reads = window.__coverageReads;
     window.__liveCoverage.layers.mop = window.__liveCoverage.layers.vacuum;
-    window.__panelFixture.announce("coverage");
+    for (let update = 0; update < 8; update++) window.__panelFixture.announce("coverage");
+    return reads;
   });
   await expect.poll(() => count("mop"), {timeout: 3000}).toBe(1);
+  expect(await page.evaluate(() => window.__coverageReads)).toBe(before + 1);
   await page.evaluate(() => {
     window.__liveCoverage.map_session_key = "b".repeat(64);
     window.__panelFixture.announce("coverage");
