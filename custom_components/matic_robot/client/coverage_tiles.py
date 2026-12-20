@@ -49,15 +49,3 @@ def apply_coverage_tile(
     if image[4] != b"\x08\x01\x10\x01\x18\x20\x20\x20" or len(cells) != 1024:
         raise ValueError
     pages[x, y] = cells
-
-
-def decode_coverage_tiles(
-    entries: tuple[HermesCollectionEntry, ...], mission: int
-) -> Tiles:
-    """Keep the last page received for each position on the requested mission."""
-    pages: Tiles = {}
-    for entry in entries:
-        apply_coverage_tile(pages, entry, mission)
-    if not pages or len(entries) >= 4096:
-        raise ValueError
-    return pages

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+
 import pytest
 from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
 
@@ -47,14 +49,24 @@ async def test_live_coverage_resumes_after_robot_disconnect_without_replay(
             assert "no-store" in response.headers["Cache-Control"]
             return await response.json()
 
+    async def wait_coverage(predicate):
+        async with asyncio.timeout(8):
+            for _ in range(240):
+                if predicate(result := await coverage()):
+                    return result
+                await asyncio.sleep(0.05)
+            pytest.fail("verified coverage did not arrive")
+
     assert await coverage() == {}
     report_passes(0)
     await plan.start()
     await plan.poll()
-    baseline = await coverage()
+    baseline = await wait_coverage(lambda result: "layers" in result)
     assert baseline["layers"] == {"vacuum": [], "mop": [], "both": []}
     report_passes(128)
-    before = await coverage()
+    before = await wait_coverage(
+        lambda result: bool(result.get("layers", {}).get(expected_layer))
+    )
     assert before["map_session_key"] == baseline["map_session_key"]
     assert {name for name, rings in before["layers"].items() if rings} == {
         expected_layer
@@ -70,7 +82,12 @@ async def test_live_coverage_resumes_after_robot_disconnect_without_replay(
         simulator.link.restore()
     await state_becomes(plan.hass, VACUUM, "cleaning")
     await plan.poll()
-    after = await coverage()
+    after = await wait_coverage(
+        lambda result: (
+            bool(result.get("layers", {}).get(expected_layer))
+            and result["layers"][expected_layer] != before["layers"][expected_layer]
+        )
+    )
     assert after["map_session_key"] == baseline["map_session_key"]
     assert {name for name, rings in after["layers"].items() if rings} == {
         expected_layer
@@ -80,7 +97,9 @@ async def test_live_coverage_resumes_after_robot_disconnect_without_replay(
 
     robot.app_takes_over()
     await plan.poll()
-    replacement = await coverage()
+    replacement = await wait_coverage(
+        lambda result: result.get("layers") == baseline["layers"]
+    )
     assert replacement["map_session_key"] == baseline["map_session_key"]
     assert replacement["layers"] == baseline["layers"]
     assert robot.received() == commands

@@ -36,16 +36,31 @@ async def test_overlapping_coverage_reads_use_one_acknowledged_snapshot(
     publish(False)
     await plan.start()
     await plan.poll()
-    baseline = await read()
+
+    async def wait_for_layers(check):
+        async with asyncio.timeout(12):
+            for _ in range(240):
+                if check(result := await read()):
+                    return result
+                await asyncio.sleep(0.05)
+            pytest.fail("verified coverage did not arrive")
+
+    baseline = await wait_for_layers(lambda result: "layers" in result)
     assert baseline["layers"] == {"vacuum": [], "mop": [], "both": []}
 
-    # The individual transaction fits in the production budget, but two
-    # serialized transactions cannot both finish within that budget.
-    robot.faults.delay(collection, 0.045)
-    publish(True)
     initial_reads = robot.reads[collection]
+    publish(True)
+    # There are no HTTP observers while the robot delivers the next batch.
+    collector = plan.entry.runtime_data.live_coverage
+    async with asyncio.timeout(8):
+        for _ in range(160):
+            if any(row.get("combined_rings", 0) for row in collector.evidence()):
+                break
+            await asyncio.sleep(0.05)
+        else:
+            pytest.fail("the collector did not see coverage without an HTTP viewer")
     first, second = await asyncio.gather(read(), read())
     assert first == second
     assert first["map_session_key"] == baseline["map_session_key"]
     assert first["layers"]["both"]
-    assert robot.reads[collection] - initial_reads == 1
+    assert robot.reads[collection] == initial_reads

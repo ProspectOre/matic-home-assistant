@@ -29,45 +29,7 @@ Sender `0xcd6098` uses `night_mode_command`. Encoder `0xe82e20` calls `0xf058b8`
 [Plan overrides](plan-actions.md#tiptoe-for-one-room) borrow the global schedule for the configured start and completion timeouts, plus five minutes for setup, rounded to the next local minute. The window accounts for daylight-saving changes. It is prepared once per dispatch, so an extended interruption beyond the budget can outlast it.
 A private journal tracks late delivery for two minutes after an ambiguous write. There is no atomic ownership across clients. Identical edits or later writes may be indistinguishable.
 
-## Saved cleaning coverage
-
-In a read-only sample, all 20 `coverage_session_thumbnails` records matched
-`coverage_session_history` by the same 22-byte key. Field `2/1` contains a
-WebP image with the floor and coverage already combined. Vacuum-only and
-mop-only results matched teal and mauve areas respectively. Earlier mixed
-runs also showed indigo where both modes cleaned. The viewer uses the original
-image. It does not infer coverage from a route or align old floors to a live map.
-
-The Android library references `map_combined_coverage`, `CoverageMapTile`
-and `process_coverage_map_tile_message`. The app's `coverage.gdshader` reads
-sweep and mop from the low and high nibbles of a texture. Two active-clean samples yielded 91 and 119 distinct pages. The 32 × 32 cells
-are column-major at 15 mm. Both mission envelopes and the signed cell origin
-must agree with the page key. Tracked reads acknowledge each tile sequence
-before the next one arrives. A private session key brackets each read because
-tiles lack a run identifier. Only increases over each tile’s first read are
-displayed; an unseen tile starts its own baseline, not proof of earlier passes.
-
-## Live graphics delivery
-
-Matic Android 1.188.3 (123) consumes one graphics message channel. Its
-client dispatches coverage tiles, robot pose and trajectory independently.
-The scene handler forwards coverage tiles to its native renderer, and the
-active coverage session controls whether that layer is shown. This
-establishes the client data path, not the native transport route, resumption
-rules, or exact baseline semantics when a run changes.
-
-Our existing authenticated tracked collection stream supports incremental
-delivery on the same subscription. The loopback test checks a replacement
-page and a newly emitted tile without reopening that stream. This is not
-physical evidence of firmware replay or of parity after a dropped link.
-
-The coverage tile identifies the SLAM mission, not the cleaning run. Two
-cleans can share the same mission and map. A continuous coverage producer
-must verify the opaque active cleaning identity and the current frame
-before publishing a batch, and discard staged tiles if either changes.
-An unavailable identity is not proof that the previous clean is still
-active. Neither the browser's request cadence nor a pose can establish
-that boundary.
+[Live and saved coverage](coverage-protocol.md) describes the tile delivery and run boundaries.
 
 ## Cleaning history (`coverage_session_history`)
 

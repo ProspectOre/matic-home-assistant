@@ -381,6 +381,7 @@ async def test_setup_starts_the_session_before_forwarding_platforms(
         "matic_robot photographic map collector",
         "matic_robot map history collector",
         "matic_robot Wi-Fi survey collector",
+        "matic_robot live coverage collector",
     ]
     plans.ledger.pending_native_reconciliation.assert_called_once_with(
         "synthetic-serial"

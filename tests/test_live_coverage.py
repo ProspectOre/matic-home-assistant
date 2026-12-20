@@ -10,9 +10,9 @@ import pytest
 from google.protobuf.internal.encoder import _VarintBytes
 
 from custom_components.matic_robot.client import MaticError
-from custom_components.matic_robot.client.coverage_tiles import _position
 from custom_components.matic_robot.client.coverage_tiles import (
-    decode_coverage_tiles as _tiles,
+    _position,
+    apply_coverage_tile,
 )
 from custom_components.matic_robot.client.models import HermesCollectionEntry
 from custom_components.matic_robot.live_coverage import (
@@ -20,6 +20,7 @@ from custom_components.matic_robot.live_coverage import (
     _layers,
 )
 from custom_components.matic_robot.slam_run_history_view import MaticRunHistoryView
+from custom_components.matic_robot.stores import Store
 from tests.test_run_history_view import _query
 from tests.test_slam_scene import _entry, _hass, _runtime
 
@@ -43,7 +44,9 @@ def test_live_cells_are_column_major_and_mode_specific():
     cells = bytearray(1024)
     cells[32:35] = bytes([1, 16, 17])
     page = _page(bytes(cells))
-    tiles = _tiles((_page(bytes(1024), 2), page), 1)
+    tiles = {}
+    apply_coverage_tile(tiles, _page(bytes(1024), 2), 1)
+    apply_coverage_tile(tiles, page, 1)
     result = _layers(tiles, {})
     for i, name in enumerate(("vacuum", "mop", "both")):
         (ring,) = result[name]
@@ -58,19 +61,17 @@ def test_live_cells_are_column_major_and_mode_specific():
 
 def test_invalid_pages_are_not_partial_coverage():
     page = _page(bytes(1024))
-    for entries in [
-        (),
-        (_page(b""),),
-        (page, HermesCollectionEntry(page.key, b"")),
-        (
-            HermesCollectionEntry(
-                page.key, page.value.replace(b"\x20\x3f", b"\x20\x40")
-            ),
-        ),
-        (HermesCollectionEntry(b"", page.value),),
-    ]:
+    pages = {(-1, 0): bytes(1024)}
+    for entry in (
+        _page(b""),
+        HermesCollectionEntry(page.key, page.value.replace(b"\x20\x3f", b"\x20\x40")),
+        HermesCollectionEntry(b"", page.value),
+    ):
         with pytest.raises(ValueError):
-            _tiles(entries, 1)
+            apply_coverage_tile(pages, entry, 1)
+        assert pages == {(-1, 0): bytes(1024)}
+    apply_coverage_tile(pages, HermesCollectionEntry(page.key, b""), 1)
+    assert not pages
     for raw in [b"\x08\x02", b"\x18\x80\x80\x20"]:
         with pytest.raises(ValueError):
             _position(raw, 3)
@@ -80,252 +81,203 @@ def test_invalid_pages_are_not_partial_coverage():
         _layers({(x, 0): bytes([0, 1]) * 512 for x in range(50)}, {})
 
 
-async def test_private_coverage_discards_run_and_floor_changes():
+@pytest.fixture
+def setup_stream(monkeypatch):
+    monkeypatch.setattr(
+        "custom_components.matic_robot.coverage_stream._BATCH_SECONDS", 0.02
+    )
     runtime = _runtime()
-    runtime.run_trails = None
-    runtime.session.state.value = SimpleNamespace(session_active=True)
+    runtime.session.state = Store(SimpleNamespace(session_active=True))
+    runtime.session.floor = Store(runtime.session.floor.value)
+    listeners = Store(None)
+    runtime.slam_map.async_add_listener = listeners.subscribe
     runtime.live_coverage = LiveCoverage()
-    client = runtime.client = SimpleNamespace(
-        async_get_cleaning_session_identity=AsyncMock(return_value=b"private"),
-        async_get_tracked_collection_entries=AsyncMock(
-            return_value=(_page(bytes(1024)),)
-        ),
+    entries = asyncio.Queue()
+    closed = asyncio.Event()
+    reads = []
+
+    async def collect(name):
+        reads.append(name)
+        try:
+            while True:
+                yield await entries.get()
+        finally:
+            closed.set()
+
+    runtime.client = SimpleNamespace(
+        connected=True,
+        add_connection_listener=listeners.subscribe,
+        async_get_cleaning_session_identity=AsyncMock(return_value=b"private-healthy"),
+        async_subscribe_collection_entries=collect,
     )
     hass = _hass(_entry(runtime))
     hass.async_add_executor_job = AsyncMock(side_effect=lambda fn, *args: fn(*args))
+    return runtime, hass, entries, closed, reads
 
-    async def read():
-        response = await MaticRunHistoryView().get(
+
+async def _wait_snapshot(coverage, runtime, ready):
+    for _ in range(150):
+        snapshot = coverage.snapshot(runtime)
+        if ready(snapshot):
+            return snapshot
+        await asyncio.sleep(0.01)
+    pytest.fail("verified coverage did not arrive")
+
+
+async def test_live_coverage_views_do_not_own_the_subscription(setup_stream):
+    runtime, hass, entries, closed, reads = setup_stream
+    coverage = runtime.live_coverage
+    task = asyncio.create_task(coverage.async_collect(hass, runtime))
+    try:
+        entries.put_nowait(_page(bytes(1024)))
+        baseline = await _wait_snapshot(coverage, runtime, bool)
+        assert not any(baseline["layers"].values())
+        entries.put_nowait(_page(bytes([1]) * 1024))
+        swept = await _wait_snapshot(
+            coverage, runtime, lambda value: bool(value.get("layers", {}).get("vacuum"))
+        )
+        entries.put_nowait(_page(bytes([16]) * 1024))
+        mixed = await _wait_snapshot(
+            coverage, runtime, lambda value: bool(value.get("layers", {}).get("both"))
+        )
+        assert mixed["layers"]["both"] == swept["layers"]["vacuum"]
+        assert reads == ["map_combined_coverage"]
+        payload = await MaticRunHistoryView().get(
             _query(hass, "?coverage=live"), "entry"
         )
-        assert "no-store" in response.headers["Cache-Control"]
-        assert b"private" not in response.body
-        return json.loads(response.body)
+        assert "no-store" in payload.headers["Cache-Control"]
+        assert b"private" not in payload.body
+        assert (
+            json.loads(payload.body)["map_session_key"] == baseline["map_session_key"]
+        )
+        runtime.session.state.set(SimpleNamespace(session_active=False))
+        assert coverage.snapshot(runtime) == {}
+        async with asyncio.timeout(2):
+            await closed.wait()
+    finally:
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
 
-    assert not any((await read())["layers"].values())
-    client.async_get_tracked_collection_entries.return_value = (
-        _page(bytes([1]) * 1024),
-    )
-    assert (await read())["layers"]["vacuum"]
-    # A page missed by the initial response cannot prove new activity.
-    runtime.live_coverage._baseline.clear()
-    assert not any((await read())["layers"].values())
-    assert not any((await read())["layers"].values())
-    runtime.live_coverage._baseline = dict.fromkeys(
-        ((i, 0) for i in range(4096)), bytes(1024)
-    )
-    assert await read() == {}
-    client.async_get_cleaning_session_identity.return_value = b"second"
-    assert not any((await read())["layers"].values())
-    client.async_get_cleaning_session_identity.side_effect = [
-        b"second",
-        b"third",
-        None,
-        TimeoutError(),
-    ]
-    assert await read() == {}
-    assert await read() == {}
-    assert await read() == {}
-    client.async_get_cleaning_session_identity.side_effect = MaticError(
+
+@pytest.mark.parametrize("error", [MaticError, TimeoutError])
+async def test_stream_diagnostics_classify_initial_identity_failure(
+    setup_stream, error
+):
+    runtime, hass, _entries, _closed, reads = setup_stream
+    coverage = runtime.live_coverage
+    runtime.client.async_get_cleaning_session_identity.side_effect = error(
         "private details"
     )
-    assert await read() == {}
-    runtime.session.state.value.session_active = False
-    assert await read() == {}
-    runtime.session.state.value.session_active = True
-    runtime.slam_map.floor_plan_is_current = lambda _: False
-    assert await read() == {}
-    failures = {row["status"] for row in runtime.live_coverage.evidence()}
-    assert {
-        "tile_limit",
-        "scope_changed",
-        "no_active_run",
-        "timed_out",
-        "robot_read_failed",
-        "no_current_frame",
-    } <= failures
-    assert "private" not in repr(runtime.live_coverage.evidence())
-
-
-async def test_verified_passes_survive_partial_and_decreasing_coverage_frames():
-    runtime = _runtime()
-    runtime.session.state.value = SimpleNamespace(session_active=True)
-    coverage = LiveCoverage()
-    client = runtime.client = SimpleNamespace(
-        async_get_cleaning_session_identity=AsyncMock(return_value=b"run-one"),
-        async_get_tracked_collection_entries=AsyncMock(),
-    )
-    hass = _hass(_entry(runtime))
-    hass.async_add_executor_job = AsyncMock(side_effect=lambda fn, *args: fn(*args))
-
-    async def read(*pages):
-        client.async_get_tracked_collection_entries.return_value = pages
-        return await coverage.read(hass, runtime)
-
-    first, second = _page(bytes(1024)), _page(bytes(1024), x=0)
-    vacuum = _page(bytes([1]) * 1024)
-    mop = _page(bytes([16]) * 1024)
-    empty = await read(first, second)
-    assert not any(empty["layers"].values())
-    swept = await read(vacuum, second)
-    assert swept["layers"]["vacuum"]
-    assert await read(second) == swept  # The next bounded read omitted a tile.
-    assert await read() == {}  # An unverified frame is still not displayed.
-    assert await read(first, second) == swept  # Lower counters cannot undo evidence.
-    combined = await read(mop, second)
-    assert combined["layers"]["both"] == swept["layers"]["vacuum"]
-    assert not combined["layers"]["vacuum"] and not combined["layers"]["mop"]
-    client.async_get_cleaning_session_identity.return_value = b"run-two"
-    assert await read(mop, second) == empty  # Same floor, distinct clean.
-    assert await read(_page(b""), second) == {}
-    evidence = coverage.evidence()
-    assert evidence[-2] == {
-        "status": "baseline",
-        "decoded_tiles": 2,
-        "raw_vacuum_cells": 0,
-        "raw_mop_cells": 1024,
-        "confirmed_tiles": 0,
-        "vacuum_rings": 0,
-        "mop_rings": 0,
-        "combined_rings": 0,
-    }
-    assert evidence[-1] == {"status": "invalid_tile_frame"}
-    assert {"status": "no_tile_entries"} in evidence
-    assert "run-two" not in repr(evidence)
-    async_identity = client.async_get_cleaning_session_identity
-    async_identity.reset_mock()
-    for _ in range(15):
-        assert await read() == {}
-    assert async_identity.await_count == 15  # No extra reads for diagnostics.
-    assert coverage.evidence() == [{"status": "no_tile_entries"}] * 12
-
-
-@pytest.mark.parametrize(
-    "stage", ["verify_start", "read_tiles", "decode_tiles", "verify_end"]
-)
-@pytest.mark.parametrize("failure", [TimeoutError, MaticError])
-async def test_live_coverage_diagnostics_identify_failed_stage(stage, failure):
-    runtime = _runtime()
-    runtime.session.state.value = SimpleNamespace(session_active=True)
-    coverage = LiveCoverage()
-    runtime.client = SimpleNamespace(
-        async_get_cleaning_session_identity=AsyncMock(return_value=b"private-run"),
-        async_get_tracked_collection_entries=AsyncMock(
-            return_value=(_page(bytes(1024)),)
-        ),
-    )
-    client = runtime.client
-    hass = _hass(_entry(runtime))
-
-    def execute(fn, *args):
-        if stage == "decode_tiles":
-            raise failure("private details")
-        return fn(*args)
-
-    hass.async_add_executor_job = AsyncMock(side_effect=execute)
-    if stage == "verify_start":
-        client.async_get_cleaning_session_identity.side_effect = failure(
-            "private details"
-        )
-    elif stage == "verify_end":
-        client.async_get_cleaning_session_identity.side_effect = [
-            b"private-run",
-            failure("private details"),
+    task = asyncio.create_task(coverage.async_collect(hass, runtime))
+    try:
+        for _ in range(100):
+            if coverage.evidence():
+                break
+            await asyncio.sleep(0.01)
+        assert coverage.evidence() == [
+            {
+                "status": "timed_out" if error is TimeoutError else "robot_read_failed",
+                "stage": "verify_start",
+            }
         ]
-    elif stage == "read_tiles":
-        client.async_get_tracked_collection_entries.side_effect = failure(
-            "private details"
-        )
-
-    assert await coverage.read(hass, runtime) == {}
-    (result,) = coverage.evidence()
-    assert result == {
-        "status": "timed_out" if failure is TimeoutError else "robot_read_failed",
-        "stage": stage,
-    }
+        assert coverage.snapshot(runtime) == {}
+        assert not reads
+    finally:
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
 
 
-async def test_overlapping_waiters_never_cancel_or_reuse_unverified_coverage(
-    monkeypatch,
-):
-    runtime = _runtime()
-    runtime.session.state.value = SimpleNamespace(session_active=True)
-    coverage = LiveCoverage()
-    read_started = asyncio.Event()
-    finish = asyncio.Event()
-    entered = asyncio.Event()
-    frame = "initial"
+async def test_stream_fences_each_bounded_batch_and_retires_at_eof(monkeypatch):
+    from custom_components.matic_robot.coverage_stream import async_track_tiles
+
     monkeypatch.setattr(
-        "custom_components.matic_robot.live_coverage.map_session_key", lambda _: frame
+        "custom_components.matic_robot.coverage_stream._BATCH_ENTRIES", 1
     )
+    first = bytes(1024)
+    next_page = bytes([17]) * 1024
+    accepted = []
 
-    async def tiles(*args, **kwargs):
-        read_started.set()
-        await finish.wait()
-        return (_page(bytes(1024)),)
+    async def source():
+        yield _page(first)
+        yield _page(next_page)
 
-    runtime.client = SimpleNamespace(
-        async_get_cleaning_session_identity=AsyncMock(return_value=b"private-run"),
-        async_get_tracked_collection_entries=AsyncMock(side_effect=tiles),
-    )
-    hass = _hass(_entry(runtime))
-    hass.async_add_executor_job = AsyncMock(side_effect=lambda fn, *args: fn(*args))
+    async def accept(pages):
+        accepted.append(pages)
+        return True
 
-    async def wait_for_coverage():
-        entered.set()
-        return await coverage.read(hass, runtime)
+    await async_track_tiles(source(), 1, accept)
+    assert accepted == [{(-1, 0): first}, {(-1, 0): next_page}, {}]
 
-    async with asyncio.TaskGroup() as group:
-        owner = group.create_task(coverage.read(hass, runtime))
-        await read_started.wait()
-        follower = group.create_task(wait_for_coverage())
-        await entered.wait()
-        follower.cancel()
+
+async def test_stream_rejects_an_oversized_batch_without_publishing(monkeypatch):
+    from custom_components.matic_robot.coverage_stream import async_track_tiles
+
+    monkeypatch.setattr("custom_components.matic_robot.coverage_stream._BATCH_BYTES", 1)
+
+    async def source():
+        yield _page(bytes(1024))
+
+    accept = AsyncMock()
+    with pytest.raises(ValueError):
+        await async_track_tiles(source(), 1, accept)
+    accept.assert_not_awaited()
+
+
+@pytest.mark.parametrize("bad_frame", ["malformed", "tile_limit"])
+async def test_collector_hides_invalid_batches(setup_stream, bad_frame):
+    runtime, hass, entries, _closed, _reads = setup_stream
+    coverage = runtime.live_coverage
+    task = asyncio.create_task(coverage.async_collect(hass, runtime))
+    try:
+        entries.put_nowait(_page(bytes(1024)))
+        await _wait_snapshot(coverage, runtime, bool)
+        if bad_frame == "tile_limit":
+            coverage._baseline = dict.fromkeys(
+                ((i, 0) for i in range(4096)), bytes(1024)
+            )
+        entries.put_nowait(
+            _page(b"invalid" if bad_frame == "malformed" else bytes(1024), x=-2)
+        )
+        async with asyncio.timeout(2):
+            for _ in range(100):
+                if coverage.evidence()[-1]["status"] == "invalid_tile_frame":
+                    break
+                await asyncio.sleep(0.01)
+            else:
+                pytest.fail("invalid stream was not rejected")
+        assert coverage.snapshot(runtime) == {}
+    finally:
+        task.cancel()
         with pytest.raises(asyncio.CancelledError):
-            await follower
-        assert not owner.done()
-        entered.clear()
-        still_waiting = group.create_task(wait_for_coverage())
-        await entered.wait()
-        frame = "changed"
-        assert await coverage.read(hass, runtime) == {}
-        finish.set()
-    assert owner.result() == still_waiting.result() == {}
-    assert runtime.client.async_get_tracked_collection_entries.await_count == 1
-    assert (await coverage.read(hass, runtime))["layers"] == {
-        "vacuum": [],
-        "mop": [],
-        "both": [],
-    }
+            await task
 
 
-async def test_a_cancelled_coverage_owner_releases_waiters_without_replaying():
-    runtime = _runtime()
-    runtime.session.state.value = SimpleNamespace(session_active=True)
-    coverage = LiveCoverage()
-    read_started = asyncio.Event()
-    entered = asyncio.Event()
-
-    async def tiles(*args, **kwargs):
-        read_started.set()
-        await asyncio.Event().wait()
-
-    runtime.client = SimpleNamespace(
-        async_get_cleaning_session_identity=AsyncMock(return_value=b"private-run"),
-        async_get_tracked_collection_entries=AsyncMock(side_effect=tiles),
-    )
-
-    async def wait_for_coverage():
-        entered.set()
-        return await coverage.read(None, runtime)
-
-    async with asyncio.TaskGroup() as group:
-        owner = group.create_task(coverage.read(None, runtime))
-        await read_started.wait()
-        follower = group.create_task(wait_for_coverage())
-        await entered.wait()
-        owner.cancel()
+async def test_quiet_coverage_stream_revalidates_the_run_without_viewers(setup_stream):
+    runtime, hass, entries, closed, reads = setup_stream
+    coverage = runtime.live_coverage
+    identity = runtime.client.async_get_cleaning_session_identity
+    task = asyncio.create_task(coverage.async_collect(hass, runtime))
+    try:
+        entries.put_nowait(_page(bytes(1024)))
+        initial = await _wait_snapshot(coverage, runtime, bool)
+        before = identity.await_count
+        async with asyncio.timeout(2):
+            for _ in range(100):
+                if identity.await_count > before:
+                    break
+                await asyncio.sleep(0.01)
+            else:
+                pytest.fail("quiet stream stopped checking run identity")
+        assert coverage.snapshot(runtime) == initial
+        assert reads == ["map_combined_coverage"]
+        identity.return_value = b"different-native-run"
+        async with asyncio.timeout(2):
+            await closed.wait()
+        assert coverage.snapshot(runtime) == {}
+        assert coverage.evidence()[-1] == {"status": "scope_changed"}
+    finally:
+        task.cancel()
         with pytest.raises(asyncio.CancelledError):
-            await owner
-    assert follower.result() == {}
-    assert runtime.client.async_get_tracked_collection_entries.await_count == 1
+            await task
