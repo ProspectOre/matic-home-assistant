@@ -541,12 +541,20 @@ test("packaged Stop in another tab cancels a Start waiting for admission @safety
 test("packaged admission timeout never sends a queued start when storage recovers @safety", async ({page, context}) => {
   const panel = await mount(page);
   const release = await barrier(context);
+  await page.bringToFront();
+  const active = () => panel.evaluate(el => el.getWorkspaceSnapshot().pageActive);
+  await expect.poll(active).toBe(true);
   await button(panel,"Clean everything").click();
   await expect.poll(() => command(panel)).toBe("starting");
   await expect.poll(() => command(panel), {timeout:7000}).toBe("failed");
   await expect(panel.locator(".now-bar").first()).toContainText("Command unconfirmed");
   await expect(panel.locator(".clean-bar")).toHaveCount(0);
+  expect(await calls(page)).toEqual([]);
   await release();
+  // The separate IndexedDB tab may have changed the panel’s visibility.
+  // Check status only after normal foreground reads are admitted again.
+  await page.bringToFront();
+  await expect.poll(active).toBe(true);
   await button(panel,"Check robot status").click();
   await expect.poll(() => command(panel)).toBe("idle");
   await expect(button(panel, "Clean everything")).toBeEnabled();
