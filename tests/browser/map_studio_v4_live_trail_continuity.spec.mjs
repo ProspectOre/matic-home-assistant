@@ -161,22 +161,38 @@ test("live trail recorder drops a pose whose robot time moves backward", async (
   expect(segments).toEqual([[[0, 0, 1], [1, 0, 2, 0], [1.3, 0, 3, 0]]]);
 });
 
-test("opening an off-current archived trail starts the idle history catalog read", async ({ page }) => {
+test("the floor list reloads once while browsing an off-current archived trail", async ({ page }) => {
   await setup(page, {
     deferLive: false,
     live: { trail: "live", map_session_key: "b".repeat(64), segments: [[]], headings: [[]] },
     archive: { trail: "archive-1", map_session_key: "c".repeat(64), segments: [[[2, 3, 4]]], headings: [[]] },
   });
-  await page.evaluate(() => {
-    const { store } = window.liveTrailHarness;
+  // The two-floor fixture already reads history on initial live-map admission.
+  await expect.poll(() => page.evaluate(() => {
+    const { stats, store } = window.liveTrailHarness;
+    return [stats.historyReads, store.value.resources.history.status];
+  })).toEqual([1, "ready"]);
+  const readsBefore = await page.evaluate(() => {
+    const { store, stats } = window.liveTrailHarness;
+    const count = stats.historyReads;
     const state = store.value;
     store.replace({ ...state, workflow: "runs", dataMode: "live",
       floor: { ...state.floor, readOnly: true },
-      selection: { ...state.selection, floorId: "saved-floor", historyId: null },
+      selection: { ...state.selection, floorId: "saved-1", historyId: null },
       resources: { ...state.resources, history: { status: "idle", value: null, problem: null } } });
+    return count;
   });
   await page.evaluate(() => window.liveTrailHarness.effects.showTrail("archive-1"));
-  await expect.poll(() => page.evaluate(() => window.liveTrailHarness.stats.historyReads)).toBe(1);
-  expect(await page.evaluate(() => window.liveTrailHarness.stats.runTrail)).toEqual(["archive-1"]);
+  await expect.poll(() => page.evaluate(() => {
+    const { stats, store, trailVisible } = window.liveTrailHarness;
+    return {
+      historyStatus: store.value.resources.history.status,
+      historyReads: stats.historyReads,
+      trail: store.value.trail?.id,
+      painted: trailVisible(store.value),
+      trailReads: stats.runTrail,
+    };
+  })).toEqual({ historyStatus: "ready", historyReads: readsBefore + 1,
+    trail: "archive-1", painted: false, trailReads: ["archive-1"] });
   await page.evaluate(() => window.liveTrailHarness.dispose());
 });
