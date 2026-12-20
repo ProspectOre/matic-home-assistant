@@ -242,3 +242,47 @@ test("packaged Ride along orbits a centered robot with one finger @mobile", asyn
   await ride.click();
   await expect(ride).toHaveAttribute("aria-pressed","false");
 });
+
+test("Ride along waits for the same verified frame after the catalog temporarily loses it", async ({ page }) => {
+  const { panelTag } = await installPanelFixture(page, {
+    moduleSource: "packaged",
+    posePosition: null,
+    liveManifest: true,
+    initialRobotStates: { "vacuum.synthetic": { state: "cleaning", attributes: { matic_entry_id: "synthetic-entry" } } },
+  });
+  await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
+  const panel = page.locator(panelTag);
+  const ride = panel.locator("[data-follow-map]");
+  const observe = () => panel.evaluate(el => {
+    const s = el.getWorkspaceSnapshot();
+    return { follow: s.followMode, exact: s.map.exactPose, readOnly: s.floor.readOnly };
+  });
+  const recheck = changes => panel.evaluate(async (el, changes) => {
+    const { entries } = await (await el.hass.fetchWithAuth("/api/matic_robot/slam_entries")).json();
+    window.__panelFixture.setCatalogEntries(entries.map(entry => ({ ...entry, ...changes })));
+    el.shadowRoot.querySelector("matic-map-shell-v4").dispatchEvent(new CustomEvent("matic-workspace-action", {
+      detail: { id: "recheck-status" }, bubbles: true, composed: true,
+    }));
+  }, changes);
+  const push = x => page.evaluate(x => window.__panelFixture.pushPose([x, 1], { heading: 1 }), x);
+  const ready = () => expect.poll(() => page.evaluate(() => window.__panelFixture.openSubscriptions)).toBeGreaterThan(0);
+  await ready();
+  await push(1);
+  await ride.click();
+  await expect.poll(observe).toEqual({ follow: "ride", exact: true, readOnly: false });
+
+  const session = await panel.evaluate(el => el.getWorkspaceSnapshot().resources.entry.mapSessionKey);
+  await recheck({ map_floor_coherent: false, map_session_verified: false, map_session_key: null });
+  await expect.poll(observe).toEqual({ follow: "ride", exact: false, readOnly: true });
+  await push(2);
+  expect((await observe()).exact).toBe(false);
+
+  await recheck({ map_floor_coherent: true, map_session_verified: true, map_session_key: session });
+  await ready();
+  await expect.poll(async () => (await observe()).readOnly).toBe(false);
+  await push(3);
+  await expect.poll(observe).toEqual({ follow: "ride", exact: true, readOnly: false });
+
+  await recheck({ map_session_key: "c".repeat(64) });
+  await expect.poll(async () => (await observe()).follow).toBe("off");
+});

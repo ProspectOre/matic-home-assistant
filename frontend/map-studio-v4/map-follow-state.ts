@@ -33,19 +33,32 @@ export const canFollowRobot = (state: WorkspaceState, mode: "follow" | "ride"): 
     && (mode !== "ride" || Number.isFinite(pose.heading));
 };
 
-/** Keep camera intent through a transport or pose gap, not across a map or owner change. */
+const verifiedFollowFrame = (state: WorkspaceState): string | undefined => {
+  const entry = state.resources.entry;
+  if (entry?.mapSessionKey && entry.mapFloorCoherent && entry.mapSessionVerified) {
+    return entryCoherenceIdentity(entry);
+  }
+  return undefined;
+};
+
+/** Retain camera intent during revalidation, without following an unverified frame. */
 export const followView = (before: WorkspaceState, state: WorkspaceState): WorkspaceState => {
   let followMode = state.followMode;
-  if (followMode === "off") return state;
+  if (followMode === "off") return state.followFrame ? { ...state, followFrame: undefined } : state;
+
   const entry = state.resources.entry;
-  const previousEntry = before.resources.entry;
-  if (!state.host.administrator || !liveFollowView(state) || state.owner?.userKey !== before.owner?.userKey || state.owner?.entryKey !== before.owner?.entryKey
-    || !entry?.mapSessionKey || !previousEntry
-    || entryCoherenceIdentity(previousEntry) !== entryCoherenceIdentity(entry)) {
-    followMode = "off";
-  } else if (canFollowRobot(state, "follow")) {
+  const verifiedFrame = verifiedFollowFrame(state);
+  const requestedFrame = before.followMode === "off" ? verifiedFrame : before.followFrame;
+  if (!requestedFrame || !state.host.administrator
+    || state.dataMode !== "live" || state.selection.floorId !== "current" || state.comparisonActive
+    || state.owner?.userKey !== before.owner?.userKey || state.owner?.entryKey !== before.owner?.entryKey
+    || entry?.entryId !== before.resources.entry?.entryId
+    || (verifiedFrame !== undefined && verifiedFrame !== requestedFrame)) {
+    return { ...state, followMode: "off", followFrame: undefined };
+  }
+  if (verifiedFrame === requestedFrame && canFollowRobot(state, "follow")) {
     followMode = state.view === "three" && Number.isFinite(state.resources.pose.value?.heading) ? "ride" : "follow";
   }
-  // Otherwise keep only the requested camera mode during revalidation.
-  return state.followMode === followMode ? state : { ...state, followMode };
+  return state.followMode === followMode && state.followFrame === requestedFrame
+    ? state : { ...state, followMode, followFrame: requestedFrame };
 };
