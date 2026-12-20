@@ -116,33 +116,38 @@ class LiveCoverage:
         return {}
 
     @staticmethod
-    def _current_frame(runtime: MaticRuntimeData) -> str | None:
+    def _current_frame(runtime: MaticRuntimeData) -> tuple[str, int] | None:
+        mission = runtime.slam_map.mission_identity
         if (
-            runtime.session.state.value.session_active is True
+            mission is not None
+            and mission.mission_id is not None
+            and runtime.session.state.value.session_active is True
             and runtime.slam_map.floor_plan_is_current(runtime.session.floor.value)
         ):
-            return map_session_key(runtime)
+            key = map_session_key(runtime)
+            return (key, mission.mission_id) if key else None
         return None
 
     async def read(
         self, hass: HomeAssistant, runtime: MaticRuntimeData
     ) -> dict[str, object]:
         """Share one bounded snapshot among simultaneous readers of its frame."""
-        key = self._current_frame(runtime)
-        if not key:
+        frame = self._current_frame(runtime)
+        if not frame:
             return self._unavailable("no_current_frame")
+        key, _ = frame
         if self._in_flight is not None:
             reading_key, pending = self._in_flight
             if reading_key != key:
                 return self._unavailable("scope_changed")
             shared = await asyncio.shield(pending)
-            return shared if self._current_frame(runtime) == key else {}
+            return shared if self._current_frame(runtime) == frame else {}
 
         pending = asyncio.get_running_loop().create_future()
         self._in_flight = (key, pending)
         result: dict[str, object] = {}
         try:
-            result = await self._read_once(hass, runtime, key)
+            result = await self._read_once(hass, runtime, frame)
             return result
         finally:
             # A dropped follower cannot cancel the native read. If its owner
@@ -151,15 +156,13 @@ class LiveCoverage:
             pending.set_result(result)
 
     async def _read_once(
-        self, hass: HomeAssistant, runtime: MaticRuntimeData, key: str
+        self, hass: HomeAssistant, runtime: MaticRuntimeData, frame: tuple[str, int]
     ) -> dict[str, object]:
         """Bracket one native read by active task and verified map identity."""
+        key, mission_id = frame
         stage = "verify_start"
         try:
             async with asyncio.timeout(10):
-                mission = runtime.slam_map.mission_identity
-                if mission is None or mission.mission_id is None:
-                    return self._unavailable("no_current_frame")
                 client = runtime.client
                 run = await client.async_get_cleaning_session_identity()
                 if not run:
@@ -177,7 +180,7 @@ class LiveCoverage:
                     return self._unavailable("no_tile_entries")
                 stage = "decode_tiles"
                 pages = await hass.async_add_executor_job(
-                    decode_coverage_tiles, tuple(entries), mission.mission_id
+                    decode_coverage_tiles, tuple(entries), mission_id
                 )
                 # A bounded collection can be partial. A page first seen
                 # later also needs a baseline before it proves a new pass.
@@ -191,7 +194,7 @@ class LiveCoverage:
                 stage = "verify_end"
                 if (
                     await client.async_get_cleaning_session_identity() != run
-                    or self._current_frame(runtime) != key
+                    or self._current_frame(runtime) != frame
                 ):
                     return self._unavailable("scope_changed")
                 self._scope, self._baseline, self._peak = (run, key), baseline, peak
