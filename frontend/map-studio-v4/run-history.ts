@@ -815,7 +815,7 @@ export class MaticRunHistoryV4 extends LitElement {
               this._shown = 50;
             }}>
             ${([
-              ["all", this.#t("v4_activity_all", "Cleans and photos")],
+              ["all", this.#t("v4_activity_all", "Overview")],
               ["cleans", this.#t("v4_activity_cleans", "Cleans")],
               ["photos", this.#t("v4_activity_photos", "Photos")],
               ["maps", this.#t("v4_activity_maps", "Maps")],
