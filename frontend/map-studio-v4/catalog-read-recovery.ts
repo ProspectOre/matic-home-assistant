@@ -1,8 +1,16 @@
 import { BackendError } from "./backend";
+import { entryBoundaryKey } from "./backend-contracts";
+import type { WorkspaceState } from "./contracts";
 
 export const transientCatalogRead = (error: unknown): boolean =>
   error instanceof TypeError || error instanceof BackendError
     && (error.code === "request-timeout" || (error.status ?? 0) >= 500);
+
+/** Retry ownership outlives an editor change; response admission still checks the editor. */
+export function catalogReadScope(state: WorkspaceState): string {
+  const entry = state.resources.entry;
+  return entry ? JSON.stringify([state.owner?.userKey, state.generation, entryBoundaryKey(entry)]) : "";
+}
 
 /** Back off only failed reads. The existing catalog heartbeat drives recovery. */
 export class CatalogReadRecovery {

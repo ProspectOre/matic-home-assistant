@@ -11,7 +11,7 @@ import {
 } from "./state";
 import type { ResourceRequests } from "./resource-requests";
 import { resource, isAbort, problemCode } from "./shared-primitives";
-import { CatalogReadRecovery } from "./catalog-read-recovery";
+import { CatalogReadRecovery, catalogReadScope } from "./catalog-read-recovery";
 
 interface PlanCatalogCallbacks {
   readonly disposed: () => boolean;
@@ -46,9 +46,8 @@ export class PlanCatalogResources {
 
   resume(): void {
     const state = this.#store.value;
-    const entry = state.resources.entry;
-    if (entry && needsPlanCatalog(state) && canReadFloorResources(state)
-      && this.#recovery.due(JSON.stringify([state.generation, entryBoundaryKey(entry)]))) {
+    if (needsPlanCatalog(state) && canReadFloorResources(state)
+      && this.#recovery.due(catalogReadScope(state))) {
       void this.loadPlans({ inPlace: true });
     }
   }
@@ -68,7 +67,7 @@ export class PlanCatalogResources {
     if (!entry || !this.#coherence.current() || !canReadFloorResources(this.#store.value)) return null;
     if (!force && this.#requests.has("plans")) return null;
     const boundary = entryBoundaryKey(entry);
-    const scope = JSON.stringify([this.#store.value.generation, boundary]);
+    const scope = catalogReadScope(this.#store.value);
     const controller = this.#requests.begin("plans");
     if (shown) this.#store.dispatch({
       type: "result",

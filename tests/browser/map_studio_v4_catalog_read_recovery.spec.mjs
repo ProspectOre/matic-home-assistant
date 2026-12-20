@@ -47,3 +47,50 @@ test("a transient Plans read is not retried after leaving that workflow", async 
   expect(await page.evaluate(() => window.catalogFaultReads)).toBe(1);
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 });
+
+test("an area retry stays on the same floor when a local draft changes", async ({page}) => {
+  const {panel, state} = await prepare(page, "areas");
+  await panel.locator("matic-map-shell-v4").evaluate(shell => shell.dispatchEvent(
+    new CustomEvent("matic-workspace-intent", {
+      detail: {type: "patch-area-draft", patch: {name: "Unsaved cleanup"}},
+      bubbles: true, composed: true,
+    }),
+  ));
+  await expect.poll(() => panel.evaluate(el => el.getWorkspaceSnapshot().areaDraft.name)).toBe("Unsaved cleanup");
+  await advanceBackoff(page);
+  await expect.poll(() => state("areas"), {timeout: 10_000}).toBe("ready");
+  expect(await panel.evaluate(el => {
+    const {name, dirty} = el.getWorkspaceSnapshot().areaDraft;
+    return [name, dirty];
+  })).toEqual(["Unsaved cleanup", true]);
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+});
+
+test("Home recovers a failed pushed zone update in place", async ({page}) => {
+  const outline = [[0.8, 0.8], [1.6, 0.8], [1.6, 1.6], [0.8, 1.6]];
+  const {panelTag} = await installPanelFixture(page, {moduleSource: "packaged", initialAreasCatalog: {
+    scene_url: "/api/matic_robot/slam_scene/synthetic", rooms: [], areas: [], selected_area: null,
+    zones: [{kind: "no_go", outline, holes: [], room_ids: [], area_ids: []}],
+  }});
+  await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
+  const panel = page.locator(panelTag);
+  const status = () => panel.evaluate(el => el.getWorkspaceSnapshot().resources.areas.status);
+  await expect.poll(() => page.evaluate(() => window.__panelFixture.openSubscriptions)).toBe(1);
+  await panel.evaluate(el => {
+    const hass = el.hass;
+    window.zoneRefreshReads = 0;
+    el.hass = { ...hass, fetchWithAuth: (path, init) => {
+      if (path.endsWith("/areas/synthetic") && ++window.zoneRefreshReads === 1)
+        return Promise.resolve(new Response(null, {status: 503}));
+      return hass.fetchWithAuth(path, init);
+    } };
+    window.__panelFixture.announce("areas");
+  });
+  // On a busy browser the next catalog result may already have replaced the
+  // error by the time another assertion runs. The wrapper records both reads.
+  await expect.poll(() => page.evaluate(() => window.zoneRefreshReads), {timeout: 12_000}).toBeGreaterThanOrEqual(2);
+  await expect.poll(status).toBe("ready");
+  expect(await panel.evaluate(el => el.getWorkspaceSnapshot().workflow)).toBe("none");
+  expect(await panel.evaluate(el => el.getWorkspaceSnapshot().resources.areas.value.zones.map(zone => zone.kind))).toEqual(["no_go"]);
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+});

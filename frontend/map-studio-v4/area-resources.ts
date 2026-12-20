@@ -4,7 +4,7 @@ import { BackendError, type MaticBackend } from "./backend";
 import { type CoherenceMachine, type WorkspaceStore, areaSelection, canReadFloorResources } from "./state";
 import type { ResourceRequests } from "./resource-requests";
 import { resource, cancelLoading, isAbort, problemCode, sameCoherenceGeneration } from "./shared-primitives";
-import { CatalogReadRecovery } from "./catalog-read-recovery";
+import { CatalogReadRecovery, catalogReadScope } from "./catalog-read-recovery";
 
 const areaRemovedNotice = notice("warning", "v4_notice_area_removed", "This saved area was removed elsewhere. Your edits are kept as a new draft; saving will create a new area.");
 
@@ -51,7 +51,7 @@ export class AreaResources {
     const retry = Boolean(readable && stamp && state.resources.areas.status === "error"
       && state.resources.areas.problem === "map-rechecking"
       && (!this.#recoveryAttempt || !sameCoherenceGeneration(this.#recoveryAttempt, stamp)));
-    const transient = state.resources.areas.status === "error" && this.#readRecovery.due(this.#callbacks.context());
+    const transient = state.resources.areas.status === "error" && this.#readRecovery.due(catalogReadScope(state));
     if (needed && readable && (state.resources.areas.status === "idle" || retry || transient)) {
       // Bound automatic retries to one per verified recovery episode. Scene
       // tile revisions alone must not create an endless conflict retry loop.
@@ -73,6 +73,7 @@ export class AreaResources {
     const stamp = this.#coherence.current();
     if (!entry || !stamp || !canReadFloorResources(this.#store.value)) return null;
     const boundary = entryBoundaryKey(entry);
+    const scope = catalogReadScope(this.#store.value);
     const controller = this.#requests.begin("areas");
     const readStillCurrent = (): boolean => {
       const state = this.#store.value;
@@ -93,7 +94,7 @@ export class AreaResources {
       if (!readStillCurrent() || !currentEntry) { discarded = true; return null; }
       if (areas.sceneUrl !== currentEntry.sceneUrl) throw new BackendError("areas-unavailable");
       this.#recoveryAttempt = null;
-      this.#readRecovery.clear(requestedContext);
+      this.#readRecovery.clear(scope);
       this.#store.dispatch({
         type: "result",
         resources: { areas: resource("ready", areas) },
@@ -127,7 +128,7 @@ export class AreaResources {
     } catch (error) {
       if (isAbort(error) || controller.signal.aborted || this.#callbacks.disposed()) return null;
       if (!readStillCurrent()) { discarded = true; return null; }
-      this.#readRecovery.failed(requestedContext, error);
+      this.#readRecovery.failed(scope, error);
       // A failed read keeps the last catalog.
       this.#store.dispatch({
         type: "result",
