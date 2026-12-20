@@ -10,7 +10,7 @@ import numpy as np
 from google.protobuf.message import DecodeError
 
 from .client import VOXEL_SCALE_METERS, MaticError
-from .coverage_stream import async_track_tiles
+from .coverage_stream import async_track_tiles, coverage_maxima
 from .slam_geometry import mask_contours
 from .slam_view_data import map_session_key
 
@@ -67,7 +67,7 @@ def _layers(pages: Tiles, baseline: Tiles) -> Layers:
 
 
 def _coverage_snapshot(
-    pages: Tiles, baseline: Tiles, previous: Tiles
+    pages: Tiles, maxima: Tiles, baseline: Tiles, previous: Tiles
 ) -> tuple[Tiles, Layers, Evidence]:
     """Retain proved increases and count raw evidence without revealing a map."""
     peak = previous.copy()
@@ -77,13 +77,7 @@ def _coverage_snapshot(
         new = np.frombuffer(cells, dtype=np.uint8)
         raw_swept += int(np.count_nonzero(new & 15))
         raw_mopped += int(np.count_nonzero(new >> 4))
-        earlier = peak.get(key, initial)
-        if earlier == cells or initial == cells:
-            continue
-        old = np.frombuffer(earlier, dtype=np.uint8)
-        sweep = np.maximum(old & 15, new & 15)
-        mop = np.maximum(old >> 4, new >> 4)
-        peak[key] = (sweep | (mop << 4)).tobytes()
+        peak[key] = coverage_maxima(peak.get(key, initial), maxima[key])
     confirmed = {key: cells for key, cells in peak.items() if cells != baseline[key]}
     layers = _layers(confirmed, baseline)
     return (
@@ -204,7 +198,7 @@ class LiveCoverage:
         stage = "verify_start"
         run = b""
 
-        async def accept(first_seen: Tiles, pages: Tiles) -> bool:
+        async def accept(first_seen: Tiles, pages: Tiles, maxima: Tiles) -> bool:
             nonlocal stage
             if not current():
                 return False
@@ -215,7 +209,11 @@ class LiveCoverage:
                 if len(baseline) > 4096:
                     raise ValueError
                 peak, layers, evidence = await hass.async_add_executor_job(
-                    _coverage_snapshot, pages, baseline, self._peak if same_run else {}
+                    _coverage_snapshot,
+                    pages,
+                    maxima,
+                    baseline,
+                    self._peak if same_run else {},
                 )
             stage = "verify_end"
             async with asyncio.timeout(3):

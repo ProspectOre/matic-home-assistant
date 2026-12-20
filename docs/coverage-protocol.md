@@ -38,6 +38,10 @@ The coverage tile identifies the SLAM mission, not the cleaning run. Two
 cleans can share the same mission and map. The coverage producer
 verifies the opaque active cleaning identity and current frame before
 publishing a batch, and discards staged tiles if either changes.
+Within a batch, the first observation sets an unseen tile's baseline;
+independent per-cell maxima preserve both modes even if an intermediate
+update drops out of the latest reading. Raw diagnostics still count only
+the latest readings. A deletion clears that tile's staged observations.
 An unavailable identity is not proof that the previous clean is still
 active. Neither the browser's request cadence nor a pose can establish
 that boundary. The config entry owns the tracked subscription; the private
