@@ -114,30 +114,44 @@ test("following pauses through a missing pose and ends when the robot or its map
   assert.equal(store.value.followMode, "off");
 });
 
-test("following cannot carry over a lost map, comparison, or changed permission or owner", () => {
+test("following ends on verified boundaries, not on temporary loss of frame evidence", () => {
   const base = initialWorkspaceState();
-  const entry = { entryId: "robot", mapSessionKey: "session-a" };
+  const entry = { entryId: "robot", mapSessionKey: "session-a", mapFloorOrdinal: 1, mapSceneEpoch: "epoch-a" };
+  const pose = { position: [1, 2], floorCoherent: true, mapSessionKey: "session-a", heading: 0 };
   const active = {
-    ...base, owner: { userKey: "user", entryKey: "robot" }, followMode: "ride",
+    ...base, pageActive: true, coherence: "current", view: "three",
+    owner: { userKey: "user", entryKey: "robot" }, followMode: "ride",
+    draftMapSessionKey: entry.mapSessionKey, draftFloorOrdinal: entry.mapFloorOrdinal,
     host: { ...base.host, administrator: true, connected: true, robotConnected: true },
-    resources: { ...base.resources, entry, scene: { status: "ready", value: { source: "live" }, problem: null } },
+    map: { ...base.map, available: true, floorCoherent: true, sessionVerified: true, exactPose: true },
+    resources: { ...base.resources, entry, scene: { status: "ready", value: { source: "live" }, problem: null },
+      pose: { status: "ready", value: pose, problem: null } },
   };
+  const control = new WorkspaceStore(active);
+  control.replace({ ...active });
+  assert.equal(control.value.followMode, "ride");
   const changes = {
     "lost permission": { host: { ...active.host, administrator: false } },
     "user changed": { owner: { ...active.owner, userKey: "other-user" } },
     "robot changed": { owner: { ...active.owner, entryKey: "other-robot" } },
     "comparison opened": { comparisonActive: true },
-    "saved frame": { resources: { ...active.resources, scene: { ...active.resources.scene, value: { source: "history" } } } },
-    "session lost": { resources: { ...active.resources, entry: { ...entry, mapSessionKey: null } } },
+    "history opened": { dataMode: "history" },
+    "verified session replaced": { draftMapSessionKey: "session-b" },
+    "verified floor replaced": { draftFloorOrdinal: 2 },
   };
   for (const [reason, change] of Object.entries(changes)) {
     const store = new WorkspaceStore(active);
     store.replace({ ...active, ...change });
     assert.equal(store.value.followMode, "off", reason);
   }
-  const withoutEntry = new WorkspaceStore({ ...active, resources: { ...active.resources, entry: null } });
-  withoutEntry.replace(active);
-  assert.equal(withoutEntry.value.followMode, "off", "no prior entry");
+  control.replace({ ...active, coherence: "verifying", resources: { ...active.resources,
+    entry: { ...entry, mapSessionKey: null }, pose: { status: "idle", value: null, problem: null } } });
+  assert.equal(control.value.followMode, "ride", "unverified loss pauses but does not cancel");
+  control.replace({ ...active });
+  assert.equal(control.value.followMode, "ride", "the same verified frame restores following");
+  const withoutAnchor = new WorkspaceStore({ ...active, draftMapSessionKey: null });
+  withoutAnchor.replace(active);
+  assert.equal(withoutAnchor.value.followMode, "off", "no prior verified anchor");
 });
 
 test("overlap candidates include both catalogs and discard stale ids", () => {
