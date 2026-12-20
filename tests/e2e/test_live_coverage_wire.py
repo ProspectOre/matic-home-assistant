@@ -13,11 +13,17 @@ from .plan_run import VACUUM, PlanRun, state_becomes
 pytestmark = pytest.mark.usefixtures("frontend", "fast_empty_reads")
 
 
+@pytest.mark.parametrize(
+    ("pass_value", "expected_layer"),
+    [(1, "vacuum"), (16, "mop"), (17, "both")],
+)
 async def test_live_coverage_resumes_after_robot_disconnect_without_replay(
     plan: PlanRun,
     robot: SimulatedRobot,
     simulator: RunningSimulator,
     hass_client: ClientSessionGenerator,
+    pass_value: int,
+    expected_layer: str,
 ) -> None:
     assert robot.floor is not None
     http = await hass_client()
@@ -25,9 +31,15 @@ async def test_live_coverage_resumes_after_robot_disconnect_without_replay(
 
     def report_passes(covered: int) -> None:
         tile = _page(
-            bytes([1]) * covered + bytes(1024 - covered), robot.floor.mission_id
+            bytes([pass_value]) * covered + bytes(1024 - covered),
+            robot.floor.mission_id,
         )
-        robot.set_collection("map_combined_coverage", [(tile.key, tile.value)])
+        # The server delivers this first page, then waits for its ACK.
+        # Only the second tile contains completed cleaning.
+        first = _page(bytes(1024), robot.floor.mission_id, x=-2)
+        robot.set_collection(
+            "map_combined_coverage", [(first.key, first.value), (tile.key, tile.value)]
+        )
 
     async def coverage():
         async with http.get(url) as response:
@@ -44,8 +56,9 @@ async def test_live_coverage_resumes_after_robot_disconnect_without_replay(
     report_passes(128)
     before = await coverage()
     assert before["map_session_key"] == baseline["map_session_key"]
-    assert before["layers"]["vacuum"]
-    assert not before["layers"]["mop"] and not before["layers"]["both"]
+    assert {name for name, rings in before["layers"].items() if rings} == {
+        expected_layer
+    }
 
     commands = robot.received()
     try:
@@ -59,9 +72,10 @@ async def test_live_coverage_resumes_after_robot_disconnect_without_replay(
     await plan.poll()
     after = await coverage()
     assert after["map_session_key"] == baseline["map_session_key"]
-    assert after["layers"]["vacuum"]
-    assert after["layers"]["vacuum"] != before["layers"]["vacuum"]
-    assert not after["layers"]["mop"] and not after["layers"]["both"]
+    assert {name for name, rings in after["layers"].items() if rings} == {
+        expected_layer
+    }
+    assert after["layers"][expected_layer] != before["layers"][expected_layer]
     assert robot.received() == commands
 
     robot.app_takes_over()

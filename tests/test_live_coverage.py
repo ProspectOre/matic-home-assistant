@@ -86,7 +86,9 @@ async def test_private_coverage_discards_run_and_floor_changes():
     runtime.live_coverage = LiveCoverage()
     client = runtime.client = SimpleNamespace(
         async_get_cleaning_session_identity=AsyncMock(return_value=b"private"),
-        async_get_collection_entries=AsyncMock(return_value=(_page(bytes(1024)),)),
+        async_get_tracked_collection_entries=AsyncMock(
+            return_value=(_page(bytes(1024)),)
+        ),
     )
     hass = _hass(_entry(runtime))
     hass.async_add_executor_job = AsyncMock(side_effect=lambda fn, *args: fn(*args))
@@ -100,7 +102,9 @@ async def test_private_coverage_discards_run_and_floor_changes():
         return json.loads(response.body)
 
     assert not any((await read())["layers"].values())
-    client.async_get_collection_entries.return_value = (_page(bytes([1]) * 1024),)
+    client.async_get_tracked_collection_entries.return_value = (
+        _page(bytes([1]) * 1024),
+    )
     assert (await read())["layers"]["vacuum"]
     # A page missed by the initial response cannot prove new activity.
     runtime.live_coverage._baseline.clear()
@@ -148,13 +152,13 @@ async def test_verified_passes_survive_partial_and_decreasing_coverage_frames():
     coverage = LiveCoverage()
     client = runtime.client = SimpleNamespace(
         async_get_cleaning_session_identity=AsyncMock(return_value=b"run-one"),
-        async_get_collection_entries=AsyncMock(),
+        async_get_tracked_collection_entries=AsyncMock(),
     )
     hass = _hass(_entry(runtime))
     hass.async_add_executor_job = AsyncMock(side_effect=lambda fn, *args: fn(*args))
 
     async def read(*pages):
-        client.async_get_collection_entries.return_value = pages
+        client.async_get_tracked_collection_entries.return_value = pages
         return await coverage.read(hass, runtime)
 
     first, second = _page(bytes(1024)), _page(bytes(1024), x=0)
