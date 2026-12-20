@@ -407,9 +407,9 @@ class FirmwareTracker:
 
     def report_history(self, robot_id: str) -> list[dict[str, Any]]:
         """Return a bounded retained trail of superseded reports."""
-        return deepcopy(
-            self._data.get("robots", {}).get(robot_id, {}).get("report_history", [])
-        )
+        robot = self._data.get("robots", {}).get(robot_id, {})
+        history: list[dict[str, Any]] = robot.get("report_history", [])
+        return deepcopy(history)
 
     async def _async_update_report[Result](
         self, robot_id: str, update: Callable[[dict[str, Any]], Result]
