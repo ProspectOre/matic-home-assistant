@@ -239,8 +239,6 @@ class SimulatedRobot:
     the scripted methods, so every scenario is deterministic.
     """
 
-    tracked_only_collections: frozenset[str] = frozenset()
-
     def __init__(
         self,
         *,
@@ -872,8 +870,6 @@ class _Hermes(HermesBase):
         self._robot.reads[name] += 1
         if self._robot.entries(name) is None:
             raise GRPCError(Status.UNIMPLEMENTED, f"{name} is not served")
-        # A snapshot reader half-closes after its initial request; a tracked
-        # subscriber keeps the stream open and acknowledges every sequence id.
         faults = self._robot.faults
         tracking = True
         sent = 0
@@ -901,7 +897,7 @@ class _Hermes(HermesBase):
                     continue
                 ack = await stream.recv_message()
                 if ack is None:
-                    if name in self._robot.tracked_only_collections:
+                    if name == "latest_pose":
                         return
                     tracking = False
                 elif ack.sequence_id != sequence:

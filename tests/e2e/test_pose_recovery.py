@@ -20,8 +20,6 @@ from .sim_mission import (
 
 
 class QuietRobot(SimulatedRobot):
-    tracked_only_collections = frozenset({"latest_pose"})
-
     def replace_pose_snapshot(self, entries: list[tuple[bytes, bytes]]) -> None:
         # Replace the served snapshot without incrementing the push version.
         self._collections["latest_pose"] = entries
@@ -71,6 +69,7 @@ async def test_active_pose_snapshot_recovers_silent_push(
         5, bytes_field(1, prior_stamp)
     )
     reads_before = robot.reads["latest_pose"]
+    # The tracked collection must advance past older and other-mission entries.
     robot.replace_pose_snapshot(
         [
             (b"x", b"malformed"),
