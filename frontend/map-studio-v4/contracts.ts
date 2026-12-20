@@ -546,7 +546,6 @@ export interface ViewState {
   readonly zonesVisible: boolean;
   readonly followMode: FollowMode;
   readonly followOrigin?: Pick<WorkspaceState, "view" | "appearance"> | undefined;
-  readonly followFrame?: string | undefined;
   readonly homePresentation: { readonly view: MapView; readonly appearance: MapAppearance } | null;
   readonly roomCandidates: readonly string[];
   readonly quality: MapQuality;

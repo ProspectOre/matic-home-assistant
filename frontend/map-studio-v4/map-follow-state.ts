@@ -1,5 +1,4 @@
 import type { WorkspaceState } from "./contracts";
-import { entryCoherenceIdentity } from "./backend-contracts";
 import { isMapTask } from "./task-presentation";
 
 export const canShowLiveMap = (state: WorkspaceState): boolean =>
@@ -33,32 +32,21 @@ export const canFollowRobot = (state: WorkspaceState, mode: "follow" | "ride"): 
     && (mode !== "ride" || Number.isFinite(pose.heading));
 };
 
-const verifiedFollowFrame = (state: WorkspaceState): string | undefined => {
-  const entry = state.resources.entry;
-  if (entry?.mapSessionKey && entry.mapFloorCoherent && entry.mapSessionVerified) {
-    return entryCoherenceIdentity(entry);
-  }
-  return undefined;
-};
-
-/** Retain camera intent during revalidation, without following an unverified frame. */
+/** Pause the camera through revalidation; only a verified replacement ends the intent. */
 export const followView = (before: WorkspaceState, state: WorkspaceState): WorkspaceState => {
   let followMode = state.followMode;
-  if (followMode === "off") return state.followFrame ? { ...state, followFrame: undefined } : state;
-
+  if (followMode === "off") return state;
   const entry = state.resources.entry;
-  const verifiedFrame = verifiedFollowFrame(state);
-  const requestedFrame = before.followMode === "off" ? verifiedFrame : before.followFrame;
-  if (!requestedFrame || !state.host.administrator
-    || state.dataMode !== "live" || state.selection.floorId !== "current" || state.comparisonActive
+  const previous = before.resources.entry;
+  if (!state.host.administrator || state.dataMode !== "live" || state.comparisonActive
     || state.owner?.userKey !== before.owner?.userKey || state.owner?.entryKey !== before.owner?.entryKey
-    || entry?.entryId !== before.resources.entry?.entryId
-    || (verifiedFrame !== undefined && verifiedFrame !== requestedFrame)) {
-    return { ...state, followMode: "off", followFrame: undefined };
-  }
-  if (verifiedFrame === requestedFrame && canFollowRobot(state, "follow")) {
+    || entry?.entryId !== previous?.entryId
+    || (entry?.mapFloorCoherent && entry.mapSessionVerified
+      && (entry.mapSessionKey !== before.draftMapSessionKey || entry.mapFloorOrdinal !== before.draftFloorOrdinal
+        || entry.mapSceneEpoch !== previous?.mapSceneEpoch))) {
+    followMode = "off";
+  } else if (canFollowRobot(state, "follow")) {
     followMode = state.view === "three" && Number.isFinite(state.resources.pose.value?.heading) ? "ride" : "follow";
   }
-  return state.followMode === followMode && state.followFrame === requestedFrame
-    ? state : { ...state, followMode, followFrame: requestedFrame };
+  return state.followMode === followMode ? state : { ...state, followMode };
 };
