@@ -1,5 +1,6 @@
 """Live pass geometry and ownership boundaries."""
 
+import asyncio
 import json
 import struct
 from types import SimpleNamespace
@@ -244,9 +245,87 @@ async def test_live_coverage_diagnostics_identify_failed_stage(stage, failure):
     }
 
 
-async def test_live_coverage_diagnostics_identify_lock_timeout():
+async def test_overlapping_waiters_never_cancel_or_reuse_unverified_coverage(
+    monkeypatch,
+):
+    runtime = _runtime()
+    runtime.session.state.value = SimpleNamespace(session_active=True)
     coverage = LiveCoverage()
-    coverage._lock = AsyncMock()
-    coverage._lock.__aenter__.side_effect = TimeoutError("private details")
-    assert await coverage.read(None, None) == {}
-    assert coverage.evidence() == [{"status": "timed_out", "stage": "wait_for_reader"}]
+    read_started = asyncio.Event()
+    finish = asyncio.Event()
+    entered = asyncio.Event()
+    frame = "initial"
+    monkeypatch.setattr(
+        "custom_components.matic_robot.live_coverage.map_session_key", lambda _: frame
+    )
+
+    async def tiles(*args, **kwargs):
+        read_started.set()
+        await finish.wait()
+        return (_page(bytes(1024)),)
+
+    runtime.client = SimpleNamespace(
+        async_get_cleaning_session_identity=AsyncMock(return_value=b"private-run"),
+        async_get_tracked_collection_entries=AsyncMock(side_effect=tiles),
+    )
+    hass = _hass(_entry(runtime))
+    hass.async_add_executor_job = AsyncMock(side_effect=lambda fn, *args: fn(*args))
+
+    async def wait_for_coverage():
+        entered.set()
+        return await coverage.read(hass, runtime)
+
+    async with asyncio.TaskGroup() as group:
+        owner = group.create_task(coverage.read(hass, runtime))
+        await read_started.wait()
+        follower = group.create_task(wait_for_coverage())
+        await entered.wait()
+        follower.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await follower
+        assert not owner.done()
+        entered.clear()
+        still_waiting = group.create_task(wait_for_coverage())
+        await entered.wait()
+        frame = "changed"
+        assert await coverage.read(hass, runtime) == {}
+        finish.set()
+    assert owner.result() == still_waiting.result() == {}
+    assert runtime.client.async_get_tracked_collection_entries.await_count == 1
+    assert (await coverage.read(hass, runtime))["layers"] == {
+        "vacuum": [],
+        "mop": [],
+        "both": [],
+    }
+
+
+async def test_a_cancelled_coverage_owner_releases_waiters_without_replaying():
+    runtime = _runtime()
+    runtime.session.state.value = SimpleNamespace(session_active=True)
+    coverage = LiveCoverage()
+    read_started = asyncio.Event()
+    entered = asyncio.Event()
+
+    async def tiles(*args, **kwargs):
+        read_started.set()
+        await asyncio.Event().wait()
+
+    runtime.client = SimpleNamespace(
+        async_get_cleaning_session_identity=AsyncMock(return_value=b"private-run"),
+        async_get_tracked_collection_entries=AsyncMock(side_effect=tiles),
+    )
+
+    async def wait_for_coverage():
+        entered.set()
+        return await coverage.read(None, runtime)
+
+    async with asyncio.TaskGroup() as group:
+        owner = group.create_task(coverage.read(None, runtime))
+        await read_started.wait()
+        follower = group.create_task(wait_for_coverage())
+        await entered.wait()
+        owner.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await owner
+    assert follower.result() == {}
+    assert runtime.client.async_get_tracked_collection_entries.await_count == 1

@@ -104,7 +104,7 @@ class LiveCoverage:
         self._scope: tuple[bytes, str] | None = None
         self._baseline: Tiles = {}
         self._peak: Tiles = {}
-        self._lock = asyncio.Lock()
+        self._in_flight: tuple[str, asyncio.Future[dict[str, object]]] | None = None
         self._evidence: deque[Evidence] = deque(maxlen=12)
 
     def evidence(self) -> list[Evidence]:
@@ -115,28 +115,52 @@ class LiveCoverage:
         self._evidence.append({"status": status, **detail})
         return {}
 
+    @staticmethod
+    def _current_frame(runtime: MaticRuntimeData) -> str | None:
+        if (
+            runtime.session.state.value.session_active is True
+            and runtime.slam_map.floor_plan_is_current(runtime.session.floor.value)
+        ):
+            return map_session_key(runtime)
+        return None
+
     async def read(
         self, hass: HomeAssistant, runtime: MaticRuntimeData
     ) -> dict[str, object]:
-        """Bracket each read by active task and verified map identity."""
+        """Share one bounded snapshot among simultaneous readers of its frame."""
+        key = self._current_frame(runtime)
+        if not key:
+            return self._unavailable("no_current_frame")
+        if self._in_flight is not None:
+            reading_key, pending = self._in_flight
+            if reading_key != key:
+                return self._unavailable("scope_changed")
+            shared = await asyncio.shield(pending)
+            return shared if self._current_frame(runtime) == key else {}
 
-        def frame() -> str | None:
-            if (
-                runtime.session.state.value.session_active is True
-                and runtime.slam_map.floor_plan_is_current(runtime.session.floor.value)
-            ):
-                return map_session_key(runtime)
-            return None
-
-        stage = "wait_for_reader"
+        pending = asyncio.get_running_loop().create_future()
+        self._in_flight = (key, pending)
+        result: dict[str, object] = {}
         try:
-            async with asyncio.timeout(10), self._lock:
-                key = frame()
+            result = await self._read_once(hass, runtime, key)
+            return result
+        finally:
+            # A dropped follower cannot cancel the native read. If its owner
+            # leaves, other readers receive no frame; no task outlives the owner.
+            self._in_flight = None
+            pending.set_result(result)
+
+    async def _read_once(
+        self, hass: HomeAssistant, runtime: MaticRuntimeData, key: str
+    ) -> dict[str, object]:
+        """Bracket one native read by active task and verified map identity."""
+        stage = "verify_start"
+        try:
+            async with asyncio.timeout(10):
                 mission = runtime.slam_map.mission_identity
-                if not key or mission is None or mission.mission_id is None:
+                if mission is None or mission.mission_id is None:
                     return self._unavailable("no_current_frame")
                 client = runtime.client
-                stage = "verify_start"
                 run = await client.async_get_cleaning_session_identity()
                 if not run:
                     return self._unavailable("no_active_run")
@@ -167,7 +191,7 @@ class LiveCoverage:
                 stage = "verify_end"
                 if (
                     await client.async_get_cleaning_session_identity() != run
-                    or frame() != key
+                    or self._current_frame(runtime) != key
                 ):
                     return self._unavailable("scope_changed")
                 self._scope, self._baseline, self._peak = (run, key), baseline, peak
