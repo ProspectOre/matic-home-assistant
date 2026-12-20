@@ -10,7 +10,7 @@ import numpy as np
 from google.protobuf.message import DecodeError
 
 from .client import VOXEL_SCALE_METERS, MaticError
-from .coverage_stream import async_track_tiles, coverage_maxima
+from .coverage_stream import TilePosition, Tiles, async_track_tiles, coverage_maxima
 from .slam_geometry import mask_contours
 from .slam_view_data import map_session_key
 
@@ -22,7 +22,6 @@ if TYPE_CHECKING:
     from . import MaticRuntimeData
 
 
-type Tiles = dict[tuple[int, int], bytes]
 type Layers = dict[str, list[list[tuple[float, float]]]]
 type Evidence = dict[str, int | str]
 
@@ -198,14 +197,28 @@ class LiveCoverage:
         stage = "verify_start"
         run = b""
 
-        async def accept(first_seen: Tiles, pages: Tiles, maxima: Tiles) -> bool:
+        async def accept(
+            first_seen: Tiles, pages: Tiles, maxima: Tiles, deleted: set[TilePosition]
+        ) -> bool:
             nonlocal stage
             if not current():
                 return False
             same_run = self._scope == (run, key)
-            if pages:
+            if pages or deleted:
                 stage = "decode_tiles"
-                baseline = first_seen | self._baseline if same_run else first_seen
+                baseline = first_seen.copy()
+                previous: Tiles = {}
+                if same_run:
+                    baseline.update(
+                        (tile, cells)
+                        for tile, cells in self._baseline.items()
+                        if tile not in deleted
+                    )
+                    previous = {
+                        tile: cells
+                        for tile, cells in self._peak.items()
+                        if tile not in deleted
+                    }
                 if len(baseline) > 4096:
                     raise ValueError
                 peak, layers, evidence = await hass.async_add_executor_job(
@@ -213,7 +226,7 @@ class LiveCoverage:
                     pages,
                     maxima,
                     baseline,
-                    self._peak if same_run else {},
+                    previous,
                 )
             stage = "verify_end"
             async with asyncio.timeout(3):
@@ -223,7 +236,7 @@ class LiveCoverage:
                 self._stream_snapshot = None
                 self._unavailable("scope_changed")
                 return False
-            if pages:
+            if pages or deleted:
                 self._scope, self._baseline, self._peak = (run, key), baseline, peak
                 self._stream_snapshot = (
                     frame,

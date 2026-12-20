@@ -203,8 +203,9 @@ async def test_stream_fences_each_bounded_batch_and_retires_at_eof(monkeypatch):
         yield _page(first)
         yield _page(next_page)
 
-    async def accept(first_seen, pages, maxima):
+    async def accept(first_seen, pages, maxima, deleted):
         assert first_seen == pages == maxima  # One event per batch.
+        assert not deleted
         accepted.append(pages)
         return True
 
@@ -330,5 +331,41 @@ async def test_stream_reseeds_a_removed_tile_within_the_same_batch():
     accept = AsyncMock(return_value=True)
     await async_track_tiles(source(), 1, accept)
     accept.assert_awaited_once_with(
-        {(-1, 0): later}, {(-1, 0): later}, {(-1, 0): later}
+        {(-1, 0): later}, {(-1, 0): later}, {(-1, 0): later}, {(-1, 0)}
     )
+
+
+@pytest.mark.parametrize("separate_batches", [False, True])
+async def test_deleted_tile_cannot_carry_coverage_into_its_replacement(
+    setup_stream, separate_batches
+):
+    runtime, hass, entries, _closed, _reads = setup_stream
+    coverage = runtime.live_coverage
+    original = _page(bytes(1024))
+    entries.put_nowait(original)
+    task = asyncio.create_task(coverage.async_collect(hass, runtime))
+    try:
+        await _wait_snapshot(coverage, runtime, bool)
+        entries.put_nowait(_page(bytes([1]) * 1024))
+        await _wait_snapshot(coverage, runtime, lambda r: r["layers"]["vacuum"])
+        entries.put_nowait(HermesCollectionEntry(original.key, b""))
+        if separate_batches:
+            await _wait_snapshot(
+                coverage, runtime, lambda r: not any(r["layers"].values())
+            )
+        before = len(coverage.evidence())
+        entries.put_nowait(_page(bytes([16]) * 1024))
+        await _wait_snapshot(
+            coverage,
+            runtime,
+            lambda r: (
+                len(coverage.evidence()) > before and not any(r["layers"].values())
+            ),
+        )
+        entries.put_nowait(_page(bytes([32]) * 1024))
+        result = await _wait_snapshot(coverage, runtime, lambda r: r["layers"]["mop"])
+        assert not result["layers"]["vacuum"] and not result["layers"]["both"]
+    finally:
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task

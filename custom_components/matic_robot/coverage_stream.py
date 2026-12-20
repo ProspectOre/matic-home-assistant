@@ -10,7 +10,8 @@ import numpy as np
 
 from .client import HermesCollectionEntry, apply_coverage_tile
 
-type Tiles = dict[tuple[int, int], bytes]
+type TilePosition = tuple[int, int]
+type Tiles = dict[TilePosition, bytes]
 
 # Bounded staging, separate from the lifetime of the robot subscription.
 _BATCH_SECONDS = 0.5
@@ -32,7 +33,7 @@ def coverage_maxima(previous: bytes, current: bytes) -> bytes:
 async def async_track_tiles(
     source: AsyncGenerator[HermesCollectionEntry],
     mission: int,
-    accept: Callable[[Tiles, Tiles, Tiles], Awaitable[bool]],
+    accept: Callable[[Tiles, Tiles, Tiles, set[TilePosition]], Awaitable[bool]],
 ) -> None:
     """Offer bounded staged pages to an owner that verifies the active run.
 
@@ -40,7 +41,7 @@ async def async_track_tiles(
     even if no further tiles arrive. A tick never cancels the pending read.
     Keep the first observation for the baseline, the latest for diagnostics,
     and the high-water marks so batching never hides a verified mode increase.
-    A deletion ends that tile's staged history.
+    A deletion ends that tile's history, even if recreated in this batch.
     """
     pending: asyncio.Task[HermesCollectionEntry] | None = None
     loop = asyncio.get_running_loop()
@@ -51,6 +52,7 @@ async def async_track_tiles(
                 pages: Tiles = {}
                 first_seen: Tiles = {}
                 maxima: Tiles = {}
+                deleted: set[TilePosition] = set()
                 total_bytes = 0
                 ended = False
                 for _ in range(_BATCH_ENTRIES):
@@ -83,7 +85,8 @@ async def async_track_tiles(
                     else:
                         first_seen.pop(position, None)
                         maxima.pop(position, None)
-                if not await accept(first_seen, pages, maxima) or ended:
+                        deleted.add(position)
+                if not await accept(first_seen, pages, maxima, deleted) or ended:
                     return
         finally:
             if pending is not None:
