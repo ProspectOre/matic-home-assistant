@@ -69,14 +69,28 @@ there lists any other exception with its reason.
 - Robot traffic stays on the local network. Keep TLS validation, certificate
   pinning and diagnostic redaction intact.
 
+## OEM baseline for every feature
+
+Before design or implementation, establish the OEM baseline for every feature
+and behavior change using the installed Matic app on the Samsung tablet or
+another authorized device. Follow the [OEM research workflow](https://github.com/ProspectOre/wiki/blob/main/workflows/oem-protocol-research.md).
+Reverse-engineer the relevant OEM behavior using permitted static analysis
+and read-only observations. Trace input, decoding, state, UI, and relevant
+failure and recovery behavior. Screenshots alone are not protocol evidence.
+Do not bypass protections, extract credentials, or redistribute vendor code.
+
+In the PR, record the OEM app build, evidence reference, observed behavior,
+intentional differences and remaining verification. If there is no OEM
+equivalent, record what was checked and why the feature is integration-only.
+If evidence is unavailable, mark it unverified; never guess or claim parity.
+Research and synthetic tests do not authorize device changes, robot motion,
+or publication and do not replace physical acceptance.
+
 ## Robot behavior
 
 - Never guess a command, enum or payload. A new command needs a payload
   fixture recorded from a robot and one check on a robot. If you cannot run
   that check, say so in the pull request.
-- For household-facing changes, [compare the task with the Matic app](docs/testing.md#compare-a-task-with-the-matic-app).
-- Before calling a field or capability unavailable, establish whether the
-  robot never sends it or the parser drops it.
 - Code that reads robot state or sends a command follows
   [working alongside the Matic app](docs/coexistence.md).
 - Pairing changes keep the scoped BlueZ agent and cover success, malformed,

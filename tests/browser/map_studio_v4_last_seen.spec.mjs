@@ -266,15 +266,28 @@ test(`visible initial map loads the historical marker without a visibility trans
       runs: [{ id: "done", source: "robot", started_at: "2026-11-01T10:00:00Z", ended_at: "2026-11-01T10:30:00Z",
         plan_name: null, outcome: "finished", ending: "finished", rooms: [], areas: [], trail: "trail-1", thumbnail: null }] };
     const reads = [];
+    let checkReady = () => {};
     const backend = { dispose() {}, runs: async (_entry, trail) => {
       reads.push(trail ?? "history");
+      checkReady();
       return trail
         ? { trail: "trail-1", map_session_key: session, segments: [[[1.25, 2.5]]] }
         : history;
     } };
     const store = new WorkspaceStore(state);
     const controller = new EffectController(store, backend);
-    await new Promise((resolve) => setTimeout(resolve, 80));
+    // Home history is admitted after animation frames, not a fixed delay.
+    let unsubscribe;
+    try {
+      await new Promise((resolve) => {
+        checkReady = () => {
+          if (store.value.seen && reads.filter((read) => read === "history").length >= 2) resolve();
+        };
+        unsubscribe = store.subscribe(checkReady);
+      });
+    } finally {
+      unsubscribe?.();
+    }
     const result = { visible: document.visibilityState === "visible", reads, seen: store.value.seen ?? null };
     controller.dispose();
     return result;

@@ -289,6 +289,24 @@ class HermesReads(HermesCollections):
             return None
         return replace(snapshot, session_tag=queue_session_tag(identity))
 
+    async def async_get_latest_pose(self, mission_id: int) -> RobotPose | None:
+        """Read the current mission's newest pose without waiting for a push."""
+        newest: RobotPose | None = None
+        for entry in await self.async_get_tracked_collection_entries(
+            "latest_pose", limit=64, first_timeout=1
+        ):
+            try:
+                pose = decode_latest_pose(entry)
+            except DecodeError:
+                continue
+            if (
+                pose.mission_id == mission_id
+                and pose.observed_at is not None
+                and (newest is None or pose.observed_at > (newest.observed_at or 0))
+            ):
+                newest = pose
+        return newest
+
     async def async_subscribe_poses(self) -> AsyncGenerator[RobotPose]:
         """Yield each mission's latest pose as the robot publishes it.
 
