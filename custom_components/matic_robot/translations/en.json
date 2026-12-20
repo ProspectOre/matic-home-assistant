@@ -282,7 +282,6 @@
     "v4_floor_types_vents_only": "Floor vents",
     "v4_floor_types_legend": "Brown for carpet, blue for vents",
     "v4_floor_types_loading": "Loading floor details…",
-    "v4_floor_picker_load_failed": "Couldn’t load the floor picker.",
     "v4_floor_types_failed": "Couldn’t load floor details.",
     "v4_floor_types_empty": "No carpet detected on this floor.",
     "v4_map_key": "Map key",
