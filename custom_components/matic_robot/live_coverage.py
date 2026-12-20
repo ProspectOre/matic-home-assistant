@@ -108,11 +108,11 @@ class LiveCoverage:
         self._evidence: deque[Evidence] = deque(maxlen=12)
 
     def evidence(self) -> list[Evidence]:
-        """Return bounded counts only: no identifiers, shapes, times, or values."""
+        """Return bounded counts and fixed labels, never private data."""
         return [row.copy() for row in self._evidence]
 
-    def _unavailable(self, status: str) -> dict[str, object]:
-        self._evidence.append({"status": status})
+    def _unavailable(self, status: str, **detail: str) -> dict[str, object]:
+        self._evidence.append({"status": status, **detail})
         return {}
 
     async def read(
@@ -128,6 +128,7 @@ class LiveCoverage:
                 return map_session_key(runtime)
             return None
 
+        stage = "wait_for_reader"
         try:
             async with asyncio.timeout(10), self._lock:
                 key = frame()
@@ -135,11 +136,13 @@ class LiveCoverage:
                 if not key or mission is None or mission.mission_id is None:
                     return self._unavailable("no_current_frame")
                 client = runtime.client
+                stage = "verify_start"
                 run = await client.async_get_cleaning_session_identity()
                 if not run:
                     return self._unavailable("no_active_run")
                 # Coverage is a tracked collection: the robot can stop
                 # after its first tile until that sequence is acknowledged.
+                stage = "read_tiles"
                 entries = await client.async_get_tracked_collection_entries(
                     "map_combined_coverage",
                     limit=4096,
@@ -148,6 +151,7 @@ class LiveCoverage:
                 )
                 if not entries:
                     return self._unavailable("no_tile_entries")
+                stage = "decode_tiles"
                 pages = await hass.async_add_executor_job(
                     decode_coverage_tiles, tuple(entries), mission.mission_id
                 )
@@ -160,6 +164,7 @@ class LiveCoverage:
                 peak, layers, evidence = await hass.async_add_executor_job(
                     _coverage_snapshot, pages, baseline, self._peak if same_run else {}
                 )
+                stage = "verify_end"
                 if (
                     await client.async_get_cleaning_session_identity() != run
                     or frame() != key
@@ -175,8 +180,8 @@ class LiveCoverage:
                 )
                 return {"map_session_key": key, "layers": layers}
         except TimeoutError:
-            return self._unavailable("timed_out")
+            return self._unavailable("timed_out", stage=stage)
         except MaticError:
-            return self._unavailable("robot_read_failed")
+            return self._unavailable("robot_read_failed", stage=stage)
         except ValueError, DecodeError:
             return self._unavailable("invalid_tile_frame")

@@ -197,3 +197,56 @@ async def test_verified_passes_survive_partial_and_decreasing_coverage_frames():
         assert await read() == {}
     assert async_identity.await_count == 15  # No extra reads for diagnostics.
     assert coverage.evidence() == [{"status": "no_tile_entries"}] * 12
+
+
+@pytest.mark.parametrize(
+    "stage", ["verify_start", "read_tiles", "decode_tiles", "verify_end"]
+)
+@pytest.mark.parametrize("failure", [TimeoutError, MaticError])
+async def test_live_coverage_diagnostics_identify_failed_stage(stage, failure):
+    runtime = _runtime()
+    runtime.session.state.value = SimpleNamespace(session_active=True)
+    coverage = LiveCoverage()
+    runtime.client = SimpleNamespace(
+        async_get_cleaning_session_identity=AsyncMock(return_value=b"private-run"),
+        async_get_tracked_collection_entries=AsyncMock(
+            return_value=(_page(bytes(1024)),)
+        ),
+    )
+    client = runtime.client
+    hass = _hass(_entry(runtime))
+
+    def execute(fn, *args):
+        if stage == "decode_tiles":
+            raise failure("private details")
+        return fn(*args)
+
+    hass.async_add_executor_job = AsyncMock(side_effect=execute)
+    if stage == "verify_start":
+        client.async_get_cleaning_session_identity.side_effect = failure(
+            "private details"
+        )
+    elif stage == "verify_end":
+        client.async_get_cleaning_session_identity.side_effect = [
+            b"private-run",
+            failure("private details"),
+        ]
+    elif stage == "read_tiles":
+        client.async_get_tracked_collection_entries.side_effect = failure(
+            "private details"
+        )
+
+    assert await coverage.read(hass, runtime) == {}
+    (result,) = coverage.evidence()
+    assert result == {
+        "status": "timed_out" if failure is TimeoutError else "robot_read_failed",
+        "stage": stage,
+    }
+
+
+async def test_live_coverage_diagnostics_identify_lock_timeout():
+    coverage = LiveCoverage()
+    coverage._lock = AsyncMock()
+    coverage._lock.__aenter__.side_effect = TimeoutError("private details")
+    assert await coverage.read(None, None) == {}
+    assert coverage.evidence() == [{"status": "timed_out", "stage": "wait_for_reader"}]
