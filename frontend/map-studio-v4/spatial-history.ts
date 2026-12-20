@@ -40,7 +40,7 @@ export class SpatialHistory {
     this.#callbacks = callbacks;
   }
 
-  async loadHistory(entry: MapEntry, stamp: ResourceStamp): Promise<true | void> {
+  async loadHistory(entry: MapEntry, stamp: ResourceStamp, attempts = 0): Promise<number | void> {
     if (!this.#callbacks.pageActive()) return;
     const controller = this.#requests.begin("history");
     try {
@@ -120,7 +120,7 @@ export class SpatialHistory {
             problemCode(error, "history-unavailable")),
         },
       });
-      if (transient) return true;
+      return transient ? Date.now() + Math.min(30_000, 1_000 * 2 ** Math.min(attempts, 5)) : Infinity;
     } finally {
       this.#requests.release("history", controller);
     }

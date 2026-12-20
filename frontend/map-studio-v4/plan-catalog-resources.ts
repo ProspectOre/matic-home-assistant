@@ -46,8 +46,8 @@ export class PlanCatalogResources {
 
   resume(): void {
     const state = this.#store.value;
-    if (needsPlanCatalog(state) && canReadFloorResources(state)
-      && this.#recovery.due(catalogReadScope(state))) {
+    if (this.#recovery.due(catalogReadScope(state)) && canReadFloorResources(state)
+      && (needsPlanCatalog(state) || (state.activity === "cleaning" && state.optionalUiReady))) {
       void this.loadPlans({ inPlace: true });
     }
   }

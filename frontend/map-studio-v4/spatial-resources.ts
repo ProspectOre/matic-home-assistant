@@ -152,14 +152,14 @@ export class SpatialResources {
         return;
       }
       if (this.#callbacks.pageActive() && !this.#callbacks.disposed() && this.#coherence.accepts(stamp)) {
-        const transient = await history.loadHistory(entry, stamp);
-        if (!this.#coherence.accepts(stamp)) return;
-        const status = this.#store.value.resources.history.status;
-        if (status === "ready") {
-          reads.loaded = true;
-          reads.attempts = 0;
-          reads.retryAt = 0;
-        } else if (status === "error" && !transient) reads.retryAt = Infinity;
+        const retryAt = await history.loadHistory(entry, stamp, reads.attempts++);
+        if (this.#coherence.accepts(stamp)) {
+          if (this.#store.value.resources.history.status === "ready") {
+            reads.loaded = true;
+            reads.attempts = 0;
+          }
+          reads.retryAt = retryAt ?? 0;
+        }
       }
     } finally {
       reads.reading -= 1;
@@ -180,8 +180,6 @@ export class SpatialResources {
     const reads = this.#floorListReads(entry, stamp);
     if (reads.reading > 0 || (reads.loaded && state.resources.history.status === "ready")
       || Date.now() < reads.retryAt) return;
-    reads.retryAt = Date.now() + Math.min(30_000, 1_000 * 2 ** reads.attempts);
-    reads.attempts = Math.min(5, reads.attempts + 1);
     void this.loadHistory(entry, stamp);
   }
 

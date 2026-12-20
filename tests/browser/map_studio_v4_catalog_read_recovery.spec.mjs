@@ -1,9 +1,11 @@
 import { expect, test } from "@playwright/test";
 import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
 
-const prepare = async (page, resource, status = 503) => {
+const prepare = async (page, resource, status = 503, active = false) => {
   await page.clock.install();
-  const { panelTag } = await installPanelFixture(page, { moduleSource: "packaged", userData: null });
+  const { panelTag } = await installPanelFixture(page, { moduleSource: "packaged", userData: null,
+    ...(active && {initialRobotStates: {"vacuum.synthetic": {state: "cleaning", attributes: {matic_entry_id: "synthetic-entry"}}}}),
+  });
   await page.evaluate(([resource, status]) => {
     const panel = window.__panelFixture.createPanel();
     const original = panel.hass;
@@ -21,7 +23,7 @@ const prepare = async (page, resource, status = 503) => {
     new CustomEvent("matic-workspace-intent", { detail: { type: "open-workflow", workflow }, bubbles: true, composed: true }),
   ), workflow);
   await expect.poll(() => state("scene")).toBe("ready");
-  await navigate(resource === "plans" ? "plans" : "areas");
+  if (!active) await navigate(resource === "plans" ? "plans" : "areas");
   await expect.poll(() => state(resource)).toBe("error");
   return { panel, state, navigate };
 };
@@ -92,5 +94,17 @@ test("Home recovers a failed pushed zone update in place", async ({page}) => {
   await expect.poll(status).toBe("ready");
   expect(await panel.evaluate(el => el.getWorkspaceSnapshot().workflow)).toBe("none");
   expect(await panel.evaluate(el => el.getWorkspaceSnapshot().resources.areas.value.zones.map(zone => zone.kind))).toEqual(["no_go"]);
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+});
+
+test("Home recovers a failed plans read while a clean is active and no plan is pinned", async ({page}) => {
+  const {panel, state} = await prepare(page, "plans", 503, true);
+  expect(await panel.evaluate(el => {
+    const {workflow, activity, homePins} = el.getWorkspaceSnapshot();
+    return [workflow, activity, homePins.pins.length];
+  })).toEqual(["none", "cleaning", 0]);
+  await advanceBackoff(page);
+  await expect.poll(() => state("plans"), {timeout: 10_000}).toBe("ready");
+  expect(await page.evaluate(() => window.catalogFaultReads)).toBe(2);
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 });
