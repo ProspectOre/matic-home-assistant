@@ -897,7 +897,7 @@ class _Hermes(HermesBase):
                     continue
                 ack = await stream.recv_message()
                 if ack is None:
-                    if name == "latest_pose":
+                    if name in {"latest_pose", "map_combined_coverage"}:
                         return
                     tracking = False
                 elif ack.sequence_id != sequence:

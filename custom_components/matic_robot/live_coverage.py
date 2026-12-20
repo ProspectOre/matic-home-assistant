@@ -138,7 +138,9 @@ class LiveCoverage:
                 run = await client.async_get_cleaning_session_identity()
                 if not run:
                     return self._unavailable("no_active_run")
-                entries = await client.async_get_collection_entries(
+                # Coverage is a tracked collection: the robot can stop
+                # after its first tile until that sequence is acknowledged.
+                entries = await client.async_get_tracked_collection_entries(
                     "map_combined_coverage",
                     limit=4096,
                     first_timeout=2,
