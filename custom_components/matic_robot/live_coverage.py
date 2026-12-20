@@ -204,14 +204,14 @@ class LiveCoverage:
         stage = "verify_start"
         run = b""
 
-        async def accept(pages: Tiles) -> bool:
+        async def accept(first_seen: Tiles, pages: Tiles) -> bool:
             nonlocal stage
             if not current():
                 return False
             same_run = self._scope == (run, key)
             if pages:
                 stage = "decode_tiles"
-                baseline = pages | self._baseline if same_run else pages
+                baseline = first_seen | self._baseline if same_run else first_seen
                 if len(baseline) > 4096:
                     raise ValueError
                 peak, layers, evidence = await hass.async_add_executor_job(

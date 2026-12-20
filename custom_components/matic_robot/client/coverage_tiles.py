@@ -32,15 +32,15 @@ def _position(data: bytes, start: int) -> tuple[int, int]:
 
 def apply_coverage_tile(
     pages: Tiles, entry: HermesCollectionEntry, mission: int
-) -> None:
-    """Apply one verified mission event; malformed values never change the pages."""
+) -> tuple[int, int] | None:
+    """Apply one verified mission event and identify the affected tile."""
     key = _fields(entry.key, {1, 2})
     if decode_slam_mission_id(key[2]) != mission:
-        return
+        return None
     x, y = _position(key[1], 3)
     if not entry.value:
         pages.pop((x, y), None)
-        return
+        return x, y
     value = _fields(entry.value, {1, 4, 8})
     if value[8] != key[2] or _position(value[4], 4) != (32 * x, 32 * y):
         raise ValueError
@@ -49,3 +49,4 @@ def apply_coverage_tile(
     if image[4] != b"\x08\x01\x10\x01\x18\x20\x20\x20" or len(cells) != 1024:
         raise ValueError
     pages[x, y] = cells
+    return x, y

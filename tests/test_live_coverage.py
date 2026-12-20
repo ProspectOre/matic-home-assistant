@@ -203,7 +203,8 @@ async def test_stream_fences_each_bounded_batch_and_retires_at_eof(monkeypatch):
         yield _page(first)
         yield _page(next_page)
 
-    async def accept(pages):
+    async def accept(first_seen, pages):
+        assert first_seen == pages  # One event per batch.
         accepted.append(pages)
         return True
 
@@ -281,3 +282,41 @@ async def test_quiet_coverage_stream_revalidates_the_run_without_viewers(setup_s
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task
+
+
+async def test_first_tile_and_its_increase_can_arrive_in_one_batch(setup_stream):
+    runtime, hass, entries, _closed, _reads = setup_stream
+    coverage = runtime.live_coverage
+    # One tile has a verified zero baseline. The other is first observed with
+    # positive counters, so its earlier passes must not be credited.
+    entries.put_nowait(_page(bytes(1024), x=-1))
+    entries.put_nowait(_page(bytes([17]) * 1024, x=-1))
+    entries.put_nowait(_page(bytes([17]) * 1024, x=0))
+    task = asyncio.create_task(coverage.async_collect(hass, runtime))
+    try:
+        snapshot = await _wait_snapshot(coverage, runtime, bool)
+        (combined,) = snapshot["layers"]["both"]
+        assert max(x for x, _ in combined) == pytest.approx(0)
+        assert min(x for x, _ in combined) == pytest.approx(-32 * 0.015)
+        assert not snapshot["layers"]["vacuum"] and not snapshot["layers"]["mop"]
+    finally:
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+
+async def test_stream_reseeds_a_removed_tile_within_the_same_batch():
+    from custom_components.matic_robot.coverage_stream import async_track_tiles
+
+    initial = _page(bytes(1024))
+    later = bytes([17]) * 1024
+
+    async def source():
+        yield initial
+        yield _page(later, mission=2)
+        yield HermesCollectionEntry(initial.key, b"")
+        yield _page(later)
+
+    accept = AsyncMock(return_value=True)
+    await async_track_tiles(source(), 1, accept)
+    accept.assert_awaited_once_with({(-1, 0): later}, {(-1, 0): later})

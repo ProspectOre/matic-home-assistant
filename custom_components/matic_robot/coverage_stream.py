@@ -19,12 +19,14 @@ _BATCH_BYTES = 2 * 1024 * 1024
 async def async_track_tiles(
     source: AsyncGenerator[HermesCollectionEntry],
     mission: int,
-    accept: Callable[[Tiles], Awaitable[bool]],
+    accept: Callable[[Tiles, Tiles], Awaitable[bool]],
 ) -> None:
     """Offer bounded staged pages to an owner that verifies the active run.
 
     A quiet tick still calls the owner so a changed run can retire a stream
     even if no further tiles arrive. A tick never cancels the pending read.
+    The first and latest observations are separate so a fast update cannot
+    replace a new tile's baseline. A deletion ends that tile's staged history.
     """
     pending: asyncio.Task[HermesCollectionEntry] | None = None
     loop = asyncio.get_running_loop()
@@ -33,6 +35,7 @@ async def async_track_tiles(
             while True:
                 deadline = loop.time() + _BATCH_SECONDS
                 pages: Tiles = {}
+                first_seen: Tiles = {}
                 total_bytes = 0
                 ended = False
                 for _ in range(_BATCH_ENTRIES):
@@ -53,8 +56,14 @@ async def async_track_tiles(
                     total_bytes += len(entry.key) + len(entry.value)
                     if total_bytes > _BATCH_BYTES:
                         raise ValueError
-                    apply_coverage_tile(pages, entry, mission)
-                if not await accept(pages) or ended:
+                    position = apply_coverage_tile(pages, entry, mission)
+                    if position is None:
+                        continue
+                    if position in pages:
+                        first_seen.setdefault(position, pages[position])
+                    else:
+                        first_seen.pop(position, None)
+                if not await accept(first_seen, pages) or ended:
                     return
         finally:
             if pending is not None:
