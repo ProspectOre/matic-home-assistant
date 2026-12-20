@@ -47,6 +47,20 @@ before the next one arrives. A private session key brackets each read because
 tiles lack a run identifier. Only increases over each tile’s first read are
 displayed; an unseen tile starts its own baseline, not proof of earlier passes.
 
+## Live graphics delivery
+
+Matic Android 1.188.3 (123) consumes one graphics message channel. Its
+client dispatches coverage tiles, robot pose and trajectory independently.
+The scene handler forwards coverage tiles to its native renderer, and the
+active coverage session controls whether that layer is shown. This
+establishes the client data path, not the native transport route, resumption
+rules, or exact baseline semantics when a run changes.
+
+Our existing authenticated tracked collection stream supports incremental
+delivery on the same subscription. The loopback test checks a replacement
+page and a newly emitted tile without reopening that stream. This is not
+physical evidence of firmware replay or of parity after a dropped link.
+
 ## Cleaning history (`coverage_session_history`)
 
 Twenty history events from the app matched the decoder on every field below.
