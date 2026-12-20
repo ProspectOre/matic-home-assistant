@@ -1,5 +1,4 @@
 import type { WorkspaceState } from "./contracts";
-import { entryCoherenceIdentity } from "./backend-contracts";
 import { isMapTask } from "./task-presentation";
 
 export const canShowLiveMap = (state: WorkspaceState): boolean =>
@@ -22,30 +21,30 @@ export const canShowPoseFrame = (state: WorkspaceState): boolean =>
 
 export const canShowExactPose = (state: WorkspaceState): boolean => canShowPoseFrame(state) && state.map.exactPose;
 
-const liveFollowView = (state: WorkspaceState): boolean =>
-  !state.comparisonActive && state.resources.scene.value?.source === "live";
-
 export const canFollowRobot = (state: WorkspaceState, mode: "follow" | "ride"): boolean => {
   const pose = state.resources.pose.value;
-  return state.pageActive && !isMapTask(state.workflow) && liveFollowView(state) && canShowExactPose(state) && pose !== null
+  return state.pageActive && !state.comparisonActive && !isMapTask(state.workflow)
+    && state.resources.scene.value?.source === "live" && canShowExactPose(state) && pose !== null
     && pose.position !== null && pose.floorCoherent && pose.mapSessionKey !== null
     && pose.mapSessionKey === state.resources.entry?.mapSessionKey
     && (mode !== "ride" || Number.isFinite(pose.heading));
 };
 
-/** Keep camera intent through a transport or pose gap, not across a map or owner change. */
+export const workspaceOwnerChanged = (before: WorkspaceState, after: WorkspaceState): boolean =>
+  before.owner?.userKey !== after.owner?.userKey || before.owner?.entryKey !== after.owner?.entryKey;
+
+/** Pause the camera through revalidation; only a verified replacement ends the intent. */
 export const followView = (before: WorkspaceState, state: WorkspaceState): WorkspaceState => {
-  let followMode = state.followMode;
-  if (followMode === "off") return state;
-  const entry = state.resources.entry;
-  const previousEntry = before.resources.entry;
-  if (!state.host.administrator || !liveFollowView(state) || state.owner?.userKey !== before.owner?.userKey || state.owner?.entryKey !== before.owner?.entryKey
-    || !entry?.mapSessionKey || !previousEntry
-    || entryCoherenceIdentity(previousEntry) !== entryCoherenceIdentity(entry)) {
-    followMode = "off";
-  } else if (canFollowRobot(state, "follow")) {
-    followMode = state.view === "three" && Number.isFinite(state.resources.pose.value?.heading) ? "ride" : "follow";
+  if (state.followMode === "off") return state;
+  if (!before.draftMapSessionKey || !state.host.administrator || state.comparisonActive || state.dataMode !== "live"
+    || state.draftMapSessionKey !== before.draftMapSessionKey
+    || state.draftFloorOrdinal !== before.draftFloorOrdinal
+    || workspaceOwnerChanged(before, state)
+    || state.resources.entry?.entryId !== before.resources.entry?.entryId
+    || state.resources.entry?.mapSceneEpoch !== before.resources.entry?.mapSceneEpoch) {
+    return { ...state, followMode: "off" };
   }
-  // Otherwise keep only the requested camera mode during revalidation.
+  if (!canFollowRobot(state, "follow")) return state;
+  const followMode = state.view === "three" && Number.isFinite(state.resources.pose.value?.heading) ? "ride" : "follow";
   return state.followMode === followMode ? state : { ...state, followMode };
 };

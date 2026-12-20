@@ -38,6 +38,5 @@ export const taskPresentation = (previous: WorkspaceState, next: WorkspaceState)
     homePresentation: null,
     roomCandidates: [],
   };
-  if (next.dataMode !== "live" && next.followMode !== "off") return { ...next, followMode: "off" };
   return next;
 };

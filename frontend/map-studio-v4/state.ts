@@ -26,7 +26,7 @@ import {
   type WorkspaceState,
 } from "./contracts";
 import type { AreaCircle, SavedPlan } from "./backend-contracts";
-import { canFollowRobot, canShowPoseFrame, followView } from "./map-follow-state";
+import { canFollowRobot, canShowPoseFrame, followView, workspaceOwnerChanged } from "./map-follow-state";
 export { canFollowRobot, canShowExactPose, canShowLiveMap } from "./map-follow-state";
 import { readWorkspaceNotice } from "./contracts";
 import { applyResult, type WorkspaceResult } from "./workspace-result";
@@ -928,7 +928,7 @@ export class WorkspaceStore {
     const before = this.#state;
     if (before.workflow !== committed.workflow || before.generation !== committed.generation
       || before.selection.entryId !== committed.selection.entryId || before.selection.floorId !== committed.selection.floorId
-      || before.owner?.userKey !== committed.owner?.userKey || before.owner?.entryKey !== committed.owner?.entryKey
+      || workspaceOwnerChanged(before, committed)
       || (committed.workflow === "areaReview" && before.selection.areaId !== committed.selection.areaId)) {
       this.#navigationRevision++;
     }
