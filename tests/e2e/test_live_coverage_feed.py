@@ -3,7 +3,11 @@
 import asyncio
 from contextlib import aclosing
 
+import pytest
+
 from custom_components.matic_robot.client import MaticHermesClient
+from custom_components.matic_robot.client.coverage_tiles import apply_coverage_tile
+from custom_components.matic_robot.client.models import HermesCollectionEntry
 from tests.test_live_coverage import _page
 
 from .hermes_sim import SimulatedRobot
@@ -32,3 +36,16 @@ async def test_acknowledged_coverage_subscription_stays_open(
             assert (await anext(entries)).value == late.value
     assert robot.reads[name] == before + 1
     assert robot.received() == commands
+
+
+def test_incremental_tile_admission_keeps_last_verified_page() -> None:
+    cells = bytes([17]) * 1024
+    page = _page(cells, mission=1)
+    pages: dict[tuple[int, int], bytes] = {}
+    apply_coverage_tile(pages, page, 1)
+    apply_coverage_tile(pages, _page(bytes(1024), mission=2), 1)
+    with pytest.raises(ValueError):
+        apply_coverage_tile(pages, _page(b"invalid", mission=1), 1)
+    assert pages == {(-1, 0): cells}
+    apply_coverage_tile(pages, HermesCollectionEntry(page.key, b""), 1)
+    assert not pages

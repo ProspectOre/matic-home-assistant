@@ -61,6 +61,14 @@ delivery on the same subscription. The loopback test checks a replacement
 page and a newly emitted tile without reopening that stream. This is not
 physical evidence of firmware replay or of parity after a dropped link.
 
+The coverage tile identifies the SLAM mission, not the cleaning run. Two
+cleans can share the same mission and map. A continuous coverage producer
+must verify the opaque active cleaning identity and the current frame
+before publishing a batch, and discard staged tiles if either changes.
+An unavailable identity is not proof that the previous clean is still
+active. Neither the browser's request cadence nor a pose can establish
+that boundary.
+
 ## Cleaning history (`coverage_session_history`)
 
 Twenty history events from the app matched the decoder on every field below.
