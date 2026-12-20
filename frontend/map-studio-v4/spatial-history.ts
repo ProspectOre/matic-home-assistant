@@ -1,6 +1,7 @@
 import type { MapEntry, HistoryFloor, HistorySnapshot } from "./backend-contracts";
 import { notice, type ResourceStamp, type WorkspaceState, type WorkspaceNotice } from "./contracts";
 import type { MaticBackend } from "./backend";
+import { transientCatalogRead } from "./catalog-read-recovery";
 import { floorSelectionAllowed, historySelectionAllowed, type CoherenceMachine, type WorkspaceStore } from "./state";
 import type { ResourceRequests } from "./resource-requests";
 import { resource, isAbort, problemCode, sameCoherenceGeneration } from "./shared-primitives";
@@ -39,7 +40,7 @@ export class SpatialHistory {
     this.#callbacks = callbacks;
   }
 
-  async loadHistory(entry: MapEntry, stamp: ResourceStamp): Promise<void> {
+  async loadHistory(entry: MapEntry, stamp: ResourceStamp, attempts = 0): Promise<number | void> {
     if (!this.#callbacks.pageActive()) return;
     const controller = this.#requests.begin("history");
     try {
@@ -110,12 +111,16 @@ export class SpatialHistory {
       const current = this.#coherence.current();
       if (isAbort(error) || controller.signal.aborted || !current
         || !sameCoherenceGeneration(stamp, current)) return;
+      const transient = transientCatalogRead(error);
+      const previous = this.#store.value.resources.history.value;
       this.#store.dispatch({
         type: "result",
         resources: {
-          history: resource("error", null, problemCode(error, "history-unavailable")),
+          history: resource("error", transient && previous?.entryId === entry.entryId ? previous : null,
+            problemCode(error, "history-unavailable")),
         },
       });
+      return transient ? Date.now() + Math.min(30_000, 1_000 * 2 ** Math.min(attempts, 5)) : Infinity;
     } finally {
       this.#requests.release("history", controller);
     }

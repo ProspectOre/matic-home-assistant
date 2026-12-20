@@ -5,11 +5,13 @@ import {
   type CoherenceMachine,
   type WorkspaceStore,
   canReadFloorResources,
+  needsPlanCatalog,
   initialWorkspaceState,
   draftForPlan,
 } from "./state";
 import type { ResourceRequests } from "./resource-requests";
 import { resource, isAbort, problemCode } from "./shared-primitives";
+import { CatalogReadRecovery, catalogReadScope } from "./catalog-read-recovery";
 
 interface PlanCatalogCallbacks {
   readonly disposed: () => boolean;
@@ -26,6 +28,7 @@ export class PlanCatalogResources {
   readonly #coherence: CoherenceMachine;
   readonly #requests: ResourceRequests;
   readonly #callbacks: PlanCatalogCallbacks;
+  readonly #recovery = new CatalogReadRecovery();
 
   constructor(
     store: WorkspaceStore,
@@ -39,6 +42,14 @@ export class PlanCatalogResources {
     this.#coherence = coherence;
     this.#requests = requests;
     this.#callbacks = callbacks;
+  }
+
+  resume(): void {
+    const state = this.#store.value;
+    if (this.#recovery.due(catalogReadScope(state)) && canReadFloorResources(state)
+      && (needsPlanCatalog(state) || (state.activity === "cleaning" && state.optionalUiReady))) {
+      void this.loadPlans({ inPlace: true });
+    }
   }
 
   async loadPlans({ force = false, inPlace = false, onError }: {
@@ -56,6 +67,7 @@ export class PlanCatalogResources {
     if (!entry || !this.#coherence.current() || !canReadFloorResources(this.#store.value)) return null;
     if (!force && this.#requests.has("plans")) return null;
     const boundary = entryBoundaryKey(entry);
+    const scope = catalogReadScope(this.#store.value);
     const controller = this.#requests.begin("plans");
     if (shown) this.#store.dispatch({
       type: "result",
@@ -66,6 +78,7 @@ export class PlanCatalogResources {
       const plans = await this.#backend.plans(entry.plansUrl, controller.signal);
       const currentEntry = this.#store.value.resources.entry;
       if (controller.signal.aborted || this.#callbacks.disposed() || !currentEntry || entryBoundaryKey(currentEntry) !== boundary) return null;
+      this.#recovery.clear(scope);
       if (releaseWriteFence && this.#store.value.planWriteBlock === "refresh") this.#store.dispatch({ type: "result", planWriteBlock: null });
       const state = this.#store.value;
       if (state.workflow === "plan" && state.planDraft.id && !state.planDraft.dirty
@@ -112,6 +125,7 @@ export class PlanCatalogResources {
       const currentEntry = this.#store.value.resources.entry;
       if (isAbort(error) || controller.signal.aborted || this.#callbacks.disposed() || !currentEntry
         || entryBoundaryKey(currentEntry) !== boundary) return null;
+      this.#recovery.failed(scope, error);
       const problem = error instanceof BackendError && error.code === "map-rechecking"
         ? "map-rechecking" : problemCode(error, "plans-unavailable");
       if (shown) this.#store.dispatch({
