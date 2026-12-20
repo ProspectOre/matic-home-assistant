@@ -56,3 +56,25 @@ test("View and Layers recover after their lazy control chunk fails to load", asy
   await expect(panel.locator("matic-map-canvas-v4").getByRole("button", { name: "3D", exact: true })).toBeVisible();
   await expect.poll(() => attempts).toBe(2);
 });
+
+test("a floor picker load failure names the affected control and keeps the map usable", async ({ page }) => {
+  const asset = "**/map_studio_v4/chunks/floor-switcher-*.js";
+  await page.route(asset, (route) => route.abort());
+  const fixture = await installPanelFixture(page, { moduleSource: "packaged" });
+  const mount = () => page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
+  await mount();
+  const panel = page.locator(fixture.panelTag);
+  const notice = panel.getByRole("alert").filter({ hasText: "Couldn’t load the floor picker." });
+  await expect(notice).toBeVisible();
+  await expect(panel.getByText("The cleaning tools didn't load.", { exact: false })).toHaveCount(0);
+  await panel.getByRole("button", { name: "Map options", exact: true }).click();
+  await expect(panel.getByRole("button", { name: "Fit map", exact: true })).toBeVisible();
+
+  await page.unroute(asset);
+  await Promise.all([page.waitForEvent("load"), notice.getByRole("button", { name: "Try again" }).click()]);
+  await fixture.remount();
+  await mount();
+  await expect(panel.getByRole("combobox", { name: "Choose floor" })).toBeVisible();
+  await expect(notice).toHaveCount(0);
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+});

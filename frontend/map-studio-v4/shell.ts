@@ -1083,7 +1083,9 @@ export class MaticMapShellV4 extends LitElement {
     if (!floors || floors.length <= 1) return nothing;
     this.#floorPicker.request();
     if (this.#floorPicker.status === "failed") {
-      return html`<div slot="floor">${chunkStatus("failed", this.localize, this.#retry)}</div>`;
+      return html`<div slot="floor">${chunkStatus("failed", this.localize, this.#retry, {
+        failed: { key: "v4_floor_picker_load_failed", fallback: "Couldn’t load the floor picker." },
+      })}</div>`;
     }
     return this.#floorPicker.value?.floorSwitcher(state.selection.floorId, floors, this.#t,
       (floorId) => this.#intent({ type: "set-floor", floorId })) ?? nothing;
