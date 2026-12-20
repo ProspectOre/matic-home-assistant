@@ -193,6 +193,16 @@ class MissionCandidates:
             or (previous.sequence_start_ns, previous.sequence_no)
             != (entry.sequence_start_ns, entry.sequence_no)
         )
+        if (
+            self.selection_pending
+            and candidate.blocks_active
+            and not fresh_page
+            and entry.sequence_start_ns is not None
+            and entry.sequence_no is not None
+        ):
+            # The map is already fenced. An identical tracked transmission
+            # adds no evidence and must not retire the in-flight floor proof.
+            return None
         candidate.raw_bytes += entry_bytes(entry) - entry_bytes(previous)
         target[key] = entry
         digests[key] = digest
