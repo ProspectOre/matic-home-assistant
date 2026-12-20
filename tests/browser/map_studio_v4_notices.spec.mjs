@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { GALLERY_TAG, loadGallery, mountGallery } from "./map_studio_v4_notice_gallery.mjs";
 import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
 
 const MAP_CHANGED = {
@@ -197,27 +198,6 @@ test("a failed area save reports the area notice key", async ({ page }) => {
 
 // ---- Notice surfaces: the slot, the toast and the two live regions ----------
 
-const GALLERY_TAG = "matic-map-studio-gallery-v0-4-0";
-
-async function loadGallery(page, { scenario = "ready", narrow = false } = {}) {
-  await page.goto("/", { waitUntil: "domcontentloaded" });
-  await page.evaluate(async () => {
-    await import("/map_studio_v4-review/review.js");
-  });
-  await page.evaluate(async ({ tag, selectedScenario, selectedNarrow }) => {
-    await customElements.whenDefined(tag);
-    const gallery = document.createElement(tag);
-    gallery.controls = false;
-    gallery.scenario = selectedScenario;
-    gallery.narrow = selectedNarrow;
-    document.body.style.margin = "0";
-    document.body.append(gallery);
-  }, { tag: GALLERY_TAG, selectedScenario: scenario, selectedNarrow: narrow });
-  const gallery = page.locator(GALLERY_TAG);
-  await expect(gallery.getByRole("heading", { level: 2 })).toBeAttached();
-  return gallery;
-}
-
 const sampleNotice = (tone, fallback = `Sample ${tone} notice`) => ({
   tone, key: `v4_notice_sample_${tone}`, fallback,
 });
@@ -240,10 +220,13 @@ const freezeClock = async (page) => {
 };
 
 test("the notice slot sits directly under the workflow heading in every workflow", async ({ page }) => {
-  for (const scenario of [
+  const scenarios = [
     "ready", "rooms", "plans", "plan-saved-intelligent", "draw", "area-review-new", "history", "robot",
-  ]) {
-    const gallery = await loadGallery(page, { scenario });
+  ];
+  await loadGallery(page, { scenario: scenarios[0] });
+  for (const [index, scenario] of scenarios.entries()) {
+    // Each scenario gets a fresh gallery; keep the local fixture document open.
+    const gallery = index === 0 ? page.locator(GALLERY_TAG) : await mountGallery(page, { scenario });
     await setGalleryNotice(page, sampleNotice("warning", `Slot sample for ${scenario}`));
     const slot = gallery.locator("[data-notice-slot]");
     await expect(slot, scenario).toHaveCount(1);

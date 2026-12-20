@@ -12,13 +12,14 @@ export async function requestPose(entryId: string, signal: AbortSignal | undefin
   return parsePose(value);
 }
 
-/** REST position fallback, loaded only when the workspace pose push is unsupported. */
+/** Reads HA’s latest position when push is unavailable or has fallen quiet. */
 export class PoseFallback {
   readonly #entryId: string;
   readonly #read: (entryId: string, signal: AbortSignal) => Promise<PoseModel>;
   readonly #receive: (pose: PoseModel) => void;
   readonly #current: () => boolean;
   readonly #denied: () => void;
+  readonly #interval: number;
   #timer: number | null = null;
   #controller: AbortController | null = null;
   #notFoundUntil = 0;
@@ -30,13 +31,15 @@ export class PoseFallback {
     receive: (pose: PoseModel) => void,
     current: () => boolean,
     denied: () => void,
+    interval = POLL_INTERVAL_MS,
   ) {
     this.#entryId = entryId;
     this.#read = read;
     this.#receive = receive;
     this.#current = current;
     this.#denied = denied;
-    this.#schedule(POLL_INTERVAL_MS);
+    this.#interval = interval;
+    this.#schedule(interval);
   }
 
   dispose(): void {
@@ -85,7 +88,7 @@ export class PoseFallback {
     } finally {
       if (this.#controller === controller) this.#controller = null;
       if (!controller.signal.aborted && !this.#disposed && this.#current()) {
-        this.#schedule(Math.max(POLL_INTERVAL_MS, this.#notFoundUntil - performance.now()));
+        this.#schedule(Math.max(this.#interval, this.#notFoundUntil - performance.now()));
       }
     }
   }
@@ -113,7 +116,7 @@ export const poseFallbackEligible = (entryId: string, userKey: string, store: Wo
   getProjection: () => HassProjection | null): boolean => {
   const projection = getProjection();
   const state = store.value;
-  return Boolean(projection?.host.administrator && projection.host.connected && projection.vacuumEntityId
+  return Boolean(projection?.host.administrator && projection.host.connected && projection.host.robotConnected && projection.vacuumEntityId
     && projection.entryKey === entryId && projection.userKey === userKey
     && state.pageActive && state.dataMode === "live" && state.selection.floorId === "current"
     && state.resources.entry?.entryId === entryId
