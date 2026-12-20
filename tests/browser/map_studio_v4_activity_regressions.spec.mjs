@@ -282,6 +282,37 @@ test("only timestamp matches appear in clean details @mobile", async ({page}) =>
   await expect(gallery.getByRole("dialog")).toHaveAccessibleName(/^Office · /);
 });
 
+test("Frequent map saves never push cleans or photos out of the Activity feed", async ({page}) => {
+  const gallery = await loadGallery(page, {scenario:"runs"});
+  await gallery.evaluate(el => {
+    const state = el.getWorkspaceSnapshot();
+    const history = state.resources.history;
+    const floors = history.value.floors.map((floor, index) => index ? floor : {...floor,
+      snapshots:[...Array.from({length:60}, (_, version) => ({
+        ...floor.snapshots[0],
+        id:`regular-save-${version}`,
+        name:null,
+        createdAt:new Date(Date.UTC(2026, 11, 20, 0, version)).toISOString(),
+      })), ...floor.snapshots],
+    });
+    el.replaceWorkspaceState({...state, trail:null, resources:{...state.resources,
+      history:{...history, value:{...history.value, floors}}}});
+  });
+  const timeline = gallery.getByRole("region", {name:"Activity timeline"});
+  const filter = timeline.getByRole("combobox", {name:"Filter by type"});
+  await expect(filter).toHaveValue("all");
+  await expect(timeline.locator("[data-map-id]")).toHaveCount(0);
+  await expect(timeline.locator("[data-run]").first()).toBeVisible();
+  await expect(timeline.locator("[data-photo-row]").first()).toBeVisible();
+  await filter.selectOption("maps");
+  await expect(timeline.locator('[data-map-id="regular-save-59"]')).toBeVisible();
+  await expect(timeline.locator("[data-run]")).toHaveCount(0);
+  await expect(timeline.getByRole("button", {name:"Map history", exact:true})).toBeVisible();
+  await filter.selectOption("all");
+  await expect(timeline.locator("[data-map-id]")).toHaveCount(0);
+  await expect(timeline.locator("[data-run]").first()).toBeVisible();
+});
+
 test("Maps shows the saved name, floor and time and opens the selected version @mobile", async ({page}) => {
   const gallery = await loadGallery(page, {scenario:"runs", narrow:true});
   await gallery.evaluate(el => {
