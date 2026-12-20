@@ -16,6 +16,7 @@ from custom_components.matic_robot import slam_map_store as storage
 from custom_components.matic_robot.client.slam_map import (
     MAX_SCENE_POINTS,
     MAX_SLAM_TILES,
+    TILE_SIDE,
     decode_slam_structure_tile,
     decode_slam_tile,
     encode_slam_scene,
@@ -276,6 +277,32 @@ def test_large_floor_releases_intermediate_image_cores(monkeypatch):
     # three such cores for Pillow's resampling plus the final output, rather
     # than retaining floor, voxel, mirrored and cropped copies throughout.
     assert peak_pixels <= (3 * 4 + 1) * 1024**2
+
+
+def test_camera_releases_tile_cores_even_when_image_wrappers_are_retained(monkeypatch):
+    """Native tile buffers must not depend on collecting Pillow wrappers."""
+    captured = []
+    original_new = Image.Image._new
+
+    def retained_new(self, core):
+        image = original_new(self, core)
+        if image.size == (TILE_SIDE, TILE_SIDE):
+            captured.append(image)
+        return image
+
+    monkeypatch.setattr(Image.Image, "_new", retained_new)
+    pairs = floor_entries(5)
+    png = render_slam_map(
+        tuple(decode_slam_tile(photo) for photo, _ in pairs),
+        structure_tiles=tuple(decode_slam_structure_tile(tile) for _, tile in pairs),
+        width=512,
+        height=512,
+    )
+    assert png.startswith(b"\x89PNG")
+    assert len(captured) >= len(pairs) * 4
+    for image in captured:
+        with pytest.raises(ValueError, match="closed"):
+            _ = image.im
 
 
 def test_camera_native_size_preserves_translucent_colors(monkeypatch):
