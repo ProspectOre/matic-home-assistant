@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock
 import pytest
 from google.protobuf.internal.encoder import _VarintBytes
 
+from custom_components.matic_robot.client import MaticError
 from custom_components.matic_robot.client.coverage_tiles import _position
 from custom_components.matic_robot.client.coverage_tiles import (
     decode_coverage_tiles as _tiles,
@@ -120,11 +121,25 @@ async def test_private_coverage_discards_run_and_floor_changes():
     assert await read() == {}
     assert await read() == {}
     assert await read() == {}
+    client.async_get_cleaning_session_identity.side_effect = MaticError(
+        "private details"
+    )
+    assert await read() == {}
     runtime.session.state.value.session_active = False
     assert await read() == {}
     runtime.session.state.value.session_active = True
     runtime.slam_map.floor_plan_is_current = lambda _: False
     assert await read() == {}
+    failures = {row["status"] for row in runtime.live_coverage.evidence()}
+    assert {
+        "tile_limit",
+        "scope_changed",
+        "no_active_run",
+        "timed_out",
+        "robot_read_failed",
+        "no_current_frame",
+    } <= failures
+    assert "private" not in repr(runtime.live_coverage.evidence())
 
 
 async def test_verified_passes_survive_partial_and_decreasing_coverage_frames():
@@ -157,3 +172,24 @@ async def test_verified_passes_survive_partial_and_decreasing_coverage_frames():
     assert not combined["layers"]["vacuum"] and not combined["layers"]["mop"]
     client.async_get_cleaning_session_identity.return_value = b"run-two"
     assert await read(mop, second) == empty  # Same floor, distinct clean.
+    assert await read(_page(b""), second) == {}
+    evidence = coverage.evidence()
+    assert evidence[-2] == {
+        "status": "baseline",
+        "decoded_tiles": 2,
+        "raw_vacuum_cells": 0,
+        "raw_mop_cells": 1024,
+        "confirmed_tiles": 0,
+        "vacuum_rings": 0,
+        "mop_rings": 0,
+        "combined_rings": 0,
+    }
+    assert evidence[-1] == {"status": "invalid_tile_frame"}
+    assert {"status": "no_tile_entries"} in evidence
+    assert "run-two" not in repr(evidence)
+    async_identity = client.async_get_cleaning_session_identity
+    async_identity.reset_mock()
+    for _ in range(15):
+        assert await read() == {}
+    assert async_identity.await_count == 15  # No extra reads for diagnostics.
+    assert coverage.evidence() == [{"status": "no_tile_entries"}] * 12

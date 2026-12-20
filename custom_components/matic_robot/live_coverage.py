@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections import deque
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -20,6 +21,7 @@ if TYPE_CHECKING:
 
 type Tiles = dict[tuple[int, int], bytes]
 type Layers = dict[str, list[list[tuple[float, float]]]]
+type Evidence = dict[str, int | str]
 
 
 def _layers(pages: Tiles, baseline: Tiles) -> Layers:
@@ -63,21 +65,36 @@ def _layers(pages: Tiles, baseline: Tiles) -> Layers:
 
 def _coverage_snapshot(
     pages: Tiles, baseline: Tiles, previous: Tiles
-) -> tuple[Tiles, Layers]:
-    """Retain each mode's proved increases in the same run and map frame."""
+) -> tuple[Tiles, Layers, Evidence]:
+    """Retain proved increases and count raw evidence without revealing a map."""
     peak = previous.copy()
+    raw_swept = raw_mopped = 0
     for key, cells in pages.items():
         initial = baseline[key]
+        new = np.frombuffer(cells, dtype=np.uint8)
+        raw_swept += int(np.count_nonzero(new & 15))
+        raw_mopped += int(np.count_nonzero(new >> 4))
         earlier = peak.get(key, initial)
         if earlier == cells or initial == cells:
             continue
         old = np.frombuffer(earlier, dtype=np.uint8)
-        new = np.frombuffer(cells, dtype=np.uint8)
         sweep = np.maximum(old & 15, new & 15)
         mop = np.maximum(old >> 4, new >> 4)
         peak[key] = (sweep | (mop << 4)).tobytes()
     confirmed = {key: cells for key, cells in peak.items() if cells != baseline[key]}
-    return confirmed, _layers(confirmed, baseline)
+    layers = _layers(confirmed, baseline)
+    return (
+        confirmed,
+        layers,
+        {
+            "raw_vacuum_cells": raw_swept,
+            "raw_mop_cells": raw_mopped,
+            "confirmed_tiles": len(confirmed),
+            "vacuum_rings": len(layers["vacuum"]),
+            "mop_rings": len(layers["mop"]),
+            "combined_rings": len(layers["both"]),
+        },
+    )
 
 
 class LiveCoverage:
@@ -88,6 +105,15 @@ class LiveCoverage:
         self._baseline: Tiles = {}
         self._peak: Tiles = {}
         self._lock = asyncio.Lock()
+        self._evidence: deque[Evidence] = deque(maxlen=12)
+
+    def evidence(self) -> list[Evidence]:
+        """Return bounded counts only: no identifiers, shapes, times, or values."""
+        return [row.copy() for row in self._evidence]
+
+    def _unavailable(self, status: str) -> dict[str, object]:
+        self._evidence.append({"status": status})
+        return {}
 
     async def read(
         self, hass: HomeAssistant, runtime: MaticRuntimeData
@@ -107,17 +133,19 @@ class LiveCoverage:
                 key = frame()
                 mission = runtime.slam_map.mission_identity
                 if not key or mission is None or mission.mission_id is None:
-                    return {}
+                    return self._unavailable("no_current_frame")
                 client = runtime.client
                 run = await client.async_get_cleaning_session_identity()
                 if not run:
-                    return {}
+                    return self._unavailable("no_active_run")
                 entries = await client.async_get_collection_entries(
                     "map_combined_coverage",
                     limit=4096,
                     first_timeout=2,
                     idle_timeout=0.5,
                 )
+                if not entries:
+                    return self._unavailable("no_tile_entries")
                 pages = await hass.async_add_executor_job(
                     decode_coverage_tiles, tuple(entries), mission.mission_id
                 )
@@ -126,16 +154,27 @@ class LiveCoverage:
                 same_run = self._scope == (run, key)
                 baseline = pages | self._baseline if same_run else pages
                 if len(baseline) > 4096:
-                    return {}
-                peak, layers = await hass.async_add_executor_job(
+                    return self._unavailable("tile_limit")
+                peak, layers, evidence = await hass.async_add_executor_job(
                     _coverage_snapshot, pages, baseline, self._peak if same_run else {}
                 )
                 if (
                     await client.async_get_cleaning_session_identity() != run
                     or frame() != key
                 ):
-                    return {}
+                    return self._unavailable("scope_changed")
                 self._scope, self._baseline, self._peak = (run, key), baseline, peak
+                self._evidence.append(
+                    {
+                        "status": "current" if same_run else "baseline",
+                        "decoded_tiles": len(pages),
+                        **evidence,
+                    }
+                )
                 return {"map_session_key": key, "layers": layers}
-        except TimeoutError, MaticError, ValueError, DecodeError:
-            return {}
+        except TimeoutError:
+            return self._unavailable("timed_out")
+        except MaticError:
+            return self._unavailable("robot_read_failed")
+        except ValueError, DecodeError:
+            return self._unavailable("invalid_tile_frame")
