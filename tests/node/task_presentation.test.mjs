@@ -75,11 +75,12 @@ test("losing live authority clears following immediately", () => {
 test("following pauses through a missing pose and ends when the robot or its map changes", () => {
   const base = initialWorkspaceState();
   const entry = { entryId: "robot", mapFloorCoherent: true, mapSessionVerified: true,
-    mapSessionKey: "session-a", mapSceneEpoch: "epoch-a" };
+    mapSessionKey: "session-a", mapFloorOrdinal: 1, mapSceneEpoch: "epoch-a" };
   const pose = { position: [1, 2], floorCoherent: true, mapSessionKey: "session-a", heading: 0 };
   const posed = (value) => ({ map: { ...store.value.map, exactPose: value !== null },
     resources: { ...store.value.resources, pose: { status: value ? "ready" : "idle", value, problem: null } } });
   const store = new WorkspaceStore({ ...base, pageActive: true, coherence: "current",
+    draftMapSessionKey: entry.mapSessionKey, draftFloorOrdinal: entry.mapFloorOrdinal,
     host: { ...base.host, administrator: true, connected: true, robotConnected: true },
     map: { ...base.map, available: true, floorCoherent: true, sessionVerified: true, exactPose: true },
     resources: { ...base.resources, entry, scene: { status: "ready", value: { source: "live" }, problem: null },

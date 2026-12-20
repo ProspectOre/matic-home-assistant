@@ -38,7 +38,7 @@ export const followView = (before: WorkspaceState, state: WorkspaceState): Works
   if (followMode === "off") return state;
   const entry = state.resources.entry;
   const previous = before.resources.entry;
-  if (!state.host.administrator || state.dataMode !== "live" || state.comparisonActive
+  if (!before.draftMapSessionKey || !state.host.administrator || state.dataMode !== "live" || state.comparisonActive
     || state.owner?.userKey !== before.owner?.userKey || state.owner?.entryKey !== before.owner?.entryKey
     || entry?.entryId !== previous?.entryId
     || (entry?.mapFloorCoherent && entry.mapSessionVerified
