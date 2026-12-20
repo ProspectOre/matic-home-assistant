@@ -13,6 +13,7 @@ import { isAccessDeniedError } from "./backend";
 import type { PoseFallback } from "./pose-fallback";
 import type { HassProjection } from "./contracts";
 import type { WorkspaceStore } from "./state";
+import { canShowPoseFrame } from "./map-follow-state";
 import {
   BoundedRequestMetric,
   type BackendRequestOperationDiagnostics,
@@ -759,21 +760,34 @@ export class WorkspaceTransport {
   #setPosePushState(state: WorkspacePosePushState): void {
     if (this.#posePushState === state) return;
     this.#posePushState = state;
+    this.#stopPoseFallback();
     this.#syncPoseFallback();
   }
 
+  #quietPoseNeedsRead(): boolean {
+    const state = this.#options.poseFallback?.store.value;
+    // SpatialPose owns the expiry. A quiet push does not break an otherwise
+    // healthy subscription; read HA’s cached position, not the robot.
+    return Boolean(state && canShowPoseFrame(state) && state.resources.scene.value?.source === "live"
+      && !state.comparisonActive && !state.map.exactPose
+      && (state.activity === "cleaning" || state.activity === "returning"));
+  }
+
   #syncPoseFallback(): void {
-    if (this.#disposed || this.#posePushState === "usable") {
+    const quiet = this.#posePushState === "usable";
+    const needed = () => !this.#disposed && !this.#authorizationBlocked
+      && (this.#posePushState === "unavailable"
+        || (this.#posePushState === "usable" && this.#quietPoseNeedsRead()));
+    if (!needed()) {
       this.#stopPoseFallback();
       return;
     }
-    if (this.#posePushState !== "unavailable") return;
     const generation = ++this.#poseFallbackGeneration;
     void import("./pose-fallback").then(({ PoseFallback, poseFallbackEligible }) => {
       const fallback = this.#options.poseFallback;
-      const current = (): boolean => Boolean(fallback && poseFallbackEligible(
+      const current = (): boolean => Boolean(fallback && needed() && poseFallbackEligible(
         this.#options.entryId, fallback.userKey, fallback.store, fallback.projection,
-      ) && !this.#disposed);
+      ));
       if (this.#disposed || generation !== this.#poseFallbackGeneration || !fallback) return;
       if (!current()) {
         this.#stopPoseFallback();
@@ -784,8 +798,8 @@ export class WorkspaceTransport {
         (pose) => fallback.receive(this.#options.entryId, pose), current, () => {
           this.#stopPoseFallback();
           fallback.denied();
-        });
-    });
+        }, quiet ? 2_000 : undefined);
+    }).catch(() => { /* The current subscription remains the position source. */ });
   }
 
   #stopPoseFallback(): void {
