@@ -149,7 +149,8 @@ test("a floor mapped or removed since the last read updates the list on the next
 });
 
 // Fail the first `failures` reads of the floor list.
-const failFloorList = (failures) => {
+const failFloorList = (input) => {
+  const [failures, status] = Array.isArray(input) ? input : [input, 503];
   window.__floorListFailures = failures;
   const { createPanel } = window.__panelFixture;
   window.__panelFixture.createPanel = () => {
@@ -159,7 +160,7 @@ const failFloorList = (failures) => {
       if (/slam_history\/synthetic$/.test(path) && window.__floorListFailures > 0) {
         window.__floorListFailures -= 1;
         window.__floorListFailed = (window.__floorListFailed ?? 0) + 1;
-        return new Response(null, { status: 503 });
+        return new Response(null, { status });
       }
       return original(path, ...args);
     } };
@@ -178,25 +179,60 @@ test("a failed floor list read is tried again without the user", async ({ page }
   expect(await historyReads(page)).toBe(1);
 });
 
-test("Activity opens Map history after the floor list has exhausted its retries", async ({ page }) => {
+test("the floor list recovers automatically after three failed reads", async ({ page }) => {
+  await page.clock.install();
   const fixture = await installPanelFixture(page, { moduleSource: "packaged", initialCatalogEntries: [entry(2)] });
   await page.evaluate(failFloorList, 3);
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
   const panel = page.locator(fixture.panelTag);
   await expect.poll(() => page.evaluate(() => window.__floorListFailed), { timeout: 20_000 }).toBe(3);
   await expect.poll(() => snapshot(panel, "state.resources.history.status")).toBe("error");
-  // Two more catalog polls bring no fourth read.
-  const catalogReads = await page.evaluate(() => window.__panelFixture.catalogReads);
-  await expect.poll(() => page.evaluate(() => window.__panelFixture.catalogReads), { timeout: 15_000 }).toBeGreaterThan(catalogReads + 1);
   expect(await historyReads(page)).toBe(0);
   await expect(floorPicker(panel)).toHaveCount(0);
 
-  await openSavedMaps(panel);
-  await expect.poll(() => snapshot(panel, "state.workflow")).toBe("history");
-  const mappedFloors = panel.getByRole("group", { name: "Mapped floors" });
-  await expect(mappedFloors.getByRole("button", { name: /^Home/ })).toBeVisible();
-  await expect(mappedFloors.getByRole("button", { name: /^Loft/ })).toBeVisible();
+  // Age only the backoff; let the actual catalog poll drive the next read.
+  await page.clock.setSystemTime(await page.evaluate(() => Date.now() + 30_000));
+  await expect(floorOptions(panel)).toHaveText(["Home", "Loft"], { timeout: 8_000 });
   expect(await historyReads(page)).toBe(1);
+  expect(await snapshot(panel, "state.workflow")).toBe("none");
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+});
+
+test("a temporary floor-list refresh failure keeps the last verified list", async ({page}) => {
+  const panel = await mount(page, 2);
+  await listed(panel);
+  await expect.poll(() => page.evaluate(() => window.__panelFixture.openSubscriptions)).toBeGreaterThan(0);
+  await panel.evaluate(element => {
+    const hass = element.hass;
+    let first = true;
+    element.hass = { ...hass, fetchWithAuth: (path, init) => {
+      if (first && path.endsWith("/slam_history/synthetic")) {
+        first = false;
+        return Promise.resolve(new Response(null, {status: 503}));
+      }
+      return hass.fetchWithAuth(path, init);
+    } };
+    window.__panelFixture.announceHistory();
+  });
+  await expect.poll(() => snapshot(panel, "state.resources.history.status")).toBe("error");
+  await expect(floorOptions(panel)).toHaveText(["Home", "Loft"]);
+  await expect(floorPicker(panel)).toHaveValue("current");
+  await expect.poll(() => snapshot(panel, "state.resources.history.status"), {timeout: 8_000}).toBe("ready");
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+});
+
+test("a missing floor-list endpoint does not retry automatically", async ({ page }) => {
+  await page.clock.install();
+  const fixture = await installPanelFixture(page, { moduleSource: "packaged", initialCatalogEntries: [entry(2)] });
+  await page.evaluate(failFloorList, [5, 404]);
+  await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
+  const panel = page.locator(fixture.panelTag);
+  await expect.poll(() => snapshot(panel, "state.resources.history.status")).toBe("error");
+  const catalogReads = await page.evaluate(() => window.__panelFixture.catalogReads);
+  await page.clock.setSystemTime(await page.evaluate(() => Date.now() + 30_000));
+  await expect.poll(() => page.evaluate(() => window.__panelFixture.catalogReads), { timeout: 8_000 }).toBeGreaterThan(catalogReads);
+  expect(await page.evaluate(() => window.__floorListFailed)).toBe(1);
+  expect(await historyReads(page)).toBe(0);
 });
 
 for (const [tab, workflow] of Object.entries({ Plans: "plans", Home: "none", Photos: "photos", Activity: "runs" })) {

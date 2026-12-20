@@ -1,0 +1,49 @@
+import { expect, test } from "@playwright/test";
+import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
+
+const prepare = async (page, resource, status = 503) => {
+  await page.clock.install();
+  const { panelTag } = await installPanelFixture(page, { moduleSource: "packaged", userData: null });
+  await page.evaluate(([resource, status]) => {
+    const panel = window.__panelFixture.createPanel();
+    const original = panel.hass;
+    window.catalogFaultReads = 0;
+    panel.hass = { ...original, fetchWithAuth: (path, init) => {
+      if (path.endsWith(`/${resource}/synthetic`) && ++window.catalogFaultReads === 1)
+        return Promise.resolve(new Response(null, { status }));
+      return original.fetchWithAuth(path, init);
+    } };
+    document.body.append(panel);
+  }, [resource, status]);
+  const panel = page.locator(panelTag);
+  const state = (read) => panel.evaluate((element, name) => element.getWorkspaceSnapshot().resources[name].status, read);
+  const navigate = (workflow) => panel.locator("matic-map-shell-v4").evaluate((shell, workflow) => shell.dispatchEvent(
+    new CustomEvent("matic-workspace-intent", { detail: { type: "open-workflow", workflow }, bubbles: true, composed: true }),
+  ), workflow);
+  await expect.poll(() => state("scene")).toBe("ready");
+  await navigate(resource === "plans" ? "plans" : "areas");
+  await expect.poll(() => state(resource)).toBe("error");
+  return { panel, state, navigate };
+};
+const advanceBackoff = async page => page.clock.setSystemTime(await page.evaluate(() => Date.now() + 30_000));
+
+for (const resource of ["plans", "areas"]) {
+  test(`a transient ${resource} read recovers without a click or a write`, async ({page}) => {
+    const {panel, state} = await prepare(page, resource);
+    await advanceBackoff(page);
+    await expect.poll(() => state(resource), { timeout: 10_000 }).toBe("ready");
+    expect(await panel.evaluate(element => element.getWorkspaceSnapshot().workflow)).toBe(resource);
+    expect(await page.evaluate(() => window.catalogFaultReads)).toBe(2);
+    expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+  });
+}
+
+test("a transient Plans read is not retried after leaving that workflow", async ({page}) => {
+  const {navigate} = await prepare(page, "plans");
+  await navigate("none");
+  const reads = await page.evaluate(() => window.__panelFixture.catalogReads);
+  await advanceBackoff(page);
+  await expect.poll(() => page.evaluate(() => window.__panelFixture.catalogReads), { timeout: 12_000 }).toBeGreaterThan(reads);
+  expect(await page.evaluate(() => window.catalogFaultReads)).toBe(1);
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+});
