@@ -36,7 +36,7 @@ export class RunHistoryResources {
   #seenContext = "";
   #lastSeenKey = "";
   #lastSeenCompletedKey = "";
-  readonly #stopCoverage: () => void;
+  readonly #coverage: ReturnType<typeof watchCoverage>;
   readonly #unwatchOwner: () => void;
 
   constructor(store: WorkspaceStore, backend: MaticBackend, requests: ResourceRequests, callbacks: RunHistoryCallbacks) {
@@ -44,7 +44,7 @@ export class RunHistoryResources {
     this.#backend = backend;
     this.#requests = requests;
     this.#callbacks = callbacks;
-    this.#stopCoverage = watchCoverage(store, backend);
+    this.#coverage = watchCoverage(store, backend);
     this.#unwatchOwner = store.subscribe((state) => {
       const owner = JSON.stringify([state.owner?.userKey, state.owner?.entryKey,
         state.selection.entryId, state.resources.entry?.entryId, state.resources.entry?.mapSessionKey,
@@ -132,13 +132,17 @@ export class RunHistoryResources {
     else if (state.trail?.id === "live") void this.extendLiveTrail(pose);
   }
 
+  refreshCoverage(): void {
+    this.#coverage.refresh();
+  }
+
   dispose(): void {
     this.#requests.cancel("runs");
     this.#requests.cancel("trail");
     this.#requests.cancel("last-seen");
     this.#unwatchRuns?.();
     this.#unwatchRuns = null;
-    this.#stopCoverage();
+    this.#coverage.dispose();
     this.#unwatchOwner();
     this.#retireThumbnails();
   }

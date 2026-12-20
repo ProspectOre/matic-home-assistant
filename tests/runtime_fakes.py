@@ -155,6 +155,7 @@ def runtime(robot_session: Any = None) -> SimpleNamespace:
         slam_map=ScenePublisher(),
         slam_history=HistoryPublisher(),
         run_trails=MagicMock(),
+        live_coverage=Store(None),
     )
 
 

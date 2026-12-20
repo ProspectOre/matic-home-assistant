@@ -202,6 +202,7 @@ def _runtime(*, entries=None, revision: int = 7, pose=True) -> SimpleNamespace:
         coverage_setting=CoverageSetting.OPTIMAL,
         slam_map=slam_map,
         slam_history=runtime_fakes.mock_history(),
+        live_coverage=runtime_fakes.Store(None),
         cleaning_plans=SimpleNamespace(
             catalog=SimpleNamespace(
                 areas=MagicMock(return_value={}),

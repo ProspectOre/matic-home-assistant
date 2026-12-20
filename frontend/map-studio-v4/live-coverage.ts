@@ -17,12 +17,15 @@ export function watchCoverage(store: WorkspaceStore, backend: MaticBackend) {
   let key = "";
   let timer: number | undefined;
   let current: AbortController | undefined;
+  let dirty = false;
   const stop = () => {
+    dirty = false;
     window.clearTimeout(timer);
     current?.abort();
     current = undefined;
   };
   const read = async () => {
+    dirty = false;
     const entry = store.value.resources.entry!;
     const request = current = new AbortController();
     const deadline = window.setTimeout(() => request.abort(), 12000);
@@ -39,7 +42,8 @@ export function watchCoverage(store: WorkspaceStore, backend: MaticBackend) {
     } catch { /* A missing or incomplete frame replaces the old one. */ }
     finally { window.clearTimeout(deadline); }
     if (request !== current || !key || scope(store.value) !== key) return;
-    timer = window.setTimeout(read, 12000);
+    current = undefined;
+    timer = window.setTimeout(read, dirty ? 0 : 12000);
     store.dispatch({ type: "result", liveCoverage });
   };
   const unsubscribe = store.subscribe(s => {
@@ -50,5 +54,16 @@ export function watchCoverage(store: WorkspaceStore, backend: MaticBackend) {
     if (s.liveCoverage !== undefined) store.dispatch({type: "result", liveCoverage: undefined});
     if (key) void read();
   });
-  return () => { unsubscribe(); stop(); };
+  return {
+    refresh: () => {
+      if (!key || scope(store.value) !== key) return;
+      if (current) {
+        dirty = true;
+        return;
+      }
+      window.clearTimeout(timer);
+      void read();
+    },
+    dispose: () => { unsubscribe(); stop(); },
+  };
 }

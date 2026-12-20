@@ -730,6 +730,7 @@ export class EffectController {
     resources: ReadonlySet<string>,
     refreshCatalogProjection = true,
   ): void {
+    if (resources.has("coverage")) this.#runs?.refreshCoverage();
     if ((resources.has("plans") || resources.has("plan_state"))
       && needsPlanCatalog(this.#store.value)) void this.loadPlans();
     if (resources.has("areas")) void this.loadAreas();

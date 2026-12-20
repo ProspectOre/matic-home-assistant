@@ -13,6 +13,7 @@ from .client import VOXEL_SCALE_METERS, MaticError
 from .coverage_stream import TilePosition, Tiles, async_track_tiles, coverage_maxima
 from .slam_geometry import mask_contours
 from .slam_view_data import map_session_key
+from .stores import Store
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -101,7 +102,13 @@ class LiveCoverage:
         self._baseline: Tiles = {}
         self._peak: Tiles = {}
         self._evidence: deque[Evidence] = deque(maxlen=12)
-        self._stream_snapshot: tuple[tuple[str, int], dict[str, object]] | None = None
+        self._publisher: Store[tuple[tuple[str, int], dict[str, object]] | None] = (
+            Store(None)
+        )
+
+    def subscribe(self, listener: Callable[[], None]) -> Callable[[], None]:
+        """Notify only when the published geometry or its authority changes."""
+        return self._publisher.subscribe(listener)
 
     def evidence(self) -> list[Evidence]:
         """Return bounded counts and fixed labels, never private data."""
@@ -125,7 +132,7 @@ class LiveCoverage:
 
     def snapshot(self, runtime: MaticRuntimeData) -> dict[str, object]:
         """Return only the current entry-owned snapshot, without robot I/O."""
-        published = self._stream_snapshot
+        published = self._publisher.value
         if (
             published is not None
             and runtime.client.connected
@@ -148,7 +155,7 @@ class LiveCoverage:
             if current != frame:
                 frame = current
                 generation += 1
-                self._stream_snapshot = None
+                self._publisher.set(None)
                 changed.set()
 
         remove = (
@@ -173,7 +180,7 @@ class LiveCoverage:
                 try:
                     await self._collect_frame(hass, runtime, current_frame, current)
                 finally:
-                    self._stream_snapshot = None
+                    self._publisher.set(None)
                 if observed_generation == generation:
                     # A stream that ends immediately must not create a busy loop.
                     try:
@@ -233,15 +240,12 @@ class LiveCoverage:
                 verified = await client.async_get_cleaning_session_identity()
             if verified != run or not current():
                 # Invalidate before the socket finishes cancelling its pending read.
-                self._stream_snapshot = None
+                self._publisher.set(None)
                 self._unavailable("scope_changed")
                 return False
             if pages or deleted:
                 self._scope, self._baseline, self._peak = (run, key), baseline, peak
-                self._stream_snapshot = (
-                    frame,
-                    {"map_session_key": key, "layers": layers},
-                )
+                self._publisher.set((frame, {"map_session_key": key, "layers": layers}))
                 self._evidence.append(
                     {
                         "status": "current" if same_run else "baseline",
