@@ -64,12 +64,22 @@ async def test_active_pose_snapshot_recovers_silent_push(
     payload = bytes_field(2, bytes_field(1, position)) + bytes_field(
         5, bytes_field(1, stamp)
     )
+    prior_stamp = varint_field(1, int(now.timestamp()) - 1)
+    prior = bytes_field(2, bytes_field(1, position)) + bytes_field(
+        5, bytes_field(1, prior_stamp)
+    )
     reads_before = robot.reads["latest_pose"]
     robot.replace_pose_snapshot(
         [
             (b"x", b"malformed"),
             (fixed32_int(2, floor.mission_id + 1), payload),
+            (
+                fixed32_int(2, floor.mission_id),
+                bytes_field(2, bytes_field(1, position)),
+            ),
+            (fixed32_int(2, floor.mission_id), prior),
             (fixed32_int(2, floor.mission_id), payload),
+            (fixed32_int(2, floor.mission_id), prior),
         ],
     )
     assert session.pose_on(floor) == before

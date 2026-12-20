@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import datetime, timedelta
+from time import monotonic
 from typing import TYPE_CHECKING
 
 from homeassistant.core import CALLBACK_TYPE
@@ -23,9 +24,10 @@ if TYPE_CHECKING:
 
 # Probe only after the live stream has not supplied a recent usable observation.
 # An unchanged robot observation cannot reset the map's existing five-second age.
-_PROBE_INTERVAL = timedelta(seconds=3)
+_PROBE_INTERVAL = timedelta(seconds=2)
 _PROBE_TIMEOUT = 2
-_RECENT_SECONDS = 3
+_RECENT_SECONDS = 2.5
+_RETRY_SECONDS = 6
 
 
 class PoseRecovery:
@@ -40,6 +42,7 @@ class PoseRecovery:
         self._on_pose = on_pose
         self._cancel: CALLBACK_TYPE | None = None
         self._running = False
+        self._retry_after = 0.0
 
     def start(self) -> None:
         """Watch the age of the current floor's observation."""
@@ -76,8 +79,12 @@ class PoseRecovery:
             and age < _RECENT_SECONDS
             and resolve_robot_map_position(floor, previous, None) is not None
         ):
+            self._retry_after = 0.0
+            return
+        if monotonic() < self._retry_after:
             return
         self._running = True
+        fresh = False
         try:
             async with asyncio.timeout(_PROBE_TIMEOUT):
                 pose = await self._session.client.async_get_latest_pose(
@@ -89,9 +96,14 @@ class PoseRecovery:
                 and pose is not None
                 and resolve_robot_map_position(floor, pose, None) is not None
             ):
-                await self._on_pose(pose)
+                fresh = age is None or (pose.observed_at or 0) > (
+                    previous.observed_at or 0 if previous is not None else 0
+                )
+                if fresh:
+                    await self._on_pose(pose)
         except TimeoutError, MaticError:
             # A pose read cannot change robot reachability or command ownership.
             pass
         finally:
             self._running = False
+            self._retry_after = 0.0 if fresh else monotonic() + _RETRY_SECONDS

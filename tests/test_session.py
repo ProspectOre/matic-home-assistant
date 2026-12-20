@@ -560,3 +560,13 @@ async def test_home_assistant_stopping_closes_the_client(hass) -> None:
     await hass.async_block_till_done()
 
     robot.client.async_shutdown.assert_awaited_once()
+
+
+async def test_pose_readback_does_not_overwrite_a_pending_push(hass) -> None:
+    robot = await _started(hass)
+    newer_push = _pose(1, 10.0)
+    await robot.session._async_receive_pose(newer_push)
+    older = replace(newer_push, x=9.0, observed_at=1_799_999_999.0)
+    await robot.session._async_accept_recovered_pose(older)
+    await robot.session._async_accept_recovered_pose(replace(newer_push, x=8.0))
+    assert robot.session._pending_poses[1] == newer_push
