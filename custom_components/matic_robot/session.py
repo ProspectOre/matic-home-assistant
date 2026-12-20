@@ -31,6 +31,7 @@ from .client import (
 )
 from .const import DOMAIN
 from .heartbeat import Heartbeat
+from .pose_recovery import PoseRecovery
 from .repair_placeholders import repair_placeholders
 from .robot_health import RobotHealth
 from .stores import CleaningHistory, LiveState, Store
@@ -156,6 +157,7 @@ class RobotSession:
             POSE_PUBLISH_SECONDS,
             lambda: self.poses.set(dict(self._pending_poses)),
         )
+        self._pose_recovery = PoseRecovery(self, self._async_accept_recovered_pose)
         self._state_live = False
         self._state_probe_timer: CALLBACK_TYPE | None = None
         self._state_probe_running = False
@@ -214,6 +216,7 @@ class RobotSession:
             self.client.async_watch_poses(self._async_receive_pose),
             f"{DOMAIN} pose watch",
         )
+        self._pose_recovery.start()
         await self.heartbeat.async_start()
         await self.tiptoe.recover_if_possible()
 
@@ -231,6 +234,7 @@ class RobotSession:
             self._stop.pop()()
         self._state_publish.cancel()
         self._pose_publish.cancel()
+        self._pose_recovery.stop()
         self._async_cancel_state_probe_timer()
         await self.heartbeat.async_stop()
         await self.client.async_shutdown()
@@ -248,6 +252,15 @@ class RobotSession:
         self._pending = state
         if not self._stopped:
             self._state_publish.request()
+
+    async def _async_accept_recovered_pose(self, pose: RobotPose) -> None:
+        """Let a newer push win even while it waits for the publish throttle."""
+        previous = self._pending_poses.get(pose.mission_id)
+        if previous is not None and (previous.observed_at or 0) >= (
+            pose.observed_at or 0
+        ):
+            return
+        await self._async_receive_pose(pose)
 
     async def _async_receive_pose(self, pose: RobotPose) -> None:
         """Keep each mission's newest pose and publish ten times a second at most."""

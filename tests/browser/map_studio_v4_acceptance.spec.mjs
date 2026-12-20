@@ -206,6 +206,10 @@ test("packaged status recheck reads the selected robot when its HA report stays 
   expect(await calls(page)).toEqual([]);
 });
 
+// Age command evidence without manufacturing timeouts in real module fetches.
+const advanceEvidenceTime = async (page, ms) =>
+  page.clock.setSystemTime(await page.evaluate(ms => Date.now() + ms, ms));
+
 test("verified status retires an old claim but never a newer Stop @safety", async ({page}) => {
   await page.clock.install();
   const panel = await mount(page);
@@ -215,7 +219,7 @@ test("verified status retires an old claim but never a newer Stop @safety", asyn
   await page.reload();
   const restored = await mount(page);
   await expect.poll(() => restored.evaluate(el => el.getWorkspaceSnapshot().coherence)).toBe("current");
-  await page.clock.fastForward(25_000);
+  await advanceEvidenceTime(page, 25_000);
   const check = button(restored, "Check robot status");
   await restored.evaluate(el => {
     const h = el.hass;
@@ -235,10 +239,14 @@ test("verified status retires an old claim but never a newer Stop @safety", asyn
   expect(await page.evaluate(() => localStorage.getItem("matic.stop.synthetic-entry"))).not.toBeNull();
   expect(await calls(page)).toEqual([]);
 
-  await page.clock.fastForward(25_000);
+  await advanceEvidenceTime(page, 25_000);
   await check.click();
   await expect.poll(() => page.evaluate(() => !!window.statusReply)).toBe(true);
   await page.evaluate(() => window.statusReply());
+  await expect.poll(() => restored.evaluate(el => {
+    const { command, rechecking, coherence } = el.getWorkspaceSnapshot();
+    return [command, rechecking, coherence];
+  })).toEqual(["idle", false, "current"]);
   await expect(check).toHaveCount(0);
   expect(await page.evaluate(() => localStorage.getItem("matic.stop.synthetic-entry"))).toBeNull();
   await button(restored, "Clean everything").click();
@@ -310,9 +318,7 @@ for (const result of ["quiet", "busy", "newer Stop", "newer claim"]) {
     await page.reload();
     const restored = await mount(page);
     await expect.poll(() => restored.evaluate(el => el.getWorkspaceSnapshot().coherence)).toBe("current");
-    const advanceEvidenceTime = async ms => page.clock.setSystemTime(await page.evaluate(ms => Date.now() + ms, ms));
-    // Change evidence timestamps without firing unrelated map polling timers.
-    await advanceEvidenceTime(25_000);
+    await advanceEvidenceTime(page, 25_000);
     await restored.evaluate(el => {
       const hass = el.hass;
       window.statusReads = 0;
@@ -332,7 +338,7 @@ for (const result of ["quiet", "busy", "newer Stop", "newer claim"]) {
       return [command, rechecking, coherence, window.statusReads];
     })).toEqual(["idle", false, "current", 1]);
     await expect(check).toHaveCount(0);
-    await advanceEvidenceTime(90_001);
+    await advanceEvidenceTime(page, 90_001);
     if (result === "newer claim") {
       await page.evaluate(() => new Promise((resolve, reject) => {
         const open = indexedDB.open("matic.motion", 1);
@@ -365,10 +371,10 @@ for (const result of ["quiet", "busy", "newer Stop", "newer claim"]) {
         el.hass = { ...h, states: { ...h.states, [id]: { ...h.states[id], state,
           last_reported: new Date().toISOString() } } };
       }, state);
-      await advanceEvidenceTime(1_000);
+      await advanceEvidenceTime(page, 1_000);
       await report("cleaning");
       await expect.poll(() => command(restored)).toBe("idle");
-      await advanceEvidenceTime(22_000);
+      await advanceEvidenceTime(page, 22_000);
       await report("idle");
       // After another command and a fresh HA report, the old proof cannot
       // turn a normal Start into a new (unanswered) robot status read.
