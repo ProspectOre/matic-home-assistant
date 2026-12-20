@@ -20,6 +20,8 @@ from .sim_mission import (
 
 
 class QuietRobot(SimulatedRobot):
+    tracked_only_collections = frozenset({"latest_pose"})
+
     def replace_pose_snapshot(self, entries: list[tuple[bytes, bytes]]) -> None:
         # Replace the served snapshot without incrementing the push version.
         self._collections["latest_pose"] = entries

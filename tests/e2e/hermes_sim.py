@@ -239,6 +239,8 @@ class SimulatedRobot:
     the scripted methods, so every scenario is deterministic.
     """
 
+    tracked_only_collections: frozenset[str] = frozenset()
+
     def __init__(
         self,
         *,
@@ -899,6 +901,8 @@ class _Hermes(HermesBase):
                     continue
                 ack = await stream.recv_message()
                 if ack is None:
+                    if name in self._robot.tracked_only_collections:
+                        return
                     tracking = False
                 elif ack.sequence_id != sequence:
                     raise GRPCError(

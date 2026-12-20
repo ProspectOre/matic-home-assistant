@@ -292,7 +292,7 @@ class HermesReads(HermesCollections):
     async def async_get_latest_pose(self, mission_id: int) -> RobotPose | None:
         """Read the current mission's newest pose without waiting for a push."""
         newest: RobotPose | None = None
-        for entry in await self.async_get_collection_entries(
+        for entry in await self.async_get_tracked_collection_entries(
             "latest_pose", limit=64, first_timeout=1
         ):
             try:
