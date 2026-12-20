@@ -352,6 +352,8 @@
       'wire_shape_changed_endpoints': 0,
       'wire_shape_count': 7,
     }),
+    'live_coverage': list([
+    ]),
     'map': dict({
       'available': False,
       'pose_available': False,

@@ -126,6 +126,7 @@ async def async_get_config_entry_diagnostics(
             "room_count": len(floor_plan.rooms) if floor_plan is not None else 0,
             "pose_available": session.pose_on(floor_plan) is not None,
         },
+        "live_coverage": runtime.live_coverage.evidence(),
         "photos": {
             "saved": runtime.photos.photo_count,
             "bytes": runtime.photos.total_bytes,
