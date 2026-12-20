@@ -118,9 +118,14 @@ export class PlansEffects {
 
   resumeAreas(): void {
     if (this.#callbacks.disposed()) return;
-    const needed = areasNeeded(this.#store.value);
+    this.#plans.resume();
+    const state = this.#store.value;
+    const needed = areasNeeded(state);
     const context = this.#areaContext();
-    if (this.#areaResources) this.#areaResources.resumeAreas(needed);
+    // A failed pushed zone read also matters on the live map, without
+    // turning the normal idle Home rendering into another catalog poll.
+    if (this.#areaResources) this.#areaResources.resumeAreas(needed
+      || (state.zonesVisible && state.resources.areas.status === "error"));
     else if (needed && this.#areaResourcesFailureContext !== context) {
       void this.#loadAreaResources().then((areas) => {
         if (!this.#callbacks.disposed()) areas.resumeAreas(areasNeeded(this.#store.value));

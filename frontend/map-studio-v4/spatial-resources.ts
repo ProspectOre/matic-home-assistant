@@ -152,10 +152,13 @@ export class SpatialResources {
         return;
       }
       if (this.#callbacks.pageActive() && !this.#callbacks.disposed() && this.#coherence.accepts(stamp)) {
-        await history.loadHistory(entry, stamp);
-        if (this.#coherence.accepts(stamp) && this.#store.value.resources.history.status === "ready") {
-          reads.loaded = true;
-          reads.attempts = 0;
+        const retryAt = await history.loadHistory(entry, stamp, reads.attempts++);
+        if (this.#coherence.accepts(stamp)) {
+          if (this.#store.value.resources.history.status === "ready") {
+            reads.loaded = true;
+            reads.attempts = 0;
+          }
+          reads.retryAt = retryAt ?? 0;
         }
       }
     } finally {
@@ -166,18 +169,17 @@ export class SpatialResources {
   /**
    * Reads the floor list of a home with several floors once its live map
    * shows, and again when the robot changes floor or the floor count changes.
-   * A failed read is tried twice more, 1 and 2 seconds apart at the earliest.
+   * Healthy lists do not poll. Transient errors retry on catalog updates with
+   * a capped backoff rather than exhausting retries during a longer outage.
    */
   discoverFloors(): void {
     const state = this.#store.value;
     const entry = state.resources.entry;
     const stamp = this.#coherence.current();
-    if (!entry || !stamp || !needsFloorList(state) || !this.#callbacks.pageActive()) return;
+    if (!entry || !stamp || !needsFloorList(state) || !state.host.connected || !this.#callbacks.pageActive()) return;
     const reads = this.#floorListReads(entry, stamp);
     if (reads.reading > 0 || (reads.loaded && state.resources.history.status === "ready")
-      || reads.attempts >= 3 || Date.now() < reads.retryAt) return;
-    reads.attempts += 1;
-    reads.retryAt = Date.now() + 1_000 * 2 ** (reads.attempts - 1);
+      || Date.now() < reads.retryAt) return;
     void this.loadHistory(entry, stamp);
   }
 
