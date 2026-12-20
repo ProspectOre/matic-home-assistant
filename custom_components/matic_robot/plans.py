@@ -2307,7 +2307,8 @@ class CleaningPlanManager:
 
     def plans(self, serial_number: str) -> dict[str, dict[str, Any]]:
         """Return a copy of all saved plan definitions."""
-        return deepcopy(self._robot(serial_number)["plans"])
+        plans: dict[str, dict[str, Any]] = self._robot(serial_number)["plans"]
+        return deepcopy(plans)
 
     def reserve_manual_room_sequence_plan_id(self, serial_number: str) -> str:
         """Reserve an unsaved identity for a manual Map Studio room run."""
@@ -2555,7 +2556,8 @@ class CleaningPlanManager:
 
     def areas(self, serial_number: str) -> dict[str, dict[str, Any]]:
         """Return a private copy of locally saved drawn areas."""
-        return deepcopy(self._robot(serial_number)["areas"])
+        areas: dict[str, dict[str, Any]] = self._robot(serial_number)["areas"]
+        return deepcopy(areas)
 
     async def async_upgrade_area_bindings(
         self, serial_number: str, floor_plan: FloorPlan | None

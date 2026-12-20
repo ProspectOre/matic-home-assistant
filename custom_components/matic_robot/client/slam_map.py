@@ -657,6 +657,20 @@ def decode_slam_semantic_tile(entry: HermesCollectionEntry) -> SlamSemanticTile:
     )
 
 
+def _composite_floor_tile(
+    floor: Image.Image, origin: tuple[int, int], pixels: bytes
+) -> None:
+    """Blend one tile and release all native cores before opening the next."""
+    x, y = origin
+    box = (x, y, x + TILE_SIDE, y + TILE_SIDE)
+    with (
+        closing(Image.frombytes("RGBA", (TILE_SIDE, TILE_SIDE), pixels)) as overlay,
+        closing(floor.crop(box)) as background,
+        closing(Image.alpha_composite(background, overlay)) as composite,
+    ):
+        floor.paste(composite, box)
+
+
 def render_slam_map(
     tiles: tuple[SlamTile, ...],
     *,
@@ -729,18 +743,14 @@ def render_slam_map(
             pixels[index * 4 : index * 4 + 4] = bytes(
                 (shade, shade + 7, shade + 12, 105)
             )
-        structural = Image.frombytes("RGBA", (TILE_SIDE, TILE_SIDE), bytes(pixels))
-        top_down.alpha_composite(structural, dest=origin)
+        _composite_floor_tile(top_down, origin, bytes(pixels))
 
     for photo_tile in tiles:
         origin = (
             photo_tile.page_x * TILE_SIDE - min_cell_x,
             photo_tile.page_y * TILE_SIDE - min_cell_y,
         )
-        top_down.alpha_composite(
-            Image.frombytes("RGBA", (TILE_SIDE, TILE_SIDE), photo_tile.floor_rgba),
-            dest=origin,
-        )
+        _composite_floor_tile(top_down, origin, photo_tile.floor_rgba)
 
     margin_x = 6
     vertical_headroom = round((TILE_HEIGHT - 7) * 2.5) + 8
