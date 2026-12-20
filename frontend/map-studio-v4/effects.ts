@@ -2,7 +2,7 @@ import { leavePlanEditor } from "./draft-navigation";
 import type { RoomPreviewController } from "./room-preview-controller";
 import { CatalogResources } from "./catalog-resources";
 import { WorkflowEntry, areasNeeded } from "./workflow-loads";
-import { CHUNK_TIMEOUT_MS, resource, cancelLoading, isAbort } from "./shared-primitives";
+import { CHUNK_TIMEOUT_MS, resource, cancelLoading } from "./shared-primitives";
 import {
   notice,
   type HassProjection,
@@ -21,13 +21,12 @@ import {
   type Workflow,
 } from "./contracts";
 import {
-  parseSavedPlanId,
   type MapEntry,
   type AreasCatalog,
   type PlansCatalog,
 } from "./backend-contracts";
-import { BackendError, MaticBackend, isAccessDeniedError } from "./backend";
-import type { CatalogWriteContext, CatalogWriteHelpers } from "./catalog-writes";
+import { MaticBackend, isAccessDeniedError } from "./backend";
+import type { CatalogWriteContext } from "./catalog-writes";
 import {
   canEditCoordinates,
   canChangeRobotSetting,
@@ -36,9 +35,6 @@ import {
   canReadFloorResources,
   CoherenceMachine,
   initialWorkspaceState,
-  draftForPlan,
-  hasStoppableWork,
-  sharedCadenceDeleteRequestIsCurrent,
   planSelection,
   WorkspaceStore,
   areaSelection,
@@ -58,11 +54,6 @@ import type { PoseMotion } from "./pose-motion";
 
 type CatalogWrites = typeof import("./catalog-writes");
 type CatalogNotices = typeof import("./catalog-action-notices").catalogActionNotices;
-
-const CATALOG_WRITE_HELPERS: CatalogWriteHelpers = {
-  notice, parseSavedPlanId, BackendError, isAbort, canEditCoordinates, initialWorkspaceState, draftForPlan, hasStoppableWork,
-  sharedDeleteCurrent: sharedCadenceDeleteRequestIsCurrent,
-};
 
 // Effects name every notice by its key; views translate it at render time.
 
@@ -269,7 +260,7 @@ export class EffectController {
           return this.#runs?.repeatFailure(error) ?? actionUnconfirmedNotice;
         }
         const writes = await this.#catalogWritesModule();
-        return writes?.coverageGuardNotice(CATALOG_WRITE_HELPERS.notice, error)
+        return writes?.coverageGuardNotice(notice, error)
           ?? actionUnconfirmedNotice;
       },
     });
@@ -329,7 +320,7 @@ export class EffectController {
     this.#queueLiveLoad = import("./queue-live").then(({ QueueLiveController }) => {
       this.#queueLiveLoad = null;
       this.#queueLive = new QueueLiveController({
-        store: this.#store, backend: this.#backend, requests: this.#requests, helpers: CATALOG_WRITE_HELPERS,
+        store: this.#store, backend: this.#backend, requests: this.#requests,
         getWrites: () => this.#catalogWritesModule(),
         projection: () => {
           const projection = this.#projection;
@@ -968,7 +959,7 @@ export class EffectController {
         store: this.#store,
         backend: this.#backend,
         effects: this,
-        helpers: CATALOG_WRITE_HELPERS,
+        helpers: writes.catalogWriteHelpers,
         failure,
         projection: () => this.#projection,
         disposed: () => this.#disposed,

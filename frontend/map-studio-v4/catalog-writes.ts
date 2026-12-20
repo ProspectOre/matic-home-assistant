@@ -2,11 +2,12 @@ import { dailyLimitValue } from "./daily-limit-value";
 import { sharedRulePlans } from "./shared-room-rules";
 // Plan, area, robot-setting and queue writes. effects.ts loads this module
 // only when one of those controls is used, keeping it out of startup.
-import type { DeleteSharedCadenceAction, HassProjection, PlanDraft, PlanOrigin, ResetCadenceAction, RobotSettingAction, WorkspaceNotice, WorkspaceState } from "./contracts";
-import type { AreasCatalog, PlansCatalog, NextRunPreview, Unchecked } from "./backend-contracts";
+import { notice, type DeleteSharedCadenceAction, type HassProjection, type PlanDraft, type PlanOrigin, type ResetCadenceAction, type RobotSettingAction, type WorkspaceNotice, type WorkspaceState } from "./contracts";
+import { parseSavedPlanId, type AreasCatalog, type PlansCatalog, type NextRunPreview, type Unchecked } from "./backend-contracts";
 import type * as wire from "./backend-schema";
-import type { MaticBackend } from "./backend";
-import type { WorkspaceStore } from "./state";
+import { BackendError, type MaticBackend } from "./backend";
+import { canEditCoordinates, initialWorkspaceState, draftForPlan, hasStoppableWork, sharedCadenceDeleteRequestIsCurrent, type WorkspaceStore } from "./state";
+import { isAbort } from "./shared-primitives";
 import { QueueActionController } from "./queue-action-controller";
 import { settingValue, tiptoeState } from "./robot-setting-values";
 
@@ -22,7 +23,7 @@ export const createQueueActionController = (
   options: import("./queue-action-controller").QueueActionControllerOptions,
 ): import("./queue-action-controller").QueueActionController => new QueueActionController(options);
 
-/** The startup functions the writes use; effects.ts passes the same ones it imports. */
+/** Shared guards and parsers used by deferred catalog and queue writes. */
 export interface CatalogWriteHelpers {
   readonly notice: typeof import("./contracts").notice;
   readonly parseSavedPlanId: typeof import("./backend-contracts").parseSavedPlanId;
@@ -34,6 +35,11 @@ export interface CatalogWriteHelpers {
   readonly hasStoppableWork: typeof import("./state").hasStoppableWork;
   readonly sharedDeleteCurrent: typeof import("./state").sharedCadenceDeleteRequestIsCurrent;
 }
+
+export const catalogWriteHelpers: CatalogWriteHelpers = {
+  notice, parseSavedPlanId, BackendError, isAbort, canEditCoordinates, initialWorkspaceState, draftForPlan, hasStoppableWork,
+  sharedDeleteCurrent: sharedCadenceDeleteRequestIsCurrent,
+};
 
 /** Coverage guards are command errors; keep their copy in this deferred module. */
 const COVERAGE_GUARD_NOTICES: Readonly<Record<string, readonly [string, string]>> = {

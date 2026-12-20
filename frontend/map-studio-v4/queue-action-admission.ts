@@ -1,5 +1,4 @@
 import type { MaticBackend } from "./backend";
-import type { CatalogWriteHelpers } from "./catalog-writes";
 import type {
   AcknowledgeQueueUncertainAction,
   QueueChangeAction,
@@ -13,7 +12,6 @@ type QueueActions = InstanceType<typeof import("./queue-action-controller").Queu
 export class QueueActionAdmission {
   readonly #store: WorkspaceStore;
   readonly #backend: MaticBackend;
-  readonly #helpers: CatalogWriteHelpers;
   readonly #getWrites: () => Promise<typeof import("./catalog-writes") | null>;
   readonly #projection: () => { readonly entityId: string | null; readonly entryKey: string | null } | null;
   readonly #allowed: () => boolean;
@@ -24,7 +22,6 @@ export class QueueActionAdmission {
   constructor(options: {
     readonly store: WorkspaceStore;
     readonly backend: MaticBackend;
-    readonly helpers: CatalogWriteHelpers;
     readonly getWrites: () => Promise<typeof import("./catalog-writes") | null>;
     readonly projection: () => { readonly entityId: string | null; readonly entryKey: string | null } | null;
     readonly allowed: () => boolean;
@@ -32,7 +29,6 @@ export class QueueActionAdmission {
   }) {
     this.#store = options.store;
     this.#backend = options.backend;
-    this.#helpers = options.helpers;
     this.#getWrites = options.getWrites;
     this.#projection = options.projection;
     this.#allowed = options.allowed;
@@ -84,7 +80,7 @@ export class QueueActionAdmission {
       const controller = writes.createQueueActionController({
         store: this.#store,
         backend: this.#backend,
-        helpers: this.#helpers,
+        helpers: writes.catalogWriteHelpers,
         projection: this.#projection,
         allowed: this.#allowed,
         disposed: this.#disposed,
