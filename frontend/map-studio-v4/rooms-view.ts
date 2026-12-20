@@ -591,11 +591,16 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
       || rooms.some((room) => state.selection.roomIds.includes(room.roomId)
         && (room.sharedCadenceProgress?.mopDue || room.sharedCadenceProgress?.coverageDue
           || (room.sharedCadenceReasons ?? room.sharedCadenceProgress?.reasons ?? []).some((reason) => DUE.includes(reason))));
-    const description = state.unconfirmedStart ? t("v4_start_unconfirmed", "Command unconfirmed") : busy
-      ? t("v4_rooms_busy", "Can't change rooms until the robot finishes or stops.")
-      : empty
-        ? t("v4_no_rooms_plans", "Name rooms in the Matic app to see them here.")
-        : t("v4_choose_rooms_detail", "Tap the map or choose from the list.");
+    const unconfirmed = state.command === "failed" && state.unconfirmedStart;
+    const description = unconfirmed
+      ? t("v4_start_unconfirmed", "Command unconfirmed")
+      : state.command === "starting"
+        ? t("v4_reason_starting", "Waiting for the robot to begin.")
+        : busy
+          ? t("v4_rooms_busy", "Can't change rooms until the robot finishes or stops.")
+          : empty
+            ? t("v4_no_rooms_plans", "Name rooms in the Matic app to see them here.")
+            : t("v4_choose_rooms_detail", "Tap the map or choose from the list.");
     return html`
       <div class="stack">
         ${busy || empty ? html`<p class=${state.unconfirmedStart ? "ms-sr-only" : "ms-meta"} id="rooms-description">${description}</p>` : nothing}

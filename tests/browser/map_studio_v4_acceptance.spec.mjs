@@ -92,6 +92,7 @@ test("packaged unconfirmed start survives reload and needs a newer robot report"
   await page.evaluate(() => window.__panelFixture.deferNextService());
   await panel.getByRole("button", {name:"Clean 1 room", exact:true}).click();
   await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls.length)).toBe(1);
+  await expect(panel.locator("#rooms-description")).toHaveText("Waiting for the robot to begin.");
   await page.reload();
   const restored = await mount(page);
   const check = restored.getByRole("button", {name:"Check robot status"});
