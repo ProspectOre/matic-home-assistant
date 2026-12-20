@@ -21,32 +21,30 @@ export const canShowPoseFrame = (state: WorkspaceState): boolean =>
 
 export const canShowExactPose = (state: WorkspaceState): boolean => canShowPoseFrame(state) && state.map.exactPose;
 
-const liveFollowView = (state: WorkspaceState): boolean =>
-  !state.comparisonActive && state.resources.scene.value?.source === "live";
-
 export const canFollowRobot = (state: WorkspaceState, mode: "follow" | "ride"): boolean => {
   const pose = state.resources.pose.value;
-  return state.pageActive && !isMapTask(state.workflow) && liveFollowView(state) && canShowExactPose(state) && pose !== null
+  return state.pageActive && !state.comparisonActive && !isMapTask(state.workflow)
+    && state.resources.scene.value?.source === "live" && canShowExactPose(state) && pose !== null
     && pose.position !== null && pose.floorCoherent && pose.mapSessionKey !== null
     && pose.mapSessionKey === state.resources.entry?.mapSessionKey
     && (mode !== "ride" || Number.isFinite(pose.heading));
 };
 
+export const workspaceOwnerChanged = (before: WorkspaceState, after: WorkspaceState): boolean =>
+  before.owner?.userKey !== after.owner?.userKey || before.owner?.entryKey !== after.owner?.entryKey;
+
 /** Pause the camera through revalidation; only a verified replacement ends the intent. */
 export const followView = (before: WorkspaceState, state: WorkspaceState): WorkspaceState => {
-  let followMode = state.followMode;
-  if (followMode === "off") return state;
-  const entry = state.resources.entry;
-  const previous = before.resources.entry;
-  if (!before.draftMapSessionKey || !state.host.administrator || state.dataMode !== "live" || state.comparisonActive
-    || state.owner?.userKey !== before.owner?.userKey || state.owner?.entryKey !== before.owner?.entryKey
-    || entry?.entryId !== previous?.entryId
-    || (entry?.mapFloorCoherent && entry.mapSessionVerified
-      && (entry.mapSessionKey !== before.draftMapSessionKey || entry.mapFloorOrdinal !== before.draftFloorOrdinal
-        || entry.mapSceneEpoch !== previous?.mapSceneEpoch))) {
-    followMode = "off";
-  } else if (canFollowRobot(state, "follow")) {
-    followMode = state.view === "three" && Number.isFinite(state.resources.pose.value?.heading) ? "ride" : "follow";
+  if (state.followMode === "off") return state;
+  if (!before.draftMapSessionKey || !state.host.administrator || state.comparisonActive || state.dataMode !== "live"
+    || state.draftMapSessionKey !== before.draftMapSessionKey
+    || state.draftFloorOrdinal !== before.draftFloorOrdinal
+    || workspaceOwnerChanged(before, state)
+    || state.resources.entry?.entryId !== before.resources.entry?.entryId
+    || state.resources.entry?.mapSceneEpoch !== before.resources.entry?.mapSceneEpoch) {
+    return { ...state, followMode: "off" };
   }
+  if (!canFollowRobot(state, "follow")) return state;
+  const followMode = state.view === "three" && Number.isFinite(state.resources.pose.value?.heading) ? "ride" : "follow";
   return state.followMode === followMode ? state : { ...state, followMode };
 };
