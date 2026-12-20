@@ -1,6 +1,7 @@
 """Fresh active-floor proof after a saved-floor page interrupts live mapping."""
 
 import asyncio
+from dataclasses import replace
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -29,7 +30,7 @@ def displayed(active=1, floors=(1, 2)):
     )
 
 
-async def store_with_client(hass, selection, structure=1):
+async def store_with_client(hass, selection, structure=1, *, candidate=None):
     store = SlamMapStore(hass, "active-floor-recheck")
     store.set_expected_mission_id(1)
     await store.async_add(synthetic_slam_entry(mission_id=1))
@@ -46,7 +47,7 @@ async def store_with_client(hass, selection, structure=1):
     store._collection_client = SimpleNamespace(
         async_get_displayed_mission=selection, async_subscribe_collection_entries=pages
     )
-    await store.async_add(synthetic_slam_entry(mission_id=2))
+    await store.async_add(candidate or synthetic_slam_entry(mission_id=2))
     assert not store.live_session_verified
     return store
 
@@ -169,3 +170,38 @@ async def test_confirmed_floor_switch_outlasts_expiry(hass):
     store.set_expected_mission_id(2)
     assert store.floor_plan_is_current(plan(2))
     await store.async_shutdown()
+
+
+async def test_exact_saved_floor_replay_does_not_restart_positive_proof(hass):
+    started = asyncio.Event()
+    release = asyncio.Event()
+    replay = replace(
+        synthetic_slam_entry(mission_id=2), sequence_start_ns=100, sequence_no=1
+    )
+
+    async def read():
+        started.set()
+        await release.wait()
+        return displayed()
+
+    selection = AsyncMock(side_effect=read)
+    store = await store_with_client(hass, selection, candidate=replay)
+    try:
+        await asyncio.wait_for(started.wait(), 2)
+        await store.async_add(replay)
+        release.set()
+        await hass.async_block_till_done()
+        assert store.floor_plan_is_current(plan())
+
+        selection.assert_awaited_once_with()
+        assert store.tile_count == store.structure_tile_count == 1
+
+        selection.side_effect = None
+        selection.return_value = displayed(2)
+        await store.async_add(replace(replay, sequence_no=2))
+        assert not store.live_session_verified
+        await hass.async_block_till_done()
+        assert not store.live_session_verified
+    finally:
+        release.set()
+        await store.async_shutdown()
