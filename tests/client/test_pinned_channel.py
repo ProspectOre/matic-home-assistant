@@ -10,10 +10,13 @@ import pytest
 from grpclib.client import Channel
 from grpclib.const import Cardinality
 from h2.config import H2Configuration
-from h2.connection import H2Connection
+from h2.connection import ConnectionInputs, H2Connection, H2ConnectionStateMachine
 from h2.errors import ErrorCodes
 from h2.events import PingReceived
+from h2.exceptions import FlowControlError, FrameTooLargeError, StreamClosedError
 from h2.exceptions import ProtocolError as H2ProtocolError
+from h2.stream import H2StreamStateMachine, StreamInputs
+from h2.utilities import HeaderValidationFlags, validate_headers
 
 from custom_components.matic_robot.client import transport as transport_module
 from custom_components.matic_robot.client.exceptions import (
@@ -177,26 +180,52 @@ async def test_socket_loss_without_goaway_is_distinct(error, reason) -> None:
     assert channel.end_reason == reason
 
 
+def _reject_connection_state() -> None:
+    H2ConnectionStateMachine().process_input(ConnectionInputs.RECV_DATA)
+
+
+def _reject_stream_state() -> None:
+    H2StreamStateMachine(1).process_input(StreamInputs.RECV_END_STREAM)
+
+
+def _reject_headers() -> None:
+    tuple(validate_headers([], HeaderValidationFlags(True, False, True, False)))
+
+
+@pytest.mark.parametrize(
+    ("rejection", "reason"),
+    [
+        (H2ProtocolError("private protocol detail"), "h2_protocol_error"),
+        (FlowControlError("private flow detail"), "h2_flow_control_error"),
+        (FrameTooLargeError("private frame detail"), "h2_frame_size_error"),
+        (StreamClosedError(7), "h2_stream_closed"),
+        (_reject_connection_state, "h2_connection_state_error"),
+        (_reject_stream_state, "h2_stream_protocol_error"),
+        (_reject_headers, "h2_header_error"),
+    ],
+)
 async def test_h2_reader_rejection_is_recorded_before_streams_wake(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, rejection, reason: str
 ) -> None:
     channel = _channel()
     robot = _Robot(channel)
     await asyncio.sleep(0)
 
     def reject(_data: bytes) -> None:
-        raise H2ProtocolError("private protocol detail")
+        if isinstance(rejection, H2ProtocolError):
+            raise rejection
+        rejection()
 
-    # Simulate the HTTP/2 parser rejecting input, not a peer GOAWAY or socket
+    # Simulate the parser rejecting input, not a peer GOAWAY or socket
     # callback. grpclib closes the connection and wakes every stream at once.
     monkeypatch.setattr(robot.protocol.connection._connection, "receive_data", reject)
     robot.protocol.data_received(b"")
     assert channel.lost.is_set()
-    assert channel.end_reason == "h2_protocol_error"
+    assert channel.end_reason == reason
     assert not channel.too_many_pings
 
     robot.protocol.connection_lost(OSError("private socket detail"))
-    assert channel.end_reason == "h2_protocol_error"
+    assert channel.end_reason == reason
     robot.transport.close.assert_called_once_with()
     robot.transport.abort.assert_not_called()
 

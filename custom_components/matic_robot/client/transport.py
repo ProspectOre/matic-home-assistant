@@ -242,6 +242,41 @@ class _Link(Handler):
         self.lost.set()
 
 
+_H2_RECEIVE_CODES = {
+    ErrorCodes.FLOW_CONTROL_ERROR: "h2_flow_control_error",
+    ErrorCodes.FRAME_SIZE_ERROR: "h2_frame_size_error",
+    ErrorCodes.STREAM_CLOSED: "h2_stream_closed",
+}
+
+
+def _h2_receive_reason(error: H2ProtocolError) -> str:
+    """Classify a local parser failure without retaining exception text."""
+    coded = _H2_RECEIVE_CODES.get(error.error_code)
+    if coded is not None:
+        return coded
+
+    # h2 uses the same PROTOCOL_ERROR code for header validation and state
+    # errors. The originating parser stage is useful even when the message
+    # contains a peer header or stream identifier. Unfamiliar stages stay
+    # generic, including if a future h2 version moves a parser.
+    # Called only for a raised exception caught by _Connection.feed.
+    trace = cast(TracebackType, error.__traceback__)
+    while trace.tb_next is not None:
+        trace = trace.tb_next
+    frame = trace.tb_frame
+    module = frame.f_globals.get("__name__")
+    name = frame.f_code.co_name
+    if module == "h2.utilities" or (
+        module == "h2.connection" and name == "_decode_headers"
+    ):
+        return "h2_header_error"
+    if module == "h2.stream":
+        return "h2_stream_protocol_error"
+    if module == "h2.connection" and name == "process_input":
+        return "h2_connection_state_error"
+    return "h2_protocol_error"
+
+
 class _Connection(Connection):
     """Record receive failures; abort if the peer stops answering pings."""
 
@@ -250,10 +285,10 @@ class _Connection(Connection):
     def feed(self, data: bytes) -> list[Event]:
         try:
             return super().feed(data)
-        except H2ProtocolError:
+        except H2ProtocolError as error:
             # grpclib closes all streams inside data_received. The supervisor
             # can observe that close before asyncio reports connection_lost.
-            self.link.note_end("h2_protocol_error")
+            self.link.note_end(_h2_receive_reason(error))
             raise
 
     def close(self) -> None:
