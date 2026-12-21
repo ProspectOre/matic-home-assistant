@@ -25,7 +25,13 @@ test("comparison status is read-only and connectivity gates retain priority", ()
   assert.equal(statusCopy({ ...comparing, host: { ...comparing.host, robotConnected: false } }).title, "Robot offline");
   assert.equal(statusCopy({ ...comparing, activity: "problem" }).title, "Robot needs help");
   assert.equal(statusCopy({ ...comparing, command: "settling" }).title, "Stopping");
-  assert.equal(statusCopy({ ...comparing, resources: { ...comparing.resources, entry: { ...comparing.resources.entry, stopSettlePending: true } } }).title, "Stopping");
+  // The backend's Stop fence outlasts the drive home, so the robot's own report decides the title.
+  const fenced = { ...comparing, resources: { ...comparing.resources, entry: { ...comparing.resources.entry, stopSettlePending: true } } };
+  for (const [activity, title] of [["cleaning", "Stopping"], ["paused", "Stopping"], ["idle", "Stopping"],
+    ["returning", "Returning to the dock"], ["docked", "Comparing saved maps"]]) {
+    assert.equal(statusCopy({ ...fenced, activity }).title, title, activity);
+    assert.equal(statusCopy({ ...fenced, activity, command: "settling" }).title, "Stopping", activity);
+  }
   assert.deepEqual(statusCopy({ ...comparing, smartStop: { phase: "returning_to_dock", kind: "room", target: null } }), { title: "Returning to the dock", detail: "Smart Stop" });
 });
 
