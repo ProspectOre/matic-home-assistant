@@ -48,3 +48,9 @@ active. Neither the browser's request cadence nor a pose can establish
 that boundary. The config entry owns the tracked subscription; the private
 HTTP view returns the verified in-memory projection without opening a
 subscription or requesting data from the robot.
+
+An empty tile-batching tick does not open a robot request. When the stream
+is quiet, the owner rechecks the active identity after a two-second interval
+rather than opening a new request every half-second. A batch with tiles or
+deletions still requires a fresh post-read identity match before publication.
+State, connection and floor changes still retire the previous scope directly.
