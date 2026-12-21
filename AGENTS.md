@@ -11,6 +11,9 @@ and review.
   file. Run it before every push. CI runs it with `--all`: every test, and on
   a pull request a test must run every line and take every branch the change
   adds to `custom_components/matic_robot`. The rest has no minimum.
+- `bash scripts/check.sh` adds the delivery contract and agent-text checks to
+  `scripts/check.py --all` and prints only failures. The cloud Stop hook runs
+  its `--fast` mode.
 - `uv run ruff format .` fixes formatting.
 - After changing dependencies in `pyproject.toml`, run `uv lock` and commit
   `uv.lock`. CI installs with `--locked` and fails on a stale lockfile.
@@ -20,6 +23,14 @@ and review.
 - Python 3.14 syntax is intended, including `except A, B:` without parentheses.
 - Home Assistant 2026.10 is the oldest supported version (`hacs.json`).
   `pyproject.toml` pins the version the tests run on.
+
+## Working
+
+- Run the tests for what you changed, once. Run the full suite once at the end.
+- Do what I asked. If you notice other work worth doing, list it at the end and leave it alone.
+- `.claude/settings.json` denies merging, history rewrites, discarding work and
+  reading captures. It is a guard rail, not a boundary. Do not edit it,
+  `.claude/hooks/` or `scripts/check.sh` to make a check pass.
 
 ## Layers
 

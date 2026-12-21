@@ -1,4 +1,65 @@
 {
-  "attribution": {"commit": "", "pr": ""},
-  "includeCoAuthoredBy": false
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "attribution": {
+    "commit": "",
+    "pr": ""
+  },
+  "includeCoAuthoredBy": false,
+  "permissions": {
+    "deny": [
+      "Bash(gh pr merge *)",
+      "Bash(gh api *merge*)",
+      "Bash(gh workflow run *)",
+      "Bash(gh api *dispatches*)",
+      "Bash(git reset *)",
+      "Bash(git clean *)",
+      "Bash(git restore *)",
+      "Bash(git checkout -- *)",
+      "Bash(git checkout .)",
+      "Bash(git stash drop *)",
+      "Bash(git stash clear *)",
+      "Bash(git filter-branch *)",
+      "Bash(git filter-repo *)",
+      "Bash(git push *--force*)",
+      "Bash(git push -f *)",
+      "Bash(git push * -f)",
+      "Bash(git push * -f *)",
+      "Bash(git push * +*)",
+      "Bash(git -C * reset *)",
+      "Bash(git -C * clean *)",
+      "Bash(git -C * restore *)",
+      "Bash(git -C * checkout -- *)",
+      "Bash(git -C * stash drop *)",
+      "Bash(git -C * push *--force*)",
+      "Read(.env)",
+      "Read(.env.*)",
+      "Read(*.p8)",
+      "Read(*.pem)",
+      "Read(*.p12)",
+      "Read(*.key)",
+      "Read(.private/**)",
+      "Read(captures/**)",
+      "Read(*.pcap)",
+      "Read(*.pcapng)",
+      "Read(*.har)",
+      "Read(*.mobilebackup)",
+      "Edit(.claude/settings.json)",
+      "Edit(.claude/settings.local.json)",
+      "Edit(.claude/hooks/**)",
+      "Edit(scripts/check.sh)"
+    ]
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/on-stop.sh\"",
+            "timeout": 600
+          }
+        ]
+      }
+    ]
+  }
 }
