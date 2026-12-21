@@ -18,8 +18,9 @@ from grpclib.exceptions import StreamTerminatedError
 from grpclib.protocol import Connection, H2Protocol
 from grpclib.utils import DeadlineWrapper, Wrapper
 from h2.errors import ErrorCodes
-from h2.events import ConnectionTerminated
+from h2.events import ConnectionTerminated, Event
 from h2.exceptions import H2Error
+from h2.exceptions import ProtocolError as H2ProtocolError
 
 from .exceptions import InvalidRobotCertificateError, ProtocolError
 from .proto.hermes_pb2 import CollectionResponse
@@ -242,9 +243,18 @@ class _Link(Handler):
 
 
 class _Connection(Connection):
-    """Abort, not close, a connection whose ping went unanswered."""
+    """Record receive failures; abort if the peer stops answering pings."""
 
     link: _Link
+
+    def feed(self, data: bytes) -> list[Event]:
+        try:
+            return super().feed(data)
+        except H2ProtocolError:
+            # grpclib closes all streams inside data_received. The supervisor
+            # can observe that close before asyncio reports connection_lost.
+            self.link.note_end("h2_protocol_error")
+            raise
 
     def close(self) -> None:
         # A TLS close waits for the peer's reply, and a silent peer sends none.

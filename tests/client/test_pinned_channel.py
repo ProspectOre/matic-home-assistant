@@ -13,6 +13,7 @@ from h2.config import H2Configuration
 from h2.connection import H2Connection
 from h2.errors import ErrorCodes
 from h2.events import PingReceived
+from h2.exceptions import ProtocolError as H2ProtocolError
 
 from custom_components.matic_robot.client import transport as transport_module
 from custom_components.matic_robot.client.exceptions import (
@@ -174,6 +175,30 @@ async def test_socket_loss_without_goaway_is_distinct(error, reason) -> None:
     robot.protocol.connection_lost(error)
     assert channel.lost.is_set()
     assert channel.end_reason == reason
+
+
+async def test_h2_reader_rejection_is_recorded_before_streams_wake(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    channel = _channel()
+    robot = _Robot(channel)
+    await asyncio.sleep(0)
+
+    def reject(_data: bytes) -> None:
+        raise H2ProtocolError("private protocol detail")
+
+    # Simulate the HTTP/2 parser rejecting input, not a peer GOAWAY or socket
+    # callback. grpclib closes the connection and wakes every stream at once.
+    monkeypatch.setattr(robot.protocol.connection._connection, "receive_data", reject)
+    robot.protocol.data_received(b"")
+    assert channel.lost.is_set()
+    assert channel.end_reason == "h2_protocol_error"
+    assert not channel.too_many_pings
+
+    robot.protocol.connection_lost(OSError("private socket detail"))
+    assert channel.end_reason == "h2_protocol_error"
+    robot.transport.close.assert_called_once_with()
+    robot.transport.abort.assert_not_called()
 
 
 async def test_closed_channel_never_dials_again() -> None:
