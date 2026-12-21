@@ -10,7 +10,7 @@ import { lastCleanParts, lastCleanProblem, roomsSummary } from "./last-clean";
 import { rowContentStyles } from "./list-styles";
 import { reloadInto } from "./lazy-chunk";
 import { homeRetry } from "./home-retry";
-import { liveCleanReason, renderLiveClean } from "./live-clean";
+import { liveCleanReason, withLiveProgress } from "./live-clean";
 import { icon, iconChevronRight, iconHistory } from "./icons";
 import { formatDateTime, formatRelativeDate } from "./localize";
 import { formatClock, tiptoeState } from "./robot-setting-values";
@@ -81,7 +81,7 @@ const homeAlert = (state: HomeRootHost["state"], status: StatusPresentation, t: 
  * Tiptoe's quiet hours are on now, when they end after a detail that takes it.
  */
 export const homeStatus = (state: HomeRootHost["state"], status: StatusPresentation, t: HomeRootHost["t"], localize: Localize | undefined, language?: string): StatusPresentation => {
-  const shown = homeAlert(state, status, t, localize) ?? status;
+  const shown = withLiveProgress(state, homeAlert(state, status, t, localize) ?? status, t);
   const tiptoe = tiptoeState(state);
   const end = tiptoe?.active && !tiptoe.borrowed && tiptoe.end?.value;
   return shown.quiet && end ? {
@@ -95,6 +95,8 @@ export const homeStatus = (state: HomeRootHost["state"], status: StatusPresentat
 // module loads, so they stay while optional actions reload. It wraps, never
 // truncates, at 320 px and 400% zoom.
 export const cleanBarStyles = css`
+  .now-meter { display: block; inline-size: 100%; block-size: .35rem; margin-block-start: var(--ms-space-2); accent-color: var(--ms-accent); }
+
   .clean-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5rem), 1fr)); gap: var(--ms-space-2); margin: 0 0 var(--ms-space-1); }
   .clean-bar .ms-btn { min-inline-size: 0; flex-direction: column; align-items: start; justify-content: start; text-align: start; white-space: normal; overflow-wrap: anywhere; padding: var(--ms-space-2); border-radius: var(--ms-radius-md); }
   .clean-bar .ms-btn--secondary { border-color: transparent; }
@@ -118,9 +120,8 @@ export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: 
   const history = state.resources.runs.value;
   const runs = history && history.entryId === state.resources.entry?.entryId ? history.runs : null;
   if (repeatOnly) {
-    // A live clean takes the Clean bar's place, under a failed live map's retry.
-    if (showsLiveClean(state)) return html`${liveMapFailed(state)
-      ? homeRetry(state, t, () => host.dispatchAction("recheck-status")) : nothing}${renderLiveClean(host)}`;
+    if (showsLiveClean(state)) return liveMapFailed(state)
+      ? homeRetry(state, t, () => host.dispatchAction("recheck-status")) : nothing;
     if (!runs || !history?.robotHistory || state.resources.runs.status === "error") return nothing;
     const targets = history.repeatTargets ?? (history.repeatTarget ? [history.repeatTarget] : []);
     const first = targets[0];
@@ -190,6 +191,9 @@ export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: 
       : waiting(state.resources.areas.status) && !state.resources.areas.value?.areas.some((area) => area.id === pin.id)));
   const schedule = state.nextSchedule;
   const live = showsLiveClean(state);
+  // Keep a one-room clean focused on the robot and its controls. Saved
+  // starts return when this run ends; Plans remains a top-level space.
+  if (live && state.lastRun?.outcome === "running" && state.lastRun.roomCount === 1) return nothing;
   return html`
     <style>
       ${rowContentStyles.cssText}

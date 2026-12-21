@@ -501,7 +501,7 @@ test("Clean everything from the packaged panel with nothing pinned", async ({ pa
 
 test("the clean under way takes the Clean bar's place, which is hidden without access or offline", async ({ page }) => {
   const gallery = await stage(page, { width: 1280, height: 800 }, "steps=cleaning");
-  await expect(gallery.getByRole("region", { name: "This clean", exact: true })).toBeVisible();
+  await expect(gallery.getByRole("region", { name: "Robot status and action", exact: true })).toBeVisible();
   await expect(bar(gallery)).toHaveCount(0);
   // The pinned shortcut waits, and says why beside it.
   await expect(homeReason(gallery)).toHaveText(BUSY);

@@ -7,6 +7,7 @@ import { canShowLiveMap, canStartMotion, hasStoppableWork, heldReasonKey, isRead
 
 export interface StatusPresentation {
   readonly batteryPercent?: number | null;
+  readonly meter?: { readonly value: number; readonly label: string; readonly text: string };
   readonly saved?: boolean;
   readonly title: string;
   readonly detail: string;

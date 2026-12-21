@@ -211,7 +211,7 @@ for (const viewport of [{ width: 320, height: 700 }, { width: 390, height: 844 }
     await expect(status).toContainText("Master Bedroom");
     // The Now bar leads: it says what Smart Stop does, and Home why cleaning waits.
     await expect(status).toContainText("Finishing Master Bedroom");
-    await expect(shell.getByRole("region", { name: "This clean", exact: true })).toBeVisible();
+    await expect(shell.getByRole("region", { name: "Robot status and action", exact: true })).toBeVisible();
     await expect(status.locator(".now-detail")).toContainText("About 35% of this room");
     expect(await status.evaluate((element) => element.scrollWidth <= element.clientWidth + 1 && element.scrollHeight <= element.clientHeight + 1)).toBe(true);
     const stop = shell.getByRole("button", { name: "Stop now and dock", exact: true });
@@ -361,7 +361,7 @@ for (const mobile of [false, true]) test(`Smart Stop shows paused and return pha
   await expect(shell.locator(".now-title")).toHaveText("Paused in Master Bedroom");
   await expect(shell.locator(".now-bar").getByRole("button", { name: "Resume" })).toBeEnabled();
   if (mobile) await shell.locator(".now-bar").screenshot({ path: test.info().outputPath("paused-stop.png"), scale: "css", animations: "disabled" });
-  await expect(shell.getByRole("region", { name: "This clean", exact: true })).toBeVisible();
+  await expect(shell.getByRole("region", { name: "Robot status and action", exact: true })).toBeVisible();
   await expect(shell.getByRole("button", { name: "Stop now and dock", exact: true })).toBeEnabled();
   await panel.evaluate((element) => {
     const states = structuredClone(element.hass.states);
@@ -370,7 +370,7 @@ for (const mobile of [false, true]) test(`Smart Stop shows paused and return pha
     element.hass = { ...element.hass, states };
   });
   await expect(shell.locator(".now-copy")).toContainText("Checking the result before docking");
-  await expect(shell.getByRole("region", { name: "This clean", exact: true })).toBeVisible();
+  await expect(shell.getByRole("region", { name: "Robot status and action", exact: true })).toBeVisible();
   await expect(shell.getByRole("button", { name: "Stop now and dock", exact: true })).toHaveCount(0);
   await expect(shell.locator(".now-bar").getByRole("button", { name: "Resume" })).toHaveCount(0);
   await panel.evaluate((element) => {
@@ -521,6 +521,7 @@ test("packaged status drops stale or partial estimates and recovers on a fresh r
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
   const panel = page.locator(panelTag);
   const detail = panel.locator(".now-bar .now-detail");
+  const meter = panel.getByRole("progressbar", { name: "Run progress" });
   const base = "1 of 3 rooms done · In Kitchen";
   await expect(detail).toHaveText(base + " · About 35% of this room");
   const update = (percent, minutes, age, clock = "last_updated") => panel.evaluate((el, params) => {
@@ -538,8 +539,10 @@ test("packaged status drops stale or partial estimates and recovers on a fresh r
   for (const [percent, minutes, age] of [["", "44", 0], ["55", "", 0], ["100", "44", 0], ["55", "0", 0], ["55", "44", -60000]]) {
     await update("55", "44", 0, "last_reported");
     await expect(detail).toHaveText(base + " · 55% overall · about 44 min left");
+    await expect(meter).toHaveAttribute("value", "55");
     await update(percent, minutes, age);
     await expect(detail).toHaveText(base);
+    await expect(meter).toHaveCount(0);
   }
   await update("56", "43", 0);
   await expect(detail).toHaveText(base + " · 56% overall · about 43 min left");
