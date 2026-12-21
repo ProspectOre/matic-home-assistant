@@ -172,6 +172,33 @@ test("verified live coverage updates on the workspace revision before the pollin
   await expect.poll(() => count("mop"), {timeout: 3000}).toBe(0);
 });
 
+test("live coverage keeps the map key closed until requested and preserves the choice during updates", async ({ page }) => {
+  const { panelTag } = await installPanelFixture(page, { moduleSource: "packaged",
+    initialRobotStates: { "vacuum.synthetic": { state: "cleaning", attributes: { matic_entry_id: "synthetic-entry" } } } });
+  await page.evaluate(() => {
+    const rings = [[[1, 1], [2, 1], [2, 2], [1, 2]]];
+    window.__liveCoverage = { map_session_key: "a".repeat(64), layers: { vacuum: rings, mop: [], both: [] } };
+    document.body.append(window.__panelFixture.createPanel());
+  });
+  const panel = page.locator(panelTag);
+  const key = panel.locator(".map-key");
+  const heading = key.locator("summary");
+  const vacuum = key.getByText("Vacuumed", { exact: true });
+  const mop = key.getByText("Mopped", { exact: true });
+  await expect(vacuum).toBeAttached();
+  await expect(heading).toBeVisible();
+  await expect(vacuum).not.toBeVisible();
+  await heading.press("Enter");
+  await expect(vacuum).toBeVisible();
+  await page.evaluate(() => {
+    window.__liveCoverage.layers.mop = window.__liveCoverage.layers.vacuum;
+    window.__panelFixture.announce("coverage");
+  });
+  await expect(mop).toBeVisible();
+  await heading.press("Enter");
+  await expect(mop).not.toBeVisible();
+});
+
 test("saved map explains missing live coverage and returns to the current floor", async ({ page }) => {
   const gallery = await loadGallery(page, { scenario: "history-floors", viewport: { width: 1024, height: 768 } });
   const liveMap = gallery.getByRole("button", { name: "View live map", exact: true });
