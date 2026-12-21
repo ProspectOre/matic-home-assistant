@@ -114,7 +114,7 @@ class MaticHermesClient(HermesCommands):
             map_watch_observer(
                 self.activity_journal,
                 collection_name,
-                lambda: self._connection.supervisor.link_live,
+                lambda: self.connected,
                 on_status,
             ),
         )

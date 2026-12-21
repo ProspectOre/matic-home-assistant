@@ -116,12 +116,7 @@ class ConnectionSupervisor:
 
     @property
     def connected(self) -> bool:
-        """Whether a channel is open."""
-        return self._channel is not None
-
-    @property
-    def link_live(self) -> bool:
-        """Observe transport closure even before the supervisor unpublishes it."""
+        """Whether the published connection is still open at the transport."""
         channel = self._channel
         return channel is not None and not channel.lost.is_set()
 
@@ -180,7 +175,7 @@ class ConnectionSupervisor:
 
     async def _async_connected(self) -> bool:
         """Wait for an open channel; return False once closed."""
-        while self._channel is None and not self._closed.is_set():
+        while not self.connected and not self._closed.is_set():
             await self._async_next_change()
         return not self._closed.is_set()
 
