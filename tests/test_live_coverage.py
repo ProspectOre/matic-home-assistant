@@ -127,6 +127,8 @@ async def _wait_snapshot(coverage, runtime, ready):
 async def test_live_coverage_views_do_not_own_the_subscription(setup_stream):
     runtime, hass, entries, closed, reads = setup_stream
     coverage = runtime.live_coverage
+    published = []
+    remove = coverage.subscribe(lambda: published.append(coverage.snapshot(runtime)))
     task = asyncio.create_task(coverage.async_collect(hass, runtime))
     try:
         entries.put_nowait(_page(bytes(1024)))
@@ -141,6 +143,7 @@ async def test_live_coverage_views_do_not_own_the_subscription(setup_stream):
             coverage, runtime, lambda value: bool(value.get("layers", {}).get("both"))
         )
         assert mixed["layers"]["both"] == swept["layers"]["vacuum"]
+        assert published == [baseline, swept, mixed]
         assert reads == ["map_combined_coverage"]
         payload = await MaticRunHistoryView().get(
             _query(hass, "?coverage=live"), "entry"
@@ -152,6 +155,8 @@ async def test_live_coverage_views_do_not_own_the_subscription(setup_stream):
         )
         runtime.session.state.set(SimpleNamespace(session_active=False))
         assert coverage.snapshot(runtime) == {}
+        assert published[-1] == {}
+        remove()
         async with asyncio.timeout(2):
             await closed.wait()
     finally:

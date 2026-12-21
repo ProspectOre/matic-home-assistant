@@ -15,6 +15,11 @@ test("reattaching one panel restores its same canvas renderer and gesture contro
   const panel = page.locator(fixture.panelTag);
   const map = panel.locator("matic-map-shell-v4").locator("matic-map-canvas-v4");
   const mapRoot = map.locator(".map-root");
+  const waitForLiveCamera = () => expect.poll(() => panel.evaluate((element) => {
+    const { coherence, map, floor, pageActive } = element.getWorkspaceSnapshot();
+    return pageActive && coherence === "current" && map.floorCoherent && map.sessionVerified && !floor.readOnly;
+  })).toBe(true);
+  await waitForLiveCamera();
   await expect.poll(() => map.evaluate((element) => element.rendererDiagnostics()?.renderedPoints ?? 0))
     .toBeGreaterThan(0);
   await page.evaluate(() => {
@@ -39,7 +44,11 @@ test("reattaching one panel restores its same canvas renderer and gesture contro
         || camera.yaw !== previousCamera.yaw));
     }, before)).toBe(true);
 
-    await panel.evaluate((element) => element.remove());
+    await panel.evaluate((element) => {
+      window.__panelFixture.holdWorkspaceSnapshots();
+      window.__panelFixture.deferNextCatalog();
+      element.remove();
+    });
     await page.evaluate(() => document.body.append(window.__canvasRemountPanel));
     await expect.poll(() => map.evaluate((element) => element.rendererDiagnostics()?.renderedPoints ?? 0))
       .toBeGreaterThan(0);
@@ -53,6 +62,18 @@ test("reattaching one panel restores its same canvas renderer and gesture contro
       };
     })).toEqual({ sameMap: true, sameSceneCanvas: true, rendererAvailable: true });
 
+    // A retained canvas can still have pixels before the new controller has
+    // verified the current map. It is not yet a writable camera.
+    await expect.poll(() => page.evaluate(() => window.__panelFixture.pendingCatalogCount())).toBe(1);
+    const whileVerifying = await panel.evaluate((element) => element.getWorkspaceSnapshot());
+    expect(whileVerifying.coherence).toBe("verifying");
+    await mapRoot.press("ArrowRight");
+    expect(await panel.evaluate((element) => element.getWorkspaceSnapshot().cameras)).toEqual(whileVerifying.cameras);
+    await page.evaluate(() => {
+      window.__panelFixture.releaseWorkspaceSnapshots();
+      window.__panelFixture.releaseCatalog();
+    });
+    await waitForLiveCamera();
     const restored = await panel.evaluate((element) => {
       const state = element.getWorkspaceSnapshot();
       return state.cameras[state.view] ?? null;

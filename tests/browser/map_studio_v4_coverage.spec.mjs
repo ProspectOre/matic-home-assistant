@@ -144,6 +144,34 @@ test("packaged live coverage clears on wrong floor, unavailable reads and layer 
   await expect(toggle).toHaveAttribute("aria-pressed","false");
 });
 
+test("verified live coverage updates on the workspace revision before the polling fallback", async ({page}) => {
+  const {panelTag} = await installPanelFixture(page,{moduleSource:"packaged",
+    initialRobotStates:{"vacuum.synthetic":{state:"cleaning",attributes:{matic_entry_id:"synthetic-entry"}}}});
+  await page.clock.install();
+  await page.evaluate(() => {
+    const rings = [[[1,1],[2,1],[2,2],[1,2]]];
+    window.__liveCoverage = {map_session_key:"a".repeat(64),layers:{vacuum:rings,mop:[],both:[]}};
+    document.body.append(window.__panelFixture.createPanel());
+  });
+  const panel = page.locator(panelTag);
+  const count = (mode) => panel.evaluate((el, mode) => el.getWorkspaceSnapshot().liveCoverage?.[mode].length ?? 0, mode);
+  await expect.poll(() => count("vacuum")).toBe(1);
+  await expect.poll(() => page.evaluate(() => window.__panelFixture.openSubscriptions)).toBe(1);
+  const before = await page.evaluate(() => {
+    const reads = window.__coverageReads;
+    window.__liveCoverage.layers.mop = window.__liveCoverage.layers.vacuum;
+    for (let update = 0; update < 8; update++) window.__panelFixture.announce("coverage");
+    return reads;
+  });
+  await expect.poll(() => count("mop"), {timeout: 3000}).toBe(1);
+  expect(await page.evaluate(() => window.__coverageReads)).toBe(before + 1);
+  await page.evaluate(() => {
+    window.__liveCoverage.map_session_key = "b".repeat(64);
+    window.__panelFixture.announce("coverage");
+  });
+  await expect.poll(() => count("mop"), {timeout: 3000}).toBe(0);
+});
+
 test("saved map explains missing live coverage and returns to the current floor", async ({ page }) => {
   const gallery = await loadGallery(page, { scenario: "history-floors", viewport: { width: 1024, height: 768 } });
   const liveMap = gallery.getByRole("button", { name: "View live map", exact: true });

@@ -279,6 +279,9 @@ class WorkspaceSocket:
         tracked.source_unsubscribers.extend(
             (
                 session.poses.subscribe(lambda: self._async_pose_changed(entry_id)),
+                runtime.live_coverage.subscribe(
+                    lambda: self._invalidate(entry_id, ["coverage"])
+                ),
                 plans.repository.async_add_listener(
                     serial_number, lambda: self._async_plan_store_changed(entry_id)
                 ),

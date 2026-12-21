@@ -23,6 +23,7 @@ from custom_components.matic_robot.plans import CleaningPlanManager
 from custom_components.matic_robot.scene_encoding import encode_slam_scene
 from custom_components.matic_robot.slam_history import SlamHistoryStore
 from custom_components.matic_robot.slam_map_store import SlamMapStore
+from custom_components.matic_robot.stores import Store
 from custom_components.matic_robot.workspace_socket import WorkspaceSocket
 from tests.session_fakes import fake_session
 from tests.test_slam_map import synthetic_slam_entry, synthetic_structure_entry
@@ -146,6 +147,7 @@ async def test_three_robot_map_history_workspace_and_plan_isolation(hass) -> Non
             session=session,
             slam_map=slam_map,
             slam_history=history,
+            live_coverage=Store(None),
             cleaning_plans=plans,
             cleaning_mode=CleaningMode.BOTH,
             coverage_setting=CoverageSetting.OPTIMAL,

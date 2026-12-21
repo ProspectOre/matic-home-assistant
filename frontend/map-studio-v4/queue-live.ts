@@ -1,5 +1,4 @@
 import type { MaticBackend } from "./backend";
-import type { CatalogWriteHelpers } from "./catalog-writes";
 import type {
   AcknowledgeQueueUncertainAction,
   QueueChangeAction,
@@ -19,7 +18,6 @@ export class QueueLiveController {
     readonly store: WorkspaceStore;
     readonly backend: MaticBackend;
     readonly requests: ResourceRequests;
-    readonly helpers: CatalogWriteHelpers;
     readonly getWrites: () => Promise<typeof import("./catalog-writes") | null>;
     readonly projection: () => { readonly entityId: string | null; readonly entryKey: string | null } | null;
     readonly allowed: () => boolean;
@@ -35,7 +33,6 @@ export class QueueLiveController {
     this.#actions = new QueueActionAdmission({
       store: options.store,
       backend: options.backend,
-      helpers: options.helpers,
       getWrites: options.getWrites,
       projection: options.projection,
       allowed: options.allowed,
