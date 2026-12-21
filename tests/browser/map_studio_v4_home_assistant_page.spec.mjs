@@ -29,7 +29,8 @@ test("the column beside the map has its spacing before any lazy chunk arrives", 
   });
   expect(await spacing()).toEqual({ padding: "14px", scroll: "auto" });
   release();
-  await expect(panel.getByRole("button", { name: "Choose rooms", exact: true })).toBeVisible();
+  // This home has no named rooms, so Home keeps only Clean an area.
+  await expect(panel.getByRole("button", { name: "Clean an area", exact: true })).toBeVisible();
   expect(await spacing()).toEqual({ padding: "14px", scroll: "auto" });
 });
 

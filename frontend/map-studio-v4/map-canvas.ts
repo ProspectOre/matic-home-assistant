@@ -200,7 +200,7 @@ export class MaticMapCanvasV4 extends LitElement {
 }
 @container (max-width: 29rem) {
 /* Keep the top row of room labels below the selection controls. */
-.map-rail:has(.choosing) ~ .scene-window { inset-block-start: min(4.5rem, (100% - var(--map-sheet-offset, 0px)) / 3); }
+.map-rail:has(.choosing) ~ .scene-window { inset-block-start: min(0.75rem + var(--ms-control) + 2 * var(--ms-space-1) + var(--ms-space-2), (100% - var(--map-sheet-offset, 0px)) / 3); }
 }
 @media (forced-colors: active) {
 /* The map is painted to canvas, so the UA would otherwise invert it. The

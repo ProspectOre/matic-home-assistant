@@ -600,7 +600,7 @@ test("three Home shortcuts clear the navigation bar on a phone", async ({ page }
   await expect.poll(async () => {
     const last = await shortcuts.last().boundingBox();
     return (await nav.boundingBox()).y - last.y - last.height;
-  }).toBeGreaterThanOrEqual(8);
+  }).toBeGreaterThanOrEqual(7); // half a rem on Home Assistant's 14px root
   const reorder = gallery.getByRole("button", { name: "Reorder shortcuts" });
   expect((await reorder.boundingBox()).height).toBeGreaterThanOrEqual(44);
   await reorder.press("Enter");

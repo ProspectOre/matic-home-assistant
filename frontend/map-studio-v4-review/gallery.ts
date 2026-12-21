@@ -67,13 +67,13 @@ export class MaticMapStudioGalleryV4 extends LitElement {
 
     .stage {
       inline-size: 100%;
-      block-size: min(46rem, calc(100dvh - 3.6rem));
-      min-block-size: 36rem;
+      block-size: min(736px, calc(100dvh - 58px));
+      min-block-size: 576px;
       margin: 0 auto;
       background: #f5f7f8;
     }
 
-    :host([narrow]) .stage { max-inline-size: 24.375rem; block-size: 52.75rem; }
+    :host([narrow]) .stage { max-inline-size: 390px; block-size: 844px; }
     .shell { block-size: 100%; }
   `];
 

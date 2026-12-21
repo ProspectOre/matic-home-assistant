@@ -623,7 +623,7 @@ test.describe("Full map", () => {
     const gallery = await loadGallery(page, { scenario: "full-map", narrow: true });
     const hud = hudOf(gallery);
     const box = await hud.boundingBox();
-    expect(box.width).toBeCloseTo(390 - 24, 0);
+    expect(box.width).toBeCloseTo(390 - 21, 0); // two 0.75rem gutters on a 14px root
     const exit = await exitButton(gallery).boundingBox();
     expect(exit.height).toBeGreaterThanOrEqual(44);
     expect(exit.width).toBeGreaterThanOrEqual(44);

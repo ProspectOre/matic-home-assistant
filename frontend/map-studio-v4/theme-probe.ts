@@ -201,18 +201,18 @@ export class ResolvedTheme implements ReactiveController {
     const tone = (color: Channel | null | undefined, ratio: number, surface = card) =>
       (forced || !color || !card || !surface ? undefined : resolveTone(color, ratio, [card, surface]));
     // An empty value removes the property, so the CSS falls back to HA's colour.
-    const set = (name: string, channel?: Channel): void =>
-      this.#host.style.setProperty(`--ms-resolved-${name}`, channel ? rgba(channel, 1) : "");
+    const value = (channel?: Channel): string => (channel ? rgba(channel, 1) : "");
+    const { style } = this.#host;
     const [accentFill, onAccentFill] = pair(accent);
     const [dangerFill, onDangerFill] = pair(danger);
     const indicator = tone(accent, 3, sunken);
-    set("accent-fill", accentFill);
-    set("on-accent-fill", onAccentFill);
-    set("danger-fill", dangerFill);
-    set("on-danger-fill", onDangerFill);
-    set("indicator", indicator);
-    set("on-indicator", indicator && label ? resolveTone(label, 4.5, [indicator]) : undefined);
-    set("danger-text", !forced && danger && card && sunken && hover && pressed
-      ? resolveTone(danger, 4.5, [card, sunken, hover, pressed]) : tone(danger, 4.5));
+    style.setProperty("--ms-resolved-accent-fill", value(accentFill));
+    style.setProperty("--ms-resolved-on-accent-fill", value(onAccentFill));
+    style.setProperty("--ms-resolved-danger-fill", value(dangerFill));
+    style.setProperty("--ms-resolved-on-danger-fill", value(onDangerFill));
+    style.setProperty("--ms-resolved-indicator", value(indicator));
+    style.setProperty("--ms-resolved-on-indicator", value(indicator && label ? resolveTone(label, 4.5, [indicator]) : undefined));
+    style.setProperty("--ms-resolved-danger-text", value(!forced && danger && card && sunken && hover && pressed
+      ? resolveTone(danger, 4.5, [card, sunken, hover, pressed]) : tone(danger, 4.5)));
   }
 }
