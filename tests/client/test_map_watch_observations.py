@@ -65,7 +65,7 @@ async def test_watch_records_only_the_terminal_fact(
     observer = Mock()
     client = MaticHermesClient("robot.test", 16600, observation_callback=observer)
     supervisor = client._connection.supervisor
-    assert not supervisor.link_live
+    assert not client.connected
     channel = FakeChannel()
     supervisor._publish(channel, None)
     page = HermesCollectionEntry(b"private key", b"private value")
@@ -78,8 +78,7 @@ async def test_watch_records_only_the_terminal_fact(
             yield page
         if closed:
             channel.lost.set()
-            assert supervisor.connected
-            assert not supervisor.link_live
+            assert not client.connected
         if failure is not None:
             raise failure
 
