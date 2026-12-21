@@ -28,7 +28,7 @@ and review.
 
 - Run the tests for what you changed, once. Run the full suite once at the end.
 - Do what I asked. If you notice other work worth doing, list it at the end and leave it alone.
-- `.claude/settings.json` denies merging, history rewrites, discarding work and
+- `.claude/settings.json` denies merging, force pushes, discarding work and
   reading captures. It is a guard rail, not a boundary. Do not edit it,
   `.claude/hooks/` or `scripts/check.sh` to make a check pass.
 
