@@ -80,31 +80,37 @@ const OUT: ReadonlySet<string> = new Set(["cleaning", "paused", "returning", "re
 const HOME: ReadonlySet<string> = new Set(["returning", "docked", "idle"]);
 
 /**
- * Settles a Stop, dock, Pause or Resume that Home Assistant accepted once the robot
- * reports its effect, so it leaves no hold on the next command. The robot must
- * have changed activity since the command was sent: one that was out is on its
- * way home or at rest, one sent to its dock is on its way or there, or it
- * paused or resumed as asked. Both reports carry
- * Home Assistant's clock, so a browser clock that is off cannot hide the
- * change. Finish after this room sends the robot nothing; the plan's own
- * phase settles it. A lost reply, a page reload and a Stop sent before the
- * robot left the dock never settle here and keep their hold.
+ * Settles a Stop, dock, Pause or Resume that Home Assistant accepted once the
+ * robot reports its effect, so it leaves no hold on the next command. The robot
+ * must have changed activity since the command was sent: one that was out is on
+ * its way home or at rest, one sent to its dock is on its way or there, or it
+ * paused or resumed as asked. Both reports carry Home Assistant's clock, so a
+ * browser clock that is off cannot hide the change. Finish after this room
+ * sends the robot nothing; the plan's own phase settles it, and shows that Home
+ * Assistant accepted it even before the reply, so Stop now is offered at once.
+ * A lost reply, a page reload and a Stop sent before the robot left the dock
+ * never settle here and keep their hold.
  */
 export function settleAccepted(store: WorkspaceStore, motion: RobotMotionController,
   callbacks: Pick<MotionCallbacks, "projection" | "disposed">, before: HassProjection,
-  service: string, data: Readonly<Record<string, unknown>>, sent: number): void {
+  service: string, data: Readonly<Record<string, unknown>>, sent: number, reply: Promise<unknown>): void {
   const entry = before.entryKey;
   if (!entry) return;
   const goal = service === "pause" ? "paused" : service === "send_command" ? "cleaning" : null;
+  let accepted = false;
   const effect = (p: HassProjection): "ended" | "under-way" | null => {
     if (goal === null && data.stop_now !== true && p.smartStop) return "under-way";
-    if (p.activity === before.activity || !((p.vacuumReportedAt ?? 0) > (before.vacuumReportedAt ?? 0))) return null;
+    if (!accepted || p.activity === before.activity || !((p.vacuumReportedAt ?? 0) > (before.vacuumReportedAt ?? 0))) return null;
     if ((OUT.has(before.activity) || service === "return_to_base") && HOME.has(p.activity)) return "ended";
     return p.activity === goal ? "under-way" : null;
   };
   const settle = (p: HassProjection, ended: boolean): void => {
+    // Reading the fence also moves the controller to this robot. After a
+    // switch between robots the store changes first, and releasing the fence
+    // then would drop the other robot's hold and keep this one's.
+    const [held] = motion.motionFence();
     const keys = auxiliaryFences(entry);
-    let newer = motion.held > sent;
+    let newer = held > sent;
     try {
       newer ||= ["matic.start." + JSON.stringify([p.userKey, entry]), ...keys].some(key => fenceTime(key) > sent);
       for (const key of keys) if (fenceTime(key) <= sent) localStorage.removeItem(key);
@@ -119,13 +125,19 @@ export function settleAccepted(store: WorkspaceStore, motion: RobotMotionControl
     }
   };
   let waiting = true;
-  const unsubscribe = store.subscribe(() => {
+  const stop = (): void => {
+    waiting = false;
+    queueMicrotask(() => unsubscribe());
+  };
+  const check = (): void => {
     if (!waiting) return;
     const p = callbacks.projection();
     const seen = p?.entryKey === entry && p.userKey === before.userKey ? effect(p) : null;
     if (!seen && !callbacks.disposed()) return;
-    waiting = false;
-    queueMicrotask(() => unsubscribe());
+    stop();
     if (p && seen && !callbacks.disposed()) settle(p, seen === "ended");
-  });
+  };
+  const unsubscribe = store.subscribe(check);
+  void reply.then(() => { accepted = true; }, stop);
+  check();
 }
