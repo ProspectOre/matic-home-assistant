@@ -63,7 +63,12 @@ def diagnostic_entry(hass) -> SimpleNamespace:
         entry_id="synthetic-entry",
         runtime_data=SimpleNamespace(
             client=SimpleNamespace(
-                activity_journal=SimpleNamespace(snapshot=[]),
+                activity_journal=SimpleNamespace(
+                    snapshot=[],
+                    transport_snapshot=[
+                        {"kind": "hermes_link_lost", "reason": "socket_closed"}
+                    ],
+                ),
                 endpoint_health={"current_version": "ok", "wifi_status": "failure"},
                 command_health={
                     "user_command": "acknowledged",
@@ -149,6 +154,9 @@ async def test_diagnostics_redact_access_material_but_keep_local_context(hass) -
     assert bag_observation["replacement_events_observed"] == 1
     assert bag_observation["last_full_at"]
     assert bag_observation["last_replaced_at"]
+    assert diagnostics["transport_observations"] == [
+        {"kind": "hermes_link_lost", "reason": "socket_closed"}
+    ]
     assert diagnostics["live_coverage"] == [{"status": "no_tile_entries"}]
     assert diagnostics["photos"] == {"saved": 3, "bytes": 1234}
     assert diagnostics["endpoint_health"] == {

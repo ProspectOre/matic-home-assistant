@@ -229,6 +229,12 @@ class _Link(Handler):
     def __init__(self) -> None:
         self.lost = asyncio.Event()
         self.too_many_pings = False
+        self.end_reason: str | None = None
+
+    def note_end(self, reason: str) -> None:
+        """Keep the initiating cause, not the resulting socket close."""
+        if self.end_reason is None:
+            self.end_reason = reason
 
     def close(self) -> None:
         super().close()
@@ -238,9 +244,12 @@ class _Link(Handler):
 class _Connection(Connection):
     """Abort, not close, a connection whose ping went unanswered."""
 
+    link: _Link
+
     def close(self) -> None:
         # A TLS close waits for the peer's reply, and a silent peer sends none.
         if self._ping_timed_out() and not self.is_closing():
+            self.link.note_end("ping_timeout")
             self._transport.abort()
         super().close()
 
@@ -260,6 +269,12 @@ class _Protocol(H2Protocol):
         super().connection_made(transport)
         _patch_grpclib(self)
 
+    def connection_lost(self, exc: BaseException | None) -> None:
+        cast(_Link, self.handler).note_end(
+            "socket_closed" if exc is None else "socket_error"
+        )
+        super().connection_lost(exc)
+
 
 def _patch_grpclib(target: Stream[Any, Any] | _Protocol) -> None:
     """Give a grpclib object the behaviour grpclib has no public hook for.
@@ -273,12 +288,19 @@ def _patch_grpclib(target: Stream[Any, Any] | _Protocol) -> None:
         cast(Any, target).__class__ = BoundedStream
         return
     cast(Any, target.connection).__class__ = _Connection
+    link = cast(_Link, target.handler)
+    cast(_Connection, target.connection).link = link
     processors = cast(dict[type, Any], target.processor.processors)
     close = processors[ConnectionTerminated]
 
     def terminated(event: ConnectionTerminated) -> None:
-        cast(_Link, target.handler).too_many_pings = (
-            event.error_code == ErrorCodes.ENHANCE_YOUR_CALM
+        link.too_many_pings = event.error_code == ErrorCodes.ENHANCE_YOUR_CALM
+        link.note_end(
+            "peer_goaway_calm"
+            if link.too_many_pings
+            else "peer_goaway_clean"
+            if event.error_code == ErrorCodes.NO_ERROR
+            else "peer_goaway_error"
         )
         close(event)
 
@@ -329,6 +351,11 @@ class PinnedChannel(Channel):
     def too_many_pings(self) -> bool:
         """Whether the robot ended the connection with ENHANCE_YOUR_CALM."""
         return self._link.too_many_pings
+
+    @property
+    def end_reason(self) -> str:
+        """Return the initiating close category, never a peer debug string."""
+        return self._link.end_reason or "unknown"
 
     def request(self, *args: Any, **kwargs: Any) -> Stream[Any, Any]:
         """Create the bounded stream used by every generated Hermes stub."""

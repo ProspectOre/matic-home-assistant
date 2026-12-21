@@ -125,4 +125,7 @@ async def test_diagnostics_match_snapshot(
 ) -> None:
     await firmware_snapshot_saved(hass, loaded_entry)
     diagnostics = await async_get_config_entry_diagnostics(hass, loaded_entry)
+    # The simulated unmapped robot can end the watches before or after
+    # firmware capture. Their content is covered by the transport tests.
+    assert isinstance(diagnostics.pop("transport_observations"), list)
     assert _plain(diagnostics) == snapshot(matcher=_VOLATILE_DIAGNOSTICS)

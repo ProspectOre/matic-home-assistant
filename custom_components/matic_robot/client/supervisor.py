@@ -98,9 +98,12 @@ class ConnectionSupervisor:
     """
 
     def __init__(
-        self, open_channel: Callable[[float], Awaitable[PinnedChannel]]
+        self,
+        open_channel: Callable[[float], Awaitable[PinnedChannel]],
+        on_link_lost: Callable[[str, int], None] | None = None,
     ) -> None:
         self._open = open_channel
+        self._on_link_lost = on_link_lost
         self._keepalive_seconds = KEEPALIVE_SECONDS
         self._task: asyncio.Task[None] | None = None
         self._channel: PinnedChannel | None = None
@@ -115,6 +118,12 @@ class ConnectionSupervisor:
     def connected(self) -> bool:
         """Whether a channel is open."""
         return self._channel is not None
+
+    @property
+    def link_live(self) -> bool:
+        """Observe transport closure even before the supervisor unpublishes it."""
+        channel = self._channel
+        return channel is not None and not channel.lost.is_set()
 
     @property
     def error(self) -> Exception | None:
@@ -211,6 +220,10 @@ class ConnectionSupervisor:
             finally:
                 channel.close()
             self._publish(None, None)
+            if self._on_link_lost is not None:
+                self._on_link_lost(
+                    channel.end_reason, round((monotonic() - connected_at) * 1000)
+                )
             if channel.too_many_pings:
                 self._keepalive_seconds *= 2
                 _LOGGER.debug(

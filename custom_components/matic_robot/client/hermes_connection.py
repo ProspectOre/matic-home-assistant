@@ -71,9 +71,16 @@ class HermesConnection:
         self._credential = credential
         self._timezone_identifier = timezone_identifier
         self._seconds_from_gmt = seconds_from_gmt
-        self.supervisor = ConnectionSupervisor(self._async_open)
         self._command_health: dict[str, str] = {}
         self.activity_journal = ActivityJournal(observation_callback)
+        self.supervisor = ConnectionSupervisor(
+            self._async_open, self._observe_link_loss
+        )
+
+    def _observe_link_loss(self, reason: str, elapsed_ms: int) -> None:
+        self.activity_journal.record_transport(
+            "hermes_link_lost", reason=reason, elapsed_ms=elapsed_ms
+        )
 
     async def async_channel(self) -> PinnedChannel:
         """Return the supervised channel, or raise why there is none."""
