@@ -57,7 +57,9 @@ const mapKey = ({ state, t, marked }: MapKeyContext) => {
     robotDot ? ["robot", "", t("v4_key_robot_now", "Robot now")] : null,
   ].filter((row): row is string[] => row !== null);
   if (!rows.length) return nothing;
-  const compact = state.workflow === "runs" && state.narrowHint && trail
+  // Live coverage can add rows at any moment. Keep them off the map until asked.
+  const compact = (live && state.activity === "cleaning")
+    || state.workflow === "runs" && state.narrowHint && trail
     || live && state.wifiSignal?.status === "ready" && state.wifiSignal.cells.length > 0;
   return html`<details class="map-key ms-surface ms-surface--floating" ?open=${!compact}>
     <summary>${t("v4_map_key", "Map key")}</summary>

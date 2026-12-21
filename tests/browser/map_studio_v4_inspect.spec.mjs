@@ -163,7 +163,10 @@ test("a trail point shows the robot's time, steps along the path, and the key na
     await page.evaluate(({ x, at }) => window.__panelFixture.pushPose([x, 0.9], { observed_at: at, heading: null }), { x, at: start + index * 30 });
   }
   await expect.poll(async () => (await snapshot(panel)).trail).toEqual([[0.3, 0.9, start], [0.5, 0.9, start + 30], [0.7, 0.9, start + 60]]);
+  const keyHeading = panel.locator(".map-key > summary");
+  await keyHeading.press("Enter");
   await expect.poll(() => panel.locator(".map-key li").allInnerTexts()).toEqual(["No-go zone", "Robot trail, earlier to later"]);
+  await keyHeading.press("Enter");
 
   await tap(page, panel, 0.51, 0.91);
   await expect(card(panel).getByRole("heading", { name: "Trail point" })).toBeVisible();
@@ -173,8 +176,10 @@ test("a trail point shows the robot's time, steps along the path, and the key na
   expect(time).toBe(await page.evaluate((at) => new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "medium" })
     .format(at * 1000), start + 30));
   await expect(card(panel)).toContainText("Times come from the robot.");
+  await keyHeading.press("Enter");
   await expect.poll(() => panel.locator(".map-key li").allInnerTexts())
     .toEqual(["No-go zone", "Robot trail, earlier to later", "Point you're inspecting"]);
+  await keyHeading.press("Enter");
 
   await card(panel).getByRole("button", { name: "Later point" }).click();
   await expect(card(panel).locator("dd").last()).toHaveText("3 of 3");
