@@ -93,6 +93,8 @@ export const nowBar = (p: {
     <span class="now-copy">
       <span class="now-title" id="now-status">${p.status.title}</span>
       ${detail ? html`<span class="now-detail ms-meta ms-num" id="now-detail">${detail}</span>` : nothing}
+      ${p.status.meter ? html`<progress class="now-meter" max="100" value=${p.status.meter.value}
+        aria-label=${p.status.meter.label} aria-valuetext=${p.status.meter.text}></progress>` : nothing}
     </span>
     ${p.actions.length ? html`<span class="now-actions">${p.actions.map((action) => { const { id, enabled } = action; const buttonLabel = label(action); return html`<button
       class=${id === "stop" || id === "stop-now" ? "ms-btn ms-btn--primary ms-btn--danger" : "ms-btn ms-btn--secondary"}

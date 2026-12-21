@@ -337,7 +337,7 @@ test.describe("home by state", () => {
     test(`${scenario} is busy: the clean in place of the Clean bar, demoted shortcuts, the tabs live (H4)`, async ({ page }) => {
       const gallery = await loadGallery(page, { scenario });
       await expect(home(gallery)).toBeAttached();
-      await expect(gallery.getByRole("region", { name: "This clean", exact: true })).toBeVisible();
+      await expect(gallery.getByRole("region", { name: "Robot status and action", exact: true })).toBeVisible();
       await expect(gallery.getByRole("group", { name: "Ways to clean" })).toHaveCount(0);
       await expect(panelOf(gallery).locator(".panel-description")).toHaveCount(0);
       await expect(homeReason(gallery)).toHaveText(BUSY);
@@ -1380,7 +1380,7 @@ test.describe("the Rooms view: RTL and forced colors", () => {
       const button = gallery.locator(name === "Stop cleaning" ? ".now-bar" : ".action-bar").getByRole("button", { name, exact: true });
       await expect(button).toBeVisible();
       // On a phone, Home's live block arrives with its chunk and grows the sheet under the Now bar.
-      if (name === "Stop cleaning") await expect(gallery.getByRole("heading", { name: "This clean", exact: true })).toBeVisible();
+      if (name === "Stop cleaning") await expect(gallery.getByRole("region", { name: "Robot status and action", exact: true })).toBeVisible();
       await expect(button).toHaveCSS("forced-color-adjust", "none");
       expect(await lightShare(button)).toBeLessThan(0.6);
       const clashes = await gallery.evaluate((root) => {

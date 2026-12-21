@@ -12,7 +12,7 @@ import type { CleaningMode, CoverageSetting, QueueSnapshot, QueueStep } from "./
 import { canReadFloorResources } from "./state";
 import { canChangeQueue, queueMotionHeld, queueTargetName } from "./queue-policy";
 import { translate } from "./localize";
-import { roomKey } from "./shell-presentation";
+import { currentRoom, roomKey } from "./shell-presentation";
 import { icon, iconChevronDown, iconChevronRight, iconChevronUp } from "./icons";
 
 type TargetKind = QueueChangeAction["kind"];
@@ -157,6 +157,9 @@ export const queueControls = ({
     && state.resources.queue.value?.entryId === state.selection.entryId
     ? state.resources.queue.value : null;
   const steps = queue?.steps ?? [];
+  const shownRoom = state.map.available ? currentRoom(state) : undefined;
+  const singleCurrent = currentRun?.roomCount === 1 && steps.length === 1 && steps[0]?.position === "current"
+    && steps[0].kind === "room" && !!shownRoom && roomKey(shownRoom) === roomKey(steps[0].name);
   const onArea = target?.kind === "area" || (target?.kind !== "room" && currentArea && catalog && !mappedRoom);
   // A custom area is changed only through a plan run's own queue; a Smart
   // Stop finishes the clean after it.
@@ -309,9 +312,9 @@ export const queueControls = ({
   };
   return html`
     <section class="queue" aria-labelledby="queue-heading">
-      <h3 class="ms-section-heading" id="queue-heading">${heading}</h3>
+      <h3 class=${singleCurrent ? "ms-sr-only" : "ms-section-heading"} id="queue-heading">${heading}</h3>
       ${unknown ? html`<p class="ms-meta">${t("v4_queue_unknown", "Home Assistant can't confirm which rooms are next.")}</p>` : nothing}
-      ${!unknown && queue && steps.length > 0 ? html`
+      ${!unknown && queue && steps.length > 0 && !singleCurrent ? html`
         <p class="ms-meta">${sourceLabel(queue.source)}</p>
         <ol class="ms-group ms-surface" role="list" aria-label=${t("v4_queue_list", "This clean's queue")}>
           ${steps.map(stepRow)}
