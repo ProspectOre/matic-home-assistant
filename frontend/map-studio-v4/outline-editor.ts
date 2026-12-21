@@ -81,7 +81,7 @@ const drawCanvasStyles = css`
       background: transparent;
       box-shadow: none;
       color: var(--ms-text-quiet);
-      font-size: 0.7rem;
+      font-size: calc(11rem/14);
       font-weight: var(--ms-w-medium);
     }
 

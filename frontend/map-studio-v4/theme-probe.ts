@@ -6,6 +6,8 @@
 // forced colours the system palette is probed instead so the overlay follows
 // the OS theme.
 
+import type { LitElement, ReactiveController } from "lit";
+
 export type Channel = readonly [number, number, number];
 type Rgba = readonly [red: number, green: number, blue: number, alpha: number];
 
@@ -156,3 +158,61 @@ export const resolveTone = (color: Channel, ratio: number, surfaces: readonly [C
   return search(color, end[0], passes) ?? search(color, other[0], passes)
     ?? (lowest(BLACK) >= lowest(WHITE) ? BLACK : WHITE);
 };
+
+/**
+ * MS-AXE-03: sets `host`'s semantic colours, resolved from HA's theme colours,
+ * and keeps them current while it is connected: the primary and Stop fill
+ * pairs, the focus and selection indicator (3:1 on the card and sunken
+ * surfaces) and danger text (4.5:1 on resting, hovered and pressed rows).
+ * Forced colours bypass it. The host calls resolve() when its own
+ * `color-scheme` changes, which the page's theme does not show.
+ */
+export class ResolvedTheme implements ReactiveController {
+  readonly #host: LitElement;
+  #unwatch: (() => void) | null = null;
+
+  constructor(host: LitElement) {
+    this.#host = host;
+    host.addController(this);
+  }
+
+  hostConnected(): void {
+    this.resolve();
+    this.#unwatch = watchTheme(() => this.resolve());
+  }
+
+  hostDisconnected(): void {
+    this.#unwatch?.();
+    this.#unwatch = null;
+  }
+
+  resolve(): void {
+    const forced = window.matchMedia("(forced-colors: active)").matches;
+    const read = readColors(this.#host.renderRoot, {
+      accent: "var(--ms-accent)", danger: "var(--ms-danger)", label: "var(--ms-on-accent)",
+      card: "var(--ms-surface-card)", sunken: "var(--ms-surface-sunken)",
+      hover: "color-mix(in srgb, var(--ms-text) 7%, var(--ms-surface-sunken))",
+      pressed: "color-mix(in srgb, var(--ms-text) 14%, var(--ms-surface-sunken))",
+    });
+    // In the order read. A translucent colour has no single contrast, so it
+    // resolves nothing.
+    const [accent, danger, label, card, sunken, hover, pressed] = Object.values(read).map(opaque);
+    const pair = (fill?: Channel | null) => (forced || !fill || !label ? [] : resolveFill(fill, label));
+    const tone = (color: Channel | null | undefined, ratio: number, surface = card) =>
+      (forced || !color || !card || !surface ? undefined : resolveTone(color, ratio, [card, surface]));
+    // An empty value removes the property, so the CSS falls back to HA's colour.
+    const set = (name: string, channel?: Channel): void =>
+      this.#host.style.setProperty(`--ms-resolved-${name}`, channel ? rgba(channel, 1) : "");
+    const [accentFill, onAccentFill] = pair(accent);
+    const [dangerFill, onDangerFill] = pair(danger);
+    const indicator = tone(accent, 3, sunken);
+    set("accent-fill", accentFill);
+    set("on-accent-fill", onAccentFill);
+    set("danger-fill", dangerFill);
+    set("on-danger-fill", onDangerFill);
+    set("indicator", indicator);
+    set("on-indicator", indicator && label ? resolveTone(label, 4.5, [indicator]) : undefined);
+    set("danger-text", !forced && danger && card && sunken && hover && pressed
+      ? resolveTone(danger, 4.5, [card, sunken, hover, pressed]) : tone(danger, 4.5));
+  }
+}

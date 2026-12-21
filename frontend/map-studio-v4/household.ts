@@ -10,6 +10,7 @@ import { translate } from "./localize";
 import { nowBar, selectNowActions, type NowAction, type NowActionId } from "./now-bar";
 import { statusCopy } from "./shell-presentation";
 import { shellStyles } from "./shell-styles";
+import { ResolvedTheme } from "./theme-probe";
 
 /** The tag panel.ts renders for a signed-in user who is not an administrator. */
 const HOUSEHOLD_TAG = `${PANEL_TAG}-home`;
@@ -76,6 +77,7 @@ class MaticHousehold extends LitElement {
     hass: { attribute: false },
     state: { attribute: false },
     drawer: { attribute: false },
+    scheme: { attribute: false },
     _sent: { state: true },
     _notices: { state: true },
     _frame: { state: true },
@@ -100,6 +102,9 @@ class MaticHousehold extends LitElement {
   hass?: HassLike;
   state?: WorkspaceState;
   drawer = false;
+  /** The colour scheme the panel picked, so the colours below follow a change. */
+  scheme = "";
+  readonly #theme = new ResolvedTheme(this);
   protected _sent: ReadonlyMap<string, Sent> = new Map();
   protected _notices: ReadonlyMap<string, Kind> = new Map();
   protected _frame = 0;
@@ -125,6 +130,10 @@ class MaticHousehold extends LitElement {
     this.#waits.clear();
     this._sent = new Map();
     super.disconnectedCallback();
+  }
+
+  protected override updated(changed: PropertyValues<this>): void {
+    if (changed.get("scheme") !== undefined) this.#theme.resolve();
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {

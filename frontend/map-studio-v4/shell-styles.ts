@@ -115,6 +115,9 @@ export const shellStyles = [tokens, base, controls, css`
     .ms-tabbar .ms-icon { inline-size: 3rem; block-size: 1.5rem; padding: 2px 14px; border-radius: var(--ms-radius-pill); }
     .ms-tabbar > [aria-current="page"] .ms-icon { color: var(--ms-text); background: color-mix(in srgb, var(--ms-accent) 16%, var(--ms-local)); }
 
+    /* The panel beside the map renders before any workflow chunk, so its spacing loads with the shell. */
+    .workflow { display: flex; flex: 1; flex-direction: column; min-block-size: 0; padding: var(--ms-space-4); overflow: hidden; }
+    .workflow-body { flex: 1; min-block-size: 0; overflow: auto; overscroll-behavior: contain; }
     :is(.panel-top, .sheet-body, .workflow-body):focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: -2px; }
 
     /* Notice slot and toast: the

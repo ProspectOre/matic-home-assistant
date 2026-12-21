@@ -19,6 +19,9 @@ import { css } from "lit";
 //    their value with light-dark(). (Controls already need relative colour
 //    syntax, which every browser with light-dark() has.)
 //
+// Type sizes are rem over 14 because Home Assistant sets the page's root font
+// to 14px: calc(15rem/14) is 15px there and still grows with a larger root.
+//
 // Authored compact on purpose. esbuild ships tagged-template contents
 // byte-for-byte -- --minify does not touch them -- so indentation is shipped
 // to every browser.
@@ -62,11 +65,11 @@ export const tokens = css`
 --ms-font: var(--ha-font-family-body, Roboto, system-ui, sans-serif);
 --ms-w-regular: 400;
 --ms-w-medium: 500;
---ms-t-title: 600 1.375rem/1.75rem var(--ms-font);
---ms-t-head: 600 1.0625rem/1.375rem var(--ms-font);
---ms-t-body: 400 .9375rem/1.25rem var(--ms-font);
---ms-t-meta: 400 .8125rem/1.125rem var(--ms-font);
---ms-t-mono: 500 .8125rem/1.125rem var(--ms-font);
+--ms-t-title: 600 calc(22rem/14)/2rem var(--ms-font);
+--ms-t-head: 600 calc(17rem/14)/calc(22rem/14) var(--ms-font);
+--ms-t-body: 400 calc(15rem/14)/calc(20rem/14) var(--ms-font);
+--ms-t-meta: 400 calc(13rem/14)/calc(18rem/14) var(--ms-font);
+--ms-t-mono: 500 calc(13rem/14)/calc(18rem/14) var(--ms-font);
 --ms-shadow-1: 0 1px 2px light-dark(rgb(0 0 0 / 10%), rgb(0 0 0 / 40%));
 --ms-shadow-2: 0 4px 12px light-dark(rgb(0 0 0 / 14%), rgb(0 0 0 / 48%));
 --ms-shadow-3: 0 12px 32px light-dark(rgb(0 0 0 / 22%), rgb(0 0 0 / 60%));

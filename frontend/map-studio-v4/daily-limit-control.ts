@@ -124,7 +124,7 @@ export const dailyLimitStyles = css`
 .limit-options [data-custom-limit] { gap: 3px; }
 .limit-options [data-custom-limit] .ms-icon { inline-size: 0.9rem; block-size: 0.9rem; }
 .limit-entry .ms-field { flex: 1 1 4rem; min-inline-size: 0; }
-.limit-entry input { min-inline-size: 0; font-size: 1rem; }
+.limit-entry input { min-inline-size: 0; font-size: calc(16rem/14); }
 .limit-entry input[aria-invalid="true"] { border-color: var(--ms-danger); }
 .limit-entry .ms-meta { flex-basis: 100%; margin: 0; }
 `;

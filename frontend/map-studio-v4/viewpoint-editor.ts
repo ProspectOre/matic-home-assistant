@@ -52,7 +52,7 @@ export class MaticViewpointEditorV4 extends LitElement {
 section { display: grid; gap: var(--ms-space-2); }
 h3 button { display:flex; align-items:center; justify-content:space-between; min-block-size:var(--ms-control); inline-size:100%;
   background:transparent; padding:0; border:none; border-block-start:1px solid var(--ms-line); font:inherit; color:inherit; cursor:pointer; }
-h3 button::after { content:"+"; font-size:1.25rem; }
+h3 button::after { content:"+"; font-size:calc(20rem/14); }
 h3 button[aria-expanded=true]::after { content:"−"; }
 h3 { margin: 0; font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
 p { margin: 0; font: var(--ms-t-meta); }
@@ -65,7 +65,7 @@ li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space
 .draft .actions:last-child { grid-template-columns:2fr 1fr; }
 .draft p { font:var(--ms-t-body); }
 .draft input { inline-size:100%; min-inline-size:0; }
-section .ms-btn { min-block-size:2.75rem; }
+section .ms-btn { min-block-size:var(--ms-control); }
 section .add { inline-size:100%; }
 li span { overflow-wrap:anywhere; }
 [role="alert"] { color: color-mix(in srgb, var(--ms-danger) 82%, var(--ms-text)); }

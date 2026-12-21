@@ -262,7 +262,7 @@ test.describe("Map Studio mobile sheet gesture ownership", () => {
     await expect.poll(() => toast.evaluate(element => {
       const sheet = element.getRootNode().querySelector(".mobile-sheet");
       return Math.floor(sheet.getBoundingClientRect().top - element.getBoundingClientRect().bottom);
-    })).toBe(8);
+    })).toBe(7);
     const gaps = await page.locator(`${GALLERY_TAG} .sheet-grip`).evaluate(async (grip) => {
       const root = grip.getRootNode();
       const sheetBox = () => root.querySelector(".mobile-sheet").getBoundingClientRect();
@@ -282,10 +282,10 @@ test.describe("Map Studio mobile sheet gesture ownership", () => {
       grip.dispatchEvent(pointer("pointercancel", startY + 160));
       return measured;
     });
-    // At rest the toast sits 8 px (plus the sheet height's sub-pixel ceil)
+    // At rest the toast sits half a rem, 7 px on Home Assistant's 14px root (plus the sheet height's sub-pixel ceil)
     // above the sheet, and it keeps that gap at every drag position.
-    expect(gaps.rest).toBeGreaterThanOrEqual(8);
-    expect(gaps.rest).toBeLessThan(9);
+    expect(gaps.rest).toBeGreaterThanOrEqual(7);
+    expect(gaps.rest).toBeLessThan(8);
     expect(gaps.during.map((during) => Math.round(during - gaps.rest))).toEqual([0, 0, 0]);
     await expect(sheet).toHaveAttribute("data-detent", "half");
   });
