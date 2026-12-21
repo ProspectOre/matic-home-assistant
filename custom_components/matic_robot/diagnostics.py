@@ -61,6 +61,7 @@ async def async_get_config_entry_diagnostics(
     return {
         "runtime_code": code,
         "activity_observations": runtime.client.activity_journal.snapshot,
+        "transport_observations": runtime.client.activity_journal.transport_snapshot,
         "entry": {
             "port": entry.data.get("port"),
             "credential_configured": CONF_HERMES_CREDENTIAL in entry.data,

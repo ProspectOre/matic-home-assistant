@@ -101,6 +101,7 @@ async def test_unanswered_ping_aborts_the_connection() -> None:
     robot.protocol.connection_lost(None)
     assert channel.lost.is_set()
     assert not channel.too_many_pings
+    assert channel.end_reason == "ping_timeout"
 
 
 @pytest.mark.usefixtures("quick_ping_timeout")
@@ -140,11 +141,15 @@ async def test_closing_with_a_ping_in_flight_closes_without_aborting() -> None:
 
 
 @pytest.mark.parametrize(
-    ("code", "too_many_pings"),
-    [(ErrorCodes.ENHANCE_YOUR_CALM, True), (ErrorCodes.NO_ERROR, False)],
+    ("code", "too_many_pings", "reason"),
+    [
+        (ErrorCodes.ENHANCE_YOUR_CALM, True, "peer_goaway_calm"),
+        (ErrorCodes.NO_ERROR, False, "peer_goaway_clean"),
+        (ErrorCodes.INTERNAL_ERROR, False, "peer_goaway_error"),
+    ],
 )
 async def test_goaway_ends_the_connection_and_tells_refused_pings_apart(
-    code: ErrorCodes, too_many_pings: bool
+    code: ErrorCodes, too_many_pings: bool, reason: str
 ) -> None:
     channel = _channel()
     robot = _Robot(channel)
@@ -154,6 +159,21 @@ async def test_goaway_ends_the_connection_and_tells_refused_pings_apart(
 
     assert channel.lost.is_set()
     assert channel.too_many_pings is too_many_pings
+    robot.protocol.connection_lost(OSError("private socket detail"))
+    assert channel.end_reason == reason
+
+
+@pytest.mark.parametrize(
+    ("error", "reason"),
+    [(None, "socket_closed"), (OSError("private socket detail"), "socket_error")],
+)
+async def test_socket_loss_without_goaway_is_distinct(error, reason) -> None:
+    channel = _channel()
+    assert channel.end_reason == "unknown"
+    robot = _Robot(channel)
+    robot.protocol.connection_lost(error)
+    assert channel.lost.is_set()
+    assert channel.end_reason == reason
 
 
 async def test_closed_channel_never_dials_again() -> None:

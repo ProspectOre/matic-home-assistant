@@ -11,7 +11,7 @@ from .exceptions import MaticError, RequestTimeoutError
 from .hermes_commands import HermesCommands
 from .hermes_connection import HermesConnection
 from .models import HermesCollectionEntry, RobotOperationalState, RobotPose
-from .observations import ActivityJournal, ObservationCallback
+from .observations import ActivityJournal, ObservationCallback, map_watch_observer
 from .supervisor import OnWatchStatus, async_watch
 from .tiptoe_codec import Tiptoe, TiptoeField, decode_tiptoe
 
@@ -111,7 +111,12 @@ class MaticHermesClient(HermesCommands):
             self._connection.async_keep_subscribed,
             lambda: self.async_subscribe_collection_entries(collection_name),
             on_entry,
-            on_status,
+            map_watch_observer(
+                self.activity_journal,
+                collection_name,
+                lambda: self._connection.supervisor.link_live,
+                on_status,
+            ),
         )
 
     async def async_watch_state(
