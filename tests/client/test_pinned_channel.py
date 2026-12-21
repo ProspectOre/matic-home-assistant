@@ -10,13 +10,20 @@ import pytest
 from grpclib.client import Channel
 from grpclib.const import Cardinality
 from h2.config import H2Configuration
-from h2.connection import ConnectionInputs, H2Connection, H2ConnectionStateMachine
+from h2.connection import (
+    ConnectionInputs,
+    H2Connection,
+    H2ConnectionStateMachine,
+    _decode_headers,
+)
 from h2.errors import ErrorCodes
 from h2.events import PingReceived
 from h2.exceptions import FlowControlError, FrameTooLargeError, StreamClosedError
 from h2.exceptions import ProtocolError as H2ProtocolError
 from h2.stream import H2StreamStateMachine, StreamInputs
 from h2.utilities import HeaderValidationFlags, validate_headers
+from hpack import Decoder
+from hpack.exceptions import HPACKDecodingError
 
 from custom_components.matic_robot.client import transport as transport_module
 from custom_components.matic_robot.client.exceptions import (
@@ -192,6 +199,12 @@ def _reject_headers() -> None:
     tuple(validate_headers([], HeaderValidationFlags(True, False, True, False)))
 
 
+def _reject_header_decode() -> None:
+    decoder = MagicMock(spec=Decoder)
+    decoder.decode.side_effect = HPACKDecodingError("private header decode detail")
+    _decode_headers(decoder, b"")
+
+
 @pytest.mark.parametrize(
     ("rejection", "reason"),
     [
@@ -202,6 +215,7 @@ def _reject_headers() -> None:
         (_reject_connection_state, "h2_connection_state_error"),
         (_reject_stream_state, "h2_stream_protocol_error"),
         (_reject_headers, "h2_header_error"),
+        (_reject_header_decode, "h2_header_error"),
     ],
 )
 async def test_h2_reader_rejection_is_recorded_before_streams_wake(
