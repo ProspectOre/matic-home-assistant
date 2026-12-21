@@ -261,7 +261,13 @@ async def test_collector_hides_invalid_batches(setup_stream, bad_frame):
             await task
 
 
-async def test_quiet_coverage_stream_revalidates_the_run_without_viewers(setup_stream):
+async def test_quiet_coverage_stream_revalidates_the_run_without_viewers(
+    setup_stream, monkeypatch
+):
+    monkeypatch.setattr(
+        "custom_components.matic_robot.live_coverage._QUIET_IDENTITY_CHECK_SECONDS",
+        0.06,
+    )
     runtime, hass, entries, closed, reads = setup_stream
     coverage = runtime.live_coverage
     identity = runtime.client.async_get_cleaning_session_identity
@@ -374,3 +380,52 @@ async def test_deleted_tile_cannot_carry_coverage_into_its_replacement(
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task
+
+
+async def test_quiet_coverage_ticks_do_not_open_native_reads_per_batch(
+    setup_stream, monkeypatch
+):
+    runtime, hass, _entries, _closed, _reads = setup_stream
+    coverage = runtime.live_coverage
+    identity = runtime.client.async_get_cleaning_session_identity
+    tick = 40.0
+    monkeypatch.setattr(
+        "custom_components.matic_robot.live_coverage.monotonic",
+        lambda: tick,
+    )
+
+    async def staged_batches(source, mission, accept):
+        nonlocal tick
+        await source.aclose()
+        cells = {(0, 0): bytes(1024)}
+        assert await accept(cells, cells, cells, set())
+        assert identity.await_count == 2
+        # Four scheduler ticks already occur before the ownership lease expires.
+        for timestamp in (40.25, 40.5, 41.0, 41.5):
+            tick = timestamp
+            assert await accept({}, {}, {}, set())
+        assert identity.await_count == 2
+
+        # New geometry still needs a fresh key, even within the quiet budget.
+        cells = {(0, 0): bytes([1]) + bytes(1023)}
+        tick = 41.75
+        assert await accept(cells, cells, cells, set())
+        assert identity.await_count == 3
+
+        # Another run on the same floor with no new tiles is still detected.
+        identity.return_value = b"next-private-run"
+        tick = 43.74
+        assert await accept({}, {}, {}, set())
+        assert identity.await_count == 3
+        tick = 43.75
+        assert not await accept({}, {}, {}, set())
+        assert identity.await_count == 4
+        assert coverage.snapshot(runtime) == {}
+
+    frame = coverage._current_frame(runtime)
+    assert frame is not None
+    monkeypatch.setattr(
+        "custom_components.matic_robot.live_coverage.async_track_tiles", staged_batches
+    )
+    await coverage._collect_frame(hass, runtime, frame, lambda: True)
+    assert coverage.evidence()[-1] == {"status": "scope_changed"}

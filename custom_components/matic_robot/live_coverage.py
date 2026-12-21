@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections import deque
+from time import monotonic
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -25,6 +26,11 @@ if TYPE_CHECKING:
 
 type Layers = dict[str, list[list[tuple[float, float]]]]
 type Evidence = dict[str, int | str]
+
+# The 500 ms tile batching tick is not a robot read schedule. A quiet
+# interval still needs bounded ownership checks: two native cleans can
+# replace each other on the same verified floor without new coverage.
+_QUIET_IDENTITY_CHECK_SECONDS = 2.0
 
 
 def _layers(pages: Tiles, baseline: Tiles) -> Layers:
@@ -203,15 +209,22 @@ class LiveCoverage:
         key, mission = frame
         stage = "verify_start"
         run = b""
+        last_identity_check = 0.0
 
         async def accept(
             first_seen: Tiles, pages: Tiles, maxima: Tiles, deleted: set[TilePosition]
         ) -> bool:
-            nonlocal stage
+            nonlocal last_identity_check, stage
             if not current():
                 return False
+            has_tiles = bool(pages or deleted)
+            if (
+                not has_tiles
+                and monotonic() - last_identity_check < _QUIET_IDENTITY_CHECK_SECONDS
+            ):
+                return True
             same_run = self._scope == (run, key)
-            if pages or deleted:
+            if has_tiles:
                 stage = "decode_tiles"
                 baseline = first_seen.copy()
                 previous: Tiles = {}
@@ -243,7 +256,8 @@ class LiveCoverage:
                 self._publisher.set(None)
                 self._unavailable("scope_changed")
                 return False
-            if pages or deleted:
+            last_identity_check = monotonic()
+            if has_tiles:
                 self._scope, self._baseline, self._peak = (run, key), baseline, peak
                 self._publisher.set((frame, {"map_session_key": key, "layers": layers}))
                 self._evidence.append(
@@ -263,6 +277,7 @@ class LiveCoverage:
                 self._unavailable("no_active_run")
                 return
             run = initial_run
+            last_identity_check = monotonic()
             stage = "read_tiles"
             await async_track_tiles(
                 client.async_subscribe_collection_entries("map_combined_coverage"),
