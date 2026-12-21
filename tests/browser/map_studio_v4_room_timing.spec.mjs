@@ -336,11 +336,14 @@ for (const smartStopEnabled of [false, true]) {
       });
       element.hass = { ...element.hass, states };
     });
-    // A cached docked frame lacks a report time. Require current readback.
     await page.clock.fastForward(21_000);
-    await expect(shell.locator(".now-title")).toHaveText("Command unconfirmed");
-    await reportCurrentVacuum(panel);
-    await shell.getByRole("button", { name: "Check robot status" }).click();
+    if (!smartStopEnabled) {
+      // A cached docked frame lacks a report time. Require current readback.
+      await expect(shell.locator(".now-title")).toHaveText("Command unconfirmed");
+      await reportCurrentVacuum(panel);
+      await shell.getByRole("button", { name: "Check robot status" }).click();
+    }
+    // The plan's own phase settled the other one, so it holds nothing.
     await expect(shell.locator(".now-title")).toHaveText("Docked");
     await expect(shell.locator(".now-copy")).not.toContainText("Finishing Entry rug");
   });

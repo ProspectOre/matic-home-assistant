@@ -8,7 +8,7 @@ import {
   type WorkspaceStore,
 } from "./state";
 
-interface MotionCallbacks {
+export interface MotionCallbacks {
   readonly projection: () => HassProjection | null;
   readonly disposed: () => boolean;
   readonly refreshCatalog: () => void;
@@ -96,6 +96,8 @@ export class RobotMotionController {
   }
 
   releaseMotionFence(): void { this.#remember(0); }
+  /** When the newest command this panel still holds for was sent, or 0. */
+  get held(): number { return this.#sent; }
   #settleTimer: number | null = null;
 
   constructor(store: WorkspaceStore, backend: MaticBackend, callbacks: MotionCallbacks) {
@@ -121,11 +123,8 @@ export class RobotMotionController {
     this.#settleTimer = null;
   }
 
-  async dispatch(domain: string, service: string, data: Readonly<Record<string, unknown>>): Promise<void> {
-    await this.dispatchConfirmed(domain, service, data);
-  }
-
-  async dispatchConfirmed(domain: string, service: string, data: Readonly<Record<string, unknown>>): Promise<boolean> {
+  /** Sends one robot command. True once Home Assistant accepted it. */
+  async dispatch(domain: string, service: string, data: Readonly<Record<string, unknown>>): Promise<boolean> {
     const projection = this.#callbacks.projection();
     if (projection) this.observe(projection);
     const state = this.#store.value;
@@ -166,18 +165,17 @@ export class RobotMotionController {
           return false;
         }
       }
-      this.#remember(Date.now());
+      const sent = Date.now();
+      this.#remember(sent);
       const rooms = service === "go_to_room" ? state.resources.plans.value?.rooms : undefined;
       const name = rooms?.find(room => room.roomId === data.room)?.name;
-      this.#visit = name && rooms?.filter(room => room.name === name).length === 1 ? { at: this.#sent, name } : undefined;
+      this.#visit = name && rooms?.filter(room => room.name === name).length === 1 ? { at: sent, name } : undefined;
       await this.#backend.service(domain, service, data, entityId, { acknowledgementTimeout: "mutation" });
+      // The robot's report, or a Smart Stop's phase, settles these. Without
+      // the chunk the hold stays for Check robot status.
+      if (stopping || toggle) void import("./motion-status").then(({ settleAccepted }) =>
+        settleAccepted(this.#store, this, this.#callbacks, projection, service, data, sent)).catch(() => undefined);
       if (!current()) return false;
-      if (stopping && data.stop_now !== true && this.#store.value.smartStop) {
-        // The backend has confirmed that this run will finish its current
-        // entry; the user can now choose the explicit immediate override.
-        this.#store.dispatch({ type: "result", command: "idle" });
-        return true;
-      }
       if (startingClean) {
         // Service acceptance can precede the first robot update. Keep Start
         // locked through that gap, including when the response arrives last.

@@ -91,8 +91,9 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
     };
     return { title: t("v4_robot_help", "Robot needs help"), detail: t("v4_attention_body", "Check for alerts in the Matic app.") };
   }
-  // From the press until the robot or the backend's fence settles.
-  if (stopInFlight(state)) {
+  // From the press until the robot turns for home. The backend's fence can hold
+  // until just after it docks; the actions it holds say so themselves.
+  if (stopInFlight(state) && (state.command === "settling" || state.activity !== "returning" && state.activity !== "docked")) {
     return { title: t("v4_stopping", "Stopping"), detail: t("v4_waiting_robot", "Waiting for the robot") };
   }
   const pausedTitle = (room?: string | false | null) => room ? t("v4_paused_in_room", "Paused in {room}", { room }) : t("v4_paused", "Paused");

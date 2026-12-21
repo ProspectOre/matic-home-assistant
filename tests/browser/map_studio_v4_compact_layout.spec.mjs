@@ -83,6 +83,14 @@ test.describe("Now bar (MS-STATUS-01, MS-STATUS-05)", () => {
     });
     await expect(strip(gallery).title).toHaveText("Stopping");
     await expect(strip(gallery).detail).toHaveText("Waiting for the robot");
+    // The fence holds until just after the robot docks, which can take minutes.
+    await patch(gallery, { activity: "returning" });
+    await expect(strip(gallery).title).toHaveText("Returning to the dock");
+    await expect(strip(gallery).detail).toHaveText("92% battery");
+    await patch(gallery, { activity: "docked" });
+    await expect(strip(gallery).title).not.toHaveText("Stopping");
+    await patch(gallery, { command: "settling" });
+    await expect(strip(gallery).title).toHaveText("Stopping");
   });
 
   test("cleaning names the room the robot reports when it is on this floor", async ({ page }) => {

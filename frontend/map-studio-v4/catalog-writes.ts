@@ -727,7 +727,7 @@ interface PlanPreflightContext {
   readonly releaseRead: () => void;
   readonly failure: WorkspaceNotice;
   readonly notice: CatalogWriteHelpers["notice"];
-  readonly start: (previewToken: string) => Promise<void>;
+  readonly start: (previewToken: string) => Promise<unknown>;
 }
 
 /** Recheck the captured plan before crossing the robot command boundary. */
