@@ -19,7 +19,8 @@ import { MenuController } from "./menu-controller";
 import { WORKSPACE_INTENT_EVENT } from "./map-canvas";
 import { draftForPlan, initialWorkspaceState } from "./state";
 import { actionReason, planBlockReason, roomBlocker, selectPrimaryAction } from "./workflow-actions";
-import { formatDuration, translate } from "./localize";
+import { translate } from "./localize";
+import { formatDuration } from "./time-formats";
 import {
   allRoomsOccupied, planLimitState, dailyLimitSummary, draftSteps, dueLines, formatNumber, fromSteps, planAreas, planRowLine2, roomsAndAreas, shortRoomList, withPlanAreas,
 } from "./plan-copy";

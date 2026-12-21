@@ -9,7 +9,7 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
 - **Skip occupied rooms.** A plan can skip rooms whose occupancy or presence
   sensor is on when the run starts.
 - **Sink refill and Go to room.** Send the robot to its sink location or to any
-  room without cleaning it.
+  room without cleaning it, then back to its dock from Matic Map.
 - **Change a running clean.** Skip a room or custom area, clean one next or
   clean one again while the robot is cleaning, from Matic Map or an action.
 - **Robot photos.** Take a photo, browse photos in Matic Map and send the robot

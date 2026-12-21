@@ -1,6 +1,7 @@
 import { type MaticBackend } from "./backend";
 import { notice, type HassProjection, type WorkspaceNotice } from "./contracts";
 import {
+  canDockRobot,
   canPauseMotion,
   canResumeMotion,
   canStartMotion,
@@ -129,13 +130,14 @@ export class RobotMotionController {
     if (projection) this.observe(projection);
     const state = this.#store.value;
     const entityId = projection?.vacuumEntityId;
-    const stopping = service === "stop_intelligent_cleaning"
-      || (domain === "vacuum" && service === "return_to_base");
+    // Send to dock moves a parked robot, but like Stop it only ever ends motion.
+    const docking = service === "return_to_base";
+    const stopping = docking || service === "stop_intelligent_cleaning";
     // Pause and Resume change the motion of a clean already under way and settle like a start.
     const pausing = domain === "vacuum" && service === "pause";
     const resuming = domain === "vacuum" && service === "send_command" && data.command === "resume";
     if (!projection || !entityId || state.selection.entryId !== projection.entryKey
-      || !(stopping ? canStopMotion(state) : pausing ? canPauseMotion(state)
+      || !(docking ? canDockRobot(state) : stopping ? canStopMotion(state) : pausing ? canPauseMotion(state)
         : resuming ? canResumeMotion(state) : canStartMotion(state))) return false;
     // Stop must be reachable before a start acknowledges, even while the last
     // vacuum state still says docked. A newer Stop owns all subsequent UI
@@ -204,7 +206,7 @@ export class RobotMotionController {
     } catch (error) {
       if (!current()) return false;
       if (service === "go_to_room" && !this.#sent) return true;
-      const failureNotice = stopping ? STOP_UNCONFIRMED
+      const failureNotice = stopping && !docking ? STOP_UNCONFIRMED
         : await this.#callbacks.failureNotice(error, { domain, service, data });
       if (!current() || (toggle && this.#store.value.command !== "starting")) return false;
       this.#store.dispatch({

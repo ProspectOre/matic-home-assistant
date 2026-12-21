@@ -4,10 +4,10 @@ import type { Localize, WorkspaceState } from "./contracts";
 import { icon, iconChevronRight, iconRobot } from "./icons";
 import { translate } from "./localize";
 import { roomKey, type StatusPresentation } from "./shell-presentation";
-import { canPauseMotion, canResumeMotion, canStopMotion, hasStoppableWork, hostCanMove, pausedRunEnded } from "./state";
+import { canDockRobot, canPauseMotion, canResumeMotion, canStopMotion, hasStoppableWork, hostCanMove, pausedRunEnded } from "./state";
 
 /** What the Now bar can offer. */
-export type NowActionId = "pause" | "resume" | "stop" | "stop-now";
+export type NowActionId = "dock" | "pause" | "resume" | "stop" | "stop-now";
 
 /** A button the Now bar shows; a disabled one keeps its place, and focus, while the robot answers. */
 export interface NowAction {
@@ -41,7 +41,8 @@ const motionAction = (state: WorkspaceState): NowAction | null => {
   if (stopInFlight(state)) return null;
   if (state.activity === "cleaning" && state.smartStop === null) return { id: "pause", enabled: canPauseMotion(state) };
   if (state.activity === "paused" && !pausedRunEnded(state)) return { id: "resume", enabled: canResumeMotion(state) };
-  return null;
+  // A saved map's status is about the map, so its bar offers no trip home.
+  return state.dataMode === "live" && canDockRobot(state) ? { id: "dock", enabled: true } : null;
 };
 
 /**
@@ -72,6 +73,7 @@ export const nowBar = (p: {
   const label = (action: NowAction): string => {
     if (action.finishLabel === "room") return t("v4_action_finish_room", "Finish after this room");
     if (action.finishLabel === "area") return t("v4_action_finish_area", "Finish after this area");
+    if (action.id === "dock") return t("v4_action_dock", "Send to dock");
     if (action.id === "pause") return t("v4_action_pause", "Pause");
     if (action.id === "resume") return t("v4_action_resume", "Resume");
     return action.id === "stop" ? t("v4_action_stop", "Stop") : t("v4_action_stop_now_dock", "Stop now and dock");

@@ -28,6 +28,7 @@
     "vacuum": "Vacuum",
     "vacuum_and_mop": "Vacuum and mop",
     "v4_action_clean_rooms": "Clean rooms",
+    "v4_action_dock": "Send to dock",
     "v4_action_go_to_room": "Go to room",
     "v4_action_clean_rooms_count": "Clean {count} rooms",
     "v4_action_resume": "Resume",

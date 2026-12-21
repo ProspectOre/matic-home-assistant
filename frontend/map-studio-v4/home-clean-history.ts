@@ -12,7 +12,8 @@ import { reloadInto } from "./lazy-chunk";
 import { homeRetry } from "./home-retry";
 import { liveCleanReason, withLiveProgress } from "./live-clean";
 import { icon, iconChevronRight, iconHistory } from "./icons";
-import { formatDateTime, formatRelativeDate } from "./localize";
+import { formatDateTime } from "./localize";
+import { formatRelativeDate } from "./time-formats";
 import { formatClock, tiptoeState } from "./robot-setting-values";
 
 // Measure the trigger in the moving sheet, including before the first tap.

@@ -80,10 +80,11 @@ const OUT: ReadonlySet<string> = new Set(["cleaning", "paused", "returning", "re
 const HOME: ReadonlySet<string> = new Set(["returning", "docked", "idle"]);
 
 /**
- * Settles a Stop, Pause or Resume that Home Assistant accepted once the robot
+ * Settles a Stop, dock, Pause or Resume that Home Assistant accepted once the robot
  * reports its effect, so it leaves no hold on the next command. The robot must
  * have changed activity since the command was sent: one that was out is on its
- * way home or at rest, or it paused or resumed as asked. Both reports carry
+ * way home or at rest, one sent to its dock is on its way or there, or it
+ * paused or resumed as asked. Both reports carry
  * Home Assistant's clock, so a browser clock that is off cannot hide the
  * change. Finish after this room sends the robot nothing; the plan's own
  * phase settles it. A lost reply, a page reload and a Stop sent before the
@@ -98,7 +99,7 @@ export function settleAccepted(store: WorkspaceStore, motion: RobotMotionControl
   const effect = (p: HassProjection): "ended" | "under-way" | null => {
     if (goal === null && data.stop_now !== true && p.smartStop) return "under-way";
     if (p.activity === before.activity || !((p.vacuumReportedAt ?? 0) > (before.vacuumReportedAt ?? 0))) return null;
-    if (OUT.has(before.activity) && HOME.has(p.activity)) return "ended";
+    if ((OUT.has(before.activity) || service === "return_to_base") && HOME.has(p.activity)) return "ended";
     return p.activity === goal ? "under-way" : null;
   };
   const settle = (p: HassProjection, ended: boolean): void => {
