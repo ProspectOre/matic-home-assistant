@@ -160,6 +160,14 @@ test("the map draws a past trail only while its clean is open", async ({page}) =
   await expect.poll(trail).toBe("trail-3");
   await gallery.locator('[data-run="robot-1"]').click();
   await expect.poll(trail).toBe(null);
+  // Leaving Cleaning history closes the clean, also for a trail that lands late.
+  await row.click();
+  await gallery.getByRole("button", {name:"Show trail on map", exact:true}).click();
+  await expect.poll(trail).toBe("trail-3");
+  await gallery.getByRole("tab", {name:"Home", exact:true}).click();
+  await expect.poll(trail).toBe(null);
+  await gallery.getByRole("tab", {name:"Activity", exact:true}).click();
+  await expect(row).toBeVisible();
   // The live trail is a map layer of its own, and stays.
   await gallery.evaluate(el => {
     const state = el.getWorkspaceSnapshot();

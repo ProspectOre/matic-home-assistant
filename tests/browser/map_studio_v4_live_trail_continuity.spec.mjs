@@ -116,13 +116,18 @@ test("an archived trail remains readable on another frame and stays unpainted", 
     live: { trail: "live", map_session_key: "b".repeat(64), segments: [[]], headings: [[]] },
     archive: { trail: "archive-1", map_session_key: "c".repeat(64), segments: [[[2, 3, 4]]], headings: [[]] },
   });
-  await page.evaluate(() => window.liveTrailHarness.effects.showTrail("archive-1"));
+  await page.evaluate(() => {
+    const { store, effects } = window.liveTrailHarness;
+    store.replace({ ...store.value, workflow: "runs" });
+    return effects.showTrail("archive-1");
+  });
   const result = await page.evaluate(() => ({
     requested: window.liveTrailHarness.stats.runTrail,
     trail: window.liveTrailHarness.store.value.trail,
     visible: window.liveTrailHarness.trailVisible(window.liveTrailHarness.store.value),
   }));
-  expect(result.requested).toEqual(["archive-1"]);
+  // Opening Activity also reads its list, which names no trail.
+  expect(result.requested.filter(Boolean)).toEqual(["archive-1"]);
   expect(result.trail.mapSessionKey).toBe("c".repeat(64));
   expect(result.visible).toBe(false);
   await page.evaluate(() => window.liveTrailHarness.dispose());

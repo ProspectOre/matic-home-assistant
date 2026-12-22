@@ -195,9 +195,6 @@ export class MaticMapCanvasV4 extends LitElement {
 }
 /* Large text: Ride along goes under Map options, clear of the floor. */
 @container (max-width: 20rem) { .map-tools { flex-direction: column-reverse; align-items: end; } }
-@container (max-width: 29rem) {
-/* Keep the top row of room labels below the selection controls. */
-}
 @media (forced-colors: active) {
 /* The map is painted to canvas, so the UA would otherwise invert it. The
    previous block here targeted the mock-map layer that the renderer replaced,

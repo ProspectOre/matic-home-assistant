@@ -92,8 +92,11 @@ export const settleSpaces = (before: WorkspaceState, next: WorkspaceState): Work
       ? SPACE_ROOT[activeSpace(before)] : "runs" };
   }
   // A run link (space-link.ts) opens its row once: leaving Cleaning history forgets it.
-  const shown: WorkspaceState = next.workflow !== "runs" && next.selection.runId
+  const linked: WorkspaceState = next.workflow !== "runs" && next.selection.runId
     ? { ...next, selection: { ...next.selection, runId: null } } : next;
+  // A past clean's trail goes with the clean that names it (run-history.ts), also one still loading. The live trail is a layer.
+  const shown: WorkspaceState = linked.workflow !== "runs" && linked.trail && linked.trail.id !== "live"
+    ? { ...linked, trail: null } : linked;
   const viewingSaved = shown.workflow === "history"
     || (shown.workflow === "runs" && before.workflow === "runs");
   const live: WorkspaceState = !viewingSaved && (shown.dataMode === "history" || shown.comparisonActive)

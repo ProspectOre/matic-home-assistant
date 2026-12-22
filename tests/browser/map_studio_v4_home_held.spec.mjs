@@ -38,6 +38,15 @@ for (const narrow of [true, false]) {
   });
 }
 
+test("an unconfirmed plan change holds Clean everything, with or without the map", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "map-limited" });
+  await expect(bar(gallery)).toHaveCount(1);
+  await gallery.evaluate((element) => {
+    element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), planWriteBlock: "refresh" });
+  });
+  await expect(bar(gallery)).toHaveCount(0);
+});
+
 test("a floor the robot hasn't confirmed offers no clean, as Home Assistant would refuse it", async ({ page }) => {
   const gallery = await loadGallery(page, { scenario: "map-limited" });
   await gallery.evaluate((element) => {

@@ -1067,7 +1067,7 @@ export const canStartMotion = (state: WorkspaceState): boolean => canEditCoordin
  * itself requires of a whole-floor start, but no map drawn on this page.
  */
 export const canCleanFloor = (state: WorkspaceState): boolean => canStartMotion(state)
-  || (hostCanMove(state) && state.dataMode === "live" && freeToStart(state)
+  || (!state.planWriteBlock && hostCanMove(state) && state.dataMode === "live" && freeToStart(state)
     && state.resources.entry?.entryId === state.selection.entryId
     && state.resources.entry?.mapFloorCoherent === true);
 
