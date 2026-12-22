@@ -7,9 +7,10 @@ import { spaceTab } from "./map_studio_v4_space_nav.mjs";
 const robotId = (index) => `robot-${String(index).padStart(20, "0")}`;
 
 /** Forty robot cleans, newest first; `missing` ones have no picture on the robot. */
-async function openActivity(page, { missing = [] } = {}) {
+async function openActivity(page, { missing = [], busy = false } = {}) {
   const { panelTag } = await installPanelFixture(page, { moduleSource: "packaged" });
-  await page.evaluate(async (gone) => {
+  await page.evaluate(async ({ gone, busy }) => {
+    window.robotBusy = busy;
     const canvas = Object.assign(document.createElement("canvas"), { width: 320, height: 400 });
     const draw = canvas.getContext("2d");
     for (const [color, ...box] of [["#dde1e4", 20, 20, 280, 360], ["#409f9f", 32, 36, 128, 150],
@@ -35,11 +36,12 @@ async function openActivity(page, { missing = [] } = {}) {
       if (!path.includes("/run_thumbnail/")) return fetchWithAuth(path, options);
       const id = path.split("/").at(-1);
       window.pictureReads.push(id);
+      if (window.robotBusy) return new Response("", { status: 503 });
       return gone.includes(id) ? new Response("", { status: 404 })
         : new Response(picture, { headers: { "Content-Type": "image/webp" } });
     } };
     document.body.append(panel);
-  }, missing);
+  }, { gone: missing, busy });
   const panel = page.locator(panelTag);
   await spaceTab(panel, "Activity").click();
   await panel.getByRole("combobox", { name: "Filter by type" }).selectOption("cleans");
@@ -90,6 +92,24 @@ test("a clean without a picture keeps its text in line and is not asked for agai
   await panel.locator(`[data-run="${robotId(1)}"]`).scrollIntoViewIfNeeded();
   await expect(pictureOf(panel, 0)).toBeVisible();
   expect((await page.evaluate(() => window.pictureReads)).filter((id) => id === robotId(1))).toHaveLength(1);
+});
+
+test("rows in view ask again a minute after the robot was busy, but not for a picture it doesn't have", async ({ page }) => {
+  await page.clock.install();
+  const panel = await openActivity(page, { missing: [robotId(1)], busy: true });
+  const reads = (index) => page.evaluate((id) => window.pictureReads.filter((read) => read === id).length, robotId(index));
+  await expect.poll(() => reads(2)).toBe(1);
+  await page.clock.runFor(60_500);
+  await expect.poll(() => reads(2)).toBe(2);
+  await expect(pictureOf(panel, 2)).toHaveCount(0);
+  await page.evaluate(() => { window.robotBusy = false; });
+  await page.clock.runFor(60_500);
+  await expect(pictureOf(panel, 2)).toBeVisible();
+  await expect(pictureOf(panel, 3)).toBeVisible();
+  const asked = await reads(1);
+  await page.clock.runFor(130_000);
+  expect(await reads(1)).toBe(asked);
+  await expect(pictureOf(panel, 1)).toHaveCount(0);
 });
 
 test("a clean's picture survives large text on a narrow phone", async ({ page }) => {

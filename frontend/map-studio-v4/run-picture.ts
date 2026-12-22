@@ -5,7 +5,8 @@ const RUN_PICTURE_TAG = "matic-run-picture-v4";
 
 /**
  * The robot's map of one clean, small, at the end of its Activity row. It is
- * asked for when the row is first seen, or seen again without a picture. A
+ * asked for when the row is first seen, or seen again without a picture, and
+ * once an empty `src` says a failed read can be tried again. A
  * clean the robot kept no picture of shows nothing in the same space, so a
  * late picture never moves the text. The row names the clean and its details
  * hold the large, described picture, so this one is hidden from screen readers.
@@ -49,7 +50,7 @@ img[hidden] { display: none; }
   }
 
   protected override updated(changed: PropertyValues<this>): void {
-    if (changed.has("picture") || (changed.has("src") && changed.get("src"))) this.#request();
+    if (changed.has("picture") || (changed.has("src") && (changed.get("src") || this.src === ""))) this.#request();
   }
 
   protected override render() {

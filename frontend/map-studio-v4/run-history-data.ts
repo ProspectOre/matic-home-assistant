@@ -457,8 +457,11 @@ const RUN_THUMBNAILS_KEPT = 60;
 /**
  * Read one clean's map picture into `runThumbnails`, keeping the newest few
  * and revoking the object URLs it drops. A failed read, including a 404 for
- * a clean whose picture the robot hasn't made yet, is asked again a minute
- * later, which is also how often the server looks for new pictures.
+ * a clean whose picture the robot hasn't made yet, can be asked again a minute
+ * later, which is also how often the server looks for new pictures. Then a
+ * read that failed for another reason leaves an empty entry, which tells a row
+ * still in view to ask again (run-picture.ts). A 404 leaves none: each repeat
+ * would have the robot send every picture it keeps.
  */
 export const readRunThumbnail = async (
   store: WorkspaceStore,
@@ -469,20 +472,28 @@ export const readRunThumbnail = async (
   retired: () => boolean,
   signal?: AbortSignal,
 ): Promise<void> => {
-  if (retired() || id in store.value.runThumbnails || pending.reads.has(id) || (pending.retry.get(id) ?? 0) > Date.now()) return;
+  if (retired() || store.value.runThumbnails[id] || pending.reads.has(id) || (pending.retry.get(id) ?? 0) > Date.now()) return;
   pending.reads.add(id);
   let url: string;
   try {
     const picture = await backend.runThumbnail(entryId, id, signal);
     if (retired()) return;
     url = URL.createObjectURL(picture);
-  } catch {
+  } catch (error) {
     if (retired()) return;
+    const missing = (error as { status?: number | null } | null)?.status === 404;
     pending.retry.set(id, Date.now() + 60_000);
+    if (id in store.value.runThumbnails) {
+      const { [id]: _asked, ...rest } = store.value.runThumbnails;
+      store.dispatch({ type: "result", runThumbnails: rest });
+    }
     // Re-render then, so a Cleaning history still showing the run asks again.
     const timer = window.setTimeout(() => {
       pending.timers?.delete(timer);
-      if (!retired()) store.dispatch({ type: "result", runThumbnails: { ...store.value.runThumbnails } });
+      if (retired()) return;
+      pending.retry.delete(id);
+      const known = store.value.runThumbnails;
+      store.dispatch({ type: "result", runThumbnails: missing || known[id] ? { ...known } : { ...known, [id]: "" } });
     }, 60_000);
     pending.timers?.add(timer);
     return;
@@ -493,7 +504,7 @@ export const readRunThumbnail = async (
     URL.revokeObjectURL(url);
     return;
   }
-  const kept = Object.entries(store.value.runThumbnails);
+  const kept = Object.entries(store.value.runThumbnails).filter(([known]) => known !== id);
   for (const [, old] of kept.slice(0, Math.max(0, kept.length - RUN_THUMBNAILS_KEPT + 1))) URL.revokeObjectURL(old);
   store.dispatch({ type: "result", runThumbnails: Object.fromEntries([...kept.slice(-RUN_THUMBNAILS_KEPT + 1), [id, url]]) });
 };

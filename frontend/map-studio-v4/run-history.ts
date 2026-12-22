@@ -362,9 +362,9 @@ export class MaticRunHistoryV4 extends LitElement {
     const photos = expanded && this.renderRoot.querySelector(".run-photos")
       ? photosInRunWindow(expanded, this._gallery).slice(0, 3) : [];
     this.#runPreviews(photos.filter(photo => !this.#queued.has(photo.id)));
-    // Other rows ask once, when seen (run-picture.ts); these two also wait for a picture still being made.
+    // Other rows ask when seen (run-picture.ts); these two also wait for a picture still being made.
     for (const run of [runs[0], expanded]) {
-      if (run?.thumbnail && !(run.thumbnail in this.state.runThumbnails)) this.#askPicture(run.thumbnail);
+      if (run?.thumbnail && !this.state.runThumbnails[run.thumbnail]) this.#askPicture(run.thumbnail);
     }
   }
 

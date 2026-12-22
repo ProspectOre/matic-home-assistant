@@ -31,12 +31,12 @@ test("run pictures retry a failed read and keep the newest sixty", async ({ page
     await read("transient");
     const afterFailure = "transient" in store.value.runThumbnails;
     const retryDelay = timers[0]?.delay;
-    const before = store.value;
-    timers[0].callback();
-    const rerendered = store.value !== before;
     await read("transient");
     const callsWithinMinute = calls.length;
+    const before = store.value;
     now += 60_001;
+    timers[0].callback();
+    const rerendered = store.value !== before;
     await read("transient");
     const retried = store.value.runThumbnails.transient?.startsWith("blob:");
 
