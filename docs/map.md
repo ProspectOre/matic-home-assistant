@@ -2,7 +2,7 @@
 
 [Cleaning and plans](cleaning.md) · [Entities](entities.md#maps) · [Privacy](privacy.md#map-access)
 
-Every Home Assistant user can open **Matic Map** in the sidebar. Administrators get everything below. Other users get robot status, Stop, Pause and Resume, **Clean everything** (the vacuum's Start: every room, robot defaults), **Shortcuts** to run each enabled plan, and the room map from the `Map` camera, refreshed every 10 seconds while the robot is out.
+Every Home Assistant user can open **Matic Map** in the sidebar. Administrators get everything below. Other users get robot status, Stop, Pause, Resume and **Send to dock**, **Clean everything** (the vacuum's Start: every room, robot defaults), **Shortcuts** to run each enabled plan, and the room map from the `Map` camera, refreshed every 10 seconds while the robot is out.
 Editing, rooms, areas, Photos, Activity, saved maps and Robot settings are not shown to them. Their buttons call Home Assistant actions, so Home Assistant's permissions apply.
 For a shared dashboard, add `camera.matic_map` to a Picture Entity card.
 
@@ -42,6 +42,7 @@ The room count includes only confirmed results. It can update several rooms at o
 Crossing a room or reordering the queue doesn’t count as finishing it.
 **Overall** refers to the full clean. **Of this room** estimates progress in the current room only.
 During a clean, choose **Pause**, **Resume** or **Stop**. Smart Stop names the room or area the robot will finish first.
+When the robot stands away from its dock, for example after **Go to room**, the bar names the room and offers **Send to dock**.
 Controls disappear when the robot is offline or you lose access. You can’t resume a paused plan once Home Assistant ends it.
 Select **Exit full map** to bring back the panel.
 

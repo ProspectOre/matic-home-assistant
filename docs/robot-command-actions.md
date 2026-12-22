@@ -51,7 +51,8 @@ Go to room follows the sink refill's rules: sent during a clean, the robot keeps
 its task and the plan driving it, and from the dock or while idle it ends a plan
 docked between rooms. It never marks a room as cleaned. Sent from the dock, the
 robot reaches the room and waits there for 10 minutes before heading back on
-its own; `stay_put` keeps it there.
+its own; `stay_put` keeps it there, and **Send to dock** in Matic Map or
+`vacuum.return_to_base` sends it back at once.
 
 ```yaml
 actions:

@@ -49,6 +49,7 @@ const matic = (entity: HassEntityLike | undefined, entryId: string | null): bool
 const nowState = (state: WorkspaceState, hass: HassLike | undefined, sent = false): WorkspaceState => ({
   ...state,
   pageActive: true,
+  dataMode: "live",
   unconfirmedStart: false,
   host: { ...state.host, administrator: true },
   command: sent || state.lastRun?.outcome === "running"
@@ -203,6 +204,7 @@ class MaticHousehold extends LitElement {
   }
 
   #nowCall(id: NowActionId, state: WorkspaceState): Call {
+    if (id === "dock") return ["vacuum", "return_to_base", {}];
     if (id === "pause") return ["vacuum", "pause", {}];
     if (id === "resume") return ["vacuum", "send_command", { command: "resume" }];
     if (id === "stop-now" && state.smartStop) return ["matic_robot", "stop_intelligent_cleaning", { stop_now: true, expected_run_id: state.smartStop.runId }];

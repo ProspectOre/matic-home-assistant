@@ -1,6 +1,6 @@
 import type { RunRecord, RunStarter } from "./run-history-data";
 import type { DateFormat } from "./contracts";
-import { formatRelativeDate } from "./localize";
+import { formatRelativeDate } from "./time-formats";
 import type { Translate } from "./plan-copy";
 
 // Never reach past a newer run to surface an old problem on Home.

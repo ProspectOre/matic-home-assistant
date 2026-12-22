@@ -1043,6 +1043,9 @@ export class EffectController {
         });
         return;
       }
+      case "dock":
+        await this.#motion.dispatch("vacuum", "return_to_base", {});
+        return;
       case "pause":
         await this.#motion.dispatch("vacuum", "pause", {});
         return;

@@ -94,7 +94,9 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
   // From the press until the robot turns for home. The backend's fence can hold
   // until just after it docks; the actions it holds say so themselves.
   if (stopInFlight(state) && (state.command === "settling" || state.activity !== "returning" && state.activity !== "docked")) {
-    return { title: t("v4_stopping", "Stopping"), detail: t("v4_waiting_robot", "Waiting for the robot") };
+    // Home Assistant's Stop and dock both send a robot that stands still home.
+    return { title: state.activity === "idle" ? t("v4_stop_return", "Returning to the dock") : t("v4_stopping", "Stopping"),
+      detail: t("v4_waiting_robot", "Waiting for the robot") };
   }
   const pausedTitle = (room?: string | false | null) => room ? t("v4_paused_in_room", "Paused in {room}", { room }) : t("v4_paused", "Paused");
   const stop = state.smartStop;
@@ -148,6 +150,7 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
   const mapUnavailable = noMapToShow(state);
   const battery = state.batteryPercent === null ? "" : t("v4_battery", "{percent}% battery", { percent: state.batteryPercent });
   const room = currentRoom(state);
+  const inRoom = room ? t("v4_cleaning_room", "In {room}", { room }) : "";
   if (state.activity === "cleaning") {
     const progress = state.lastRun?.outcome === "running" ? state.lastRun : null;
     const run = state.robotRun;
@@ -169,7 +172,7 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
       title,
       estimate,
       detail: mapUnavailable ? t("v4_active_map_unavailable", "Live map unavailable")
-        : [rooms, room ? t("v4_cleaning_room", "In {room}", { room }) : ""].filter(Boolean).join(" · ") || (progress ? "" : battery),
+        : [rooms, inRoom].filter(Boolean).join(" · ") || (progress ? "" : battery),
       quiet: !mapUnavailable,
     };
   }
@@ -204,12 +207,12 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
     const run = state.lastRun;
     return {
       title: run.outcome === "unverified" ? t("v4_last_run_unverified", "Last run unverified") : t("v4_last_run_partial", "Last run did not finish"),
-      detail: run.roomCount ? confirmedRooms(run) : "",
+      detail: [run.roomCount ? confirmedRooms(run) : "", state.activity === "idle" ? inRoom : ""].filter(Boolean).join(" · "),
       history: run.runId,
     };
   }
   return {
-    title: state.activity === "docked" ? t("v4_docked", "Docked") : t("v4_ready", "Ready"),
+    title: state.activity === "docked" ? t("v4_docked", "Docked") : inRoom || t("v4_ready", "Ready"),
     detail: battery,
     batteryPercent: state.batteryPercent,
     quiet: true,

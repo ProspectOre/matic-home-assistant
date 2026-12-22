@@ -791,7 +791,8 @@ test("packaged narrow recovery keeps only status and Stop after reload @mobile @
   expect(await calls(page)).toEqual([]);
   await stop.click();
   await expect.poll(() => calls(page)).toEqual(["stop_intelligent_cleaning"]);
-  await expect(restored.locator(".now-bar").first()).toContainText("Stopping");
+  // The robot stands idle, so all that Stop can still do is send it home.
+  await expect(restored.locator(".now-bar").first()).toContainText("Returning to the dock");
   await expect(restored.locator(".clean-bar")).toHaveCount(0);
 });
 
