@@ -21,19 +21,16 @@ checks are still open:
 | Live updates over a real network: reconnects, lost messages and a robot that never serves the state subscription (PRO-130, PRO-131) | Tested on the simulated robot only |
 | Matic Map on real phones and tablets, with a screen reader and at high zoom (PRO-144) | Browser tests emulate devices |
 | A home with many rooms, several floors or several robots (PRO-138, PRO-139) | The [capacity lab](performance-map-lab.md) uses synthetic homes |
-| Home Assistant 2026.11 (PRO-106) | Not tried yet |
+| The full test suite on Home Assistant 2026.11 and later (PRO-106) | 0.6 loads on 2026.12.3 and the live tests run there on every pull request; the full suite waits for a newer test package |
 
 ## Planned
 
 | Item | Waits on |
 | --- | --- |
-| Smaller, streamed storage for large photographic maps (PRO-71) | Memory measured on a real host |
 | Named robot alerts as Repairs (PRO-82) | Each code needs a recording or the Matic app's own text |
 | Editing the robot's rooms, zones and schedules (PRO-86, PRO-111) | A feasibility study; today these stay in the Matic app |
 | Follow-me and point-to-go from Home Assistant (PRO-123) | New commands need the app's exact bytes and a try on a real robot |
 
-Also planned: the robot's position streamed to Matic Map with smooth motion
-(PRO-164), dock and cleaned-so-far map layers (PRO-170), a smoother Wi-Fi layer
-(PRO-171), before and after photos for each room of a plan (PRO-119), pairing
-through a Bluetooth proxy (PRO-44), a Matic Map dashboard card and translations
-(PRO-89), and the protocol client as its own library (PRO-181).
+Also planned: before and after photos for each room of a plan (PRO-119),
+pairing through a Bluetooth proxy (PRO-44), a Matic Map dashboard card and
+translations (PRO-89), and the protocol client as its own library (PRO-181).
