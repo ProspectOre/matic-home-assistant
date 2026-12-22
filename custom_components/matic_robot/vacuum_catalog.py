@@ -412,6 +412,8 @@ class FloorSegmentCatalog:
         catalogs[scope] = _catalog_from_options(options)
         options[_FLOOR_CATALOGS_OPTION] = _bounded_floor_catalogs(catalogs, scope)
         self._write(registry, entity_entry, options)
+        if not floor_plan.room_inventory_complete:
+            return
         if lost:
             self._report_once(signature, report_segment_change)
         else:

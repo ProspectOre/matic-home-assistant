@@ -144,6 +144,9 @@ async def test_the_repair_clears_when_the_lost_room_returns_unchanged(hass) -> N
     for _ in range(2):
         vacuum.show(_floor(k1="Kitchen"))
         assert ir.async_get(hass).async_get_issue(*issue) is not None
+        # A map with a missing outline does not show that the room is back.
+        vacuum.show(replace(_floor(k1="Den"), room_inventory_complete=False))
+        assert ir.async_get(hass).async_get_issue(*issue) is not None
         vacuum.show(home)
         assert ir.async_get(hass).async_get_issue(*issue) is None
 
@@ -220,6 +223,18 @@ def test_an_incomplete_map_moves_nothing() -> None:
 
     assert _follow(rooms, partial) == {}
     assert _follow(rooms, _floor(k1="Kitchen", k2="Kitchen")) == {}
+
+
+def test_a_made_up_name_matches_no_room() -> None:
+    def unnamed(floor: FloorPlan) -> FloorPlan:
+        return replace(
+            floor, rooms=tuple(replace(room, named=False) for room in floor.rooms)
+        )
+
+    rooms = RoomMoves()
+    _follow(rooms, unnamed(_floor(a="Room 1", b="Room 2")))
+
+    assert _follow(rooms, unnamed(_floor(a="Room 1", c="Room 2"))) == {}
 
 
 def test_only_the_latest_floors_are_remembered() -> None:
@@ -379,6 +394,13 @@ async def test_a_busy_room_is_tried_again_and_a_refused_move_is_not() -> None:
     # The Repair now judges the plan as saved, and nothing is retried.
     assert plans.settled_rooms() == ["k1", "s1"]
     assert plans.tasks == []
+
+    # The user changes the plan, which may be what it was refused for.
+    plans.plans["home"]["rooms"].pop()
+    assert plans.settled_rooms() == ["k2"]
+    await plans.save(CadenceBindingError("unbound"))
+    plans.plans["home"]["rooms"].append({"room_id": "s1"})
+    assert plans.settled_rooms() == ["k1", "s1"]
 
     # Another map is another chance.
     plans.moves = {"k1": "k3"}

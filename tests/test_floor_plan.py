@@ -110,6 +110,12 @@ def test_decode_named_rooms_and_protocol_ids() -> None:
     assert floor_plan.rooms[0].name == "Test room"
     assert floor_plan.rooms[0].protocol_id == str(REGION_ID)
     assert floor_plan.rooms[0].boundary[0] == (0.0, 0.0)
+    assert floor_plan.rooms[0].named
+
+    corners = ((0.0, 0.0), (4.0, 0.0), (4.0, 3.0))
+    unnamed = _decode_floor_plan(_plan_payload(_region_wire(REGION_ID, "", corners)))
+    assert unnamed.rooms[0].name == "Room 1"
+    assert not unnamed.rooms[0].named
 
 
 @pytest.mark.parametrize("reordered", [False, True])

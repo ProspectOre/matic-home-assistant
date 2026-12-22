@@ -37,7 +37,8 @@ class RoomMoves:
         """
         if not floor_plan.room_inventory_complete:
             return False
-        live = {room.id: room.name for room in floor_plan.rooms}
+        # A name made up from the room's place in the list identifies no room.
+        live = {room.id: room.name if room.named else "" for room in floor_plan.rooms}
         last = self.stored.get(scope) or _Floor(
             present=dict(seed) or live, gone={}, moved={}
         )

@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable, Mapping
 from itertools import chain
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
@@ -29,6 +29,13 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 PlanRoomLinks = dict[str, dict[str, str]]
+
+
+class _PlanSave(NamedTuple):
+    """Moves that are saved together, and the plans they lead to."""
+
+    links: PlanRoomLinks
+    moved: dict[str, Any]
 
 
 class PlanRoomRelinker:
@@ -56,7 +63,7 @@ class PlanRoomRelinker:
         self._resync = resync
         self._saving = False
         self._skipped = False
-        self._refused: tuple[str, list[PlanRoomLinks]] = ("", [])
+        self._refused: tuple[str, list[dict[str, Any]]] = ("", [])
         self.waiting_for_map = False
 
     @callback
@@ -69,13 +76,21 @@ class PlanRoomRelinker:
         token, refused = self._refused
         if token != plan_floor_token(floor_plan):
             refused = []
-        if not (groups := [own for own in _groups(links) if own not in refused]):
+        saves: list[_PlanSave] = []
+        for group in _groups(links):
+            moved = {
+                plan_id: relink_plan_rooms(plans[plan_id], moves)
+                for plan_id, moves in group.items()
+            }
+            # The same plans are refused again only until one of them changes.
+            if moved not in refused:
+                saves.append(_PlanSave(group, moved))
+        if not saves:
             return plans
-        self._async_start(groups)
-        settled = dict(plans)
-        for plan_id, moves in chain.from_iterable(own.items() for own in groups):
-            settled[plan_id] = relink_plan_rooms(plans[plan_id], moves)
-        return settled
+        self._async_start(saves)
+        return dict(plans) | {
+            plan_id: plan for save in saves for plan_id, plan in save.moved.items()
+        }
 
     def _links(self, plans: Mapping[str, Any], floor_plan: FloorPlan) -> PlanRoomLinks:
         """Return each plan's moves, unless two of its rooms would become one."""
@@ -90,7 +105,7 @@ class PlanRoomRelinker:
         return links
 
     @callback
-    def _async_start(self, groups: list[PlanRoomLinks]) -> None:
+    def _async_start(self, saves: list[_PlanSave]) -> None:
         if self._saving:
             # The map or the plans changed during the save.
             self._skipped = True
@@ -105,7 +120,7 @@ class PlanRoomRelinker:
         self._saving = True
         self._entry.async_create_background_task(
             self._hass,
-            self._async_save(floor_plan, groups),
+            self._async_save(floor_plan, saves),
             f"{DOMAIN} plan room re-link",
         )
 
@@ -118,14 +133,13 @@ class PlanRoomRelinker:
         except ServiceValidationError:
             return None
 
-    async def _async_save(
-        self, floor_plan: FloorPlan, groups: list[PlanRoomLinks]
-    ) -> None:
+    async def _async_save(self, floor_plan: FloorPlan, saves: list[_PlanSave]) -> None:
         self._skipped = False
         token = plan_floor_token(floor_plan)
-        refused: list[PlanRoomLinks] = []
+        refused: list[dict[str, Any]] = []
         try:
-            for links in groups:
+            for save in saves:
+                links = save.links
                 try:
                     await async_save_plan_room_links(self._entry, floor_plan, links)
                 except CadenceRoomBusyError, SharedRoomScheduleLockedError:
@@ -137,7 +151,7 @@ class PlanRoomRelinker:
                     if live is None or plan_floor_token(live) != token:
                         self.waiting_for_map = True
                         return
-                    refused.append(links)
+                    refused.append(save.moved)
                 else:
                     _LOGGER.info(
                         "Moved %s rooms in %s saved plans to the rooms that "
