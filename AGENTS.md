@@ -31,7 +31,7 @@ and review.
 - A maintainer's agent may merge a routine pull request once `ci` and `review`
   pass on its head. Ask the owner first if it touches workflows, release or
   signing code, `scripts/check.sh`, `scripts/check.py`, acceptance tests or `.claude/`.
-- `.claude/settings.json` denies admin and automatic merges, force pushes, discarding work and
+- `.claude/settings.json` denies admin, automatic and `gh api` merges, force pushes, discarding work and
   reading captures. It is a guard rail, not a boundary. Do not edit it,
   `.claude/hooks/` or `scripts/check.sh` to make a check pass.
 
