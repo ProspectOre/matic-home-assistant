@@ -168,10 +168,10 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
     const rooms = progress?.completedRoomCount && progress.completedRoomCount < progress.roomCount
       ? confirmedRooms(progress) : "";
     // The title names the place, and stays put while the robot works through its passes there.
-    // A room it only crosses is not in the queue it reports, and is not being cleaned.
+    // A room it only crosses is not its queue's current stop, and is not being cleaned.
     const queue = state.resources.queue.value;
     const place = progress?.target?.kind === "area" ? progress.target.name?.trim()
-      : (!queue || queue.steps.some((step) => step.name === room)) && room;
+      : (!queue || queue.steps.some((step) => step.position === "current" && step.name === room)) && room;
     const phase = run?.phase && {
       interior: t("v4_phase_interior", "Interior"),
       edges: t("v4_phase_edges", "Edges"),
