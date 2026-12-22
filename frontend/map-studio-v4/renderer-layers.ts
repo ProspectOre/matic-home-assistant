@@ -8,7 +8,7 @@ import { rgba } from "./theme-probe";
 import { clamp } from "./shared-primitives";
 import { canShowExactPose } from "./state";
 import { visibleZones } from "./renderer-overlays";
-import { areaTap, drawSavedAreas } from "./area-map";
+import { areaTap, drawAreas } from "./area-map";
 
 export { OverlayGeometry } from "./overlay-geometry";
 export { mapLegends, readsWifi, showReading } from "./map-layers";
@@ -299,7 +299,7 @@ export function drawMapMarkers(
   camera: RendererCamera, inspected: MapPoint | null, lastSeenLabel: string,
 ): void {
   const project: ProjectMeters = (x, y, height, clip) => camera.projectMeters(x, y, height, clip);
-  drawSavedAreas(context, state, palette, project);
+  if (state.workflow === "areas") drawAreas(context, state, palette, project);
   drawStairMarks(context, state, project);
   drawViewpoints(context, state, palette, project);
   if (inspected) drawInspectMarker(context, inspected, palette, (x, y) => project(x, y, 0, false));

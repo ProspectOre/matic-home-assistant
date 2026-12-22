@@ -1,5 +1,5 @@
 import {
-  booleanValue, boundedInteger, objectValue, parsePose, privatePath, selectedId,
+  booleanValue, boundedInteger, objectValue, privatePath, selectedId,
   type MapEntry, type PoseModel, type SceneModel, type Unchecked,
 } from "./backend-contracts";
 import type * as wire from "./backend-schema";
@@ -7,6 +7,7 @@ import { isAccessDeniedError, MaticBackend } from "./backend";
 import type { HassLike, WorkspaceIntent, WorkspaceState } from "./contracts";
 import type { PoseMotionRequest } from "./map-canvas";
 import { followView } from "./map-follow-state";
+import { parsePose } from "./pose-contract";
 import type { PoseMotion } from "./pose-motion";
 import { isAbort, resource } from "./shared-primitives";
 import { reduceWorkspace } from "./state";

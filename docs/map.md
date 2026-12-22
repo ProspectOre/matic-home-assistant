@@ -22,7 +22,7 @@ If the **Matic Map** title has a chevron, tap it to open the Home Assistant side
 ## Move around
 
 The layers icon opens **Map options**. Choose **3D**, **2D photo** or **2D rooms** for color-coded rooms.
-Every view faces the same way. Switching tabs and choosing rooms keep your map view; chosen rooms turn blue. Drawing an area needs 2D, and your view returns afterward.
+Every view faces the same way. Switching tabs, choosing rooms and checking an area keep your map view; what you choose turns blue. Drawing an area needs 2D, and your view returns afterward.
 
 | Input | Move | Zoom | Turn or tilt |
 | --- | --- | --- | --- |

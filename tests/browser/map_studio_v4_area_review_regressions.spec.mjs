@@ -19,19 +19,18 @@ async function loadGallery(page, scenario) {
   return page.locator(GALLERY_TAG);
 }
 
-test("area review keeps gesture help reachable without view or layer controls", async ({ page }) => {
+test("area review keeps Map options, and its gesture help returns focus there", async ({ page }) => {
   const gallery = await loadGallery(page, "area-review-saved");
   const canvas = gallery.locator(CANVAS_TAG);
-  const launcher = canvas.getByRole("button", { name: "Map controls", exact: true });
-  await expect(canvas.getByRole("button", { name: "Map options", exact: true })).toHaveCount(0);
-  await expect(canvas.getByRole("button", { name: "Map options", exact: true })).toHaveCount(0);
+  const launcher = canvas.getByRole("button", { name: "Map options", exact: true });
   await launcher.click();
+  await canvas.getByRole("button", { name: "Map controls", exact: true }).click();
   const dialog = canvas.getByRole("dialog", { name: "How to move the map" });
   await expect(dialog).toBeVisible();
   await expect(dialog.locator("dd")).toHaveText([
     "Scroll to move the map · pinch to zoom · twist to rotate",
-    "Drag to move the map · wheel to zoom",
-    "WASD or arrows to move · +/− to zoom · 0 to fit",
+    "Drag to move the map · right-drag or Shift-drag to rotate · wheel to zoom",
+    "WASD or arrows to move · Shift+arrows to orbit · +/− to zoom · 0 to fit",
   ]);
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
   await expect(launcher).toBeFocused();

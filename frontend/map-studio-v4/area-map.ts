@@ -1,5 +1,5 @@
-import { circleUnionArea } from "./area-review-metrics";
-import type { SavedArea } from "./backend-contracts";
+import { circleUnionArea, exposedArcs, type ExposedArc } from "./area-review-metrics";
+import type { AreaCircle, SavedArea } from "./backend-contracts";
 import type { WorkspaceIntent, WorkspaceState } from "./contracts";
 import { heldReasonKey } from "./state";
 import { rgba, type CanvasPalette } from "./theme-probe";
@@ -7,8 +7,11 @@ import type { MapPoint } from "./renderer-camera";
 
 type ProjectMeters = (x: number, y: number, height?: number, clipToViewport?: boolean) => MapPoint | null;
 
-/** A saved area's outline when it has a closed one, which its circles fill. */
-const outlineOf = (area: SavedArea) =>
+/** What the map draws of an area, saved or not. */
+type AreaShape = Pick<SavedArea, "id" | "name" | "circles" | "outline"> & { readonly settled: boolean };
+
+/** An area's outline when it has a closed one, which its circles fill. */
+const outlineOf = (area: Pick<SavedArea, "outline">) =>
   area.outline?.closed && area.outline.points.length >= 3 ? area.outline.points : null;
 
 const inside = (points: readonly MapPoint[], at: MapPoint): boolean => {
@@ -40,6 +43,15 @@ const contains = (area: SavedArea, at: MapPoint): boolean => {
 const listed = (state: WorkspaceState): readonly SavedArea[] =>
   state.workflow === "areas" && state.dataMode === "live" ? state.resources.areas.value?.areas ?? [] : [];
 
+/** The areas on the map: every listed one, or the one being reviewed. */
+const drawn = (state: WorkspaceState): readonly AreaShape[] => {
+  const { areaDraft: draft, draw } = state;
+  return state.workflow === "areaReview"
+    ? [{ id: draft.id ?? "", name: draft.name.trim(), circles: draw.circles, outline: draw.outline ?? null,
+      settled: draft.status === "new" || draft.status === "current" }]
+    : listed(state).map((area) => ({ ...area, settled: area.status === "current" }));
+};
+
 /** The listed areas a tap can open: none while a command holds the list's rows. */
 const openable = (state: WorkspaceState): readonly SavedArea[] => heldReasonKey(state) ? [] : listed(state);
 
@@ -58,52 +70,74 @@ export const areaTap = (state: WorkspaceState, at: MapPoint): WorkspaceIntent | 
   return best && { type: "select-area", areaId: best.id, workflow: "areaReview" };
 };
 
+const STEP = Math.PI / 12;
+const edges = new WeakMap<readonly AreaCircle[], readonly ExposedArc[]>();
+const edgesOf = (circles: readonly AreaCircle[]): readonly ExposedArc[] => {
+  let arcs = edges.get(circles);
+  if (!arcs) edges.set(circles, arcs = exposedArcs(circles));
+  return arcs;
+};
+
 /**
  * Every listed custom area's shape with its name, so the list and the map
- * read together. The focused row's area is filled and drawn heavier; an area
- * that needs a check or a redraw is dashed.
+ * read together, or the shape of the one being reviewed. That one, like the
+ * focused row's, is filled and drawn heavier; an area that needs a check or a
+ * redraw is dashed. Shapes lie on the floor, so they tilt with a 3D map.
  */
-export function drawSavedAreas(
+export function drawAreas(
   context: CanvasRenderingContext2D,
   state: WorkspaceState,
   palette: CanvasPalette,
   project: ProjectMeters,
 ): void {
-  const areas = listed(state);
-  if (!areas.length) return;
   const labels: { name: string; at: MapPoint; focused: boolean }[] = [];
-  for (const area of areas) {
-    const focused = area.id === state.areaFocus;
-    context.beginPath();
-    const outline = outlineOf(area);
+  const reviewing = state.workflow === "areaReview";
+  for (const area of drawn(state)) {
+    const focused = reviewing || area.id === state.areaFocus;
     const screen: MapPoint[] = [];
-    if (outline) {
-      outline.forEach((point, index) => {
-        const p = project(point.x, point.y, 0, false);
-        if (!p) return;
-        screen.push(p);
-        if (index === 0) context.moveTo(p.x, p.y); else context.lineTo(p.x, p.y);
-      });
-      context.closePath();
-    } else {
-      for (const circle of area.circles) {
-        const center = project(circle.x, circle.y, 0, false);
-        const edge = project(circle.x + circle.radius, circle.y, 0, false);
-        if (!center || !edge) continue;
-        const radius = Math.max(1, Math.hypot(edge.x - center.x, edge.y - center.y));
-        context.moveTo(center.x + radius, center.y);
-        context.arc(center.x, center.y, radius, 0, Math.PI * 2);
-        screen.push({ x: center.x - radius, y: center.y - radius }, { x: center.x + radius, y: center.y + radius });
+    let pen = false;
+    const trace = (x: number, y: number): void => {
+      const p = project(x, y, 0, false);
+      if (!p) return;
+      screen.push(p);
+      if (pen) context.lineTo(p.x, p.y); else context.moveTo(p.x, p.y);
+      pen = true;
+    };
+    const arc = ({ circle: { x, y, radius }, start, end }: ExposedArc): void => {
+      pen = false;
+      const steps = Math.max(1, Math.ceil((end - start) / STEP));
+      for (let step = 0; step <= steps; step += 1) {
+        const at = start + (end - start) * step / steps;
+        trace(x + radius * Math.cos(at), y + radius * Math.sin(at));
       }
+    };
+    const outline = outlineOf(area);
+    const edge = (): void => {
+      context.beginPath();
+      if (outline) {
+        pen = false;
+        for (const point of outline) trace(point.x, point.y);
+        context.closePath();
+        // Painted circles read as one shape: only their outer edge is drawn.
+      } else edgesOf(area.circles).forEach(arc);
+    };
+    // A review fills the circles the robot will clean, which can stop short of
+    // the outline; the list fills the shape as it was drawn.
+    if (outline && !reviewing) edge();
+    else {
+      context.beginPath();
+      for (const circle of area.circles) arc({ circle, start: 0, end: 2 * Math.PI });
     }
-    if (!screen.length) continue;
     context.fillStyle = rgba(palette.accent, palette.forced ? 0 : focused ? .34 : .14);
     context.fill("nonzero");
-    context.setLineDash(area.status === "current" ? [] : [6, 4]);
+    edge();
+    if (!screen.length) continue;
+    context.setLineDash(area.settled ? [] : [6, 4]);
     context.strokeStyle = rgba(palette.accent, 1);
     context.lineWidth = focused ? 4 : 2;
     context.stroke();
     context.setLineDash([]);
+    if (!area.name) continue;
     const xs = screen.map((point) => point.x), ys = screen.map((point) => point.y);
     labels.push({
       name: area.name, focused,

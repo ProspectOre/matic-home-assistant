@@ -214,7 +214,7 @@ test.describe("help", () => {
     return page.locator(GALLERY_TAG);
   };
   for (const [scenario, visible] of [
-    ["ready", true], ["rooms", true], ["draw", true], ["history", true],
+    ["ready", true], ["rooms", true], ["draw", true], ["area-review-new", true], ["history", true],
     ["household", true], ["transition", false], ["empty", false],
   ]) {
     test(`map rail View is ${visible ? "visible" : "absent"} in ${scenario}`, async ({ page }) => {
@@ -223,13 +223,6 @@ test.describe("help", () => {
       else await expect(viewButton(gallery)).toHaveCount(0);
     });
   }
-
-  test("area review keeps the map rail help control", async ({ page }) => {
-    const review = await loadPreloadedRail(page, "area-review-new");
-    await expect(viewButton(review), "area review").toHaveCount(0);
-    await expect(canvasOf(review).getByRole("button", { name: "Map options", exact: true })).toHaveCount(0);
-    await expect(canvasOf(review).getByRole("button", { name: "Map controls", exact: true })).toBeVisible();
-  });
 
   test("the retained map rail stays usable while locating", async ({ page }) => {
     const retained = await loadPreloadedRail(page, "ready");
@@ -1027,12 +1020,6 @@ test.describe("Precision", () => {
 });
 
 // ---- Area review ----
-const overlayPixel = (gallery, x, y) => canvasOf(gallery).locator(".overlay-canvas").evaluate((canvas, point) => {
-  const ratio = canvas.width / canvas.getBoundingClientRect().width;
-  return [...canvas.getContext("2d").getImageData(Math.round(point.x * ratio), Math.round(point.y * ratio), 1, 1).data];
-}, { x, y });
-const overlayAlpha = async (gallery, x, y) => (await overlayPixel(gallery, x, y))[3];
-
 test.describe("Area review", () => {
   test("a new area can be cleaned without naming it and saved after naming", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "area-review-new" });
@@ -1150,47 +1137,6 @@ test.describe("Area review", () => {
     }
   });
 
-  test("entering the review frames the area in the top view and dims the rest; leaving restores the camera", async ({ page }) => {
-    const gallery = await loadGallery(page, { scenario: "draw", viewport: { width: 1024, height: 768 } });
-    await page.waitForTimeout(150);
-    const bounds = await gallery.locator(".map-root").boundingBox();
-    const corner = { x: 4, y: 4 };
-    expect(await overlayAlpha(gallery, corner.x, corner.y), "no scrim in Draw").toBe(0);
-    const top = async () => (await snapshot(page)).taskCameras.top ?? { targetX: 0, targetZ: 0, zoom: 1 };
-    const before = await top();
-    // Use the drawn circles' centre in map metres and the scene's origin.
-    const expected = await page.evaluate((tag) => {
-      const state = document.querySelector(tag).getWorkspaceSnapshot();
-      const { span, metersPerCell: m, origin } = state.resources.scene.value.metadata;
-      const circles = state.draw.circles;
-      const xs = circles.flatMap((c) => [c.x - c.radius, c.x + c.radius]);
-      const ys = circles.flatMap((c) => [c.y - c.radius, c.y + c.radius]);
-      const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
-      return { targetX: -cx + m * (origin[0] + (span[0] - 1) / 2), targetZ: cy - m * (origin[1] + (span[1] - 1) / 2) };
-    }, GALLERY_TAG);
-    await gallery.locator(".action-bar").getByRole("button", { name: "Name and save", exact: true }).click();
-    await expect.poll(async () => (await snapshot(page)).workflow).toBe("areaReview");
-    await page.waitForTimeout(150);
-    const framed = await top();
-    expect(framed.targetX).toBeCloseTo(expected.targetX, 1);
-    expect(framed.targetZ).toBeCloseTo(expected.targetZ, 1);
-    expect(framed.zoom).toBeGreaterThan(before.zoom + 0.25);
-    // A light scrim keeps nearby rooms readable; the cut-out area keeps its accent fill.
-    const [scrim, centre] = [await overlayAlpha(gallery, corner.x, corner.y), await overlayPixel(gallery, bounds.width / 2, bounds.height / 2)];
-    expect(scrim > 30 && scrim < 60, `scrim outside the area: ${scrim}`).toBe(true);
-    expect(Math.max(...centre.slice(0, 3)), "area centre keeps the accent").toBeGreaterThan(40);
-    await gallery.locator(".action-bar").getByRole("button", { name: "Redraw", exact: true }).click();
-    await expect.poll(async () => (await snapshot(page)).workflow).toBe("draw");
-    await page.waitForTimeout(150);
-    const restored = await top();
-    expect(restored.targetX).toBeCloseTo(before.targetX, 4);
-    expect(restored.targetZ).toBeCloseTo(before.targetZ, 4);
-    expect(restored.zoom).toBeCloseTo(before.zoom, 4);
-    expect(await overlayAlpha(gallery, corner.x, corner.y), "scrim gone").toBe(0);
-    expect((await snapshot(page)).areaDraft.id).toBeNull();
-    expect((await snapshot(page)).draw.circles.length).toBeGreaterThan(0);
-  });
-
   for (const narrow of [false, true]) {
     test(`discarding a new area review restores the rendered 2D camera through Home${narrow ? " @mobile" : ""}`, async ({ page }) => {
       const gallery = await loadGallery(page, { scenario: "draw", narrow, viewport: narrow ? null : { width: 1024, height: 768 } });
@@ -1215,15 +1161,6 @@ test.describe("Area review", () => {
       await expect.poll(cameraZoom).toBeCloseTo(before, 4);
     });
   }
-
-  test("reduced motion lands on the same framed camera", async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    const gallery = await loadGallery(page, { scenario: "draw", viewport: { width: 1024, height: 768 } });
-    await page.waitForTimeout(150);
-    await gallery.locator(".action-bar").getByRole("button", { name: "Name and save", exact: true }).click();
-    await expect.poll(async () => (await snapshot(page)).taskCameras.top?.zoom ?? 1).toBeGreaterThan(1.25);
-    await expect.poll(() => overlayAlpha(gallery, 4, 4)).toBeGreaterThan(30);
-  });
 
   test("Redraw from a saved review keeps the outline and Done comes back to Redraw", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "area-review-rebind" });
@@ -1582,25 +1519,6 @@ test.describe("Final review", () => {
     await expect(hud.getByRole("button")).toHaveText([/^Resume/, /Stop/, "Exit full map"]);
   });
 
-  test("the area review hides the 3D/2D and map style switches it cannot honour", async ({ page }) => {
-    const gallery = await loadGallery(page, { scenario: "area-review-saved", viewport: { width: 1024, height: 768 } });
-    await expect(gallery.getByRole("button", { name: "Map options", exact: true })).toHaveCount(0);
-    await expect(gallery.getByRole("button", { name: "Map options", exact: true })).toHaveCount(0);
-  });
-
-  test("closing map menus for the area review does not reopen them when leaving", async ({ page }) => {
-    const gallery = await loadGallery(page, { scenario: "ready", viewport: { width: 1024, height: 768 } });
-    const view = viewButton(gallery);
-    await view.click();
-    await expect(gallery.getByRole("group", { name: "View", exact: true })).toBeVisible();
-    const before = await snapshot(page);
-    await patchState(gallery, { workflow: "areaReview" });
-    await expect(view).toHaveCount(0);
-    await patchState(gallery, { workflow: before.workflow });
-    await expect(view).toBeVisible();
-    await expect(view).toHaveAttribute("aria-expanded", "false");
-  });
-
   test("Points keeps one hint, in the panel, and its handles never cover the rail's ? on a phone @mobile", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "draw-points", narrow: true });
     await expect(canvasOf(gallery).locator(".zone-guidance")).toHaveCount(0);
@@ -1829,7 +1747,7 @@ test.describe("Final review", () => {
 
 // Codex review of 6d97a6fc: what the first review missed.
 test.describe("Codex review", () => {
-  test("help rows follow the view the map shows: top-down rows in 2D, Draw and the area review, rotate rows in 3D", async ({ page }) => {
+  test("help rows follow the view the map shows: top-down rows in 2D, rotate rows in 3D", async ({ page }) => {
     const top = {
       Trackpad: "Scroll to move the map · pinch to zoom · twist to rotate",
       Mouse: "Drag to move the map · wheel to zoom",
@@ -1844,7 +1762,7 @@ test.describe("Codex review", () => {
   });
 
   test("Alt-wheel tilts only a 3D map; in the forced top view it zooms like a wheel", async ({ page }) => {
-    const gallery = await loadGallery(page, { scenario: "area-review-saved", viewport: { width: 1024, height: 768 } });
+    const gallery = await loadGallery(page, { scenario: "draw", viewport: { width: 1024, height: 768 } });
     await patchState(gallery, { view: "three" });
     const bounds = await gallery.locator(".map-root").boundingBox();
     await page.mouse.move(bounds.x + bounds.width * 0.5, bounds.y + bounds.height * 0.4);
@@ -1857,8 +1775,8 @@ test.describe("Codex review", () => {
     await expect.poll(async () => (await snapshot(page)).taskCameras.top.zoom, "zoomed, not panned").not.toBeCloseTo(before.zoom, 3);
   });
 
-  test("Room colors apply to the top view Draw and the area review show, whatever the saved view", async ({ page }) => {
-    const gallery = await loadGallery(page, { scenario: "area-review-saved", viewport: { width: 1024, height: 768 } });
+  test("Room colors apply to the top view Draw shows, whatever the saved view", async ({ page }) => {
+    const gallery = await loadGallery(page, { scenario: "draw", viewport: { width: 1024, height: 768 } });
     const map = canvasOf(gallery);
     const points = () => map.evaluate((element) => element.rendererDiagnostics()?.renderedPoints ?? -1);
     await patchState(gallery, { view: "three", appearance: "photo" });
@@ -1901,33 +1819,31 @@ test.describe("Codex review", () => {
     expect((await snapshot(page)).fullMap).toBe(true);
   });
 
-  for (const scenario of ["draw", "area-review-saved"]) {
-    test(`${scenario} entered from 3D moves the map on a right-, Shift- or arrow-key move, as in 2D`, async ({ page }) => {
-      const gallery = await loadGallery(page, { scenario, viewport: { width: 1024, height: 768 } });
-      await patchState(gallery, { view: "three" });
-      expect((await snapshot(page)).view).toBe("three");
-      const bounds = await gallery.locator(".map-root").boundingBox();
-      const from = { x: bounds.x + bounds.width * 0.45, y: bounds.y + bounds.height * 0.3 };
-      const to = { x: from.x + 90, y: from.y + 45 };
-      const top = async () => (await snapshot(page)).taskCameras.top;
-      const moved = (a, b) => Math.hypot(b.targetX - a.targetX, b.targetZ - a.targetZ);
-      await drag(page, from, to, { button: "right" });
-      await expect.poll(async () => Boolean(await top())).toBe(true);
-      const first = await top();
-      await drag(page, from, to, { button: "right" });
-      const second = await top();
-      expect(moved(first, second), "right-drag moves the map").toBeGreaterThan(0.01);
-      expect(second.yaw).toBeCloseTo(first.yaw, 6);
-      await page.keyboard.down("Shift");
-      await drag(page, from, to);
-      await page.keyboard.up("Shift");
-      const third = await top();
-      expect(moved(second, third), "Shift-drag moves the map").toBeGreaterThan(0.01);
-      expect(third.yaw).toBeCloseTo(second.yaw, 6);
-      await gallery.locator(".map-root").focus();
-      await page.keyboard.press("ArrowLeft");
-      await expect.poll(async () => moved(third, await top()), "an arrow key moves the map").toBeGreaterThan(0.01);
-      expect((await top()).yaw).toBeCloseTo(third.yaw, 6);
-    });
-  }
+  test("Draw entered from 3D moves the map on a right-, Shift- or arrow-key move, as in 2D", async ({ page }) => {
+    const gallery = await loadGallery(page, { scenario: "draw", viewport: { width: 1024, height: 768 } });
+    await patchState(gallery, { view: "three" });
+    expect((await snapshot(page)).view).toBe("three");
+    const bounds = await gallery.locator(".map-root").boundingBox();
+    const from = { x: bounds.x + bounds.width * 0.45, y: bounds.y + bounds.height * 0.3 };
+    const to = { x: from.x + 90, y: from.y + 45 };
+    const top = async () => (await snapshot(page)).taskCameras.top;
+    const moved = (a, b) => Math.hypot(b.targetX - a.targetX, b.targetZ - a.targetZ);
+    await drag(page, from, to, { button: "right" });
+    await expect.poll(async () => Boolean(await top())).toBe(true);
+    const first = await top();
+    await drag(page, from, to, { button: "right" });
+    const second = await top();
+    expect(moved(first, second), "right-drag moves the map").toBeGreaterThan(0.01);
+    expect(second.yaw).toBeCloseTo(first.yaw, 6);
+    await page.keyboard.down("Shift");
+    await drag(page, from, to);
+    await page.keyboard.up("Shift");
+    const third = await top();
+    expect(moved(second, third), "Shift-drag moves the map").toBeGreaterThan(0.01);
+    expect(third.yaw).toBeCloseTo(second.yaw, 6);
+    await gallery.locator(".map-root").focus();
+    await page.keyboard.press("ArrowLeft");
+    await expect.poll(async () => moved(third, await top()), "an arrow key moves the map").toBeGreaterThan(0.01);
+    expect((await top()).yaw).toBeCloseTo(third.yaw, 6);
+  });
 });

@@ -66,11 +66,9 @@ async function mountPanel(page, geometry = "outline") {
     const beginPath = CanvasRenderingContext2D.prototype.beginPath;
     const moveTo = CanvasRenderingContext2D.prototype.moveTo;
     const lineTo = CanvasRenderingContext2D.prototype.lineTo;
-    const arc = CanvasRenderingContext2D.prototype.arc;
     const closePath = CanvasRenderingContext2D.prototype.closePath;
     const stroke = CanvasRenderingContext2D.prototype.stroke;
     window.__areaConfirmationOutlineStrokes = [];
-    window.__areaConfirmationCircleStrokes = [];
     CanvasRenderingContext2D.prototype.beginPath = function (...args) {
       if (overlay(this)) paths.set(this, []);
       return beginPath.call(this, ...args);
@@ -83,10 +81,6 @@ async function mountPanel(page, geometry = "outline") {
       record(this, "lineTo");
       return lineTo.call(this, ...args);
     };
-    CanvasRenderingContext2D.prototype.arc = function (...args) {
-      record(this, { command: "arc", args });
-      return arc.call(this, ...args);
-    };
     CanvasRenderingContext2D.prototype.closePath = function (...args) {
       record(this, "closePath");
       return closePath.call(this, ...args);
@@ -95,9 +89,6 @@ async function mountPanel(page, geometry = "outline") {
       const path = paths.get(this);
       if (overlay(this) && path?.includes("moveTo") && path?.includes("lineTo")) {
         window.__areaConfirmationOutlineStrokes.push([...path]);
-      }
-      if (overlay(this) && path?.includes("moveTo") && path?.some((command) => command?.command === "arc")) {
-        window.__areaConfirmationCircleStrokes.push([...path]);
       }
       return stroke.call(this, ...args);
     };
@@ -206,7 +197,7 @@ test("saved-area review explains legacy circle-only coverage before confirmation
   const shell = panel.locator("matic-map-shell-v4");
   await openCustomAreas(panel);
   await expect.poll(async () => panel.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("areas");
-  await page.evaluate(() => { window.__areaConfirmationCircleStrokes.length = 0; });
+  await page.evaluate(() => { window.__areaConfirmationOutlineStrokes.length = 0; });
   await clickPanelButton(panel, "Office Vacuum · Optimal Map changed · Check it before cleaning");
   await expect.poll(async () => panel.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("areaReview");
   await expect(shell.getByText("Check its circles on the current map", { exact: false })).toBeVisible();
@@ -214,10 +205,9 @@ test("saved-area review explains legacy circle-only coverage before confirmation
     const state = element.getWorkspaceSnapshot();
     return { outline: state.draw.outline, circles: state.draw.circles };
   })).toEqual({ outline: null, circles: [{ x: 1, y: 1, radius: 0.2 }] });
-  await expect.poll(() => page.evaluate(() => window.__areaConfirmationCircleStrokes
-    .some((path) => path.some((command) => command?.command === "arc"
-      && command.args[3] === 0 && command.args[4] === Math.PI * 2)
-      && path.includes("moveTo")))).toBe(true);
+  // The circle's whole edge, laid on the floor: one start, 24 steps round.
+  await expect.poll(() => page.evaluate(() => window.__areaConfirmationOutlineStrokes
+    .some((path) => path.length === 25 && path[0] === "moveTo" && path.slice(1).every((command) => command === "lineTo")))).toBe(true);
   await expect(shell.getByRole("button", { name: "Confirm area on current map" })).toBeEnabled();
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 });

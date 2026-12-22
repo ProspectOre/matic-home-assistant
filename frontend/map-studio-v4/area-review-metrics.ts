@@ -3,9 +3,16 @@ import type { AreaCircle, MapRoom } from "./backend-contracts";
 const TAU = Math.PI * 2;
 const angle = (value: number): number => ((value % TAU) + TAU) % TAU;
 
-/** Area of the union of the robot-cleanable circles, in square map metres. */
-export const circleUnionArea = (circles: readonly AreaCircle[]): number => {
-  let area = 0;
+/** A stretch of one circle's edge that no other circle covers, in radians. */
+export interface ExposedArc {
+  readonly circle: AreaCircle;
+  readonly start: number;
+  readonly end: number;
+}
+
+/** The outer edge of circles taken together, inner overlaps left out. */
+export const exposedArcs = (circles: readonly AreaCircle[]): readonly ExposedArc[] => {
+  const arcs: ExposedArc[] = [];
   for (let i = 0; i < circles.length; i += 1) {
     const circle = circles[i]!;
     const intervals: [number, number][] = [];
@@ -29,27 +36,26 @@ export const circleUnionArea = (circles: readonly AreaCircle[]): number => {
     }
     if (fullyCovered) continue;
     intervals.sort((a, b) => a[0] - b[0]);
-    const merged: [number, number][] = [];
-    for (const interval of intervals) {
-      const previous = merged.at(-1);
-      if (previous && interval[0] <= previous[1]) previous[1] = Math.max(previous[1], interval[1]);
-      else merged.push([...interval]);
-    }
-    const visible: [number, number][] = [];
     let cursor = 0;
-    for (const [start, end] of merged) {
-      if (start > cursor) visible.push([cursor, start]);
+    for (const [start, end] of intervals) {
+      if (start > cursor) arcs.push({ circle, start: cursor, end: start });
       cursor = Math.max(cursor, end);
     }
-    if (cursor < TAU) visible.push([cursor, TAU]);
-    // Green's theorem over each exposed circular arc. Translate the origin to
-    // keep the center terms numerically stable for large map coordinates.
-    const originX = circles[0]!.x, originY = circles[0]!.y;
+    if (cursor < TAU) arcs.push({ circle, start: cursor, end: TAU });
+  }
+  return arcs;
+};
+
+/** Area of the union of the robot-cleanable circles, in square map metres. */
+export const circleUnionArea = (circles: readonly AreaCircle[]): number => {
+  let area = 0;
+  // Green's theorem over each exposed circular arc. Translate the origin to
+  // keep the center terms numerically stable for large map coordinates.
+  const originX = circles[0]?.x ?? 0, originY = circles[0]?.y ?? 0;
+  for (const { circle, start, end } of exposedArcs(circles)) {
     const x = circle.x - originX, y = circle.y - originY, r = circle.radius;
-    for (const [start, end] of visible) {
-      area += .5 * (r * x * (Math.sin(end) - Math.sin(start))
-        + r * y * (Math.cos(start) - Math.cos(end)) + r * r * (end - start));
-    }
+    area += .5 * (r * x * (Math.sin(end) - Math.sin(start))
+      + r * y * (Math.cos(start) - Math.cos(end)) + r * r * (end - start));
   }
   return Math.max(0, area);
 };

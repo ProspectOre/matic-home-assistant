@@ -300,8 +300,7 @@ export class RendererOverlay {
       }
     }
     if (!state.labelsVisible) this.#labelOffsets.clear();
-    this.#modules.drawOverlays?.drawTaskOverlays(context, state, circles, this.#cursor, palette,
-      bounds.width, bounds.height, projectMeters);
+    this.#modules.drawOverlays?.drawTaskOverlays(context, state, circles, this.#cursor, palette, projectMeters);
     this.#modules.layers?.drawMapMarkers(context, state, palette, camera, this.#marker, this.#lastSeenLabel);
     const pose = state.resources.pose.value;
     if (canShowExactPose(state) && pose?.position) {
