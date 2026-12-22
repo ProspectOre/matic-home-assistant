@@ -28,7 +28,10 @@ and review.
 
 - Run the tests for what you changed, once. Run the full suite once at the end.
 - Do what I asked. If you notice other work worth doing, list it at the end and leave it alone.
-- `.claude/settings.json` denies merging, force pushes, discarding work and
+- A maintainer's agent may merge a routine pull request once `ci` and `review`
+  pass on its head. Ask the owner first if it touches workflows, release or
+  signing code, `scripts/check.sh`, `scripts/check.py`, acceptance tests or `.claude/`.
+- `.claude/settings.json` denies admin and automatic merges, force pushes, discarding work and
   reading captures. It is a guard rail, not a boundary. Do not edit it,
   `.claude/hooks/` or `scripts/check.sh` to make a check pass.
 
