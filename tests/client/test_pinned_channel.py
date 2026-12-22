@@ -220,6 +220,20 @@ async def test_frames_behind_a_goaway_do_not_hide_it(
     robot.transport.write.assert_not_called()
 
 
+async def test_an_h2_without_the_goaway_hook_still_connects(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(transport_module, "h2_connection", SimpleNamespace())
+    channel = _channel()
+    robot = _Robot(channel)
+    robot.h2.close_connection()
+
+    robot.protocol.data_received(robot.h2.data_to_send() + _late_ping())
+
+    assert channel.lost.is_set()
+    assert channel.end_reason == "h2_connection_state_error"
+
+
 @pytest.mark.parametrize(
     ("error", "reason"),
     [(None, "socket_closed"), (OSError("private socket detail"), "socket_error")],

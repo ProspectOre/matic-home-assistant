@@ -304,10 +304,13 @@ class _Connection(Connection):
 
     def keep_goaway(self) -> None:
         """Note the first GOAWAY before h2 reads the frames behind it."""
-        # h2 imports the frame type without exporting it.
-        goaway_frame = cast(Any, h2_connection).GoAwayFrame
-        frames = cast(dict[type, Any], self._connection._frame_dispatch_table)
-        receive = frames[goaway_frame]
+        # Neither name is public. An h2 without them only loses the reason of
+        # a close with frames behind it; the robot stays reachable.
+        goaway_frame = getattr(h2_connection, "GoAwayFrame", None)
+        frames = getattr(self._connection, "_frame_dispatch_table", {})
+        receive = frames.get(goaway_frame)
+        if receive is None:
+            return
 
         def received(frame: object) -> tuple[list[Any], list[Event]]:
             replies, events = receive(frame)
