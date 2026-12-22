@@ -80,7 +80,7 @@ test("shouldToast skips a notice that repeats the status line", () => {
 test("mapOffsets lifts the toast above the sheet, the Draw dock or the Full map pill", () => {
   const pill = "calc(var(--ms-control-lg) + 3 * var(--ms-space-3))";
   const abovePill = (extra) => `--ms-toast-offset:calc(var(--ms-control-lg) + 3 * var(--ms-space-3) + max(var(--ms-space-3), var(--ms-safe-bottom)) + ${extra})`;
-  const aboveControls = "--ms-toast-offset:calc(4.5rem + max(var(--ms-space-3), var(--ms-safe-bottom)))";
+  const aboveControls = "--ms-toast-offset:calc(5.25rem + var(--ms-safe-bottom))";
   // fullMap, narrow, draw, sheet height
   assert.deepEqual(mapOffsets(false, true, false, 240), ["--map-sheet-offset:240px", "--ms-toast-offset:calc(240px + var(--ms-space-2))"]);
   assert.deepEqual(mapOffsets(false, false, false, 240), ["--map-sheet-offset:0px", aboveControls]);
