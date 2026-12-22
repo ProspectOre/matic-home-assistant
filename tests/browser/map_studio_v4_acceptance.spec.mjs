@@ -624,6 +624,32 @@ test.describe("narrow touch", () => {
   });
 });
 
+// The tab that loses remembers the winner's claim as a start it can't confirm.
+// A slow winner sees that mark before its own admission returns, and hears of
+// it before its claim commits when the storage event is quick.
+for (const [name, heard, later, sent] of [
+  ["keeps its claim when the tab that lost marks it first", false, 0, true],
+  ["keeps its claim when it hears of that mark before the claim commits", true, 0, true],
+  ["yields to another start's mark before the claim commits", true, 1, false],
+]) test(`packaged Start ${name} @safety`, async ({page}) => {
+  const panel = await mount(page);
+  await page.evaluate(([heard, later]) => {
+    const { userKey, entryKey } = document.body.lastElementChild.getWorkspaceSnapshot().owner;
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (claim, robot) {
+      if (this.name === "claims") {
+        const key = "matic.start." + JSON.stringify([userKey, entryKey]), newValue = String(claim.at + later);
+        localStorage.setItem(key, newValue);
+        if (heard) window.dispatchEvent(new StorageEvent("storage", { key, newValue }));
+      }
+      return put.call(this, claim, robot);
+    };
+  }, [heard, later]);
+  await button(panel, "Clean everything").click();
+  await expect.poll(() => command(panel)).toBe(sent ? "starting" : "failed");
+  await expect.poll(() => calls(page)).toEqual(sent ? ["clean_room_sequence"] : []);
+});
+
 for (const [left, right] of [[true,"paused"], [false,true]]) {
   test("packaged conflicting stale tabs serialize " + (left ? "Pause versus Resume" : "Start versus Pause") + " @safety", async ({page,context}) => {
     const other = await context.newPage();
