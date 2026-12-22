@@ -77,7 +77,8 @@ for (const { view, size, label } of [
       element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), workflow: "none" });
     });
     await expect.poll(async () => (await camera(gallery)).fit).toBe(true);
-    expect((await camera(gallery)).distance).toBeCloseTo(home.distance, 0);
+    // On a phone the panel gives its height back a frame later, and the map fits again.
+    await expect.poll(async () => Math.abs((await camera(gallery)).distance - home.distance)).toBeLessThan(0.5);
   });
 }
 
