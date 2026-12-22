@@ -70,6 +70,10 @@ class AuthenticationRequiredError(MaticError):
     """The requested operation requires a Hermes credential."""
 
 
+class IdentityRefusedError(ProtocolError):
+    """The robot refused to identify itself to a client that has not signed in."""
+
+
 class EndpointUnsupportedError(MaticError):
     """The robot's current firmware does not implement this endpoint."""
 
