@@ -673,8 +673,25 @@ class MaticCoordinator(DataUpdateCoordinator[RobotState]):
     async def _async_info(self) -> RobotInfo:
         """Read immutable identity once per coordinator lifetime."""
         if self._cached_info is None:
-            self._cached_info = await self.client.async_get_info()
+            self._cached_info = self._with_saved_details(
+                await self.client.async_get_info()
+            )
         return self._cached_info
+
+    def _with_saved_details(self, info: RobotInfo) -> RobotInfo:
+        """Keep the device's saved name and hardware when the robot gave none."""
+        if info.answered:
+            return info
+        device = dr.async_get(self.hass).async_get_device_by_identifier(
+            (DOMAIN, info.serial_number), self.config_entry.entry_id
+        )
+        if device is None:
+            return info
+        return replace(
+            info,
+            name=device.name or "",
+            hardware_revision=device.hw_version or "",
+        )
 
     async def _async_optional_floor_plan(self) -> FloorPlan | None:
         """Read map geometry without hiding core state if unavailable."""

@@ -60,6 +60,7 @@ from .exceptions import (
     CoverageGuardError,
     CoverageGuardReason,
     EndpointUnsupportedError,
+    IdentityRefusedError,
     InvalidRobotCertificateError,
     MaticError,
     NativeHistoryIncompleteError,
@@ -707,17 +708,61 @@ class MaticHermesClient(AbstractAsyncContextManager["MaticHermesClient"]):
                 ) from err
             raise CannotConnectError(err.message or err.status.name) from err
 
+    @property
+    def _pinned_info(self) -> RobotInfo | None:
+        """Return what a signed-in connection proves without asking the robot."""
+        if (
+            self._credential is None
+            or self._certificate_fingerprint is None
+            or self._serial_number is None
+            or self._hostname is None
+        ):
+            return None
+        return RobotInfo(
+            serial_number=self._serial_number,
+            name="",
+            hostname=self._hostname,
+            port=self._port,
+            ip4_address="",
+            ip6_address="",
+            encrypted=True,
+            requires_auth=True,
+            network_auth=False,
+            hardware_revision="",
+            answered=False,
+        )
+
     async def async_get_info(self) -> RobotInfo:
-        """Read identity and connection metadata from the robot."""
+        """Read identity and connection metadata from the robot.
+
+        A robot can refuse this discovery call while it serves everything
+        else. On a channel that pinned the certificate and signed in, the
+        identity is already proven, so the refusal does not end the setup.
+        Any other channel raises ``IdentityRefusedError``.
+        """
         if self._channel is None:
             await self.async_connect()
         channel = self._channel
         if channel is None:
             raise CannotConnectError("Hermes channel did not open")
-        async with self._map_stream_errors("info"), asyncio.timeout(_RPC_TIMEOUT):
-            response = await HermesDiscoveryRPCStub(channel).GetBotInfo(
-                DiscoveryUnit(), metadata=self._metadata
+        try:
+            async with self._map_stream_errors("info"), asyncio.timeout(_RPC_TIMEOUT):
+                response = await HermesDiscoveryRPCStub(channel).GetBotInfo(
+                    DiscoveryUnit(), metadata=self._metadata
+                )
+        except (CannotConnectError, EndpointUnsupportedError) as err:
+            if not isinstance(err.__cause__, GRPCError):
+                raise
+            pinned = self._pinned_info
+            if pinned is None:
+                raise IdentityRefusedError(str(err)) from err.__cause__
+            _LOGGER.warning(
+                "The robot refused its identity request (%s: %s); continuing with"
+                " the identity its pinned certificate proves",
+                err.__cause__.status.name,
+                err.__cause__.message,
             )
+            return pinned
         return RobotInfo(
             serial_number=response.serial_number,
             name=response.name,
