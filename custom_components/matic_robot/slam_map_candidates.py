@@ -7,6 +7,7 @@ from collections import OrderedDict, deque
 from collections.abc import Callable, Coroutine
 from dataclasses import dataclass, field
 from operator import attrgetter
+from time import monotonic
 
 from google.protobuf.message import DecodeError
 
@@ -16,6 +17,7 @@ from .client import (
     SlamStructureTile,
     SlamTile,
 )
+from .map_schema import MapStreamState
 from .slam_decoded_map import PageDigests, SlamMapIdentity
 from .slam_snapshot import (
     enforce_collection_bounds,
@@ -23,6 +25,10 @@ from .slam_snapshot import (
     increment_count,
     tile_key,
 )
+
+# A reopened stream sends its saved pages first, one acknowledgment at a time.
+RESEND_WINDOW_SECONDS = 60
+RESEND_CHECK_TIMEOUT = 4
 
 
 @dataclass(slots=True)
@@ -50,29 +56,59 @@ class MissionCandidates:
         self.retired: deque[str] = deque(maxlen=retired_limit)
         self._candidate_generation = 0
         self.selection_pending = False
+        # Layers whose stream reopened and has delivered nothing since.
+        self._reopened: set[bool] = set()
         # Per layer, the inactive floors' pages a reopened stream may resend.
-        self._resendable: dict[bool, set[tuple[str, str]]] = {False: set(), True: set()}
+        self._resendable: dict[bool, set[tuple[str, str]]] = {}
+        self._resend_until = 0.0
 
     def clear(self) -> None:
         self.pending.clear()
         self.retired.clear()
-        self.expect_resend(False, False)
-        self.expect_resend(True, False)
+        self._resendable.clear()
         self._candidate_generation = 0
         self.selection_pending = False
 
-    def expect_resend(self, structural: bool, verified: bool) -> None:
-        """Note the pages one layer's new subscription sends again.
+    def follow_stream(self, structural: bool, state: MapStreamState) -> None:
+        """Expect nothing of a new subscription until the floor is read again."""
+        if state == "connecting":
+            self._resendable.pop(structural, None)
+            self._reopened.add(structural)
+
+    async def async_expect(
+        self,
+        client: MaticHermesClient,
+        structural: bool,
+        verified_mission: Callable[[], int | None],
+    ) -> None:
+        """Before a reopened layer's first page, learn what it may send again.
 
         A subscription starts with every page the robot keeps, other floors'
-        included. One identical copy of a page already held for a floor known
-        to be inactive says nothing about a floor switch. Without a
-        ``verified`` active floor there is nothing to compare it with.
+        included. One identical copy of a page already held for an inactive
+        floor says nothing about a floor switch, provided the robot still
+        selects the verified floor since the stream reopened.
         """
+        if structural not in self._reopened:
+            return
+        self._reopened.remove(structural)
+        if verified_mission() is None or not self.pending:
+            return
+        try:
+            async with asyncio.timeout(RESEND_CHECK_TIMEOUT):
+                state = await client.async_get_displayed_mission()
+        except Exception:
+            # Without the robot's answer every page counts as a possible switch.
+            return
+        if (
+            state.active_floor is None
+            or state.active_floor.mission_id != verified_mission()
+        ):
+            return
+        self._resend_until = monotonic() + RESEND_WINDOW_SECONDS
         self._resendable[structural] = {
             (token, key)
             for token, candidate in self.pending.items()
-            if verified and not candidate.blocks_active
+            if not candidate.blocks_active
             for key in (
                 candidate.structure_entries if structural else candidate.entries
             )
@@ -82,16 +118,19 @@ class MissionCandidates:
         self, candidate: MissionCandidate, page: tuple[str, str], structural: bool
     ) -> bool:
         """Use up a page's one expected resend; a second copy is new evidence."""
-        expected = self._resendable[structural]
+        expected = self._resendable.get(structural, set())
         if page not in expected:
             return False
         expected.remove(page)
-        return not (self.selection_pending or candidate.blocks_active)
+        return not (
+            self.selection_pending
+            or candidate.blocks_active
+            or monotonic() > self._resend_until
+        )
 
     def select(self, mission_id: int | None) -> None:
         self.selection_pending = False
-        self.expect_resend(False, False)
-        self.expect_resend(True, False)
+        self._resendable.clear()
         self.pending = OrderedDict(
             (token, candidate)
             for token, candidate in self.pending.items()
