@@ -401,6 +401,37 @@ test("a route saved on another floor can’t be opened or started, only deleted"
   expect((await page.evaluate(() => window.__routeWrites)).map(({ method }) => method)).toEqual(["DELETE"]);
 });
 
+test("a saved route can be deleted while photo checks are off", async ({ page }) => {
+  const route = { route_id: "door", name: "Evening", mission_id: 7,
+    stops: [{ label: "Kitchen", room_id: "r1", viewpoint_id: null, spot: null, look_around: 1 }] };
+  const panel = await mountPanel(page, { ...GALLERY, routes: [route] });
+  await page.evaluate(() => { window.__photoControls = { revision: "v", vacuum: "vacuum.synthetic", button: "button.snap", rooms: { r1: "Kitchen" },
+    tasks: {}, allowed: false, blocked: [], seconds: 900, wait: 0, running: false, progress: null }; });
+  await openPhotos(panel);
+  const controls = panel.locator("matic-photo-actions-v4");
+  await controls.getByRole("button", { name: "Edit Evening" }).click();
+  await expect(controls.getByRole("button", { name: "Rename" })).toHaveCount(0);
+  await controls.getByRole("button", { name: "Delete route" }).click();
+  await controls.locator(".confirm-delete").getByRole("button", { name: "Delete route" }).click();
+  await expect(controls.getByText("Evening was deleted.")).toBeVisible();
+});
+
+test("Compare skips a look-around photo that faced another way", async ({ page }) => {
+  const check = (id, at, turn, heading) => ({ ...shot(id, at), pose: { x: 1, y: 2, heading, mission_id: 7 },
+    check: { stop: "Kitchen", index: 0, turn, route: "Evening", route_id: "door" } });
+  const panel = await mountPanel(page, { ...GALLERY, albums: [
+    { album: "four", photos: [check("n1", "2026-12-03T08:00:00Z", 1, 1.57)] },
+    { album: "two", photos: [check("m1", "2026-12-02T08:00:00Z", 1, 3.14)] },
+    { album: "old", photos: [check("o1", "2026-12-01T08:00:00Z", 1, 1.57)] },
+  ] });
+  await openPhotos(panel);
+  const gallery = panel.locator("matic-photo-gallery-v4");
+  await gallery.locator(".shot").first().click();
+  const viewer = gallery.getByRole("dialog");
+  await viewer.getByRole("button", { name: "Compare with earlier" }).click();
+  await expect(viewer.locator("figure").first()).toContainText("Dec 1, 2026");
+});
+
 test("a route waits for the map without claiming to be on another floor", async ({ page }) => {
   const route = { route_id: "door", name: "Evening", mission_id: 7,
     stops: [{ label: "Kitchen", room_id: "r1", viewpoint_id: null, spot: null, look_around: 1 }] };

@@ -251,11 +251,11 @@ export class PhotoActions extends LitElement {
   }
 
   /** Rename and Delete for the saved route on screen. */
-  #routeTools() {
+  #routeTools(editable: boolean) {
     const route = this.#editing;
     if (!route || this.#showSave) return nothing;
     return this.#confirmDelete ? this.#deleteConfirm()
-      : html`<div class="row route-tools">${this.#unchanged() ? html`<button class="ms-btn" ?disabled=${this.#busy} @click=${() => { this.#routeName = route.name; this.#showSave = true; this.requestUpdate(); }}>${this.#t("v4_route_rename", "Rename")}</button>` : nothing}
+      : html`<div class="row route-tools">${editable && this.#unchanged() ? html`<button class="ms-btn" ?disabled=${this.#busy} @click=${() => { this.#routeName = route.name; this.#showSave = true; this.requestUpdate(); }}>${this.#t("v4_route_rename", "Rename")}</button>` : nothing}
         <button class="ms-btn ms-btn--danger" ?disabled=${this.#busy} @click=${() => void this.#askDelete(route)}>${this.#t("v4_route_delete", "Delete route")}</button></div>`;
   }
 
@@ -950,8 +950,8 @@ export class PhotoActions extends LitElement {
           @change=${(e: Event) => { this.#consent = (e.target as HTMLInputElement).checked; this.requestUpdate(); }}>
           ${this.#t("v4_photo_consent", "Send every full photo and my question to {task} for this check. Its provider may use the cloud.", { task: this.#task })}</label>` : nothing}
         ${wait > 0 ? html`<p role="status">${this.#t("v4_photo_delay", "Next check available in about {minutes} min.", { minutes: wait })}</p>` : nothing}
-        ${this.#routeTools()}
         `}
+      ${this.#routeTools(s.allowed && rooms.length > 0)}
       <div class="row footer">
         ${s.allowed && rooms.length ? this.#saveControls(s) : nothing}
         ${s.allowed && s.vacuum && rooms.length && !(this.#showSave && valid) ? html`<button class="ms-btn ms-btn--primary" ?disabled=${this.#busy || !this.haConnected || wait > 0 || !this.#eligible(s)}
