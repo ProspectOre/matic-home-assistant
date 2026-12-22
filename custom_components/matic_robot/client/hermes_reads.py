@@ -28,6 +28,7 @@ from .exceptions import (
     AuthenticationRequiredError,
     CannotConnectError,
     EndpointUnsupportedError,
+    IdentityRefusedError,
     NativeHistoryIncompleteError,
     ProtocolError,
     TransportError,
@@ -117,6 +118,7 @@ class HermesReads(HermesCollections):
         A robot can refuse this discovery call while it serves everything
         else. On a channel that pinned the certificate and signed in, the
         identity is already proven, so the refusal does not end the setup.
+        Any other channel raises ``IdentityRefusedError``.
         """
         channel = await self._connection.async_channel()
         try:
@@ -128,9 +130,11 @@ class HermesReads(HermesCollections):
                     DiscoveryUnit(), metadata=self._connection._metadata
                 )
         except (EndpointUnsupportedError, ProtocolError) as err:
-            pinned = self._connection.pinned_info
-            if pinned is None or not isinstance(err.__cause__, GRPCError):
+            if not isinstance(err.__cause__, GRPCError):
                 raise
+            pinned = self._connection.pinned_info
+            if pinned is None:
+                raise IdentityRefusedError(str(err)) from err.__cause__
             _LOGGER.warning(
                 "The robot refused its identity request (%s: %s); continuing with"
                 " the identity its pinned certificate proves",

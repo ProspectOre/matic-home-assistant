@@ -36,6 +36,7 @@ from .client import (
     CannotConnectError,
     CertificateMismatchError,
     HermesCredential,
+    IdentityRefusedError,
     InvalidRobotCertificateError,
     MaticError,
     MaticHermesClient,
@@ -1491,7 +1492,9 @@ class MaticRobotConfigFlow(PairingImportFlow, config_entries.ConfigFlow, domain=
                     credential=credential,
                 ) as authenticated_client:
                     info = await authenticated_client.async_get_info()
-        except AuthenticationRequiredError:
+        except AuthenticationRequiredError, IdentityRefusedError:
+            # A robot can refuse to identify itself before sign-in. Pair as when
+            # it asks for a credential: signing in then proves who it is.
             if credential is not None:
                 return self.async_show_form(
                     step_id=error_step_id, errors={"base": "invalid_credential"}
