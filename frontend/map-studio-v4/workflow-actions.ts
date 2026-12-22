@@ -7,7 +7,6 @@ import { allRoomsOccupied, type Translate } from "./plan-copy";
 import {
   canEditCoordinates,
   canStartMotion,
-  disabledAction,
   draftForPlan,
   hasStoppableWork,
   heldReasonKey,
@@ -16,6 +15,22 @@ import {
   noButton,
   selectGlobalPrimaryAction,
 } from "./state";
+
+const disabledAction = (
+  id: string,
+  label: string,
+  reason: string,
+  labelKey: string,
+  reasonKey: string,
+): PrimaryAction => ({
+  id,
+  label,
+  labelKey,
+  kind: "neutral",
+  enabled: false,
+  reason,
+  reasonKey,
+});
 
 type Reason = { readonly reason: string; readonly reasonKey: string };
 

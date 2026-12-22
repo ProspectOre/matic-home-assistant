@@ -127,7 +127,8 @@ export const shellStyles = [tokens, base, controls, css`
        while the panel scrolls if large text leaves its body no room. */
     .wide.compact .inspector { --ms-space-4: 0.75rem; overflow: auto; }
     .compact .inspector > .now-bar { position: sticky; z-index: 1; inset-block: 0; margin: 0; border-radius: 0; }
-    .compact .workflow { flex: 1 0 10rem; }
+    .compact .workflow { flex: 1 0 auto; }
+    .compact .workflow-body { flex-basis: 5rem; }
     :is(.panel-top, .sheet-body, .workflow-body):focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: -2px; }
 
     /* Notice slot and toast: the

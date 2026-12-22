@@ -160,6 +160,66 @@ test.describe("a phone on its side", () => {
     }
   });
 
+  test("at 200% text every drawing tool can be scrolled to, and the point editor stays above them", async ({ page }) => {
+    for (const [size, notch] of [[[844, 390], 0], [[932, 430], 59], [[640, 360], 0]]) {
+      const gallery = await stage(page, "draw-points", size, LARGE_TEXT);
+      await gallery.evaluate((element, side) => {
+        element.style.setProperty("--safe-area-inset-left", `${side}px`);
+        const state = element.getWorkspaceSnapshot();
+        element.replaceWorkspaceState({ ...state, draw: { ...state.draw, tool: "outline", circles: [{ x: 2.25, y: 1.75, radius: 0.7 }],
+          outline: { closed: true, points: [{ x: 1, y: 1 }, { x: 3.5, y: 1 }, { x: 3.5, y: 2.5 }, { x: 1, y: 2.5 }] } } });
+      }, notch);
+      const map = await gallery.locator("matic-map-canvas-v4").boundingBox();
+      const dock = gallery.locator(".map-dock");
+      await gallery.getByRole("button", { name: "Point 4", exact: true }).evaluate((element) => element.click());
+      const editor = await gallery.locator(".zone-help").boundingBox();
+      expect(editor.y + editor.height, String(size)).toBeLessThanOrEqual((await dock.boundingBox()).y);
+      await gallery.locator("[data-tool=paint]").click();
+      const buttons = dock.locator(".draw-tools button");
+      await expect(buttons).toHaveCount(8);
+      for (const button of await buttons.all()) {
+        await button.scrollIntoViewIfNeeded();
+        const box = await button.boundingBox();
+        expect(box.x, String(size)).toBeGreaterThanOrEqual(map.x + notch - 1);
+        expect(box.x + box.width, String(size)).toBeLessThanOrEqual(map.x + map.width + 1);
+      }
+    }
+  });
+
+  test("comparing maps keeps clear of a notch at the start edge", async ({ page }) => {
+    const gallery = await stage(page, "history-comparison", [844, 390]);
+    await gallery.evaluate((element) => {
+      element.style.setProperty("--safe-area-inset-left", "62px");
+      element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), comparisonActive: true });
+    });
+    await expect(gallery.locator(".workspace.comparison")).toHaveCount(1);
+    await expect.poll(async () => (await gallery.locator(".inspector > .now-bar").boundingBox()).x).toBeGreaterThanOrEqual(62);
+  });
+
+  test("the panel scrolls to the whole main button and its reason when they outgrow it", async ({ page }) => {
+    for (const [width, height] of [[640, 360], [667, 375], [844, 390]]) {
+      for (const [steps, font] of [["rooms-ready", ""], ["rooms-ready", LARGE_TEXT], ["plan-saved-intelligent", LARGE_TEXT], ["area-review-new", LARGE_TEXT]]) {
+        const at = `${steps} ${width}×${height} ${font}`;
+        const gallery = await stage(page, steps, [width, height], font);
+        await gallery.evaluate((element) => element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(),
+          notice: { tone: "error", key: "v4_synthetic_notice", fallback: "The robot didn't answer. Check that it is on and connected, then try again." } }));
+        await expect(gallery.getByText("The robot didn't answer.").first(), at).toBeVisible();
+        const bar = gallery.locator(".inspector .action-bar");
+        await expect(bar, at).toHaveCount(1);
+        const panel = gallery.locator(".inspector");
+        await panel.evaluate((element) => { element.scrollTop = element.scrollHeight; });
+        const [box, frame, body] = [await bar.boundingBox(), await panel.boundingBox(), await gallery.locator(".inspector .workflow-body").boundingBox()];
+        expect(box.y + box.height, at).toBeLessThanOrEqual(frame.y + frame.height + 1);
+        expect(await bar.evaluate((element) => {
+          const box = element.getBoundingClientRect();
+          const clip = element.closest(".workflow").getBoundingClientRect();
+          return box.bottom - clip.bottom;
+        }), at).toBeLessThanOrEqual(0);
+        expect(body.height, at).toBeGreaterThanOrEqual(56);
+      }
+    }
+  });
+
   test("Stop stays in view while the panel scrolls at 200% text", async ({ page }) => {
     const gallery = await stage(page, "cleaning", [844, 390], LARGE_TEXT);
     const stop = gallery.getByRole("button", { name: "Stop cleaning", exact: true });
