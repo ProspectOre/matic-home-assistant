@@ -590,7 +590,7 @@ export interface WorkspaceState extends ReportedState, ViewState {}
 
 export type WorkspaceIntent =
   | { readonly type: "clean-inspected-room"; readonly roomId: string }
-  | { readonly type: "go-to-inspected-room"; readonly roomId: string; readonly at?: { readonly x: number; readonly y: number } }
+  | { readonly type: "go-to-inspected-room"; readonly roomId: string; readonly at?: { readonly x: number; readonly y: number; readonly map_session_key: string } }
   | { readonly type: "set-host"; readonly host: HostState }
   | {
       readonly type: "set-operational-state";

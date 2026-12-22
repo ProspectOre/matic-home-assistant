@@ -105,7 +105,7 @@ test("the room card sends the robot to the exact spot tapped, and rings it", asy
   const panel = await mount(page);
   const canvas = panel.locator("matic-map-canvas-v4");
   const marked = () => canvas.evaluate((element) => element.rendererController.layers.inspectMarker(
-    element.state, { kind: "room", roomId: "room-a", at: { x: 0.5, y: 0.9 }, spot: true }));
+    element.state, { kind: "room", roomId: "room-a", at: { x: 0.5, y: 0.9 }, spot: element.state.resources.entry.mapSessionKey }));
   await tap(page, panel, 0.5, 0.9);
   const go = card(panel).getByRole("button", { name: "Go to this spot" });
   await expect(go).toBeVisible();

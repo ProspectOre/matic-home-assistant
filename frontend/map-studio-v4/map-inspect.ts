@@ -21,8 +21,8 @@ type Polygon = readonly (readonly [number, number])[];
 /** What a tap on the live map picked; the panel reads its details from the state each render. */
 export type Inspected =
   | { readonly kind: "robot" }
-  /** `spot` marks a point picked on the map, not a room opened by a link. */
-  | { readonly kind: "room"; readonly roomId: string; readonly at: MapPoint; readonly spot?: true }
+  /** `spot` is the map key a tapped point belongs to; a room opened by a link has none. */
+  | { readonly kind: "room"; readonly roomId: string; readonly at: MapPoint; readonly spot?: string }
   | { readonly kind: "zone"; readonly zone: MapZoneOverlay; readonly at: MapPoint }
   | { readonly kind: "trail"; readonly point: TrailPoint; readonly scrub?: boolean };
 
@@ -72,7 +72,11 @@ export const inspectAt = (
   const cellX = at.x / metersPerCell - origin[0];
   const cellY = at.y / metersPerCell - origin[1];
   const rooms = scene.metadata.rooms.filter((room) => pointInPolygon(cellX, cellY, room.boundary));
-  return rooms.length === 1 ? { kind: "room", roomId: rooms[0]!.id, at, spot: true } : null;
+  if (rooms.length !== 1) return null;
+  const roomId = rooms[0]!.id;
+  // Only a current map is known to be the one the key names.
+  const spot = state.coherence === "current" && state.resources.entry?.mapSessionKey;
+  return spot ? { kind: "room", roomId, at, spot } : { kind: "room", roomId, at };
 };
 
 /** A room as a tap at its centre picks it (a link, space-link.ts); null when it isn't on this map or the map can't be inspected. */
@@ -101,9 +105,13 @@ const canActOnRoom = (state: WorkspaceState): boolean => state.workflow === "non
   && !state.floor.readOnly && state.host.connected && state.host.administrator && state.host.robotConnected
   && state.map.available && state.coherence === "current" && state.activity !== "problem";
 
+/** Whether the robot can be sent to the tapped point: its coordinates mean nothing on a map that replaced the one tapped. */
+const canGoToSpot = (state: WorkspaceState, { spot }: Extract<Inspected, { kind: "room" }>): boolean =>
+  !!spot && spot === state.resources.entry?.mapSessionKey && canActOnRoom(state);
+
 /** The map point the inspect marker rings: a trail point, or the spot the robot can be sent to. */
 export const inspectMarker = (state: WorkspaceState, inspected: Inspected | null): MapPoint | null => {
-  if (inspected?.kind === "room") return inspected.spot && canActOnRoom(state) ? inspected.at : null;
+  if (inspected?.kind === "room") return canGoToSpot(state, inspected) ? inspected.at : null;
   return inspected?.kind === "trail" && trailPlace(state, inspected)
     ? { x: inspected.point[0], y: inspected.point[1] } : null;
 };
@@ -212,8 +220,8 @@ const roomDetails = (context: InspectContext, inspected: Extract<Inspected, { ki
     actions: canAct && roomId ? [
       button(t("v4_inspect_clean_room", "Clean"), () => intent({ type: "clean-inspected-room", roomId }), !enabled, reasonId, "ms-btn--primary"),
       button(t("v4_action_go_to_room", "Go to room"), () => intent({ type: "go-to-inspected-room", roomId }), !enabled, reasonId, "ms-btn--secondary"),
-      ...inspected.spot && state.resources.entry?.mapSessionKey
-        ? [button(t("v4_action_go_to_spot", "Go to this spot"), () => intent({ type: "go-to-inspected-room", roomId, at: inspected.at }), !enabled, reasonId, "ms-btn--secondary")] : [],
+      ...canGoToSpot(state, inspected)
+        ? [button(t("v4_action_go_to_spot", "Go to this spot"), () => intent({ type: "go-to-inspected-room", roomId, at: { ...inspected.at, map_session_key: inspected.spot! } }), !enabled, reasonId, "ms-btn--secondary")] : [],
     ] : [],
   };
 };

@@ -980,7 +980,7 @@ export class EffectController {
     if (intent.type === "go-to-inspected-room") {
       const room = intent.roomId;
       await this.#motion.dispatch("matic_robot", intent.at ? "go_to_spot" : "go_to_room",
-        intent.at ? { room, ...intent.at, map_session_key: state.resources.entry?.mapSessionKey } : { room });
+        intent.at ? { room, ...intent.at } : { room });
       return;
     }
     return cleanFromHome(this.#store, {
