@@ -123,8 +123,10 @@ test("@safety switching entries closes open layers without leaving phantom brows
   })).toEqual(["rooms", true]);
   await expect.poll(() => page.evaluate(() => history.state?.maticMapLayer?.depth ?? 0)).toBe(2);
 
-  // The robot's name leaves Full map for robot settings, where the switcher
-  // is, and their heading takes focus once the panel is back.
+  // The switcher is in robot settings, which Full map covers: leave it first.
+  // Their heading takes focus.
+  await panel.getByRole("button", { name: "Exit full map", exact: true }).click();
+  await expect.poll(() => page.evaluate(() => history.state?.maticMapLayer?.depth ?? 0)).toBe(1);
   const picker = await selector();
   await expect(panel.locator("#workspace-title")).toBeFocused();
   await picker.selectOption("synthetic-entry-b");

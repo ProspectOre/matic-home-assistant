@@ -1,7 +1,7 @@
 import { circleUnionArea, exposedArcs, type ExposedArc } from "./area-review-metrics";
 import type { AreaCircle, SavedArea } from "./backend-contracts";
 import type { WorkspaceIntent, WorkspaceState } from "./contracts";
-import { heldReasonKey } from "./state";
+import { canShowExactPose, heldReasonKey } from "./state";
 import { rgba, type CanvasPalette } from "./theme-probe";
 import type { MapPoint } from "./renderer-camera";
 
@@ -71,12 +71,53 @@ export const areaTap = (state: WorkspaceState, at: MapPoint): WorkspaceIntent | 
 };
 
 const STEP = Math.PI / 12;
-const edges = new WeakMap<readonly AreaCircle[], readonly ExposedArc[]>();
-const edgesOf = (circles: readonly AreaCircle[]): readonly ExposedArc[] => {
-  let arcs = edges.get(circles);
-  if (!arcs) edges.set(circles, arcs = exposedArcs(circles));
-  return arcs;
+type Line = readonly MapPoint[];
+const line = ({ circle: { x, y, radius }, start, end }: ExposedArc): Line => {
+  const steps = Math.max(1, Math.ceil((end - start) / STEP));
+  return Array.from({ length: steps + 1 }, (_, step) => {
+    const at = start + (end - start) * step / steps;
+    return { x: x + radius * Math.cos(at), y: y + radius * Math.sin(at) };
+  });
 };
+const edges = new WeakMap<readonly AreaCircle[], readonly Line[]>();
+/** An area's edge in map metres. Painted circles read as one shape: only their outer edge counts. */
+const edgeOf = (area: AreaShape): readonly Line[] => {
+  const outline = outlineOf(area);
+  if (outline) return [outline];
+  let lines = edges.get(area.circles);
+  if (!lines) edges.set(area.circles, lines = exposedArcs(area.circles).map(line));
+  return lines;
+};
+
+const FONT = "600 12px system-ui, sans-serif";
+interface Plate { readonly name: string; readonly focused: boolean; readonly at: MapPoint; readonly width: number }
+/** Where each area's name sits: above its shape, or below it at the top edge or under the robot. */
+const plates = (context: CanvasRenderingContext2D, state: WorkspaceState, project: ProjectMeters): readonly Plate[] => {
+  const font = context.font;
+  context.font = FONT;
+  const position = canShowExactPose(state) ? state.resources.pose.value?.position : null;
+  const robot = position ? project(position[0], position[1], 3, false) : null;
+  const found = drawn(state).flatMap((area): Plate[] => {
+    const screen = area.name ? edgeOf(area).flat().flatMap(({ x, y }) => project(x, y, 0, false) ?? []) : [];
+    if (!screen.length) return [];
+    const xs = screen.map((point) => point.x), ys = screen.map((point) => point.y);
+    const x = (Math.min(...xs) + Math.max(...xs)) / 2, above = Math.min(...ys) - 14;
+    const width = context.measureText(area.name).width + 12;
+    const held = robot !== null && Math.abs(robot.x - x) < width / 2 + 9 && Math.abs(robot.y - above) < 19;
+    return [{
+      name: area.name, focused: state.workflow === "areaReview" || area.id === state.areaFocus,
+      at: { x, y: above > 10 && !held ? above : Math.max(...ys) + 14 },
+      width,
+    }];
+  });
+  context.font = font;
+  return found;
+};
+
+/** The listed areas' name plates as boxes, for the room names to keep clear of. */
+export const areaPlates = (context: CanvasRenderingContext2D, state: WorkspaceState, project: ProjectMeters) =>
+  state.workflow !== "areas" ? [] : plates(context, state, project)
+    .map(({ at, width }) => [at.x - width / 2, at.y - 10, at.x + width / 2, at.y + 10] as const);
 
 /**
  * Every listed custom area's shape with its name, so the list and the map
@@ -90,67 +131,46 @@ export function drawAreas(
   palette: CanvasPalette,
   project: ProjectMeters,
 ): void {
-  const labels: { name: string; at: MapPoint; focused: boolean }[] = [];
   const reviewing = state.workflow === "areaReview";
-  for (const area of drawn(state)) {
-    const focused = reviewing || area.id === state.areaFocus;
-    const screen: MapPoint[] = [];
+  const trace = (points: Line): void => {
     let pen = false;
-    const trace = (x: number, y: number): void => {
+    for (const { x, y } of points) {
       const p = project(x, y, 0, false);
-      if (!p) return;
-      screen.push(p);
+      if (!p) continue;
       if (pen) context.lineTo(p.x, p.y); else context.moveTo(p.x, p.y);
       pen = true;
-    };
-    const arc = ({ circle: { x, y, radius }, start, end }: ExposedArc): void => {
-      pen = false;
-      const steps = Math.max(1, Math.ceil((end - start) / STEP));
-      for (let step = 0; step <= steps; step += 1) {
-        const at = start + (end - start) * step / steps;
-        trace(x + radius * Math.cos(at), y + radius * Math.sin(at));
-      }
-    };
+    }
+  };
+  for (const area of drawn(state)) {
+    const focused = reviewing || area.id === state.areaFocus;
     const outline = outlineOf(area);
     const edge = (): void => {
       context.beginPath();
-      if (outline) {
-        pen = false;
-        for (const point of outline) trace(point.x, point.y);
-        context.closePath();
-        // Painted circles read as one shape: only their outer edge is drawn.
-      } else edgesOf(area.circles).forEach(arc);
+      edgeOf(area).forEach(trace);
+      if (outline) context.closePath();
     };
     // A review fills the circles the robot will clean, which can stop short of
     // the outline; the list fills the shape as it was drawn.
     if (outline && !reviewing) edge();
     else {
       context.beginPath();
-      for (const circle of area.circles) arc({ circle, start: 0, end: 2 * Math.PI });
+      for (const circle of area.circles) trace(line({ circle, start: 0, end: 2 * Math.PI }));
     }
     context.fillStyle = rgba(palette.accent, palette.forced ? 0 : focused ? .34 : .14);
     context.fill("nonzero");
     edge();
-    if (!screen.length) continue;
     context.setLineDash(area.settled ? [] : [6, 4]);
     context.strokeStyle = rgba(palette.accent, 1);
     context.lineWidth = focused ? 4 : 2;
     context.stroke();
     context.setLineDash([]);
-    if (!area.name) continue;
-    const xs = screen.map((point) => point.x), ys = screen.map((point) => point.y);
-    labels.push({
-      name: area.name, focused,
-      // Above the shape, clear of the room name at the room's centre; below it at the top edge.
-      at: { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: Math.min(...ys) > 24 ? Math.min(...ys) - 14 : Math.max(...ys) + 14 },
-    });
   }
   // Names last, so no shape covers one; the focused name on top.
-  context.font = "600 12px system-ui, sans-serif";
+  context.font = FONT;
   context.textAlign = "center";
   context.textBaseline = "middle";
-  for (const { name, at, focused } of labels.sort((a, b) => Number(a.focused) - Number(b.focused))) {
-    const width = context.measureText(name).width + 12;
+  const names = [...plates(context, state, project)].sort((a, b) => Number(a.focused) - Number(b.focused));
+  for (const { name, at, focused, width } of names) {
     context.fillStyle = rgba(focused ? palette.accent : palette.plate, .96);
     context.strokeStyle = rgba(palette.accent, 1);
     context.lineWidth = 1;

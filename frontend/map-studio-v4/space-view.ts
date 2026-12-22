@@ -32,6 +32,7 @@ export class SpaceView extends LitElement {
 .ms-row--danger { color: var(--ms-resolved-danger-text, var(--ms-danger)); }
 button, select, input[type="checkbox"] { cursor: pointer; }
 .settings-group { border: 1px solid var(--ms-line); }
+.settings-group:not(:has(*)) { display: none; }
 .settings-group > div > button.ms-row { --ms-local: inherit; padding-inline: var(--ms-space-4); border-radius: inherit; }
 .stack { display: grid; gap: var(--ms-space-3); }
 .loading, .empty, .problem, .notice {

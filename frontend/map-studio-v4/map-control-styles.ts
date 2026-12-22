@@ -70,7 +70,7 @@ const layout = css`
   }
   .view-hint { margin: var(--ms-space-2) 0 0; }
   .camera-tools { margin-block-start: var(--ms-space-2); justify-content: space-between; }
-  .turn-steps .orbit-left .ms-icon { transform: scaleX(-1); }
+  .step-pair { display: inline-flex; align-items: center; font: var(--ms-t-meta); }
   .camera-tools .zoom-steps { flex-wrap: nowrap; gap: 0; border-radius: var(--ms-radius-md); background: var(--ms-surface-sunken); }
   .zoom-steps output { min-inline-size: 5ch; text-align: center; }
   .layer-count { margin-inline-start: var(--ms-space-1); }
@@ -115,6 +115,7 @@ const layout = css`
   @container (max-height: 22rem) {
     .map-rail:has([data-map-panel]) > :is(.map-context, .ms-chip, .camera-steps),
     .map-tools:has([data-map-panel]) > button { display: none; }
+    .map-rail .camera-steps ~ .map-tools .camera-tools.turn-steps { display: flex; }
     .map-rail:has(> .ms-chip) .map-tools:has([data-map-panel]) { inset-block-start: 0; }
     .map-rail .map-tools .map-control-panel {
       inset-block-start: -.375rem;

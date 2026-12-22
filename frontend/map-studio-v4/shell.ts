@@ -818,11 +818,7 @@ export class MaticMapShellV4 extends LitElement {
 
   // ---- App bar ------------------------------------------------------------
 
-  #toggleWorkspace(): void {
-    if (this.state.fullMap) {
-      this.#intent({ type: "exit-full-map" });
-      return;
-    }
+  #enterFullMap(): void {
     this.#intent({ type: "enter-full-map" });
     // The root, not .app: its dialogs and toasts are .app's siblings.
     Promise.resolve(this.renderRoot.querySelector<HTMLElement>(".root")?.requestFullscreen?.()).catch(() => undefined);
@@ -1007,16 +1003,17 @@ export class MaticMapShellV4 extends LitElement {
     const editing = state.workflow === "plan" && state.planView === "edit";
     // Draw pairs Cancel with its primary too.
     const drawing = state.workflow === "draw" && !secondary;
+    const choosing = state.workflow === "rooms" ? this.#home.value?.roomsCancel(this.#t, this.#intent) : undefined;
     // The area review pairs Redraw, first, with its primary.
     const reviewing = secondary?.id === "redraw";
     // No bar when it would be empty: idle home has none.
-    if (!summary && !editing && !drawing && !(primary && "label" in primary) && !secondary && !tertiary) return nothing;
+    if (!choosing && !editing && !drawing && !(primary && "label" in primary) && !secondary && !tertiary) return nothing;
     const leave = (intent: WorkspaceIntent, launcher: EventTarget | null) => this.#leave(intent, launcher);
     const second = secondary ? this.#actionButton(secondary, "ms-btn ms-btn--block ms-btn--lg ms-btn--secondary", "secondary-reason") : nothing;
     return html`
       <div class=${editing || drawing || reviewing ? "action-bar paired" : "action-bar"}>
         ${summary ? html`<p class="action-summary">${summary}</p>` : nothing}
-        ${editing ? this.#plans.value?.planCancel(state, primary, this.#t, leave) : drawing ? this.#plans.value?.drawCancel(state, this.#t, leave) : nothing}
+        ${editing ? this.#plans.value?.planCancel(state, primary, this.#t, leave) : drawing ? this.#plans.value?.drawCancel(state, this.#t, leave) : choosing ?? nothing}
         ${reviewing ? second : nothing}
         ${primary ? this.#actionButton(primary, "ms-btn ms-btn--block ms-btn--lg ms-btn--primary", "primary-reason") : nothing}
         ${reviewing ? nothing : second}
@@ -1190,11 +1187,11 @@ export class MaticMapShellV4 extends LitElement {
   // The heading and notice slot sit outside the scroller, so they stay put
   // and never cover a control the body scrolls into view.
   // Back: a chevron with the parent's name, to where Escape and browser Back
-  // go (spaces.ts parentOf). A space's root has none, and Edit has Cancel; only its rooms go back.
+  // go (spaces.ts parentOf). A space's root has none. Edit and Choose rooms have Cancel; only a plan's rooms go back.
   #back(state: WorkspaceState) {
     const parent = parentOf(state);
     if (state.workflow === "plan" && state.planView === "edit") return this.#plans.value?.planBack(state, this.#intent, this.#t);
-    if (parent === null) return nothing;
+    if (parent === null || (state.workflow === "rooms" && this.#home.value)) return nothing;
     // A redraw goes back to its area by the area's own name.
     const name = parent === "areaReview" ? state.areaDraft.name : this.#workflowCopy({ ...state, workflow: parent }).title;
     return html`<button
@@ -1278,7 +1275,7 @@ export class MaticMapShellV4 extends LitElement {
     // Home stands in for the Run view while a shortcut's run starts (#pinRun).
     const state: WorkspaceState = this.#pinRun ? { ...this.state, workflow: "none" } : this.state;
     const title = this.#t("map_studio_title", "Matic Map");
-    const openDrawer = this.drawer && !state.fullMap ? this.#t("v4_open_navigation", "Open Home Assistant sidebar") : null;
+    const openDrawer = this.drawer ? this.#t("v4_open_navigation", "Open Home Assistant sidebar") : null;
     const narrow = this.#sheet.narrow ?? state.narrowHint;
     const compact = narrow && this.#sheet.compact;
     const fullSheet = narrow && !state.fullMap && this.#sheet.detent === "full";
@@ -1290,7 +1287,7 @@ export class MaticMapShellV4 extends LitElement {
     // Only the resting status carries a battery: a plan being edited does without it, unless it offers Send to dock.
     const now = state.workflow === "plan" && state.planView === "edit" && status.batteryPercent && !actions.length ? nothing : nowBar(nowParts);
     // No access, no robot or the selected one gone: Home says so, and no space opens.
-    const tabs = spacesClosed(state) ? nothing : spaceTabs(activeSpace(state), narrow, this.#t, this.#openSpace);
+    const tabs = spacesClosed(state) ? nothing : spaceTabs(state.workflow === "robot" ? null : activeSpace(state), narrow, this.#t, this.#openSpace);
     const selectedRobotUnavailable = isSelectedRobotUnavailable(state);
     const robot = !state.host.robotCount ? null : selectedRobotUnavailable ? this.#t("v4_selected_robot_unavailable", "Selected robot unavailable") : robotName(state);
     const shared = this.#shared(state);
@@ -1303,9 +1300,7 @@ export class MaticMapShellV4 extends LitElement {
     // The one Draw hint, above the sheet's tool rows so it reads at peek. The
     // sheet grows upwards, so its arrival with the views chunk moves no tool.
     const sheetHint = narrow && state.workflow === "draw" && this.#plans.value?.drawHint(this.#t, state);
-    const canToggleWorkspace = state.fullMap || (
-      state.host.administrator && state.host.robotCount > 0 && state.map.available
-    );
+    const canToggleWorkspace = state.host.administrator && state.host.robotCount > 0 && state.map.available;
     const discard = state.dialog === "discardDraft";
     const dialog = discard ? this.#dialogView.value?.draftConfirmation(state, this.#t)
       : state.dialog === null ? undefined : this.#views(state).value?.dialogCopy(state.dialog, state, this.localize);
@@ -1338,7 +1333,7 @@ export class MaticMapShellV4 extends LitElement {
         <button class="skip-link ms-btn ms-btn--primary" type="button" @click=${this.#skipToMap}>${this.#t("v4_skip_to_map", "Skip to the map")}</button>
         <button class="skip-link ms-btn ms-btn--primary" type="button" @click=${this.#skipToWorkspace}>${this.#t("v4_skip_to_workspace", "Skip to the panel")}</button>
         <div class="app">
-          <header class="app-bar">
+          ${state.fullMap ? html`<h1 class="ms-sr-only">${title}</h1>` : html`<header class="app-bar">
             <h1 class="title" aria-label=${title}>${openDrawer ? html`<button
               type="button" class="ms-btn" aria-label="${title} · ${openDrawer}" title=${openDrawer}
               @click=${() => this.dispatchEvent(new CustomEvent("hass-toggle-menu", { bubbles: true, composed: true }))}
@@ -1357,12 +1352,11 @@ export class MaticMapShellV4 extends LitElement {
                 class="workspace-toggle ms-btn ms-btn--icon"
                 type="button"
                 aria-label=${this.#t("v4_full_map", "Full map")}
-                aria-pressed=${String(state.fullMap)}
                 title=${this.#t("v4_full_map", "Full map")}
-                @click=${this.#toggleWorkspace}
+                @click=${this.#enterFullMap}
               >${icon(iconFullMap)}</button>
             ` : nothing}
-          </header>
+          </header>`}
 
           <main class=${`workspace ${state.fullMap ? "full-map" : ""} ${state.comparisonActive ? "comparison" : ""}`} style=${sheetOffset}>
             <div class="canvas">
@@ -1464,7 +1458,7 @@ export class MaticMapShellV4 extends LitElement {
             ${state.fullMap ? html`
               ${nowBar({ ...nowParts,
                 pillExit: html`<button
-                  class="now-exit ms-btn ms-btn--lg ms-btn--secondary"
+                  class="now-exit workspace-toggle ms-btn ms-btn--lg ms-btn--secondary"
                   type="button"
                   title=${this.#t("v4_exit_full_map", "Exit full map")}
                   @click=${this.#exitFullMap}

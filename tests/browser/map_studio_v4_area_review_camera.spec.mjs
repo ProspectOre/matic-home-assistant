@@ -128,4 +128,13 @@ test("an area outside the zoomed-in map comes into view", async ({ page }) => {
     element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), workflow: "areaReview" });
   });
   await expect.poll(async () => (await areaOnScreen(gallery)).room).toBeGreaterThan(0);
+  // Switching to 2D, zoomed in elsewhere before, brings it into view there too.
+  await gallery.evaluate((element) => {
+    const state = element.getWorkspaceSnapshot();
+    element.replaceWorkspaceState({ ...state, view: "top",
+      cameras: { ...state.cameras, top: { yaw: 0, pitch: Math.PI / 2 - 0.018, zoom: 5, targetX: 6, targetZ: -5 } } });
+  });
+  await expect.poll(async () => (await camera(gallery)).orthographic).toBe(true);
+  await expect.poll(async () => (await areaOnScreen(gallery)).room).toBeGreaterThan(0);
+  expect((await snapshot(page)).cameras.top.zoom, "the closer view is not saved").toBe(5);
 });

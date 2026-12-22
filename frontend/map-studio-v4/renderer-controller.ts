@@ -386,7 +386,7 @@ export class RendererController {
       || (!holdingScene && (cameraContextChanged || liveCameraChanged))) {
       this.#view.applyPreferred(view, state, rebasedPreferences);
     }
-    if (previous?.workflow !== "areaReview" && state.workflow === "areaReview") {
+    if (state.workflow === "areaReview" && (previous?.workflow !== "areaReview" || previous.view !== state.view)) {
       this.#reviewArea();
     }
     if (state.workflow === "draw"
@@ -405,7 +405,7 @@ export class RendererController {
     }
     // Publish only the final effective camera. Its percentage also updates the
     // draw control; echoing that rounded percentage must not move the camera.
-    if ((rebasedPreferences && !this.#showingArea) || enteredTop || liveCameraChanged) this.#view.notify();
+    if (!this.#showingArea && (rebasedPreferences || enteredTop || liveCameraChanged)) this.#view.notify();
     this.requestRender();
   }
 

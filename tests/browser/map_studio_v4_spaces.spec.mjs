@@ -313,7 +313,8 @@ test("robot settings open from the settings button and Back returns to the space
   await robot.click();
   await expect.poll(() => snapshot(page)).toMatchObject({ workflow: "robot" });
   await expect(heading(panel, "Robot settings")).toBeVisible();
-  await expect(tab(panel, "Plans")).toHaveAttribute("aria-selected", "true");
+  // Settings belong to no space, so no tab claims them.
+  await expect(tab(panel, "Plans")).toHaveAttribute("aria-selected", "false");
   await panel.getByRole("button", { name: "Back to Plans", exact: true }).click();
   await expect.poll(() => snapshot(page)).toMatchObject({ workflow: "plans" });
   await expect(heading(panel, "Plans")).toBeVisible();

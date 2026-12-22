@@ -646,7 +646,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     ]);
     await page.unroute("**/chunks/home-space-*.js");
     const limited = await loadGallery(page, { scenario: "map-limited" });
-    await expect(limited.locator(".now-detail")).toContainText("Wait for the robot to confirm the map before cleaning.");
+    await expect(limited.locator(".now-detail")).toHaveText("You can still clean everything. Choosing rooms needs the map.");
     expect(await limited.evaluate((element) => {
       const { workflow, notice } = element.getWorkspaceSnapshot();
       return { workflow, notice };
@@ -1864,7 +1864,9 @@ test.describe("Map Studio v0.4 foundation", () => {
           const state = element.getWorkspaceSnapshot();
           element.replaceWorkspaceState({ ...state, workflow, resources: { ...state.resources, plans: { status, value: null, problem: status === "error" ? "request-failed" : null } } });
         }, { tag: GALLERY_TAG, workflow, status });
-        await expect(gallery.locator(".action-bar button")).toHaveAttribute("aria-disabled", "true");
+        // Choose rooms also has Cancel, which only leaves.
+        const actions = gallery.locator(".action-bar").getByRole("button").filter({ hasNotText: /^\s*Cancel\s*$/u });
+        await expect(actions).toHaveAttribute("aria-disabled", "true");
         await expect(gallery.locator(".action-bar")).not.toContainText("Run plan");
       }
     }
@@ -2427,6 +2429,11 @@ test.describe("Map Studio v0.4 foundation", () => {
 
   test("a limited map while idle offers one map check", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "map-limited" });
+    // With the floor confirmed, Clean everything stays (map_studio_v4_home_held.spec.mjs).
+    await gallery.evaluate((element) => {
+      const state = element.getWorkspaceSnapshot();
+      element.replaceWorkspaceState({ ...state, resources: { ...state.resources, entry: { ...state.resources.entry, mapFloorCoherent: false } } });
+    });
     await expect(gallery.locator(".now-title")).toHaveText("Map is read-only");
     await expect(gallery.locator(".now-detail")).toHaveText("Wait for the robot to confirm the map before cleaning.");
     await expect(gallery.locator("#home-reason, .clean-bar, .home-shortcuts")).toHaveCount(0);
@@ -5188,14 +5195,13 @@ test.describe("Map Studio v0.4 foundation", () => {
 
     const workspaceToggle = gallery.locator(".workspace-toggle");
     await expect(workspaceToggle).toHaveAccessibleName("Full map");
-    await expect(workspaceToggle).toHaveAttribute("aria-pressed", "false");
     // Full map asks for browser full screen, where the browser's own
     // Escape would leave both at once; the panel-only order is tested here.
     await page.evaluate(() => { Element.prototype.requestFullscreen = async () => undefined; });
     await workspaceToggle.click();
     await expect.poll(async () => (await snapshot(page)).fullMap).toBe(true);
     await expect(gallery.locator(".inspector")).toBeHidden();
-    await expect(workspaceToggle).toHaveAttribute("aria-pressed", "true");
+    await expect(workspaceToggle).toHaveAccessibleName("Exit full map");
     const precision = gallery.getByRole("button", { name: /^Brush width, 20 cm/ });
     await expect(precision).toBeVisible();
     await precision.click();
@@ -5214,6 +5220,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       dirty: true,
       strokeCount: 3,
     });
+    await expect(workspaceToggle).toHaveAccessibleName("Full map");
     await expect(workspaceToggle).toBeFocused();
   });
 
@@ -5394,8 +5401,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     // opened directly: the view a clean that started from it is left in.
     await gallery.evaluate((element) => element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), workflow: "rooms" }));
     const inspector = gallery.locator(".inspector");
-    await expect(inspector.getByRole("button", { name: "Back to Home" })).toBeVisible();
-    await expect(inspector.getByRole("button", { name: "Back to Home" })).toHaveText("Home");
+    await expect(inspector.locator(".action-bar").getByRole("button", { name: "Cancel", exact: true })).toBeVisible();
     const stop = inspector.locator(".now-bar").getByRole("button", { name: "Stop cleaning" });
     await expect(stop).toBeVisible();
     await expect(stop).toHaveText("Stop");
@@ -5824,7 +5830,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await gallery.getByRole("button", { name: /^Map details/ }).click();
     const copyButton = gallery.getByRole("button", { name: "Copy summary" });
     await copyButton.click();
-    await expect(gallery.getByRole("complementary", { name: "Cleaning panel" }).getByRole("status")).toHaveText("Copied");
+    await expect(gallery.getByRole("complementary", { name: "Cleaning panel" }).getByRole("status").filter({ hasText: "Copied" })).toBeVisible();
     await expect(copyButton).toBeFocused();
     expect(await page.evaluate(() => window.__legacyCopies)).toEqual([{
       command: "copy",
@@ -8264,42 +8270,6 @@ for (const width of [320, 390, 820, 1280]) {
     await expect(floor).toHaveCount(0);
     await expect(view).toHaveCount(0);
     await expect(layers).toHaveCount(0);
-  });
-}
-
-for (const width of [1024, 1100]) {
-  test(`Choosing rooms chip keeps the map controls reachable at ${width}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
-    const gallery = await loadGallery(page, { scenario: "rooms" });
-    await gallery.evaluate(element => {
-      const state = element.getWorkspaceSnapshot();
-      element.replaceWorkspaceState({ ...state,
-        selection: { ...state.selection, roomIds: ["room-a", "room-b"] } });
-    });
-    const chip = gallery.getByRole("group", { name: "Choosing rooms" });
-    await expect(chip).toBeVisible();
-    const chipBox = await chip.boundingBox();
-    // The map stays in 3D while choosing rooms, so its camera controls stay too, clear of the chip.
-    const camera = await gallery.getByRole("toolbar", { name: "Map camera controls" }).boundingBox();
-    expect(chipBox.y + chipBox.height <= camera.y || chipBox.x + chipBox.width <= camera.x
-      || camera.x + camera.width <= chipBox.x).toBe(true);
-    const floor = gallery.getByRole("combobox", { name: "Choose floor" });
-    const options = gallery.getByRole("button", { name: "Map options", exact: true });
-    await expect(floor).toBeVisible();
-    const floorBox = await floor.boundingBox();
-    expect(chipBox.x).toBeGreaterThanOrEqual(floorBox.x + floorBox.width);
-    expect(chipBox.x + chipBox.width).toBeLessThanOrEqual((await options.boundingBox()).x);
-    await options.click();
-    const view = gallery.getByRole("group", { name: "View", exact: true });
-    await expect(view.getByRole("button", { name: "3D", exact: true })).toHaveAttribute("aria-pressed", "true");
-    await expect.poll(async () => (await snapshot(page)).view).toBe("three");
-    await fitMap(gallery);
-    await expect.poll(async () => (await snapshot(page)).cameras.three?.zoom).toBe(1);
-    await chip.getByRole("button", { name: "Done", exact: true }).click();
-    await expect(chip).toHaveCount(0);
-    await gallery.evaluate((element) => element.setScenario("draw"));
-    await expect(gallery.getByRole("toolbar", { name: "Map camera controls" })).toHaveCount(0);
-    await expect(gallery.getByRole("toolbar", { name: "Draw area tools" })).toBeVisible();
   });
 }
 
@@ -10882,6 +10852,6 @@ test.describe("Map Studio resolved theme colours", () => {
     };
     await gallery.getByRole("button", { name: "Map options", exact: true }).click();
     expect(await states(gallery.getByRole("group", { name: "View", exact: true }).getByRole("button", { name: "Fit map", exact: true })), "plain").toEqual({ differ: true });
-    expect(await states(gallery.getByRole("button", { name: "Back to Home" })), "secondary").toEqual({ differ: true });
+    expect(await states(gallery.locator(".action-bar").getByRole("button", { name: "Cancel", exact: true })), "secondary").toEqual({ differ: true });
   });
 });

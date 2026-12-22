@@ -380,13 +380,12 @@ test.describe("home by state", () => {
   });
 
   // Map details has one way in, robot settings, so a problem shows only its line.
-  test("a robot problem replaces the cards with its line (H7)", async ({ page }) => {
+  // The ways to clean stay, held: map_studio_v4_home_held.spec.mjs.
+  test("a robot problem gives its line and no diagnostics (H7)", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "problem" });
     await expect(home(gallery)).toBeAttached();
     await expect(panelOf(gallery).locator(".now-detail")).toHaveText("Replace the bag and close the lid.");
     await expect(panelOf(gallery).locator(".panel-description")).toHaveCount(0);
-    await expect(gallery.getByRole("group", { name: "Ways to clean" })).toHaveCount(0);
-    await expect(panelOf(gallery).locator("h3")).toHaveCount(0);
     await expect(panelOf(gallery).getByRole("button", { name: /diagnostics/i })).toHaveCount(0);
   });
 
@@ -406,10 +405,10 @@ test.describe("home by state", () => {
 
   test("a limited map keeps the reason and one map check", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "map-limited" });
-    await expect(panelOf(gallery).locator(".now-detail")).toHaveText("Wait for the robot to confirm the map before cleaning.");
+    await expect(panelOf(gallery).locator(".now-detail")).toHaveText("You can still clean everything. Choosing rooms needs the map.");
     await expect(panelOf(gallery).getByRole("button", { name: "Check map again", exact: true })).toBeVisible();
     await expect(chooseRooms(gallery)).toHaveCount(0);
-    await expect(homeCards(gallery)).toHaveCount(0);
+    await expect(homeCards(gallery)).toHaveText(["Clean everything"]);
   });
 
   test("robot offline hides the Clean bar and keeps the tabs", async ({ page }) => {
@@ -805,8 +804,8 @@ test.describe("the plan card", () => {
 
   test("every launcher takes focus back when its place closes (MS-KEY-01)", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "ready" });
-    const back = async () => {
-      await gallery.getByRole("button", { name: "Back to Home", exact: true }).click();
+    const back = async (name = "Back to Home") => {
+      await gallery.getByRole("button", { name, exact: true }).click();
       expect((await snapshot(page)).workflow).toBe("none");
     };
     await chooseRooms(gallery).focus();
@@ -817,7 +816,7 @@ test.describe("the plan card", () => {
 
     await chooseRooms(gallery).click();
     await expect(gallery.getByRole("heading", { level: 2, name: "Choose rooms" })).toBeVisible();
-    await back();
+    await back("Cancel");
     await expect.poll(() => focusedText(page)).toMatch(/^button Choose rooms/);
 
     // Robot settings hand focus back to the robot's name.
@@ -844,7 +843,7 @@ test.describe("the plan card", () => {
     // Robot settings go back to the place they were opened from.
     await gallery.getByRole("button", { name: "Back to Choose rooms", exact: true }).click();
     await expect(gallery.locator(".robot-name")).toBeFocused();
-    await back();
+    await back("Cancel");
     await expect.poll(() => focusedText(page)).toMatch(/^h2 Home/);
   });
 
@@ -1536,11 +1535,11 @@ test.describe("cleaning history", () => {
             ? { ...run, outcome: "not_finished", ending: "smart_stop", smartStopTarget } : run) },
         } } });
       }, target);
-      await expect(row.locator("small:not(.run-rooms)")).toHaveText(new RegExp(label + "$"));
+      await expect(row.locator("small:not(.run-rooms)")).toHaveText(new RegExp(`${label} · 2 of 3 rooms$`));
     }
     await row.click();
     const entry = row.locator("xpath=ancestor::article");
-    await expect(entry.locator(".result")).toHaveText("Smart Stop · Finished Living room and docked");
+    await expect(entry.locator(".result")).toHaveText("Smart Stop · Finished Living room and docked · 2 of 3 rooms");
     await expect(entry.locator("dd")).toHaveCount(3);
     await expect(entry.locator(".guidance")).toHaveCount(0);
     await entry.screenshot({ path: test.info().outputPath("history-stop.png"), scale: "css", animations: "disabled" });
@@ -1565,7 +1564,7 @@ test.describe("cleaning history", () => {
               rooms: run.rooms.map((room) => room.name === "Living room" ? { ...room, result: "unknown" } : room) } : run) },
         } } });
       }, ending);
-      await expect(entry.locator(".result")).toHaveText(label);
+      await expect(entry.locator(".result")).toHaveText(`${label} · 1 of 3 rooms`);
       await expect(entry.locator(".guidance")).toHaveText("Check whether the robot docked before starting another clean.");
       await expect(entry.locator("dd")).toHaveText(["Done", "Not reported", "Skipped"]);
     }

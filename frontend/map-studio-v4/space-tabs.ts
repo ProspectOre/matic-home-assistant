@@ -10,9 +10,10 @@ type Translate = (key: string, fallback: string) => string;
  * segmented tab list under the Now bar. A tab adds no history entry of its
  * own: the browser's entries follow the place each space shows
  * (layer-history.ts), so browser Back pops within a space and leaves the panel
- * from a space's root.
+ * from a space's root. Robot settings belong to no space, so no tab is current
+ * there (`current` is null) and every tab leads out of them.
  */
-export const spaceTabs = (current: Space, narrow: boolean, t: Translate, open: (space: Space, launcher: EventTarget | null) => void): TemplateResult => {
+export const spaceTabs = (current: Space | null, narrow: boolean, t: Translate, open: (space: Space, launcher: EventTarget | null) => void): TemplateResult => {
   const spaces: readonly (readonly [Space, string, string])[] = [
     ["home", t("v4_space_home", "Home"), iconHome],
     ["plans", t("v4_space_plans", "Plans"), iconPlan],

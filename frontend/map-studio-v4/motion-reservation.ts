@@ -1,5 +1,5 @@
 import type { HassProjection, WorkspaceState } from "./contracts";
-import { canPauseMotion, canResumeMotion, canStartMotion, type WorkspaceStore } from "./state";
+import { canCleanFloor, canPauseMotion, canResumeMotion, canStartMotion, type WorkspaceStore } from "./state";
 import { entryCoherenceIdentity } from "./backend-contracts";
 import { quietCovers, readQuietMotion, renewQuiet, type ReadMotionStatus } from "./motion-recovery-evidence";
 
@@ -38,7 +38,9 @@ export async function reserveMotion(store: WorkspaceStore, projection: HassProje
       || (!shortcut && store.navigationRevision !== revision)) return false;
     const ready = { ...state, command: "idle" as const, unconfirmedStart: !!state.unconfirmedStart && !ownMark(written) };
     if (!(kind === "pause" ? canPauseMotion(ready)
-      : kind === "send_command" ? canResumeMotion(ready) : canStartMotion(ready))) return false;
+      : kind === "send_command" ? canResumeMotion(ready)
+        // A start admitted with a current map must still have it.
+        : canStartMotion({ ...initial, command: "idle" }) ? canStartMotion(ready) : canCleanFloor(ready))) return false;
 
     const stopped = Number(localStorage.getItem("matic.stop." + robot));
     const fence = Math.max(previous?.at ?? 0, stopped);

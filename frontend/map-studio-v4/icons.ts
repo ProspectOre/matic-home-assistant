@@ -1,4 +1,4 @@
-/*! Material Design Icons geometry: Apache-2.0. Original robot and tilt geometry: MIT. */
+/*! Material Design Icons geometry: Apache-2.0. Original robot, gear and tilt geometry: MIT. */
 import { html, type TemplateResult } from "lit";
 import {
   mdiAlert,
@@ -17,7 +17,6 @@ import {
   mdiViewGridOutline,
   mdiInformationOutline,
   mdiLayersOutline,
-  mdiTune,
   mdiPlaylistCheck,
   mdiShapePolygonPlus,
 } from "@mdi/js";
@@ -30,7 +29,8 @@ import {
 // the canonical shape and a typo cannot silently render a wrong glyph. The
 // dependency is dev-only; the bundle inlines just the paths named above.
 export const iconBack = mdiArrowLeft;
-export const iconSettings = mdiTune;
+// A six-tooth gear drawn with few points: Material's costs the startup bundle 300 bytes more.
+export const iconSettings = "M9.9,5.1L10.2,2.2L13.8,2.2L14.1,5.1A7.2,7.2 0 0,1 16.9,6.7L19.6,5.5L21.4,8.7L19,10.4A7.2,7.2 0 0,1 19,13.6L21.4,15.3L19.6,18.5L16.9,17.3A7.2,7.2 0 0,1 14.1,18.9L13.8,21.8L10.2,21.8L9.9,18.9A7.2,7.2 0 0,1 7.1,17.3L4.4,18.5L2.6,15.3L5,13.6A7.2,7.2 0 0,1 5,10.4L2.6,8.7L4.4,5.5L7.1,6.7A7.2,7.2 0 0,1 9.9,5.1ZM12,8.5A3.5,3.5 0 0,0 12,15.5A3.5,3.5 0 0,0 12,8.5Z";
 export const iconFullMap = mdiFullscreen;
 export const iconExitFullMap = mdiFullscreenExit;
 export const iconChevronRight = mdiChevronRight;

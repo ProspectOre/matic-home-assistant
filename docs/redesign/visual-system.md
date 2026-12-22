@@ -24,7 +24,7 @@ queue and timers don't jitter.
 ## Grouping instead of boxes
 
 - Lists are inset groups: one rounded surface per group, hairline
-  separators between rows inset from the leading icon, no per-row borders.
+  separators between rows from the row's text to its trailing value, no per-row borders.
 - Cards are used for three things only: the Now bar, shortcut tiles and the
   inspect card. Each uses one elevation level from the existing scale.
 - Group titles are small (`--ms-t-meta`, secondary color) above the group,

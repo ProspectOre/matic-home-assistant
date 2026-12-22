@@ -226,14 +226,14 @@ test("Home offers one recovery action for an unavailable map @mobile", async ({ 
   await expect(gallery.getByRole("button", { name: "Checking again" })).toHaveAttribute("aria-disabled", "true");
 });
 
-test("a limited map stays visible until verification restores cleaning @mobile", async ({ page }) => {
+test("a limited map stays visible until verification restores choosing rooms @mobile", async ({ page }) => {
   const gallery = await loadGallery(page, { scenario: "map-limited", narrow: true });
   await settleWorkspace(gallery);
   const check = gallery.getByRole("button", { name: "Check map again", exact: true });
   await expect(check).toBeInViewport();
   await expect(gallery.locator(".scene-window")).toBeVisible();
   await expect(gallery.getByRole("button", { name: "Map options", exact: true })).toBeInViewport();
-  await expect(gallery.locator(".clean-bar, .home-shortcuts, .panel-description")).toHaveCount(0);
+  await expect(gallery.locator(".home-shortcuts, .panel-description")).toHaveCount(0);
   await expect(gallery.locator(".now-title")).toHaveText("Map is read-only");
   await page.screenshot({ path: test.info().outputPath("map-limited.png"), scale: "css", animations: "disabled" });
   await gallery.evaluate((element) => element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), coherence: "current" }));

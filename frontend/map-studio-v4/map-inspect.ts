@@ -221,6 +221,7 @@ const zoneDetails = (context: InspectContext, { zone }: Extract<Inspected, { kin
     title: zoneLabel(zone.kind, t),
     rows: [[t("v4_inspect_zone_effect", "What it does"), zoneNote(zone.kind, t)] as const, size(context, area), ...rooms.length
       ? [[t("v4_inspect_rooms", "Rooms"), formatList(state.locale, rooms)] as const] : []],
+    note: t("v4_zone_edit_elsewhere", "Edit zones in the Matic app."),
     actions: [],
   };
 };

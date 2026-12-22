@@ -2,6 +2,7 @@ import { html, nothing } from "lit";
 import type { CleaningMode, CoverageSetting, PlanRoom } from "./backend-contracts";
 import type { PlanDraftArea } from "./contracts";
 import { isNativeSelectControl } from "./gesture-controller";
+import { coverageHint } from "./coverage-hint";
 import { COVERAGES, MODES, coverageLabel, modeLabel, scheduleLine, settingLabel } from "./plan-cadence";
 import { formatNumber, type Translate } from "./plan-copy";
 import { roomSmartStop, roomTiptoe } from "./room-smart-stop";
@@ -86,6 +87,7 @@ const modeFields = (context: RoomSheetContext, target: RoomSheetTarget, note: st
       ${value.cleaningMode === "mop" ? nothing : select(t("vacuum_coverage", "Vacuum coverage"), names[1]!, value.coverageSetting,
         COVERAGES, (option) => coverageLabel(t, option), (option: CoverageSetting) => target.change({ coverageSetting: option }), held)}
     </div>
+    ${coverageHint(t, value.cleaningMode, value.coverageSetting)}
     ${note ? html`<p class="schedule-note" id="mode-reason" role="status">${note}</p>` : nothing}`;
 };
 

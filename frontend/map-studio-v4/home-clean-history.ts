@@ -3,14 +3,14 @@ import { ref } from "lit/directives/ref.js";
 import { keyed } from "lit/directives/keyed.js";
 import type { HomeRootHost } from "./home-root";
 import { liveMapFailed } from "./home-map-status";
-import { homeState, showsLiveClean, type StatusPresentation } from "./shell-presentation";
-import { canReadFloorResources, canStartMotion, pausedRunEnded } from "./state";
+import { homeState, showsLiveClean, statusCopy, type StatusPresentation } from "./shell-presentation";
+import { canCleanFloor, canReadFloorResources, canStartMotion, pausedRunEnded } from "./state";
 import { endedCleanLine, lastCleanLine, recordedCleanLine, roomsSummary } from "./last-clean";
 import { rowContentStyles } from "./list-styles";
 import { reloadInto } from "./lazy-chunk";
 import { homeRetry } from "./home-retry";
 import { liveCleanReason, withLiveProgress } from "./live-clean";
-import { icon, iconChevronRight, iconHistory } from "./icons";
+import { icon, iconChevronRight, iconHistory, iconHome } from "./icons";
 import { formatDateTime } from "./localize";
 import { formatRelativeDate } from "./time-formats";
 import { formatClock, tiptoeState } from "./robot-setting-values";
@@ -98,13 +98,22 @@ const renderLastClean = (state: HomeRootHost["state"], t: HomeRootHost["t"], dat
 };
 
 /**
+ * The robot knows its own rooms, so a map this page can't show holds back
+ * only what is chosen on it.
+ */
+const cleansWithoutMap = (state: HomeRootHost["state"]): boolean =>
+  ["map-unavailable", "map-limited"].includes(homeState(state)) && canCleanFloor(state);
+
+/**
  * Home's status line: a live clean's progress, and while Tiptoe's quiet hours
  * are on now, when they end after a detail that takes it.
  */
 export const homeStatus = (state: HomeRootHost["state"], status: StatusPresentation, t: HomeRootHost["t"], dates: HomeRootHost["dates"], open: OpenLastClean): StatusPresentation => {
   const home = state.workflow === "none" && !state.fullMap && (homeState(state) === "ready" || pausedRunEnded(state));
   const live = withLiveProgress(state, status, t);
-  const shown = home ? { ...live, lastClean: renderLastClean(state, t, dates, open) } : live;
+  const shown = home ? { ...live, lastClean: renderLastClean(state, t, dates, open) }
+    : state.workflow === "none" && !state.rechecking && cleansWithoutMap(state)
+      ? { ...live, detail: t("v4_map_missing_clean", "You can still clean everything. Choosing rooms needs the map.") } : live;
   const tiptoe = tiptoeState(state);
   const end = tiptoe?.active && !tiptoe.borrowed && tiptoe.end?.value;
   return shown.quiet && end ? {
@@ -135,7 +144,7 @@ export const cleanBarStyles = css`
      drops a column before a word breaks. --share caps the columns when Repeat makes four buttons. */
   .clean-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(var(--label, 6.5rem), var(--share, 0px))), 1fr)); gap: var(--ms-space-2); margin: 0 0 var(--ms-space-1); }
   .clean-bar .ms-btn { min-inline-size: 0; flex-direction: column; align-items: start; justify-content: start; text-align: start; white-space: normal; overflow-wrap: anywhere; padding: var(--ms-space-2); border-radius: var(--ms-radius-md); }
-  .clean-bar .ms-btn--secondary { border-color: transparent; }
+  .clean-bar .ms-btn:is(.ms-btn--secondary, [aria-disabled]) { border-color: transparent; }
   .clean-bar .ms-btn--secondary:not([aria-disabled]) .ms-icon { color: var(--ms-resolved-indicator, var(--ms-accent)); }
   @container (max-width: 359px) { .clean-bar .ms-btn { padding: var(--ms-space-1); } }
   .clean-bar:has([data-repeat-clean]) { --share: calc(50% - var(--ms-space-2)); grid-auto-rows: 1fr; }
@@ -149,7 +158,7 @@ export const cleanBarStyles = css`
   :is(.narrow, .compact) .clean-bar:has([data-repeat-clean]) .ms-btn { min-block-size: var(--ms-control); flex-direction: row; align-items: center; gap: var(--ms-space-2); padding-block: var(--ms-space-1); }
   .clean-bar small { display: block; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
   @media (forced-colors: active) {
-    .clean-bar .ms-btn--secondary { border-color: ButtonBorder; }
+    .clean-bar .ms-btn:is(.ms-btn--secondary, [aria-disabled]) { border-color: ButtonBorder; }
   }
 `;
 
@@ -222,6 +231,10 @@ export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: 
         background-repeat:no-repeat; background-position:center; min-height:80px;
       }` : ""}
     </style>
+    ${cleansWithoutMap(state) ? html`<div class="clean-bar" role="group" aria-label=${t("v4_ways_to_clean", "Ways to clean")}>
+      <button class="ms-btn ms-btn--primary" type="button" @click=${() => host.dispatchAction("clean-everything")}>
+        ${icon(iconHome)}<span>${t("v4_clean_everything", "Clean everything")}</span></button>
+    </div>` : nothing}
     ${homeRetry(state, t, () => host.dispatchAction("recheck-status"), kind)}`;
   const { pins, status } = state.homePins;
   const waiting = (value: string) => value === "idle" || value === "loading";
@@ -252,6 +265,7 @@ export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: 
       .home-history > .ms-row { --ms-local: inherit; padding: var(--ms-space-3); border-radius: inherit; }
       .home-history .ms-icon { color: var(--ms-text-quiet); }
     </style>
+    ${kind === "problem" ? html`<span class="ms-sr-only" id="home-reason">${statusCopy(state, (key) => t(key.slice(key.lastIndexOf(".") + 1), "")).detail}</span>` : nothing}
     ${!live && failed ? homeRetry(state, t, () => host.dispatchAction("recheck-status")) : nothing}
     ${live && pins.length ? liveCleanReason(host) : nothing}
     ${pending ? html`<div class="home-actions" role="status"><p>${t("v4_shortcuts_loading_catalogs", "Loading your saved home choices…")}</p></div>`

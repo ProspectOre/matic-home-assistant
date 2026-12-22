@@ -7,7 +7,7 @@ import { savedRowStyles } from "./saved-row-styles";
 // a Draw draft can be dirty while this chunk failed. The shell adopts them with its
 // own styles when the chunk loads, so startup does not carry them.
 export const shellWorkflowStyles = css`
-    .ms-btn--primary[aria-disabled="true"] { --ms-local: var(--ms-surface-sunken); color: var(--ms-text); background: var(--ms-local); border-color: transparent; }
+    .ms-btn--primary[aria-disabled="true"]:not(.clean-bar > *) { --ms-local: var(--ms-surface-sunken); color: var(--ms-text); background: var(--ms-local); border-color: transparent; }
     .narrow .panel-top { max-block-size: 50%; padding-block-start: var(--ms-space-1); overflow: auto; overscroll-behavior: contain; }
     /* Editing a plan leaves the grip only its handle; the heading below it still swipes the sheet. */
     .narrow .sheet-grip:not(:has(.now-bar)) { min-block-size: 24px; padding-block: 0; }
@@ -28,13 +28,14 @@ export const shellWorkflowStyles = css`
     .mobile-sheet[data-workflow="plans"] .sheet-grip { flex-shrink: 0; }
     .root:not(.compact) .inspector[data-workflow="rooms"]:not([data-detent="peek"]) .action-reason:has(.ms-sr-only) { position: absolute; }
 
-    /* Back and the title already identify an open picker. Restore Done when collapsed. */
-    .narrow .workspace:not(.full-map):has(.mobile-sheet[data-workflow="rooms"]:not([data-detent="peek"])) .map-canvas::part(room-mode) { display:none; }
-    .inspector[data-workflow="rooms"] .action-bar:has(.ms-btn--secondary) { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
-    .inspector[data-workflow="rooms"] .action-bar .ms-btn--secondary { background: transparent; border-color: transparent; padding-inline: var(--ms-space-1); font: var(--ms-t-meta); }
+    /* Cancel, Clean and, for one room, a quiet Go to room, in one row. On a short sheet that row is the grip's. */
+    .inspector:where([data-workflow="rooms"]) .action-bar { display: flex; flex-wrap: wrap; }
+    .inspector[data-workflow="rooms"] .action-bar > .ms-btn { flex: 1 1 0; inline-size: auto; min-inline-size: max-content; }
+    .inspector[data-workflow="rooms"] .action-bar > .ms-btn--primary { flex-grow: 3; }
+    .inspector[data-workflow="rooms"] .action-bar .ms-btn--primary ~ .ms-btn--secondary { background: transparent; border-color: transparent; padding-inline: var(--ms-space-1); font: var(--ms-t-meta); }
     .inspector[data-workflow="rooms"] .panel-heading .ms-btn--icon { background: transparent; border-color: transparent; }
     .inspector[data-workflow="rooms"] [data-notice-slot]:has(.notice) { margin-block-end: var(--ms-space-2); }
-    .inspector[data-workflow="rooms"] .action-bar > :is(.action-summary, .action-reason) { grid-column: 1 / -1; }
+    .inspector[data-workflow="rooms"] .action-bar > :is(.action-summary, .action-reason) { flex: 1 0 100%; }
     .mobile-sheet:is([data-workflow="rooms"], [data-workflow="plan"]) .panel-heading { margin-block-end: var(--ms-space-1); }
 
     /* The map already shows its saved date above the half-height sheet. */

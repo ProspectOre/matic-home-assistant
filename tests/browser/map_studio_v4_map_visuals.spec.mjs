@@ -42,6 +42,9 @@ test("Fit map is the only reset after turning the 3D camera", async ({ page }) =
   await gallery.getByRole("button", { name: "Map options", exact: true }).click();
   const fit = gallery.getByRole("button", { name: "Fit map", exact: true });
   await expect(fit).toHaveCount(1);
+  // The steps float over the map, in words, so Map options leaves them out.
+  await expect(gallery.getByRole("toolbar", { name: "Map camera controls", exact: true })).toHaveText(/^\s*Turn\s*Tilt\s*$/u);
+  await expect(gallery.getByRole("button", { name: "Rotate left", exact: true })).toHaveCount(1);
   await fit.click();
   await expect.poll(async () => Math.abs((await snapshot(gallery)).cameras.three.yaw)).toBeLessThan(0.001);
 });

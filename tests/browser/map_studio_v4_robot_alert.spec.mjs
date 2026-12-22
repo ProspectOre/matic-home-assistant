@@ -19,7 +19,7 @@ test("a robot problem names the alert and its fix, and keeps the map in view", a
   const status = shell.getByRole("complementary", { name: "Cleaning panel" });
   await expect(status.locator(".now-title")).toHaveText("Bag is full");
   await expect(status.locator(".panel-description")).toHaveCount(0);
-  await expect(shell.getByText("Replace the bag and close the lid.", { exact: true })).toBeVisible();
+  await expect(status.locator(".now-detail")).toHaveText("Replace the bag and close the lid.");
   await expect(shell.getByText("Robot needs attention")).toHaveCount(0);
 
   const setAlert = (alert) => panel.evaluate((element, alert) => {
@@ -29,13 +29,13 @@ test("a robot problem names the alert and its fix, and keeps the map in view", a
   }, alert);
   await setAlert("bag_missing");
   await expect(status.locator(".now-title")).toHaveText("Bag not detected");
-  await expect(shell.getByText("Insert the bag fully and close the lid.", { exact: true })).toBeVisible();
+  await expect(status.locator(".now-detail")).toHaveText("Insert the bag fully and close the lid.");
   // An alert the sensor can't name, or none at all, says only that something needs attention.
   for (const alert of ["unknown", "none", "unavailable", "future_fault_42"]) {
     await setAlert(alert);
     await expect(shell.getByText(alert, { exact: true })).toHaveCount(0);
     await expect(status.locator(".now-title"), alert).toHaveText("Robot needs help");
-    await expect(shell.getByText("Check for alerts in the Matic app.", { exact: true }), alert).toBeVisible();
+    await expect(status.locator(".now-detail"), alert).toHaveText("Check for alerts in the Matic app.");
   }
   await panel.evaluate((element) => {
     const next = structuredClone(element.hass.states);
@@ -51,9 +51,15 @@ test("a robot problem names the alert and its fix, and keeps the map in view", a
 test("a full bag shows one fix even with a read-only map @mobile", async ({ page }) => {
   const gallery = await loadGallery(page, { scenario: "problem", narrow: true });
   await settleWorkspace(gallery);
-  const fix = gallery.getByText("Replace the bag and close the lid.", { exact: true });
+  const fix = gallery.locator(".now-detail", { hasText: "Replace the bag and close the lid." });
+  const held = async () => {
+    await expect(gallery.locator(".panel-description")).toHaveCount(0);
+    // The ways to clean keep their place, and none can start a clean.
+    await expect(gallery.locator(".clean-bar button").first()).toBeVisible();
+    await expect(gallery.locator('.clean-bar > button:not([aria-disabled="true"])')).toHaveCount(0);
+  };
   await expect(fix).toBeInViewport();
-  await expect(gallery.locator(".panel-description, .clean-bar")).toHaveCount(0);
+  await held();
   await expect(gallery.locator(".scene-window")).toBeVisible();
   await page.screenshot({ path: test.info().outputPath("bag-full.png"), scale: "css", animations: "disabled" });
   await gallery.evaluate((element) => {
@@ -61,7 +67,7 @@ test("a full bag shows one fix even with a read-only map @mobile", async ({ page
     element.replaceWorkspaceState({ ...state, floor: { ...state.floor, readOnly: true } });
   });
   await expect(fix).toBeInViewport();
-  await expect(gallery.locator(".panel-description, .clean-bar")).toHaveCount(0);
+  await held();
   await gallery.evaluate((element) => element.setScenario("cleaning"));
   await expect(fix).toHaveCount(0);
   await expect(gallery.getByRole("button", { name: "Stop cleaning", exact: true })).toBeEnabled();
@@ -81,7 +87,9 @@ for (const [alert, heading, instruction, image] of [
     const detail = gallery.locator(".now-detail");
     await expect(title).toHaveText(heading);
     await expect(detail).toHaveText(instruction);
-    await expect(gallery.locator(".clean-bar, .panel-description")).toHaveCount(0);
+    await expect(gallery.locator(".panel-description")).toHaveCount(0);
+    await expect(gallery.locator(".clean-bar button").first()).toBeVisible();
+    await expect(gallery.locator('.clean-bar > button:not([aria-disabled="true"])')).toHaveCount(0);
     await expect(gallery.locator(".scene-window")).toBeVisible();
     await page.screenshot({ path: test.info().outputPath(`${image}.png`), scale: "css", animations: "disabled" });
   });

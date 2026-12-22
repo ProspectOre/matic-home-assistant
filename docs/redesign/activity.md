@@ -50,6 +50,11 @@ Photos from this clean  [▢][▢]
   Smart Stop is set per room or custom area in each plan; the plan-level switch
   goes away. This supersedes both earlier drafts recorded in
   [PRO-229](https://linear.app/prospectore/issue/PRO-229/smart-stop-per-room-and-custom-area-in-each-plan).
+- The map draws a past trail only for the clean that is open. Closing it, or
+  opening another, takes the trail away.
+- A clean that stopped short says how, with the rooms done. Home Assistant
+  knows it was asked to stop, not by whom, so the line is "Stopped from Home
+  Assistant" and never names a person.
 - The trail uses the run's stored trail and the existing Earlier and Later
   stepping, as a scrubber. **panel**.
 - "Photos from this clean" are photos taken between its start and end,

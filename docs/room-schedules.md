@@ -66,10 +66,10 @@ cannot clear a due mop.
 | Home Assistant room sequence | Only when requested | Only when tracking is enabled |
 | Custom area | No | No |
 
-**App-started cleanings** is on by default. It counts eligible results from
-activation onward, without backfilling earlier cleans. It does not change what
-the Matic app or robot requests. An imported clean can advance the count,
-but the import does not confirm a vacuum coverage level. A due Heavy duty
+**App-started cleanings** is on by default. Change it with **Count app-started cleans** in Matic Map's
+**Robot settings**, or in the integration's settings. It counts eligible results from
+activation onward, not earlier cleans, and does not change what the Matic app or robot
+requests. An imported clean can advance the count, but does not confirm a vacuum coverage level. A due Heavy duty
 pass therefore stays due until a tracked run confirms it.
 
 ## Choose where progress is shared

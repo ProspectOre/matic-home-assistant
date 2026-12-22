@@ -80,6 +80,7 @@ export const shellStyles = [tokens, base, controls, css`
       min-block-size: 0;
     }
 
+    .workspace.full-map { grid-row: 1 / -1; --ms-map-top: var(--ms-safe-top); }
     .workspace.full-map, .narrow .workspace { grid-template-columns: minmax(0, 1fr); }
     .workspace.full-map :is(.inspector, .sheet-scrim) { display: none; }
 

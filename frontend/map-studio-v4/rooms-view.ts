@@ -9,7 +9,7 @@ import { formControls } from "./form-controls";
 import { listStyles } from "./list-styles";
 import { dailyLimitControl, dailyLimitStyles } from "./daily-limit-control";
 import { roomSmartStop, roomStopSummary } from "./room-smart-stop";
-import { icon, iconPlan, iconChevronDown, iconChevronRight, iconChevronUp, iconNoticeWarning } from "./icons";
+import { icon, iconChevronDown, iconChevronRight, iconChevronUp, iconNoticeWarning } from "./icons";
 import { iconDue } from "./workflow-icons";
 import { base, tokens } from "./tokens";
 import type { CadenceReason, CleaningMode, CoverageSetting, NextRunPreviewRoom, PlanRoom } from "./backend-contracts";
@@ -23,6 +23,7 @@ import { ROOMS_VIEW_TAG } from "./element-tags";
 import { isNativeSelectControl } from "./gesture-controller";
 import { WORKSPACE_INTENT_EVENT } from "./map-canvas";
 import { translate } from "./localize";
+import { coverageHint } from "./coverage-hint";
 import { COVERAGES, MODES, cadenceProblem, coverageLabel, modeLabel, scheduleLine, settingLabel } from "./plan-cadence";
 import { dueLines, formatNumber, roomsAndAreas, shortRoomList, type Translate } from "./plan-copy";
 import { canSelectRooms, hasStoppableWork, initialWorkspaceState } from "./state";
@@ -44,6 +45,12 @@ const catalogNames = (state: WorkspaceState, roomIds: readonly string[]): string
     const name = roomName(state, roomId);
     return name === null ? [] : [name];
   });
+
+/** Beside Clean, the one button that leaves without cleaning, as Escape and the browser's Back do. */
+export const roomsCancel = (t: Translate, intent: (intent: WorkspaceIntent) => void): TemplateResult => html`<button
+  class="ms-btn ms-btn--block ms-btn--lg ms-btn--secondary" type="button"
+  @click=${() => intent({ type: "open-workflow", workflow: "none" })}
+>${t("v4_cancel", "Cancel")}</button>`;
 
 /**
  * The action bar's line: the rooms in preview order once a preview is
@@ -145,7 +152,7 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
   ul.ms-group > li { scroll-margin-block-start: 4rem; }
 }
 @media (any-pointer: coarse) { .selection-action { min-block-size: var(--ms-control); min-inline-size: var(--ms-control); } }
-.save-plan { color: var(--ms-text); background: transparent; border: none; }
+.save-plan { padding-inline: var(--ms-space-1); border: 0; background: transparent; font: var(--ms-t-meta); }
 .ms-modal[open] { display: grid; gap: var(--ms-space-3); }
 .ms-modal__actions .ms-btn { flex: 1; white-space: normal; overflow-wrap: anywhere; }
 
@@ -367,6 +374,7 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
               >${COVERAGES.map((option) => html`<option value=${option} ?selected=${option === coverage}>${coverageLabel(t, option)}</option>`)}</select>
             </label>`}
           </div>
+          ${coverageHint(t, mode, coverage)}
           ${anyDue ? html`
             <label class="ms-switch-row">
               <span class="ms-row__body">
@@ -536,6 +544,7 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
                   >${COVERAGES.map((option) => html`<option value=${option} ?selected=${option === settings.coverageSetting}>${coverageLabel(t, option)}</option>`)}</select>
                 </label>`}
               </div>
+              ${coverageHint(t, settings.cleaningMode, settings.coverageSetting)}
               ${roomSmartStop(t, state.locale, room.name, settings, held, (patch) =>
                 this.#intent({ type: "patch-room-settings", roomId: room.roomId, ...patch }), "once")}
               ${defaults ? html`<div class="ms-row__body" data-room-frequency>
@@ -603,7 +612,7 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
             : t("v4_choose_rooms_detail", "Tap the map or choose from the list.");
     return html`
       <div class="stack">
-        ${busy || empty ? html`<p class=${state.unconfirmedStart ? "ms-sr-only" : "ms-meta"} id="rooms-description">${description}</p>` : nothing}
+        ${busy || empty ? html`<p class=${state.unconfirmedStart || state.command === "starting" ? "ms-sr-only" : "ms-meta"} id="rooms-description">${description}</p>` : nothing}
         ${locked && !busy ? html`<span class="ms-sr-only" id="rooms-held">${t("v4_reason_clean_rooms_verification", "Waiting for the map to be ready.")}</span>` : nothing}
         ${empty ? nothing : html`
           <div class="list-header">
@@ -614,9 +623,8 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
             ${this.#settingsRow(state)}
             ${!query && !this._selectedOnly && canAddAll ? this.#selectionAction("select-all-rooms", locked, held) : nothing}
             ${!query && count ? this.#selectionAction("clear-selection", locked, held) : nothing}
-            ${count ? html`<button type="button" class="ms-btn ms-btn--icon save-plan"
-              title=${t("v4_save_as_plan", "Save as plan")} aria-label=${t("v4_save_as_plan", "Save as plan")}
-              @click=${() => this.#saveAsPlan()}>${icon(iconPlan)}</button>` : nothing}
+            ${count ? html`<button type="button" class="ms-btn save-plan"
+              @click=${() => this.#saveAsPlan()}>${t("v4_save_as_plan", "Save as plan")}</button>` : nothing}
           </div>
           ${atLimit ? html`<p class="ms-meta" id="rooms-limit">${t("v4_room_limit_reached", "Up to {limit} rooms fit in one clean, so remove one to add another.", { limit: MAX_ROOM_SEQUENCE_SIZE })}</p>` : nothing}
           ${this.#checkLines(state, preview, admitted?.blocker ?? null)}

@@ -1055,11 +1055,21 @@ export const hasCoordinateEditAdmission = (
 export const canReadFloorResources = (state: WorkspaceState): boolean =>
   state.pageActive && state.coherence === "current" && canShowPoseFrame(state);
 
-export const canStartMotion = (state: WorkspaceState): boolean =>
-  canEditCoordinates(state)
-  && !state.unconfirmedStart && !state.managedLock
+const freeToStart = (state: WorkspaceState): boolean =>
+  !state.unconfirmedStart && !state.managedLock
   && state.command === "idle"
   && (state.activity === "idle" || state.activity === "docked");
+
+export const canStartMotion = (state: WorkspaceState): boolean => canEditCoordinates(state) && freeToStart(state);
+
+/**
+ * Cleaning everything needs the robot's floor confirmed, as Home Assistant
+ * itself requires of a whole-floor start, but no map drawn on this page.
+ */
+export const canCleanFloor = (state: WorkspaceState): boolean => canStartMotion(state)
+  || (hostCanMove(state) && state.dataMode === "live" && freeToStart(state)
+    && state.resources.entry?.entryId === state.selection.entryId
+    && state.resources.entry?.mapFloorCoherent === true);
 
 type Reason = { readonly reason: string; readonly reasonKey: string };
 

@@ -16,6 +16,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 
 from .area_views import MaticAreaReviewView, MaticAreasView
+from .cleaning_options_view import MaticCleaningOptionsView
 from .const import DOMAIN, MATIC_MAP_URL_PATH
 from .daily_limit_view import MaticDailyLimitView
 from .floor_layers import MaticFloorLayersView
@@ -178,6 +179,7 @@ async def async_register_frontend(hass: HomeAssistant) -> None:
     hass.http.register_view(MaticPlansView)
     hass.http.register_view(MaticQueueView)
     hass.http.register_view(MaticDailyLimitView)
+    hass.http.register_view(MaticCleaningOptionsView)
     hass.http.register_view(MaticRunHistoryView)
     hass.http.register_view(MaticWifiHeatmapView)
     hass.http.register_view(MaticPhotoGalleryView)

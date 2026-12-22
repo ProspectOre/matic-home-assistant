@@ -416,6 +416,7 @@ export const createGalleryState = (scenario: GalleryScenario): WorkspaceState =>
         ...state,
         coherence: "blocked",
         map: { ...state.map, available: false, exactPose: false },
+        resources: { ...state.resources, entry: null },
       };
     case "multi-robot":
       return {

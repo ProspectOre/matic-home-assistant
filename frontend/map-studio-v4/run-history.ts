@@ -8,7 +8,7 @@ import { icon, iconChevronDown, iconChevronRight, iconChevronUp } from "./icons"
 import { mdiCheckCircleOutline, mdiPause, mdiPlay } from "@mdi/js";
 import { controls } from "./controls";
 import { selectControls } from "./select-controls";
-import { rowContentStyles } from "./list-styles";
+import { listStyles } from "./list-styles";
 import { base, tokens } from "./tokens";
 import type { DateFormat, Localize, NoticePlaceholders, WorkspaceIntent, WorkspaceState } from "./contracts";
 import { formatDateTime, formatList, translate } from "./localize";
@@ -19,7 +19,7 @@ import type { GalleryPhoto, PhotoGallery } from "./photo-gallery-data";
 import { readPhotoPreview } from "./photo-preview-cache";
 import { initialWorkspaceState } from "./state";
 import type { RunHistory, RunItem, RunItemResult, RunRecord, TrailPoint } from "./run-history-data";
-import { runOutcomeLabel, runStarterLabel, smartStopTargetName } from "./last-clean";
+import { runOutcomeLabel, runProgress, runStarterLabel, smartStopTargetName } from "./last-clean";
 import { trailFrameKey } from "./renderer-overlays";
 
 const RUN_HISTORY_TAG = "matic-run-history-v4";
@@ -61,7 +61,7 @@ export class MaticRunHistoryV4 extends LitElement {
     _viewer: { state: true },
   };
 
-  static override styles = [tokens, base, controls, selectControls, rowContentStyles, css`
+  static override styles = [tokens, base, controls, selectControls, listStyles, css`
 :host { display: block; min-inline-size: 0; }
 .stack { display: grid; gap: var(--ms-space-3); }
 .feed { display: grid; gap: var(--ms-space-4); }
@@ -76,12 +76,8 @@ export class MaticRunHistoryV4 extends LitElement {
 .entry > .ms-row[aria-expanded="true"] { border-end-start-radius: 0; border-end-end-radius: 0; }
 .clear-filters { justify-self: start; }
 .feed > p { margin: 0; }
-.entries { background:var(--ms-surface-card); border-radius:var(--ms-radius-md); }
 .entry { min-inline-size: 0; }
-.entry + .entry { border-block-start: 1px solid var(--ms-line); }
-.entry > .ms-row { min-block-size:4.25rem; --ms-local: var(--ms-surface-card); min-inline-size: 0; flex-wrap: wrap; overflow-wrap: anywhere; border-radius: 0; }
-.entry:first-child > .ms-row { border-start-start-radius: var(--ms-radius-md); border-start-end-radius: var(--ms-radius-md); }
-.entry:last-child > .ms-row { border-end-start-radius: var(--ms-radius-md); border-end-end-radius: var(--ms-radius-md); }
+.entry > .ms-row { --ms-local: inherit; min-block-size: 4.25rem; min-inline-size: 0; padding-inline: var(--ms-space-4); flex-wrap: wrap; overflow-wrap: anywhere; border-radius: 0; }
 .trail-actions { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ms-space-1); }
 .trail-actions button { min-inline-size:0; white-space:normal; overflow-wrap:anywhere; }
 .trail-actions .ms-btn--secondary { flex:1 1 11rem; }
@@ -206,6 +202,7 @@ export class MaticRunHistoryV4 extends LitElement {
   #reviewing = false;
   #timer: number | null = null;
   #linkedRun: string | null = null;
+  #dropped: WorkspaceState["trail"] = null;
   #focusRun: string | null = null;
   #galleryKey = "";
   #galleryBackend: MaticBackend | null = null;
@@ -344,6 +341,7 @@ export class MaticRunHistoryV4 extends LitElement {
       controls.scrollIntoView({ block:"nearest" });
     }
     const history = this.#history();
+    this.#dropClosedTrail(history);
     this.#focusLinkedRun(history);
     // A second refresh can remove the row after the first render succeeded.
     if (this.#focusedMap && !this.#focusedMap.isConnected && !this.shadowRoot?.activeElement
@@ -390,6 +388,16 @@ export class MaticRunHistoryV4 extends LitElement {
   #history() {
     const resource = this.state.resources.runs;
     return resource.value?.entryId === this.state.resources.entry?.entryId ? resource.value : null;
+  }
+
+  // The map draws a past trail only for the clean that is open, so it is always clear which clean it shows.
+  #dropClosedTrail(history: RunHistory | null): void {
+    const trail = this.state.trail;
+    if (!history || !trail || trail.id === "live" || trail === this.#dropped) return;
+    const run = history.runs.find((candidate) => candidate.id === this._open);
+    if (run && this.#trailChoices(run).some((choice) => choice.id === trail.id)) return;
+    this.#dropped = trail;
+    this.emit({ type: "show-trail", trail: null });
   }
 
   #focusLinkedRun(history: RunHistory | null): void {
@@ -465,7 +473,14 @@ export class MaticRunHistoryV4 extends LitElement {
     return `${range} · ${formatDuration(this.dates?.language || "en", seconds)}`;
   }
 
+  /** How a clean ended and, when it stopped short, how much of it was done. */
   #outcome(run: RunRecord): string | TemplateResult {
+    const progress = run.outcome === "not_finished"
+      ? runProgress(run, (key, fallback, values) => this.#t(key, fallback, values)) : "";
+    return progress ? html`${this.#ending(run)} · ${progress}` : this.#ending(run);
+  }
+
+  #ending(run: RunRecord): string | TemplateResult {
     const t: Translate = (key, fallback, values) => this.#t(key, fallback, values);
     if (run.ending === "low_battery") return this.#t("v4_run_battery_short", "Stopped early · Low battery");
     if (run.ending !== "smart_stop" || !run.smartStopTarget) return runOutcomeLabel(run, t);
@@ -837,7 +852,7 @@ export class MaticRunHistoryV4 extends LitElement {
           }}>${this.#t("v4_activity_clear", "Clear filters")}</button>` : nothing}
         ${grouped.length ? repeat(grouped, (day) => day.id, (day) => html`<section class="day" aria-labelledby=${`activity-${day.id}`}>
           <h3 class="ms-meta" id=${`activity-${day.id}`}>${day.heading}</h3>
-          <div class="entries">${repeat(day.items, (entry) => entry.id, (entry) => {
+          <div class="ms-group">${repeat(day.items, (entry) => entry.id, (entry) => {
             if (entry.kind === "cleans") {
               const run = entry.run;
               const open = this._open === run.id;

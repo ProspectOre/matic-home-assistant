@@ -18,7 +18,8 @@ title stays plain when the sidebar is visible, the host provides its own
 sidebar, Full map is active or kiosk mode is on. The gear opens robot settings, including
 cleaning defaults, map storage, photo privacy, Wi-Fi survey, map details and
 setup links. Its accessible name identifies the selected robot. In homes with
-more than one robot, the name also appears beside the gear.
+more than one robot, the name also appears beside the gear. Robot settings belong to
+no space, so no tab is highlighted while they are open; Back returns to where they were opened.
 
 The ten current workflows map onto these: `none`, `rooms` and the live queue
 → Home; `plans`, `plan`, `areas`, `draw`, `areaReview` → Plans; `photos` → Photos;
@@ -45,8 +46,8 @@ sheet to half so the map stays in view.
 under 1024 px) on the right with the Now bar at its top and the spaces under it.
 Detail views push within the inspector; the map stays.
 
-**Full map** hides the inspector or sheet but keeps the Now bar as a floating
-pill with Stop.
+**Full map** hides the header and the inspector or sheet, and keeps the Now bar
+as a floating pill with Stop and the one way out.
 
 ## The Now bar
 
@@ -67,7 +68,8 @@ the same place:
 | Home Assistant disconnected | Reconnecting to Home Assistant | Last known map · read only (when available) | none |
 
 Status comes from the existing `statusCopy` truth model; the bar only lays
-it out. Tapping the bar opens what explains it: the queue while cleaning, the
+it out. While the robot needs help, Home keeps its ways to clean in place,
+held, and only the status says why. Tapping the bar opens what explains it: the queue while cleaning, the
 run detail after a clean. What the robot is doing now stays on the first line, and how the last clean ended is only ever on the line named **Last clean**. Bag alerts show the fix directly and clear when the robot recovers. Pause and Resume are new
 in the panel (the vacuum entity already supports them).
 

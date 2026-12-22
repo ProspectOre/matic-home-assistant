@@ -102,6 +102,31 @@ test("a name plate moved off a cached spot keeps clear of the robot", () => {
   for (const plate of plates) assert.ok(clear(plate, [391, 291, 409, 309]), `plate ${plate} covers the robot`);
 });
 
+test("a name the robot reaches moves off it, and holds still otherwise", () => {
+  const rooms = [room("kitchen", "Kitchen", 400, 300)];
+  const at = (position) => {
+    const state = home();
+    return { ...state, map: { ...state.map, exactPose: true }, resources: { ...state.resources,
+      pose: { ...state.resources.pose, value: { ...state.resources.pose.value, position } } } };
+  };
+  const away = layout({ rooms, state: at([100, 100]) });
+  const reached = layout({ rooms, state: at([400, 300]), previous: away.result.offsets });
+  assert.ok(clear(reached.plates[0], [391, 291, 409, 309]), `plate ${reached.plates[0]} covers the robot`);
+  const passed = layout({ rooms, state: at([100, 100]), previous: reached.result.offsets });
+  assert.deepEqual(passed.plates, reached.plates);
+});
+
+test("a room name keeps clear of the listed areas' names", () => {
+  const state = home({ workflow: "areas" });
+  const area = { id: "rug", name: "Hallway rug", circles: [{ x: 400, y: 334, radius: 20 }], outline: null };
+  const listed = { ...state, resources: { ...state.resources, areas: { ...state.resources.areas,
+    value: { ...state.resources.areas.value, areas: [{ ...state.resources.areas.value.areas[0], ...area }] } } } };
+  // The area's name is centred 14 px above its shape: 400, 300.
+  const { plates } = layout({ rooms: [room("kitchen", "Kitchen", 400, 300)], state: listed });
+  assert.equal(plates.length, 1);
+  assert.ok(clear(plates[0], [356, 290, 444, 310]), `plate ${plates[0]} covers the area's name`);
+});
+
 test("a name that a pass left unplaced without history is not repacked again", () => {
   const rooms = Array.from({ length: 60 }, (_, index) => room("r" + index, "Room" + index, 400, 300));
   const previous = new Map([["r0", [0, 0]]]);

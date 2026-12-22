@@ -19,7 +19,10 @@ for (const coherence of ["degraded", "unavailable"]) {
           homePins: pending === "preferences"
             ? { status: "loading", pins: [] }
             : { status: "ready", pins: [{ kind: "area", id: "missing-area" }] },
-          resources: { ...state.resources, areas: { status: "idle", value: null, problem: null } },
+          // The robot's floor isn't confirmed, so not even Clean everything is offered
+          // (map_studio_v4_home_held.spec.mjs has the confirmed floor).
+          resources: { ...state.resources, areas: { status: "idle", value: null, problem: null },
+            entry: { ...state.resources.entry, mapFloorCoherent: false } },
         };
         document.body.replaceChildren(element);
       }, { panelTag, coherence, pending });
@@ -37,7 +40,10 @@ for (const coherence of ["degraded", "unavailable"]) {
       await expect(retry).toBeFocused();
       const after = await retry.boundingBox();
       expect(Math.abs(after.y - before.y)).toBeLessThanOrEqual(1);
-      await shell.evaluate(element => { element.state = { ...element.state, coherence: "current" }; });
+      await shell.evaluate(element => {
+        const { resources } = element.state;
+        element.state = { ...element.state, coherence: "current", resources: { ...resources, entry: { ...resources.entry, mapFloorCoherent: true } } };
+      });
       await expect(shell.getByRole("group", { name: "Ways to clean" })).toBeVisible();
     });
   }
