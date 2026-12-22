@@ -190,6 +190,12 @@ def test_nightly_installs_a_version_for_every_lane_and_runs_every_suite() -> Non
     for lane in matrix["ha"]:
         assert f"\n  {lane}) uv pip install " in pytest_install
     assert "\n  minimum) python -m pip install " in live_install
+    # --upgrade takes the dependencies past what Home Assistant ships.
+    assert "/package_constraints.txt" in pytest_install
+    assert (
+        'uv pip install --upgrade --constraint "$constraints" "$tested" "$helper"'
+        in pytest_install
+    )
     for suite in matrix["suite"]:
         assert f"matrix.suite == '{suite}'" in conditions
     # A shallow scheduled checkout changes no file, so without --all check.py
@@ -291,6 +297,31 @@ def test_every_lane_downloads_the_build_before_reading_it(
         # An edit run skips the build, so the replaying lanes must skip this.
         assert lane["steps"][download]["if"] == "${{ !fromJSON(env.RECHECK) }}"
     assert download < next(i for i, run in enumerate(commands) if reader in run)
+
+
+def test_the_live_lane_also_runs_on_the_newest_home_assistant() -> None:
+    """The pytest helper trails Home Assistant, so only this lane loads the newest."""
+    live = _workflow("test.yml")["jobs"]["live"]
+    install = next(step for step in live["steps"] if "NEWEST" in step.get("env", {}))
+    replay = next(
+        step for step in live["steps"] if "last-code-run.sh" in step.get("run", "")
+    )
+
+    assert live["strategy"] == {
+        "fail-fast": False,
+        "matrix": {"ha": ["locked", "newest"]},
+    }
+    assert install["env"]["NEWEST"] == "${{ matrix.ha == 'newest' && 'true' || '' }}"
+    # The dev group holds the helper, which would pin Home Assistant back.
+    assert "uv sync --locked ${NEWEST:+--no-dev}" in install["run"]
+    assert (
+        'if [ -n "$NEWEST" ]; then uv pip install --upgrade homeassistant; fi'
+        in install["run"]
+    )
+    # An edit run looks its lane up by check name, which holds the matrix value.
+    assert replay["run"] == (
+        '.github/scripts/last-code-run.sh "live (${{ matrix.ha }})"'
+    )
 
 
 def test_a_failed_build_skips_every_lane_and_an_edit_run_still_replays() -> None:
