@@ -20,18 +20,6 @@ export const shellWorkflowStyles = css`
     .panel-heading h2:focus { outline: none; }
     .panel-heading h2:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: 4px; border-radius: var(--ms-radius-xs); }
 
-
-    .workflow {
-      display: flex;
-      flex: 1;
-      flex-direction: column;
-      min-block-size: 0;
-      padding: var(--ms-space-4);
-      overflow: hidden;
-    }
-    .workflow-body { flex: 1; min-block-size: 0; overflow: auto; overscroll-behavior: contain; }
-
-
     /* Keep room and plan headings intact. */
     .mobile-sheet .sheet-panel > .panel-top,
     .mobile-sheet[data-workflow="plans"] .sheet-grip { flex-shrink: 0; }
@@ -109,9 +97,9 @@ export const shellWorkflowStyles = css`
     .home-shortcuts article:not(.runnable) .shortcut-open::after { content: ""; position: absolute; inset: 0; }
     .home-shortcuts article.shortcut > .ms-btn { position: relative; z-index: 1; }
     .home-shortcuts article.shortcut.runnable { padding: 0; border-color: transparent; min-block-size: 3.25rem; gap: 0; }
-    .runnable .shortcut-run { --ms-local: inherit; min-inline-size: 0; min-block-size: 3rem; align-self: stretch; padding: var(--ms-space-2) var(--ms-space-3); }
+    .runnable .shortcut-run { --ms-local: inherit; min-inline-size: 0; min-block-size: max(var(--ms-control), 3rem); align-self: stretch; padding: var(--ms-space-2) var(--ms-space-3); }
     .shortcut-run .run-label { font-weight: var(--ms-w-medium); overflow-wrap: anywhere; }
-    .home-shortcuts article.runnable .shortcut-open { align-items: center; color: var(--ms-text-quiet); min-inline-size: 3rem; min-block-size: 3rem; }
+    .home-shortcuts article.runnable .shortcut-open { align-items: center; color: var(--ms-text-quiet); min-inline-size: max(var(--ms-control), 3rem); min-block-size: max(var(--ms-control), 3rem); }
     .home-shortcuts article.runnable .shortcut-open .ms-icon { inline-size: 1.125rem; block-size: 1.125rem; }
     .home-shortcuts .shortcut-open { position: static; --ms-local: inherit; align-items: start; padding: var(--ms-space-1); }
     .shortcut:not(.runnable) > .ms-btn { border-color: transparent; background: color-mix(in srgb, var(--ms-accent) 12%, var(--ms-local)); }

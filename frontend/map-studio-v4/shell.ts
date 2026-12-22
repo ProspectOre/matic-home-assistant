@@ -35,7 +35,7 @@ import { LazyChunk, chunkStatus, reloadInto, takeResume, type ChunkStatus, type 
 import type { MaticBackend } from "./backend";
 import { isNativeSelectControl } from "./gesture-controller";
 import { RovingFocusController } from "./roving-focus";
-import { opaque, readColors, resolveFill, resolveTone, rgba, watchTheme, type Channel } from "./theme-probe";
+import { ResolvedTheme } from "./theme-probe";
 import {
   icon,
   iconBack,
@@ -213,7 +213,7 @@ export class MaticMapShellV4 extends LitElement {
   #toastRemaining = 0;
   #toastHover = false;
   #toastFocus = false;
-  #unwatchTheme: (() => void) | null = null;
+  readonly #theme = new ResolvedTheme(this);
   #dialogLauncher: HTMLElement | null = null;
   // What Discard goes on to: the intent that asked, or Try again's reload.
   #pendingNavigation: WorkspaceIntent | "reload" | null = null;
@@ -289,41 +289,6 @@ export class MaticMapShellV4 extends LitElement {
     this.#sheet.connect();
     if (this.hasUpdated) this.#sheet.measure(this.getBoundingClientRect());
     document.addEventListener("fullscreenchange", this.#fullscreenChange);
-    this.#resolveTheme();
-    this.#unwatchTheme = watchTheme(() => this.#resolveTheme());
-  }
-
-  // MS-AXE-03: semantic colours resolved from HA's
-  // theme colours (theme-probe.ts): the primary and Stop fill pairs, the
-  // focus and selection indicator (3:1 on the card and sunken surfaces) and
-  // danger text (4.5:1 on resting, hovered and pressed rows). Forced colours bypass it.
-  #resolveTheme(): void {
-    const forced = window.matchMedia("(forced-colors: active)").matches;
-    const read = readColors(this.renderRoot, {
-      accent: "var(--ms-accent)", danger: "var(--ms-danger)", label: "var(--ms-on-accent)",
-      card: "var(--ms-surface-card)", sunken: "var(--ms-surface-sunken)",
-      hover: "color-mix(in srgb, var(--ms-text) 7%, var(--ms-surface-sunken))",
-      pressed: "color-mix(in srgb, var(--ms-text) 14%, var(--ms-surface-sunken))",
-    });
-    // In the order read. A translucent colour has no single contrast, so it
-    // resolves nothing.
-    const [accent, danger, label, card, sunken, hover, pressed] = Object.values(read).map(opaque);
-    const pair = (fill?: Channel | null) => (forced || !fill || !label ? [] : resolveFill(fill, label));
-    const tone = (color: Channel | null | undefined, ratio: number, surface = card) =>
-      (forced || !color || !card || !surface ? undefined : resolveTone(color, ratio, [card, surface]));
-    // An empty value removes the property, so the CSS falls back to HA's colour.
-    const value = (channel?: Channel): string => (channel ? rgba(channel, 1) : "");
-    const [accentFill, onAccentFill] = pair(accent);
-    const [dangerFill, onDangerFill] = pair(danger);
-    const indicator = tone(accent, 3, sunken);
-    this.style.setProperty("--ms-resolved-accent-fill", value(accentFill));
-    this.style.setProperty("--ms-resolved-on-accent-fill", value(onAccentFill));
-    this.style.setProperty("--ms-resolved-danger-fill", value(dangerFill));
-    this.style.setProperty("--ms-resolved-on-danger-fill", value(onDangerFill));
-    this.style.setProperty("--ms-resolved-indicator", value(indicator));
-    this.style.setProperty("--ms-resolved-on-indicator", value(indicator && label ? resolveTone(label, 4.5, [indicator]) : undefined));
-    this.style.setProperty("--ms-resolved-danger-text", value(!forced && danger && card && sunken && hover && pressed
-      ? resolveTone(danger, 4.5, [card, sunken, hover, pressed]) : tone(danger, 4.5)));
   }
 
   override disconnectedCallback(): void {
@@ -332,8 +297,6 @@ export class MaticMapShellV4 extends LitElement {
     // Nothing re-arms a toast on reconnect, so it must not outlive the detach.
     this.#hideToast();
     this.#sheet.disconnect();
-    this.#unwatchTheme?.();
-    this.#unwatchTheme = null;
     document.removeEventListener("fullscreenchange", this.#fullscreenChange);
     super.disconnectedCallback();
   }
@@ -484,7 +447,7 @@ export class MaticMapShellV4 extends LitElement {
     }
     // The new region is connected now, or the opening was canceled.
     if (liveInDialog || !this.state.dialog || this.#dialogView.status === "failed") this.#dialogAnnouncements.clear();
-    if (changed.has("scheme") && changed.get("scheme") !== undefined) this.#resolveTheme();
+    if (changed.has("scheme") && changed.get("scheme") !== undefined) this.#theme.resolve();
     this.#sheet.afterRender();
     if (changed.has("state")) {
       const tabbed = this.#tabbed;

@@ -130,7 +130,7 @@ export const planViewStyles = [tokens, base, controls, selectControls, formContr
 .sheet-fields { display: grid; gap: var(--ms-space-2); }
 .sheet-routine { margin-block-start: var(--ms-space-2); }
 .sheet-routine > .schedule { border-block-start: 0; }
-.plan-room-search input { font-size: 1rem; min-inline-size: 0; }
+.plan-room-search input { font-size: calc(16rem/14); min-inline-size: 0; }
 .edit-moves { display: flex; }
 .relink { margin-block: var(--ms-space-2); max-inline-size: 100%; overflow-wrap: anywhere; white-space: normal; }
 [data-room-missing-row] [data-room-missing] { margin-block-start: var(--ms-space-2); }

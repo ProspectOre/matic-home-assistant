@@ -53,9 +53,9 @@ class CleaningCoverage extends LitElement {
     dialog[open] { display:grid; grid-template-rows:auto auto minmax(0,1fr) auto auto; gap:10px }
     dialog::backdrop { background:rgb(0 0 0 / .5) }
     header,footer,.key,span { display:flex; align-items:center; gap:8px }
-    header { justify-content:space-between; font-size:1.15rem }
+    header { justify-content:space-between; font-size:calc(18rem/14) }
     footer,.key { justify-content:center; flex-wrap:wrap }
-    .key { font-size:.85rem; gap:14px }
+    .key { font-size:calc(13rem/14); gap:14px }
     span::before { content:""; width:12px; height:12px; border-radius:4px; background:#409f9f }
     span:nth-child(2)::before { background:#a04789 }
     span:last-child::before { background:#283875; outline:1px solid var(--ms-line-strong) }

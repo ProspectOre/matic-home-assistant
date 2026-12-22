@@ -916,3 +916,9 @@ test("the map title opens the Home Assistant drawer on a phone", async ({ page }
   }
   await expect(drawer).toHaveCount(0);
 });
+
+// The browser fixtures set Home Assistant's 14px root font by hand; this is the page itself.
+test("Home Assistant's page gives Matic Map its designed text sizes", async ({ page }) => {
+  await expect(page.getByRole("button", { name: "Choose rooms", exact: true })).toHaveCSS("font-size", "15px");
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe("14px");
+});

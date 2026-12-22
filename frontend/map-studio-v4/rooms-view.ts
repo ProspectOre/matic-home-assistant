@@ -124,7 +124,7 @@ export class MaticRoomsViewV4 extends LitElement {
 .selection-action { border: 0; padding-inline: var(--ms-space-1); background: transparent; }
 .room-filter { display: flex; align-items: center; gap: var(--ms-space-2); flex-wrap: wrap; }
 .room-filter .ms-field { flex: 1 1 8rem; min-inline-size: 0; }
-.room-filter input { min-inline-size: 0; font-size: 1rem; }
+.room-filter input { min-inline-size: 0; font-size: calc(16rem/14); }
 
 .room-filter button, .room-settings { min-block-size: var(--ms-control); }
 ul.ms-group > li.ms-row { padding-block: 0; padding-inline-start: 0; }

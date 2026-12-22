@@ -33,7 +33,7 @@ export const privacyStyles = css`
   .privacy .room .state { margin-inline-start:auto; font:var(--ms-t-meta); color:var(--ms-text-quiet) }
   .privacy .room:has(:checked) .state { color:var(--ms-text); font-weight:var(--ms-w-medium) }
   .privacy .footer { border-radius:1rem; background:var(--ms-surface-app); gap:.625rem }
-  .privacy .footer .ms-btn { min-block-size:3rem; border-radius:1rem }
+  .privacy .footer .ms-btn { min-block-size:max(var(--ms-control), 3rem); border-radius:1rem }
   .privacy .footer .ms-btn--primary { flex:2 1 auto }
   @media (forced-colors:active) {
     .privacy .switch { appearance:auto }

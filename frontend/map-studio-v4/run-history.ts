@@ -91,7 +91,7 @@ export class MaticRunHistoryV4 extends LitElement {
 .photo-entry { display:flex; align-items:center; flex-wrap:wrap; }
 .photo-entry > .ms-row { flex:1 1 9rem; }
 .thumbs { display:flex; gap:.25rem; padding-inline:.625rem; flex-wrap:wrap; }
-.thumbs button { display:grid; place-items:center; padding:0; min-block-size:2.75rem; min-inline-size:2.75rem; cursor:pointer; border:none; background:transparent; border-radius:.5rem; }
+.thumbs button { display:grid; place-items:center; padding:0; min-block-size:var(--ms-control); min-inline-size:var(--ms-control); cursor:pointer; border:none; background:transparent; border-radius:.5rem; }
 .thumbs button:focus-visible { outline:2px solid var(--ms-accent); }
 .thumbs:empty { display: none; }
 .thumbs img { inline-size: 3rem; block-size: 2.25rem; object-fit: cover; border-radius: var(--ms-radius-sm); background: var(--ms-surface-sunken); }
@@ -101,12 +101,12 @@ export class MaticRunHistoryV4 extends LitElement {
 .run-photo :is(img,.placeholder) { display:grid; place-items:center; inline-size:100%; aspect-ratio:4/3; object-fit:cover; border-radius:var(--ms-radius-sm); background:var(--ms-surface-sunken); }
 .run-photo time { font:var(--ms-t-meta); }
 .run-photo .extra { position:absolute; inset-inline-end:4px; inset-block-start:4px; background:var(--ms-surface-card); padding:2px 6px; border-radius:var(--ms-radius-sm); font:var(--ms-t-meta); }
-.more { min-block-size: 2.75rem; }
+.more { min-block-size:var(--ms-control); }
 .review { display:grid; gap:.5rem; background:var(--ms-surface-card); border-radius:1.25rem; padding:.75rem 1rem; }
 .review header { display:flex; align-items:center; gap:.75rem; justify-content:space-between; }
 .review header div { display:grid; gap:.125rem; min-inline-size:0; overflow-wrap:anywhere; }
 .review h3 { margin:0; font:var(--ms-t-title); }
-.review header button { min-block-size:2.75rem; border-radius:1rem; }
+.review header button { min-block-size:var(--ms-control); border-radius:1rem; }
 .review .playback button { background:var(--ms-accent); color:var(--ms-on-accent); border:none; }
 .review .trail-scrubber { text-align:center; }
 .review .trail-scrubber input { accent-color:var(--ms-accent); margin:0; }
@@ -118,14 +118,14 @@ export class MaticRunHistoryV4 extends LitElement {
   .review .trail-scrubber .ms-meta { max-inline-size:9rem; }
 }
 .playback { display:flex; align-items:center; gap:.75rem; }
-.playback button { flex:none; padding:0; inline-size:2.75rem; block-size:2.75rem; border-radius:50%; }
+.playback button { flex:none; padding:0; inline-size:var(--ms-control); block-size:var(--ms-control); border-radius:50%; }
 .trail-scrubber { display:grid; min-inline-size:0; flex:1; }
 .entry > .stack { border-block-start:1px solid var(--ms-line); }
 .entry > .stack p { margin:0; }
 .entry .result { margin-block-start:.375rem; color:var(--ms-text); font-weight:var(--ms-w-medium); }
 .entry .guidance { font:var(--ms-t-meta); color:var(--ms-text-quiet); line-height:1.45; }
-.entry .ms-btn { min-block-size:2.75rem; border-radius:.875rem; }
-.trail-scrubber input { inline-size: 100%; min-block-size: 2.75rem; }
+.entry .ms-btn { min-block-size:var(--ms-control); border-radius:.875rem; }
+.trail-scrubber input { inline-size: 100%; min-block-size:var(--ms-control); }
 /* 21dvh: on a phone the trail's button, preview and scrubber fit the half sheet under a full-height grip. */
 .trail-preview { display: block; inline-size:100%; block-size:clamp(9rem, 21dvh, 17rem); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-sm); background: var(--ms-surface-sunken); }
 .trail-preview :is(path, polyline) { fill:none; stroke:var(--ms-text-quiet); stroke-width:3; stroke-linecap:round; stroke-linejoin:round; vector-effect:non-scaling-stroke; }

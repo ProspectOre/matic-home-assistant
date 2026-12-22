@@ -16,7 +16,7 @@ cursor: pointer;
 .ms-switch {
 position: relative;
 flex: none;
-inline-size: 3.25rem;
+inline-size: calc(52rem/14);
 block-size: var(--ms-control);
 padding: 0;
 border: 0;
@@ -25,13 +25,14 @@ cursor: pointer;
 -webkit-tap-highlight-color: transparent;
 }
 /* Home Assistant's switch: a thin track under a round thumb that takes the
-   accent when on. Its theme variables come first, as everywhere. */
+   accent when on, at its sizes on Home Assistant's 14px root (tokens.ts).
+   Its theme variables come first, as everywhere. */
 .ms-switch::before {
 content: "";
 position: absolute;
-inset-inline: 0.5rem;
+inset-inline: calc(8rem/14);
 inset-block-start: 50%;
-block-size: 0.875rem;
+block-size: 1rem;
 translate: 0 -50%;
 border-radius: var(--ms-radius-pill);
 background: color-mix(in srgb, var(--switch-unchecked-track-color, var(--ms-text)) 50%, transparent);
@@ -40,10 +41,10 @@ transition: background-color var(--ms-d1) var(--ms-ease-out);
 .ms-switch::after {
 content: "";
 position: absolute;
-inset-inline-start: 0.25rem;
+inset-inline-start: calc(4rem/14);
 inset-block-start: 50%;
-inline-size: 1.25rem;
-block-size: 1.25rem;
+inline-size: calc(20rem/14);
+block-size: calc(20rem/14);
 translate: 0 -50%;
 border-radius: 50%;
 background: var(--switch-unchecked-button-color, var(--ms-surface-card));
@@ -51,7 +52,7 @@ box-shadow: var(--ms-shadow-1);
 transition: inset-inline-start var(--ms-d1) var(--ms-ease-out), background-color var(--ms-d1) var(--ms-ease-out);
 }
 .ms-switch[aria-checked="true"]::before { background: color-mix(in srgb, var(--switch-checked-track-color, var(--ms-resolved-indicator, var(--ms-accent))) 54%, transparent); }
-.ms-switch[aria-checked="true"]::after { inset-inline-start: calc(100% - 1.5rem); background: var(--switch-checked-button-color, var(--ms-resolved-indicator, var(--ms-accent))); }
+.ms-switch[aria-checked="true"]::after { inset-inline-start: calc(100% - 24rem/14); background: var(--switch-checked-button-color, var(--ms-resolved-indicator, var(--ms-accent))); }
 .ms-switch:focus-visible { outline: 0; }
 .ms-switch:focus-visible::before { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: 5px; }
 .ms-switch:disabled, .ms-switch[aria-disabled="true"] { cursor: default; opacity: 0.55; }

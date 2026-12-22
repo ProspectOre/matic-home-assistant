@@ -27,7 +27,7 @@ font: var(--ms-t-meta);
 .ms-check:has(input[aria-disabled="true"]) :is(bdi, small) { color: var(--ms-text-disabled); }
 .stop-adjust { display: grid; grid-template-columns: auto minmax(0, 1fr) auto 5ch; align-items: center; gap: var(--ms-space-2); }
 .stop-adjust .ms-range { min-inline-size: 0; padding: 0; touch-action: pan-y; }
-.stop-adjust .ms-btn { font-size: 1.25rem; padding: 0; }
+.stop-adjust .ms-btn { font-size: calc(20rem/14); padding: 0; }
 .room-stop { min-inline-size: 0; }
 .stop-title #stop-scope { display: inline; margin-inline-start: var(--ms-space-1); }
 .stop-value { font-weight: var(--ms-w-medium); text-align: end; }

@@ -40,7 +40,7 @@ export class MaticMapComparisonV4 extends LitElement {
       .toolbar .change-jump { display: inline-flex; min-block-size: 44px; white-space: normal; }
     }
     .view { flex: none; padding: 2px; }
-    .view > .ms-btn { min-inline-size: 3rem; }
+    .view > .ms-btn { min-inline-size: max(var(--ms-control), 3rem); }
     .pickers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ms-space-3); }
     .select { display: grid; gap: var(--ms-space-1); min-inline-size: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); font-weight: var(--ms-w-medium); }
     .map-preview { --map-sheet-offset: 0px; display: block; block-size: 100%; border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); overflow: hidden; }

@@ -50,7 +50,7 @@ export class PhotoActions extends LitElement {
     .row > .compact { flex:none }
     .row > .browse { display:none }
     @media (orientation:landscape) and (max-height: 440px) {
-      .row > .browse { display:inline-flex; min-block-size:2.75rem }
+      .row > .browse { display:inline-flex; min-block-size:var(--ms-control) }
     }
     @media (min-height: 600px) {
       .footer { position:sticky; inset-block-end:0; background:color-mix(in srgb, var(--ms-surface-card) 95%, var(--ms-text)); padding-block:var(--ms-space-1); z-index:1 }

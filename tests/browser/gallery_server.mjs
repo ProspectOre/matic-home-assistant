@@ -65,7 +65,7 @@ export function createGalleryServer() {
       <meta name="viewport" content="width=device-width, initial-scale=1">
       <meta name="description" content="Synthetic private Map Studio accessibility and performance harness.">
       <title>Synthetic Matic test harness — not live Home Assistant</title>
-      <style>html, body { height: 100%; margin: 0; }</style>
+      <style>html { font-size: 14px; } html, body { height: 100%; margin: 0; }</style>
     </head>
     <body>
       <aside style="padding:6px 12px;background:#fff3cd;color:#513d00;font:13px system-ui" role="note">Synthetic test harness — not live Home Assistant. No robot is connected.</aside>
@@ -94,7 +94,7 @@ export function createGalleryServer() {
       <meta name="viewport" content="width=device-width, initial-scale=1">
       <meta name="description" content="Synthetic Matic Map stage for the owner walkthrough.">
       <title>${frame ? "Staged Matic Map (synthetic)" : "Owner walkthrough stage (synthetic, not live Home Assistant)"}</title>
-      <style>html, body { min-height: 100%; margin: 0; }</style>
+      <style>html { font-size: 14px; } html, body { min-height: 100%; margin: 0; }</style>
     </head>
     <body>
       <script type="module">
@@ -133,7 +133,7 @@ export function createGalleryServer() {
         "Cache-Control": "no-store",
       });
       response.end(path === "/"
-        ? "<!doctype html><html lang=\"en\"><head><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Matic UI test</title></head><body></body></html>"
+        ? "<!doctype html><html lang=\"en\"><head><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Matic UI test</title><style>html { font-size: 14px; }</style></head><body></body></html>"
         : "ok");
       return;
     }
