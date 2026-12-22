@@ -6104,9 +6104,9 @@ test.describe("Map Studio v0.4 foundation", () => {
     // plan has been chosen.
     const quick = gallery.getByRole("group", { name: "Ways to clean" }).getByRole("button");
     await expect(quick).toHaveText([
-      "Clean everything", "Choose rooms", "Clean an area", "RepeatBedroom · Oct 27, 2026",
+      "Clean everything", "Choose rooms", "Clean an area", "Repeat last cleanBedroomOct 27, 2026",
     ]);
-    await expect(gallery.locator('button[aria-label="Repeat"]')).toContainText(/Bedroom · Oct 27, 2026/);
+    await expect(quick.nth(3)).toHaveAccessibleName("Repeat last clean, Bedroom");
     await expect(gallery.getByRole("group", { name: "Shortcuts" }).getByRole("button", { name: "Settings for Daily clean", exact: true })).toBeVisible();
     await expect(gallery.getByRole("group", { name: "Shortcuts" }).getByRole("button", { name: "Run Daily clean", exact: true })).toBeEnabled();
     await expect(gallery.getByRole("button", { name: /^Run plan/ })).toHaveCount(0);
@@ -8010,6 +8010,15 @@ test.describe("Map Studio v0.4 on touch @mobile", () => {
           if (box.width < 44 || box.height < 44) {
             const name = await button.evaluate((element) => element.getAttribute("aria-label") || element.textContent.trim());
             if (allowed.some((pattern) => pattern.test(name))) continue;
+            // A button that takes taps on its whole card is as large as the card.
+            await button.scrollIntoViewIfNeeded();
+            const tappable = await button.evaluate((element) => {
+              const { x, y, width, height } = element.getBoundingClientRect();
+              const hit = (dy) => element.getRootNode().elementFromPoint(x + width / 2, y + height / 2 + dy) === element;
+              const reach = (step) => { let far = 0; while (far < 44 && hit(step * (far + 1))) far += 1; return far; };
+              return width >= 44 && hit(0) && reach(-1) + reach(1) + 1 >= 44;
+            });
+            if (tappable) continue;
             undersized.push(`${label}: "${name}" ${Math.round(box.width)}x${Math.round(box.height)}`);
           }
         }

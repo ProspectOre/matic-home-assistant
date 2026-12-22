@@ -1,3 +1,4 @@
+import type { TemplateResult } from "lit";
 import { STOP_UNCONFIRMED, unconfirmed } from "./robot-motion-controller";
 import { smartStopEnding, stopInFlight } from "./stop-phase";
 import type { DateFormat, Localize, NoticePlaceholders, WorkspaceNotice, WorkspaceState } from "./contracts";
@@ -12,10 +13,10 @@ export interface StatusPresentation {
   readonly title: string;
   readonly detail: string;
   readonly estimate?: string | undefined;
-  /** Run ID for the last-run row, which links to Cleaning history. */
-  readonly history?: string;
   /** Home may add Tiptoe's quiet hours after this detail (homeStatus in home-clean-history.ts). */
   readonly quiet?: boolean;
+  /** Home adds how the last clean ended under the status, never in its place. */
+  readonly lastClean?: TemplateResult;
 }
 
 // Avoid announcing an uncertain command in two visible places. Other
@@ -200,14 +201,6 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
       ? t("v4_locating_rechecking", "Checking again")
       : t("v4_map_limited_body", "Wait for the robot to confirm the map before cleaning."),
   };
-  if (state.lastRun && state.lastRun.outcome !== "running" && (state.activity === "docked" || state.activity === "idle" || pausedRunEnded(state))) {
-    const run = state.lastRun;
-    return {
-      title: run.outcome === "unverified" ? t("v4_last_run_unverified", "Last run unverified") : t("v4_last_run_partial", "Last run did not finish"),
-      detail: [run.roomCount ? confirmedRooms(run) : "", state.activity === "idle" ? inRoom : ""].filter(Boolean).join(" · "),
-      history: run.runId,
-    };
-  }
   return {
     title: state.activity === "docked" ? t("v4_docked", "Docked") : inRoom || t("v4_ready", "Ready"),
     detail: battery,

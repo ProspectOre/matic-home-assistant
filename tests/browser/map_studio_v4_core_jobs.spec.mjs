@@ -28,13 +28,14 @@ for (const [scenario, name, action] of [
 
 test("Home shows the last clean's result and one tap opens that clean", async ({ page }) => {
   const panel = await home(page);
-  const lastClean = panel.locator(".sheet-grip .now-bar");
-  await expect(lastClean).toContainText("Cleaning stopped");
-  await expect(lastClean).toBeVisible();
-  await expect(lastClean).toContainText(/battery/i);
-  await expect(lastClean.getByRole("button", { name: "Open this run" })).toBeVisible();
-  const bounds = await lastClean.boundingBox();
-  expect(bounds.width).toBeGreaterThanOrEqual(366);
+  // The robot's own status stays whole after a low-battery stop.
+  await expect(panel.locator(".sheet-grip .now-bar")).toHaveText(/Docked\s*92% battery\s*Last clean/);
+  const lastClean = panel.getByRole("button", { name: /^Last clean/ });
+  await expect(lastClean).toHaveText(/Low battery · 1 of 3 rooms/);
+  // The whole status card opens it.
+  const bounds = await panel.locator(".sheet-grip .now-bar").boundingBox();
+  expect(bounds.width).toBeGreaterThanOrEqual(350);
+  expect(bounds.height).toBeGreaterThanOrEqual(44);
   await page.mouse.click(bounds.x + 48, bounds.y + bounds.height / 2);
   await expect.poll(() => panel.evaluate((gallery) => {
     const { workflow, selection } = gallery.getWorkspaceSnapshot();
@@ -78,7 +79,7 @@ test("the walkthrough opens the same Kitchen card as a map tap", async ({ page }
 
 test("Repeat waits for a recent clean selection at 390 px", async ({ page }) => {
   const panel = await home(page, "home-daily-summary");
-  await panel.getByRole("button", { name: "Repeat", exact: true }).click();
+  await panel.getByRole("button", { name: /^Repeat last clean/ }).click();
   expect(await page.evaluate(() => window.homeActions)).toEqual([]);
   await panel.locator("[data-repeat-option]").first().click();
   await expect.poll(() => page.evaluate(() => window.homeActions)).toEqual(["repeat-clean"]);

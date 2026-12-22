@@ -1,12 +1,11 @@
 import { css, html, nothing } from "lit";
 import { ref } from "lit/directives/ref.js";
 import { keyed } from "lit/directives/keyed.js";
-import type { Localize } from "./contracts";
 import type { HomeRootHost } from "./home-root";
 import { liveMapFailed } from "./home-map-status";
-import { homeState, showsLiveClean, statusCopy, type StatusPresentation } from "./shell-presentation";
-import { canStartMotion } from "./state";
-import { lastCleanParts, lastCleanProblem, roomsSummary } from "./last-clean";
+import { homeState, showsLiveClean, type StatusPresentation } from "./shell-presentation";
+import { canStartMotion, pausedRunEnded } from "./state";
+import { lastCleanLine, roomsSummary } from "./last-clean";
 import { rowContentStyles } from "./list-styles";
 import { reloadInto } from "./lazy-chunk";
 import { homeRetry } from "./home-retry";
@@ -59,35 +58,52 @@ const trackRecentCleans = () => {
   };
 };
 
-const homeAlert = (state: HomeRootHost["state"], status: StatusPresentation, t: HomeRootHost["t"], localize: Localize | undefined) => {
-  if (!status.history && status.batteryPercent === undefined) return;
-  const { runs, entry } = state.resources;
-  if (state.workflow !== "none" || state.fullMap || homeState(state) !== "ready" ||
-      runs.status !== "ready" || !runs.value || runs.value.entryId !== entry?.entryId) return;
-  const run = lastCleanProblem(runs.value.runs);
-  if (status.history) {
-    const latest = runs.value.runs[0];
-    if (!latest?.endedAt || latest.id !== status.history) return;
-    if (!run) return statusCopy({ ...state, lastRun: null }, localize);
+/** Opens a clean in Activity; null reads the cleaning history again. */
+type OpenLastClean = (runId: string | null) => void;
+
+/**
+ * How the last clean ended, under the robot's status and never in its place.
+ * The integration's own record can be newer than the cleaning history, so a
+ * run that ended badly shows at once, before the history lists it.
+ */
+const renderLastClean = (state: HomeRootHost["state"], t: HomeRootHost["t"], dates: HomeRootHost["dates"], open: OpenLastClean) => {
+  const { runs: read, entry } = state.resources;
+  const history = read.value?.entryId === entry?.entryId ? read.value : null;
+  const row = (detail: string, runId?: string | null) => {
+    const content = html`<span>${t("v4_last_clean", "Last clean")} · ${detail}</span>`;
+    return runId === undefined ? html`<span class="last-clean ms-meta ms-num">${content}</span>`
+      : html`<button class="last-clean ms-meta ms-num" type="button" data-launcher="last-clean"
+        @click=${() => runId === null && read.problem === "runs-module-unavailable" ? reloadInto("none") : open(runId)}>${content}${icon(iconChevronRight, { directional: true })}</button>`;
+  };
+  const recorded = state.lastRun?.outcome === "running" ? null : state.lastRun;
+  const listed = history?.runs.find(({ id }) => id === recorded?.runId);
+  if (recorded && !listed?.endedAt) return row([
+    recorded.outcome === "unverified" ? t("v4_run_unknown", "Result not reported") : t("v4_last_clean_partial", "Didn't finish"),
+    recorded.roomCount ? t("v4_rooms_confirmed", "{completed} of {total} rooms done", { completed: recorded.completedRoomCount, total: recorded.roomCount }) : "",
+  ].filter(Boolean).join(" · "), recorded.runId);
+  if (read.status === "error" || (!history && read.status === "idle")) {
+    return row(t("v4_last_clean_retry", "Couldn't load. Try again"), null);
   }
-  if (!run) return;
-  const ending = run.ending === "low_battery" ? t("v4_last_clean_low_battery", "Low battery") : undefined;
-  const title = run.outcome === "not_finished" && !["connection_lost", "home_assistant"].includes(run.ending)
-    ? t("v4_cleaning_stopped", "Cleaning stopped") : t("v4_last_clean", "Last clean");
-  return { title, detail: lastCleanParts(run, t, undefined, ending).summary, history: run.id };
+  if (!history) return row(t("v4_workflow_loading", "Loading…"));
+  const run = history.runs[0];
+  if (!run) return row(t("v4_last_clean_none", "None yet"));
+  // Never reach past a newer clean that has no result yet.
+  return run.endedAt ? row(lastCleanLine(run, t, dates), run.id) : row(t("v4_workflow_loading", "Loading…"));
 };
 
 /**
- * Home's status line: a last clean's problem in place of Ready, and while
- * Tiptoe's quiet hours are on now, when they end after a detail that takes it.
+ * Home's status line: a live clean's progress, and while Tiptoe's quiet hours
+ * are on now, when they end after a detail that takes it.
  */
-export const homeStatus = (state: HomeRootHost["state"], status: StatusPresentation, t: HomeRootHost["t"], localize: Localize | undefined, language?: string): StatusPresentation => {
-  const shown = withLiveProgress(state, homeAlert(state, status, t, localize) ?? status, t);
+export const homeStatus = (state: HomeRootHost["state"], status: StatusPresentation, t: HomeRootHost["t"], dates: HomeRootHost["dates"], open: OpenLastClean): StatusPresentation => {
+  const home = state.workflow === "none" && !state.fullMap && (homeState(state) === "ready" || pausedRunEnded(state));
+  const live = withLiveProgress(state, status, t);
+  const shown = home ? { ...live, lastClean: renderLastClean(state, t, dates, open) } : live;
   const tiptoe = tiptoeState(state);
   const end = tiptoe?.active && !tiptoe.borrowed && tiptoe.end?.value;
   return shown.quiet && end ? {
     ...shown,
-    detail: [shown.detail, t("v4_tiptoe_until", "Quiet hours until {time}", { time: formatClock(end, language) })].filter(Boolean).join(" · "),
+    detail: [shown.detail, t("v4_tiptoe_until", "Quiet hours until {time}", { time: formatClock(end, dates?.language) })].filter(Boolean).join(" · "),
   } : shown;
 };
 
@@ -96,6 +112,16 @@ export const homeStatus = (state: HomeRootHost["state"], status: StatusPresentat
 // module loads, so they stay while optional actions reload. It wraps, never
 // truncates, at 320 px and 400% zoom.
 export const cleanBarStyles = css`
+  /* The last clean's line is one tap across the whole status card; the grabber above still moves the sheet. */
+  .now-bar:has(> .now-copy > button.last-clean) { position: relative; }
+  .last-clean { display: flex; flex: 1 0 100%; gap: var(--ms-space-1); align-items: center; justify-content: space-between; box-sizing: border-box; inline-size: 100%; margin: 0; padding: 0; border: 0; color: var(--ms-text-quiet); background: none; text-align: start; }
+  button.last-clean { cursor: pointer; }
+  button.last-clean::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+  button.last-clean:focus-visible { outline: none; }
+  button.last-clean:focus-visible::after { outline: 2px solid var(--ms-accent); outline-offset: -2px; border-radius: var(--ms-radius-md); }
+  .last-clean .ms-icon { flex: none; inline-size: 1rem; block-size: 1rem; }
+  .compact .last-clean .ms-icon { display: none; }
+  .now-bar:has(button.last-clean) > .now-actions { position: relative; z-index: 1; }
   .now-meter { display: block; inline-size: 100%; block-size: .35rem; margin-block-start: var(--ms-space-2); accent-color: var(--ms-accent); }
 
   /* A column is never narrower than "everything" in the current text size (--label), so large text
@@ -113,7 +139,8 @@ export const cleanBarStyles = css`
   }
   .clean-bar:has([data-repeat-clean]) .ms-btn { gap: var(--ms-space-1); }
   .clean-bar .ms-btn:only-child,
-  .narrow .clean-bar:has([data-repeat-clean]) .ms-btn { min-block-size: var(--ms-control); flex-direction: row; align-items: center; gap: var(--ms-space-2); padding-block: var(--ms-space-1); }
+  :is(.narrow, .compact) .clean-bar:has([data-repeat-clean]) .ms-btn { min-block-size: var(--ms-control); flex-direction: row; align-items: center; gap: var(--ms-space-2); padding-block: var(--ms-space-1); }
+  .clean-bar small { display: block; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
   @media (forced-colors: active) {
     .clean-bar .ms-btn--secondary { border-color: ButtonBorder; }
   }
@@ -132,6 +159,8 @@ export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: 
     if (!first) return nothing;
     const disabled = !canStartMotion(state);
     const rooms = roomsSummary(first.rooms, t);
+    const allRooms = new Intl.ListFormat(state.locale).format(first.rooms);
+    const label = t("v4_repeat_last_clean", "Repeat last clean");
     const date = formatRelativeDate(first.endedAt, dates, { dateStyle: "medium" });
     const title = t("v4_recent_cleans", "Recent cleans");
     const dismiss = (event: KeyboardEvent) => {
@@ -147,12 +176,12 @@ export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: 
     // Close the picker if the robot, available sessions or motion permission changes.
     return keyed(JSON.stringify([history.entryId, disabled, targets.map(item => item.id)]), html`
       <button class="ms-btn ms-btn--secondary" type="button" data-repeat-clean
-        aria-label=${t("v4_repeat_clean", "Repeat")}
+        aria-label=${`${label}, ${allRooms}`}
         aria-describedby=${disabled ? "home-repeat-description home-reason" : "home-repeat-description"}
         aria-disabled=${disabled ? "true" : nothing}
         @click=${(event: MouseEvent) => (event.currentTarget as HTMLElement).focus({ preventScroll: true })}
         @keydown=${dismiss} popovertarget=${disabled ? nothing : "recent-cleans"}>
-        ${icon(iconHistory)}<span>${t("v4_repeat_clean", "Repeat")}</span><span class="ms-sr-only" id="home-repeat-description">${rooms} · ${date}</span>
+        ${icon(iconHistory)}<span>${label}<small><bdi>${rooms}</bdi></small></span><span class="ms-sr-only" id="home-repeat-description">${date}</span>
       </button>
       <div ${ref(trackRecentCleans())} id="recent-cleans" @keydown=${dismiss} popover="auto" role="group" aria-label=${title}
         @beforetoggle=${(event: ToggleEvent) => {
@@ -212,10 +241,6 @@ export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: 
       #recent-cleans small { display: block; color: var(--ms-text-quiet); }
       #recent-cleans bdi { overflow-wrap: anywhere; }
       .repeat-run { font-weight: var(--ms-w-medium); color: var(--ms-resolved-indicator, var(--ms-accent)); }
-      /* The whole result opens Activity. The grabber above it still moves the sheet. */
-      .now-bar:not(.now-pill):has(> .ms-btn--icon) { position: relative; }
-      .now-bar:not(.now-pill) > .ms-btn--icon { position: static; }
-      .now-bar:not(.now-pill) > .ms-btn--icon::after { content: ""; position: absolute; inset: 0; }
       .home-history { margin-block-start: var(--ms-space-4); }
       .home-history > .ms-row { --ms-local: inherit; padding: var(--ms-space-3); border-radius: inherit; }
       .home-history .ms-icon { color: var(--ms-text-quiet); }
@@ -234,7 +259,5 @@ export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: 
         ${icon(iconChevronRight, { directional: true })}
       </button>
     </div>` : nothing}
-    ${state.resources.runs.status === "error" || (runs === null && state.resources.runs.status === "idle") ? html`<button class="ms-btn ms-btn--secondary" type="button"
-      @click=${() => state.resources.runs.problem === "runs-module-unavailable" ? reloadInto("none") : host.dispatchAction("load-runs")}>${t("v4_load_last_clean", "Load cleaning history")}</button>` : nothing}
   `;
 };

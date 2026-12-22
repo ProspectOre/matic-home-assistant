@@ -6,6 +6,8 @@ const HISTORY_PAYLOAD = JSON.parse(readFileSync(new URL("./fixtures/matic_cleani
 const ACTIVE_HISTORY_PAYLOAD = JSON.parse(readFileSync(new URL("./fixtures/matic_active_cleaning_history.json", import.meta.url), "utf8"));
 
 const HARNESS = "/retained-run-test.js";
+const PARTIAL = /Last clean · Didn't finish · 1 of 3 rooms done/;
+
 test("retained outcomes are entry-scoped, invalidate on outcome-only changes, reject malformed records and keep a running run", async ({ page }) => {
   const bundle = await build({ stdin: { contents: `
     export { HassAdapter } from "./frontend/map-studio-v4/hass-adapter";
@@ -186,8 +188,8 @@ test("a retained result preserves current map warning and active-run priority an
   const shell = page.locator("#retained-result-shell");
   await expect(shell.locator(".now-title")).toHaveText("Map is read-only");
   await shell.evaluate(element => element.state = { ...element.state, coherence: "current" });
-  await expect(shell.locator(".now-title")).toHaveText("Last run unverified");
-  await expect(shell.locator(".now-detail")).toHaveCount(0);
+  await expect(shell.locator(".now-title")).toHaveText("Docked");
+  await expect(shell.locator(".last-clean")).toHaveText(/^\s*Last clean · Result not reported\s*$/);
   await shell.evaluate(element => {
     const state = element.state;
     element.state = { ...state, resources: { ...state.resources, entry: { ...state.resources.entry, planRunning: true } } };
@@ -230,13 +232,13 @@ test("Home panel keeps a partial result after dock and refresh, hides it for a n
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
   const panel = page.locator(fixture.panelTag);
   const shell = panel.locator("matic-map-shell-v4");
-  await expect(shell.locator(".now-title")).toHaveText("Last run did not finish");
-  await expect(shell.locator(".now-detail")).toHaveText("1 of 3 rooms done");
+  await expect(shell.locator(".now-title")).toHaveText("Docked");
+  await expect(shell.locator(".last-clean")).toHaveText(PARTIAL);
   await page.reload();
   await fixture.remount();
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
   const refreshed = page.locator(fixture.panelTag).locator("matic-map-shell-v4");
-  await expect(refreshed.locator(".now-title")).toHaveText("Last run did not finish");
+  await expect(refreshed.locator(".last-clean")).toHaveText(PARTIAL);
   await page.evaluate(() => {
     const panel = document.querySelector(window.__panelFixture.panelTag);
     const states = structuredClone(panel.hass.states);
@@ -246,7 +248,7 @@ test("Home panel keeps a partial result after dock and refresh, hides it for a n
     };
     panel.hass = { ...panel.hass, states };
   });
-  await expect(refreshed.locator(".now-title")).not.toHaveText("Last run did not finish");
+  await expect(refreshed.locator(".last-clean")).not.toHaveText(PARTIAL);
   await page.evaluate(() => {
     const panel = document.querySelector(window.__panelFixture.panelTag);
     const states = structuredClone(panel.hass.states);
@@ -255,7 +257,8 @@ test("Home panel keeps a partial result after dock and refresh, hides it for a n
     };
     panel.hass = { ...panel.hass, states };
   });
-  await expect(refreshed.locator(".now-title")).not.toHaveText("Last run did not finish");
+  await expect(refreshed.locator(".last-clean")).toBeVisible();
+  await expect(refreshed.locator(".last-clean")).not.toHaveText(PARTIAL);
 });
 
 test("low-charge suspension stays visible when settled and yields to live charging or cleaning", async ({ page }) => {
@@ -268,6 +271,7 @@ test("low-charge suspension stays visible when settled and yields to live chargi
   } });
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
   const status = page.locator(fixture.panelTag).locator(".now-copy");
+  const lastClean = page.locator(fixture.panelTag).locator(".last-clean");
   const updateActivity = (state, recharging = false) => page.evaluate(({ state, recharging }) => {
     const panel = document.querySelector(window.__panelFixture.panelTag);
     const states = structuredClone(panel.hass.states);
@@ -275,16 +279,16 @@ test("low-charge suspension stays visible when settled and yields to live chargi
     states["vacuum.synthetic"].attributes.recharge_and_resume = recharging;
     panel.hass = { ...panel.hass, states };
   }, { state, recharging });
-  await expect(status.locator(".now-title")).toHaveText("Last run did not finish");
-  await expect(status.locator(".now-detail")).toHaveText("1 of 3 rooms done");
+  await expect(status.locator(".now-title")).toHaveText("Docked");
+  await expect(lastClean).toHaveText(PARTIAL);
   await updateActivity("idle");
-  await expect(status.locator(".now-title")).toHaveText("Last run did not finish");
+  await expect(lastClean).toHaveText(PARTIAL);
   await updateActivity("docked", true);
   await expect(status.locator(".now-title")).toHaveText("Charging to resume");
   await updateActivity("cleaning");
-  await expect(status.locator(".now-title")).not.toHaveText("Last run did not finish");
+  await expect(lastClean).toHaveCount(0);
   await updateActivity("docked");
-  await expect(status.locator(".now-title")).toHaveText("Last run did not finish");
+  await expect(lastClean).toHaveText(PARTIAL);
 });
 
 for (const narrow of [false, true]) {

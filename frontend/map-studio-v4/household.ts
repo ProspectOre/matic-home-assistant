@@ -251,7 +251,6 @@ class MaticHousehold extends LitElement {
       onAction: (id) => {
         if (vacuum && entryId) this.#call(entryId, vacuum, this.#nowCall(id, state), id === "stop" || id === "stop-now" ? "stop" : "motion");
       },
-      onOpen: null,
     });
     const unanswered = entryId ? this._notices.get(entryId) : undefined;
     const idle = state.activity === "idle" || state.activity === "docked";

@@ -102,7 +102,7 @@ See [Matic Map](map.md) for navigation, layers, past cleans and saved maps.
 For a spill, choose **Home** > **Clean an area**, draw on the current floor, review the spot and tap **Clean once**. There is no need to name or save it.
 
 On **Home**, **Clean everything** uses the robot's defaults, shared frequency rules and daily limits for every room on its floor.
-Tap **Repeat** to pick from the last five cleans. Tap outside to cancel.
+Tap **Repeat last clean** to pick from the last five cleans. Tap outside to cancel.
 In **Choose rooms**, select rooms on the map or list. **Cleaning settings** sets the mode and coverage.
 Expand a room to change its settings or [daily clean limit](room-schedules.md#daily-clean-limit).
 Coverage affects vacuuming. **Double-pass mopping** adds a mop pass across the robot’s cleans.

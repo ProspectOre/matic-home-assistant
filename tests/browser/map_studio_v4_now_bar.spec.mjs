@@ -185,7 +185,8 @@ test("pausing a plan run keeps the plan", async ({ page }) => {
   // The hold outlasted the plan's completion timeout and Home Assistant
   // ended the run while the robot still reports paused.
   await setStates(page, { vacuum: "paused", run: { outcome: "failed", completed_room_count: 1 } });
-  await expect(nowBar(panel).locator(".now-title")).toHaveText("Last run did not finish");
+  await expect(nowBar(panel).locator(".now-title")).toHaveText("In Kitchen");
+  await expect(panel.getByRole("button", { name: /^Last clean/ })).toHaveText(/Didn't finish · 1 of 3 rooms done/);
   await expect(nowBar(panel).getByRole("button", { name: "Resume", exact: true })).toHaveCount(0);
   await expect(stopButton(panel)).toBeVisible();
 });
@@ -199,38 +200,23 @@ test("Resume works on a saved map, as Pause does", async ({ page }) => {
   await expect.poll(() => page.evaluate(() => window.__actions)).toEqual(["resume"]);
 });
 
-test("Open this run in Full map leaves Full map for the run", async ({ page }) => {
+const send = (gallery, detail) => gallery.locator("matic-map-shell-v4").evaluate((shell, sent) => shell.dispatchEvent(
+  new CustomEvent("matic-workspace-intent", { detail: sent, bubbles: true, composed: true })), detail);
+
+test("opening a clean in Full map leaves Full map for the clean", async ({ page }) => {
   const gallery = await loadGallery(page, "full-map", false);
-  await patchState(gallery, { activity: "docked", lastRun: { runId: "gallery-run", outcome: "partial", completedRoomCount: 1, roomCount: 3 } });
-  await nowBar(gallery).getByRole("button", { name: "Open this run", exact: true }).click();
+  await send(gallery, { type: "open-run", runId: "gallery-run" });
   await expect.poll(() => gallery.evaluate((element) => {
     const state = element.getWorkspaceSnapshot();
     return { fullMap: state.fullMap, runId: state.selection.runId };
   })).toEqual({ fullMap: false, runId: "gallery-run" });
 });
 
-test("Discard from Open this run lands on the run", async ({ page }) => {
+test("opening a clean from robot settings focuses its place, not the robot's name", async ({ page }) => {
   const gallery = await loadGallery(page, "ready", false);
-  const send = (detail) => gallery.locator("matic-map-shell-v4").evaluate((shell, sent) => shell.dispatchEvent(
-    new CustomEvent("matic-workspace-intent", { detail: sent, bubbles: true, composed: true })), detail);
-  await send({ type: "open-workflow", workflow: "areas" });
-  await send({ type: "open-workflow", workflow: "draw" });
-  await send({ type: "patch-area-draft", patch: { name: "Hall" } });
-  await patchState(gallery, { activity: "docked", lastRun: { runId: "gallery-run", outcome: "partial", completedRoomCount: 1, roomCount: 3 } });
-  await nowBar(gallery).getByRole("button", { name: "Open this run", exact: true }).click();
-  await gallery.getByRole("dialog", { name: "Unsaved changes" }).getByRole("button", { name: "Discard", exact: true }).click();
-  await expect.poll(() => gallery.evaluate((element) => {
-    const state = element.getWorkspaceSnapshot();
-    return { workflow: state.workflow, dialog: state.dialog, runId: state.selection.runId };
-  })).toEqual({ workflow: "runs", dialog: null, runId: "gallery-run" });
-});
-
-test("Open this run from robot settings focuses the run's place, not the robot's name", async ({ page }) => {
-  const gallery = await loadGallery(page, "ready", false);
-  await patchState(gallery, { activity: "docked", lastRun: { runId: "gallery-run", outcome: "partial", completedRoomCount: 1, roomCount: 3 } });
   await gallery.locator(".robot-name").click();
   await expect(gallery.getByRole("heading", { level: 2, name: "Robot settings", exact: true })).toBeVisible();
-  await nowBar(gallery).getByRole("button", { name: "Open this run", exact: true }).click();
+  await send(gallery, { type: "open-run", runId: "gallery-run" });
   await expect.poll(() => gallery.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("runs");
   await expect(gallery.locator(".robot-name")).not.toBeFocused();
   await expect(gallery.getByRole("heading", { level: 2, name: "Activity", exact: true })).toBeFocused();

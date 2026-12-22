@@ -12,7 +12,7 @@ integration has), **robot** (needs new robot evidence).
 | **Clean everything** | Previews and cleans the rooms on the robot's floor with the robot's default cleaning mode and coverage. Shared frequency rules and daily limits apply. | panel |
 | **Choose rooms** | Starts a selection on the map as it is. Chosen rooms turn the accent color. | panel |
 | **Clean an area** | Opens the drawing tools on the current floor. Review the spot and choose **Clean once** to start. | panel |
-| **Repeat** | Opens a list of up to five recent cleans. Check the rooms and date before choosing a clean. | panel |
+| **Repeat last clean** | Names the last clean's rooms, then opens a list of up to five recent cleans. Check the rooms and date before choosing a clean. | panel |
 
 Tap a plan shortcut to edit its settings. Only **Run** starts the plan.
 If shortcuts fail to load, retry in settings without losing changes.

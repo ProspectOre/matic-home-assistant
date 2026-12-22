@@ -109,7 +109,7 @@ test("packaged unconfirmed start survives reload and needs a newer robot report"
   await expect(guidance).toBeVisible();
   await expect(guidance).toHaveText("Check the robot before sending another command.");
   await expect(guidance.locator("button")).toHaveCount(0);
-  await expect(restored.getByRole("button", {name:/^(Clean everything|Choose rooms|Clean an area|Load cleaning history|Repeat)$/})).toHaveCount(0);
+  await expect(restored.getByRole("button", {name:/^(Clean everything|Choose rooms|Clean an area|Last clean.*|Repeat.*)$/})).toHaveCount(0);
   await expect(button(restored,"Stop cleaning")).toBeEnabled();
   await restored.evaluate(el => el.shadowRoot.querySelector("matic-map-shell-v4").dispatchEvent(
     new CustomEvent("matic-workspace-action", {detail:{id:"clean-everything"}, bubbles:true, composed:true})));
