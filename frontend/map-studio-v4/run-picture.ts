@@ -33,8 +33,9 @@ img[hidden] { display: none; }
     this.#request();
   });
 
+  /** Also asked with a picture, which marks it as in use (readRunThumbnail). */
   #request(): void {
-    if (this.#seen && this.picture && !this.src) this.ask(this.picture);
+    if (this.#seen && this.picture) this.ask(this.picture);
   }
 
   override connectedCallback(): void {

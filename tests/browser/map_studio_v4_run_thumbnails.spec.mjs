@@ -21,7 +21,7 @@ test("run pictures retry a failed read and keep the newest sixty", async ({ page
         return new Blob(["x"], { type: "image/webp" });
       },
     };
-    const pending = { reads: new Set(), retry: new Map() };
+    const pending = { reads: new Set(), retry: new Map(), asked: new Set() };
     const read = (id) => readRunThumbnail(store, backend, "entry", id, pending, () => false);
     let now = 1_000_000;
     Date.now = () => now;
@@ -51,8 +51,12 @@ test("run pictures retry a failed read and keep the newest sixty", async ({ page
     URL.revokeObjectURL = (url) => { revoked.push(url); revoke(url); };
     const first = store.value.runThumbnails.transient;
     for (let index = 0; index < 59; index += 1) await read(`run-${index}`);
+    const url = store.value.runThumbnails["run-0"];
+    await read("run-0");
+    for (let index = 59; index < 118; index += 1) await read(`run-${index}`);
+    const usedKept = store.value.runThumbnails["run-0"] === url && !("run-1" in store.value.runThumbnails);
     return {
-      afterFailure, retryDelay, rerendered, callsWithinMinute, retried, laterMissing, later,
+      usedKept, afterFailure, retryDelay, rerendered, callsWithinMinute, retried, laterMissing, later,
       kept: Object.keys(store.value.runThumbnails).length, firstRevoked: revoked.includes(first),
     };
   });
@@ -64,5 +68,7 @@ test("run pictures retry a failed read and keep the newest sixty", async ({ page
   expect(result.laterMissing).toBe(true);
   expect(result.later).toBe(true);
   expect(result.kept).toBe(60);
+  // A picture whose row was seen again outlives ones read after it.
+  expect(result.usedKept).toBe(true);
   expect(result.firstRevoked).toBe(true);
 });

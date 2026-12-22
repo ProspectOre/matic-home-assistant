@@ -451,11 +451,11 @@ export const watchRuns = (store: WorkspaceStore, reload: () => void | Promise<vo
   };
 };
 
-/** More than the Activity rows any screen shows at once, so a visible row's picture is never dropped. */
+/** More than the Activity rows any screen shows at once. The ones asked for longest ago go first, so a visible row keeps its picture. */
 const RUN_THUMBNAILS_KEPT = 60;
 
 /**
- * Read one clean's map picture into `runThumbnails`, keeping the newest few
+ * Read one clean's map picture into `runThumbnails`, keeping the few last asked for
  * and revoking the object URLs it drops. A failed read, including a 404 for
  * a clean whose picture the robot hasn't made yet, can be asked again a minute
  * later, which is also how often the server looks for new pictures. Then a
@@ -468,10 +468,12 @@ export const readRunThumbnail = async (
   backend: MaticBackend,
   entryId: string,
   id: string,
-  pending: { reads: Set<string>; retry: Map<string, number>; timers?: Set<number> },
+  pending: { reads: Set<string>; retry: Map<string, number>; asked: Set<string>; timers?: Set<number> },
   retired: () => boolean,
   signal?: AbortSignal,
 ): Promise<void> => {
+  pending.asked.delete(id);
+  pending.asked.add(id);
   if (retired() || store.value.runThumbnails[id] || pending.reads.has(id) || (pending.retry.get(id) ?? 0) > Date.now()) return;
   pending.reads.add(id);
   let url: string;
@@ -504,7 +506,9 @@ export const readRunThumbnail = async (
     URL.revokeObjectURL(url);
     return;
   }
-  const kept = Object.entries(store.value.runThumbnails).filter(([known]) => known !== id);
+  const asked = [...pending.asked];
+  const kept = Object.entries(store.value.runThumbnails).filter(([known]) => known !== id)
+    .sort(([a], [b]) => asked.indexOf(a) - asked.indexOf(b));
   for (const [, old] of kept.slice(0, Math.max(0, kept.length - RUN_THUMBNAILS_KEPT + 1))) URL.revokeObjectURL(old);
   store.dispatch({ type: "result", runThumbnails: Object.fromEntries([...kept.slice(-RUN_THUMBNAILS_KEPT + 1), [id, url]]) });
 };
