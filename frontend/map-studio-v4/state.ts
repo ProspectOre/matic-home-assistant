@@ -138,7 +138,7 @@ export const initialWorkspaceState = (): WorkspaceState => ({
     zoomOriginX: 50,
     zoomOriginY: 50,
     brushMeters: 0.6,
-    tool: "paint",
+    tool: "outline",
     dirty: false,
     strokeCount: 0,
     circles: [],

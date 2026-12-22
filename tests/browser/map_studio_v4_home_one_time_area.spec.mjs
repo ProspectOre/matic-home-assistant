@@ -9,7 +9,7 @@ const FLOOR_TOKEN = "f".repeat(64);
 const homeTab = (shell, phone) => phone
   ? shell.getByRole("navigation", { name: "Spaces" }).getByRole("button", { name: "Home", exact: true })
   : shell.getByRole("tablist", { name: "Spaces" }).getByRole("tab", { name: "Home", exact: true });
-async function mountPanel(page, viewport) {
+async function mountPanel(page, viewport, { holdAreas = false } = {}) {
   await page.setViewportSize(viewport);
   const { panelTag } = await installPanelFixture(page, {
     moduleSource: "packaged",
@@ -26,6 +26,8 @@ async function mountPanel(page, viewport) {
         boundary: [[50, 0], [100, 0], [100, 80], [50, 80]] },
     ],
   });
+  // Opening a drawing starts its own read, so hold every read the test can make.
+  if (holdAreas) await page.evaluate(() => { for (let read = 0; read < 9; read += 1) window.__panelFixture.deferNextAreasRead(); });
   await page.evaluate(async (tag) => {
     const panel = window.__panelFixture.createPanel();
     panel.dataset.testPanel = "true";
@@ -53,6 +55,42 @@ async function drawPaintedArea(page, panel) {
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().draw.circles.length))
     .toBeGreaterThan(0);
 }
+
+test("the drawing tool picked while saved areas load stays picked", async ({ page }) => {
+  const panel = await mountPanel(page, { width: 1280, height: 800 }, { holdAreas: true });
+  const shell = panel.locator("matic-map-shell-v4");
+  const status = () => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.areas.status);
+  const tool = (name) => shell.getByRole("button", { name, exact: true });
+  await shell.getByRole("button", { name: "Clean an area", exact: true }).click();
+  await expect.poll(status).toBe("loading");
+  // The first tool is the one New area starts with, however fast the areas load.
+  await expect(tool("Points")).toHaveAttribute("aria-pressed", "true");
+  await tool("Paint").click();
+  await page.evaluate(() => { while (window.__panelFixture.pendingAreasReadCount()) window.__panelFixture.releaseAreasRead(); });
+  await expect.poll(status).toBe("ready");
+  await expect(tool("Paint")).toHaveAttribute("aria-pressed", "true");
+});
+
+test("a saved area read again keeps the tool picked for it", async ({ page }) => {
+  const panel = await mountPanel(page, { width: 1280, height: 800 });
+  const [saved] = WIRE.areas.areas;
+  const shell = panel.locator("matic-map-shell-v4");
+  const snapshot = () => panel.evaluate((element) => {
+    const { areaDraft, draw, resources } = element.getWorkspaceSnapshot();
+    return { id: areaDraft.id, tool: draw.tool, status: resources.areas.status };
+  });
+  const intent = (detail) => shell.evaluate((element, value) => element.dispatchEvent(
+    new CustomEvent("matic-workspace-intent", { detail: value, bubbles: true, composed: true })), detail);
+  await expect.poll(async () => (await snapshot()).status).toBe("ready");
+  await intent({ type: "open-workflow", workflow: "draw" });
+  await intent({ type: "select-area", areaId: saved.id });
+  await expect.poll(async () => (await snapshot()).id).toBe(saved.id);
+  await shell.getByRole("button", { name: "Erase", exact: true }).click();
+  await page.evaluate(() => { window.__panelFixture.deferNextAreasRead(); window.__panelFixture.announce("areas"); });
+  await expect.poll(() => page.evaluate(() => window.__panelFixture.pendingAreasReadCount())).toBe(1);
+  await page.evaluate(() => window.__panelFixture.releaseAreasRead());
+  await expect.poll(snapshot).toEqual({ id: saved.id, tool: "erase", status: "ready" });
+});
 
 for (const [label, viewport] of [
   ["phone", { width: 390, height: 844 }],
