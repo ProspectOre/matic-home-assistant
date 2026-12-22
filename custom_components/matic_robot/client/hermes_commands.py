@@ -81,8 +81,8 @@ _LOGGER = logging.getLogger(__name__)
 _WIFI_SCAN_RESULT_TIMEOUT_SECONDS = 8.0
 _WIFI_SCAN_RESULT_INTERVAL_SECONDS = 1.0
 _WIFI_SCAN_SETTLE_READS = 2
-_COVERAGE_START_READBACK_TIMEOUT = 30.0
-_MIXED_COVERAGE_READBACK_TIMEOUT = 8.0
+# One long plan on firmware v189.8 took more than 8 seconds to read and confirm.
+_COVERAGE_READBACK_TIMEOUT = 30.0
 _MIXED_COVERAGE_READBACK_INTERVAL = 0.5
 _MIXED_READBACK_DELTA_LIMIT = 32
 _QUEUE_READBACK_TIMEOUT = 45.0
@@ -106,7 +106,7 @@ def _log_mixed_readback_timeout(
     actual: Counter[tuple[str, int, int, int, int]] | None,
     *,
     stage: str,
-    malformed: bool,
+    malformed: str | None,
 ) -> None:
     """Describe bounded goal differences using attempt-local room ordinals."""
     observed = actual if actual is not None else Counter()
@@ -129,12 +129,12 @@ def _log_mixed_readback_timeout(
     unexpected = observed - expected
     # A failed start leaves nothing else that says what the robot answered.
     _LOGGER.warning(
-        "Mixed coverage readback timed out: stage=%s sample=%s "
+        "Mixed coverage readback timed out: stage=%s last_sample=%s "
         "expected_count=%s actual_count=%s "
         "missing=%s missing_omitted=%s unexpected=%s unexpected_omitted=%s; "
         "goal tuples=(room_ordinal, setting, floor, mode, behavior, count)",
         stage,
-        "malformed" if malformed else "unobserved" if actual is None else "observed",
+        malformed or ("unobserved" if actual is None else "observed"),
         expected.total(),
         actual.total() if actual is not None else None,
         delta(missing),
@@ -549,9 +549,9 @@ class HermesCommands(HermesReads):
         expected_session_id: str | None = None,
     ) -> CoverageReceipt | None:
         """Require the acknowledged update to appear intact in the live plan."""
-        timeout = asyncio.timeout(_MIXED_COVERAGE_READBACK_TIMEOUT)
+        timeout = asyncio.timeout(_COVERAGE_READBACK_TIMEOUT)
         actual_goals: Counter[tuple[str, int, int, int, int]] | None = None
-        malformed = False
+        malformed: str | None = None
         stage = "coverage_plan"
         receipt: CoverageReceipt | None = None
 
@@ -588,10 +588,10 @@ class HermesCommands(HermesReads):
                             capture_plan=capture_plan,
                             note_stage=note_stage,
                         )
-                        malformed = False
-                    except DecodeError:
+                        malformed = None
+                    except DecodeError as err:
                         actual_goals = Counter()
-                        malformed = True
+                        malformed = f"malformed ({err})"
                         matched = False
                     stage = "session_identity"
                     if (
@@ -693,7 +693,7 @@ class HermesCommands(HermesReads):
         receipt alone cannot grant cadence credit: completion must match this
         session and the same retained vacuum goals must be observed again.
         """
-        deadline = monotonic() + _COVERAGE_START_READBACK_TIMEOUT
+        deadline = monotonic() + _COVERAGE_READBACK_TIMEOUT
         observed_identity: bytes | None = None
         receipt: CoverageReceipt | None = None
 
@@ -708,7 +708,7 @@ class HermesCommands(HermesReads):
                     deep_mop_enabled=deep,
                 )
 
-        async with asyncio.timeout(_COVERAGE_START_READBACK_TIMEOUT):
+        async with asyncio.timeout(_COVERAGE_READBACK_TIMEOUT):
             while True:
                 identity = await self.async_get_cleaning_session_identity()
                 if identity is None:
@@ -806,7 +806,7 @@ class HermesCommands(HermesReads):
         if receipt.session_hash != completion_session_hash:
             return False
         try:
-            async with asyncio.timeout(_MIXED_COVERAGE_READBACK_TIMEOUT):
+            async with asyncio.timeout(_COVERAGE_READBACK_TIMEOUT):
                 identity = await self.async_get_cleaning_session_identity()
                 if identity is None or (
                     identity

@@ -29,7 +29,7 @@ async def test_unconfirmed_mixed_start_docks_with_a_standing_code(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     monkeypatch.setattr(stop_return, "DOCK_SETTLE_POLL_SECONDS", 0.05)
-    monkeypatch.setattr(hermes_commands, "_MIXED_COVERAGE_READBACK_TIMEOUT", 0.5)
+    monkeypatch.setattr(hermes_commands, "_COVERAGE_READBACK_TIMEOUT", 0.5)
     robot.set_errors(323)
     await plan.poll()
     await plan.poll()

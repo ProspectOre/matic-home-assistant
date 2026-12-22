@@ -229,7 +229,7 @@ async def test_actual_client_verifies_each_configuration_and_stops_corruption(
     require_owned = Mock()
     recovery_stop_transmitted = Mock()
     monkeypatch.setattr(
-        "custom_components.matic_robot.client.hermes_commands._MIXED_COVERAGE_READBACK_TIMEOUT",
+        "custom_components.matic_robot.client.hermes_commands._COVERAGE_READBACK_TIMEOUT",
         0.01,
     )
 

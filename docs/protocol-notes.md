@@ -106,7 +106,7 @@ needs a recording or the app's own text.
   read the same.
 
 After sending settings for rooms that differ, the integration reads the
-robot's goals back within 8 seconds and accepts only these differences:
+robot's goals back within 30 seconds and accepts only these differences:
 
 - Mop behavior `3` may be missing from a mop-enabled room when the other three
   mop behaviors are each present once at the requested setting.
