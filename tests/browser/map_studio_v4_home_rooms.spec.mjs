@@ -919,7 +919,7 @@ test.describe("View, Layers and robot map settings", () => {
   });
 
   test("View and Layers are absent when there is no admitted scene", async ({ page }) => {
-    for (const scenario of ["empty", "household", "transition"]) {
+    for (const scenario of ["empty", "transition"]) {
       const gallery = await loadGallery(page, { scenario });
       await expect(gallery.getByRole("combobox", { name: "Choose floor" })).toHaveCount(0);
       await expect(viewButton(gallery)).toHaveCount(0);

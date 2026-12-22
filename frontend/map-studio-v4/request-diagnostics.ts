@@ -3,6 +3,7 @@
 const BACKEND_REQUEST_OPERATIONS = [
   "catalog",
   "motionStatus",
+  "householdMap",
   "pose",
   "scene",
   "scenePages",

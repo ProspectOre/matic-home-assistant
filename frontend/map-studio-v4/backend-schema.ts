@@ -772,6 +772,20 @@ export interface PoseEvent {
   readonly pose: PoseUpdate;
 }
 
+/** The live map a user who is not an administrator may draw, without the catalog's plans, saved maps and work in progress. */
+export interface HouseholdMap {
+  readonly scene_url: string;
+  readonly map_revision: number;
+  readonly scene_revision: number;
+  readonly map_scene_epoch: string | null;
+  readonly map_floor_coherent: boolean;
+  readonly map_session_verified: boolean;
+  readonly map_session_key: string | null;
+  readonly map_complete: boolean;
+  readonly map_truncated: boolean;
+  readonly pose: PoseUpdate;
+}
+
 export const PLAN_SETTING_DEFAULTS = {
   "enabled": true,
   "run_behavior": "intelligent",

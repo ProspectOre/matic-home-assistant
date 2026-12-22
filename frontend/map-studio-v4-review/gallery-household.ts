@@ -1,10 +1,12 @@
 import type { HassLike, WorkspaceState } from "../map-studio-v4/contracts";
 import type { GalleryScenario } from "./gallery-scenarios";
+import { syntheticEntry, syntheticPose, syntheticScene } from "./synthetic-fixtures";
 
 /**
  * Matic Map for a Home Assistant user who is not an administrator. The
- * household view reads Home Assistant states, so each scenario pairs a
- * workspace state with the synthetic states its user receives.
+ * household view reads Home Assistant states and the live map, so each
+ * scenario pairs a workspace state with the synthetic states its user
+ * receives and a server that answers with the synthetic map.
  */
 export const HOUSEHOLD_SCENARIOS = ["household", "household-cleaning", "household-paused", "household-map-off", "household-plan-running", "household-areas-running"] as const;
 export type HouseholdScenario = typeof HOUSEHOLD_SCENARIOS[number];
@@ -18,7 +20,7 @@ export const householdState = (
 ): WorkspaceState | null => {
   if (!isHouseholdScenario(scenario)) return null;
   const state = create(scenario === "household-cleaning" ? "cleaning" : scenario === "household-paused" ? "paused" : "ready");
-  // Without administrator access the panel reads no map, plan or queue.
+  // Without administrator access the panel's own store holds no map, plan or queue.
   return {
     ...state,
     host: { ...state.host, administrator: false },
@@ -40,6 +42,48 @@ export interface HouseholdCall {
   readonly target: Readonly<Record<string, unknown>>;
 }
 
+/** What the synthetic server says about the live map; a test changes it. */
+export interface HouseholdMapServer {
+  /** The status every map request gets. */
+  status: number;
+  /** Replaces parts of the next answers. */
+  answer: Record<string, unknown>;
+  /** The paths read so far. */
+  readonly reads: string[];
+}
+
+export const householdMapServer = (): HouseholdMapServer => ({ status: 200, answer: {}, reads: [] });
+
+const readHouseholdMap = async (server: HouseholdMapServer, path: string): Promise<Response> => {
+  server.reads.push(path);
+  if (server.status !== 200) return new Response(null, { status: server.status });
+  const entry = syntheticEntry();
+  const pose = syntheticPose();
+  if (path !== entry.sceneUrl) return Response.json({
+    scene_url: entry.sceneUrl,
+    map_revision: entry.mapRevision,
+    scene_revision: entry.sceneRevision,
+    map_scene_epoch: entry.mapSceneEpoch,
+    map_floor_coherent: true,
+    map_session_verified: true,
+    map_session_key: entry.mapSessionKey,
+    map_complete: true,
+    map_truncated: false,
+    ...server.answer,
+    pose: {
+      position: pose.position, heading: Math.PI / 4, source: pose.source, scene_revision: pose.sceneRevision, scene_epoch: pose.sceneEpoch,
+      map_floor_coherent: true, map_session_key: pose.mapSessionKey, pose_age_seconds: 0.2, observed_at: null,
+      ...server.answer.pose as object | undefined,
+    },
+  });
+  return new Response(syntheticScene().buffer, { headers: {
+    "Content-Type": "application/vnd.matic.slam-scene",
+    ETag: "\"synthetic-scene\"",
+    "X-Matic-Revision": String(server.answer.scene_revision ?? entry.mapRevision),
+    "X-Matic-Floor-Coherent": "1",
+  } });
+};
+
 const VACUUM = "vacuum.synthetic_robot";
 const DEVICE = "synthetic-device";
 
@@ -48,17 +92,13 @@ export const householdHass = (
   state: WorkspaceState,
   localize: HassLike["localize"],
   callService: (call: HouseholdCall) => Promise<unknown>,
+  server: HouseholdMapServer,
 ): HassLike => {
   const entry = state.selection.entryId ?? "synthetic-entry";
   const camera = scenario === "household-map-off" ? {} : {
     "camera.synthetic_robot_map": { state: "idle", attributes: {
       matic_entry_id: entry, source: "local_room_map",
       entity_picture: "/api/camera_proxy/camera.synthetic_robot_map?token=synthetic",
-    } },
-    // Never shown: the 3D photo map stays an administrator's.
-    "camera.synthetic_robot_3d_photo_map": { state: "idle", attributes: {
-      matic_entry_id: entry, source: "local_robot_slam",
-      entity_picture: "/api/camera_proxy/camera.synthetic_robot_3d_photo_map?token=synthetic",
     } },
   };
   return {
@@ -79,6 +119,7 @@ export const householdHass = (
       [VACUUM]: { device_id: DEVICE, platform: "matic_robot" },
       "select.synthetic_robot_default_cleaning_plan": { device_id: DEVICE, platform: "matic_robot", translation_key: "saved_cleaning_plan" },
     },
+    fetchWithAuth: (path) => readHouseholdMap(server, path),
     callService: (domain, service, data = {}, target = {}) => callService({ domain, service, data, target }),
   };
 };

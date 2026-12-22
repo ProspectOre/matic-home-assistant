@@ -1,4 +1,4 @@
-"""Serve the active administrator-only SLAM scene as a manifest and its pages."""
+"""Serve the live SLAM scene, the map's 3D photo, as a manifest and its pages."""
 
 from __future__ import annotations
 
@@ -14,7 +14,6 @@ from typing import TYPE_CHECKING
 
 from aiohttp import web
 from google.protobuf.message import DecodeError
-from homeassistant.components.http.decorators import require_admin
 from homeassistant.helpers.http import KEY_HASS, HomeAssistantView
 
 from .client import (
@@ -27,6 +26,7 @@ from .http import (
     SCENE_PAGES_API_URL,
     runtime_for_entry,
 )
+from .map_access import may_read_map
 from .scene_encoding import (
     SCENE_PAGE_ID_BYTES,
     ScenePage,
@@ -90,7 +90,7 @@ class _SceneGeneration:
 
 
 class MaticSlamSceneView(HomeAssistantView):
-    """Serve the scene manifest to an authenticated administrator.
+    """Serve the scene manifest to whoever may read the live map.
 
     Panels learn of a newer revision from the workspace socket's ``scene``
     invalidation, then read the manifest here.
@@ -327,13 +327,14 @@ class MaticSlamSceneView(HomeAssistantView):
                 return cached
         raise DecodeError("SLAM scene changed before it could be encoded")
 
-    @require_admin
     async def get(self, request: web.Request, entry_id: str) -> web.Response:
         """Return the current manifest, using an ETag for live refreshes."""
         hass = request.app[KEY_HASS]
         runtime = runtime_for_entry(hass, entry_id)
         if runtime is None:
             return _response(HTTPStatus.NOT_FOUND)
+        if not may_read_map(request, runtime):
+            return _response(HTTPStatus.FORBIDDEN)
         try:
             cached = await self.async_scene(
                 hass,
@@ -368,7 +369,6 @@ class MaticSlamScenePagesView(HomeAssistantView):
     def __init__(self, scene_view: MaticSlamSceneView) -> None:
         self._scene_view = scene_view
 
-    @require_admin
     async def get(self, request: web.Request, entry_id: str) -> web.Response:
         """Return the pages' points back to back, in the order requested."""
         try:
@@ -382,7 +382,11 @@ class MaticSlamScenePagesView(HomeAssistantView):
         ):
             return _response(HTTPStatus.BAD_REQUEST)
         runtime = runtime_for_entry(request.app[KEY_HASS], entry_id)
-        if runtime is None or not runtime.slam_map.live_session_verified:
+        if runtime is None:
+            return _response(HTTPStatus.NOT_FOUND)
+        if not may_read_map(request, runtime):
+            return _response(HTTPStatus.FORBIDDEN)
+        if not runtime.slam_map.live_session_verified:
             return _response(HTTPStatus.NOT_FOUND)
         pages = [
             self._scene_view.scene_page(entry_id, runtime, page_id)

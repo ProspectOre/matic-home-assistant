@@ -6,7 +6,6 @@ import {
   boundedString,
   nullableInteger,
   objectValue,
-  optionalLabel,
   privatePath,
   type HistoryCatalog,
   type HistoryComparisonFrame,
@@ -15,6 +14,15 @@ import {
   type Unchecked,
 } from "./backend-contracts";
 import type * as wire from "./backend-schema";
+
+const optionalLabel = (value: unknown): string | null => {
+  if (value === null || value === undefined || value === "") return null;
+  try {
+    return boundedString(value, 128, "invalid-floor-label");
+  } catch {
+    return null;
+  }
+};
 
 export const parseHistoryComparisonFrame = (value: unknown): HistoryComparisonFrame | null => {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;

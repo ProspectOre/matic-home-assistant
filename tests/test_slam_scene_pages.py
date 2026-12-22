@@ -16,7 +16,6 @@ import numpy as np
 import pytest
 from google.protobuf.message import DecodeError
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.exceptions import Unauthorized
 
 from custom_components.matic_robot import slam_scene as scene_module
 from custom_components.matic_robot.client.slam_tiles import (
@@ -237,8 +236,8 @@ async def test_scene_keeps_the_pages_of_its_last_two_revisions() -> None:
     assert view.scene_page("entry", runtime, page_ids[2]) is None
 
 
-def _pages_request(hass, ids: str | None, *, admin: bool = True):
-    return _request(hass, admin=admin, path="/" if ids is None else f"/?ids={ids}")
+def _pages_request(hass, ids: str | None):
+    return _request(hass, path="/" if ids is None else f"/?ids={ids}")
 
 
 async def test_pages_view_serves_requested_points_in_order() -> None:
@@ -259,8 +258,12 @@ async def test_pages_view_serves_requested_points_in_order() -> None:
     assert response.content_type == "application/octet-stream"
     assert response.body == pages[second].points + pages[first].points
     assert response.headers["Cache-Control"] == "private, no-store, max-age=0"
-    with pytest.raises(Unauthorized):
-        await view.get(_pages_request(hass, first.hex(), admin=False), "entry")
+    with patch(
+        "custom_components.matic_robot.slam_scene.may_read_map", return_value=False
+    ):
+        refused = await view.get(_pages_request(hass, first.hex()), "entry")
+    assert refused.status == HTTPStatus.FORBIDDEN
+    assert not refused.body
     assert SCENE_PAGES_API_URL == f"{SCENE_API_URL}/pages"
 
 

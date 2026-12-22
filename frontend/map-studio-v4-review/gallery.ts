@@ -14,7 +14,7 @@ import { selectAllRooms, toggleRoom } from "../map-studio-v4/room-selection";
 import { activityFixtureBackend, setActivityFixtureScenario } from "./activity-fixtures";
 import "../map-studio-v4/shell";
 import { householdTag } from "../map-studio-v4/household";
-import { householdHass, isHouseholdScenario, type HouseholdCall } from "./gallery-household";
+import { householdHass, householdMapServer, isHouseholdScenario, type HouseholdCall } from "./gallery-household";
 import { WorkspaceStore, areaSelection } from "../map-studio-v4/state";
 import { editViewpoint, placeViewpoint } from "../map-studio-v4/viewpoint-draft";
 
@@ -92,6 +92,8 @@ export class MaticMapStudioGalleryV4 extends LitElement {
   simulateMotion = false;
   /** Household scenarios record their Home Assistant action calls here; a test can make the next ones fail. */
   householdCalls: HouseholdCall[] = [];
+  /** What the household scenarios' server says about the live map. */
+  readonly householdMap = householdMapServer();
   householdFails = false;
   /** Home Assistant never answers a household call. */
   householdHangs = false;
@@ -333,7 +335,7 @@ export class MaticMapStudioGalleryV4 extends LitElement {
             this.householdCalls.push(call);
             if (this.householdHangs) return new Promise(() => undefined);
             return this.householdFails ? Promise.reject(new Error("synthetic refusal")) : Promise.resolve();
-          })}
+          }, this.householdMap)}
           @matic-workspace-intent=${this.#intent}
         ></${householdTag}>` : html`<${shellTag}
           class="shell"

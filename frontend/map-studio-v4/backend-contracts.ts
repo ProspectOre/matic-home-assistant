@@ -546,15 +546,6 @@ export const boundedString = (value: unknown, maximum: number, code: string, utf
 export const selectedId = (value: unknown, code: string): string | null =>
   value === null || value === undefined ? null : boundedString(value, 128, code);
 
-export const optionalLabel = (value: unknown): string | null => {
-  if (value === null || value === undefined || value === "") return null;
-  try {
-    return boundedString(value, 128, "invalid-floor-label");
-  } catch {
-    return null;
-  }
-};
-
 export const boundedNumber = (
   value: unknown,
   minimum: number,
@@ -716,13 +707,6 @@ const point = (value: unknown, code: string): readonly [number, number] => {
     boundedNumber(value[0], -1_000_000, 1_000_000, code),
     boundedNumber(value[1], -1_000_000, 1_000_000, code),
   ];
-};
-
-export const parseSavedPlanId = (value: unknown): string => {
-  const result = objectValue(value, "invalid-plan-save-response");
-  const response = objectValue(result.response, "invalid-plan-save-response");
-  const plan = objectValue(response.plan, "invalid-plan-save-response");
-  return boundedString(plan.id, 128, "invalid-plan-save-response");
 };
 
 export const parsePose = (value: unknown): PoseModel => {
