@@ -110,13 +110,6 @@ export class MaticRunHistoryV4 extends LitElement {
 .review .playback button { background:var(--ms-accent); color:var(--ms-on-accent); border:none; }
 .review .trail-scrubber { text-align:center; }
 .review .trail-scrubber input { accent-color:var(--ms-accent); margin:0; }
-@media (max-height:480px) and (min-width:600px) {
-  .review { grid-template-columns:minmax(0,1fr) minmax(0,1.3fr); column-gap:1rem; align-items:center; padding-block:.25rem; }
-  .review h3 { font:var(--ms-t-body); font-weight:var(--ms-w-medium); }
-  .review .trail-scrubber { display:flex; align-items:center; gap:.5rem; }
-  .review .trail-scrubber input { min-inline-size:4rem; flex:1; }
-  .review .trail-scrubber .ms-meta { max-inline-size:9rem; }
-}
 .playback { display:flex; align-items:center; gap:.75rem; }
 .playback button { flex:none; padding:0; inline-size:var(--ms-control); block-size:var(--ms-control); border-radius:50%; }
 .trail-scrubber { display:grid; min-inline-size:0; flex:1; }

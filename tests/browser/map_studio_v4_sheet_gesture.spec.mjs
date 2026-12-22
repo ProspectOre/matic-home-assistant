@@ -17,7 +17,7 @@ async function loadNarrowGallery(page, scenario = "ready", { compact = false, de
     contentType: "text/javascript",
     body: bundle.outputFiles[0].text,
   }));
-  await page.setViewportSize(compact ? { width: 844, height: 390 } : { width: 390, height: portraitHeight });
+  await page.setViewportSize(compact ? { width: 600, height: 390 } : { width: 390, height: portraitHeight });
   await page.addInitScript(({ delayResize }) => {
     if (delayResize) {
       const NativeResizeObserver = window.ResizeObserver;

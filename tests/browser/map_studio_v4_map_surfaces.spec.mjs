@@ -248,11 +248,11 @@ test.describe("help", () => {
     await expect(viewButton(retained)).toBeVisible();
   });
 
-  test("short landscape keeps map help visible and in the viewport", async ({ page }) => {
+  test("a short sheet keeps map help visible and in the viewport", async ({ page }) => {
     const gallery = await loadGallery(page, {
       scenario: "ready",
       narrow: true,
-      viewport: { width: 844, height: 390 },
+      viewport: { width: 600, height: 390 },
     });
     await patchState(gallery, { view: "top" });
     await gallery.locator(".stage").evaluate((stage) => {
@@ -288,7 +288,7 @@ test.describe("help", () => {
     expect(bounds).not.toBeNull();
     expect(bounds.height).toBeGreaterThan(80);
     expect(bounds.x).toBeGreaterThanOrEqual(0);
-    expect(bounds.x + bounds.width).toBeLessThanOrEqual(844);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(600);
     expect(bounds.y).toBeGreaterThanOrEqual(0);
     expect(bounds.y + bounds.height).toBeLessThanOrEqual(390);
     await dialog.getByRole("button", { name: "Close" }).click();
@@ -706,8 +706,8 @@ test.describe("Draw tools", () => {
     });
   }
 
-  test("a landscape phone gets one icon-only row that scrolls sideways when the sheet is narrower @mobile", async ({ page }) => {
-    const gallery = await loadGallery(page, { scenario: "draw", viewport: { width: 844, height: 390 } });
+  test("a short sheet gets one icon-only row that scrolls sideways when the sheet is narrower @mobile", async ({ page }) => {
+    const gallery = await loadGallery(page, { scenario: "draw", viewport: { width: 600, height: 390 } });
     // Fill the viewport, as the HA panel does: the stage's 36rem floor would
     // make the host taller than the phone, and so a wide layout.
     await gallery.locator(".stage").evaluate((stage) => {
@@ -737,7 +737,7 @@ test.describe("Draw tools", () => {
     const toolbar = toolbarOf(canvasOf(gallery));
     const tools = toolbar.locator("button");
     await expect(tools).toHaveCount(8);
-    for (const [index, name] of DRAW_TOOLS.entries()) await expect(tools.nth(index)).toHaveAccessibleName(name);
+    for (const [index, name] of [...DRAW_TOOLS.slice(0, 4), DRAW_TOOLS[7], ...DRAW_TOOLS.slice(4, 7)].entries()) await expect(tools.nth(index)).toHaveAccessibleName(name);
     await expect(gallery.locator(".action-bar").getByRole("button", { name: "Clear" })).toHaveCount(0);
     const clear = toolbar.getByRole("button", { name: "Clear", exact: true });
     const before = (await snapshot(page)).draw.circles.length;
@@ -1781,7 +1781,7 @@ test.describe("Final review", () => {
       expect(box.x + box.width).toBeLessThanOrEqual(canvas.x + canvas.width);
       expect(await toolbar.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
     };
-    const labelWidth = () => buttons.last().locator(".ms-btn__label").evaluate((label) => label.getBoundingClientRect().width);
+    const labelWidth = () => toolbar.locator(".draw-brush .ms-btn__label").evaluate((label) => label.getBoundingClientRect().width);
     // The 664 px inspector canvas cannot hold eight labelled 44 px tools (≈766 px): labels drop first.
     await inside();
     expect(await labelWidth()).toBeLessThanOrEqual(1);

@@ -10,8 +10,9 @@ export const actionStyles = css`
   .row > .ms-btn { flex:1 1 auto }
   .row > .compact { flex:none }
   .row > .browse { display:none }
+  /* A short sheet hides the gallery below these controls. The side panel, 320px wide, shows it. */
   @media (orientation:landscape) and (max-height: 440px) {
-    .row > .browse { display:inline-flex; min-block-size:var(--ms-control) }
+    @container (min-width: 340px) { .row > .browse { display:inline-flex; min-block-size:var(--ms-control) } }
   }
   @media (min-height: 600px) {
     .footer { position:sticky; inset-block-end:0; background:color-mix(in srgb, var(--ms-surface-card) 95%, var(--ms-text)); padding-block:var(--ms-space-1); z-index:1 }

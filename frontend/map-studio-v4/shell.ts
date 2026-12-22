@@ -1219,6 +1219,13 @@ export class MaticMapShellV4 extends LitElement {
     `;
   }
 
+  // The tools of a drawing, in the phone sheet or, through the map canvas, in a dock on the map.
+  readonly #renderDrawTools = (layout: "row" | "grid") => this.#drawTools.value?.renderDrawTools(this.state, {
+    intent: this.#intent,
+    openBrush: () => this.#intent({ type: "set-precision-open", value: !this.state.precisionOpen }),
+    t: this.#t,
+  }, layout);
+
   #panel(state: WorkspaceState, narrow: boolean) {
     const { description } = this.#workflowCopy(state);
     // Home's demoted cards need a reason even when its visible copy is concise.
@@ -1315,7 +1322,7 @@ export class MaticMapShellV4 extends LitElement {
     const toast = this._toast && shouldToast(this._toast, status, !state.fullMap && (showDrawTools || !narrow || this.#sheet.detent !== "peek"),
       this.#t(this._toast.key, this._toast.fallback, this._toast.placeholders)) ? this._toast : null;
     return html`
-      <div class=${`root ${narrow ? "narrow" : "wide"}${compact ? " compact" : ""}`} @keydown=${this.#keyboard}>
+      <div class=${`root ${narrow ? "narrow" : "wide"}${this.#sheet.compact ? " compact" : ""}`} @keydown=${this.#keyboard}>
         <button class="skip-link ms-btn ms-btn--primary" type="button" @click=${this.#skipToMap}>${this.#t("v4_skip_to_map", "Skip to the map")}</button>
         <button class="skip-link ms-btn ms-btn--primary" type="button" @click=${this.#skipToWorkspace}>${this.#t("v4_skip_to_workspace", "Skip to the panel")}</button>
         <div class="app">
@@ -1357,7 +1364,7 @@ export class MaticMapShellV4 extends LitElement {
                 .localize=${this.localize}
                 .dates=${this.dates}
                 .outlineEditor=${this.#outline.value}
-                .renderDrawTools=${this.#drawTools.value?.renderDrawTools}
+                .renderDrawTools=${this.#drawTools.value && this.#renderDrawTools}
                 .drawReady=${drawReady}
                 .onDrawOverlayStatus=${this.#drawOverlayStatusChanged}
                 .retry=${this.#retry}
@@ -1425,7 +1432,7 @@ export class MaticMapShellV4 extends LitElement {
                     ${this.#plans.value?.recover(this, this.#intent, this.#t)}
                     ${chunkStatus(this.#tools("draw"), this.localize, this.#retry, this.#workflowStatusCopy("draw"))}
                     ${precisionOpen ? html`<${precisionControlsTag} class="sheet-precision" .state=${state} .localize=${this.localize}></${precisionControlsTag}>` : nothing}
-                    ${drawReady ? this.#drawTools.value?.renderDrawTools(state, { intent: this.#intent, openBrush: () => this.#intent({ type: "set-precision-open", value: !this.state.precisionOpen }), t: this.#t }, "grid") : nothing}
+                    ${drawReady ? this.#renderDrawTools("grid") : nothing}
                   </div>
                 ` : nothing}
               ` : state.fullMap ? nothing : html`${now}${tabs}`}

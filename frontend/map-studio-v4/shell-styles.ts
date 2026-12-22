@@ -16,9 +16,9 @@ export const shellStyles = [tokens, base, controls, css`
     }
 
     /* Fixed layout widths also hold when HA uses a different root font size. */
-    .root { --ms-inspector: 380px; position: relative; min-block-size: 0; block-size: 100%; }
-    /* The compact inspector, 768 to 1023 px landscape. */
-    @container (max-width: 1023px) { .root { --ms-inspector: 320px; } }
+    .root { --ms-inspector: calc(380px + var(--ms-safe-end)); position: relative; min-block-size: 0; block-size: 100%; }
+    /* The compact inspector, 640 to 1023 px landscape. */
+    @container (max-width: 1023px) { .root { --ms-inspector: calc(320px + var(--ms-safe-end)); } }
 
     .skip-link:focus {
       position: absolute;
@@ -44,7 +44,7 @@ export const shellStyles = [tokens, base, controls, css`
       gap: min(var(--ms-space-2), 2vi);
       min-inline-size: 0;
       padding-block-start: var(--ms-safe-top);
-      padding-inline: max(var(--ms-space-3), var(--ms-safe-left)) max(var(--ms-space-3), var(--ms-safe-right));
+      padding-inline: max(var(--ms-space-3), var(--ms-safe-start)) max(var(--ms-space-3), var(--ms-safe-end));
       border-block-end: 1px solid var(--ms-line);
       background: var(--ms-local);
       box-shadow: var(--ms-shadow-1);
@@ -81,7 +81,7 @@ export const shellStyles = [tokens, base, controls, css`
     }
 
     .workspace.full-map, .narrow .workspace { grid-template-columns: minmax(0, 1fr); }
-    .workspace.full-map :is(.inspector, .mobile-sheet, .sheet-scrim) { display: none; }
+    .workspace.full-map :is(.inspector, .sheet-scrim) { display: none; }
 
     .canvas { position: relative; min-inline-size: 0; min-block-size: 0; }
     .map-canvas { block-size: 100%; }
@@ -92,9 +92,13 @@ export const shellStyles = [tokens, base, controls, css`
       flex-direction: column;
       min-inline-size: 0;
       min-block-size: 0;
+      padding-block-end: var(--ms-safe-bottom);
+      padding-inline-end: var(--ms-safe-end);
       border-inline-start: 1px solid var(--ms-line);
       background: var(--ms-local);
     }
+    /* The panel covers that edge, so the map beside it needs no inset there. */
+    .wide .workspace:not(.full-map) .canvas { --ms-no-end: 0px; }
 
     /* The Now bar: the inspector's head, the top of the phone sheet and the Full map pill. */
     .now-bar { display: flex; flex: 1; flex-wrap: wrap; gap: var(--ms-space-2); align-items: center; min-inline-size: 0; }
@@ -108,16 +112,23 @@ export const shellStyles = [tokens, base, controls, css`
     .inspector > .now-bar, .sheet-grip > .now-bar { --ms-local: var(--ms-surface-card); border-radius: var(--ms-radius-md); background: var(--ms-local); padding: var(--ms-space-2) var(--ms-space-3); }
     /* The spaces: a tab list under the wide Now bar, a tab bar at the foot of the phone sheet. */
     .inspector > .now-bar, .space-tabs { flex: none; margin: var(--ms-space-3) var(--ms-space-4) 0; }
-    .space-tabs[role="tablist"] { border: 0; background: transparent; }
-    .space-tabs > .ms-btn { padding-inline: 4px; }
+    /* A tab is never narrower than its name. At 200% text the wide tabs wrap, and a phone's stop growing where four just fit. */
+    .space-tabs[role="tablist"] { flex-wrap: wrap; border: 0; background: transparent; }
+    .space-tabs > .ms-btn { min-inline-size: max-content; padding-inline: 4px; }
     .ms-tabbar { --ms-local: var(--ms-surface-card); background: var(--ms-local); display: flex; flex: none; border-block-start: 1px solid var(--ms-line); }
-    .ms-tabbar > .ms-btn { padding-inline: 2px; flex: 1 1 0; flex-direction: column; gap: 0; color: var(--ms-text-quiet); }
-    .ms-tabbar .ms-icon { inline-size: 3rem; block-size: 1.5rem; padding: 2px 14px; border-radius: var(--ms-radius-pill); }
+    .ms-tabbar > .ms-btn { min-inline-size: max-content; padding-inline: 2px; flex: 1 1 0; flex-direction: column; gap: 0; color: var(--ms-text-quiet); font-size: min(15rem / 14, 6.6cqi); }
+    .ms-tabbar .ms-icon { inline-size: min(3rem, 16cqi); block-size: 1.5rem; padding: 2px 14px; border-radius: var(--ms-radius-pill); }
     .ms-tabbar > [aria-current="page"] .ms-icon { color: var(--ms-text); background: color-mix(in srgb, var(--ms-accent) 16%, var(--ms-local)); }
 
     /* The panel beside the map renders before any workflow chunk, so its spacing loads with the shell. */
     .workflow { display: flex; flex: 1; flex-direction: column; min-block-size: 0; padding: var(--ms-space-4); overflow: hidden; }
     .workflow-body { flex: 1; min-block-size: 0; overflow: auto; overscroll-behavior: contain; }
+    /* Height < 480, beside the map: tighter edges, and the status stays in view
+       while the panel scrolls if large text leaves its body no room. */
+    .wide.compact .inspector { --ms-space-4: 0.75rem; overflow: auto; }
+    .compact .inspector > .now-bar { position: sticky; z-index: 1; inset-block: 0; margin: 0; border-radius: 0; }
+    .compact .workflow { flex: 1 0 auto; }
+    .compact .workflow-body { flex-basis: 5rem; }
     :is(.panel-top, .sheet-body, .workflow-body):focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: -2px; }
 
     /* Notice slot and toast: the
@@ -148,7 +159,7 @@ export const shellStyles = [tokens, base, controls, css`
       inset-inline: 0;
       inset-block-end: var(--ms-toast-offset);
       inline-size: fit-content;
-      max-inline-size: min(28rem, calc(100% - 2 * var(--ms-space-3)));
+      max-inline-size: min(28rem, 100% - 2 * var(--ms-space-3));
       margin-inline: auto;
       box-shadow: var(--ms-shadow-2);
     }
@@ -176,7 +187,7 @@ export const shellStyles = [tokens, base, controls, css`
     .now-pill .now-copy { flex: 0 1 auto; }
     .now-exit { flex: none; gap: var(--ms-space-1); }
 
-    .sheet-scrim, .sheet-grip, .sheet-tools { display: none; }
+    .sheet-scrim, .sheet-tools { display: none; }
 
     /* Programmatic focus after a workflow change is for assistive tech; a ring on a heading reads as a control. */
     h2[tabindex="-1"]:focus { outline: 0; }
@@ -191,7 +202,8 @@ export const shellStyles = [tokens, base, controls, css`
       flex-direction: column;
       block-size: auto;
       max-block-size: calc(100% - 2rem);
-      padding: 0 max(var(--ms-space-3), var(--ms-safe-right)) max(var(--ms-space-3), var(--ms-safe-bottom)) max(var(--ms-space-3), var(--ms-safe-left));
+      padding-block: 0 max(var(--ms-space-3), var(--ms-safe-bottom));
+      padding-inline: max(var(--ms-space-3), var(--ms-safe-start)) max(var(--ms-space-3), var(--ms-safe-end));
       border-start-start-radius: var(--ms-radius-lg);
       border-start-end-radius: var(--ms-radius-lg);
       box-shadow: 0 -8px 26px rgb(0 0 0 / 14%);
@@ -266,13 +278,10 @@ export const shellStyles = [tokens, base, controls, css`
        and full, and the action bar in the grip row with its reason under it. */
     .compact .app { --ms-app-bar-height: 3rem; }
     .compact .mobile-sheet[data-detent="full"] { block-size: 72%; }
-    .compact .sheet-grip { display: flex; flex-wrap: wrap; container-type: inline-size; row-gap: 0; }
-    /* On a short, narrow phone the status takes its own row above the actions,
-       which then fit on one row. */
-    .compact .sheet-grip > .now-bar { flex: 1 1 10rem; padding: 0; background: transparent; }
-    @container (max-width: 30rem) {
-      .compact .sheet-grip > .now-bar { flex-basis: 100%; }
-    }
+    .compact .sheet-grip { flex-wrap: wrap; row-gap: 0; }
+    /* On a short, narrow phone 20rem leaves the actions no room beside the
+       status, so it takes its own row above them. */
+    .compact .sheet-grip > .now-bar { flex-basis: 20rem; padding: 0; background: none; }
     /* The Now bar's status and detail share one line when they fit, so peek keeps the map. */
     .sheet-grip .battery-ring + .now-copy, .compact .now-copy { display: flex; flex-wrap: wrap; column-gap: var(--ms-space-2); align-items: baseline; }
     .compact .now-title { font: var(--ms-t-body); font-weight: var(--ms-w-medium); }

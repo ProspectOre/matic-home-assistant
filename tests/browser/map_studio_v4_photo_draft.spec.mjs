@@ -126,6 +126,20 @@ test("short landscape offers a keyboard and touch-sized shortcut to browse", asy
   await expect(gallery.getByRole("combobox",{name:"Room or viewpoint"})).toBeInViewport();
 });
 
+test("Browse follows the sheet, not the width of the window", async ({page}) => {
+  // Home Assistant's docked sidebar leaves a 684px window a 428px panel, which keeps the sheet.
+  await page.setViewportSize({width:684,height:360});
+  const panel = await mountPanel(page,GALLERY);
+  await panel.evaluate(element => { element.style.inlineSize = "428px"; });
+  await openPhotos(panel);
+  const browse = panel.locator("matic-photo-gallery-v4").getByRole("button",{name:"Browse",exact:true});
+  await expect(panel.locator(".mobile-sheet")).toBeVisible();
+  await expect(browse).toBeVisible();
+  await panel.evaluate(element => { element.style.inlineSize = ""; });
+  await expect(panel.locator(".mobile-sheet")).toHaveCount(0);
+  await expect(browse).toBeHidden();
+});
+
 for (const change of ["role", "connection", "robot connection", "robot selection", "robot", "map", "floor", "data mode", "user"]) test(`a temporary ${change} change invalidates a parked photo draft`, async ({page}) => {
   const panel=await mountPanel(page,GALLERY);
   await openPhotos(panel);

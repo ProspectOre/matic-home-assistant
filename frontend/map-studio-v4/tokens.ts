@@ -27,10 +27,12 @@ import { css } from "lit";
 // to every browser.
 export const tokens = css`
 :host {
---ms-safe-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
---ms-safe-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
---ms-safe-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
---ms-safe-left: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+--ms-safe-top: var(--safe-area-inset-top, env(safe-area-inset-top));
+--ms-safe-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom));
+--ms-safe-left: var(--safe-area-inset-left, env(safe-area-inset-left));
+--ms-safe-right: var(--safe-area-inset-right, env(safe-area-inset-right));
+--ms-safe-start: var(--ms-safe-left);
+--ms-safe-end: var(--ms-no-end, var(--ms-safe-right));
 --ms-accent: var(--primary-color, light-dark(#0678ce, #58a6e8));
 --ms-on-accent: var(--text-primary-color, light-dark(#fff, #102234));
 --ms-danger: var(--error-color, light-dark(#b3261e, #f2837b));
@@ -79,6 +81,7 @@ export const tokens = css`
 --ms-ease-out: cubic-bezier(.2, 0, 0, 1);
 --ms-ease-in: cubic-bezier(.4, 0, 1, 1);
 }
+:host(:dir(rtl)) { --ms-safe-start: var(--ms-safe-right); --ms-safe-end: var(--ms-no-end, var(--ms-safe-left)); }
 @media (prefers-reduced-motion: reduce) {
 :host {
 --ms-d1: 0s;

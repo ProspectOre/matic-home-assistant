@@ -30,15 +30,12 @@ export const shouldToast = (notice: WorkspaceNotice, status: StatusPresentation,
 // covered). The toast's bottom edge is the sheet's top edge on narrow screens,
 // the map's bottom edge (above the Draw dock) on wide ones, and above the pill
 // in Full map.
-export const mapOffsets = (fullMap: boolean, narrow: boolean, draw: boolean, sheet: number): [string, string] => {
-  const dock = !narrow && draw;
-  return [
-    `--map-sheet-offset:${fullMap ? "calc(var(--ms-control-lg) + 3 * var(--ms-space-3))" : narrow ? `${sheet}px` : "0px"}`,
-    `--ms-toast-offset:${fullMap
-      ? `calc(var(--ms-control-lg) + 3 * var(--ms-space-3) + max(var(--ms-space-3), var(--ms-safe-bottom)) + ${narrow ? "52px" : dock ? "5.25rem" : "0px"})`
-      : narrow ? `calc(${sheet}px + var(--ms-space-2))` : dock ? "5.25rem" : "4.75rem"}`,
-  ];
-};
+export const mapOffsets = (fullMap: boolean, narrow: boolean, draw: boolean, sheet: number): [string, string] => [
+  `--map-sheet-offset:${fullMap ? "calc(var(--ms-control-lg) + 3 * var(--ms-space-3))" : narrow ? `${sheet}px` : "0px"}`,
+  `--ms-toast-offset:${fullMap
+    ? `calc(var(--ms-control-lg) + 3 * var(--ms-space-3) + max(var(--ms-space-3), var(--ms-safe-bottom)) + ${narrow ? "52px" : draw ? "5.25rem" : "0px"})`
+    : narrow ? `calc(${sheet}px + var(--ms-space-2))` : "calc(5.25rem + var(--ms-safe-bottom))"}`,
+];
 
 // How managed_executor.py matches a firmware room phrase to a room's ID or
 // name: case, spacing and a leading "the" aside.
