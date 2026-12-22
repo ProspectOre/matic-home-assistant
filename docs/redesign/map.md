@@ -63,7 +63,7 @@ unknown" becomes "Zone set in the Matic app".
 ## Drawing custom areas
 
 1. "Draw an area" from Plans or a room card.
-2. The map switches to 2D photo; a tool chip offers Brush, Erase, and Points
+2. The map turns to look straight down; a tool chip offers Brush, Erase, and Points
    for precise, non-drag input. Undo and Redo sit in the chip.
 3. "Review" shows the area's shape as the robot will clean it (the circle
    approximation `outline-editor.ts` produces), its size and the rooms it
