@@ -100,16 +100,17 @@ class MaticQueueView(HomeAssistantView):
             or not runtime.slam_map.floor_plan_is_current(floor)
             or not latest_operational.cleaning
             or latest_operational.native_session_activity() is not True
-            or current is None
             or (current_run is not None and current_run.run_id != run_id)
             or (current_run is None and run_id is not None)
-            or (steps is not None and steps.on_area)
         ):
             return _response(entry_id, run_id, "unavailable", None, [], None)
+        # What the run is past stays known while what the robot is on does not.
+        if current is None or (steps is not None and steps.on_area):
+            return _response(entry_id, run_id, "unavailable", None, [], steps)
         later = list(steps.later) if steps is not None else []
         if snapshot is not None:
             if snapshot.current_region_id != current.protocol_id:
-                return _response(entry_id, run_id, "unavailable", None, [], None)
+                return _response(entry_id, run_id, "unavailable", None, [], steps)
             rooms = {room.protocol_id: room for room in floor.rooms}
             rows = _robot_rows(snapshot.rooms, rooms, current.id)
             if rows and rows[0]["id"] == current.id:

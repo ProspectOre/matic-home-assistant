@@ -246,6 +246,15 @@ test.describe("a plan run's areas in the running clean", () => {
     await queue.getByRole("group", { name: "Change Office" }).getByRole("button").click();
     expect(await actions(page)).toEqual([{ id: "change-queue", change: "clean_room_again", kind: "room",
       targetId: "room-c", name: "Office", cleaningMode: "vacuum", coverageSetting: "quick" }]);
+    // Somewhere the map has no room for, what is done stays.
+    await gallery.evaluate((element) => {
+      const state = element.getWorkspaceSnapshot();
+      const { value } = state.resources.queue;
+      element.replaceWorkspaceState({ ...state, currentArea: "Porch", resources: { ...state.resources, queue: { ...state.resources.queue,
+        value: { ...value, source: "unavailable", currentRoomId: null, steps: [], past: value.past.filter(({ confirmed }) => confirmed) } } } });
+    });
+    await expect(queue.getByRole("listitem")).toHaveText([/Office\s*Done/u]);
+    await expect(queue).toContainText("Home Assistant can't confirm which rooms are next.");
   });
 
   test("a refused change shows its reason on its row, not as a notice", async ({ page }) => {

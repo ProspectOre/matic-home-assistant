@@ -249,8 +249,9 @@ async def test_a_current_room_outside_the_part_keeps_later_parts(monkeypatch):
 
 
 async def test_a_run_that_reaches_an_area_during_the_read_is_withheld(monkeypatch):
-    before = _checkpoint([_room("room-kitchen"), RUG], leg_index=0)
-    after = _checkpoint([_room("room-kitchen"), RUG], leg_index=1)
+    entries = [_room("room-kitchen"), RUG]
+    before = _checkpoint(entries, leg_index=0)
+    after = _checkpoint(entries, leg_index=1, completed_room_ids=["room-kitchen"])
     runtime = _runtime(before, current_area="Kitchen")
     actor = runtime.cleaning_plans.control.actor("private-serial")
 
@@ -263,7 +264,7 @@ async def test_a_run_that_reaches_an_area_during_the_read_is_withheld(monkeypatc
 
     assert body["source"] == "unavailable"
     assert body["steps"] == []
-    assert body["areas"] == []
+    assert _past(body) == [("room", "room-kitchen", True)]
 
 
 def _past(body):
@@ -327,6 +328,28 @@ async def test_a_room_skipped_in_the_current_part_is_left_out(monkeypatch, readd
     assert [step["id"] for step in body["steps"]] == (
         ["room-hall", "room-study"] if readded else ["room-hall"]
     )
+
+
+@pytest.mark.parametrize("current_area", ["Porch", "Study"])
+async def test_finished_rooms_stay_while_the_current_room_is_unclear(
+    monkeypatch, current_area
+):
+    checkpoint = _checkpoint(
+        [_room("room-kitchen"), _room("room-hall")],
+        leg_index=0,
+        completed_room_ids=["room-kitchen"],
+    )
+    queue = QueueSnapshot(
+        current_region_id=HALL_ID,
+        rooms=(QueueRoom(HALL_ID, CleaningMode.VACUUM, CoverageSetting.QUICK),),
+    )
+
+    body = await _read(
+        monkeypatch, _runtime(checkpoint, current_area=current_area, queue=queue)
+    )
+
+    assert (body["source"], body["steps"]) == ("unavailable", [])
+    assert _past(body) == [("room", "room-kitchen", True)]
 
 
 async def test_an_unread_robot_queue_reports_no_room_as_left(monkeypatch):

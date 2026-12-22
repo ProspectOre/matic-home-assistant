@@ -121,7 +121,7 @@ export class LiveQueuePanel {
     const onArea = target?.kind === "area" || (target?.kind !== "room" && currentArea && catalog
       && !catalog.rooms.some((room) => roomKey(room.name) === mapped || roomKey(room.roomId) === mapped));
     // A custom area started outside a plan can't be changed here. The status names it when the run does.
-    if (onArea && steps.length === 0) {
+    if (onArea && !steps.length && !queue?.past.length) {
       if (target?.kind === "area" && target.name?.trim()) return nothing;
       return section(html`<p class="ms-meta" role="status">${currentArea
         ? t("v4_queue_active_area", "Cleaning custom area: {area}", { area: currentArea })
