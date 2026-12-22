@@ -172,8 +172,9 @@ test("a retained result preserves current map warning and active-run priority an
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
   const panel = page.locator(fixture.panelTag);
   await expect.poll(() => panel.evaluate(element => element.getWorkspaceSnapshot().coherence)).toBe("current");
-  // The copied state never updates, so copy it only once the map has loaded.
+  // The copied state never updates, so copy it only once the map and Home's optional parts have loaded.
   await expect.poll(() => panel.evaluate(element => element.getWorkspaceSnapshot().resources.scene.status)).toBe("ready");
+  await expect.poll(() => panel.evaluate(element => element.getWorkspaceSnapshot().optionalUiReady)).toBe(true);
   await panel.evaluate(element => {
     const state = element.getWorkspaceSnapshot();
     // This case checks presentation priority. Retire the live workspace so a

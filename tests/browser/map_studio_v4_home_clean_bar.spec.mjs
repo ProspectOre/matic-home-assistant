@@ -630,6 +630,8 @@ test("three Home shortcuts clear the navigation bar on a phone", async ({ page }
     const last = await shortcuts.last().boundingBox();
     return (await nav.boundingBox()).y - last.y - last.height;
   }).toBeGreaterThanOrEqual(7); // half a rem on Home Assistant's 14px root
+  // The half-height sheet is just tall enough for three, so nothing is left to scroll.
+  expect(await gallery.locator(".sheet-body").evaluate((body) => body.scrollHeight - body.clientHeight)).toBe(0);
   const reorder = gallery.getByRole("button", { name: "Reorder shortcuts" });
   expect((await reorder.boundingBox()).height).toBeGreaterThanOrEqual(44);
   await reorder.press("Enter");
