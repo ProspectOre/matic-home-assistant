@@ -192,7 +192,12 @@ test("a Tiptoe change Home Assistant can't confirm is shown", async ({ page }) =
 test("Home says when quiet hours end while Tiptoe is on now", async ({ page }) => {
   const ui = await gallery(page, "home-tiptoe-active");
   await expect(ui.getByText(/Quiet hours until 7:00 AM/).first()).toBeVisible();
+});
+
+// A page of its own: loading the gallery twice in one page stalled in WebKit.
+test("Home says nothing about quiet hours when Tiptoe is off", async ({ page }) => {
   const ready = await gallery(page, "ready");
+  await expect(ready.getByRole("button", { name: "Choose rooms", exact: true })).toBeVisible();
   await expect(ready.getByText(/Quiet hours until/)).toHaveCount(0);
 });
 
