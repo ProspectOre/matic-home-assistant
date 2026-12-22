@@ -326,6 +326,10 @@ test.describe("Map Studio v0.4 foundation", () => {
       // The diagnostics load as robot settings' row opens.
       if (chunk === "diagnostics-panel") await gallery.getByRole("button", { name: /^Map details/ }).click();
       const failure = gallery.getByRole("alert").filter({ hasText: "The cleaning tools didn't load. Reload the page to try again." });
+      // In this order a failure says whether the chunk was never requested, is
+      // still loading, or failed without a message.
+      await expect.poll(() => intercepted, `blocked ${chunk} requests`).toBe(1);
+      await expect(gallery.locator(".loading[role=status]", { hasText: "Loading…" }), "still loading").toHaveCount(0);
       await expect(failure).toHaveCount(1);
       expect(intercepted, `blocked ${chunk} requests`).toBe(1);
       await expect(failure).toBeInViewport();
@@ -3513,8 +3517,11 @@ test.describe("Map Studio v0.4 foundation", () => {
   test("revokes action authority across detach until fresh catalog proof completes", async ({ page }) => {
     await page.clock.install();
     await installPanelFixture(page);
-    await page.evaluate(async () => {
-      window.__remountModule = await import("/map_studio_v4-review/review.js");
+    // The page owns the import: Chromium can collect a promise that only
+    // page.evaluate holds, even once the module has loaded.
+    await page.addScriptTag({ type: "module", content: 'import * as review from "/map_studio_v4-review/review.js"; window.__remountModule = review;' });
+    await expect.poll(() => page.evaluate(() => Boolean(window.__remountModule))).toBe(true);
+    await page.evaluate(() => {
       const panel = window.__panelFixture.createPanel();
       document.body.append(panel);
       window.__remountPanel = panel;

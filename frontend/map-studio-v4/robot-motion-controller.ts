@@ -160,7 +160,9 @@ export class RobotMotionController {
         if (!current()) return false;
         this.observe();
         if (typeof reserved === "number" && !this.#sent) this.#remember(reserved);
-        if (reserved !== true || (!toggle && this.#sent) || this.#store.value.activity !== state.activity) {
+        // A tab that lost to this claim may have remembered it as a start already.
+        const claimed = typeof reserved === "object" ? reserved.claimed : null;
+        if (claimed === null || (!toggle && this.#sent && this.#sent !== claimed) || this.#store.value.activity !== state.activity) {
           if (this.#store.value.command === "starting") this.#store.dispatch({ type: "result", command: "failed", notice: unconfirmed });
           return false;
         }

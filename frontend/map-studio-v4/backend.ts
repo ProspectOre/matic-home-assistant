@@ -592,7 +592,7 @@ export class MaticBackend {
     return this.#request("areaDelete", url, init, REQUEST_TIMEOUTS.mutation, signal, read);
   }
 
-  async reserveMotion(store: import("./state").WorkspaceStore, projection: import("./contracts").HassProjection, kind: string, current: () => boolean): Promise<boolean | number> {
+  async reserveMotion(store: import("./state").WorkspaceStore, projection: import("./contracts").HassProjection, kind: string, current: () => boolean): Promise<false | number | import("./motion-reservation").Admission> {
     const at = Date.now(), initial = store.value, revision = store.navigationRevision;
     let timer: number | undefined;
     try {
