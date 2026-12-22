@@ -13,6 +13,7 @@ from custom_components.matic_robot.client import (
     IdentityRefusedError,
     MaticHermesClient,
 )
+from custom_components.matic_robot.client.exceptions import ProtocolError
 from custom_components.matic_robot.config_flow_discovery import fallback_robot_name
 from custom_components.matic_robot.const import (
     CONF_CERTIFICATE_FINGERPRINT,
@@ -73,3 +74,15 @@ async def test_a_refusal_before_sign_in_proves_nothing(
     ) as client:
         with pytest.raises(IdentityRefusedError):
             await client.async_get_info()
+
+
+async def test_an_oversized_answer_is_not_a_refusal(
+    simulator: RunningSimulator, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        "custom_components.matic_robot.client.transport.MAX_HERMES_MESSAGE_BYTES", 8
+    )
+    async with MaticHermesClient(simulator.host, simulator.port) as client:
+        with pytest.raises(ProtocolError, match="message byte limit") as failure:
+            await client.async_get_info()
+    assert not isinstance(failure.value, IdentityRefusedError)
