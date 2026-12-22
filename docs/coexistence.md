@@ -10,8 +10,9 @@ command follows them, and its pull request says which rules it touches.
 Rooms, zones, schedules, settings and maps are read from the robot, as it
 pushes them or on a heartbeat. Home Assistant keeps no copy that could
 override them. When the
-floor plan or room set changes in the app, saved plans are checked again and
-missing rooms are reported, as custom areas already are.
+floor plan or room set changes in the app, saved plans follow a room that came
+back under a new ID with the same name. Rooms with no clear replacement are
+reported, as custom areas already are.
 
 ## Who started or stopped a clean
 

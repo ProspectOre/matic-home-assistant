@@ -398,7 +398,7 @@ async def test_setup_starts_the_session_before_forwarding_platforms(
     place = photo_library.call_args.kwargs["place"]()
     assert place.area == robot_session.state.value.operational.current_area
     slam_map.async_load.assert_awaited_once()
-    assert slam_map.async_add_listener.call_count == 2
+    assert slam_map.async_add_listener.call_count == 3
     assert slam_map.set_expected_mission_id.call_args.args == (
         floor_plan.mission_id if floor_plan is not None else None,
     )
@@ -411,7 +411,9 @@ async def test_setup_starts_the_session_before_forwarding_platforms(
     assert trail_callback.func is observe_trail
     assert trail_callback.args == (runtime,)
     assert trail_callback in robot_session.state._listeners
-    repairs.assert_called_once_with(hass, "entry", plans, ANY, floor_plan)
+    repairs.assert_called_once_with(
+        hass, "entry", plans, ANY, floor_plan, plans.catalog.plans.return_value
+    )
 
 
 @pytest.mark.parametrize("walls", [True, False], ids=["walls", "neighbourhood"])
@@ -772,6 +774,7 @@ async def test_unload_closes_client_only_after_all_platforms_unload(
             slam_map=slam_map,
             slam_history=slam_history,
             run_trails=run_trails,
+            room_catalog=SimpleNamespace(async_flush=AsyncMock()),
             wifi_survey=_wifi_survey(),
             photos=SimpleNamespace(async_shutdown=AsyncMock()),
             photo_tours=PhotoTours(),
@@ -863,8 +866,6 @@ async def test_unload_fences_external_command_before_managed_cleanup_wait(
     manager.control.async_cancel_and_wait = hold_existing_cleanup
     client = SimpleNamespace(async_shutdown=AsyncMock())
     slam_map = SimpleNamespace(async_shutdown=AsyncMock())
-    slam_history = SimpleNamespace(async_shutdown=AsyncMock())
-    run_trails = SimpleNamespace(async_shutdown=AsyncMock())
     entry = SimpleNamespace(
         entry_id="entry",
         disabled_by=None,
@@ -873,8 +874,9 @@ async def test_unload_fences_external_command_before_managed_cleanup_wait(
             cleaning_plans=manager,
             session=SimpleNamespace(async_stop=client.async_shutdown),
             slam_map=slam_map,
-            slam_history=slam_history,
-            run_trails=run_trails,
+            slam_history=SimpleNamespace(async_shutdown=AsyncMock()),
+            run_trails=SimpleNamespace(async_shutdown=AsyncMock()),
+            room_catalog=SimpleNamespace(async_flush=AsyncMock()),
             wifi_survey=_wifi_survey(),
             photos=SimpleNamespace(async_shutdown=AsyncMock()),
             photo_tours=PhotoTours(),

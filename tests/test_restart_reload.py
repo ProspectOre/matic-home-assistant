@@ -26,6 +26,7 @@ async def test_enabled_reload_preserves_one_managed_run_for_recovery(
     runtime = entry.runtime_data
     runtime.slam_map.async_shutdown = AsyncMock()
     runtime.slam_history = SimpleNamespace(async_shutdown=AsyncMock())
+    runtime.room_catalog = SimpleNamespace(async_flush=AsyncMock())
     runtime.run_trails = SimpleNamespace(async_shutdown=AsyncMock())
     runtime.wifi_survey = SimpleNamespace(async_shutdown=AsyncMock())
     runtime.photos = SimpleNamespace(async_shutdown=AsyncMock())

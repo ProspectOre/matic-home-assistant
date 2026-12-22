@@ -76,6 +76,7 @@ from custom_components.matic_robot.slam_map_store import (
     SlamMapStore,
 )
 from custom_components.matic_robot.stores import CleaningHistory
+from custom_components.matic_robot.vacuum_catalog import FloorSegmentCatalog
 from tests import runtime_fakes
 from tests.frontend_sources import common_strings
 from tests.session_fakes import fake_session, managed_clean_rooms, set_operational
@@ -342,6 +343,7 @@ def _entry(*, paused: bool = False, idle: bool = False, with_floor_plan: bool = 
             cleaning_plans=history,
             firmware_tracker=firmware,
             slam_map=slam_map,
+            room_catalog=FloorSegmentCatalog(),
             wifi_survey=SimpleNamespace(
                 enabled=False, set_enabled=MagicMock(), clear=MagicMock()
             ),

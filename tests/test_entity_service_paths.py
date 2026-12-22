@@ -77,6 +77,7 @@ async def platforms(hass: HomeAssistant) -> AsyncIterator[SimpleNamespace]:
         await manager.catalog.async_save_area(serial, area_id, {"name": name})
     dependency.runtime_data.cleaning_plans = manager
     dependency.runtime_data.client = session.client
+    await dependency.runtime_data.room_catalog.async_load(hass, "entry", None)
     entry = MockConfigEntry(
         domain=DOMAIN, data={"serial_number": serial}, state=ConfigEntryState.LOADED
     )

@@ -14,6 +14,7 @@ from typing import Any, Final, Literal, TypedDict, cast
 from .client import CleaningMode, CoverageSetting, FloorPlan
 from .const import MAX_ROOM_SEQUENCE_SIZE
 from .plan_schema import MissingRoom, RunTarget
+from .room_identity import recreated_rooms
 from .room_identity import room_cadence_identity as room_cadence_identity
 
 _PLAN_FLOOR_TOKEN_DOMAIN = b"matic-managed-plan-floor-v2\0"
@@ -899,23 +900,16 @@ def missing_plan_rooms(
     it, and no other missing room shares the name.
     """
     room_ids = _plan_room_ids(plan.get("rooms", []))
-    missing = [room_id for room_id in room_ids if room_id not in room_map]
-    names = {room_id: known_names.get(room_id) for room_id in missing}
-    claims: dict[str, int] = {}
-    for name in names.values():
-        if name:
-            claims[name.casefold()] = claims.get(name.casefold(), 0) + 1
-    by_name: dict[str, list[str]] = {}
-    for room_id, room_name in room_map.items():
-        by_name.setdefault(room_name.casefold(), []).append(room_id)
-    result: list[MissingRoom] = []
-    for room_id in missing:
-        name = names[room_id]
-        key = name.casefold() if name else ""
-        matches = by_name.get(key, []) if claims.get(key) == 1 else []
-        match = matches[0] if len(matches) == 1 and matches[0] not in room_ids else None
-        result.append(MissingRoom(room_id=room_id, name=name, match_room_id=match))
-    return result
+    names = {
+        room_id: known_names.get(room_id)
+        for room_id in room_ids
+        if room_id not in room_map
+    }
+    matches = recreated_rooms(names, room_map, room_ids)
+    return [
+        MissingRoom(room_id=room_id, name=name, match_room_id=matches.get(room_id))
+        for room_id, name in names.items()
+    ]
 
 
 def relink_plan_rooms(

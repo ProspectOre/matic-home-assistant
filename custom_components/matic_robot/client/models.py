@@ -499,6 +499,8 @@ class Room:
     protocol_id: str
     id_wire: bytes
     boundary: tuple[tuple[float, float], ...]
+    # False when ``name`` is only the room's place in the list.
+    named: bool = True
 
 
 @dataclass(frozen=True, slots=True)

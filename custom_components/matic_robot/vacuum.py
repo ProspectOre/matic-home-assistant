@@ -6,7 +6,10 @@ import logging
 from collections.abc import Iterable
 from typing import Any
 
-from homeassistant.components.vacuum import Segment, StateVacuumEntity
+from homeassistant.components.vacuum import (
+    Segment,
+    StateVacuumEntity,
+)
 from homeassistant.components.vacuum.const import VacuumActivity, VacuumEntityFeature
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
@@ -99,20 +102,25 @@ class MaticVacuum(MaticEntity, StateVacuumEntity):
     def __init__(self, entry: MaticConfigEntry) -> None:
         super().__init__(entry)
         self._attr_unique_id = f"{self.session.info.serial_number}_vacuum"
-        self._segment_catalog = FloorSegmentCatalog()
         self._plans = entry.runtime_data.cleaning_plans
+
+    @property
+    def _segment_catalog(self) -> FloorSegmentCatalog:
+        return self._config_entry.runtime_data.room_catalog
 
     async def async_added_to_hass(self) -> None:
         """Auto-link unconfigured robot rooms to matching Home Assistant Areas."""
-        await self._segment_catalog.async_load(
-            self.hass, self._config_entry.entry_id, self.entity_id
-        )
         await super().async_added_to_hass()
         self._sync_segments()
 
     async def async_will_remove_from_hass(self) -> None:
-        """Save the floor catalogs before the entry reloads or is removed."""
-        await self._segment_catalog.async_flush()
+        """Take back the room mapping Repair.
+
+        Core clears that Repair only from the entity that raised it. The next
+        load raises it again if a mapped room is still gone.
+        """
+        if self.registry_entry is not None:
+            self._segment_catalog.withdraw_report(self.hass, self.registry_entry.id)
         await super().async_will_remove_from_hass()
 
     def _stores(self) -> Iterable[Store[Any]]:

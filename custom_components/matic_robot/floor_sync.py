@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Mapping
 from functools import partial
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from homeassistant.core import HomeAssistant, callback
 
@@ -12,6 +13,7 @@ from .area_binding_geometry import floor_identity
 from .area_binding_repairs import async_sync_custom_area_issue
 from .client import FloorPlan
 from .const import DOMAIN
+from .plan_room_relink import PlanRoomRelinker
 from .plan_room_repairs import (
     async_delete_plan_room_issue,
     async_sync_plan_room_issue,
@@ -39,15 +41,16 @@ def async_sync_map_repairs(
     plans: CleaningPlanManager,
     serial_number: str,
     floor_plan: FloorPlan | None,
+    settled_plans: Mapping[str, Any],
 ) -> None:
-    """Judge the saved custom areas and plans against the live map."""
+    """Judge the saved custom areas and the settled plans against the live map."""
     async_sync_custom_area_issue(
         hass, entry_id, plans.catalog.areas(serial_number), floor_plan
     )
     async_sync_plan_room_issue(
         hass,
         entry_id,
-        plans.catalog.plans(serial_number),
+        settled_plans,
         floor_plan,
         plans.catalog.known_room_names(serial_number),
     )
@@ -217,7 +220,7 @@ def async_follow_slam_mission(
 
 
 class AreaBindingSync:
-    """Upgrade custom area bindings and their Repair as the floor changes.
+    """Keep custom areas, plan rooms and their Repairs in step with the floor.
 
     It also tells the photographic map which mission the floor plan names.
     """
@@ -242,6 +245,9 @@ class AreaBindingSync:
         self._upgrade_pending = upgrade_pending
         self._upgrade_in_progress = False
         self._last_upgraded_floor_plan = session.floor.value
+        self._relinker = PlanRoomRelinker(
+            hass, entry, plans, serial_number, self._async_sync
+        )
 
     @callback
     def async_start(self) -> None:
@@ -258,7 +264,16 @@ class AreaBindingSync:
                 self._serial_number, self._async_sync
             )
         )
+        self._entry.async_on_unload(
+            self._slam_map.async_add_listener(self._async_map_updated)
+        )
         self._async_sync()
+
+    @callback
+    def _async_map_updated(self) -> None:
+        """Save a waiting plan move once the photographic map proves the floor."""
+        if self._relinker.waiting_for_map:
+            self._async_sync()
 
     @callback
     def _async_sync(self) -> None:
@@ -282,6 +297,7 @@ class AreaBindingSync:
             self._plans,
             self._serial_number,
             floor_plan,
+            self._relinker.async_settle(floor_plan),
         )
 
     @callback

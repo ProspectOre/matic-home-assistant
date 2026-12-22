@@ -164,6 +164,7 @@ def _decode_floor_plan_entry(
                 protocol_id=protocol_id,
                 id_wire=region_id_wire,
                 boundary=boundary,
+                named=bool(name),
             )
         )
     return (
