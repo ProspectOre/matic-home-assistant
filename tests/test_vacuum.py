@@ -361,6 +361,24 @@ async def test_return_to_base_stops_resumable_firmware_task(
     manager.repository.store.async_save.assert_awaited_once()
 
 
+async def test_return_to_base_docks_an_idle_robot_with_a_standing_code(hass) -> None:
+    """A code the robot already had on its dock is not a task to stop."""
+    entry = _entry(idle=True)
+    state = entry.runtime_data.session.state.value
+    carried = replace(
+        state.operational, error_codes=(323,), standing_error_codes=frozenset({323})
+    )
+    entry.runtime_data.session.state.set(replace(state, operational=carried))
+    entry.runtime_data.cleaning_plans = memory_manager(hass)
+
+    await vacuum.MaticVacuum(entry).async_return_to_base()
+
+    client = entry.runtime_data.session.client
+    assert [
+        item.args[0] for item in client.async_send_user_command.await_args_list
+    ] == [UserCommand.DOCK]
+
+
 async def test_return_to_base_stops_idle_robot_with_managed_plan(hass) -> None:
     """Persisted managed ownership also uses OEM STOP for the final return."""
     entry = _entry(idle=True)
