@@ -323,6 +323,7 @@ export class RendererCamera {
     previousScene: SceneModel | null,
     rebasePreferences: boolean,
     preferenceView: MapView | null,
+    temporaryCamera: boolean,
   ): Partial<Record<MapView, CameraPreference>> | null {
     const previousHomeTarget = { x: this.homeTargetX, z: this.homeTargetZ };
     const previousHome = { three: this.homeThree, top: this.homeTop } as const;
@@ -346,7 +347,7 @@ export class RendererCamera {
       const effectiveView = preferenceView
         ?? (topView(state));
       const home = effectiveView === "top" ? this.homeTop : this.homeThree;
-      preferences[effectiveView] = this.preferenceOf(this.current, false, home);
+      if (!temporaryCamera) preferences[effectiveView] = this.preferenceOf(this.current, false, home);
       this.#host.onCameraPreferences?.(preferences);
       return preferences;
     }

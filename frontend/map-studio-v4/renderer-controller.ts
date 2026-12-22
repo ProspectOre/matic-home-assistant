@@ -402,7 +402,7 @@ export class RendererController {
     }
     // Publish only the final effective camera. Its percentage also updates the
     // draw control; echoing that rounded percentage must not move the camera.
-    if (rebasedPreferences || enteredTop || liveCameraChanged) this.#view.notify();
+    if ((rebasedPreferences && !this.#showingArea) || enteredTop || liveCameraChanged) this.#view.notify();
     this.requestRender();
   }
 
@@ -558,7 +558,7 @@ export class RendererController {
       this.requestRender();
       return null;
     }
-    const result = this.#view.installScene(scene, preserveCamera, previousScene, rebasePreferences, preferenceView);
+    const result = this.#view.installScene(scene, preserveCamera, previousScene, rebasePreferences, preferenceView, this.#showingArea);
     this.#callbacks.onScene?.(scene);
     return result;
   }
@@ -628,7 +628,7 @@ export class RendererController {
         true,
         currentView,
       );
-      if (rebased) {
+      if (rebased && !this.#showingArea) {
         this.#view.applyPreferred(currentView, currentState, rebased);
         this.#view.notify();
       }
@@ -925,7 +925,7 @@ export class RendererController {
         );
       }
       this.#startGpuUpload(scene, context, state, false, previousScene);
-      if (rebased) {
+      if (rebased && !this.#showingArea) {
         const view = topView(state);
         this.#view.applyPreferred(view, state, rebased);
         this.#view.notify();

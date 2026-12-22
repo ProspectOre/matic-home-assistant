@@ -81,6 +81,26 @@ for (const { view, size, label } of [
   });
 }
 
+test("a map update during a review keeps the closer view on screen and out of the saved one", async ({ page }) => {
+  const { gallery, home } = await drawn(page, { view: "three", circles: SMALL });
+  await review(page, gallery);
+  await expect.poll(async () => (await camera(gallery)).distance).toBeLessThan(home.distance * 0.8);
+  const near = await camera(gallery);
+  const { revision, zoom } = await gallery.evaluate((element) => {
+    const state = element.getWorkspaceSnapshot(), { scene } = state.resources;
+    const value = { ...scene.value, revision: scene.value.revision + 1, buffer: scene.value.buffer.slice(0) };
+    element.replaceWorkspaceState({ ...state, resources: { ...state.resources, scene: { ...scene, value } } });
+    return { revision: value.revision, zoom: state.cameras.three?.zoom ?? 1 };
+  });
+  await expect.poll(() => canvasOf(gallery).evaluate((canvas) => canvas.rendererDiagnostics().sceneRevision)).toBe(revision);
+  expect((await camera(gallery)).distance).toBeCloseTo(near.distance, 1);
+  expect((await snapshot(page)).cameras.three?.zoom ?? 1).toBeCloseTo(zoom, 2);
+  await gallery.evaluate((element) => {
+    element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), workflow: "none" });
+  });
+  await expect.poll(async () => (await camera(gallery)).distance).toBeCloseTo(home.distance, 0);
+});
+
 test("an area outside the zoomed-in map comes into view", async ({ page }) => {
   const { gallery } = await drawn(page, { view: "three", circles: LARGE });
   await gallery.evaluate((element) => {
