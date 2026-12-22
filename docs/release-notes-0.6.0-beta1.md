@@ -327,3 +327,9 @@ fix in #608. Version 0.5.7-beta1 shipped a fix based on that proposal, and
 [proposed change #608](https://github.com/ProspectOre/matic-home-assistant/pull/608),
 [beta fix #609](https://github.com/ProspectOre/matic-home-assistant/pull/609),
 [0.6 port #610](https://github.com/ProspectOre/matic-home-assistant/pull/610).
+
+Thanks to @d01 for finding why a dropped robot connection could interrupt the
+reconnect that followed, and for proposing the fix in #731. 0.6 fixes it in
+#732 and includes a test adapted from theirs.
+[Proposed change #731](https://github.com/ProspectOre/matic-home-assistant/pull/731),
+[0.6 fix #732](https://github.com/ProspectOre/matic-home-assistant/pull/732).

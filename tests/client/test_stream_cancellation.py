@@ -118,3 +118,43 @@ async def test_external_cancel_without_a_stream_error_is_unchanged(channel):
     with pytest.raises(asyncio.CancelledError, match="stop"):
         await task
     assert task.cancelling() == 1
+
+
+async def test_one_task_survives_successive_stream_endings(channel):
+    """Adapted from d01's test in #731."""
+
+    async def read():
+        current = asyncio.current_task()
+        async with stream(channel) as rpc:
+            with rpc._wrapper:
+                with rpc._wrapper:
+                    assert current in rpc._wrapper._tasks
+                # Leaving the inner scope must not hide the task from a close.
+                assert current in rpc._wrapper._tasks
+            assert current not in rpc._wrapper._tasks
+            with pytest.raises(StreamTerminatedError, match="nested reset"):
+                with rpc._wrapper, rpc._wrapper:
+                    rpc._wrapper.cancel(StreamTerminatedError("nested reset"))
+            assert current.cancelling() == 0
+            await asyncio.sleep(0)
+
+        async with stream(channel) as rpc:
+            with pytest.raises((TimeoutError, StreamTerminatedError)):
+                async with asyncio.timeout(0):
+                    with rpc._wrapper:
+                        asyncio.get_running_loop().call_soon(
+                            rpc._wrapper.cancel, StreamTerminatedError("timeout race")
+                        )
+                        await asyncio.Event().wait()
+            assert current.cancelling() == 0
+            await asyncio.sleep(0)
+
+        async with stream(channel, Deadline.from_timeout(0.02)) as rpc:
+            with pytest.raises(TimeoutError, match="Deadline exceeded"):
+                with rpc._wrapper:
+                    await asyncio.Event().wait()
+            assert current.cancelling() == 0
+            await asyncio.sleep(0)
+
+    async with asyncio.timeout(2):
+        await asyncio.create_task(read())
