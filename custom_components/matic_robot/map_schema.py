@@ -239,6 +239,18 @@ class QueueArea(TypedDict):
     coverage_setting: QueueCoverage | None
 
 
+class QueuePast(TypedDict):
+    """A room or custom area the running plan run is past."""
+
+    kind: Literal["room", "area"]
+    id: str
+    name: str
+    # False when a room left the robot's queue and the run has no result yet.
+    confirmed: bool
+    cleaning_mode: QueueCleaningMode | None
+    coverage_setting: QueueCoverage | None
+
+
 class QueueSnapshot(TypedDict):
     """The running clean's queue for Home, then a plan run's later parts."""
 
@@ -250,6 +262,7 @@ class QueueSnapshot(TypedDict):
     current_room_id: str | None
     steps: list[QueueStep]
     areas: list[QueueArea]
+    past: list[QueuePast]
 
 
 class RunTrail(TypedDict):

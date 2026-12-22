@@ -129,7 +129,7 @@ for (const narrow of [false, true]) {
     await expectStatus("Cleaning", "2 of 3 rooms done");
     await expect.poll(() => panel.evaluate(element => element.getWorkspaceSnapshot().coherence)).toBe("current");
     await update({ currentArea: "Kitchen" });
-    await expectStatus("Cleaning", "2 of 3 rooms done · In Kitchen");
+    await expectStatus("Cleaning Kitchen", "2 of 3 rooms done");
     await update({ activity: "docked", currentArea: null });
     await expectStatus("Docked", "70% battery");
     await update({ activity: "cleaning", run: { outcome: "failed", target: null } });

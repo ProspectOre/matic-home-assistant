@@ -606,7 +606,7 @@ test("a queue change is sent only while the robot cleans, and its notice says wh
     duringStart: 1,
     pending: true,
     done: { notice: { tone: "success", key: "v4_notice_queue_skipped", fallback: "{room} skipped.", placeholders: { room: "Kitchen" } }, pending: false },
-    refused: { tone: "error", key: "v4_notice_queue_last_room", fallback: "That's the only room left. Stop the clean instead." },
+    refused: { tone: "error", key: "v4_notice_queue_last_room", fallback: "That's the only room left. Stop the clean instead.", target: { kind: "room", id: "room-a" } },
     unconfirmed: { tone: "warning", key: "v4_notice_queue_unconfirmed", fallback: "The earlier change may still take effect after you check. Another change could repeat it. Check the queue in the Matic app before continuing." },
     calls: [
       ["matic_robot", "skip_room", { room: "room-a" }, "vacuum.synthetic"],

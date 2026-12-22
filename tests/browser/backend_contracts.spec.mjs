@@ -57,9 +57,10 @@ test("queue parser preserves settings and validates the source", async ({ page }
           cleaning_mode: null, coverage_setting: null },
       ],
       areas: [{ id: "area-rug", name: "Rug", cleaning_mode: "mop", coverage_setting: "standard" }],
+      past: [{ kind: "room", id: "room-b", name: "Study", confirmed: true, cleaning_mode: "vacuum", coverage_setting: "quick" }],
     });
     const valid = { queue_revision:"r"+"c".repeat(64), entry_id: "entry-a", run_id: null, source: "robot", observed_at: null,
-      current_room_id: null, steps: [], areas: [] };
+      current_room_id: null, steps: [], areas: [], past: [] };
     const step = { kind: "room", id: "room-a", name: "Kitchen", position: "current", source: "robot",
       cleaning_mode: null, coverage_setting: null };
     const area = { id: "area-rug", name: "Rug", cleaning_mode: null, coverage_setting: null };
@@ -73,6 +74,8 @@ test("queue parser preserves settings and validates the source", async ({ page }
       code({ ...valid, source: "guessed" }),
       code({ ...valid, steps: undefined }),
       code({ ...valid, areas: undefined }),
+      code({ ...valid, past: undefined }),
+      code({ ...valid, past: [{ kind: "floor", id: "a", name: "A", confirmed: true, cleaning_mode: null, coverage_setting: null }] }),
       code({ ...valid, steps: [{ ...step, kind: "zone" }] }),
       code({ ...valid, steps: [{ ...step, position: "next" }] }),
       code({ ...valid, steps: [{ ...step, source: "guessed" }] }),
@@ -89,9 +92,10 @@ test("queue parser preserves settings and validates the source", async ({ page }
       { kind: "room", id: "room-a", position: "waiting", cleaningMode: null, coverageSetting: null },
     ],
     areas: [{ id: "area-rug", name: "Rug", cleaningMode: "mop", coverageSetting: "standard" }],
+    past: [{ kind: "room", id: "room-b", name: "Study", confirmed: true, cleaningMode: "vacuum", coverageSetting: "quick" }],
   });
   expect(result.invalid).toEqual([
-    "invalid-queue-source", "invalid-queue-steps", "invalid-queue-areas", "invalid-queue-kind",
+    "invalid-queue-source", "invalid-queue-steps", "invalid-queue-areas", "invalid-queue-past", "invalid-queue-kind", "invalid-queue-kind",
     "invalid-queue-position", "invalid-queue-step-source", "invalid-queue-mode", "invalid-queue-setting",
     "invalid-queue-area-id",
   ]);
@@ -105,7 +109,7 @@ test("queue step names use the native UTF-8 byte limit", async ({ page }) => {
       try {
         return parseQueueSnapshot({
           queue_revision:"r"+"c".repeat(64), entry_id: "entry-a", run_id: "run-a", source: "robot", observed_at: 100,
-          current_room_id: "room-a", areas: [], steps: [{ kind: "room", id: "room-a", name, position: "current",
+          current_room_id: "room-a", areas: [], past: [], steps: [{ kind: "room", id: "room-a", name, position: "current",
             source: "robot", cleaning_mode: null, coverage_setting: null }],
         }).steps[0].name;
       } catch (error) { return error.code; }

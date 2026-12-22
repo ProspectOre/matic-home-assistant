@@ -73,13 +73,14 @@ export const shellWorkflowStyles = css`
     .queue [aria-current="step"] .ms-row__lead {
       background: var(--ms-resolved-accent-fill, var(--ms-accent)); color: var(--ms-resolved-on-accent-fill, var(--ms-on-accent));
     }
-    .queue [data-chosen] { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: -2px; }
+    .queue .ms-row[aria-current]::after { display: none; }
+    .queue [data-done] .ms-row__lead { background: none; color: var(--ms-text-quiet); }
+    .queue .problem-line { display: flex; gap: var(--ms-space-1); align-items: flex-start; color: var(--ms-text); }
+    .queue .problem-line .ms-icon { flex: none; inline-size: 1rem; block-size: 1rem; color: var(--ms-warning); }
 
     .queue .ms-field { display: grid; gap: var(--ms-space-1); font: var(--ms-t-meta); }
-    .queue-change-heading { margin: 0; font: inherit; }
-    .queue-change-heading .ms-btn { inline-size: 100%; justify-content: start; gap: var(--ms-space-2); }
-    .queue-change { display: grid; gap: var(--ms-space-2); }
-    .queue-change[hidden] { display: none; }
+    .queue-add > .ms-btn { inline-size: 100%; justify-content: start; gap: var(--ms-space-2); }
+    .queue-change { display: grid; gap: var(--ms-space-2); margin-block-start: var(--ms-space-2); }
 
     /* minmax(0, 1fr): a card's one-line name must not widen the column. */
     .quick-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ms-space-2); }

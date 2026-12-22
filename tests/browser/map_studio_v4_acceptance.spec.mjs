@@ -867,7 +867,10 @@ for (const activity of ["cleaning", "paused"]) {
     expect(await calls(page)).toEqual([]);
     await reportCurrentVacuum(panel);
     await expect(check).toHaveCount(0);
-    if (activity === "cleaning") await expect(panel.locator(".queue select").first()).toBeEnabled();
+    if (activity === "cleaning") {
+      await openQueueChanges(panel);
+      await expect(panel.locator(".queue select").first()).toBeEnabled();
+    }
     expect(await calls(page)).toEqual([]);
   });
 }

@@ -86,11 +86,14 @@ Cleaning Kitchen · 24 min left          [Pause] [Stop]
   in this clean (with its setting).
 - The changes wait for the robot to confirm, then the list moves. A refused
   change shows its reason on the row, not as a page notice.
-- The panel shows the robot's own queue when available. Otherwise it shows
-  the current room and the planned rooms it can identify. See
+- One menu is open at a time, under its row. The list and the title never say
+  the same thing twice: a single-room clean is a list of one.
+- The panel shows the robot's own queue when available. Otherwise it says the
+  order is unknown and keeps the finished rooms. See
   [queue changes](../queue-changes.md) for the confirmation and recovery behavior.
-- In a mixed plan, when the robot is cleaning a custom area, the queue names
-  that area as the current item and hides room selectors and queue actions.
+- In a mixed plan, when the robot is cleaning a custom area, the list names
+  that area as the current item. A clean of a custom area started outside a plan
+  is named in the status and has no list.
 - When the current room or custom area has Smart Stop on, the Now bar button
   offers "Finish after this room" or "Finish after this area"; otherwise Stop
   docks at once. Custom areas have no progress percentage.

@@ -297,7 +297,7 @@ export const createGalleryState = (scenario: GalleryScenario): WorkspaceState =>
           smartStopEnabled: true, target: { kind: "room", id: "room-a", name: "Kitchen" } },
         resources: { ...state.resources, queue: { status: "ready", problem: null, value: {
           entryId: state.selection.entryId!, runId: "gallery-run", source: "robot",
-          observedAt: 1_800_000_000, currentRoomId: "room-a", areas: [], steps: [
+          observedAt: 1_800_000_000, currentRoomId: "room-a", areas: [], past: [], steps: [
             { kind: "room", id: "room-a", name: "Kitchen", position: "current", source: "robot", cleaningMode: "vacuum", coverageSetting: "standard" },
             { kind: "room", id: "room-b", name: "Living room", position: "waiting", source: "robot", cleaningMode: "mop", coverageSetting: "heavy_duty" },
           ],
@@ -314,6 +314,7 @@ export const createGalleryState = (scenario: GalleryScenario): WorkspaceState =>
         resources: { ...state.resources, queue: { status: "ready", problem: null, value: {
           entryId: state.selection.entryId!, runId: "gallery-run", source: "executor",
           observedAt: 1_800_000_000, currentRoomId: null,
+          past: [{ kind: "room", id: "room-a", name: "Kitchen", confirmed: true, cleaningMode: "vacuum", coverageSetting: "standard" }],
           steps: [
             { kind: "area", id: "area-entry", name: "Entryway", position: "current", source: "executor", cleaningMode: "vacuum", coverageSetting: "standard" },
             { kind: "room", id: "room-c", name: "Office", position: "waiting", source: "executor", cleaningMode: "vacuum", coverageSetting: "quick" },

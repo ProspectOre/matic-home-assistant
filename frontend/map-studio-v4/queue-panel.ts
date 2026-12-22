@@ -1,5 +1,6 @@
 import { html, nothing } from "lit";
 import { keyed } from "lit/directives/keyed.js";
+import { repeat } from "lit/directives/repeat.js";
 import type {
   AcknowledgeQueueUncertainAction,
   DateFormat,
@@ -8,17 +9,18 @@ import type {
   QueueChangeAction,
   WorkspaceState,
 } from "./contracts";
-import type { CleaningMode, CoverageSetting, QueueSnapshot, QueueStep } from "./backend-contracts";
+import type { CleaningMode, CoverageSetting, QueuePast, QueueSnapshot, QueueStep } from "./backend-contracts";
 import { canReadFloorResources } from "./state";
 import { canChangeQueue, queueMotionHeld, queueTargetName } from "./queue-policy";
 import { translate } from "./localize";
-import { currentRoom, roomKey } from "./shell-presentation";
-import { icon, iconChevronDown, iconChevronRight, iconChevronUp } from "./icons";
+import { roomKey } from "./shell-presentation";
+import { icon, iconChevronDown, iconChevronUp, iconDone, iconNewArea, iconNoticeWarning } from "./icons";
 
 type TargetKind = QueueChangeAction["kind"];
+type Draft = { readonly mode: CleaningMode | null; readonly coverage: CoverageSetting | null };
 
-/** A room or custom area a change to this clean can name. */
-interface QueueChoice {
+/** A room or custom area a change to this clean can name, with the settings it last had. */
+interface Target {
   readonly kind: TargetKind;
   readonly id: string;
   readonly name: string;
@@ -26,363 +28,318 @@ interface QueueChoice {
   readonly coverageSetting: CoverageSetting | null;
 }
 
-const choiceKey = (kind: TargetKind, id: string): string => `${kind}:${id}`;
+/** One visit in the list. A room can be done and waiting at once, so its place is part of the key. */
+interface Row extends Target {
+  readonly key: string;
+  /** The visit as confirmed. When it changes, a draft or a focused button for it no longer applies. */
+  readonly pass: string;
+  readonly step: QueueStep | null;
+  readonly past: QueuePast | null;
+}
 
-const activeAreaQueue = (heading: string, label: string) => html`<section class="queue" aria-labelledby="queue-heading">
-  <h3 class="ms-section-heading" id="queue-heading">${heading}</h3>
-  <p class="ms-meta" role="status">${label}</p>
-</section>`;
+const same = (left: { kind: TargetKind; id: string }, right: { kind: TargetKind; id: string }): boolean =>
+  left.kind === right.kind && left.id === right.id;
 
-interface QueueControlsOptions {
+const queueRows = (queue: QueueSnapshot | null): Row[] => {
+  const seen = new Map<string, number>();
+  const row = (item: QueueStep | QueuePast, place: string): Row => {
+    const visit = JSON.stringify([item.kind, item.id, place]);
+    const nth = seen.get(visit) ?? 0;
+    seen.set(visit, nth + 1);
+    const visits = queue!.steps.filter((step) => same(step, item)).length;
+    return { kind: item.kind, id: item.id, name: item.name, cleaningMode: item.cleaningMode, coverageSetting: item.coverageSetting,
+      key: `${visit}${nth}`, pass: JSON.stringify([visit, nth, item.cleaningMode, item.coverageSetting, visits]),
+      step: "position" in item ? item : null, past: "position" in item ? null : item };
+  };
+  return queue ? [...queue.past.map((item) => row(item, "past")), ...queue.steps.map((step) => row(step, step.position))] : [];
+};
+
+/** What a row's menu can do. Robot commands address a room's first visit by ID, so a later visit has none. */
+const rowChanges = (row: Row, queue: QueueSnapshot) => {
+  const { steps, source } = queue;
+  const visits = steps.filter((step) => same(step, row));
+  const { step } = row;
+  if (!step) return { skip: false, next: false, again: visits.length === 0 && (row.kind === "area" || source === "robot") };
+  const repeatedArea = row.kind === "area" && visits.length > 1;
+  const current = step.position === "current";
+  if (step !== visits[0] && !(repeatedArea && step === visits.find((visit) => visit.position === "waiting"))) {
+    return { skip: false, next: false, again: false };
+  }
+  const robotSteps = steps.filter((item) => item.source === "robot");
+  const robotIndex = robotSteps.indexOf(step);
+  const waitingInPlan = step.source === "executor" && !current;
+  return {
+    skip: !(repeatedArea && !current) && !(robotIndex >= 0 && robotSteps.length === 1),
+    // A later part of the plan cannot move ahead of the part the robot is on.
+    next: !current && robotIndex !== 0 && robotIndex !== 1
+      && !(waitingInPlan && step === steps.find((item) => item.source === "executor" && item.position === "waiting")),
+    again: !repeatedArea && !waitingInPlan,
+  };
+};
+
+export interface QueuePanelOptions {
   state: WorkspaceState;
-  /** The picked room or area, as `kind:id`; empty until one is picked. */
-  choice: string;
   localize?: Localize | undefined;
   dates?: DateFormat | undefined;
-  setChoice: (choice: string) => void;
-  setQueueSettings: (choice: string, mode: CleaningMode | null, setting: CoverageSetting | null) => void;
-  queueMode: CleaningMode | null;
-  queueSetting: CoverageSetting | null;
   currentState: () => WorkspaceState;
   dispatch: (action: QueueChangeAction | AcknowledgeQueueUncertainAction) => void;
   retry: (event: Event) => void;
-  /** Whether "Change this clean" is open: the list stays in view, the change form folds away. */
-  open: boolean;
-  setOpen: (open: boolean) => void;
 }
 
-const stepKey = (step: QueueStep) => JSON.stringify([step.kind, step.id, step.position]);
+const ADD = "add";
+const NO_DRAFT: Draft = { mode: null, coverage: null };
 
+/** The running clean as one list: what is done, the current stop, and what follows. Each row's menu changes that row. */
 export class LiveQueuePanel {
-  #drafts = new Map<string, { pass: string; mode: CleaningMode | null; setting: CoverageSetting | null }>();
-  #settingsFor = "";
-  #pass = "";
+  readonly #drafts = new Map<string, Draft & { readonly pass: string }>();
   #clean = "";
-  #choice = "";
-  #mode: CleaningMode | null = null;
-  #setting: CoverageSetting | null = null;
-  #open = false;
+  /** The row whose menu is open, or `add` for "Add a room". */
+  #open = "";
+  #adding = "";
+  #addDraft: Draft = NO_DRAFT;
 
   constructor(private readonly update: () => void) {}
 
-  render(options: Omit<QueueControlsOptions, "choice" | "queueMode" | "queueSetting" | "setChoice" | "setQueueSettings" | "open" | "setOpen">) {
-    const { state } = options;
-    const clean = JSON.stringify([state.owner, state.selection.entryId, state.selection.floorId,
-      state.lastRun?.outcome === "running" ? state.lastRun.runId : null]);
-    const snapshot = state.resources.queue.value;
-    const verified = snapshot?.source === "robot" || snapshot?.source === "executor";
-    const steps = snapshot?.steps ?? [];
-    const fingerprint = (key: string) => {
-      const step = steps.find((item) => stepKey(item) === key);
-      return step ? JSON.stringify([key, step.cleaningMode, step.coverageSetting,
-        steps.filter((item) => item.kind === step.kind && item.id === step.id).length]) : "";
-    };
-    if (verified && this.#choice.startsWith("[") && this.#pass !== fingerprint(this.#choice)) this.#choice = "removed";
-    if (clean !== this.#clean) {
-      this.#drafts.clear();
-      this.#clean = clean;
-      this.#choice = "";
-      this.#open = false;
-      this.#mode = null;
-      this.#setting = null;
-    }
-    for (const [key, draft] of this.#drafts) {
-      if (verified && draft.pass !== fingerprint(key)) this.#drafts.delete(key);
-    }
-    if (verified && this.#settingsFor !== fingerprint(this.#choice)) {
-      this.#mode = null;
-      this.#setting = null;
-    }
-    return queueControls({
-      ...options,
-      choice: this.#choice,
-      queueMode: this.#mode,
-      queueSetting: this.#setting,
-      open: this.#open,
-      setOpen: (open) => {
-        this.#open = open;
-        this.update();
-      },
-      setChoice: (choice) => {
-        const step = steps.find((item) => choiceKey(item.kind, item.id) === choice);
-        this.#choice = step ? stepKey(step) : choice;
-        this.#pass = this.#settingsFor = fingerprint(this.#choice);
-        const draft = this.#drafts.get(this.#choice);
-        this.#mode = draft?.mode ?? null;
-        this.#setting = draft?.setting ?? null;
-        this.update();
-      },
-      setQueueSettings: (choice, mode, setting) => {
-        this.#choice = choice;
-        this.#pass = this.#settingsFor = fingerprint(choice);
-        if (this.#pass) this.#drafts.set(choice, { pass: this.#pass, mode, setting });
-        this.#mode = mode;
-        this.#setting = setting;
-        this.update();
-      },
-    });
-  }
-}
-
-/** The run's custom areas, then any area step the list leaves out. */
-const queueAreas = (queue: QueueSnapshot | null): QueueChoice[] => {
-  const areas: QueueChoice[] = (queue?.areas ?? []).map((area) => ({ kind: "area", ...area }));
-  for (const step of queue?.steps ?? []) {
-    if (step.kind === "area" && !areas.some((area) => area.id === step.id)) {
-      areas.push({ kind: "area", id: step.id, name: step.name,
-        cleaningMode: step.cleaningMode, coverageSetting: step.coverageSetting });
-    }
-  }
-  return areas;
-};
-
-export const queueControls = ({
-  state, choice, queueMode, queueSetting, localize, dates, setChoice, setQueueSettings, currentState, dispatch, retry, open, setOpen,
-}: QueueControlsOptions) => {
-  const catalog = state.resources.plans.status === "ready" ? state.resources.plans.value : null;
-  const rooms = catalog?.rooms ?? [];
-  if (state.activity !== "cleaning") return nothing;
-  const t = (key: string, fallback: string, placeholders?: NoticePlaceholders): string =>
-    translate(localize, key, fallback, placeholders, dates);
-  const readOnly = queueMotionHeld(state);
-  const heading = t("v4_queue_list", "This clean's queue");
-  const currentRun = state.lastRun?.outcome === "running" ? state.lastRun : null;
-  const target = currentRun?.target;
-  const currentArea = state.currentArea?.trim();
-  const areaKey = roomKey(state.currentArea);
-  const mappedRoom = areaKey && rooms.find(
-    (room) => roomKey(room.name) === areaKey || roomKey(room.roomId) === areaKey,
-  );
-  const queue = state.host.administrator && state.host.connected
-    && state.resources.queue.value?.entryId === state.selection.entryId
-    ? state.resources.queue.value : null;
-  const steps = queue?.steps ?? [];
-  const shownRoom = state.map.available ? currentRoom(state) : undefined;
-  const singleCurrent = currentRun?.roomCount === 1 && steps.length === 1 && steps[0]?.position === "current"
-    && steps[0].kind === "room" && !!shownRoom && roomKey(shownRoom) === roomKey(steps[0].name);
-  const onArea = target?.kind === "area" || (target?.kind !== "room" && currentArea && catalog && !mappedRoom);
-  // A custom area is changed only through a plan run's own queue; a Smart
-  // Stop finishes the clean after it.
-  if (onArea && (state.smartStop || steps.length === 0)) {
-    const area = target?.kind === "area"
-      ? target.name?.trim() || currentArea
-      : currentArea;
-    return activeAreaQueue(heading, area
-      ? t("v4_queue_active_area", "Cleaning custom area: {area}", { area })
-      : t("v4_queue_active_area_unknown", "Cleaning a custom area"));
-  }
-  if (state.smartStop) return nothing;
-  const modeLabel = (mode: CleaningMode): string =>
-    mode === "vacuum" ? t("v4_mode_vacuum", "Vacuum")
-      : mode === "mop" ? t("v4_mode_mop", "Mop")
-        : t("v4_mode_vacuum_mop", "Vacuum and mop");
-  const settingLabel = (setting: CoverageSetting): string =>
-    setting === "quick" ? t("v4_coverage_quick", "Quick")
-      : setting === "standard" ? t("v4_coverage_standard", "Optimal")
-        : t("v4_coverage_heavy_duty", "Heavy duty");
-  if (!catalog) {
-    const content = state.resources.plans.status === "error"
-      ? html`<div class="problem" role="alert"><p>${t("v4_queue_catalog_failed", "Couldn’t load rooms for this clean.")}</p><button class="ms-btn ms-btn--secondary" type="button" data-dialog-launcher="discardDraft" @click=${retry}>${t("v4_retry", "Try again")}</button></div>`
-      : canReadFloorResources(state)
-        ? html`<p class="loading" role="status">${t("v4_workflow_loading", "Loading…")}</p>`
-        : html`<p class="loading" role="status">${t("v4_queue_catalog_held", "Queue changes are unavailable until the current map and room list are ready.")}</p>`;
-    return html`<section class="queue" aria-labelledby="queue-heading"><h3 class="ms-section-heading" id="queue-heading">${heading}</h3>${content}</section>`;
-  }
-  const unknown = !queue || queue.source === "current_room" || queue.source === "unavailable" || !steps.length || state.resources.queue.status !== "ready";
-  if (unknown && !state.queuePending && !state.queueUncertainToken) {
-    return html`<section class="queue" aria-labelledby="queue-heading">
-      <h3 class="ms-section-heading" id="queue-heading">${heading}</h3>
-      <p class="ms-meta" role="status">${t("v4_queue_unknown", "Home Assistant can't confirm which rooms are next.")}</p>
+  render(options: QueuePanelOptions) {
+    const { state, localize, dates, retry, dispatch } = options;
+    if (state.activity !== "cleaning" || state.smartStop) return nothing;
+    const t = (key: string, fallback: string, placeholders?: NoticePlaceholders): string =>
+      translate(localize, key, fallback, placeholders, dates);
+    const section = (content: unknown) => html`<section class="queue" aria-labelledby="queue-heading">
+      <h3 class="ms-section-heading" id="queue-heading">${t("v4_queue_list", "This clean")}</h3>
+      ${content}
     </section>`;
-  }
-  const areas = queueAreas(queue);
-  if (rooms.length === 0 && areas.length === 0) return nothing;
-  const options: QueueChoice[] = [
-    ...rooms.map((room) => ({ kind: "room" as const, id: room.roomId, name: room.name, cleaningMode: null, coverageSetting: null })),
-    ...areas,
-  ];
-  const find = (kind: TargetKind, id: string | undefined) =>
-    id === undefined ? undefined : options.find((option) => option.kind === kind && option.id === id);
-  const current = steps.find((step) => step.position === "current");
-  const chosenStep = steps.find((step) => stepKey(step) === choice);
-  const selected = (chosenStep ? find(chosenStep.kind, chosenStep.id) : undefined)
-    ?? options.find((option) => choiceKey(option.kind, option.id) === choice)
-    ?? (target ? find(target.kind, target.id) : undefined)
-    ?? (current ? find(current.kind, current.id) : undefined)
-    ?? find("room", currentRun?.estimate?.roomId)
-    ?? (mappedRoom ? find("room", mappedRoom.roomId) : undefined)
-    ?? options[0]!;
-  const selectedKey = choiceKey(selected.kind, selected.id);
-  const matching = steps.filter((step) => step.kind === selected.kind && step.id === selected.id);
-  const removed = choice === "removed";
-  const selectedQueued = removed ? undefined : chosenStep ?? matching[0];
-  const selection = selectedQueued ? stepKey(selectedQueued) : selectedKey;
-  const repeatedArea = selected.kind === "area" && matching.length > 1;
-  if (choice && !chosenStep && choice !== selectedKey) {
-    queueMode = null;
-    queueSetting = null;
-  }
-  const selectedCurrent = selectedQueued?.position === "current";
-  const addingRoom = selected.kind === "room" && queue?.source === "robot" && !selectedQueued;
-  // Robot commands address the first visit by room ID. A later plan leg
-  // cannot be moved ahead of the active robot leg.
-  const robotSteps = steps.filter(step => step.source === "robot");
-  const robotIndex = robotSteps.findIndex(step => step.kind === selected.kind && step.id === selected.id);
-  const waitingInPlan = selectedQueued?.source === "executor" && !selectedCurrent;
-  const firstWaiting = steps.find(step => step.source === "executor" && step.position === "waiting");
-  const canSkip = !addingRoom && !(repeatedArea && !selectedCurrent)
-    && !(robotIndex >= 0 && robotSteps.length === 1);
-  const canMove = !addingRoom && !selectedCurrent && robotIndex !== 0 && robotIndex !== 1
-    && !(waitingInPlan && selectedQueued === firstWaiting);
-  const canRepeat = !repeatedArea && !waitingInPlan;
-  const cleaningMode = queueMode ?? selectedQueued?.cleaningMode ?? selected.cleaningMode ?? "";
-  const coverageSetting = queueSetting ?? selectedQueued?.coverageSetting ?? selected.coverageSetting ?? "";
-  const edited = robotIndex >= 0 && ((queueMode && queueMode !== selectedQueued?.cleaningMode)
-    || (queueSetting && queueSetting !== selectedQueued?.coverageSetting));
-  const emptySetting = addingRoom
-    ? t("v4_queue_choose_setting", "Choose a setting")
-    : t("v4_queue_keep_setting", "No change");
-  const held = !canChangeQueue(state);
-  // Capture the scope at render time. A detached button can still receive a
-  // click before Lit replaces it after an owner, floor, or catalog change.
-  const scope = {
-    ownerUserKey: state.owner?.userKey ?? null,
-    ownerEntryKey: state.owner?.entryKey ?? null,
-    entryId: state.selection.entryId,
-    floorId: state.selection.floorId,
-    generation: state.generation,
-    catalog,
-    revision: state.queueScopeRevision,
-  };
-  const { kind: selectedKind, id: selectedId, name: selectedName } = selected;
-  const button = (change: QueueChangeAction["change"], label: string) => {
-    const cleanAgain = change === "clean_room_again";
-    const mode = selectedKind === "area" ? cleaningMode : queueMode;
-    const coverage = selectedKind === "area" ? coverageSetting : queueSetting;
-    const needsSettings = cleanAgain && addingRoom && (!queueMode || !queueSetting);
-    return html`<button class=${cleanAgain && (edited || addingRoom) ? "ms-btn ms-btn--primary" : "ms-btn ms-btn--secondary"} type="button" aria-describedby="queue-effect" aria-disabled=${held || needsSettings ? "true" : nothing}
-      @click=${() => {
-        const latest = currentState();
-        const latestCatalog = latest.resources.plans.status === "ready" ? latest.resources.plans.value : null;
-        if (latest.resources.queue.value?.revision !== queue?.revision || needsSettings || !canChangeQueue(latest) || latest.generation !== scope.generation
-          || (latest.owner?.userKey ?? null) !== scope.ownerUserKey || (latest.owner?.entryKey ?? null) !== scope.ownerEntryKey
-          || latest.selection.entryId !== scope.entryId || latest.selection.floorId !== scope.floorId
-          || latestCatalog !== catalog || queueTargetName(latest, selectedKind, selectedId) !== selectedName) return;
-        dispatch({ id: "change-queue", change, kind: selectedKind, targetId: selectedId, name: selectedName,
-          ...(cleanAgain && mode ? { cleaningMode: mode } : {}),
-          ...(cleanAgain && coverage ? { coverageSetting: coverage } : {}),
-          scope });
-      }}
-    >${label}</button>`;
-  };
-  const planFollows = queue !== null && queue.source !== "executor" && steps.some((step) => step.source === "executor");
-  const sourceLabel = (source: QueueSnapshot["source"]): string =>
-    source === "robot"
-      ? planFollows ? t("v4_queue_source_robot_plan", "Robot queue, then the plan") : t("v4_queue_source_robot", "Robot queue")
-      : source === "executor"
-        ? t("v4_queue_source_executor", "Rest of the plan")
-        : planFollows ? t("v4_queue_source_current_plan", "Current room, then the plan") : t("v4_queue_source_current", "Current room only");
-  const stepRow = (step: QueueStep, index: number) => html`<li class="ms-row"
-    aria-current=${step.position === "current" ? "step" : nothing}
-    ?data-chosen=${step === selectedQueued && !selectedCurrent}
-    data-queue-source=${step.source} data-queue-kind=${step.kind}>
-    <span class="ms-row__lead ms-num" aria-hidden="true">${index + 1}</span>
-    <span class="ms-row__body"><strong><bdi>${step.name}</bdi></strong><small>${step.position === "current"
-      ? t("v4_queue_current", "Cleaning now")
-      : t("v4_queue_waiting", "Waiting")}${step.kind === "area"
-      ? ` · ${t("v4_queue_custom_area", "Custom area")}` : ""}${step.cleaningMode
-      ? ` · ${modeLabel(step.cleaningMode)}` : ""}${step.coverageSetting
-      ? ` · ${settingLabel(step.coverageSetting)}` : ""}</small></span>
-    ${!readOnly && find(step.kind, step.id) ? html`<button class="ms-btn ms-btn--icon" type="button"
-      aria-pressed=${String(step === selectedQueued)}
-      aria-label=${t("v4_queue_actions", "Change {room}", { room: step.name })}
-      @click=${(event: Event) => {
-        if (choice !== stepKey(step)) setChoice(stepKey(step));
-        // Open the change form at once, so its first field takes focus now.
-        const form = (event.currentTarget as HTMLElement).closest("section")?.querySelector<HTMLElement>("#queue-change");
-        if (!form) return;
-        form.hidden = false;
-        if (!open) setOpen(true);
-        form.querySelector<HTMLSelectElement>('select[name="queue-room"]')?.focus();
-      }}>${icon(iconChevronRight, { directional: true })}</button>` : nothing}
-  </li>`;
-  const option = (candidate: QueueChoice) => {
-    const key = choiceKey(candidate.kind, candidate.id);
-    return html`<option value=${key} ?selected=${!removed && key === selectedKey}>${candidate.name}</option>`;
-  };
-  return html`
-    <section class="queue" aria-labelledby="queue-heading">
-      <h3 class=${singleCurrent ? "ms-sr-only" : "ms-section-heading"} id="queue-heading">${heading}</h3>
-      ${unknown ? html`<p class="ms-meta">${t("v4_queue_unknown", "Home Assistant can't confirm which rooms are next.")}</p>` : nothing}
-      ${!unknown && queue && steps.length > 0 && !singleCurrent ? html`
-        <p class="ms-meta">${sourceLabel(queue.source)}</p>
-        <ol class="ms-group ms-surface" role="list" aria-label=${t("v4_queue_list", "This clean's queue")}>
-          ${steps.map(stepRow)}
-        </ol>
-      ` : queue?.source === "unavailable"
-        ? html`<p class="ms-meta" role="status">${t("v4_queue_unavailable", "The cleaning queue is unavailable right now.")}</p>`
-        : nothing}
-      ${readOnly ? nothing : html`<h4 class="queue-change-heading"><button class="ms-btn ms-btn--secondary" type="button" id="queue-change-toggle"
-        aria-expanded=${String(open)} aria-controls="queue-change" @click=${() => setOpen(!open)}
-        >${icon(open ? iconChevronUp : iconChevronDown)}<span>${t("v4_queue_heading", "Change this clean")}</span></button></h4>
-      <div class="queue-change" id="queue-change" role="region" aria-labelledby="queue-change-toggle" ?hidden=${!open}>
-      <label class="ms-field">${areas.length > 0 ? t("v4_queue_room_or_area", "Room or area") : t("v4_queue_room", "Room")}
-        <select class="ms-select" name="queue-room" .value=${removed ? "" : selectedKey}
-          @change=${(event: Event) => setChoice((event.currentTarget as HTMLSelectElement).value)}
-        >${removed ? html`<option value="" disabled selected>${t("v4_queue_room_or_area", "Room or area")}</option>` : nothing}
-        ${areas.length > 0
-          ? html`<optgroup label=${t("v4_queue_rooms", "Rooms")}>${options.filter((candidate) => candidate.kind === "room").map(option)}</optgroup>
-            <optgroup label=${t("v4_queue_areas", "Custom areas")}>${areas.map(option)}</optgroup>`
-          : options.map(option)}</select>
-      </label>
-      ${removed ? nothing : html`${waitingInPlan && !repeatedArea ? nothing : html`<div class="ms-split">
-        <label class="ms-field">${t("v4_queue_cleaning_mode", "Cleaning mode")}
-          <select class="ms-select" name="queue-cleaning-mode" ?disabled=${repeatedArea} .value=${cleaningMode}
-            @change=${(event: Event) => {
-              const value = (event.currentTarget as HTMLSelectElement).value as CleaningMode | "";
-              setQueueSettings(selection, value || null, queueSetting);
-            }}>
-            <option value="">${emptySetting}</option>
-            <option value="vacuum">${t("v4_mode_vacuum", "Vacuum")}</option>
-            <option value="mop">${t("v4_mode_mop", "Mop")}</option>
-            <option value="vacuum_and_mop">${t("v4_mode_vacuum_mop", "Vacuum and mop")}</option>
-          </select>
-        </label>
-        <label class="ms-field">${t("v4_queue_coverage", "Coverage")}
-          <select class="ms-select" name="queue-coverage-setting" ?disabled=${repeatedArea} .value=${coverageSetting}
-            @change=${(event: Event) => {
-              const value = (event.currentTarget as HTMLSelectElement).value as CoverageSetting | "";
-              setQueueSettings(selection, queueMode, value || null);
-            }}>
-            <option value="">${emptySetting}</option>
-            <option value="quick">${t("v4_coverage_quick", "Quick")}</option>
-            <option value="standard">${t("v4_coverage_standard", "Optimal")}</option>
-            <option value="heavy_duty">${t("v4_coverage_heavy_duty", "Heavy duty")}</option>
-          </select>
-        </label>
-      </div>`}
-      ${queue?.source === "robot" || queue?.source === "executor" ? nothing : html`<p class="ms-meta">${areas.length > 0
-        ? t("v4_queue_area_scope", "Skip and Clean next apply only to rooms and areas in the queue.")
-        : t("v4_queue_room_scope", "Skip and Clean next apply only to rooms in the queue.")}</p>`}
-      ${keyed(JSON.stringify([selection, matching.length, selectedQueued?.cleaningMode, selectedQueued?.coverageSetting]), html`<p class="ms-meta" id="queue-effect">${canMove
-        ? t("v4_queue_move_hint", "Clean next moves {room} after the current stop. Skip removes it from this clean.", { room: selectedName })
-        : canSkip ? t("v4_queue_skip_hint", "Skip removes {room} from this clean.", { room: selectedName })
-        : t("v4_queue_end_hint", "Add {room} to the end of this clean.", { room: selectedName })}</p>
-      <div class="queue-actions" role="group" aria-label=${t("v4_queue_actions", "Change {room}", { room: selectedName })}>
-        ${!canSkip ? nothing : button("skip_room", t("v4_queue_skip", "Skip"))}
-        ${!canMove ? nothing : button("clean_room_next", t("v4_queue_next", "Clean next"))}
-        ${!canRepeat ? nothing : button("clean_room_again", addingRoom ? t("v4_queue_add_room", "Add room") : edited
-          ? selectedCurrent ? t("v4_queue_restart", "Restart room") : t("v4_queue_apply", "Apply settings")
-          : t("v4_queue_again", "Clean again"))}
-      </div>`)}`}</div>`}
+    const catalog = state.resources.plans.status === "ready" ? state.resources.plans.value : null;
+    const queue = state.host.administrator && state.host.connected
+      && state.resources.queue.value?.entryId === state.selection.entryId
+      ? state.resources.queue.value : null;
+    const steps = queue?.steps ?? [];
+    this.#forget(state, queue);
+    const target = state.lastRun?.outcome === "running" ? state.lastRun.target : undefined;
+    const currentArea = state.currentArea?.trim();
+    const mapped = roomKey(currentArea ?? null);
+    const onArea = target?.kind === "area" || (target?.kind !== "room" && currentArea && catalog
+      && !catalog.rooms.some((room) => roomKey(room.name) === mapped || roomKey(room.roomId) === mapped));
+    // A custom area started outside a plan can't be changed here. The status names it when the run does.
+    if (onArea && !steps.length && !queue?.past.length) {
+      if (target?.kind === "area" && target.name?.trim()) return nothing;
+      return section(html`<p class="ms-meta" role="status">${currentArea
+        ? t("v4_queue_active_area", "Cleaning custom area: {area}", { area: currentArea })
+        : t("v4_queue_active_area_unknown", "Cleaning a custom area")}</p>`);
+    }
+    if (!catalog) return section(state.resources.plans.status === "error"
+      ? html`<div class="problem" role="alert"><p>${t("v4_queue_catalog_failed", "Couldn’t load rooms for this clean.")}</p><button class="ms-btn ms-btn--secondary" type="button" data-dialog-launcher="discardDraft" @click=${retry}>${t("v4_retry", "Try again")}</button></div>`
+      : html`<p class="loading" role="status">${canReadFloorResources(state) ? t("v4_workflow_loading", "Loading…")
+        : t("v4_queue_catalog_held", "Queue changes are unavailable until the current map and room list are ready.")}</p>`);
+    const rows = queueRows(queue);
+    if (!catalog.rooms.length && !rows.length && !queue?.areas.length) return nothing;
+    const confirmed = queue !== null && (queue.source === "robot" || queue.source === "executor")
+      && steps.length > 0 && state.resources.queue.status === "ready";
+    const names = new Map<string, string>([
+      ...catalog.rooms.map((room): [string, string] => [`room:${room.roomId}`, room.name]),
+      ...[...queue?.areas ?? [], ...steps.filter((step) => step.kind === "area")]
+        .map((area): [string, string] => [`area:${area.id}`, area.name]),
+    ]);
+    const shown = confirmed ? rows : rows.filter((row) => row.past);
+    const editable = confirmed && !queueMotionHeld(state);
+    const refused = state.notice?.tone === "error" ? state.notice : null;
+    // An area can have two passes: the refused change came from the row whose menu is open.
+    const matching = refused?.target ? shown.filter((row) => same(row, refused.target!)) : [];
+    const refusedRow = matching.find((row) => row.key === this.#open) ?? matching.at(-1);
+    const reason = refused && html`<small class="problem-line">${icon(iconNoticeWarning)}<span>${t(refused.key, refused.fallback, refused.placeholders)}</span></small>`;
+    return section(html`
+      ${shown.length ? html`<ol class="ms-group ms-surface" role="list" aria-labelledby="queue-heading">
+        ${repeat(shown, (row) => row.key, (row, index) => {
+          const name = names.get(`${row.kind}:${row.id}`);
+          return this.#row(options, t, row, index, name === undefined || !editable ? null : { ...row, name },
+            queue!, row === refusedRow ? reason : nothing);
+        })}
+      </ol>` : nothing}
+      ${confirmed ? nothing : html`<p class="ms-meta" role="status">${t("v4_queue_unknown", "Home Assistant can't confirm which rooms are next.")}</p>`}
+      ${editable ? this.#add(options, t, queue, names) : nothing}
+      ${refused?.target && !refusedRow ? reason : nothing}
       ${state.queuePending ? html`<p class="ms-meta" role="status">${state.pendingChange ? html`<strong><bdi>${state.pendingChange.name}</bdi> · ${state.pendingChange.change === "skip_room"
         ? t("v4_queue_skip", "Skip") : state.pendingChange.change === "clean_room_next" ? t("v4_queue_next", "Clean next") : t("v4_queue_updating", "Updating settings")}</strong><br>` : nothing}${t("v4_queue_pending", "Waiting for the robot to confirm…")}</p>` : nothing}
       ${state.queueUncertainToken ? html`<div class="problem" role="alert">
         <p>${t("v4_queue_unconfirmed", "The earlier change may still take effect after you check. Another change could repeat it. Check the queue in the Matic app before continuing.")}</p>
         <button class="ms-btn ms-btn--secondary" type="button" @click=${() => dispatch({
-          id: "acknowledge-queue-uncertain", token: state.queueUncertainToken!, scope,
+          id: "acknowledge-queue-uncertain", token: state.queueUncertainToken!, scope: this.#scope(state),
         })}>${t("v4_queue_checked", "I checked the queue")}</button>
       </div>` : nothing}
-    </section>
-  `;
-};
+    `);
+  }
+
+  /** Drop drafts of another clean, and of a visit the confirmed queue has moved past or changed. */
+  #forget(state: WorkspaceState, queue: QueueSnapshot | null): void {
+    const clean = JSON.stringify([state.owner, state.selection.entryId, state.selection.floorId,
+      state.lastRun?.outcome === "running" ? state.lastRun.runId : null]);
+    if (clean !== this.#clean) {
+      this.#clean = clean;
+      this.#drafts.clear();
+      this.#open = "";
+      this.#adding = "";
+      this.#addDraft = NO_DRAFT;
+    }
+    if (queue?.source !== "robot" && queue?.source !== "executor") return;
+    const passes = new Map(queueRows(queue).map((row) => [row.key, row.pass]));
+    for (const [key, draft] of this.#drafts) if (draft.pass !== passes.get(key)) this.#drafts.delete(key);
+    if (this.#open && this.#open !== ADD && !passes.has(this.#open)) this.#open = "";
+  }
+
+  #toggle(key: string): void {
+    this.#open = this.#open === key ? "" : key;
+    this.update();
+  }
+
+  #row(options: QueuePanelOptions, t: Text, row: Row, index: number, target: Target | null, queue: QueueSnapshot, reason: unknown) {
+    const { step, past } = row;
+    const current = step?.position === "current";
+    const changes = target ? rowChanges(row, queue) : null;
+    const open = this.#open === row.key;
+    const body = `queue-row-${index}`;
+    const settings = [row.cleaningMode && modeLabel(t, row.cleaningMode), 
+      row.coverageSetting && row.cleaningMode !== "mop" && coverageLabel(t, row.coverageSetting)];
+    return html`<li class="ms-row" aria-current=${current ? "step" : nothing} data-queue-source=${step?.source ?? nothing}
+      data-queue-kind=${row.kind} ?data-done=${past?.confirmed}>
+      <span class="ms-row__lead ms-num" aria-hidden="true">${past?.confirmed ? icon(iconDone) : index + 1}</span>
+      <span class="ms-row__body"><strong><bdi>${target?.name ?? row.name}</bdi></strong><small>${[
+        current ? t("v4_queue_current", "Cleaning now")
+          : past ? past.confirmed ? t("v4_queue_done", "Done") : t("v4_queue_checking", "Waiting for its result")
+          : settings.some(Boolean) ? "" : t("v4_queue_waiting", "Waiting"),
+        row.kind === "area" ? t("v4_queue_custom_area", "Custom area") : "",
+        ...(past ? [] : settings),
+      ].filter(Boolean).join(" · ")}</small>${reason}</span>
+      ${changes && (changes.skip || changes.next || changes.again) ? html`<button class="ms-btn ms-btn--icon" type="button"
+          aria-expanded=${String(open)} aria-controls=${body} aria-label=${t("v4_queue_actions", "Change {room}", { room: target!.name })}
+          @click=${() => this.#toggle(row.key)}>${icon(open ? iconChevronUp : iconChevronDown)}</button>
+        ${open ? html`<div class="ms-row--expanded" id=${body}>${this.#menu(options, t, row, target!, changes)}</div>` : nothing}` : nothing}
+    </li>`;
+  }
+
+  #menu(options: QueuePanelOptions, t: Text, row: Row, target: Target, { skip, next, again }: ReturnType<typeof rowChanges>) {
+    const draft = this.#drafts.get(row.key) ?? NO_DRAFT;
+    const mode = draft.mode ?? row.cleaningMode;
+    const coverage = draft.coverage ?? row.coverageSetting;
+    const robot = row.step?.source === "robot";
+    const edited = robot && (mode !== row.cleaningMode || coverage !== row.coverageSetting);
+    // The robot keeps its own settings for a room it still holds; anything else needs both sent again.
+    const sent = robot ? draft : { mode, coverage };
+    const held = !canChangeQueue(options.state) || (!!row.past && !(mode && coverage));
+    return html`
+      ${again ? settingFields(t, { mode, coverage }, t("v4_queue_keep_setting", "No change"), (patch) => {
+        this.#drafts.set(row.key, { mode: draft.mode, coverage: draft.coverage, ...patch, pass: row.pass });
+        this.update();
+      }) : nothing}
+      ${keyed(row.pass, html`<div class="queue-actions" role="group" aria-label=${t("v4_queue_actions", "Change {room}", { room: target.name })}>
+        ${skip ? this.#button(options, target, "skip_room", t("v4_queue_skip", "Skip"), held) : nothing}
+        ${next ? this.#button(options, target, "clean_room_next", t("v4_queue_next", "Clean next"), held) : nothing}
+        ${edited ? this.#button(options, target, "clean_room_again", row.step?.position === "current"
+          ? t("v4_queue_restart", "Restart room") : t("v4_queue_apply", "Apply settings"), held, sent, true)
+          : again && row.step?.position !== "waiting" ? this.#button(options, target, "clean_room_again", t("v4_queue_again", "Clean again"), held, sent)
+          : nothing}
+      </div>`)}`;
+  }
+
+  /** Rooms the robot's queue can take, and areas of this run, that the list has no row for. */
+  #add(options: QueuePanelOptions, t: Text, queue: QueueSnapshot, names: ReadonlyMap<string, string>) {
+    const { state } = options;
+    const catalog = state.resources.plans.value!;
+    const listed = [...queue.steps, ...queue.past];
+    const candidates = [...names].flatMap(([key, name]): Target[] => {
+      const kind = key.startsWith("room:") ? "room" : "area";
+      const id = key.slice(5);
+      if ((kind === "room" && queue.source !== "robot") || listed.some((item) => same(item, { kind, id }))) return [];
+      const area = kind === "area" ? queue.areas.find((item) => item.id === id) : undefined;
+      return [{ kind, id, name, cleaningMode: area?.cleaningMode ?? catalog.cleaningDefaults.cleaningMode,
+        coverageSetting: area?.coverageSetting ?? catalog.cleaningDefaults.coverageSetting }];
+    });
+    if (!candidates.length) return nothing;
+    const open = this.#open === ADD;
+    const label = candidates.some((item) => item.kind === "area")
+      ? t("v4_queue_add_target", "Add a room or area") : t("v4_queue_add", "Add a room");
+    const chosen = candidates.find((item) => `${item.kind}:${item.id}` === this.#adding);
+    const mode = this.#addDraft.mode ?? chosen?.cleaningMode ?? null;
+    const coverage = this.#addDraft.coverage ?? chosen?.coverageSetting ?? null;
+    const choose = t("v4_queue_choose", "Choose one");
+    return html`<div class="queue-add">
+      <button class="ms-btn ms-btn--secondary" type="button" aria-expanded=${String(open)} aria-controls="queue-add"
+        @click=${() => this.#toggle(ADD)}>${icon(open ? iconChevronUp : iconNewArea)}<span>${label}</span></button>
+      ${open ? html`<div class="queue-change" id="queue-add" role="group" aria-label=${label}>
+        <label class="ms-field">${t("v4_queue_room_or_area", "Room or area")}
+          <select class="ms-select" name="queue-room" .value=${chosen ? this.#adding : ""} @change=${(event: Event) => {
+            this.#adding = (event.currentTarget as HTMLSelectElement).value;
+            this.#addDraft = NO_DRAFT;
+            this.update();
+          }}>
+            <option value="" disabled ?selected=${!chosen}>${choose}</option>
+            ${candidates.map((item) => html`<option value=${`${item.kind}:${item.id}`} ?selected=${item === chosen}>${item.name}</option>`)}
+          </select>
+        </label>
+        ${chosen ? html`${settingFields(t, { mode, coverage }, choose, (patch) => {
+          this.#addDraft = { ...this.#addDraft, ...patch };
+          this.update();
+        })}
+        ${keyed(this.#adding, html`<div class="queue-actions">${this.#button(options, chosen, "clean_room_again",
+          t("v4_queue_add_named", "Add {room}", { room: chosen.name }), !canChangeQueue(state), { mode, coverage }, true)}</div>`)}` : nothing}
+      </div>` : nothing}
+    </div>`;
+  }
+
+  #scope(state: WorkspaceState): QueueChangeAction["scope"] {
+    return {
+      ownerUserKey: state.owner?.userKey ?? null,
+      ownerEntryKey: state.owner?.entryKey ?? null,
+      entryId: state.selection.entryId,
+      floorId: state.selection.floorId,
+      generation: state.generation,
+      // Nothing that captures a scope renders without a catalog.
+      catalog: state.resources.plans.value!,
+      revision: state.queueScopeRevision,
+    };
+  }
+
+  #button({ state, currentState, dispatch }: QueuePanelOptions, { kind, id, name }: Target, change: QueueChangeAction["change"],
+    label: string, held: boolean, { mode, coverage }: Draft = NO_DRAFT, primary = false) {
+    // Capture the scope at render time. A detached button can still receive a
+    // click before Lit replaces it after an owner, floor, or catalog change.
+    const scope = this.#scope(state);
+    const revision = state.resources.queue.value?.revision;
+    return html`<button class=${primary ? "ms-btn ms-btn--primary" : "ms-btn ms-btn--secondary"} type="button" aria-disabled=${held ? "true" : nothing}
+      @click=${() => {
+        const latest = currentState();
+        const now = this.#scope(latest);
+        if (held || !canChangeQueue(latest) || latest.resources.queue.value?.revision !== revision
+          || now.generation !== scope.generation || now.ownerUserKey !== scope.ownerUserKey || now.ownerEntryKey !== scope.ownerEntryKey
+          || now.entryId !== scope.entryId || now.floorId !== scope.floorId || now.catalog !== scope.catalog || latest.resources.plans.status !== "ready"
+          || queueTargetName(latest, kind, id) !== name) return;
+        dispatch({ id: "change-queue", change, kind, targetId: id, name,
+          ...(mode ? { cleaningMode: mode } : {}), ...(coverage ? { coverageSetting: coverage } : {}), scope });
+      }}>${label}</button>`;
+  }
+}
+
+type Text = (key: string, fallback: string, placeholders?: NoticePlaceholders) => string;
+
+const modeLabel = (t: Text, mode: CleaningMode): string =>
+  mode === "vacuum" ? t("v4_mode_vacuum", "Vacuum") : mode === "mop" ? t("v4_mode_mop", "Mop") : t("v4_mode_vacuum_mop", "Vacuum and mop");
+
+const coverageLabel = (t: Text, setting: CoverageSetting): string =>
+  setting === "quick" ? t("v4_coverage_quick", "Quick") : setting === "standard" ? t("v4_coverage_standard", "Optimal")
+    : t("v4_coverage_heavy_duty", "Heavy duty");
+
+const settingFields = (t: Text, { mode, coverage }: Draft, empty: string, change: (patch: Partial<Draft>) => void) => html`<div class="ms-split">
+  <label class="ms-field">${t("v4_queue_cleaning_mode", "Cleaning mode")}
+    <select class="ms-select" name="queue-cleaning-mode" .value=${mode ?? ""}
+      @change=${(event: Event) => change({ mode: ((event.currentTarget as HTMLSelectElement).value || null) as CleaningMode | null })}>
+      ${mode ? nothing : html`<option value="" selected>${empty}</option>`}
+      ${(["vacuum", "mop", "vacuum_and_mop"] as const).map((value) => html`<option value=${value} ?selected=${value === mode}>${modeLabel(t, value)}</option>`)}
+    </select>
+  </label>
+  ${mode === "mop" ? nothing : html`<label class="ms-field">${t("v4_queue_coverage", "Coverage")}
+    <select class="ms-select" name="queue-coverage-setting" .value=${coverage ?? ""}
+      @change=${(event: Event) => change({ coverage: ((event.currentTarget as HTMLSelectElement).value || null) as CoverageSetting | null })}>
+      ${coverage ? nothing : html`<option value="" selected>${empty}</option>`}
+      ${(["quick", "standard", "heavy_duty"] as const).map((value) => html`<option value=${value} ?selected=${value === coverage}>${coverageLabel(t, value)}</option>`)}
+    </select>
+  </label>`}
+</div>`;

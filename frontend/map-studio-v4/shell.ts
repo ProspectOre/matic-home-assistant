@@ -73,7 +73,7 @@ import {
 import type { DialogPresentation } from "./dialog-copy";
 import type { DialogViewHost } from "./dialog-view";
 import { unconfirmed } from "./robot-motion-controller";
-import { queueHasAreas, homeState, homeWorkflowCopy, mapOffsets, readyPlans, robotName, shouldToast, spacesClosed, statusCopy } from "./shell-presentation";
+import { queueHasAreas, homeState, homeWorkflowCopy, mapOffsets, readyPlans, robotName, shouldToast, showsOnRow, spacesClosed, statusCopy } from "./shell-presentation";
 import { nowBar, selectNowActions, type NowActionId } from "./now-bar";
 
 type SpaceModule = typeof import("./space-shell");
@@ -363,9 +363,12 @@ export class MaticMapShellV4 extends LitElement {
     if (!next && previous?.notice?.tone === "success" && previous.workflow !== this.state.workflow) return;
     this.#hideToast();
     if (!next) return;
-    this._toast = next;
+    // A collapsed sheet hides the row until it opens.
+    const onRow = showsOnRow(this.state) && !(this.#sheet.detent === "peek" && this.#sheet.sheet());
+    if (!onRow) this._toast = next;
     this.#toastRemaining = TOAST_MS[next.tone];
     this.#announce(next.tone === "error" ? "_alert" : "_polite", this.#t(next.key, next.fallback, next.placeholders), () => this.state.notice === next);
+    if (onRow) return;
     void this.updateComplete.then(() => {
       if (this.state.notice !== next) return;
       // A toast replaced in place gets no new pointerenter or focusin, so
@@ -1054,15 +1057,15 @@ export class MaticMapShellV4 extends LitElement {
 
   // While the robot cleans, any room of the floor, or a custom area of a plan
   // run, can be skipped, moved next or cleaned again (docs/queue-changes.md).
-  // The integration refuses a change the run can't take, and the notice says why.
+  // The integration refuses a change the run can't take, and the row says why.
   #queueControls(state: WorkspaceState) {
-    const rooms = readyPlans(state)?.rooms ?? [];
-    const plansReady = state.resources.plans.status === "ready";
-    const activeArea = state.smartStop?.kind === "area" || state.lastRun?.target?.kind === "area";
-    if (state.activity !== "cleaning") this.#queuePanel = null;
-    if (state.activity !== "cleaning" || (!activeArea && (state.smartStop || (plansReady && rooms.length === 0 && !queueHasAreas(state))))) {
+    if (state.activity !== "cleaning") {
+      this.#queuePanel = null;
       return nothing;
     }
+    const plans = readyPlans(state);
+    const activeArea = state.smartStop?.kind === "area" || state.lastRun?.target?.kind === "area";
+    if (!activeArea && (state.smartStop || (plans && !plans.rooms.length && !queueHasAreas(state)))) return nothing;
     if (!state.optionalUiReady) {
       return state.host.administrator && state.host.connected && state.pageActive
         ? this.#queueLoading() : nothing;
@@ -1070,7 +1073,7 @@ export class MaticMapShellV4 extends LitElement {
     if (!state.map.available && state.resources.plans.status !== "error") return this.#queueHeld();
     const home = this.#home.value;
     if (home) {
-      if (plansReady && state.queueControllerStatus !== "ready") {
+      if (plans && state.queueControllerStatus !== "ready") {
         if (state.queueControllerStatus === "error") return this.#queueLoading(chunkStatus("failed", this.localize, this.#retry));
         if (state.queueControllerStatus === "loading") return this.#queueLoading();
         return this.#queueHeld();
@@ -1092,7 +1095,7 @@ export class MaticMapShellV4 extends LitElement {
 
   #queueLoading(status: unknown = chunkStatus("loading", this.localize, this.#retry)) {
     return html`<section class="queue" aria-labelledby="queue-heading">
-      <h3 class="ms-section-heading" id="queue-heading">${this.#t("v4_queue_list", "This clean's queue")}</h3>
+      <h3 class="ms-section-heading" id="queue-heading">${this.#t("v4_queue_list", "This clean")}</h3>
       ${status}
     </section>`;
   }
@@ -1210,7 +1213,7 @@ export class MaticMapShellV4 extends LitElement {
   #panelTop(state: WorkspaceState, toast: WorkspaceNotice | null, drawHint?: string) {
     const plan = state.workflow === "plan";
     const title = this.#workflowCopy(state).title;
-    const notice = state.notice?.key === "v4_notice_command_hold_cleared" ? null : state.notice;
+    const notice = state.notice?.key === "v4_notice_command_hold_cleared" || showsOnRow(state) ? null : state.notice;
     return html`
       <div class="panel-top">
         <div class="panel-heading">

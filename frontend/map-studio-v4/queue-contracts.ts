@@ -34,6 +34,9 @@ export const parseQueueSnapshot = (value: unknown): QueueSnapshot => {
   if (!Array.isArray(root.areas) || root.areas.length > 256) {
     throw new ContractError("invalid-queue-areas");
   }
+  if (!Array.isArray(root.past) || root.past.length > 256) {
+    throw new ContractError("invalid-queue-past");
+  }
   const source = root.source;
   if (source !== "robot" && source !== "executor" && source !== "current_room" && source !== "unavailable") {
     throw new ContractError("invalid-queue-source");
@@ -75,6 +78,18 @@ export const parseQueueSnapshot = (value: unknown): QueueSnapshot => {
         name: boundedString(area.name, MAX_ROOM_NAME_BYTES, "invalid-queue-area-name", true),
         cleaningMode: mode(area.cleaning_mode),
         coverageSetting: coverage(area.coverage_setting),
+      };
+    }),
+    past: root.past.map((candidate) => {
+      const item: Unchecked<wire.QueuePast> = objectValue(candidate, "invalid-queue-past-item");
+      if (item.kind !== "room" && item.kind !== "area") throw new ContractError("invalid-queue-kind");
+      return {
+        kind: item.kind,
+        id: boundedString(item.id, 128, "invalid-queue-past-id"),
+        name: boundedString(item.name, MAX_ROOM_NAME_BYTES, "invalid-queue-past-name", true),
+        confirmed: item.confirmed === true,
+        cleaningMode: mode(item.cleaning_mode),
+        coverageSetting: coverage(item.coverage_setting),
       };
     }),
   };

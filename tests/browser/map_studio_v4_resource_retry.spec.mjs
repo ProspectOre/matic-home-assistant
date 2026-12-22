@@ -242,7 +242,7 @@ for (const activity of ["docked", "cleaning"]) {
       await expect(stop).toBeEnabled();
       // The clean under way takes the Clean bar's place; nothing offers a second start.
       await expect(clean).toHaveCount(0);
-      await expect(panel.getByRole("heading", { name: "This clean's queue", exact: true })).toBeVisible();
+      await expect(panel.getByRole("heading", { name: "This clean", exact: true })).toBeVisible();
     }
     await expect(panel.locator(".map-message")).toHaveText("Loading the current map");
     await expect(panel.locator("matic-map-canvas-v4 .ms-sr-only[aria-live]")).toBeEmpty();
