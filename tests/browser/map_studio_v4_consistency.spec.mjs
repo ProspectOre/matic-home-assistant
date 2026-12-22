@@ -4,6 +4,7 @@
 // opens, and the body type on buttons and rows (docs/redesign/visual-system.md).
 import { expect, test } from "@playwright/test";
 import { GALLERY_TAG, loadGallery, settleWorkspace, snapshot } from "./map_studio_v4_gallery.mjs";
+import { patchState } from "./map_studio_v4_gallery_fixture.mjs";
 import { installPanelFixture, openPlanPicker, openPlanRules } from "./map_studio_v4_panel_fixture.mjs";
 import { spaceTab } from "./map_studio_v4_space_nav.mjs";
 
@@ -26,6 +27,9 @@ test("the status card sits at the top of the phone sheet on plan Run and Choose 
   const edit = await loadGallery(page, { scenario: "plan-edit-ordered", narrow: true });
   await settleWorkspace(edit);
   await expect(edit.locator(".sheet-grip > .now-bar")).toHaveCount(0);
+  // A robot standing in a room can still be sent home from there.
+  await patchState(edit, { activity: "idle" });
+  await expect(edit.locator(".sheet-grip > .now-bar").getByRole("button", { name: "Send to dock", exact: true })).toBeVisible();
 });
 
 test("the Clean bar keeps one button style with or without shortcuts", async ({ page }) => {

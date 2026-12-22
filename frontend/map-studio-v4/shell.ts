@@ -1284,10 +1284,11 @@ export class MaticMapShellV4 extends LitElement {
     const fullSheet = narrow && !state.fullMap && this.#sheet.detent === "full";
     const liveStatus = statusCopy(state, this.localize, this.dates);
     const status = this.#homeExtras.value?.homeStatus(state, liveStatus, this.#t, this.dates, this.#lastClean) ?? liveStatus;
-    const nowParts = { status, actions: selectNowActions(state), localize: this.localize,
+    const actions = selectNowActions(state);
+    const nowParts = { status, actions, localize: this.localize,
       onAction: (id: NowActionId) => this.#dispatchAction(id) };
-    // Only the resting status carries a battery: a plan being edited does without it.
-    const now = state.workflow === "plan" && state.planView === "edit" && status.batteryPercent !== undefined ? nothing : nowBar(nowParts);
+    // Only the resting status carries a battery: a plan being edited does without it, unless it offers Send to dock.
+    const now = state.workflow === "plan" && state.planView === "edit" && status.batteryPercent && !actions.length ? nothing : nowBar(nowParts);
     // No access, no robot or the selected one gone: Home says so, and no space opens.
     const tabs = spacesClosed(state) ? nothing : spaceTabs(activeSpace(state), narrow, this.#t, this.#openSpace);
     const selectedRobotUnavailable = isSelectedRobotUnavailable(state);
