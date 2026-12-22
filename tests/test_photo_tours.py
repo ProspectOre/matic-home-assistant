@@ -171,7 +171,7 @@ def _entry(
         "photo_no_photo_rooms": [],
         "photo_cooldown_seconds": 0,
     }
-    operational.current_area = "Study"
+    operational.current_area = None
     return entry
 
 

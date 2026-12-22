@@ -55,6 +55,8 @@ async def _check(
     """Run a check of ``rooms``; ``arrivals`` are what each photo read finds."""
     hass, entry = _hass(), _entry([], _Photos(*arrivals))
     entry.runtime_data.client.async_get_state = robot.read
+    # Where the robot was before the check.
+    entry.runtime_data.session.state.value.operational.current_area = "Study"
     test_photo_tours._sent.go_to_room.side_effect = robot.go_to
     try:
         check = await photo_tours.async_run_photo_tour(
