@@ -98,15 +98,18 @@ export const homeStatus = (state: HomeRootHost["state"], status: StatusPresentat
 export const cleanBarStyles = css`
   .now-meter { display: block; inline-size: 100%; block-size: .35rem; margin-block-start: var(--ms-space-2); accent-color: var(--ms-accent); }
 
-  .clean-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5rem), 1fr)); gap: var(--ms-space-2); margin: 0 0 var(--ms-space-1); }
+  /* A column is never narrower than "everything" in the current text size (--label), so large text
+     drops a column before a word breaks. --share caps the columns when Repeat makes four buttons. */
+  .clean-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(var(--label, 6.5rem), var(--share, 0px))), 1fr)); gap: var(--ms-space-2); margin: 0 0 var(--ms-space-1); }
   .clean-bar .ms-btn { min-inline-size: 0; flex-direction: column; align-items: start; justify-content: start; text-align: start; white-space: normal; overflow-wrap: anywhere; padding: var(--ms-space-2); border-radius: var(--ms-radius-md); }
   .clean-bar .ms-btn--secondary { border-color: transparent; }
   .clean-bar .ms-btn--secondary:not([aria-disabled]) .ms-icon { color: var(--ms-resolved-indicator, var(--ms-accent)); }
   @container (max-width: 359px) { .clean-bar .ms-btn { padding: var(--ms-space-1); } }
-  .clean-bar:has([data-repeat-clean]) { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; }
-  /* A short, wide Home has room across, not below the tab rail. */
+  .clean-bar:has([data-repeat-clean]) { --share: calc(50% - var(--ms-space-2)); grid-auto-rows: 1fr; }
+  .narrow .clean-bar:has([data-repeat-clean]) { --label: 8.25rem; }
+  /* A short sheet has room across, not below the tab rail. */
   @container (min-width: 42rem) {
-    .compact .clean-bar:has([data-repeat-clean]) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .narrow.compact .clean-bar:has([data-repeat-clean]) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   }
   .clean-bar:has([data-repeat-clean]) .ms-btn { gap: var(--ms-space-1); }
   .clean-bar .ms-btn:only-child,

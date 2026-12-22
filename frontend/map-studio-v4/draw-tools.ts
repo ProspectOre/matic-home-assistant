@@ -46,7 +46,17 @@ export const renderDrawTools = (
     aria-describedby=${held ? "draw-held-reason" : nothing}
     @click=${() => { if (!held) handlers.intent(intent); }}
   >${icon(path, { directional })}<span class="ms-btn__label">${label}</span></button>`;
-  return html`
+  const brushTool = draw.tool !== "outline" ? html`<button
+    class="ms-btn draw-brush"
+    type="button"
+    aria-label=${handlers.t("v4_brush_button", "Brush width, {brush}. Opens brush settings.", { brush })}
+    aria-expanded=${String(state.precisionOpen)}
+    aria-haspopup="dialog"
+    aria-description=""
+    title=${handlers.t("v4_brush_button", "Brush width, {brush}. Opens brush settings.", { brush })}
+    @click=${handlers.openBrush}
+  >${icon(iconBrush)}<span class="ms-btn__label">${handlers.t("v4_brush", "Brush · {brush}", { brush })}</span></button>` : nothing;
+  const toolbar = html`
     <div
       class=${`draw-tools draw-tools--${layout} ms-cluster`}
       data-zone=${String(draw.tool === "outline")}
@@ -70,20 +80,15 @@ export const renderDrawTools = (
         >${icon(tool === "outline" ? iconNewArea : tool === "paint" ? iconPaint : tool === "erase" ? iconErase : iconMoveMap)}<span class="ms-btn__label">${label}</span></button>
       `;
       })}
+      ${layout === "row" ? brushTool : nothing}
       ${edit(draw.strokeCount === 0, iconUndo, handlers.t("undo", "Undo"), { type: "undo-draft" }, true)}
       ${edit(draw.redo.length === 0, iconRedo, handlers.t("redo", "Redo"), { type: "redo-draft" }, true)}
       ${edit(draw.circles.length === 0 && !draw.outline?.points.length, iconClear, handlers.t("v4_clear_drawing", "Clear"), { type: "clear-draft" })}
-      ${draw.tool !== "outline" ? html`<button
-        class="ms-btn draw-brush"
-        type="button"
-        aria-label=${handlers.t("v4_brush_button", "Brush width, {brush}. Opens brush settings.", { brush })}
-        aria-expanded=${String(state.precisionOpen)}
-        aria-haspopup="dialog"
-        aria-description=""
-        title=${handlers.t("v4_brush_button", "Brush width, {brush}. Opens brush settings.", { brush })}
-        @click=${handlers.openBrush}
-      >${icon(iconBrush)}<span class="ms-btn__label">${handlers.t("v4_brush", "Brush · {brush}", { brush })}</span></button>` : nothing}
+      ${layout === "grid" ? brushTool : nothing}
       ${held ? html`<p class="ms-sr-only" id="draw-held-reason">${held}</p>` : nothing}
     </div>
   `;
+  return layout === "row"
+    ? html`<div class="map-dock ms-surface ms-surface--floating" data-map-control>${toolbar}</div>`
+    : toolbar;
 };

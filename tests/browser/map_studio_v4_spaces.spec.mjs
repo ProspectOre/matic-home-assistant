@@ -237,13 +237,19 @@ for (const [name, viewport, mobile] of [
     const sheet = gallery.locator(".mobile-sheet");
     const stop = nowBar(gallery).getByRole("button", { name: "Stop cleaning", exact: true });
     await expect(stop).toBeInViewport();
-    const expand = gallery.getByRole("button", { name: "Expand panel", exact: true });
-    while (await sheet.getAttribute("data-detent") !== "full") await expand.press("Enter");
+    if (mobile) {
+      // On its side a phone has the panel beside the map, with nothing to expand.
+      await expect(sheet).toHaveCount(0);
+    } else {
+      const expand = gallery.getByRole("button", { name: "Expand panel", exact: true });
+      while (await sheet.getAttribute("data-detent") !== "full") await expand.press("Enter");
+    }
     await expect(stop).toBeInViewport();
     for (const space of ["Home", "Plans", "Photos", "Activity"]) await expect(tab(gallery, space)).toBeInViewport();
     await tab(gallery, "Plans").click();
     await expect(stop).toBeInViewport();
-    await expect(tab(gallery, "Plans")).toHaveAttribute("aria-current", "page");
+    if (mobile) await expect(tab(gallery, "Plans")).toHaveAttribute("aria-selected", "true");
+    else await expect(tab(gallery, "Plans")).toHaveAttribute("aria-current", "page");
   });
 }
 

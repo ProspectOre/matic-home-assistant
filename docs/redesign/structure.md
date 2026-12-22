@@ -40,9 +40,10 @@ A three-item tab bar (Home, Plans, Activity) sits at the bottom of the sheet
 at half and full, where a thumb rests. Picking a room on the map collapses the
 sheet to half so the map stays in view.
 
-**Tablet and desktop (≥ 1024 px, or landscape ≥ 768 px).** Map on the left,
-a 380 px inspector on the right with the Now bar at its top and the three
-tabs under it. Detail views push within the inspector; the map stays.
+**Tablet, desktop and a phone on its side (≥ 1024 px, landscape ≥ 768 px, or
+≥ 640 px when under 480 px tall).** Map on the left, a 380 px inspector (320 px
+under 1024 px) on the right with the Now bar at its top and the spaces under it.
+Detail views push within the inspector; the map stays.
 
 **Full map** hides the inspector or sheet but keeps the Now bar as a floating
 pill with Stop.

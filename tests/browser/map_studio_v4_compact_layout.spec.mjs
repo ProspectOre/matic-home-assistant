@@ -1,7 +1,7 @@
 // The Now bar after
 // Stop (MS-STATUS-01), details that never restate their title
 // (MS-STATUS-05), the compact sheet under 480 px of height
-// (MS-RESP-01/02/03) and the 320 px inspector at 768 to 1023 px landscape
+// (MS-RESP-01/02/03) and the 320 px inspector at 640 to 1023 px landscape
 // (MS-RESP-04).
 import { expect, test } from "@playwright/test";
 
@@ -148,8 +148,8 @@ test.describe("Now bar (MS-STATUS-01, MS-STATUS-05)", () => {
   });
 });
 
-test.describe("compact sheet at 844×390 (MS-RESP-01, -02, -03)", () => {
-  const LANDSCAPE = { width: 844, height: 390 };
+test.describe("compact sheet at 600×390 (MS-RESP-01, -02, -03)", () => {
+  const LANDSCAPE = { width: 600, height: 390 };
 
   test("the page never scrolls and the primary sits in the grip row on screen", async ({ page }) => {
     for (const [steps, name] of [["rooms-ready", /^Clean \d+ rooms$/u], ["plan-saved-intelligent", /^Run plan /u], ["cleaning", /^Stop cleaning$/u]]) {

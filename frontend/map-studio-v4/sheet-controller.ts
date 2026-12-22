@@ -5,7 +5,7 @@ import { hasFocusable } from "./shell-focus";
 type SheetDetent = "peek" | "half" | "full";
 
 const DETENTS: readonly SheetDetent[] = ["peek", "half", "full"];
-// A compact sheet (height < 480) has no half.
+// A compact sheet (height < 480, and too narrow for the side panel) has no half.
 const COMPACT_DETENTS: readonly SheetDetent[] = ["peek", "full"];
 
 // Where the sheet rests when a workflow or plan view opens. The map is the document, so a drawing starts at peek; room and
@@ -114,8 +114,10 @@ export class SheetController {
 
   measure({ width, height }: { width: number; height: number }): void {
     if (!width || !height) return;
+    // A sheet over a phone on its side leaves only a strip of map, so the panel goes beside it
+    // from the narrowest such phone up.
     const compact = height < 480;
-    const narrow = compact || width < 768 || (width < 1024 && width <= height);
+    const narrow = compact ? width < 640 : width < 768 || (width < 1024 && width <= height);
     if (narrow !== this.#narrow || compact !== this.#compact) {
       this.#narrow = narrow;
       if (compact !== this.#compact) {

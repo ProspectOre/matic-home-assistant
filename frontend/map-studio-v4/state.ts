@@ -1101,22 +1101,6 @@ export const canResumeMotion = (state: WorkspaceState): boolean =>
 export const canPauseMotion = (state: WorkspaceState): boolean =>
   hostCanMove(state) && !state.unconfirmedStart && motionFree(state) && state.activity === "cleaning" && state.smartStop === null;
 
-export const disabledAction = (
-  id: string,
-  label: string,
-  reason: string,
-  labelKey: string,
-  reasonKey: string,
-): PrimaryAction => ({
-  id,
-  label,
-  labelKey,
-  kind: "neutral",
-  enabled: false,
-  reason,
-  reasonKey,
-});
-
 export const noButton = (id: string): NoButtonAction => ({ id, enabled: false });
 
 /** The robot left its clean to get water and carries on once refilled. */

@@ -25,6 +25,8 @@ export const cameraTools = ({ t, orbit }: {
   readonly orbit: (horizontal: number, vertical: number) => void;
 }) => html`
   <style>
+    .camera-steps.ms-cluster { position: absolute; inset-block-end: var(--map-sheet-offset, 0px); inset-inline-end: 0; }
+    :host([data-sheet-full]) .camera-steps.ms-cluster { display: none; }
     .camera-steps .orbit-left .ms-icon { transform: scaleX(-1); }
     @media (hover: none) and (pointer: coarse) { .camera-steps.ms-cluster { display: none; } }
   </style>

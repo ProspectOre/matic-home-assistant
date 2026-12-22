@@ -612,12 +612,7 @@ test("the first Home shortcut is discoverable without scrolling on a landscape p
   const section = gallery.getByRole("group", { name: "Ways to clean" });
   await expect(section.getByRole("button")).toHaveCount(4);
   const run = gallery.getByRole("button", { name: "Run Daily clean", exact: true });
-  const nav = gallery.getByRole("navigation", { name: "Spaces" });
-  await expect.poll(async () => {
-    const shortcut = await run.boundingBox();
-    const tabs = await nav.boundingBox();
-    return !!shortcut && !!tabs && shortcut.y + shortcut.height <= tabs.y;
-  }).toBe(true);
+  await expect(run).toBeInViewport({ ratio: 1 });
   expect(await run.evaluate(button => {
     const box = button.getBoundingClientRect();
     return button.contains(button.getRootNode().elementFromPoint(box.right - 20, box.top + box.height / 2));
