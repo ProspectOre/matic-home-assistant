@@ -13,6 +13,7 @@ from dataclasses import replace
 from uuid import UUID
 
 from google.protobuf.message import DecodeError
+from grpclib.exceptions import GRPCError
 
 from .cleaning_schedule import decode_schedule
 from .cleaning_session import (
@@ -111,15 +112,32 @@ class HermesReads(HermesCollections):
         self._endpoint_health: dict[str, str] = {}
 
     async def async_get_info(self) -> RobotInfo:
-        """Read identity and connection metadata from the robot."""
+        """Read identity and connection metadata from the robot.
+
+        A robot can refuse this discovery call while it serves everything
+        else. On a channel that pinned the certificate and signed in, the
+        identity is already proven, so the refusal does not end the setup.
+        """
         channel = await self._connection.async_channel()
-        async with (
-            self._connection._map_stream_errors("info"),
-            asyncio.timeout(RPC_TIMEOUT),
-        ):
-            response = await HermesDiscoveryRPCStub(channel).GetBotInfo(
-                DiscoveryUnit(), metadata=self._connection._metadata
+        try:
+            async with (
+                self._connection._map_stream_errors("info"),
+                asyncio.timeout(RPC_TIMEOUT),
+            ):
+                response = await HermesDiscoveryRPCStub(channel).GetBotInfo(
+                    DiscoveryUnit(), metadata=self._connection._metadata
+                )
+        except (EndpointUnsupportedError, ProtocolError) as err:
+            pinned = self._connection.pinned_info
+            if pinned is None or not isinstance(err.__cause__, GRPCError):
+                raise
+            _LOGGER.warning(
+                "The robot refused its identity request (%s: %s); continuing with"
+                " the identity its pinned certificate proves",
+                err.__cause__.status.name,
+                err.__cause__.message,
             )
+            return pinned
         return RobotInfo(
             serial_number=response.serial_number,
             name=response.name,
