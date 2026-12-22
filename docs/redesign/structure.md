@@ -55,7 +55,7 @@ the same place:
 
 | Robot | Status | Detail | Buttons |
 | --- | --- | --- | --- |
-| Docked, idle | Docked | 92% | none |
+| Docked, idle | Docked | 92% · on Home, a line under it for the last clean | none |
 | Cleaning | Cleaning Kitchen | 3 of 6 rooms · 24 min left | Pause, Stop |
 | Paused | Paused in Kitchen | Resumes where it stopped | Resume, Stop |
 | Returning | Returning to the dock | Low battery | Stop |
@@ -68,7 +68,7 @@ the same place:
 
 Status comes from the existing `statusCopy` truth model; the bar only lays
 it out. Tapping the bar opens what explains it: the queue while cleaning, the
-run detail after a clean. Bag alerts show the fix directly and clear when the robot recovers. Pause and Resume are new
+run detail after a clean. What the robot is doing now stays on the first line, and how the last clean ended is only ever on the line named **Last clean**. Bag alerts show the fix directly and clear when the robot recovers. Pause and Resume are new
 in the panel (the vacuum entity already supports them).
 
 ## The primary action
@@ -102,7 +102,7 @@ Keep one state machine (`selectGlobalPrimaryAction`); change what it governs:
 
 Each space has one empty state with a single action: no robot → **Open Matic settings** to add a robot or check its connection; a failed map request → **Try again**;
 no plans → Create a plan; no activity → "Cleans, photo checks, and saved maps will appear here."
-When a ready floor has no named rooms, Home offers **Clean an area** and any available **Repeat** action. **Choose rooms** and **Clean everything** return when named rooms arrive.
+When a ready floor has no named rooms, Home offers **Clean an area** and, when the last clean can run again, **Repeat last clean** with its rooms. **Choose rooms** and **Clean everything** return when named rooms arrive.
 
 Once the floor is verified, **Loading the current map** appears until the first live map arrives. An active clean keeps its Pause and Stop controls.
 

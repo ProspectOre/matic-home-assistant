@@ -42,7 +42,7 @@ test("Home exposes four clean actions and keeps Run beside each shortcut on a ph
   const actions = gallery.getByRole("group", { name: "Ways to clean" }).getByRole("button");
   await expect(actions).toHaveCount(4);
   await expect(actions.nth(2)).toHaveAccessibleName("Clean an area");
-  await expect(actions.nth(3)).toHaveAccessibleName("Repeat");
+  await expect(actions.nth(3)).toHaveAccessibleName(/^Repeat last clean, /);
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 844 });
     const boxes = await actions.evaluateAll(buttons => buttons.map(button => {

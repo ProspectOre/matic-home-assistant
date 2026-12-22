@@ -1101,6 +1101,13 @@ export class MaticMapShellV4 extends LitElement {
     return this.#queueLoading(html`<p class="loading" role="status">${this.#t("v4_queue_catalog_held", "Queue changes are unavailable until the current map and room list are ready.")}</p>`);
   }
 
+  // The last clean's line opens it, and takes focus back; without one it reads the history again.
+  #lastClean = (runId: string | null): void => {
+    if (runId === null) return this.#dispatchAction("load-runs");
+    this.#intent({ type: "open-run", runId });
+    this.#homeLauncher = "last-clean";
+  };
+
   // Home's root (home-root.ts); it records whether Home offers Choose rooms
   // for a reload's resume.
   #entry(state: WorkspaceState) {
@@ -1272,10 +1279,9 @@ export class MaticMapShellV4 extends LitElement {
     const compact = narrow && this.#sheet.compact;
     const fullSheet = narrow && !state.fullMap && this.#sheet.detent === "full";
     const liveStatus = statusCopy(state, this.localize, this.dates);
-    const status = this.#homeExtras.value?.homeStatus(state, liveStatus, this.#t, this.localize, this.dates?.language) ?? liveStatus;
+    const status = this.#homeExtras.value?.homeStatus(state, liveStatus, this.#t, this.dates, this.#lastClean) ?? liveStatus;
     const nowParts = { status, actions: selectNowActions(state), localize: this.localize,
-      onAction: (id: NowActionId) => this.#dispatchAction(id),
-      onOpen: status.history ? () => this.#intent({ type: "open-run", runId: status.history! }) : null };
+      onAction: (id: NowActionId) => this.#dispatchAction(id) };
     const now = nowBar(nowParts);
     // No access, no robot or the selected one gone: Home says so, and no space opens.
     const tabs = spacesClosed(state) ? nothing : spaceTabs(activeSpace(state), narrow, this.#t, this.#openSpace);

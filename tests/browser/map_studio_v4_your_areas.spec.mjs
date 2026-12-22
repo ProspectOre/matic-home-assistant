@@ -115,7 +115,7 @@ test.describe("home shortcuts", () => {
     ]);
     await expect.poll(() => texts(shortcutTiles.locator(".run-label"))).toEqual(["Run", "Run", "Run"]);
     await expect.poll(() => texts(cleanBar(gallery).getByRole("button"))).toEqual([
-      "Clean everything", "Choose rooms", "Clean an area", expect.stringMatching(/^Repeat Bedroom · Oct 27, 2026$/),
+      "Clean everything", "Choose rooms", "Clean an area", expect.stringMatching(/^Repeat last clean ?Bedroom Oct 27, 2026$/),
     ]);
     // Each shortcut has a Run action and a separate settings button.
     const shortcuts = shortcutTiles;
@@ -133,7 +133,7 @@ test.describe("home shortcuts", () => {
   test("with nothing pinned there is no plan card, only the Clean bar", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "home-unpinned" });
     await expect.poll(() => texts(cleanBar(gallery).getByRole("button"))).toEqual([
-      "Clean everything", "Choose rooms", "Clean an area", expect.stringMatching(/^Repeat Bedroom · Oct 27, 2026$/),
+      "Clean everything", "Choose rooms", "Clean an area", expect.stringMatching(/^Repeat last clean ?Bedroom Oct 27, 2026$/),
     ]);
     await expect(choices(gallery)).toHaveCount(0);
     // No shortcut, no Shortcuts section and no second heading.

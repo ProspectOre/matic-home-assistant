@@ -45,19 +45,60 @@ const homeReason = (root) => root.locator("matic-map-shell-v4").locator("#home-r
 const follows = (first, second) => first.evaluate((element, other) =>
   Boolean(element.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING), second);
 
-test("a deliberate stop clears the last-clean alert even for a partial managed run", async ({ page }) => {
+test("the last clean's ending never replaces the robot's status", async ({ page }) => {
   const gallery = await stage(page, { width: 390, height: 844 }, "steps=home-daily-summary");
   const status = nowBar(gallery);
-  await expect(status).toContainText("Low battery");
-  const resources = await gallery.evaluate(element => element.getWorkspaceSnapshot().resources);
-  const { runs } = resources;
-  const latest = runs.value.runs[0];
-  for (const ending of ["stopped", "smart_stop"]) {
-    await patch(gallery, "state", { lastRun: { runId: latest.id, outcome: "partial", completedRoomCount: 1, roomCount: 3 },
-      resources: { ...resources, runs: { ...runs, value: { ...runs.value, runs: [{ ...latest, ending }] } } } });
+  const lastClean = gallery.locator(".last-clean");
+  await expect(lastClean).toContainText("Low battery · 1 of 3 rooms");
+  const { runs, ...resources } = await gallery.evaluate(element => element.getWorkspaceSnapshot().resources);
+  const [latest] = runs.value.runs;
+  const show = (value, lastRun = null, status = "ready") => patch(gallery, "state", { lastRun,
+    resources: { ...resources, runs: { ...runs, status, value } } });
+  const list = (...listed) => ({ ...runs.value, runs: listed });
+  const recorded = { runId: "newer", outcome: "partial", completedRoomCount: 1, roomCount: 3 };
+  for (const [text, ...args] of [
+    [/Stopped before it finished · 1 of 3 rooms/, list({ ...latest, ending: "stopped" })],
+    // Home Assistant's own record of a clean the history does not list yet.
+    [/Didn't finish · 1 of 3 rooms done/, list(latest), recorded],
+    [/Low battery/, list({ ...latest, id: "newer" }), recorded],
+    // It lost its end when Home Assistant restarted, and the robot has cleaned since.
+    [/Low battery/, list({ ...latest, id: "since" }, { ...latest, id: "newer", endedAt: null, outcome: "unknown", ending: "unknown" }), recorded],
+    // Without the history a later clean can't be ruled out, so the line says whose clean it was.
+    [/^\s*Last clean from Home Assistant · Didn't finish · 1 of 3 rooms done/, null, recorded, "error"],
+    // The robot's own history couldn't be read, so only Home Assistant's cleans are listed.
+    [/^\s*Last clean from Home Assistant · Low battery/, { ...list(latest), robotHistory: false }],
+    [/^\s*Last clean from Home Assistant · Didn't finish/, { ...list(latest), robotHistory: false }, recorded],
+    [/^\s*Last clean · Couldn't load/, { ...list(), robotHistory: false }],
+    // A full list has dropped the recorded clean for being older.
+    [/Low battery/, list(...Array.from({ length: 100 }, (_, index) => ({ ...latest, id: `robot-${index}` }))), recorded],
+    // Home's first read hasn't started.
+    [/^\s*Last clean · Loading…\s*$/, null, null, "idle"],
+    // A newer clean without a result hides the older one's.
+    [/^\s*Last clean · Loading…\s*$/, list({ ...latest, id: "now", endedAt: null, outcome: "running", ending: "running" }, latest)],
+    // One that is over but never got an end or a result says so.
+    [/^\s*Last clean · Result not reported/, list({ ...latest, id: "now", endedAt: null, outcome: "unknown", ending: "unknown" }, latest)],
+    [/^\s*Last clean · Loading…\s*$/, null, null, "loading"],
+    [/None yet/, list()],
+  ]) {
+    await show(...args);
+    await expect(lastClean).toHaveText(text);
+    await expect(status.locator(".now-title")).toHaveText("Docked");
+    await expect(status).toContainText("92% battery");
     await expect(status.locator(".battery-ring")).toBeVisible();
-    await expect(status.getByRole("button", { name: "Open this run" })).toHaveCount(0);
   }
+});
+
+test("beside a short map the status stays in view while the panel scrolls past the last clean", async ({ page }) => {
+  const gallery = await stage(page, { width: 844, height: 390 }, "steps=home-daily-summary");
+  await expect(gallery.locator("button.last-clean")).toBeVisible();
+  const status = nowBar(gallery);
+  const moved = await gallery.locator(".inspector").evaluate((inspector) => {
+    inspector.append(Object.assign(document.createElement("div"), { style: "flex: none; block-size: 1000px" }));
+    inspector.scrollTop = 400;
+    return inspector.scrollTop;
+  });
+  expect(moved).toBe(400);
+  await expect(status).toBeInViewport({ ratio: 1 });
 });
 
 test("the idle battery indicator follows the reported charge and clears with missing data", async ({ page }) => {
@@ -131,7 +172,7 @@ test("Repeat needs an explicit robot session even when Last clean has a thumbnai
     rooms: [{ name: "Kitchen", result: "completed" }], areas: [], trail: null, thumbnail: "robot-run" };
   await patch(gallery, "state", { resources: { ...(await gallery.evaluate((element) => element.getWorkspaceSnapshot().resources)),
     runs: { status: "ready", value: { entryId: "synthetic-entry", mapSessionKey: null, robotHistory: true, runs: [run] }, problem: null } } });
-  const repeat = gallery.getByRole("group", { name: "Ways to clean" }).getByRole("button", { name: "Repeat", exact: true });
+  const repeat = gallery.getByRole("group", { name: "Ways to clean" }).getByRole("button", { name: /^Repeat last clean/ });
   await expect(repeat).toHaveCount(0);
   await gallery.evaluate((element) => {
     const state = element.getWorkspaceSnapshot();
@@ -139,21 +180,21 @@ test("Repeat needs an explicit robot session even when Last clean has a thumbnai
     const repeatTarget = { id: "robot-01234567890123456789", endedAt: "2026-12-01T08:30:00Z", rooms: ["Kitchen"] };
     element.replaceWorkspaceState({ ...state, resources: { ...state.resources, runs: { ...runs, value: { ...runs.value, repeatTarget } } } });
   });
-  await expect(repeat).toHaveAccessibleDescription(/Kitchen/);
-  const lastClean = gallery.getByRole("button", { name: /Last clean/ });
-  await expect(lastClean).toHaveCount(0);
-  await expect(gallery.locator(".now-bar")).not.toContainText(/Last clean|Cleaning stopped/);
+  await expect(repeat).toHaveAccessibleName("Repeat last clean, Kitchen");
+  await expect(repeat).toHaveText(/Repeat last clean\s*Kitchen/);
+  await expect(gallery.getByRole("button", { name: /^Last clean/ })).toHaveText(/Finished · 1 of 1 room · Dec\s1/);
+  await expect(gallery.locator(".now-title")).toHaveText("Docked");
   await repeat.click();
   await gallery.locator("[data-repeat-option]").first().click();
   await expect.poll(() => page.evaluate(() => window.__actions)).toContain("repeat-clean");
 });
 
-test("Home lazily loads its cleaning-history recovery action", async ({ page }) => {
+test("a cleaning history that failed to load is retried from the last clean's line", async ({ page }) => {
   const gallery = await stage(page, { width: 390, height: 844 });
   const resources = await gallery.evaluate((element) => element.getWorkspaceSnapshot().resources);
   await patch(gallery, "state", { resources: { ...resources,
     runs: { ...resources.runs, status: "error", value: null } } });
-  const loadHistory = gallery.getByRole("button", { name: "Load cleaning history", exact: true });
+  const loadHistory = gallery.getByRole("button", { name: /^Last clean · Couldn't load/ });
   await expect(loadHistory).toBeVisible();
   await loadHistory.click();
   await expect.poll(() => page.evaluate(() => window.__actions)).toContain("load-runs");
@@ -550,7 +591,7 @@ for (const [label, viewport] of [["320 px", { width: 320, height: 568 }], ["400%
           rooms: [{ name: "Kitchen", result: "completed" }], areas: [], trail: null, thumbnail: "recent-run" }],
       }, problem: null } },
     });
-    const repeat = bar(gallery).getByRole("button", { name: "Repeat", exact: true });
+    const repeat = bar(gallery).getByRole("button", { name: /^Repeat last clean/ });
     await expect(repeat).toBeVisible();
     await expect(repeat).toBeEnabled();
     const expand = gallery.getByRole("button", { name: "Expand panel", exact: true });
@@ -601,6 +642,8 @@ test("three Home shortcuts clear the navigation bar on a phone", async ({ page }
     const last = await shortcuts.last().boundingBox();
     return (await nav.boundingBox()).y - last.y - last.height;
   }).toBeGreaterThanOrEqual(7); // half a rem on Home Assistant's 14px root
+  // The half-height sheet is just tall enough for three, so nothing is left to scroll.
+  expect(await gallery.locator(".sheet-body").evaluate((body) => body.scrollHeight - body.clientHeight)).toBe(0);
   const reorder = gallery.getByRole("button", { name: "Reorder shortcuts" });
   expect((await reorder.boundingBox()).height).toBeGreaterThanOrEqual(44);
   await reorder.press("Enter");

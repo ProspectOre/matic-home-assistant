@@ -1,7 +1,7 @@
 import { smartStopEnding, stopInFlight } from "./stop-phase";
 import { html, nothing, type TemplateResult } from "lit";
 import type { Localize, WorkspaceState } from "./contracts";
-import { icon, iconChevronRight, iconRobot } from "./icons";
+import { iconRobot } from "./icons";
 import { translate } from "./localize";
 import { roomKey, type StatusPresentation } from "./shell-presentation";
 import { canDockRobot, canPauseMotion, canResumeMotion, canStopMotion, hasStoppableWork, hostCanMove, pausedRunEnded } from "./state";
@@ -64,7 +64,6 @@ export const nowBar = (p: {
   readonly status: StatusPresentation;
   readonly actions: readonly NowAction[];
   readonly onAction: (id: NowActionId) => void;
-  readonly onOpen: (() => void) | null;
   readonly localize: Localize | undefined;
   /** In Full map the bar floats as a pill and carries Exit beside the status it leaves. */
   readonly pillExit?: TemplateResult;
@@ -97,6 +96,7 @@ export const nowBar = (p: {
       ${detail ? html`<span class="now-detail ms-meta ms-num" id="now-detail">${detail}</span>` : nothing}
       ${p.status.meter ? html`<progress class="now-meter" max="100" value=${p.status.meter.value}
         aria-label=${p.status.meter.label} aria-valuetext=${p.status.meter.text}></progress>` : nothing}
+      ${p.status.lastClean ?? nothing}
     </span>
     ${p.actions.length ? html`<span class="now-actions">${p.actions.map((action) => { const { id, enabled } = action; const buttonLabel = label(action); return html`<button
       class=${id === "stop" || id === "stop-now" ? "ms-btn ms-btn--primary ms-btn--danger" : "ms-btn ms-btn--secondary"}
@@ -106,8 +106,6 @@ export const nowBar = (p: {
       aria-describedby=${enabled ? nothing : why}
       @click=${() => { if (enabled) p.onAction(id); }}
     >${buttonLabel}</button>`; })}</span>` : nothing}
-    ${p.onOpen ? html`<button class="ms-btn ms-btn--icon" type="button" aria-label=${t("v4_open_this_run", "Open this run")}
-      title=${t("v4_open_this_run", "Open this run")} @click=${p.onOpen}>${icon(iconChevronRight, { directional: true })}</button>` : nothing}
     ${p.pillExit ?? nothing}
   </section>`;
 };

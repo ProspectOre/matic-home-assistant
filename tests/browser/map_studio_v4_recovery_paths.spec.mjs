@@ -32,7 +32,7 @@ test("a missing history module leaves a recovery action and a usable Home", asyn
   await page.route("**/map_studio_v4/chunks/run-history-resources-*.js", route => route.abort());
   const panel = await mount(page);
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
-  await expect(panel.getByRole("button", { name: "Load cleaning history" })).toBeVisible();
+  await expect(panel.getByRole("button", { name: /^Last clean · Couldn't load/ })).toBeVisible();
   await expect(panel.getByRole("button", { name: "Choose rooms" })).toBeEnabled();
   await spaceTab(panel, "Activity").click();
   await expect(panel.getByRole("button", { name: "Try again" })).toBeVisible();

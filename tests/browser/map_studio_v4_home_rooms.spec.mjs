@@ -273,7 +273,7 @@ test.describe("home by state", () => {
       await expect(cleanBar(gallery).nth(0)).toHaveText("Clean everything");
       await expect(cleanBar(gallery).nth(1)).toHaveText("Choose rooms");
       await expect(cleanBar(gallery).nth(2)).toHaveText("Clean an area");
-      await expect(cleanBar(gallery).nth(3)).toHaveAccessibleName("Repeat");
+      await expect(cleanBar(gallery).nth(3)).toHaveAccessibleName(/^Repeat last clean, /);
       await expect(shortcutsGroup(gallery).locator(".shortcut")).toHaveCount(1);
       await expect(planCard(gallery).locator(".shortcut-open")).toHaveAccessibleName(/^Settings for Daily clean/);
       await expect(planCard(gallery).getByRole("button", { name: "Run Daily clean" })).toBeVisible();
@@ -316,7 +316,7 @@ test.describe("home by state", () => {
     await expect(cleanEverything(gallery)).toHaveCount(0);
     await expect(chooseRooms(gallery)).toHaveCount(0);
     await expect(gallery.getByRole("button", { name: "Clean an area", exact: true })).toBeEnabled();
-    await expect(gallery.getByRole("button", { name: "Repeat", exact: true })).toBeEnabled();
+    await expect(gallery.getByRole("button", { name: /^Repeat last clean/ })).toBeEnabled();
     await expect(homeCards(gallery)).toHaveCount(2);
     await spaceTab(gallery, "Plans").click();
     expect((await snapshot(page)).workflow).toBe("plans");

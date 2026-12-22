@@ -35,6 +35,18 @@ test("a docked robot offers Clean everything, each saved plan and the room map, 
   ]);
 });
 
+test("a clean that ended badly is named under the robot's status", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "household" });
+  const lastClean = gallery.locator(".last-clean");
+  await expect(lastClean).toHaveCount(0);
+  for (const [outcome, text] of [["partial", "Didn't finish"], ["unverified", "Result not reported"]]) {
+    await gallery.evaluate((element, value) => element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(),
+      lastRun: { runId: "synthetic-run", outcome: value, completedRoomCount: 1, roomCount: 3 } }), outcome);
+    await expect(lastClean).toHaveText(`Last clean from Home Assistant · ${text} · 1 of 3 rooms done`);
+    await expect(gallery.locator(".now-title")).toHaveText("Docked");
+  }
+});
+
 test("a cleaning robot offers Pause and Stop, and holds new cleans with the reason", async ({ page }) => {
   const gallery = await loadGallery(page, { scenario: "household-cleaning" });
   await expect(gallery.locator(".now-title")).toHaveText("Cleaning");

@@ -1,14 +1,7 @@
 import type { RunRecord, RunStarter } from "./run-history-data";
-import type { DateFormat } from "./contracts";
+import type { DateFormat, WorkspaceState } from "./contracts";
 import { formatRelativeDate } from "./time-formats";
 import type { Translate } from "./plan-copy";
-
-// Never reach past a newer run to surface an old problem on Home.
-export const lastCleanProblem = ([run]: readonly RunRecord[]) => {
-  if (!run?.endedAt || run.outcome === "running" || run.outcome === "finished" ||
-      ["stopped", "smart_stop", "replaced", "taken_over"].includes(run.ending)) return null;
-  return run;
-};
 
 export const roomsSummary = (rooms: readonly string[], t: Translate): string => rooms.length > 1
   ? t("v4_repeat_rooms_more", "{name} + {count}", { name: rooms[0]!, count: rooms.length - 1 })
@@ -74,7 +67,22 @@ export const runOutcomeLabel = (run: RunRecord, t: Translate, targetDisplay?: st
     : t("v4_run_unknown", "Result not reported");
 };
 
-export const lastCleanParts = (run: RunRecord, t: Translate, dates?: DateFormat, ending = runOutcomeLabel(run, t)) => {
+/**
+ * The robot may have cleaned since, from the Matic app or a schedule. Unless
+ * its own history was read, a clean Home Assistant knows is only the last of its own.
+ */
+export const endedCleanLine = (detail: string, robotHistory: boolean, t: Translate): string =>
+  `${robotHistory ? t("v4_last_clean", "Last clean") : t("v4_last_clean_ha", "Last clean from Home Assistant")} · ${detail}`;
+
+/** How Home Assistant's own record says a clean ended, for when the cleaning history doesn't list it. */
+export const recordedCleanLine = (run: NonNullable<WorkspaceState["lastRun"]>, t: Translate): string => [
+  run.outcome === "unverified" ? t("v4_run_unknown", "Result not reported") : t("v4_last_clean_partial", "Didn't finish"),
+  run.roomCount ? t("v4_rooms_confirmed", "{completed} of {total} rooms done", { completed: run.completedRoomCount, total: run.roomCount }) : "",
+].filter(Boolean).join(" · ");
+
+/** How a clean ended, what it finished and which day, on one line. */
+export const lastCleanLine = (run: RunRecord, t: Translate, dates?: DateFormat): string => {
+  const ending = run.ending === "low_battery" ? t("v4_last_clean_low_battery", "Low battery") : runOutcomeLabel(run, t);
   const total = run.rooms.length + run.areas.length;
   const completed = [...run.rooms, ...run.areas].filter(({ result }) => result === "completed").length;
   let progress = "";
@@ -87,7 +95,6 @@ export const lastCleanParts = (run: RunRecord, t: Translate, dates?: DateFormat,
       : t("v4_run_area_progress", "{completed} of {total} custom areas", { completed, total });
     else progress = t("v4_run_mixed_progress", "{completed} of {total} rooms and custom areas", { completed, total });
   }
-  const when = run.endedAt ? formatRelativeDate(run.endedAt, dates) : "";
-  const summary = [progress, ending].filter(Boolean).join(" · ");
-  return { summary, when, line: [summary, when].filter(Boolean).join(" · ") };
+  const when = run.endedAt ? formatRelativeDate(run.endedAt, dates, { month: "short", day: "numeric" }).replaceAll(" ", "\u00a0") : "";
+  return [ending, progress, when].filter(Boolean).join(" · ");
 };

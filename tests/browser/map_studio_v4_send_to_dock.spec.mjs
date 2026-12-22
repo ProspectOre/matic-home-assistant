@@ -45,7 +45,7 @@ test("a parked robot names its room and goes home from the Now bar @safety", asy
   const panel = await mount(page);
   await expect(nowBar(panel).locator(".now-title")).toHaveText("In Kitchen");
   await expect(nowBar(panel).locator(".now-detail")).toHaveText("92% battery");
-  await expect(nowBar(panel).getByRole("button")).toHaveText(["Send to dock"]);
+  await expect(nowBar(panel).locator(".now-actions button")).toHaveText(["Send to dock"]);
   await dock(panel).click();
   await expect.poll(() => calls(page)).toEqual([DOCK]);
   await expect(nowBar(panel).locator(".now-title")).toHaveText("Returning to the dock");
@@ -57,7 +57,7 @@ test("a parked robot names its room and goes home from the Now bar @safety", asy
   await page.clock.fastForward(20_000);
   await report(panel, "docked");
   await expect(nowBar(panel).locator(".now-title")).toHaveText("Docked");
-  await expect(nowBar(panel).getByRole("button")).toHaveCount(0);
+  await expect(nowBar(panel).locator(".now-actions button")).toHaveCount(0);
   // The trip home leaves nothing that holds the next clean.
   await panel.getByRole("button", { name: "Clean everything", exact: true }).first().click();
   await expect.poll(async () => (await calls(page)).map(({ service }) => service)).toEqual(["return_to_base", "clean_room_sequence"]);
@@ -77,13 +77,15 @@ test("a dock request without a reply asks for a check and is not sent again @saf
   expect(await calls(page)).toEqual([DOCK]);
 });
 
-test("the last clean keeps its result and adds where the robot stands", async ({ page }) => {
+test("the last clean keeps its result under where the robot stands", async ({ page }) => {
   const panel = await mount(page, { run: { outcome: "failed", completed_room_count: 1 } });
-  await expect(nowBar(panel).locator(".now-title")).toHaveText("Last run did not finish");
-  await expect(nowBar(panel).locator(".now-detail")).toHaveText("1 of 3 rooms done · In Kitchen");
+  const lastClean = panel.getByRole("button", { name: /^Last clean/ });
+  await expect(nowBar(panel).locator(".now-title")).toHaveText("In Kitchen");
+  await expect(lastClean).toHaveText(/Didn't finish · 1 of 3 rooms done/);
   await expect(dock(panel)).toBeVisible();
   await report(panel, "docked");
-  await expect(nowBar(panel).locator(".now-detail")).toHaveText("1 of 3 rooms done");
+  await expect(nowBar(panel).locator(".now-title")).toHaveText("Docked");
+  await expect(lastClean).toHaveText(/Didn't finish · 1 of 3 rooms done/);
   await expect(dock(panel)).toHaveCount(0);
 });
 

@@ -29,7 +29,7 @@ const mount = async (page, history = RUNS) => {
   const panel = page.locator(fixture.panelTag);
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().map.available)).toBe(true);
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.runs.status)).toBe("ready");
-  await expect(panel.getByRole("button", { name: "Repeat", exact: true })).toBeVisible();
+  await expect(panel.getByRole("button", { name: /^Repeat last clean/ })).toBeVisible();
   return panel;
 };
 
@@ -65,7 +65,7 @@ test("reopening Home reads a clean completed while disconnected", async ({ page 
     window.__runHistory.repeat_target = { id: "robot-22222222222222222222", ended_at: "2026-12-02T08:30:00Z", rooms: ["Office"] };
     document.body.append(element);
   });
-  await expect(panel.getByRole("button", { name: "Repeat", exact: true })).toHaveAccessibleDescription(/^Office · /);
+  await expect(panel.getByRole("button", { name: /^Repeat last clean/ })).toHaveAccessibleName("Repeat last clean, Office");
 });
 
 test("Repeat reopens ready history after the panel is reattached", async ({ page }) => {
@@ -74,7 +74,7 @@ test("Repeat reopens ready history after the panel is reattached", async ({ page
     element.remove();
     document.body.append(element);
   });
-  await panel.getByRole("button", { name: "Repeat", exact: true }).click();
+  await panel.getByRole("button", { name: /^Repeat last clean/ }).click();
   await panel.locator("[data-repeat-option]").first().click();
   await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls.map(
     (call) => call.data.params?.expected_session_id,
@@ -94,13 +94,13 @@ test("Repeat reopens ready history after the panel is reattached", async ({ page
     window.__runHistory.repeat_target = { id: "robot-22222222222222222222", ended_at: "2026-12-02T08:30:00Z", rooms: ["Office"] };
   });
   await activity("docked");
-  await expect(panel.getByRole("button", { name: "Repeat", exact: true })).toHaveAccessibleDescription(/^Office · /);
+  await expect(panel.getByRole("button", { name: /^Repeat last clean/ })).toHaveAccessibleName("Repeat last clean, Office");
 });
 
 test("Repeat dispatches only once while its service call is pending", async ({ page }) => {
   const panel = await mount(page);
   await page.evaluate(() => window.__panelFixture.deferNextService());
-  const repeat = panel.getByRole("button", { name: "Repeat", exact: true });
+  const repeat = panel.getByRole("button", { name: /^Repeat last clean/ });
   await repeat.click();
   await panel.locator("[data-repeat-option]").first().click();
   await expect.poll(() => page.evaluate(() => window.__panelFixture.pendingServiceCount())).toBe(1);
@@ -117,9 +117,9 @@ test("Repeat dispatches only once while its service call is pending", async ({ p
 
 test("Repeat names only the native mission and refreshes a stale record without sending again", async ({ page }) => {
   const panel = await mount(page);
-  const repeat = panel.getByRole("button", { name: "Repeat", exact: true });
-  await expect(repeat).toHaveAccessibleDescription(/^Kitchen · /);
-  await expect(panel.locator(".now-bar")).not.toContainText(/Last clean|Cleaning stopped/);
+  const repeat = panel.getByRole("button", { name: /^Repeat last clean/ });
+  await expect(repeat).toHaveAccessibleName("Repeat last clean, Kitchen");
+  await expect(panel.locator(".now-title")).toHaveText("Ready");
   await page.evaluate(() => {
     window.__runHistory.repeat_target = { id: "robot-22222222222222222222", ended_at: "2026-12-02T08:30:00Z", rooms: ["Office"] };
     window.__panelFixture.failNextService("send_command", {
@@ -129,7 +129,7 @@ test("Repeat names only the native mission and refreshes a stale record without 
   await repeat.click();
   await panel.locator("[data-repeat-option]").first().click();
   await expect(panel.getByRole("region", { name: "Notifications" }).getByText(/The last clean changed. Nothing started/)).toBeVisible();
-  await expect(repeat).toHaveAccessibleDescription(/^Office · /);
+  await expect(repeat).toHaveAccessibleName("Repeat last clean, Office");
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls.map((call) => call.data.params.expected_session_id))).toEqual([TARGET.id]);
 });
 
@@ -147,8 +147,8 @@ test("a stale Repeat event cannot start a different session or robot", async ({ 
 
 test("Home refreshes Repeat and Last clean as a new clean finishes", async ({ page }) => {
   const panel = await mount(page);
-  const repeat = panel.getByRole("button", { name: "Repeat", exact: true });
-  await expect(repeat).toHaveAccessibleDescription(/Kitchen/);
+  const repeat = panel.getByRole("button", { name: /^Repeat last clean/ });
+  await expect(repeat).toHaveAccessibleName("Repeat last clean, Kitchen");
   await panel.evaluate((element) => {
     const history = window.__runHistory;
     const running = { ...history.runs[0], id: "new-run", started_at: "2026-12-02T08:00:00Z",
@@ -169,15 +169,15 @@ test("Home refreshes Repeat and Last clean as a new clean finishes", async ({ pa
   await expect.poll(() => page.evaluate(() => window.__heldRuns?.length ?? 0)).toBe(1);
   await page.evaluate(() => { window.__holdRuns = false; window.__heldRuns.shift()(); });
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.runs.status)).toBe("ready");
-  await expect(repeat).toHaveAccessibleDescription(/Kitchen/);
+  await expect(repeat).toHaveAccessibleName("Repeat last clean, Kitchen");
   // The robot reports the final history after it has already gone back to the dock.
   await page.evaluate(() => {
     Object.assign(window.__runHistory.runs[0], { ended_at: "2026-12-02T08:30:00Z",
       outcome: "finished", ending: "finished", rooms: [{ name: "Office", result: "completed" }] });
     window.__runHistory.repeat_target = { id: "robot-22222222222222222222", ended_at: "2026-12-02T08:30:00Z", rooms: ["Office"] };
   });
-  await expect(repeat).toHaveAccessibleDescription(/Office/);
-  await expect(panel.locator(".now-bar")).not.toContainText(/Last clean|Cleaning stopped/);
+  await expect(repeat).toHaveAccessibleName("Repeat last clean, Office");
+  await expect(panel.locator(".now-title")).toHaveText("Docked");
 });
 
 test("a refused Repeat shows the verified daily-limit reason once and stays on Home", async ({ page }) => {
@@ -185,12 +185,12 @@ test("a refused Repeat shows the verified daily-limit reason once and stays on H
   await page.evaluate(() => window.__panelFixture.failNextService("send_command", {
     translation_domain: "matic_robot", translation_key: "daily_room_limit_requires_managed",
   }));
-  await panel.getByRole("button", { name: "Repeat", exact: true }).click();
+  await panel.getByRole("button", { name: /^Repeat last clean/ }).click();
   await panel.locator("[data-repeat-option]").first().click();
   const notice = panel.getByRole("region", { name: "Notifications" }).getByText(LOCALIZED_COPY, { exact: true });
   await expect(notice).toBeVisible();
   await expect(notice).toHaveCount(1);
-  await expect(panel.getByRole("button", { name: "Repeat", exact: true })).toBeVisible();
+  await expect(panel.getByRole("button", { name: /^Repeat last clean/ })).toBeVisible();
   await expect(panel.getByRole("button", { name: "Clean everything", exact: true })).toBeVisible();
   expect(await panel.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("none");
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls.map(({ domain, service, data, target }) =>
@@ -237,7 +237,7 @@ test("cold idle Home reads runs only after map admission and optional UI frames"
 test("unrecognized Repeat failures retain the unconfirmed notice", async ({ page }) => {
   const panel = await mount(page);
   await page.evaluate(() => window.__panelFixture.failNextService("send_command", new Error("transport lost")));
-  await panel.getByRole("button", { name: "Repeat", exact: true }).click();
+  await panel.getByRole("button", { name: /^Repeat last clean/ }).click();
   await panel.locator("[data-repeat-option]").first().click();
   const message = "Command unconfirmed. Check the robot before sending another.";
   await expect(panel.locator("[data-notice-slot]")).toHaveText("Check the robot before sending another command.");
@@ -253,7 +253,7 @@ test("Repeat opens without motion, dismisses and starts only the chosen recent c
   const recent = Array.from({ length: 6 }, (_, i) => ({ ...TARGET,
     id: "robot-" + String(i + 1).repeat(20), rooms: ["Room " + (i + 1)] }));
   const panel = await mount(page, { ...RUNS, repeat_targets: recent });
-  const repeat = panel.getByRole("button", { name: "Repeat", exact: true });
+  const repeat = panel.getByRole("button", { name: /^Repeat last clean/ });
   await expect(repeat.locator(".ms-icon")).toHaveCount(1);
   await repeat.click();
   const choices = panel.getByRole("group", { name: "Recent cleans" }).getByRole("button");

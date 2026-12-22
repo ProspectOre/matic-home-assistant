@@ -342,7 +342,7 @@ test("unnamed rooms leave area cleaning available until names arrive @mobile", a
   await expect(rooms).toHaveCount(0);
   await expect(area).toBeInViewport();
   await expect(gallery.locator("#home-reason")).toHaveText("Name rooms in the Matic app to clean by room.");
-  await expect(gallery.getByRole("button", { name: "Repeat", exact: true })).toHaveCount(0);
+  await expect(gallery.getByRole("button", { name: /^Repeat last clean/ })).toHaveCount(0);
   await settleWorkspace(gallery);
   await expect(area).toHaveCSS("flex-direction", "row");
   await page.screenshot({ path: test.info().outputPath("unnamed.png"), scale: "css", animations: "disabled" });
