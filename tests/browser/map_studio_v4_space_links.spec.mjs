@@ -138,6 +138,24 @@ test.describe("after a link", () => {
     expect(await address(page)).toBe("");
   });
 
+  test("a link followed while the page steps back from a closed plan still opens", async ({ page }) => {
+    const panel = await mount(page, "#plans/daily");
+    await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "plan", planId: "daily" });
+    // Closing the plan steps the browser back; the link is followed before that step lands.
+    await panel.evaluate((element) => {
+      const go = history.go.bind(history);
+      history.go = (delta) => {
+        history.go = go;
+        go(delta);
+        location.hash = "#plans/gone";
+      };
+      element.shadowRoot.querySelector("matic-map-shell-v4").dispatchEvent(new CustomEvent("matic-workspace-intent",
+        { detail: { type: "open-space", space: "home" }, bubbles: true, composed: true }));
+    });
+    await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "plans", notice: null, dialog: null });
+    expect(await address(page)).toBe("");
+  });
+
   test("a room link from Choose rooms opens the room's card on Home", async ({ page }) => {
     const panel = await mount(page, null);
     await expect.poll(() => snapshot(panel)).toMatchObject({ scene: "ready" });
