@@ -6,10 +6,10 @@ import { spaceTab } from "./map_studio_v4_space_nav.mjs";
 
 const robotId = (index) => `robot-${String(index).padStart(20, "0")}`;
 
-/** Forty robot cleans, newest first; `missing` ones have no picture on the robot. */
-async function openActivity(page, { missing = [], busy = false } = {}) {
+/** Robot cleans, newest first; `missing` ones have no picture on the robot. */
+async function openActivity(page, { missing = [], busy = false, count = 40 } = {}) {
   const { panelTag } = await installPanelFixture(page, { moduleSource: "packaged" });
-  await page.evaluate(async ({ gone, busy }) => {
+  await page.evaluate(async ({ gone, busy, count }) => {
     window.robotBusy = busy;
     const canvas = Object.assign(document.createElement("canvas"), { width: 320, height: 400 });
     const draw = canvas.getContext("2d");
@@ -21,7 +21,7 @@ async function openActivity(page, { missing = [], busy = false } = {}) {
     const picture = await new Promise((resolve) => { canvas.toBlob(resolve, "image/webp"); });
     window.__runHistory = {
       entry_id: "synthetic-entry", robot_history: true,
-      runs: Array.from({ length: 40 }, (_, index) => {
+      runs: Array.from({ length: count }, (_, index) => {
         const id = `robot-${String(index).padStart(20, "0")}`;
         const day = new Date(Date.UTC(2026, 9, 29) - index * 86_400_000).toISOString().slice(0, 10);
         return { id, source: "robot", started_at: `${day}T16:00:00Z`, ended_at: `${day}T16:30:00Z`, plan_name: null,
@@ -41,7 +41,7 @@ async function openActivity(page, { missing = [], busy = false } = {}) {
         : new Response(picture, { headers: { "Content-Type": "image/webp" } });
     } };
     document.body.append(panel);
-  }, { gone: missing, busy });
+  }, { gone: missing, busy, count });
   const panel = page.locator(panelTag);
   await spaceTab(panel, "Activity").click();
   await panel.getByRole("combobox", { name: "Filter by type" }).selectOption("cleans");
@@ -65,6 +65,24 @@ test("each clean's row shows its map, read only once the row is on screen @mobil
   await expect(pictureOf(panel, 0)).toBeVisible();
   const all = await reads();
   expect(new Set(all).size).toBe(all.length);
+});
+
+test("a row seen again keeps its picture while later cleans load theirs", async ({ page }) => {
+  // The timeline shows fifty rows, and sixty pictures are kept.
+  const panel = await openActivity(page, { count: 110 });
+  const reads = (index) => page.evaluate((id) => window.pictureReads.filter((read) => read === id).length, robotId(index));
+  const see = async (index) => {
+    await panel.locator(`[data-run="${robotId(index)}"]`).scrollIntoViewIfNeeded();
+    await expect(pictureOf(panel, index)).toBeVisible();
+  };
+  for (let index = 0; index < 50; index += 1) await see(index);
+  await see(0);
+  await panel.getByRole("button", { name: "Show more" }).click();
+  for (let index = 50; index < 75; index += 1) await see(index);
+  await see(0);
+  await see(10);
+  expect(await reads(0)).toBe(1);
+  expect(await reads(10)).toBe(2);
 });
 
 test("an open clean shows its large map instead, and the row still has a plain name", async ({ page }) => {

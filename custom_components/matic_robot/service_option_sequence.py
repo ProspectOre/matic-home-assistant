@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import time
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from typing import TYPE_CHECKING, Any
 
 from .area_binding_formats import AREA_SCHEMA_VERSION
@@ -29,15 +29,19 @@ if TYPE_CHECKING:
 
 
 def option_sequence_request(
-    data: Mapping[str, Any], entry: MaticConfigEntry
+    data: Mapping[str, Any], entry: MaticConfigEntry, room_ids: Iterable[str]
 ) -> dict[str, Any]:
-    """Normalize legacy room lists and option entries to one request shape."""
+    """Normalize room lists, option entries and a whole floor to one request shape."""
     runtime = entry.runtime_data
     default_mode = getattr(runtime, "cleaning_mode", CleaningMode.BOTH)
     default_coverage = getattr(runtime, "coverage_setting", CoverageSetting.OPTIMAL)
     default_mode = str(getattr(default_mode, "value", default_mode))
     default_coverage = str(getattr(default_coverage, "value", default_coverage))
-    source = data.get("entries", data.get("rooms", ()))
+    source: Iterable[Mapping[str, Any]] = (
+        [{"room": room_id} for room_id in room_ids]
+        if data.get("all_rooms")
+        else data.get("entries", data.get("rooms", ()))
+    )
     entries: list[dict[str, Any]] = []
     for raw in source:
         item = dict(raw)

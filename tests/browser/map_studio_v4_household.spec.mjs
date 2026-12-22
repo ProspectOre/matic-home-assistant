@@ -8,6 +8,8 @@ import { loadGallery } from "./map_studio_v4_gallery.mjs";
 import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
 
 const VACUUM = { entity_id: "vacuum.synthetic_robot" };
+/** Home Assistant picks the rooms, so their routines and daily limits apply. */
+const CLEAN_EVERYTHING = { domain: "matic_robot", service: "clean_room_sequence", data: { all_rooms: true, use_room_schedule: true }, target: VACUUM };
 const calls = (gallery) => gallery.evaluate((element) => element.householdCalls.map(({ domain, service, data, target }) => ({ domain, service, data, target })));
 const BUSY = "You can start a new clean when it's done.";
 
@@ -40,10 +42,10 @@ test("a docked robot offers Clean everything, each saved plan and the live map, 
   await expect(gallery.getByText("Ask a Home Assistant administrator to change plans, photos or robot settings.")).toBeVisible();
 
   await gallery.getByRole("button", { name: "Clean everything", exact: true }).click();
-  await expect.poll(() => calls(gallery)).toEqual([{ domain: "vacuum", service: "start", data: {}, target: VACUUM }]);
+  await expect.poll(() => calls(gallery)).toEqual([CLEAN_EVERYTHING]);
   await gallery.getByRole("button", { name: "Run Kitchen after dinner", exact: true }).click();
   await expect.poll(() => calls(gallery)).toEqual([
-    { domain: "vacuum", service: "start", data: {}, target: VACUUM },
+    CLEAN_EVERYTHING,
     { domain: "matic_robot", service: "run_selected_plan", data: { plan: "Kitchen after dinner" }, target: VACUUM },
   ]);
 });
@@ -94,6 +96,16 @@ test("a refused Stop says so where it was pressed and lets the user press it aga
   await stop.click();
   await expect(gallery.getByRole("alert")).toHaveText("Check whether the robot stopped.");
   await expect(stop).not.toHaveAttribute("aria-disabled", "true");
+});
+
+test("Clean everything says when every room has reached its daily limit", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "household" });
+  await gallery.evaluate((element) => { element.householdFails = { translation_key: "daily_room_limit_reached" }; });
+  const clean = gallery.getByRole("button", { name: "Clean everything", exact: true });
+  await clean.click();
+  await expect(gallery.getByText("Daily limit reached · Resets at midnight")).toBeVisible();
+  await expect(gallery.getByRole("alert")).toHaveCount(0);
+  await expect(clean).not.toHaveAttribute("aria-disabled", "true");
 });
 
 test("without the Map camera the view says what to do, keeps the controls and asks for no map", async ({ page }) => {
@@ -154,7 +166,7 @@ test("Stop is offered while a start is unanswered, replaces it, and the wait is 
   await stop.click();
   await expect(stop).toHaveAttribute("aria-disabled", "true");
   await expect.poll(() => calls(gallery)).toEqual([
-    { domain: "vacuum", service: "start", data: {}, target: VACUUM },
+    CLEAN_EVERYTHING,
     { domain: "matic_robot", service: "stop_intelligent_cleaning", data: { include_unmanaged: true }, target: VACUUM },
   ]);
   // Home Assistant never answers: after 20 seconds the controls come back and say so.
