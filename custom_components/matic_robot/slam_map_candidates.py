@@ -50,15 +50,48 @@ class MissionCandidates:
         self.retired: deque[str] = deque(maxlen=retired_limit)
         self._candidate_generation = 0
         self.selection_pending = False
+        # Per layer, the inactive floors' pages a reopened stream may resend.
+        self._resendable: dict[bool, set[tuple[str, str]]] = {False: set(), True: set()}
 
     def clear(self) -> None:
         self.pending.clear()
         self.retired.clear()
+        self.expect_resend(False, False)
+        self.expect_resend(True, False)
         self._candidate_generation = 0
         self.selection_pending = False
 
+    def expect_resend(self, structural: bool, verified: bool) -> None:
+        """Note the pages one layer's new subscription sends again.
+
+        A subscription starts with every page the robot keeps, other floors'
+        included. One identical copy of a page already held for a floor known
+        to be inactive says nothing about a floor switch. Without a
+        ``verified`` active floor there is nothing to compare it with.
+        """
+        self._resendable[structural] = {
+            (token, key)
+            for token, candidate in self.pending.items()
+            if verified and not candidate.blocks_active
+            for key in (
+                candidate.structure_entries if structural else candidate.entries
+            )
+        }
+
+    def _is_resend(
+        self, candidate: MissionCandidate, page: tuple[str, str], structural: bool
+    ) -> bool:
+        """Use up a page's one expected resend; a second copy is new evidence."""
+        expected = self._resendable[structural]
+        if page not in expected:
+            return False
+        expected.remove(page)
+        return not (self.selection_pending or candidate.blocks_active)
+
     def select(self, mission_id: int | None) -> None:
         self.selection_pending = False
+        self.expect_resend(False, False)
+        self.expect_resend(True, False)
         self.pending = OrderedDict(
             (token, candidate)
             for token, candidate in self.pending.items()
@@ -187,6 +220,7 @@ class MissionCandidates:
         key = tile_key(tile)
         digests = candidate.digests.layer(structural)
         previous = target.get(key)
+        resent = self._is_resend(candidate, (mission_token, key), structural)
         fresh_page = (
             previous is None
             or digests[key] != digest
@@ -205,7 +239,10 @@ class MissionCandidates:
             return None
         candidate.raw_bytes += entry_bytes(entry) - entry_bytes(previous)
         target[key] = entry
+        unchanged = previous is not None and digests[key] == digest
         digests[key] = digest
+        if resent and unchanged:
+            return None
         # Fresh candidate evidence starts a bounded classification window.
         # Even an unchanged replay remains contrary live-stream evidence and
         # must immediately fail closed; ``blocks_active`` only controls whether

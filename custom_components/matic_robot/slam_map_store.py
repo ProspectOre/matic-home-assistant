@@ -946,6 +946,10 @@ class SlamMapStore:
                 self._stream_failures, maximum=MAX_HEALTH_COUNTER
             )
         self._stream_states[name] = state
+        if state == "connecting":
+            selected = self._expected_mission_id is not None
+            verified = selected and self.live_session_verified
+            self._missions.expect_resend(name == "map_integrated", verified)
         self._notify_listeners()
 
     def _notify_listeners(self) -> None:
