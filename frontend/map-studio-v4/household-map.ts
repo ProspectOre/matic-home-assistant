@@ -276,7 +276,8 @@ export const householdMapState = (
     fullMap: false,
     comparisonActive: false,
     coherence: settled ? entry?.health === "limited" ? "degraded" : "current" : scene ? "verifying" : "unavailable",
-    draftMapSessionKey: settled ? entry?.mapSessionKey ?? null : null,
+    // The last map that settled, so Ride along waits out a read that can't verify it.
+    draftMapSessionKey: (settled ? entry?.mapSessionKey : before?.draftMapSessionKey) ?? null,
     selection: { ...state.selection, floorId: "current" },
     floor: { ...state.floor, readOnly: false },
     map: {

@@ -100,7 +100,7 @@ test("without the Map camera the view says what to do, keeps the controls and as
   const gallery = await loadGallery(page, { scenario: "household-map-off" });
   await expect(gallery.getByText("Map unavailable", { exact: true })).toBeVisible();
   await expect(liveMap(gallery)).toHaveCount(0);
-  await expect(gallery.getByRole("status")).toHaveText(/ask a Home Assistant administrator to check the robot's Map camera/u);
+  await expect(gallery.getByRole("status").filter({ hasText: "ask a Home Assistant administrator to check the robot's Map camera" })).toBeVisible();
   await expect(gallery.getByRole("button", { name: "Clean everything", exact: true })).toBeVisible();
   expect(await gallery.evaluate((element) => element.householdMap.reads)).toEqual([]);
 });
@@ -323,6 +323,20 @@ test("Ride along follows the robot while it cleans and ends on its button", asyn
   await expect.poll(() => shown(gallery)).toMatchObject({ follow: "off" });
 });
 
+test("Ride along waits out a map that can't be verified for a moment and ends on another floor", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "household-cleaning" });
+  await gallery.getByRole("button", { name: "Ride along", exact: true }).click();
+  await expect.poll(() => shown(gallery)).toMatchObject({ follow: "ride" });
+  await answer(gallery, { answer: { map_floor_coherent: false, pose: { map_floor_coherent: false, position: null } } });
+  await expect.poll(() => shown(gallery)).toMatchObject({ coherence: "verifying", follow: "ride" });
+  await answer(gallery, { answer: {} });
+  await expect.poll(() => shown(gallery)).toMatchObject({ coherence: "current", exact: true, follow: "ride" });
+
+  const session = "b".repeat(64);
+  await answer(gallery, { answer: { map_session_key: session, pose: { map_session_key: session } } });
+  await expect.poll(() => shown(gallery), { timeout: 10_000 }).toMatchObject({ coherence: "current", follow: "off" });
+});
+
 test("the position is read every second while the robot works and more slowly at rest; the map only when it changes", async ({ page }) => {
   await page.clock.install();
   const gallery = await loadGallery(page, { scenario: "household-cleaning" });
@@ -365,7 +379,7 @@ test("@safety a map an administrator closes leaves the screen", async ({ page })
   const gallery = await loadGallery(page, { scenario: "household-cleaning" });
   await expect(liveMap(gallery)).toBeVisible();
   await answer(gallery, { status: 403 });
-  await expect(gallery.getByRole("status")).toHaveText(/ask a Home Assistant administrator to check the robot's Map camera/u);
+  await expect(gallery.getByRole("status").filter({ hasText: "ask a Home Assistant administrator to check the robot's Map camera" })).toBeVisible();
   await expect(gallery.getByText("Map unavailable", { exact: true })).toBeVisible();
   expect(await shown(gallery)).toMatchObject({ revision: null, exact: false });
   // The controls are Home Assistant's to allow, so they stay.
