@@ -189,7 +189,17 @@ def test_a_room_that_was_there_already_never_replaces_a_removed_one() -> None:
     assert _follow(rooms, _floor(b2="Bath", s1="Study")) == {}
     # Nor does a room that takes the name later, or one of two candidates.
     assert _follow(rooms, _floor(b2="Den", s1="Bath")) == {}
-    assert _follow(rooms, _floor(b3="Bath")) == {}
+    assert _follow(rooms, _floor(b3="Bath", b4="Bath")) == {}
+
+
+def test_a_long_removed_namesake_does_not_compete_with_a_later_edit() -> None:
+    rooms = RoomMoves()
+    _follow(rooms, _floor(b1="Bath", b2="Bath"))
+    assert _follow(rooms, _floor(b2="Bath")) == {}
+
+    assert _follow(rooms, _floor(b3="Bath")) == {"b2": "b3"}
+    # The first one is still another room, should it return.
+    assert _follow(rooms, _floor(b1="Bath")) == {}
 
 
 def test_moves_follow_later_edits_and_undo() -> None:
@@ -248,9 +258,9 @@ class _Plans:
                 room_catalog=SimpleNamespace(follow=lambda _floor: self.moves),
             ),
         )
-        self.refused = MagicMock()
+        self.resync = MagicMock()
         self.relinker = PlanRoomRelinker(
-            MagicMock(), self.entry, self.manager, "serial", self.refused
+            MagicMock(), self.entry, self.manager, "serial", self.resync
         )
 
     def settled_rooms(self) -> list[str]:
@@ -271,11 +281,19 @@ async def test_a_recreated_plan_room_is_saved_once() -> None:
     plans = _Plans()
 
     assert plans.settled_rooms() == ["k2", "s1"]
-    assert plans.settled_rooms() == ["k2", "s1"]
     save = await plans.save()
 
     save.assert_awaited_once_with(plans.entry, plans.floor, {"home": {"k1": "k2"}})
-    plans.refused.assert_not_called()
+    plans.resync.assert_not_called()
+
+
+async def test_a_change_during_a_save_is_settled_after_it() -> None:
+    plans = _Plans()
+    plans.settled_rooms()
+
+    await plans.save(lambda *_args: plans.settled_rooms())
+
+    plans.resync.assert_called_once_with()
 
 
 def test_a_plan_that_already_has_the_new_room_is_left_to_the_user() -> None:
@@ -309,7 +327,7 @@ async def test_a_refused_plan_holds_back_only_the_plans_that_share_its_room() ->
         {"den": {"d1": "d2"}},
         {"home": {"k1": "k2"}, "evening": {"k1": "k2"}},
     ]
-    plans.refused.assert_called_once_with()
+    plans.resync.assert_called_once_with()
     # The den's plan goes on, and a second refusal keeps the first.
     plans.moves = {"k1": "k2", "d1": "d3"}
     settled = plans.relinker.async_settle(plans.floor)
@@ -346,18 +364,18 @@ async def test_a_move_waits_for_the_run_and_the_map() -> None:
     with patch(SAVE, AsyncMock(side_effect=ValueError("map changed"))):
         await task
     assert plans.relinker.waiting_for_map
-    plans.refused.assert_not_called()
+    plans.resync.assert_not_called()
 
 
 async def test_a_busy_room_is_tried_again_and_a_refused_move_is_not() -> None:
     plans = _Plans()
     plans.settled_rooms()
     await plans.save(CadenceRoomBusyError("running"))
-    plans.refused.assert_not_called()
+    plans.resync.assert_not_called()
 
     assert plans.settled_rooms() == ["k2", "s1"]
     await plans.save(CadenceBindingError("unbound"))
-    plans.refused.assert_called_once_with()
+    plans.resync.assert_called_once_with()
     # The Repair now judges the plan as saved, and nothing is retried.
     assert plans.settled_rooms() == ["k1", "s1"]
     assert plans.tasks == []

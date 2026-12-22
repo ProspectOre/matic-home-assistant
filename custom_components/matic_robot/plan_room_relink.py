@@ -47,14 +47,15 @@ class PlanRoomRelinker:
         entry: MaticConfigEntry,
         plans: CleaningPlanManager,
         serial_number: str,
-        on_refused: Callable[[], None],
+        resync: Callable[[], None],
     ) -> None:
         self._hass = hass
         self._entry = entry
         self._plans = plans
         self._serial_number = serial_number
-        self._on_refused = on_refused
+        self._resync = resync
         self._saving = False
+        self._skipped = False
         self._refused: tuple[str, list[PlanRoomLinks]] = ("", [])
         self.waiting_for_map = False
 
@@ -90,9 +91,13 @@ class PlanRoomRelinker:
 
     @callback
     def _async_start(self, groups: list[PlanRoomLinks]) -> None:
-        if self._saving or self._plans.ledger.active_run_id(self._serial_number):
-            # The save and the end of a run both notify the plan listeners,
-            # which settle the plans again.
+        if self._saving:
+            # The map or the plans changed during the save.
+            self._skipped = True
+            return
+        if self._plans.ledger.active_run_id(self._serial_number):
+            # The end of a run notifies the plan listeners, which settle the
+            # plans again.
             return
         if (floor_plan := self._verified_floor()) is None:
             self.waiting_for_map = True
@@ -116,6 +121,7 @@ class PlanRoomRelinker:
     async def _async_save(
         self, floor_plan: FloorPlan, groups: list[PlanRoomLinks]
     ) -> None:
+        self._skipped = False
         token = plan_floor_token(floor_plan)
         refused: list[PlanRoomLinks] = []
         try:
@@ -144,7 +150,8 @@ class PlanRoomRelinker:
         if refused:
             earlier = self._refused[1] if self._refused[0] == token else []
             self._refused = (token, [*earlier, *refused])
-            self._on_refused()
+        if refused or self._skipped:
+            self._resync()
 
 
 def _groups(links: PlanRoomLinks) -> list[PlanRoomLinks]:

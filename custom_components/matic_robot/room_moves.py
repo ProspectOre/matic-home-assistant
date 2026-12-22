@@ -46,11 +46,16 @@ class RoomMoves:
         # re-created room is in neither list, so undoing the edit is followed.
         known = last["gone"] | last["present"]
         gone = {room_id: name for room_id, name in known.items() if room_id not in live}
+        names = {name.casefold() for name in live.values()}
         found = recreated_rooms(gone, live, known)
         floor = _Floor(
             present=live,
+            # A room that left another of its name behind never matches later, so
+            # it does not compete with that one.
             gone={
-                room_id: name for room_id, name in gone.items() if room_id not in found
+                room_id: "" if name.casefold() in names else name
+                for room_id, name in gone.items()
+                if room_id not in found
             },
             moved={old: found.get(new, new) for old, new in moved.items()} | found,
         )
