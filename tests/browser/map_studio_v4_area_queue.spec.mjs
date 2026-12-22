@@ -287,6 +287,14 @@ test.describe("a plan run's areas in the running clean", () => {
     await expect(spoken).toContainText("That area isn't waiting in this clean.");
     await patchState(gallery, { map });
     await expect(spoken).toHaveCount(0);
+    // A read that names no stop leaves only the notice to say it, once.
+    const { resources } = await gallery.evaluate((element) => element.getWorkspaceSnapshot());
+    await patchState(gallery, { resources: { ...resources, queue: { ...resources.queue,
+      value: { ...resources.queue.value, source: "unavailable", steps: [] } } } });
+    await expect(spoken).toContainText("That area isn't waiting in this clean.");
+    await expect(queue).not.toContainText("That area isn't waiting in this clean.");
+    await patchState(gallery, { resources });
+    await expect(spoken).toHaveCount(0);
     // Away from Home the list is out of sight, so the notice says it.
     await patchState(gallery, { workflow: "plans" });
     await expect(spoken).toContainText("That area isn't waiting in this clean.");

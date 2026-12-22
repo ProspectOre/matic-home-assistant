@@ -42,6 +42,9 @@ reachable. Close the controls with the same button, Escape or a tap outside.
   the robot’s restrictions in place.
 * **Ride along** keeps Matic centered while you drag to rotate or pinch to zoom.
   In 3D, drag vertically to tilt. Tap **Ride along** again to exit.
+* With a mouse, **Turn** and **Tilt** float over the 3D map. On touch, where two fingers
+  do both, they are in **Map options** instead. They never show in both places.
+* A room's name moves aside when the robot or a custom area's name reaches it.
 
 ## One meaning for a tap
 

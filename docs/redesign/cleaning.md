@@ -9,7 +9,7 @@ integration has), **robot** (needs new robot evidence).
 
 | Button | Does | Tag |
 | --- | --- | --- |
-| **Clean everything** | Previews and cleans the rooms on the robot's floor with the robot's default cleaning mode and coverage. Shared frequency rules and daily limits apply. | panel |
+| **Clean everything** | Previews and cleans the rooms on the robot's floor with the robot's default cleaning mode and coverage. Shared frequency rules and daily limits apply. It does the same without a current map on the page, while Home Assistant still confirms the robot's floor. | panel |
 | **Choose rooms** | Starts a selection on the map as it is. Chosen rooms turn the accent color. | panel |
 | **Clean an area** | Opens the drawing tools on the current floor. Review the spot and choose **Clean once** to start. | panel |
 | **Repeat last clean** | Names the last clean's rooms, then opens a list of up to five recent cleans. Check the rooms and date before choosing a clean. | panel |
@@ -23,20 +23,19 @@ Open Activity for routine results.
 
 ## Choosing rooms
 
-Tap rooms on the map or in the list. On a phone, the open sheet replaces the map’s “Choosing rooms · Done” control with a single Back button. Collapsing the sheet brings Done back. The open picker hides routine battery status while keeping alerts and active controls visible.
+Tap rooms on the map or in the list. **Cancel** and **Clean** sit together at the bottom, also when a phone's sheet is collapsed, and are the only ways out. The open picker hides routine battery status while keeping alerts and active controls visible.
 
 Floors with eight or more rooms offer **Find a room**. Search leaves the selection intact and hides bulk actions so they cannot change hidden rooms. **Selected** shows the chosen rooms in selection order. Tap it again to return to the full floor, or type to search all rooms. **Select all** preserves the order of existing selections and appends the remaining rooms.
 
 The sheet shows the composer:
 
 ```
-3 rooms                                    Clear
-Vacuum · Optimal                              ›
+Vacuum · Optimal   ›      Clear    Save as plan
 Kitchen  · Mop due                            ×
 Living room                                   ×
 Office                                        ×
-[            Clean 3 rooms             ]
 Kitchen, Living room, Office, then back to the dock
+[ Cancel ]  [         Clean 3 rooms         ]
 ```
 
 - **Settings** is one row ("Vacuum · Optimal"), starting from the robot's

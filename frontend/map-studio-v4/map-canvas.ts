@@ -126,7 +126,7 @@ export class MaticMapCanvasV4 extends LitElement {
     }
 
     /* Navigation has stable corners; only orbit controls follow the sheet. */
-    .map-rail { --row: calc(44px + 2 * var(--ms-space-2)); position: absolute; inset: 0.75rem; inset-inline: max(var(--ms-space-3), var(--ms-safe-start)) max(var(--ms-space-3), var(--ms-safe-end)); z-index: 6; pointer-events: none; }
+    .map-rail { --row: calc(44px + 2 * var(--ms-space-2)); position: absolute; inset: max(0.75rem, var(--ms-map-top, 0px)) 0 0.75rem; inset-inline: max(var(--ms-space-3), var(--ms-safe-start)) max(var(--ms-space-3), var(--ms-safe-end)); z-index: 6; pointer-events: none; }
     .map-rail > * { pointer-events: auto; }
     slot[name="scrim"] { display: contents; pointer-events: none; }
     ::slotted(.sheet-scrim) { pointer-events: auto; }
@@ -143,8 +143,6 @@ export class MaticMapCanvasV4 extends LitElement {
     /* Only the saved date needs a second row. Keep room selection above the labels. */
     .map-rail > .ms-chip { position: absolute; inset-block-start: var(--row); inset-inline: 0; margin-inline: auto; inline-size: fit-content; max-inline-size: 100%; white-space: nowrap; pointer-events: none; }
     .map-rail > .ms-chip > span { overflow: hidden; text-overflow: ellipsis; }
-    .choosing { align-items: center; min-inline-size: 0; }
-    .choosing .ms-chip { block-size: auto; min-block-size: 1.5rem; overflow-wrap: anywhere; }
 
     .scene-window {
       position: absolute;
@@ -197,10 +195,6 @@ export class MaticMapCanvasV4 extends LitElement {
 }
 /* Large text: Ride along goes under Map options, clear of the floor. */
 @container (max-width: 20rem) { .map-tools { flex-direction: column-reverse; align-items: end; } }
-@container (max-width: 29rem) {
-/* Keep the top row of room labels below the selection controls. */
-.map-rail:has(.choosing) ~ .scene-window { inset-block-start: min(0.75rem + var(--ms-control) + 2 * var(--ms-space-1) + var(--ms-space-2), (100% - var(--map-sheet-offset, 0px)) / 3); }
-}
 @media (forced-colors: active) {
 /* The map is painted to canvas, so the UA would otherwise invert it. The
    previous block here targeted the mock-map layer that the renderer replaced,
@@ -740,12 +734,6 @@ export class MaticMapCanvasV4 extends LitElement {
         ` : nothing}
         <div class="map-context">
           <slot name="floor"></slot>
-          ${!saved && state.workflow === "rooms" ? html`
-            <div part="room-mode" class="choosing ms-cluster ms-surface ms-surface--floating" role="group" aria-label=${this.#t("v4_choosing_rooms", "Choosing rooms")}>
-              <span class="ms-chip ms-chip--selected" aria-hidden="true">${this.#t("v4_choosing_rooms", "Choosing rooms")}</span>
-              <button class="ms-btn" type="button" @click=${() => this.#intent({ type: "open-workflow", workflow: "none" })}>${this.#t("v4_action_done", "Done")}</button>
-            </div>
-          ` : nothing}
         </div>
 
         ${tools?.value?.({ t: (key, fallback) => this.#t(key, fallback), orbit: (horizontal, vertical) => this.orbitBy(horizontal, vertical) }) ?? nothing}

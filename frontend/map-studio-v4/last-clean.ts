@@ -47,6 +47,8 @@ export const runOutcomeLabel = (run: RunRecord, t: Translate, targetDisplay?: st
   if (run.ending === "unknown") return run.outcome === "not_finished"
     ? t("v4_run_not_finished", "Didn't finish; the reason wasn't reported")
     : t("v4_run_unknown", "Result not reported");
+  // Home Assistant records that it was asked to stop, not by whom: a person or an automation.
+  if (run.ending === "stopped" && run.source === "home_assistant") return t("v4_run_stopped_ha", "Stopped from Home Assistant");
   const copy: Record<string, [string, string]> = {
     running: ["v4_run_running", "In progress"],
     finished: ["v4_run_finished", "Finished"],
@@ -67,6 +69,20 @@ export const runOutcomeLabel = (run: RunRecord, t: Translate, targetDisplay?: st
     : t("v4_run_unknown", "Result not reported");
 };
 
+/** The rooms and areas a clean finished, of those it was given; empty when none were reported. */
+export const runProgress = (run: RunRecord, t: Translate): string => {
+  const total = run.rooms.length + run.areas.length;
+  const completed = [...run.rooms, ...run.areas].filter(({ result }) => result === "completed").length;
+  if (!total) return "";
+  if (!run.areas.length) return total === 1
+    ? t("v4_run_single_room_progress", "{completed} of 1 room", { completed })
+    : t("v4_run_room_progress", "{completed} of {total} rooms", { completed, total });
+  if (!run.rooms.length) return total === 1
+    ? t("v4_run_single_area_progress", "{completed} of 1 custom area", { completed })
+    : t("v4_run_area_progress", "{completed} of {total} custom areas", { completed, total });
+  return t("v4_run_mixed_progress", "{completed} of {total} rooms and custom areas", { completed, total });
+};
+
 /**
  * The robot may have cleaned since, from the Matic app or a schedule. Unless
  * its own history was read, a clean Home Assistant knows is only the last of its own.
@@ -83,18 +99,6 @@ export const recordedCleanLine = (run: NonNullable<WorkspaceState["lastRun"]>, t
 /** How a clean ended, what it finished and which day, on one line. */
 export const lastCleanLine = (run: RunRecord, t: Translate, dates?: DateFormat): string => {
   const ending = run.ending === "low_battery" ? t("v4_last_clean_low_battery", "Low battery") : runOutcomeLabel(run, t);
-  const total = run.rooms.length + run.areas.length;
-  const completed = [...run.rooms, ...run.areas].filter(({ result }) => result === "completed").length;
-  let progress = "";
-  if (total) {
-    if (!run.areas.length) progress = total === 1
-      ? t("v4_run_single_room_progress", "{completed} of 1 room", { completed })
-      : t("v4_run_room_progress", "{completed} of {total} rooms", { completed, total });
-    else if (!run.rooms.length) progress = total === 1
-      ? t("v4_run_single_area_progress", "{completed} of 1 custom area", { completed })
-      : t("v4_run_area_progress", "{completed} of {total} custom areas", { completed, total });
-    else progress = t("v4_run_mixed_progress", "{completed} of {total} rooms and custom areas", { completed, total });
-  }
   const when = run.endedAt ? formatRelativeDate(run.endedAt, dates, { month: "short", day: "numeric" }).replaceAll(" ", "\u00a0") : "";
-  return [ending, progress, when].filter(Boolean).join(" · ");
+  return [ending, runProgress(run, t), when].filter(Boolean).join(" · ");
 };

@@ -77,7 +77,8 @@ for (const { view, size, label } of [
       element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), workflow: "none" });
     });
     await expect.poll(async () => (await camera(gallery)).fit).toBe(true);
-    expect((await camera(gallery)).distance).toBeCloseTo(home.distance, 0);
+    // On a phone the panel gives its height back a frame later, and the map fits again.
+    await expect.poll(async () => Math.abs((await camera(gallery)).distance - home.distance)).toBeLessThan(0.5);
   });
 }
 
@@ -128,4 +129,13 @@ test("an area outside the zoomed-in map comes into view", async ({ page }) => {
     element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), workflow: "areaReview" });
   });
   await expect.poll(async () => (await areaOnScreen(gallery)).room).toBeGreaterThan(0);
+  // Switching to 2D, zoomed in elsewhere before, brings it into view there too.
+  await gallery.evaluate((element) => {
+    const state = element.getWorkspaceSnapshot();
+    element.replaceWorkspaceState({ ...state, view: "top",
+      cameras: { ...state.cameras, top: { yaw: 0, pitch: Math.PI / 2 - 0.018, zoom: 5, targetX: 6, targetZ: -5 } } });
+  });
+  await expect.poll(async () => (await camera(gallery)).orthographic).toBe(true);
+  await expect.poll(async () => (await areaOnScreen(gallery)).room).toBeGreaterThan(0);
+  expect((await snapshot(page)).cameras.top.zoom, "the closer view is not saved").toBe(5);
 });

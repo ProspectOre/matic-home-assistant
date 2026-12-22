@@ -333,8 +333,10 @@ test.describe("plan Edit with custom areas", () => {
     const mode = gallery.getByRole("combobox", { name: "Cleaning mode for Entryway", exact: true });
     const coverage = gallery.getByRole("combobox", { name: "Vacuum coverage for Entryway", exact: true });
     await coverage.selectOption("heavy_duty");
+    await expect(gallery.locator("[data-coverage-hint]")).toHaveText(/^Heavy duty is slower and stronger/);
     await mode.selectOption("mop");
     await expect(coverage).toHaveCount(0);
+    await expect(gallery.locator("[data-coverage-hint]")).toHaveCount(0);
     await expect(gallery.getByRole("switch", { name: "Double-pass mopping" })).toHaveCount(0);
     // An area runs every time: it has no room schedule.
     await expect(gallery.getByRole("group", { name: /^Cleaning routine for / })).toHaveCount(0);

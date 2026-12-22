@@ -8,7 +8,7 @@ import { rgba } from "./theme-probe";
 import { clamp } from "./shared-primitives";
 import { canShowExactPose } from "./state";
 import { visibleZones } from "./renderer-overlays";
-import { areaTap, drawAreas } from "./area-map";
+import { areaPlates, areaTap, drawAreas } from "./area-map";
 
 export { OverlayGeometry } from "./overlay-geometry";
 export { mapLegends, readsWifi, showReading } from "./map-layers";
@@ -59,7 +59,7 @@ export function drawRoomNames(
 ): RoomLabelResult {
   const labelOffsets = new Map<string, readonly [x: number, y: number]>();
   const unplaced = new Set<string>();
-  const blocked = keepClear(context.canvas, bounds, state, circles, projectMeters);
+  const blocked = keepClear(context, bounds, state, circles, projectMeters);
   context.lineWidth = 1.5;
   context.font = "600 12px system-ui, sans-serif";
   context.textAlign = "center";
@@ -117,14 +117,14 @@ export function drawRoomNames(
       const right = bounds.width - width - inset;
       const bottom = bounds.height - 20 - inset;
       if (right < inset || bottom < inset) return null;
-      const fits = (x: number, y: number, gapX = 8, gapY = 4, cached = false) => !blocked(x, y, width, robotToo && !cached) && !(plates && occupied.some(([left, top, otherWidth]) => x < left + otherWidth + gapX
+      const fits = (x: number, y: number, gapX = 8, gapY = 4) => !blocked(x, y, width, robotToo) && !(plates && occupied.some(([left, top, otherWidth]) => x < left + otherWidth + gapX
         && x + width + gapX > left && y < top + 20 + gapY && y + 20 + gapY > top));
       const previous = previousOffsets.get(room.id);
       if (previous) {
         const x = clamp(center.x + previous[0] - width / 2, inset, right);
         const y = clamp(center.y + previous[1] - 10, inset, bottom);
         // Cached plates may use their physical gap as hysteresis to avoid row swaps.
-        const cachedFits = !compact ? fits(x, y, 0, 0, true) : fits(x, y, 8, 4, true);
+        const cachedFits = !compact ? fits(x, y, 0, 0) : fits(x, y);
         if (Math.hypot(x + width / 2 - center.x, y + 10 - center.y) <= maxDisplacement + 24
           && cachedFits) return { at: [x, y] as const, previous };
         // At a viewport edge, a one-pixel adjustment can preserve spacing.
@@ -132,7 +132,7 @@ export function drawRoomNames(
           const nextX = x + dx;
           const nextY = y + dy;
           if (nextX < inset || nextY < inset || nextX > right || nextY > bottom) continue;
-          if (Math.hypot(nextX + width / 2 - center.x, nextY + 10 - center.y) > maxDisplacement + 24 || !fits(nextX, nextY, 8, 4, true)) continue;
+          if (Math.hypot(nextX + width / 2 - center.x, nextY + 10 - center.y) > maxDisplacement + 24 || !fits(nextX, nextY)) continue;
           return { at: [nextX, nextY] as const, previous: undefined };
         }
       }
@@ -223,19 +223,21 @@ const roomSpan = (room: SceneRoom, enough: number, project: ProjectCell): number
 };
 
 // Plates keep clear of the robot, of the controls and cards floating over the
-// map and of the custom area being drawn or reviewed. A brush stroke can hold
+// map, of the listed custom areas' names and of the area being drawn or reviewed. A brush stroke can hold
 // hundreds of circles, so those block the 16 px cells under them: one pass,
 // and each plate checks only the cells under it.
 const CELL = 16;
 // An open Map options panel stretches .map-tools across the strip, so the
 // buttons and the panel are measured, not their container.
 const FLOATING = ".map-context, .map-tools > *, .map-control-panel, .map-controls-pending, .map-dock, .camera-steps, .map-legends > *";
-const keepClear = (canvas: HTMLCanvasElement | OffscreenCanvas, bounds: RoomLabelBounds, state: WorkspaceState,
+const keepClear = (context: CanvasRenderingContext2D, bounds: RoomLabelBounds, state: WorkspaceState,
   circles: readonly AreaCircle[], project: ProjectMeters) => {
+  const canvas: HTMLCanvasElement | OffscreenCanvas = context.canvas;
   const boxes: (readonly [left: number, top: number, right: number, bottom: number])[] = [];
   const pose = state.resources.pose.value;
   const robot = canShowExactPose(state) && pose?.position ? project(pose.position[0], pose.position[1], 3, false) : null;
   if (robot) boxes.push([robot.x - 9, robot.y - 9, robot.x + 9, robot.y + 9]);
+  boxes.push(...areaPlates(context, state, project));
   // The numbered stops of the photo check being built.
   for (const stop of state.workflow === "photos" ? state.photoMarks?.route?.stops ?? [] : []) {
     const at = project(stop.x, stop.y, 2, false);
@@ -270,9 +272,9 @@ const keepClear = (canvas: HTMLCanvasElement | OffscreenCanvas, bounds: RoomLabe
       }
     }
   }
-  // The robot is the first box. Only a plate placed afresh avoids it, so
-  // names hold still as the robot drives past; a selected room's name may
-  // sit over it when nothing else fits.
+  // The robot is the first box. A name moves only once the robot reaches it,
+  // and then keeps its new place; a selected room's name may sit over the
+  // robot when nothing else fits.
   return (x: number, y: number, width: number, robotToo: boolean): boolean => {
     if (boxes.slice(robot && !robotToo ? 1 : 0).some(([left, top, right, bottom]) => x < right && x + width > left && y < bottom && y + 20 > top)) return true;
     if (!cells.size) return false;

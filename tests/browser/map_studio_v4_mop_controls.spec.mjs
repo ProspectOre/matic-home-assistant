@@ -205,9 +205,17 @@ for (const mobile of [false, true]) {
     await expect(settings.getByRole("switch", { name: "Double-pass mopping" })).toHaveCount(0);
     await settings.getByRole("switch", { name: "Use shared routines" }).click();
     await expect(settings.getByRole("switch", { name: "Double-pass mopping" })).toHaveCount(0);
+    // One line says what the chosen coverage does.
+    const hint = settings.locator("[data-coverage-hint]");
+    await coverage.selectOption("quick");
+    await expect(hint).toHaveText("Quick makes a single fast pass.");
+    await coverage.selectOption("standard");
+    await expect(hint).toHaveText("Optimal crosses the floor both ways, for everyday cleaning.");
     await coverage.selectOption("heavy_duty");
+    await expect(hint).toHaveText("Heavy duty is slower and stronger, for fine dirt worked into the floor.");
     await mode.selectOption("mop");
     await expect(coverage).toHaveCount(0);
+    await expect(hint).toHaveCount(0);
     await expect(settings.getByRole("switch", { name: "Double-pass mopping" })).toHaveCount(0);
     await mode.selectOption("vacuum_and_mop");
     await expect(coverage).toHaveValue("heavy_duty");
@@ -236,7 +244,7 @@ for (const mobile of [false, true]) {
     await mopState("unknown");
     await expect(toggle).toHaveCount(0);
     await expect(ui.getByText("Double-pass mopping", { exact: true })).toBeVisible();
-    await expect(ui.getByText("Unavailable", { exact: true })).toBeVisible();
+    await expect(ui.locator("#deep-mop-scope")).toHaveText("Unavailable");
     await mopState("on");
     await expect(toggle).toHaveAttribute("aria-checked", "true");
     await ui.evaluate(element => {

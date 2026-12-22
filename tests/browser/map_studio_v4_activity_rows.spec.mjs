@@ -13,12 +13,33 @@ test("a plan's clean row names its rooms and keeps an unreported result honest",
   const daily = page.locator('[data-run="run-3"]');
   await expect(daily.locator("strong")).toHaveText("Daily clean");
   await expect(daily.locator(".run-rooms")).toHaveText("Kitchen, Living room + 1");
-  await expect(daily).toContainText("Stopped early · Low battery");
+  await expect(daily).toContainText("Stopped early · Low battery · 1 of 3 rooms");
   // A run without a plan is already titled by its rooms, so it does not repeat them.
   const robot = page.locator('[data-run="robot-1"]');
   await expect(robot.locator("strong")).toHaveText("Bedroom");
   await expect(robot.locator(".run-rooms")).toHaveCount(0);
   await expect(robot).toContainText("Result not reported");
+});
+
+test("an opened clean that was stopped says so, with the rooms it finished", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openRuns(page);
+  const row = page.locator('[data-run="run-3"]');
+  const show = (patch) => page.locator("matic-map-studio-gallery-v0-4-0").evaluate((element, applied) => {
+    const state = element.getWorkspaceSnapshot();
+    const runs = state.resources.runs;
+    element.replaceWorkspaceState({ ...state, resources: { ...state.resources, runs: { ...runs, value: { ...runs.value,
+      runs: runs.value.runs.map((run) => run.id === "run-3" ? { ...run, ...applied } : run) } } } });
+  }, patch);
+  await row.click();
+  await show({ ending: "stopped", source: "home_assistant" });
+  await expect(row.locator(".result")).toHaveText("Stopped from Home Assistant · 1 of 3 rooms");
+  // The robot's own record doesn't say who stopped it.
+  await show({ ending: "stopped", source: "robot" });
+  await expect(row.locator(".result")).toHaveText("Stopped before it finished · 1 of 3 rooms");
+  // A finished clean needs no count.
+  await show({ ending: "finished", outcome: "finished" });
+  await expect(row.locator(".result")).toHaveText("Finished");
 });
 
 for (const dir of ["ltr", "rtl"]) {

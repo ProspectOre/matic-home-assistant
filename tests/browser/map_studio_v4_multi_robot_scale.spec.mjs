@@ -122,7 +122,7 @@ test("the robot picker tells robots with one name apart and names a robot that h
   await expect(await selector()).toHaveValue("synthetic-entry-b");
 });
 
-test("the robot's name keeps a 44 px target on a 320 px phone, with and without Full map @household", async ({ page }) => {
+test("the robot's name keeps a 44 px target on a 320 px phone, before and after Full map @household", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   const fixture = await installPanelFixture(page, {
     initialCatalogEntries: entries.slice(0, 2),
@@ -151,5 +151,6 @@ test("the robot's name keeps a 44 px target on a 320 px phone, with and without 
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().map.available)).toBe(true);
   await panel.getByRole("button", { name: "Full map", exact: true }).click();
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().fullMap)).toBe(true);
+  await panel.getByRole("button", { name: "Exit full map", exact: true }).click();
   await target();
 });

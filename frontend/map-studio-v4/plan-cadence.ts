@@ -794,7 +794,7 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
           : t("v4_count_no_other_plans", "No other plans use this routine yet.")}</strong>
           ${withRoom(t("v4_count_join_plan", "Open {room} in another plan. Under Cleaning routine, choose “Shared across plans” and save.", { room: ROOM_MARK }), name)}</p>
         <p class="schedule-note"><strong>${t("v4_source_map", "Matic Map")}</strong> ${t("v4_count_map", "Shared plans and one-time room cleans count together.")}</p>
-        <p class="schedule-note"><strong>${t("v4_source_app", "Matic app and robot")}</strong> ${t("v4_count_app", "Completed rooms count if “App-started cleanings” is on.")}</p>
+        <p class="schedule-note"><strong>${t("v4_source_app", "Matic app and robot")}</strong> ${t("v4_count_app", "Completed rooms count if “Count app-started cleans” is on.")}</p>
         <p class="schedule-note"><strong>${t("v4_source_actions", "Home Assistant")}</strong> ${t("v4_count_actions", "Room sequences count if “Use shared room schedule” is on. Custom areas never count.")}</p>`
         : html`<p class="schedule-note">${t("v4_count_private", "Only this plan counts. Cleaning this room any other way leaves its progress unchanged.")}</p>`}
       <p class="schedule-note">${room.smartStop

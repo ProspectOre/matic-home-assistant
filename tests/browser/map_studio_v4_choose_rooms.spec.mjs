@@ -1,6 +1,6 @@
-// Choosing rooms (docs/redesign/cleaning.md): the map says "Choosing rooms"
-// with Done, so the changed meaning of a tap is visible, and the composer
-// leads with the count, one settings row and the rooms, with a direct Save as plan button.
+// Choosing rooms (docs/redesign/cleaning.md): Cancel and Clean sit together at
+// the bottom, and the composer leads with the count, one settings row, Save as
+// plan in words and the rooms.
 import { chooseFrequency } from "./map_studio_v4_frequency.mjs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
@@ -49,8 +49,7 @@ const vacuum = (roomId) => ({ roomId, cleaningMode: "vacuum", coverageSetting: "
 const threeRooms = { roomIds: ["room-a", "room-b", "room-c"], roomSettings: ["room-a", "room-b", "room-c"].map(vacuum) };
 
 const canvas = (root) => root.locator("matic-map-canvas-v4");
-const chip = (root) => canvas(root).getByRole("group", { name: "Choosing rooms", exact: true });
-const done = (root) => chip(root).getByRole("button", { name: "Done", exact: true });
+const cancel = (root) => root.locator(".action-bar").getByRole("button", { name: "Cancel", exact: true });
 const panelOf = (gallery) => gallery.getByRole("complementary", { name: "Cleaning panel" });
 const roomsGroup = (gallery) => gallery.getByRole("list", { name: "Rooms to clean", exact: true });
 const roomBox = (gallery, name) => roomsGroup(gallery).getByRole("checkbox", { name: new RegExp(`^${name}( |$)`) });
@@ -66,9 +65,8 @@ const focusedText = (page) => page.evaluate(() => {
 const mapPolite = (root) => canvas(root).locator(".map-root > [aria-live=polite]");
 
 for (const narrow of [false, true]) {
-  test(`room mode has one exit on the open phone sheet and Done on the wide map${narrow ? " @mobile" : ""}`, async ({ page }) => {
+  test(`Cancel and Clean are the only ways out of choosing rooms${narrow ? " on a phone @mobile" : ""}`, async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "ready", narrow });
-    await expect(chip(gallery)).toHaveCount(0);
     await expect(mapPolite(gallery)).not.toContainText("Choosing rooms");
     await mapPolite(gallery).evaluate((region) => {
       region.__spoken = [];
@@ -76,72 +74,62 @@ for (const narrow of [false, true]) {
         .observe(region, { childList: true, characterData: true, subtree: true });
     });
     await patchState(gallery, { workflow: "rooms" });
-    if (narrow) {
-      await expect(chip(gallery)).toBeHidden();
-      await expect(gallery.getByRole("button", { name: "Back to Home" })).toBeVisible();
-    } else {
-      await expect(chip(gallery)).toContainText("Choosing rooms");
-      await expect(done(gallery)).toBeVisible();
-      const [box, map] = await Promise.all([chip(gallery).boundingBox(), canvas(gallery).boundingBox()]);
-      expect(box.y).toBeLessThan(map.y + map.height / 3);
-    }
+    const bar = gallery.locator(".action-bar");
+    await expect(bar.getByRole("button")).toHaveText(["Cancel", "Clean rooms"]);
+    await expect(gallery.getByRole("button", { name: /^Back to/ })).toHaveCount(0);
+    await expect(gallery.getByRole("button", { name: "Done", exact: true })).toHaveCount(0);
     // Announced once on entry; choosing rooms says nothing more here.
     await expect(mapPolite(gallery)).toContainText("Choosing rooms");
     await withSelection(page, gallery, threeRooms);
     await expect(roomBox(gallery, "Kitchen")).toBeChecked();
     const spoken = await mapPolite(gallery).evaluate((region) => region.__spoken.filter((text) => text.includes("Choosing rooms")));
     expect(spoken).toHaveLength(1);
-    // It replaces "{count} selected" and Clear.
-    await expect(canvas(gallery).getByText(/selected/)).toHaveCount(0);
-    await expect(canvas(gallery).getByRole("button", { name: "Clear" })).toHaveCount(0);
+    const [no, yes] = [await cancel(gallery).boundingBox(), await bar.getByRole("button", { name: "Clean 3 rooms", exact: true }).boundingBox()];
+    expect(Math.abs(no.y - yes.y)).toBeLessThanOrEqual(1);
+    expect(no.x + no.width).toBeLessThanOrEqual(yes.x);
+    expect(no.width).toBeLessThan(yes.width);
     if (narrow) {
       await gallery.getByRole("button", { name: "Collapse panel", exact: true }).press("Enter");
-      await expect(done(gallery)).toBeVisible();
-      const target = await done(gallery).boundingBox();
+      await expect(cancel(gallery)).toBeInViewport({ ratio: 1 });
+      const target = await cancel(gallery).boundingBox();
       expect(target.height).toBeGreaterThanOrEqual(44);
       expect(target.width).toBeGreaterThanOrEqual(44);
     }
+    await cancel(gallery).click();
+    expect((await snapshot(page)).workflow).toBe("none");
   });
 }
 
-
-for (const width of [1024, 1100]) {
-  test(`Choosing rooms chip keeps the map controls reachable at ${width}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
-    const gallery = await loadGallery(page, { scenario: "rooms" });
-    await gallery.evaluate(element => {
-      const state = element.getWorkspaceSnapshot();
-      element.replaceWorkspaceState({ ...state,
-        selection: { ...state.selection, roomIds: ["room-a", "room-b"] } });
-    });
-    const chip = gallery.getByRole("group", { name: "Choosing rooms" });
-    await expect(chip).toBeVisible();
-    await expect(canvas(gallery).getByRole("img", { name: /^Live map for House/ })).toBeVisible();
-    const camera = gallery.getByRole("toolbar", { name: "Map camera controls" });
-    await expect(camera).toBeVisible();
-    const chipBox = await chip.boundingBox();
-    for (const control of [
-      gallery.getByRole("combobox", { name: "Choose floor" }),
-      gallery.getByRole("button", { name: "Map options", exact: true }),
-      camera,
-    ]) {
-      const box = await control.boundingBox();
-      expect(box.x < chipBox.x + chipBox.width && box.x + box.width > chipBox.x
-        && box.y < chipBox.y + chipBox.height && box.y + box.height > chipBox.y).toBe(false);
+test("one chosen room adds Go to room beside Cancel and Clean", async ({ page }) => {
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }, { width: 320, height: 640 }]) {
+    const gallery = await stage(page, "steps=rooms", viewport);
+    await withSelection(page, gallery, { roomIds: ["room-a"], roomSettings: [vacuum("room-a")] });
+    const buttons = gallery.locator(".action-bar").getByRole("button");
+    await expect(buttons).toHaveText(["Cancel", "Clean 1 room", "Go to room"]);
+    for (const button of await buttons.all()) {
+      const box = await button.boundingBox();
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+      expect(await button.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
     }
-    await gallery.getByRole("button", { name: "Map options", exact: true }).click();
-    const view = gallery.getByRole("group", { name: "View", exact: true });
-    await expect(view.getByRole("button", { name: "3D", exact: true })).toHaveAttribute("aria-pressed", "true");
-    await view.getByRole("button", { name: "Fit map", exact: true }).click();
-    await expect.poll(async () => (await snapshot(page)).cameras.three?.zoom).toBe(1);
-    await chip.getByRole("button", { name: "Done", exact: true }).click();
-    await expect(chip).toHaveCount(0);
-    await gallery.evaluate((element) => element.setScenario("draw"));
-    await expect(gallery.getByRole("toolbar", { name: "Map camera controls" })).toHaveCount(0);
-    await expect(gallery.getByRole("toolbar", { name: "Draw area tools" })).toBeVisible();
-  });
-}
-test("Done does what Back does (Review Focus 5)", async ({ page }) => {
+  }
+});
+
+test("the camera and map controls stay while choosing rooms, and Draw takes the camera's place", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "rooms", viewport: { width: 1024, height: 900 } });
+  await expect(canvas(gallery).getByRole("img", { name: /^Live map for House/ })).toBeVisible();
+  await expect(gallery.getByRole("toolbar", { name: "Map camera controls" })).toBeVisible();
+  await gallery.getByRole("button", { name: "Map options", exact: true }).click();
+  const view = gallery.getByRole("group", { name: "View", exact: true });
+  await expect(view.getByRole("button", { name: "3D", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await view.getByRole("button", { name: "Fit map", exact: true }).click();
+  await expect.poll(async () => (await snapshot(page)).cameras.three?.zoom).toBe(1);
+  await gallery.evaluate((element) => element.setScenario("draw"));
+  await expect(gallery.getByRole("toolbar", { name: "Map camera controls" })).toHaveCount(0);
+  await expect(gallery.getByRole("toolbar", { name: "Draw area tools" })).toBeVisible();
+});
+
+test("Cancel does what the browser's Back does (Review Focus 5)", async ({ page }) => {
   const rooms = [
     { id: "room-a", name: "Kitchen", center: [30, 40], boundary: [[0, 0], [50, 0], [50, 80], [0, 80]] },
     { id: "room-b", name: "Office", center: [70, 40], boundary: [[50, 0], [100, 0], [100, 80], [50, 80]] },
@@ -163,7 +151,7 @@ test("Done does what Back does (Review Focus 5)", async ({ page }) => {
     await panel.locator("matic-map-shell-v4").first().evaluate((shell) => shell.dispatchEvent(new CustomEvent("matic-workspace-intent",
       { detail: { type: "open-workflow", workflow: "rooms" }, bubbles: true, composed: true })));
     for (const name of ["Kitchen", "Office"]) await roomsGroup(panel).getByRole("checkbox", { name: new RegExp(`^${name}`) }).check();
-    await expect(done(panel)).toBeVisible();
+    await expect(cancel(panel)).toBeVisible();
     const depth = () => page.evaluate(() => window.history.state?.maticMapLayer?.depth);
     await expect.poll(depth).toBe(1);
     const length = await page.evaluate(() => window.history.length);
@@ -171,9 +159,8 @@ test("Done does what Back does (Review Focus 5)", async ({ page }) => {
       const { cleaningMode, coverageSetting } = element.getWorkspaceSnapshot().selection;
       return { cleaningMode, coverageSetting };
     });
-    if (how === "Back") await panel.getByRole("button", { name: "Back to Home", exact: true }).click();
-    else if (how === "browser back") await page.goBack();
-    else await done(panel).click();
+    if (how === "browser back") await page.goBack();
+    else await cancel(panel).click();
     await expect.poll(() => page.evaluate(() => window.__roomsPanel.getWorkspaceSnapshot().workflow)).toBe("none");
     await expect.poll(depth).toBe(0);
     await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
@@ -186,19 +173,15 @@ test("Done does what Back does (Review Focus 5)", async ({ page }) => {
       },
       focus: await focusedText(page),
       history: { depth: await depth(), stepsBack: length - await page.evaluate(() => window.history.length) },
-      chip: await chip(panel).count(),
     };
   };
-  const back = await leave("Back");
-  const viaDone = await leave("Done");
+  const back = await leave("Cancel");
   const browserBack = await leave("browser back");
-  expect(viaDone).toEqual(back);
   expect(browserBack.state).toEqual(back.state);
   expect(back.state.roomIds).toEqual([]);
   expect(back.state.roomSettings).toEqual([]);
   expect(back.state.cleaningMode).toBe(back.state.defaults.cleaningMode);
   expect(back.state.coverageSetting).toBe(back.state.defaults.coverageSetting);
-  expect(back.chip).toBe(0);
 
   const panel = page.locator(fixture.panelTag);
   await panel.locator("matic-map-shell-v4").first().evaluate((shell) => shell.dispatchEvent(new CustomEvent("matic-workspace-intent",
@@ -207,68 +190,6 @@ test("Done does what Back does (Review Focus 5)", async ({ page }) => {
   for (const name of ["Kitchen", "Office"]) await expect(roomsGroup(panel).getByRole("checkbox", { name: new RegExp(`^${name}`) })).not.toBeChecked();
 });
 
-test("Done in the full map leaves Choose rooms and keeps the full map", async ({ page }) => {
-  const gallery = await loadGallery(page, { scenario: "rooms-ready", viewport: { width: 1024, height: 768 } });
-  await patchState(gallery, { fullMap: true });
-  await done(gallery).click();
-  const state = await snapshot(page);
-  expect(state.workflow).toBe("none");
-  expect(state.fullMap).toBe(true);
-  expect(state.selection.roomIds).toEqual([]);
-});
-
-for (const narrow of [false, true]) {
-  test.describe(`the composer (narrow: ${narrow})`, () => {
-    test(`the composer leads with the count and one settings row${narrow ? " @mobile" : ""}`, async ({ page }) => {
-      const gallery = await loadGallery(page, { scenario: "rooms", narrow });
-      await withSelection(page, gallery, threeRooms);
-      await expect(listHeader(gallery).getByRole("heading", { level: 3 })).toHaveText("3 rooms");
-      await expect(listHeader(gallery).getByRole("button", { name: "Clear", exact: true })).toBeVisible();
-      await expect(settingsRow(gallery)).toHaveCount(1);
-      await expect(settingsRow(gallery)).toContainText("Vacuum · Optimal");
-      await expect(settingsRow(gallery)).toHaveAttribute("aria-haspopup", "dialog");
-      // Rooms that use the whole-clean setting show only their names.
-      for (const name of ["Kitchen", "Living room", "Office"]) await expect(roomBox(gallery, name)).toHaveAccessibleName(name);
-
-      await settingsRow(gallery).click();
-      const dialog = settingsDialog(gallery);
-      await expect(dialog).toBeVisible();
-      await expect(dialog.getByRole("combobox", { name: "Cleaning mode", exact: true })).toHaveValue("vacuum");
-      await expect(dialog.getByRole("combobox", { name: "Vacuum coverage", exact: true })).toHaveValue("standard");
-      await dialog.getByRole("combobox", { name: "Cleaning mode", exact: true }).selectOption("vacuum_and_mop");
-      await expect.poll(async () => (await snapshot(page)).selection.cleaningMode).toBe("vacuum_and_mop");
-      await expect(settingsRow(gallery)).toContainText("Vacuum and mop · Optimal");
-      await expect(dialog.getByRole("combobox")).toHaveCount(2);
-      await dialog.getByRole("button", { name: "Done" }).click();
-      await expect(dialog).toHaveCount(0);
-      const kitchen = gallery.getByRole("button", { name: "Settings for Kitchen", exact: true });
-      await expect(settingsRow(gallery)).toBeFocused();
-      await kitchen.click();
-      await expect(kitchen).toHaveAttribute("aria-expanded", "true");
-
-      // A room with its own setting shows it on its row.
-      await gallery.getByRole("button", { name: "Settings for Office", exact: true }).click();
-      await gallery.getByRole("combobox", { name: "Cleaning mode for Office" }).selectOption("mop");
-      await expect(roomBox(gallery, "Office")).toHaveAccessibleName("Office Mop");
-      await expect(roomBox(gallery, "Living room")).toHaveAccessibleName("Living room");
-      await expect(settingsRow(gallery)).toContainText("Vacuum and mop · Optimal");
-    });
-
-    test(`Escape closes the settings and returns to the row${narrow ? " @mobile" : ""}`, async ({ page }) => {
-      const gallery = await loadGallery(page, { scenario: "rooms-ready", narrow });
-      await settingsRow(gallery).click();
-      await expect(settingsDialog(gallery)).toBeVisible();
-      await page.keyboard.press("Escape");
-      await expect(settingsDialog(gallery)).toHaveCount(0);
-      await expect(settingsRow(gallery)).toBeFocused();
-      expect((await snapshot(page)).workflow).toBe("rooms");
-      await settingsRow(gallery).click();
-      await settingsDialog(gallery).getByRole("button", { name: "Done", exact: true }).click();
-      await expect(settingsDialog(gallery)).toHaveCount(0);
-      await expect(settingsRow(gallery)).toBeFocused();
-    });
-  });
-}
 
 test("one-time settings show only changes for this clean @mobile", async ({ page }, info) => {
   const gallery = await loadGallery(page, { scenario: "rooms-ready", narrow: true });
@@ -623,7 +544,7 @@ for (const [name, viewport, mobile] of [
   ["a 320 px phone", { width: 320, height: 640 }, true],
   ["400% zoom", { width: 320, height: 256 }, false],
 ]) {
-  test(`${name}: the chip, the header and Clean 3 rooms fit${mobile ? " @mobile" : ""}`, async ({ page }) => {
+  test(`${name}: the header, Cancel and Clean 3 rooms fit${mobile ? " @mobile" : ""}`, async ({ page }) => {
     const gallery = await stage(page, "steps=rooms", viewport);
     await withSelection(page, gallery, threeRooms);
     const clean = panelOf(gallery).getByRole("button", { name: "Clean 3 rooms", exact: true });
@@ -632,7 +553,6 @@ for (const [name, viewport, mobile] of [
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(viewport.width + 0.5);
     };
-    if (await chip(gallery).isVisible()) await fits(chip(gallery));
     await fits(clean);
     // The header shows once the sheet is up from peek.
     const expand = gallery.getByRole("button", { name: "Expand panel", exact: true });
@@ -645,16 +565,16 @@ for (const [name, viewport, mobile] of [
       expect(await body.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
     }
     expect(await page.evaluate(() => document.scrollingElement.scrollWidth <= window.innerWidth)).toBe(true);
-    // Back at peek, Done is in reach above the sheet.
+    // Back at peek, Cancel is still in reach.
     const collapse = panelOf(gallery).getByRole("button", { name: "Collapse panel", exact: true });
     for (let step = 0; step < 2 && await collapse.isVisible() && await collapse.isEnabled(); step += 1) await collapse.press("Enter");
-    await fits(chip(gallery));
-    await done(gallery).click();
+    await fits(cancel(gallery));
+    await cancel(gallery).click();
     expect((await snapshot(page)).workflow).toBe("none");
   });
 }
 
-test("the chip, the composer and its settings pass axe", async ({ page }) => {
+test("the composer and its settings pass axe", async ({ page }) => {
   const gallery = await loadGallery(page, { scenario: "rooms-ready", viewport: { width: 1024, height: 768 } });
   const serious = async () => (await new AxeBuilder({ page }).include(GALLERY_TAG).analyze()).violations
     .filter(({ impact }) => impact === "serious" || impact === "critical");
@@ -664,26 +584,6 @@ test("the chip, the composer and its settings pass axe", async ({ page }) => {
   // The modal fades in; axe reads colours once it has.
   await settingsDialog(gallery).evaluate((dialog) => Promise.all(dialog.getAnimations({ subtree: true }).map((animation) => animation.finished)));
   expect(await serious()).toEqual([]);
-});
-
-test("the room selector leaves the fitted map clear on a small phone @mobile", async ({ page }) => {
-  const gallery = await loadGallery(page, { scenario: "rooms-ready", narrow: true });
-  await expect(chip(gallery)).toBeHidden();
-  await gallery.getByRole("button", { name: "Collapse panel", exact: true }).press("Enter");
-  const controls = chip(gallery);
-  const scene = canvas(gallery).locator(".scene-window");
-  await expect(controls).toBeVisible();
-  for (const width of [320, 390]) {
-    await page.setViewportSize({ width, height: 844 });
-    const [selection, map, floor, tools] = await Promise.all([
-      controls.boundingBox(), scene.boundingBox(),
-      gallery.getByRole("combobox", { name: "Choose floor" }).boundingBox(),
-      gallery.getByRole("button", { name: "Map options", exact: true }).boundingBox(),
-    ]);
-    expect(selection.y + selection.height).toBeLessThanOrEqual(map.y);
-    expect(selection.x).toBeGreaterThanOrEqual(floor.x + floor.width);
-    expect(selection.x + selection.width).toBeLessThanOrEqual(tools.x);
-  }
 });
 
 test("fixed mode leaves shared defaults alone when the cleaning mode changes", async ({ page }) => {

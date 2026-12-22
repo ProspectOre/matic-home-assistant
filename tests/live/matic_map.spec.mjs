@@ -99,7 +99,8 @@ async function returnToTasksHome(page) {
   const home = spaceTab(page, "Home");
   if (await home.getAttribute("aria-selected") !== "true") await home.click();
   // Tabs keep each space's place, so step up from a Home detail to its root.
-  const back = page.getByRole("button", { name: "Back to Home" });
+  const back = page.getByRole("button", { name: "Back to Home" })
+    .or(page.locator('[data-workflow="rooms"] .action-bar').getByRole("button", { name: "Cancel", exact: true }));
   if (await back.isVisible()) await back.click();
 }
 

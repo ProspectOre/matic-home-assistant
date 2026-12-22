@@ -84,8 +84,6 @@ test.describe("map parity and announcements", () => {
     await expect(polite(gallery)).toHaveText("Kitchen removed");
     await roomBox(gallery, "Living room").click();
     await expect(roomBox(gallery, "Living room")).toBeChecked();
-    await expect(gallery.locator("matic-map-canvas-v4 .choosing")).toBeVisible();
-    await expect(gallery.locator("matic-map-canvas-v4 .choosing").getByRole("button", { name: "Done" })).toBeVisible();
     expect(await spoken(gallery)).toEqual(["Kitchen added", "Kitchen removed"]);
   });
 
@@ -154,14 +152,12 @@ test.describe("map parity and announcements", () => {
     await expect(gallery.getByRole("button", { name: "Clean 2 rooms", exact: true })).toBeVisible();
   });
 
-  test("Choosing rooms stays visible while the robot holds the selection (R17)", async ({ page }) => {
+  test("Cancel stays while the robot holds the selection (R17)", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "rooms-busy", viewport: { width: 1024, height: 768 } });
-    const chip = gallery.getByRole("group", { name: "Choosing rooms" });
-    await expect(chip).toBeVisible();
-    await expect(chip.getByRole("button", { name: "Done" })).toBeVisible();
-    await expect(gallery.locator("matic-map-canvas-v4").getByText(/selected/)).toHaveCount(0);
+    const cancel = gallery.locator(".action-bar").getByRole("button", { name: "Cancel", exact: true });
+    await expect(cancel).toBeEnabled();
     await patchState(gallery, { activity: "docked" });
-    await expect(chip).toBeVisible();
+    await expect(cancel).toBeEnabled();
   });
 
   test("@mobile the composer Clear stays a 44 px target under a coarse pointer", async ({ page }) => {
@@ -171,7 +167,6 @@ test.describe("map parity and announcements", () => {
     const box = await clear.boundingBox();
     expect(box.width).toBeGreaterThanOrEqual(44);
     expect(box.height).toBeGreaterThanOrEqual(44);
-    await expect(gallery.locator("matic-map-canvas-v4 .choosing").getByRole("button", { name: "Clear" })).toHaveCount(0);
   });
 
   test("Arabic counts and a bidi room name (Review Focus 5)", async ({ page }) => {
@@ -194,7 +189,6 @@ test.describe("map parity and announcements", () => {
     await expect(selected).toHaveText(`${four} غرف`);
     await expect(selected).toHaveAttribute("dir", "auto");
     await expect.poll(() => selected.evaluate((element) => getComputedStyle(element).direction)).toBe("rtl");
-    await expect(gallery.locator("matic-map-canvas-v4 .choosing")).toBeVisible();
     const summary = gallery.locator(".action-summary bdi");
     await expect(summary).toContainText(`${two} more`);
     await expect(summary).toHaveAttribute("dir", "auto");

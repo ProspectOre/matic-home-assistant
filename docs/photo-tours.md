@@ -43,7 +43,7 @@ floor is refused until the robot is on that floor.
 
 ## Set up privacy and safety
 
-Open the integration's settings and choose **Photo privacy and safety**.
+Open **Photo privacy** in Matic Map's **Robot settings** or on **Photos**, or choose **Photo privacy and safety** in the integration's settings.
 Checks are disabled until **Allow unattended photo checks** is enabled.
 This applies to every check, including one from an automation or assistant.
 The manual **Take photo** button does not enable checks.

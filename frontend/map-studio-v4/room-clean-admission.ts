@@ -49,14 +49,15 @@ export async function cleanAdmittedSelection(
 export async function cleanFromHome(
   store: WorkspaceStore,
   callbacks: Pick<RoomCleanAdmissionCallbacks, "disposed" | "loadPreview">,
-  target: string | (() => Promise<PlansCatalog | null>),
+  // A room, the floor's catalog, or null when the page has no current map to read one through.
+  target: string | (() => Promise<PlansCatalog | null>) | null,
 ): Promise<void> {
   if (store.value.workflow !== "none" || callbacks.disposed()) return;
   const revision = store.navigationRevision;
-  const roomIds = typeof target === "string" ? null : (await target())?.rooms.map(({ roomId }) => roomId);
-  if (store.navigationRevision !== revision || callbacks.disposed() || (typeof target !== "string" && !roomIds?.length)) return;
+  const roomIds = typeof target === "function" ? (await target())?.rooms.map(({ roomId }) => roomId) : null;
+  if (store.navigationRevision !== revision || callbacks.disposed() || (typeof target === "function" && !roomIds?.length)) return;
   const preview = await callbacks.loadPreview();
   if (store.navigationRevision !== revision || callbacks.disposed() || !preview) return;
   if (typeof target === "string") await preview.cleanInspectedRoom(target);
-  else if (roomIds) await preview.clean(roomIds);
+  else await (roomIds ? preview.clean(roomIds) : preview.cleanFloor());
 }

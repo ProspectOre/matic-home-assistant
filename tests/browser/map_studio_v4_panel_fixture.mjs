@@ -364,6 +364,14 @@ export async function installPanelFixture(page, {
         deferredLayerReads -= 1;
         return new Promise((resolve) => pendingLayerReads.push(() => resolve(result)));
       }
+      // cleaning_options_view.py: one stored choice, read and replaced.
+      if (path === "/api/matic_robot/cleaning_options/synthetic-entry") {
+        const saved = window.__cleaningOptions ??= { count_app_cleans: true };
+        await window.__cleaningOptionsGate;
+        if (window.__cleaningOptionsFail) return new Response(null, { status: 503 });
+        if (options.method === "PUT") Object.assign(saved, JSON.parse(options.body));
+        return json(saved);
+      }
       if (photoGallery && path === "/api/matic_robot/photo_gallery/synthetic-entry/controls") {
         const controls = window.__photoControls ??= { revision: "preview", vacuum: "vacuum.synthetic", button: "button.snap",
           rooms: { r1: "Kitchen", r2: "Hall", r3: "Office" }, tasks: { "ai_task.test": "Test task" },
@@ -587,7 +595,7 @@ export async function installPanelFixture(page, {
                 cleaning_mode: item.cleaning_mode ?? "vacuum_and_mop", coverage_setting: item.coverage_setting ?? "standard", cadence_reasons: [] })
               : ({ kind: "area", area_id: item.area ?? item.area_ref, name: item.name,
                 cleaning_mode: item.cleaning_mode ?? "vacuum_and_mop", coverage_setting: item.coverage_setting ?? "standard" })),
-            mission_boundaries: [], blocker: null,
+            mission_boundaries: [], blocker: null, ...window.__roomPreview,
           } };
         }
         if (message.type?.startsWith("matic_robot/workspace_")) {

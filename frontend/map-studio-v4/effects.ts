@@ -1066,7 +1066,7 @@ export class EffectController {
       case "clean-everything":
         return cleanFromHome(this.#store, {
           disposed: () => this.#disposed, loadPreview: () => this.#loadRoomPreview(),
-        }, () => this.loadPlans({ force: true, inPlace: true }));
+        }, canStartMotion(this.#store.value) ? () => this.loadPlans({ force: true, inPlace: true }) : null);
       case "go-to-room": {
         const roomIds = this.#store.value.selection.roomIds;
         if (roomIds.length === 1) await this.#motion.dispatch("matic_robot", "go_to_room", { room: roomIds[0] });

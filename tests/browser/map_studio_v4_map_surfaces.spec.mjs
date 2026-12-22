@@ -481,22 +481,20 @@ const installFullscreen = (page) => page.evaluate((tag) => {
 
 test.describe("Full map", () => {
   for (const narrow of [false, true]) {
-    test(`the toggle is pressed in Full map and the pill holds the status and Exit${narrow ? " @mobile" : ""}`, async ({ page }) => {
+    test(`Full map hands its button over to the pill, which holds the status and Exit${narrow ? " @mobile" : ""}`, async ({ page }) => {
       const gallery = await loadGallery(page, { scenario: "ready", narrow, viewport: narrow ? null : { width: 1024, height: 768 } });
       const toggle = fullMapToggle(gallery);
-      await expect(toggle).toHaveAttribute("aria-pressed", "false");
       await expect(toggle).not.toHaveAttribute("aria-expanded", /.*/);
       await expect(gallery.getByRole("button", { name: /cleaning panel/ })).toHaveCount(0);
       await toggle.click();
-      await expect(toggle).toHaveAttribute("aria-pressed", "true");
+      await expect(toggle).toHaveCount(0);
       await expect(panelOf(gallery)).toBeHidden();
       const hud = hudOf(gallery);
       await expect(hud).toContainText("Docked");
       await expect(exitButton(gallery)).toBeVisible();
-      await expect(toggle).toBeFocused();
+      await expect(exitButton(gallery)).toBeFocused();
       await exitButton(gallery).click();
       await expect.poll(async () => (await snapshot(page)).fullMap).toBe(false);
-      await expect(toggle).toHaveAttribute("aria-pressed", "false");
       await expect(toggle).toBeFocused();
       await expect(panelOf(gallery)).toBeVisible();
     });
@@ -527,7 +525,7 @@ test.describe("Full map", () => {
 
     await toggle.click();
     await expect.poll(async () => (await snapshot(page)).fullMap).toBe(true);
-    await toggle.press("Escape");
+    await exitButton(gallery).press("Escape");
     await expect.poll(async () => (await snapshot(page)).fullMap).toBe(false);
     await expect(toggle).toBeFocused();
   });
@@ -566,31 +564,28 @@ test.describe("Full map", () => {
     await expect(optionsMenu(gallery).getByRole("menuitem")).toHaveText(["Map zoom"]);
   });
 
-  // Map details' one entry is a row of robot settings, so Full map reaches it by the robot's name too.
-  test("the robot's name leaves Full map for robot settings and Map details", async ({ page }) => {
-    const gallery = await loadGallery(page, { scenario: "ready", viewport: { width: 1024, height: 768 } });
-    await installFullscreen(page);
-    await fullMapToggle(gallery).click();
-    await expect.poll(async () => (await snapshot(page)).fullMap).toBe(true);
-    await gallery.locator(".robot-name").click();
-    await expect.poll(async () => {
-      const state = await snapshot(page);
-      return [state.fullMap, state.workflow];
-    }).toEqual([false, "robot"]);
-    expect(await page.evaluate(() => window.__fs.exits)).toBe(1);
-    await expect(gallery.getByRole("heading", { level: 2, name: "Robot settings", exact: true })).toBeFocused();
-    await expect(gallery.getByRole("button", { name: /^Map details/ })).toBeVisible();
-
-    // From robot settings in Full map, the robot's name still leaves Full map.
-    await fullMapToggle(gallery).click();
-    await expect.poll(async () => (await snapshot(page)).fullMap).toBe(true);
-    await gallery.locator(".robot-name").click();
-    await expect.poll(async () => {
-      const state = await snapshot(page);
-      return [state.fullMap, state.workflow];
-    }).toEqual([false, "robot"]);
-    await expect(fullMapToggle(gallery)).toBeFocused();
-  });
+  // One way out, at the pill, and nothing above the map: robot settings waits for the panel.
+  for (const [name, options] of [["a wide screen", { viewport: { width: 1024, height: 768 } }], ["a phone @mobile", { narrow: true }]]) {
+    test(`Full map on ${name} has no header and one exit, and the map takes the whole height`, async ({ page }) => {
+      const gallery = await loadGallery(page, { scenario: "ready", ...options });
+      await installFullscreen(page);
+      const before = await canvasOf(gallery).boundingBox();
+      const title = await gallery.getByRole("heading", { level: 1 }).textContent();
+      await fullMapToggle(gallery).click();
+      await expect.poll(async () => (await snapshot(page)).fullMap).toBe(true);
+      await expect(gallery.locator(".app-bar, .robot-name")).toHaveCount(0);
+      await expect(gallery.getByRole("button", { name: /full map/i })).toHaveCount(1);
+      await expect(gallery.getByRole("heading", { level: 1 })).toHaveText(title.trim());
+      const host = await gallery.boundingBox();
+      await expect.poll(async () => (await canvasOf(gallery).boundingBox()).y).toBeLessThanOrEqual(host.y + 1);
+      const map = await canvasOf(gallery).boundingBox();
+      expect(map.height).toBeGreaterThan(before.height);
+      expect(map.y + map.height).toBeGreaterThanOrEqual(host.y + host.height - 1);
+      await exitButton(gallery).click();
+      await expect(gallery.locator(".app-bar")).toBeVisible();
+      await expect(fullMapToggle(gallery)).toBeFocused();
+    });
+  }
 
   test("the pill is content-sized at the bottom inline-end on wide and the Draw dock sits above it", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "ready", viewport: { width: 1024, height: 768 } });

@@ -2,7 +2,7 @@ import { html, nothing, type TemplateResult } from "lit";
 import type { DateFormat, NoticePlaceholders, RepeatCleanAction, Workflow, WorkspaceState } from "./contracts";
 import { icon, iconHome, iconNewArea, iconRooms } from "./icons";
 import { motionOnly, homeState, readyPlans, showsLiveClean } from "./shell-presentation";
-import { canEditCoordinates, canShowLiveMap, canStartMotion } from "./state";
+import { canEditCoordinates, canShowLiveMap, canStartMotion, hasStoppableWork } from "./state";
 
 /** What Home's root needs from the shell; later rows add to it. */
 export interface HomeRootHost {
@@ -44,7 +44,8 @@ export const renderHomeRoot = (host: HomeRootHost): TemplateResult | typeof noth
   if (kind === "map-unavailable" || kind === "map-limited" || kind === "locating") {
     return state.optionalUiReady ? html`${host.extras(host, false, true)}` : nothing;
   }
-  if (["reconnecting", "offline", "setup", "problem"].includes(kind)
+  if (["reconnecting", "offline", "setup"].includes(kind)
+    || (kind === "problem" && hasStoppableWork(state))
     || (kind === "read-only" && state.dataMode !== "history" && !canShowLiveMap(state))) return nothing;
   // During recovery keep the live queue, but offer no competing starts.
   if (motionOnly(state)) return html`${host.queue()}`;

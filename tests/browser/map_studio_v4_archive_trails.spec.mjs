@@ -108,9 +108,11 @@ test("recorded trail playback pauses, seeks, finishes and resets when the trail 
   const gallery = await loadGallery(page, {scenario:"runs"});
   const row = gallery.locator('[data-run="run-3"]');
   await row.click();
+  const show = gallery.getByRole("button", {name:"Show trail on map", exact:true});
   const play = gallery.getByRole("button", {name:"Play trail"});
   const pause = gallery.getByRole("button", {name:"Pause trail"});
   const slider = gallery.getByRole("slider", {name:"Clean trail"});
+  await show.click();
   await expect(slider).toHaveValue("8");
   await play.click();
   await expect(slider).toHaveValue("0");
@@ -134,26 +136,58 @@ test("recorded trail playback pauses, seeks, finishes and resets when the trail 
   await play.click();
   await row.click();
   await expect(slider).toHaveCount(0);
+  // Closing the clean takes its trail off the map.
   await row.click();
-  await expect(play).toBeVisible();
+  await expect(show).toBeVisible();
+  await expect(slider).toHaveCount(0);
+});
+
+test("the map draws a past trail only while its clean is open", async ({page}) => {
+  const gallery = await loadGallery(page, {scenario:"runs"});
+  const trail = () => gallery.evaluate(el => el.getWorkspaceSnapshot().trail?.id ?? null);
+  const row = gallery.locator('[data-run="run-3"]');
+  await expect(row).toHaveAttribute("aria-expanded", "false");
+  await expect.poll(trail).toBe(null);
+  await row.click();
+  expect(await trail()).toBe(null);
+  await gallery.getByRole("button", {name:"Show trail on map", exact:true}).click();
+  await expect.poll(trail).toBe("trail-3");
+  await row.click();
+  await expect.poll(trail).toBe(null);
+  // Opening another clean drops the first one's trail too.
+  await row.click();
+  await gallery.getByRole("button", {name:"Show trail on map", exact:true}).click();
+  await expect.poll(trail).toBe("trail-3");
+  await gallery.locator('[data-run="robot-1"]').click();
+  await expect.poll(trail).toBe(null);
+  // Leaving Cleaning history closes the clean, also for a trail that lands late.
+  await row.click();
+  await gallery.getByRole("button", {name:"Show trail on map", exact:true}).click();
+  await expect.poll(trail).toBe("trail-3");
+  await gallery.getByRole("tab", {name:"Home", exact:true}).click();
+  await expect.poll(trail).toBe(null);
+  await gallery.getByRole("tab", {name:"Activity", exact:true}).click();
+  await expect(row).toBeVisible();
+  // The live trail is a map layer of its own, and stays.
+  await gallery.evaluate(el => {
+    const state = el.getWorkspaceSnapshot();
+    el.replaceWorkspaceState({...state, trail:{id:"live", mapSessionKey:state.resources.entry.mapSessionKey, segments:[[[0,0],[1,1]]]}});
+  });
+  await gallery.locator('[data-run="robot-1"]').click();
+  expect(await trail()).toBe("live");
 });
 
 test("opening an interrupted clean keeps the room breakdown and timing readable @mobile", async ({page}) => {
   const gallery = await loadGallery(page, {scenario:"runs", narrow:true});
-  const trail = await gallery.evaluate(el => {
-    const state = el.getWorkspaceSnapshot();
-    el.replaceWorkspaceState({...state,trail:null});
-    return state.trail;
-  });
   await gallery.getByRole("combobox", { name: "Filter by type" }).selectOption("cleans");
   const row = gallery.locator('[data-run="run-3"]');
   await row.click();
   const detail = row.locator("xpath=ancestor::article");
-  await expect(row.locator(".result")).toHaveText("Stopped early · Low battery");
+  await expect(row.locator(".result")).toHaveText("Stopped early · Low battery · 1 of 3 rooms");
   await expect(row).not.toContainText("2026");
   await expect(detail.locator("dd")).toHaveText(["Done","Interrupted","Not started"]);
   await expect(detail.getByRole("button",{name:"Show trail on map"})).toBeInViewport();
-  await gallery.evaluate((el, trail) => el.replaceWorkspaceState({...el.getWorkspaceSnapshot(),trail}), trail);
+  await detail.getByRole("button",{name:"Show trail on map"}).tap();
   const review = gallery.getByRole("region",{name:"Clean trail"});
   await expect(review.getByRole("heading")).toHaveText("Daily clean");
   await expect(gallery.getByRole("region",{name:"Activity timeline"})).toHaveCount(0);
@@ -179,6 +213,7 @@ test("opening an interrupted clean keeps the room breakdown and timing readable 
 test("trail replay shows elapsed recording time only with ordered timestamps @mobile", async ({ page }) => {
   const gallery = await loadGallery(page, { scenario: "runs", narrow: true });
   await gallery.locator('[data-run="run-3"]').click();
+  await gallery.getByRole("button", { name: "Show trail on map", exact: true }).click();
   const setTimes = async times => gallery.evaluate((el, seconds) => {
     const state = el.getWorkspaceSnapshot();
     const start = Date.parse(state.resources.runs.value.runs[0].startedAt) / 1000;

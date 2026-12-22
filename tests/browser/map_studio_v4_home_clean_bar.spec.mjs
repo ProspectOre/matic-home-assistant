@@ -57,7 +57,7 @@ test("the last clean's ending never replaces the robot's status", async ({ page 
   const list = (...listed) => ({ ...runs.value, runs: listed });
   const recorded = { runId: "newer", outcome: "partial", completedRoomCount: 1, roomCount: 3 };
   for (const [text, ...args] of [
-    [/Stopped before it finished · 1 of 3 rooms/, list({ ...latest, ending: "stopped" })],
+    [/Stopped from Home Assistant · 1 of 3 rooms/, list({ ...latest, ending: "stopped" })],
     // Home Assistant's own record of a clean the history does not list yet.
     [/Didn't finish · 1 of 3 rooms done/, list(latest), recorded],
     [/Low battery/, list({ ...latest, id: "newer" }), recorded],
@@ -146,8 +146,8 @@ for (const [label, viewport] of [["phone", { width: 390, height: 844 }], ["wide"
     await chooseRooms(gallery).click();
     await expect.poll(() => gallery.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("rooms");
     await expect(gallery.getByRole("heading", { level: 2, name: "Choose rooms", exact: true })).toBeVisible();
-    // Back returns focus to the button that opened it.
-    await gallery.getByRole("button", { name: "Back to Home", exact: true }).click();
+    // Cancel returns focus to the button that opened it.
+    await gallery.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(chooseRooms(gallery)).toBeFocused();
   });
 
@@ -570,9 +570,9 @@ test("Clean everything is held off the robot's floor", async ({ page }) => {
   }
   await cleanEverything(gallery).dispatchEvent("click");
   expect(await page.evaluate(() => window.__actions)).toEqual([]);
-  // A limited map replaces the Clean bar with a recovery action.
+  // A limited map leaves the one clean that needs no map, beside a recovery action.
   await patch(gallery, "state", { dataMode: "live", coherence: "degraded", selection: { floorId: "current" } });
-  await expect(bar(gallery)).toBeHidden();
+  await expect(bar(gallery).getByRole("button")).toHaveText(["Clean everything"]);
   await expect(nowBar(gallery)).toContainText("Map is read-only");
   await expect(gallery.getByRole("button", { name: "Check map again" })).toBeEnabled();
 });

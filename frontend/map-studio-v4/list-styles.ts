@@ -28,15 +28,15 @@ background: color-mix(in srgb, var(--ms-accent) 12%, var(--ms-local));
 }
 ${rowContentStyles}
 .ms-group { --ms-local: var(--ms-surface-card); margin: 0; padding: 0; list-style: none; border-radius: var(--ms-radius-md); background: var(--ms-local); }
-/* The separator starts where the row's text starts: the border, the padding, and the lead or checkbox with its gap. */
+/* The separator runs from where the row's text starts (the border, the padding, and the lead or checkbox with its gap) to where its trailing value ends. */
 .ms-group > * { --ms-row-inset: calc(var(--ms-space-4) + 1px); position: relative; }
 .ms-group > :has(.ms-row__lead) { --ms-row-inset: calc(var(--ms-control-sm) + var(--ms-space-4) + var(--ms-space-3) + 1px); }
 .ms-group > :has(> .ms-check) { --ms-row-inset: calc(1.25rem + var(--ms-space-3) * 3 + var(--ms-space-1) + 1px); }
 .ms-group > :has(> .ms-check .ms-row__body) { --ms-row-inset: calc(1.25rem + var(--ms-space-3) * 2 + 1px); }
 .ms-row--expanded .ms-group > * { --ms-row-inset: calc(var(--ms-space-2) + 1px); }
 .ms-group > .ms-row:has(> .ms-check) > .ms-row__body { padding-inline-start: var(--ms-space-1); }
-.ms-group > * + *::before { content: ""; position: absolute; inset-block-start: 0; inset-inline: var(--ms-row-inset) 0; border-block-start: 1px solid var(--ms-line); pointer-events: none; }
-.ms-group > [data-break]::before { inset-inline-start: 0; border-block-start: 2px dashed var(--ms-line-strong); }
+.ms-group > * + *::before { content: ""; position: absolute; inset-block-start: 0; inset-inline: var(--ms-row-inset) var(--ms-space-4); border-block-start: 1px solid var(--ms-line); pointer-events: none; }
+.ms-group > [data-break]::before { inset-inline: 0; border-block-start: 2px dashed var(--ms-line-strong); }
 .ms-group > .ms-row, .ms-group > li > .ms-row { --ms-local: inherit; padding-inline: var(--ms-space-4); }
 .ms-group > .ms-row { flex-wrap: wrap; }
 /* One rounded surface: rows are square, and only the first and last item round the group's outer corners. */

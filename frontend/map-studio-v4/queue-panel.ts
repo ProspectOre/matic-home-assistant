@@ -1,6 +1,7 @@
 import { html, nothing } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import { repeat } from "lit/directives/repeat.js";
+import { coverageHint } from "./coverage-hint";
 import type {
   AcknowledgeQueueUncertainAction,
   DateFormat,
@@ -13,7 +14,7 @@ import type { CleaningMode, CoverageSetting, QueuePast, QueueSnapshot, QueueStep
 import { canReadFloorResources } from "./state";
 import { canChangeQueue, queueMotionHeld, queueTargetName } from "./queue-policy";
 import { translate } from "./localize";
-import { roomKey } from "./shell-presentation";
+import { roomKey, showsOnRow } from "./shell-presentation";
 import { icon, iconChevronDown, iconChevronUp, iconDone, iconNewArea, iconNoticeWarning } from "./icons";
 
 type TargetKind = QueueChangeAction["kind"];
@@ -142,7 +143,7 @@ export class LiveQueuePanel {
     ]);
     const shown = confirmed ? rows : rows.filter((row) => row.past);
     const editable = confirmed && !queueMotionHeld(state);
-    const refused = state.notice?.tone === "error" ? state.notice : null;
+    const refused = state.notice?.tone === "error" && showsOnRow(state) ? state.notice : null;
     // An area can have two passes: the refused change came from the row whose menu is open.
     const matching = refused?.target ? shown.filter((row) => same(row, refused.target!)) : [];
     const refusedRow = matching.find((row) => row.key === this.#open) ?? matching.at(-1);
@@ -342,4 +343,4 @@ const settingFields = (t: Text, { mode, coverage }: Draft, empty: string, change
       ${(["quick", "standard", "heavy_duty"] as const).map((value) => html`<option value=${value} ?selected=${value === coverage}>${coverageLabel(t, value)}</option>`)}
     </select>
   </label>`}
-</div>`;
+</div>${coverageHint(t, mode, coverage)}`;

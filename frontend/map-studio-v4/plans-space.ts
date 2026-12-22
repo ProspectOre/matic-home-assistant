@@ -4,6 +4,7 @@ import type { CleaningMode, CoverageSetting } from "./backend-contracts";
 import type { WorkspaceIntent, WorkspaceState } from "./contracts";
 import { PLAN_VIEWS_TAG, PLANS_SPACE_TAG, PRECISION_CONTROLS_TAG } from "./element-tags";
 import { formatList } from "./localize";
+import { coverageHint } from "./coverage-hint";
 import { COVERAGES, MODES, coverageLabel, modeLabel, settingLabel } from "./plan-cadence";
 import { homePinSwitch } from "./home-shortcuts";
 import { icon, iconChevronRight, iconNoticeWarning } from "./icons";
@@ -313,6 +314,7 @@ export class MaticPlansSpaceV4 extends SpaceView {
             }}>${COVERAGES.map((option) => html`<option value=${option} ?selected=${option === draft.coverageSetting}>${this.#coverageLabel(option)}</option>`)}</select>
           </label>`}
         </div>
+        ${coverageHint(this.tr, draft.cleaningMode, draft.coverageSetting)}
         ${draft.id === null ? html`<label class="ms-check">
           <input
             type="checkbox"

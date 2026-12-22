@@ -52,7 +52,7 @@ export const robotDetails = (t: Translate, state: WorkspaceState) => {
       </span>
       <span class="ms-row__trail warning">${icon(iconNoticeWarning)}</span>
     </div>` : nothing}
-    ${schedules ? row(t("v4_matic_app_schedules", "Matic app schedules"), t("v4_matic_app_schedules_detail", "See the schedules the robot keeps itself."), schedules[0]) : nothing}
+    ${schedules ? row(t("v4_matic_app_schedules", "Matic app schedules"), t("v4_matic_app_schedules_detail", "Kept by the robot. Edit them in the Matic app."), schedules[0]) : nothing}
     ${firmware ? row(html`<bdi>${robotName(state) ?? t("v4_robot", "Robot")}</bdi>`, about || t("v4_firmware", "Firmware"), firmware[0]) : nothing}
   </div>`;
 };

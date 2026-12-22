@@ -95,8 +95,7 @@ export const planViewStyles = [tokens, base, controls, selectControls, formContr
 .room-sheet > p { margin: 0; }
 .sheet-group { min-inline-size: 0; }
 .sheet-group > .ms-group-title { margin-inline: 0; margin-block-start: var(--ms-space-2); }
-.sheet-group > .ms-group > :is(.ms-switch-row, .sheet-fields, .room-stop) { padding: var(--ms-space-2) var(--ms-space-3); }
-.sheet-group > .ms-group > * + * { border-block-start: 1px solid var(--ms-line); }
+.sheet-group > .ms-group > :is(.ms-switch-row, .sheet-fields, .room-stop) { padding: var(--ms-space-2) var(--ms-space-4); }
 .sheet-fields { display: grid; gap: var(--ms-space-2); }
 .sheet-routine { margin-block-start: var(--ms-space-2); }
 .sheet-routine > .schedule { border-block-start: 0; }

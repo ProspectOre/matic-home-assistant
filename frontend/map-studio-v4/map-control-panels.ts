@@ -220,6 +220,7 @@ export function mapControls(canvas: MaticMapCanvasV4) {
       <div class="map-control-panel ms-surface ms-surface--overlay" data-map-panel ${ref(mounted)}>
         ${viewGroup(context)}
         ${layersGroup(context)}
+        <p class="ms-meta">${context.t("v4_map_edit_elsewhere", "Edit rooms, floors and zones in the Matic app.")}</p>
       </div>`;
   };
 }

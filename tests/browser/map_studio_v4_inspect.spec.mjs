@@ -66,6 +66,7 @@ test("a room card cleans or visits that room, while zones and the robot show wha
   await tap(page, panel, 1.35, 0.45);
   await expect(card(panel).getByRole("heading", { name: "No-go zone" })).toBeVisible();
   expect(await rows(panel)).toEqual(["What it does", "The robot never goes in.", "Size", "0.1 m²", "Rooms", "Office"]);
+  await expect(card(panel).getByText("Edit zones in the Matic app.")).toBeVisible();
   await expect(card(panel).getByRole("button")).toHaveCount(1);
 
   await tap(page, panel, 1.35, 1.1);

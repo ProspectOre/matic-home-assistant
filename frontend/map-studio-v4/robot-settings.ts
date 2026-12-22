@@ -9,6 +9,7 @@ import { robotDetails } from "./robot-details";
 import { settingSwitch } from "./setting-switch";
 import { tiptoeControl } from "./tiptoe-control";
 import { MapOptions } from "./map-options";
+import "./robot-options";
 import type { MaticMapCanvasV4 } from "./map-canvas";
 
 // Robot settings' chunk, opened from the gear in the app bar and
@@ -22,7 +23,8 @@ const REVEAL_STOPPERS = ["wheel", "touchmove", "keydown", "pointerdown"] as cons
 /**
  * Robot settings: the robot switcher, when there is a robot to switch to,
  * the robot's own settings (Double-pass mopping, Tiptoe, Child lock), the
- * bag, firmware and Matic app schedules, and Map details,
+ * bag, firmware and Matic app schedules, the integration's own options
+ * (robot-options.ts), and Map details,
  * the one entry to the map's support information, which load as the row opens.
  */
 export class MaticRobotSettingsV4 extends SpaceView {
@@ -73,6 +75,14 @@ export class MaticRobotSettingsV4 extends SpaceView {
     ></matic-map-diagnostics-v4>`;
   }
 
+  #options() {
+    const { host, selection } = this.state;
+    if (!this.backend || !selection.entryId || !host.administrator || isSelectedRobotUnavailable(this.state)) return nothing;
+    return html`<matic-robot-options-v4 .backend=${this.backend} .entryId=${selection.entryId}
+      .connected=${host.connected} .localize=${this.localize}
+      @reveal=${(event: CustomEvent<HTMLElement>) => this.#reveal(event.detail)}></matic-robot-options-v4>`;
+  }
+
   #storage() {
     if (!this.state.host.administrator) return nothing;
     const open = this._mapsStorage;
@@ -95,9 +105,9 @@ export class MaticRobotSettingsV4 extends SpaceView {
   // the section, such as opening Technical details, places its own content.
   #revealing: { readonly observer: ResizeObserver; readonly stop: () => void } | null = null;
 
-  #reveal(event: Event): void {
+  #reveal(row: HTMLElement): void {
     this.#stopReveal();
-    const section = (event.currentTarget as HTMLElement).parentElement;
+    const section = row.parentElement;
     if (!section) return;
     const observer = new ResizeObserver(() => section.scrollIntoView({ block: "start" }));
     const stop = () => this.#stopReveal();
@@ -129,11 +139,12 @@ export class MaticRobotSettingsV4 extends SpaceView {
           })}</div>
           ${tiptoeControl(this.tr, this.state, this.state.locale)}
           ${robotDetails(this.tr, this.state)}` : nothing}
+      ${this.#options()}
       <div class="ms-group settings-group">
         ${this.#mapOptions.render({ state: this.state, t: this.tr, intent: this.emit })}
         ${this.state.host.administrator ? html`<div>
           <button class="ms-row" type="button" aria-expanded=${String(this._mapsStorage)}
-            @click=${(event: Event) => { this._mapsStorage = !this._mapsStorage; if (this._mapsStorage) this.#reveal(event); else this.#stopReveal(); }}>
+            @click=${(event: Event) => { this._mapsStorage = !this._mapsStorage; if (this._mapsStorage) this.#reveal(event.currentTarget as HTMLElement); else this.#stopReveal(); }}>
             <span class="ms-row__body"><strong>${this.t("v4_archive_title", "Map history")}</strong>
               ${this._mapsStorage ? nothing : html`<small>${this.t("v4_archive_settings_detail", "Choose whether to save map changes.")}</small>`}</span>
             <span class="ms-row__trail">${icon(this._mapsStorage ? iconChevronUp : iconChevronDown)}</span>
@@ -141,7 +152,7 @@ export class MaticRobotSettingsV4 extends SpaceView {
           ${this.#storage()}
         </div>` : nothing}
         <div>
-          <button class="ms-row" type="button" aria-expanded=${String(open)} @click=${(event: Event) => { this._diagnostics = !open; if (open) this.#stopReveal(); else this.#reveal(event); }}>
+          <button class="ms-row" type="button" aria-expanded=${String(open)} @click=${(event: Event) => { this._diagnostics = !open; if (open) this.#stopReveal(); else this.#reveal(event.currentTarget as HTMLElement); }}>
             <span class="ms-row__body"><strong>${this.t("v4_map_details", "Map details")}</strong>${open ? nothing : html`<small>${this.t("v4_diagnostics_quick_detail", "Map status and support")}</small>`}</span>
             <span class="ms-row__trail">${icon(open ? iconChevronUp : iconChevronDown)}</span>
           </button>

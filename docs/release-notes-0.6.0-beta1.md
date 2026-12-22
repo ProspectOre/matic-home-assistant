@@ -37,8 +37,13 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
 - **Interrupted edits.** Reopen the same plan or area editor on the same
   browser and floor within 24 hours to [restore a local draft](privacy.md#recover-an-interrupted-edit).
   You choose whether to restore or discard it.
-- **Choose rooms.** On phones, the floor picker and **Done** sit together above
-  the map so you can see the room names as you select them.
+- **Choose rooms.** **Cancel** and **Clean** sit together at the bottom, and
+  **Save as plan** is a button in words above the rooms.
+- **Robot settings.** The gear opens settings as their own page. **Photo privacy**
+  and **Count app-started cleans** are there too, so you no longer need the
+  integration's own settings for them.
+- **Vacuum coverage.** One line says what Quick, Optimal or Heavy duty does.
+- **Full map.** The map takes the whole panel, with one way back.
 - **Plans.** Preview the next clean before you start it. **Edit** opens on
   the plan's rooms; its name, cleaning order and other rules are in one row
   under them. A plan looks and works the same on **Home** and in **Plans**.
