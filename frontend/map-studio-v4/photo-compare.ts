@@ -5,9 +5,14 @@ const SAME_SPOT = 0.5;
 /** Two headings this close, in radians (30°), look the same way. */
 const SAME_VIEW = Math.PI / 6;
 
+const sameHeading = (a: number | null, b: number | null): boolean =>
+  a === null || b === null || Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) <= SAME_VIEW;
+
 /** Whether two photos are of one stop of one saved route, facing the same way in a look-around. A route can visit one room twice, so the name alone is not enough. */
-const sameStop = ({ check: a }: GalleryPhoto, { check: b }: GalleryPhoto): boolean =>
-  !!a?.routeId && a.routeId === b?.routeId && a.index === b.index && a.stop === b.stop && a.turn === b.turn;
+const sameStop = ({ check: a, pose: p }: GalleryPhoto, { check: b, pose: q }: GalleryPhoto): boolean =>
+  !!a?.routeId && a.routeId === b?.routeId && a.index === b.index && a.stop === b.stop && a.turn === b.turn
+  // A look-around changed from two photos to four turns by less each time.
+  && (a.turn === 0 || p?.missionId !== q?.missionId || sameHeading(p?.heading ?? null, q?.heading ?? null));
 
 /** Whether two photos show the same view: one stop of a route, the same spot and direction on one map, or else the same area. */
 export function samePlace(a: GalleryPhoto, b: GalleryPhoto): boolean {
@@ -16,8 +21,7 @@ export function samePlace(a: GalleryPhoto, b: GalleryPhoto): boolean {
   if (p && q && p.missionId !== null && q.missionId !== null) {
     if (p.missionId !== q.missionId) return false;
     if (Math.hypot(p.x - q.x, p.y - q.y) > SAME_SPOT) return false;
-    if (p.heading === null || q.heading === null) return true;
-    return Math.abs(Math.atan2(Math.sin(p.heading - q.heading), Math.cos(p.heading - q.heading))) <= SAME_VIEW;
+    return sameHeading(p.heading, q.heading);
   }
   return a.area !== null && a.area === b.area;
 }
