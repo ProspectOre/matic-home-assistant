@@ -59,12 +59,13 @@ def _photo(number: int) -> RobotPhoto:
 
 
 class _Photos:
-    """Reveal one queued photo per refresh, or nothing for ``None``.
+    """Reveal one queued photo, or nothing for ``None``, per refresh.
 
     A photo goes to the album the oldest open snap asked for. Any other is manual.
     """
 
     def __init__(self, *arrivals: RobotPhoto | None) -> None:
+        self.async_file_check = AsyncMock()
         self._arrivals = list(arrivals)
         self._albums: dict[str, list[RobotPhoto]] = {}
         self._saved: dict[str, RobotPhoto] = {}
@@ -79,9 +80,7 @@ class _Photos:
     def album(self, album: str) -> list[RobotPhoto]:
         return list(self._albums.get(album, ()))
 
-    async def async_image(
-        self, photo_id: str, *, preview: bool = False
-    ) -> bytes | None:
+    async def async_image(self, photo_id: str, *, preview=False) -> bytes | None:
         photo = self._saved.get(photo_id)
         if photo is None:
             return None
@@ -870,7 +869,7 @@ async def test_tour_rechecks_robot_after_schedule_refresh(
             entry,
             "vacuum.matic",
             photo_tours._Shot(TourStop(room="Kitchen"), "Kitchen"),
-            *([], "album", []),
+            *([], "album", photo_tours._Seen()),
         )
 
     assert raised.value.translation_key == expected

@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from homeassistant.const import ATTR_ENTITY_ID
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.translation import async_get_exception_message
 
@@ -36,6 +37,27 @@ class PhotoCheckFailed(HomeAssistantError):
             translation_placeholders=reason.translation_placeholders,
         )
         self.check = check
+
+
+def finished_event(
+    entity_id: str,
+    route: str | None,
+    check: PhotoCheck,
+    err: HomeAssistantError | None,
+) -> dict[str, Any]:
+    """What automations hear when a check ends. AI answers stay out of it."""
+    return {
+        ATTR_ENTITY_ID: entity_id,
+        "route": route,
+        "photos": [
+            {k: v for k, v in photo.items() if not k.startswith("analysis")}
+            for photo in check.photos
+        ],
+        "missed": [
+            {**item.stop, "reason": item.error.translation_key} for item in check.missed
+        ],
+        "error": err.translation_key if err is not None else None,
+    }
 
 
 def failure_json(err: HomeAssistantError) -> dict[str, Any]:

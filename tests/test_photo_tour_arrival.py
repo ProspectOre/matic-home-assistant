@@ -70,7 +70,7 @@ async def _photograph(steps, clock, shot=SHOT):
         patch.object(RobotControls, "async_take_photo", take_photo),
     ):
         await photo_tours._async_photograph(
-            hass, entry, "vacuum.matic", shot, [], "album", []
+            hass, entry, "vacuum.matic", shot, [], "album", photo_tours._Seen()
         )
     go.assert_awaited_once_with(DESK, heading=shot.heading)
     return robot

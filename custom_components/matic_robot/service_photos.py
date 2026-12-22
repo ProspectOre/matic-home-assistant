@@ -25,7 +25,7 @@ from .photo_check_result import (
     failure_json,
     missed_json,
 )
-from .photo_routes import async_save_route, route_stops
+from .photo_routes import PhotoRoute, async_save_route, route_stops
 from .photo_tours import TourStop, async_run_photo_tour, check_photo_tour
 from .service_context import ServiceRuntime, register_robot_action
 from .service_names import (
@@ -102,17 +102,19 @@ def _register_check(hass: HomeAssistant) -> None:
             context.entry_for_entity(hass, entity_id) for entity_id in entity_ids
         ]
         report = call.data["report_failures"]
-        checks: list[tuple[str, MaticConfigEntry, list[TourStop], str | None]] = []
+        checks: list[
+            tuple[str, MaticConfigEntry, list[TourStop], PhotoRoute | None]
+        ] = []
         # Routes and viewpoints are per robot: refuse one any robot lacks
         # before one moves.
         try:
             for entity_id, entry in zip(entity_ids, entries, strict=True):
-                stops, name = given, None
+                stops, route = given, None
                 if reference := call.data.get("route"):
                     route = entry.runtime_data.photo_routes.find(reference)
-                    stops, name = route_stops(entry, route), route.name
+                    stops = route_stops(entry, route)
                 check_photo_tour(entry, stops)
-                checks.append((entity_id, entry, stops, name))
+                checks.append((entity_id, entry, stops, route))
         except HomeAssistantError as err:
             if not report:
                 raise
@@ -124,7 +126,7 @@ def _register_check(hass: HomeAssistant) -> None:
                 ]
             }
         robots: list[JsonValueType] = []
-        for entity_id, entry, stops, name in checks:
+        for entity_id, entry, stops, route in checks:
             try:
                 check = await async_run_photo_tour(
                     hass,
@@ -135,7 +137,8 @@ def _register_check(hass: HomeAssistant) -> None:
                     skip_cooldown=call.data["skip_cooldown"],
                     question=call.data.get("question"),
                     ai_task_entity_id=call.data.get("ai_task_entity_id"),
-                    route=name,
+                    route=route.name if route else None,
+                    route_id=route.route_id if route else None,
                     context=call.context,
                 )
             except HomeAssistantError as err:

@@ -529,6 +529,7 @@ def test_blueprint_scanner_reads_every_blueprint() -> None:
         "firmware_intelligence.yaml",
         "pet_aware.yaml",
         "photo_on_alert.yaml",
+        "photo_route.yaml",
         "quiet_hours.yaml",
         "room_rotation.yaml",
     }

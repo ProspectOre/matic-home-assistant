@@ -21,6 +21,8 @@ test("Photos lists albums newest first and the viewer steps through every photo"
   // The viewpoints on this floor's map go to the map canvas.
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().photoMarks)).toEqual({
     mapSessionKey: "a".repeat(64), viewpoints: [{ id: "v1", name: "Back door", x: 1, y: 2, heading: 0.5 }], draft: null,
+    // Nothing is drawn, but the map takes a tap to start a check.
+    route: { stops: [], closed: [] }, tap: null,
   });
   await expect(gallery.locator(".shot img")).toHaveCount(3);
   await expect(gallery.locator(".caption bdi")).toHaveText(["Hall", "Kitchen", "Matic app"]);
@@ -109,7 +111,7 @@ test("on a phone the viewer fills the screen and a swipe turns the photo", async
 });
 
 test("Photos explains an empty library and offers Try again after a failed read", async ({ page }) => {
-  const panel = await mountPanel(page, { map: null, viewpoints: [], albums: [] });
+  const panel = await mountPanel(page, { map: null, viewpoints: [], routes: [], albums: [] });
   await openPhotos(panel);
   const gallery = panel.locator("matic-photo-gallery-v4");
   await expect(gallery).toContainText("No photos yet.");
@@ -117,7 +119,7 @@ test("Photos explains an empty library and offers Try again after a failed read"
 
   // A photo link outside this robot's photo route fails the whole read, and nothing is fetched.
   await page.evaluate((route) => {
-    window.__photoGalleryReply = { map: null, viewpoints: [], albums: [{ album: "manual", photos: [{
+    window.__photoGalleryReply = { map: null, viewpoints: [], routes: [], albums: [{ album: "manual", photos: [{
       photo_id: "p1", captured_at: "2026-11-18T09:00:00+00:00", source: "home_assistant", starred: false, area: null, pose: null,
       url: "/api/elsewhere/p1", preview_url: `${route}/preview/p1`,
     }] }] };
@@ -148,7 +150,7 @@ test("a photo that fails to load says so and loads on Try again", async ({ page 
 
 test("the grid shows sixty photos at a time and reads previews only for those shown", async ({ page }) => {
   const photos = Array.from({ length: 65 }, (_, index) => shot(`q${index}`, new Date(Date.UTC(2026, 10, 19, 12, 0) - index * 60_000).toISOString()));
-  const panel = await mountPanel(page, { map: null, viewpoints: [], albums: [{ album: "tour-9", photos: photos.slice(0, 50) }, { album: "manual", photos: photos.slice(50) }] });
+  const panel = await mountPanel(page, { map: null, viewpoints: [], routes: [], albums: [{ album: "tour-9", photos: photos.slice(0, 50) }, { album: "manual", photos: photos.slice(50) }] });
   await openPhotos(panel);
   const gallery = panel.locator("matic-photo-gallery-v4");
   await expect(gallery.locator(".shot img")).toHaveCount(60);
@@ -168,7 +170,7 @@ test("the live check does not use slots in the older photo grid", async ({ page 
     new Date(Date.UTC(2026, 10, 19, 12) - index * 60_000).toISOString(),
   ));
   const live = [shot("live-1", "2026-11-20T12:00:00Z")];
-  const panel = await mountPanel(page, { map: null, viewpoints: [], albums: [
+  const panel = await mountPanel(page, { map: null, viewpoints: [], routes: [], albums: [
     { album: "tour-live", photos: live }, { album: "manual", photos },
   ] });
   await openPhotos(panel);
@@ -176,15 +178,14 @@ test("the live check does not use slots in the older photo grid", async ({ page 
   await gallery.locator("matic-photo-actions-v4").evaluate(element => element.dispatchEvent(
     new CustomEvent("photo-tour-live", { detail: "tour-live" }),
   ));
-  await expect(gallery.locator(".live-album .shot")).toHaveCount(1);
-  await expect(gallery.locator("section:not(.live-album) .shot img")).toHaveCount(60);
+  await expect(gallery.locator(".shot img")).toHaveCount(60);
+  await expect(gallery.locator('.shot[data-photo-id="live-1"]')).toHaveCount(0);
   await expect(gallery.getByRole("button", { name: "Show older photos" })).toHaveCount(0);
   await page.evaluate(() => {
     history.pushState(null, "", "/matic-map?entry=synthetic-entry&photo=missing");
     window.dispatchEvent(new Event("location-changed"));
   });
   await expect(gallery.getByText("This photo is no longer available.")).toBeVisible();
-  await expect(gallery.locator(".live-album")).toHaveCount(0);
 });
 
 test("the last filtered photo page receives focus when its button disappears", async ({ page }) => {
@@ -193,7 +194,7 @@ test("the last filtered photo page receives focus when its button disappears", a
     new Date(Date.UTC(2026, 10, 20, 0) - index * 60_000).toISOString(),
     { area: index === 120 ? "Hall" : "Kitchen" },
   ));
-  const panel = await mountPanel(page, { map: null, viewpoints: [], albums: [{ album: "manual", photos }] });
+  const panel = await mountPanel(page, { map: null, viewpoints: [], routes: [], albums: [{ album: "manual", photos }] });
   await openPhotos(panel);
   const gallery = panel.locator("matic-photo-gallery-v4");
   const room = gallery.getByLabel("Room or viewpoint");
@@ -219,14 +220,14 @@ test("Photos opened before a robot is chosen says so, then reads once one is", a
   const gallery = page.locator("matic-photo-gallery-v4");
   await expect(gallery.getByRole("alert")).toHaveText("Couldn't load the photos.");
   await gallery.evaluate((element) => {
-    element.backend = { photoGallery: async () => ({ map: null, viewpoints: [], albums: [] }), photo: async () => new Blob() };
+    element.backend = { photoGallery: async () => ({ map: null, viewpoints: [], routes: [], albums: [] }), photo: async () => new Blob() };
     element.entryId = "entry";
   });
   await expect(gallery).toContainText("No photos yet.");
 });
 
 test("photos run newest first by time when single photos straddle a photo check", async ({ page }) => {
-  const panel = await mountPanel(page, { map: null, viewpoints: [], albums: [
+  const panel = await mountPanel(page, { map: null, viewpoints: [], routes: [], albums: [
     { album: "manual", photos: [shot("m10", "2026-11-10T09:00:00+00:00", { area: "Den" }), shot("m1", "2026-11-01T09:00:00+00:00", { area: "Porch" })] },
     { album: "tour-5", photos: [shot("t5", "2026-11-05T09:00:00+00:00", { area: "Hall" })] },
   ] });
@@ -258,7 +259,7 @@ test("the gallery read accepts the server's 5,000 newest photos and its longest 
     const read = (count) => {
       try {
         // A viewpoint name of 64 code points, each two UTF-16 units.
-        return parsePhotoGallery({ map: null, viewpoints: [{ viewpoint_id: "v1", name: "\u{1F600}".repeat(64), mission_id: 7, x: 0, y: 0, heading: 0, room_id: "r1" }], albums: photos(count).map((photo) => ({ album: photo.photo_id, photos: [photo] })) }, "synthetic-entry").albums.length;
+        return parsePhotoGallery({ map: null, viewpoints: [{ viewpoint_id: "v1", name: "\u{1F600}".repeat(64), mission_id: 7, x: 0, y: 0, heading: 0, room_id: "r1" }], routes: [], albums: photos(count).map((photo) => ({ album: photo.photo_id, photos: [photo] })) }, "synthetic-entry").albums.length;
       } catch (error) {
         return error.code;
       }
@@ -288,7 +289,7 @@ test("each viewpoint is a pin with a wedge facing its heading on the mirrored ma
         get: (_target, name) => (...args) => { calls.push([name, ...args.map((arg) => typeof arg === "number" ? Math.round(arg) : arg)]); },
         set: (_target, name, value) => { calls.push([`=${String(name)}`, value]); return true; },
       });
-      const palette = { accent: [0, 0, 0], onAccent: [255, 255, 255], text: [0, 0, 0] };
+      const palette = { accent: [0, 0, 0], onAccent: [255, 255, 255], text: [0, 0, 0], plate: [255, 255, 255] };
       // The map mirrors X, as Matic Map does: +x metres go left on screen.
       drawViewpoints(context, value, palette, (x, y) => ({ x: 300 - x * 100, y: 300 - y * 100 }));
       return calls;
@@ -375,7 +376,7 @@ test("privacy saves exclusions and cooldown separately from motion or capture", 
   await controls.getByRole("button", { name: "Save settings" }).click();
   await expect(controls.getByText("Photo settings saved.")).toBeVisible();
   expect(await page.evaluate(() => window.__photoControls)).toMatchObject({ allowed: false, blocked: ["r3", "r1"], seconds: 1800 });
-  await controls.getByRole("button", { name: "Photo check" }).click();
+  await controls.getByRole("button", { name: "New photo check" }).click();
   await expect(controls.getByText(/Checks are off/)).toBeVisible();
   await expect(controls.getByRole("button", { name: "Start check" })).toHaveCount(0);
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
@@ -388,7 +389,7 @@ for (const [reason, notice] of [
   ["viewpoint_other_floor", /A stop is on another floor/],
 ]) test(`keeps the non-AI route after ${reason}`, async ({ page }) => {
   const controls = await photoActions(page);
-  await controls.getByRole("button", { name: "Photo check" }).click();
+  await controls.getByRole("button", { name: "New photo check" }).click();
   await controls.getByLabel("Add a stop").selectOption("r:r2");
   await page.evaluate(reason => {
     window.__tourResponse = { robots: [{ entity_id: "vacuum.synthetic", photos: [], error: { reason } }] };
@@ -422,7 +423,7 @@ test("blocked manual capture and stale check drafts do not send a robot command"
   await page.evaluate(() => { window.__photoControls.refusal = "photo_tour_room_blocked"; });
   await controls.getByRole("button", { name: "Take photo" }).click();
   await expect(controls.getByText(/Photos are off in this room/)).toBeVisible();
-  await controls.getByRole("button", { name: "Photo check" }).click();
+  await controls.getByRole("button", { name: "New photo check" }).click();
   await controls.getByLabel("Add a stop").selectOption("r:r1");
   await page.evaluate(() => { window.__photoControls.revision = "new-map"; });
   await controls.getByRole("button", { name: "Start check" }).click();
@@ -441,7 +442,7 @@ test("a cooldown on reopening Photos holds Start while keeping manual capture av
   await spaceTab(panel, "Activity").click();
   await openPhotos(panel);
   await expect(controls.getByRole("button", { name: "Take photo" })).toBeEnabled();
-  await controls.getByRole("button", { name: "Photo check" }).click();
+  await controls.getByRole("button", { name: "New photo check" }).click();
   await controls.getByLabel("Add a stop").selectOption("r:r1");
   await expect(controls.getByText(/Next check available in about 3 min/)).toBeVisible();
   await expect(controls.getByRole("button", { name: "Start check" })).toBeDisabled();
@@ -629,7 +630,7 @@ test("a missing preview keeps its space and opens the full photo on request", as
 });
 
 test("one check across local midnight stays one album named by its start", async ({page}) => {
-  const panel = await mountPanel(page, {map:null, viewpoints:[], albums:[{album:"tour-3", photos:[
+  const panel = await mountPanel(page, {map:null, viewpoints:[], routes:[], albums:[{album:"tour-3", photos:[
     shot("a", "2026-11-19T08:01:00Z"), shot("b", "2026-11-19T07:59:00Z"),
   ]}]});
   await openPhotos(panel);

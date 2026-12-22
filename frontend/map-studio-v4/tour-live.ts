@@ -1,3 +1,4 @@
+import { mdiImageOutline } from "@mdi/js";
 import { css, html, nothing } from "lit";
 import { icon, iconClose, iconDone } from "./icons";
 
@@ -19,44 +20,79 @@ export interface TourProgress {
 export interface LiveStop {
   name: string;
   state: "saved" | "now" | "waiting" | "missed";
+  /** Its photos so far, oldest first. */
+  photos: readonly string[];
+}
+
+/** What a check this browser started brought back: a row for each photo, then each stop it missed. */
+export interface TourDone {
+  route: string | null;
+  rows: readonly { place: string; photo: string | null; note: string | null }[];
+  ended: string | null;
 }
 
 type Translate = (key: string, fallback: string, values?: Record<string, string | number>) => string;
 
+/** How a card shows and opens a photo: its preview, once read, and the viewer. */
+export interface PhotoOpener {
+  previews: Readonly<Record<string, string | null>>;
+  open: (photo: string, opener: HTMLElement) => void;
+}
+
 export const liveStyles = css`
-  .live { display:grid; gap:.625rem; padding:1rem; background:var(--ms-surface-card); border-radius:1rem; box-shadow:0 1px 0 var(--ms-line) }
-  .live .destination { font:var(--ms-t-title); overflow-wrap:anywhere }
-  .live .row { justify-content:space-between }
-  .live .label { font:var(--ms-t-meta); color:var(--ms-text-quiet) }
+  .live, .result { display:grid; gap:.625rem; padding:1rem; background:var(--ms-surface-card); border-radius:1rem }
+  .live { box-shadow:0 1px 0 var(--ms-line) }
+  .live .row, .result .row { justify-content:space-between }
+  .live .destination, .result h3 { font:var(--ms-t-title); overflow-wrap:anywhere }
+  .live .label, .result .label { font:var(--ms-t-meta); color:var(--ms-text-quiet) }
   .live .track { block-size:.375rem; border-radius:1rem; overflow:hidden; background:var(--ms-line) }
   .live .track span { display:block; block-size:100%; background:var(--ms-accent); border-radius:inherit; transition:inline-size .3s ease }
   .live .stop-tour { flex:none; border-radius:1.5rem }
-  /* The card stays pinned over the tour's photos, so a long route scrolls inside it instead of covering them. */
-  .live ol { display:grid; gap:.25rem; margin:0; padding:0; list-style:none; max-block-size:min(9rem, 20dvh); overflow-y:auto; overscroll-behavior:contain }
-  .live li { display:flex; align-items:center; gap:.625rem; min-block-size:2.25rem; font:var(--ms-t-body); color:var(--ms-text-quiet) }
-  .live li bdi { flex:1; min-inline-size:0; overflow-wrap:anywhere }
-  .live li .mark { display:grid; place-items:center; flex:none; inline-size:1.75rem; block-size:1.75rem; border-radius:50%;
-    border:1.5px solid var(--ms-line); font:var(--ms-t-meta); font-variant-numeric:tabular-nums }
-  .live li .mark .ms-icon { inline-size:1rem; block-size:1rem }
-  .live li.saved { color:var(--ms-text) }
-  .live li.saved .mark { background:var(--ms-accent); border-color:var(--ms-accent); color:var(--ms-on-accent) }
-  .live li[aria-current] { color:var(--ms-text); font-weight:var(--ms-w-medium) }
-  .live li[aria-current] .mark { border-color:var(--ms-accent); color:var(--ms-accent); border-width:2px }
-  .live li .state { font:var(--ms-t-meta); color:var(--ms-text-quiet) }
+  .stops { display:grid; gap:.375rem; margin:0; padding:0; list-style:none }
+  /* The card stays pinned while the photos below scroll, so a long route scrolls inside it instead of covering them. */
+  .live .stops { max-block-size:min(16rem, 32dvh); overflow-y:auto; overscroll-behavior:contain }
+  .stops li { display:flex; align-items:center; gap:.75rem; min-block-size:var(--ms-control); font:var(--ms-t-body); color:var(--ms-text-quiet) }
+  .stops .text { flex:1; min-inline-size:0; display:grid; gap:.125rem; overflow-wrap:anywhere }
+  .stops .text p { font:var(--ms-t-meta); color:var(--ms-text-quiet); margin:0 }
+  .result .stops .text p { font:var(--ms-t-body); color:var(--ms-text) }
+  .result .stops bdi { font:var(--ms-t-meta); color:var(--ms-text-quiet) }
+  .result .stops .missed bdi { font:var(--ms-t-body); font-weight:var(--ms-w-medium); color:var(--ms-text) }
+  .stops .mark, .thumb { display:grid; place-items:center; flex:none; inline-size:4rem; aspect-ratio:4/3; border-radius:.625rem; overflow:hidden }
+  .stops .mark { border:1.5px dashed var(--ms-line); font:var(--ms-t-meta); font-variant-numeric:tabular-nums }
+  .stops .mark .ms-icon, .thumb .ms-icon { inline-size:1.25rem; block-size:1.25rem }
+  .thumb { min-block-size:0; padding:0; border:0; background:var(--ms-surface-sunken); color:var(--ms-text-quiet); cursor:pointer }
+  .thumb img { inline-size:100%; block-size:100%; object-fit:cover }
+  .thumb:focus-visible { outline:2px solid var(--ms-accent); outline-offset:2px }
+  .result .thumb, .result .mark { inline-size:6rem }
+  .result .stops { gap:.75rem }
+  .result { gap:.25rem }
+  .result .stops { margin-block-start:.5rem }
+  .stops .saved, .stops [aria-current] { color:var(--ms-text) }
+  .stops [aria-current] { font-weight:var(--ms-w-medium) }
+  .stops [aria-current] .mark { border:2px solid var(--ms-accent); color:var(--ms-accent) }
+  @media (prefers-reduced-motion: no-preference) {
+    .stops [aria-current] .mark { animation:here 1.6s ease-in-out infinite alternate }
+    .thumb img { animation:arrive .3s ease-out }
+    @keyframes here { to { background:color-mix(in srgb, var(--ms-accent) 18%, transparent) } }
+    @keyframes arrive { from { opacity:0; scale:.94 } }
+  }
   @media (prefers-reduced-motion: reduce) { .live .track span { transition:none } }
-  .result { display:grid; gap:.5rem; padding:1rem; background:var(--ms-surface-card); border-radius:1rem }
-  .result h3 { font:var(--ms-t-title) }
-  .result .row { justify-content:space-between }
-  .result ul { display:grid; gap:.375rem; margin:0; padding:0; list-style:none }
   @media (forced-colors: active) {
-    .live .track span, .live li.saved .mark { background:Highlight; border-color:Highlight; color:HighlightText }
-    .live li[aria-current] .mark { border-color:Highlight }
+    .live .track span { background:Highlight }
+    .stops [aria-current] .mark { border-color:Highlight }
   }
 `;
 
+/** A photo as a small button that opens it. */
+export function photoThumb(photo: string, label: string, { previews, open }: PhotoOpener) {
+  const url = previews[photo];
+  return html`<button type="button" class="thumb" aria-label=${label} data-photo=${photo}
+    @click=${(event: Event) => open(photo, event.currentTarget as HTMLElement)}>${url ? html`<img src=${url} alt="">` : icon(mdiImageOutline)}</button>`;
+}
+
 /**
- * The running tour: where the robot is, photos saved of the total, where each
- * stop stands, and Stop tour, which never asks first.
+ * The running check: where the robot is, photos saved of the total, each stop
+ * with its photo once it is taken, and Stop check, which never asks first.
  */
 export function tourLive(t: Translate, options: {
   progress: TourProgress | null;
@@ -65,7 +101,7 @@ export function tourLive(t: Translate, options: {
   stopping: boolean;
   offline?: boolean;
   stop: () => void;
-}) {
+} & PhotoOpener) {
   const { running, failed, stopping } = options;
   const p = running && !failed ? options.progress : null;
   const title = failed ? t("v4_live_reconnect", "Reconnecting to the robot…")
@@ -82,40 +118,29 @@ export function tourLive(t: Translate, options: {
     ${p ? html`<div class="track" role="progressbar" aria-label=${t("v4_live_saved", "Photos saved")}
       aria-valuemin="0" aria-valuemax=${p.total} aria-valuenow=${p.saved}>
       <span style=${`inline-size:${100 * p.saved / p.total}%`}></span></div>` : nothing}
-    ${p?.stops.length ? html`<ol tabindex="0" aria-label=${t("v4_live_stops", "Stops")}>${p.stops.map(({name, state}, index) => html`<li
+    ${p?.stops.length ? html`<ol class="stops" tabindex="0" aria-label=${t("v4_live_stops", "Stops")}>${p.stops.map(({name, state, photos}, index) => html`<li
         class=${state} aria-current=${state === "now" ? "step" : nothing}>
-        <span class="mark" aria-hidden="true">${state === "saved" ? icon(iconDone) : state === "missed" ? icon(iconClose) : index + 1}</span>
-        <bdi>${name}</bdi>
-        ${state === "waiting" ? nothing : html`<span class="state">${state === "saved" ? t("v4_live_stop_done", "Saved")
-          : state === "now" ? t("v4_live_stop_now", "Now") : t("v4_live_stop_missed", "Missed")}</span>`}
+        ${photos.length ? photoThumb(photos.at(-1)!, t("v4_live_open", "Open the photo of {place}", {place:name}), options)
+          : html`<span class="mark" aria-hidden="true">${state === "saved" ? icon(iconDone) : state === "missed" ? icon(iconClose) : index + 1}</span>`}
+        <div class="text"><bdi>${name}</bdi>
+        ${state === "waiting" ? nothing : html`<p>${state === "saved" ? t("v4_live_stop_done", "Saved")
+          : state === "now" ? t("v4_live_stop_now", "Now") : t("v4_live_stop_missed", "Missed")}</p>`}</div>
       </li>`)}</ol>` : nothing}
   </section>`;
 }
 
-/** What a check this browser started brought back: its photos, the first one, and why it missed a stop or ended early. */
-export interface TourDone {
-  count: number;
-  first: string | null;
-  missed: readonly { place: string; reason: string }[];
-  ended: string | null;
-}
-
-/**
- * A tour this browser finished: how many photos it saved, any AI answers by
- * place, and View photos, which opens the first one.
- */
-export function tourResult(t: Translate, done: TourDone,
-  answers: readonly { place: string; summary: string }[], dismiss: () => void, open: (photo: string) => void) {
-  const count = done.count === 1 ? t("v4_photo_single", "1 photo") : t("v4_photo_multiple", "{count} photos", {count:done.count});
+/** A check this browser finished: each photo with its AI answer, and what was missed and why. */
+export function tourResult(t: Translate, done: TourDone, dismiss: () => void, photos: PhotoOpener) {
+  const count = done.rows.filter(row => row.photo).length;
   return html`<section class="result" aria-labelledby="tour-done">
-    <div class="row"><h3 id="tour-done" tabindex="-1">${done.ended ? t("v4_photo_ended", "Check ended early") : t("v4_photo_done", "Check finished")}</h3>
+    <div class="row"><h3 id="tour-done" class="grow" tabindex="-1">${done.ended ? t("v4_photo_ended", "Check ended early") : t("v4_photo_done", "Check finished")}</h3>
       <button class="ms-btn compact tool" aria-label=${t("v4_photo_dismiss", "Dismiss message")} @click=${dismiss}>${icon(iconClose)}</button></div>
-    <p role="status">${t("v4_photo_done_detail", "{count} saved in a new album below. Check that the robot returns to the dock.", {count})}</p>
+    <p class="label" role="status">${done.route ? html`<bdi>${done.route}</bdi> · ` : nothing}${count === 1
+      ? t("v4_photo_single", "1 photo") : t("v4_photo_multiple", "{count} photos", {count})}</p>
     ${done.ended ? html`<p>${done.ended}</p>` : nothing}
-    ${done.missed.length ? html`<ul>${done.missed.map(({place, reason}) => html`<li dir="auto">
-      ${t("v4_photo_missed", "{place} was missed. {reason}", {place, reason})}</li>`)}</ul>` : nothing}
-    ${answers.length ? html`<ul>${answers.map(({place, summary}) => html`<li class="summary" dir="auto">
-      ${t("v4_photo_answer", "{place}: {summary}", {place, summary})}</li>`)}</ul>` : nothing}
-    ${done.first ? html`<button class="ms-btn ms-btn--secondary" @click=${() => open(done.first!)}>${t("v4_photo_view", "View photos")}</button>` : nothing}
+    <ul class="stops">${done.rows.map(({place, photo, note}) => html`<li class=${photo ? "saved" : "missed"}>
+      ${photo ? photoThumb(photo, t("v4_live_open", "Open the photo of {place}", {place}), photos)
+        : html`<span class="mark" aria-hidden="true">${icon(iconClose)}</span>`}
+      <div class="text"><bdi>${place}</bdi> ${note ? html`<p dir="auto">${note}</p>` : nothing}</div></li>`)}</ul>
   </section>`;
 }

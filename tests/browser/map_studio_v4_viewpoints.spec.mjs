@@ -15,6 +15,7 @@ const ROOMS = [
 const GALLERY = {
   map: { map_session_key: KEY, mission_id: 7 },
   viewpoints: [{ viewpoint_id: "v1", name: "Back door", mission_id: 7, x: 1, y: 0.5, heading: 0.5, room_id: "room-b" }],
+  routes: [],
   albums: [],
 };
 

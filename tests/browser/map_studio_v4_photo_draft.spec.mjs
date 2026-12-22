@@ -14,7 +14,7 @@ for (const [width,height,colorScheme] of [[320,568,"light"],[568,320,"dark"],[14
   const panel=await mountPanel(page,GALLERY);
   await openPhotos(panel);
   const actions=panel.locator("matic-photo-actions-v4");
-  const check=actions.getByRole("button",{name:"Photo check"});
+  const check=actions.getByRole("button",{name:"New photo check"});
   await check.press("Enter");
   const add=actions.getByLabel("Add a stop");
   await add.selectOption("r:r1"); await add.selectOption("r:r2");
@@ -37,7 +37,7 @@ test("Photo Check keeps stops but never saves AI consent or question; Cancel dis
   const panel=await mountPanel(page,GALLERY);
   await openPhotos(panel);
   const actions=panel.locator("matic-photo-actions-v4");
-  const check=actions.getByRole("button",{name:"Photo check"});
+  const check=actions.getByRole("button",{name:"New photo check"});
   await check.click();
   await actions.getByLabel("Add a stop").selectOption("r:r1");
   await actions.locator("summary").click();
@@ -61,39 +61,38 @@ test("Photo Check keeps stops but never saves AI consent or question; Cancel dis
   await expect(actions.locator(".stop bdi")).toHaveCount(0);
 });
 
-for (const kind of ["saved", "last"]) test(`opening a ${kind} check never substitutes a parked draft`, async ({page}) => {
+for (const kind of ["saved", "last"]) test(`opening a ${kind === "saved" ? "saved route" : "last check"} never substitutes a parked draft`, async ({page}) => {
   const panel = await mountPanel(page,GALLERY);
   await openPhotos(panel);
   const actions = panel.locator("matic-photo-actions-v4");
   const button = name => actions.getByRole("button", {name, exact:typeof name === "string"});
   const add = actions.getByLabel("Add a stop");
-  await button("Photo check").click();
+  await button("New photo check").click();
   await add.selectOption("r:r2");
   if (kind === "saved") {
-    await button("Save check").click();
-    await actions.getByLabel("Check name").fill("Hall check");
+    await button("Save route").click();
+    await actions.getByLabel("Route name").fill("Hall check");
     await button("Save").click();
-    await expect(actions.getByText("Check saved on this device.")).toBeVisible();
+    await expect(actions.getByText(/^Route (saved|updated)\./)).toBeVisible();
   } else {
     await page.evaluate(() => { window.__tourResponse = {robots:[{entity_id:"vacuum.synthetic",photos:[{room:"Hall"}]}]}; });
     await button("Start check").click();
     await expect(button(/^Run again/)).toBeVisible();
   }
   if (kind === "saved") await button("Cancel").click();
-  await button("Photo check").click();
+  await button("New photo check").click();
   await add.selectOption("r:r1");
   await spaceTab(panel,"Home").click();
   await openPhotos(panel);
   if (kind === "saved") {
-    await button(/^Saved checks/).click();
-    await button(/^Hall check Hall/).click();
+    await button("Edit Hall check").click();
   } else {
     await button(/^Run again/).click();
   }
   await expect(actions.locator(".stop bdi")).toHaveText(["Hall"]);
-  if (kind === "saved") await expect(button("Update check")).toBeVisible();
+  if (kind === "saved") await expect(button("Rename")).toBeVisible();
   await button("Cancel").click();
-  await button("Photo check").click();
+  await button("New photo check").click();
   await expect(actions.locator(".stop bdi")).toHaveCount(0);
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls.length)).toBe(kind === "saved" ? 0 : 1);
 });
@@ -102,7 +101,7 @@ test("Photo Check does not restore a stale settings revision", async ({page}) =>
   const panel=await mountPanel(page,GALLERY);
   await openPhotos(panel);
   const actions=panel.locator("matic-photo-actions-v4");
-  const check=actions.getByRole("button",{name:"Photo check"});
+  const check=actions.getByRole("button",{name:"New photo check"});
   await check.click();
   await actions.getByLabel("Add a stop").selectOption("r:r1");
   await spaceTab(panel,"Home").click();
@@ -127,24 +126,11 @@ test("short landscape offers a keyboard and touch-sized shortcut to browse", asy
   await expect(gallery.getByRole("combobox",{name:"Room or viewpoint"})).toBeInViewport();
 });
 
-test("Browse prefers the filters even when a live album is first", async ({page}) => {
-  await page.setViewportSize({width:568,height:320});
-  const panel = await mountPanel(page,GALLERY);
-  await openPhotos(panel);
-  const gallery = panel.locator("matic-photo-gallery-v4");
-  // Stage an album arriving before the photo controls refresh their mode.
-  await gallery.locator("matic-photo-actions-v4").evaluate(actions =>
-    actions.dispatchEvent(new CustomEvent("photo-tour-live",{detail:"tour-2"})));
-  await expect(gallery.locator(".live-album .shot").first()).toBeVisible();
-  await gallery.getByRole("button",{name:"Browse",exact:true}).press("Enter");
-  await expect(gallery.getByRole("combobox",{name:"Room or viewpoint"})).toBeFocused();
-});
-
 for (const change of ["role", "connection", "robot connection", "robot selection", "robot", "map", "floor", "data mode", "user"]) test(`a temporary ${change} change invalidates a parked photo draft`, async ({page}) => {
   const panel=await mountPanel(page,GALLERY);
   await openPhotos(panel);
   const actions=panel.locator("matic-photo-actions-v4");
-  const check=actions.getByRole("button",{name:"Photo check"});
+  const check=actions.getByRole("button",{name:"New photo check"});
   await check.click();
   await actions.getByLabel("Add a stop").selectOption("r:r1");
   await spaceTab(panel,"Home").click();
@@ -179,7 +165,7 @@ for (const link of ["robotConnected", "connected"]) test(`a transient ${link} dr
   const panel = await mountPanel(page,GALLERY);
   await openPhotos(panel);
   const actions = panel.locator("matic-photo-actions-v4");
-  await actions.getByRole("button", {name:"Photo check"}).click();
+  await actions.getByRole("button", {name:"New photo check"}).click();
   await actions.getByLabel("Add a stop").selectOption("r:r1");
 
   const online = await panel.evaluate(async (element, link) => {
@@ -201,33 +187,31 @@ for (const link of ["robotConnected", "connected"]) test(`a transient ${link} dr
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 });
 
-test("a resumed saved check updates the same named check", async ({page}) => {
+test("a resumed route updates the same saved route", async ({page}) => {
   const panel = await mountPanel(page,GALLERY);
   await openPhotos(panel);
   const actions = panel.locator("matic-photo-actions-v4");
   const button = name => actions.getByRole("button", {name, exact:typeof name === "string"});
   const add = actions.getByLabel("Add a stop");
-  await button("Photo check").click();
+  await button("New photo check").click();
   await add.selectOption("r:r2");
-  await button("Save check").click();
-  await actions.getByLabel("Check name").fill("Hall check");
+  await button("Save route").click();
+  await actions.getByLabel("Route name").fill("Hall check");
   await button("Save").click();
-  await expect(actions.getByText("Check saved on this device.")).toBeVisible();
+  await expect(actions.getByText(/^Route (saved|updated)\./)).toBeVisible();
   await button("Cancel").click();
-  await button(/^Saved checks/).click();
-  await button(/^Hall check Hall/).click();
+  await button("Edit Hall check").click();
   await add.selectOption("r:r1");
   await spaceTab(panel,"Home").click();
   await openPhotos(panel);
-  await button("Photo check").click();
+  await button("New photo check").click();
   await expect(actions.locator(".stop bdi")).toHaveText(["Hall", "Kitchen"]);
-  await button("Update check").click();
-  await expect(actions.getByLabel("Check name")).toHaveValue("Hall check");
+  await button("Update route").click();
+  await expect(actions.getByLabel("Route name")).toHaveValue("Hall check");
   await button("Save").click();
-  await expect(actions.getByText("Check saved on this device.")).toBeVisible();
+  await expect(actions.getByText(/^Route (saved|updated)\./)).toBeVisible();
   await button("Cancel").click();
-  await button(/^Saved checks/).click();
-  await expect(button(/^Hall check Hall, Kitchen/)).toHaveCount(1);
+  await expect(actions.locator(".saved-route")).toHaveText(/Hall check\s*Hall, Kitchen/);
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 });
 
@@ -242,7 +226,7 @@ for (const failRead of [false, true]) test(`a disconnected Start preflight never
   const panel = await mountPanel(page,GALLERY);
   await openPhotos(panel);
   const actions = panel.locator("matic-photo-actions-v4");
-  await actions.getByRole("button",{name:"Photo check"}).click();
+  await actions.getByRole("button",{name:"New photo check"}).click();
   await actions.getByLabel("Add a stop").selectOption("r:r1");
   await page.evaluate(() => { window.__holdNextPhotoControls = true; });
   const start = actions.getByRole("button",{name:"Start check"});
@@ -262,7 +246,7 @@ test("a sent Start with lost acknowledgment stays unconfirmed and is not replaye
   const panel = await mountPanel(page,GALLERY);
   await openPhotos(panel);
   const actions = panel.locator("matic-photo-actions-v4");
-  await actions.getByRole("button",{name:"Photo check"}).click();
+  await actions.getByRole("button",{name:"New photo check"}).click();
   await actions.getByLabel("Add a stop").selectOption("r:r1");
   await page.evaluate(() => {
     window.__tourResponse = new Promise((_, reject) => { window.__loseTourReply = () => reject(new Error("lost acknowledgment")); });
@@ -306,7 +290,7 @@ test("Privacy Save is disabled offline and leaving privacy keeps only unsent che
   await openPhotos(panel);
   const actions = panel.locator("matic-photo-actions-v4");
   const button = name => actions.getByRole("button",{name,exact:true});
-  await button("Photo check").click();
+  await button("New photo check").click();
   await actions.getByLabel("Add a stop").selectOption("r:r1");
   await actions.locator("summary").click();
   await actions.getByLabel("AI task").selectOption("ai_task.test");
@@ -320,7 +304,7 @@ test("Privacy Save is disabled offline and leaving privacy keeps only unsent che
   await expect(button("Save settings")).toBeEnabled();
   await spaceTab(panel,"Home").click();
   await openPhotos(panel);
-  await button("Photo check").click();
+  await button("New photo check").click();
   await expect(actions.locator(".stop bdi")).toHaveText(["Kitchen"]);
   await actions.locator("summary").click();
   await expect(actions.getByLabel("AI task")).toHaveValue("");

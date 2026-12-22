@@ -14,6 +14,7 @@ from homeassistant.helpers.http import KEY_HASS
 from custom_components.matic_robot import photo_gallery_view
 from custom_components.matic_robot.photo_gallery_view import MaticPhotoGalleryView
 from custom_components.matic_robot.photo_library import (
+    CheckShot,
     PhotoPlace,
     PhotoRecord,
     PhotoSource,
@@ -49,6 +50,7 @@ def _record(number: int, album: str, place: PhotoPlace) -> PhotoRecord:
         True,
         place,
         starred=number == 1,
+        check=CheckShot("Stove", 0, 1, "Morning check", "r-1") if number == 2 else None,
     )
 
 
@@ -65,6 +67,7 @@ def _photo(number: int, album_place: dict, *, starred: bool = False) -> dict:
         "captured_at": (START + timedelta(minutes=number)).isoformat(),
         "source": "home_assistant",
         "starred": starred,
+        "check": None,
         **album_place,
         "url": f"/api/matic_robot/photo/e/photo-{number}",
         "preview_url": f"/api/matic_robot/photo/e/preview/photo-{number}",
@@ -128,7 +131,25 @@ GALLERY = {
                 ),
             ],
         },
-        {"album": "tour-a", "photos": [_photo(2, {"area": None, "pose": None})]},
+        {
+            "album": "tour-a",
+            "photos": [
+                _photo(
+                    2,
+                    {
+                        "area": None,
+                        "pose": None,
+                        "check": {
+                            "stop": "Stove",
+                            "index": 0,
+                            "turn": 1,
+                            "route": "Morning check",
+                            "route_id": "r-1",
+                        },
+                    },
+                )
+            ],
+        },
     ],
 }
 

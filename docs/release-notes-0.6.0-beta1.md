@@ -13,7 +13,7 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
 - **Change a running clean.** Skip a room or custom area, clean one next or
   clean one again while the robot is cleaning, from Matic Map or an action.
 - **Robot photos.** Take a photo, browse photos in Matic Map and send the robot
-  on photo tours.
+  on photo checks.
 - **More of the Matic app.** Robot schedules on a calendar, no-go, stair
   and pass-through zones on the map, bag alerts, maintenance reminders and an opt-in Wi-Fi signal map.
 
@@ -41,7 +41,7 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   the map so you can see the room names as you select them.
 - **Plans.** Preview the next clean before you start it. In **Edit**, expand
   the rooms, cleaning order or rules to change those settings.
-- **Activity.** Browse cleans, photo tours and saved maps by day. Filter by
+- **Activity.** Browse cleans, photo checks and saved maps by day. Filter by
   type, room or day, then choose **Clear filters** to see everything again.
   Open a clean to see the result for each room and custom area. This includes
   cleans started in the Matic app or by a schedule on the robot.
@@ -77,8 +77,10 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   your router.
 - **Carpet and vents.** In **Map options**, turn on **Carpet and vents** to see
   the rugs and floor vents the robot has found: carpet in brown, vents in blue.
-- **Photos.** Browse the robot's photos by tour, star, download and compare
-  them with earlier ones, and add viewpoints on the map for photo tours.
+- **Photos.** Tap rooms on the map to build a photo check, aim the camera at
+  each stop and save it as a route. Photos appear in their stops as the robot
+  takes them, with any AI answer beside each. Star, download and compare photos
+  with an earlier one from the same stop.
 - **Status while cleaning.** The status shows whether the robot is cleaning the
   interior, edges or toekicks, and the robot's estimate of the time left. The
   same values are the **Cleaning phase**, **Run progress** and **Time
@@ -159,13 +161,15 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
 - **Bag pass ends.** Shows when an active bag pass runs out.
 - **Photos.** **Take photo** asks the robot to take a picture, and **Latest
   photo** shows the newest one, including photos taken in the Matic app.
-- **Photo tours.** Turn them on and choose no-photo rooms under **Photo privacy
+- **Photo checks.** Turn them on and choose no-photo rooms under **Photo privacy
   and safety**, then send the robot to rooms and saved viewpoints to photograph
   each. Notification links show pixelated previews by default. The **Matic:
   Photo check on alert** blueprint runs one when a sensor turns on. Save the
-  stops as a route and it gets its own button. A stop the robot can't reach no
+  stops as a [route](photo-routes.md) and it gets its own button; **Matic: Photo
+  route check** runs it on a schedule or when everyone leaves, and with an AI
+  Task entity tells you only about problems. A stop the robot can't reach no
   longer ends the check, and photos already taken are kept. See
-  [Photo tours](photo-tours.md).
+  [Photo checks](photo-tours.md).
 - **Time zone Repair.** If the robot's time zone would run its schedules at a
   different local time than Home Assistant's, a Repair says so.
 

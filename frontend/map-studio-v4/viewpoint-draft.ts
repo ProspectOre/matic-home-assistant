@@ -7,10 +7,10 @@ const AIM_MIN = 0.1;
 export const editViewpoint = (marks: PhotoMarks | null, draft: ViewpointDraft | null): PhotoMarks | null =>
   marks && { ...marks, draft };
 
-/** The first tap sets the spot; later taps turn the camera toward the tapped point. */
+/** The first tap sets the spot; later taps turn the camera toward the tapped point. A tap on a check being built goes to Photos. */
 export function placeViewpoint(marks: PhotoMarks | null, point: { readonly x: number; readonly y: number }): PhotoMarks | null {
   const draft = marks?.draft;
-  if (!draft) return marks;
+  if (!draft) return marks?.route ? { ...marks, tap: { x: point.x, y: point.y } } : marks;
   const { spot } = draft;
   if (!spot) return { ...marks, draft: { spot: { x: point.x, y: point.y }, heading: draft.heading } };
   const dx = point.x - spot.x;

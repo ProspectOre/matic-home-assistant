@@ -16,6 +16,7 @@ import "../map-studio-v4/shell";
 import { householdTag } from "../map-studio-v4/household";
 import { householdHass, isHouseholdScenario, type HouseholdCall } from "./gallery-household";
 import { WorkspaceStore, areaSelection } from "../map-studio-v4/state";
+import { editViewpoint, placeViewpoint } from "../map-studio-v4/viewpoint-draft";
 
 const shellTag = unsafeStatic(SHELL_TAG);
 
@@ -188,6 +189,9 @@ export class MaticMapStudioGalleryV4 extends LitElement {
     // newest map. Leaving a saved map loads the current floor, as effects do.
     const left = previous.dataMode === "history" && this.#store.value.dataMode === "live" && this.#store.value.workflow !== "history";
     const intent: WorkspaceIntent = left ? { type: "set-floor", floorId: "current" } : event.detail;
+    if (intent.type === "show-photo-marks") this.#store.dispatch({ type: "result", photoMarks: intent.marks });
+    if (intent.type === "edit-viewpoint") this.#store.dispatch({ type: "result", photoMarks: editViewpoint(this.#store.value.photoMarks, intent.draft) });
+    if (intent.type === "place-viewpoint") this.#store.dispatch({ type: "result", photoMarks: placeViewpoint(this.#store.value.photoMarks, intent.point) });
     if (intent.type === "set-comparison-active") {
       this.#store.dispatch({ type: "transition", comparisonActive: intent.value, fullMap: false });
     }

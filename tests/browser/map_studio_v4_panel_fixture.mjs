@@ -403,6 +403,28 @@ export async function installPanelFixture(page, {
         const { map_session_key: _key, ...saved } = body;
         return new Response(JSON.stringify({ viewpoint_id: `v${window.__viewpointWrites.length + 10}`, mission_id: 7, room_id: "r1", ...saved }), { status: 201, headers: { "Content-Type": "application/json" } });
       }
+      // Route saves and deletes (photo_route_view.py), kept for later reads as the server does.
+      if (photoGallery && path.startsWith("/api/matic_robot/photo_gallery/synthetic-entry/routes")) {
+        const body = options.body ? JSON.parse(options.body) : null;
+        window.__routeWrites = [...window.__routeWrites ?? [], { method: options.method, path, body }];
+        const answer = (status, value) => new Response(value ? JSON.stringify(value) : null, { status, headers: { "Content-Type": "application/json" } });
+        if (window.__routeReply) return answer(window.__routeReply.status, window.__routeReply.body);
+        const gallery = window.__photoGalleryReply ??= structuredClone(photoGallery);
+        const id = path.split("/routes/")[1] ?? `route-${window.__routeWrites.length}`;
+        const index = gallery.routes.findIndex((route) => route.route_id === id);
+        if (options.method !== "POST" && index < 0) return answer(404);
+        if (options.method === "DELETE") {
+          gallery.routes.splice(index, 1);
+          return answer(204);
+        }
+        const names = { ...window.__photoControls?.rooms, ...Object.fromEntries(gallery.viewpoints.map((view) => [view.viewpoint_id, view.name])) };
+        const route = { route_id: id, name: body.name, mission_id: 7, stops: body.stops.map(({ room, viewpoint, pose, look_around: count = 1 }) => ({
+          label: names[room ?? viewpoint] ?? room ?? viewpoint,
+          room_id: room ?? gallery.viewpoints.find((view) => view.viewpoint_id === viewpoint).room_id,
+          viewpoint_id: viewpoint ?? null, spot: pose ? { x: pose.x, y: pose.y, heading: pose.heading } : null, look_around: count })) };
+        gallery.routes.splice(index < 0 ? gallery.routes.length : index, index < 0 ? 0 : 1, route);
+        return answer(index < 0 ? 201 : 200, route);
+      }
       if (photoGallery && path.startsWith("/api/matic_robot/photo/synthetic-entry/")) {
         window.__photoReads = [...window.__photoReads ?? [], path];
         if (window.__photoFailures?.includes(path)) return new Response(null, { status: 404 });

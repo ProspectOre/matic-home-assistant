@@ -9,16 +9,17 @@
 - `viewpoint: Front door` uses a saved position and direction. For either precise option, `look_around` takes 2 to 4 photos evenly spaced around a full turn.
 
 Precise stops have been tested in simulation. Testing on a robot is still pending.
-In **Photos**, choose **Take photo** where the robot stands or open **Photo check** and tap rooms on the plan in visit order.
-Each tap adds a numbered stop to the list below the plan; drag to reorder. **Add a stop** adds a viewpoint or a repeat visit. Tap a stop and choose **Set position**. Drag the camera to move it or use arrow keys for 5 cm steps.
-Aim with the dot or angle slider. The cone indicates direction only. Walls and the camera’s field of view affect the photo.
-Choose **Done** for this check or **Save as viewpoint** to reuse the position. **Save check** keeps a named route in this browser for your account, robot and map. **Run again** opens the last successful check for review.
-Both keep positions and angles without AI questions or consent. Check the route and choose **Start check** to send it. If you switch tabs while drafting a check, reopen **Photo check** to pick up the stops on the same connected robot and map. The draft does not keep the AI task, question or consent. **Cancel** clears the draft; **Save check** keeps it for later. On a short landscape screen, **Browse** jumps to the gallery filters.
+In **Photos**, choose **Take photo** where the robot stands, or **New photo check** and
+[build it on the map](photo-routes.md#build-a-route-on-the-map).
+If you switch tabs while drafting a check, choose **New photo check** to pick up the stops on the same
+connected robot and map. The draft does not keep the AI task, question or consent, and **Cancel** clears it.
+**Run again** opens the last successful check for review. On a short landscape screen, **Browse** jumps to the gallery filters.
 Review **Photo privacy** for exclusions, check permission and cooldown. Under **Ask AI about each photo**, choose a task
 and confirm sharing for this check. Answers appear only while Photos stays open. **Start check** says why it is off.
-While a check you started runs, Photos marks each stop saved, now, waiting or missed and shows its photos as they arrive.
-**Stop check** stays on screen; leaving Photos does not stop the robot. A finished check reports its photo count and
-AI answers, and becomes one album captioned by room and time. A refused check keeps its route and says what to do next.
+While a check runs, Photos lists its stops and puts each photo in its stop as it arrives.
+**Stop check** stays on screen; leaving Photos does not stop the robot. A finished check shows each
+photo with its AI answer and any stop it missed, then becomes one album named after its route. **Compare** in
+a photo offers earlier ones from the same stop. A refused check keeps its route and says what to do next.
 
 Open a photo and choose **Ask AI**. This appears when an available Home Assistant AI task supports images.
 Review the task before choosing **Send photo and question**. Its provider may use the cloud.
@@ -145,5 +146,4 @@ proof that the robot physically reached the dock.
 No photo is returned for an unknown or mismatched room, an old capture, or an
 unconfirmed arrival. Arrival has a three-minute limit and a new photo has a
 40-second limit within the overall check deadline. A stop that runs into one is
-[missed](photo-routes.md#missed-stops-and-failures) or ends the check, instead
-of getting an incorrect label.
+[missed](photo-routes.md#missed-stops-and-failures) or ends the check; no photo is mislabelled.

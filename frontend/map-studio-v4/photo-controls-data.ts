@@ -16,7 +16,8 @@ export interface Settings {
 }
 
 const liveStop = (stop: LiveStop | null) => !!stop && typeof stop.name === "string"
-  && ["saved", "now", "waiting", "missed"].includes(stop.state);
+  && ["saved", "now", "waiting", "missed"].includes(stop.state)
+  && Array.isArray(stop.photos) && stop.photos.length <= 4 && stop.photos.every(id => typeof id === "string" && id !== "");
 
 export function settings(value: unknown): Settings {
   const s = value as Settings;

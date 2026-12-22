@@ -5,10 +5,12 @@ import { controls } from "./controls";
 import { selectControls } from "./select-controls";
 import { dialogStyles } from "./dialog-styles";
 import type { DateFormat, Localize, NoticePlaceholders, PhotoMarks, ViewpointDraft, WorkspaceIntent } from "./contracts";
+import type { RouteMarks } from "./photo-route-marks";
 import { formatDateTime, translate } from "./localize";
 import { downloadName, earlierOfSamePlace, withStar } from "./photo-compare";
-import type { GalleryPhoto, GalleryViewpoint, PhotoAlbum, PhotoGallery } from "./photo-gallery-data";
+import type { GalleryPhoto, GalleryRoute, GalleryViewpoint, PhotoAlbum, PhotoGallery } from "./photo-gallery-data";
 import { forgetPhotoLink, photoLink } from "./photo-link";
+import { lastOfRoute } from "./photo-route-list";
 import { readPhotoPreview } from "./photo-preview-cache";
 import { base, tokens } from "./tokens";
 import { icon, iconClose } from "./icons";
@@ -30,11 +32,13 @@ const SWIPE = 48;
 type Load = "loading" | "ready" | "failed";
 
 /** The saved viewpoints on the map the server named, for the map canvas. */
-const photoMarks = ({ map, viewpoints }: PhotoGallery, draft: ViewpointDraft | null = null): PhotoMarks | null => map && {
+const photoMarks = ({ map, viewpoints }: PhotoGallery, draft: ViewpointDraft | null = null, route: RouteMarks | null = null): PhotoMarks | null => map && {
   mapSessionKey: map.mapSessionKey,
   viewpoints: viewpoints.filter((viewpoint) => viewpoint.missionId === map.missionId)
     .map(({ id, name, x, y, heading }) => ({ id, name, x, y, heading })),
   draft,
+  route,
+  tap: null,
 };
 
 /**
@@ -89,7 +93,6 @@ matic-photo-actions-v4[editing] ~ :not(dialog) { display: none; }
 /* Stop tour stays on screen while the photos below scroll, on the inspector's own surface (shell-styles.ts). */
 matic-photo-actions-v4[live] { position: sticky; inset-block-start: 0; z-index: 2; padding-block-end: var(--ms-space-2); background: color-mix(in srgb, var(--ms-surface-card) 95%, var(--ms-text)); }
 .album-heading .album-title { font:var(--ms-t-body); font-weight:var(--ms-w-medium); color:var(--ms-text); }
-.live-album { padding:.75rem; border-radius:1rem; background:var(--ms-surface-sunken); }
 h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
 .link-notice { display:flex; align-items:center; gap:.625rem; padding:.375rem .5rem .375rem 1rem; border-radius:1rem; background:var(--ms-surface-card); }
 .link-notice p { margin:0; flex:1; font:var(--ms-t-body); }
@@ -308,13 +311,16 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
       if (controller.signal.aborted) return;
       this._gallery = gallery;
       this._load = "ready";
-      this.emit({ type: "show-photo-marks", marks: photoMarks(gallery) });
+      this.#showMarks();
       // Start the requested photo before spending connections on thumbnails.
       const requested = !this.#activityConsumed ? this.activityPhotoId : null;
       this.#activityConsumed = true;
       if (photoLink()?.entryId === entryId) await this.#openLinked(true);
       else if (requested) await this.#openLinked(true, requested);
-      else await this.#readPreviews(this.#olderPhotos().slice(0, this._shown));
+      else {
+        this.#readCovers();
+        await this.#readPreviews(this.#olderPhotos().slice(0, this._shown));
+      }
     } catch {
       if (!controller.signal.aborted) this._load = "failed";
     }
@@ -322,6 +328,14 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
 
   // Recheck the library without discarding an open viewer or repeating a capture.
   #refreshVersion = 0;
+  /** Previews the actions above the grid show: each route's latest photo and the check on screen. */
+  #readCovers(): void {
+    const { _gallery: gallery } = this;
+    if (!gallery) return;
+    const covers = gallery.routes.flatMap(({ id }) => lastOfRoute(gallery, id) ?? []);
+    void this.#readPreviews([...this.#liveAlbum()?.photos ?? [], ...covers]);
+  }
+
   readonly #refreshPhotos = async (manual: boolean): Promise<boolean> => {
     const { backend, entryId } = this;
     const signal = this.#controller?.signal;
@@ -341,15 +355,17 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
         a.photos.some(p => !before.has(p.id) && !p.fromMaticApp));
       if (manual && !added) continue;
       this._gallery = gallery;
-      this.emit({ type: "show-photo-marks", marks: photoMarks(gallery, this.marks?.draft ?? null) });
+      this.#showMarks();
       if (manual && added) { this._roomFilter = null; this._starredOnly = false; }
       void this.#readPreviews(this.#olderPhotos().slice(0, this._shown));
-      void this.#readPreviews(this.#liveAlbum()?.photos ?? []);
+      this.#readCovers();
       return added;
     }
     return false;
   };
 
+  /** Photos whose previews are being read. */
+  readonly #reading = new Set<GalleryPhoto>();
   /** Reads the previews of one page of photos, a few at a time; failed previews can still open the original. */
   async #readPreviews(photos: readonly GalleryPhoto[]): Promise<void> {
     const { backend } = this;
@@ -358,7 +374,11 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     const queue = photos.filter((photo) => !Object.hasOwn(this._previews, photo.id) || this._previews[photo.id] === null);
     const reader = async (): Promise<void> => {
       for (let photo = queue.shift(); photo && !signal.aborted; photo = queue.shift()) {
+        // Another queue may have this photo in hand already.
+        if (this.#reading.has(photo)) continue;
+        this.#reading.add(photo);
         const blob = await readPhotoPreview(backend, photo.url, signal).catch(() => null);
+        this.#reading.delete(photo);
         if (!signal.aborted && (!Object.hasOwn(this._previews, photo.id) || !this._previews[photo.id])) {
           this._previews = { ...this._previews, [photo.id]: blob ? URL.createObjectURL(blob) : null };
         }
@@ -411,11 +431,11 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
   }
 
   #matches(photo: GalleryPhoto, keep?: GalleryPhoto): boolean {
-    return (!this._roomFilter || photo.area === this._roomFilter) && (!this._starredOnly || photo.starred || photo.id === keep?.id);
+    return (!this._roomFilter || photo.area === this._roomFilter || photo.check?.stop === this._roomFilter) && (!this._starredOnly || photo.starred || photo.id === keep?.id);
   }
 
   #roomOptions(): readonly string[] {
-    return [...new Set(this.#photos().flatMap((photo) => photo.area ? [photo.area] : []))]
+    return [...new Set(this.#photos().flatMap(({ area, check }) => [area, check?.stop ?? null]).filter((name) => name !== null))]
       .sort((left, right) => left.localeCompare(right, this.dates?.language || "en", { sensitivity: "base" }));
   }
 
@@ -603,7 +623,9 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
   }
 
   #location(photo: GalleryPhoto) {
-    return photo.area ?? (photo.fromMaticApp ? this.#t("v4_photos_from_app", "From the Matic app") : null);
+    const { area, check } = photo;
+    if (check && area && check.stop !== area) return `${check.stop}, ${area}`;
+    return check?.stop ?? area ?? (photo.fromMaticApp ? this.#t("v4_photos_from_app", "From the Matic app") : null);
   }
 
   #caption(photo: GalleryPhoto): string {
@@ -620,24 +642,22 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
    * A tour's heading names it, when it started and how many photos it holds,
    * from the whole album whatever the filters or page show; single photos name their day.
    */
-  #albumHeading(album: PhotoAlbum, day: string, live: boolean) {
+  #albumHeading(album: PhotoAlbum, day: string) {
     if (album.id === MANUAL_ALBUM) {
       return html`<h3 class="album-heading"><span class="album-title">${this.#t("v4_photos_single", "Single photos")}</span> <span>${day}</span></h3>`;
     }
     const { photos } = album;
     const first = photos.reduce((a, b) => Date.parse(b.capturedAt) < Date.parse(a.capturedAt) ? b : a);
     const count = photos.length === 1 ? this.#t("v4_photo_single", "1 photo") : this.#t("v4_photo_multiple", "{count} photos", { count: photos.length });
-    return html`<h3 class="album-heading"><span class="album-title">${live ? this.#t("v4_photos_live", "Photos from this check")
-      : this.#t("v4_photos_tour", "Photo check")}</span> <span>${live ? count
-      : this.#t("v4_photos_album_meta", "{day}, {time} · {count}", { day: this.#when(first).day, time: this.#when(first).time, count })}</span></h3>`;
+    return html`<h3 class="album-heading"><bdi class="album-title">${first.check?.route ?? this.#t("v4_photos_tour", "Photo check")}</bdi> <span>${this.#t("v4_photos_album_meta", "{day}, {time} · {count}", { day: this.#when(first).day, time: this.#when(first).time, count })}</span></h3>`;
   }
 
-  #album(album: PhotoAlbum, day: string, photos: readonly GalleryPhoto[], live = false) {
-    return html`<section class=${live ? "live-album" : ""}>
-      ${this.#albumHeading(album, day, live)}
+  #album(album: PhotoAlbum, day: string, photos: readonly GalleryPhoto[]) {
+    return html`<section>
+      ${this.#albumHeading(album, day)}
       <ul class="grid">${photos.map((photo) => {
         const preview = Object.hasOwn(this._previews, photo.id) ? this._previews[photo.id] : undefined;
-        const location = photo.area ?? (photo.fromMaticApp ? this.#t("v4_photos_app_short", "Matic app") : null);
+        const location = photo.check?.stop ?? photo.area ?? (photo.fromMaticApp ? this.#t("v4_photos_app_short", "Matic app") : null);
         return html`<li>
         <button class="shot" data-photo-id=${photo.id} type="button" aria-label=${photo.starred
           ? this.#t("v4_photos_starred_caption", "{caption}, starred", { caption: this.#caption(photo) }) : this.#caption(photo)}
@@ -818,15 +838,15 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
   readonly #viewpointsChanged = (event: CustomEvent<readonly GalleryViewpoint[]>): void => {
     if (!this._gallery) return;
     this._gallery = { ...this._gallery, viewpoints: event.detail };
-    // A delete while placing keeps the viewpoint being placed.
-    this.emit({ type: "show-photo-marks", marks: photoMarks(this._gallery, this.marks?.draft ?? null) });
+    this.#showMarks();
   };
 
-  #liveSection() {
-    const album = this.#liveAlbum();
-    // The filters apply here too, so Newer and Older step through what is shown.
-    const photos = album?.photos.filter((photo) => this.#matches(photo)) ?? [];
-    return album && photos.length ? this.#album(album, "", photos, true) : nothing;
+  /** The photo check being built, which the map draws while Photos is open. */
+  #route: RouteMarks | null = null;
+
+  /** Draw what the library holds now, keeping a viewpoint or check someone is in the middle of placing. */
+  #showMarks(): void {
+    if (this._gallery) this.emit({ type: "show-photo-marks", marks: photoMarks(this._gallery, this.marks?.draft ?? null, this.#route) });
   }
 
   protected override render() {
@@ -859,16 +879,21 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
         }} .userKey=${this.userKey}
         .mapKey=${this.sessionKey && this.sessionKey === this._gallery?.map?.mapSessionKey ? this.sessionKey : null}
         @photo-tasks=${(e: CustomEvent<Record<string,string>>) => { this._tasks = e.detail; }} @viewpoints-changed=${this.#viewpointsChanged}
+        @routes-changed=${(e: CustomEvent<readonly GalleryRoute[]>) => { if (this._gallery) this._gallery = { ...this._gallery, routes: e.detail }; }}
+        @photo-route=${(e: CustomEvent<RouteMarks | null>) => { this.#route = e.detail; this.#showMarks(); }} .tap=${this.marks?.tap ?? null}
         .mapData=${this.sessionKey && this.sessionKey === this._gallery?.map?.mapSessionKey ? this.mapData : null} .backend=${this.backend} .entryId=${this.entryId} .gallery=${this._gallery}
         .localize=${this.localize} .refresh=${this.#refreshPhotos}
         @photo-tour-live=${(e: CustomEvent<string | null>) => {
           if (this._liveAlbum === e.detail) return;
           this._liveAlbum = e.detail;
           void this.#readPreviews(this.#olderPhotos().slice(0, this._shown));
-          void this.#readPreviews(this.#liveAlbum()?.photos ?? []);
+          this.#readCovers();
         }}
-        @photo-open=${(e: CustomEvent<string>) => void this.#openLinked(true, e.detail)}></matic-photo-actions-v4>
-      ${this.#liveSection()}
+        .previews=${this._previews} .dates=${this.dates}
+        @photo-open=${({ detail }: CustomEvent<{ photo: string; opener: HTMLElement }>) => {
+          const photo = this.#photos().find(({ id }) => id === detail.photo);
+          if (photo) void this.#show(photo, detail.opener);
+        }}></matic-photo-actions-v4>
       ${hasPhotos ? html`<div class="filters" role="group" aria-label=${this.#t("v4_photos_filters", "Filter photos")}>
         ${rooms.length ? html`<label>
           <select class="ms-select" aria-label=${this.#t("v4_photos_filter_room", "Room or viewpoint")} .value=${this._roomFilter ?? ""} @change=${(event: Event) => this.#filterChanged((event.currentTarget as HTMLSelectElement).value || null, this._starredOnly)}>
