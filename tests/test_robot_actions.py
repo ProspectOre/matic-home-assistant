@@ -35,6 +35,7 @@ ROBOT_ACTIONS = {
     "delete_room_schedule",
     "firmware_snapshot",
     "go_to_room",
+    "go_to_spot",
     "inspect_hermes_endpoint",
     "list_plans",
     "preview_plan",

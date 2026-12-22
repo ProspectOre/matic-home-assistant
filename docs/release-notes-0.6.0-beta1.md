@@ -140,7 +140,8 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   after the refill.
 - **Go to room.** The **Go to room** action (`matic_robot.go_to_room`) and the
   `go_to_room` command send the robot to one room, by name or ID, without
-  marking it cleaned. In Matic Map, pick one room and press **Go to room**.
+  marking it cleaned. In Matic Map, pick one room and press **Go to room**,
+  or tap the floor and press **Go to this spot**.
 - **Stay put and emotes.** The `stay_put` command keeps the robot where it is
   instead of returning to the dock. `emote` with `kind: snap` takes a photo
   with the robot's camera.

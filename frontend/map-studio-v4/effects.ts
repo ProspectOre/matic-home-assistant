@@ -978,7 +978,9 @@ export class EffectController {
     if (this.#accessDenied || state.workflow !== "none" || !canStartMotion(state)
       || !state.resources.plans.value?.rooms.some((room) => room.roomId === intent.roomId)) return;
     if (intent.type === "go-to-inspected-room") {
-      await this.#motion.dispatch("matic_robot", "go_to_room", { room: intent.roomId });
+      const room = intent.roomId;
+      await this.#motion.dispatch("matic_robot", intent.at ? "go_to_spot" : "go_to_room",
+        intent.at ? { room, ...intent.at, map_session_key: state.resources.entry?.mapSessionKey } : { room });
       return;
     }
     return cleanFromHome(this.#store, {

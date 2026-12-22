@@ -39,7 +39,7 @@ test("a tap picks the robot, then the nearest trail point, then a zone, then a r
   assert.deepEqual(at(3.15, 1.05), { kind: "trail", point: trail.segments[0][1] });
   assert.deepEqual(at(3.5, 1), { kind: "trail", point: trail.segments[1][0] });
   assert.deepEqual(at(1.2, 1.2), { kind: "zone", zone, at: { x: 1.2, y: 1.2 } });
-  assert.deepEqual(at(1.55, 1.45), { kind: "room", roomId: "room-a", at: { x: 1.55, y: 1.45 } }, "a zone's hole is the room");
+  assert.deepEqual(at(1.55, 1.45), { kind: "room", roomId: "room-a", at: { x: 1.55, y: 1.45 }, spot: true }, "a zone's hole is the room");
   assert.equal(at(4.2, 0.2), null, "no room, zone or trail");
 });
 
@@ -49,14 +49,14 @@ test("hiding Zones closes its card and lets a tap choose the room underneath", (
   assert.equal(stillInspectable(state(), hit), true);
   const hidden = state({ zonesVisible: false });
   assert.equal(stillInspectable(hidden, hit), false);
-  assert.deepEqual(at(1.2, 1.2, hidden), { kind: "room", roomId: "room-a", at: { x: 1.2, y: 1.2 } });
+  assert.deepEqual(at(1.2, 1.2, hidden), { kind: "room", roomId: "room-a", at: { x: 1.2, y: 1.2 }, spot: true });
 });
 
 test("the reach follows the map's scale", () => {
   assert.deepEqual(inspectAt(state(), scene, { x: 3.5, y: 1 }, ({ x, y }) => ({ x: x * 10, y: y * 10 })),
     { kind: "trail", point: trail.segments[1][0] });
   assert.deepEqual(inspectAt(state(), scene, { x: 3.4, y: 1.3 }, ({ x, y }) => ({ x: x * 400, y: y * 400 })),
-    { kind: "room", roomId: "room-a", at: { x: 3.4, y: 1.3 } });
+    { kind: "room", roomId: "room-a", at: { x: 3.4, y: 1.3 }, spot: true });
 });
 
 test("a tap the map can't scale hits only rooms and zones", () => {
@@ -85,7 +85,7 @@ test("taps pick rooms instead in the rooms workflow, and saved maps and other fl
   assert.equal(at(2, 2, state({ workflow: "rooms" })), null);
   assert.equal(at(2, 2, state({ dataMode: "history" })), null);
   assert.equal(at(2, 2, state({ selection: { ...ready.selection, floorId: "other" } })), null);
-  assert.deepEqual(at(2, 2, state({ workflow: "runs" })), { kind: "room", roomId: "room-a", at: { x: 2, y: 2 } });
+  assert.deepEqual(at(2, 2, state({ workflow: "runs" })), { kind: "room", roomId: "room-a", at: { x: 2, y: 2 }, spot: true });
 });
 
 test("a trail point is ringed while the trail still holds it", () => {

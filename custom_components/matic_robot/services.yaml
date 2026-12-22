@@ -33,6 +33,39 @@ go_to_room:
       selector:
         text:
 
+go_to_spot:
+  target: *vacuum_target
+  fields:
+    room:
+      required: true
+      example: Kitchen
+      selector:
+        text:
+    x:
+      required: true
+      example: 1.5
+      selector:
+        number:
+          min: -1000
+          max: 1000
+          step: any
+          mode: box
+          unit_of_measurement: m
+    y:
+      required: true
+      example: -0.5
+      selector:
+        number:
+          min: -1000
+          max: 1000
+          step: any
+          mode: box
+          unit_of_measurement: m
+    map_session_key:
+      required: true
+      selector:
+        text:
+
 run_photo_tour:
   target: *vacuum_target
   fields:

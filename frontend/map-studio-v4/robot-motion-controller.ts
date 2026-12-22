@@ -149,6 +149,7 @@ export class RobotMotionController {
       && revision === this.#revision && projection.entryKey === this.#callbacks.projection()?.entryKey;
     const toggle = pausing || resuming;
     const startingClean = !stopping && !toggle;
+    const visiting = service.startsWith("go_to_");
     const settlingCommand = stopping ? "settling" : "starting";
     this.#clearSettleTimer();
     this.#store.dispatch({ type: "result", command: settlingCommand, notice: null });
@@ -170,7 +171,7 @@ export class RobotMotionController {
       }
       const sent = Date.now();
       this.#remember(sent);
-      const rooms = service === "go_to_room" ? state.resources.plans.value?.rooms : undefined;
+      const rooms = visiting ? state.resources.plans.value?.rooms : undefined;
       const name = rooms?.find(room => room.roomId === data.room)?.name;
       this.#visit = name && rooms?.filter(room => room.name === name).length === 1 ? { at: sent, name } : undefined;
       const reply = this.#backend.service(domain, service, data, entityId, { acknowledgementTimeout: "mutation" });
@@ -184,7 +185,7 @@ export class RobotMotionController {
         // Service acceptance can precede the first robot update. Keep Start
         // locked through that gap, including when the response arrives last.
         void this.#callbacks.refreshCatalog();
-        if ((service === "go_to_room" && !this.#sent) || this.#store.value.activity === "cleaning" || this.#store.value.activity === "paused") {
+        if ((visiting && !this.#sent) || this.#store.value.activity === "cleaning" || this.#store.value.activity === "paused") {
           this.#store.dispatch({ type: "result", command: "idle" });
           return true;
         }
@@ -208,7 +209,7 @@ export class RobotMotionController {
       return true;
     } catch (error) {
       if (!current()) return false;
-      if (service === "go_to_room" && !this.#sent) return true;
+      if (visiting && !this.#sent) return true;
       const failureNotice = stopping && !docking ? STOP_UNCONFIRMED
         : await this.#callbacks.failureNotice(error, { domain, service, data });
       if (!current() || (!startingClean && this.#store.value.command !== settlingCommand)) return false;
