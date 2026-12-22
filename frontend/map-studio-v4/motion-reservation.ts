@@ -21,7 +21,10 @@ export async function reserveMotion(store: WorkspaceStore, projection: HassProje
   const reported = projection.vacuumReportedAt ?? 0;
   let verifiedIdleThrough: number | null = null;
   let claimed = 0;
-  const validate = (previous?: Claim): Decision => {
+  // A tab that lost to this claim remembers its time as an unconfirmed start.
+  const ownMark = (written: number) => written > 0
+    && Number(localStorage.getItem("matic.start." + JSON.stringify([projection.userKey, robot]))) === written;
+  const validate = (previous?: Claim, written = 0): Decision => {
     const state = store.value, now = Date.now();
     // The Home shortcut's internal Run view returns to Home at Starting.
     const shortcut = initial.workflow === "plan" && initial.planOrigin === "home"
@@ -33,7 +36,7 @@ export async function reserveMotion(store: WorkspaceStore, projection: HassProje
       || state.lastRun?.runId !== initial.lastRun?.runId
       || (state.resources.queue.value?.runId ?? null) !== (initial.resources.queue.value?.runId ?? null)
       || (!shortcut && store.navigationRevision !== revision)) return false;
-    const ready = { ...state, command: "idle" as const };
+    const ready = { ...state, command: "idle" as const, unconfirmedStart: !!state.unconfirmedStart && !ownMark(written) };
     if (!(kind === "pause" ? canPauseMotion(ready)
       : kind === "send_command" ? canResumeMotion(ready) : canStartMotion(ready))) return false;
 
@@ -101,7 +104,7 @@ export async function reserveMotion(store: WorkspaceStore, projection: HassProje
           try {
             if (decision === true && !done) {
               try {
-                decision = validate(previous);
+                decision = validate(previous, written);
                 // A toggle cannot dispatch without its reload guard. If storage
                 // fails, roll back only our own unsent claim below.
                 if (decision === true && kind !== "start")
