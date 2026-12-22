@@ -31,6 +31,7 @@ _FIELDS = {"name", "x", "y", "heading", "map_session_key"}
 _MAP_REFUSALS = {
     "map_changed",
     "photo_route_map_unavailable",
+    "photo_tour_rooms_unavailable",
     "viewpoint_map_unavailable",
 }
 

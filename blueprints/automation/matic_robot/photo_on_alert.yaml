@@ -211,9 +211,13 @@ actions:
            if tour is defined and tour.robots | default([]) | length > 0
            else {'photos': []} }}
       photos: "{{ result.photos }}"
+      # Why the check ended early, or why part of its one stop has no photo.
+      problem: >-
+        {{ result.error if result.error is defined
+           else (result.missed | default([]) | first | default({})) }}
       # Short, plain words for the phone; anything else uses the action's own.
       failure: >-
-        {% set reason = result.error.reason if result.error is defined else '' %}
+        {% set reason = problem.reason | default('') %}
         {{ {
           'photo_tour_stopped': 'Photo check stopped.',
           'photo_tour_low_battery': "The robot's battery is too low for a photo check.",
@@ -229,8 +233,8 @@ actions:
           'photo_tour_unreachable': "The robot isn't reachable.",
           'viewpoint_unknown': 'There is no viewpoint called ' ~ place ~ '.',
           'viewpoint_other_floor': place ~ ' is on another floor.',
-        }.get(reason, result.error.message if result.error is defined
-                      else "The robot couldn't get a photo of " ~ place ~ '.') }}
+        }.get(reason, problem.message
+                      | default("The robot couldn't get a photo of " ~ place ~ '.')) }}
   - if: "{{ photos | length == 0 }}"
     then:
       - action: "{{ notify_service }}"
@@ -265,6 +269,14 @@ actions:
                                    {'action': send_another,
                                     'title': 'Send robot again'}])
                      if phone_app else {} }}
+      # The photos replaced the trip's notification, so this one stands beside them.
+      - if: "{{ problem | length > 0 }}"
+        then:
+          - action: "{{ notify_service }}"
+            data:
+              title: "{{ sensor_name }}"
+              message: "{{ failure }}"
+              data: "{{ dict(phone_data, tag=tag ~ '_problem') if phone_app else {} }}"
   # Only an alert holds back the next alert; a button run ends here, so
   # repeated presses never use up the parallel runs.
   - if: "{{ trigger.id == 'alert' }}"

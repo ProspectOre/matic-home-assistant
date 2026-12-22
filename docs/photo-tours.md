@@ -16,7 +16,7 @@ Choose **Done** for this check or **Save as viewpoint** to reuse the position. *
 Both keep positions and angles without AI questions or consent. Check the route and choose **Start check** to send it. If you switch tabs while drafting a check, reopen **Photo check** to pick up the stops on the same connected robot and map. The draft does not keep the AI task, question or consent. **Cancel** clears the draft; **Save check** keeps it for later. On a short landscape screen, **Browse** jumps to the gallery filters.
 Review **Photo privacy** for exclusions, check permission and cooldown. Under **Ask AI about each photo**, choose a task
 and confirm sharing for this check. Answers appear only while Photos stays open. **Start check** says why it is off.
-While a check you started runs, Photos marks each stop saved, now or waiting and shows its photos as they arrive.
+While a check you started runs, Photos marks each stop saved, now, waiting or missed and shows its photos as they arrive.
 **Stop check** stays on screen; leaving Photos does not stop the robot. A finished check reports its photo count and
 AI answers, and becomes one album captioned by room and time. A refused check keeps its route and says what to do next.
 
@@ -144,5 +144,6 @@ proof that the robot physically reached the dock.
 
 No photo is returned for an unknown or mismatched room, an old capture, or an
 unconfirmed arrival. Arrival has a three-minute limit and a new photo has a
-40-second limit within the overall check deadline. These conditions produce
-an error instead of attaching an incorrect label.
+40-second limit within the overall check deadline. A stop that runs into one is
+[missed](photo-routes.md#missed-stops-and-failures) or ends the check, instead
+of getting an incorrect label.

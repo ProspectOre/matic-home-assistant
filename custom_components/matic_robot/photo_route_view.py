@@ -7,7 +7,7 @@ from http import HTTPStatus
 import probatio
 from aiohttp import web
 from homeassistant.components.http.decorators import require_admin
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.http import KEY_HASS, HomeAssistantView
 
 from .http import (
@@ -49,8 +49,10 @@ async def _async_save(
         route = await async_save_route(
             entry, body["name"], [TourStop(**stop) for stop in stops], route_id=route_id
         )
-    except ServiceValidationError as err:
-        return refused(str(err.translation_key))
+    except HomeAssistantError as err:
+        if err.translation_key is None:
+            raise
+        return refused(err.translation_key)
     return web.json_response(
         route_json(route),
         status=HTTPStatus.CREATED if route_id is None else HTTPStatus.OK,

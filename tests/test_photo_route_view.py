@@ -3,14 +3,24 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, patch
 
 import pytest
-from homeassistant.exceptions import ServiceValidationError, Unauthorized
+from homeassistant.exceptions import (
+    HomeAssistantError,
+    ServiceValidationError,
+    Unauthorized,
+)
 
-from custom_components.matic_robot import photo_route_view, viewpoint_view
+from custom_components.matic_robot import (
+    photo_route_view,
+    photo_routes,
+    photo_tours,
+    viewpoint_view,
+)
 from custom_components.matic_robot.photo_route_view import (
     MaticPhotoRoutesView,
     MaticPhotoRouteView,
@@ -18,6 +28,7 @@ from custom_components.matic_robot.photo_route_view import (
 from custom_components.matic_robot.photo_routes import PhotoRoute, RouteStop
 from custom_components.matic_robot.photo_tours import TourStop
 from tests.test_viewpoint_view import _Request
+from tests.test_viewpoints import DESK, FLOOR, _tour_entry
 
 ROUTE = PhotoRoute("r-1", "Morning check", 7, (RouteStop("Kitchen", "kitchen"),))
 BODY = {"name": "Morning check", "stops": [{"room": "kitchen"}]}
@@ -105,6 +116,39 @@ async def test_passes_on_a_refused_save(
 ) -> None:
     save.side_effect = ServiceValidationError(translation_key=reason)
     assert await _post(_Request(_entry(), BODY)) == (status, {"error": reason})
+
+
+@pytest.mark.parametrize(
+    ("stop", "status", "reason"),
+    [
+        # A pose from a map the robot no longer uses.
+        (
+            {
+                "room": "study",
+                "pose": {"x": 3, "y": 1, "heading": 0, "map_session_key": "b" * 64},
+            },
+            409,
+            "photo_tour_rooms_unavailable",
+        ),
+        ({"viewpoint": "Desk"}, 400, "viewpoint_other_floor"),
+    ],
+)
+async def test_a_stop_the_robot_refuses_is_named(
+    monkeypatch, save: AsyncMock, stop: dict[str, Any], status: int, reason: str
+) -> None:
+    save.side_effect = photo_routes.async_save_route
+    monkeypatch.setattr(photo_tours, "map_session_key", lambda _runtime: "a" * 64)
+    entry = _tour_entry(replace(DESK, mission_id=FLOOR.mission_id + 1))
+    entry.options = {}
+
+    body = {"name": "Morning check", "stops": [stop]}
+    assert await _post(_Request(entry, body)) == (status, {"error": reason})
+
+
+async def test_a_failure_without_a_reason_is_not_a_refusal(save: AsyncMock) -> None:
+    save.side_effect = HomeAssistantError("disk full")
+    with pytest.raises(HomeAssistantError, match="disk full"):
+        await _post(_Request(_entry(), BODY))
 
 
 async def test_deletes_a_route_by_its_id() -> None:

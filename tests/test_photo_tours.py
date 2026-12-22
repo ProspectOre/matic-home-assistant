@@ -11,7 +11,7 @@ import pytest
 from homeassistant.core import Context
 from homeassistant.exceptions import HomeAssistantError
 
-from custom_components.matic_robot import camera_ai, photo_tours
+from custom_components.matic_robot import camera_ai, photo_tour_state, photo_tours
 from custom_components.matic_robot.client.exceptions import CannotConnectError
 from custom_components.matic_robot.client.snaps import RobotPhoto
 from custom_components.matic_robot.photo_tours import TourStop
@@ -32,6 +32,7 @@ def _state(
         cleaning=119 in codes,
         paused=False,
         returning=104 in codes,
+        is_charging=100 in codes,
         current_area=area,
         battery_percentage=battery,
     )
@@ -43,7 +44,7 @@ CLEANING = _state(119)
 
 
 def _parked_in(area: str | None) -> SimpleNamespace:
-    return _state(photo_tours.PARKED_STATE_CODE, area=area)
+    return _state(photo_tour_state.PARKED_STATE_CODE, area=area)
 
 
 def _photo(number: int) -> RobotPhoto:
@@ -60,8 +61,7 @@ def _photo(number: int) -> RobotPhoto:
 class _Photos:
     """Reveal one queued photo per refresh, or nothing for ``None``.
 
-    The tour refreshes once before each snap, then polls after it. A photo
-    goes to the album the last snap asked for, once; any other is manual.
+    A photo goes to the album the last snap asked for, once. Any other is manual.
     """
 
     def __init__(self, *arrivals: RobotPhoto | None) -> None:
@@ -171,7 +171,7 @@ def _entry(
         "photo_no_photo_rooms": [],
         "photo_cooldown_seconds": 0,
     }
-    operational.current_area = None
+    operational.current_area = "Study"
     return entry
 
 
@@ -606,7 +606,7 @@ def test_unresolved_room_is_left_for_go_to_room_validation() -> None:
             False,
         ),
         (
-            [DOCKED, _parked_in("Den"), _parked_in("Den"), _parked_in("Den")],
+            [DOCKED, *[_parked_in("Den")] * 4],
             (),
             "photo_tour_no_photo",
             {"room": "Den"},
@@ -724,7 +724,7 @@ async def test_tour_stops_after_battery_drops_below_floor_between_rooms() -> Non
             _parked_in("Kitchen"),
             _parked_in("Kitchen"),
             _parked_in("Kitchen"),
-            _state(photo_tours.PARKED_STATE_CODE, area="Kitchen", battery=19),
+            _state(photo_tour_state.PARKED_STATE_CODE, area="Kitchen", battery=19),
             _parked_in("Kitchen"),
         ],
         _Photos(None, _photo(1)),
@@ -835,11 +835,11 @@ async def test_a_robot_moved_before_the_snap_is_not_photographed() -> None:
         (MOVING, "photo_tour_robot_busy"),
         (_parked_in("Den"), "photo_tour_robot_busy"),
         (
-            _state(photo_tours.PARKED_STATE_CODE, area="Kitchen", battery=None),
+            _state(photo_tour_state.PARKED_STATE_CODE, area="Kitchen", battery=None),
             "photo_tour_battery_unknown",
         ),
         (
-            _state(photo_tours.PARKED_STATE_CODE, area="Kitchen", battery=19),
+            _state(photo_tour_state.PARKED_STATE_CODE, area="Kitchen", battery=19),
             "photo_tour_low_battery",
         ),
     ],
@@ -901,8 +901,8 @@ async def test_a_robot_moved_while_the_photo_was_saved_is_not_mislabeled() -> No
 
 async def test_a_robot_sent_to_another_room_is_left_there() -> None:
     hass = _hass()
-    kitchen = _state(photo_tours.PARKED_STATE_CODE, area="Kitchen")
-    den = _state(photo_tours.PARKED_STATE_CODE, area="Den")
+    kitchen = _state(photo_tour_state.PARKED_STATE_CODE, area="Kitchen")
+    den = _state(photo_tour_state.PARKED_STATE_CODE, area="Den")
     # During the kitchen photo someone sends the robot to the den, and it
     # arrives there before the tour looks again.
     entry = _entry([DOCKED, kitchen, kitchen, den, den], _Photos(None, _photo(1)))
@@ -951,7 +951,7 @@ async def test_a_return_to_the_dock_ends_the_tour() -> None:
 async def test_tour_refuses_an_unknown_battery_level() -> None:
     hass = _hass()
     entry = _entry(
-        [_state(photo_tours.PARKED_STATE_CODE, area="Den", battery=None)],
+        [_state(photo_tour_state.PARKED_STATE_CODE, area="Den", battery=None)],
         _Photos(None, _photo(1)),
         battery=None,
     )
@@ -1074,7 +1074,7 @@ async def test_tour_rechecks_battery_after_arrival(battery, expected) -> None:
             DOCKED,
             MOVING,
             _parked_in("Kitchen"),
-            _state(photo_tours.PARKED_STATE_CODE, area="Kitchen", battery=battery),
+            _state(photo_tour_state.PARKED_STATE_CODE, area="Kitchen", battery=battery),
             _parked_in("Kitchen"),
         ],
         _Photos(None),

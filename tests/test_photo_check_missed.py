@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 from homeassistant.exceptions import HomeAssistantError
@@ -222,7 +224,8 @@ async def test_the_rest_of_a_missed_look_around_is_skipped(monkeypatch) -> None:
         photo_tours._Shot(hall, "Hall", index=1),
     ]
     monkeypatch.setattr(photo_tours, "tour_shots", lambda _entry, _stops: shots)
-    robot = _Robot({"Study": _parked_in("Kitchen")})
+    # It never leaves the dock for the study.
+    robot = _Robot({"Study": DOCKED})
 
     check, hass, _ = await _check(robot, ["Kitchen"], None, _photo(1))
 
@@ -231,3 +234,50 @@ async def test_the_rest_of_a_missed_look_around_is_skipped(monkeypatch) -> None:
     # One try at the study, then the hall.
     sent = [data["room"] for _, name, data in _commands(hass) if name == "go_to_room"]
     assert sent == ["Study", "Hall"]
+
+
+async def test_a_robot_sent_elsewhere_before_the_first_stop_is_left_alone() -> None:
+    # Someone sent it to the hall while it was on its way to the den.
+    robot = _Robot({"Den": _parked_in("Hall")})
+    failed, hass, _ = await _check(robot, ["Den", "Kitchen"])
+
+    assert isinstance(failed, PhotoCheckFailed)
+    assert [name for _, name, _ in _commands(hass)] == ["go_to_room"]
+
+
+@pytest.mark.parametrize("start", [DOCKED, _parked_in("Study")])
+async def test_a_robot_that_never_left_is_sent_to_the_second_stop(start) -> None:
+    robot = _Robot({"Den": start})
+    robot.state = start
+    check, _, _ = await _check(robot, ["Den", "Kitchen"], None, _photo(1))
+
+    assert isinstance(check, PhotoCheck)
+    assert [photo["room"] for photo in check.photos] == ["Kitchen"]
+
+
+async def test_a_robot_parked_in_the_last_missed_room_is_docked(monkeypatch) -> None:
+    robot = _Robot()
+
+    async def off_the_spot(*_args) -> None:
+        robot.state = _parked_in("Den")
+        raise photo_tours._error("photo_tour_no_arrival", room="Den")
+
+    monkeypatch.setattr(photo_tours, "_async_photograph", off_the_spot)
+    _, hass, _ = await _check(robot, ["Den"])
+
+    assert _commands(hass)[-1][0] == "return_to_base"
+
+
+@pytest.mark.parametrize("error", [asyncio.CancelledError(), RuntimeError("bug")])
+async def test_a_check_cut_off_from_outside_still_finishes(monkeypatch, error) -> None:
+    """An automation that restarts cancels the action it is waiting for."""
+    hass, entry = _hass(), _entry([], _Photos())
+    entry.runtime_data.client.async_get_state = _Robot().read
+    monkeypatch.setattr(photo_tours, "_async_photograph", AsyncMock(side_effect=error))
+
+    with pytest.raises(type(error)):
+        await photo_tours.async_run_photo_tour(
+            hass, entry, "vacuum.matic", [TourStop(room="Den")]
+        )
+
+    assert _finished(hass)["error"] == "photo_tour_stopped"
