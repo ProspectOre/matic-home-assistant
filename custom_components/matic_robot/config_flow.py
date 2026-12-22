@@ -42,6 +42,7 @@ from .client.exceptions import (
     AuthenticationRequiredError,
     CannotConnectError,
     CertificateMismatchError,
+    IdentityRefusedError,
     InvalidRobotCertificateError,
     MaticError,
     PairingModeRequiredError,
@@ -1733,7 +1734,9 @@ class MaticRobotConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     credential=credential,
                 ) as authenticated_client:
                     info = await authenticated_client.async_get_info()
-        except AuthenticationRequiredError:
+        except AuthenticationRequiredError, IdentityRefusedError:
+            # A robot can refuse to identify itself before sign-in. Pair as when
+            # it asks for a credential: signing in then proves who it is.
             if credential is not None:
                 return self.async_show_form(
                     step_id=error_step_id, errors={"base": "invalid_credential"}

@@ -58,6 +58,10 @@ class CannotConnectError(MaticError):
     """The robot could not be reached."""
 
 
+class IdentityRefusedError(CannotConnectError):
+    """The robot refused to identify itself to a client that has not signed in."""
+
+
 class CertificateMismatchError(MaticError):
     """The robot certificate differs from the pinned certificate."""
 
