@@ -106,7 +106,7 @@ needs a recording or the app's own text.
   read the same.
 
 After sending settings for rooms that differ, the integration reads the
-robot's goals back within 8 seconds and accepts only these differences:
+robot's goals back within 30 seconds and accepts only these differences:
 
 - Mop behavior `3` may be missing from a mop-enabled room when the other three
   mop behaviors are each present once at the requested setting.
@@ -118,9 +118,8 @@ robot's goals back within 8 seconds and accepts only these differences:
 Anything else fails: a partly rewritten group, an extra or repeated goal, mop
 setting `4`, or any room, floor, mode or behavior that doesn't match. A
 readback that passes shows what the robot holds; it never counts as a
-completed clean. With debug logging on for
-`custom_components.matic_robot.client.api`, a timeout logs the stage it
-reached and up to 32 missing or unexpected goals as
+completed clean. A timeout logs a warning with the stage it reached, why the
+last read could not be decoded, and up to 32 missing or unexpected goals as
 `(room_ordinal, setting, floor, mode, behavior, count)`, without room names
 or IDs.
 

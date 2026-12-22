@@ -24,11 +24,13 @@ from custom_components.matic_robot.client.exceptions import (
 )
 from custom_components.matic_robot.client.models import (
     FloorPlan,
+    RobotActivity,
     RobotInfo,
     RobotOperationalState,
     RobotPose,
     RobotTelemetry,
 )
+from custom_components.matic_robot.client.standing_errors import StandingErrors
 from custom_components.matic_robot.const import DOMAIN
 from custom_components.matic_robot.session import (
     HEALTH_SAMPLE_SECONDS,
@@ -309,6 +311,27 @@ async def test_an_error_shows_after_two_samples_however_often_it_is_pushed(
     await robot.push(replace(fault, battery_percentage=46))
     session.async_flush_state()
     assert session.state.value.operational.error_codes == (206,)
+
+
+async def test_a_standing_code_dropped_between_samples_is_not_a_fault(hass) -> None:
+    """A v189.8 robot dropped its standing code for two seconds on the floor."""
+    standing = StandingErrors()
+    docked = replace(DOCKED, error_codes=(323,))
+    client = _client()
+    client.async_get_state.return_value = standing.observe(docked)
+    robot = await _started(hass, client)
+    session = robot.session
+    await robot.push(standing.observe(docked))
+    await robot.wait(HEALTH_SAMPLE_SECONDS)
+    await robot.wait(HEALTH_SAMPLE_SECONDS)
+    assert session.state.value.operational.error_codes == (323,)
+
+    await robot.push(standing.observe(replace(DOCKED, charging=False)))
+    session.async_flush_state()
+
+    shown = session.state.value.operational
+    assert shown.error_codes == (323,)
+    assert shown.activity is RobotActivity.READY
 
 
 async def test_a_watch_that_is_down_is_not_sampled(hass) -> None:

@@ -101,7 +101,7 @@ async def test_start_rejects_replacement_during_extended_window(monkeypatch):
 
 async def test_start_readback_bounds_a_stalled_native_read(monkeypatch):
     client, _ = _dispatch_fixture(monkeypatch)
-    monkeypatch.setattr(api_module, "_COVERAGE_START_READBACK_TIMEOUT", 0.01)
+    monkeypatch.setattr(api_module, "_COVERAGE_READBACK_TIMEOUT", 0.01)
 
     async def stalled():
         await asyncio.Event().wait()
