@@ -55,7 +55,7 @@ class _Robot:
         return state
 
 
-async def _photograph(steps, clock):
+async def _photograph(steps, clock, shot=SHOT):
     hass = _hass()
     entry = _entry([], _Photos(None, _photo(1)))
     robot = _Robot(entry, *steps)
@@ -70,9 +70,9 @@ async def _photograph(steps, clock):
         patch.object(RobotControls, "async_take_photo", take_photo),
     ):
         await photo_tours._async_photograph(
-            hass, entry, "vacuum.matic", SHOT, [], "album"
+            hass, entry, "vacuum.matic", shot, [], "album"
         )
-    go.assert_awaited_once_with(DESK, heading=SHOT.heading)
+    go.assert_awaited_once_with(DESK, heading=shot.heading)
     return robot
 
 
@@ -161,3 +161,25 @@ async def test_a_tour_checks_the_opt_in_before_it_looks_up_viewpoints() -> None:
         )
 
     assert raised.value.translation_key == "photo_tour_not_opted_in"
+
+
+@pytest.mark.parametrize("stays", [True, False])
+async def test_a_chosen_spot_is_checked_again_before_the_snap(stays, clock) -> None:
+    pose = {"x": 3.0, "y": 1.0, "heading": -math.pi / 2, "map_session_key": "k"}
+    stop = TourStop(room="study", pose=pose)
+    shot = photo_tours._Shot(stop, "study", DESK, -math.pi / 2)
+    steps = [(DOCKED, None), (MOVING, None), (STUDY, ON_SPOT)]
+    if not stays:
+        # Sent somewhere else in the room while the photo list was being read.
+        steps.append((STUDY, ELSEWHERE))
+
+    with patch.object(photo_tours, "tour_shots") as checked:
+        if stays:
+            assert (await _photograph(steps, clock, shot)).at_snap is not None
+        else:
+            with pytest.raises(HomeAssistantError) as moved:
+                await _photograph(steps, clock, shot)
+            assert moved.value.translation_key == "photo_tour_no_arrival"
+
+    # The map is read before the robot sets off and again before the snap.
+    assert [call.args[1] for call in checked.call_args_list] == [[stop], [stop]]

@@ -212,3 +212,22 @@ async def test_progress_names_every_stop_and_where_it_stands(monkeypatch) -> Non
         ["saved", "now", "waiting"],
         ["saved", "missed", "now"],
     ]
+
+
+async def test_the_rest_of_a_missed_look_around_is_skipped(monkeypatch) -> None:
+    desk = TourStop(room="Study", look_around=3)
+    hall = TourStop(room="Hall")
+    shots = [
+        *(photo_tours._Shot(desk, "Study", index=0) for _ in range(3)),
+        photo_tours._Shot(hall, "Hall", index=1),
+    ]
+    monkeypatch.setattr(photo_tours, "tour_shots", lambda _entry, _stops: shots)
+    robot = _Robot({"Study": _parked_in("Kitchen")})
+
+    check, hass, _ = await _check(robot, ["Kitchen"], None, _photo(1))
+
+    assert isinstance(check, PhotoCheck)
+    assert [missed.stop for missed in check.missed] == [{"room": "Study"}]
+    # One try at the study, then the hall.
+    sent = [data["room"] for _, name, data in _commands(hass) if name == "go_to_room"]
+    assert sent == ["Study", "Hall"]

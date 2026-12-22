@@ -383,6 +383,16 @@ def test_a_tour_takes_at_most_twelve_photos() -> None:
         RUN_PHOTO_TOUR_SERVICE_SCHEMA(data | {"stops": [*stops, {"room": "Den"}]})
 
 
+@pytest.mark.parametrize(
+    "extra", [{}, {"route": "Evening", "stops": [{"room": "Den"}]}]
+)
+def test_a_check_runs_either_a_route_or_a_list_of_stops(extra: dict) -> None:
+    data = {"entity_id": "vacuum.matic"}
+    assert RUN_PHOTO_TOUR_SERVICE_SCHEMA(data | {"route": "Evening"})
+    with pytest.raises(probatio.Invalid):
+        RUN_PHOTO_TOUR_SERVICE_SCHEMA(data | extra)
+
+
 def test_a_viewpoint_is_saved_from_all_coordinates_or_none() -> None:
     data = {"entity_id": "vacuum.matic", "name": "Desk"}
     assert SAVE_PHOTO_VIEWPOINT_SERVICE_SCHEMA(data)["name"] == "Desk"
