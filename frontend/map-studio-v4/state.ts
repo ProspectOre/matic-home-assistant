@@ -138,7 +138,7 @@ export const initialWorkspaceState = (): WorkspaceState => ({
     zoomOriginX: 50,
     zoomOriginY: 50,
     brushMeters: 0.6,
-    tool: "outline",
+    tool: "paint",
     dirty: false,
     strokeCount: 0,
     circles: [],
@@ -463,10 +463,8 @@ const reduceIntent = (
         ...(intent.workflow === "draw" && state.workflow === "none"
           ? {
             areaOrigin: "home" as const,
-            areaDraft: initialWorkspaceState().areaDraft,
-            areaDraftFloorToken: null,
-            draw: initialWorkspaceState().draw,
-            selection: { ...state.selection, areaId: null },
+            // Starts with the same tool as New area.
+            ...areaSelection({ ...state, draw: initialWorkspaceState().draw }, null),
           }
           : intent.workflow === "draw" && state.areaDraft.id === null && state.workflow !== "draw"
             ? {
