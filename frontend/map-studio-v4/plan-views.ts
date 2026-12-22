@@ -1,7 +1,7 @@
 import { withDirtyState } from "./plan-draft-edit";
 import { PlanLimits, planLimitStyles } from "./plan-limits";
 import { sensorRows } from "./plan-sensors";
-import { moveAnnouncement, orderPicker } from "./plan-order";
+import { moveAnnouncement, orderGrip, orderPosition } from "./plan-order";
 import { LitElement, html, nothing } from "lit";
 import type { PropertyValues } from "lit";
 import { repeat } from "lit/directives/repeat.js";
@@ -9,7 +9,7 @@ import { RovingFocusController } from "./roving-focus";
 import { roomStopSummary, tiptoeRoomDefault } from "./room-smart-stop";
 import { areaSummary, roomSheet, roomSummary } from "./plan-room-sheet";
 import { icon, iconChevronDown, iconChevronRight, iconNewArea, iconNoticeWarning } from "./icons";
-import { iconDue, iconMoveDown, iconMoveUp, iconPlus } from "./workflow-icons";
+import { iconDue, iconPlus } from "./workflow-icons";
 import { shelfRow } from "./shelf-row";
 import type { PlansCatalog, CadenceReason, RoomCadencePolicy, PlanRoom, SavedArea, SavedPlan } from "./backend-contracts";
 import { MAX_ROOM_SEQUENCE_SIZE, type Localize, type PlanDraftArea, type WorkspaceIntent, type WorkspaceState } from "./contracts";
@@ -18,14 +18,15 @@ import { PLAN_VIEWS_TAG } from "./element-tags";
 import { MenuController } from "./menu-controller";
 import { WORKSPACE_INTENT_EVENT } from "./map-canvas";
 import { draftForPlan, initialWorkspaceState } from "./state";
-import { actionReason, planBlockReason, roomBlocker, selectPrimaryAction } from "./workflow-actions";
+import { planBlockReason, roomBlocker, selectPrimaryAction } from "./workflow-actions";
 import { translate } from "./localize";
 import { formatDuration } from "./time-formats";
 import {
-  allRoomsOccupied, planLimitState, dailyLimitSummary, draftSteps, dueLines, formatNumber, fromSteps, planAreas, planRowLine2, roomsAndAreas, shortRoomList, withPlanAreas,
+  allRoomsOccupied, planLimitState, draftSteps, dueLines, formatNumber, fromSteps, planAreas, roomsAndAreas, shortRoomList, withPlanAreas,
 } from "./plan-copy";
 import { scheduleLine, settingLabel } from "./plan-cadence";
-import { homePinSwitch, retryFocus, savedPlanAction } from "./home-shortcuts";
+import { homePinSwitch } from "./home-shortcuts";
+import { savedPlanRow } from "./saved-row";
 import { planViewStyles } from "./plan-view-styles";
 import { zoneOverlapNotes } from "./zone-style";
 import { roomSheetOpen } from "./draft-navigation";
@@ -98,13 +99,6 @@ export class MaticPlanViewsV4 extends LitElement {
     return formatNumber(this.state.locale, value);
   }
 
-  #editGroup(id: string, title: string, summary: string, body: unknown) {
-    return html`<details class="edit-group" data-plan-edit-group=${id}>
-      <summary><span>${title}</span><small><bdi dir="auto">${summary}</bdi></small>${icon(iconChevronDown)}</summary>
-      <div class="edit-group__body">${body}</div>
-    </details>`;
-  }
-
   #smartStopSummaryFor(rooms: number, areas: number): string | null {
     if (!rooms && !areas) return null;
     const parts = [
@@ -145,55 +139,15 @@ export class MaticPlanViewsV4 extends LitElement {
 
   #planRow(plan: SavedPlan, isDefault: boolean, position: number) {
     const hint = this.#t("v4_plan_default_hint", "Home Assistant uses this plan when Run plan doesn't specify one.");
-    const action = savedPlanAction(this.state, plan);
-    const runAction = "label" in action && action.id === "run-plan" ? action : null;
-    const runnable = Boolean(runAction?.enabled);
-    const previewUnavailable = runAction?.reasonKey === "v4_reason_run_plan_preview";
-    const occupied = runAction?.reasonKey === "v4_plan_all_occupied";
-    const recheck = occupied || runAction?.reasonKey === "v4_plan_count_unverified";
-    const capped = runAction?.reasonKey === "v4_daily_limit_blocker" ? dailyLimitSummary(this.#t, plan) : null;
-    const line2 = occupied ? this.#t("v4_plan_all_occupied", "All rooms are occupied")
-      : recheck ? this.#t("v4_plan_count_unverified", "Today’s clean count is unavailable") : previewUnavailable
-      ? this.#t("v4_plan_preview_pending", "Next run unavailable")
-      : capped ?? planRowLine2(this.#t, this.state.locale, plan);
-    const reason = !recheck && !capped && plan.enabled && runAction && !runAction.enabled && runAction.reason
-      ? actionReason(this.#t, runAction, false, (intent) => this.#intent(intent)) : null;
-    const reasonId = `plan-run-reason-${position}`;
-    return html`<li class="plan-list-item">
-      <div class="plan-list-row">
-      <button
-        class="ms-row plan-open"
-        type="button"
-        data-plan-row=${plan.id}
-        aria-describedby=${[isDefault && "default-hint", reason && reasonId].filter(Boolean).join(" ") || nothing}
-        @click=${() => this.#intent({ type: "select-plan", planId: plan.id, edit: true })}
-      >
-        <span class="ms-row__body">
-          <span class="ms-row__title"><bdi>${plan.name}</bdi>${isDefault
-            ? html`<span class="ms-chip" title=${hint}>${this.#t("v4_plan_default", "Default")}</span>`
-            : nothing}${plan.enabled ? nothing : html`<span class="ms-chip">${this.#t("v4_paused", "Paused")}</span>`}</span>
-          <span class="ms-row__detail" id=${recheck ? reasonId : nothing}><bdi dir="auto">${line2}</bdi></span>
-        </span>
-        ${runnable || recheck ? nothing : html`<span class="ms-row__trail">${icon(iconChevronRight, { directional: true })}</span>`}
-      </button>
-      ${recheck ? html`<button type="button" class="ms-btn ms-btn--secondary plan-run"
-        aria-describedby=${reasonId} @focus=${retryFocus()} @click=${() => this.#intent({ type: "reload-plans" })}>
-        ${this.#t("v4_plan_check_again", "Check again")}</button>` : nothing}
-      ${runnable ? html`<button
-        class="ms-btn ms-btn--primary plan-run"
-        type="button"
-        data-plan-run=${plan.id}
-        aria-label=${this.#t("v4_action_run_plan_named", "Run plan {plan}", { plan: plan.name })}
-        @click=${() => {
-          if (runnable) this.dispatchEvent(new CustomEvent("matic-plan-run", {
-            detail: { planId: plan.id }, bubbles: true, composed: true,
-          }));
-        }}
-      >${this.#t("v4_run", "Run")}</button>` : nothing}
-      </div>
-      ${reason ? html`<small class=${previewUnavailable ? "ms-sr-only" : "plan-run-reason"} id=${reasonId}>${reason}</small>` : nothing}
-      ${isDefault ? html`<span class="ms-sr-only" id="default-hint">${hint}</span>` : nothing}
-    </li>`;
+    return savedPlanRow({
+      state: this.state, t: this.#t, held: false, emit: (intent) => this.#intent(intent),
+      open: (pin) => this.#intent({ type: "select-plan", planId: pin.id, edit: true }),
+      run: (pin) => this.dispatchEvent(new CustomEvent("matic-plan-run", {
+        detail: { planId: pin.id }, bubbles: true, composed: true,
+      })),
+    }, plan, position, isDefault
+      ? html`<span class="ms-chip" title=${hint}>${this.#t("v4_plan_default", "Default")}</span><span id="plan-default-hint" hidden>${hint}</span>`
+      : nothing, isDefault ? "plan-default-hint" : undefined);
   }
 
   #picker() {
@@ -406,9 +360,8 @@ export class MaticPlanViewsV4 extends LitElement {
     if (open !== before) {
       const sheet = open ? this.renderRoot.querySelector<HTMLElement>("[data-room-sheet]") : null;
       if (sheet) {
-        // The sheet opens at its top, Back in view, with its heading focused.
+        // The page opens at its top; the panel's heading takes focus (plan-heading.ts).
         sheet.scrollIntoView({ block: "start" });
-        if (!this.#refocus) sheet.querySelector<HTMLElement>("h3")?.focus({ preventScroll: true });
       } else if (open) {
         this.renderRoot.querySelector(`[data-room-missing-row="${CSS.escape(open)}"]`)?.closest(".ms-row")?.scrollIntoView({ block: "nearest" });
       } else if (before && previous?.workflow === "plan" && !this.#refocus) {
@@ -483,9 +436,9 @@ export class MaticPlanViewsV4 extends LitElement {
 
   /**
    * One place earlier or later in the run, rooms and custom areas alike;
-   * focus stays on the arrow and the move is said once.
+   * focus stays on the number and the move is said once.
    */
-  #move(index: number, delta: number, moved: (position: string) => string, arrow: string): void {
+  #move(index: number, delta: number, moved: (position: string) => string, control: string): void {
     const draft = this.state.planDraft;
     const steps = draftSteps(draft);
     const next = index + delta;
@@ -493,7 +446,7 @@ export class MaticPlanViewsV4 extends LitElement {
     const [step] = steps.splice(index, 1);
     if (!step) return;
     steps.splice(next, 0, step);
-    this.#refocus = `[data-move="${CSS.escape(arrow)}"]`;
+    this.#refocus = `[data-move="${CSS.escape(control)}"]`;
     this._moved = moved(this.#count(next + 1));
     const { rooms, areas } = fromSteps(steps);
     this.#intent({ type: "patch-plan-draft", patch: draft.areas.length ? { rooms, areas } : { rooms } });
@@ -504,36 +457,14 @@ export class MaticPlanViewsV4 extends LitElement {
     return { disabled: held ? "true" : nothing, described: held ?? nothing };
   }
 
-  /** A move arrow; `key` is the room's ID, or "area:" and the custom area's. */
-  #arrow(key: string, index: number, name: string, delta: -1 | 1, end: boolean, held: string | null, area = false) {
-    const id = `${key}:${delta < 0 ? "up" : "down"}`;
-    const label = area
-      ? delta < 0
-        ? this.#t("v4_move_area_up", "Move {area} earlier", { area: name })
-        : this.#t("v4_move_area_down", "Move {area} later", { area: name })
-      : delta < 0
-        ? this.#t("move_room_up", "Move {room} earlier", { room: name })
-        : this.#t("move_room_down", "Move {room} later", { room: name });
-    const at = area
-      ? delta < 0
-        ? this.#t("v4_area_already_first", "{area} is already first", { area: name })
-        : this.#t("v4_area_already_last", "{area} is already last", { area: name })
-      : delta < 0
-        ? this.#t("v4_room_already_first", "{room} is already first", { room: name })
-        : this.#t("v4_room_already_last", "{room} is already last", { room: name });
-    const moved = moveAnnouncement(this.#t, name, Boolean(area));
-    const reason = end ? `${id}-end` : held;
-    return html`<button
-        class="ms-btn ms-btn--icon"
-        type="button"
-        data-move=${id}
-        aria-label=${label}
-        title=${end ? at : label}
-        aria-disabled=${end || held ? "true" : nothing}
-        aria-describedby=${reason ?? nothing}
-        @click=${() => { if (!end) this.#move(index, delta, moved, id); }}
-      >${icon(delta < 0 ? iconMoveUp : iconMoveDown)}</button>
-      ${end ? html`<span class="ms-sr-only" id=${`${id}-end`}>${at}</span>` : nothing}`;
+  /** Saved order's two ways to move a step: its number picks a position, and its grip drags it. */
+  #order(key: string, name: string, position: number, last: number, area: boolean, held: string | null) {
+    const id = `${key}:position`;
+    const move = (delta: number) => this.#move(position, delta, moveAnnouncement(this.#t, name, area), id);
+    return {
+      number: orderPosition(this.#t, this.state.locale, { id, name, position, last, held, move }),
+      grip: last > 0 ? orderGrip(Boolean(held), move) : nothing,
+    };
   }
 
   /**
@@ -550,7 +481,8 @@ export class MaticPlanViewsV4 extends LitElement {
     const blocked = room?.cadenceReasons?.some((reason) => BLOCKING.includes(reason));
     const relink = missing ? this.#relinkTarget(roomId) : null;
     const summaryId = `room-summary-${position}`;
-    return html`<li class="ms-row" data-selected=${room ? "true" : nothing}>
+    const order = room && ordered ? this.#order(roomId, name, position, last, false, held) : null;
+    return html`<li class=${order ? "ms-row order-step" : "ms-row"} data-selected=${room ? "true" : nothing}>
       <label class="ms-check"><input
         type="checkbox"
         data-room-check=${roomId}
@@ -561,6 +493,7 @@ export class MaticPlanViewsV4 extends LitElement {
         @click=${(event: Event) => { if (held || limited) event.preventDefault(); }}
         @change=${() => this.#intent({ type: "toggle-room", roomId })}
       >${room ? nothing : html`<span class="ms-row__body"><span class="ms-row__title"><bdi>${name}</bdi></span></span>`}</label>
+      ${order?.number ?? nothing}
       ${room && missing ? html`<span class="ms-row__body" data-room-missing-row=${roomId}>
           <span class="ms-row__title"><bdi>${name}</bdi></span>
           <span class="ms-row__detail">${settingLabel(this.#t, room)}</span>
@@ -577,21 +510,17 @@ export class MaticPlanViewsV4 extends LitElement {
               this.#intent({ type: "relink-room", roomId, toRoomId: relink.roomId });
             }}
           >${this.#t("v4_plan_room_relink", "Reconnect {room}", { room: relink.name })}</button>` : nothing}
-        </span>` : room ? this.#disclosure(roomId, this.#t("v4_room_settings_named", "Settings for {room}", { room: name }),
-          ordered ? position : null, html`
+        </span>` : room ? this.#disclosure(roomId, this.#t("v4_room_settings_named", "Settings for {room}", { room: name }), html`
             <span class="ms-row__title"><bdi>${name}</bdi></span>
             <span class="ms-row__detail" id=${summaryId} data-room-summary>${roomSummary(this.#t, this.state.locale, room)}</span>
             ${this.#zoneNotes("room", roomId)}
             ${blocked ? this.#attention() : nothing}`, summaryId, held) : nothing}
-      ${room && ordered ? html`<span class="edit-moves">
-        ${this.#arrow(roomId, position, name, -1, position === 0, held)}
-        ${this.#arrow(roomId, position, name, 1, position === last, held)}
-      </span>` : nothing}
+      ${order?.grip ?? nothing}
     </li>`;
   }
 
   /** The button that opens a room's or custom area's settings sheet. */
-  #disclosure(key: string, label: string, position: number | null, body: unknown, described: string, held: string | null) {
+  #disclosure(key: string, label: string, body: unknown, described: string, held: string | null) {
     return html`<button
       class="edit-disclosure"
       type="button"
@@ -601,20 +530,19 @@ export class MaticPlanViewsV4 extends LitElement {
       aria-describedby=${[described, held].filter(Boolean).join(" ")}
       @click=${() => { if (!this.#held()) this.#intent({ type: "set-plan-view", view: "edit", roomId: key }); }}
     >
-      ${position === null ? nothing : html`<span class="ms-chip ms-num" aria-hidden="true">${this.#count(position + 1)}</span>`}
       <span class="ms-row__body">${body}</span>
       ${icon(iconChevronRight, { directional: true })}
     </button>`;
   }
 
   /** The open room's or custom area's settings sheet, or null when the open key isn't in the plan. */
-  #sheet(back: string, held: string | null) {
+  #sheet(held: string | null) {
     const key = this.state.expandedRoom;
     const draft = this.state.planDraft;
     const catalog = this.state.resources.plans.value;
     if (!key || !catalog || !roomSheetOpen(this.state)) return null;
     const context = {
-      t: this.#t, locale: this.state.locale, held, back,
+      t: this.#t, locale: this.state.locale, held,
       close: () => this.#intent({ type: "set-plan-view", view: "edit", roomId: null }),
     };
     if (key.startsWith("area:")) {
@@ -723,7 +651,8 @@ export class MaticPlanViewsV4 extends LitElement {
     const gate = this.#gate(held);
     const problem = this.#areaProblem(area.areaId);
     const summaryId = `${key}-summary`;
-    return html`<li class="ms-row" data-selected="true" data-plan-area=${area.areaId}>
+    const order = ordered ? this.#order(key, name, position, last, true, held) : null;
+    return html`<li class=${order ? "ms-row order-step" : "ms-row"} data-selected="true" data-plan-area=${area.areaId}>
       <label class="ms-check"><input
         type="checkbox"
         data-area-check=${area.areaId}
@@ -734,17 +663,15 @@ export class MaticPlanViewsV4 extends LitElement {
         @click=${(event: Event) => { if (held) event.preventDefault(); }}
         @change=${() => this.#toggleArea(area.areaId)}
       ></label>
-      ${this.#disclosure(key, this.#t("v4_area_settings_named", "Settings for {area}", { area: name }), ordered ? position : null, html`
+      ${order?.number ?? nothing}
+      ${this.#disclosure(key, this.#t("v4_area_settings_named", "Settings for {area}", { area: name }), html`
         <span class="ms-row__title"><bdi>${name}</bdi></span>
         <span class="ms-row__detail" id=${summaryId} data-room-summary>${areaSummary(this.#t, area)}</span>
         <small>${this.#t("v4_plan_area_every_run", "Custom area · Every run")}</small>
         ${problem ? html`${this.#attention()}
           <small id=${`${key}-problem`}>${problem}</small>` : nothing}
         ${this.#zoneNotes("area", area.areaId)}`, problem ? `${summaryId} ${key}-problem` : summaryId, held)}
-      ${ordered ? html`<span class="edit-moves">
-        ${this.#arrow(key, position, name, -1, position === 0, held, true)}
-        ${this.#arrow(key, position, name, 1, position === last, held, true)}
-      </span>` : nothing}
+      ${order?.grip ?? nothing}
     </li>`;
   }
   /**
@@ -787,10 +714,9 @@ export class MaticPlanViewsV4 extends LitElement {
     `;
   }
 
-  /** The Edit view. */
+  /** The way from Edit to the plan's next run, with what stops it. */
   #editorPreview() {
     const { planDraft } = this.state;
-    if (planDraft.dirty) return nothing;
     const action = selectPrimaryAction({ ...this.state, planView: "run" });
     const problem = planDraft.enabled && "label" in action && action.id === "run-plan"
       && !action.enabled && action.reason && action.reasonKey
@@ -805,6 +731,7 @@ export class MaticPlanViewsV4 extends LitElement {
     </button>`;
   }
 
+  /** The Edit view. */
   #edit() {
     const state = this.state;
     const draft = state.planDraft;
@@ -843,9 +770,6 @@ export class MaticPlanViewsV4 extends LitElement {
       this.#smartStopSummaryFor(draft.rooms.filter((room) => room.smartStop).length,
         draft.areas.filter((area) => area.smartStop).length),
     ].filter(Boolean).join(" · ");
-    const orderSummary = ordered
-      ? this.#t("plan_ordered", "Saved order")
-      : this.#t("plan_intelligent", "Smart Order");
     const roomsLabel = areas
       ? this.#t("v4_plan_steps_heading", "Rooms and custom areas")
       : this.#t("v4_rooms_heading", "Rooms");
@@ -861,7 +785,7 @@ export class MaticPlanViewsV4 extends LitElement {
     const query = this._roomQuery.trim().toLocaleLowerCase(state.locale);
     const visible = query ? rows.filter(row => !row.area && nameOf(row.key).toLocaleLowerCase(state.locale).includes(query)) : rows;
     const search = this.#t("v4_search_rooms", "Find a room");
-    const sheet = this.#sheet(roomsLabel, held);
+    const sheet = this.#sheet(held);
     if (sheet) return html`<div class="edit">
       ${held ? html`<p class="ms-meta" id="edit-held">${this.#planChangeReason()}</p>` : nothing}
       ${sheet}
@@ -874,7 +798,7 @@ export class MaticPlanViewsV4 extends LitElement {
           ? this.#t("v4_selected_rooms_count", "Selected ({count})", { count: this.#count(draft.rooms.length) })
           : roomsSummary}</bdi></span>
       </div>
-      <p class="ms-meta" id="edit-rooms-hint">${this.#t("v4_plan_rooms_pick_hint", "Tap rooms here or on the map. Open a room for its settings.")}</p>
+      ${draft.id === null ? html`<p class="ms-meta" id="edit-rooms-hint">${this.#t("v4_plan_rooms_pick_hint", "Tap rooms here or on the map. Open a room for its settings.")}</p>` : nothing}
       ${atLimit ? html`<p class="ms-meta" id="room-limit">${this.#t("v4_plan_room_limit", "Can't add more rooms until you remove one; a plan holds up to {limit}.", {
         limit: this.#count(MAX_ROOM_SEQUENCE_SIZE),
       })}</p>` : nothing}
@@ -889,30 +813,25 @@ export class MaticPlanViewsV4 extends LitElement {
           }}>
       </label>`}
       ${query && !visible.length ? html`<span class="ms-meta" role="status">${this.#t("v4_room_search_empty", "No matching rooms")}</span>` : nothing}
-      <ul class="ms-group" role="list" aria-labelledby="edit-rooms" aria-describedby="edit-rooms-hint">
+      <ul class="ms-group" role="list" aria-labelledby="edit-rooms" aria-describedby=${draft.id === null ? "edit-rooms-hint" : nothing}>
         ${repeat(visible, (row) => row.key, (row) => row.area
-          ? this.#areaRow(row.area, row.position, last, ordered, held)
+          ? this.#areaRow(row.area, row.position, last, ordered && !query, held)
           : this.#editRow(row.key, nameOf(row.key), row.room, row.position, last, ordered && !query, atLimit, held))}
       </ul>
       ${query ? nothing : this.#areaChoices(held)}
     </section>`;
-    const orderGroup = this.#editGroup("cleaning-order", this.#t("plan_run_behavior", "Cleaning order"), orderSummary, html`
-      <div class="order">
-        <span class="ms-sr-only" id="order-label">${this.#t("plan_run_behavior", "Cleaning order")}</span>
-        <div class="ms-cluster ms-segmented" role="radiogroup" aria-labelledby="order-label" aria-describedby="order-hint">
-          ${order("intelligent", this.#t("plan_intelligent", "Smart Order"))}
-          ${order("ordered", this.#t("plan_ordered", "Saved order"))}
-        </div>
-        <p class="ms-meta" id="order-hint">${ordered
-          ? last > 0 ? this.#t("v4_plan_order_ordered_hint", "Drag to reorder or tap a row to choose a position.")
-            : this.#t("v4_plan_order_short_hint", "Add at least two rooms or areas to change the order.")
-          : areas ? this.#t("v4_plan_areas_rotation_hint", "Each run starts with the rooms and areas that have waited longest.")
-            : this.#t("v4_plan_order_intelligent_hint", "Each run starts with the rooms that have waited longest.")}</p>
-        ${ordered && last > 0 ? orderPicker(rows.slice(0, steps.length).map(({ key, area }) => ({
-          key, area: Boolean(area), name: area ? state.resources.areas.value?.areas.find(a => a.id === area.areaId)?.name ?? area.name : nameOf(key),
-        })), this.#t, state.locale, Boolean(held), this.#move.bind(this)) : nothing}
+    const orderChoice = html`<div class="order">
+      <span class="order-title" id="order-label">${this.#t("plan_run_behavior", "Cleaning order")}</span>
+      <div class="ms-cluster ms-segmented" role="radiogroup" aria-labelledby="order-label" aria-describedby="order-hint">
+        ${order("intelligent", this.#t("plan_intelligent", "Smart Order"))}
+        ${order("ordered", this.#t("plan_ordered", "Saved order"))}
       </div>
-    `);
+      <p class="ms-meta" id="order-hint">${ordered
+        ? last > 0 ? this.#t("v4_plan_order_ordered_hint", "Drag a row by its handle, or tap its number to choose a position.")
+          : this.#t("v4_plan_order_short_hint", "Add at least two rooms or areas to change the order.")
+        : areas ? this.#t("v4_plan_areas_rotation_hint", "Each run starts with the rooms and areas that have waited longest.")
+          : this.#t("v4_plan_order_intelligent_hint", "Each run starts with the rooms that have waited longest.")}</p>
+    </div>`;
     const occupancy = draft.rooms.length ? html`<div class="plan-occupancy">
       ${this.#endSwitch("hold-occupied", this.#t("v4_plan_hold_occupied", "Skip occupied rooms"),
         !draft.occupancyAware ? null
@@ -922,13 +841,14 @@ export class MaticPlanViewsV4 extends LitElement {
         draft.occupancyAware, held, (on) => this.#patch({ occupancyAware: on }))}
       ${sensorRows(draft, catalog.occupancyChoices, nameOf, this.#t, state.locale, Boolean(held), occupancySensors => this.#patch({ occupancySensors }))}
     </div>` : nothing;
-    const homeGroup = draft.id !== null && state.homePins.status !== "unavailable"
-      ? html`<div class="plan-home">${homePinSwitch(this.#t, state, { kind: "plan", id: draft.id }, (intent) => this.#intent(intent))}</div>`
-      : nothing;
-    return html`<div class="edit">
-      <span class="ms-sr-only" role="status">${this._moved}</span>
-      ${held ? html`<p class="ms-meta" id="edit-held">${this.#planChangeReason()}</p>` : nothing}
-      <label class="field ms-field">${this.#t("plan_name", "Plan name")}
+    const pinned = state.homePins.pins.some((pin) => pin.kind === "plan" && pin.id === draft.id);
+    const rules = [
+      draft.enabled ? null : this.#t("v4_paused", "Paused"),
+      ordered ? this.#t("plan_ordered", "Saved order") : this.#t("plan_intelligent", "Smart Order"),
+      draft.occupancyAware && draft.rooms.length ? this.#t("v4_plan_rule_occupied", "Skips occupied rooms") : null,
+      draft.id !== null && pinned ? this.#t("v4_plan_rule_home", "Shown on Home") : null,
+    ].filter(Boolean).join(" · ");
+    const name = html`<label class="field ms-field">${this.#t("plan_name", "Plan name")}
         <input
           maxlength="128"
           placeholder=${draft.id ? nothing : this.#t("v4_plan_name_example", "e.g. Morning clean")}
@@ -940,16 +860,28 @@ export class MaticPlanViewsV4 extends LitElement {
           .value=${draft.name}
           @input=${(event: Event) => this.#patch({ name: (event.currentTarget as HTMLInputElement).value })}
         >
-      </label>
-      ${draft.id !== null ? html`<div class="ms-group plan-options">
-        ${this.#endSwitch("edit-enabled", this.#t("v4_plan_can_run", "Plan enabled"), null,
-          draft.enabled, held, (enabled) => this.#patch({ enabled }))}
-        ${homeGroup}
-        ${state.directPlanEdit ? this.#editorPreview() : nothing}
-      </div>` : nothing}
-      ${orderGroup}
-      ${occupancy}
+      </label>`;
+    // A plan opens on its rooms. Everything set once waits in one row under
+    // them; only a new plan asks for its name first.
+    return html`<div class="edit">
+      <span class="ms-sr-only" role="status">${this._moved}</span>
+      ${held ? html`<p class="ms-meta" id="edit-held">${this.#planChangeReason()}</p>` : nothing}
+      ${draft.id === null ? name : nothing}
       ${roomsGroup}
+      ${draft.id !== null && state.directPlanEdit && !draft.dirty ? html`<div class="ms-group">${this.#editorPreview()}</div>` : nothing}
+      <details class="edit-group" data-plan-rules>
+        <summary><span>${draft.id === null ? this.#t("v4_plan_rules", "Rules") : this.#t("v4_plan_name_rules", "Name and rules")}</span>
+          <small data-rules-summary><bdi dir="auto">${rules}</bdi></small>${icon(iconChevronDown)}</summary>
+        <div class="edit-group__body">
+          ${draft.id === null ? nothing : html`${name}
+            ${this.#endSwitch("edit-enabled", this.#t("v4_plan_can_run", "Plan enabled"), null,
+              draft.enabled, held, (enabled) => this.#patch({ enabled }))}
+            ${state.homePins.status === "unavailable" ? nothing
+              : html`<div class="plan-home">${homePinSwitch(this.#t, state, { kind: "plan", id: draft.id }, (intent) => this.#intent(intent))}</div>`}`}
+          ${orderChoice}
+          ${occupancy}
+        </div>
+      </details>
     </div>`;
   }
 

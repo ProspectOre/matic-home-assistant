@@ -98,16 +98,23 @@ export const openPlanPicker = (root) => root.locator("matic-map-shell-v4").first
   new CustomEvent("matic-workspace-intent", { detail: { type: "open-workflow", workflow: "plans" }, bubbles: true, composed: true }),
 ));
 
+/** Plan Edit's "Name and rules": its name, whether it runs and shows on Home, its order and occupied rooms. */
+export const openPlanRules = async (root) => {
+  const rules = root.locator("details[data-plan-rules]");
+  await rules.waitFor();
+  await rules.evaluate((details) => { details.open = true; });
+};
+
 /** Plan Edit's room list, leaving a room's settings sheet when one is open. */
 export async function openPlanRooms(root) {
-  const back = root.locator("[data-room-sheet-back]");
+  const back = root.locator(".panel-back");
   if (await back.count()) await back.click();
   await root.locator("#edit-rooms").waitFor();
 }
 
 /** A plan room's or custom area's settings sheet in Edit, opened from its row unless it is open. */
 export async function openRoomSettings(root, name) {
-  const heading = root.locator("#room-sheet-title", { hasText: name });
+  const heading = root.locator("#workspace-title", { hasText: name });
   if (await heading.count()) return;
   await openPlanRooms(root);
   await root.getByRole("button", { name: `Settings for ${name}`, exact: true }).click();

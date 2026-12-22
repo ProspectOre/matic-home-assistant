@@ -360,9 +360,9 @@ test.describe("Map Studio mobile sheet gesture ownership", () => {
       const gallery = document.querySelector(tag);
       const shell = gallery.shadowRoot.querySelector(".stage").firstElementChild;
       const sheet = shell.shadowRoot.querySelector(".mobile-sheet");
-      if (change === "edit") {
+      if (change === "settings") {
         shell.dispatchEvent(new CustomEvent("matic-workspace-intent", {
-          detail: { type: "set-plan-view", view: "edit" },
+          detail: { type: "open-workflow", workflow: "robot" },
           bubbles: true,
           composed: true,
         }));
@@ -379,9 +379,9 @@ test.describe("Map Studio mobile sheet gesture ownership", () => {
       };
     }, { tag: GALLERY_TAG, change });
 
-    // Run to Edit opens the sheet to full: the view, not the user, moved it,
+    // Robot settings opens the sheet to full: the view, not the user, moved it,
     // so it lands at once and leaves nothing running under the next click.
-    expect(await heightTransitions("edit")).toEqual({ detent: "full", running: 0 });
+    expect(await heightTransitions("settings")).toEqual({ detent: "full", running: 0 });
     // A step the user asks for still eases between detents.
     expect(await heightTransitions("step")).toEqual({ detent: "half", running: 1 });
   });

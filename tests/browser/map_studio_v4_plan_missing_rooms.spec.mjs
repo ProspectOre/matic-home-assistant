@@ -382,7 +382,7 @@ test("occupied rooms replace Run with Check again on Home and Plans @mobile", as
       })) };
     el.replaceWorkspaceState({ ...state, resources: { ...state.resources, plans: resource } });
   });
-  const shortcut = gallery.locator(".quick-actions .shortcut").filter({ hasText: "Daily clean" });
+  const shortcut = gallery.locator(".quick-actions .saved-row").filter({ hasText: "Daily clean" });
   await expect(shortcut.getByRole("button", { name: "Check again" })).toHaveAccessibleDescription("All rooms are occupied");
   await spaceTab(gallery, "Plans").click();
   await expect(gallery.locator('[data-plan-row="daily"]')).toContainText("All rooms are occupied");

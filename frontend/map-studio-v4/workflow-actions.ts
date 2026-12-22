@@ -268,7 +268,7 @@ export const workflowCopy = (state: WorkspaceState, localize?: Localize): {
     case "draw": return { title: t("v4_draw_area", "Draw an area"), description: "" };
     case "plans": return { title: t("v4_space_plans", "Plans"), description: "" };
     case "areas": return { title: t("v4_custom_areas", "Custom areas"), description: "" };
-    case "plan": return { title: state.planView === "run" ? state.planDraft.name : state.planDraft.id ? t("v4_edit_plan", "Edit plan") : t("v4_new_plan", "New plan"), description: "" };
+    case "plan": return { title: !state.planDraft.id ? t("v4_new_plan", "New plan") : state.planDraft.name.trim() || t("v4_edit_plan", "Edit plan"), description: "" };
     case "areaReview": {
       const draft = state.areaDraft;
       if (draft.id === null) return { title: t("v4_review_area", "Review area"), description: state.areaOrigin === "home"
