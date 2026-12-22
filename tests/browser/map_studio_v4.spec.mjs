@@ -8361,7 +8361,6 @@ for (const width of [1024, 1100]) {
 for (const width of [320, 390]) {
   test(`sheet scrim leaves corner controls clickable at ${width}px @mobile`, async ({ page }) => {
     await page.setViewportSize({ width, height: 740 });
-    // Home exposes both camera modes; room-selection tasks deliberately stay 2D.
     const gallery = await loadGallery(page, { scenario: "ready", narrow: true });
     const sheet = gallery.locator(".mobile-sheet");
     const more = gallery.getByRole("button", { name: "Expand panel" });

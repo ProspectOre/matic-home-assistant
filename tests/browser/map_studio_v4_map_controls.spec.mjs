@@ -226,8 +226,7 @@ test("Map controls help returns focus to View after touch dismissal @mobile", as
 });
 
 test("native floor keys and gestures do not drive the map", async ({ page }) => {
-  // The room task intentionally keeps its map in 2D, so exercise the native
-  // floor control without trying to enter the unavailable 3D view.
+  // Choosing rooms leaves the camera free, so a key the floor list uses must not also move the map.
   const gallery = await loadGallery(page, { scenario: "rooms" });
   const floor = gallery.getByRole("combobox", { name: "Choose floor", exact: true });
   await floor.focus();
