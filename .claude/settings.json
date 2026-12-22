@@ -7,8 +7,7 @@
   "includeCoAuthoredBy": false,
   "permissions": {
     "deny": [
-      "Bash(gh pr merge *--admin*)",
-      "Bash(gh pr merge *--auto*)",
+      "Bash(gh pr merge*)",
       "Bash(gh api *merge*)",
       "Bash(gh api *AutoMerge*)",
       "Bash(gh workflow run *)",
