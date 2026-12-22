@@ -17,6 +17,7 @@ from grpclib.exceptions import ProtocolError as GrpcProtocolError
 from grpclib.exceptions import StreamTerminatedError
 from grpclib.protocol import Connection, H2Protocol
 from grpclib.utils import DeadlineWrapper, Wrapper
+from h2 import connection as h2_connection
 from h2.errors import ErrorCodes
 from h2.events import ConnectionTerminated, Event
 from h2.exceptions import H2Error
@@ -281,15 +282,45 @@ class _Connection(Connection):
     """Record receive failures; abort if the peer stops answering pings."""
 
     link: _Link
+    # The robot's GOAWAY, kept as h2 decodes it.
+    goaway: ConnectionTerminated | None = None
 
     def feed(self, data: bytes) -> list[Event]:
         try:
             return super().feed(data)
         except H2ProtocolError as error:
+            if self.goaway is not None:
+                # A robot may finish sending after it announces the close, but
+                # h2 rejects every frame behind a GOAWAY and drops the events
+                # of the whole read, the GOAWAY among them. Hand it on, without
+                # the error h2 queued for the robot: the close is the robot's,
+                # and a refused ping must still slow the next connection's.
+                self._connection.clear_outbound_data_buffer()
+                return [self.goaway]
             # grpclib closes all streams inside data_received. The supervisor
             # can observe that close before asyncio reports connection_lost.
             self.link.note_end(_h2_receive_reason(error))
             raise
+
+    def keep_goaway(self) -> None:
+        """Note the first GOAWAY before h2 reads the frames behind it."""
+        # Neither name is public. An h2 without them only loses the reason of
+        # a close with frames behind it; the robot stays reachable.
+        goaway_frame = getattr(h2_connection, "GoAwayFrame", None)
+        frames = getattr(self._connection, "_frame_dispatch_table", {})
+        receive = frames.get(goaway_frame)
+        if receive is None:
+            return
+
+        def received(frame: object) -> tuple[list[Any], list[Event]]:
+            replies, events = receive(frame)
+            if self.goaway is None:
+                self.goaway = next(
+                    event for event in events if isinstance(event, ConnectionTerminated)
+                )
+            return replies, events
+
+        frames[goaway_frame] = received
 
     def close(self) -> None:
         # A TLS close waits for the peer's reply, and a silent peer sends none.
@@ -325,7 +356,8 @@ def _patch_grpclib(target: Stream[Any, Any] | _Protocol) -> None:
     """Give a grpclib object the behaviour grpclib has no public hook for.
 
     A stream becomes a ``BoundedStream``. A protocol's connection becomes a
-    ``_Connection``, and its GOAWAY handler records ENHANCE_YOUR_CALM first.
+    ``_Connection``, which keeps the robot's GOAWAY, and its GOAWAY handler
+    records ENHANCE_YOUR_CALM first.
     grpclib 0.4.9's Stream and Connection have no slots, so switching an
     instance to a behaviour-only subclass keeps its state.
     """
@@ -334,7 +366,9 @@ def _patch_grpclib(target: Stream[Any, Any] | _Protocol) -> None:
         return
     cast(Any, target.connection).__class__ = _Connection
     link = cast(_Link, target.handler)
-    cast(_Connection, target.connection).link = link
+    connection = cast(_Connection, target.connection)
+    connection.link = link
+    connection.keep_goaway()
     processors = cast(dict[type, Any], target.processor.processors)
     close = processors[ConnectionTerminated]
 
