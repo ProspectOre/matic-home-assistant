@@ -1,7 +1,7 @@
 import { build } from "esbuild";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { installPanelFixture, openPlanPicker, openPlanRooms, openRoomSettings } from "./map_studio_v4_panel_fixture.mjs";
+import { installPanelFixture, openPlanPicker, openPlanRooms, openRoomSettings, openPlanRules } from "./map_studio_v4_panel_fixture.mjs";
 
 const cadence = (scope, mopEvery, coverageEvery, periodicCoverage, doMopNext = false, doCoverageNext = false) => ({
   scope,
@@ -100,7 +100,7 @@ const exerciseCadenceRoundtrip = async ({ page }) => {
   if ((page.viewportSize()?.width ?? Infinity) <= 600) {
     const sheet = panel.locator(".mobile-sheet");
     await expect(sheet).toBeVisible();
-    await expect(sheet).toHaveAttribute("data-detent", "full");
+    await expect(sheet).toHaveAttribute("data-detent", "half");
     await expect(sheet.locator(".sheet-body")).toBeVisible();
   }
 
@@ -271,7 +271,7 @@ test("mop-only legacy vacuum rules stay visible and can leave shared participati
   await panel.getByRole("button", { name: /^Daily clean/ }).click();
   await panel.locator("[data-plan-preview]").click();
   await expect(panel.getByRole("button", { name: "Run plan Daily clean", exact: true })).toBeDisabled();
-  // The schedule changes in Edit, which opens at full height.
+  // The schedule changes in Edit, which opens on its rooms.
   await panel.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
   await openPlanRooms(panel);
   const rooms = panel.getByRole("list", { name: "Rooms", exact: true });
@@ -340,7 +340,7 @@ test("shared schedule deletion confirms one token-bound write and preserves priv
   await expect(first.dialog.getByRole("button", { name: "Cancel", exact: true })).toBeFocused();
   await first.dialog.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(first.dialog).toHaveCount(0);
-  await expect(panel.locator("#room-sheet-title")).toBeFocused();
+  await expect(panel.locator("#workspace-title")).toBeFocused();
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 
   await first.more.click();
@@ -730,6 +730,7 @@ test("occupancy sensor override saves, reopens and returns to Automatic", async 
   await panel.getByRole("button", { name: /^Daily clean/ }).click();
   const picker = panel.getByRole("combobox", { name: "Sensor for Kitchen" });
   for (const [before, after] of [["binary_sensor.old", "binary_sensor.table"], ["binary_sensor.table", ""]]) {
+    await openPlanRules(panel);
     await panel.locator(".sensor-rooms summary").click();
     await expect(panel.locator(".sensor-rooms input:checked")).toHaveValue(before);
     if (before === "binary_sensor.old") await expect(panel.getByText(/This saved sensor/)).toBeVisible();

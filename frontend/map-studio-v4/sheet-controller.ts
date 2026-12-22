@@ -9,7 +9,7 @@ const DETENTS: readonly SheetDetent[] = ["peek", "half", "full"];
 const COMPACT_DETENTS: readonly SheetDetent[] = ["peek", "full"];
 
 // Where the sheet rests when a workflow or plan view opens. The map is the document, so a drawing starts at peek; room and
-// plan choices stay visible at half height, while the long forms (plan Edit,
+// plan choices stay visible at half height, while the long forms (settings,
 // diagnostics) start at full height.
 const DEFAULT_DETENT: Readonly<Record<Workflow, SheetDetent>> = {
   none: "half",
@@ -26,7 +26,7 @@ const DEFAULT_DETENT: Readonly<Record<Workflow, SheetDetent>> = {
 };
 const startingDetent = (state: WorkspaceState, compact: boolean): SheetDetent =>
   compact ? /^(rooms|draw|areaReview|history)$/u.test(state.workflow) ? "peek" : "full"
-  : state.workflow === "plan" && state.planView === "edit" ? "full" : DEFAULT_DETENT[state.workflow];
+  : DEFAULT_DETENT[state.workflow];
 
 // Faster than this on release and the sheet goes to the next detent in the
 // direction of travel regardless of where the finger let go.

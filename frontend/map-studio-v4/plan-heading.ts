@@ -1,9 +1,9 @@
-import { leavePlanEditor } from "./draft-navigation";
+import { leavePlanEditor, roomSheetOpen } from "./draft-navigation";
 import { LitElement, css, html, nothing } from "lit";
 import type { PropertyValues } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 import { controls } from "./controls";
-import { icon } from "./icons";
+import { icon, iconBack } from "./icons";
 import { iconOverflow } from "./workflow-icons";
 import { base, tokens } from "./tokens";
 import type { Localize, NoButtonAction, PrimaryAction, WorkspaceIntent, WorkspaceState } from "./contracts";
@@ -103,7 +103,8 @@ class MaticPlanToolsV4 extends LitElement {
         ${reason ? html`<p class="reason ms-meta" id="edit-reason">${reason}</p>` : nothing}
       `;
     }
-    if (!deleteSubject(this.state, this.#dialog)) return nothing;
+    // Delete is the plan's, so a room's page leaves it out.
+    if (!deleteSubject(this.state, this.#dialog) || roomSheetOpen(this.state)) return nothing;
     const held = this.#deleteReason();
     return html`
       <div class="more" @keydown=${this.#menu.keydown} @focusout=${this.#menu.focusout}>
@@ -140,10 +141,47 @@ if (!customElements.get(PLAN_TOOLS_TAG)) customElements.define(PLAN_TOOLS_TAG, M
 // The shell's plan-only pieces load with the Plans space, since only its
 // workflows show them.
 
-// The plan's heading: Run's plan name isolated in <bdi>, and the chip that
-// says the draft has unsaved changes.
-export const planTitle = (state: WorkspaceState, title: string, t: Translate) => html`${state.planView === "run" ? html`<bdi>${title}</bdi>` : title}${state.planDraft.id && state.planDraft.dirty
-  ? html` <span class="ms-chip">${t("v4_plan_unsaved", "Unsaved changes")}</span>` : nothing}`;
+/** The room or custom area whose page is open over the plan, by name. */
+const openRoomName = (state: WorkspaceState): string | null => {
+  if (!roomSheetOpen(state)) return null;
+  const key = state.expandedRoom ?? "";
+  if (!key.startsWith("area:")) return state.resources.plans.value?.rooms.find((room) => room.roomId === key)?.name ?? null;
+  const id = key.slice("area:".length);
+  return state.resources.areas.value?.areas.find((area) => area.id === id)?.name
+    ?? state.planDraft.areas.find((area) => area.areaId === id)?.name ?? null;
+};
+
+// The plan's one heading: the open room, else the plan by its own name and a
+// chip that says it has unsaved changes; a new plan has no name yet.
+export const planTitle = (state: WorkspaceState, title: string, t: Translate) => {
+  const room = openRoomName(state);
+  if (room !== null) return html`<bdi>${room}</bdi>`;
+  const name = state.planDraft.id === null ? "" : state.planDraft.name.trim();
+  return html`${name ? html`<bdi>${name}</bdi>` : title}${state.planDraft.id && state.planDraft.dirty
+    ? html` <span class="ms-chip">${t("v4_plan_unsaved", "Unsaved changes")}</span>` : nothing}`;
+};
+
+/** Back from a room's page to the plan. The plan's own Edit view has Done or Cancel instead. */
+export const planBack = (state: WorkspaceState, intent: (intent: WorkspaceIntent) => void, t: Translate) => {
+  if (!roomSheetOpen(state)) return nothing;
+  const name = state.planDraft.name.trim() || (state.planDraft.id ? t("v4_edit_plan", "Edit plan") : t("v4_new_plan", "New plan"));
+  return html`<button
+    class="panel-back ms-btn ms-btn--secondary"
+    type="button"
+    aria-label=${t("v4_back_to", "Back to {name}", { name })}
+    @click=${() => intent({ type: "set-plan-view", view: "edit", roomId: null })}
+  >${icon(iconBack, { directional: true })}<span class="ms-btn__label"><bdi>${name}</bdi></span></button>`;
+};
+
+const openPages = new WeakMap<object, string | null>();
+
+/** A room's page that opens over the plan is named by the panel's heading, so the heading takes focus. */
+export const followRoomPage = (shell: { readonly state: WorkspaceState; readonly renderRoot: ParentNode }): void => {
+  const page = roomSheetOpen(shell.state) ? shell.state.expandedRoom : null;
+  const before = openPages.get(shell) ?? null;
+  openPages.set(shell, page);
+  if (page !== null && page !== before) shell.renderRoot.querySelector<HTMLElement>("#workspace-title")?.focus({ preventScroll: true });
+};
 
 const planToolsTag = unsafeStatic(PLAN_TOOLS_TAG);
 
@@ -229,8 +267,7 @@ const planFocusTarget = (previous: WorkspaceState, state: WorkspaceState, root: 
   const views = panel?.querySelector(PLAN_VIEWS_TAG)?.shadowRoot;
   // Run's rows are never open, so an open room on entering Edit is Review's: its sheet, or its row.
   if (state.workflow === "plan" && state.planView === "edit" && state.expandedRoom) {
-    return views?.querySelector<HTMLElement>("[data-room-sheet] h3")
-      ?? views?.querySelector(`[data-room-disclosure="${CSS.escape(state.expandedRoom)}"]`);
+    return roomSheetOpen(state) ? root.querySelector<HTMLElement>("#workspace-title") : views?.querySelector(`[data-room-disclosure="${CSS.escape(state.expandedRoom)}"]`);
   }
   if (state.workflow === "plan" && previous.planView === "edit") {
     return root.querySelector(PLAN_TOOLS_TAG)?.shadowRoot?.querySelector("button");

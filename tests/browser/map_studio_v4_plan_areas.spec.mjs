@@ -32,7 +32,7 @@ async function loadGallery(page, { scenario = "ready", narrow = false, groupsClo
   const gallery = page.locator(GALLERY_TAG);
   await settleWorkspace(gallery);
   if (scenario.startsWith("plan-edit-") && !groupsClosed) {
-    await gallery.locator("details.edit-group[data-plan-edit-group]").evaluateAll((groups) => {
+    await gallery.locator("details[data-plan-rules]").evaluateAll((groups) => {
       for (const group of groups) group.open = true;
     });
   }
@@ -78,19 +78,19 @@ const focusedName = (page) => page.evaluate(() => {
 });
 
 /** Leaves the open room's or custom area's settings sheet for the list. */
-const back = (gallery) => gallery.locator("[data-room-sheet-back]").click();
+const back = (gallery) => gallery.locator(".panel-back").click();
 
 const axeFindings = (results) => results.map(({ id, nodes }) => `${id}: ${nodes.map(({ target }) => target.flat().join(" >> ")).join(" | ")}`);
 
 test.describe("plan Edit with custom areas", () => {
-  test("Edit keeps Cleaning order closed, shows the rooms, and summarizes the saved values", async ({ page }) => {
+  test("Edit keeps its rules closed, shows the rooms, and summarizes the saved values", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plan-edit-smart-stop", groupsClosed: true });
     const groups = gallery.locator(".edit > details.edit-group");
     await expect(groups).toHaveCount(1);
-    await expect(gallery.locator("details[data-plan-edit-group][open]")).toHaveCount(0);
+    await expect(gallery.locator("details[data-plan-rules][open]")).toHaveCount(0);
     await expect(gallery.getByRole("list", { name: "Rooms and custom areas" })).toBeVisible();
     await expect(gallery.locator('.edit-rooms__head')).toContainText("Rooms");
-    await expect(gallery.locator('[data-plan-edit-group="cleaning-order"] > summary')).toContainText("Saved order");
+    await expect(gallery.locator('[data-plan-rules] > summary')).toContainText("Saved order");
     await expect(gallery.locator('.edit-rooms__head')).toContainText("Smart Stop");
   });
 
@@ -268,40 +268,40 @@ test.describe("plan Edit with custom areas", () => {
     const list = gallery.getByRole("list", { name: "Rooms and custom areas", exact: true });
     await expect(gallery.getByText("3 rooms · 2 custom areas", { exact: true })).toBeVisible();
     await expect(list.getByRole("button", { name: /^Settings for / })).toHaveText([
-      /^\s*1\s*Kitchen/u, /^\s*2\s*Entryway\s*Vacuum · Optimal\s*Custom area · Every run/u, /^\s*3\s*Living room/u,
-      /^\s*4\s*Office/u, /^\s*5\s*Under the dining table\s*Mop\s*Custom area · Every run/u,
+      /^\s*Kitchen/u, /^\s*Entryway\s*Vacuum · Optimal\s*Custom area · Every run/u, /^\s*Living room/u,
+      /^\s*Office/u, /^\s*Under the dining table\s*Mop\s*Custom area · Every run/u,
     ]);
+    await expect(list.locator(".ms-chip.ms-num")).toHaveText(["1", "2", "3", "4", "5"]);
     // The rooms left out follow, as before; the areas are all in the plan.
     await expect(list.getByRole("checkbox", { name: "Include Bedroom", exact: true })).not.toBeChecked();
     // Position numbers keep one width as they change: the order chips use tabular figures.
-    const chip = list.getByRole("button", { name: /^Settings for Kitchen/u }).locator(".ms-chip.ms-num");
-    await expect(chip).toHaveText("1");
+    const chip = list.locator(".ms-chip.ms-num").first();
     await expect(chip).toHaveCSS("font-variant-numeric", "tabular-nums");
     await expect(gallery.getByRole("heading", { name: "Custom areas", level: 3, exact: true })).toBeVisible();
     await expect(gallery.getByText("No other custom areas are ready to add. Draw or redraw one in Custom areas.", { exact: true })).toBeVisible();
     // The note that areas couldn't be edited here is gone.
     await expect(gallery.getByText(/Saving keeps each custom area/u)).toHaveCount(0);
-    const first = list.getByRole("button", { name: "Move Entryway earlier", exact: true });
-    await expect(first).not.toHaveAttribute("aria-disabled");
-    await expect(list.getByRole("button", { name: "Move Under the dining table later", exact: true })).toHaveAccessibleDescription("Under the dining table is already last");
+    // Each step in the run has its place to pick and a handle to drag; a room left out has neither.
+    await expect(list.getByRole("combobox", { name: /^Position for / })).toHaveCount(5);
+    await expect(list.getByRole("combobox", { name: "Position for Entryway", exact: true })).toHaveValue("2");
+    await expect(list.locator(".order-grip")).toHaveCount(5);
   });
 
-  test("moves an area among the rooms, keeps focus on the arrow and says where it went", async ({ page }) => {
+  test("moves an area among the rooms, keeps focus on its number and says where it went", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plan-edit-areas" });
     const list = gallery.getByRole("list", { name: "Rooms and custom areas", exact: true });
     expect(await runOrder(page)).toEqual(["room-a", "area:entryway", "room-b", "room-c", "area:dining"]);
-    const earlier = list.getByRole("button", { name: "Move Under the dining table earlier", exact: true });
-    await earlier.focus();
-    await page.keyboard.press("Enter");
+    const dining = list.getByRole("combobox", { name: "Position for Under the dining table", exact: true });
+    await dining.focus();
+    await dining.selectOption("4");
     await expect.poll(() => runOrder(page)).toEqual(["room-a", "area:entryway", "room-b", "area:dining", "room-c"]);
-    await expect(list.getByRole("button", { name: "Move Under the dining table earlier", exact: true })).toBeFocused();
+    await expect(dining).toBeFocused();
     await expect(gallery.getByRole("status").filter({ hasText: "Under the dining table moved to position 4" })).toHaveCount(1);
     // A room passes an area the same way; rooms keep their own settings.
-    await list.getByRole("button", { name: "Move Kitchen later", exact: true }).click();
+    await list.getByRole("combobox", { name: "Position for Kitchen", exact: true }).selectOption("2");
     await expect.poll(() => runOrder(page)).toEqual(["area:entryway", "room-a", "room-b", "area:dining", "room-c"]);
     await expect(gallery.getByRole("status").filter({ hasText: "Kitchen moved to position 2" })).toHaveCount(1);
     await expect(list.locator(".ms-chip.ms-num")).toHaveText(["1", "2", "3", "4", "5"]);
-    await expect(list.getByRole("button", { name: "Move Entryway earlier", exact: true })).toHaveAccessibleDescription("Entryway is already first");
     expect((await snapshot(page)).planDraft.dirty).toBe(true);
   });
 
@@ -310,13 +310,13 @@ test.describe("plan Edit with custom areas", () => {
     const list = gallery.getByRole("list", { name: "Rooms and custom areas", exact: true });
     await expect(gallery.getByText("Each run starts with the rooms and areas that have waited longest.", { exact: true })).toBeVisible();
     await expect(list.locator(".ms-chip.ms-num")).toHaveCount(0);
-    await expect(list.getByRole("button", { name: /^Move / })).toHaveCount(0);
+    await expect(list.locator(".order-grip")).toHaveCount(0);
     await expect(list.getByRole("button", { name: /^Settings for / })).toHaveText([
       /^\s*Kitchen/u, /^\s*Entryway/u, /^\s*Living room/u, /^\s*Office/u, /^\s*Under the dining table/u,
     ]);
     await gallery.getByRole("radio", { name: "Saved order", exact: true }).click();
     await expect(gallery.getByRole("radiogroup", { name: "Cleaning order" })).toHaveAccessibleDescription(
-      "Drag to reorder or tap a row to choose a position.");
+      "Drag a row by its handle, or tap its number to choose a position.");
     await expect(gallery.getByText(/Rooms and custom areas rotate together/u)).toHaveCount(0);
     await expect(list.locator(".ms-chip.ms-num")).toHaveCount(5);
     const entry = gallery.getByRole("combobox", { name: "Position for Entryway" });
@@ -455,9 +455,7 @@ test.describe("plan Edit with custom areas", () => {
     await expect(include).toHaveAccessibleDescription("Waiting for Home Assistant to save the plan.");
     await include.dispatchEvent("click");
     await expect(include).toBeChecked();
-    const earlier = list.getByRole("button", { name: "Move Entryway earlier", exact: true });
-    await expect(earlier).toHaveAttribute("aria-disabled", "true");
-    await earlier.dispatchEvent("click");
+    await expect(list.getByRole("combobox", { name: "Position for Entryway", exact: true })).toHaveAttribute("aria-disabled", "true");
     expect(await runOrder(page)).toEqual(["room-a", "area:entryway", "room-b", "room-c"]);
   });
 
@@ -498,7 +496,7 @@ test.describe("plan Edit with custom areas", () => {
         if (open) {
           const settings = gallery.getByRole("button", { name: `Settings for ${open}`, exact: true });
           await settings.click();
-          await expect(gallery.locator("[data-room-sheet] h3")).toHaveText(open);
+          await expect(gallery.locator("#workspace-title")).toHaveText(open);
         }
         const { violations, incomplete } = await new AxeBuilder({ page }).analyze();
         expect(axeFindings(violations.filter(({ impact }) => impact === "serious" || impact === "critical"))).toEqual([]);
@@ -555,8 +553,8 @@ test.describe("Run and home with custom areas", () => {
 
   test("a home shortcut for a plan with areas counts them", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "home-shortcut-areas" });
-    await expect(gallery.getByText("3 rooms · 2 areas · Smart Order", { exact: true })).toBeVisible();
-    await expect(gallery.getByText("2 areas", { exact: true })).toBeVisible();
+    await expect(gallery.getByText("3 rooms · 2 custom areas · Smart Order", { exact: true })).toBeVisible();
+    await expect(gallery.getByText(/^2 custom areas · /u)).toBeVisible();
   });
 });
 
@@ -935,7 +933,7 @@ test("@mobile daily limit shared by morning and evening plans updates both run c
     el.replaceWorkspaceState({ ...state, resources: { ...state.resources,
       plans: { ...resource, value: { ...resource.value, plans } } } });
   });
-  await expect(gallery.locator(".quick-actions .shortcut").filter({ hasText: "Evening" })).toContainText("2 rooms · 1 skipped");
+  await expect(gallery.locator(".quick-actions .saved-row").filter({ hasText: "Evening" })).toContainText("2 rooms · Kitchen reached its daily limit");
   await spaceTab(gallery, "Plans").click();
   await expect(gallery.locator("[data-plan-row] .ms-row__detail")).toHaveText(Array(2).fill("2 rooms · Kitchen reached its daily limit"));
   await expect(gallery.locator("[data-plan-run]")).toHaveCount(2);
@@ -965,12 +963,12 @@ test("@mobile daily limits replace Run only when every room is confirmed at its 
       plans: { ...resource, value: { ...resource.value, plans } } } });
   }, uncertain);
   await update(true);
-  const shortcut = gallery.locator(".quick-actions .shortcut").filter({ hasText: "Daily clean" });
+  const shortcut = gallery.locator(".quick-actions .saved-row").filter({ hasText: "Daily clean" });
   await expect(shortcut.getByRole("button", { name: "Check again" })).toBeVisible();
   await expect(shortcut).toContainText("Today’s clean count is unavailable");
   await update(false);
   const reset = "Daily limit reached · Resets at midnight";
-  await expect(gallery.locator(".quick-actions .shortcut").filter({ hasText: "Daily clean" })).toContainText(reset);
+  await expect(gallery.locator(".quick-actions .saved-row").filter({ hasText: "Daily clean" })).toContainText(reset);
   await expect(gallery.locator('[data-launcher="run:plan:daily"]')).toHaveCount(0);
   await spaceTab(gallery, "Plans").click();
   const daily = gallery.locator('[data-plan-row="daily"]');
@@ -994,5 +992,5 @@ test("@mobile daily limits replace Run only when every room is confirmed at its 
   await expect(daily).toContainText(reset);
   await expect(retry).toHaveCount(0);
   await daily.click();
-  await expect(gallery.getByRole("heading", { name: "Edit plan", exact: true })).toBeVisible();
+  await expect(gallery.getByRole("heading", { name: "Daily clean", exact: true })).toBeVisible();
 });

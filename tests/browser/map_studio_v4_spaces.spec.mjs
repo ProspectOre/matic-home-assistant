@@ -6,7 +6,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
+import { installPanelFixture, openPlanRules } from "./map_studio_v4_panel_fixture.mjs";
 import { openSavedMaps } from "./map_studio_v4_space_nav.mjs";
 
 const GALLERY = "matic-map-studio-gallery-v0-4-0";
@@ -148,7 +148,8 @@ test.describe("a dirty draft asks once when switching tab, pressing Back, pressi
     } });
     await tab(panel, "Plans").click();
     await panel.getByRole("button", { name: /^Daily/ }).click();
-    await expect(heading(panel, "Edit plan")).toBeFocused();
+    await expect(heading(panel, "Daily")).toBeFocused();
+    await openPlanRules(panel);
     await panel.getByRole("textbox", { name: "Plan name" }).fill("Daily tidy");
     await panel.locator(".robot-name").click();
     await panel.getByRole("dialog", { name: "Unsaved changes" }).getByRole("button", { name: "Save", exact: true }).click();

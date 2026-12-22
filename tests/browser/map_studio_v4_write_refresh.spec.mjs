@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { installPanelFixture, openPlanPicker } from "./map_studio_v4_panel_fixture.mjs";
+import { installPanelFixture, openPlanPicker, openPlanRules } from "./map_studio_v4_panel_fixture.mjs";
 import { spaceTab } from "./map_studio_v4_space_nav.mjs";
 
 const catalog = {
@@ -56,7 +56,8 @@ const switchPlan = panel => panel.evaluate(element => element.shadowRoot.querySe
 async function edit(page, panel) {
   await panel.getByRole("button", { name: "Edit Daily", exact: true }).click();
   // Wait for the view's scheduled focus handoff before typing in WebKit.
-  await expect(panel.getByRole("heading", { level: 2, name: "Edit plan", exact: true })).toBeFocused();
+  await expect(panel.getByRole("heading", { level: 2, name: "Daily", exact: true })).toBeFocused();
+  await openPlanRules(panel);
   await panel.getByRole("textbox", { name: "Plan name" }).fill("Daily edited");
   await expect.poll(() => panel.evaluate(element => {
     const { name, dirty } = element.getWorkspaceSnapshot().planDraft;
@@ -133,7 +134,8 @@ test("an older refresh failure cannot replace a newer failed save's notice or dr
   await panel.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => page.evaluate(() => Boolean(window.__writeRefresh.release))).toBe(true);
   await panel.getByRole("button", { name: "Edit Daily edited", exact: true }).click();
-  await expect(panel.getByRole("heading", { level: 2, name: "Edit plan", exact: true })).toBeFocused();
+  await expect(panel.getByRole("heading", { level: 2, name: "Daily edited", exact: true })).toBeFocused();
+  await openPlanRules(panel);
   await panel.getByRole("textbox", { name: "Plan name" }).fill("New change");
   await expect.poll(() => panel.evaluate(element => {
     const { name, dirty } = element.getWorkspaceSnapshot().planDraft;

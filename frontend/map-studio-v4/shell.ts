@@ -1190,10 +1190,11 @@ export class MaticMapShellV4 extends LitElement {
   // The heading and notice slot sit outside the scroller, so they stay put
   // and never cover a control the body scrolls into view.
   // Back: a chevron with the parent's name, to where Escape and browser Back
-  // go (spaces.ts parentOf). A space's root has none, and Edit has Cancel.
+  // go (spaces.ts parentOf). A space's root has none, and Edit has Cancel; only its rooms go back.
   #back(state: WorkspaceState) {
     const parent = parentOf(state);
-    if (parent === null || (state.workflow === "plan" && state.planView === "edit")) return nothing;
+    if (state.workflow === "plan" && state.planView === "edit") return this.#plans.value?.planBack(state, this.#intent, this.#t);
+    if (parent === null) return nothing;
     // A redraw goes back to its area by the area's own name.
     const name = parent === "areaReview" ? state.areaDraft.name : this.#workflowCopy({ ...state, workflow: parent }).title;
     return html`<button
@@ -1256,8 +1257,8 @@ export class MaticMapShellV4 extends LitElement {
     const copy = this.#shared(state)?.workflowCopy(state, this.localize);
     if (copy) return copy;
     const title = state.workflow === "plan"
-      ? state.planView === "run" ? state.planDraft.name
-        : state.planDraft.id ? this.#t("v4_edit_plan", "Edit plan") : this.#t("v4_new_plan", "New plan")
+      ? !state.planDraft.id ? this.#t("v4_new_plan", "New plan")
+        : state.planDraft.name.trim() || this.#t("v4_edit_plan", "Edit plan")
       : state.workflow === "rooms" ? this.#t("v4_choose_rooms", "Choose rooms")
         : state.workflow === "draw" ? this.#t("v4_draw_area", "Draw an area")
           : state.workflow === "plans" ? this.#t("v4_space_plans", "Plans")
@@ -1285,7 +1286,8 @@ export class MaticMapShellV4 extends LitElement {
     const status = this.#homeExtras.value?.homeStatus(state, liveStatus, this.#t, this.dates, this.#lastClean) ?? liveStatus;
     const nowParts = { status, actions: selectNowActions(state), localize: this.localize,
       onAction: (id: NowActionId) => this.#dispatchAction(id) };
-    const now = nowBar(nowParts);
+    // Only the resting status carries a battery: a plan being edited does without it.
+    const now = state.workflow === "plan" && state.planView === "edit" && status.batteryPercent !== undefined ? nothing : nowBar(nowParts);
     // No access, no robot or the selected one gone: Home says so, and no space opens.
     const tabs = spacesClosed(state) ? nothing : spaceTabs(activeSpace(state), narrow, this.#t, this.#openSpace);
     const selectedRobotUnavailable = isSelectedRobotUnavailable(state);

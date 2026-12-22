@@ -29,14 +29,14 @@ test.describe("plan room sheet", () => {
     await expect(kitchen).toHaveAccessibleDescription("Vacuum · Optimal · Smart Stop 80%");
     await expect(gallery.getByRole("button", { name: "Settings for Entryway", exact: true }))
       .toHaveAccessibleDescription("Vacuum · Optimal · Smart Stop");
-    // Plan settings come before the room list.
+    // The rooms come before the plan's name and rules.
     const tops = [];
-    for (const part of ['[data-plan-edit-group="cleaning-order"]', ".plan-occupancy", ".edit-rooms"]) tops.push((await gallery.locator(part).boundingBox()).y);
+    for (const part of [".edit-rooms", "[data-plan-rules]"]) tops.push((await gallery.locator(part).boundingBox()).y);
     expect([...tops].sort((a, b) => a - b)).toEqual(tops);
 
     await kitchen.click();
     const sheet = gallery.locator("[data-room-sheet]");
-    await expect(sheet.getByRole("heading", { name: "Kitchen", exact: true })).toBeFocused();
+    await expect(gallery.getByRole("heading", { level: 2, name: "Kitchen", exact: true })).toBeFocused();
     for (const name of ["Cleaning", "Stopping", "Limits"]) {
       await expect(sheet.getByRole("region", { name, exact: true })).toBeVisible();
     }
@@ -48,7 +48,7 @@ test.describe("plan room sheet", () => {
     await expect(gallery.getByRole("textbox", { name: "Plan name" })).toHaveCount(0);
 
     await sheet.getByRole("combobox", { name: "Cleaning mode for Kitchen" }).selectOption("vacuum_and_mop");
-    await sheet.getByRole("button", { name: "Rooms and custom areas" }).click();
+    await gallery.getByRole("button", { name: "Back to Daily clean", exact: true }).click();
     await expect(kitchen).toBeFocused();
     await expect(kitchen).toHaveAccessibleDescription("Vacuum and mop · Optimal · Smart Stop 80%");
     expect((await snapshot(page)).planDraft.dirty).toBe(true);
@@ -64,7 +64,7 @@ test.describe("plan room sheet", () => {
   test("a custom area's sheet holds its cleaning mode and Smart Stop", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plan-edit-area-sheet" });
     const sheet = gallery.locator("[data-room-sheet]");
-    await expect(sheet.getByRole("heading", { name: "Entryway", exact: true })).toBeVisible();
+    await expect(gallery.getByRole("heading", { level: 2, name: "Entryway", exact: true })).toBeVisible();
     await expect(sheet.getByRole("region", { name: "Limits" })).toHaveCount(0);
     const stop = sheet.getByRole("switch", { name: "Smart Stop for Entryway" });
     await expect(stop).toHaveAttribute("aria-checked", "true");
@@ -115,14 +115,14 @@ test.describe("plan room sheet", () => {
     await last.scrollIntoViewIfNeeded();
     await last.click();
     const sheet = gallery.locator("[data-room-sheet]");
-    await expect(sheet.locator("#room-sheet-title")).toBeFocused();
-    await expect(sheet.locator("[data-room-sheet-back]")).toBeInViewport({ ratio: 1 });
+    await expect(gallery.locator("#workspace-title")).toBeFocused();
+    await expect(gallery.locator(".panel-back")).toBeInViewport({ ratio: 1 });
   });
 
   test("a map tap that unticks the open room closes its sheet for good", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plan-edit-room-sheet" });
     const sheet = gallery.locator("[data-room-sheet]");
-    await expect(sheet.getByRole("heading", { name: "Kitchen", exact: true })).toBeVisible();
+    await expect(gallery.getByRole("heading", { level: 2, name: "Kitchen", exact: true })).toBeVisible();
     const at = await onPage(gallery, await roomCentre(page, "Kitchen"));
     await page.mouse.click(at.x, at.y);
     await expect(sheet).toHaveCount(0);

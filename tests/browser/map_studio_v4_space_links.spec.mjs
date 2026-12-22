@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
+import { installPanelFixture, openPlanRules } from "./map_studio_v4_panel_fixture.mjs";
 
 // A link into the panel (space-link.ts): #home, #plans/{id}, #activity/{run
 // id} or #room/{id}, which Repairs and the device page open. It opens its
@@ -274,7 +274,8 @@ test.describe("a link that would leave a dirty draft asks once", () => {
     const panel = await mount(page, "#plans/daily");
     await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "plan", planId: "daily" });
     await panel.getByRole("button", { name: "Edit Daily", exact: true }).click();
-    await expect(panel.getByRole("heading", { level: 2, name: "Edit plan" })).toBeFocused();
+    await expect(panel.getByRole("heading", { level: 2, name: "Daily" })).toBeFocused();
+    await openPlanRules(panel);
     await panel.getByRole("textbox", { name: "Plan name" }).fill("Daily, renamed");
     return panel;
   };

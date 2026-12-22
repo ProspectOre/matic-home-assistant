@@ -5,7 +5,7 @@ import { chooseFrequency } from "./map_studio_v4_frequency.mjs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
+import { installPanelFixture, openPlanRules } from "./map_studio_v4_panel_fixture.mjs";
 
 const GALLERY_TAG = "matic-map-studio-gallery-v0-4-0";
 
@@ -366,9 +366,7 @@ test("Plan search preserves selected rooms and order on a 20-room floor @mobile"
     const rooms = state.resources.plans.value.rooms.map(({ roomId }) => ({ ...state.planDraft.rooms[0], roomId }));
     element.replaceWorkspaceState({ ...state, planDraft: { ...state.planDraft, rooms, runBehavior: "ordered" } });
   });
-  const order = gallery.locator('[data-plan-edit-group="cleaning-order"]');
-  await order.locator(":scope > summary").click();
-  const guest = order.getByRole("combobox", { name: "Position for Guest bedroom" });
+  const guest = editor.getByRole("combobox", { name: "Position for Guest bedroom" });
   await expect(guest).toHaveValue("20");
   await guest.selectOption("1");
   await expect(guest).toHaveValue("1");
@@ -393,6 +391,7 @@ test("Skip occupied rooms explains sensor limits when enabled @mobile", async ({
     } });
   });
   await expect(gallery.getByRole("switch", { name: /dock/i })).toHaveCount(0);
+  await openPlanRules(gallery);
   const skip = gallery.getByRole("switch", { name: "Skip occupied rooms" });
   await skip.click();
   expect((await snapshot(page)).planDraft.returnToBase).toBe(true);
@@ -496,9 +495,9 @@ test("Saved order on a phone keeps room settings attached after a move @mobile",
   const gallery = await loadGallery(page, { scenario: "rooms-ready", narrow: true });
   await gallery.getByRole("button", { name: "Expand panel", exact: true }).press("Enter");
   await listHeader(gallery).getByRole("button", { name: "Save as plan" }).click();
-  const order = gallery.locator('[data-plan-edit-group="cleaning-order"]');
-  await order.locator(":scope > summary").click();
-  await order.getByRole("radio", { name: "Saved order" }).click();
+  await openPlanRules(gallery);
+  await gallery.getByRole("radio", { name: "Saved order" }).click();
+  const order = gallery.locator(".edit-rooms");
   const before = (await snapshot(page)).planDraft.rooms;
   const bedroom = order.getByRole("combobox", { name: "Position for Bedroom" });
   await expect(bedroom).toHaveValue("4");
@@ -513,6 +512,12 @@ test("Saved order on a phone keeps room settings attached after a move @mobile",
   expect((await snapshot(page)).planDraft.rooms).toEqual(before);
   await order.evaluate(element => element.scrollIntoView({ block: "center" }));
   const handles = order.locator(".order-grip");
+  // At full height every row is in view, so the drag needs no scrolling.
+  await gallery.getByRole("button", { name: "Expand panel", exact: true }).press("Enter");
+  await expect(gallery.locator(".mobile-sheet")).toHaveAttribute("data-detent", "full");
+  // A trial click waits for the panel to stop moving.
+  await handles.last().click({ trial: true });
+  await expect(handles.first()).toBeInViewport();
   const from = await handles.last().boundingBox();
   const to = await handles.first().boundingBox();
   for (const cancel of [true, false]) {
@@ -539,15 +544,14 @@ test("Save as plan returns to the original room selection on discard @mobile", a
   await expect(gallery.getByRole("heading", { name: "New plan", exact: true })).toBeVisible();
   await expect(gallery.getByText("Kitchen, Living room, and 2 more", { exact: true })).toBeVisible();
   await panelOf(gallery).screenshot({ path: info.outputPath("new-plan.png"), scale: "css", animations: "disabled" });
-  const orderHeader = gallery.locator('[data-plan-edit-group="cleaning-order"] > summary');
+  const orderHeader = gallery.locator('[data-plan-rules] > summary');
   await orderHeader.click();
   const order = gallery.getByRole("radiogroup", { name: "Cleaning order" });
-  await expect(orderHeader).toHaveAccessibleName("Cleaning order");
   await expect(order).toHaveAccessibleDescription("Each run starts with the rooms that have waited longest.");
   await expect(order.getByRole("radio", { name: "Smart Order" })).toBeChecked();
   await panelOf(gallery).screenshot({ path: info.outputPath("smart-order.png"), scale: "css", animations: "disabled" });
   await orderHeader.click();
-  await expect(orderHeader).toHaveAccessibleName("Cleaning order Smart Order");
+  await expect(orderHeader).toHaveAccessibleName("Rules Smart Order");
   const editor = gallery.locator('.edit-rooms');
   await expect(editor.locator("[data-rooms-summary]")).toHaveText("Kitchen, Living room, and 2 more");
   await expect(editor.getByRole("searchbox")).toHaveCount(0);
@@ -566,7 +570,7 @@ test("Save as plan returns to the original room selection on discard @mobile", a
   await expect(sheet.locator("#room-stop-detail")).toBeInViewport({ ratio: 1 });
   await panelOf(gallery).screenshot({ path: info.outputPath("kitchen-stop.png"), scale: "css", animations: "disabled" });
   await stop.click();
-  await sheet.locator("[data-room-sheet-back]").click();
+  await gallery.locator(".panel-back").click();
   await editor.getByRole("button", { name: "Settings for Bedroom" }).click();
   await frequency.scrollIntoViewIfNeeded();
   await expect(frequency).toBeInViewport({ ratio: 1 });

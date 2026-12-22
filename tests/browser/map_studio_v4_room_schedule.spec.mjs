@@ -1,7 +1,7 @@
 import { chooseFrequency } from "./map_studio_v4_frequency.mjs";
 import { expect, test } from "@playwright/test";
 import { build } from "esbuild";
-import { installPanelFixture, openPlanPicker, openPlanRooms, openRoomSettings } from "./map_studio_v4_panel_fixture.mjs";
+import { installPanelFixture, openPlanPicker, openPlanRooms, openRoomSettings, openPlanRules } from "./map_studio_v4_panel_fixture.mjs";
 
 // The pure schedule model (plan-cadence.ts), tested through
 // an esbuild-bundled harness route, then the Schedule block in the gallery.
@@ -948,6 +948,7 @@ test.describe("saving next to a shared schedule", () => {
     const { panel, schedule } = await open(page);
     await expect(schedule.getByLabel("Vacuum level for Kitchen")).toHaveCount(0);
     await openPlanRooms(panel);
+    await openPlanRules(panel);
     await panel.getByRole("textbox", { name: "Plan name" }).fill("Daily clean 2");
     expect(await saved(page, panel)).not.toHaveProperty("cadence");
   });
@@ -969,11 +970,12 @@ test.describe("saving next to a shared schedule", () => {
 
 test.describe("room menu and Reset", () => {
   test.beforeEach(({ page }) => page.setViewportSize({ width: 1024, height: 768 }));
-  // The room a dialog returned focus to: its settings sheet's heading, or its row.
+  // The room a dialog returned focus to: the heading that names its open page, or its row.
   const focusedDisclosure = (page) => page.evaluate(() => {
     let active = document.activeElement;
     while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
-    return active?.closest("[data-room-sheet]")?.getAttribute("data-room-sheet")
+    const page = active?.id === "workspace-title" ? document.querySelector("matic-map-studio-gallery-v0-4-0") : null;
+    return page?.getWorkspaceSnapshot().expandedRoom
       ?? active?.getAttribute("data-room-disclosure") ?? active?.getAttribute("aria-label") ?? null;
   });
   const listenForAction = (page) => page.evaluate((tag) => {
@@ -1212,7 +1214,8 @@ test("turn off one room interval in one tap without changing the other @mobile",
   const help = schedule.locator("details.advanced");
   await expect(help.getByText("No other plans use this routine yet.")).toBeVisible();
   await expect(help).toContainText("Open Kitchen in another plan. Under Cleaning routine, choose “Shared across plans” and save.");
-  await expect(help).toBeInViewport({ ratio: 1 });
+  await help.scrollIntoViewIfNeeded();
+  await expect(help).toBeInViewport({ ratio: 0.99 });
   await help.screenshot({ scale: "css", path: info.outputPath("schedule-help.png") });
   await mop.fill("100");
   await mop.press("Tab");

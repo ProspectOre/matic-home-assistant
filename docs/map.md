@@ -11,7 +11,7 @@ For a shared dashboard, add `camera.matic_map` to a Picture Entity card.
 Find the tabs below the [Now bar](#now-bar) on desktop or at the bottom of the phone panel.
 
 - **Home** lets you clean everything, choose rooms or draw a one-time area. **Repeat last clean** names its rooms and lists up to five recent cleans to choose from. The status at the top always says what the robot is doing now, with how the last clean ended on the line under it; tap it to open that clean.
-- **Plans** holds reusable cleaning settings and **Custom areas**. Open a plan to preview it or choose **Run plan** to start it.
+- **Plans** holds reusable cleaning settings and **Custom areas**. **Run** starts a plan; tap the rest of its row to change it.
 - **Photos** lets you browse photos and plan a photo check.
 - **Activity** groups [cleans, photos, and saved maps](#activity) by day.
 

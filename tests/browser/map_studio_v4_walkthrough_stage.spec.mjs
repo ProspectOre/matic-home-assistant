@@ -55,8 +55,7 @@ for (const [width, height] of [[390, 844], [1024, 768], [1440, 900]]) {
   test(`plan item names wrap and hidden reasons stay inside the page at ${width}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await openFrame(page, "steps=plan-edit-area-stale");
-    const last = page.getByRole("button", { name: "Move Old rug later", exact: true });
-    await expect(last).toHaveAccessibleDescription("Old rug is already last");
+    await expect(page.getByRole("combobox", { name: "Position for Old rug", exact: true })).toBeAttached();
     expect(await page.evaluate(() => ({ width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight }))).toEqual({ width, height });
     await page.goto("about:blank");
     await openFrame(page, "steps=plan-edit-areas");

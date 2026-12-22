@@ -4,7 +4,7 @@
 // opens, and the body type on buttons and rows (docs/redesign/visual-system.md).
 import { expect, test } from "@playwright/test";
 import { GALLERY_TAG, loadGallery, settleWorkspace, snapshot } from "./map_studio_v4_gallery.mjs";
-import { installPanelFixture, openPlanPicker } from "./map_studio_v4_panel_fixture.mjs";
+import { installPanelFixture, openPlanPicker, openPlanRules } from "./map_studio_v4_panel_fixture.mjs";
 import { spaceTab } from "./map_studio_v4_space_nav.mjs";
 
 // Text a sighted user sees: sr-only copies and live regions are one pixel or clipped.
@@ -13,8 +13,8 @@ const shown = (locator) => locator.evaluateAll((elements) => elements.filter((el
   return width > 1 && height > 1 && getComputedStyle(element).clipPath === "none";
 }).length);
 
-test("the status card sits at the top of the phone sheet on plan Run, plan Edit and Choose rooms too", async ({ page }) => {
-  for (const scenario of ["plans", "plan-saved-intelligent", "plan-edit-ordered", "rooms-ready"]) {
+test("the status card sits at the top of the phone sheet on plan Run and Choose rooms too", async ({ page }) => {
+  for (const scenario of ["plans", "plan-saved-intelligent", "rooms-ready"]) {
     const gallery = await loadGallery(page, { scenario, narrow: true });
     await settleWorkspace(gallery);
     const card = gallery.locator(".sheet-grip > .now-bar");
@@ -22,6 +22,10 @@ test("the status card sits at the top of the phone sheet on plan Run, plan Edit 
     await expect(card.locator(".now-title"), scenario).toHaveText("Docked");
     await expect(card.locator(".now-detail"), scenario).toHaveText("92% battery");
   }
+  // Editing a plan has nothing to do with a robot at rest, so its rooms take that space.
+  const edit = await loadGallery(page, { scenario: "plan-edit-ordered", narrow: true });
+  await settleWorkspace(edit);
+  await expect(edit.locator(".sheet-grip > .now-bar")).toHaveCount(0);
 });
 
 test("the Clean bar keeps one button style with or without shortcuts", async ({ page }) => {
@@ -130,6 +134,7 @@ test("buttons and rows use the body type; details keep the meta type", async ({ 
 test("a switch has Home Assistant's look: a thin track under a thumb that takes the accent when on", async ({ page }) => {
   const gallery = await loadGallery(page, { scenario: "plan-edit-ordered" });
   await settleWorkspace(gallery);
+  await openPlanRules(gallery);
   const look = (name) => gallery.getByRole("switch", { name, exact: true }).evaluate((element) => {
     const track = getComputedStyle(element, "::before");
     const thumb = getComputedStyle(element, "::after");

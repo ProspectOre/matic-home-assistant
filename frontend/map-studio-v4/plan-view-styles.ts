@@ -4,9 +4,10 @@ import { selectControls } from "./select-controls";
 import { formControls } from "./form-controls";
 import { listStyles } from "./list-styles";
 import { base, tokens } from "./tokens";
+import { savedRowStyles } from "./saved-row-styles";
 import { stepperStyles } from "./stepper";
 
-export const planViewStyles = [tokens, base, controls, selectControls, formControls, listStyles, stepperStyles, css`
+export const planViewStyles = [tokens, base, controls, selectControls, formControls, listStyles, savedRowStyles, stepperStyles, css`
 :host { display: block; }
 .ms-chip--attention { gap: var(--ms-space-1); background: color-mix(in srgb, var(--ms-warning) 14%, var(--ms-surface-sunken)); }
 .ms-chip--attention .ms-icon { inline-size: 1rem; block-size: 1rem; color: var(--ms-warning); }
@@ -16,34 +17,12 @@ export const planViewStyles = [tokens, base, controls, selectControls, formContr
 .run-heading { display: flex; align-items: baseline; justify-content: space-between; gap: var(--ms-space-2); flex-wrap: wrap; margin: var(--ms-space-3) 0 var(--ms-space-2); }
 .run-heading h3 { margin: 0; font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
 .summary { margin: 0 0 var(--ms-space-2); color: var(--ms-text-quiet); font: var(--ms-t-body); }
-.ms-group:has(> .plan-list-item) { border: 1px solid var(--ms-line); }
-.plan-list-item { position: relative; isolation: isolate; }
-.plan-list-row > .plan-open { position: static; }
-.plan-open::after { content: ""; position: absolute; inset: 0; }
-.plan-list-row > .plan-run, .plan-run-reason :is(button, a) { position: relative; z-index: 1; }
-.plan-list-row { display: flex; gap: var(--ms-space-2); align-items: center; min-inline-size: 0; padding: var(--ms-space-1) var(--ms-space-2) var(--ms-space-1) var(--ms-space-4); }
-.plan-open .ms-row__body { gap: var(--ms-space-1); }
-.plan-open .ms-row__title { flex-wrap: wrap; }
-.plan-open .ms-row__title bdi, .plan-open .ms-row__detail {
-  overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere;
-}
-.plan-open .ms-row__detail { color: var(--ms-text-quiet); }
-@container (max-width: 17rem) {
-  .plan-list-row { flex-direction: column; align-items: stretch; gap: 0; padding: var(--ms-space-2); }
-  .plan-list-row > .plan-open { flex: auto; }
-  .plan-list-row > .plan-run { inline-size: 100%; }
-}
-.plan-list-row > .plan-open { --ms-local: inherit; flex: 1; min-inline-size: 0; padding-inline: 0; }
-.plan-list-row > .plan-run { flex: none; min-inline-size: var(--ms-control); min-block-size: var(--ms-control); padding-inline: var(--ms-space-4); }
-.plan-run-reason { display: block; margin: 0 var(--ms-space-4) var(--ms-space-2); color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 .problem { margin: 0 0 var(--ms-space-2); padding: var(--ms-space-3); border-radius: var(--ms-radius-md); background: color-mix(in srgb, var(--ms-danger) 12%, var(--ms-surface-card)); font: var(--ms-t-meta); }
 .areas-row { margin-block-start: var(--ms-space-3); }
 /* Edit. */
 .edit { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ms-space-2); }
 .edit-group { min-inline-size: 0; }
-.edit-group > summary, .plan-occupancy {
-  --ms-local: var(--ms-surface-card); background: var(--ms-local); border-radius: var(--ms-radius-md);
-}
+.edit-group { --ms-local: var(--ms-surface-card); background: var(--ms-local); border-radius: var(--ms-radius-md); }
 .skipped > li:not([data-missing-rooms]), .skipped [data-missing-rooms] button { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--ms-space-2); min-block-size: 44px; padding: 6px var(--ms-space-4); overflow-wrap: anywhere; font: var(--ms-t-body); }
 .skipped [data-missing-rooms] button { inline-size: 100%; border: 0; background: transparent; color: inherit; text-align: start; cursor: pointer; }
 .skipped > li[data-daily-limit-held]:has(.limits) { display: block; padding: 0; }
@@ -67,11 +46,7 @@ export const planViewStyles = [tokens, base, controls, selectControls, formContr
   min-block-size: var(--ms-control); padding: var(--ms-space-3); overflow-wrap: anywhere; cursor: pointer;
 }
 .edit-group > summary:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: 2px; }
-.edit-group__body { display: grid; gap: var(--ms-space-3); padding-block-start: var(--ms-space-2); }
-[data-plan-edit-group="cleaning-order"][open] { background: var(--ms-surface-card); border-radius: var(--ms-radius-md); }
-[data-plan-edit-group="cleaning-order"][open] > summary small { display: none; }
-[data-plan-edit-group="cleaning-order"][open] > summary .ms-icon { grid-row: 1; }
-[data-plan-edit-group="cleaning-order"] > .edit-group__body { padding: 0 var(--ms-space-3) var(--ms-space-3); }
+.edit-group__body { display: grid; gap: var(--ms-space-3); padding: 0 var(--ms-space-3) var(--ms-space-3); }
 .sensor-rooms summary { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--ms-space-2); min-block-size: 46px; cursor: pointer; list-style: none; overflow-wrap: anywhere; }
 .sensor-rooms summary::-webkit-details-marker { display: none; }
 .sensor-rooms summary small { color: var(--ms-text-quiet); font: var(--ms-t-meta); max-inline-size: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -86,23 +61,23 @@ export const planViewStyles = [tokens, base, controls, selectControls, formContr
 .sensor-choice { display: flex; align-items: center; gap: 12px; min-block-size: 44px; padding-inline: 4px; cursor: pointer; overflow-wrap: anywhere; }
 .sensor-choice input { flex: none; inline-size: 20px; block-size: 20px; margin: 0; accent-color: var(--ms-resolved-indicator, var(--ms-accent)); }
 .sensor-choice small { display: block; }
-.order-list { list-style: none; margin: 0; padding: 0; }
-.order-step { display: flex; position: relative; align-items: center; background: var(--ms-surface-card); }
-.order-step + .order-step { border-block-start: 1px solid var(--ms-line); }
-.order-step label { display: flex; position: relative; flex: 1; align-items: center; min-block-size: 48px; gap: var(--ms-space-2); overflow-wrap: anywhere; font: var(--ms-t-body); }
-.order-step .ms-meta { flex: none; inline-size: 2rem; text-align: center; }
-.order-step select.ms-select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
-.order-step:has(:focus-visible) { outline: 2px solid var(--ms-accent); outline-offset: -2px; border-radius: var(--ms-radius-sm); }
+/* Saved order: the number is a picker, and the grip drags the row. */
+.order-number { position: relative; display: grid; place-items: center; flex: none; inline-size: var(--ms-control); block-size: var(--ms-control); margin-inline: calc(var(--ms-space-3) * -1) calc(var(--ms-space-2) * -1); }
+/* The number sits between the checkbox and the text, so the separator starts after it. */
+.ms-group > .order-step:has(> .ms-check) { --ms-row-inset: calc(1.25rem + var(--ms-space-3) * 3 + var(--ms-space-1) + var(--ms-control) - var(--ms-space-2) + 1px); }
+.order-number select.ms-select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.order-number:focus-within { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: -4px; border-radius: var(--ms-radius-sm); }
 .order-grip { display: grid; place-items: center; flex: none; width: 44px; min-height: 48px; touch-action: none; cursor: grab; user-select: none; }
 .order-grip .ms-icon { inline-size: 24px; block-size: 24px; }
-.order-step:has(:disabled) .order-grip { visibility: hidden; }
+.order-step:has(select[aria-disabled]) .order-grip { visibility: hidden; }
 .order-step[data-dragging] { z-index: 1; box-shadow: 0 3px 12px rgb(0 0 0 / 15%); border-radius: var(--ms-radius-sm); }
 .order-step[data-dragging] .order-grip { cursor: grabbing; }
-.edit-group__body > .order { display: grid; gap: var(--ms-space-2); margin: 0; padding: 0; border: 0; font: var(--ms-t-meta); }
-.plan-options > :is(.ms-switch-row, .plan-home, [data-plan-preview]) { padding-inline: var(--ms-space-3); }
-.plan-options > [data-plan-preview] { background: transparent; font: var(--ms-t-body); }
-.plan-options > [data-plan-preview] > .ms-icon { color: var(--ms-text-quiet); }
-.plan-occupancy { min-inline-size: 0; padding: var(--ms-space-2) var(--ms-space-3); }
+.order { display: grid; gap: var(--ms-space-2); font: var(--ms-t-meta); }
+.order > .ms-meta { margin: 0; }
+.order-title { font: var(--ms-t-body); }
+[data-plan-preview] { font: var(--ms-t-body); }
+[data-plan-preview] > .ms-icon { color: var(--ms-text-quiet); }
+.plan-occupancy { min-inline-size: 0; }
 .plan-occupancy .sensor-rooms { margin-block-start: var(--ms-space-2); }
 .edit-disclosure { flex: 1; display: flex; gap: var(--ms-space-2); align-items: center; min-inline-size: 0; min-block-size: var(--ms-control); padding: var(--ms-space-2) var(--ms-space-1); border: 0; border-radius: var(--ms-radius-sm); color: inherit; background: transparent; font: inherit; text-align: start; cursor: pointer; }
 .edit-disclosure:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: -2px; }
@@ -110,19 +85,14 @@ export const planViewStyles = [tokens, base, controls, selectControls, formContr
 [aria-labelledby="edit-rooms"] .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
 .edit-disclosure > .ms-icon { flex: none; color: var(--ms-text-quiet); }
 .edit-disclosure .ms-row__detail { white-space: normal; overflow-wrap: anywhere; }
-.edit-rooms { display: grid; gap: var(--ms-space-2); min-inline-size: 0; margin-block-start: var(--ms-space-2); }
+.edit-rooms { display: grid; gap: var(--ms-space-2); min-inline-size: 0; }
 .edit-rooms__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--ms-space-2); }
 .edit-rooms__head h3 { margin: 0; font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
 .edit-rooms > p { margin: 0; }
 .edit-rooms .ms-group-title { margin-inline: 0; }
 /* One room's or custom area's settings, opened from its row. */
 .room-sheet { display: grid; gap: var(--ms-space-2); min-inline-size: 0; }
-.room-sheet__head { display: grid; justify-items: start; gap: var(--ms-space-2); }
-.room-sheet__head > button { gap: var(--ms-space-1); min-block-size: var(--ms-control); }
-.room-sheet__head h3 { margin: 0 2px; font: var(--ms-t-head); overflow-wrap: anywhere; justify-self: stretch; }
-.room-sheet__head h3:focus { outline: none; }
-.room-sheet__head h3:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: 0; }
-.room-sheet__head p { margin: 0; }
+.room-sheet > p { margin: 0; }
 .sheet-group { min-inline-size: 0; }
 .sheet-group > .ms-group-title { margin-inline: 0; margin-block-start: var(--ms-space-2); }
 .sheet-group > .ms-group > :is(.ms-switch-row, .sheet-fields, .room-stop) { padding: var(--ms-space-2) var(--ms-space-3); }
@@ -131,7 +101,6 @@ export const planViewStyles = [tokens, base, controls, selectControls, formContr
 .sheet-routine { margin-block-start: var(--ms-space-2); }
 .sheet-routine > .schedule { border-block-start: 0; }
 .plan-room-search input { font-size: calc(16rem/14); min-inline-size: 0; }
-.edit-moves { display: flex; }
 .relink { margin-block: var(--ms-space-2); max-inline-size: 100%; overflow-wrap: anywhere; white-space: normal; }
 [data-room-missing-row] [data-room-missing] { margin-block-start: var(--ms-space-2); }
 .ms-row:has([data-room-missing-row]) { align-items: flex-start; }

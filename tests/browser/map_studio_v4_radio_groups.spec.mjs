@@ -13,7 +13,7 @@ const editDaily = async (page, patch = {}, extra = {}) => {
     element.replaceWorkspaceState({ ...state, workflow: "plan", planView: "edit", ...extra, planDraft: { ...state.planDraft, ...patch } });
   }, { tag: GALLERY_TAG, patch, extra });
   await settleWorkspace(gallery);
-  await gallery.locator('[data-plan-edit-group="cleaning-order"] > summary').click();
+  await gallery.locator('[data-plan-rules] > summary').click();
   return { gallery };
 };
 
@@ -48,7 +48,7 @@ test.describe("Cleaning order", () => {
 });
 
 for (const ordered of [false, true]) {
-  test(`the order segment switches numbers and arrows ${ordered ? "on for saved order" : "off for rotation"}`, async ({ page }) => {
+  test(`the order segment switches numbers and handles ${ordered ? "on for saved order" : "off for rotation"}`, async ({ page }) => {
     const gallery = await loadGallery(page);
     await page.evaluate(({ tag, ordered }) => {
       const module = window.__galleryModule;
@@ -57,17 +57,18 @@ for (const ordered of [false, true]) {
         ...state.planDraft, runBehavior: ordered ? "intelligent" : "ordered",
       } });
     }, { tag: GALLERY_TAG, ordered });
-    await gallery.locator('[data-plan-edit-group="cleaning-order"] > summary').click();
+    await gallery.locator('[data-plan-rules] > summary').click();
     const order = gallery.getByRole("radiogroup", { name: "Cleaning order" });
     const choice = order.getByRole("radio", { name: ordered ? "Saved order" : "Smart Order", exact: true });
     await choice.click();
     await expect(choice).toBeChecked();
     await expect(order.getByRole("radio", { name: ordered ? "Smart Order" : "Saved order", exact: true })).not.toBeChecked();
     // The hint under the segment says what the order means.
-    await expect(gallery.getByText(ordered ? "Drag to reorder or tap a row to choose a position." : "Each run starts with the rooms that have waited longest.", { exact: true })).toBeVisible();
+    await expect(gallery.getByText(ordered ? "Drag a row by its handle, or tap its number to choose a position." : "Each run starts with the rooms that have waited longest.", { exact: true })).toBeVisible();
     expect((await snapshot(page)).planDraft.runBehavior).toBe(ordered ? "ordered" : "intelligent");
     const rooms = gallery.getByRole("list", { name: "Rooms", exact: true });
-    await expect(rooms.getByRole("button", { name: /^Move .* (earlier|later)$/ })).toHaveCount(ordered ? 6 : 0);
+    await expect(rooms.getByRole("combobox", { name: /^Position for / })).toHaveCount(ordered ? 3 : 0);
+    await expect(rooms.locator(".order-grip")).toHaveCount(ordered ? 3 : 0);
     await expect(rooms.locator(".ms-chip.ms-num")).toHaveText(ordered ? ["1", "2", "3"] : []);
   });
 }

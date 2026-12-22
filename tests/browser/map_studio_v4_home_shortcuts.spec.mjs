@@ -52,22 +52,22 @@ test("Home waits for deferred pins and catalogs before publishing stable wrapped
     return state.resources.scene.status === "ready" && state.map.exactPose;
   })).toBe(true);
   await expect(panel.getByRole("complementary", { name: "Cleaning panel" }).getByRole("status")).toContainText("Loading your saved home choices");
-  await expect(panel.locator("article.shortcut")).toHaveCount(0);
+  await expect(panel.locator(".home-shortcuts .saved-row")).toHaveCount(0);
   // The Clean bar doesn't wait for the shortcuts under it.
   await expect(panel.getByRole("group", { name: "Ways to clean" })).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.__panelFixture.pendingUserDataReadCount())).toBe(1);
   await page.evaluate(() => window.__panelFixture.releaseUserDataRead());
   await expect.poll(() => page.evaluate(() => window.__pinPanel.getWorkspaceSnapshot().homePins.status)).toBe("ready");
   await expect.poll(() => page.evaluate(() => window.__panelFixture.pendingPlanReadCount())).toBe(1);
-  await expect(panel.locator("article.shortcut")).toHaveCount(0);
+  await expect(panel.locator(".home-shortcuts .saved-row")).toHaveCount(0);
   await page.evaluate(() => window.__panelFixture.releasePlansRead());
   await expect.poll(() => page.evaluate(() => window.__panelFixture.pendingAreasReadCount())).toBe(1);
-  await expect(panel.locator("article.shortcut")).toHaveCount(0);
+  await expect(panel.locator(".home-shortcuts .saved-row")).toHaveCount(0);
   await page.evaluate(() => window.__panelFixture.releaseAreasRead());
   await expect.poll(() => page.evaluate(() => window.__pinPanel.getWorkspaceSnapshot().resources.plans.status)).toBe("ready");
   await expect.poll(() => page.evaluate(() => window.__pinPanel.getWorkspaceSnapshot().resources.areas.status)).toBe("ready");
-  await expect(panel.locator("article.shortcut")).toHaveCount(2);
-  const name = panel.locator("article.shortcut .card-name").first();
+  await expect(panel.locator(".home-shortcuts .saved-row")).toHaveCount(2);
+  const name = panel.locator(".home-shortcuts .saved-row .ms-row__title bdi").first();
   await expect(name).toContainText(longPlan.name);
   expect(await name.evaluate((node) => getComputedStyle(node).whiteSpace)).not.toBe("nowrap");
   expect(await name.evaluate((node) => node.scrollWidth)).toBeLessThanOrEqual(await name.evaluate((node) => node.clientWidth));
@@ -86,7 +86,7 @@ test("failed optional pinned catalog leaves other Home choices usable with recov
   })).toBe(true);
   await expect.poll(() => page.evaluate(() => window.__pinPanel.getWorkspaceSnapshot().homePins.status)).toBe("ready");
   await expect.poll(() => page.evaluate(() => window.__pinPanel.getWorkspaceSnapshot().resources.plans.status)).toBe("error");
-  await expect(panel.locator("article.shortcut")).toHaveCount(1);
+  await expect(panel.locator(".home-shortcuts .saved-row")).toHaveCount(1);
   await expect(panel.getByText("Saved plan shortcuts couldn't be loaded.")).toBeVisible();
   await expect(panel.getByRole("button", { name: "Choose rooms", exact: true })).toBeVisible();
   await panel.getByRole("button", { name: "Open Plans" }).click();
@@ -198,7 +198,7 @@ test("same entry recovery restores the saved home shortcuts without writing user
   await expect.poll(() => page.evaluate(() => window.__pinPanel.getWorkspaceSnapshot().homePins))
     .toEqual({ status: "ready", pins: SAVED_PINS });
   await expect(panel.getByRole("heading", { level: 3, name: "Shortcuts" })).toBeVisible();
-  await expect(panel.locator("article.shortcut")).toHaveCount(2);
+  await expect(panel.locator(".home-shortcuts .saved-row")).toHaveCount(2);
 
   const baseline = await page.evaluate(() => ({
     userDataCalls: window.__panelFixture.userDataCalls.length,
@@ -239,7 +239,7 @@ test("same entry recovery restores the saved home shortcuts without writing user
   await expect.poll(() => page.evaluate(() => window.__pinPanel.getWorkspaceSnapshot().homePins))
     .toEqual({ status: "ready", pins: SAVED_PINS });
   await expect(panel.getByRole("heading", { level: 3, name: "Shortcuts" })).toBeVisible();
-  await expect(panel.locator("article.shortcut")).toHaveCount(2);
+  await expect(panel.locator(".home-shortcuts .saved-row")).toHaveCount(2);
   expect(await page.evaluate(() => window.__panelFixture.userDataCalls.filter((call) => call.type === "frontend/get_user_data").length)).toBe(2);
   expect(await page.evaluate(() => window.__panelFixture.userDataCalls.filter((call) => call.type === "frontend/set_user_data").length)).toBe(0);
   expect(await page.evaluate(() => window.__panelFixture.userData()["matic_robot_home_shortcuts.synthetic-entry"]))
@@ -248,28 +248,28 @@ test("same entry recovery restores the saved home shortcuts without writing user
 });
 
 
-test("shortcut tiles separate navigation from their named Run action", async ({ page }) => {
+test("a shortcut's row opens it and its Run button runs it", async ({ page }) => {
   const fixture = await installPanelFixture(page, { moduleSource: "typescript", initialPlanCatalog: PLAN_CATALOG,
     initialAreasCatalog: AREA_CATALOG, userData: { [KEY]: { version: 2, pins: SAVED_PINS, excluded: [] } } });
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.evaluate(() => { window.__pinPanel = window.__panelFixture.createPanel(); document.body.append(window.__pinPanel); });
   const panel = page.locator(fixture.panelTag);
-  const tile = panel.locator("article.shortcut").filter({ hasText: "Daily clean" });
+  const tile = panel.locator(".home-shortcuts .saved-row").filter({ hasText: "Daily clean" });
   await expect(tile.getByRole("button", { name: "Run Daily clean", exact: true })).toBeVisible();
   const runBox = await tile.getByRole("button", { name: "Run Daily clean", exact: true }).boundingBox();
-  expect(runBox.width).toBeGreaterThan((await tile.boundingBox()).width * 0.7);
-  expect(runBox.height).toBeGreaterThanOrEqual(48);
-  const openPlan = tile.getByRole("button", { name: "Settings for Daily clean", exact: true });
+  expect(runBox.width).toBeGreaterThanOrEqual(44);
+  expect(runBox.height).toBeGreaterThanOrEqual(44);
+  const openPlan = tile.locator(".saved-row__open");
   await openPlan.click();
   const snapshot = () => panel.evaluate((element) => {
     const { workflow, selection } = element.getWorkspaceSnapshot();
     return { workflow, planId: selection.planId, areaId: selection.areaId };
   });
   await expect.poll(snapshot).toMatchObject({ workflow: "plan", planId: "daily" });
-  await expect(panel.getByRole("textbox", { name: "Plan name" })).toHaveValue("Daily clean");
+  await expect(panel.getByRole("heading", { name: "Daily clean", exact: true })).toBeVisible();
   await panel.getByRole("button", { name: "Done", exact: true }).click();
   await expect(openPlan).toBeFocused();
-  const openArea = panel.getByRole("button", { name: "Settings for Entryway", exact: true });
+  const openArea = panel.locator(".home-shortcuts .saved-row").filter({ hasText: "Entryway" }).locator(".saved-row__open");
   await openArea.click();
   await expect.poll(snapshot).toMatchObject({ workflow: "areaReview", areaId: "entryway" });
   await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls.length)).toBe(0);

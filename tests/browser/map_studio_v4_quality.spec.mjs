@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { openPlanPicker, openPlanRooms } from "./map_studio_v4_panel_fixture.mjs";
+import { openPlanPicker, openPlanRooms, openPlanRules } from "./map_studio_v4_panel_fixture.mjs";
 import { spaceTab } from "./map_studio_v4_space_nav.mjs";
 
 test("keeps checkbox state attached to its room when selected rows move", async ({ page }) => {
@@ -1096,6 +1096,7 @@ test("discarding direct edits through Escape returns to the picker", async ({ pa
   const gallery = page.locator("matic-map-studio-gallery-v0-4-0");
   await openPlanPicker(gallery);
   await gallery.getByRole("button", { name: /^Daily clean/ }).click();
+  await openPlanRules(gallery);
   await gallery.getByRole("textbox", { name: "Plan name" }).fill("Unsaved change");
   await page.keyboard.press("Escape");
   // One title for every draft.

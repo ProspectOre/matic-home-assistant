@@ -1,175 +1,59 @@
-import { AsyncDirective, directive } from "lit/async-directive.js";
 import { dragListRow } from "./list-drag";
 import { html, nothing } from "lit";
 import { ref } from "lit/directives/ref.js";
 import { repeat } from "lit/directives/repeat.js";
-import { icon, iconSettings, iconNoticeWarning } from "./icons";
+import { icon } from "./icons";
 import { iconReorder, iconMoveDown, iconMoveUp } from "./workflow-icons";
-import type { SavedArea, SavedPlan } from "./backend-contracts";
-import type { HomePin, PrimaryAction, WorkspaceIntent, WorkspaceState } from "./contracts";
-import { areaSelection, draftForPlan } from "./state";
-import { actionReason, selectPrimaryAction } from "./workflow-actions";
-import { dailyLimitSummary, shortcutSummary, type Translate } from "./plan-copy";
+import type { HomePin, WorkspaceIntent, WorkspaceState } from "./contracts";
+import { planSummary, type Translate } from "./plan-copy";
 import { settingLabel } from "./plan-cadence";
+import { savedAreaRow, savedPlanRow, type SavedRowHost } from "./saved-row";
 
 /**
  * Home shortcuts (owner, 2026-10-13): a saved plan or custom area the user
- * chose "Show on Home" for runs with one tap. Each is gated exactly as its
- * own screen's primary is: the shortcut asks `selectPrimaryAction` what that
- * screen would offer, so it runs only when Run plan or Clean this area would,
- * and otherwise shows that button's reason. The tap itself goes through the
- * same action (the shell's `run`), never a new command.
+ * chose "Show on Home" for runs with one tap, in the row Plans shows it in.
  */
-interface ShortcutHost {
-  readonly state: WorkspaceState;
-  readonly t: Translate;
-  /** Home is held (busy, locating, map not ready): every card says why through the home reason. */
-  readonly held: boolean;
+interface ShortcutHost extends SavedRowHost {
   readonly editing: boolean;
   readonly canReorder: boolean;
   readonly bindReorder: (element?: Element) => void;
   readonly toggleEditing: () => void;
   readonly move: (pin: HomePin, direction: number) => Promise<void>;
-  readonly run: (pin: HomePin) => void;
-  readonly open: (pin: HomePin) => void;
-  readonly emit: (intent: WorkspaceIntent) => void;
 }
 
-/** What the plan's Run view would offer now (a list being reread or that failed holds it there too). */
-export const savedPlanAction = (state: WorkspaceState, plan: SavedPlan) => selectPrimaryAction({
-  ...state,
-  workflow: "plan",
-  planView: "run",
-  selection: { ...state.selection, planId: plan.id },
-  planDraft: draftForPlan(plan),
-});
-
-/** What the saved area's screen would offer now. */
-const areaShortcutAction = (state: WorkspaceState, area: SavedArea) => selectPrimaryAction({
-  ...state,
-  ...areaSelection(state, area.id),
-  workflow: "areaReview",
-});
-
-// An area that needs checking offers Save area on its screen, not Clean, so
-// the shortcut says what to do instead.
-const CHECK_AREA = { label: "", kind: "primary", enabled: false, id: "check-area", reason: "Can't clean this area until you check it.", reasonKey: "v4_reason_check_area" } as const;
-
-// When a refresh replaces Check again, keep keyboard focus on the same
-// plan. Never transfer it to the newly available Run button.
-export const retryFocus = directive(class extends AsyncDirective {
-  #button: HTMLButtonElement | null = null;
-
-  render() {
-    return (event: FocusEvent) => { this.#button = event.currentTarget as HTMLButtonElement; };
-  }
-
-  protected override disconnected() {
-    const button = this.#button;
-    if (button?.matches(":focus")) {
-      const root = button.getRootNode() as ShadowRoot;
-      const target = button.parentElement?.querySelector<HTMLElement>(".shortcut-open, .plan-open");
-      const key = target?.dataset.launcher;
-      // Home replaces the entire row when Run becomes available.
-      if (key) void Promise.resolve().then(() => {
-        if (!root.activeElement || root.activeElement.id === "workspace-title") root.querySelector<HTMLElement>(`[data-launcher="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
-      });
-      else target?.focus({ preventScroll: true });
-    }
-    this.#button = null;
-  }
-});
-
-const shortcut = (host: ShortcutHost, pin: HomePin, name: string, lines: unknown, action: PrimaryAction | null, run: string, paused: boolean, position: number, total: number, capped: string | null = null) => {
-  const { t, held } = host;
-  const enabled = !held && action?.id === run && action.enabled;
-  const status = host.state.resources.plans.status;
-  const review = action?.reasonKey === "v4_reason_plan_room_progress" || action?.reasonKey === "v4_plan_progress_reset_needed";
-  const open = () => {
-    host.open(pin);
-    if (review && action.jump) host.emit({ type: "set-plan-view", view: "edit", roomId: action.jump.roomId });
+/** One shortcut while they are being reordered: its grip, its name and its arrows. */
+const reorderRow = (host: ShortcutHost, pin: HomePin, name: string, detail: string, position: number, total: number) => {
+  const { t } = host;
+  const move = (event: Event, direction: -1 | 1) => {
+    const control = event.currentTarget as HTMLButtonElement;
+    const group = control.closest(".home-shortcuts");
+    const root = group?.getRootNode();
+    const rootHost = root instanceof ShadowRoot ? root.host : null;
+    const focused = control.matches(":focus");
+    void host.move(pin, direction).then(() => {
+      if (!focused || !group?.isConnected) return;
+      let active: Element | null = document.activeElement;
+      while (active instanceof HTMLElement && active.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+      if (active && active !== document.body && active !== rootHost && active !== control) return;
+      const target = [...group.querySelectorAll<HTMLButtonElement>("button[data-shortcut-kind]")]
+        .find((candidate) => candidate.dataset.shortcutKind === pin.kind
+          && candidate.dataset.shortcutId === pin.id
+          && candidate.dataset.moveDirection === (direction < 0 ? "up" : "down"));
+      target?.focus({ preventScroll: true });
+    });
   };
-  const occupied = action?.reasonKey === "v4_plan_all_occupied";
-  const recheck = occupied || action?.reasonKey === "v4_plan_count_unverified";
-  const check = pin.kind === "plan" && !held && !paused &&
-    (recheck || action?.reasonKey === "v4_reason_run_plan_preview" || action?.id === "plans-unavailable");
-  const checking = check && status === "loading";
-  const reasonAction = capped || review || check || paused || held || enabled ? null : action;
-  const reasonId = `shortcut-reason-${position}`;
-  const body = html`<span class="ms-row__body">
-    <strong class="card-title"><span class="card-name"><bdi>${name}</bdi></span>${paused ? html`<span class="ms-chip" id=${reasonId}>${t("v4_paused", "Paused")}</span>` : nothing}</strong>
-    ${capped ? html`<small id=${reasonId}>${capped}</small>` : review ? html`<small id=${reasonId}>${actionReason(t, action, false, host.emit)}</small>`
-      : check ? html`<small id=${reasonId} role="status">${checking
-      ? t("v4_checking_schedule", "Loading plan…")
-      : occupied ? t("v4_plan_all_occupied", "All rooms are occupied")
-      : recheck ? t("v4_plan_count_unverified", "Today’s clean count is unavailable")
-      : t("v4_reason_run_plan_preview", "Couldn’t load plan details")}</small>` : lines}
-    ${reasonAction?.reason ? html`<span class="card-lines"><span class="line" id=${reasonId} data-tone="warning">${icon(iconNoticeWarning)}${actionReason(t, reasonAction, false, host.emit)}</span></span>` : nothing}
-  </span>`;
-  if (host.editing) {
-    const move = (event: Event, direction: -1 | 1) => {
-      const control = event.currentTarget as HTMLButtonElement;
-      const group = control.closest(".home-shortcuts");
-      const root = group?.getRootNode();
-      const rootHost = root instanceof ShadowRoot ? root.host : null;
-      const focused = control.matches(":focus");
-      void host.move(pin, direction).then(() => {
-        if (!focused || !group?.isConnected) return;
-        let active: Element | null = document.activeElement;
-        while (active instanceof HTMLElement && active.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
-        if (active && active !== document.body && active !== rootHost && active !== control) return;
-        const target = [...group.querySelectorAll<HTMLButtonElement>("button[data-shortcut-kind]")]
-          .find((candidate) => candidate.dataset.shortcutKind === pin.kind
-            && candidate.dataset.shortcutId === pin.id
-            && candidate.dataset.moveDirection === (direction < 0 ? "up" : "down"));
-        target?.focus({ preventScroll: true });
-      });
-    };
-    const atStart = position === 0;
-    const atEnd = position === total - 1;
-    return html`<div class="ms-row ms-row--card shortcut shortcut-edit">
-      <span class="shortcut-grip" aria-hidden="true" @pointerdown=${(event: PointerEvent) =>
-        dragListRow(event, ".shortcut-edit", distance => { void host.move(pin, distance); })}>${icon(iconReorder)}</span>${body}${host.canReorder ? html`<span class="shortcut-order">
-      <button class="ms-btn ms-btn--icon" type="button" data-shortcut-kind=${pin.kind} data-shortcut-id=${pin.id} data-move-direction="up" aria-label=${t("v4_move_shortcut_up", "Move {shortcut} up", { shortcut: name })} aria-disabled=${String(atStart)} @click=${(event: Event) => { if (!atStart) move(event, -1); }}>${icon(iconMoveUp)}</button>
-      <button class="ms-btn ms-btn--icon" type="button" data-shortcut-kind=${pin.kind} data-shortcut-id=${pin.id} data-move-direction="down" aria-label=${t("v4_move_shortcut_down", "Move {shortcut} down", { shortcut: name })} aria-disabled=${String(atEnd)} @click=${(event: Event) => { if (!atEnd) move(event, 1); }}>${icon(iconMoveDown)}</button>
-    </span>` : nothing}</div>`;
-  }
-  if (!paused && !capped && !review && !check) {
-    const settings = t("v4_shortcut_settings", "Settings for {name}", { name });
-    return html`<article class="ms-row shortcut runnable">
-      <button class="ms-row shortcut-run" type="button" data-launcher=${`run:${pin.kind}:${pin.id}`}
-        aria-label=${t("v4_shortcut_run", "Run {name}", { name })} aria-disabled=${enabled ? nothing : "true"}
-        aria-describedby=${held ? "home-reason" : reasonAction?.reason ? reasonId : nothing}
-        @click=${() => { if (enabled) host.run(pin); }}>
-        ${body}<span class="run-label">${t("v4_run", "Run")}</span>
-      </button>
-      <button class="ms-btn ms-btn--icon shortcut-open" type="button" title=${settings} aria-label=${settings}
-        data-launcher=${`open:${pin.kind}:${pin.id}`} @click=${open}>${icon(iconSettings)}</button>
-    </article>`;
-  }
-  return html`<article class="ms-row ms-row--card shortcut">
-    <button class="ms-row shortcut-open" aria-label=${name} aria-describedby=${paused || capped || review || check ? reasonId : nothing} type="button" data-launcher=${`open:${pin.kind}:${pin.id}`} @click=${open}>${body}</button>
-    ${paused || capped || checking ? nothing : review ? html`<button class="ms-btn ms-btn--secondary" type="button"
-      aria-describedby=${reasonId} @click=${open}>${t("v4_review_shortcut", "Review")}</button>`
-      : html`<button class="ms-btn ms-btn--secondary" type="button"
-      aria-describedby=${reasonId} @focus=${retryFocus()} @click=${() => host.emit({ type: "reload-plans" })}>${recheck ? t("v4_plan_check_again", "Check again") : t("v4_retry", "Try again")}</button>`}
-  </article>`;
-};
-
-const planShortcut = (host: ShortcutHost, pin: HomePin, plan: SavedPlan, position: number, total: number) => {
-  const { t, state } = host;
-  const action = savedPlanAction(state, plan);
-  return shortcut(host, pin, plan.name,
-    html`<small><bdi dir="auto">${shortcutSummary(t, state.locale, plan)}</bdi></small>`,
-    "label" in action ? action : null, "run-plan", !plan.enabled, position, total,
-    "label" in action && action.reasonKey === "v4_daily_limit_blocker" ? dailyLimitSummary(t, plan) : null);
-};
-
-const areaShortcut = (host: ShortcutHost, pin: HomePin, area: SavedArea, position: number, total: number) => {
-  const { t, state } = host;
-  const action = areaShortcutAction(state, area);
-  return shortcut(host, pin, area.name, html`<small>${settingLabel(t, area)}</small>`,
-    !("label" in action) ? null : action.id === "save-area" ? CHECK_AREA : action, "run-area", false, position, total);
+  const arrow = (direction: -1 | 1, label: string, end: boolean) => html`<button class="ms-btn ms-btn--icon" type="button"
+    data-shortcut-kind=${pin.kind} data-shortcut-id=${pin.id} data-move-direction=${direction < 0 ? "up" : "down"}
+    aria-label=${label} aria-disabled=${String(end)}
+    @click=${(event: Event) => { if (!end) move(event, direction); }}>${icon(direction < 0 ? iconMoveUp : iconMoveDown)}</button>`;
+  return html`<li class="ms-row shortcut-edit">
+    <span class="shortcut-grip" aria-hidden="true" @pointerdown=${(event: PointerEvent) =>
+      dragListRow(event, ".shortcut-edit", distance => { void host.move(pin, distance); })}>${icon(iconReorder)}</span>
+    <span class="ms-row__body"><span class="ms-row__title"><bdi>${name}</bdi></span><span class="ms-row__detail"><bdi dir="auto">${detail}</bdi></span></span>
+    <span class="shortcut-order">
+      ${arrow(-1, t("v4_move_shortcut_up", "Move {shortcut} up", { shortcut: name }), position === 0)}
+      ${arrow(1, t("v4_move_shortcut_down", "Move {shortcut} down", { shortcut: name }), position === total - 1)}
+    </span></li>`;
 };
 
 /** The ordered home shortcuts and their accessible edit/reorder controls. */
@@ -185,10 +69,14 @@ const homeShortcuts = (host: ShortcutHost) => {
   const rows = repeat(visiblePins, (pin) => `${pin.kind}:${pin.id}`, (pin, index) => {
     if (pin.kind === "plan") {
       const plan = plans.find((candidate) => candidate.id === pin.id);
-      return plan ? planShortcut(rowHost, pin, plan, index, visiblePins.length) : nothing;
+      if (!plan) return nothing;
+      return editing ? reorderRow(rowHost, pin, plan.name, planSummary(t, state.locale, plan), index, visiblePins.length)
+        : savedPlanRow(rowHost, plan, index);
     }
     const area = areas.find((candidate) => candidate.id === pin.id);
-    return area ? areaShortcut(rowHost, pin, area, index, visiblePins.length) : nothing;
+    if (!area) return nothing;
+    return editing ? reorderRow(rowHost, pin, area.name, settingLabel(t, area), index, visiblePins.length)
+      : savedAreaRow(rowHost, area, index);
   });
   const planError = state.homePins.status === "ready" && state.homePins.pins.some((pin) => pin.kind === "plan") && state.resources.plans.status === "error";
   const areaError = state.homePins.status === "ready" && state.homePins.pins.some((pin) => pin.kind === "area") && state.resources.areas.status === "error";
@@ -207,7 +95,7 @@ const homeShortcuts = (host: ShortcutHost) => {
         aria-label=${editing ? t("v4_done_reordering_home_shortcuts", "Done reordering shortcuts") : t("v4_reorder_home_shortcuts", "Reorder shortcuts")}
         ${ref(host.bindReorder)} @keydown=${dismiss} @click=${host.toggleEditing}>${editing ? t("v4_action_done", "Done") : icon(iconReorder)}</button>` : nothing}
     </div>`}
-    <div class="quick-actions home-shortcuts" @keydown=${dismiss} role="group" aria-label=${heading}>${rows}${state.homePins.status === "error" ? html`<p class="pins-error">${t("v4_shortcuts_unavailable", "Home Assistant couldn't load your home shortcuts.")} <button class="ms-btn ms-btn--secondary" type="button" @click=${() => host.emit({ type: "reload-home-pins" })}>${t("v4_retry", "Try again")}</button></p>` : nothing}
+    <div class="quick-actions home-shortcuts" @keydown=${dismiss} role="group" aria-label=${heading}>${visiblePins.length ? html`<ul class="ms-group" role="list">${rows}</ul>` : nothing}${state.homePins.status === "error" ? html`<p class="pins-error">${t("v4_shortcuts_unavailable", "Home Assistant couldn't load your home shortcuts.")} <button class="ms-btn ms-btn--secondary" type="button" @click=${() => host.emit({ type: "reload-home-pins" })}>${t("v4_retry", "Try again")}</button></p>` : nothing}
       ${planError && !visiblePins.some(pin => pin.kind === "plan" && plans.some(plan => plan.id === pin.id && plan.enabled)) ? html`<p class="pins-error">${t("v4_shortcuts_plans_unavailable", "Saved plan shortcuts couldn't be loaded.")} <button class="ms-btn ms-btn--secondary" type="button" @click=${() => host.emit({ type: "open-workflow", workflow: "plans" })}>${t("v4_shortcuts_open_plans", "Open Plans")}</button></p>` : nothing}
       ${areaError ? html`<p class="pins-error">${t("v4_shortcuts_areas_unavailable", "Saved area shortcuts couldn't be loaded.")} <button class="ms-btn ms-btn--secondary" type="button" @click=${() => host.emit({ type: "open-workflow", workflow: "areas" })}>${t("v4_shortcuts_open_areas", "Open Areas")}</button></p>` : nothing}
     </div>`;

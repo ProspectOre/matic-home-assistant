@@ -635,7 +635,7 @@ test("Home fits one shortcut without a redundant heading and keeps the group nam
 
 test("three Home shortcuts clear the navigation bar on a phone", async ({ page }) => {
   const gallery = await stage(page, { width: 390, height: 844 }, "steps=home-shortcuts");
-  const shortcuts = gallery.locator(".home-shortcuts article");
+  const shortcuts = gallery.locator(".home-shortcuts .saved-row");
   await expect(shortcuts).toHaveCount(3);
   const nav = gallery.getByRole("navigation", { name: "Spaces" });
   await expect.poll(async () => {

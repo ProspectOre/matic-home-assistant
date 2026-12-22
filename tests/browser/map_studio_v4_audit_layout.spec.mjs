@@ -31,7 +31,7 @@ test("Home gives a single shortcut the whole row", async ({ page }) => {
   const gallery = await loadGallery(page, { viewport: { width: 1440, height: 900 } });
   await expect(gallery.locator(".home-history .last-clean")).toHaveCount(0);
   const shortcuts = gallery.getByRole("group", { name: "Shortcuts" });
-  const shortcut = shortcuts.locator(".shortcut");
+  const shortcut = shortcuts.locator(".saved-row");
   await expect(shortcut).toHaveCount(1);
   const widths = await Promise.all([shortcuts.boundingBox(), shortcut.boundingBox()]);
   expect(widths[0].width - widths[1].width).toBeLessThanOrEqual(2);
@@ -59,7 +59,7 @@ test("Home exposes four clean actions and keeps Run beside each shortcut on a ph
       expect(box.height, `${width}px touch target height`).toBeGreaterThanOrEqual(44);
     }
     const group = gallery.getByRole("group", { name: "Shortcuts" });
-    const rows = group.locator("article");
+    const rows = group.locator(".saved-row");
     await expect(rows).toHaveCount(3);
     const bounds = await group.boundingBox();
     let bottom = bounds.y;
@@ -69,11 +69,11 @@ test("Home exposes four clean actions and keeps Run beside each shortcut on a ph
       expect(box.y).toBeGreaterThanOrEqual(bottom);
       bottom = box.y + box.height;
       const [open, run] = await Promise.all([
-        row.locator(".shortcut-open").boundingBox(),
+        row.locator(".saved-row__open").boundingBox(),
         row.getByRole("button", { name: /^Run / }).boundingBox(),
       ]);
-      expect(open.x).toBeGreaterThanOrEqual(run.x + run.width);
-      expect(open.x + open.width).toBeLessThanOrEqual(width);
+      expect(run.x).toBeGreaterThanOrEqual(open.x + open.width);
+      expect(run.x + run.width).toBeLessThanOrEqual(width);
       expect(run.y + run.height / 2).toBeGreaterThanOrEqual(open.y);
       expect(run.y + run.height / 2).toBeLessThanOrEqual(open.y + open.height);
       expect(Math.min(open.width, open.height, run.width, run.height)).toBeGreaterThanOrEqual(44);

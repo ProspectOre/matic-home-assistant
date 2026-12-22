@@ -39,8 +39,9 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   You choose whether to restore or discard it.
 - **Choose rooms.** On phones, the floor picker and **Done** sit together above
   the map so you can see the room names as you select them.
-- **Plans.** Preview the next clean before you start it. In **Edit**, expand
-  the rooms, cleaning order or rules to change those settings.
+- **Plans.** Preview the next clean before you start it. **Edit** opens on
+  the plan's rooms; its name, cleaning order and other rules are in one row
+  under them. A plan looks and works the same on **Home** and in **Plans**.
 - **Activity.** Browse cleans, photo checks and saved maps by day. Filter by
   type, room or day, then choose **Clear filters** to see everything again.
   Open a clean to see the result for each room and custom area. This includes

@@ -452,10 +452,10 @@ test("packaged enlarged Plans rows wrap the full name and summary beside Run",as
   await page.evaluate(() => {document.documentElement.style.fontSize="24px";});
   await panel.getByRole("navigation",{name:"Spaces"}).getByRole("button",{name:"Plans",exact:true}).click();
   await expect(panel.locator("[data-plan-run]")).toHaveCount(2);
-  for (const row of await panel.locator(".plan-list-row").all()) {
+  for (const row of await panel.locator(".saved-row").all()) {
     expect(await row.evaluate(el => {
       const box = el.getBoundingClientRect();
-      return [...el.querySelectorAll(".ms-row__title bdi,.ms-row__detail,.ms-chip,.plan-run")].every(n => {
+      return [...el.querySelectorAll(".ms-row__title bdi,.ms-row__detail,.ms-chip,.saved-row__run")].every(n => {
         // Firefox reports zero clientWidth on inline summaries. Measure each
         // rendered line as well as the control, including overflowing text.
         const range = document.createRange();

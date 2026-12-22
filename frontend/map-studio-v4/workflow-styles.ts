@@ -1,4 +1,5 @@
 import { css } from "lit";
+import { savedRowStyles } from "./saved-row-styles";
 
 // Shell rules for markup that renders only once the workflow chunk is ready
 // (the Back button, the action bar's summary and jump, the grip's Back
@@ -8,6 +9,8 @@ import { css } from "lit";
 export const shellWorkflowStyles = css`
     .ms-btn--primary[aria-disabled="true"] { --ms-local: var(--ms-surface-sunken); color: var(--ms-text); background: var(--ms-local); border-color: transparent; }
     .narrow .panel-top { max-block-size: 50%; padding-block-start: var(--ms-space-1); overflow: auto; overscroll-behavior: contain; }
+    /* Editing a plan leaves the grip only its handle; the heading below it still swipes the sheet. */
+    .narrow .sheet-grip:not(:has(.now-bar)) { min-block-size: 24px; padding-block: 0; }
     .compact .sheet-grip .action-bar { display: contents; }
     .compact .sheet-grip .ms-btn--block { inline-size: auto; min-block-size: var(--ms-control); }
 
@@ -91,44 +94,14 @@ export const shellWorkflowStyles = css`
     .narrow .clean-bar:has(~ .home-shortcuts-heading),
     .narrow .home-shortcuts-heading { margin-block-end: 0; }
     .home-shortcuts-heading h3 { margin: 0; }
-    .home-shortcuts .shortcut { --ms-local: var(--ms-surface-card); display: grid; grid-template-rows: 1fr auto; gap: var(--ms-space-2); align-items: stretch; min-inline-size: 0; padding: var(--ms-space-2); }
-    .home-shortcuts article.shortcut { position: relative; isolation: isolate; grid-template: auto / minmax(0, 1fr) auto; align-items: center; gap: var(--ms-space-1); padding: var(--ms-space-1); }
-    .narrow .home-shortcuts article.shortcut { padding: var(--ms-space-2); }
-    .narrow .home-shortcuts article.shortcut:not(:only-child, .runnable) { padding: 2px var(--ms-space-2); min-block-size: 3.25rem; }
-    .narrow .home-shortcuts article:not(:only-child) .shortcut-open { padding-block: 2px; min-block-size: var(--ms-control); align-items: center; }
-    .home-shortcuts article:not(.runnable) .shortcut-open::after { content: ""; position: absolute; inset: 0; }
-    .home-shortcuts article.shortcut > .ms-btn { position: relative; z-index: 1; }
-    .home-shortcuts article.shortcut.runnable { padding: 0; border-color: transparent; min-block-size: 3.25rem; gap: 0; }
-    .runnable .shortcut-run { --ms-local: inherit; min-inline-size: 0; min-block-size: max(var(--ms-control), 3rem); align-self: stretch; padding: var(--ms-space-2) var(--ms-space-3); }
-    .shortcut-run .run-label { font-weight: var(--ms-w-medium); overflow-wrap: anywhere; }
-    .home-shortcuts article.runnable .shortcut-open { align-items: center; color: var(--ms-text-quiet); min-inline-size: max(var(--ms-control), 3rem); min-block-size: max(var(--ms-control), 3rem); }
-    .home-shortcuts article.runnable .shortcut-open .ms-icon { inline-size: 1.125rem; block-size: 1.125rem; }
-    .home-shortcuts .shortcut-open { position: static; --ms-local: inherit; align-items: start; padding: var(--ms-space-1); }
-    .shortcut:not(.runnable) > .ms-btn { border-color: transparent; background: color-mix(in srgb, var(--ms-accent) 12%, var(--ms-local)); }
-    .home-shortcuts .shortcut-edit {
-      grid-template: auto / auto minmax(0, 1fr) auto; align-items: center;
-      min-block-size: 3.25rem; padding: 2px var(--ms-space-1); gap: var(--ms-space-1);
-    }
+    ${savedRowStyles}
+    .home-shortcuts .shortcut-edit { flex-wrap: nowrap; gap: var(--ms-space-1); padding: 2px var(--ms-space-1); }
     .shortcut-grip { display: grid; place-items: center; inline-size: var(--ms-control); min-block-size: var(--ms-control);
       touch-action: none; user-select: none; cursor: grab; }
-    .shortcut-edit[data-dragging] { z-index: 1; border-color: var(--ms-accent); box-shadow: 0 3px 12px rgb(0 0 0 / 15%); }
+    .shortcut-edit[data-dragging] { z-index: 1; background: var(--ms-surface-card); box-shadow: 0 3px 12px rgb(0 0 0 / 15%); }
     .shortcut-edit[data-dragging] .shortcut-grip { cursor: grabbing; }
     .shortcut-order { display: flex; }
     .pins-error { grid-column: 1 / -1; }
-    .quick-actions .card-title { display: flex; gap: var(--ms-space-1) var(--ms-space-2); align-items: center; min-inline-size: 0; }
-    .quick-actions .card-name { min-inline-size: 0; overflow-wrap: anywhere; }
-    .quick-actions .card-title .ms-chip { flex: none; }
-    .quick-actions .card-lines { display: block; margin-block-start: 0.125rem; color: var(--ms-text); font: var(--ms-t-meta); }
-    .quick-actions .ms-row[aria-disabled="true"] .card-lines { color: var(--ms-text-disabled); }
-    /* A held shortcut's reason is the one thing that says why: readable text. */
-    .quick-actions .shortcut-run[aria-disabled="true"], .quick-actions .shortcut-run .line[data-tone="warning"] { color: var(--ms-text); border-color: transparent; }
-    .quick-actions .shortcut-run[aria-disabled="true"] .run-label { color: var(--ms-text-disabled); }
-    @media (forced-colors: active) {
-      .home-shortcuts article.shortcut.runnable, .home-shortcuts .shortcut, .shortcut > .ms-btn { border-color: ButtonBorder; }
-    }
-    .quick-actions .line { display: block; padding-inline-start: 1.25rem; text-indent: -1.25rem; }
-    .quick-actions .line .ms-icon { display: inline-block; inline-size: 1rem; block-size: 1rem; margin-inline-end: var(--ms-space-1); vertical-align: -0.1875rem; color: var(--ms-resolved-indicator, var(--ms-accent)); }
-    .quick-actions .line[data-tone="warning"] .ms-icon { color: var(--ms-warning); }
     .pins-error { margin: 0; padding: var(--ms-space-3); color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 
     .paired { grid-template-columns: 1fr 1fr; align-items: center; }

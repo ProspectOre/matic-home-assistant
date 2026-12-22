@@ -91,7 +91,9 @@ Keep one state machine (`selectGlobalPrimaryAction`); change what it governs:
   parent's name ("Plans", "Activity"). There's one rule for Back, Esc and
   browser Back: return to the parent; if a draft has unsaved changes, ask
   once. **Unsaved changes** offers **Keep editing**, **Discard** and, when available, **Save**.
-- The full-height plan editor has one footer on phones. An unchanged saved
+- A plan's **Edit** opens on its rooms at half height, so the map shows what is
+  chosen. Its name and rules are one row under them.
+- The plan editor has one footer on phones. An unchanged saved
   plan shows **Done**. New or edited plans show **Cancel** and **Save**.
 - A saved map is a detail of Activity. Leaving it always returns the map to
   live; there's no separate global "saved map mode".
