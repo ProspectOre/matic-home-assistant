@@ -737,8 +737,7 @@ test.describe("Draw tools", () => {
     const toolbar = toolbarOf(canvasOf(gallery));
     const tools = toolbar.locator("button");
     await expect(tools).toHaveCount(8);
-    const names = [...DRAW_TOOLS.slice(0, 4), DRAW_TOOLS[7], ...DRAW_TOOLS.slice(4, 7)];
-    for (const [index, name] of names.entries()) await expect(tools.nth(index)).toHaveAccessibleName(name);
+    for (const [index, name] of [...DRAW_TOOLS.slice(0, 4), DRAW_TOOLS[7], ...DRAW_TOOLS.slice(4, 7)].entries()) await expect(tools.nth(index)).toHaveAccessibleName(name);
     await expect(gallery.locator(".action-bar").getByRole("button", { name: "Clear" })).toHaveCount(0);
     const clear = toolbar.getByRole("button", { name: "Clear", exact: true });
     const before = (await snapshot(page)).draw.circles.length;
