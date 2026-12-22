@@ -195,15 +195,15 @@ export class PhotoActions extends LitElement {
     const wait = Math.ceil((this.#until - Date.now()) / 60000);
     const review = this.#t("v4_tours_review", "Review unavailable stops");
     const rows = routes.map((route): RouteRow => {
-      const here = this.#here(route);
+      const here = this.#here(route), { map } = this.gallery, elsewhere = !!map && route.missionId !== map.missionId;
       const photo = lastOfRoute(this.gallery, route.id);
       return {
         name:route.name, openable:here, ready:this.haConnected && wait <= 0 && this.#ready(s, route), forget:null,
-        detail:!here ? this.#t("v4_route_other_floor", "On another floor")
+        detail:elsewhere ? this.#t("v4_route_other_floor", "On another floor") : !here ? this.#t("v4_route_map", "The robot’s map is unavailable. Try again shortly.")
           : s.allowed && !this.#validRoute(s, routeStops(route, this.mapKey!)) ? review : route.stops.map(stop => stop.label).join(", "),
         last:photo && {photo:photo.id, when:formatDateTime(photo.capturedAt, this.dates, {dateStyle:"medium", timeStyle:"short"})},
         edit:() => this.#edit(routeStops(route, this.mapKey!), route), start:() => void this.#start(route),
-        remove:here ? null : () => void this.#askDelete(route),
+        remove:elsewhere ? () => void this.#askDelete(route) : null,
       };
     });
     if (again) rows.push({

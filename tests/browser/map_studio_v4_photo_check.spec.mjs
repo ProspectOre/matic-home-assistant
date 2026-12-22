@@ -401,6 +401,20 @@ test("a route saved on another floor can’t be opened or started, only deleted"
   expect((await page.evaluate(() => window.__routeWrites)).map(({ method }) => method)).toEqual(["DELETE"]);
 });
 
+test("a route waits for the map without claiming to be on another floor", async ({ page }) => {
+  const route = { route_id: "door", name: "Evening", mission_id: 7,
+    stops: [{ label: "Kitchen", room_id: "r1", viewpoint_id: null, spot: null, look_around: 1 }] };
+  // The gallery read a map that Matic Map no longer shows, then no map at all.
+  for (const map of [{ map_session_key: "b".repeat(64), mission_id: 7 }, null]) {
+    const panel = await mountPanel(page, { ...GALLERY, map, routes: [route] });
+    await openPhotos(panel);
+    const controls = panel.locator("matic-photo-actions-v4");
+    await expect(controls.locator(".saved-route")).toContainText("The robot’s map is unavailable.");
+    await expect(controls.getByRole("button", { name: "Start Evening" })).toBeDisabled();
+    await expect(controls.getByRole("button", { name: "Delete Evening" })).toHaveCount(0);
+  }
+});
+
 test("Start sends nothing when the route changed or was deleted in Home Assistant since it was shown", async ({ page }) => {
   const route = { route_id: "door", name: "Evening", mission_id: 7,
     stops: [{ label: "Kitchen", room_id: "r1", viewpoint_id: null, spot: null, look_around: 1 }] };
