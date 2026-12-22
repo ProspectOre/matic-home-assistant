@@ -427,8 +427,8 @@ test("3D home fit includes tall surface points outside the floor footprint", asy
         maxHeight: bounds.maxHeight * meters,
       });
       const aspect = 480 / 680;
-      const floorOnlyFit = perspectiveBoundsFitDistance(toFitBounds(geometry.floor), aspect, 1.12, -Math.PI / 4, 0.05);
-      const allPointsFit = perspectiveBoundsFitDistance(toFitBounds(geometry.all), aspect, 1.12, -Math.PI / 4, 0.05);
+      const floorOnlyFit = perspectiveBoundsFitDistance(toFitBounds(geometry.floor), aspect, 1.12, 0, 0.05);
+      const allPointsFit = perspectiveBoundsFitDistance(toFitBounds(geometry.all), aspect, 1.12, 0, 0.05);
       const camera = renderer.camera;
       const focal = 1 / Math.tan(Math.PI / 3.15 / 2);
       const projected = points.map(([x, y, height]) => {

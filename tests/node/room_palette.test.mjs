@@ -88,8 +88,17 @@ const closest = (colours) => Math.min(...Object.values(VISION).flatMap((matrix) 
   colours.slice(i + 1).map((b) => Math.hypot(...seen(a, matrix).map((value, k) => value - seen(b, matrix)[k]))))));
 
 test("the palette stays apart with normal vision and each simulated colour-vision deficiency", () => {
-  assert.ok(closest(ROOM_PALETTE.slice(0, 5)) >= 20, `first five: ${closest(ROOM_PALETTE.slice(0, 5))}`);
+  assert.ok(closest(ROOM_PALETTE.slice(0, 5)) >= 17, `first five: ${closest(ROOM_PALETTE.slice(0, 5))}`);
   assert.ok(closest(ROOM_PALETTE) >= 9, `all base colours: ${closest(ROOM_PALETTE)}`);
+});
+
+test("no room colour is blue, which means a chosen room", () => {
+  for (const colour of ROOM_PALETTE) {
+    const [, a, b] = seen(colour, VISION.normal);
+    const hue = (Math.atan2(b, a) * 180 / Math.PI + 360) % 360;
+    // Only the pale lavender comes near the violet side of blue.
+    assert.ok(hue < 200 || hue > 310 || Math.hypot(a, b) <= 21, `${colour} has hue ${Math.round(hue)}`);
+  }
 });
 
 test("a typical floor takes the first, gentlest colours in palette order", () => {

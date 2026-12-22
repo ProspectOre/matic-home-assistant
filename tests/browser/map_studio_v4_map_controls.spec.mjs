@@ -122,35 +122,44 @@ test("View and Layers bodies load on first opening and leave focus on their summ
   await expect(layers).toBeFocused();
 });
 
-test("View offers three presets and remembers the household choice during a forced 2D task", async ({ page }) => {
+test("choosing rooms keeps the household's view and offers all three", async ({ page }) => {
   const panel = await mount(page);
   const map = canvas(panel);
-  await map.getByRole("button", { name: "Map options", exact: true }).click();
-  await map.getByRole("button", { name: "2D rooms", exact: true }).click();
-  await expect.poll(async () => (await state(panel)).appearance).toBe("rooms");
-  expect((await state(panel)).view).toBe("top");
-
+  const orthographic = () => map.evaluate((element) => element.rendererController.camera.orthographic);
+  const heading = () => map.evaluate((element) => element.rendererController.camera.yaw);
+  expect(await heading()).toBe(0);
   await setWorkflow(panel, "rooms");
   await expect.poll(async () => (await state(panel)).workflow).toBe("rooms");
-  await map.getByRole("button", { name: "Map options", exact: true }).click();
-  const photo = map.getByRole("button", { name: "2D photo", exact: true });
-  await photo.click();
-  await expect.poll(async () => (await state(panel)).homePresentation?.appearance).toBe("photo");
-  await map.getByRole("button", { name: "Map options", exact: true }).click();
-  await expect(photo).toHaveAttribute("aria-pressed", "true");
-  await expect(map.getByRole("button", { name: "2D rooms", exact: true })).toHaveAttribute("aria-pressed", "false");
-  const threeD = map.getByRole("button", { name: "3D view · choose rooms in 2D", exact: true });
-  await expect(threeD).toBeVisible();
-  await threeD.click();
-  await expect.poll(() => map.evaluate((element) => element.state.view)).toBe("three");
-  expect(await map.evaluate((element) => element.state.workflow)).toBe("rooms");
-  expect((await state(panel)).homePresentation).toMatchObject({ view: "three" });
-  expect(await map.evaluate((element) => element.rendererController.camera.orthographic)).toBe(true);
-
+  expect(await orthographic()).toBe(false);
+  expect(await heading()).toBe(0);
+  for (const [name, view, appearance] of [["2D rooms", "top", "rooms"], ["2D photo", "top", "photo"], ["3D", "three", "photo"]]) {
+    await map.getByRole("button", { name: "Map options", exact: true }).click();
+    await map.getByRole("button", { name, exact: true }).click();
+    await expect.poll(async () => { const { view: v, appearance: a } = await state(panel); return [v, a]; }).toEqual([view, appearance]);
+    await expect.poll(orthographic).toBe(view === "top");
+    expect(await heading()).toBe(0);
+  }
   await setWorkflow(panel, "none");
-  await expect.poll(async () => (await state(panel)).workflow).toBe("none");
   await expect.poll(async () => (await state(panel)).view).toBe("three");
-  await expect.poll(async () => map.evaluate((element) => element.rendererController.camera.orthographic)).toBe(false);
+});
+
+test("a view chosen during a forced 2D task returns after it", async ({ page }) => {
+  const panel = await mount(page);
+  const map = canvas(panel);
+  const orthographic = () => map.evaluate((element) => element.rendererController.camera.orthographic);
+  await map.getByRole("button", { name: "Map options", exact: true }).click();
+  await map.getByRole("button", { name: "2D rooms", exact: true }).click();
+  await expect.poll(async () => (await state(panel)).view).toBe("top");
+  await setWorkflow(panel, "areas");
+  await expect.poll(async () => (await state(panel)).workflow).toBe("areas");
+  await map.getByRole("button", { name: "Map options", exact: true }).click();
+  await expect(map.getByText("Your view returns when you finish this 2D task.")).toBeVisible();
+  await map.getByRole("button", { name: "3D", exact: true }).click();
+  await expect.poll(async () => (await state(panel)).homeView).toBe("three");
+  expect(await orthographic()).toBe(true);
+  await setWorkflow(panel, "none");
+  await expect.poll(async () => (await state(panel)).view).toBe("three");
+  await expect.poll(orthographic).toBe(false);
 });
 
 test("Layers lists independent live layers and hides zones when switched off", async ({ page }) => {
@@ -183,11 +192,11 @@ test("3D rotation keeps the rail stable and Fit map restores the heading", async
   const panel = await mount(page);
   const map = canvas(panel);
   await map.evaluate((element) => element.rendererController.orbitBy(50, 0));
-  await expect.poll(() => map.evaluate((element) => element.rendererController.camera.yaw)).not.toBeCloseTo(-Math.PI / 4, 3);
+  await expect.poll(() => map.evaluate((element) => element.rendererController.camera.yaw)).not.toBeCloseTo(0, 3);
   await map.getByRole("button", { name: "Map options", exact: true }).click();
   await expect(map.getByRole("button", { name: /north/i })).toHaveCount(0);
   await map.getByRole("button", { name: "Fit map", exact: true }).click();
-  await expect.poll(() => map.evaluate((element) => element.rendererController.camera.yaw)).toBeCloseTo(-Math.PI / 4, 3);
+  await expect.poll(() => map.evaluate((element) => element.rendererController.camera.yaw)).toBeCloseTo(0, 3);
 });
 
 test("Map controls help returns focus to View after Escape", async ({ page }) => {
@@ -217,8 +226,7 @@ test("Map controls help returns focus to View after touch dismissal @mobile", as
 });
 
 test("native floor keys and gestures do not drive the map", async ({ page }) => {
-  // The room task intentionally keeps its map in 2D, so exercise the native
-  // floor control without trying to enter the unavailable 3D view.
+  // Choosing rooms leaves the camera free, so a key the floor list uses must not also move the map.
   const gallery = await loadGallery(page, { scenario: "rooms" });
   const floor = gallery.getByRole("combobox", { name: "Choose floor", exact: true });
   await floor.focus();
@@ -325,5 +333,5 @@ test("Plans keeps the selected camera and applies every view immediately", async
   await setWorkflow(panel, "none");
   await setWorkflow(panel, "plans");
   await expect.poll(camera).toBe(false);
-  expect((await state(panel)).homePresentation).toBeNull();
+  expect((await state(panel)).homeView).toBeNull();
 });

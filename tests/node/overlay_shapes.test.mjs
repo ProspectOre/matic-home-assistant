@@ -46,19 +46,22 @@ test("rooms sit on the floor plane mirrored in x, in metres from the scene centr
   close([outline.height], [0.02]);
 });
 
-test("Room names on outlines every room and gives the selected one an accent outline", () => {
-  const shapes = overlayShapes(scene(), state({ labelsVisible: true, workflow: "rooms",
-    selection: { floorId: "current", roomIds: ["room-a"] } }), PALETTE);
-  assert.deepEqual(shapes.map(({ kind, colour, alpha, width, closed }) => ({ kind, colour, alpha, width, closed })), [
-    { kind: "stroke", colour: PALETTE.quiet, alpha: 0.7, width: 1.5, closed: true },
-    { kind: "stroke", colour: PALETTE.accent, alpha: 1, width: 3, closed: true },
-  ]);
+test("Room names on outlines every room and turns the chosen one the accent colour, in 2D and 3D", () => {
+  for (const view of ["top", "three"]) {
+    const shapes = overlayShapes(scene(), state({ view, labelsVisible: true, workflow: "rooms",
+      selection: { floorId: "current", roomIds: ["room-a"] } }), PALETTE);
+    assert.deepEqual(shapes.map(({ kind, colour, alpha, width, closed }) => ({ kind, colour, alpha, width, closed })), [
+      { kind: "stroke", colour: PALETTE.quiet, alpha: 0.7, width: 1.5, closed: true },
+      { kind: "fill", colour: PALETTE.accent, alpha: 0.5, width: undefined, closed: undefined },
+      { kind: "stroke", colour: PALETTE.accent, alpha: 1, width: 3, closed: true },
+    ]);
+  }
 });
 
 test("with names off only the selected rooms are drawn, and Home selects none", () => {
   const selection = { floorId: "current", roomIds: ["room-a"] };
   const shapes = overlayShapes(scene(), state({ workflow: "rooms", selection }), PALETTE);
-  assert.deepEqual(shapes.map(({ kind, colour }) => [kind, colour]), [["stroke", PALETTE.accent]]);
+  assert.deepEqual(shapes.map(({ kind, colour }) => [kind, colour]), [["fill", PALETTE.accent], ["stroke", PALETTE.accent]]);
   assert.deepEqual(overlayShapes(scene(), state({ workflow: "home", selection }), PALETTE), []);
   const plan = overlayShapes(scene(), state({ workflow: "plan", planDraft: { rooms: [{ roomId: "room-b" }] } }), PALETTE);
   close(plan[0].rings[0].subarray(0, 2), [5, -5]);
@@ -286,9 +289,11 @@ test("photographic maps keep all room outlines and never tint the room interiors
   }
 });
 
-test("a chosen room's accent edge sits in a wide contrasting band in every room colour", () => {
+test("in Room colors a chosen room is the accent's own shade inside an accent edge, whatever its colour was", () => {
   const settings = state({ appearance: "rooms", workflow: "rooms", selection: { floorId: "current", roomIds: ["room-a"] } });
-  const strokes = overlayShapes(scene(), settings, PALETTE).filter(({ kind }) => kind === "stroke");
-  assert.deepEqual(strokes.slice(-3).map(({ width }) => width), [11, 8, 5]);
+  const shapes = overlayShapes(scene(), settings, PALETTE);
+  assert.deepEqual(shapes[1].colour, PALETTE.accent.map((value, index) => Math.round((value + PALETTE.roomFill[index]) / 2)));
+  const strokes = shapes.filter(({ kind }) => kind === "stroke");
+  assert.deepEqual(strokes.slice(-3).map(({ width }) => width), [7, 5, 3]);
   assert.deepEqual(strokes.at(-1).colour, PALETTE.accent);
 });

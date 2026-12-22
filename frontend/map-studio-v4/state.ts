@@ -99,7 +99,7 @@ export const initialWorkspaceState = (): WorkspaceState => ({
   floorTypes: null,
   followMode: "off",
   comparisonActive: false,
-  homePresentation: null,
+  homeView: null,
   roomCandidates: [],
   quality: "auto",
   cameras: {},
@@ -387,13 +387,9 @@ const reduceIntent = (
     case "set-narrow-hint":
       return { ...state, narrowHint: intent.value };
     case "set-view":
-      return state.homePresentation
-        ? { ...state, view: intent.view, homePresentation: { ...state.homePresentation, view: intent.view } }
-        : { ...state, view: intent.view };
+      return { ...state, view: intent.view, homeView: state.homeView && intent.view };
     case "set-appearance":
-      return state.homePresentation
-        ? { ...state, homePresentation: { ...state.homePresentation, appearance: intent.appearance } }
-        : { ...state, appearance: intent.appearance };
+      return { ...state, appearance: intent.appearance };
     case "set-quality":
       return { ...state, quality: intent.quality };
     case "set-camera": {

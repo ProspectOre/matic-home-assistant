@@ -23,7 +23,7 @@ export const canShowExactPose = (state: WorkspaceState): boolean => canShowPoseF
 
 export const canFollowRobot = (state: WorkspaceState, mode: "follow" | "ride"): boolean => {
   const pose = state.resources.pose.value;
-  return state.pageActive && !state.comparisonActive && !isMapTask(state.workflow)
+  return state.pageActive && !state.comparisonActive && !isMapTask(state.workflow) && state.workflow !== "rooms"
     && state.resources.scene.value?.source === "live" && canShowExactPose(state) && pose !== null
     && pose.position !== null && pose.floorCoherent && pose.mapSessionKey !== null
     && pose.mapSessionKey === state.resources.entry?.mapSessionKey

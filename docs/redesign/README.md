@@ -49,8 +49,8 @@ From the 0.5 overhaul, PRO-138's map design (October 31, 2026) and
 [copy style](../copy-style.md):
 
 - Launch shows a tightly framed photographic 3D overview with a direct 2D
-  option. Choosing and editing rooms happen in 2D. Here, tapping a room on
-  the 3D overview opens its card; choosing rooms switches to 2D, as before.
+  option. Tapping a room on it opens its card. Choosing and editing rooms
+  happened in 2D until December 2026; they now keep the view the household has.
 - Every map action has a list or form equivalent.
 - Start never asks for a second confirmation. Stop never asks either; it
   stays in one fixed place and works without a usable map.

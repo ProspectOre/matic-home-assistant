@@ -765,7 +765,7 @@ export class EffectController {
       followMode: "off",
       comparisonActive: false,
       roomCandidates: [],
-      homePresentation: null,
+      homeView: null,
       taskCameras: {},
       taskCameraKey: null,
       // Another robot or user: the run a pause held is not theirs.

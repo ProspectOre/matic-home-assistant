@@ -10,7 +10,7 @@ integration has), **robot** (needs new robot evidence).
 | Button | Does | Tag |
 | --- | --- | --- |
 | **Clean everything** | Previews and cleans the rooms on the robot's floor with the robot's default cleaning mode and coverage. Shared frequency rules and daily limits apply. | panel |
-| **Choose rooms** | Switches the map to 2D room colors and starts a selection. | panel |
+| **Choose rooms** | Starts a selection on the map as it is. Chosen rooms turn the accent color. | panel |
 | **Clean an area** | Opens the drawing tools on the current floor. Review the spot and choose **Clean once** to start. | panel |
 | **Repeat** | Opens a list of up to five recent cleans. Check the rooms and date before choosing a clean. | panel |
 
@@ -54,7 +54,7 @@ Kitchen, Living room, Office, then back to the dock
 
 ## Room card
 
-Tapping a room on the 3D overview opens its card (and in 2D outside choosing):
+Tapping a room on the 3D overview opens its card (in every view, outside choosing):
 
 ```
 Kitchen                                   ×

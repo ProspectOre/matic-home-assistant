@@ -83,16 +83,13 @@ const rebaseCameraTarget = (
   };
 };
 
-/** How far a heading is turned from its view's fitted one, in radians. */
-export const cameraTurn = (yaw: number, top: boolean): number => angle(yaw - (top ? 0 : -Math.PI / 4));
-
 const cameraPreferenceIsFit = (view: MapView, preference: CameraPreference | undefined): boolean => {
   if (!preference) return true;
   const top = view === "top";
   return Math.abs(preference.zoom - 1) < 0.001
     && Math.abs(preference.targetX) < 0.001
     && Math.abs(preference.targetZ) < 0.001
-    && Math.abs(cameraTurn(preference.yaw, top)) < 0.001
+    && Math.abs(angle(preference.yaw)) < 0.001
     && (top || Math.abs(preference.pitch - 1.12) < 0.001);
 };
 
@@ -146,7 +143,7 @@ export class RendererCamera {
   readonly #canvas: HTMLCanvasElement;
   readonly #host: CameraHost;
   current: CameraState = {
-    yaw: -Math.PI / 4,
+    yaw: 0,
     pitch: 0.82,
     distance: 12,
     targetX: 0,
@@ -243,7 +240,7 @@ export class RendererCamera {
   }
 
   preferenceOf(camera: CameraState, fit: boolean, home = this.homeTop): CameraPreference {
-    if (fit) return { yaw: camera.orthographic ? 0 : -Math.PI / 4,
+    if (fit) return { yaw: 0,
       pitch: camera.orthographic ? Math.PI / 2 - 0.018 : 1.12, zoom: 1,
       targetX: this.homeTargetX, targetZ: this.homeTargetZ };
     return { yaw: camera.yaw, pitch: camera.pitch, zoom: home / camera.distance, targetX: camera.targetX, targetZ: camera.targetZ };
@@ -361,8 +358,9 @@ export class RendererCamera {
     const depth = Math.max(1, bounds.maxY - bounds.minY + 1) * meters;
     const viewport = this.size();
     const aspect = Math.max(0.2, viewport.width / Math.max(1, viewport.height));
-    // A high three-quarter angle keeps a recognisable floor overview while
-    // preserving the complete admitted scene footprint on first launch.
+    // Every view faces the same way, so a home reads the same in 3D and 2D.
+    // The high angle keeps a recognisable floor overview while preserving the
+    // complete admitted scene footprint on first launch.
     const centerX = (bounds.minX + bounds.maxX) / 2;
     const centerZ = (bounds.minY + bounds.maxY) / 2;
     this.radius = Math.max(1, Math.hypot(width, depth) / 2);
@@ -375,7 +373,7 @@ export class RendererCamera {
       maxZ: (sceneBounds.maxY - centerZ) * meters,
       minHeight: sceneBounds.minHeight * meters,
       maxHeight: sceneBounds.maxHeight * meters,
-    }, aspect, 1.12, -Math.PI / 4, 0.05);
+    }, aspect, 1.12, 0, 0.05);
     this.homeTop = Math.max(depth / 2, width / (2 * aspect)) * 1.12;
   }
 
@@ -577,7 +575,7 @@ export class RendererCamera {
     const state = this.#host.state();
     const top = (view ?? (state ? topView(state) : "three")) === "top";
     this.current = {
-      yaw: top ? 0 : -Math.PI / 4,
+      yaw: 0,
       pitch: top ? Math.PI / 2 - 0.018 : 1.12,
       distance: top ? this.homeTop : this.homeThree,
       targetX: this.homeTargetX,

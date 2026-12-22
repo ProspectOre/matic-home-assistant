@@ -106,7 +106,7 @@ for (const narrow of [false, true]) {
 
 
 for (const width of [1024, 1100]) {
-  test(`Choosing rooms chip keeps top-view controls reachable at ${width}px`, async ({ page }) => {
+  test(`Choosing rooms chip keeps the map controls reachable at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     const gallery = await loadGallery(page, { scenario: "rooms" });
     await gallery.evaluate(element => {
@@ -117,12 +117,13 @@ for (const width of [1024, 1100]) {
     const chip = gallery.getByRole("group", { name: "Choosing rooms" });
     await expect(chip).toBeVisible();
     await expect(canvas(gallery).getByRole("img", { name: /^Live map for House/ })).toBeVisible();
-    await expect(gallery.getByRole("toolbar", { name: "Map camera controls" })).toHaveCount(0);
+    const camera = gallery.getByRole("toolbar", { name: "Map camera controls" });
+    await expect(camera).toBeVisible();
     const chipBox = await chip.boundingBox();
     for (const control of [
       gallery.getByRole("combobox", { name: "Choose floor" }),
       gallery.getByRole("button", { name: "Map options", exact: true }),
-      gallery.getByRole("button", { name: "Map options", exact: true }),
+      camera,
     ]) {
       const box = await control.boundingBox();
       expect(box.x < chipBox.x + chipBox.width && box.x + box.width > chipBox.x
@@ -130,9 +131,9 @@ for (const width of [1024, 1100]) {
     }
     await gallery.getByRole("button", { name: "Map options", exact: true }).click();
     const view = gallery.getByRole("group", { name: "View", exact: true });
-    await expect(view.getByRole("button", { name: "3D view · choose rooms in 2D" })).toBeVisible();
+    await expect(view.getByRole("button", { name: "3D", exact: true })).toHaveAttribute("aria-pressed", "true");
     await view.getByRole("button", { name: "Fit map", exact: true }).click();
-    await expect.poll(async () => (await snapshot(page)).taskCameras.top?.zoom).toBe(1);
+    await expect.poll(async () => (await snapshot(page)).cameras.three?.zoom).toBe(1);
     await chip.getByRole("button", { name: "Done", exact: true }).click();
     await expect(chip).toHaveCount(0);
     await gallery.evaluate((element) => element.setScenario("draw"));

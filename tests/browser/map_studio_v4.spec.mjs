@@ -3728,7 +3728,7 @@ test.describe("Map Studio v0.4 foundation", () => {
         maxZ: (all.maxY - centerZ) * meters,
         minHeight: all.minHeight * meters,
         maxHeight: all.maxHeight * meters,
-      }, aspectRatio, 1.12, -Math.PI / 4, 0.05);
+      }, aspectRatio, 1.12, 0, 0.05);
     }, aspect);
 
     await expect.poll(async () => map.evaluate((element) => element.rendererDiagnostics()))
@@ -4354,7 +4354,8 @@ test.describe("Map Studio v0.4 foundation", () => {
       overlayCanvas.remove();
       return { before, after, fitActive: diagnostics.fitActive };
     });
-    expect(result.after).toEqual(result.before);
+    // The distance passes through its saved zoom, which can round its last bit.
+    expect(result.after).toEqual({ ...result.before, distance: expect.closeTo(result.before.distance, 9) });
     expect(result.fitActive).toBe(false);
   });
 
@@ -4427,7 +4428,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     expect(result.after.targetX).toBeCloseTo(result.before.targetX + 0.7, 6);
     expect(result.after.targetZ).toBeCloseTo(result.before.targetZ - 0.4, 6);
     expect(result.after.yaw).toBe(result.before.yaw);
-    expect(result.after.distance).toBe(result.before.distance);
+    expect(result.after.distance).toBeCloseTo(result.before.distance, 9);
     expect(result.notified).toMatchObject({ targetX: result.after.targetX, targetZ: result.after.targetZ });
     expect(result.preferences.three.targetX).toBeCloseTo(0.9, 12);
     expect(result.preferences.three.targetZ).toBeCloseTo(-0.7, 12);
@@ -4507,7 +4508,7 @@ test.describe("Map Studio v0.4 foundation", () => {
         state.view = transition === "top-three" ? "top" : "three";
         state.workflow = transition === "leave-draw" ? "draw" : "none";
         state.cameras = {
-          three: { yaw: -Math.PI / 4, pitch: 1.12, zoom: 1, targetX: 0, targetZ: 0 },
+          three: { yaw: 0, pitch: 1.12, zoom: 1, targetX: 0, targetZ: 0 },
           top: { yaw: 0, pitch: Math.PI / 2 - 0.018, zoom: 1, targetX: 0, targetZ: 0 },
         };
         const destinationView = transition === "three-top" || transition === "enter-draw" ? "top" : "three";
@@ -4594,7 +4595,7 @@ test.describe("Map Studio v0.4 foundation", () => {
         expect(result.outgoing.zoom).toBeCloseTo(1, 6);
         expect(result.outgoing.targetX).toBeCloseTo(result.expectedHomeTarget.x, 6);
         expect(result.outgoing.targetZ).toBeCloseTo(result.expectedHomeTarget.z, 6);
-        expect(result.outgoing.yaw).toBeCloseTo(transition === "top-three" || transition === "leave-draw" ? 0 : -Math.PI / 4, 6);
+        expect(result.outgoing.yaw).toBeCloseTo(0, 6);
       }
       expect(result.fitAfterTransition).toBe(destinationFit);
       expect(result.afterTransition.targetX).toBeCloseTo(destinationFit ? result.expectedHomeTarget.x : 0.8, 6);
@@ -8271,7 +8272,7 @@ test("short phone keeps plan footer reachable below the reserved map controls", 
 });
 
 for (const width of [1024, 1100]) {
-  test(`Choosing rooms chip keeps top-view controls reachable at ${width}px`, async ({ page }) => {
+  test(`Choosing rooms chip keeps the map controls reachable at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     const gallery = await loadGallery(page, { scenario: "rooms" });
     await gallery.evaluate(element => {
@@ -8281,8 +8282,11 @@ for (const width of [1024, 1100]) {
     });
     const chip = gallery.getByRole("group", { name: "Choosing rooms" });
     await expect(chip).toBeVisible();
-    await expect(gallery.getByRole("toolbar", { name: "Map camera controls" })).toHaveCount(0);
     const chipBox = await chip.boundingBox();
+    // The map stays in 3D while choosing rooms, so its camera controls stay too, clear of the chip.
+    const camera = await gallery.getByRole("toolbar", { name: "Map camera controls" }).boundingBox();
+    expect(chipBox.y + chipBox.height <= camera.y || chipBox.x + chipBox.width <= camera.x
+      || camera.x + camera.width <= chipBox.x).toBe(true);
     const floor = gallery.getByRole("combobox", { name: "Choose floor" });
     const options = gallery.getByRole("button", { name: "Map options", exact: true });
     await expect(floor).toBeVisible();
@@ -8291,11 +8295,10 @@ for (const width of [1024, 1100]) {
     expect(chipBox.x + chipBox.width).toBeLessThanOrEqual((await options.boundingBox()).x);
     await options.click();
     const view = gallery.getByRole("group", { name: "View", exact: true });
-    await expect(view.getByRole("button", { name: "3D view · choose rooms in 2D", exact: true })).toBeEnabled();
-    await view.getByRole("button", { name: "3D view · choose rooms in 2D", exact: true }).click();
-    await expect.poll(async () => (await snapshot(page)).homePresentation.view).toBe("three");
+    await expect(view.getByRole("button", { name: "3D", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(async () => (await snapshot(page)).view).toBe("three");
     await fitMap(gallery);
-    await expect.poll(async () => (await snapshot(page)).taskCameras.top?.zoom).toBe(1);
+    await expect.poll(async () => (await snapshot(page)).cameras.three?.zoom).toBe(1);
     await chip.getByRole("button", { name: "Done", exact: true }).click();
     await expect(chip).toHaveCount(0);
     await gallery.evaluate((element) => element.setScenario("draw"));
@@ -8358,7 +8361,6 @@ for (const width of [1024, 1100]) {
 for (const width of [320, 390]) {
   test(`sheet scrim leaves corner controls clickable at ${width}px @mobile`, async ({ page }) => {
     await page.setViewportSize({ width, height: 740 });
-    // Home exposes both camera modes; room-selection tasks deliberately stay 2D.
     const gallery = await loadGallery(page, { scenario: "ready", narrow: true });
     const sheet = gallery.locator(".mobile-sheet");
     const more = gallery.getByRole("button", { name: "Expand panel" });

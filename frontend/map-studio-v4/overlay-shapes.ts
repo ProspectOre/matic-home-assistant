@@ -99,22 +99,25 @@ export const overlayShapes = (scene: SceneModel, state: WorkspaceState, palette:
   const colours = roomColours(state);
   const selectedNames = selectedRoomNames(state);
   // Every room draws with Room names on or in Room colors; otherwise only
-  // the selected ones.
+  // the selected ones. The photo keeps its own colours; a chosen room turns
+  // the accent colour in every view.
   const allRooms = state.labelsVisible || colours;
   if (allRooms || selectedNames.size) {
     const slots = colours ? roomSlots(scene.metadata.rooms, meters) : null;
+    const chosen = palette.accent.map((value, index) => Math.round((value + palette.roomFill[index]!) / 2)) as unknown as Channel;
     const height = 0.2 * meters;
     const boundaries: { rings: Ring[]; colour: Channel; selected: boolean }[] = [];
     for (const room of scene.metadata.rooms) {
       const selected = selectedNames.has(room.name.toLocaleLowerCase());
       if (!allRooms && !selected) continue;
       const rings = [fromCells(room.boundary, Math.max(1, Math.ceil(room.boundary.length / 512)))];
-      if (colours && slots) {
-        const colour = palette.forced ? palette.roomFill : roomFill(slots.get(room.id)!, palette.roomFill);
+      if (slots) {
+        const colour = palette.forced ? palette.roomFill : selected ? chosen : roomFill(slots.get(room.id)!, palette.roomFill);
         shapes.push({ kind: "fill", rings, colour, alpha: .94, height });
         boundaries.push({ rings, colour, selected });
         continue;
       }
+      if (selected && !palette.forced) shapes.push({ kind: "fill", rings, colour: palette.accent, alpha: .5, height });
       if (selected) outline(rings, palette.accent, 1, 3, height);
       else if (palette.forced) outline(rings, palette.text, 1, 1.5, height);
       else outline(rings, palette.quiet, .7, 1.5, height);
@@ -130,11 +133,9 @@ export const overlayShapes = (scene: SceneModel, state: WorkspaceState, palette:
         const dark = contrast(edge.colour, ROOM_EDGE_DARK) >= contrast(edge.colour, ROOM_EDGE_LIGHT);
         const strong = dark ? ROOM_EDGE_DARK : ROOM_EDGE_LIGHT;
         const opposite = dark ? ROOM_EDGE_LIGHT : ROOM_EDGE_DARK;
-        // A chosen room's edge is a wide accent band between contrasting
-        // rings, so it reads as chosen on any room colour, blue ones included.
-        outline(edge.rings, opposite, 1, selected ? 11 : 4, height);
-        outline(edge.rings, strong, 1, selected ? 8 : 2, height);
-        if (selected) outline(edge.rings, palette.accent, 1, 5, height);
+        outline(edge.rings, opposite, 1, selected ? 7 : 4, height);
+        outline(edge.rings, strong, 1, selected ? 5 : 2, height);
+        if (selected) outline(edge.rings, palette.accent, 1, 3, height);
       }
     }
   }

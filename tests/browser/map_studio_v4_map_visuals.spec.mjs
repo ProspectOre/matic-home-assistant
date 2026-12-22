@@ -37,13 +37,13 @@ test("Fit map is the only reset after turning the 3D camera", async ({ page }) =
   await expect(gallery.getByRole("button", { name: "Rotate left", exact: true })).toBeVisible();
   await gallery.locator(".map-root").focus();
   await page.keyboard.press("]");
-  await expect.poll(async () => Math.abs((await snapshot(gallery)).cameras.three.yaw + Math.PI / 4)).toBeGreaterThan(0.1);
+  await expect.poll(async () => Math.abs((await snapshot(gallery)).cameras.three.yaw)).toBeGreaterThan(0.1);
   await expect(gallery.getByRole("button", { name: /reset view|north/i })).toHaveCount(0);
   await gallery.getByRole("button", { name: "Map options", exact: true }).click();
   const fit = gallery.getByRole("button", { name: "Fit map", exact: true });
   await expect(fit).toHaveCount(1);
   await fit.click();
-  await expect.poll(async () => Math.abs((await snapshot(gallery)).cameras.three.yaw + Math.PI / 4)).toBeLessThan(0.001);
+  await expect.poll(async () => Math.abs((await snapshot(gallery)).cameras.three.yaw)).toBeLessThan(0.001);
 });
 
 test("on a phone the camera steps float on Home and leave Plans to the View menu", async ({ page }) => {

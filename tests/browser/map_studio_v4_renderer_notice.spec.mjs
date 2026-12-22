@@ -7,7 +7,7 @@ const ROOM_CATALOG = {
   selected_plan: null,
 };
 
-test("source renderer explains simplified photographic fallback and hides it in room tasks @safety", async ({ page, browserName }) => {
+test("source renderer explains simplified photographic fallback wherever the photo shows and hides it in 2D rooms @safety", async ({ page, browserName }) => {
   await page.setViewportSize({ width: 1180, height: 760 });
   const fixture = await installPanelFixture(page, {
     moduleSource: "typescript",
@@ -52,26 +52,21 @@ test("source renderer explains simplified photographic fallback and hides it in 
   await expect(notice).toBeVisible();
   await expect(notice).toContainText("simplified map");
 
-  // Entering a room task switches to top-down Room colors, where a fallback
-  // detail warning would distract from the task controls.
+  // Choosing rooms keeps the same photo, so the notice stays with it. Room
+  // colors draw no photo, so there it has nothing to explain.
   await panel.getByRole("button", { name: "Choose rooms", exact: true }).click();
   await expect.poll(() => page.evaluate(() =>
     window.__rendererNoticePanel.getWorkspaceSnapshot().resources.plans.status,
   )).toBe("ready");
   await panel.getByRole("checkbox", { name: "Kitchen", exact: true }).check();
-  await expect.poll(() => page.evaluate(() => {
-    const state = window.__rendererNoticePanel.getWorkspaceSnapshot();
-    return { workflow: state.workflow, appearance: state.appearance };
-  })).toEqual({ workflow: "rooms", appearance: "rooms" });
+  const choose = async (name) => {
+    await map.getByRole("button", { name: "Map options", exact: true }).click();
+    await map.getByRole("button", { name, exact: true }).click();
+  };
+  await expect(notice).toBeVisible();
+  await choose("2D rooms");
   await expect(notice).toHaveCount(0);
-
-  // The Home camera and photo appearance return with the task, so the warning
-  // is again relevant until WebGL recovers.
-  await panel.getByRole("button", { name: "Back to Home", exact: true }).click();
-  await expect.poll(() => page.evaluate(() => {
-    const state = window.__rendererNoticePanel.getWorkspaceSnapshot();
-    return { workflow: state.workflow, appearance: state.appearance };
-  })).toEqual({ workflow: "none", appearance: "photo" });
+  await choose("3D");
   await expect(notice).toBeVisible();
 
   await page.evaluate(() => window.__rendererNoticeExtension.restoreContext());

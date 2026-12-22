@@ -1,17 +1,17 @@
 import type { SceneRoom } from "./backend-contracts";
 import type { Channel } from "./theme-probe";
 
-// Picked from Paul Tol's and Okabe and Ito's colour-blind-safe sets so that,
-// toned with the light room fill (ROOM_TONE), any two of the first five stay
-// at least 20 CIELAB units apart with normal vision and under simulated
-// protanopia, deuteranopia and tritanopia, and any two of all of them at
-// least 9 (tests/node/room_palette.test.mjs). Rooms take them in this order,
-// so a typical floor uses only the first, gentlest ones; the rest extend the
-// palette for larger floors.
+// Soft colours, so names, trails and selection stay in front. None is blue:
+// blue means a chosen room. Toned with the light room fill (ROOM_TONE), any
+// two of the first five stay at least 17 CIELAB units apart with normal
+// vision and under simulated protanopia, deuteranopia and tritanopia, and any
+// two of all of them at least 9 (tests/node/room_palette.test.mjs). Rooms
+// take them in this order, so a typical floor uses only the first, gentlest
+// ones; the rest extend the palette for larger floors.
 export const ROOM_PALETTE: readonly Channel[] = [
-  [204, 102, 119], [187, 204, 51], [153, 221, 255], [0, 114, 178], [204, 51, 17],
-  [255, 170, 187], [213, 94, 0], [86, 180, 233], [204, 121, 167],
-  [117, 0, 234], [72, 0, 36], [9, 9, 108], [117, 0, 0], [0, 252, 135], [135, 108, 252],
+  [204, 192, 252], [96, 132, 48], [168, 252, 216], [168, 120, 120], [252, 204, 120],
+  [156, 180, 108], [248, 204, 240], [72, 192, 168], [204, 156, 60], [204, 252, 180],
+  [144, 204, 156], [132, 24, 0], [180, 72, 132], [36, 60, 48], [36, 120, 60],
 ];
 
 /**
@@ -86,7 +86,7 @@ export const roomNeighbours = (rooms: readonly SceneRoom[], metersPerCell: numbe
 const assigned = new WeakMap<readonly SceneRoom[], ReadonlyMap<string, number>>();
 
 const ROOM_BACKGROUNDS: readonly Channel[] = [[231, 238, 242], [40, 40, 40]];
-const ADJACENT_DISTANCE = .115;
+const ADJACENT_DISTANCE = .094;
 const displayedColours = new Map<number, Channel[]>();
 
 // OKLab separates changes in hue and lightness on a perceptual scale.

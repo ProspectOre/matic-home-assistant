@@ -90,12 +90,21 @@ test("leaving Choose rooms for Home discards only its temporary selection", () =
   assert.deepEqual(replaced.value.selection.roomSettings, []);
 });
 
-test("a room task forces 2D without discarding the household's selected view", () => {
+test("choosing rooms keeps the household's view and lets it change", () => {
   const store = new WorkspaceStore(createGalleryState("ready"));
   store.dispatch({ type: "open-workflow", workflow: "rooms" });
+  assert.equal(topView(store.value), "three");
+  store.dispatch({ type: "set-view", view: "top" });
+  store.dispatch({ type: "open-workflow", workflow: "none" });
+  assert.equal(topView(store.value), "top");
+});
+
+test("drawing an area looks straight down without discarding the household's selected view", () => {
+  const store = new WorkspaceStore(createGalleryState("ready"));
+  store.dispatch({ type: "open-workflow", workflow: "draw" });
   assert.equal(topView(store.value), "top");
   store.dispatch({ type: "set-view", view: "three" });
-  assert.equal(store.value.workflow, "rooms");
+  assert.equal(store.value.workflow, "draw");
   assert.equal(topView(store.value), "top");
   store.dispatch({ type: "open-workflow", workflow: "none" });
   assert.equal(store.value.view, "three");

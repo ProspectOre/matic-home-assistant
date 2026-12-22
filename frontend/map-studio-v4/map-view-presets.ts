@@ -26,9 +26,7 @@ export function viewPresets(
     ["photo", t("v4_view_2d_photo", "2D photo")],
     ["rooms", t("v4_view_2d_rooms", "2D rooms")],
   ] as const;
-  const saved = state.homePresentation ?? state;
-  const selected = saved.view === "three" ? "three" : saved.appearance;
-  const rooms = taskView && state.workflow === "rooms";
+  const selected = (state.homeView ?? state.view) === "three" ? "three" : state.appearance;
   const choose = (choice: Preset, event: Event) => {
     intent({ type: "set-view", view: choice === "three" ? "three" : "top" });
     if (choice !== "three") intent({ type: "set-appearance", appearance: choice });
@@ -37,7 +35,6 @@ export function viewPresets(
   return html`<div class="view-presets ms-segmented">
     ${choices.map(([choice, label]) => html`<button class="ms-btn" type="button"
       aria-pressed=${String(selected === choice)}
-      aria-label=${choice === "three" && rooms ? t("v4_task_view_2d", "3D view · choose rooms in 2D") : nothing}
       @click=${(event: Event) => choose(choice, event)}>
       ${viewIcon(choice)}
       ${label}
