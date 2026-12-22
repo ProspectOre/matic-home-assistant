@@ -3517,10 +3517,11 @@ test.describe("Map Studio v0.4 foundation", () => {
   test("revokes action authority across detach until fresh catalog proof completes", async ({ page }) => {
     await page.clock.install();
     await installPanelFixture(page);
-    // Browser-owned module loading avoids an async promise held only by page.evaluate.
-    await page.addScriptTag({ type: "module", url: "/map_studio_v4-review/review.js" });
-    await page.evaluate(async () => {
-      window.__remountModule = await import("/map_studio_v4-review/review.js");
+    // The page owns the import: Chromium can collect a promise that only
+    // page.evaluate holds, even once the module has loaded.
+    await page.addScriptTag({ type: "module", content: 'import * as review from "/map_studio_v4-review/review.js"; window.__remountModule = review;' });
+    await expect.poll(() => page.evaluate(() => Boolean(window.__remountModule))).toBe(true);
+    await page.evaluate(() => {
       const panel = window.__panelFixture.createPanel();
       document.body.append(panel);
       window.__remountPanel = panel;
