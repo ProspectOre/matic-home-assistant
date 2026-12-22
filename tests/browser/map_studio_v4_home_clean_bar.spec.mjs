@@ -65,6 +65,14 @@ test("the last clean's ending never replaces the robot's status", async ({ page 
     [/Low battery/, list({ ...latest, id: "since" }, { ...latest, id: "newer", endedAt: null, outcome: "unknown", ending: "unknown" }), recorded],
     // Without the history a later clean can't be ruled out, so the line says whose clean it was.
     [/^\s*Last clean from Home Assistant · Didn't finish · 1 of 3 rooms done/, null, recorded, "error"],
+    // The robot's own history couldn't be read, so only Home Assistant's cleans are listed.
+    [/^\s*Last clean from Home Assistant · Low battery/, { ...list(latest), robotHistory: false }],
+    [/^\s*Last clean from Home Assistant · Didn't finish/, { ...list(latest), robotHistory: false }, recorded],
+    [/^\s*Last clean · Couldn't load/, { ...list(), robotHistory: false }],
+    // A full list has dropped the recorded clean for being older.
+    [/Low battery/, list(...Array.from({ length: 100 }, (_, index) => ({ ...latest, id: `robot-${index}` }))), recorded],
+    // Home's first read hasn't started.
+    [/^\s*Last clean · Loading…\s*$/, null, null, "idle"],
     // A newer clean without a result hides the older one's.
     [/^\s*Last clean · Loading…\s*$/, list({ ...latest, id: "now", endedAt: null, outcome: "running", ending: "running" }, latest)],
     // One that is over but never got an end or a result says so.

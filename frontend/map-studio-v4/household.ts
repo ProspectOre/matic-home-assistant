@@ -6,7 +6,7 @@ import { selectControls } from "./select-controls";
 import { PANEL_TAG } from "./element-tags";
 
 import { icon, iconChevronDown, iconHome } from "./icons";
-import { recordedCleanLine } from "./last-clean";
+import { endedCleanLine, recordedCleanLine } from "./last-clean";
 import { translate } from "./localize";
 import { nowBar, selectNowActions, type NowAction, type NowActionId } from "./now-bar";
 import { statusCopy } from "./shell-presentation";
@@ -251,7 +251,7 @@ class MaticHousehold extends LitElement {
     const status = {
       ...statusCopy({ ...state, coherence: "current", dataMode: "live", comparisonActive: false }, this.hass?.localize),
       // The cleaning history is an administrator's, so this names only a clean from here that ended badly.
-      ...(ended ? { lastClean: html`<span class="last-clean ms-meta ms-num">${recordedCleanLine(run, t, false)}</span>` } : {}),
+      ...(ended ? { lastClean: html`<span class="last-clean ms-meta ms-num">${endedCleanLine(recordedCleanLine(run, t), false, t)}</span>` } : {}),
     };
     const now = nowBar({
       status,

@@ -4,8 +4,8 @@ import { keyed } from "lit/directives/keyed.js";
 import type { HomeRootHost } from "./home-root";
 import { liveMapFailed } from "./home-map-status";
 import { homeState, showsLiveClean, type StatusPresentation } from "./shell-presentation";
-import { canStartMotion, pausedRunEnded } from "./state";
-import { lastCleanLine, recordedCleanLine, roomsSummary } from "./last-clean";
+import { canReadFloorResources, canStartMotion, pausedRunEnded } from "./state";
+import { endedCleanLine, lastCleanLine, recordedCleanLine, roomsSummary } from "./last-clean";
 import { rowContentStyles } from "./list-styles";
 import { reloadInto } from "./lazy-chunk";
 import { homeRetry } from "./home-retry";
@@ -61,6 +61,9 @@ const trackRecentCleans = () => {
 /** Opens a clean in Activity; null reads the cleaning history again. */
 type OpenLastClean = (runId: string | null) => void;
 
+/** The most cleans one history read lists, newest first (slam_run_history_view.py). */
+const LISTED_RUNS = 100;
+
 /**
  * How the last clean ended, under the robot's status and never in its place.
  * The integration's own record can be newer than the cleaning history, so a
@@ -76,18 +79,22 @@ const renderLastClean = (state: HomeRootHost["state"], t: HomeRootHost["t"], dat
       : html`<button class="last-clean ms-meta ms-num" type="button" data-launcher="last-clean"
         @click=${() => runId === null && read.problem === "runs-module-unavailable" ? reloadInto("none") : open(runId)}>${content}${icon(iconChevronRight, { directional: true })}</button>`;
   };
+  const ended = (detail: string, runId: string) => row(endedCleanLine(detail, !!history?.robotHistory, t), runId);
+  const loading = () => row(last(t("v4_workflow_loading", "Loading…")));
+  const retry = () => row(last(t("v4_last_clean_retry", "Couldn't load. Try again")), null);
   const recorded = state.lastRun?.outcome === "running" ? null : state.lastRun;
   const listed = history?.runs.find(({ id }) => id === recorded?.runId);
-  if (recorded && (!listed || listed.outcome === "running")) return row(recordedCleanLine(recorded, t, !!history), recorded.runId);
-  if (read.status === "error" || (!history && read.status === "idle")) {
-    return row(last(t("v4_last_clean_retry", "Couldn't load. Try again")), null);
+  // A full list may have dropped the recorded clean for being older than everything in it.
+  if (recorded && (listed ? listed.outcome === "running" : (history?.runs.length ?? 0) < LISTED_RUNS)) {
+    return ended(recordedCleanLine(recorded, t), recorded.runId);
   }
-  if (!history) return row(last(t("v4_workflow_loading", "Loading…")));
+  // Home reads the history by itself once the map is current; until then only a tap does.
+  if (read.status === "error" || (!history && read.status === "idle" && !canReadFloorResources(state))) return retry();
+  if (!history) return loading();
   const run = history.runs[0];
-  if (!run) return row(last(t("v4_last_clean_none", "None yet")));
+  if (!run) return history.robotHistory ? row(last(t("v4_last_clean_none", "None yet"))) : retry();
   // Never reach past a newer clean that has no result yet. One still listed as running is read again.
-  return !run.endedAt && run.outcome === "running" ? row(last(t("v4_workflow_loading", "Loading…")))
-    : row(last(lastCleanLine(run, t, dates)), run.id);
+  return !run.endedAt && run.outcome === "running" ? loading() : ended(lastCleanLine(run, t, dates), run.id);
 };
 
 /**

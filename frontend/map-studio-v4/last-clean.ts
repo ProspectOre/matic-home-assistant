@@ -68,12 +68,14 @@ export const runOutcomeLabel = (run: RunRecord, t: Translate, targetDisplay?: st
 };
 
 /**
- * How the last clean Home Assistant started ended, from its own record. The
- * robot may have cleaned since, from the Matic app or a schedule, so without
- * the cleaning history the line says whose clean it was.
+ * The robot may have cleaned since, from the Matic app or a schedule. Unless
+ * its own history was read, a clean Home Assistant knows is only the last of its own.
  */
-export const recordedCleanLine = (run: NonNullable<WorkspaceState["lastRun"]>, t: Translate, historyRead: boolean): string => [
-  historyRead ? t("v4_last_clean", "Last clean") : t("v4_last_clean_ha", "Last clean from Home Assistant"),
+export const endedCleanLine = (detail: string, robotHistory: boolean, t: Translate): string =>
+  `${robotHistory ? t("v4_last_clean", "Last clean") : t("v4_last_clean_ha", "Last clean from Home Assistant")} · ${detail}`;
+
+/** How Home Assistant's own record says a clean ended, for when the cleaning history doesn't list it. */
+export const recordedCleanLine = (run: NonNullable<WorkspaceState["lastRun"]>, t: Translate): string => [
   run.outcome === "unverified" ? t("v4_run_unknown", "Result not reported") : t("v4_last_clean_partial", "Didn't finish"),
   run.roomCount ? t("v4_rooms_confirmed", "{completed} of {total} rooms done", { completed: run.completedRoomCount, total: run.roomCount }) : "",
 ].filter(Boolean).join(" · ");
