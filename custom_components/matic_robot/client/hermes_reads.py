@@ -55,6 +55,7 @@ from .operational_state import decode_operational_state, decode_pose_observation
 from .proto.hermes_bot_info_grpc import HermesDiscoveryRPCStub
 from .proto.hermes_bot_info_pb2 import Unit as DiscoveryUnit
 from .queue_snapshot import QueueSnapshot, decode_queue_snapshot, queue_session_tag
+from .standing_errors import StandingErrors
 from .telemetry import (
     TELEMETRY_PROPERTIES,
     decode_bag_pass,
@@ -111,6 +112,7 @@ class HermesReads(HermesCollections):
     def __init__(self, connection: HermesConnection) -> None:
         super().__init__(connection)
         self._endpoint_health: dict[str, str] = {}
+        self._standing_errors = StandingErrors()
 
     async def async_get_info(self) -> RobotInfo:
         """Read identity and connection metadata from the robot.
@@ -170,7 +172,7 @@ class HermesReads(HermesCollections):
             payload = await self.async_get_property("kabuki_state")
 
         try:
-            state = decode_operational_state(payload)
+            state = self._standing_errors.observe(decode_operational_state(payload))
             self._connection.activity_journal.observe_state(state, "poll")
             return state
         except DecodeError as err:
@@ -186,7 +188,9 @@ class HermesReads(HermesCollections):
         try:
             async for entry in self.async_subscribe_collection_entries("kabuki_state"):
                 try:
-                    state = decode_operational_state(entry.value)
+                    state = self._standing_errors.observe(
+                        decode_operational_state(entry.value)
+                    )
                     self._connection.activity_journal.observe_state(state, "push")
                     yield state
                 except DecodeError as err:

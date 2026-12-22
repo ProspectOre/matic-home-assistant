@@ -109,8 +109,6 @@ def _log_mixed_readback_timeout(
     malformed: bool,
 ) -> None:
     """Describe bounded goal differences using attempt-local room ordinals."""
-    if not _LOGGER.isEnabledFor(logging.DEBUG):
-        return
     observed = actual if actual is not None else Counter()
     rooms: dict[str, int] = {}
     for region, *_ in (*expected, *observed):
@@ -129,7 +127,8 @@ def _log_mixed_readback_timeout(
 
     missing = expected - observed
     unexpected = observed - expected
-    _LOGGER.debug(
+    # A failed start leaves nothing else that says what the robot answered.
+    _LOGGER.warning(
         "Mixed coverage readback timed out: stage=%s sample=%s "
         "expected_count=%s actual_count=%s "
         "missing=%s missing_omitted=%s unexpected=%s unexpected_omitted=%s; "

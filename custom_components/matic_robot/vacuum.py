@@ -232,7 +232,7 @@ class MaticVacuum(MaticEntity, StateVacuumEntity):
             or operational.cleaning
             or operational.paused
             or operational.returning
-            or (bool(operational.error_codes) and not operational.is_charging)
+            or (bool(operational.blocking_error_codes) and not operational.is_charging)
             or (operational.low_charge and operational.is_charging)
         )
         expected_generations = self._plans.control.managed_stop_dispatch_generations(

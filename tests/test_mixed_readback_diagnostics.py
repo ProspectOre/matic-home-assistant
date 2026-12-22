@@ -160,7 +160,7 @@ def test_goal_diagnostics_bound_deltas_and_redact_unexpected_rooms(caplog):
     assert "private" not in caplog.text
 
 
-def test_goal_diagnostics_are_debug_only(caplog):
-    caplog.set_level(logging.INFO, logger=LOGGER)
+def test_goal_diagnostics_reach_the_default_log(caplog):
+    """A failed start is explained without asking for debug logs first."""
     _log_mixed_readback_timeout(Counter(), None, stage="coverage_plan", malformed=False)
-    assert not caplog.records
+    assert [record.levelno for record in caplog.records] == [logging.WARNING]
