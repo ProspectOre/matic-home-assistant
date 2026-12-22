@@ -95,8 +95,12 @@ test("only a new Now bar title is announced, never a progress tick", async ({ pa
   await patch(gallery, { robotRun: { phase: "toekicks", percent: 59, remainingSeconds: 600 } });
   await expect(nowBar(gallery)).toContainText("Toekicks");
   expect(await politeText(gallery)).toBe(before);
+  await patch(gallery, { currentArea: "Bedroom" });
+  await expect.poll(() => politeText(gallery)).toBe("Cleaning Bedroom");
+  // Crossing a room that is not in the queue is not cleaning it.
   await patch(gallery, { currentArea: "Kitchen" });
-  await expect.poll(() => politeText(gallery)).toBe("Cleaning Kitchen");
+  await expect(nowBar(gallery).locator(".now-title")).toHaveText("Cleaning");
+  await expect(nowBar(gallery)).toContainText("In Kitchen · Toekicks");
 });
 
 test("a room's menu opens under its row, one at a time, by keyboard too", async ({ page }) => {

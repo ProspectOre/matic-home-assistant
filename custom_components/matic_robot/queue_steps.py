@@ -8,7 +8,7 @@ nothing here reads the robot.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
 from typing import Literal
 
@@ -37,12 +37,16 @@ class RunSteps:
 
 
 def run_steps(
-    checkpoint: RecoveryCheckpoint | None, room_names: Mapping[str, str]
+    checkpoint: RecoveryCheckpoint | None,
+    room_names: Mapping[str, str],
+    skipped: Collection[str] = (),
 ) -> RunSteps | None:
     """Return a running run's steps, or None when its checkpoint can't be read.
 
-    ``room_names`` gives each room on the current map its name. A checkpoint
-    saved without a leg index lists its unfinished rooms as one leg.
+    ``room_names`` gives each room on the current map its name. ``skipped``
+    holds the rooms skipped while the robot was on their leg, which the
+    checkpoint keeps until the leg settles. A checkpoint saved without a leg
+    index lists its unfinished rooms as one leg.
     """
     if checkpoint is None:
         return None
@@ -54,8 +58,9 @@ def run_steps(
     except TypeError, ValueError, KeyError:
         return None
     done = checkpoint.completed_room_ids | checkpoint.settled_room_ids
+    left = done.union(skipped)
     if checkpoint.leg_index is None:
-        unfinished = tuple(room for room in rooms if room.room_id not in done)
+        unfinished = tuple(room for room in rooms if room.room_id not in left)
         completed = [r for r in rooms if r.room_id in checkpoint.completed_room_ids]
         past = tuple(_past_room(room, room_names, confirmed=True) for room in completed)
         return RunSteps(unfinished, False, None, (), (), past)
@@ -76,7 +81,7 @@ def run_steps(
         ended = index in checkpoint.finished_area_legs | checkpoint.skipped_area_legs
         area = None if ended else _area_step(current, "current")
         return RunSteps((), True, area, tuple(later), areas, past)
-    unfinished = tuple(room for room in current if room.room_id not in done)
+    unfinished = tuple(room for room in current if room.room_id not in left)
     return RunSteps(unfinished, False, None, tuple(later), areas, past)
 
 

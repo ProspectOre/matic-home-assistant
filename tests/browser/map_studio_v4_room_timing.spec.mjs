@@ -504,9 +504,9 @@ test("packaged cleaning status stays on overall progress across room boundaries 
       estimate.attributes.estimated_percent = 100;
       el.hass = { ...el.hass, states };
     }, area);
-    // Off the mapped rooms, the pass under way is the title.
-    await expect(title).toHaveText(area === "Kitchen" ? "Cleaning Kitchen" : "Cleaning edges");
-    await expect(detail).toHaveText(`2 of 8 rooms done${area === "Kitchen" ? " · Edges" : ""} · 55% overall · about 44 min left`);
+    // Off the mapped rooms, the title names no place.
+    await expect(title).toHaveText(area === "Kitchen" ? "Cleaning Kitchen" : "Cleaning");
+    await expect(detail).toHaveText(`2 of 8 rooms done · Edges · 55% overall · about 44 min left`);
   }
   // Hold the map check in a second packaged shell so a fixture poll cannot
   // replace it with a fresh map between assertions.
@@ -517,8 +517,8 @@ test("packaged cleaning status stays on overall progress across room boundaries 
     document.body.append(verifying);
   });
   const checking = page.locator("#checking-map .now-bar");
-  await expect(checking.locator(".now-title")).toHaveText("Cleaning edges");
-  await expect(checking.locator(".now-detail")).toHaveText("2 of 8 rooms done · 55% overall · about 44 min left");
+  await expect(checking.locator(".now-title")).toHaveText("Cleaning");
+  await expect(checking.locator(".now-detail")).toHaveText("2 of 8 rooms done · Edges · 55% overall · about 44 min left");
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 });
 

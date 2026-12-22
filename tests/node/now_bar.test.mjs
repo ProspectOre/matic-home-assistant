@@ -118,13 +118,21 @@ test("queue prefixes, duplicates and transit rooms never imply completed work", 
   assert.doesNotMatch(statusCopy(kitchen).detail, /rooms left/u);
   assert.equal(statusCopy(kitchen).estimate, "17% overall · about 80 min left");
   assert.equal(statusCopy({ ...kitchen, robotRun: { percent: 100, remainingSeconds: 0 } }).estimate, undefined);
-  const active = { ...kitchen, robotRun: { phase: "edges", percent: 55, remainingSeconds: 2640 } };
+  // The robot is in the kitchen, which the queue it reports does not hold: it
+  // only crosses it, so the title does not say it is being cleaned.
+  assert.equal(statusCopy(kitchen).title, "Cleaning");
+  assert.equal(statusCopy(kitchen).detail, "In Kitchen");
+  const inKitchen = { ...step("kitchen"), name: "Kitchen", position: "current" };
+  assert.equal(statusCopy({ ...kitchen, ...cleaning({ source: "unavailable", steps: [] }), currentArea: "Kitchen" }).title, "Cleaning");
+  // With no queue to go by, the room the robot reports is all there is.
+  assert.equal(statusCopy({ ...kitchen, ...cleaning(null), currentArea: "Kitchen" }).title, "Cleaning Kitchen");
+  const active = { ...kitchen, ...cleaning({ steps: [inKitchen] }), currentArea: "Kitchen", robotRun: { phase: "edges", percent: 55, remainingSeconds: 2640 } };
   for (const coherence of ["current", "verifying", "booting", "current"]) {
     for (const percent of [44, 100]) {
       const status = statusCopy({ ...active, coherence,
         lastRun: { ...run, estimate: { room: "Kitchen", roomId: "kitchen", percent } } });
       // The title names the room only while the map confirms where the robot is.
-      assert.equal(status.title, coherence === "current" ? "Cleaning Kitchen" : "Cleaning edges");
+      assert.equal(status.title, coherence === "current" ? "Cleaning Kitchen" : "Cleaning");
       assert.equal(status.estimate, "55% overall · about 44 min left");
       if (coherence !== "current") assert.doesNotMatch(status.detail, /Kitchen/u);
     }

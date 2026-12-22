@@ -72,7 +72,7 @@ def _floor_room(protocol_id, name, room_id):
     )
 
 
-def _runtime(checkpoint, *, current_area="Rug", queue=None):
+def _runtime(checkpoint, *, current_area="Rug", queue=None, skipped=()):
     floor = SimpleNamespace(
         mission_id=1,
         partition_id_wire=b"floor",
@@ -88,7 +88,9 @@ def _runtime(checkpoint, *, current_area="Rug", queue=None):
         current_area=current_area,
         native_session_activity=lambda: True,
     )
-    run = SimpleNamespace(run_id="run-1", live_checkpoint=checkpoint)
+    run = SimpleNamespace(
+        run_id="run-1", live_checkpoint=checkpoint, skipped_room_ids=frozenset(skipped)
+    )
     history = SimpleNamespace(running_run=lambda _serial: run)
     editor = SimpleNamespace(
         run=SimpleNamespace(
@@ -299,6 +301,32 @@ async def test_what_the_run_is_past_stays_listed(monkeypatch):
         "cleaning_mode": "vacuum",
         "coverage_setting": "standard",
     }
+
+
+@pytest.mark.parametrize("readded", [False, True])
+async def test_a_room_skipped_in_the_current_part_is_left_out(monkeypatch, readded):
+    checkpoint = _checkpoint(
+        [_room("room-kitchen"), _room("room-study"), _room("room-hall")], leg_index=0
+    )
+    queued = [HALL_ID, STUDY_ID] if readded else [HALL_ID]
+    queue = QueueSnapshot(
+        current_region_id=HALL_ID,
+        rooms=tuple(
+            QueueRoom(region, CleaningMode.VACUUM, CoverageSetting.QUICK)
+            for region in queued
+        ),
+    )
+    runtime = _runtime(
+        checkpoint, current_area="Hall", queue=queue, skipped=["room-study"]
+    )
+
+    body = await _read(monkeypatch, runtime)
+
+    # Kitchen left the robot's queue on its own, so it still waits for a result.
+    assert _past(body) == [("room", "room-kitchen", False)]
+    assert [step["id"] for step in body["steps"]] == (
+        ["room-hall", "room-study"] if readded else ["room-hall"]
+    )
 
 
 async def test_an_unread_robot_queue_reports_no_room_as_left(monkeypatch):

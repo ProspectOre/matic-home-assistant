@@ -133,7 +133,9 @@ def _active_runtime(*, run_id=None, queue=None):
         native_session_activity=lambda: True,
     )
     run = (
-        None if run_id is None else SimpleNamespace(run_id=run_id, live_checkpoint=None)
+        None
+        if run_id is None
+        else SimpleNamespace(run_id=run_id, skipped_room_ids=(), live_checkpoint=None)
     )
     history = SimpleNamespace(running_run=lambda _serial: run)
     actor = SimpleNamespace(queue_editor=None)
@@ -193,7 +195,7 @@ async def test_native_queue_uses_editor_revision_not_its_persisted_copy(monkeypa
     persisted = _checkpoint([], phase="verifying", leg_index=1)
     live = _checkpoint([], phase="accepted", leg_index=1)
     history.running_run = lambda _: SimpleNamespace(
-        run_id="run-1", live_checkpoint=persisted
+        run_id="run-1", skipped_room_ids=(), live_checkpoint=persisted
     )
     actor.queue_editor = SimpleNamespace(
         run=SimpleNamespace(run_id="run-1", progress=SimpleNamespace(checkpoint=live))
@@ -215,7 +217,7 @@ async def test_queue_route_withholds_a_replaced_run(monkeypatch):
     runtime, history = _active_runtime(run_id="run-before", queue=None)
     run_reads = iter(("run-before", "run-after"))
     history.running_run = lambda _serial: SimpleNamespace(
-        run_id=next(run_reads), live_checkpoint=None
+        run_id=next(run_reads), skipped_room_ids=(), live_checkpoint=None
     )
     monkeypatch.setattr(
         "custom_components.matic_robot.queue_view.runtime_for_entry", lambda *_: runtime
@@ -298,6 +300,7 @@ async def test_queue_fallback_uses_the_checkpoint_after_the_robot_read(monkeypat
     runtime.session.floor.value.rooms = [current, _room(NEXT, "Room B", "room_2")]
     run = SimpleNamespace(
         run_id="run-1",
+        skipped_room_ids=(),
         live_checkpoint=_checkpoint(
             [
                 ("room_1", "Room A", "vacuum", "standard"),
@@ -360,7 +363,9 @@ async def test_queue_route_discards_invalid_managed_checkpoints(monkeypatch):
     runtime, history = _active_runtime(run_id="run-1")
 
     run = SimpleNamespace(
-        run_id="run-1", live_checkpoint=RecoveryCheckpoint.parse({"rooms": None})
+        run_id="run-1",
+        skipped_room_ids=(),
+        live_checkpoint=RecoveryCheckpoint.parse({"rooms": None}),
     )
     history.running_run = lambda _serial: run
     runtime.client.async_get_active_queue.return_value = None
@@ -380,6 +385,7 @@ async def test_queue_route_discards_unmapped_managed_rooms(monkeypatch):
     runtime, history = _active_runtime(run_id="run-1")
     run = SimpleNamespace(
         run_id="run-1",
+        skipped_room_ids=(),
         live_checkpoint=_checkpoint(
             [
                 ("room_1", "Room A", "vacuum", "standard"),

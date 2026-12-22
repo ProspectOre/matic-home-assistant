@@ -265,6 +265,13 @@ test.describe("a plan run's areas in the running clean", () => {
     await expect(spoken).toContainText("That area isn't waiting in this clean.");
     await patchState(gallery, { smartStop });
     await expect(spoken).toHaveCount(0);
+    // Without a live map the list is held back, so the notice says it.
+    const { map } = await gallery.evaluate((element) => element.getWorkspaceSnapshot());
+    await patchState(gallery, { map: { ...map, available: false } });
+    await expect(queue.getByRole("listitem")).toHaveCount(0);
+    await expect(spoken).toContainText("That area isn't waiting in this clean.");
+    await patchState(gallery, { map });
+    await expect(spoken).toHaveCount(0);
     // Away from Home the list is out of sight, so the notice says it.
     await patchState(gallery, { workflow: "plans" });
     await expect(spoken).toContainText("That area isn't waiting in this clean.");

@@ -91,7 +91,9 @@ class MaticQueueView(HomeAssistantView):
         # copy. During dispatch/readback those can briefly be different.
         checkpoint = editor.run.progress.checkpoint if editor else None
         steps = run_steps(
-            checkpoint if editor else _checkpoint(current_run), room_names
+            checkpoint if editor else _checkpoint(current_run),
+            room_names,
+            current_run.skipped_room_ids if current_run is not None else (),
         )
         if (
             actor.queue_editor is not editor
