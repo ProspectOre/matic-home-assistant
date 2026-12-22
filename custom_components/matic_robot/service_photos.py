@@ -1,10 +1,10 @@
-"""Photo tour and viewpoint actions."""
+"""Photo check, route and viewpoint actions."""
 
 from __future__ import annotations
 
 import math
 from datetime import timedelta
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 from homeassistant.components.http.auth import async_sign_path
 from homeassistant.core import (
@@ -13,26 +13,39 @@ from homeassistant.core import (
     ServiceResponse,
     SupportsResponse,
 )
-from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers.translation import async_get_exception_message
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.util.json import JsonValueType
 
 from . import service_context as context
 from .client import pose_observation_is_current
 from .managed_run import validation_error
+from .photo_check_result import (
+    PhotoCheck,
+    PhotoCheckFailed,
+    failure_json,
+    missed_json,
+)
+from .photo_routes import async_save_route, route_stops
 from .photo_tours import TourStop, async_run_photo_tour, check_photo_tour
 from .service_context import ServiceRuntime, register_robot_action
 from .service_names import (
+    SERVICE_DELETE_PHOTO_ROUTE,
     SERVICE_DELETE_PHOTO_VIEWPOINT,
     SERVICE_RUN_PHOTO_TOUR,
+    SERVICE_SAVE_PHOTO_ROUTE,
     SERVICE_SAVE_PHOTO_VIEWPOINT,
 )
 from .service_schemas import (
+    DELETE_PHOTO_ROUTE_SERVICE_SCHEMA,
     DELETE_PHOTO_VIEWPOINT_SERVICE_SCHEMA,
     RUN_PHOTO_TOUR_SERVICE_SCHEMA,
+    SAVE_PHOTO_ROUTE_SERVICE_SCHEMA,
     SAVE_PHOTO_VIEWPOINT_SERVICE_SCHEMA,
 )
 from .viewpoints import async_save_viewpoint, current_floor_plan
+
+if TYPE_CHECKING:
+    from . import MaticConfigEntry
 
 # A phone or other notify target fetches the photo without signing in.
 PHOTO_LINK_LIFETIME = timedelta(hours=24)
@@ -49,32 +62,39 @@ def signed_photo(hass: HomeAssistant, photo: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def failed_tour(entity_id: str, err: HomeAssistantError) -> dict[str, JsonValueType]:
-    """One robot's failure, for a caller that reads it instead of an error."""
-    message = (
-        async_get_exception_message(
-            err.translation_domain, err.translation_key, err.translation_placeholders
-        )
-        if err.translation_domain and err.translation_key
-        else str(err)
-    )
-    return {
+def robot_json(
+    hass: HomeAssistant,
+    entity_id: str,
+    check: PhotoCheck,
+    err: HomeAssistantError | None = None,
+) -> dict[str, JsonValueType]:
+    """One robot's photos and missed stops, and why its check ended early."""
+    photos = [signed_photo(hass, photo) for photo in check.photos]
+    robot: dict[str, JsonValueType] = {
         "entity_id": entity_id,
-        "photos": [],
-        "error": {"reason": err.translation_key, "message": message},
+        "photos": cast(list[JsonValueType], photos),
+        "missed": cast(list[JsonValueType], missed_json(check.missed)),
     }
+    if err is not None:
+        robot["error"] = failure_json(err)
+    return robot
 
 
 def register_photo_services(runtime: ServiceRuntime) -> None:
-    """Register the photo tour and viewpoint actions."""
-    hass = runtime.hass
+    """Register the photo check, route and viewpoint actions."""
+    _register_check(runtime.hass)
+    _register_routes(runtime.hass)
+    _register_viewpoints(runtime.hass)
+
+
+def _register_check(hass: HomeAssistant) -> None:
 
     async def async_run_tour(
         call: ServiceCall, entity_ids: list[str]
     ) -> ServiceResponse:
         """Run the tour's stops with every selected robot in turn."""
-        stops = [TourStop(**stop) for stop in call.data["stops"]]
-        if any(stop.pose is not None for stop in stops):
+        given = [TourStop(**stop) for stop in call.data.get("stops", ())]
+        if any(stop.pose is not None for stop in given):
             # New coordinates require the same access as a saved viewpoint.
             await context.async_require_admin(hass, call, lambda: entity_ids)
             _one_robot(entity_ids)
@@ -82,18 +102,31 @@ def register_photo_services(runtime: ServiceRuntime) -> None:
             context.entry_for_entity(hass, entity_id) for entity_id in entity_ids
         ]
         report = call.data["report_failures"]
-        # Viewpoints are per robot: refuse a stop any robot lacks before one moves.
+        checks: list[tuple[str, MaticConfigEntry, list[TourStop], str | None]] = []
+        # Routes and viewpoints are per robot: refuse one any robot lacks
+        # before one moves.
         try:
-            for entry in entries:
+            for entity_id, entry in zip(entity_ids, entries, strict=True):
+                stops, name = given, None
+                if reference := call.data.get("route"):
+                    route = entry.runtime_data.photo_routes.find(reference)
+                    stops, name = route_stops(entry, route), route.name
                 check_photo_tour(entry, stops)
+                checks.append((entity_id, entry, stops, name))
         except HomeAssistantError as err:
             if not report:
                 raise
-            return {"robots": [failed_tour(entity_id, err) for entity_id in entity_ids]}
+            nothing = PhotoCheck([], [])
+            return {
+                "robots": [
+                    robot_json(hass, entity_id, nothing, err)
+                    for entity_id in entity_ids
+                ]
+            }
         robots: list[JsonValueType] = []
-        for entity_id, entry in zip(entity_ids, entries, strict=True):
+        for entity_id, entry, stops, name in checks:
             try:
-                photos = await async_run_photo_tour(
+                check = await async_run_photo_tour(
                     hass,
                     entry,
                     entity_id,
@@ -102,17 +135,20 @@ def register_photo_services(runtime: ServiceRuntime) -> None:
                     skip_cooldown=call.data["skip_cooldown"],
                     question=call.data.get("question"),
                     ai_task_entity_id=call.data.get("ai_task_entity_id"),
+                    route=name,
                     context=call.context,
                 )
             except HomeAssistantError as err:
                 if not report:
                     raise
-                robots.append(failed_tour(entity_id, err))
+                kept = (
+                    err.check
+                    if isinstance(err, PhotoCheckFailed)
+                    else PhotoCheck([], [])
+                )
+                robots.append(robot_json(hass, entity_id, kept, err))
                 continue
-            signed = [signed_photo(hass, photo) for photo in photos]
-            robots.append(
-                {"entity_id": entity_id, "photos": cast(list[JsonValueType], signed)}
-            )
+            robots.append(robot_json(hass, entity_id, check))
         return {"robots": robots}
 
     register_robot_action(
@@ -122,6 +158,57 @@ def register_photo_services(runtime: ServiceRuntime) -> None:
         RUN_PHOTO_TOUR_SERVICE_SCHEMA,
         supports_response=SupportsResponse.OPTIONAL,
     )
+
+
+def _register_routes(hass: HomeAssistant) -> None:
+
+    async def async_save_route_action(
+        call: ServiceCall, entity_ids: list[str]
+    ) -> ServiceResponse:
+        """Save a route, replacing the one with its name."""
+        entity_id = _one_robot(entity_ids)
+        entry = context.entry_for_entity(hass, entity_id)
+        try:
+            route_id = entry.runtime_data.photo_routes.find(call.data["name"]).route_id
+        except ServiceValidationError:
+            route_id = None
+        route = await async_save_route(
+            entry,
+            call.data["name"],
+            [TourStop(**stop) for stop in call.data["stops"]],
+            route_id=route_id,
+        )
+        robot: JsonValueType = {
+            "entity_id": entity_id,
+            "route_id": route.route_id,
+            "name": route.name,
+        }
+        return {"robots": [robot]}
+
+    register_robot_action(
+        hass,
+        SERVICE_SAVE_PHOTO_ROUTE,
+        async_save_route_action,
+        SAVE_PHOTO_ROUTE_SERVICE_SCHEMA,
+        supports_response=SupportsResponse.OPTIONAL,
+        admin_only=True,
+    )
+
+    async def async_delete_route(call: ServiceCall, entity_ids: list[str]) -> None:
+        """Delete a route from the selected robot."""
+        entry = context.entry_for_entity(hass, _one_robot(entity_ids))
+        await entry.runtime_data.photo_routes.async_delete(call.data["route"])
+
+    register_robot_action(
+        hass,
+        SERVICE_DELETE_PHOTO_ROUTE,
+        async_delete_route,
+        DELETE_PHOTO_ROUTE_SERVICE_SCHEMA,
+        admin_only=True,
+    )
+
+
+def _register_viewpoints(hass: HomeAssistant) -> None:
 
     async def async_save_action(
         call: ServiceCall, entity_ids: list[str]
@@ -182,9 +269,9 @@ def register_photo_services(runtime: ServiceRuntime) -> None:
 
 
 def _one_robot(entity_ids: list[str]) -> str:
-    """A viewpoint is a spot on one robot's map, so its actions take one robot."""
+    """Viewpoints and routes are on one robot's map, so their actions take one."""
     if len(entity_ids) != 1:
         raise validation_error(
-            "Viewpoints belong to exactly one robot", "single_robot_required"
+            "Viewpoints and routes belong to exactly one robot", "single_robot_required"
         )
     return entity_ids[0]

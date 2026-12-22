@@ -1126,6 +1126,12 @@
     "v4_photos_live": "Photos from this check",
     "v4_live_stop_now": "Now",
     "v4_live_stop_done": "Saved",
+    "v4_live_stop_missed": "Missed",
+    "v4_photo_ended": "Check ended early",
+    "v4_photo_missed": "{place} was missed. {reason}",
+    "v4_photo_missed_arrival": "The robot couldn’t get there.",
+    "v4_photo_missed_photo": "No photo arrived.",
+    "v4_photo_no_answer": "No answer from the AI task.",
     "v4_photo_view": "View photos",
     "v4_photo_answer": "{place}: {summary}",
     "v4_photo_done_detail": "{count} saved in a new album below. Check that the robot returns to the dock.",
@@ -1208,7 +1214,6 @@
     "v4_live_count": "{saved} of {total} saved",
     "v4_live_stopping": "Stopping…",
     "v4_live_saved": "Photos saved",
-    "v4_live_next": "Next up · {place}",
     "v4_tours_storage": "Couldn’t save changes on this device. Check browser storage and try again.",
     "v4_tours_duplicate": "That name is already in use. Choose another name.",
     "v4_tours_saved": "Check saved on this device.",
@@ -2642,6 +2647,30 @@
     "photo_tour_ai_failed": {
       "message": "The selected AI Task could not return a structured photo answer."
     },
+    "photo_route_unknown": {
+      "message": "There is no photo route called {route}."
+    },
+    "photo_route_name_invalid": {
+      "message": "Give the route a name of up to 64 characters."
+    },
+    "photo_route_name_taken": {
+      "message": "A route called {route} already exists. Choose another name."
+    },
+    "photo_route_limit": {
+      "message": "This robot already has {limit} photo routes. Delete one before saving another."
+    },
+    "photo_route_room_no_photo": {
+      "message": "Photos are off in {room}, so it can't be a stop on a route."
+    },
+    "photo_route_map_unavailable": {
+      "message": "The robot's map is unavailable right now, so its photo routes can't be saved or started. Try again shortly."
+    },
+    "photo_route_other_floor": {
+      "message": "{route} is on another floor. Carry the robot to that floor first."
+    },
+    "photo_route_stop_gone": {
+      "message": "{stop} is no longer on the map. Edit {route} and choose another stop."
+    },
     "viewpoint_unknown": {
       "message": "There is no photo viewpoint called {viewpoint}."
     },
@@ -2800,15 +2829,19 @@
     },
     "run_photo_tour": {
       "name": "Run photo check",
-      "description": "Sends the robot to each stop in turn, takes its photos, then docks. A stop is a room, where the robot picks the spot, or a saved viewpoint, where it faces the saved direction. Returns each photo's stop, capture time and link, and fires a photo taken event for each one.",
+      "description": "Sends the robot to each stop in turn, takes its photos, then docks. A stop is a room, where the robot picks the spot, or a saved viewpoint, where it faces the saved direction. Returns each photo's stop, capture time and link, and any stop it missed.",
       "fields": {
+        "route": {
+          "name": "Route",
+          "description": "A saved photo route, by name or ID. Use this or stops, not both."
+        },
         "stops": {
           "name": "Stops",
-          "description": "Visited in this order, up to 12 photos in all. Each stop is a room or a saved viewpoint, by name or ID. At a viewpoint, a look-around count of 2 to 4 turns the robot in place and takes that many photos."
+          "description": "Visited in this order, up to 12 photos in all. Each stop is a room or a saved viewpoint, by name or ID. At a viewpoint, a look-around count of 2 to 4 turns the robot in place and takes that many photos. Use this or a route, not both."
         },
         "report_failures": {
           "name": "Report failures in the response",
-          "description": "Instead of failing the action, return each robot whose check could not finish with an error reason and message, and keep going with the other robots."
+          "description": "Instead of failing the action, return each robot whose check could not finish with an error reason and message and the photos it already took, and keep going with the other robots."
         },
         "skip_cooldown": {
           "name": "Skip the cooldown",
@@ -2849,6 +2882,30 @@
         "viewpoint": {
           "name": "Viewpoint",
           "description": "The viewpoint's name or ID."
+        }
+      }
+    },
+    "save_photo_route": {
+      "name": "Save photo route",
+      "description": "Saves a named list of stops for photo checks and adds a button that runs it. A route with the same name is replaced. Administrators only.",
+      "fields": {
+        "name": {
+          "name": "Name",
+          "description": "What to call the route, for example Morning check."
+        },
+        "stops": {
+          "name": "Stops",
+          "description": "Visited in this order, up to 12 photos in all. Each stop is a room or a saved viewpoint, by name or ID. At a viewpoint, a look-around count of 2 to 4 turns the robot in place and takes that many photos."
+        }
+      }
+    },
+    "delete_photo_route": {
+      "name": "Delete photo route",
+      "description": "Deletes a saved photo route and its button from one robot. Administrators only.",
+      "fields": {
+        "route": {
+          "name": "Route",
+          "description": "The route's name or ID."
         }
       }
     },

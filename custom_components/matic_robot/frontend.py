@@ -22,6 +22,7 @@ from .floor_layers import MaticFloorLayersView
 from .motion_status_view import MaticMotionStatusView
 from .photo_controls_view import MaticPhotoControlsView
 from .photo_gallery_view import MaticPhotoGalleryView
+from .photo_route_view import MaticPhotoRoutesView, MaticPhotoRouteView
 from .photo_star_view import MaticPhotoStarView
 from .photos import MaticRobotPhotoPreviewView, MaticRobotPhotoView
 from .plan_views import MaticPlansView
@@ -181,6 +182,8 @@ async def async_register_frontend(hass: HomeAssistant) -> None:
     hass.http.register_view(MaticPhotoControlsView)
     hass.http.register_view(MaticViewpointsView)
     hass.http.register_view(MaticViewpointView)
+    hass.http.register_view(MaticPhotoRoutesView)
+    hass.http.register_view(MaticPhotoRouteView)
     hass.http.register_view(MaticPhotoStarView)
     hass.http.register_view(floor_layers_view)
     hass.http.register_view(run_thumbnail_view)

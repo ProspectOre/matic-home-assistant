@@ -122,7 +122,8 @@ export const activityFixtureBackend = {
       rooms: { "room-a": "Kitchen", "room-b": "Living room", "room-c": "Office", "room-d": "Bedroom" },
       tasks: { "ai_task.example": "Example task" }, allowed: true, blocked: ["room-d"], seconds: 900,
       // Two of the staged tour's three photos are saved: tour-2's Office and Kitchen.
-      ...(tourRunning ? { running: true, progress: { id: "tour-2", phase: "visiting", saved: 2, total: 3, current: "Living room", next: null } } : {}),
+      ...(tourRunning ? { running: true, progress: { id: "tour-2", phase: "visiting", saved: 2, total: 3, current: "Living room", next: null, route: "Evening check",
+        stops: [{ name: "Office", state: "saved" }, { name: "Kitchen", state: "saved" }, { name: "Living room", state: "now" }] } } : {}),
       ...(init.body ? JSON.parse(String(init.body)) : {}) };
   },
   // Only a staged photo tour calls a service: it runs until the page closes, fails, or returns tour-2.

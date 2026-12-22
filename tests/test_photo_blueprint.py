@@ -61,6 +61,7 @@ async def setup_blueprint(
     cooldown: int = 0,
     send_home: asyncio.Event | None = None,
     failure: str | None = None,
+    rest: dict[str, Any] | None = None,
     **inputs: Any,
 ) -> Calls:
     """Load the blueprint with a Front door viewpoint and fake actions."""
@@ -97,7 +98,7 @@ async def setup_blueprint(
             return failed(failure)
         if photos is None:
             raise HomeAssistantError("refused before the tour could report")
-        return {"robots": [{"entity_id": VACUUM, "photos": photos}]}
+        return {"robots": [{"entity_id": VACUUM, "photos": photos, **(rest or {})}]}
 
     async def notify(call: ServiceCall) -> None:
         calls.notified.append(dict(call.data))
@@ -236,6 +237,50 @@ async def test_a_look_around_stacks_its_photos_under_one_group(
     # Each photo opens itself.
     assert (first["data"]["clickAction"], extra["data"]["clickAction"]) == (OPEN, opens)
     assert {sent["data"]["group"] for sent in calls.notified} == {"matic_photo_check"}
+
+
+@pytest.mark.parametrize(
+    ("rest", "message"),
+    [
+        (
+            {"error": {"reason": "photo_tour_stopped", "message": "Stopped."}},
+            "Photo check stopped.",
+        ),
+        # Part of a look-around: the stop is missed and the check goes on.
+        (
+            {"missed": [{"reason": "photo_tour_no_photo", "message": "No photo."}]},
+            "The camera didn't respond in Front door.",
+        ),
+    ],
+)
+async def test_a_photo_does_not_hide_what_went_wrong(
+    hass: HomeAssistant, rest: dict[str, Any], message: str
+) -> None:
+    calls = await setup_blueprint(hass, photos=[photo()], rest=rest)
+
+    await open_door(hass)
+
+    taken, problem = calls.notified[1:]
+    assert taken["message"] == "Photo taken at 1:01 AM"
+    assert problem == {
+        "title": "Front door",
+        "message": message,
+        "data": {**PHONE, "tag": f"{TAG}_problem"},
+    }
+
+
+async def test_a_photo_the_ai_could_not_judge_says_so(hass: HomeAssistant) -> None:
+    calls = await setup_blueprint(
+        hass,
+        photos=[photo(analysis_error="photo_tour_ai_failed")],
+        ai_task_entity_id="ai_task.home",
+    )
+
+    await open_door(hass)
+
+    assert calls.notified[1]["message"] == (
+        "Photo taken at 1:01 AM. The AI task gave no answer."
+    )
 
 
 async def test_plain_targets_get_text_only(hass: HomeAssistant) -> None:

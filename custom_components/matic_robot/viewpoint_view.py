@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from http import HTTPStatus
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Any, cast
 
 from aiohttp import ContentTypeError, web
 from homeassistant.components.http.decorators import require_admin
@@ -28,7 +28,12 @@ if TYPE_CHECKING:
 
 _FIELDS = {"name", "x", "y", "heading", "map_session_key"}
 # Refusals that mean the map Matic Map placed the spot on is not the robot's now.
-_MAP_REFUSALS = {"map_changed", "viewpoint_map_unavailable"}
+_MAP_REFUSALS = {
+    "map_changed",
+    "photo_route_map_unavailable",
+    "photo_tour_rooms_unavailable",
+    "viewpoint_map_unavailable",
+}
 
 
 class MaticViewpointsView(HomeAssistantView):
@@ -39,19 +44,14 @@ class MaticViewpointsView(HomeAssistantView):
 
     @require_admin
     async def post(self, request: web.Request, entry_id: str) -> web.Response:
-        entry = _loaded_entry(request.app[KEY_HASS], entry_id)
+        entry = loaded_entry(request.app[KEY_HASS], entry_id)
         if entry is None:
             return web.Response(
                 status=HTTPStatus.NOT_FOUND, headers=PRIVATE_NO_STORE_HEADERS
             )
-        if request.content_length is not None and request.content_length > 4096:
-            return _refused("invalid_request", HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
-        try:
-            body = await request.json()
-        except ContentTypeError, json.JSONDecodeError, UnicodeDecodeError, ValueError:
-            return _refused("invalid_request")
-        if not isinstance(body, dict) or set(body) != _FIELDS:
-            return _refused("invalid_request")
+        body = await async_json_body(request, _FIELDS, 4096)
+        if isinstance(body, web.Response):
+            return body
         name, key = body["name"], body["map_session_key"]
         spot = (body["x"], body["y"], body["heading"])
         if (
@@ -62,18 +62,18 @@ class MaticViewpointsView(HomeAssistantView):
                 for value in spot
             )
         ):
-            return _refused("invalid_request")
+            return refused("invalid_request")
         x, y, heading = (float(value) for value in spot)
         try:
             floor_plan = current_floor_plan(entry)
             # The spot is in the coordinates of the map Matic Map showed.
             if map_session_key(entry.runtime_data) != key:
-                return _refused("map_changed")
+                return refused("map_changed")
             viewpoint = await async_save_viewpoint(
                 entry, floor_plan, name, x=x, y=y, heading=heading
             )
         except ServiceValidationError as err:
-            return _refused(str(err.translation_key))
+            return refused(str(err.translation_key))
         return web.json_response(
             viewpoint_json(viewpoint),
             status=HTTPStatus.CREATED,
@@ -91,7 +91,7 @@ class MaticViewpointView(HomeAssistantView):
     async def delete(
         self, request: web.Request, entry_id: str, viewpoint_id: str
     ) -> web.Response:
-        entry = _loaded_entry(request.app[KEY_HASS], entry_id)
+        entry = loaded_entry(request.app[KEY_HASS], entry_id)
         viewpoints = entry and entry.runtime_data.viewpoints
         # By ID only: the action's name lookup could match a different viewpoint.
         if not viewpoints or all(
@@ -106,13 +106,28 @@ class MaticViewpointView(HomeAssistantView):
         )
 
 
-def _loaded_entry(hass: HomeAssistant, entry_id: str) -> MaticConfigEntry | None:
+def loaded_entry(hass: HomeAssistant, entry_id: str) -> MaticConfigEntry | None:
     if runtime_for_entry(hass, entry_id) is None:
         return None
     return cast("MaticConfigEntry", hass.config_entries.async_get_entry(entry_id))
 
 
-def _refused(reason: str, status: HTTPStatus = HTTPStatus.BAD_REQUEST) -> web.Response:
+async def async_json_body(
+    request: web.Request, fields: set[str], limit: int
+) -> dict[str, Any] | web.Response:
+    """Return a JSON object with exactly ``fields``, or the refusal to send."""
+    if request.content_length is not None and request.content_length > limit:
+        return refused("invalid_request", HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
+    try:
+        body = await request.json()
+    except ContentTypeError, json.JSONDecodeError, UnicodeDecodeError, ValueError:
+        return refused("invalid_request")
+    if not isinstance(body, dict) or set(body) != fields:
+        return refused("invalid_request")
+    return body
+
+
+def refused(reason: str, status: HTTPStatus = HTTPStatus.BAD_REQUEST) -> web.Response:
     if reason in _MAP_REFUSALS:
         status = HTTPStatus.CONFLICT
     return web.json_response(

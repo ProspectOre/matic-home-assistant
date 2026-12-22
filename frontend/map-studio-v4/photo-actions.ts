@@ -17,10 +17,11 @@ import { tourKey, readTours, writeTours, type Route, type Tours } from "./tour-l
 import type { PhotoGallery } from "./photo-gallery-data";
 import { drafts, offlineDraftOwners } from "./photo-draft";
 import { settings, type Settings } from "./photo-controls-data";
-import { liveStyles, tourLive, tourResult, type LiveStop } from "./tour-live";
+import { liveStyles, tourLive, tourResult, type TourDone } from "./tour-live";
 
-type Result = { entity_id: string; error?: { reason: string };
-  photos: { room: string; viewpoint?: string; photo_id?: string; analysis?: { summary: string } }[] };
+type Place = { room: string; viewpoint?: string };
+type Result = { entity_id: string; error?: { reason: string }; missed?: (Place & { reason: string })[];
+  photos: (Place & { photo_id?: string; analysis?: { summary: string }; analysis_error?: string })[] };
 
 type Mode = "home" | "tour" | "privacy";
 
@@ -279,7 +280,7 @@ export class PhotoActions extends LitElement {
   #alertText = "";
   #answers: { place: string; summary: string }[] = [];
   /** The tour this browser just finished: photos saved and the first one, to open. */
-  #done: { count: number; first: string | null } | null = null;
+  #done: TourDone | null = null;
   #liveAlbum: string | null = null;
   /** Move focus to the finished tour once the live card gives way to it. */
   #focusResult = false;
@@ -609,7 +610,7 @@ export class PhotoActions extends LitElement {
       // The tour is over, so the views below render the outcome, not the live card.
       this.#tour = false;
       const robot = (reply?.response?.robots ?? reply?.robots)?.find(r => r.entity_id === current.vacuum);
-      if (!robot || robot.error || !robot.photos?.length) {
+      if (!robot?.photos?.length) {
         if (robot?.error?.reason === "photo_tour_stopped") {
           this.#clear();
           this.#open("home");
@@ -617,10 +618,15 @@ export class PhotoActions extends LitElement {
         } else this.#fail(robot?.error?.reason, true);
       } else {
         const last = {name:"", stops:structuredClone(this.#stops)};
-        const answers = robot.photos.flatMap(p => p.analysis?.summary ? [{place:p.viewpoint || current.rooms[p.room] || p.room, summary:p.analysis.summary}] : []);
+        const place = (stop: Place) => stop.viewpoint || stop.room;
+        const answers = robot.photos.flatMap(p => p.analysis?.summary ? [{place:place(p), summary:p.analysis.summary}]
+          : p.analysis_error ? [{place:place(p), summary:this.#t("v4_photo_no_answer", "No answer from the AI task.")}] : []);
+        const missed = (robot.missed ?? []).map(stop => ({place:place(stop), reason:stop.reason === "photo_tour_no_arrival"
+          ? this.#t("v4_photo_missed_arrival", "The robot couldn’t get there.") : this.#t("v4_photo_missed_photo", "No photo arrived.")}));
+        const ended = robot.error ? photoReason((k, f) => this.#t(k, f), robot.error.reason, true) : null;
         this.#clear();
         this.#answers = answers;
-        this.#done = {count:robot.photos.length, first:robot.photos[0]?.photo_id ?? null};
+        this.#done = {count:robot.photos.length, first:robot.photos[0]?.photo_id ?? null, missed, ended};
         this.#focusResult = true;
         this.#open("home");
         if (this.#libraryKey && !this.#storeTours({...this.#tours, last})) {
@@ -946,11 +952,8 @@ export class PhotoActions extends LitElement {
   }
 
   #live(s: Settings) {
-    // Only a tour started here knows its route; a tour found running shows where it is and what is next.
-    const stops: LiveStop[] | null = this.#tour && this.#stops.length
-      ? this.#stops.map(stop => ({name:this.#stopName(s, stop), photos:stop.look_around ?? 1})) : null;
     return tourLive((key, fallback, values) => this.#t(key, fallback, values), {
-      progress:s.progress ?? null, running:s.running, failed:this.#failed || !this.haConnected, offline:!this.haConnected, stopping:this.#stopping, stops, stop:() => void this.#stop(),
+      progress:s.progress ?? null, running:s.running, failed:this.#failed || !this.haConnected, offline:!this.haConnected, stopping:this.#stopping, stop:() => void this.#stop(),
     });
   }
 

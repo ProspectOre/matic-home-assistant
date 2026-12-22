@@ -353,6 +353,9 @@ def _entry(*, paused: bool = False, idle: bool = False, with_floor_plan: bool = 
                 async_expect_photo=MagicMock(return_value=MagicMock()),
             ),
             photo_tours=PhotoTours(),
+            photo_routes=SimpleNamespace(
+                all=(), async_add_listener=lambda listener: lambda: None
+            ),
         ),
         options={},
         entry_id="entry",

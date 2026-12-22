@@ -18,6 +18,7 @@
 | Build a dashboard or use room statistics | [Entities](entities.md) |
 | Understand what actually finished | [Cleaning results](native-cleaning-results.md) |
 | Photograph rooms and viewpoints while respecting privacy settings | [Photo checks](photo-tours.md) |
+| Save a list of photo stops and run it from a button or automation | [Photo routes](photo-routes.md) |
 | Ask Assist about the robot or have it start a clean | [Assistant tools](assistant-tools.md) |
 
 ## Setup and help

@@ -73,7 +73,7 @@ async def test_a_household_user_opens_the_panel_but_no_data_view(
         )
         and not SIGNED_IN_PATHS.match(path)
     ]
-    assert len({route.resource.canonical for route in routes}) == 25
+    assert len({route.resource.canonical for route in routes}) == 27
     for route in routes:
         path = re.sub(r"\{[^}]+\}", loaded_entry.entry_id, route.resource.canonical)
         response = await household.request(route.method, path)

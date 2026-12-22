@@ -219,6 +219,7 @@ def _tour_entry(
                 telemetry=SimpleNamespace(value=SimpleNamespace(zones=zones)),
             ),
             viewpoints=SimpleNamespace(find=lambda _name: viewpoint),
+            slam_map=SimpleNamespace(floor_plan_is_current=lambda _floor: True),
         )
     )
 
@@ -237,7 +238,7 @@ def test_a_look_around_turns_evenly_from_the_viewpoints_heading(
     desk = Viewpoint("v", "Desk", 7, 3, 1, math.radians(heading), "study")
     stop = TourStop(viewpoint="Desk", look_around=turns)
 
-    shots = photo_tours._shots(_tour_entry(desk), [stop, stop])
+    shots = photo_tours.tour_shots(_tour_entry(desk), [stop, stop])
 
     assert [math.degrees(shot.heading) for shot in shots] == pytest.approx(expected * 2)
     assert {shot.room for shot in shots} == {"study"}
@@ -287,7 +288,7 @@ def test_a_tour_refuses_a_viewpoint_it_cannot_reach_safely(
     entry = _tour_entry(viewpoint, health, zones)
 
     with pytest.raises(HomeAssistantError) as raised:
-        photo_tours._shots(entry, [TourStop(viewpoint=viewpoint.name)])
+        photo_tours.tour_shots(entry, [TourStop(viewpoint=viewpoint.name)])
 
     assert raised.value.translation_key == key
 
@@ -382,6 +383,16 @@ def test_a_tour_takes_at_most_twelve_photos() -> None:
         RUN_PHOTO_TOUR_SERVICE_SCHEMA(data | {"stops": [*stops, {"room": "Den"}]})
 
 
+@pytest.mark.parametrize(
+    "extra", [{}, {"route": "Evening", "stops": [{"room": "Den"}]}]
+)
+def test_a_check_runs_either_a_route_or_a_list_of_stops(extra: dict) -> None:
+    data = {"entity_id": "vacuum.matic"}
+    assert RUN_PHOTO_TOUR_SERVICE_SCHEMA(data | {"route": "Evening"})
+    with pytest.raises(probatio.Invalid):
+        RUN_PHOTO_TOUR_SERVICE_SCHEMA(data | extra)
+
+
 def test_a_viewpoint_is_saved_from_all_coordinates_or_none() -> None:
     data = {"entity_id": "vacuum.matic", "name": "Desk"}
     assert SAVE_PHOTO_VIEWPOINT_SERVICE_SCHEMA(data)["name"] == "Desk"
@@ -434,7 +445,7 @@ def test_one_tour_position_requires_current_map_and_safe_room(monkeypatch) -> No
     stop = TourStop(**PHOTO_TOUR_STOP_SCHEMA(data))
     entry = _tour_entry(DESK)
     entry.runtime_data.viewpoints = None
-    shots = photo_tours._shots(entry, [stop])
+    shots = photo_tours.tour_shots(entry, [stop])
     assert [s.heading for s in shots] == pytest.approx([math.pi / 2, -math.pi / 2])
     for invalid in ({"x": math.inf}, {"heading": math.nan}, {"map_session_key": ""}):
         with pytest.raises(probatio.Invalid):
@@ -446,7 +457,7 @@ def test_one_tour_position_requires_current_map_and_safe_room(monkeypatch) -> No
         replace(stop, pose=pose | {"map_session_key": "b" * 64}),
     ):
         with pytest.raises(HomeAssistantError):
-            photo_tours._shots(entry, [unsafe])
+            photo_tours.tour_shots(entry, [unsafe])
     with pytest.raises(HomeAssistantError) as blocked:
-        photo_tours._shots(_tour_entry(DESK, zones=(NO_GO_AT_DESK,)), [stop])
+        photo_tours.tour_shots(_tour_entry(DESK, zones=(NO_GO_AT_DESK,)), [stop])
     assert blocked.value.translation_key == "photo_tour_viewpoint_in_no_go_zone"

@@ -27,7 +27,7 @@ const ROUTE: Readonly<Record<PhotoTourScenario, readonly string[]>> = {
 const READY: Readonly<Record<PhotoTourScenario, string>> = {
   "photos-tour-setup": ".route li:nth-child(3)",
   "photos-tour-adjust": ".floor .camera",
-  "photos-tour-running": ".live li.done",
+  "photos-tour-running": ".live li.saved",
   "photos-tour-done": ".result",
   "photos-tour-error": ".notice.error",
 };

@@ -9,14 +9,18 @@ from homeassistant.components.button import ButtonEntity
 from homeassistant.const import ATTR_ENTITY_ID, EntityCategory
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.util import slugify
 
 from . import MaticConfigEntry
 from .const import DOMAIN
 from .entity import MaticEntity, MaticPlanDataEntity
 from .occupancy import entry_vacuum_entity_id
+from .photo_routes import PhotoRoute
 from .plan_model import plan_floor_token, room_cadence_identity
 from .robot_controls import RobotControls
+from .service_names import SERVICE_RUN_PHOTO_TOUR
 from .stores import Store
 
 PARALLEL_UPDATES = 0
@@ -36,6 +40,39 @@ async def async_setup_entry(
             MaticTakePhotoButton(entry),
         ]
     )
+    _track_photo_routes(hass, entry, async_add_entities)
+
+
+def _track_photo_routes(
+    hass: HomeAssistant,
+    entry: MaticConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
+) -> None:
+    """Keep one button per saved photo route."""
+    routes = entry.runtime_data.photo_routes
+    serial_number = entry.runtime_data.session.info.serial_number
+    prefix = f"{serial_number}_photo_route_"
+    added: set[str] = set()
+
+    @callback
+    def async_sync() -> None:
+        saved = {route.route_id: route for route in routes.all}
+        registry = er.async_get(hass)
+        for item in er.async_entries_for_config_entry(registry, entry.entry_id):
+            if item.unique_id.startswith(prefix) and (
+                item.unique_id.removeprefix(prefix) not in saved
+            ):
+                registry.async_remove(item.entity_id)
+        added.intersection_update(saved)
+        new = [route for route_id, route in saved.items() if route_id not in added]
+        added.update(route.route_id for route in new)
+        if new:
+            async_add_entities(
+                MaticPhotoRouteButton(entry, route, prefix) for route in new
+            )
+
+    entry.async_on_unload(routes.async_add_listener(async_sync))
+    async_sync()
 
 
 class _MaticRobotButton(MaticEntity, ButtonEntity):
@@ -221,4 +258,55 @@ class MaticTakePhotoButton(_MaticRobotButton):
             self.hass,
             self._photos.async_refresh_after_snap(),
             f"{DOMAIN} photo read after snap",
+        )
+
+
+class MaticPhotoRouteButton(_MaticRobotButton):
+    """Run one saved photo route."""
+
+    _attr_translation_key = "photo_route"
+
+    def __init__(self, entry: MaticConfigEntry, route: PhotoRoute, prefix: str) -> None:
+        super().__init__(entry)
+        self._routes = entry.runtime_data.photo_routes
+        self._route_id = route.route_id
+        self._attr_name = route.name
+        self._attr_unique_id = f"{prefix}{route.route_id}"
+
+    @property
+    def suggested_object_id(self) -> str:
+        """Name the entity ID after the route rather than its random ID."""
+        return slugify(f"photo route {self._attr_name}")
+
+    def _stores(self) -> Iterable[Store[Any]]:
+        return ()
+
+    async def async_added_to_hass(self) -> None:
+        """Follow the route's name."""
+        await super().async_added_to_hass()
+        self.async_on_remove(self._routes.async_add_listener(self._async_route_saved))
+
+    @callback
+    def _async_route_saved(self) -> None:
+        route = self._routes.get(self._route_id)
+        if route is not None and route.name != self._attr_name:
+            self._attr_name = route.name
+            self.async_write_ha_state()
+
+    async def async_press(self) -> None:
+        """Run the route, which docks the robot at the end.
+
+        A person pressing the button may look again at once; an automation
+        pressing it waits for the cooldown.
+        """
+        await self.hass.services.async_call(
+            DOMAIN,
+            SERVICE_RUN_PHOTO_TOUR,
+            {
+                ATTR_ENTITY_ID: self._vacuum_entity_id(),
+                "route": self._route_id,
+                "skip_cooldown": bool(self._context and self._context.user_id),
+            },
+            blocking=True,
+            context=self._context,
         )

@@ -165,7 +165,7 @@ async def test_setup_registers_map_studio_when_frontend_is_loaded() -> None:
     )
 
     registered = [call.args[0] for call in hass.http.register_view.call_args_list]
-    assert len({view.url for view in registered}) == len(registered) == 27
+    assert len({view.url for view in registered}) == len(registered) == 29
     (pose_view,) = (view for view in registered if isinstance(view, MaticSlamPoseView))
     assert pose_view.url == "/api/matic_robot/slam_pose/{entry_id}"
     assert {
@@ -203,7 +203,7 @@ async def test_setup_registers_map_studio_when_frontend_is_loaded() -> None:
     assert panel.config["_panel_custom"]["name"] == MATIC_MAP_PANEL_ELEMENT
     assert panel.config["_panel_custom"]["module_url"] == MATIC_MAP_STUDIO_V4_PATH
     assert panel.config["_panel_custom"]["handle_safe_area"] is True
-    assert hass.services.async_register.call_count == 24
+    assert hass.services.async_register.call_count == 26
     assert hass.data[DOMAIN][DATA_PLAN_MANAGER] is history.return_value
     assert hass.data[DOMAIN][DATA_LLM_API].id == "matic_robot_operations"
     assert "classic_module_url" not in panel.config

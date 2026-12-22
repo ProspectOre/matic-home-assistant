@@ -222,6 +222,7 @@ async def test_a_reported_failure_carries_the_translated_message(
             {
                 "entity_id": VACUUM,
                 "photos": [],
+                "missed": [],
                 "error": {
                     "reason": "photo_tour_low_battery",
                     "message": (

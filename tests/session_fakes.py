@@ -430,11 +430,14 @@ async def managed_clean_rooms(
 
 @pytest.fixture(autouse=True)
 def stub_viewpoints() -> Iterator[None]:
-    """Keep viewpoint storage out of setup tests whose hass is a stand-in.
+    """Keep viewpoint and route storage out of setup tests on a stand-in hass.
 
     Autouse only in a module that imports it.
     """
-    with patch("custom_components.matic_robot.Viewpoints", autospec=True):
+    with (
+        patch("custom_components.matic_robot.Viewpoints", autospec=True),
+        patch("custom_components.matic_robot.PhotoRoutes", autospec=True),
+    ):
         yield
 
 

@@ -1,7 +1,8 @@
-"""Matic Map's read of one robot's viewpoints and photo albums."""
+"""Matic Map's read of one robot's viewpoints, photo routes and albums."""
 
 from __future__ import annotations
 
+from dataclasses import asdict
 from http import HTTPStatus
 from typing import Any
 
@@ -11,7 +12,8 @@ from homeassistant.helpers.http import KEY_HASS, HomeAssistantView
 
 from .http import PHOTO_GALLERY_API_URL, PRIVATE_NO_STORE_HEADERS, runtime_for_entry
 from .photo_library import PhotoRecord
-from .photo_tours import photo_preview_url, photo_url
+from .photo_links import photo_preview_url, photo_url
+from .photo_routes import PhotoRoute
 from .slam_view_data import map_session_key
 from .viewpoints import Viewpoint
 
@@ -51,6 +53,7 @@ class MaticPhotoGalleryView(HomeAssistantView):
                     else {"map_session_key": map_key, "mission_id": identity.mission_id}
                 ),
                 "viewpoints": [viewpoint_json(item) for item in runtime.viewpoints.all],
+                "routes": [route_json(item) for item in runtime.photo_routes.all],
                 "albums": [
                     {"album": album, "photos": photos}
                     for album, photos in albums.items()
@@ -71,6 +74,11 @@ def viewpoint_json(viewpoint: Viewpoint) -> dict[str, Any]:
         "heading": viewpoint.heading,
         "room_id": viewpoint.room_id,
     }
+
+
+def route_json(route: PhotoRoute) -> dict[str, Any]:
+    """A photo route as Matic Map reads it."""
+    return asdict(route)
 
 
 def _photo(entry_id: str, record: PhotoRecord) -> dict[str, Any]:

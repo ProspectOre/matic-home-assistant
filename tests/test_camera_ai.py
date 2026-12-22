@@ -816,6 +816,33 @@ async def test_investigate_tool_returns_analysis_without_full_photo_url(
     }
 
 
+async def test_investigate_tool_hands_over_a_photo_the_ai_could_not_judge(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tool = MaticInvestigateTool()
+    hass, service_call = _prepare_camera_tool(monkeypatch, tool)
+    photo = {"photo_id": "p", "preview_url": "/p?sig", "analysis_error": "failed"}
+    service_call.return_value = {"robots": [{"photos": [photo]}]}
+
+    result = await tool.async_run(
+        hass,
+        {
+            "place": "Kitchen",
+            "question": "Is water visible?",
+            "ai_task_entity_id": "ai_task.selected",
+        },
+        _llm_context(),
+    )
+
+    assert result.error is True
+    assert result.data == {
+        "done": False,
+        "reason": "The photo was saved, but the AI task gave no answer.",
+        "photo_id": "p",
+        "preview_url": "/p",
+    }
+
+
 async def test_investigate_tool_fails_closed_without_photo_analysis(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
