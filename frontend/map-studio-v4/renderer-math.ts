@@ -72,8 +72,8 @@ export const perspectiveBoundsFitDistance = (
   bounds: PerspectiveFitBounds,
   aspect: number,
   pitch: number,
-  yaw = -Math.PI / 4,
-  edgePadding = 0.05,
+  yaw: number,
+  edgePadding: number,
 ): number => {
   const safeAspect = Math.max(0.2, aspect);
   const safeEdge = Math.max(0.5, 1 - 2 * edgePadding);

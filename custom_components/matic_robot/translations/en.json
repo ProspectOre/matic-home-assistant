@@ -1453,7 +1453,6 @@
     "v4_area_preview_loading": "Loading the area preview…",
     "v4_area_preview_failed": "The map preview isn't available, so you can't review or save this area. Reload the page to try again.",
     "v4_draw_overlay_action_unavailable": "Wait for map drawing to load before reviewing or saving this area.",
-    "v4_task_view_2d": "3D view · choose rooms in 2D",
     "v4_map_simplified_detail": "Showing a simplified map because full graphics support is unavailable.",
     "v4_plan_room_relink": "Reconnect {room}",
     "v4_plan_room_relink_note": "Reconnect to the current map. Settings stay the same, but the schedule count restarts.",

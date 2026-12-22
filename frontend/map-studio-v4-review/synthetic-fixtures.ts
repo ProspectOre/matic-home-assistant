@@ -38,7 +38,8 @@ export const syntheticScene = (): SceneModel => {
   for (let y = 10; y < 130; y += 2) {
     for (let x = 10; x < 170; x += 2) {
       const roomBand = x < 80 ? (y < 65 ? 0 : 2) : (y < 72 ? 1 : 3);
-      const colors = [[185, 219, 224], [201, 211, 233], [210, 226, 194], [232, 207, 207]][roomBand] || [190, 205, 215];
+      // Floors as the robot photographs them: tile, wood, wood and carpet. They must not look like Room colors.
+      const colors = [[176, 172, 163], [112, 82, 59], [104, 76, 56], [152, 146, 138]][roomBand] ?? [150, 146, 140];
       points.push([x, y, 0, ...colors]);
     }
   }

@@ -51,7 +51,8 @@ test("sampled source detail is disclosed at close zoom and clears on replacement
   await expect.poll(() => canvas.evaluate((element) => element.rendererDiagnostics()?.mode)).toBe("webgl2");
   await expect.poll(() => page.evaluate(() => window.__surfaceNoticeDraws || 0)).toBeGreaterThan(0);
   await expect(notice).toContainText("missing some detail");
-  await canvas.evaluate((element) => element.rendererController.fit());
+  // A home this small shows its surfaces even when it fits, so step well back.
+  await canvas.evaluate((element) => element.rendererController.setCamera({ ...element.rendererController.camera, distance: 40 }));
   await expect(notice).toHaveCount(0);
   await canvas.evaluate((element) => element.rendererController.setCamera({ ...element.rendererController.camera, distance: 1 }));
   await expect(notice).toContainText("missing some detail");

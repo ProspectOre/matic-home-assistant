@@ -14,14 +14,16 @@ const { WorkspaceStore, initialWorkspaceState, cameraPreferences } = await impor
 test("task navigation preserves the overview presentation across task-to-task changes", () => {
   const store = new WorkspaceStore({ ...initialWorkspaceState(), view: "three", appearance: "photo" });
   store.replace({ ...store.value, workflow: "rooms" });
+  assert.equal(store.value.view, "three");
+  store.replace({ ...store.value, workflow: "areas" });
   assert.equal(store.value.view, "top");
-  assert.equal(store.value.appearance, "rooms");
+  assert.equal(store.value.appearance, "photo");
   store.replace({ ...store.value, workflow: "plans" });
   store.replace({ ...store.value, workflow: "draw" });
   store.replace({ ...store.value, workflow: "none" });
   assert.equal(store.value.view, "three");
   assert.equal(store.value.appearance, "photo");
-  assert.equal(store.value.homePresentation, null);
+  assert.equal(store.value.homeView, null);
 });
 
 test("task camera preferences stay separate from Home and survive task-to-task navigation", () => {
@@ -47,7 +49,7 @@ test("task camera preferences stay separate from Home and survive task-to-task n
   store.dispatch({ type: "set-camera", view: "top", camera: homeTop });
   store.dispatch({ type: "set-camera", view: "three", camera: homeThree });
 
-  store.replace({ ...store.value, workflow: "rooms" });
+  store.replace({ ...store.value, workflow: "areas" });
   assert.equal(store.value.view, "top");
   assert.deepEqual(cameraPreferences(store.value), {});
   const taskTop = { yaw: 0.2, pitch: 1.4, zoom: 2.3, targetX: -1, targetZ: 6 };
@@ -59,7 +61,7 @@ test("task camera preferences stay separate from Home and survive task-to-task n
   store.replace({ ...store.value, workflow: "none" });
   assert.equal(store.value.view, "three");
   assert.deepEqual(cameraPreferences(store.value), { top: homeTop, three: homeThree });
-  store.replace({ ...store.value, workflow: "rooms" });
+  store.replace({ ...store.value, workflow: "areas" });
   assert.deepEqual(cameraPreferences(store.value).top, taskTop);
 });
 
@@ -192,4 +194,14 @@ test("a room choice cannot cross task, plan, map, account or catalog changes", (
   const store = new WorkspaceStore(initial);
   store.replace({ ...store.value, batteryPercent: 70 });
   assert.deepEqual(store.value.roomCandidates, ["a", "b"]);
+});
+
+test("choosing rooms ends Ride along and gives back the view it started from", () => {
+  const store = new WorkspaceStore({ ...initialWorkspaceState(), view: "three", followMode: "ride",
+    followOrigin: { view: "top", appearance: "rooms" } });
+  store.replace({ ...store.value, workflow: "rooms" });
+  assert.equal(store.value.followMode, "off");
+  assert.equal(store.value.view, "top");
+  assert.equal(store.value.appearance, "rooms");
+  assert.equal(store.value.followOrigin, undefined);
 });

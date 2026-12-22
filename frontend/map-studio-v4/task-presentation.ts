@@ -1,8 +1,8 @@
 import type { Workflow, WorkspaceState } from "./contracts";
 
+/** Tasks that place shapes on the floor, so they look straight down. */
 export const isMapTask = (workflow: Workflow): boolean =>
-  workflow === "rooms"
-  || workflow === "areas" || workflow === "draw" || workflow === "areaReview";
+  workflow === "areas" || workflow === "draw" || workflow === "areaReview";
 
 export const taskPresentation = (previous: WorkspaceState, next: WorkspaceState): WorkspaceState => {
   // A map hit belongs to the task and room data that produced it. A later
@@ -21,21 +21,23 @@ export const taskPresentation = (previous: WorkspaceState, next: WorkspaceState)
     || previous.resources.plans.value?.rooms !== next.resources.plans.value?.rooms
     || previous.resources.areas.value?.rooms !== next.resources.areas.value?.rooms
   )) next = { ...next, roomCandidates: [] };
+  // Choosing rooms keeps the map as it is, but a tap needs one that holds still.
+  if (next.workflow === "rooms" && previous.workflow !== "rooms" && next.followMode !== "off") {
+    next = { ...next, ...next.followOrigin, followMode: "off", followOrigin: undefined };
+  }
   const wasTask = isMapTask(previous.workflow);
   const isTask = isMapTask(next.workflow);
   if (isTask && !wasTask) return {
     ...next,
-    homePresentation: { view: previous.view, appearance: previous.appearance },
+    homeView: previous.view,
     view: "top",
-    appearance: "rooms",
     followMode: "off",
     roomCandidates: [],
   };
   if (!isTask && wasTask) return {
     ...next,
-    view: next.homePresentation?.view ?? next.view,
-    appearance: next.homePresentation?.appearance ?? next.appearance,
-    homePresentation: null,
+    view: next.homeView ?? next.view,
+    homeView: null,
     roomCandidates: [],
   };
   return next;

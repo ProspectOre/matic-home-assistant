@@ -10,11 +10,15 @@ the task chooses the view, and the few remaining controls sit together.
 | Moment | View | Shown on the map |
 | --- | --- | --- |
 | Home, idle | Photographic 3D, tightly framed (owner decision) | Room names, robot, dock |
-| Choosing rooms, editing a plan | 2D room colors | Selection checks, order numbers in Saved order, due marks |
+| Choosing rooms, editing a plan | The household's view, unmoved | Chosen rooms filled with the accent color, selection checks, order numbers in Saved order, due marks |
 | Cleaning | The view the household last chose, 3D by default | Current room highlighted, trail, robot heading |
 | Drawing a custom area | 2D photo | Area outline, scale, existing areas faintly |
 | A past clean (Activity) | 2D photo of that day's map, if kept | That clean's trail, rooms by outcome |
 | A saved map | 2D or 3D, dated | No robot |
+
+It is one map. Every view faces the same way, square to the map's own axes, so
+a home never turns between screens. The photo keeps its own colors. **2D rooms**
+gives each room one soft color; none of them is blue, because blue means chosen.
 
 The panel remembers the household’s preferred view. When a task needs 2D,
 the view choices explain when the preferred view will return.

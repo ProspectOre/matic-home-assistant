@@ -342,7 +342,8 @@ test.describe("map parity and announcements", () => {
     expect(result.orphanSelection).toEqual([]);
     expect(result.hit).toMatch(/^room-/);
     expect(result.selected).toEqual([result.hit]);
-    expect(result.fillsSelected).toBe(0);
+    // The photo marks a chosen room with the accent fill as well as its outline.
+    expect(result.fillsSelected).toBe(1);
     expect(result.outlinesSelected).toBe(result.outlinesBefore + 1);
     expect(result.outlinesHome).toBe(result.outlinesBefore);
     expect(result.heldTaps).toBe(1);

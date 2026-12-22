@@ -546,7 +546,8 @@ export interface ViewState {
   readonly zonesVisible: boolean;
   readonly followMode: FollowMode;
   readonly followOrigin?: Pick<WorkspaceState, "view" | "appearance"> | undefined;
-  readonly homePresentation: { readonly view: MapView; readonly appearance: MapAppearance } | null;
+  /** The view that returns after a task that looks straight down. */
+  readonly homeView: MapView | null;
   readonly roomCandidates: readonly string[];
   readonly quality: MapQuality;
   readonly cameras: Readonly<Partial<Record<MapView, CameraPreference>>>;

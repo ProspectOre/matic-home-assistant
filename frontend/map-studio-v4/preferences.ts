@@ -40,7 +40,9 @@ const cameraPreference = (value: unknown): CameraPreference | null => {
   if (!keys.every((key) => typeof raw[key] === "number" && Number.isFinite(raw[key]))) {
     return null;
   }
-  return normalizeCamera(raw as unknown as CameraPreference);
+  const camera = normalizeCamera(raw as unknown as CameraPreference);
+  // The 3D view used to open turned by exactly this much. Nobody chose it by hand, so it follows the map.
+  return camera.yaw === -Math.PI / 4 ? { ...camera, yaw: 0 } : camera;
 };
 
 export const parsePreferences = (value: unknown): MapPreferences => {
@@ -76,8 +78,8 @@ export const parsePreferences = (value: unknown): MapPreferences => {
 /** What the store keeps of the map display; the Home presentation outlasts a task's forced view. */
 export const preferencesOf = (state: WorkspaceState): MapPreferences => ({
   version: 4,
-  view: state.homePresentation?.view ?? state.view,
-  appearance: state.homePresentation?.appearance ?? state.appearance,
+  view: state.homeView ?? state.view,
+  appearance: state.appearance,
   labels: state.labelsVisible,
   quality: state.quality,
   cameras: state.cameras,

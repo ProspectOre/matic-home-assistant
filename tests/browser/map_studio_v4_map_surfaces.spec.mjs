@@ -429,7 +429,7 @@ test.describe("help", () => {
     await drag(page, from, to);
     await expect.poll(async () => Boolean(await three())).toBe(true);
     const afterPan = await three();
-    expect(afterPan.yaw).toBeCloseTo(-Math.PI / 4, 3);
+    expect(afterPan.yaw).toBeCloseTo(0, 3);
     expect(afterPan.pitch).toBeCloseTo(1.12, 3);
 
     await page.keyboard.down("Shift");

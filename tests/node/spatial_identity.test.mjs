@@ -48,6 +48,12 @@ test("new preference records default to the restrained 3D launch while saved vie
   assert.equal(parsePreferences({ version: 4, view: "top" }).view, "top");
 });
 
+test("a camera saved while the 3D view opened turned by 45 degrees squares up; one turned by hand stays", () => {
+  const camera = { yaw: -Math.PI / 4, pitch: 1.12, zoom: 1.5, targetX: 1, targetZ: 2 };
+  assert.deepEqual(parsePreferences({ cameras: { three: camera } }).cameras.three, { ...camera, yaw: 0 });
+  assert.equal(parsePreferences({ cameras: { three: { ...camera, yaw: -0.8 } } }).cameras.three.yaw, -0.8);
+});
+
 test("scene fit bounds include disconnected surface samples and separate floor bounds", () => {
   const buffer = new ArrayBuffer(3 * 8);
   const points = new DataView(buffer);

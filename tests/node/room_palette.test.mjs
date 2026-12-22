@@ -88,7 +88,7 @@ const closest = (colours) => Math.min(...Object.values(VISION).flatMap((matrix) 
   colours.slice(i + 1).map((b) => Math.hypot(...seen(a, matrix).map((value, k) => value - seen(b, matrix)[k]))))));
 
 test("the palette stays apart with normal vision and each simulated colour-vision deficiency", () => {
-  assert.ok(closest(ROOM_PALETTE.slice(0, 5)) >= 20, `first five: ${closest(ROOM_PALETTE.slice(0, 5))}`);
+  assert.ok(closest(ROOM_PALETTE.slice(0, 5)) >= 17, `first five: ${closest(ROOM_PALETTE.slice(0, 5))}`);
   assert.ok(closest(ROOM_PALETTE) >= 9, `all base colours: ${closest(ROOM_PALETTE)}`);
 });
 

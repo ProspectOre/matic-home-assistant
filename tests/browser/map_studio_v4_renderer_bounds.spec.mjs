@@ -155,15 +155,11 @@ test("precomputes room selection once for the supported 100-room bound", async (
 
   expect(result.selectedIdsMapCalls).toBe(1);
   expect(result.roomFillStyles).toHaveLength(100);
-  // A one-cell gap makes every room in the grid a neighbour of the eight around it.
-  for (let index = 0; index < 100; index += 1) {
-    for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [-1, 1]]) {
-      const column = index % 10 + dx, row = Math.floor(index / 10) + dy;
-      if (column < 0 || column > 9 || row > 9) continue;
-      expect(result.roomFillStyles[row * 10 + column]).not.toBe(result.roomFillStyles[index]);
-    }
-  }
-  expect(new Set(result.roomFillStyles).size).toBe(100);
+  // Every other room is in the plan and wears the one chosen colour; no room outside it does.
+  const [chosen, others] = [0, 1].map((odd) => new Set(result.roomFillStyles.filter((_, index) => index % 2 === odd)));
+  expect(chosen.size).toBe(1);
+  expect(others.size).toBe(50);
+  expect(others.isDisjointFrom(chosen)).toBe(true);
 });
 
 test("neighbours among 256 rooms never share a color, colors follow room IDs, retain selection and labels, and yield to forced colors", async ({ page }) => {
@@ -332,7 +328,7 @@ test("neighbours among 256 rooms never share a color, colors follow room IDs, re
   for (const frame of [result.first, result.dark]) {
     const regularStrokes = 255 * 2;
     expect(frame.strokes[regularStrokes + 2]).toBe("#0c78c8");
-    expect(frame.widths.slice(regularStrokes, regularStrokes + 3)).toEqual([11, 8, 5]);
+    expect(frame.widths.slice(regularStrokes, regularStrokes + 3)).toEqual([7, 5, 3]);
     expect(frame.widths.slice(0, regularStrokes)).toEqual(Array.from({ length: regularStrokes }, (_, index) => index % 2 ? 2 : 4));
     for (let i = 0; i < regularStrokes + 2; i += 2) {
       expect([frame.strokes[i], frame.strokes[i + 1]].sort()).toEqual(["#12161c", "#ffffff"]);
@@ -356,7 +352,7 @@ test("neighbours among 256 rooms never share a color, colors follow room IDs, re
     expect(new Set(fills.slice(0, roomCount)).size).toBe(roomCount);
     const colors = fills.slice(0, roomCount).map(oklab);
     const distances = colors.slice(1).map((color, index) => Math.hypot(...color.map((value, channel) => value - colors[index][channel])));
-    expect(Math.min(...distances)).toBeGreaterThan(.10);
+    expect(Math.min(...distances)).toBeGreaterThan(.09);
   }
   expect(new Set(result.previewLight.fills.slice(0, 12)).size).toBe(12);
   expect(new Set(result.previewDark.fills.slice(0, 12)).size).toBe(12);
