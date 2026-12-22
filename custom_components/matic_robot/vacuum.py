@@ -7,15 +7,12 @@ from collections.abc import Iterable
 from typing import Any
 
 from homeassistant.components.vacuum import (
-    ISSUE_SEGMENTS_CHANGED,
     Segment,
     StateVacuumEntity,
 )
-from homeassistant.components.vacuum.const import DOMAIN as VACUUM_DOMAIN
 from homeassistant.components.vacuum.const import VacuumActivity, VacuumEntityFeature
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
-from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import MaticConfigEntry
@@ -123,11 +120,7 @@ class MaticVacuum(MaticEntity, StateVacuumEntity):
         load raises it again if a mapped room is still gone.
         """
         if self.registry_entry is not None:
-            ir.async_delete_issue(
-                self.hass,
-                VACUUM_DOMAIN,
-                f"{ISSUE_SEGMENTS_CHANGED}_{self.registry_entry.id}",
-            )
+            self._segment_catalog.withdraw_report(self.hass, self.registry_entry.id)
         await super().async_will_remove_from_hass()
 
     def _stores(self) -> Iterable[Store[Any]]:

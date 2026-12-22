@@ -14,6 +14,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
 
 from custom_components.matic_robot.client import FloorPlan, Room
 from custom_components.matic_robot.plan_model import (
@@ -123,6 +124,28 @@ async def test_a_lost_mapped_room_is_reported_until_it_returns(hass) -> None:
     vacuum.report.assert_called_once()
     assert vacuum.options["area_mapping"] == {"kitchen": ["k1"], "study": ["s2"]}
     assert vacuum.seen == ["k1", "s2"]
+
+
+async def test_the_repair_clears_when_the_lost_room_returns_unchanged(hass) -> None:
+    """An undone edit restores the saved rooms, which core sees as no change."""
+    home = _floor(k1="Kitchen", s1="Study")
+    vacuum = _Mapped(hass, home)
+    await vacuum.load()
+    entry = er.async_get(hass).async_get(vacuum.entity_id)
+    issue = ("vacuum", f"segments_changed_{entry.id}")
+    vacuum.report.side_effect = lambda: ir.async_create_issue(
+        hass,
+        *issue,
+        is_fixable=False,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key="segments_changed",
+    )
+
+    for _ in range(2):
+        vacuum.show(_floor(k1="Kitchen"))
+        assert ir.async_get(hass).async_get_issue(*issue) is not None
+        vacuum.show(home)
+        assert ir.async_get(hass).async_get_issue(*issue) is None
 
 
 async def test_a_vacuum_without_a_mapping_is_never_reported(hass) -> None:
@@ -236,9 +259,9 @@ class _Plans:
         assert plans["study"] is self.plans["study"]
         return [room["room_id"] for room in plans["home"]["rooms"]]
 
-    async def save(self, error: Exception | None = None) -> AsyncMock:
+    async def save(self, effect: Any = None) -> AsyncMock:
         """Run the one save the relinker started."""
-        with patch(SAVE, AsyncMock(side_effect=error)) as save:
+        with patch(SAVE, AsyncMock(side_effect=effect)) as save:
             await self.tasks.pop()
         assert not self.tasks
         return save
@@ -260,8 +283,41 @@ def test_a_plan_that_already_has_the_new_room_is_left_to_the_user() -> None:
     plans.plans["home"]["rooms"].append({"room_id": "k2"})
 
     assert plans.settled_rooms() == ["k1", "s1", "k2"]
+    # The new room was re-created in turn, so both old ones lead to one room.
+    plans.moves = {"k1": "k3", "k2": "k3"}
+    assert plans.settled_rooms() == ["k1", "s1", "k2"]
     assert plans.tasks == []
     assert plans.relinker.async_settle(None) is plans.plans
+
+
+async def test_a_refused_plan_holds_back_only_the_plans_that_share_its_room() -> None:
+    plans = _Plans()
+    plans.moves = {"k1": "k2", "d1": "d2"}
+    plans.plans |= {
+        "den": {"name": "Den", "rooms": [{"room_id": "d1"}]},
+        "evening": {"name": "Evening", "rooms": [{"room_id": "k1"}]},
+    }
+    plans.settled_rooms()
+
+    def refuse_kitchen(_entry, _floor, links) -> None:
+        if "home" in links:
+            raise CadenceBindingError("unbound")
+
+    save = await plans.save(refuse_kitchen)
+
+    assert [call.args[2] for call in save.await_args_list] == [
+        {"den": {"d1": "d2"}},
+        {"home": {"k1": "k2"}, "evening": {"k1": "k2"}},
+    ]
+    plans.refused.assert_called_once_with()
+    # The den's plan goes on, and a second refusal keeps the first.
+    plans.moves = {"k1": "k2", "d1": "d3"}
+    settled = plans.relinker.async_settle(plans.floor)
+    assert settled["den"]["rooms"] == [{"room_id": "d3"}]
+    assert settled["home"] is plans.plans["home"]
+    await plans.save(CadenceBindingError("unbound"))
+    assert plans.relinker.async_settle(plans.floor) == plans.plans
+    assert plans.tasks == []
 
 
 async def test_a_move_waits_for_the_run_and_the_map() -> None:

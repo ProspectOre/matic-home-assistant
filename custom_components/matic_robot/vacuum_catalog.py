@@ -8,11 +8,13 @@ from dataclasses import asdict
 from hashlib import sha256
 from typing import Any
 
-from homeassistant.components.vacuum import Segment
+from homeassistant.components.vacuum import ISSUE_SEGMENTS_CHANGED, Segment
+from homeassistant.components.vacuum.const import DOMAIN as VACUUM_DOMAIN
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.storage import Store
 
 from .client import FloorPlan, Room
@@ -413,7 +415,20 @@ class FloorSegmentCatalog:
         if lost:
             self._report_once(signature, report_segment_change)
         else:
+            self.withdraw_report(hass, entity_entry.id)
+
+    @callback
+    def withdraw_report(self, hass: HomeAssistant, registry_id: str) -> None:
+        """Take back the room mapping Repair this catalog asked for.
+
+        Core clears it only when the saved rooms change, and a lost room that
+        returns unchanged leaves them as they were.
+        """
+        if self._reported_segment_change is not None:
             self._reported_segment_change = None
+            ir.async_delete_issue(
+                hass, VACUUM_DOMAIN, f"{ISSUE_SEGMENTS_CHANGED}_{registry_id}"
+            )
 
     def _report_once(
         self, signature: SegmentSignature, report_segment_change: Callable[[], None]

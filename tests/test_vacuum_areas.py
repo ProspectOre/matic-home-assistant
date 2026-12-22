@@ -42,7 +42,7 @@ def _registered(
     The catalogs go to the integration's store and core's keys to the entity
     options, which the returned registry updates on every write.
     """
-    entity_entry = SimpleNamespace(entity_id=entity.entity_id)
+    entity_entry = SimpleNamespace(entity_id=entity.entity_id, id="registry-id")
     _set_options(entity, entity_entry, options)
     entity_registry = MagicMock()
     entity_registry.async_get.return_value = entity_entry
@@ -381,6 +381,7 @@ def test_segment_change_repair_is_deduplicated_and_resets() -> None:
             "custom_components.matic_robot.vacuum_catalog.ar.async_get",
             return_value=area_registry,
         ),
+        patch("custom_components.matic_robot.vacuum_catalog.ir.async_delete_issue"),
     ):
         _reconcile(entity)
         _reconcile(entity)
@@ -572,9 +573,12 @@ def test_ambiguous_legacy_mapping_is_preserved_until_its_floor_returns() -> None
         },
     )
 
-    with patch(
-        "custom_components.matic_robot.vacuum_catalog.er.async_get",
-        return_value=entity_registry,
+    with (
+        patch(
+            "custom_components.matic_robot.vacuum_catalog.er.async_get",
+            return_value=entity_registry,
+        ),
+        patch("custom_components.matic_robot.vacuum_catalog.ir.async_delete_issue"),
     ):
         _reconcile(entity)
         # Nor does the next update move the mapping to this floor's rooms.
