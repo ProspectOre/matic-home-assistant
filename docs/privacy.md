@@ -79,7 +79,7 @@ and are never cached by the browser. A photo check returns links signed for 24
 hours, each opening one photo without signing in, so notifications can show
 it; anyone holding such a link can open that photo until it expires. Home Assistant backups may include
 credentials, plans, maps and saved photos—protect backups and screenshots
-accordingly. Removing the robot erases its saved photos.
+accordingly. Removing the robot erases its saved photos, viewpoints and photo routes.
 
 [Photo checks](photo-tours.md) need explicit opt-in and defaults to pixelated
 notification previews. Configured no-photo rooms block photo checks, viewpoints and manual

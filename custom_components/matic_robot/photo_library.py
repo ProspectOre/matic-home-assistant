@@ -65,8 +65,9 @@ PRUNE_INTERVAL = timedelta(days=1)
 CLOCK_TOLERANCE = timedelta(minutes=1)
 # A request nobody's photo answered expires; later photos are the app's.
 EXPECTATION_LIFETIME = timedelta(minutes=2)
-# The robot saves a photo about 6 s after taking it and stays put meanwhile.
-PLACE_WINDOW = timedelta(minutes=1)
+# The robot saves a photo about 6 s after taking it and stays put meanwhile. A
+# photo check drives on from a stop about 30 s after a photo that never came.
+PLACE_WINDOW = timedelta(seconds=30)
 MANUAL_ALBUM = "manual"
 STORAGE_ISSUE = "photo_storage_failed"
 

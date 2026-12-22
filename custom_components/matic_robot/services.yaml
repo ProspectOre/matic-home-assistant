@@ -36,8 +36,13 @@ go_to_room:
 run_photo_tour:
   target: *vacuum_target
   fields:
+    route:
+      required: false
+      example: Morning check
+      selector:
+        text:
     stops:
-      required: true
+      required: false
       example:
         - room: Kitchen
         - viewpoint: Front door
@@ -119,6 +124,32 @@ delete_photo_viewpoint:
     viewpoint:
       required: true
       example: Front door
+      selector:
+        text:
+
+save_photo_route:
+  target: *vacuum_target
+  fields:
+    name:
+      required: true
+      example: Morning check
+      selector:
+        text:
+    stops:
+      required: true
+      example:
+        - room: Kitchen
+        - viewpoint: Front door
+          look_around: 4
+      selector:
+        object:
+
+delete_photo_route:
+  target: *vacuum_target
+  fields:
+    route:
+      required: true
+      example: Morning check
       selector:
         text:
 

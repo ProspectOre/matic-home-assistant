@@ -122,6 +122,16 @@ class MaticInvestigateTool(MaticTool):
         except HomeAssistantError as err:
             return await async_service_refusal(hass, llm_context, err)
         photo = _first_photo(cast(dict[str, Any], response))
+        if photo is not None and "analysis_error" in photo:
+            return llm.ToolResult(
+                data={
+                    "done": False,
+                    "reason": "The photo was saved, but the AI task gave no answer.",
+                    "photo_id": photo.get("photo_id"),
+                    "preview_url": photo.get("preview_url"),
+                },
+                error=True,
+            )
         if photo is None or not isinstance(photo.get("analysis"), dict):
             return llm.ToolResult(
                 data={
@@ -170,7 +180,13 @@ def _first_photo(response: dict[str, Any]) -> dict[str, Any] | None:
     photo = photos[0]
     found = {
         key: photo[key]
-        for key in ("photo_id", "captured_at", "preview_url", "analysis")
+        for key in (
+            "photo_id",
+            "captured_at",
+            "preview_url",
+            "analysis",
+            "analysis_error",
+        )
         if key in photo
     }
     # The signed link opens the photo without signing in; the chat signs in.

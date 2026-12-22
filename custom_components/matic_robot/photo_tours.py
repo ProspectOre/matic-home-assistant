@@ -7,10 +7,9 @@ import logging
 import math
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import datetime, timedelta
 from time import monotonic
 from typing import TYPE_CHECKING, Any
-from urllib.parse import urlencode
 from uuid import uuid4
 
 from homeassistant.components.vacuum.const import DOMAIN as VACUUM_DOMAIN
@@ -26,17 +25,22 @@ from .client import (
     RobotOperationalState,
     RobotPose,
     room_at,
-    room_name_key,
 )
 from .const import (
     CONF_PHOTO_ALLOW_UNATTENDED,
     CONF_PHOTO_COOLDOWN_SECONDS,
     CONF_PHOTO_NO_PHOTO_ROOMS,
     DOMAIN,
-    MATIC_MAP_URL_PATH,
 )
 from .media_source import PhotoAttachmentUnavailable, photo_attachment_source
 from .native_schedules import schedule_occurrences
+from .photo_check_result import (
+    MissedStop,
+    PhotoCheck,
+    PhotoCheckFailed,
+)
+from .photo_links import photo_map_url, photo_preview_url, photo_url
+from .photo_tour_state import arrived_at, free, left_parked, never_left, parked
 from .plan_model import resolve_room_reference
 from .robot_controls import RobotControls
 from .slam_view_data import map_session_key
@@ -46,9 +50,6 @@ if TYPE_CHECKING:
     from . import MaticConfigEntry
     from .photo_library import PhotoRecord
 
-# The robot reports this code while it waits at a Go to room destination,
-# and starts a ten-minute countdown to dock on its own.
-PARKED_STATE_CODE = 109
 POLL_SECONDS = 2.0
 # From one room to the next the robot is already parked, so arrival is only
 # known once it has left. A robot that never seems to leave was sent where it
@@ -70,26 +71,15 @@ CLEANUP_RESERVE_SECONDS = 60
 SCHEDULE_GUARD_BEFORE = timedelta(minutes=30)
 DEFAULT_COOLDOWN_SECONDS = 15 * 60
 PHOTO_TAKEN_EVENT = f"{DOMAIN}_photo_taken"
+PHOTO_CHECK_FINISHED_EVENT = f"{DOMAIN}_photo_check_finished"
+# These concern one stop: the check goes on to the next one when the robot is
+# still where the check left it.
+_STOP_FAILURES = frozenset({"photo_tour_no_arrival", "photo_tour_no_photo"})
 
 # When each robot's last tour started. It outlives a reload, so reloading
 # does not lift the cooldown.
 _last_tour_started: dict[str, float] = {}
 _LOGGER = logging.getLogger(__name__)
-
-
-def photo_url(entry_id: str, photo_id: str) -> str:
-    """Return the authenticated URL that serves one recent photo."""
-    return f"/api/{DOMAIN}/photo/{entry_id}/{photo_id}"
-
-
-def photo_preview_url(entry_id: str, photo_id: str) -> str:
-    """Return the authenticated, pixelated URL safe for notifications."""
-    return f"/api/{DOMAIN}/photo/{entry_id}/preview/{photo_id}"
-
-
-def photo_map_url(entry_id: str, photo_id: str) -> str:
-    """Return the Matic Map page that opens one photo in Photos."""
-    return f"/{MATIC_MAP_URL_PATH}?{urlencode({'entry': entry_id, 'photo': photo_id})}"
 
 
 @dataclass(frozen=True, slots=True)
@@ -114,10 +104,8 @@ class _Shot:
     room: str
     viewpoint: Viewpoint | None = None
     heading: float | None = None
-
-    @property
-    def label(self) -> str:
-        return self.viewpoint.name if self.viewpoint is not None else self.room
+    # The stop's place in the check, which look-around photos share.
+    index: int = 0
 
 
 class PhotoTours:
@@ -154,6 +142,8 @@ class PhotoTours:
             "total": len(tour.shots),
             "current": tour.current,
             "next": tour.upcoming,
+            "route": tour.route,
+            "stops": tour.stop_states(),
         }
 
     def stop(self) -> None:
@@ -195,14 +185,18 @@ class PhotoTours:
         skip_cooldown: bool = False,
         question: str | None = None,
         ai_task_entity_id: str | None = None,
+        route: str | None = None,
         context: Context | None = None,
-    ) -> list[dict[str, Any]]:
+    ) -> PhotoCheck:
         """Visit each stop in turn, photograph it, then dock.
 
-        Each photo is returned with its stop as soon as the robot has saved
-        it, and a ``matic_robot_photo_taken`` event is fired for it. The robot
-        is sent to the dock after the last photo and after a failure when
-        ownership is still confirmed.
+        A ``matic_robot_photo_taken`` event is fired for each photo as soon as
+        the robot has saved it, and one ``matic_robot_photo_check_finished``
+        event ends every check that set off. A stop the robot can't reach or
+        photograph is missed and the check goes on. The robot is sent to the
+        dock after the last photo and after a failure when ownership is still
+        confirmed. A check that ends early raises ``PhotoCheckFailed`` with the
+        photos it took. ``route`` names the saved route the stops came from.
         """
         if self._closed:
             raise _error("photo_tour_stopped")
@@ -223,13 +217,23 @@ class PhotoTours:
                 self,
                 _check_tour_start(entry, stops, skip_cooldown=skip_cooldown),
                 deadline=monotonic() + MAX_TOUR_SECONDS,
+                route=route,
             )
             self._active_tour = tour
-            return await tour.async_run()
-        except asyncio.CancelledError:
-            if self._cancelled and task.uncancel() == 0:
-                raise _error("photo_tour_stopped") from None
-            raise
+            try:
+                await tour.async_run()
+            except asyncio.CancelledError:
+                stopped = tour.ended(_error("photo_tour_stopped"))
+                if self._cancelled and task.uncancel() == 0:
+                    raise stopped from None
+                raise
+            except HomeAssistantError as err:
+                raise tour.ended(err) from err
+            except Exception:
+                tour.announce_finished(_error("photo_tour_stopped"))
+                raise
+            tour.announce_finished()
+            return tour.result
         finally:
             self._active_tour = None
             self._task = None
@@ -251,7 +255,7 @@ async def async_run_photo_tour(
     entity_id: str,
     stops: list[TourStop],
     **options: Any,
-) -> list[dict[str, Any]]:
+) -> PhotoCheck:
     """Run a tour on the entry's runner, which unload stops."""
     return await entry.runtime_data.photo_tours.async_run(
         hass, entry, entity_id, stops, **options
@@ -280,12 +284,23 @@ class _Tour:
     runner: PhotoTours
     shots: list[_Shot]
     deadline: float
+    route: str | None = None
     album: str = field(default_factory=lambda: uuid4().hex)
+    # The area the robot reported when the check set off.
+    origin: str | None = None
     # The area the robot reported at each stop it reached.
     arrivals: list[str] = field(default_factory=list)
+    # When each snap that has no photo yet was sent.
+    unanswered: list[datetime] = field(default_factory=list)
+    photos: list[dict[str, Any]] = field(default_factory=list)
+    # By the stop's index.
+    missed: dict[int, MissedStop] = field(default_factory=dict)
 
     phase: str = "preparing"
+    started: bool = False
     saved: int = 0
+    # The shot being taken; every one before it is saved or missed.
+    position: int = 0
     current: str | None = None
     upcoming: str | None = None
 
@@ -294,7 +309,53 @@ class _Tour:
             return shot.viewpoint.name
         return _room_area_name(self.entry, shot.room)
 
-    async def async_visit(self, shot: _Shot) -> dict[str, Any]:
+    @property
+    def result(self) -> PhotoCheck:
+        return PhotoCheck(self.photos, list(self.missed.values()))
+
+    def stop_states(self) -> list[dict[str, Any]]:
+        """Name each stop and say whether its photos are saved, for Matic Map."""
+        labels = {shot.index: self._label(shot) for shot in self.shots}
+        left = [shot.index for shot in self.shots[self.position :]]
+        now = left[0] if left and self.phase in {"visiting", "analyzing"} else None
+
+        def state(index: int) -> str:
+            if index in self.missed:
+                return "missed"
+            if index == now:
+                return "now"
+            return "waiting" if index in left else "saved"
+
+        return [{"name": name, "state": state(index)} for index, name in labels.items()]
+
+    def ended(self, err: HomeAssistantError) -> PhotoCheckFailed:
+        """Announce that the check ended early and return the error to raise."""
+        self.announce_finished(err)
+        return PhotoCheckFailed(err, self.result)
+
+    def announce_finished(self, err: HomeAssistantError | None = None) -> None:
+        """Tell automations what a check that set off brought back."""
+        if not self.started:
+            return
+        self.hass.bus.async_fire(
+            PHOTO_CHECK_FINISHED_EVENT,
+            {
+                ATTR_ENTITY_ID: self.entity_id,
+                "route": self.route,
+                "photos": [
+                    {k: v for k, v in photo.items() if not k.startswith("analysis")}
+                    for photo in self.photos
+                ],
+                "missed": [
+                    {**item.stop, "reason": item.error.translation_key}
+                    for item in self.missed.values()
+                ],
+                "error": err.translation_key if err is not None else None,
+            },
+            context=self.context,
+        )
+
+    async def async_visit(self, shot: _Shot) -> None:
         """Send the robot to one stop, photograph it and announce the photo."""
         entry = self.entry
         _assert_photos_allowed(entry, [shot.room])
@@ -302,49 +363,66 @@ class _Tour:
             async with self.operation_timeout():
                 await _async_check_schedule(entry)
                 photo = await _async_photograph(
-                    self.hass, entry, self.entity_id, shot, self.arrivals, self.album
+                    self.hass,
+                    entry,
+                    self.entity_id,
+                    shot,
+                    self.arrivals,
+                    self.album,
+                    self.unanswered,
                 )
                 self.saved += 1
+                result = self._announce(shot, photo)
                 if self.question is not None:
                     self.phase = "analyzing"
-                analysis = await self._async_answer(photo.photo_id, shot.label)
+                    await self._async_answer(result, shot, self.question)
         except TimeoutError as err:
             raise _error("photo_tour_timeout") from err
+
+    def _announce(self, shot: _Shot, photo: PhotoRecord) -> dict[str, Any]:
+        """Keep a saved photo for the caller and fire its event."""
+        entry_id = self.entry.entry_id
         result: dict[str, Any] = {
-            **_stop_fields(entry, shot),
+            **_stop_fields(self.entry, shot),
             "photo_id": photo.photo_id,
             "captured_at": photo.captured_at.isoformat(),
             "url": (
-                photo_url(entry.entry_id, photo.photo_id)
+                photo_url(entry_id, photo.photo_id)
                 if self.full_resolution
-                else photo_preview_url(entry.entry_id, photo.photo_id)
+                else photo_preview_url(entry_id, photo.photo_id)
             ),
-            "preview_url": photo_preview_url(entry.entry_id, photo.photo_id),
-            "map_url": photo_map_url(entry.entry_id, photo.photo_id),
+            "preview_url": photo_preview_url(entry_id, photo.photo_id),
+            "map_url": photo_map_url(entry_id, photo.photo_id),
         }
+        self.photos.append(result)
         self.hass.bus.async_fire(
             PHOTO_TAKEN_EVENT,
             {ATTR_ENTITY_ID: self.entity_id, **result},
             context=self.context,
         )
-        if analysis is not None:
-            result["analysis"] = analysis
         return result
 
-    async def _async_answer(self, photo_id: str, label: str) -> dict[str, Any] | None:
-        question = self.question
-        if question is None:
-            return None
-        return await async_answer_about_photo(
-            self.hass,
-            self.entry,
-            photo_id,
-            await _async_image(self.entry, photo_id, label),
-            question.text,
-            question.ai_task_entity_id,
-            self.context,
-            attachment_generation=question.attachment_generation,
-        )
+    async def _async_answer(
+        self, result: dict[str, Any], shot: _Shot, question: _TourQuestion
+    ) -> None:
+        """Add the AI task's answer to a photo, or why there is none.
+
+        The photo is already saved, so a failed answer doesn't end the check.
+        """
+        photo_id = result["photo_id"]
+        try:
+            result["analysis"] = await async_answer_about_photo(
+                self.hass,
+                self.entry,
+                photo_id,
+                await _async_image(self.entry, photo_id, self._label(shot)),
+                question.text,
+                question.ai_task_entity_id,
+                self.context,
+                attachment_generation=question.attachment_generation,
+            )
+        except HomeAssistantError as err:
+            result["analysis_error"] = err.translation_key
 
     async def async_finish(self, *, failed: bool) -> None:
         """Dock the robot when the tour still owns it where it last parked.
@@ -381,7 +459,7 @@ class _Tour:
             if not failed:
                 raise _error("photo_tour_dock_timeout") from err
 
-    async def async_run(self) -> list[dict[str, Any]]:
+    async def async_run(self) -> None:
         """Visit every shot, then finish up."""
         try:
             async with self.operation_timeout():
@@ -389,25 +467,61 @@ class _Tour:
         except TimeoutError as err:
             raise _error("photo_tour_timeout") from err
         _last_tour_started[self.entry.entry_id] = monotonic()
+        self.started = True
+        operational = self.entry.runtime_data.session.state.value.operational
+        self.origin = operational.current_area
         try:
-            results = []
-            for index, shot in enumerate(self.shots):
+            for position, shot in enumerate(self.shots):
+                self.position = position
+                # The rest of a look-around can't be taken either.
+                if shot.index in self.missed:
+                    continue
                 self.phase = "visiting"
                 self.current = self._label(shot)
-                self.upcoming = next(
-                    (
-                        self._label(candidate)
-                        for candidate in self.shots[index + 1 :]
-                        if candidate.stop is not shot.stop
-                    ),
-                    None,
-                )
-                results.append(await self.async_visit(shot))
+                following = self._following(shot)
+                self.upcoming = self._label(following) if following else None
+                try:
+                    await self.async_visit(shot)
+                except HomeAssistantError as err:
+                    if err.translation_key not in _STOP_FAILURES:
+                        raise
+                    self.missed[shot.index] = MissedStop(
+                        _stop_fields(self.entry, shot), err
+                    )
+                    # Asked after the last stop too: a robot parked in its room
+                    # is the check's to dock.
+                    if not await self._async_can_go_on(shot) and following:
+                        raise
+            self.position = len(self.shots)
+            if self.missed and not self.photos:
+                raise next(iter(self.missed.values())).error
         except BaseException:
             await self.async_finish(failed=True)
             raise
         await self.async_finish(failed=False)
-        return results
+
+    def _following(self, shot: _Shot) -> _Shot | None:
+        """Return the first shot of the stop after this one."""
+        return next((item for item in self.shots if item.index > shot.index), None)
+
+    async def _async_can_go_on(self, missed: _Shot) -> bool:
+        """Return whether the robot is still the check's to send after a miss.
+
+        One that is still travelling, or parked anywhere the check didn't send
+        it, may have been given another task.
+        """
+        try:
+            state = await _async_state(self.entry.runtime_data.client)
+        except HomeAssistantError:
+            return False
+        if arrived_at(state, _room_area_name(self.entry, missed.room)):
+            # Parked in the room but off the viewpoint. An arrival names a room.
+            assert state.current_area is not None
+            self.arrivals.append(state.current_area)
+            return True
+        if not self.arrivals:
+            return never_left(state, self.origin)
+        return left_parked(state, self.arrivals[-1])
 
     def operation_timeout(self) -> asyncio.Timeout:
         """Bound a step so the tour keeps its reserve for docking."""
@@ -453,7 +567,7 @@ def _check_tour_start(
 ) -> list[_Shot]:
     """Return the tour's shots once privacy, the robot and the cooldown allow it."""
     check_photo_tour(entry, stops)
-    shots = _shots(entry, stops)
+    shots = tour_shots(entry, stops)
     rooms = list(dict.fromkeys(shot.room for shot in shots))
     _assert_photos_allowed(entry, rooms)
     room_ids = _resolve_rooms(entry, rooms)
@@ -493,6 +607,7 @@ async def _async_photograph(
     shot: _Shot,
     arrivals: list[str],
     album: str,
+    unanswered: list[datetime],
 ) -> PhotoRecord:
     client = entry.runtime_data.client
     robot = RobotControls(hass, entry, entity_id)
@@ -500,7 +615,7 @@ async def _async_photograph(
     state = await _async_state(client)
     _assert_photos_allowed(entry, [shot.room])
     if shot.stop.pose is not None:
-        _shots(entry, [shot.stop])
+        tour_shots(entry, [shot.stop])
     battery = state.battery_percentage
     if battery is None:
         raise _error("photo_tour_battery_unknown")
@@ -508,11 +623,11 @@ async def _async_photograph(
         raise _error("photo_tour_low_battery", battery=str(battery))
     # Between stops the tour leaves the robot parked where it took the last
     # photo. A robot that has moved since was given something else to do.
-    if _busy(state) if not arrivals else not _left_parked(state, arrivals[-1]):
+    if not free(state, arrivals):
         raise _error("photo_tour_robot_busy")
     # A parked robot shows it has set off only by leaving the parked state,
     # unless it is away from the viewpoint's spot or heading before it is sent.
-    must_leave = _parked(state) and (
+    must_leave = parked(state) and (
         shot.viewpoint is None or _at_viewpoint(_pose(entry, shot.viewpoint), shot)
     )
     if robot.reachable:
@@ -521,23 +636,24 @@ async def _async_photograph(
         else:
             await robot.async_go_to_viewpoint(shot.viewpoint, heading=shot.heading)
     room_area = _room_area_name(entry, shot.room)
+    label = shot.viewpoint.name if shot.viewpoint is not None else room_area
 
-    async def arrived_at(candidate: RobotOperationalState) -> bool:
-        if not _arrived_at(candidate, room_area):
+    async def at_stop(candidate: RobotOperationalState) -> bool:
+        if not arrived_at(candidate, room_area):
             return False
         return shot.viewpoint is None or _at_viewpoint(
             _pose(entry, shot.viewpoint), shot
         )
 
     async def left(candidate: RobotOperationalState) -> bool:
-        return not _parked(candidate)
+        return not parked(candidate)
 
     if must_leave:
-        await _async_wait_for(client, left, None)
+        await _async_wait_for(client, left, None, within=LEAVE_TIMEOUT_SECONDS)
     arrived = await _async_wait_for(
         client,
-        arrived_at,
-        _error("photo_tour_no_arrival", room=shot.label),
+        at_stop,
+        _error("photo_tour_no_arrival", room=label),
         within=ARRIVAL_TIMEOUT_SECONDS,
     )
     # _async_wait_for returns only after a known, matching room is reported.
@@ -558,18 +674,19 @@ async def _async_photograph(
     current = await _async_state(client)
     _assert_photos_allowed(entry, [shot.room])
     if shot.stop.pose is not None:
-        _shots(entry, [shot.stop])
+        tour_shots(entry, [shot.stop])
         if shot.viewpoint is None or not _at_viewpoint(
             _pose(entry, shot.viewpoint), shot
         ):
-            raise _error("photo_tour_no_arrival", room=shot.label)
+            raise _error("photo_tour_no_arrival", room=label)
     if current.battery_percentage is None:
         raise _error("photo_tour_battery_unknown")
     if current.battery_percentage < MIN_BATTERY_PERCENT:
         raise _error("photo_tour_low_battery", battery=str(current.battery_percentage))
-    if not _left_parked(current, arrivals[-1]):
+    if not left_parked(current, arrivals[-1]):
         raise _error("photo_tour_robot_busy")
-    taken = len(photos.album(album))
+    before = {photo.photo_id for photo in photos.album(album)}
+    unanswered.append(dt_util.utcnow())
     if robot.reachable:
         # State read here can be newer than the state watch used for manual snaps.
         await robot.async_take_photo(album, verified_area=current.current_area)
@@ -577,13 +694,29 @@ async def _async_photograph(
     while monotonic() < deadline:
         await asyncio.sleep(POLL_SECONDS)
         await photos.async_refresh()
-        if len(shots := photos.album(album)) > taken:
+        if shots := [
+            photo
+            for photo in photos.album(album)
+            if photo.photo_id not in before and not _is_late(photo, unanswered)
+        ]:
             # The robot can be redirected while its photo is being saved.
             # Check the room again before returning a label for that image.
-            if not _left_parked(await _async_state(client), arrivals[-1]):
+            if not left_parked(await _async_state(client), arrivals[-1]):
                 raise _error("photo_tour_robot_busy")
+            unanswered.clear()
             return shots[-1]
-    raise _error("photo_tour_no_photo", room=shot.label)
+    raise _error("photo_tour_no_photo", room=label)
+
+
+def _is_late(photo: PhotoRecord, unanswered: list[datetime]) -> bool:
+    """Return whether a photo answers an earlier stop's snap, not the last one.
+
+    Halfway between the two snaps leaves the most room for the robot's clock.
+    """
+    if len(unanswered) < 2:
+        return False
+    earlier, latest = unanswered[-2:]
+    return photo.captured_at < earlier + (latest - earlier) / 2
 
 
 async def _async_image(entry: MaticConfigEntry, photo_id: str, room: str) -> bytes:
@@ -598,7 +731,7 @@ async def _async_wait_for(
     condition: Callable[[RobotOperationalState], Awaitable[bool]],
     timeout_error: HomeAssistantError | None,
     *,
-    within: float = LEAVE_TIMEOUT_SECONDS,
+    within: float,
 ) -> RobotOperationalState | None:
     """Poll the robot until ``condition`` holds and return that state.
 
@@ -619,14 +752,14 @@ def check_photo_tour(entry: MaticConfigEntry, stops: list[TourStop]) -> None:
     """Refuse stops this robot cannot photograph, before any robot moves."""
     # Opt-in and privacy come before any viewpoint or zone check.
     _assert_photos_allowed(entry, [])
-    _shots(entry, stops)
+    tour_shots(entry, stops)
 
 
-def _shots(entry: MaticConfigEntry, stops: list[TourStop]) -> list[_Shot]:
+def tour_shots(entry: MaticConfigEntry, stops: list[TourStop]) -> list[_Shot]:
     """Expand stops into photos, refusing unknown or other-floor viewpoints."""
     floor_plan = entry.runtime_data.session.floor.value
     shots: list[_Shot] = []
-    for stop in stops:
+    for index, stop in enumerate(stops):
         if stop.pose is not None:
             pose = stop.pose
             if (
@@ -638,7 +771,10 @@ def _shots(entry: MaticConfigEntry, stops: list[TourStop]) -> list[_Shot]:
                 raise _error("photo_tour_rooms_unavailable")
             room = room_at(floor_plan, (pose["x"], pose["y"]))
             if room is None or room.id != stop.room:
-                raise _error("photo_tour_viewpoint_room_gone", viewpoint=stop.room)
+                raise _error(
+                    "photo_tour_viewpoint_room_gone",
+                    viewpoint=_room_area_name(entry, stop.room),
+                )
             viewpoint = Viewpoint(
                 "",
                 room.name,
@@ -650,7 +786,7 @@ def _shots(entry: MaticConfigEntry, stops: list[TourStop]) -> list[_Shot]:
             )
         elif stop.viewpoint is None:
             assert stop.room is not None
-            shots.append(_Shot(stop, stop.room))
+            shots.append(_Shot(stop, stop.room, index=index))
             continue
         else:
             viewpoint = entry.runtime_data.viewpoints.find(stop.viewpoint)
@@ -674,6 +810,7 @@ def _shots(entry: MaticConfigEntry, stops: list[TourStop]) -> list[_Shot]:
                 math.remainder(
                     viewpoint.heading + turn * math.tau / stop.look_around, math.tau
                 ),
+                index,
             )
             for turn in range(stop.look_around)
         )
@@ -682,7 +819,7 @@ def _shots(entry: MaticConfigEntry, stops: list[TourStop]) -> list[_Shot]:
 
 def _stop_fields(entry: MaticConfigEntry, shot: _Shot) -> dict[str, Any]:
     if shot.viewpoint is None or shot.heading is None:
-        return {"room": shot.room}
+        return {"room": _room_area_name(entry, shot.room)}
     return {
         "viewpoint": shot.viewpoint.name,
         "room": _room_area_name(entry, shot.room),
@@ -723,28 +860,6 @@ async def _async_state(client: Any) -> RobotOperationalState:
     return state
 
 
-def _parked(state: RobotOperationalState) -> bool:
-    return PARKED_STATE_CODE in state.state_codes
-
-
-def _busy(state: RobotOperationalState) -> bool:
-    """Return whether the robot has a task that a tour would interrupt.
-
-    The robot reports returning (104) during every Go to room trip, so that
-    flag only counts while it isn't parked.
-    """
-    return state.cleaning or state.paused or (state.returning and not _parked(state))
-
-
-def _arrived_at(state: RobotOperationalState, room: str) -> bool:
-    """Require a parked state whose reported area names the requested room."""
-    return (
-        _parked(state)
-        and not (state.cleaning or state.paused)
-        and _same_area(state.current_area, room)
-    )
-
-
 def _room_area_name(entry: MaticConfigEntry, identifier: str) -> str:
     """Resolve a room ID to the mapped name that robot state reports."""
     floor_plan = entry.runtime_data.session.floor.value
@@ -760,32 +875,6 @@ def _room_area_name(entry: MaticConfigEntry, identifier: str) -> str:
         # Let go_to_room return its established unknown/ambiguous-room error.
         return identifier
     return name
-
-
-def _left_parked(state: RobotOperationalState, area: str) -> bool:
-    """Return whether the robot still waits, with no task, where it arrived.
-
-    A clean paused near a room can also report 109, and so does a Go to room
-    someone else sent once it arrives, but in another area.
-    """
-    return (
-        _parked(state)
-        and not (state.cleaning or state.paused)
-        and _same_area(state.current_area, area)
-    )
-
-
-def _same_area(first: str | None, second: str | None) -> bool:
-    """Compare known room names using the firmware's canonical area rules."""
-    first_key = room_name_key(first)
-    second_key = room_name_key(second)
-    return (
-        first_key is not None
-        and second_key is not None
-        and first_key not in {"unknown", "unavailable"}
-        and second_key not in {"unknown", "unavailable"}
-        and first_key == second_key
-    )
 
 
 def _resolve_rooms(entry: MaticConfigEntry, rooms: list[str]) -> set[str] | None:
@@ -869,7 +958,7 @@ async def _async_still_parked(entry: MaticConfigEntry, area: str) -> bool:
         state: RobotOperationalState = await entry.runtime_data.client.async_get_state()
     except MaticError:
         return False
-    return _left_parked(state, area)
+    return left_parked(state, area)
 
 
 def _error(key: str, **placeholders: str) -> HomeAssistantError:

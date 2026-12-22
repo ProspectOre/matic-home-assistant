@@ -36,6 +36,8 @@ VIEWPOINTS_API_URL = "/api/matic_robot/photo_gallery/{entry_id}/viewpoints"
 VIEWPOINT_API_URL = (
     "/api/matic_robot/photo_gallery/{entry_id}/viewpoints/{viewpoint_id}"
 )
+PHOTO_ROUTES_API_URL = "/api/matic_robot/photo_gallery/{entry_id}/routes"
+PHOTO_ROUTE_API_URL = "/api/matic_robot/photo_gallery/{entry_id}/routes/{route_id}"
 PHOTO_STAR_API_URL = "/api/matic_robot/photo_gallery/{entry_id}/photos/{photo_id}/star"
 
 PRIVATE_NO_STORE_HEADERS = {

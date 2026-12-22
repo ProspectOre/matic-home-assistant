@@ -740,7 +740,7 @@ def test_action_metadata_matches_the_room_native_public_api() -> None:
     services = yaml.safe_load((INTEGRATION / "services.yaml").read_text())
 
     assert set(strings["services"]) == set(services)
-    assert len(services) == 24
+    assert len(services) == 26
     # 0.6 removed these; the release notes name each replacement.
     assert not {
         "intelligent_clean",
