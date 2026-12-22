@@ -517,7 +517,7 @@ export class EffectController {
       const preview = new RoomPreviewController(this.#store, this.#backend, this.#requests, {
         projection: () => this.#projection,
         disposed: () => this.#disposed,
-        dispatchMotion: (domain, service, data) => this.#motion.dispatchConfirmed(domain, service, data),
+        dispatchMotion: (domain, service, data) => this.#motion.dispatch(domain, service, data),
       });
       this.#roomPreview = preview;
       preview.reconcile();
@@ -549,7 +549,6 @@ export class EffectController {
 
   sync(projection: HassProjection): void {
     if (this.#disposed) return;
-    const previousSmartStop = this.#projection?.smartStop ?? null;
     const robotWasConnected = this.#projection?.host.robotConnected ?? null;
     const authorizationRestored = this.#projection?.host.administrator === false
       && projection.host.administrator;
@@ -605,8 +604,6 @@ export class EffectController {
         : projection.lastRun?.outcome === "running" ? projection.lastRun.runId : this.#store.value.heldRunId,
       nextSchedule: projection.nextSchedule ?? null,
       smartStop: projection.smartStop ?? null,
-      ...(projection.smartStop && !previousSmartStop && this.#store.value.command === "settling"
-        ? { command: "idle" as const } : {}),
       // A Pause or Resume settles once the robot enters or leaves paused.
       ...(this.#store.value.command === "starting" && ((projection.activity === "paused") !== (this.#store.value.activity === "paused")
         || (projection.activity === "cleaning" && this.#store.value.activity !== "cleaning"))

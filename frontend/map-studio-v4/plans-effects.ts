@@ -58,7 +58,7 @@ export class PlansEffects {
    */
   async runPlan(
     writes: () => Promise<typeof import("./catalog-writes") | null>,
-    start: (plan: string, token: string) => Promise<void>,
+    start: (plan: string, token: string) => Promise<unknown>,
   ): Promise<void> {
     const initial = this.#store.value;
     const plan = initial.selection.planId || initial.resources.plans.value?.selectedPlan;

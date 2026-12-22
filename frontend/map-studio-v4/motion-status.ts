@@ -1,7 +1,7 @@
 import { notice, type HassProjection } from "./contracts";
 import type { WorkspaceStore } from "./state";
 import { auxiliaryFences, fenceTime, readQuietMotion, rememberQuiet } from "./motion-recovery-evidence";
-import type { RobotMotionController } from "./robot-motion-controller";
+import type { MotionCallbacks, RobotMotionController } from "./robot-motion-controller";
 
 export function quietMotionStillCurrent(previous: HassProjection, current: HassProjection | null,
   state: WorkspaceStore["value"]): boolean {
@@ -74,4 +74,69 @@ export async function settleStatusRecheck(store: WorkspaceStore, entryId: string
   } else {
     store.dispatch({ type: "result", notice: { ...noNewReport } });
   }
+}
+
+const OUT: ReadonlySet<string> = new Set(["cleaning", "paused", "returning", "recharging", "heading_to_sink", "waiting_for_refill"]);
+const HOME: ReadonlySet<string> = new Set(["returning", "docked", "idle"]);
+
+/**
+ * Settles a Stop, Pause or Resume that Home Assistant accepted once the robot
+ * reports its effect, so it leaves no hold on the next command. The robot must
+ * have changed activity since the command was sent: one that was out is on its
+ * way home or at rest, or it paused or resumed as asked. Both reports carry
+ * Home Assistant's clock, so a browser clock that is off cannot hide the
+ * change. Finish after this room sends the robot nothing; the plan's own
+ * phase settles it, and shows that Home Assistant accepted it even before the
+ * reply, so Stop now is offered at once. A lost reply, a page reload and a Stop sent before the
+ * robot left the dock never settle here and keep their hold.
+ */
+export function settleAccepted(store: WorkspaceStore, motion: RobotMotionController,
+  callbacks: Pick<MotionCallbacks, "projection" | "disposed">, before: HassProjection,
+  service: string, data: Readonly<Record<string, unknown>>, sent: number, reply: Promise<unknown>): void {
+  const entry = before.entryKey;
+  if (!entry) return;
+  const goal = service === "pause" ? "paused" : service === "send_command" ? "cleaning" : null;
+  let accepted = false;
+  const effect = (p: HassProjection): "ended" | "under-way" | null => {
+    if (goal === null && data.stop_now !== true && p.smartStop) return "under-way";
+    if (!accepted || p.activity === before.activity || !((p.vacuumReportedAt ?? 0) > (before.vacuumReportedAt ?? 0))) return null;
+    if (OUT.has(before.activity) && HOME.has(p.activity)) return "ended";
+    return p.activity === goal ? "under-way" : null;
+  };
+  const settle = (p: HassProjection, ended: boolean): void => {
+    // Reading the fence also moves the controller to this robot. After a
+    // switch between robots the store changes first, and releasing the fence
+    // then would drop the other robot's hold and keep this one's.
+    const [held] = motion.motionFence();
+    const keys = auxiliaryFences(entry);
+    let newer = held > sent;
+    try {
+      newer ||= ["matic.start." + JSON.stringify([p.userKey, entry]), ...keys].some(key => fenceTime(key) > sent);
+      for (const key of keys) if (fenceTime(key) <= sent) localStorage.removeItem(key);
+    } catch { /* Without storage no other tab can hold a command. */ }
+    // A newer command, from this tab or another, keeps its own hold.
+    if (newer) return;
+    const { command, unconfirmedStart } = store.value;
+    if (ended) rememberQuiet(store, p, sent);
+    motion.releaseMotionFence();
+    if (command === "settling" || (command === "failed" && unconfirmedStart)) {
+      store.dispatch({ type: "result", command: "idle", notice: null });
+    }
+  };
+  let waiting = true;
+  const stop = (): void => {
+    waiting = false;
+    queueMicrotask(() => unsubscribe());
+  };
+  const check = (): void => {
+    if (!waiting) return;
+    const p = callbacks.projection();
+    const seen = p?.entryKey === entry && p.userKey === before.userKey ? effect(p) : null;
+    if (!seen && !callbacks.disposed()) return;
+    stop();
+    if (p && seen && !callbacks.disposed()) settle(p, seen === "ended");
+  };
+  const unsubscribe = store.subscribe(check);
+  void reply.then(() => { accepted = true; }, stop);
+  check();
 }

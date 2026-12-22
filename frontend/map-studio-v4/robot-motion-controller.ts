@@ -8,7 +8,7 @@ import {
   type WorkspaceStore,
 } from "./state";
 
-interface MotionCallbacks {
+export interface MotionCallbacks {
   readonly projection: () => HassProjection | null;
   readonly disposed: () => boolean;
   readonly refreshCatalog: () => void;
@@ -121,11 +121,8 @@ export class RobotMotionController {
     this.#settleTimer = null;
   }
 
-  async dispatch(domain: string, service: string, data: Readonly<Record<string, unknown>>): Promise<void> {
-    await this.dispatchConfirmed(domain, service, data);
-  }
-
-  async dispatchConfirmed(domain: string, service: string, data: Readonly<Record<string, unknown>>): Promise<boolean> {
+  /** Sends one robot command. True once Home Assistant accepted it. */
+  async dispatch(domain: string, service: string, data: Readonly<Record<string, unknown>>): Promise<boolean> {
     const projection = this.#callbacks.projection();
     if (projection) this.observe(projection);
     const state = this.#store.value;
@@ -148,12 +145,12 @@ export class RobotMotionController {
     const current = (): boolean => !this.#callbacks.disposed()
       && revision === this.#revision && projection.entryKey === this.#callbacks.projection()?.entryKey;
     const toggle = pausing || resuming;
+    const startingClean = !stopping && !toggle;
     const settlingCommand = stopping ? "settling" : "starting";
     this.#clearSettleTimer();
     this.#store.dispatch({ type: "result", command: settlingCommand, notice: null });
     try {
       // A lost acknowledgement must not hold the controls forever.
-      const startingClean = !stopping && !toggle;
       // Stop never waits on storage. Injected transports without a browser
       // reservation own their own serialization.
       if (!stopping && this.#backend.reserveMotion) {
@@ -166,18 +163,18 @@ export class RobotMotionController {
           return false;
         }
       }
-      this.#remember(Date.now());
+      const sent = Date.now();
+      this.#remember(sent);
       const rooms = service === "go_to_room" ? state.resources.plans.value?.rooms : undefined;
       const name = rooms?.find(room => room.roomId === data.room)?.name;
-      this.#visit = name && rooms?.filter(room => room.name === name).length === 1 ? { at: this.#sent, name } : undefined;
-      await this.#backend.service(domain, service, data, entityId, { acknowledgementTimeout: "mutation" });
+      this.#visit = name && rooms?.filter(room => room.name === name).length === 1 ? { at: sent, name } : undefined;
+      const reply = this.#backend.service(domain, service, data, entityId, { acknowledgementTimeout: "mutation" });
+      // The robot's report, or a Smart Stop's phase, settles these. Without
+      // the chunk the hold stays for Check robot status.
+      if (!startingClean) void import("./motion-status").then(({ settleAccepted }) =>
+        settleAccepted(this.#store, this, this.#callbacks, projection, service, data, sent, reply)).catch(() => undefined);
+      await reply;
       if (!current()) return false;
-      if (stopping && data.stop_now !== true && this.#store.value.smartStop) {
-        // The backend has confirmed that this run will finish its current
-        // entry; the user can now choose the explicit immediate override.
-        this.#store.dispatch({ type: "result", command: "idle" });
-        return true;
-      }
       if (startingClean) {
         // Service acceptance can precede the first robot update. Keep Start
         // locked through that gap, including when the response arrives last.
@@ -188,8 +185,9 @@ export class RobotMotionController {
         }
       }
       // A Pause or Resume the robot already reported has settled; a later
-      // report settles it as it enters or leaves paused (effects.ts).
-      if (toggle && this.#store.value.activity !== state.activity) {
+      // report settles it as it enters or leaves paused (effects.ts). A Smart
+      // Stop's phase can settle it before the reply too (motion-status.ts).
+      if (toggle ? this.#store.value.activity !== state.activity : stopping && this.#store.value.command !== settlingCommand) {
         this.#store.dispatch({ type: "result", command: "idle" });
         return true;
       }
@@ -208,7 +206,7 @@ export class RobotMotionController {
       if (service === "go_to_room" && !this.#sent) return true;
       const failureNotice = stopping ? STOP_UNCONFIRMED
         : await this.#callbacks.failureNotice(error, { domain, service, data });
-      if (!current() || (toggle && this.#store.value.command !== "starting")) return false;
+      if (!current() || (!startingClean && this.#store.value.command !== settlingCommand)) return false;
       this.#store.dispatch({
         type: "result",
         command: "failed",
