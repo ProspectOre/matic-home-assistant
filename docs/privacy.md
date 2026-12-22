@@ -55,19 +55,23 @@ and downloaded diagnostics; automations refer to areas by name.
 
 ## Map access
 
-Every Home Assistant user can open Matic Map. A user who is not an
-administrator sees the room camera's picture: room outlines, room names and the
-robot's position. They also see the robot's status, the names of enabled plans
-and the controls listed in [Matic Map](map.md). That view
-reads only Home Assistant entity states and calls Home Assistant actions, so
-Home Assistant's entity permissions apply.
+Every Home Assistant user can open Matic Map. **A user who is not an
+administrator sees the live map too, and its 3D photo can show the inside of
+your home**: floors, furniture and belongings, with room outlines, room names
+and the robot's position. They also see the robot's status, the names of
+enabled plans and the controls listed in [Matic Map](map.md). The controls read
+Home Assistant entity states and call Home Assistant actions, so Home
+Assistant's entity permissions apply.
 
-The photographic map can reveal the interior of your home; its camera is
-disabled by default and Matic Map never shows it to other users. The
-interactive map, scene, saved-map, area, plan, queue, photo gallery, Wi-Fi,
-floor layer and history endpoints, and the workspace updates, require an
-administrator. If you enable the photographic camera, Home Assistant's camera
-permissions govern access.
+The live map follows the permission of the robot's `Map` camera. To keep it to
+administrators, disable that camera under the device's entities; this also
+removes the camera from dashboards. A user whose permissions leave out the
+camera does not get the map either.
+
+The saved-map, area, plan, queue, photo gallery, Wi-Fi, floor layer and history
+endpoints, and the workspace updates, require an administrator. The separate
+photographic map camera, a picture for dashboards, is disabled by default; if
+you enable it, Home Assistant's camera permissions govern access.
 
 Map responses are not browser-cached. An ordinary reload preserves the local
 map store; removing the integration deletes it.

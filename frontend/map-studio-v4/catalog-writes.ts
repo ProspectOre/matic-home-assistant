@@ -3,7 +3,7 @@ import { sharedRulePlans } from "./shared-room-rules";
 // Plan, area, robot-setting and queue writes. effects.ts loads this module
 // only when one of those controls is used, keeping it out of startup.
 import { notice, type DeleteSharedCadenceAction, type HassProjection, type PlanDraft, type PlanOrigin, type ResetCadenceAction, type RobotSettingAction, type WorkspaceNotice, type WorkspaceState } from "./contracts";
-import { parseSavedPlanId, type AreasCatalog, type PlansCatalog, type NextRunPreview, type Unchecked } from "./backend-contracts";
+import { boundedString, objectValue, type AreasCatalog, type PlansCatalog, type NextRunPreview, type Unchecked } from "./backend-contracts";
 import type * as wire from "./backend-schema";
 import { BackendError, type MaticBackend } from "./backend";
 import { canEditCoordinates, initialWorkspaceState, draftForPlan, hasStoppableWork, sharedCadenceDeleteRequestIsCurrent, type WorkspaceStore } from "./state";
@@ -23,10 +23,17 @@ export const createQueueActionController = (
   options: import("./queue-action-controller").QueueActionControllerOptions,
 ): import("./queue-action-controller").QueueActionController => new QueueActionController(options);
 
+const parseSavedPlanId = (value: unknown): string => {
+  const result = objectValue(value, "invalid-plan-save-response");
+  const response = objectValue(result.response, "invalid-plan-save-response");
+  const plan = objectValue(response.plan, "invalid-plan-save-response");
+  return boundedString(plan.id, 128, "invalid-plan-save-response");
+};
+
 /** Shared guards and parsers used by deferred catalog and queue writes. */
 export interface CatalogWriteHelpers {
   readonly notice: typeof import("./contracts").notice;
-  readonly parseSavedPlanId: typeof import("./backend-contracts").parseSavedPlanId;
+  readonly parseSavedPlanId: typeof parseSavedPlanId;
   readonly BackendError: typeof import("./backend").BackendError;
   readonly isAbort: (error: unknown) => boolean;
   readonly canEditCoordinates: typeof import("./state").canEditCoordinates;

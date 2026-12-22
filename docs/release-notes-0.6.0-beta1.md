@@ -299,6 +299,11 @@ and the first use of each logs a warning. Matic (Unofficial) 0.7 removes them.
   robot's vacuum entity, with the same fields, targets and responses. A user
   who isn't an administrator needs control of every entity a target names, not
   only the vacuum.
+- **Everyone sees the live map.** Every Home Assistant user can open Matic
+  Map. People who aren't administrators can start and stop cleans and follow
+  the robot on the live map, whose 3D photo can show the inside of your home.
+  To keep the map to administrators, disable the robot's `Map` camera; see
+  [Privacy](privacy.md#map-access).
 - **Old custom areas.** Custom areas saved before 0.5 that 0.5 never updated
   must be redrawn. A Repair lists them, and plans that use them won't run until
   they are.

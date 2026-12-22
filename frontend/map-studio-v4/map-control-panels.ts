@@ -112,7 +112,7 @@ function layersGroup({ state, t, intent, canvas }: Context) {
     { key: "labels", glyph: mdiLabelOutline, label: t("v4_room_names", "Room names"), action: { type: "toggle-labels" } },
   ];
   const liveFloor = state.dataMode === "live" && !state.floor.readOnly && state.selection.floorId === "current";
-  if (state.dataMode === "live" && state.selection.floorId === "current") {
+  if (state.host.administrator && state.dataMode === "live" && state.selection.floorId === "current") {
     layers.push({
       key: "zones", glyph: mdiVectorPolygon, label: t("v4_app_zones", "Zones"),
       note: shown.zones ? undefined : t("v4_layer_zones_note", "Hidden on the map. Restrictions still apply."), action: { type: "toggle-zones" },
@@ -130,7 +130,7 @@ function layersGroup({ state, t, intent, canvas }: Context) {
     key: "wifi", glyph: mdiWifi, label: t("v4_wifi_signal", "Wi-Fi signal"),
     note: shown.wifi ? wifiLayerNote(state, t) : undefined, failed: state.wifiSignal?.status === "failed", action: { type: "toggle-wifi-signal" },
   });
-  if (liveFloor && state.activity === "cleaning") layers.push({
+  if (state.host.administrator && liveFloor && state.activity === "cleaning") layers.push({
     key: "coverage", glyph: mdiGridLarge, label: t("v4_live_coverage", "Live cleaning coverage"),
     note: !shown.coverage ? undefined : shown.wifi ? t("v4_coverage_wifi", "Turn off Wi-Fi signal to see coverage.")
       : state.liveCoverage === null ? t("v4_coverage_unavailable", "Coverage unavailable.")

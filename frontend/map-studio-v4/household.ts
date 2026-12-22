@@ -1,15 +1,22 @@
-import { css, html, LitElement, nothing, type PropertyValues } from "lit";
-import { unsafeStatic } from "lit/static-html.js";
-import type { HassEntityLike, HassLike, WorkspaceIntent, WorkspaceState } from "./contracts";
+import { css, LitElement, nothing, type PropertyValues } from "lit";
+import { html, unsafeStatic } from "lit/static-html.js";
+import type { DateFormat, HassEntityLike, HassLike, WorkspaceIntent, WorkspaceState } from "./contracts";
 import { controls } from "./controls";
-import { selectControls } from "./select-controls";
-import { PANEL_TAG } from "./element-tags";
+import { MAP_CANVAS_TAG, PANEL_TAG } from "./element-tags";
+import { cleanBarStyles } from "./home-clean-history";
+import { HouseholdMapFeed, householdMapState, reduceHouseholdView, viewOf, type HouseholdView } from "./household-map";
 
 import { icon, iconChevronDown, iconHome } from "./icons";
 import { endedCleanLine, recordedCleanLine } from "./last-clean";
+import { chunkStatus, LazyChunk } from "./lazy-chunk";
+import { listStyles } from "./list-styles";
 import { translate } from "./localize";
+import "./map-canvas";
 import { nowBar, selectNowActions, type NowAction, type NowActionId } from "./now-bar";
-import { statusCopy } from "./shell-presentation";
+import { savedRowStyles } from "./saved-row-styles";
+import { selectControls } from "./select-controls";
+import { SheetController } from "./sheet-controller";
+import { mapOffsets, statusCopy } from "./shell-presentation";
 import { shellStyles } from "./shell-styles";
 import { pausedRunEnded } from "./state";
 import { ResolvedTheme } from "./theme-probe";
@@ -17,10 +24,8 @@ import { ResolvedTheme } from "./theme-probe";
 /** The tag panel.ts renders for a signed-in user who is not an administrator. */
 const HOUSEHOLD_TAG = `${PANEL_TAG}-home`;
 export const householdTag = unsafeStatic(HOUSEHOLD_TAG);
+const mapCanvasTag = unsafeStatic(MAP_CANVAS_TAG);
 
-// While the robot is out, the room map is read again this often so its
-// position stays current; Home Assistant's own camera cards do the same.
-const MAP_REFRESH_MS = 10_000;
 // A call Home Assistant has not answered stops holding the controls after
 // this long, as the administrator view's mutation acknowledgement does.
 const CALL_WAIT_MS = 20_000;
@@ -67,12 +72,13 @@ const householdWork = (state: WorkspaceState, hass: HassLike | undefined): boole
 
 /**
  * Matic Map for a Home Assistant user who is not an administrator (owner,
- * 2026-12-16): the robot's status, Stop, Pause and Resume, Clean everything,
- * the saved plans and the room map. It reads only Home Assistant states this
- * user already receives and acts only through Home Assistant actions, so Home
- * Assistant's own permissions decide what goes through. It never calls the
- * integration's administrator views, so photos, the camera, editing, saved
- * maps, diagnostics and robot settings are not shown at all.
+ * 2026-12-16): the robot's status, Stop, Pause and Resume, Clean everything
+ * and the saved plans, beside the administrators' own live map (owner,
+ * 2026-12-22), to look at and follow. Its controls read only Home Assistant
+ * states this user already receives and act only through Home Assistant
+ * actions, so Home Assistant's own permissions decide what goes through. It
+ * never calls the integration's administrator views, so photos, the camera,
+ * editing, saved maps, diagnostics and robot settings are not shown at all.
  */
 class MaticHousehold extends LitElement {
   static override properties = {
@@ -80,26 +86,17 @@ class MaticHousehold extends LitElement {
     state: { attribute: false },
     drawer: { attribute: false },
     scheme: { attribute: false },
+    dates: { attribute: false },
     _sent: { state: true },
     _notices: { state: true },
-    _frame: { state: true },
+    _helpOpen: { state: true },
   };
 
-  static override styles = [shellStyles, controls, selectControls, css`
-.workspace { overflow: auto; }
-.canvas { display: grid; place-items: center; padding: var(--ms-space-3); }
-.canvas img { display: block; max-inline-size: 100%; max-block-size: 100%; object-fit: contain; border-radius: var(--ms-radius-md); }
-.canvas p { max-inline-size: 24rem; text-align: center; }
-.inspector { gap: var(--ms-space-3); padding-block-end: var(--ms-space-4); }
-.inspector > :not(.now-bar) { margin-inline: var(--ms-space-4); }
-.inspector h2 { margin: 0; font: var(--ms-t-head); }
-.household-actions { display: grid; gap: var(--ms-space-2); }
-.household-actions .ms-btn { justify-content: start; white-space: normal; overflow-wrap: anywhere; text-align: start; }
-.last-clean { flex: 1 0 100%; color: var(--ms-text-quiet); }
-.notice { padding: var(--ms-space-2) var(--ms-space-3); }
-.narrow .workspace { grid-template-rows: auto auto; }
-.narrow .canvas { block-size: min(60vh, 32rem); }
-.narrow .inspector { border-inline-start: 0; border-block-start: 1px solid var(--ms-line); }
+  static override styles = [shellStyles, controls, selectControls, listStyles, savedRowStyles, cleanBarStyles, css`
+.panel-heading:has(> .ms-sr-only:only-child) { margin-block-end: 0; }
+.notice { margin-block-end: var(--ms-space-3); padding: var(--ms-space-2) var(--ms-space-3); }
+#household-reason { margin: 0 0 var(--ms-space-2); }
+.household-note { margin-block: var(--ms-space-4) 0; }
 `];
 
   hass?: HassLike;
@@ -110,8 +107,26 @@ class MaticHousehold extends LitElement {
   readonly #theme = new ResolvedTheme(this);
   protected _sent: ReadonlyMap<string, Sent> = new Map();
   protected _notices: ReadonlyMap<string, Kind> = new Map();
-  protected _frame = 0;
-  #timer: ReturnType<typeof setInterval> | undefined;
+  protected _helpOpen = false;
+  dates?: DateFormat;
+  #helpLauncher: HTMLElement | null = null;
+  readonly #feed = new HouseholdMapFeed(() => this.hass, () => this.requestUpdate());
+  /** What this user chose for the map, once they have; until then the panel's saved choice. */
+  #view: HouseholdView | null = null;
+  /** The state the map shows. */
+  #shown: WorkspaceState | null = null;
+  readonly #help = new LazyChunk(this, async () => {
+    const help = await import("./map-help");
+    help.watchHelpDismissal(this, () => this._helpOpen, () => this.#helpLauncher, () => this.#closeHelp(false));
+    return help;
+  });
+  readonly #sheet = new SheetController(this, {
+    state: () => this.state!,
+    helpOpen: () => false,
+    helpReturnsFull: () => false,
+    announce: () => undefined,
+    focusPanel: () => this.renderRoot.querySelector<HTMLElement>("#workspace-title")?.focus({ preventScroll: true }),
+  });
   /** Each robot's wait for Home Assistant's answer. */
   readonly #waits = new Map<string, ReturnType<typeof setTimeout>>();
   #token = 0;
@@ -121,14 +136,13 @@ class MaticHousehold extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    this.#timer = setInterval(() => {
-      const state = this.state;
-      if (document.visibilityState === "visible" && state && (householdWork(state, this.hass) || state.activity === "problem")) this._frame += 1;
-    }, MAP_REFRESH_MS);
+    this.#feed.connect();
+    this.#sheet.connect();
   }
 
   override disconnectedCallback(): void {
-    clearInterval(this.#timer);
+    this.#feed.disconnect();
+    this.#sheet.disconnect();
     for (const wait of this.#waits.values()) clearTimeout(wait);
     this.#waits.clear();
     this._sent = new Map();
@@ -137,19 +151,21 @@ class MaticHousehold extends LitElement {
 
   protected override updated(changed: PropertyValues<this>): void {
     if (changed.get("scheme") !== undefined) this.#theme.resolve();
+    this.#sheet.afterRender();
   }
 
-  protected override willUpdate(changed: PropertyValues<this>): void {
-    // Read the map once more when work ends, so it shows where the robot stopped.
-    const before = changed.get("state") as WorkspaceState | undefined;
+  protected override willUpdate(): void {
+    this.#sheet.captureFocus();
     const state = this.state;
     if (!state) return;
-    const was = changed.has("hass") ? changed.get("hass") as HassLike | undefined : this.hass;
-    if (before && before.selection.entryId === state.selection.entryId
-      && householdWork(before, was) && !householdWork(state, this.hass)) this._frame += 1;
-    // An accepted start settles once the robot reports the work.
     const entryId = state.selection.entryId;
-    if (entryId && this._sent.get(entryId)?.answered && householdWork(state, this.hass)) this.#settled(entryId);
+    const working = householdWork(state, this.hass);
+    // An accepted start settles once the robot reports the work.
+    if (entryId && this._sent.get(entryId)?.answered && working) this.#settled(entryId);
+    this.#feed.follow(this.#mapOffered(entryId) ? entryId : null, working || state.activity === "problem");
+    this.#shown = householdMapState(state, this.#feed, this.#view, this.#shown);
+    // Following can end on its own, when the robot changes floors.
+    if (this.#view) this.#view = viewOf(this.#shown);
   }
 
   #settled(entryId: string): void {
@@ -223,14 +239,33 @@ class MaticHousehold extends LitElement {
     return ["matic_robot", "stop_intelligent_cleaning", { include_unmanaged: true }];
   }
 
-  #map(entryId: string | null) {
-    // Only the room map: the 3D photo map can show the inside of the home.
+  /** The live map goes to whoever may see the robot's Map camera, so without that camera there is none to ask for. */
+  #mapOffered(entryId: string | null): boolean {
     const camera = this.#entity("camera.", (entity) => matic(entity, entryId) && entity.attributes?.source === "local_room_map")?.[1];
-    const picture = camera && camera.state !== "unavailable" ? camera.attributes?.entity_picture : undefined;
-    return typeof picture === "string" && picture.startsWith("/api/camera_proxy/")
-      ? html`<img src=${`${picture}&width=1024&height=1024&time=${this._frame}`}
-          alt=${this.#t("v4_household_map_alt", "Room map with the robot's position")}>`
-      : html`<p class="ms-meta" role="status">${this.#t("v4_household_map_unavailable", "Home Assistant can't show the room map right now. If this lasts, ask a Home Assistant administrator to check the robot's Map camera.")}</p>`;
+    return !!camera && camera.state !== "unavailable";
+  }
+
+  readonly #mapIntent = (event: Event): void => {
+    const intent = (event as CustomEvent<WorkspaceIntent>).detail;
+    // One press can ask for two things, such as 2D and its colors, before the next render.
+    const view = this.#shown && reduceHouseholdView({ ...this.#shown, ...this.#view }, intent);
+    // The panel remembers how this user likes the map; the rest is of no use to it.
+    if (!view || intent.type === "set-camera" || intent.type === "set-follow-mode") event.stopPropagation();
+    if (!view) return;
+    this.#view = view;
+    this.requestUpdate();
+  };
+
+  readonly #mapHelp = (event: Event): void => {
+    if (this._helpOpen) return this.#closeHelp(true);
+    this.#helpLauncher = event.composedPath()[0] as HTMLElement;
+    this.#help.request();
+    this._helpOpen = true;
+  };
+
+  #closeHelp(restoreFocus: boolean): void {
+    this._helpOpen = false;
+    if (restoreFocus) this.#helpLauncher?.focus();
   }
 
   #emit(intent: WorkspaceIntent): void {
@@ -245,7 +280,8 @@ class MaticHousehold extends LitElement {
     const openDrawer = this.drawer ? t("v4_open_navigation", "Open Home Assistant sidebar") : null;
     const entryId = state.selection.entryId;
     const vacuum = this.#entity("vacuum.", (entity) => matic(entity, entryId))?.[0];
-    // Status reads as on the live map: the room camera stands in for it here.
+    const shown = this.#shown ?? state;
+    // The status is the robot's, which this user reads from Home Assistant with or without a map.
     const run = state.lastRun;
     const ended = run && run.outcome !== "running" && (state.activity === "idle" || state.activity === "docked" || pausedRunEnded(state));
     const status = {
@@ -269,13 +305,18 @@ class MaticHousehold extends LitElement {
         : t("v4_home_busy_detail", "You can start a new clean when it's done.");
     const held = !ready || !!this.#sentFor(entryId);
     const start = (call: Call) => () => { if (!held && vacuum && entryId) this.#call(entryId, vacuum, call, "start"); };
-    const button = (label: string, call: Call, primary = false) => html`<button
-      class=${primary ? "ms-btn ms-btn--primary" : "ms-btn ms-btn--secondary"} type="button"
-      aria-disabled=${held ? "true" : nothing} aria-describedby=${held && reason ? "household-reason" : nothing}
-      @click=${start(call)}>${primary ? icon(iconHome) : nothing}<span>${label}</span></button>`;
+    const describedBy = held && reason ? "household-reason" : nothing;
     const plans = vacuum ? this.#plans(vacuum) : [];
+    const narrow = this.#sheet.narrow ?? state.narrowHint;
+    const compact = this.#sheet.compact;
+    const fullSheet = narrow && this.#sheet.detent === "full";
+    const [sheetOffset] = mapOffsets(false, narrow, false, this.#sheet.offset);
+    const reload = () => window.location.reload();
+    const help = !this._helpOpen ? null : this.#help.value
+      ? this.#help.value.renderMapHelp({ state: shown, coarse: window.matchMedia("(any-pointer: coarse)").matches, t, close: () => this.#closeHelp(true) })
+      : chunkStatus(this.#help.status, this.hass?.localize, reload);
     return html`
-      <div class=${`root ${state.narrowHint ? "narrow" : "wide"}`}>
+      <div class=${`root ${narrow ? "narrow" : "wide"}${compact ? " compact" : ""}`}>
         <div class="app">
           <header class="app-bar">
             <h1 class="title" aria-label=${title}>${openDrawer ? html`<button
@@ -287,22 +328,70 @@ class MaticHousehold extends LitElement {
               @change=${(event: Event) => this.#emit({ type: "select-entry", entryId: (event.currentTarget as HTMLSelectElement).value })}
             >${state.robots.map((robot) => html`<option value=${robot.entryId} ?selected=${robot.entryId === entryId}>${robot.label}</option>`)}</select>` : nothing}
           </header>
-          <main class="workspace">
-            <section class="canvas" aria-label=${t("v4_household_map_heading", "Room map")}>${this.#map(entryId)}</section>
-            <section class="inspector" aria-label=${t("v4_space_home", "Home")}>
-              ${now}
-              ${unanswered ? html`<p class="notice" data-tone="error" role="alert">${unanswered === "stop"
-                ? t("v4_notice_stop_unconfirmed", "Check whether the robot stopped.")
-                : t("v4_notice_action_unconfirmed", "Command unconfirmed. Check the robot before sending another.")}</p>` : nothing}
-              ${vacuum ? html`<div class="household-actions" role="group" aria-label=${t("v4_ways_to_clean", "Ways to clean")}>
-                ${button(t("v4_clean_everything", "Clean everything"), ["vacuum", "start", {}], true)}
-              </div>
-              ${reason ? html`<p class="ms-meta" id="household-reason">${reason}</p>` : nothing}
-              ${plans.length ? html`<h2>${t("v4_shortcuts_heading", "Shortcuts")}</h2>
-                <div class="household-actions">${plans.map((name) =>
-                  button(t("v4_shortcut_run", "Run {name}", { name }), ["matic_robot", "run_selected_plan", { plan: name }]))}</div>` : nothing}` : nothing}
-              <p class="ms-meta">${t("v4_household_note", "Ask a Home Assistant administrator to change plans, photos or robot settings.")}</p>
-            </section>
+          <main class="workspace" style=${sheetOffset}>
+            <div class="canvas">
+              <${mapCanvasTag}
+                class="map-canvas"
+                style=${sheetOffset}
+                @matic-workspace-intent=${this.#mapIntent}
+                @matic-map-help=${this.#mapHelp}
+                @matic-pose-motion=${(event: Event) => this.#feed.requestMotion(event)}
+                .state=${shown}
+                .scheme=${this.scheme}
+                .localize=${this.hass?.localize}
+                .dates=${this.dates}
+                .retry=${reload}
+                .narrow=${narrow}
+                ?data-short=${compact && fullSheet}
+                ?data-sheet-full=${fullSheet}
+                .optionsSheet=${this.#sheet}
+                .help=${help}
+              >${fullSheet ? html`<button class="sheet-scrim" slot="scrim" data-map-control type="button"
+                  aria-label=${t("v4_collapse_sheet", "Collapse panel")} @click=${() => this.#sheet.setDetent("peek")}></button>` : nothing}
+              </${mapCanvasTag}>
+            </div>
+            <aside
+              class=${narrow ? "inspector mobile-sheet" : "inspector"}
+              data-detent=${narrow ? this.#sheet.detent : nothing}
+              data-workflow="none"
+              aria-label=${t("v4_map_workspace", "Cleaning panel")}
+            >
+              ${narrow ? html`<div class="sheet-grip"
+                @pointerdown=${this.#sheet.gripDown} @pointermove=${this.#sheet.gripMove}
+                @pointerup=${this.#sheet.gripUp} @pointercancel=${this.#sheet.gripUp}>
+                <span class="sheet-handle" role="presentation"></span>
+                ${now}
+                ${([1, -1] as const).map((step) => html`<button class="skip-link ms-btn ms-btn--primary" type="button"
+                  aria-controls="sheet-panel" ?disabled=${this.#sheet.detent === (step < 0 ? "peek" : "full")}
+                  @click=${() => this.#sheet.step(step)}>${step < 0 ? t("v4_show_less", "Collapse panel") : t("v4_show_more", "Expand panel")}</button>`)}
+              </div>` : now}
+              <section class=${narrow ? "sheet-panel" : "workflow"} id="sheet-panel"
+                @pointerdown=${narrow ? this.#sheet.bodyDown : nothing} @pointermove=${narrow ? this.#sheet.bodyMove : nothing}
+                @pointerup=${narrow ? this.#sheet.bodyUp : nothing} @pointercancel=${narrow ? this.#sheet.bodyUp : nothing}>
+                <div class="panel-top"><div class="panel-heading">
+                  <h2 id="workspace-title" class="ms-sr-only" tabindex="-1">${t("v4_space_home", "Home")}</h2>
+                </div></div>
+                <div class=${narrow ? "sheet-body" : "workflow-body"} role="region" aria-labelledby="workspace-title">
+                  ${unanswered ? html`<p class="notice" data-tone="error" role="alert">${unanswered === "stop"
+                    ? t("v4_notice_stop_unconfirmed", "Check whether the robot stopped.")
+                    : t("v4_notice_action_unconfirmed", "Command unconfirmed. Check the robot before sending another.")}</p>` : nothing}
+                  ${reason ? html`<p class="ms-meta" id="household-reason">${reason}</p>` : nothing}
+                  ${vacuum ? html`<div class="clean-bar" role="group" aria-label=${t("v4_ways_to_clean", "Ways to clean")}>
+                    <button class="ms-btn ms-btn--primary" type="button" aria-disabled=${held ? "true" : nothing} aria-describedby=${describedBy}
+                      @click=${start(["vacuum", "start", {}])}>${icon(iconHome)}<span>${t("v4_clean_everything", "Clean everything")}</span></button>
+                  </div>
+                  ${plans.length ? html`<h3 class="ms-section-heading">${t("v4_shortcuts_heading", "Shortcuts")}</h3>
+                    <ul class="ms-group">${plans.map((name) => html`<li class="saved-row">
+                      <span class="ms-row ms-row__body"><span class="ms-row__title"><bdi>${name}</bdi></span></span>
+                      <button class="ms-btn saved-row__run" type="button" aria-label=${t("v4_shortcut_run", "Run {name}", { name })}
+                        aria-disabled=${held ? "true" : nothing} aria-describedby=${describedBy}
+                        @click=${start(["matic_robot", "run_selected_plan", { plan: name }])}>${t("v4_run", "Run")}</button>
+                    </li>`)}</ul>` : nothing}` : nothing}
+                  ${this.#feed.closed ? html`<p class="ms-meta household-note" role="status">${t("v4_household_map_unavailable", "Home Assistant can't show the map right now. If this lasts, ask a Home Assistant administrator to check the robot's Map camera.")}</p>` : nothing}
+                  <p class="ms-meta household-note">${t("v4_household_note", "Ask a Home Assistant administrator to change plans, photos or robot settings.")}</p>
+                </div>
+              </section>
+            </aside>
           </main>
         </div>
       </div>`;

@@ -1,7 +1,8 @@
 // Matic Map for a Home Assistant user who is not an administrator: status,
-// Stop, Pause and Resume, Clean everything, the saved plans and the room map,
-// all through Home Assistant states and actions. Plans editing, areas,
-// photos, saved maps and robot settings are not shown at all.
+// Stop, Pause and Resume, Clean everything and the saved plans, all through
+// Home Assistant states and actions, beside the live map to look at and
+// follow. Plans editing, areas, photos, saved maps and robot settings are not
+// shown at all.
 import { expect, test } from "@playwright/test";
 import { loadGallery } from "./map_studio_v4_gallery.mjs";
 import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
@@ -10,14 +11,26 @@ const VACUUM = { entity_id: "vacuum.synthetic_robot" };
 const calls = (gallery) => gallery.evaluate((element) => element.householdCalls.map(({ domain, service, data, target }) => ({ domain, service, data, target })));
 const BUSY = "You can start a new clean when it's done.";
 
-test("a docked robot offers Clean everything, each saved plan and the room map, and nothing an administrator edits", async ({ page }) => {
+const MAP = "/api/matic_robot/household_map/synthetic-entry";
+const SCENE = "/api/matic_robot/slam_scene/synthetic";
+const liveMap = (gallery) => gallery.getByRole("img", { name: /^Live map for/u });
+const reads = (gallery, path) => gallery.evaluate((element, wanted) => element.householdMap.reads.filter((read) => read === wanted).length, path);
+const answer = (gallery, changes) => gallery.evaluate((element, next) => Object.assign(element.householdMap, next), changes);
+const set = (gallery, changes) => gallery.evaluate((element, next) => {
+  element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), ...next });
+}, changes);
+/** The state the map canvas draws. */
+const shown = (gallery) => gallery.locator("matic-map-canvas-v4").or(gallery.locator(".map-canvas")).first().evaluate(({ state }) => ({
+  view: state.view, labels: state.labelsVisible, follow: state.followMode, coherence: state.coherence,
+  exact: state.map.exactPose, revision: state.resources.scene.value?.revision ?? null, administrator: state.host.administrator,
+}));
+
+test("a docked robot offers Clean everything, each saved plan and the live map, and nothing an administrator edits", async ({ page }) => {
   const gallery = await loadGallery(page, { scenario: "household" });
   await expect(gallery.locator(".now-title")).toHaveText("Docked");
-  const map = gallery.getByRole("img", { name: "Room map with the robot's position" });
-  await expect(map).toBeVisible();
-  // Only the room map; the 3D photo map stays an administrator's.
-  expect(await map.getAttribute("src")).toMatch(/^\/api\/camera_proxy\/camera\.synthetic_robot_map\?token=synthetic&/u);
-  await expect(gallery.getByRole("heading", { name: "Shortcuts", level: 2 })).toBeVisible();
+  await expect(liveMap(gallery)).toBeVisible();
+  await expect(liveMap(gallery)).toHaveAccessibleName(/The robot's position is confirmed\.$/u);
+  await expect(gallery.getByRole("heading", { name: "Shortcuts", level: 3 })).toBeVisible();
   for (const name of ["Plans", "Activity", "Photos", "Choose rooms", "Clean an area"]) {
     await expect(gallery.getByRole("button", { name, exact: true }), name).toHaveCount(0);
     await expect(gallery.getByRole("tab", { name, exact: true }), name).toHaveCount(0);
@@ -83,16 +96,19 @@ test("a refused Stop says so where it was pressed and lets the user press it aga
   await expect(stop).not.toHaveAttribute("aria-disabled", "true");
 });
 
-test("without the room map camera the view says what to do and keeps the controls", async ({ page }) => {
+test("without the Map camera the view says what to do, keeps the controls and asks for no map", async ({ page }) => {
   const gallery = await loadGallery(page, { scenario: "household-map-off" });
-  await expect(gallery.getByRole("img")).toHaveCount(0);
+  await expect(gallery.getByText("Map unavailable", { exact: true })).toBeVisible();
+  await expect(liveMap(gallery)).toHaveCount(0);
   await expect(gallery.getByRole("status")).toHaveText(/ask a Home Assistant administrator to check the robot's Map camera/u);
   await expect(gallery.getByRole("button", { name: "Clean everything", exact: true })).toBeVisible();
+  expect(await gallery.evaluate((element) => element.householdMap.reads)).toEqual([]);
 });
 
 test("controls keep 44 px targets on a phone", async ({ page }) => {
   const gallery = await loadGallery(page, { scenario: "household-cleaning", narrow: true });
-  for (const button of await gallery.getByRole("button").all()) {
+  await expect(liveMap(gallery)).toBeVisible();
+  for (const button of await gallery.locator("button:not(.skip-link):visible, summary:visible").all()) {
     const box = await button.boundingBox();
     expect(box?.height, await button.textContent()).toBeGreaterThanOrEqual(44);
   }
@@ -258,23 +274,138 @@ test("an administrator's unconfirmed start in this browser does not hold the hou
   await expect(gallery.getByRole("button", { name: "Stop cleaning", exact: true })).toHaveCount(0);
 });
 
-test("the room map is read again while the robot needs help and once when work ends", async ({ page }) => {
+test("the map turns, switches to 2D and hides its room names as the administrators' does", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "household" });
+  await expect(liveMap(gallery)).toBeVisible();
+  expect(await shown(gallery)).toMatchObject({ view: "three", labels: true, administrator: false });
+  const camera = () => gallery.locator(".map-canvas").evaluate(({ rendererController }) => rendererController.camera.yaw);
+  const yaw = await camera();
+  await gallery.getByRole("button", { name: "Rotate left", exact: true }).click();
+  await expect.poll(camera).not.toBe(yaw);
+
+  await gallery.getByRole("button", { name: "Map options", exact: true }).click();
+  await gallery.getByRole("button", { name: "2D photo", exact: true }).click();
+  await expect.poll(() => shown(gallery)).toMatchObject({ view: "top" });
+  await gallery.getByRole("button", { name: "Map options", exact: true }).click();
+  // Zones, the trail, Wi-Fi and coverage are not theirs to read.
+  await expect(gallery.locator("[data-layer-control]")).toHaveCount(1);
+  await gallery.getByRole("button", { name: "Room names", exact: true }).click();
+  await expect.poll(() => shown(gallery)).toMatchObject({ view: "top", labels: false });
+  // The panel remembers both, as it does for an administrator.
+  expect(await gallery.evaluate((element) => {
+    const { view, labelsVisible } = element.getWorkspaceSnapshot();
+    return { view, labelsVisible };
+  })).toEqual({ view: "top", labelsVisible: false });
+});
+
+test("a room's card tells about the room and offers no motion", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "household" });
+  await expect(liveMap(gallery)).toBeVisible();
+  await expect.poll(() => gallery.locator(".map-canvas").evaluate((canvas) => {
+    canvas.inspectRoom(canvas.state.resources.scene.value.metadata.rooms.find(({ name }) => name === "Kitchen").id);
+    return canvas.renderRoot.querySelector(".inspect")?.textContent ?? "";
+  })).toContain("Kitchen");
+  await expect(gallery.getByRole("button", { name: "Clean", exact: true })).toHaveCount(0);
+  await expect(gallery.getByRole("button", { name: "Go to room", exact: true })).toHaveCount(0);
+});
+
+test("Ride along follows the robot while it cleans and ends on its button", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "household-cleaning" });
+  const ride = gallery.getByRole("button", { name: "Ride along", exact: true });
+  await ride.click();
+  await expect(ride).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => shown(gallery)).toMatchObject({ view: "three", follow: "ride" });
+  // It holds through the next positions.
+  const before = await reads(gallery, MAP);
+  await expect.poll(() => reads(gallery, MAP)).toBeGreaterThan(before + 1);
+  await expect(ride).toHaveAttribute("aria-pressed", "true");
+  await ride.click();
+  await expect.poll(() => shown(gallery)).toMatchObject({ follow: "off" });
+});
+
+test("the position is read every second while the robot works and more slowly at rest; the map only when it changes", async ({ page }) => {
   await page.clock.install();
   const gallery = await loadGallery(page, { scenario: "household-cleaning" });
-  const map = gallery.getByRole("img", { name: "Room map with the robot's position" });
-  const frame = async () => new URL(await map.getAttribute("src"), "http://x").searchParams.get("time");
-  const set = (activity) => gallery.evaluate((element, value) => {
-    element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), activity: value, robotRun: null });
-  }, activity);
-  const before = await frame();
-  await set("docked");
-  await expect.poll(frame).not.toBe(before);
-  const docked = await frame();
+  await page.clock.runFor(500);
+  await expect(liveMap(gallery)).toBeVisible();
+  const during = async (milliseconds) => {
+    const before = await reads(gallery, MAP);
+    // Each answer arrives between ticks, as over a network.
+    for (let at = 0; at < milliseconds; at += 250) await page.clock.runFor(250);
+    return await reads(gallery, MAP) - before;
+  };
+  expect(await during(6_000)).toBeGreaterThanOrEqual(4);
+  await set(gallery, { activity: "docked", robotRun: null });
+  await page.clock.runFor(250);
+  expect(await during(6_000)).toBeLessThanOrEqual(3);
+  expect(await reads(gallery, SCENE)).toBe(1);
+
+  await answer(gallery, { answer: { scene_revision: 8 } });
+  await during(8_000);
+  expect(await reads(gallery, SCENE)).toBe(2);
+  expect(await shown(gallery)).toMatchObject({ revision: 8, coherence: "current" });
+});
+
+test("the robot leaves the map when its position goes stale or it changes floors", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "household-cleaning" });
+  await expect.poll(() => shown(gallery)).toMatchObject({ exact: true, coherence: "current" });
+  await answer(gallery, { answer: { pose: { pose_age_seconds: null } } });
+  await expect.poll(() => shown(gallery)).toMatchObject({ exact: false, coherence: "current" });
+  await expect(liveMap(gallery)).toHaveAccessibleName(/The robot position is not shown\.$/u);
+
+  // The other floor's map replaces this one once it is there.
+  const session = "b".repeat(64);
+  await answer(gallery, { answer: { map_floor_coherent: false, map_session_key: session, pose: { map_floor_coherent: false, position: null } } });
+  await expect.poll(() => shown(gallery)).toMatchObject({ coherence: "verifying", exact: false });
+  await answer(gallery, { answer: { map_session_key: session, pose: { map_session_key: session } } });
+  await expect.poll(() => shown(gallery), { timeout: 10_000 }).toMatchObject({ coherence: "current", exact: true });
+});
+
+test("@safety a map an administrator closes leaves the screen", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "household-cleaning" });
+  await expect(liveMap(gallery)).toBeVisible();
+  await answer(gallery, { status: 403 });
+  await expect(gallery.getByRole("status")).toHaveText(/ask a Home Assistant administrator to check the robot's Map camera/u);
+  await expect(gallery.getByText("Map unavailable", { exact: true })).toBeVisible();
+  expect(await shown(gallery)).toMatchObject({ revision: null, exact: false });
+  // The controls are Home Assistant's to allow, so they stay.
+  await expect(gallery.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+});
+
+test("a failed read keeps the map on screen and tries again", async ({ page }) => {
+  await page.clock.install();
+  const gallery = await loadGallery(page, { scenario: "household" });
+  await page.clock.runFor(500);
+  await expect(liveMap(gallery)).toBeVisible();
+  await answer(gallery, { status: 500 });
+  const before = await reads(gallery, MAP);
+  await page.clock.runFor(4_000);
+  await expect.poll(() => reads(gallery, MAP)).toBe(before + 1);
+  await expect(liveMap(gallery)).toBeVisible();
+  await answer(gallery, { status: 200 });
   await page.clock.runFor(10_000);
-  expect(await frame()).toBe(docked);
-  await set("problem");
-  await page.clock.runFor(10_000);
-  await expect.poll(frame).not.toBe(docked);
+  await expect.poll(() => reads(gallery, MAP)).toBeGreaterThan(before + 1);
+});
+
+test("a phone's panel opens and closes over the map", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "household", narrow: true });
+  const sheet = gallery.getByRole("complementary", { name: "Cleaning panel" });
+  await expect(sheet).toHaveAttribute("data-detent", "half");
+  await gallery.getByRole("button", { name: "Expand panel", exact: true }).press("Enter");
+  await expect(sheet).toHaveAttribute("data-detent", "full");
+  await gallery.locator(".sheet-scrim").press("Enter");
+  await expect(sheet).toHaveAttribute("data-detent", "peek");
+  await expect(gallery.locator(".now-title")).toBeVisible();
+});
+
+test("map help opens beside the map and closes on its button", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "household" });
+  const options = gallery.getByRole("button", { name: "Map options", exact: true });
+  await options.click();
+  await gallery.getByRole("button", { name: "Map controls", exact: true }).click();
+  await expect(gallery.getByRole("dialog", { name: "How to move the map" })).toBeVisible();
+  await gallery.getByRole("dialog", { name: "How to move the map" }).getByRole("button", { name: "Close", exact: true }).click();
+  await expect(gallery.getByRole("dialog", { name: "How to move the map" })).toHaveCount(0);
 });
 
 test("@safety the household view follows plan and camera changes that leave the robot's state alone", async ({ page }) => {
@@ -284,27 +415,35 @@ test("@safety the household view follows plan and camera changes that leave the 
   });
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
   const panel = page.locator(fixture.panelTag);
-  const change = (options, picture) => panel.evaluate((element, [names, token]) => {
+  const change = (options, camera) => panel.evaluate((element, [names, mapCamera]) => {
     const { states, entities } = element.hass;
     element.hass = {
       ...element.hass,
       user: { ...element.hass.user, is_admin: false },
+      fetchWithAuth: (path) => {
+        (window.__mapReads ??= []).push(path);
+        return Promise.reject(new Error("synthetic outage"));
+      },
       entities: { ...entities,
         "select.synthetic_plan": { device_id: "synthetic-device", platform: "matic_robot", translation_key: "saved_cleaning_plan" },
         "vacuum.synthetic": { device_id: "synthetic-device", platform: "matic_robot" } },
       states: { ...states,
         "select.synthetic_plan": { state: names[0] ?? "", attributes: { options: names } },
         "camera.synthetic_map": { state: "idle", attributes: {
-          matic_entry_id: "synthetic-entry", source: "local_room_map", entity_picture: `/api/camera_proxy/camera.synthetic_map?token=${token}` } } },
+          matic_entry_id: "synthetic-entry", source: "local_room_map" } } },
     };
-  }, [options, picture]);
-  await change(["Weekday"], "one");
+    if (!mapCamera) delete element.hass.states["camera.synthetic_map"];
+  }, [options, camera]);
+  const mapReads = () => page.evaluate(() => window.__mapReads ?? []);
+  await change(["Weekday"], false);
   await expect(panel.getByRole("button", { name: "Run Weekday", exact: true })).toBeVisible();
-  const map = panel.getByRole("img", { name: "Room map with the robot's position" });
-  await expect(map).toHaveAttribute("src", /token=one/u);
-  await change(["Weekday", "Kitchen after dinner"], "two");
+  await expect(panel.getByText(/check the robot's Map camera/u)).toBeVisible();
+  expect(await mapReads()).toEqual([]);
+  await change(["Weekday", "Kitchen after dinner"], true);
   await expect(panel.getByRole("button", { name: "Run Kitchen after dinner", exact: true })).toBeVisible();
-  await expect(map).toHaveAttribute("src", /token=two/u);
+  await expect(panel.getByText(/check the robot's Map camera/u)).toHaveCount(0);
+  // The map is all this view ever asks the integration for.
+  await expect.poll(mapReads).toEqual(["/api/matic_robot/household_map/synthetic-entry"]);
 });
 
 test("a household view that cannot load says so and offers Try again", async ({ page }) => {

@@ -311,6 +311,10 @@ export class MaticBackend {
     return this.#json("motionStatus", path, REQUEST_TIMEOUTS.catalog, signal, { cache: "no-store" });
   }
 
+  householdMap(entryId: string, signal?: AbortSignal): Promise<unknown> {
+    return this.#json("householdMap", `/api/matic_robot/household_map/${encodeURIComponent(entryId)}`, REQUEST_TIMEOUTS.workflow, signal);
+  }
+
   pose(entryId: string, signal?: AbortSignal): Promise<import("./backend-contracts").PoseModel> {
     return import("./pose-fallback").then(({ requestPose }) =>
       requestPose(entryId, signal, (path, requestSignal) =>

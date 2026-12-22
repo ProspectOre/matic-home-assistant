@@ -892,7 +892,7 @@ async def test_scene_view_hides_missing_wrong_or_unloaded_entries(entry) -> None
     )
 
 
-async def test_scene_and_catalog_require_admin_and_loaded_catalog_entries() -> None:
+async def test_scene_and_catalog_check_access_and_loaded_catalog_entries() -> None:
     runtime = _runtime()
     loaded = _entry(runtime)
     unloaded = _entry(
@@ -905,8 +905,12 @@ async def test_scene_and_catalog_require_admin_and_loaded_catalog_entries() -> N
         "unloaded": unloaded,
     }.get
 
-    with pytest.raises(Unauthorized):
-        await MaticSlamSceneView().get(_request(hass, admin=False), "entry")
+    with patch(
+        "custom_components.matic_robot.slam_scene.may_read_map", return_value=False
+    ):
+        refused = await MaticSlamSceneView().get(_request(hass), "entry")
+    assert refused.status == HTTPStatus.FORBIDDEN
+    assert not refused.body
     with pytest.raises(Unauthorized):
         await MaticSlamCatalogView().get(_request(hass, admin=False))
     hass.config_entries.async_entries.assert_not_called()

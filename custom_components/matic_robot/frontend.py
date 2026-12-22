@@ -19,6 +19,7 @@ from .area_views import MaticAreaReviewView, MaticAreasView
 from .const import DOMAIN, MATIC_MAP_URL_PATH
 from .daily_limit_view import MaticDailyLimitView
 from .floor_layers import MaticFloorLayersView
+from .household_map import MaticHouseholdMapView
 from .motion_status_view import MaticMotionStatusView
 from .photo_controls_view import MaticPhotoControlsView
 from .photo_gallery_view import MaticPhotoGalleryView
@@ -161,6 +162,7 @@ async def async_register_frontend(hass: HomeAssistant) -> None:
     run_thumbnail_view = MaticRunThumbnailView()
     hass.data[DATA_RUN_THUMBNAIL_VIEW] = run_thumbnail_view
     hass.http.register_view(scene_view)
+    hass.http.register_view(MaticHouseholdMapView(scene_view))
     hass.http.register_view(MaticSlamScenePagesView(scene_view))
     hass.http.register_view(MaticSlamHistoryView)
     hass.http.register_view(MaticSlamHistoryCurrentView)
@@ -200,9 +202,10 @@ async def async_register_frontend(hass: HomeAssistant) -> None:
             sidebar_icon="matic:robot",
             module_url=MATIC_MAP_STUDIO_V4_PATH,
             # Every user sees the panel. A user who is not an administrator
-            # gets the household view, which reads only Home Assistant states
-            # and calls only Home Assistant actions; every view registered
-            # above keeps requiring an administrator.
+            # gets the household view, which calls only Home Assistant actions
+            # and reads the live map if they may see the Map camera
+            # (map_access.py); every other view keeps requiring an
+            # administrator.
             require_admin=False,
             handle_safe_area=True,
         )

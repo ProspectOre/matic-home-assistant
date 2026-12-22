@@ -13,14 +13,26 @@ from homeassistant.exceptions import Unauthorized
 from homeassistant.helpers.http import KEY_HASS, HomeAssistantView
 
 from custom_components.matic_robot import async_setup
+from custom_components.matic_robot.household_map import MaticHouseholdMapView
 from custom_components.matic_robot.photos import (
     MaticRobotPhotoPreviewView,
     MaticRobotPhotoView,
 )
+from custom_components.matic_robot.slam_scene import (
+    MaticSlamScenePagesView,
+    MaticSlamSceneView,
+)
 
-# Photo links in notifications open for any signed-in user, as before this
-# change; the household view never requests them.
-SIGNED_IN_VIEWS = (MaticRobotPhotoView, MaticRobotPhotoPreviewView)
+# Photo links in notifications open for any signed-in user; the household view
+# never requests them. The live map follows the Map camera's permission
+# (tests/e2e/test_household_access.py).
+SIGNED_IN_VIEWS = (
+    MaticHouseholdMapView,
+    MaticRobotPhotoView,
+    MaticRobotPhotoPreviewView,
+    MaticSlamScenePagesView,
+    MaticSlamSceneView,
+)
 METHODS = ("get", "post", "put", "patch", "delete")
 
 
@@ -94,6 +106,6 @@ async def test_every_data_view_refuses_a_user_who_is_not_an_administrator() -> N
                     _non_admin_request(method),
                     **dict.fromkeys(placeholders, "entry"),
                 )
-    # 27 administrator views; some serve more than one method.
-    assert len(guarded) == 27
+    # 25 administrator views; some serve more than one method.
+    assert len(guarded) == 25
     assert handlers > len(guarded)

@@ -4,8 +4,7 @@ import { isMapTask } from "./task-presentation";
 export const canShowLiveMap = (state: WorkspaceState): boolean =>
   state.dataMode === "live"
   && state.map.available
-  && (state.coherence === "current" || state.coherence === "degraded" || state.coherence === "verifying")
-  && state.host.administrator;
+  && (state.coherence === "current" || state.coherence === "degraded" || state.coherence === "verifying");
 
 export const canShowPoseFrame = (state: WorkspaceState): boolean =>
   canShowLiveMap(state)
@@ -36,7 +35,7 @@ export const workspaceOwnerChanged = (before: WorkspaceState, after: WorkspaceSt
 /** Pause the camera through revalidation; only a verified replacement ends the intent. */
 export const followView = (before: WorkspaceState, state: WorkspaceState): WorkspaceState => {
   if (state.followMode === "off") return state;
-  if (!before.draftMapSessionKey || !state.host.administrator || state.comparisonActive || state.dataMode !== "live"
+  if (!before.draftMapSessionKey || state.host.administrator !== before.host.administrator || state.comparisonActive || state.dataMode !== "live"
     || state.draftMapSessionKey !== before.draftMapSessionKey
     || state.draftFloorOrdinal !== before.draftFloorOrdinal
     || workspaceOwnerChanged(before, state)

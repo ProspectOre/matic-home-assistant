@@ -215,7 +215,7 @@ test.describe("help", () => {
   };
   for (const [scenario, visible] of [
     ["ready", true], ["rooms", true], ["draw", true], ["history", true],
-    ["transition", false], ["empty", false], ["household", false],
+    ["household", true], ["transition", false], ["empty", false],
   ]) {
     test(`map rail View is ${visible ? "visible" : "absent"} in ${scenario}`, async ({ page }) => {
       const gallery = await loadPreloadedRail(page, scenario);

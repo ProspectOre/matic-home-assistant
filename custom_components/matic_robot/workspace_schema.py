@@ -1,4 +1,5 @@
-"""Messages the administrator-only workspace socket sends and accepts.
+"""Messages the administrator-only workspace socket sends and accepts, and the
+household map that every other user reads.
 
 `scripts/contract_types.py` generates Matic Map's types from these, as from
 `map_schema`; for the same reason this module does not postpone annotations.
@@ -109,3 +110,19 @@ class PoseEvent(TypedDict):
 
 
 type WorkspaceEvent = InvalidateEvent | ResyncEvent | PoseEvent
+
+
+class HouseholdMap(TypedDict):
+    """The live map a user who is not an administrator may draw, without the
+    catalog's plans, saved maps and work in progress."""
+
+    scene_url: str
+    map_revision: int
+    scene_revision: int
+    map_scene_epoch: str | None
+    map_floor_coherent: bool
+    map_session_verified: bool
+    map_session_key: str | None
+    map_complete: bool
+    map_truncated: bool
+    pose: PoseUpdate
