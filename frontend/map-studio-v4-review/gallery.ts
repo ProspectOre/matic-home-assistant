@@ -94,7 +94,7 @@ export class MaticMapStudioGalleryV4 extends LitElement {
   householdCalls: HouseholdCall[] = [];
   /** What the household scenarios' server says about the live map. */
   readonly householdMap = householdMapServer();
-  householdFails = false;
+  householdFails: boolean | { readonly translation_key: string } = false;
   /** Home Assistant never answers a household call. */
   householdHangs = false;
   #liveFloor: WorkspaceState | null = null;
@@ -334,7 +334,7 @@ export class MaticMapStudioGalleryV4 extends LitElement {
           .hass=${householdHass(this.scenario, this._workspace, this.localize, (call) => {
             this.householdCalls.push(call);
             if (this.householdHangs) return new Promise(() => undefined);
-            return this.householdFails ? Promise.reject(new Error("synthetic refusal")) : Promise.resolve();
+            return this.householdFails ? Promise.reject(this.householdFails === true ? new Error("synthetic refusal") : this.householdFails) : Promise.resolve();
           }, this.householdMap)}
           @matic-workspace-intent=${this.#intent}
         ></${householdTag}>` : html`<${shellTag}

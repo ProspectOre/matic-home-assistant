@@ -106,7 +106,7 @@ class MaticHousehold extends LitElement {
   scheme = "";
   readonly #theme = new ResolvedTheme(this);
   protected _sent: ReadonlyMap<string, Sent> = new Map();
-  protected _notices: ReadonlyMap<string, Kind> = new Map();
+  protected _notices: ReadonlyMap<string, Kind | "limited"> = new Map();
   protected _helpOpen = false;
   dates?: DateFormat;
   #helpLauncher: HTMLElement | null = null;
@@ -208,7 +208,7 @@ class MaticHousehold extends LitElement {
     clearTimeout(this.#waits.get(entryId));
     this._sent = new Map(this._sent).set(entryId, { kind, token, answered: false });
     if (this._notices.has(entryId)) this._notices = new Map([...this._notices].filter(([id]) => id !== entryId));
-    const settle = (failed: boolean) => {
+    const settle = (failed: boolean, error?: unknown) => {
       const sent = this._sent.get(entryId);
       if (sent?.token !== token) return;
       // Accepted, but not reported yet: the start stays held until the robot reports it or the wait ends.
@@ -217,10 +217,11 @@ class MaticHousehold extends LitElement {
         return;
       }
       this.#settled(entryId);
-      if (failed && !sent.answered) this._notices = new Map(this._notices).set(entryId, kind);
+      if (failed && !sent.answered) this._notices = new Map(this._notices).set(entryId,
+        (error as { translation_key?: string } | undefined)?.translation_key === "daily_room_limit_reached" ? "limited" : kind);
     };
     this.#waits.set(entryId, setTimeout(() => settle(true), CALL_WAIT_MS));
-    void hass.callService(domain, service, data, { entity_id: vacuum }).then(() => settle(false), () => settle(true));
+    void hass.callService(domain, service, data, { entity_id: vacuum }).then(() => settle(false), (error: unknown) => settle(true, error));
   }
 
   /** The Now bar's actions. While a Stop is in flight only Stop stays, held in place. */
@@ -372,13 +373,14 @@ class MaticHousehold extends LitElement {
                   <h2 id="workspace-title" class="ms-sr-only" tabindex="-1">${t("v4_space_home", "Home")}</h2>
                 </div></div>
                 <div class=${narrow ? "sheet-body" : "workflow-body"} role="region" aria-labelledby="workspace-title">
-                  ${unanswered ? html`<p class="notice" data-tone="error" role="alert">${unanswered === "stop"
+                  ${unanswered === "limited" ? html`<p class="notice" data-tone="info" role="status">${t("v4_plan_all_limited", "Daily limit reached · Resets at midnight")}</p>`
+                    : unanswered ? html`<p class="notice" data-tone="error" role="alert">${unanswered === "stop"
                     ? t("v4_notice_stop_unconfirmed", "Check whether the robot stopped.")
                     : t("v4_notice_action_unconfirmed", "Command unconfirmed. Check the robot before sending another.")}</p>` : nothing}
                   ${reason ? html`<p class="ms-meta" id="household-reason">${reason}</p>` : nothing}
                   ${vacuum ? html`<div class="clean-bar" role="group" aria-label=${t("v4_ways_to_clean", "Ways to clean")}>
                     <button class="ms-btn ms-btn--primary" type="button" aria-disabled=${held ? "true" : nothing} aria-describedby=${describedBy}
-                      @click=${start(["vacuum", "start", {}])}>${icon(iconHome)}<span>${t("v4_clean_everything", "Clean everything")}</span></button>
+                      @click=${start(["matic_robot", "clean_room_sequence", { all_rooms: true, use_room_schedule: true }])}>${icon(iconHome)}<span>${t("v4_clean_everything", "Clean everything")}</span></button>
                   </div>
                   ${plans.length ? html`<h3 class="ms-section-heading">${t("v4_shortcuts_heading", "Shortcuts")}</h3>
                     <ul class="ms-group">${plans.map((name) => html`<li class="saved-row">

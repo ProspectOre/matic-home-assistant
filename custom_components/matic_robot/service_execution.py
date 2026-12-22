@@ -311,7 +311,7 @@ async def _async_clean_room_sequence(
     """Run legacy room lists and option-bearing entries through the same executor."""
     target = context.saved_plan_context(hass, entity_ids, require_current_floor=True)
     _, entry, serial_number, room_map = target
-    request = option_sequence_request(call.data, entry)
+    request = option_sequence_request(call.data, entry, room_map)
     floor_plan = _current_floor_plan(entry)
     floor_token = plan_floor_token(floor_plan)
     user_id = call.context.user_id
@@ -428,7 +428,7 @@ async def _async_preview_room_sequence(
     _entity_id, entry, serial_number, room_map = context.saved_plan_context(
         hass, entity_ids, require_current_floor=True
     )
-    request = option_sequence_request(call.data, entry)
+    request = option_sequence_request(call.data, entry, room_map)
     preview_plan_id = manager.catalog.reserve_manual_room_sequence_plan_id(
         serial_number
     )

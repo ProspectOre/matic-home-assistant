@@ -266,6 +266,11 @@ clean_room_sequence:
                   step: 1
                   unit_of_measurement: "%"
                   mode: box
+    all_rooms:
+      required: false
+      selector:
+        constant:
+          value: true
     return_to_base:
       default: true
       selector:
@@ -338,6 +343,11 @@ preview_room_sequence:
                   step: 1
                   unit_of_measurement: "%"
                   mode: box
+    all_rooms:
+      required: false
+      selector:
+        constant:
+          value: true
     return_to_base:
       default: true
       selector:

@@ -43,6 +43,10 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   and **Count app-started cleans** are there too, so you no longer need the
   integration's own settings for them.
 - **Vacuum coverage.** One line says what Quick, Optimal or Heavy duty does.
+- **Clean everything for the whole household.** Users who are not administrators
+  can start it when a room has a daily limit. It follows the shared routines and
+  leaves out rooms that reached their limit. Automations can do the same with
+  Clean room sequence's `all_rooms`.
 - **Full map.** The map takes the whole panel, with one way back.
 - **Plans.** Preview the next clean before you start it. **Edit** opens on
   the plan's rooms; its name, cleaning order and other rules are in one row

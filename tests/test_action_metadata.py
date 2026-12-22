@@ -127,6 +127,17 @@ def test_plan_setting_defaults_in_the_action_form_are_the_backend_defaults() -> 
     assert sequence["return_to_base"] is True
 
 
+def test_a_sequence_takes_rooms_entries_or_every_room() -> None:
+    target = {"entity_id": "vacuum.robot"}
+    rooms = [{"room": "Room 1"}]
+    for schema in (CLEAN_ROOM_SEQUENCE_SCHEMA, PREVIEW_ROOM_SEQUENCE_SCHEMA):
+        assert schema({**target, "all_rooms": True})["all_rooms"] is True
+        assert "all_rooms" not in schema({**target, "all_rooms": False, "rooms": rooms})
+        for refused in ({}, {"all_rooms": False}, {"all_rooms": True, "rooms": rooms}):
+            with pytest.raises(probatio.Invalid, match="exactly one"):
+                schema({**target, **refused})
+
+
 def test_room_objects_declare_their_fields() -> None:
     for key, field in (
         ("clean_room_sequence", "rooms"),

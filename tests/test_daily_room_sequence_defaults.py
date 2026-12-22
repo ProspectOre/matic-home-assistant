@@ -23,7 +23,7 @@ async def test_manual_sequence_omits_held_room_and_binds_preview_token(hass):
         ),
     )
     sequence = option_sequence_request(
-        {"rooms": requested, "return_to_base": True}, entry
+        {"rooms": requested, "return_to_base": True}, entry, ()
     )
 
     def preview():

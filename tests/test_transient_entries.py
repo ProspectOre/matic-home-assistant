@@ -268,7 +268,7 @@ async def test_option_sequence_resolves_saved_area_through_the_shared_planner(
     )
     entry = _entry(floor_plan)
     request = option_sequence_request(
-        {"entries": [{"area": "desk", **overrides}]}, entry
+        {"entries": [{"area": "desk", **overrides}]}, entry, ()
     )
     result = resolve_option_sequence(
         manager,
@@ -440,7 +440,7 @@ def test_option_sequence_rejects_oversized_and_duplicate_room_requests(
 def test_option_sequence_request_leaves_saved_area_overrides_optional() -> None:
     entry = _entry(area_floor_plan())
 
-    request = option_sequence_request({"entries": [{"area": "saved-area"}]}, entry)
+    request = option_sequence_request({"entries": [{"area": "saved-area"}]}, entry, ())
 
     assert request["entries"] == [{"area": "saved-area", "smart_stop": False}]
 
@@ -648,7 +648,7 @@ def test_legacy_rooms_and_option_entries_share_one_preview_fingerprint(
     entry.runtime_data.coverage_setting = "heavy_duty"
     room = floor_plan.rooms[0]
     legacy = option_sequence_request(
-        {"rooms": [{"room": room.id}], "use_room_schedule": True}, entry
+        {"rooms": [{"room": room.id}], "use_room_schedule": True}, entry, ()
     )
     option = option_sequence_request(
         {
@@ -664,6 +664,7 @@ def test_legacy_rooms_and_option_entries_share_one_preview_fingerprint(
             "use_room_schedule": True,
         },
         entry,
+        (),
     )
     assert legacy == option
 

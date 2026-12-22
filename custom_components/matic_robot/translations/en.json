@@ -2961,7 +2961,7 @@
     },
     "clean_room_sequence": {
       "name": "Clean room sequence",
-      "description": "Runs an ordered one-time clean. Use the legacy rooms list or option-bearing entries; entries support rooms, custom areas and per-entry Smart Stop without saving a plan.",
+      "description": "Runs an ordered one-time clean. Use the legacy rooms list, option-bearing entries or all rooms; entries support rooms, custom areas and per-entry Smart Stop without saving a plan.",
       "fields": {
         "rooms": {
           "name": "Rooms",
@@ -2970,6 +2970,10 @@
         "entries": {
           "name": "Room and area entries",
           "description": "Up to 100 rooms or saved custom areas, in cleaning order. Set Smart Stop per entry; rooms can also set the progress threshold."
+        },
+        "all_rooms": {
+          "name": "All rooms",
+          "description": "Clean every room on the robot's current floor with its default cleaning mode and vacuum coverage. Use this instead of rooms or entries."
         },
         "preview_token": {
           "name": "Preview ID",
@@ -3004,6 +3008,10 @@
         "entries": {
           "name": "Room and area entries",
           "description": "Up to 100 rooms or saved custom areas, in cleaning order, with their cleaning settings and Smart Stop options."
+        },
+        "all_rooms": {
+          "name": "All rooms",
+          "description": "Preview every room on the robot's current floor. Use this instead of rooms or entries."
         },
         "return_to_base": {
           "name": "Return to dock",

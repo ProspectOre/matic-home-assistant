@@ -349,12 +349,14 @@ def _sequence_entry(value: object) -> dict[str, Any]:
 
 
 def _room_sequence_request(data: dict[str, Any]) -> dict[str, Any]:
-    """Accept the legacy rooms list or the option-bearing entries list."""
-    has_rooms = "rooms" in data
-    has_entries = "entries" in data
-    if has_rooms == has_entries:
-        raise probatio.Invalid("provide exactly one of rooms or entries")
-    if has_rooms:
+    """Accept a rooms list, option-bearing entries, or every room on the floor."""
+    if not data.get("all_rooms"):
+        data.pop("all_rooms", None)
+    if len(data.keys() & {"rooms", "entries", "all_rooms"}) != 1:
+        raise probatio.Invalid("provide exactly one of rooms, entries or all_rooms")
+    if "all_rooms" in data:
+        return data
+    if "rooms" in data:
         data["rooms"] = probatio.All(
             cv.ensure_list,
             [SAVED_ROOM_SCHEMA],
@@ -372,6 +374,7 @@ def _room_sequence_request(data: dict[str, Any]) -> dict[str, Any]:
 _ROOM_SEQUENCE_FIELDS = {
     probatio.Optional("rooms"): cv.ensure_list,
     probatio.Optional("entries"): cv.ensure_list,
+    probatio.Optional("all_rooms"): cv.boolean,
     probatio.Optional(
         "return_to_base", default=PLAN_SETTING_DEFAULTS["return_to_base"]
     ): cv.boolean,
