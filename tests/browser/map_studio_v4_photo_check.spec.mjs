@@ -416,6 +416,19 @@ for (const [when, change] of [["photo checks are off", { allowed: false }], ["on
   await expect(controls.getByText("Evening was deleted.")).toBeVisible();
 });
 
+test("removing the last stop while renaming a route keeps Delete", async ({ page }) => {
+  const route = { route_id: "door", name: "Evening", mission_id: 7,
+    stops: [{ label: "Kitchen", room_id: "r1", viewpoint_id: null, spot: null, look_around: 1 }] };
+  const panel = await mountPanel(page, { ...GALLERY, routes: [route] });
+  await openPhotos(panel);
+  const controls = panel.locator("matic-photo-actions-v4");
+  await controls.getByRole("button", { name: "Edit Evening" }).click();
+  await controls.getByRole("button", { name: "Rename" }).click();
+  await expect(controls.getByRole("button", { name: "Delete route" })).toHaveCount(0);
+  await controls.getByRole("button", { name: /^Remove/ }).click();
+  await expect(controls.getByRole("button", { name: "Delete route" })).toBeVisible();
+});
+
 test("Compare skips a look-around photo that faced another way", async ({ page }) => {
   const check = (id, at, turn, heading) => ({ ...shot(id, at), pose: { x: 1, y: 2, heading, mission_id: 7 },
     check: { stop: "Kitchen", index: 0, turn, route: "Evening", route_id: "door" } });

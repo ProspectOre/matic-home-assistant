@@ -253,7 +253,7 @@ export class PhotoActions extends LitElement {
   /** Rename and Delete for the saved route on screen. */
   #routeTools(editable: boolean) {
     const route = this.#editing;
-    if (!route || this.#showSave) return nothing;
+    if (!route || (this.#showSave && editable)) return nothing;
     return this.#confirmDelete ? this.#deleteConfirm()
       : html`<div class="row route-tools">${editable && this.#unchanged() ? html`<button class="ms-btn" ?disabled=${this.#busy} @click=${() => { this.#routeName = route.name; this.#showSave = true; this.requestUpdate(); }}>${this.#t("v4_route_rename", "Rename")}</button>` : nothing}
         <button class="ms-btn ms-btn--danger" ?disabled=${this.#busy} @click=${() => void this.#askDelete(route)}>${this.#t("v4_route_delete", "Delete route")}</button></div>`;
