@@ -398,7 +398,7 @@ async def test_setup_starts_the_session_before_forwarding_platforms(
     place = photo_library.call_args.kwargs["place"]()
     assert place.area == robot_session.state.value.operational.current_area
     slam_map.async_load.assert_awaited_once()
-    assert slam_map.async_add_listener.call_count == 2
+    assert slam_map.async_add_listener.call_count == 3
     assert slam_map.set_expected_mission_id.call_args.args == (
         floor_plan.mission_id if floor_plan is not None else None,
     )
@@ -411,7 +411,9 @@ async def test_setup_starts_the_session_before_forwarding_platforms(
     assert trail_callback.func is observe_trail
     assert trail_callback.args == (runtime,)
     assert trail_callback in robot_session.state._listeners
-    repairs.assert_called_once_with(hass, "entry", plans, ANY, floor_plan)
+    repairs.assert_called_once_with(
+        hass, "entry", plans, ANY, floor_plan, plans.catalog.plans.return_value
+    )
 
 
 @pytest.mark.parametrize("walls", [True, False], ids=["walls", "neighbourhood"])

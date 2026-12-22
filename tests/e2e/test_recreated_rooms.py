@@ -1,0 +1,131 @@
+"""Rooms the Matic app re-created: plans and Areas follow without a Repair."""
+
+from __future__ import annotations
+
+import asyncio
+from uuid import UUID
+
+import pytest
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import area_registry as ar
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
+
+from custom_components.matic_robot.const import DOMAIN
+
+from .hermes_sim import SimulatedRobot
+from .plan_run import PlanRun
+from .sim_mission import SimFloor, SimRoom, three_room_floor
+
+
+@pytest.fixture
+def floor(hass: HomeAssistant) -> SimFloor:
+    """Create the Areas first, so setup maps each room to its own."""
+    for name in ("Kitchen", "Study", "Hall"):
+        ar.async_get(hass).async_create(name)
+    return three_room_floor()
+
+
+def _renumbered(room: SimRoom, digit: str) -> SimRoom:
+    new_id = UUID(f"{digit * 8}-{digit * 4}-4{digit * 3}-8{digit * 3}-{digit * 12}")
+    return SimRoom(new_id, room.name, room.outline)
+
+
+async def _show(
+    hass: HomeAssistant, plan: PlanRun, robot: SimulatedRobot, floor: SimFloor
+) -> dict[str, str]:
+    """Put a map on the robot and return its room IDs by name once it is read."""
+    session = plan.entry.runtime_data.session
+    before = session.floor.value
+    robot.set_floor(floor)
+    await session.heartbeat.async_request_floor_plan_refresh(floor.mission_id)
+    async with asyncio.timeout(20):
+        while session.floor.value is before:
+            await plan.poll()
+    for _ in range(3):
+        await hass.async_block_till_done(wait_background_tasks=False)
+        await plan.poll()
+    return {room.name: room.id for room in session.floor.value.rooms}
+
+
+async def test_plans_and_areas_follow_recreated_rooms(
+    hass: HomeAssistant, plan: PlanRun, robot: SimulatedRobot, floor: SimFloor
+) -> None:
+    runtime = plan.entry.runtime_data
+    async with asyncio.timeout(20):
+        while runtime.session.floor.value is None:
+            await plan.poll()
+    study_policy = {"coverage_every_n": 3, "periodic_coverage_setting": "heavy_duty"}
+    await plan.call(
+        DOMAIN,
+        "save_plan",
+        plan_id="weekly",
+        name="Weekly",
+        rooms=[
+            {"room": "Kitchen"},
+            {"room": "Study", "cadence": study_policy},
+            {"room": "Hall"},
+        ],
+    )
+    serial = runtime.session.info.serial_number
+    vacuum = er.async_entries_for_config_entry(er.async_get(hass), plan.entry.entry_id)
+    entity_id = next(entry.entity_id for entry in vacuum if entry.domain == "vacuum")
+
+    def areas() -> dict[str, list[str]]:
+        entry = er.async_get(hass).async_get(entity_id)
+        assert entry is not None
+        return entry.options["vacuum"]["area_mapping"]
+
+    def plan_rooms() -> list[str]:
+        saved = runtime.cleaning_plans.catalog.plan(serial, "weekly")
+        return [room["room_id"] for room in saved["rooms"]]
+
+    def repairs() -> set[str]:
+        wanted = {"segments_changed", "plan_room_relink", "plan_room_missing"}
+        return {
+            str(issue.translation_key)
+            for issue in ir.async_get(hass).issues.values()
+            if issue.active and issue.translation_key in wanted
+        }
+
+    kitchen, study, hall = plan_rooms()
+    assert areas() == {"kitchen": [kitchen], "study": [study], "hall": [hall]}
+
+    # The study comes back under a new ID; the hall is gone.
+    sim_kitchen, sim_study, sim_hall = floor.rooms
+    new_study = _renumbered(sim_study, "4")
+    edited = SimFloor(floor.mission_id, floor.partition_id, (sim_kitchen, new_study))
+    rooms = await _show(hass, plan, robot, edited)
+    assert rooms["Study"] != study
+    assert plan_rooms() == [kitchen, rooms["Study"], hall]
+    moved = runtime.cleaning_plans.catalog.plan(serial, "weekly")["rooms"][1]
+    assert moved["cadence"]["coverage_every_n"] == 3
+    assert areas()["study"] == [rooms["Study"]]
+    # Only the hall needs the user, for the plan and for its Area.
+    assert repairs() == {"segments_changed", "plan_room_missing"}
+
+    # An unload takes both Repairs back; the next load asks again.
+    assert await hass.config_entries.async_unload(plan.entry.entry_id)
+    assert repairs() == set()
+    assert await hass.config_entries.async_setup(plan.entry.entry_id)
+    runtime = plan.entry.runtime_data
+    async with asyncio.timeout(20):
+        while runtime.session.floor.value is None:
+            await plan.poll()
+    await hass.async_block_till_done(wait_background_tasks=False)
+    assert repairs() == {"segments_changed", "plan_room_missing"}
+
+    # Both Repairs clear by themselves once the app has a hall again.
+    restored = SimFloor(
+        floor.mission_id,
+        floor.partition_id,
+        (sim_kitchen, new_study, _renumbered(sim_hall, "5")),
+    )
+    rooms = await _show(hass, plan, robot, restored)
+    assert plan_rooms() == [kitchen, rooms["Study"], rooms["Hall"]]
+    assert areas() == {
+        "kitchen": [kitchen],
+        "study": [rooms["Study"]],
+        "hall": [rooms["Hall"]],
+    }
+    assert repairs() == set()

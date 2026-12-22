@@ -103,9 +103,11 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
 - **Held rooms keep their place.** A held room isn't cleaned, and under Smart
   Order its priority carries over to the next run. The Run view names the sensor
   holding each room, and each held room fires **Room held**.
-- **Rooms removed from the map.** If a map edit in the Matic app removes a room
-  a plan uses, a Repair links to the affected plans; plan names appear after
-  you open a plan in Matic Map.
+- **Rooms changed in the Matic app.** Your plans and Home Assistant areas follow
+  a room when a map edit renames it or gives it a new ID under the same name.
+  Its settings stay, and a new ID restarts its schedule progress. A Repair
+  appears only when a room a plan or an area uses is gone with no clear
+  replacement, and clears by itself if the room comes back.
 - **Tiptoe for one room.** Turn on **Tiptoe** for a room in a plan and the robot
   moves more quietly there, even outside its quiet hours. Home Assistant
   shifts the robot's quiet hours for that room and puts them back afterwards.

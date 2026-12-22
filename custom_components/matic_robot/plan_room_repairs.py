@@ -41,10 +41,11 @@ def async_sync_plan_room_issue(
 ) -> None:
     """Create, update or clear the Repair for plans with rooms off the map.
 
-    Without a live map nothing can be judged, so an existing issue stays. The
-    Repair can be fixed when a removed room's name is on the map again.
+    Without a live map, or with a room's outline missing from it, nothing can
+    be judged, so an existing issue stays. The Repair can be fixed when a
+    removed room's name is on the map again.
     """
-    if floor_plan is None:
+    if floor_plan is None or not floor_plan.room_inventory_complete:
         return
     stale = _stale_plans(plans, floor_plan)
     issue_id = plan_room_issue_id(entry_id)
@@ -149,6 +150,37 @@ def _stale_plans(plans: Mapping[str, Any], floor_plan: FloorPlan) -> list[str]:
     ]
 
 
+async def async_save_plan_room_links(
+    entry: MaticConfigEntry,
+    floor_plan: FloorPlan,
+    links: Mapping[str, Mapping[str, str]],
+) -> None:
+    """Move plan rooms to ``links``, refusing once the live map is another one."""
+    floor_token = plan_floor_token(floor_plan)
+    await entry.runtime_data.cleaning_plans.catalog.async_relink_plan_rooms(
+        entry.runtime_data.session.info.serial_number,
+        links,
+        floor_token=floor_token,
+        room_identities={
+            room.id: room_cadence_identity(floor_plan, room.id)
+            for room in floor_plan.rooms
+        },
+        precondition=lambda: _require_floor(entry, floor_token),
+    )
+
+
+def _require_floor(entry: MaticConfigEntry, floor_token: str) -> None:
+    """Refuse the save once the live map is not the one the moves were made for."""
+    if entry.state is not ConfigEntryState.LOADED:
+        raise ValueError("the robot unloaded after the moves were chosen")
+    try:
+        live = current_floor_plan(entry)
+    except ServiceValidationError as err:
+        raise ValueError("the map changed after the moves were chosen") from err
+    if plan_floor_token(live) != floor_token:
+        raise ValueError("the map changed after the moves were chosen")
+
+
 class PlanRoomRepairFlow(RepairsFlow):
     """Move removed plan rooms to the same-name rooms now on the map."""
 
@@ -189,16 +221,7 @@ class PlanRoomRepairFlow(RepairsFlow):
                 },
             )
         try:
-            await catalog.async_relink_plan_rooms(
-                serial_number,
-                links,
-                floor_token=shown[1],
-                room_identities={
-                    room.id: room_cadence_identity(floor_plan, room.id)
-                    for room in floor_plan.rooms
-                },
-                precondition=lambda: self._require_floor(entry, shown[1]),
-            )
+            await async_save_plan_room_links(entry, floor_plan, links)
         except CadenceRoomBusyError, SharedRoomScheduleLockedError:
             return self.async_abort(reason="room_busy")
         except CadenceBindingError:
@@ -210,15 +233,3 @@ class PlanRoomRepairFlow(RepairsFlow):
             # Repair that still names the rooms with no replacement.
             return self.async_abort(reason="rooms_left")
         return self.async_create_entry(data={})
-
-    @staticmethod
-    def _require_floor(entry: MaticConfigEntry, floor_token: str) -> None:
-        """Refuse the save once the live map is not the confirmed one."""
-        if entry.state is not ConfigEntryState.LOADED:
-            raise ValueError("the robot unloaded after the moves were confirmed")
-        try:
-            live = current_floor_plan(entry)
-        except ServiceValidationError as err:
-            raise ValueError("the map changed after the moves were confirmed") from err
-        if plan_floor_token(live) != floor_token:
-            raise ValueError("the map changed after the moves were confirmed")

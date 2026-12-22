@@ -72,7 +72,7 @@ from .slam_history_collector import async_collect_slam_history
 from .slam_map_store import SlamMapStore
 from .slam_view_data import observe_trail
 from .tiptoe import async_remove_tiptoe
-from .vacuum_catalog import async_remove_floor_catalogs
+from .vacuum_catalog import FloorSegmentCatalog, async_remove_floor_catalogs
 from .viewpoints import Viewpoints
 from .wifi_survey import WifiSurveyStore
 from .workspace_socket import workspace_socket
@@ -103,6 +103,7 @@ class MaticRuntimeData:
     coverage_setting: CoverageSetting = CoverageSetting.OPTIMAL
     photo_tours: PhotoTours = field(default_factory=PhotoTours)
     live_coverage: LiveCoverage = field(default_factory=LiveCoverage)
+    room_catalog: FloorSegmentCatalog = field(default_factory=FloorSegmentCatalog)
 
 
 MaticConfigEntry = ConfigEntry[MaticRuntimeData]

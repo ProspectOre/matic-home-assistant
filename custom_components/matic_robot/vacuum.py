@@ -6,10 +6,16 @@ import logging
 from collections.abc import Iterable
 from typing import Any
 
-from homeassistant.components.vacuum import Segment, StateVacuumEntity
+from homeassistant.components.vacuum import (
+    ISSUE_SEGMENTS_CHANGED,
+    Segment,
+    StateVacuumEntity,
+)
+from homeassistant.components.vacuum.const import DOMAIN as VACUUM_DOMAIN
 from homeassistant.components.vacuum.const import VacuumActivity, VacuumEntityFeature
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import MaticConfigEntry
@@ -99,8 +105,11 @@ class MaticVacuum(MaticEntity, StateVacuumEntity):
     def __init__(self, entry: MaticConfigEntry) -> None:
         super().__init__(entry)
         self._attr_unique_id = f"{self.session.info.serial_number}_vacuum"
-        self._segment_catalog = FloorSegmentCatalog()
         self._plans = entry.runtime_data.cleaning_plans
+
+    @property
+    def _segment_catalog(self) -> FloorSegmentCatalog:
+        return self._config_entry.runtime_data.room_catalog
 
     async def async_added_to_hass(self) -> None:
         """Auto-link unconfigured robot rooms to matching Home Assistant Areas."""
@@ -111,8 +120,18 @@ class MaticVacuum(MaticEntity, StateVacuumEntity):
         self._sync_segments()
 
     async def async_will_remove_from_hass(self) -> None:
-        """Save the floor catalogs before the entry reloads or is removed."""
+        """Save the floor catalogs and take back the room mapping Repair.
+
+        Core clears that Repair only from the entity that raised it. The next
+        load raises it again if a mapped room is still gone.
+        """
         await self._segment_catalog.async_flush()
+        if self.registry_entry is not None:
+            ir.async_delete_issue(
+                self.hass,
+                VACUUM_DOMAIN,
+                f"{ISSUE_SEGMENTS_CHANGED}_{self.registry_entry.id}",
+            )
         await super().async_will_remove_from_hass()
 
     def _stores(self) -> Iterable[Store[Any]]:

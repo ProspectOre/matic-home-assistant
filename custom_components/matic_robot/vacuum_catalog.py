@@ -16,6 +16,7 @@ from homeassistant.helpers.storage import Store
 
 from .client import FloorPlan, Room
 from .const import DOMAIN
+from .room_identity import recreated_rooms
 
 SegmentSignature = tuple[tuple[str, str, str | None], ...]
 
@@ -72,6 +73,7 @@ class FloorSegmentCatalog:
         # a downgraded release changed there.
         self._options_copy: dict[str, Any] = {}
         self._unsaved = False
+        self._loaded = False
 
     async def async_load(
         self, hass: HomeAssistant, entry_id: str, entity_id: str
@@ -86,6 +88,7 @@ class FloorSegmentCatalog:
         """
         self._store = _store(hass, entry_id)
         stored = await self._store.async_load()
+        self._loaded = True
         if stored is not None:
             self._catalog = stored["catalog"]
             self._options_copy = stored["options_copy"]
@@ -142,6 +145,19 @@ class FloorSegmentCatalog:
         """Write a pending save now, before a reload reads or removal deletes it."""
         if self._unsaved:
             await self._store.async_save(self._stored())
+
+    def rooms_on_other_floors(self, floor_plan: FloorPlan) -> frozenset[str] | None:
+        """Return the rooms last seen on other floors, or None before loading."""
+        if not self._loaded:
+            return None
+        scope = _floor_scope(floor_plan)
+        return frozenset(
+            segment.id
+            for other, catalog in _floor_catalogs(self._catalog).items()
+            if other != scope
+            for segment in _segments_from_payload(catalog.get("last_seen_segments"))
+            or ()
+        )
 
     def _options(self, entity_entry: er.RegistryEntry) -> dict[str, object]:
         """Return core's vacuum options with this robot's catalogs."""
@@ -217,7 +233,11 @@ class FloorSegmentCatalog:
         floor_plan: FloorPlan | None,
         report_segment_change: Callable[[], None],
     ) -> None:
-        """Separate expected floor swaps from real same-floor room changes."""
+        """Follow floor swaps and room changes, reporting only lost mappings.
+
+        A room the Matic app re-created keeps its Area. The user is asked to
+        map again only when a mapped room is gone with nothing to replace it.
+        """
         if entity_id is None or floor_plan is None:
             return
         entity_registry = er.async_get(hass)
@@ -240,9 +260,7 @@ class FloorSegmentCatalog:
                 options[_FLOOR_CATALOGS_OPTION] = _bounded_floor_catalogs(
                     catalogs, current_scope
                 )
-                if self._reported_segment_change != signature:
-                    report_segment_change()
-                    self._reported_segment_change = signature
+                self._report_once(signature, report_segment_change)
                 self._write(entity_registry, entity_entry, options)
                 return
             options["last_seen_segments"] = current_payload
@@ -291,19 +309,14 @@ class FloorSegmentCatalog:
             options[_FLOOR_CATALOGS_OPTION] = _bounded_floor_catalogs(
                 catalogs, current_scope
             )
-            self._write(entity_registry, entity_entry, options)
-            target_segments = _segments_from_payload(target.get("last_seen_segments"))
-            target_signature = (
-                _segment_signature(target_segments)
-                if target_segments is not None
-                else signature
+            self._settle(
+                hass,
+                entity_registry,
+                entity_entry,
+                options,
+                floor_plan,
+                report_segment_change,
             )
-            if target_signature != signature:
-                if self._reported_segment_change != signature:
-                    report_segment_change()
-                    self._reported_segment_change = signature
-            else:
-                self._reported_segment_change = None
             return
 
         if configured is None:
@@ -316,19 +329,110 @@ class FloorSegmentCatalog:
             self._reported_segment_change = None
             return
 
-        if _segment_signature(configured) == signature:
-            current_catalog = _catalog_from_options(options)
-            if catalogs.get(current_scope) != current_catalog:
-                catalogs[current_scope] = current_catalog
-                options[_FLOOR_CATALOGS_OPTION] = _bounded_floor_catalogs(
-                    catalogs, current_scope
-                )
-                self._write(entity_registry, entity_entry, options)
-            self._reported_segment_change = None
+        unscoped = options.get(_UNSCOPED_CATALOG_OPTION)
+        if (
+            isinstance(unscoped, dict)
+            and _segment_signature(configured) != signature
+            and unscoped.get("last_seen_segments") == options["last_seen_segments"]
+        ):
+            # This mapping predates floor scopes and may belong to another
+            # floor, so it waits for that floor or for the user.
+            self._report_once(signature, report_segment_change)
             return
+        self._settle(
+            hass,
+            entity_registry,
+            entity_entry,
+            options,
+            floor_plan,
+            report_segment_change,
+        )
+
+    def _settle(
+        self,
+        hass: HomeAssistant,
+        registry: er.EntityRegistry,
+        entity_entry: er.RegistryEntry,
+        options: dict[str, object],
+        floor_plan: FloorPlan,
+        report_segment_change: Callable[[], None],
+    ) -> None:
+        """Save the active floor's catalog, moved onto the rooms it has now."""
+        scope = _floor_scope(floor_plan)
+        current = _segments_for_floor(floor_plan)
+        signature = _segment_signature(current)
+        previous = _segments_from_payload(options.get("last_seen_segments")) or []
+        lost: list[Segment] = []
+        # A map that is missing a room's outline cannot show that a room is gone.
+        if (
+            _segment_signature(previous) != signature
+            and floor_plan.room_inventory_complete
+        ):
+            lost = _follow_rooms(options, previous, floor_plan, ar.async_get(hass))
+            # A lost room stays listed, so its Repair returns after a restart
+            # and clears by itself if the room does.
+            options["last_seen_segments"] = [
+                asdict(segment) for segment in (*current, *lost)
+            ]
+        catalogs = _floor_catalogs(options)
+        catalogs[scope] = _catalog_from_options(options)
+        options[_FLOOR_CATALOGS_OPTION] = _bounded_floor_catalogs(catalogs, scope)
+        self._write(registry, entity_entry, options)
+        if lost:
+            self._report_once(signature, report_segment_change)
+        else:
+            self._reported_segment_change = None
+
+    def _report_once(
+        self, signature: SegmentSignature, report_segment_change: Callable[[], None]
+    ) -> None:
+        """Ask the user to map the rooms again, once per set of rooms."""
         if self._reported_segment_change != signature:
             report_segment_change()
             self._reported_segment_change = signature
+
+
+def _follow_rooms(
+    options: dict[str, object],
+    previous: list[Segment],
+    floor_plan: FloorPlan,
+    area_registry: ar.AreaRegistry,
+) -> list[Segment]:
+    """Move the Area mapping to the rooms on the map now; return the lost ones.
+
+    Rooms are followed by ID, then by name when the Matic app re-created them.
+    A room that is new to the map takes the Area with its name, as on first
+    setup, unless the user left every room unmapped or gave that Area rooms.
+    """
+    mapping = options.get("area_mapping")
+    if not isinstance(mapping, dict) or not mapping:
+        return []
+    live = {room.id: room.name for room in floor_plan.rooms}
+    known = {segment.id: segment.name for segment in previous}
+    moves = recreated_rooms(
+        {room_id: name for room_id, name in known.items() if room_id not in live},
+        live,
+        known,
+    )
+    followed: dict[str, list[str]] = {
+        area_id: list(dict.fromkeys(moves.get(room_id, room_id) for room_id in rooms))
+        for area_id, rooms in mapping.items()
+    }
+    mapped = {room_id for rooms in followed.values() for room_id in rooms}
+    added = tuple(
+        room
+        for room in floor_plan.rooms
+        if room.id not in known and room.id not in moves.values()
+    )
+    for area_id, rooms in _matching_area_mapping(added, area_registry).items():
+        if not followed.get(area_id):
+            followed[area_id] = rooms
+    options["area_mapping"] = followed
+    return [
+        segment
+        for segment in previous
+        if segment.id in mapped and segment.id not in live
+    ]
 
 
 def _floor_scope(floor_plan: FloorPlan) -> str:

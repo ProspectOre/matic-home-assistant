@@ -10,6 +10,7 @@ from custom_components.matic_robot.entity import MaticEntity
 from custom_components.matic_robot.vacuum import MaticVacuum
 from custom_components.matic_robot.vacuum_catalog import (
     _CATALOG_OPTIONS,
+    FloorSegmentCatalog,
     _bounded_floor_catalogs,
     _floor_scope,
     _matching_area_mapping,
@@ -152,6 +153,7 @@ def _vacuum(*, with_floor_plan: bool = True) -> MaticVacuum:
         runtime_data=SimpleNamespace(
             session=session,
             cleaning_plans=SimpleNamespace(cancel=MagicMock(return_value=False)),
+            room_catalog=FloorSegmentCatalog(),
         ),
     )
     entity = MaticVacuum(entry)
@@ -360,15 +362,25 @@ def test_segment_change_repair_is_deduplicated_and_resets() -> None:
     entity_entry, entity_registry = _registered(
         entity,
         {
+            "area_mapping": {"old-area": ["old"]},
             "last_seen_segments": old_payload,
             "matic_floor_scope": scope,
             "matic_floor_catalogs": {scope: {"last_seen_segments": old_payload}},
         },
     )
+    area_registry = MagicMock()
+    area_registry.async_get_area_by_name.return_value = None
+    area_registry.async_get_areas_by_alias.return_value = []
 
-    with patch(
-        "custom_components.matic_robot.vacuum_catalog.er.async_get",
-        return_value=entity_registry,
+    with (
+        patch(
+            "custom_components.matic_robot.vacuum_catalog.er.async_get",
+            return_value=entity_registry,
+        ),
+        patch(
+            "custom_components.matic_robot.vacuum_catalog.ar.async_get",
+            return_value=area_registry,
+        ),
     ):
         _reconcile(entity)
         _reconcile(entity)
@@ -444,8 +456,8 @@ def test_floor_swap_stores_and_restores_floor_specific_area_mapping() -> None:
     entity.async_create_segments_issue.assert_not_called()
 
 
-def test_returning_to_changed_cataloged_floor_raises_repair() -> None:
-    """Revalidate a retained floor catalog against its current room topology."""
+def test_returning_to_a_floor_keeps_a_renamed_room_mapped() -> None:
+    """A room keeps its Area by ID, so a new name asks nothing of the user."""
     entity = _vacuum()
     entity.async_create_segments_issue = MagicMock()
     current_scope = _floor_scope(entity.session.floor.value)
@@ -478,18 +490,23 @@ def test_returning_to_changed_cataloged_floor_raises_repair() -> None:
         },
     )
 
-    with patch(
-        "custom_components.matic_robot.vacuum_catalog.er.async_get",
-        return_value=entity_registry,
+    with (
+        patch(
+            "custom_components.matic_robot.vacuum_catalog.er.async_get",
+            return_value=entity_registry,
+        ),
+        patch("custom_components.matic_robot.vacuum_catalog.ar.async_get"),
     ):
         _reconcile(entity)
         _reconcile(entity)
 
     restored = _view(entity, entity_entry)
     assert restored["matic_floor_scope"] == current_scope
-    assert restored["last_seen_segments"] == stale_current_payload
+    assert restored["last_seen_segments"] == [
+        {"id": "room-1", "name": "Kitchen", "group": "Current floor"}
+    ]
     assert restored["area_mapping"] == stale_mapping
-    entity.async_create_segments_issue.assert_called_once()
+    entity.async_create_segments_issue.assert_not_called()
 
 
 def test_new_floor_is_auto_mapped_in_the_same_idle_update() -> None:
@@ -559,6 +576,8 @@ def test_ambiguous_legacy_mapping_is_preserved_until_its_floor_returns() -> None
         "custom_components.matic_robot.vacuum_catalog.er.async_get",
         return_value=entity_registry,
     ):
+        _reconcile(entity)
+        # Nor does the next update move the mapping to this floor's rooms.
         _reconcile(entity)
         shed_options = _view(entity, entity_entry)
         assert shed_options["matic_unscoped_catalog"] == {
@@ -638,3 +657,13 @@ async def test_lifecycle_runs_area_mapping_and_change_checks() -> None:
     entity._segment_catalog.auto_map.assert_called_once()
     entity._segment_catalog.reconcile.assert_called_once()
     parent_update.assert_called_once()
+
+
+async def test_removing_a_vacuum_that_was_never_registered_saves_its_catalog() -> None:
+    entity = _vacuum()
+    entity._segment_catalog.async_flush = AsyncMock()
+    with patch.object(MaticEntity, "async_will_remove_from_hass") as parent_remove:
+        await entity.async_will_remove_from_hass()
+
+    entity._segment_catalog.async_flush.assert_awaited_once_with()
+    parent_remove.assert_awaited_once_with()

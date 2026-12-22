@@ -20,6 +20,7 @@ from custom_components.matic_robot.floor_sync import (
 from custom_components.matic_robot.plan_model import AreaBindingUpgradeResult
 from custom_components.matic_robot.slam_decoded_map import SlamMapIdentity
 from custom_components.matic_robot.stores import Store
+from custom_components.matic_robot.vacuum_catalog import FloorSegmentCatalog
 
 
 def _entry() -> SimpleNamespace:
@@ -663,7 +664,10 @@ async def test_area_bindings_upgrade_once_per_new_usable_floor(hass) -> None:
     session = SimpleNamespace(
         floor=Store(None), heartbeat=SimpleNamespace(displayed_mission=Store(None))
     )
-    slam_map = SimpleNamespace(set_expected_mission_id=MagicMock())
+    slam_map = SimpleNamespace(
+        set_expected_mission_id=MagicMock(), async_add_listener=MagicMock()
+    )
+    entry.runtime_data = SimpleNamespace(room_catalog=FloorSegmentCatalog())
     plan_unsubscribe = MagicMock()
     plans = MagicMock()
     plans.catalog.areas.return_value = {}
@@ -729,4 +733,36 @@ async def test_area_bindings_upgrade_once_per_new_usable_floor(hass) -> None:
     assert sync_issue.call_count == 7
     sync_issue.assert_called_with(hass, "entry", {}, partial)
     assert sync_plan_issue.call_count == 7
-    assert entry.async_on_unload.call_args_list[-1].args == (plan_unsubscribe,)
+    assert entry.async_on_unload.call_args_list[-2].args == (plan_unsubscribe,)
+    assert entry.async_on_unload.call_args_list[-1].args == (
+        slam_map.async_add_listener.return_value,
+    )
+
+
+def test_a_map_update_settles_only_a_waiting_plan_move(hass) -> None:
+    """The map changes often, so it re-checks the plans only for a move on hold."""
+    entry = _entry()
+    entry.runtime_data = SimpleNamespace(room_catalog=FloorSegmentCatalog())
+    slam_map = SimpleNamespace(
+        set_expected_mission_id=MagicMock(), async_add_listener=MagicMock()
+    )
+    session = SimpleNamespace(
+        floor=Store(None), heartbeat=SimpleNamespace(displayed_mission=Store(None))
+    )
+    plans = MagicMock()
+    with patch(
+        "custom_components.matic_robot.floor_sync.async_sync_map_repairs"
+    ) as sync_repairs:
+        sync = AreaBindingSync(
+            hass, entry, session, slam_map, plans, "serial", upgrade_pending=False
+        )
+        sync.async_start()
+        map_updated = slam_map.async_add_listener.call_args.args[0]
+        sync_repairs.reset_mock()
+
+        map_updated()
+        sync_repairs.assert_not_called()
+
+        sync._relinker.waiting_for_map = True
+        map_updated()
+        sync_repairs.assert_called_once()

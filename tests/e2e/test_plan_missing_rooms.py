@@ -63,7 +63,9 @@ async def test_a_plan_runs_the_rooms_left_and_relinks_a_recreated_room(
     floor: SimFloor,
     hass_client: ClientSessionGenerator,
     frontend: None,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """The user decides when the removed room was last seen on another floor."""
     runtime = plan.entry.runtime_data
     session = runtime.session
     async with asyncio.timeout(20):
@@ -103,6 +105,9 @@ async def test_a_plan_runs_the_rooms_left_and_relinks_a_recreated_room(
     issue_id = plan_room_issue_id(plan.entry.entry_id)
     assert issues.async_get_issue(DOMAIN, issue_id) is None
 
+    monkeypatch.setattr(
+        runtime.room_catalog, "rooms_on_other_floors", lambda _floor: {old_study}
+    )
     robot.set_floor(_edited(floor))
     await session.heartbeat.async_request_floor_plan_refresh(floor.mission_id)
     async with asyncio.timeout(20):
