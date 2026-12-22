@@ -86,10 +86,10 @@ export class SpaceLinkOpener {
     store.subscribe(() => this.#next());
   }
 
-  check(): void {
-    const link = parseSpaceLink(location.hash);
+  check(hash: string): void {
+    const link = parseSpaceLink(hash);
     if (!link) return;
-    forgetSpaceLink();
+    if (location.hash === hash) forgetSpaceLink();
     this.#steps = link.kind === "room"
       ? [...linkIntents(link), { type: "open-workflow", workflow: "none" }, { room: link.roomId }] : linkIntents(link);
     this.#asked = false;

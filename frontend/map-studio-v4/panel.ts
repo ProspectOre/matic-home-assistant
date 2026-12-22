@@ -111,6 +111,7 @@ class MaticMapPanelV4 extends LitElement {
   // household.ts holds the view for a user who is not an administrator; the value is its tag.
   readonly #household = new LazyChunk(this, () => import("./household"));
   #spaceLinkLoad: Promise<void> | null = null;
+  #linkHash = "";
   #stopViewport: (() => void) | null = null;
   // HA's layout viewport can extend below Safari's visible viewport. Cap only
   // this panel, preserving smaller embeds and allowing it to grow again.
@@ -194,7 +195,7 @@ class MaticMapPanelV4 extends LitElement {
     // A link wins over the workflow a Try again reload would resume. The
     // shell takes the resume before the link's module loads.
     if (LINK_HASH.test(location.hash)) takeResume();
-    window.addEventListener("hashchange", () => this.#followLink(), options);
+    window.addEventListener("hashchange", (event) => this.#followLink(new URL(event.newURL).hash), options);
     this.addEventListener(POSE_MOTION_EVENT, (event) => {
       event.stopPropagation();
       const deliver = (event as PoseMotionRequest).detail;
@@ -227,11 +228,14 @@ class MaticMapPanelV4 extends LitElement {
     this.#followLink();
   }
 
-  #followLink(): void {
-    if (this.#spaceLink) return this.#spaceLink.check();
-    if (!LINK_HASH.test(location.hash)) return;
+  // A step back still in flight can take the link out of the address before
+  // its hashchange arrives, so the event's own address is the one followed.
+  #followLink(hash = location.hash): void {
+    if (!LINK_HASH.test(hash)) return;
+    this.#linkHash = hash;
+    if (this.#spaceLink) return this.#spaceLink.check(hash);
     this.#spaceLinkLoad ??= import("./space-link").then(({ SpaceLinkOpener }) => {
-      (this.#spaceLink ??= new SpaceLinkOpener(this.#store, this)).check();
+      (this.#spaceLink ??= new SpaceLinkOpener(this.#store, this)).check(this.#linkHash);
     }, () => { this.#spaceLinkLoad = null; });
   }
 

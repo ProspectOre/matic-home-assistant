@@ -119,7 +119,7 @@ Before a pull request merges:
 - Every pull request gets an automated code review of its whole diff. You need
   no account with an AI service. Wait for a successful `review` status on the
   current head and answer each finding with a fix or a reason.
-- A maintainer merges by hand. Auto-merge and force pushes stay off.
+- A maintainer, or an agent working for one, merges. Auto-merge and force pushes stay off.
 
 The reviewer starts automatically. When a fresh pass is needed after findings
 or an eligible hold, a maintainer can comment `/review`; avoid duplicate requests.
