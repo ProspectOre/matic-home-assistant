@@ -1214,8 +1214,11 @@ test("turn off one room interval in one tap without changing the other @mobile",
   const help = schedule.locator("details.advanced");
   await expect(help.getByText("No other plans use this routine yet.")).toBeVisible();
   await expect(help).toContainText("Open Kitchen in another plan. Under Cleaning routine, choose “Shared across plans” and save.");
-  await help.scrollIntoViewIfNeeded();
-  await expect(help).toBeInViewport({ ratio: 0.99 });
+  // The help is about as tall as the half-height sheet, so check that both ends can be read.
+  for (const line of ["No other plans use this routine yet.", "Skipped work stays due until the robot confirms it."]) {
+    await help.getByText(line).scrollIntoViewIfNeeded();
+    await expect(help.getByText(line)).toBeInViewport({ ratio: 1 });
+  }
   await help.screenshot({ scale: "css", path: info.outputPath("schedule-help.png") });
   await mop.fill("100");
   await mop.press("Tab");

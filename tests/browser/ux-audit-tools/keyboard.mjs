@@ -79,7 +79,7 @@ for (const [w, h] of [[390, 844], [1440, 900]]) {
   await settleAll();
   let a = await active();
   log(`K3a Plans tab -> picker, focus stays on the tab @${w}`, (await snap()).workflow === "plans" && /^Plans/.test(a.name), `focus = ${fmt(a)}`);
-  const t = await tabTo((x) => x.cls.includes("plan-open"));
+  const t = await tabTo((x) => x.cls.includes("saved-row__open"));
   console.log("   saved plan:", fmt(t.a));
   await page.keyboard.press("Enter");
   await settleAll();
@@ -91,7 +91,7 @@ for (const [w, h] of [[390, 844], [1440, 900]]) {
   a = await active();
   const s2 = await snap();
   log(`K3c Escape from plan preview returns to plans list @${w}`, s2.workflow === "plans", JSON.stringify(s2));
-  log(`K3d Focus restored to the plan row that opened the preview @${w}`, a.cls.includes("plan-open") && a.name === t.a.name, `focus = ${fmt(a)}`);
+  log(`K3d Focus restored to the plan row that opened the preview @${w}`, a.cls.includes("saved-row__open") && a.name === t.a.name, `focus = ${fmt(a)}`);
 }
 
 // ---------- K4: Escape ordering dialog -> precision -> Full map -> workflow ----------
