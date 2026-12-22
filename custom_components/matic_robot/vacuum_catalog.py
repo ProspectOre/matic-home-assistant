@@ -8,7 +8,7 @@ from dataclasses import asdict
 from hashlib import sha256
 from typing import Any
 
-from homeassistant.components.vacuum import ISSUE_SEGMENTS_CHANGED, Segment
+from homeassistant.components.vacuum import Segment
 from homeassistant.components.vacuum.const import DOMAIN as VACUUM_DOMAIN
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
@@ -37,6 +37,9 @@ _CATALOG_OPTIONS = (
 )
 _FLOOR_SCOPE_DOMAIN = b"matic-vacuum-floor-segments-v1\0"
 _MAX_FLOOR_CATALOGS = 12
+# Core's name for its room mapping Repair. The constant moved between modules in
+# Home Assistant 2026.11, so no one import works on every supported version.
+_SEGMENTS_CHANGED_ISSUE = "segments_changed"
 STORAGE_VERSION = 1
 SAVE_DELAY_SECONDS = 10
 
@@ -429,7 +432,7 @@ class FloorSegmentCatalog:
         if self._reported_segment_change is not None:
             self._reported_segment_change = None
             ir.async_delete_issue(
-                hass, VACUUM_DOMAIN, f"{ISSUE_SEGMENTS_CHANGED}_{registry_id}"
+                hass, VACUUM_DOMAIN, f"{_SEGMENTS_CHANGED_ISSUE}_{registry_id}"
             )
 
     def _report_once(
