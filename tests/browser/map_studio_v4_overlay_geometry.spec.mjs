@@ -325,6 +325,13 @@ test("a saved map fades its photo and keeps its room colors", async ({ page }) =
     });
     const frame = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const base = createGalleryState("ready");
+    // The gallery's floor has four flat colours, so rounding to 8 bits would shift the whole fit one way.
+    // Give each point its own shade, as a photo has.
+    const { buffer, pointOffset, total } = base.resources.scene.value;
+    const bytes = new Uint8Array(buffer, pointOffset, total * 8);
+    for (let point = 0; point < total; point += 1) {
+      for (let channel = 0; channel < 3; channel += 1) bytes[point * 8 + 5 + channel] += (point * 7 + channel * 11) % 31;
+    }
     const live = { ...base, optionalUiReady: true, labelsVisible: false, view: "top", quality: "maximum", trail: null,
       resources: { ...base.resources, pose: { ...base.resources.pose, value: null } } };
     const saved = { ...live, dataMode: "history", selection: { ...live.selection, historyId: "saved" },
