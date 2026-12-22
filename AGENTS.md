@@ -30,11 +30,11 @@ and review.
 - Do what I asked. If you notice other work worth doing, list it at the end and leave it alone.
 - A maintainer's agent may merge a routine pull request once `ci` and `review`
   pass on its head. Ask the owner first if it touches workflows, release or
-  signing code, `scripts/check.sh`, `scripts/check.py`, acceptance tests or `.claude/`.
-- `.claude/settings.json` denies merges, because no check is required on
-  `release/0.6`, and force pushes, discarding work and reading captures. It is
-  a guard rail, not a boundary. Do not edit it, `.claude/hooks/` or
-  `scripts/check.sh` to make a check pass.
+  signing code, `scripts/check.sh`, `scripts/check.py`,
+  `scripts/check_public_tree.py`, `.github/scripts/`, acceptance tests or `.claude/`.
+- `.claude/settings.json` denies admin and automatic merges, force pushes,
+  discarding work and reading captures. It is a guard rail, not a boundary. Do
+  not edit it, `.claude/hooks/` or `scripts/check.sh` to make a check pass.
 
 ## Layers
 
@@ -126,7 +126,7 @@ or publication and do not replace physical acceptance.
 
 - Test runs on GitHub-hosted runners for every pull request and every push
   to `main` or a release branch. A test rejects any other runner. Its `ci`
-  check, the one required check, needs the build, the tests, the live lane,
+  check, required along with `review`, needs the build, the tests, the live lane,
   every browser shard, the agent-text check and the HACS and hassfest
   validators. The agent-text checker is vendored byte-identical; change it at
   its shared source.
