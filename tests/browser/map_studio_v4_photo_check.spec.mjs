@@ -401,12 +401,12 @@ test("a route saved on another floor can’t be opened or started, only deleted"
   expect((await page.evaluate(() => window.__routeWrites)).map(({ method }) => method)).toEqual(["DELETE"]);
 });
 
-test("a saved route can be deleted while photo checks are off", async ({ page }) => {
+for (const [when, change] of [["photo checks are off", { allowed: false }], ["one of its rooms is off", { blocked: ["r1"] }]]) test(`a saved route can be deleted while ${when}`, async ({ page }) => {
   const route = { route_id: "door", name: "Evening", mission_id: 7,
     stops: [{ label: "Kitchen", room_id: "r1", viewpoint_id: null, spot: null, look_around: 1 }] };
   const panel = await mountPanel(page, { ...GALLERY, routes: [route] });
-  await page.evaluate(() => { window.__photoControls = { revision: "v", vacuum: "vacuum.synthetic", button: "button.snap", rooms: { r1: "Kitchen" },
-    tasks: {}, allowed: false, blocked: [], seconds: 900, wait: 0, running: false, progress: null }; });
+  await page.evaluate((changed) => { window.__photoControls = { revision: "v", vacuum: "vacuum.synthetic", button: "button.snap", rooms: { r1: "Kitchen", r2: "Hall" },
+    tasks: {}, allowed: true, blocked: [], seconds: 900, wait: 0, running: false, progress: null, ...changed }; }, change);
   await openPhotos(panel);
   const controls = panel.locator("matic-photo-actions-v4");
   await controls.getByRole("button", { name: "Edit Evening" }).click();

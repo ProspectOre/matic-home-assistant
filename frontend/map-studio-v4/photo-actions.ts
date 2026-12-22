@@ -951,7 +951,7 @@ export class PhotoActions extends LitElement {
           ${this.#t("v4_photo_consent", "Send every full photo and my question to {task} for this check. Its provider may use the cloud.", { task: this.#task })}</label>` : nothing}
         ${wait > 0 ? html`<p role="status">${this.#t("v4_photo_delay", "Next check available in about {minutes} min.", { minutes: wait })}</p>` : nothing}
         `}
-      ${this.#routeTools(s.allowed && rooms.length > 0)}
+      ${this.#routeTools(s.allowed && valid)}
       <div class="row footer">
         ${s.allowed && rooms.length ? this.#saveControls(s) : nothing}
         ${s.allowed && s.vacuum && rooms.length && !(this.#showSave && valid) ? html`<button class="ms-btn ms-btn--primary" ?disabled=${this.#busy || !this.haConnected || wait > 0 || !this.#eligible(s)}
