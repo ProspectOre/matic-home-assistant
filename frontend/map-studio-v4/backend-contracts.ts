@@ -90,6 +90,13 @@ export interface QueueArea {
   readonly coverageSetting: CoverageSetting | null;
 }
 
+/** A room or custom area the running plan is past. */
+export interface QueuePast extends QueueArea {
+  readonly kind: QueueStep["kind"];
+  /** False when a room left the robot's queue and the run has no result for it yet. */
+  readonly confirmed: boolean;
+}
+
 export interface QueueSnapshot {
   readonly revision?: string;
   readonly entryId: string;
@@ -99,6 +106,7 @@ export interface QueueSnapshot {
   readonly currentRoomId: string | null;
   readonly steps: readonly QueueStep[];
   readonly areas: readonly QueueArea[];
+  readonly past: readonly QueuePast[];
 }
 
 // These private keys are shared by preview production and admission. Floor

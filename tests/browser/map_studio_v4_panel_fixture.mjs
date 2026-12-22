@@ -441,7 +441,7 @@ export async function installPanelFixture(page, {
         if (window.__queueReply === null) return new Response(null,{status:503});
         const steps = ["Kitchen","Office"].map((name,i) => ({name,id:i ? "room-b" : "room-a",kind:"room",
           position:i ? "waiting" : "current",source:"robot",cleaning_mode:null,coverage_setting:null}));
-        return json({queue_revision:"r"+"a".repeat(64),observed_at: Date.now()/1000, ...(window.__queueReply ?? {
+        return json({queue_revision:"r"+"a".repeat(64),observed_at: Date.now()/1000, past: [], ...(window.__queueReply ?? {
           entry_id:"synthetic-entry",run_id:null,source:"robot",current_room_id:"room-a",areas:[],steps})});
       }
       // A spec that reads Cleaning history sets window.__runHistory; __holdRuns
@@ -852,12 +852,14 @@ export async function installPanelFixture(page, {
 }
 
 /**
- * Opens "Change this clean" (queue-panel.ts) when it is folded; given a room,
- * waits for that room's change controls. Returns `root`.
+ * Opens a room's menu in the running clean's list (queue-panel.ts): the named
+ * room's, or the current one's. Returns `root`.
  */
 export const openQueueChanges = async (root, room) => {
-  const toggle = root.getByRole("button", { name: "Change this clean", exact: true });
+  const list = root.getByRole("list", { name: "This clean", exact: true });
+  const row = room ? list.getByRole("listitem").filter({ hasText: room }) : list.locator('[aria-current="step"]');
+  const toggle = row.getByRole("button", { name: /^Change / });
   if (await toggle.getAttribute("aria-expanded") !== "true") await toggle.click();
-  if (room) await expect(root.getByRole("group", { name: `Change ${room}` })).toBeVisible();
+  await expect(row.getByRole("group", { name: /^Change / })).toBeVisible();
   return root;
 };

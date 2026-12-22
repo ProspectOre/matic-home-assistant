@@ -62,6 +62,11 @@ export const currentRoom = (state: WorkspaceState): string | undefined => {
 export const minutesLeft = ({ robotRun: run }: WorkspaceState): number | null =>
   run?.remainingSeconds == null || run.remainingSeconds <= 0 ? null : Math.max(1, Math.round(run.remainingSeconds / 60));
 
+/** A refused change to the running clean shows on its row in Home's list, not as a notice, while that list is there. */
+export const showsOnRow = (state: WorkspaceState): boolean =>
+  !!(state.notice?.target && state.workflow === "none" && state.activity === "cleaning" && !state.smartStop && !state.fullMap
+    && state.map.available && state.resources.queue.value?.steps.length && readyPlans(state));
+
 export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: DateFormat): StatusPresentation => {
   const t = (key: string, fallback: string, placeholders?: NoticePlaceholders): string =>
     translate(localize, key, fallback, placeholders, dates);
@@ -162,15 +167,21 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
     // ledger confirms rooms, sometimes in a batch at the end of a mission.
     const rooms = progress?.completedRoomCount && progress.completedRoomCount < progress.roomCount
       ? confirmedRooms(progress) : "";
-    const title = run?.phase === "interior" ? t("v4_cleaning_interior", "Cleaning the interior")
-      : run?.phase === "edges" ? t("v4_cleaning_edges", "Cleaning edges")
-      : run?.phase === "toekicks" ? t("v4_cleaning_toekicks", "Cleaning toekicks")
-      : t("v4_cleaning", "Cleaning");
+    // The title names the place, and stays put while the robot works through its passes there.
+    // A room it only crosses is not its queue's current stop, and is not being cleaned.
+    const queue = state.resources.queue.value;
+    const place = progress?.target?.kind === "area" ? progress.target.name?.trim()
+      : (!queue || queue.steps.some((step) => step.position === "current" && step.name === room)) && room;
+    const phase = run?.phase && {
+      interior: t("v4_phase_interior", "Interior"),
+      edges: t("v4_phase_edges", "Edges"),
+      toekicks: t("v4_phase_toekicks", "Toekicks"),
+    }[run.phase];
     return {
-      title,
+      title: place ? t("v4_cleaning_place", "Cleaning {place}", { place }) : t("v4_cleaning", "Cleaning"),
       estimate,
       detail: mapUnavailable ? t("v4_active_map_unavailable", "Live map unavailable")
-        : [rooms, inRoom].filter(Boolean).join(" · ") || (progress ? "" : battery),
+        : [rooms, !place && inRoom, phase].filter(Boolean).join(" · ") || (progress ? "" : battery),
       quiet: !mapUnavailable,
     };
   }

@@ -24,8 +24,8 @@ test("status names the cleaning phase and the robot's time left", async ({ page 
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
   const panel = page.locator(fixture.panelTag);
   const status = panel.locator("matic-map-shell-v4").getByRole("complementary", { name: "Cleaning panel" });
-  await expect(status.locator(".now-title")).toHaveText("Cleaning edges");
-  await expect(status.locator(".now-detail")).toContainText("40% overall · about 25 min left");
+  await expect(status.locator(".now-title")).toHaveText("Cleaning");
+  await expect(status.locator(".now-detail")).toContainText("Edges · 40% overall · about 25 min left");
 
   await panel.evaluate((element) => {
     const states = structuredClone(element.hass.states);

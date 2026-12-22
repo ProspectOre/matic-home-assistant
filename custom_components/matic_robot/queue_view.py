@@ -18,12 +18,12 @@ from .client import (
     resolve_current_queue_room,
 )
 from .http import PRIVATE_NO_STORE_HEADERS, QUEUE_API_URL, runtime_for_entry
+from .map_schema import QueuePast, QueueSource, QueueStep
 from .map_schema import QueueSnapshot as QueueProjection
-from .map_schema import QueueSource, QueueStep
 from .plan_model import CleaningRoom
 from .plan_records import LastRun, RecoveryCheckpoint
 from .queue_revision import queue_revision
-from .queue_steps import RunSteps, queue_settings, run_steps
+from .queue_steps import RunSteps, queue_settings, run_steps, unconfirmed_rooms
 
 QUEUE_READ_SECONDS = 12
 
@@ -91,23 +91,26 @@ class MaticQueueView(HomeAssistantView):
         # copy. During dispatch/readback those can briefly be different.
         checkpoint = editor.run.progress.checkpoint if editor else None
         steps = run_steps(
-            checkpoint if editor else _checkpoint(current_run), room_names
+            checkpoint if editor else _checkpoint(current_run),
+            room_names,
+            current_run.skipped_room_ids if current_run is not None else (),
         )
         if (
             actor.queue_editor is not editor
             or not runtime.slam_map.floor_plan_is_current(floor)
             or not latest_operational.cleaning
             or latest_operational.native_session_activity() is not True
-            or current is None
             or (current_run is not None and current_run.run_id != run_id)
             or (current_run is None and run_id is not None)
-            or (steps is not None and steps.on_area)
         ):
             return _response(entry_id, run_id, "unavailable", None, [], None)
+        # What the run is past stays known while what the robot is on does not.
+        if current is None or (steps is not None and steps.on_area):
+            return _response(entry_id, run_id, "unavailable", None, [], steps)
         later = list(steps.later) if steps is not None else []
         if snapshot is not None:
             if snapshot.current_region_id != current.protocol_id:
-                return _response(entry_id, run_id, "unavailable", None, [], None)
+                return _response(entry_id, run_id, "unavailable", None, [], steps)
             rooms = {room.protocol_id: room for room in floor.rooms}
             rows = _robot_rows(snapshot.rooms, rooms, current.id)
             if rows and rows[0]["id"] == current.id:
@@ -125,6 +128,7 @@ class MaticQueueView(HomeAssistantView):
                         snapshot.session_tag,
                         checkpoint,
                     ),
+                    unconfirmed_rooms(steps, rows, room_names) if steps else (),
                 )
         fallback = _managed_rows(
             steps.rooms if steps is not None else (),
@@ -223,6 +227,7 @@ def _response(
     steps: list[QueueStep],
     run: RunSteps | None,
     revision: str | None = None,
+    unconfirmed: Sequence[QueuePast] = (),
 ) -> web.Response:
     body: QueueProjection = {
         "entry_id": entry_id,
@@ -232,6 +237,7 @@ def _response(
         "current_room_id": current_room_id,
         "steps": steps[:256],
         "areas": list(run.areas[:256]) if run is not None else [],
+        "past": [*(run.past if run is not None else ()), *unconfirmed][:256],
     }
     if revision is not None:
         body["queue_revision"] = revision

@@ -208,6 +208,16 @@ export interface QueueArea {
   readonly coverage_setting: QueueCoverage | null;
 }
 
+/** A room or custom area the running plan run is past. */
+export interface QueuePast {
+  readonly kind: "room" | "area";
+  readonly id: string;
+  readonly name: string;
+  readonly confirmed: boolean;
+  readonly cleaning_mode: QueueCleaningMode | null;
+  readonly coverage_setting: QueueCoverage | null;
+}
+
 /** The running clean's queue for Home, then a plan run's later parts. */
 export interface QueueSnapshot {
   readonly entry_id: string;
@@ -218,6 +228,7 @@ export interface QueueSnapshot {
   readonly current_room_id: string | null;
   readonly steps: readonly QueueStep[];
   readonly areas: readonly QueueArea[];
+  readonly past: readonly QueuePast[];
 }
 
 export type QueueSource = "robot" | "executor" | "current_room" | "unavailable";

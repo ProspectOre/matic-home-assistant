@@ -63,9 +63,10 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
 - **Floors.** In a home with more than one mapped floor, the floor menu lists
   them and the live map follows the robot to its floor. If the map doesn't
   load, **Try again** reads it again.
-- **Change this clean.** While the robot cleans, Home lists what is left: the
-  robot's own queue, then a plan run's later rooms and custom areas. Pick a
-  room or area to skip it, clean it next or clean it again.
+- **This clean.** While the robot cleans, Home names the room, such as
+  **Cleaning Kitchen**, and lists the clean: what a plan run has finished, the
+  robot's own queue, then the run's later rooms and custom areas. Open a room
+  or area to skip it, clean it next or clean it again, or add another room.
 - **Zones.** No-go, stair and pass-through zones set in the Matic app show on
   the map, read only, in the app's colours; stairs carry a stairs sign. A room
   or custom area that overlaps one says what the robot skips there.

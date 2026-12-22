@@ -359,6 +359,8 @@ export interface WorkspaceNotice {
   readonly key: string;
   readonly fallback: string;
   readonly placeholders?: NoticePlaceholders;
+  /** The room or area of a refused change to the running clean; its row in the list shows the reason. */
+  readonly target?: Pick<QueueChangeAction, "kind"> & { readonly id: string };
 }
 
 export const notice = (
@@ -413,12 +415,15 @@ const readNoticePlaceholders = (value: unknown): NoticePlaceholders | null => {
  */
 export function readWorkspaceNotice(value: unknown): WorkspaceNotice | null {
   if (!isPlainObject(value)) return null;
-  const { tone, key, fallback, placeholders } = value;
+  const { tone, key, fallback, placeholders, target } = value;
   if (!NOTICE_TONES.has(tone) || typeof key !== "string" || !NOTICE_KEY.test(key)
     || typeof fallback !== "string" || fallback.length === 0 || fallback.length > NOTICE_FALLBACK_MAX) return null;
-  if (placeholders === undefined) return Object.freeze(notice(tone as NoticeTone, key, fallback));
-  const values = readNoticePlaceholders(placeholders);
-  return values && Object.freeze(notice(tone as NoticeTone, key, fallback, values));
+  const values = placeholders === undefined ? undefined : readNoticePlaceholders(placeholders);
+  if (values === null) return null;
+  const read = notice(tone as NoticeTone, key, fallback, values);
+  // Without a usable target the reason shows as a plain notice.
+  const { kind, id } = isPlainObject(target) ? target : {};
+  return Object.freeze(typeof id === "string" && (kind === "room" || kind === "area") ? { ...read, target: Object.freeze({ kind, id }) } : read);
 }
 
 /** What effects report: the robot, its maps and catalogs, and the command in flight. */
