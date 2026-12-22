@@ -19,7 +19,8 @@ export const shellWorkflowStyles = css`
     .narrow .mobile-sheet .action-bar { flex: none; margin-block-start: 0; padding-block-start: var(--ms-space-2); }
 
     .panel-heading { display: flex; flex-wrap: wrap; gap: var(--ms-space-2); align-items: center; min-inline-size: 0; }
-    .panel-heading h2 { flex: 1; margin: 0; min-inline-size: 0; font: var(--ms-t-title); }
+    /* The end margin leaves room for the focus ring. */
+    .panel-heading h2 { flex: 1; margin: 0; margin-inline-end: 0.5rem; min-inline-size: 0; font: var(--ms-t-title); }
     .panel-heading h2:focus { outline: none; }
     .panel-heading h2:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: 4px; border-radius: var(--ms-radius-xs); }
 
@@ -40,6 +41,8 @@ export const shellWorkflowStyles = css`
 
     /* The map already shows its saved date above the half-height sheet. */
     .mobile-sheet[data-workflow="history"][data-detent="half"]:has([saved-status]) .now-bar:not(:has(button)) { display:none; }
+    /* With no status to hold, the grip keeps only its handle. */
+    .mobile-sheet[data-workflow="history"][data-detent="half"]:has([saved-status]) .sheet-grip:not(:has(.now-bar button)) { min-block-size: 24px; padding-block: 0; }
     .narrow .mobile-sheet[data-workflow="photos"][data-detent="half"] { block-size: min(68%, 36rem); }
     .home-actions { display: flex; margin: 0 0 var(--ms-space-4); }
     .queue-actions { display: flex; gap: var(--ms-space-2); flex-wrap: wrap; }
@@ -87,6 +90,7 @@ export const shellWorkflowStyles = css`
     .queue-change { display: grid; gap: var(--ms-space-2); margin-block-start: var(--ms-space-2); }
 
     /* minmax(0, 1fr): a card's one-line name must not widen the column. */
+    .live-reason { margin-block-end: var(--ms-space-2); }
     .quick-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ms-space-2); }
     .narrow .clean-bar:has(~ .home-shortcuts):not(:has(~ .home-shortcuts-heading)) { margin-block-end: var(--ms-space-3); }
     .narrow .home-shortcuts:last-child { margin-block-end: var(--ms-space-2); }
@@ -111,8 +115,14 @@ export const shellWorkflowStyles = css`
     /* At peek the sheet body that says why is hidden, so the action bar says it. */
     .mobile-sheet[data-detent="peek"] .action-reason .ms-sr-only { position: static; clip-path: none; margin: 0; white-space: normal; }
     .compact .sheet-grip .action-reason { flex-basis: 100%; order: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    /* A reason that offers its own fix wraps, so the button stays in reach. */
+    .compact .sheet-grip .action-reason:has(.ms-btn) { white-space: normal; }
+    .compact .sheet-grip .action-reason:has(> .ms-btn:only-child:not(.action-jump)) { display: flex; align-items: center; justify-content: center; gap: var(--ms-space-2); }
+    /* The status then shares the action's row, which keeps the tab bar on screen. */
+    .compact .sheet-grip:has(.action-reason .ms-btn) > .now-bar:not(:has(button)) { flex: 1 1 8rem; }
     .paired > .ms-btn[data-dialog-launcher="discardDraft"]:only-of-type { grid-column: 1 / -1; }
     .paired .action-reason { grid-column: 1 / -1; order: 1; }
+    .paired > .ms-btn--primary ~ .ms-btn { grid-column: 1 / -1; }
     .compact .action-summary { display: none; }
     .action-summary { margin: 0; overflow: hidden; color: var(--ms-text-quiet); font: var(--ms-t-meta); text-overflow: ellipsis; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
     /* A landscape phone keeps the bar to its button. */
@@ -130,6 +140,12 @@ export const shellWorkflowStyles = css`
       margin: -1px;
       clip-path: inset(50%);
       white-space: nowrap;
+    }
+
+    /* A landscape phone's side panel has room for the arrow or the page's name, not both names. */
+    @media (max-height: 479px) {
+      .panel-back { inline-size: var(--ms-control); padding-inline: 0; }
+      .panel-back .ms-btn__label { display: none; }
     }
 
     /* Draw controls arrive with the workflow and draw-tool chunks. */

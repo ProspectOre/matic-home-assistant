@@ -18,7 +18,8 @@ appearance: none;
 padding-inline-end: 2rem;
 background-image: conic-gradient(from -45deg at 50% 100%, currentColor 90deg, transparent 0);
 background-repeat: no-repeat;
-background-size: 0.625rem 0.625rem;
+/* Twice as wide as tall: a square box would clip the triangle into a shield. */
+background-size: 0.625rem 0.3125rem;
 background-position: calc(100% - var(--ms-space-3)) 50%;
 text-overflow: ellipsis;
 }

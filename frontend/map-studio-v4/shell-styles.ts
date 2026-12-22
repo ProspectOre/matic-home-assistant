@@ -250,7 +250,7 @@ export const shellStyles = [tokens, base, controls, css`
     .narrow .sheet-panel { display: flex; flex: auto; flex-direction: column; min-block-size: 0; }
     /* On a short sheet the pinned heading and notice give the body at least half. */
     .narrow .sheet-body { flex: auto; min-block-size: 0; padding-block-end: var(--ms-space-1); overflow: auto; overscroll-behavior: contain; }
-    .narrow .ms-select[slot="floor"] { max-inline-size: 5.5rem; }
+    .narrow .ms-select[slot="floor"] { max-inline-size: 8rem; }
     .narrow .robot-name { max-inline-size: min(8rem, 36%); }
     .narrow .now-pill { inset-inline-start: var(--ms-space-3); inline-size: auto; max-inline-size: none; }
     .narrow .now-exit { min-inline-size: var(--ms-control); padding-inline: var(--ms-space-2); }

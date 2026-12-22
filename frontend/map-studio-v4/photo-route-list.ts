@@ -30,6 +30,7 @@ export const routeListStyles = css`
   .library .review { flex:1; min-inline-size:0; display:grid; gap:.125rem; justify-content:stretch; justify-items:start; text-align:start; padding:.125rem 0; border:0; background:transparent }
   .library .review bdi { font-weight:var(--ms-w-medium); overflow-wrap:anywhere }
   .library .review .ms-meta { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-inline-size:100% }
+  .library .review .when { white-space:normal }
   .library .start { flex:none; gap:.25rem; padding-inline:.75rem; border-radius:1.5rem }
   .library .start .ms-icon { inline-size:1.125rem }
   .library .tool { flex:none; padding:0; inline-size:var(--ms-control); background:transparent; color:var(--ms-text-quiet) }
@@ -56,7 +57,7 @@ export function routeList(t: Translate, rows: readonly RouteRow[], photos: Photo
         : html`<span class="no-photo">${icon(forget ? mdiReplay : mdiCameraOutline)}</span>`}
       <button class="ms-btn review" ?disabled=${options.busy || !openable} aria-label=${forget ? nothing : t("v4_route_edit", "Edit {name}", { name })} @click=${edit}>
         <bdi>${name}</bdi><span class="ms-meta" dir="auto">${detail}</span>
-        ${last ? html`<span class="ms-meta">${last.when}</span>` : nothing}</button>
+        ${last ? html`<span class="ms-meta when">${last.when}</span>` : nothing}</button>
       ${forget ? html`<button class="ms-btn tool" ?disabled=${options.busy} aria-label=${t("v4_tours_forget", "Remove {name}", { name:t("v4_tours_recent", "Last check") })} @click=${forget}>${icon(iconClose)}</button>`
         : remove ? html`<button class="ms-btn tool" ?disabled=${options.busy} aria-label=${t("v4_route_delete_named", "Delete {name}", { name })} @click=${remove}>${icon(mdiTrashCanOutline)}</button>`
         : html`<button class="ms-btn ms-btn--secondary start" aria-label=${t("v4_route_start", "Start {name}", { name })} ?disabled=${options.busy || !ready}
