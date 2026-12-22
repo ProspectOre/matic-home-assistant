@@ -1,4 +1,5 @@
-import { parsePose, type PoseModel } from "./backend-contracts";
+import type { PoseModel } from "./backend-contracts";
+import { parsePose } from "./pose-contract";
 import { isAccessDeniedError } from "./backend";
 import type { HassProjection } from "./contracts";
 import type { WorkspaceStore } from "./state";

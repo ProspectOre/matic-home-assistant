@@ -101,6 +101,20 @@ test("a map update during a review keeps the closer view on screen and out of th
   await expect.poll(async () => (await camera(gallery)).distance).toBeCloseTo(home.distance, 0);
 });
 
+for (const { view, y } of [{ view: "top", y: 0.8 }, { view: "top", y: 6 }, { view: "three", y: 0.8 }, { view: "three", y: 6 }]) {
+  test(`a phone's panel never covers the area it names (${view}, ${y} m)`, async ({ page }) => {
+    const { gallery } = await drawn(page, { view, circles: [{ x: 4.5, y, radius: 0.9 }], size: { width: 390, height: 844 } });
+    const height = () => canvasOf(gallery).evaluate((canvas) => canvas.canvasIdentity().scene.getBoundingClientRect().height);
+    const before = await height();
+    await review(page, gallery);
+    // The review's panel is taller than drawing's, so the map gets shorter.
+    await expect.poll(height).toBeLessThan(before - 50);
+    let last = -1;
+    await expect.poll(async () => { const was = last; last = await height(); return last === was; }, "the panel has settled").toBe(true);
+    await expect.poll(async () => (await areaOnScreen(gallery)).room).toBeGreaterThanOrEqual(0);
+  });
+}
+
 test("an area outside the zoomed-in map comes into view", async ({ page }) => {
   const { gallery } = await drawn(page, { view: "three", circles: LARGE });
   await gallery.evaluate((element) => {

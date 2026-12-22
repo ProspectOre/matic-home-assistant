@@ -157,12 +157,15 @@ export class RendererController {
       const previousThree = this.#view.homeThree;
       const previousTop = this.#view.homeTop;
       this.#view.updateHomeDistances();
+      const untouched = this.#reviewCamera === this.#view.current;
       if (this.#view.fitActive
         && (previousThree !== this.#view.homeThree || previousTop !== this.#view.homeTop)) {
         this.#view.fit(false);
       } else {
         this.requestRender();
       }
+      // A phone's sheet takes its height after the review opens, and may cover the area.
+      if (untouched && this.#state?.workflow === "areaReview") this.#reviewArea();
     });
     this.#resizeObserver.observe(sceneCanvas);
   }
@@ -384,7 +387,7 @@ export class RendererController {
       this.#view.applyPreferred(view, state, rebasedPreferences);
     }
     if (previous?.workflow !== "areaReview" && state.workflow === "areaReview") {
-      this.#showingArea = this.#view.showArea(state.draw.circles);
+      this.#reviewArea();
     }
     if (state.workflow === "draw"
       && previous?.draw.zoomPercent !== state.draw.zoomPercent
@@ -407,6 +410,13 @@ export class RendererController {
   }
 
   #showingArea = false;
+  /** The camera a review opened with, until the household moves it. */
+  #reviewCamera: CameraState | null = null;
+
+  #reviewArea(): void {
+    this.#showingArea = this.#view.showArea(this.#state!.draw.circles) || this.#showingArea;
+    this.#reviewCamera = this.#view.current;
+  }
 
   /** Draws the robot where `motion` puts it on each frame, between store updates. */
   setMotion(motion: PoseMotion | null): void {

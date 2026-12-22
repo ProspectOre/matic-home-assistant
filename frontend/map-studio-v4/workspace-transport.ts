@@ -7,9 +7,10 @@
  * synthetic connections and cannot acquire a second connection lifecycle.
  */
 
-import { parseCatalog, parsePose, type MapEntry, type PoseModel, type Unchecked } from "./backend-contracts";
+import { parseCatalog, type MapEntry, type PoseModel, type Unchecked } from "./backend-contracts";
 import type * as wire from "./backend-schema";
 import { isAccessDeniedError } from "./backend";
+import { parsePose } from "./pose-contract";
 import type { PoseFallback } from "./pose-fallback";
 import type { HassProjection } from "./contracts";
 import type { WorkspaceStore } from "./state";
