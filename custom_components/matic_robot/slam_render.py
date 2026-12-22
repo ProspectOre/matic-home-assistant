@@ -228,14 +228,16 @@ def _composite_page(
     tile: SlamTile | SlamStructureTile,
     pixels: bytes,
 ) -> None:
-    """Blend one page's RGBA cells over the raster at the page's place."""
-    top_down.alpha_composite(
-        Image.frombytes("RGBA", (TILE_SIDE, TILE_SIDE), pixels),
-        dest=(
-            tile.page_x * TILE_SIDE - grid.min_x,
-            tile.page_y * TILE_SIDE - grid.min_y,
-        ),
-    )
+    """Blend one page at its place, closing every raster before the next page."""
+    x = tile.page_x * TILE_SIDE - grid.min_x
+    y = tile.page_y * TILE_SIDE - grid.min_y
+    box = (x, y, x + TILE_SIDE, y + TILE_SIDE)
+    with (
+        closing(Image.frombytes("RGBA", (TILE_SIDE, TILE_SIDE), pixels)) as overlay,
+        closing(top_down.crop(box)) as background,
+        closing(Image.alpha_composite(background, overlay)) as composite,
+    ):
+        top_down.paste(composite, box)
 
 
 def _structure_pixels(tile: SlamStructureTile) -> bytes:
