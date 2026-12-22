@@ -1,6 +1,6 @@
 import { LitElement, adoptStyles, css, html, nothing } from "lit";
 import { controls } from "./controls";
-import { icon, iconClose, iconHelp, iconMapOptions } from "./icons";
+import { icon, iconClose, iconMapOptions } from "./icons";
 import { RovingFocusController } from "./roving-focus";
 import { readCanvasPalette, watchTheme } from "./theme-probe";
 import { base, tokens } from "./tokens";
@@ -398,10 +398,7 @@ export class MaticMapCanvasV4 extends LitElement {
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
-    if ((this.comparisonMode || this.state.workflow === "areaReview")
-      && this.#mapOptionsOpen) {
-      this.#mapOptionsOpen = false;
-    }
+    if (this.comparisonMode) this.#mapOptionsOpen = false;
     if (!this.state.wifiSignal) this.#wifiSpot = null;
     else if (this.state.wifiSignal.cells.length) this.#inspected = null;
     const layers = this.#renderer?.layers;
@@ -729,7 +726,6 @@ export class MaticMapCanvasV4 extends LitElement {
     const steps = view === "three" && (!this.narrow || state.fullMap || (state.workflow === "none" && !saved));
     const tools = state.optionalUiReady && steps ? this.#cameraTools : null;
     tools?.request();
-    const showMapChoices = state.workflow !== "areaReview";
     // Ride along comes and goes with the robot's motion, so it renders before
     // Map options, which keeps its place at the edge under a finger or pointer.
     const followAvailable = state.followMode !== "off" || (canFollowRobot(state, "follow")
@@ -756,11 +752,10 @@ export class MaticMapCanvasV4 extends LitElement {
 
         <div class="map-tools" role="group" aria-label=${this.#t("v4_map_tools", "Map tools")}>
           ${followAvailable ? html`<button class="ms-btn ms-surface ms-surface--floating" type="button" aria-pressed=${String(state.followMode !== "off")} data-follow-map @click=${() => this.#intent({ type: "set-follow-mode", mode: state.followMode !== "off" ? "off" : "follow" })}>${this.#t("v4_ride_along_short", "Ride along")}</button>` : nothing}
-          ${showMapChoices ? html`<details name="map-controls" class="map-control ms-surface ms-surface--floating" ?open=${this.#mapOptionsOpen} @toggle=${(event: Event) => this.#controlToggled(event)}>
+          <details name="map-controls" class="map-control ms-surface ms-surface--floating" ?open=${this.#mapOptionsOpen} @toggle=${(event: Event) => this.#controlToggled(event)}>
             <summary class="ms-btn ms-btn--icon" role="button" data-map-menu aria-expanded=${String(this.#mapOptionsOpen)} aria-label=${this.#t("v4_map_options", "Map options")} title=${this.#t("v4_map_options", "Map options")}>${icon(this.#mapOptionsOpen ? iconClose : iconMapOptions)}</summary>
             ${this.#mapOptionsOpen ? this.#renderControlPanel() : nothing}
-          </details>` : nothing}
-          ${!showMapChoices ? html`<button class="ms-btn ms-btn--icon ms-surface ms-surface--floating" type="button" aria-label=${this.#t("v4_map_controls_help", "Map controls")} aria-expanded=${String(Boolean(this.help))} aria-controls="navigation-help" @click=${this.#toggleHelp}>${icon(iconHelp)}</button>` : nothing}
+          </details>
         </div>
 
         ${this.help ?? nothing}

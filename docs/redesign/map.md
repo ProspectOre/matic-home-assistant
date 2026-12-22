@@ -13,6 +13,7 @@ the task chooses the view, and the few remaining controls sit together.
 | Choosing rooms, editing a plan | The household's view, unmoved | Chosen rooms filled with the accent color, selection checks, order numbers in Saved order, due marks |
 | Cleaning | The view the household last chose, 3D by default | Current room highlighted, trail, robot heading |
 | Drawing a custom area | Straight down, in the colors the household last chose | Area outline, scale, existing areas faintly |
+| Custom areas, checking one | The household's view, undimmed; it moves closer only when the area is off screen or too small to see, and goes back afterward | Areas in the accent color with their names |
 | A past clean (Activity) | 2D photo of that day's map, if kept | That clean's trail, rooms by outcome |
 | A saved map | 2D or 3D, dated | No robot |
 

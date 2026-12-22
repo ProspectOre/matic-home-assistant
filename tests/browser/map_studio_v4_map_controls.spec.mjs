@@ -150,8 +150,8 @@ test("a view chosen during a forced 2D task returns after it", async ({ page }) 
   await map.getByRole("button", { name: "Map options", exact: true }).click();
   await map.getByRole("button", { name: "2D rooms", exact: true }).click();
   await expect.poll(async () => (await state(panel)).view).toBe("top");
-  await setWorkflow(panel, "areas");
-  await expect.poll(async () => (await state(panel)).workflow).toBe("areas");
+  await setWorkflow(panel, "draw");
+  await expect.poll(async () => (await state(panel)).workflow).toBe("draw");
   await map.getByRole("button", { name: "Map options", exact: true }).click();
   await expect(map.getByText("Your view returns when you finish this 2D task.")).toBeVisible();
   await map.getByRole("button", { name: "3D", exact: true }).click();

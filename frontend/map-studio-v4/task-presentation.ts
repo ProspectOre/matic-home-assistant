@@ -1,8 +1,11 @@
 import type { Workflow, WorkspaceState } from "./contracts";
 
-/** Tasks that place shapes on the floor, so they look straight down. */
-export const isMapTask = (workflow: Workflow): boolean =>
-  workflow === "areas" || workflow === "draw" || workflow === "areaReview";
+/** Drawing places a shape on the floor, so it looks straight down. */
+export const isMapTask = (workflow: Workflow): boolean => workflow === "draw";
+
+/** Tasks that point at places on the map, so it must hold still. */
+export const holdsMap = (workflow: Workflow): boolean =>
+  isMapTask(workflow) || workflow === "rooms" || workflow === "areas" || workflow === "areaReview";
 
 export const taskPresentation = (previous: WorkspaceState, next: WorkspaceState): WorkspaceState => {
   // A map hit belongs to the task and room data that produced it. A later
@@ -21,24 +24,12 @@ export const taskPresentation = (previous: WorkspaceState, next: WorkspaceState)
     || previous.resources.plans.value?.rooms !== next.resources.plans.value?.rooms
     || previous.resources.areas.value?.rooms !== next.resources.areas.value?.rooms
   )) next = { ...next, roomCandidates: [] };
-  // Choosing rooms keeps the map as it is, but a tap needs one that holds still.
-  if (next.workflow === "rooms" && previous.workflow !== "rooms" && next.followMode !== "off") {
+  // These tasks keep the map as it is, but following the robot would move it.
+  if (holdsMap(next.workflow) && !holdsMap(previous.workflow) && next.followMode !== "off") {
     next = { ...next, ...next.followOrigin, followMode: "off", followOrigin: undefined };
   }
-  const wasTask = isMapTask(previous.workflow);
-  const isTask = isMapTask(next.workflow);
-  if (isTask && !wasTask) return {
-    ...next,
-    homeView: previous.view,
-    view: "top",
-    followMode: "off",
-    roomCandidates: [],
-  };
-  if (!isTask && wasTask) return {
-    ...next,
-    view: next.homeView ?? next.view,
-    homeView: null,
-    roomCandidates: [],
-  };
-  return next;
+  const task = isMapTask(next.workflow);
+  if (task === isMapTask(previous.workflow)) return next;
+  return task ? { ...next, homeView: previous.view, view: "top" }
+    : { ...next, view: next.homeView ?? next.view, homeView: null };
 };

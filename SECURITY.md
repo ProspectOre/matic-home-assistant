@@ -14,7 +14,9 @@ data, captures, and raw storage out of public reports.
 - Setup validates the robot's certificate and identity, then pins its fingerprint.
 - Bluetooth issues a local credential during pairing; passkeys are never stored.
 - Normal state, maps, and commands use an encrypted LAN connection.
-- Home Assistant permissions restrict commands and administrator-only map access.
+- Home Assistant permissions restrict commands. The live map follows the permission
+  of the robot's `Map` camera; saved maps, the photo gallery and map editing need an administrator
+  (see [map access](docs/privacy.md#map-access)).
 - Protocol inputs are validated and bounded; diagnostics omit private home data.
 
 Deleting the integration removes its local credential and stored data from

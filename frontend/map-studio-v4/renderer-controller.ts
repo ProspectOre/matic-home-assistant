@@ -188,10 +188,6 @@ export class RendererController {
     return this.#view.afterPan(camera, deltaX, deltaY, anchorX, anchorY);
   }
 
-  frameCircles(circles: readonly AreaCircle[]): void {
-    this.#view.frameCircles(circles);
-  }
-
   setCirclePreview(circles: readonly AreaCircle[] | null, capture?: CoordinateEditCapture): void {
     this.#overlay.setCirclePreview(circles, capture);
   }
@@ -375,43 +371,20 @@ export class RendererController {
       this.#clearSceneOwnership();
     }
     if (!previous || previous.quality !== state.quality) this.#governor.reset(qualityScale(state.quality));
-    // Leaving the area review gives back the camera the user had before it
-    // framed the area: live when Draw follows, else as
-    // the top view's saved preference, so the 3D view is untouched.
-    const leftReview = previous?.workflow === "areaReview" && state.workflow !== "areaReview";
-    let published = false;
-    if (leftReview && this.#beforeReview) {
-      const { camera, fit } = this.#beforeReview;
-      this.#beforeReview = null;
-      // Leaving a forced top view reads preferences again below. Carry the
-      // restored camera into that read instead of the review's framed state.
-      rebasedPreferences = { ...rebasedPreferences, top: this.#view.preferenceOf(camera, fit) };
-      if (view === "top") {
-        this.#view.current = camera;
-        this.#view.fitActive = fit;
-        // The review can change the canvas size (especially on phones). Its
-        // resize lands while framing has disabled fit, so a saved fit camera
-        // may carry the old viewport's distance. Refit against the current
-        // viewport; manual cameras keep their exact saved distance.
-        if (fit) this.#view.fit(false, view);
-        this.#view.notify();
-        published = true;
-      } else {
-        this.#callbacks.onCameraPreferences?.({ top: this.#view.preferenceOf(camera, fit) });
-      }
-    }
+    // Moving closer to an area under review is not the household's doing, so
+    // it is never saved: leaving the review reads their own view again.
+    const leftArea = this.#showingArea && state.workflow !== "areaReview";
+    if (leftArea) this.#showingArea = false;
     // Entering or leaving a workflow that looks straight down re-reads the
     // view's preference, as a view change does.
     const enteredTop = !forcesTop(previous) && forcesTop(state);
     const leftTop = forcesTop(previous) && !forcesTop(state);
-    if (!previous || previous.view !== state.view || enteredTop || leftTop
+    if (!previous || previous.view !== state.view || enteredTop || leftTop || leftArea
       || (!holdingScene && (cameraContextChanged || liveCameraChanged))) {
       this.#view.applyPreferred(view, state, rebasedPreferences);
     }
-    if (previous?.workflow !== "areaReview" && state.workflow === "areaReview" && state.draw.circles.length) {
-      this.#beforeReview = { camera: this.#view.current, fit: this.#view.fitActive };
-      this.#view.frameCircles(state.draw.circles);
-      published = true;
+    if (previous?.workflow !== "areaReview" && state.workflow === "areaReview") {
+      this.#showingArea = this.#view.showArea(state.draw.circles);
     }
     if (state.workflow === "draw"
       && previous?.draw.zoomPercent !== state.draw.zoomPercent
@@ -429,11 +402,11 @@ export class RendererController {
     }
     // Publish only the final effective camera. Its percentage also updates the
     // draw control; echoing that rounded percentage must not move the camera.
-    if (!published && (rebasedPreferences || enteredTop || liveCameraChanged)) this.#view.notify();
+    if (rebasedPreferences || enteredTop || liveCameraChanged) this.#view.notify();
     this.requestRender();
   }
 
-  #beforeReview: { readonly camera: CameraState; readonly fit: boolean } | null = null;
+  #showingArea = false;
 
   /** Draws the robot where `motion` puts it on each frame, between store updates. */
   setMotion(motion: PoseMotion | null): void {

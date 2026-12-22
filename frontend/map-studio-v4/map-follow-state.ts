@@ -1,5 +1,5 @@
 import type { WorkspaceState } from "./contracts";
-import { isMapTask } from "./task-presentation";
+import { holdsMap } from "./task-presentation";
 
 export const canShowLiveMap = (state: WorkspaceState): boolean =>
   state.dataMode === "live"
@@ -22,7 +22,7 @@ export const canShowExactPose = (state: WorkspaceState): boolean => canShowPoseF
 
 export const canFollowRobot = (state: WorkspaceState, mode: "follow" | "ride"): boolean => {
   const pose = state.resources.pose.value;
-  return state.pageActive && !state.comparisonActive && !isMapTask(state.workflow) && state.workflow !== "rooms"
+  return state.pageActive && !state.comparisonActive && !holdsMap(state.workflow)
     && state.resources.scene.value?.source === "live" && canShowExactPose(state) && pose !== null
     && pose.position !== null && pose.floorCoherent && pose.mapSessionKey !== null
     && pose.mapSessionKey === state.resources.entry?.mapSessionKey

@@ -255,39 +255,43 @@ export class RendererCamera {
   }
 
   /**
-   * Frames the circles with 1.5 metres or a quarter of each full extent per
-   * side: enough of the rooms around the area to read their names, and still
-   * closer than the whole map on a phone.
+   * Keeps the map as it is when the area is on screen and large enough to
+   * check. Otherwise moves closer, without turning, until the area shows with
+   * 1.5 metres or a quarter of its extent around it, so nearby room names can
+   * be read. Returns whether it moved; the household's own view is not changed.
    */
-  frameCircles(circles: readonly AreaCircle[]): void {
+  showArea(circles: readonly AreaCircle[]): boolean {
     let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
-    for (const circle of circles) {
-      for (const [x, y] of [[circle.x - circle.radius, circle.y - circle.radius], [circle.x + circle.radius, circle.y + circle.radius]] as const) {
-        const world = this.worldForMeters(x, y);
-        if (!world) return;
+    let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
+    for (const { x, y, radius } of circles) {
+      for (const [dx, dy] of [[-1, -1], [-1, 1], [1, -1], [1, 1]] as const) {
+        const point = { x: x + dx * radius, y: y + dy * radius };
+        const world = this.worldForMeters(point.x, point.y);
+        if (!world) return false;
         minX = Math.min(minX, world[0]); maxX = Math.max(maxX, world[0]);
         minZ = Math.min(minZ, world[1]); maxZ = Math.max(maxZ, world[1]);
+        const screen = this.mapToScreen(point) ?? { x: -Infinity, y: -Infinity };
+        left = Math.min(left, screen.x); right = Math.max(right, screen.x);
+        top = Math.min(top, screen.y); bottom = Math.max(bottom, screen.y);
       }
     }
-    if (!Number.isFinite(minX)) return;
+    if (!Number.isFinite(minX)) return false;
     const viewport = this.size();
+    if (left >= 0 && top >= 0 && right <= viewport.width && bottom <= viewport.height
+      && Math.max(right - left, bottom - top) >= 64) return false;
     const aspect = Math.max(0.2, viewport.width / Math.max(1, viewport.height));
-    const width = maxX - minX;
-    const depth = maxZ - minZ;
-    const horizontalContext = Math.max(1.5, width * 0.25);
-    const verticalContext = Math.max(1.5, depth * 0.25);
-    const distance = Math.max(
-      depth / 2 + verticalContext,
-      (width / 2 + horizontalContext) / aspect,
-    );
+    const halfX = (maxX - minX) / 2, halfZ = (maxZ - minZ) / 2;
+    const x = halfX + Math.max(1.5, halfX / 2), z = halfZ + Math.max(1.5, halfZ / 2);
+    const { yaw, pitch, orthographic } = this.current;
     this.set({
-      yaw: 0,
-      pitch: Math.PI / 2 - 0.018,
-      distance,
+      yaw, pitch, orthographic,
+      distance: orthographic
+        ? Math.hypot(x, z) / Math.min(1, aspect)
+        : perspectiveBoundsFitDistance({ minX: -x, maxX: x, minZ: -z, maxZ: z, minHeight: 0, maxHeight: 0 }, aspect, pitch, yaw, 0),
       targetX: (minX + maxX) / 2,
       targetZ: (minZ + maxZ) / 2,
-      orthographic: true,
-    });
+    }, false);
+    return true;
   }
 
   applyPreferred(
