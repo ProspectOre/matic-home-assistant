@@ -20,7 +20,7 @@ import { lastCheckKey, readLastCheck, writeLastCheck } from "./tour-library";
 import { MAX_CHECK_PHOTOS, type GalleryRoute, type PhotoGallery } from "./photo-gallery-data";
 import { drafts, offlineDraftOwners } from "./photo-draft";
 import { settings, type Settings } from "./photo-controls-data";
-import { lastOfRoute, routeList, routeListStyles, type RouteRow } from "./photo-route-list";
+import { confirmDelete, lastOfRoute, routeList, routeListStyles, type RouteRow } from "./photo-route-list";
 import { liveStyles, tourLive, tourResult, type TourDone } from "./tour-live";
 
 type Place = { room: string; viewpoint?: string };
@@ -84,7 +84,8 @@ export class PhotoActions extends LitElement {
   #libraryKey: string | null = null;
   /** The saved route being edited. */
   #editing: GalleryRoute | null = null;
-  #confirmDelete = false;
+  /** The route Delete was pressed for, until confirmed. */
+  #confirmDelete: GalleryRoute | null = null;
   #routeName = "";
   #showSave = false;
 
@@ -114,8 +115,8 @@ export class PhotoActions extends LitElement {
       await change();
     } catch (error) {
       if (signal.aborted) return;
-      const gone = error instanceof BackendError && error.status === 404;
-      if (gone && this.#editing) this.#forget(this.#editing);
+      const gone = this.#editing && error instanceof BackendError && error.status === 404;
+      if (gone) this.#forget(this.#editing!);
       this.#message = this.#alertText = gone
         ? this.#t("v4_route_gone", "This route was deleted in Home Assistant. Save it again to keep it.")
         : routeRefusal((key, fallback) => this.#t(key, fallback), error instanceof BackendError ? error.code : undefined) ?? failed;
@@ -126,7 +127,7 @@ export class PhotoActions extends LitElement {
 
   #forget(route: GalleryRoute) {
     this.#editing = null;
-    this.#confirmDelete = false;
+    this.#confirmDelete = null;
     this.#setRoutes(this.gallery.routes.filter(item => item.id !== route.id));
   }
 
@@ -202,15 +203,16 @@ export class PhotoActions extends LitElement {
           : s.allowed && !this.#validRoute(s, routeStops(route, this.mapKey!)) ? review : route.stops.map(stop => stop.label).join(", "),
         last:photo && {photo:photo.id, when:formatDateTime(photo.capturedAt, this.dates, {dateStyle:"medium", timeStyle:"short"})},
         edit:() => this.#edit(routeStops(route, this.mapKey!), route), start:() => void this.#start(route),
+        remove:here ? null : () => void this.#askDelete(route),
       };
     });
     if (again) rows.push({
-      name:this.#t("v4_tours_again", "Run again"), openable:true, ready:false, last:null, start:() => {},
+      name:this.#t("v4_tours_again", "Run again"), openable:true, ready:false, last:null, start:() => {}, remove:null,
       detail:this.#validRoute(s, again) ? again.map(stop => this.#stopName(s, stop)).join(", ") : review,
       edit:() => this.#edit(again, null), forget:() => { this.#remember(null); this.requestUpdate(); },
     });
-    return routeList((key, fallback, values) => this.#t(key, fallback, values), rows, this.#opener, {busy:this.#busy,
-      note:routes.length && wait > 0 ? this.#t("v4_photo_delay", "Next check available in about {minutes} min.", { minutes: wait }) : null});
+    return html`${routeList((key, fallback, values) => this.#t(key, fallback, values), rows, this.#opener, {busy:this.#busy,
+      note:routes.length && wait > 0 ? this.#t("v4_photo_delay", "Next check available in about {minutes} min.", { minutes: wait }) : null})}${this.#deleteConfirm()}`;
   }
 
   #saveControls(s: Settings) {
@@ -234,18 +236,27 @@ export class PhotoActions extends LitElement {
     </form>`;
   }
 
+  async #askDelete(route: GalleryRoute) {
+    this.#confirmDelete = route;
+    this.requestUpdate();
+    await this.updateComplete;
+    this.renderRoot.querySelector<HTMLButtonElement>(".confirm-delete button")?.focus();
+  }
+
+  #deleteConfirm() {
+    const route = this.#confirmDelete;
+    if (!route) return nothing;
+    return confirmDelete((key, fallback, values) => this.#t(key, fallback, values), route.name, { busy:this.#busy, connected:this.haConnected,
+      keep:() => { this.#confirmDelete = null; this.requestUpdate(); }, remove:() => void this.#deleteRoute(route) });
+  }
+
   /** Rename and Delete for the saved route on screen. */
   #routeTools() {
     const route = this.#editing;
     if (!route || this.#showSave) return nothing;
-    return this.#confirmDelete ? html`<div class="row confirm-delete"><p class="grow">${this.#t("v4_route_delete_confirm", "Delete {name}? Its button in Home Assistant goes too, and automations that use it stop working.", {name:route.name})}</p>
-        <button class="ms-btn" ?disabled=${this.#busy} @click=${() => { this.#confirmDelete = false; this.requestUpdate(); }}>${this.#t("v4_keep", "Keep")}</button>
-        <button class="ms-btn ms-btn--primary ms-btn--danger" ?disabled=${this.#busy || !this.haConnected} @click=${() => void this.#deleteRoute(route)}>${this.#t("v4_route_delete", "Delete route")}</button></div>`
+    return this.#confirmDelete ? this.#deleteConfirm()
       : html`<div class="row route-tools">${this.#unchanged() ? html`<button class="ms-btn" ?disabled=${this.#busy} @click=${() => { this.#routeName = route.name; this.#showSave = true; this.requestUpdate(); }}>${this.#t("v4_route_rename", "Rename")}</button>` : nothing}
-        <button class="ms-btn ms-btn--danger" ?disabled=${this.#busy} @click=${async () => {
-          this.#confirmDelete = true; this.requestUpdate(); await this.updateComplete;
-          this.renderRoot.querySelector<HTMLButtonElement>(".confirm-delete button")?.focus();
-        }}>${this.#t("v4_route_delete", "Delete route")}</button></div>`;
+        <button class="ms-btn ms-btn--danger" ?disabled=${this.#busy} @click=${() => void this.#askDelete(route)}>${this.#t("v4_route_delete", "Delete route")}</button></div>`;
   }
 
   #task = "";
@@ -320,7 +331,7 @@ export class PhotoActions extends LitElement {
 
   #clear() {
     this.#editing = null;
-    this.#confirmDelete = false;
+    this.#confirmDelete = null;
     this.#routeName = "";
     this.#showSave = false;
     this.#choose(null);
@@ -537,10 +548,23 @@ export class PhotoActions extends LitElement {
       Object.hasOwn(state.rooms, v.roomId) && !state.blocked.includes(v.roomId));
   }
 
+  /** Whether Home Assistant still has the route as shown here. If not, shows what it has now. */
+  #stillSaved(route: GalleryRoute, routes: readonly GalleryRoute[]) {
+    const now = routes.find(({id}) => id === route.id);
+    if (JSON.stringify(now) === JSON.stringify(route)) return true;
+    this.#setRoutes(routes);
+    this.#clear();
+    this.#open("home");
+    this.#message = this.#alertText = now ? this.#t("v4_route_changed", "This route changed in Home Assistant, so the check didn’t start. Look at its stops, then start it again.")
+      : routeRefusal((key, fallback) => this.#t(key, fallback), "photo_route_unknown")!;
+    return false;
+  }
+
   async #start(kind: StartKind) {
     const state = this.#state;
     const saved = typeof kind === "object" ? kind : null;
     const tour = kind !== "photo";
+    const route = saved ?? (tour ? this.#unchanged() : null);
     const eligible = (now: Settings) => saved ? this.#ready(now, saved) : tour ? this.#eligible(now) : !!now.button;
     if (!state || !this.haConnected || this.#busy || state.running || !eligible(state)) return;
     const { signal } = this.#life;
@@ -550,8 +574,9 @@ export class PhotoActions extends LitElement {
     this.#message = "";
     this.requestUpdate();
     try {
-      const current = await this.#request().catch(error => {
-        if (epoch !== this.#linkEpoch) return null;
+      const [current, routes] = await Promise.all([this.#request(),
+        route && this.backend.photoGallery(this.entryId, signal).then(gallery => gallery.routes)]).catch(error => {
+        if (epoch !== this.#linkEpoch) return [null, null];
         throw error;
       });
       if (signal.aborted) return;
@@ -561,6 +586,7 @@ export class PhotoActions extends LitElement {
         return;
       }
       this.#set(current);
+      if (route && !this.#stillSaved(route, routes!)) return;
       if (current.revision !== state.revision || current.button !== state.button || current.vacuum !== state.vacuum ||
         current.running || (tour && (!eligible(current) || current.wait || current.tasks[this.#task] !== state.tasks[this.#task]))) {
         this.#clear();
@@ -585,7 +611,6 @@ export class PhotoActions extends LitElement {
       this.#timer = window.setTimeout(() => void this.#load(), 600);
       this.requestUpdate();
       // Running a saved route by its ID names the route in the check's progress and event.
-      const route = saved ?? this.#unchanged();
       const data = { ...(route ? { route: route.id } : { stops: this.#stops }), report_failures: true, ...(this.#task
         ? { question: this.#question.trim(), ai_task_entity_id: this.#task } : {}) };
       this.#consent = false;

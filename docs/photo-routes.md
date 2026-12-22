@@ -17,6 +17,7 @@ in place of `stops`.
 A route never holds an AI question, its answers or your consent. A robot keeps
 up to 20 routes, and removing the robot erases them. A route is refused
 when the robot is on another floor or when one of its stops is gone from the map.
+Matic Map can still delete one saved on another floor or an older map.
 
 ## Build a route on the map
 

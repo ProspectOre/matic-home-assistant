@@ -362,6 +362,10 @@ test("a refused save keeps the stops and name, and a route deleted elsewhere can
   await page.evaluate(() => { window.__routeReply = { status: 503 }; });
   await button("Save").click();
   await expect(controls.getByRole("alert")).toHaveText("Couldn’t save the route. Check the connection and try again.");
+  // Home Assistant is reloading the robot. The route was never saved, so it can't have been deleted.
+  await page.evaluate(() => { window.__routeReply = { status: 404 }; });
+  await button("Save").click();
+  await expect(controls.getByRole("alert")).toHaveText("Couldn’t save the route. Check the connection and try again.");
   await page.evaluate(() => { window.__routeReply = null; });
   await button("Save").click();
   await expect(controls.getByText(/^Route saved\./)).toBeVisible();
@@ -376,7 +380,7 @@ test("a refused save keeps the stops and name, and a route deleted elsewhere can
   expect((await page.evaluate(() => window.__routeWrites)).at(-1)).toMatchObject({ method: "POST", body: { stops: [{ room: "r1" }, { room: "r2" }] } });
 });
 
-test("a route saved on another floor is listed but can’t be opened or started", async ({page}) => {
+test("a route saved on another floor can’t be opened or started, only deleted", async ({page}) => {
   const other = { route_id: "up", name: "Upstairs", mission_id: 8,
     stops: [{ label: "Landing", room_id: "r9", viewpoint_id: "v2", spot: null, look_around: 1 }] };
   const panel = await mountPanel(page, { ...GALLERY, routes: [other] });
@@ -384,7 +388,56 @@ test("a route saved on another floor is listed but can’t be opened or started"
   const controls = panel.locator("matic-photo-actions-v4");
   await expect(controls.locator(".saved-route")).toContainText("On another floor");
   await expect(controls.getByRole("button", { name: "Edit Upstairs" })).toBeDisabled();
-  await expect(controls.getByRole("button", { name: "Start Upstairs" })).toBeDisabled();
+  await expect(controls.getByRole("button", { name: "Start Upstairs" })).toHaveCount(0);
+  const remove = controls.getByRole("button", { name: "Delete Upstairs" });
+  await remove.click();
+  await expect(controls.getByRole("button", { name: "Keep" })).toBeFocused();
+  await controls.getByRole("button", { name: "Keep" }).click();
+  await expect(controls.locator(".saved-route")).toHaveCount(1);
+  await remove.click();
+  await controls.getByRole("button", { name: "Delete route" }).click();
+  await expect(controls.getByText("Upstairs was deleted.")).toBeVisible();
+  await expect(controls.locator(".saved-route")).toHaveCount(0);
+  expect((await page.evaluate(() => window.__routeWrites)).map(({ method }) => method)).toEqual(["DELETE"]);
+});
+
+test("Start sends nothing when the route changed or was deleted in Home Assistant since it was shown", async ({ page }) => {
+  const route = { route_id: "door", name: "Evening", mission_id: 7,
+    stops: [{ label: "Kitchen", room_id: "r1", viewpoint_id: null, spot: null, look_around: 1 }] };
+  const panel = await mountPanel(page, { ...GALLERY, routes: [route] });
+  await page.evaluate((gallery) => {
+    window.__photoControls = { revision: "v", vacuum: "vacuum.synthetic", button: "button.snap", rooms: { r1: "Kitchen", r2: "Hall" },
+      tasks: {}, allowed: true, blocked: [], seconds: 900, wait: 0, running: false, progress: null };
+    window.__photoGalleryReply = gallery;
+  }, { ...GALLERY, routes: [route] });
+  await openPhotos(panel);
+  const controls = panel.locator("matic-photo-actions-v4");
+  const start = controls.getByRole("button", { name: "Start Evening" });
+  await expect(start).toBeEnabled();
+  await page.evaluate(() => { Object.assign(window.__photoGalleryReply.routes[0].stops[0], { label: "Hall", room_id: "r2" }); });
+  await start.click();
+  await expect(controls.getByRole("alert")).toContainText("This route changed in Home Assistant, so the check didn’t start.");
+  await expect(controls.locator(".saved-route .review")).toContainText("Hall");
+  await page.evaluate(() => { window.__photoGalleryReply.routes = []; });
+  await start.click();
+  await expect(controls.getByRole("alert")).toHaveText("This route was deleted, so the check didn’t start.");
+  await expect(controls.locator(".saved-route")).toHaveCount(0);
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+});
+
+test("Compare tells two stops in one room apart", async ({ page }) => {
+  const check = (id, at, index, x) => ({ ...shot(id, at), pose: { x, y: 2, heading: 0.5, mission_id: 7 },
+    check: { stop: "Kitchen", index, turn: 0, route: "Evening", route_id: "door" } });
+  const panel = await mountPanel(page, { ...GALLERY, albums: [
+    { album: "new", photos: [check("n2", "2026-12-02T08:01:00Z", 1, 5), check("n1", "2026-12-02T08:00:00Z", 0, 1)] },
+    { album: "old", photos: [check("o2", "2026-12-01T08:01:00Z", 1, 5), check("o1", "2026-12-01T08:00:00Z", 0, 1)] },
+  ] });
+  await openPhotos(panel);
+  const gallery = panel.locator("matic-photo-gallery-v4");
+  await gallery.locator(".shot").first().click();
+  const viewer = gallery.getByRole("dialog");
+  await viewer.getByRole("button", { name: "Compare with earlier" }).click();
+  await expect(viewer.locator("figure").first()).toContainText("Dec 1, 2026");
 });
 
 test("a route shows its latest photo, its album has its name and Compare finds the same stop", async ({ page }) => {

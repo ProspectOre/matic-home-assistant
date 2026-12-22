@@ -30,7 +30,7 @@ PERSON = "person.sam"
 AUTOMATION = "automation.blueprint_under_test"
 AGAIN = {"action": f"MATIC_CHECK_AGAIN_{AUTOMATION}", "title": "Check again"}
 AI = {"ai_task_entity_id": "ai_task.home"}
-FINE = {"analysis": {"problem": False, "summary": "All shut."}}
+FINE = {"analysis": {"problem": False, "unclear": False, "summary": "All shut."}}
 
 
 def photo(number: int, room: str, **fields: Any) -> dict[str, Any]:
@@ -145,7 +145,9 @@ async def test_a_good_check_can_be_reported_too(hass: HomeAssistant) -> None:
 async def test_every_problem_is_named_and_the_first_is_shown(
     hass: HomeAssistant,
 ) -> None:
-    open_door = {"analysis": {"problem": True, "summary": "The door is open."}}
+    open_door = {
+        "analysis": {"problem": True, "unclear": False, "summary": "The door is open."}
+    }
     _, notified = await run_check(
         hass,
         {
@@ -172,6 +174,19 @@ async def test_every_problem_is_named_and_the_first_is_shown(
             "data": shows(2),
         }
     ]
+
+
+async def test_a_photo_too_dark_to_judge_is_reported(hass: HomeAssistant) -> None:
+    dark = {"problem": False, "unclear": True, "summary": "It is too dark to tell."}
+    _, notified = await run_check(
+        hass,
+        {"photos": [photo(1, "Kitchen", **FINE), photo(2, "Hall", analysis=dark)]},
+        **AI,
+    )
+
+    (sent,) = notified
+    assert sent["message"] == "Hall: It is too dark to tell."
+    assert sent["data"] == shows(2)
 
 
 @pytest.mark.parametrize("phone_app", [True, False])

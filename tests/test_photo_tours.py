@@ -443,7 +443,7 @@ async def test_old_tour_cannot_stage_photo_after_entry_unload_and_reload(
     allow_photo = asyncio.Event()
     provider = AsyncMock(
         return_value=SimpleNamespace(
-            data={"problem": False, "summary": "No issue visible."}
+            data={"problem": False, "unclear": False, "summary": "No issue visible."}
         )
     )
 

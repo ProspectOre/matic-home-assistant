@@ -282,7 +282,7 @@ class _Seen:
 
     # When each snap that has no photo yet was sent.
     unanswered: list[datetime] = field(default_factory=list)
-    # A robot that set out and is back where it started was sent back.
+    # It was off its dock, so one that charges again was sent home.
     set_out: bool = False
 
 
@@ -541,7 +541,8 @@ class _Tour:
             self.arrivals.append(state.current_area)
             return True
         if not self.arrivals:
-            return not self.seen.set_out and never_left(state, self.origin)
+            gone_home = self.seen.set_out and state.is_charging
+            return not gone_home and never_left(state, self.origin)
         return left_parked(state, self.arrivals[-1])
 
     def operation_timeout(self) -> asyncio.Timeout:

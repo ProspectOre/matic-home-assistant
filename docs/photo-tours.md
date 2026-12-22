@@ -113,11 +113,11 @@ Pass `question` and `ai_task_entity_id` together to have a Home Assistant AI
 Task entity look at each photo. The entity must be able to generate data from
 image attachments; the integration never picks an entity or provider for you.
 It receives the full photo and your question, and its provider may send them
-outside your home. Each photo then carries `analysis`, with `problem` (true or
-false) and a short `summary`. The answer is returned to the caller only: it is
-not added to an event, an entity or the log. If the AI task fails, the photo
-is still returned, with `analysis_error` instead, and the check goes on. The copy handed to the
-entity is deleted when the answer arrives.
+outside your home. Each photo then carries `analysis`, with `problem` and
+`unclear` (the photo doesn't show enough to tell), each true or false, and a short
+`summary`. The answer is returned to the caller only: it is not added to an event,
+an entity or the log. If the AI task fails, the photo is still returned, with
+`analysis_error` instead, and the check goes on. The copy handed to the entity is deleted.
 
 The **Matic: Photo check on alert** blueprint sends the robot to a room or viewpoint
 when a sensor turns on or an alarm goes off. Tap **Send home** to stop the trip.

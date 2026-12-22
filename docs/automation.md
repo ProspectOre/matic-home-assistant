@@ -41,8 +41,8 @@ shown on your robot's device page.
   Alerts during a check or its cooldown are ignored.
 - Photo route check runs a saved [photo route](photo-routes.md) at any trigger you
   choose, such as a time or the last person leaving, and can wait until nobody
-  is home. With an AI Task entity it stays quiet unless the AI sees a problem or
-  can't answer, a stop is missed or the check fails. Without one, it sends every
+  is home. With an AI Task entity it stays quiet unless the AI sees a problem,
+  can't tell (a dark room, for example) or gives no answer, a stop is missed or the check fails. Without one, it sends every
   check. **Check again** on the notification repeats it, even during the cooldown.
 
 ## Clean action

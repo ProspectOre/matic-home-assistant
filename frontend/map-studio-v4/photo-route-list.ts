@@ -1,4 +1,4 @@
-import { mdiCameraOutline, mdiPlay, mdiReplay } from "@mdi/js";
+import { mdiCameraOutline, mdiPlay, mdiReplay, mdiTrashCanOutline } from "@mdi/js";
 import { css, html, nothing } from "lit";
 import { icon, iconClose } from "./icons";
 import type { GalleryPhoto, PhotoGallery } from "./photo-gallery-data";
@@ -17,6 +17,8 @@ export interface RouteRow {
   readonly edit: () => void;
   readonly start: () => void;
   readonly forget: (() => void) | null;
+  /** Deletes a route that can't be opened, in place of Start. */
+  readonly remove: (() => void) | null;
 }
 
 export const routeListStyles = css`
@@ -49,16 +51,22 @@ export function lastOfRoute({ albums }: PhotoGallery, routeId: string): GalleryP
 export function routeList(t: Translate, rows: readonly RouteRow[], photos: PhotoOpener, options: { busy: boolean; note: string | null }) {
   if (!rows.length) return nothing;
   return html`<section class="library" aria-label=${t("v4_route_title", "Photo routes")}>
-    ${rows.map(({ name, detail, last, ready, openable, edit, start, forget }) => html`<div class="saved-route">
+    ${rows.map(({ name, detail, last, ready, openable, edit, start, forget, remove }) => html`<div class="saved-route">
       ${last ? photoThumb(last.photo, t("v4_route_last", "Open the latest photo from {name}, {when}", { name, when:last.when }), photos)
         : html`<span class="no-photo">${icon(forget ? mdiReplay : mdiCameraOutline)}</span>`}
       <button class="ms-btn review" ?disabled=${options.busy || !openable} aria-label=${forget ? nothing : t("v4_route_edit", "Edit {name}", { name })} @click=${edit}>
         <bdi>${name}</bdi><span class="ms-meta" dir="auto">${detail}</span>
         ${last ? html`<span class="ms-meta">${last.when}</span>` : nothing}</button>
       ${forget ? html`<button class="ms-btn tool" ?disabled=${options.busy} aria-label=${t("v4_tours_forget", "Remove {name}", { name:t("v4_tours_recent", "Last check") })} @click=${forget}>${icon(iconClose)}</button>`
+        : remove ? html`<button class="ms-btn tool" ?disabled=${options.busy} aria-label=${t("v4_route_delete_named", "Delete {name}", { name })} @click=${remove}>${icon(mdiTrashCanOutline)}</button>`
         : html`<button class="ms-btn ms-btn--secondary start" aria-label=${t("v4_route_start", "Start {name}", { name })} ?disabled=${options.busy || !ready}
           @click=${start}>${icon(mdiPlay)}${t("v4_route_run", "Start")}</button>`}
     </div>`)}
     ${options.note ? html`<p class="ms-meta" role="status">${options.note}</p>` : nothing}
   </section>`;
 }
+
+export const confirmDelete = (t: Translate, name: string, options: { busy: boolean; connected: boolean; keep: () => void; remove: () => void }) =>
+  html`<div class="row confirm-delete"><p class="grow">${t("v4_route_delete_confirm", "Delete {name}? Its button in Home Assistant goes too, and automations that use it stop working.", { name })}</p>
+    <button class="ms-btn" ?disabled=${options.busy} @click=${options.keep}>${t("v4_keep", "Keep")}</button>
+    <button class="ms-btn ms-btn--primary ms-btn--danger" ?disabled=${options.busy || !options.connected} @click=${options.remove}>${t("v4_route_delete", "Delete route")}</button></div>`;

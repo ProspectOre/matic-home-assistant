@@ -4,7 +4,7 @@ blueprint:
     Runs a saved photo route when you choose, such as every night or when
     everyone leaves, and tells your phone what it found. Choose an AI Task
     entity to look at each photo for you: then you hear about a check only when
-    it sees a problem, a stop was missed or the check could not finish. That
+    it sees a problem or can't tell, a stop was missed or the check could not finish. That
     entity receives the full photos and your question, and its provider may be
     cloud-based. The robot docks when it is done.
   domain: automation
@@ -77,7 +77,8 @@ blueprint:
     only_problems:
       name: Only tell me about problems
       description: >-
-        Stay quiet when the AI Task entity sees no problem in any photo.
+        Stay quiet when the AI Task entity sees no problem in any photo. A photo
+        too dark or blurred to judge is still reported.
         Without an AI Task entity nobody has looked, so every check is sent.
       default: true
       selector:
@@ -147,7 +148,7 @@ actions:
         {% set ns = namespace(lines=[]) %}
         {% for photo in photos %}
           {% set place = photo.viewpoint | default(photo.room) %}
-          {% if photo.analysis is defined and photo.analysis.problem %}
+          {% if photo.analysis is defined and (photo.analysis.problem or photo.analysis.unclear) %}
             {% set ns.lines = ns.lines + [place ~ ': ' ~ photo.analysis.summary] %}
           {% elif photo.analysis_error is defined %}
             {% set ns.lines = ns.lines + [place ~ ': the AI task gave no answer, so look for yourself.'] %}
@@ -165,7 +166,8 @@ actions:
         {% set ns = namespace(photo=none) %}
         {% for photo in photos if ns.photo is none
              and (photo.analysis_error is defined
-                  or (photo.analysis is defined and photo.analysis.problem)) %}
+                  or (photo.analysis is defined
+                      and (photo.analysis.problem or photo.analysis.unclear))) %}
           {% set ns.photo = photo %}
         {% endfor %}
         {{ ns.photo or (photos[0] if photos | length > 0 else {}) }}

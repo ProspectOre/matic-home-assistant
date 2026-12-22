@@ -1207,6 +1207,8 @@
     "v4_live_count": "{saved} of {total} saved",
     "v4_live_stopping": "Stopping…",
     "v4_live_saved": "Photos saved",
+    "v4_route_changed": "This route changed in Home Assistant, so the check didn’t start. Look at its stops, then start it again.",
+    "v4_route_delete_named": "Delete {name}",
     "v4_route_gone": "This route was deleted in Home Assistant. Save it again to keep it.",
     "v4_route_updated": "Route updated.",
     "v4_route_saved": "Route saved. It also has a button in Home Assistant, ready for dashboards and automations.",

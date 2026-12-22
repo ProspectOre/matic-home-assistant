@@ -5,9 +5,9 @@ const SAME_SPOT = 0.5;
 /** Two headings this close, in radians (30°), look the same way. */
 const SAME_VIEW = Math.PI / 6;
 
-/** Whether two photos are of one stop of one saved route, facing the same way in a look-around. */
+/** Whether two photos are of one stop of one saved route, facing the same way in a look-around. A route can visit one room twice, so the name alone is not enough. */
 const sameStop = ({ check: a }: GalleryPhoto, { check: b }: GalleryPhoto): boolean =>
-  !!a?.routeId && a.routeId === b?.routeId && a.stop === b.stop && a.turn === b.turn;
+  !!a?.routeId && a.routeId === b?.routeId && a.index === b.index && a.stop === b.stop && a.turn === b.turn;
 
 /** Whether two photos show the same view: one stop of a route, the same spot and direction on one map, or else the same area. */
 export function samePlace(a: GalleryPhoto, b: GalleryPhoto): boolean {
