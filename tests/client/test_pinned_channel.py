@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -24,6 +25,7 @@ from h2.stream import H2StreamStateMachine, StreamInputs
 from h2.utilities import HeaderValidationFlags, validate_headers
 from hpack import Decoder
 from hpack.exceptions import HPACKDecodingError
+from hyperframe.frame import DataFrame, GoAwayFrame, PingFrame
 
 from custom_components.matic_robot.client import transport as transport_module
 from custom_components.matic_robot.client.exceptions import (
@@ -172,6 +174,50 @@ async def test_goaway_ends_the_connection_and_tells_refused_pings_apart(
     assert channel.too_many_pings is too_many_pings
     robot.protocol.connection_lost(OSError("private socket detail"))
     assert channel.end_reason == reason
+
+
+def _late_ping() -> bytes:
+    frame = PingFrame(0)
+    frame.opaque_data = b"late0000"
+    return frame.serialize()
+
+
+def _late_data() -> bytes:
+    return DataFrame(1, b"late").serialize()
+
+
+def _second_goaway() -> bytes:
+    frame = GoAwayFrame(0)
+    frame.error_code = ErrorCodes.INTERNAL_ERROR
+    return frame.serialize() + _late_ping()
+
+
+@pytest.mark.parametrize("late", [_late_ping, _late_data, _second_goaway])
+@pytest.mark.parametrize(
+    ("code", "too_many_pings", "reason"),
+    [
+        (ErrorCodes.ENHANCE_YOUR_CALM, True, "peer_goaway_calm"),
+        (ErrorCodes.NO_ERROR, False, "peer_goaway_clean"),
+    ],
+)
+async def test_frames_behind_a_goaway_do_not_hide_it(
+    late: Callable[[], bytes], code: ErrorCodes, too_many_pings: bool, reason: str
+) -> None:
+    channel = _channel()
+    robot = _Robot(channel)
+    robot.open_stream()
+    await asyncio.sleep(0)
+    robot.transport.write.reset_mock()
+
+    # One read holds the GOAWAY and what the robot sent after it.
+    robot.h2.close_connection(code)
+    robot.protocol.data_received(robot.h2.data_to_send() + late())
+
+    assert channel.lost.is_set()
+    assert channel.too_many_pings is too_many_pings
+    assert channel.end_reason == reason
+    # The robot did nothing wrong, so it is not sent a protocol error.
+    robot.transport.write.assert_not_called()
 
 
 @pytest.mark.parametrize(
