@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -94,6 +95,30 @@ async def test_rejects_other_ids_unloaded_entries_and_failed_reads() -> None:
     assert (await view.get(_request(failing), "entry", KITCHEN)).status == 503
     slow = _runtime(AsyncMock(side_effect=TimeoutError))
     assert (await view.get(_request(slow), "entry", KITCHEN)).status == 503
+
+
+async def test_requests_waiting_for_a_failed_read_share_its_answer() -> None:
+    view = MaticRunThumbnailView()
+    release = asyncio.Event()
+
+    async def fail():
+        await release.wait()
+        raise MaticError("busy")
+
+    read = AsyncMock(side_effect=fail)
+    runtime = _runtime(read)
+    waiting = [
+        asyncio.create_task(view.get(_request(runtime), "entry", KITCHEN))
+        for _ in range(5)
+    ]
+    await asyncio.sleep(0)
+    release.set()
+    assert [(await task).status for task in waiting] == [503] * 5
+    read.assert_awaited_once()
+
+    # A later request reads again.
+    assert (await view.get(_request(runtime), "entry", KITCHEN)).status == 503
+    assert read.await_count == 2
 
 
 async def test_a_reload_during_the_read_is_not_cached() -> None:

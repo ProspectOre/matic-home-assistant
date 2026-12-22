@@ -168,6 +168,14 @@ test("the map draws a past trail only while its clean is open", async ({page}) =
   await expect.poll(trail).toBe(null);
   await gallery.getByRole("tab", {name:"Activity", exact:true}).click();
   await expect(row).toBeVisible();
+  // So does a filter that hides the clean.
+  await row.click();
+  await gallery.getByRole("button", {name:"Show trail on map", exact:true}).click();
+  await expect.poll(trail).toBe("trail-3");
+  await gallery.getByRole("combobox", { name: "Filter by type" }).selectOption("photos");
+  await expect(row).toHaveCount(0);
+  await expect.poll(trail).toBe(null);
+  await gallery.getByRole("combobox", { name: "Filter by type" }).selectOption("all");
   // The live trail is a map layer of its own, and stays.
   await gallery.evaluate(el => {
     const state = el.getWorkspaceSnapshot();

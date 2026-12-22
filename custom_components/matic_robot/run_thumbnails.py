@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 from dataclasses import dataclass
 from http import HTTPStatus
+from math import inf
 from time import monotonic
 
 from aiohttp import web
@@ -46,11 +47,13 @@ class MaticRunThumbnailView(HomeAssistantView):
     def __init__(self) -> None:
         self._cache: dict[str, _CachedThumbnails] = {}
         self._locks: dict[str, asyncio.Lock] = {}
+        self._failed_at: dict[str, float] = {}
 
     def clear_entry(self, entry_id: str) -> None:
         """Forget pictures retained for one robot."""
         self._cache.pop(entry_id, None)
         self._locks.pop(entry_id, None)
+        self._failed_at.pop(entry_id, None)
 
     @require_admin
     async def get(
@@ -60,6 +63,7 @@ class MaticRunThumbnailView(HomeAssistantView):
         runtime = runtime_for_entry(request.app[KEY_HASS], entry_id)
         if runtime is None or not run_id.startswith("robot-"):
             return _not_found()
+        asked_at = monotonic()
         async with self._locks.setdefault(entry_id, asyncio.Lock()):
             cached = self._cache.get(entry_id)
             if cached is None or (
@@ -69,16 +73,18 @@ class MaticRunThumbnailView(HomeAssistantView):
                     or monotonic() >= cached.read_at + RUN_THUMBNAILS_REREAD_SECONDS
                 )
             ):
+                # Activity asks for every row it shows at once. Requests that
+                # waited for a failed read share its answer.
+                if self._failed_at.get(entry_id, -inf) >= asked_at:
+                    return _unavailable()
                 try:
                     async with asyncio.timeout(RUN_THUMBNAILS_READ_SECONDS):
                         images = (
                             await runtime.client.async_get_cleaning_session_images()
                         )
                 except MaticError, TimeoutError:
-                    return web.Response(
-                        status=HTTPStatus.SERVICE_UNAVAILABLE,
-                        headers=PRIVATE_NO_STORE_HEADERS,
-                    )
+                    self._failed_at[entry_id] = monotonic()
+                    return _unavailable()
                 if runtime_for_entry(request.app[KEY_HASS], entry_id) is not runtime:
                     return _not_found()
                 # Keep the requested image first, even when it is late in the
@@ -108,3 +114,9 @@ class MaticRunThumbnailView(HomeAssistantView):
 
 def _not_found() -> web.Response:
     return web.Response(status=HTTPStatus.NOT_FOUND, headers=PRIVATE_NO_STORE_HEADERS)
+
+
+def _unavailable() -> web.Response:
+    return web.Response(
+        status=HTTPStatus.SERVICE_UNAVAILABLE, headers=PRIVATE_NO_STORE_HEADERS
+    )

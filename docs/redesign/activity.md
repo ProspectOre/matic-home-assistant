@@ -23,7 +23,7 @@ Yesterday
 
 | Item | Line 1 | Line 2 | Opens | Tag |
 | --- | --- | --- | --- | --- |
-| Clean | Plan name, or the rooms | Rooms done of total, duration; the ending only when it wasn't a normal finish | Run detail | panel (run history) |
+| Clean | Plan name, or the rooms | Rooms done of total, duration; the ending only when it wasn't a normal finish. The robot's small map of the clean at the end of the row | Run detail | panel (run history) |
 | Photo check or photo | Album name, count | Up to three thumbnails | The album | panel (photo gallery) |
 | Map change | "Map updated" | Rooms whose cells changed, when both maps contain verified coverage and stable room identity; otherwise the difference stays unknown | Saved map | panel |
 

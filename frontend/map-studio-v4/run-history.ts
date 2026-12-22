@@ -21,6 +21,7 @@ import { initialWorkspaceState } from "./state";
 import type { RunHistory, RunItem, RunItemResult, RunRecord, TrailPoint } from "./run-history-data";
 import { runOutcomeLabel, runProgress, runStarterLabel, smartStopTargetName } from "./last-clean";
 import { trailFrameKey } from "./renderer-overlays";
+import "./run-picture";
 
 const RUN_HISTORY_TAG = "matic-run-history-v4";
 
@@ -65,9 +66,9 @@ export class MaticRunHistoryV4 extends LitElement {
 :host { display: block; min-inline-size: 0; }
 .stack { display: grid; gap: var(--ms-space-3); }
 .feed { display: grid; gap: var(--ms-space-4); }
-.scope-filters { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--ms-space-2); }
+.scope-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(6rem, 100%), 1fr)); gap: var(--ms-space-2); }
 .scope-filters label { display: grid; }
-/* Three filters share a phone's width, so the text keeps the room the chevron leaves. */
+/* Three filters share a phone's width, so the text keeps the room the chevron leaves. Large text wraps them. */
 .scope-filters .ms-select { padding-inline: var(--ms-space-2) 1.5rem; }
 .map-history { justify-self: start; }
 .day { display: grid; gap: var(--ms-space-2); }
@@ -82,7 +83,6 @@ export class MaticRunHistoryV4 extends LitElement {
 .trail-actions button { min-inline-size:0; white-space:normal; overflow-wrap:anywhere; }
 .trail-actions .ms-btn--secondary { flex:1 1 11rem; }
 .trail-actions .ms-meta { flex-basis:100%; }
-.entry > .stack { padding: var(--ms-space-3); }
 .entry .ms-row__body { flex: 1 1 8rem; }
 .photo-entry { display:flex; align-items:center; flex-wrap:wrap; }
 .photo-entry > .ms-row { flex:1 1 9rem; }
@@ -103,13 +103,12 @@ export class MaticRunHistoryV4 extends LitElement {
 .review header div { display:grid; gap:.125rem; min-inline-size:0; overflow-wrap:anywhere; }
 .review h3 { margin:0; font:var(--ms-t-title); }
 .review header button { min-block-size:var(--ms-control); border-radius:1rem; }
-.review .playback button { background:var(--ms-accent); color:var(--ms-on-accent); border:none; }
 .review .trail-scrubber { text-align:center; }
 .review .trail-scrubber input { accent-color:var(--ms-accent); margin:0; }
 .playback { display:flex; align-items:center; gap:.75rem; }
 .playback button { flex:none; padding:0; inline-size:var(--ms-control); block-size:var(--ms-control); border-radius:50%; }
 .trail-scrubber { display:grid; min-inline-size:0; flex:1; }
-.entry > .stack { border-block-start:1px solid var(--ms-line); }
+.entry > .stack { padding: var(--ms-space-3); border-block-start:1px solid var(--ms-line); }
 .entry > .stack p { margin:0; }
 .entry .result { margin-block-start:.375rem; color:var(--ms-text); font-weight:var(--ms-w-medium); }
 .entry .guidance { font:var(--ms-t-meta); color:var(--ms-text-quiet); line-height:1.45; }
@@ -124,7 +123,7 @@ export class MaticRunHistoryV4 extends LitElement {
 .trail-preview .trail-position { fill:var(--ms-accent); stroke:var(--ms-surface-card); stroke-width:2.5; vector-effect:non-scaling-stroke; }
 .trail-preview ~ .playback .trail-scrubber { text-align:center; }
 .trail-preview ~ .playback input { margin:0; }
-.trail-preview ~ .playback button { background:var(--ms-accent); color:var(--ms-on-accent); border:none; }
+.review .playback button, .trail-preview ~ .playback button { background:var(--ms-accent); color:var(--ms-on-accent); border:none; }
 .run { display: grid; gap: var(--ms-space-2); padding: var(--ms-space-3); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); }
 .run h3 { margin: 0; font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
 .run p { margin: 0; font: var(--ms-t-meta); }
@@ -136,8 +135,7 @@ export class MaticRunHistoryV4 extends LitElement {
 .items .ms-icon { color:var(--ms-accent); inline-size:1rem; block-size:1rem; }
 .thumbnail[hidden] { display: none; }
 .thumbnail { display: block; inline-size: 100%; max-block-size: 12rem; object-fit: contain; border-radius: var(--ms-radius-sm); background: var(--ms-surface-sunken); }
-.next p { white-space: pre-line; }
-`];
+.next p { white-space: pre-line; }`];
 
   state: WorkspaceState = initialWorkspaceState();
   backend: MaticBackend | null = null;
@@ -364,12 +362,13 @@ export class MaticRunHistoryV4 extends LitElement {
     const photos = expanded && this.renderRoot.querySelector(".run-photos")
       ? photosInRunWindow(expanded, this._gallery).slice(0, 3) : [];
     this.#runPreviews(photos.filter(photo => !this.#queued.has(photo.id)));
+    // Other rows ask once, when seen (run-picture.ts); these two also wait for a picture still being made.
     for (const run of [runs[0], expanded]) {
-      if (run?.thumbnail && !(run.thumbnail in this.state.runThumbnails)) {
-        this.emit({ type: "load-run-thumbnail", id: run.thumbnail });
-      }
+      if (run?.thumbnail && !(run.thumbnail in this.state.runThumbnails)) this.#askPicture(run.thumbnail);
     }
   }
+
+  readonly #askPicture = (id: string): void => this.emit({ type: "load-run-thumbnail", id });
 
   override disconnectedCallback(): void {
     if (this.backend && this.state && this.#scope()) {
@@ -390,12 +389,12 @@ export class MaticRunHistoryV4 extends LitElement {
     return resource.value?.entryId === this.state.resources.entry?.entryId ? resource.value : null;
   }
 
-  // The map draws a past trail only for the clean that is open, so it is always clear which clean it shows.
+  // The map draws a past trail only for the clean that is open in the list, so a filter that hides the clean takes its trail too.
   #dropClosedTrail(history: RunHistory | null): void {
     const trail = this.state.trail;
     if (!history || !trail || trail.id === "live" || trail === this.#dropped) return;
-    const run = history.runs.find((candidate) => candidate.id === this._open);
-    if (run && this.#trailChoices(run).some((choice) => choice.id === trail.id)) return;
+    const hidden = this.renderRoot.querySelector(".scope-filters") && !this.renderRoot.querySelector('[data-run][aria-expanded="true"]');
+    if (!hidden && history.runs.some((run) => run.id === this._open && this.#trailChoices(run).some(({ id }) => id === trail.id))) return;
     this.#dropped = trail;
     this.emit({ type: "show-trail", trail: null });
   }
@@ -860,6 +859,7 @@ export class MaticRunHistoryV4 extends LitElement {
                 <button class="ms-row" type="button" data-run=${run.id} aria-expanded=${String(open)} @click=${() => { this._open = open ? null : run.id; }}>
                   <span class="ms-row__body"><strong><bdi>${this.#title(run)}</bdi></strong>${this.#rooms(run) ? html`<small class="run-rooms"><bdi>${this.#rooms(run)}</bdi></small>` : nothing}<small>${this.#when(run, open)}${open ? nothing : html` · ${this.#outcome(run)}`}</small>
                     ${open ? html`<small class="result">${this.#outcome(run)}</small>` : nothing}</span>
+                  ${run.thumbnail && !open ? html`<matic-run-picture-v4 .picture=${run.thumbnail} .src=${this.state.runThumbnails[run.thumbnail]} .ask=${this.#askPicture}></matic-run-picture-v4>` : nothing}
                   ${icon(open ? iconChevronUp : iconChevronDown)}
                 </button>
                 ${open ? html`<div class="stack">${this.#details(run)}${this.#runPhotos(run)}</div>` : nothing}

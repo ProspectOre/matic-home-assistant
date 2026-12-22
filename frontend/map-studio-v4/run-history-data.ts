@@ -451,7 +451,8 @@ export const watchRuns = (store: WorkspaceStore, reload: () => void | Promise<vo
   };
 };
 
-const RUN_THUMBNAILS_KEPT = 12;
+/** More than the Activity rows any screen shows at once, so a visible row's picture is never dropped. */
+const RUN_THUMBNAILS_KEPT = 60;
 
 /**
  * Read one clean's map picture into `runThumbnails`, keeping the newest few
