@@ -133,6 +133,10 @@ jobs:
 
   # Matic Map in a real Home Assistant paired to the simulated robot. Home
   # Assistant installs its own dependencies' requirements at startup.
+  # `locked` is the version uv.lock pins, the one `test` runs on. `newest` is
+  # the newest stable release, installed without the pytest helper: the helper
+  # pins one Home Assistant version and can trail it by months. A change that
+  # does not load on the version households install fails here before it merges.
   live:
     needs: build
     if: ${{ !cancelled() && needs.build.result != 'failure' }}
@@ -142,13 +146,17 @@ jobs:
       actions: read
       checks: read
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        ha: [locked, newest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - if: ${{ fromJSON(env.RECHECK) }}
         env:
           GH_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: .github/scripts/last-code-run.sh live
+        run: .github/scripts/last-code-run.sh "live (${{ matrix.ha }})"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         if: ${{ !fromJSON(env.RECHECK) }}
         with:
@@ -164,8 +172,14 @@ jobs:
       # environment; on the bare setup-python interpreter it left them missing.
       - run: |
           python -m pip install uv
-          uv sync --locked
+          uv sync --locked ${NEWEST:+--no-dev}
+          if [ -n "$NEWEST" ]; then uv pip install --upgrade homeassistant; fi
+          tested=$(uv pip freeze | grep '^homeassistant==')
+          echo "$HA: $tested" >> "$GITHUB_STEP_SUMMARY"
           echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+        env:
+          HA: ${{ matrix.ha }}
+          NEWEST: ${{ matrix.ha == 'newest' && 'true' || '' }}
         if: ${{ !fromJSON(env.RECHECK) }}
       - run: npm ci
         if: ${{ !fromJSON(env.RECHECK) }}

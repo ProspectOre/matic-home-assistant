@@ -50,7 +50,12 @@ jobs:
             current) uv pip install --upgrade --prerelease disallow "$helper" ;;
             beta) uv pip install --upgrade "$helper" ;;
           esac
+          # Back to the versions this Home Assistant ships. --upgrade also takes
+          # its dependencies past them, and the helper patches habluetooth
+          # functions that later releases removed.
+          constraints=$(python -c 'from importlib.util import find_spec; print(find_spec("homeassistant").submodule_search_locations[0])')/package_constraints.txt
           tested=$(uv pip freeze | grep '^homeassistant==')
+          uv pip install --upgrade --constraint "$constraints" "$tested" "$helper"
           echo "$HA: $tested" >> "$GITHUB_STEP_SUMMARY"
           if [ "$HA" = beta ]; then
             newest=$(echo homeassistant | uv pip compile -q --no-deps --no-header --no-annotate --prerelease allow -)
