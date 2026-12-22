@@ -35,12 +35,12 @@ class Repo:
         git(self.root, "add", "-A")
         git(self.root, "commit", "-q", "--allow-empty", "-m", message)
 
-    def commit(self, files, message):
+    def commit(self, files, message, author="ci <ci@example.invalid>"):
         for name, text in files.items():
             (self.root / name).parent.mkdir(parents=True, exist_ok=True)
             (self.root / name).write_text(text)
         git(self.root, "add", "-A")
-        git(self.root, "commit", "-q", "--allow-empty", "-m", message)
+        git(self.root, "commit", "-q", "--allow-empty", "--author", author, "-m", message)
         return subprocess.run(["git", "-C", str(self.root), "rev-parse", "HEAD"], capture_output=True,
                               text=True, check=True).stdout.strip()
 
@@ -156,6 +156,17 @@ class AgentTextCheckTests(unittest.TestCase):
         quoted = {"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/lint.sh\" --fast"}]}]}}
         self.assertEqual(self.errors({**hook, ".claude/settings.json": json.dumps(quoted)}), [])
 
+    def test_exec_form_hook_registers_its_script_argument(self):
+        hook = {".claude/hooks/lint.sh": "true\n"}
+        for args in (["${CLAUDE_PROJECT_DIR}/.claude/hooks/lint.sh"], ["-e", ".claude/hooks/lint.sh", "--fast"]):
+            settings = {"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "bash", "args": args}]}]}}
+            self.assertEqual(self.errors({**hook, ".claude/settings.json": json.dumps(settings)}), [])
+        # An argument that is only data, or args that are not strings, do not run the script.
+        for entry in ({"command": "echo", "args": [".claude/hooks/lint.sh"]},
+                      {"command": "bash", "args": [{"path": ".claude/hooks/lint.sh"}]}):
+            settings = {"hooks": {"Stop": [{"hooks": [entry]}]}}
+            self.assertFinding(self.errors({**hook, ".claude/settings.json": json.dumps(settings)}), "hook", "lint.sh")
+
     def test_hook_only_mentioned_by_a_command_or_another_hook_is_unregistered(self):
         hooks = {".claude/hooks/lint.sh": "# see foo.sh\necho foo.sh\nprintf '%s' \"bash foo.sh\"\n",
                  ".claude/hooks/foo.sh": "true\n"}
@@ -245,6 +256,31 @@ class AgentTextCheckTests(unittest.TestCase):
         git(repo.root, "merge", "-q", "--no-ff", "-m", f"Merge {head} into {base}", "topic")
         return repo, {"pull_request": {"title": "Tidy", "number": 7, "commits": len(messages),
                                        "head": {"sha": head}, "base": {"sha": base}}}
+
+    def test_an_ai_commit_author_fails_a_pull_request_and_a_push(self):
+        for author in ("Claude <noreply@anthropic.com>", "claude[bot] <209825114+claude[bot]@users.noreply.github.com>",
+                       "Codex <codex@openai.com>", "Cursor Agent <cursoragent@cursor.com>"):
+            with self.subTest(author=author):
+                repo = Repo(BASE)
+                self.addCleanup(repo.temp.cleanup)
+                base = repo.commit({}, "Base")
+                repo.commit({"a.txt": "1\n"}, "Tidy", author=author)
+                self.assertFinding(repo.check(), "attribution", "head commit is authored by " + author)
+                head = repo.commit({"b.txt": "1\n"}, "Tidy more")
+                self.assertEqual(repo.check(), [])
+                errors = repo.check({"pull_request": {"title": "Tidy", "commits": 2, "head": {"sha": head},
+                                                      "base": {"sha": base}}})
+                self.assertFinding(errors, "attribution", "is authored by " + author)
+                self.assertEqual(len(errors), 1)
+
+    def test_a_person_or_ordinary_bot_author_passes(self):
+        for author in ("Claude Dupont <claude@example.com>", "Claude <claude@example.com>",
+                       "dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>"):
+            with self.subTest(author=author):
+                repo = Repo(BASE)
+                self.addCleanup(repo.temp.cleanup)
+                repo.commit({"a.txt": "1\n"}, "Tidy", author=author)
+                self.assertEqual(repo.check(), [])
 
     def test_pull_request_reads_its_own_commits_not_the_merge_commit(self):
         repo, event = self.pr_repo(["Tidy\n\nCo-Authored-By: Claude <noreply@anthropic.com>", "Tidy more"])

@@ -24,7 +24,9 @@ Checks (stdlib only, no network):
                   data files and helpers that another hook sources are exempt.
   attribution     no commit and no pull request title carries AI/tool
                   attribution (an AI Co-Authored-By trailer, a "Generated with
-                  <tool>" line). On a pull request every commit from its base to
+                  <tool>" line), and no commit has an AI tool as its author:
+                  GitHub's squash merge turns such an author into a
+                  Co-authored-by trailer. On a pull request every commit from its base to
                   its head is read (check out with fetch-depth: 0, or the head and
                   base are fetched from origin, and a shallow clone is deepened;
                   when either stays missing, or fewer commits are found than the
@@ -122,38 +124,40 @@ def git(root, *args):
     return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, env=env)
 
 
-def commit_messages(root, pr):
-    """Messages to check for attribution: the PR's own commits, or the head commit on a push.
+def commits_to_check(root, pr):
+    """(where, author, message) to check for attribution: the PR's own commits, or the head commit on a push.
+    The message is None when the commits can't be read.
 
     A pull_request checkout is GitHub's synthetic merge commit, often at depth 1, so its
     message is "Merge X into Y"; read the PR head instead, fetching it when it is absent."""
     if not pr:
-        out = git(root, "log", "-1", "--format=%B")
-        return [("head commit", out.stdout)] if out.returncode == 0 else []
+        out = git(root, "log", "-1", "--format=%an <%ae>%n%B")
+        author, _, body = out.stdout.partition("\n")
+        return [("head commit", author, body)] if out.returncode == 0 else []
     head = (pr.get("head") or {}).get("sha") or ""
     base = (pr.get("base") or {}).get("sha") or ""
     count = max(int(pr.get("commits") or 1), 1)
     if not re.fullmatch(r"[0-9a-f]{40}", head):
-        return [("pull request commits", None)]
+        return [("pull request commits", "", None)]
     if git(root, "cat-file", "-e", head + "^{commit}").returncode != 0:
         git(root, "fetch", "--no-tags", "--quiet", "--depth", str(count + 1), "origin", ref_for(pr, head))
     if git(root, "cat-file", "-e", head + "^{commit}").returncode != 0:
-        return [("pull request commits", None)]
+        return [("pull request commits", "", None)]
     # Without the base, the newest commits by date could be the base's own after a merge from it,
     # hiding older PR commits, so the base is fetched and the check fails closed without it.
     if not re.fullmatch(r"[0-9a-f]{40}", base):
-        return [("pull request commits", None)]
+        return [("pull request commits", "", None)]
     if git(root, "cat-file", "-e", base + "^{commit}").returncode != 0:
         git(root, "fetch", "--no-tags", "--quiet", "--depth", "1", "origin", base)
     if git(root, "cat-file", "-e", base + "^{commit}").returncode != 0:
-        return [("pull request commits", None)]
+        return [("pull request commits", "", None)]
     found = pr_log(root, base, head)
     # A shallow clone stops the log at its boundary, so earlier commits would pass unread.
     if found is not None and len(found) < count and git(root, "rev-parse", "--is-shallow-repository").stdout.strip() == "true":
         git(root, "fetch", "--no-tags", "--quiet", "--unshallow", "origin", ref_for(pr, head))
         found = pr_log(root, base, head)
     if found is None or len(found) < count:
-        return [("pull request commits", None)]
+        return [("pull request commits", "", None)]
     landed = default_tip(root, pr)
     return pr_log(root, base, head, landed) if landed else found
 
@@ -176,14 +180,15 @@ def ref_for(pr, head):
 
 
 def pr_log(root, base, head, landed=None):
-    out = git(root, "log", "--format=%H%n%B%x00", f"{base}..{head}", *(["--not", landed] if landed else []))
+    out = git(root, "log", "--format=%H%n%an <%ae>%n%B%x00", f"{base}..{head}", *(["--not", landed] if landed else []))
     if out.returncode != 0:
         return None
     found = []
     for entry in out.stdout.split("\0"):
-        sha, _, body = entry.strip("\n").partition("\n")
+        sha, _, rest = entry.strip("\n").partition("\n")
+        author, _, body = rest.partition("\n")
         if sha:
-            found.append((f"commit {sha[:12]}", body))
+            found.append((f"commit {sha[:12]}", author, body))
     return found
 
 
@@ -294,7 +299,8 @@ def command_runs(name, words):
 
 
 def registered_hook_commands(path, errors):
-    """Return every hooks.<event>[].hooks[].command string in a Claude settings file."""
+    """Return every hooks.<event>[].hooks[] command line in a Claude settings file. An entry with
+    `args` (exec form, run without a shell) counts as its command and arguments quoted together."""
     if not path.is_file():
         return []
     try:
@@ -309,7 +315,10 @@ def registered_hook_commands(path, errors):
             entries = matcher.get("hooks") if isinstance(matcher, dict) else None
             for entry in (entries if isinstance(entries, list) else []):
                 command = entry.get("command") if isinstance(entry, dict) else None
-                if isinstance(command, str):
+                args = entry.get("args") if isinstance(entry, dict) else None
+                if isinstance(command, str) and isinstance(args, list) and all(isinstance(a, str) for a in args):
+                    commands.append(shlex.join([command, *args]))
+                elif isinstance(command, str):
                     commands.append(command)
     return commands
 
@@ -363,14 +372,18 @@ def check(root, event_path=None):
         pr = {}
         if event_path and Path(event_path).is_file():
             pr = json.loads(Path(event_path).read_text()).get("pull_request") or {}
-        messages = commit_messages(root, pr)
+        commits = commits_to_check(root, pr)
         if pr:
-            messages.append(("pull request title", pr.get("title") or ""))
-        for where, text in messages:
+            commits.append(("pull request title", "", pr.get("title") or ""))
+        for where, author, text in commits:
             if text is None:
                 errors.append(f"attribution: could not read the {where}; check out with fetch-depth: 0")
             elif attributed(text):
                 errors.append(f"attribution: {where} carries AI/tool attribution; remove it")
+            # Read as the trailer a squash merge would write for this author.
+            if author and attributed(f"Co-authored-by: {author}"):
+                errors.append(f"attribution: {where} is authored by {author}; set git user.name and user.email to "
+                              "the person the work is for, then git commit --amend --reset-author")
 
     allow = DEFAULT_SECRET_ALLOW + list(cfg.get("secret_allow", []))
     for f in files:
