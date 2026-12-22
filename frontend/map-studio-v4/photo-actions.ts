@@ -982,8 +982,8 @@ export class PhotoActions extends LitElement {
         : this.#mode === "privacy" ? this.#privacy(s) : this.#mode === "tour" ? this.#builder(s)
         : html`${this.#result()}<div class="row">
           <button class="ms-btn ms-btn--primary" ?disabled=${this.#busy} @click=${() => this.#resumeCheck()}>${this.#t("v4_photo_new", "New photo check")}</button>
-          <button class="ms-btn ms-btn--secondary take" ?disabled=${this.#busy || !this.haConnected || !s.button} @click=${() => void this.#start("photo")}>${icon(mdiCameraOutline)}${this.#t("v4_photo_take", "Take photo")}</button>
-          <button class="ms-btn compact" aria-label=${this.#t("v4_photo_privacy", "Photo privacy")} title=${this.#t("v4_photo_privacy", "Photo privacy")} ?disabled=${this.#busy} @click=${() => this.#open("privacy")}>${icon(mdiLockOutline)}</button>
+          <div class="pair"><button class="ms-btn ms-btn--secondary take" ?disabled=${this.#busy || !this.haConnected || !s.button} @click=${() => void this.#start("photo")}>${icon(mdiCameraOutline)}${this.#t("v4_photo_take", "Take photo")}</button>
+          <button class="ms-btn compact" aria-label=${this.#t("v4_photo_privacy", "Photo privacy")} title=${this.#t("v4_photo_privacy", "Photo privacy")} ?disabled=${this.#busy} @click=${() => this.#open("privacy")}>${icon(mdiLockOutline)}</button></div>
           ${this.hasPhotos ? html`<button class="ms-btn compact browse" type="button" @click=${() => this.dispatchEvent(new Event("photo-browse"))}>${this.#t("v4_photos_browse", "Browse")}</button>` : nothing}
         </div>${s.allowed && s.vacuum && this.mapData && !this.gallery.routes.length ? html`<p class="ms-meta">${this.#t("v4_photo_tap", "Or tap a room on the map to look there.")}</p>` : nothing}${this.#library(s)}${!s.button ? html`<p class="ms-meta">${this.#t("v4_photo_enable", "Check that the robot is online and its Take photo button is enabled in Home Assistant.")}</p>` : nothing}`}
       ${!this.#busy && !s.running && !this.#tour && this.#mode === "home" && (!s.button || !s.vacuum || !Object.keys(s.rooms).length)

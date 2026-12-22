@@ -60,7 +60,7 @@ export const liveStyles = css`
   .stops .mark, .thumb { display:grid; place-items:center; flex:none; inline-size:4rem; aspect-ratio:4/3; border-radius:.625rem; overflow:hidden }
   .stops .mark { border:1.5px dashed var(--ms-line); font:var(--ms-t-meta); font-variant-numeric:tabular-nums }
   .stops .mark .ms-icon, .thumb .ms-icon { inline-size:1.25rem; block-size:1.25rem }
-  .thumb { min-block-size:0; padding:0; border:0; background:var(--ms-surface-sunken); color:var(--ms-text-quiet); cursor:pointer }
+  .thumb { min-block-size:44px; padding:0; border:0; background:var(--ms-surface-sunken); color:var(--ms-text-quiet); cursor:pointer }
   .thumb img { inline-size:100%; block-size:100%; object-fit:cover }
   .thumb:focus-visible { outline:2px solid var(--ms-accent); outline-offset:2px }
   .result .thumb, .result .mark { inline-size:6rem }
