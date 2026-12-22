@@ -897,7 +897,7 @@ test.describe("next clean, Advanced and joining", () => {
     await expect(scheduleControls(schedule)).toHaveCount(0);
     await chooseFrequency(schedule, "Shared across plans");
     await schedule.getByText("Which cleans count?").click();
-    await expect(schedule.getByText(/Completed rooms count if “App-started cleanings” is on/)).toBeVisible();
+    await expect(schedule.getByText(/Completed rooms count if “Count app-started cleans” is on/)).toBeVisible();
     await chooseFrequency(schedule, "This plan only");
     await expect(schedule.getByText(/Only this plan counts/)).toBeVisible();
   });

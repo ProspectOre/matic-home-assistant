@@ -367,6 +367,7 @@ export async function installPanelFixture(page, {
       // cleaning_options_view.py: one stored choice, read and replaced.
       if (path === "/api/matic_robot/cleaning_options/synthetic-entry") {
         const saved = window.__cleaningOptions ??= { count_app_cleans: true };
+        await window.__cleaningOptionsGate;
         if (window.__cleaningOptionsFail) return new Response(null, { status: 503 });
         if (options.method === "PUT") Object.assign(saved, JSON.parse(options.body));
         return json(saved);
@@ -594,7 +595,7 @@ export async function installPanelFixture(page, {
                 cleaning_mode: item.cleaning_mode ?? "vacuum_and_mop", coverage_setting: item.coverage_setting ?? "standard", cadence_reasons: [] })
               : ({ kind: "area", area_id: item.area ?? item.area_ref, name: item.name,
                 cleaning_mode: item.cleaning_mode ?? "vacuum_and_mop", coverage_setting: item.coverage_setting ?? "standard" })),
-            mission_boundaries: [], blocker: null,
+            mission_boundaries: [], blocker: null, ...window.__roomPreview,
           } };
         }
         if (message.type?.startsWith("matic_robot/workspace_")) {

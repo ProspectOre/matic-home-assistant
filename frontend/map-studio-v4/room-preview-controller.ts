@@ -3,7 +3,7 @@ import { admittedManualRoomPreview, manualRoomPreviewKey } from "./manual-previe
 import { notice, type HassProjection, type WorkspaceState, type WorkspaceNotice } from "./contracts";
 import { entryFloorKey, entryMissionKey, type ManualRoomSequencePreview, type PlanRoom } from "./backend-contracts";
 import type { MaticBackend } from "./backend";
-import { canStartMotion, type WorkspaceStore } from "./state";
+import { canCleanFloor, canStartMotion, type WorkspaceStore } from "./state";
 import { isAbort, problemCode, resource } from "./resource-state";
 import type { ResourceRequests } from "./resource-requests";
 
@@ -14,6 +14,7 @@ export interface RoomPreviewHelpers {
   readonly admittedManualRoomPreview: typeof import("./manual-preview-key").admittedManualRoomPreview;
   readonly manualRoomPreviewKey: typeof import("./manual-preview-key").manualRoomPreviewKey;
   readonly canStartMotion: typeof import("./state").canStartMotion;
+  readonly canCleanFloor: typeof import("./state").canCleanFloor;
   readonly resource: typeof import("./resource-state").resource;
   readonly isAbort: typeof import("./resource-state").isAbort;
   readonly problemCode: typeof import("./resource-state").problemCode;
@@ -21,7 +22,7 @@ export interface RoomPreviewHelpers {
 
 const previewHelpers: RoomPreviewHelpers = {
   notice, entryFloorKey, entryMissionKey, admittedManualRoomPreview, manualRoomPreviewKey,
-  canStartMotion, resource, isAbort, problemCode,
+  canStartMotion, canCleanFloor, resource, isAbort, problemCode,
 };
 
 interface RoomPreviewCallbacks {
@@ -52,18 +53,18 @@ const manualPreviewValue = (preview: ManualRoomSequencePreview): string => JSON.
 /** Owns room-preview requests and the preflight that admits a room command. */
 export class RoomPreviewController {
   readonly #store: WorkspaceStore;
-  readonly #backend: Pick<MaticBackend, "previewRoomSequence" | "reviewTransientArea">;
+  readonly #backend: Pick<MaticBackend, "plans" | "previewRoomSequence" | "reviewTransientArea">;
   readonly #requests: ResourceRequests;
   readonly #callbacks: RoomPreviewCallbacks;
   readonly #helpers: RoomPreviewHelpers;
-  readonly #notices: Readonly<Record<"roomPreviewBlocked" | "roomPreviewChanged" | "roomPreviewFailed" | "cleanEverythingBlocked", WorkspaceNotice>>;
+  readonly #notices: Readonly<Record<"roomPreviewBlocked" | "roomPreviewChanged" | "roomPreviewFailed" | "cleanEverythingBlocked" | "cleanFloorBlocked" | "allRoomsLimited", WorkspaceNotice>>;
   #manualPreviewRequestIdentity = "";
   #pendingClean: AbortController | null = null;
   #areaReviewLease: { controller: AbortController; current: () => boolean } | null = null;
   #observedWorkflow: WorkspaceState["workflow"] | null = null;
   #workflowRevision = 0;
 
-  constructor(store: WorkspaceStore, backend: Pick<MaticBackend, "previewRoomSequence" | "reviewTransientArea">, requests: ResourceRequests, callbacks: RoomPreviewCallbacks, helpers = previewHelpers) {
+  constructor(store: WorkspaceStore, backend: Pick<MaticBackend, "plans" | "previewRoomSequence" | "reviewTransientArea">, requests: ResourceRequests, callbacks: RoomPreviewCallbacks, helpers = previewHelpers) {
     this.#store = store;
     this.#backend = backend;
     this.#requests = requests;
@@ -75,6 +76,8 @@ export class RoomPreviewController {
       roomPreviewChanged: notice("info", "v4_notice_room_preview_changed", "The room settings changed, so check them and start again."),
       roomPreviewFailed: notice("warning", "v4_notice_room_preview_failed", "Home Assistant couldn't check the room settings, so try starting again."),
       cleanEverythingBlocked: notice("warning", "v4_notice_clean_everything_blocked", "A room can't be cleaned right now, so open Choose rooms to see why."),
+      cleanFloorBlocked: notice("warning", "v4_notice_clean_floor_blocked", "A room can't be cleaned right now. When the map is back, open Choose rooms to see why."),
+      allRoomsLimited: notice("info", "v4_plan_all_limited", "Daily limit reached · Resets at midnight"),
     };
   }
 
@@ -379,38 +382,53 @@ export class RoomPreviewController {
     await this.#cleanRooms([roomId]);
   }
 
+  /**
+   * Clean everything while this page has no current map: Home Assistant names
+   * the rooms on the floor it confirmed, and routines and daily limits apply.
+   */
+  async cleanFloor(): Promise<void> {
+    if (this.#pendingClean && !this.#pendingClean.signal.aborted) return;
+    await this.#cleanRooms(null);
+  }
+
   // The given rooms are previewed fresh and started only when the preview
   // admits them and nothing the capture names has changed. It never touches
   // the selection's preview, which belongs to Rooms.
-  async #cleanRooms(roomIds: readonly string[]): Promise<void> {
+  async #cleanRooms(roomIds: readonly string[] | null): Promise<void> {
     const helpers = this.#helpers;
+    const admitted = roomIds ? helpers.canStartMotion : helpers.canCleanFloor;
     const capture = (state: WorkspaceState): string | null => {
       const entry = state.resources.entry;
       const entityId = this.#callbacks.projection()?.vacuumEntityId;
-      return entry && entityId && state.workflow === "none" && state.selection.entryId && helpers.canStartMotion(state)
+      return entry && entityId && state.workflow === "none" && state.selection.entryId && admitted(state)
         ? JSON.stringify([state.generation, state.selection.entryId, entityId, helpers.entryFloorKey(entry), helpers.entryMissionKey(entry)])
         : null;
     };
     const identity = capture(this.#store.value);
     const entityId = this.#callbacks.projection()?.vacuumEntityId;
-    const catalog = this.#store.value.resources.plans.value;
-    if (!identity || !entityId || !catalog || roomIds.length === 0) return;
+    const { entry, plans } = this.#store.value.resources;
+    if (!identity || !entityId || !entry || (roomIds && (!plans.value || roomIds.length === 0))) return;
     const current = (state: WorkspaceState): boolean => !this.#callbacks.disposed() && capture(state) === identity;
     const controller = this.#requests.begin("clean-everything");
     this.#pendingClean = controller;
     const unsubscribe = this.#store.subscribe((state) => {
       if (!controller.signal.aborted && !current(state)) controller.abort();
     });
-    // Home starts a fresh clean with this robot's defaults. The composer
-    // owns its own overrides, which can be retained while it is closed.
-    const { cleaningMode, coverageSetting } = catalog.cleaningDefaults;
-    const rooms = roomIds.map((room) => ({ room, cleaning_mode: cleaningMode, coverage_setting: coverageSetting }));
     try {
+      // The held catalog belongs to a current map, so without one it is read again and not kept.
+      const catalog = roomIds ? plans.value : await this.#backend.plans(entry.plansUrl, controller.signal);
+      if (!catalog || controller.signal.aborted) return;
+      // Home starts a fresh clean with this robot's defaults. The composer
+      // owns its own overrides, which can be retained while it is closed.
+      const { cleaningMode, coverageSetting } = catalog.cleaningDefaults;
+      const rooms = (roomIds ?? catalog.rooms.map(({ roomId }) => roomId))
+        .map((room) => ({ room, cleaning_mode: cleaningMode, coverage_setting: coverageSetting }));
       const preview = await this.#backend.previewRoomSequence(entityId, rooms, false, controller.signal);
       if (controller.signal.aborted || !current(this.#store.value)
         || preview.entryId !== this.#store.value.selection.entryId) return;
       if (preview.blocker || preview.rooms.length === 0) {
-        this.#store.dispatch({ type: "result", notice: this.#notices.cleanEverythingBlocked });
+        this.#store.dispatch({ type: "result", notice: preview.blocker === "daily_limit_reached" ? this.#notices.allRoomsLimited
+          : roomIds ? this.#notices.cleanEverythingBlocked : this.#notices.cleanFloorBlocked });
         return;
       }
       await this.#callbacks.dispatchMotion("matic_robot", "clean_room_sequence", {

@@ -9,7 +9,7 @@ integration has), **robot** (needs new robot evidence).
 
 | Button | Does | Tag |
 | --- | --- | --- |
-| **Clean everything** | Previews and cleans the rooms on the robot's floor with the robot's default cleaning mode and coverage. Shared frequency rules and daily limits apply. Without a current map on the page it sends the robot's own whole-floor start, as the household view and the vacuum entity do, while Home Assistant still confirms the floor. | panel |
+| **Clean everything** | Previews and cleans the rooms on the robot's floor with the robot's default cleaning mode and coverage. Shared frequency rules and daily limits apply. It does the same without a current map on the page, while Home Assistant still confirms the robot's floor. | panel |
 | **Choose rooms** | Starts a selection on the map as it is. Chosen rooms turn the accent color. | panel |
 | **Clean an area** | Opens the drawing tools on the current floor. Review the spot and choose **Clean once** to start. | panel |
 | **Repeat last clean** | Names the last clean's rooms, then opens a list of up to five recent cleans. Check the rooms and date before choosing a clean. | panel |

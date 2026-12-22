@@ -77,6 +77,21 @@ test("a privacy change made elsewhere is shown before it can be saved over", asy
   await expect(panel.getByRole("checkbox", { name: "Kitchen" })).toBeChecked();
 });
 
+test("opening Photo privacy while the count saves holds only the count's switch", async ({ page }) => {
+  const panel = await openSettings(page);
+  const count = panel.getByRole("switch", { name: "Count app-started cleans" });
+  await expect(count).toHaveAttribute("aria-checked", "true");
+  await page.evaluate(() => { window.__cleaningOptionsGate = new Promise((resolve) => { window.__openGate = resolve; }); });
+  await count.click();
+  await expect(count).toHaveAttribute("aria-disabled", "true");
+  await panel.getByRole("button", { name: /^Photo privacy/ }).click();
+  await expect(panel.getByRole("checkbox", { name: "Office" })).toBeEnabled();
+  await expect(count).toHaveAttribute("aria-disabled", "true");
+  await page.evaluate(() => window.__openGate());
+  await expect(count).toHaveAttribute("aria-checked", "false");
+  await expect(count).toHaveAttribute("aria-disabled", "false");
+});
+
 test("a failed read offers Try again", async ({ page }) => {
   const panel = await openSettings(page);
   await page.evaluate(() => { window.__holdNextPhotoControls = true; });

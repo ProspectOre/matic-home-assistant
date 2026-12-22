@@ -57,7 +57,9 @@ class RobotOptions extends LitElement {
   #photo: Settings | null = null;
   #draft: Settings | null = null;
   #open = false;
-  #busy: "count" | "photo" | null = null;
+  // Each request holds only its own controls.
+  #countBusy = false;
+  #photoBusy = false;
   #countMessage = "";
   #photoMessage = "";
 
@@ -67,7 +69,8 @@ class RobotOptions extends LitElement {
     if (changed.has("entryId") || changed.has("backend")) {
       this.#life.abort();
       this.#life = new AbortController();
-      this.#count = this.#photo = this.#draft = this.#busy = null;
+      this.#count = this.#photo = this.#draft = null;
+      this.#countBusy = this.#photoBusy = false;
       this.#open = false;
       this.#countMessage = this.#photoMessage = "";
       if (this.connected) void this.#readCount();
@@ -102,9 +105,9 @@ class RobotOptions extends LitElement {
   }
 
   async #setCount(): Promise<void> {
-    if (this.#count === null || this.#busy || !this.connected) return;
+    if (this.#count === null || this.#countBusy || !this.connected) return;
     const { signal } = this.#life;
-    this.#busy = "count";
+    this.#countBusy = true;
     this.#countMessage = this.#t("v4_saving", "Saving…");
     this.requestUpdate();
     try {
@@ -114,7 +117,7 @@ class RobotOptions extends LitElement {
       if (!signal.aborted) this.#countMessage = this.#t("v4_option_unsaved", "This change wasn't saved. Check the connection and try again.");
     }
     if (signal.aborted) return;
-    this.#busy = null;
+    this.#countBusy = false;
     this.requestUpdate();
   }
 
@@ -127,7 +130,7 @@ class RobotOptions extends LitElement {
 
   async #readPhoto(message = ""): Promise<void> {
     const { signal } = this.#life;
-    this.#busy = "photo";
+    this.#photoBusy = true;
     this.#photoMessage = "";
     this.requestUpdate();
     try {
@@ -139,22 +142,22 @@ class RobotOptions extends LitElement {
       if (signal.aborted) return;
       this.#photoMessage = this.#t("v4_photo_controls_failed", "Couldn’t load photo controls.");
     }
-    this.#busy = null;
+    this.#photoBusy = false;
     this.requestUpdate();
   }
 
   async #savePhoto(event: SubmitEvent): Promise<void> {
     event.preventDefault();
-    if (this.#busy || !this.#draft || !this.connected) return;
+    if (this.#photoBusy || !this.#draft || !this.connected) return;
     const { revision, allowed, blocked, seconds } = this.#draft;
     const { signal } = this.#life;
-    this.#busy = "photo";
+    this.#photoBusy = true;
     this.#photoMessage = "";
     this.requestUpdate();
     try {
       await this.#sendPhoto({ ...JSON_PUT, body: JSON.stringify({ revision, allowed, blocked, seconds }) });
       if (signal.aborted) return;
-      this.#busy = null;
+      this.#photoBusy = false;
       this.#close(this.#t("v4_photo_saved", "Photo settings saved."));
     } catch (error) {
       if (signal.aborted) return;
@@ -163,7 +166,7 @@ class RobotOptions extends LitElement {
         await this.#readPhoto(this.#t("v4_photo_stale", "The map or photo settings changed. Review privacy before continuing."));
         return;
       }
-      this.#busy = null;
+      this.#photoBusy = false;
       this.#photoMessage = this.#t("v4_photo_unsaved", "Couldn’t save these settings. Check the connection and try again.");
       this.requestUpdate();
     }
@@ -196,7 +199,7 @@ class RobotOptions extends LitElement {
           <small class="ms-meta" id="count-detail" role="status">${detail}</small></span>
         ${count === null ? nothing : html`<button class="ms-switch" type="button" role="switch"
           aria-labelledby="count" aria-describedby="count-detail" aria-checked=${String(count)}
-          aria-disabled=${String(!connected || !!this.#busy)} aria-busy=${this.#busy === "count" ? "true" : nothing}
+          aria-disabled=${String(!connected || this.#countBusy)} aria-busy=${this.#countBusy ? "true" : nothing}
           @click=${() => void this.#setCount()}></button>`}
       </label>
       <div class="photo">
@@ -209,9 +212,9 @@ class RobotOptions extends LitElement {
         ${this.#photoMessage ? html`<div class="message" role="status">${this.#photoMessage}
           ${this.#open && !this.#draft ? html`<br><button class="ms-btn" type="button" ?disabled=${!connected}
             @click=${() => void this.#readPhoto()}>${this.#t("v4_retry", "Try again")}</button>` : nothing}</div>` : nothing}
-        ${this.#open && this.#photo && this.#draft ? html`<div>${privacyForm(this.#photo, this.#draft, !!this.#busy || !connected, this.#t,
+        ${this.#open && this.#photo && this.#draft ? html`<div>${privacyForm(this.#photo, this.#draft, this.#photoBusy || !connected, this.#t,
           () => this.requestUpdate(), () => this.#close(), (event) => void this.#savePhoto(event), () => void this.#readPhoto())}</div>`
-          : this.#open && this.#busy === "photo" ? html`<p class="message" role="status">${this.#t("v4_workflow_loading", "Loading…")}</p>` : nothing}
+          : this.#open && this.#photoBusy ? html`<p class="message" role="status">${this.#t("v4_workflow_loading", "Loading…")}</p>` : nothing}
       </div>
     </div>`;
   }

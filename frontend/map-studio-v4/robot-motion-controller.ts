@@ -137,7 +137,7 @@ export class RobotMotionController {
     const resuming = domain === "vacuum" && service === "send_command" && data.command === "resume";
     if (!projection || !entityId || state.selection.entryId !== projection.entryKey
       || !(docking ? canDockRobot(state) : stopping ? canStopMotion(state) : pausing ? canPauseMotion(state)
-        : resuming ? canResumeMotion(state) : domain === "vacuum" && service === "start" ? canCleanFloor(state) : canStartMotion(state))) return false;
+        : resuming ? canResumeMotion(state) : service === "clean_room_sequence" ? canCleanFloor(state) : canStartMotion(state))) return false;
     // Stop must be reachable before a start acknowledges, even while the last
     // vacuum state still says docked. A newer Stop owns all subsequent UI
     // updates; a late start response must never replace its outcome.

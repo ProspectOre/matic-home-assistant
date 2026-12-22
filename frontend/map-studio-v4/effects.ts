@@ -1064,14 +1064,9 @@ export class EffectController {
           (plan, token) => this.#motion.dispatch("matic_robot", "run_selected_plan", { plan, preview_token: token }));
         return;
       case "clean-everything":
-        // Without a current map the rooms can't be read here, so the robot's own whole-floor start cleans them.
-        if (!canStartMotion(this.#store.value)) {
-          await this.#motion.dispatch("vacuum", "start", {});
-          return;
-        }
         return cleanFromHome(this.#store, {
           disposed: () => this.#disposed, loadPreview: () => this.#loadRoomPreview(),
-        }, () => this.loadPlans({ force: true, inPlace: true }));
+        }, canStartMotion(this.#store.value) ? () => this.loadPlans({ force: true, inPlace: true }) : null);
       case "go-to-room": {
         const roomIds = this.#store.value.selection.roomIds;
         if (roomIds.length === 1) await this.#motion.dispatch("matic_robot", "go_to_room", { room: roomIds[0] });
