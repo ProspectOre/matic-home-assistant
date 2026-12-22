@@ -143,7 +143,9 @@ export class LiveQueuePanel {
     const shown = confirmed ? rows : rows.filter((row) => row.past);
     const editable = confirmed && !queueMotionHeld(state);
     const refused = state.notice?.tone === "error" ? state.notice : null;
-    const refusedRow = refused?.target && [...shown].reverse().find((row) => same(row, refused.target!));
+    // An area can have two passes: the refused change came from the row whose menu is open.
+    const matching = refused?.target ? shown.filter((row) => same(row, refused.target!)) : [];
+    const refusedRow = matching.find((row) => row.key === this.#open) ?? matching.at(-1);
     const reason = refused && html`<small class="problem-line">${icon(iconNoticeWarning)}<span>${t(refused.key, refused.fallback, refused.placeholders)}</span></small>`;
     return section(html`
       ${shown.length ? html`<ol class="ms-group ms-surface" role="list" aria-labelledby="queue-heading">

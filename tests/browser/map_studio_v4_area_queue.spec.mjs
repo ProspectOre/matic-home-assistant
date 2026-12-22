@@ -50,6 +50,12 @@ test.describe("a plan run's areas in the running clean", () => {
     await expect(queue.getByRole("combobox")).toHaveCount(0);
     await passes.first().click();
     await expect(actions).toHaveText(["Skip"]);
+    // A refused change shows on the pass it came from.
+    await patchState(gallery, { notice: { tone: "error", key: "v4_notice_queue_last_area",
+      fallback: "Nothing comes after this area. Stop the clean instead.", target: { kind: "area", id: "area-entry" } } });
+    const rows = queue.getByRole("listitem").filter({ hasText: "Entryway" });
+    await expect(rows.first()).toContainText("Nothing comes after this area.");
+    await expect(rows.last()).not.toContainText("Nothing comes after this area.");
   });
 
   test("offers repeat only for the active area and move only for later steps", async ({ page }) => {
@@ -221,7 +227,7 @@ test.describe("a plan run's areas in the running clean", () => {
             source: "executor", cleaningMode: "mop", coverageSetting: "standard" }] } } } });
     });
     const queue = gallery.getByRole("region", { name: "This clean", exact: true });
-    expect(await queue.getByRole("listitem").evaluateAll((items) => items.map((item) => item.dataset.queueSource)))
+    await expect.poll(() => queue.getByRole("listitem").evaluateAll((items) => items.map((item) => item.dataset.queueSource)))
       .toEqual(["robot", "robot", "executor"]);
     await change(queue, "Kitchen").click();
     await expect(queue.getByRole("group", { name: "Change Kitchen" }).getByRole("button"))
