@@ -165,7 +165,7 @@ async def test_setup_registers_map_studio_when_frontend_is_loaded() -> None:
     )
 
     registered = [call.args[0] for call in hass.http.register_view.call_args_list]
-    assert len({view.url for view in registered}) == len(registered) == 27
+    assert len({view.url for view in registered}) == len(registered) == 29
     (pose_view,) = (view for view in registered if isinstance(view, MaticSlamPoseView))
     assert pose_view.url == "/api/matic_robot/slam_pose/{entry_id}"
     assert {

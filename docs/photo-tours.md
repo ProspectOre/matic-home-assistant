@@ -1,6 +1,6 @@
 # Photo checks
 
-[Actions](actions.md#photo-checks) · [Privacy](privacy.md) · [Automation blueprints](automation.md)
+[Routes](photo-routes.md) · [Actions](actions.md#photo-checks) · [Privacy](privacy.md) · [Automation blueprints](automation.md)
 
 `matic_robot.run_photo_tour` visits stops in order and returns up to 12 photos.
 
@@ -75,10 +75,8 @@ same fields, with links that need a signed-in user.
 
 In Matic Map, Photos and Activity show sharp thumbnails from the original photos. Notification previews stay unchanged.
 
-With `report_failures: true`, a robot whose check could not finish is returned
-with no photos and `error`: its `reason` (for example
-`photo_tour_low_battery`) and a plain-language `message`. The other robots
-still run, and the action itself does not fail.
+[Missed stops and failures](photo-routes.md#missed-stops-and-failures) says what
+comes back when a check can't do everything.
 
 The action's links are signed: each opens that one photo, without signing in,
 for 24 hours, so a phone or other notify target can fetch it. Browsers never
@@ -116,7 +114,8 @@ image attachments; the integration never picks an entity or provider for you.
 It receives the full photo and your question, and its provider may send them
 outside your home. Each photo then carries `analysis`, with `problem` (true or
 false) and a short `summary`. The answer is returned to the caller only: it is
-not added to the photo event, an entity or the log. The copy handed to the
+not added to an event, an entity or the log. If the AI task fails, the photo
+is still returned, with `analysis_error` instead, and the check goes on. The copy handed to the
 entity is deleted when the answer arrives.
 
 The **Matic: Photo check on alert** blueprint sends the robot to a room or viewpoint

@@ -16,6 +16,7 @@
     "button": {
       "clear_wifi_survey": { "default": "mdi:wifi-remove" },
       "take_photo": { "default": "mdi:camera" },
+      "photo_route": { "default": "mdi:camera-marker-outline" },
       "run_selected_plan": { "default": "mdi:play-circle-outline" },
       "clean_selected_area": { "default": "mdi:vector-square" }
     },
@@ -78,6 +79,8 @@
     "run_photo_tour": { "service": "mdi:camera-marker-outline" },
     "save_photo_viewpoint": { "service": "mdi:map-marker-plus-outline" },
     "delete_photo_viewpoint": { "service": "mdi:map-marker-remove-outline" },
+    "save_photo_route": { "service": "mdi:map-marker-path" },
+    "delete_photo_route": { "service": "mdi:map-marker-off-outline" },
     "skip_room": { "service": "mdi:skip-next" },
     "clean_room_next": { "service": "mdi:arrow-collapse-up" },
     "clean_room_again": { "service": "mdi:repeat" },

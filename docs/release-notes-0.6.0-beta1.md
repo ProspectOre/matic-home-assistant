@@ -162,7 +162,9 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
 - **Photo tours.** Turn them on and choose no-photo rooms under **Photo privacy
   and safety**, then send the robot to rooms and saved viewpoints to photograph
   each. Notification links show pixelated previews by default. The **Matic:
-  Photo check on alert** blueprint runs one when a sensor turns on. See
+  Photo check on alert** blueprint runs one when a sensor turns on. Save the
+  stops as a route and it gets its own button. A stop the robot can't reach no
+  longer ends the check, and photos already taken are kept. See
   [Photo tours](photo-tours.md).
 - **Time zone Repair.** If the robot's time zone would run its schedules at a
   different local time than Home Assistant's, a Repair says so.

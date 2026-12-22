@@ -18,10 +18,24 @@ from custom_components.matic_robot.photo_library import (
     PhotoRecord,
     PhotoSource,
 )
+from custom_components.matic_robot.photo_routes import (
+    PhotoRoute,
+    RouteSpot,
+    RouteStop,
+)
 from custom_components.matic_robot.viewpoints import Viewpoint
 
 START = datetime(2026, 11, 1, 9, 0, tzinfo=UTC)
 STOVE = Viewpoint("vp-1", "Stove", 7, 1.5, 2.0, 0.5, "kitchen")
+ROUND = PhotoRoute(
+    "r-1",
+    "Morning check",
+    7,
+    (
+        RouteStop("Stove", "kitchen", viewpoint_id="vp-1", look_around=2),
+        RouteStop("Study", "study", spot=RouteSpot(3.0, 1.0, 0.5)),
+    ),
+)
 
 
 def _record(number: int, album: str, place: PhotoPlace) -> PhotoRecord:
@@ -70,6 +84,29 @@ GALLERY = {
             "room_id": "kitchen",
         }
     ],
+    "routes": [
+        {
+            "route_id": "r-1",
+            "name": "Morning check",
+            "mission_id": 7,
+            "stops": [
+                {
+                    "label": "Stove",
+                    "room_id": "kitchen",
+                    "viewpoint_id": "vp-1",
+                    "spot": None,
+                    "look_around": 2,
+                },
+                {
+                    "label": "Study",
+                    "room_id": "study",
+                    "viewpoint_id": None,
+                    "spot": {"x": 3.0, "y": 1.0, "heading": 0.5},
+                    "look_around": 1,
+                },
+            ],
+        }
+    ],
     "albums": [
         {
             "album": "manual",
@@ -112,6 +149,7 @@ async def test_lists_viewpoints_and_albums_newest_first() -> None:
     runtime = SimpleNamespace(
         photos=SimpleNamespace(records=RECORDS),
         viewpoints=SimpleNamespace(all=(STOVE,)),
+        photo_routes=SimpleNamespace(all=(ROUND,)),
         slam_map=SimpleNamespace(mission_identity=None),
     )
     request = _Request(hass_user=SimpleNamespace(is_admin=True))
@@ -126,6 +164,7 @@ async def test_lists_only_the_newest_photos() -> None:
     runtime = SimpleNamespace(
         photos=SimpleNamespace(records=RECORDS),
         viewpoints=SimpleNamespace(all=()),
+        photo_routes=SimpleNamespace(all=()),
         slam_map=SimpleNamespace(mission_identity=None),
     )
     request = _Request(hass_user=SimpleNamespace(is_admin=True))
@@ -146,6 +185,7 @@ async def test_names_the_map_matic_map_shows() -> None:
     runtime = SimpleNamespace(
         photos=SimpleNamespace(records=()),
         viewpoints=SimpleNamespace(all=()),
+        photo_routes=SimpleNamespace(all=()),
         slam_map=SimpleNamespace(mission_identity=SimpleNamespace(mission_id=7)),
     )
     request = _Request(hass_user=SimpleNamespace(is_admin=True))

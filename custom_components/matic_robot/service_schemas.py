@@ -95,22 +95,50 @@ def _photo_budget(stops: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return stops
 
 
-RUN_PHOTO_TOUR_SERVICE_SCHEMA = cv.make_entity_service_schema(
+PHOTO_STOPS_SCHEMA = probatio.Schema(
+    probatio.All(
+        cv.ensure_list,
+        [PHOTO_TOUR_STOP_SCHEMA],
+        probatio.Length(min=1, max=MAX_TOUR_PHOTOS),
+        _photo_budget,
+    )
+)
+
+
+def _stops_or_route(data: dict[str, Any]) -> dict[str, Any]:
+    if ("stops" in data) == ("route" in data):
+        raise probatio.Invalid("give either stops or a saved route")
+    return data
+
+
+RUN_PHOTO_TOUR_SERVICE_SCHEMA = probatio.All(
+    cv.make_entity_service_schema(
+        {
+            probatio.Optional("stops"): PHOTO_STOPS_SCHEMA,
+            probatio.Optional("route"): _NAME,
+            probatio.Optional("full_resolution", default=False): cv.boolean,
+            probatio.Optional("report_failures", default=False): cv.boolean,
+            probatio.Optional("skip_cooldown", default=False): cv.boolean,
+            probatio.Optional("question"): probatio.All(
+                cv.string, probatio.Length(min=1, max=500)
+            ),
+            probatio.Optional("ai_task_entity_id"): cv.entity_id,
+        }
+    ),
+    _stops_or_route,
+)
+
+SAVE_PHOTO_ROUTE_SERVICE_SCHEMA = cv.make_entity_service_schema(
     {
-        probatio.Required("stops"): probatio.All(
-            cv.ensure_list,
-            [PHOTO_TOUR_STOP_SCHEMA],
-            probatio.Length(min=1, max=MAX_TOUR_PHOTOS),
-            _photo_budget,
+        probatio.Required("name"): probatio.All(
+            cv.string, probatio.Length(min=1, max=64)
         ),
-        probatio.Optional("full_resolution", default=False): cv.boolean,
-        probatio.Optional("report_failures", default=False): cv.boolean,
-        probatio.Optional("skip_cooldown", default=False): cv.boolean,
-        probatio.Optional("question"): probatio.All(
-            cv.string, probatio.Length(min=1, max=500)
-        ),
-        probatio.Optional("ai_task_entity_id"): cv.entity_id,
+        probatio.Required("stops"): PHOTO_STOPS_SCHEMA,
     }
+)
+
+DELETE_PHOTO_ROUTE_SERVICE_SCHEMA = cv.make_entity_service_schema(
+    {probatio.Required("route"): _NAME}
 )
 
 

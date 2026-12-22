@@ -10,12 +10,15 @@ export interface TourProgress {
   total: number;
   current: string | null;
   next: string | null;
+  /** The saved route the check runs, if any. */
+  route: string | null;
+  stops: readonly LiveStop[];
 }
 
-/** One stop of a tour this browser started: its name and how many photos it takes. */
+/** One stop of the running check. A missed one could not be reached or photographed. */
 export interface LiveStop {
   name: string;
-  photos: number;
+  state: "saved" | "now" | "waiting" | "missed";
 }
 
 type Translate = (key: string, fallback: string, values?: Record<string, string | number>) => string;
@@ -35,8 +38,8 @@ export const liveStyles = css`
   .live li .mark { display:grid; place-items:center; flex:none; inline-size:1.75rem; block-size:1.75rem; border-radius:50%;
     border:1.5px solid var(--ms-line); font:var(--ms-t-meta); font-variant-numeric:tabular-nums }
   .live li .mark .ms-icon { inline-size:1rem; block-size:1rem }
-  .live li.done { color:var(--ms-text) }
-  .live li.done .mark { background:var(--ms-accent); border-color:var(--ms-accent); color:var(--ms-on-accent) }
+  .live li.saved { color:var(--ms-text) }
+  .live li.saved .mark { background:var(--ms-accent); border-color:var(--ms-accent); color:var(--ms-on-accent) }
   .live li[aria-current] { color:var(--ms-text); font-weight:var(--ms-w-medium) }
   .live li[aria-current] .mark { border-color:var(--ms-accent); color:var(--ms-accent); border-width:2px }
   .live li .state { font:var(--ms-t-meta); color:var(--ms-text-quiet) }
@@ -46,38 +49,14 @@ export const liveStyles = css`
   .result .row { justify-content:space-between }
   .result ul { display:grid; gap:.375rem; margin:0; padding:0; list-style:none }
   @media (forced-colors: active) {
-    .live .track span, .live li.done .mark { background:Highlight; border-color:Highlight; color:HighlightText }
+    .live .track span, .live li.saved .mark { background:Highlight; border-color:Highlight; color:HighlightText }
     .live li[aria-current] .mark { border-color:Highlight }
   }
 `;
 
 /**
- * Where each stop stands, from the count of photos saved so far. A stop is
- * done once all its photos are saved; while visiting, the first stop that is
- * not is the one the robot is on. While a photo is analyzed, the robot is
- * still at the stop that photo belongs to: photo number `saved`. A check that
- * fails partway finishes with stops unsaved, so the phase never marks a stop
- * done, and no stop it has not started is ever current.
- */
-export function stopStates(stops: readonly LiveStop[], progress: TourProgress | null): ("done" | "now" | "waiting")[] {
-  const saved = progress?.saved ?? 0;
-  const analyzing = progress?.phase === "analyzing";
-  const active = analyzing || progress?.phase === "visiting";
-  let end = 0;
-  let current = false;
-  return stops.map(stop => {
-    const start = end;
-    end += stop.photos;
-    if (analyzing ? saved > end : saved >= end) return "done";
-    if (current || !active || (analyzing && saved <= start)) return "waiting";
-    current = true;
-    return "now";
-  });
-}
-
-/**
- * The running tour: where the robot is, photos saved of the total, each stop
- * when this browser knows the route, and Stop tour, which never asks first.
+ * The running tour: where the robot is, photos saved of the total, where each
+ * stop stands, and Stop tour, which never asks first.
  */
 export function tourLive(t: Translate, options: {
   progress: TourProgress | null;
@@ -85,19 +64,17 @@ export function tourLive(t: Translate, options: {
   failed: boolean;
   stopping: boolean;
   offline?: boolean;
-  stops: readonly LiveStop[] | null;
   stop: () => void;
 }) {
-  const { running, failed, stopping, stops } = options;
+  const { running, failed, stopping } = options;
   const p = running && !failed ? options.progress : null;
   const title = failed ? t("v4_live_reconnect", "Reconnecting to the robot…")
     : p?.phase === "requesting_dock" ? t("v4_live_dock", "Requesting return to dock")
     : p?.phase === "finishing" ? t("v4_live_finish", "Finishing check")
     : p?.phase === "analyzing" ? t("v4_live_ai", "Analyzing photo")
     : p?.current || (running ? t("v4_photo_running", "Check in progress") : t("v4_live_start", "Waiting for the robot…"));
-  const states = stops ? stopStates(stops, p) : [];
   return html`<section class="live" aria-label=${t("v4_photo_tour", "Photo check")}>
-    <div class="row label"><span>${t("v4_photo_tour", "Photo check")}</span>
+    <div class="row label"><bdi>${p?.route ?? t("v4_photo_tour", "Photo check")}</bdi>
       ${p ? html`<span>${t("v4_live_count", "{saved} of {total} saved", {saved:p.saved, total:p.total})}</span>` : nothing}</div>
     <div class="row"><p class="destination grow" role="status" dir="auto">${title}</p>
       <button class="ms-btn ms-btn--secondary stop-tour" ?disabled=${stopping || options.offline} @click=${options.stop}>
@@ -105,30 +82,38 @@ export function tourLive(t: Translate, options: {
     ${p ? html`<div class="track" role="progressbar" aria-label=${t("v4_live_saved", "Photos saved")}
       aria-valuemin="0" aria-valuemax=${p.total} aria-valuenow=${p.saved}>
       <span style=${`inline-size:${100 * p.saved / p.total}%`}></span></div>` : nothing}
-    ${stops?.length ? html`<ol tabindex="0" aria-label=${t("v4_live_stops", "Stops")}>${stops.map((stop, index) => {
-      const state = states[index];
-      return html`<li class=${state ?? "waiting"} aria-current=${state === "now" ? "step" : nothing}>
-        <span class="mark" aria-hidden="true">${state === "done" ? icon(iconDone) : index + 1}</span>
-        <bdi>${stop.name}</bdi>
-        ${state === "done" ? html`<span class="state">${t("v4_live_stop_done", "Saved")}</span>`
-          : state === "now" ? html`<span class="state">${t("v4_live_stop_now", "Now")}</span>` : nothing}
-      </li>`;
-    })}</ol>`
-      : p?.next ? html`<p class="label">${t("v4_live_next", "Next up · {place}", {place:p.next})}</p>` : nothing}
+    ${p?.stops.length ? html`<ol tabindex="0" aria-label=${t("v4_live_stops", "Stops")}>${p.stops.map(({name, state}, index) => html`<li
+        class=${state} aria-current=${state === "now" ? "step" : nothing}>
+        <span class="mark" aria-hidden="true">${state === "saved" ? icon(iconDone) : state === "missed" ? icon(iconClose) : index + 1}</span>
+        <bdi>${name}</bdi>
+        ${state === "waiting" ? nothing : html`<span class="state">${state === "saved" ? t("v4_live_stop_done", "Saved")
+          : state === "now" ? t("v4_live_stop_now", "Now") : t("v4_live_stop_missed", "Missed")}</span>`}
+      </li>`)}</ol>` : nothing}
   </section>`;
+}
+
+/** What a check this browser started brought back: its photos, the first one, and why it missed a stop or ended early. */
+export interface TourDone {
+  count: number;
+  first: string | null;
+  missed: readonly { place: string; reason: string }[];
+  ended: string | null;
 }
 
 /**
  * A tour this browser finished: how many photos it saved, any AI answers by
  * place, and View photos, which opens the first one.
  */
-export function tourResult(t: Translate, done: { count: number; first: string | null },
+export function tourResult(t: Translate, done: TourDone,
   answers: readonly { place: string; summary: string }[], dismiss: () => void, open: (photo: string) => void) {
   const count = done.count === 1 ? t("v4_photo_single", "1 photo") : t("v4_photo_multiple", "{count} photos", {count:done.count});
   return html`<section class="result" aria-labelledby="tour-done">
-    <div class="row"><h3 id="tour-done" tabindex="-1">${t("v4_photo_done", "Check finished")}</h3>
+    <div class="row"><h3 id="tour-done" tabindex="-1">${done.ended ? t("v4_photo_ended", "Check ended early") : t("v4_photo_done", "Check finished")}</h3>
       <button class="ms-btn compact tool" aria-label=${t("v4_photo_dismiss", "Dismiss message")} @click=${dismiss}>${icon(iconClose)}</button></div>
     <p role="status">${t("v4_photo_done_detail", "{count} saved in a new album below. Check that the robot returns to the dock.", {count})}</p>
+    ${done.ended ? html`<p>${done.ended}</p>` : nothing}
+    ${done.missed.length ? html`<ul>${done.missed.map(({place, reason}) => html`<li dir="auto">
+      ${t("v4_photo_missed", "{place} was missed. {reason}", {place, reason})}</li>`)}</ul>` : nothing}
     ${answers.length ? html`<ul>${answers.map(({place, summary}) => html`<li class="summary" dir="auto">
       ${t("v4_photo_answer", "{place}: {summary}", {place, summary})}</li>`)}</ul>` : nothing}
     ${done.first ? html`<button class="ms-btn ms-btn--secondary" @click=${() => open(done.first!)}>${t("v4_photo_view", "View photos")}</button>` : nothing}

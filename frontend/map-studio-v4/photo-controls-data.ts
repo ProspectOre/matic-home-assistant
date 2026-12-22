@@ -1,4 +1,4 @@
-import type { TourProgress } from "./tour-live";
+import type { LiveStop, TourProgress } from "./tour-live";
 
 export interface Settings {
   progress?: TourProgress | null;
@@ -15,6 +15,9 @@ export interface Settings {
   button: string | null;
 }
 
+const liveStop = (stop: LiveStop | null) => !!stop && typeof stop.name === "string"
+  && ["saved", "now", "waiting", "missed"].includes(stop.state);
+
 export function settings(value: unknown): Settings {
   const s = value as Settings;
   const names = (v: unknown) => !!v && typeof v === "object" && !Array.isArray(v) && Object.values(v).every(x => typeof x === "string");
@@ -27,8 +30,9 @@ export function settings(value: unknown): Settings {
   const p = s.progress;
   if (p && (typeof p.id !== "string" || !p.id || !Number.isInteger(p.saved) || !Number.isInteger(p.total)
     || p.total < 1 || p.total > 12 || p.saved < 0 || p.saved > p.total
-    || ![p.current, p.next].every(label => label === null || typeof label === "string")
-    || !["preparing","visiting","analyzing","finishing","requesting_dock"].includes(p.phase))) {
+    || ![p.current, p.next, p.route].every(label => label === null || typeof label === "string")
+    || !["preparing","visiting","analyzing","finishing","requesting_dock"].includes(p.phase)
+    || !Array.isArray(p.stops) || p.stops.length > 12 || !p.stops.every(liveStop))) {
     return {...s, progress:null};
   }
   return s;

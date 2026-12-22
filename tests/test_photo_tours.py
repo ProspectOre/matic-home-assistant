@@ -175,15 +175,20 @@ def _entry(
     return entry
 
 
-def _run_rooms(hass, entry, entity_id, rooms, **kwargs):
-    """Run a mission with one room stop per room."""
-    return photo_tours.async_run_photo_tour(
-        hass, entry, entity_id, [TourStop(room=room) for room in rooms], **kwargs
-    )
+async def _run_rooms(hass, entry, entity_id, rooms, **kwargs):
+    """Photograph one room stop per room and return the photos."""
+    stops = [TourStop(room=room) for room in rooms]
+    run = photo_tours.async_run_photo_tour(hass, entry, entity_id, stops, **kwargs)
+    return (await run).photos
 
 
 # What the mission sent, in order: robot commands and Home Assistant actions.
 _sent = Mock()
+
+
+def _photo_events(hass):
+    fired = [call.args for call in hass.bus.async_fire.call_args_list]
+    return [data for event, data in fired if event == photo_tours.PHOTO_TAKEN_EVENT]
 
 
 def _hass():
@@ -304,10 +309,9 @@ async def test_tour_photographs_each_room_and_docks() -> None:
         call.kwargs == {"blocking": True, "context": context}
         for call in hass.services.async_call.await_args_list
     )
+    assert _photo_events(hass) == [{"entity_id": "vacuum.matic", **p} for p in result]
     fired = hass.bus.async_fire.call_args_list
-    assert [call.args[0] for call in fired] == ["matic_robot_photo_taken"] * 2
-    assert fired[1].args[1] == {"entity_id": "vacuum.matic", **result[1]}
-    assert fired[1].kwargs == {"context": context}
+    assert all(call.kwargs == {"context": context} for call in fired)
 
 
 async def test_three_robot_tours_keep_floor_policy_and_photo_urls_isolated() -> None:
@@ -348,18 +352,18 @@ async def test_three_robot_tours_keep_floor_policy_and_photo_urls_isolated() -> 
     )
 
     assert [result[0]["room"] for result in results] == [
-        "east-kitchen",
-        "upper-study",
+        "East kitchen",
+        "Upper study",
     ]
     assert [result[0]["photo_id"] for result in results] == ["photo-1", "photo-1"]
     assert [result[0]["url"] for result in results] == [
         "/api/matic_robot/photo/robot-east/preview/photo-1",
         "/api/matic_robot/photo/robot-upper/preview/photo-1",
     ]
-    fired = [call.args[1] for call in hass.bus.async_fire.call_args_list]
+    fired = _photo_events(hass)
     assert [(event["entity_id"], event["room"]) for event in fired] == [
-        ("vacuum.robot-east", "east-kitchen"),
-        ("vacuum.robot-upper", "upper-study"),
+        ("vacuum.robot-east", "East kitchen"),
+        ("vacuum.robot-upper", "Upper study"),
     ]
     assert all("robot-west" not in result[0]["url"] for result in results)
 
@@ -401,7 +405,7 @@ async def test_analysis_summary_is_returned_but_not_fired_in_photo_event(
     )
 
     assert result[0]["analysis"] == analysis
-    event_data = hass.bus.async_fire.call_args.args[1]
+    (event_data,) = _photo_events(hass)
     assert "analysis" not in event_data
     assert "Private photo-derived answer." not in str(event_data)
 
@@ -416,17 +420,16 @@ async def test_a_photo_gone_from_disk_is_not_sent_for_analysis(
     monkeypatch.setattr(photo_tours, "validate_ai_task_entity", lambda *_: None)
     monkeypatch.setattr(photo_tours, "async_answer_about_photo", answer)
 
-    with pytest.raises(HomeAssistantError) as raised:
-        await _run_rooms(
-            _hass(),
-            entry,
-            "vacuum.matic",
-            ["Kitchen"],
-            question="Is there a problem?",
-            ai_task_entity_id="ai_task.selected",
-        )
+    (photo,) = await _run_rooms(
+        _hass(),
+        entry,
+        "vacuum.matic",
+        ["Kitchen"],
+        question="Is there a problem?",
+        ai_task_entity_id="ai_task.selected",
+    )
 
-    assert raised.value.translation_key == "photo_tour_no_photo"
+    assert photo["analysis_error"] == "photo_tour_no_photo"
     store.async_image.assert_awaited_once_with("photo-1")
     answer.assert_not_awaited()
 
@@ -469,8 +472,7 @@ async def test_old_tour_cannot_stage_photo_after_entry_unload_and_reload(
     source.activate_entry(entry.entry_id)
     allow_photo.set()
 
-    with pytest.raises(HomeAssistantError, match="Photo analysis is unavailable"):
-        await tour
+    assert (await tour)[0]["analysis_error"] == "photo_tour_ai_unavailable"
     provider.assert_not_awaited()
     assert source._staged == {}
     await source.async_close()
@@ -545,14 +547,9 @@ async def test_tour_resolves_room_id_to_reported_name() -> None:
         rooms=[SimpleNamespace(id="room-kitchen", name="Kitchen")],
     )
 
-    result = await _run_rooms(
-        hass,
-        entry,
-        "vacuum.matic",
-        ["room-kitchen"],
-    )
+    result = await _run_rooms(hass, entry, "vacuum.matic", ["room-kitchen"])
 
-    assert result[0]["room"] == "room-kitchen"
+    assert result[0]["room"] == "Kitchen"
     assert _commands(hass)[0][2] == {"room": "room-kitchen"}
     assert [service for service, _, _ in _commands(hass)] == [
         "robot",
@@ -584,7 +581,7 @@ async def test_tour_does_not_accept_a_wrong_or_unknown_room(
     assert raised.value.translation_key == "photo_tour_no_arrival"
     assert raised.value.translation_placeholders == {"room": "Dining"}
     assert [command for _, command, _ in _commands(hass)] == ["go_to_room"]
-    hass.bus.async_fire.assert_not_called()
+    assert _photo_events(hass) == []
 
 
 def test_unresolved_room_is_left_for_go_to_room_validation() -> None:
@@ -631,7 +628,7 @@ async def test_tour_failures_dock_a_robot_still_free(
     assert raised.value.translation_key == key
     assert raised.value.translation_placeholders == placeholders
     assert (("return_to_base", "", None) in _commands(hass)) is docked
-    hass.bus.async_fire.assert_not_called()
+    assert _photo_events(hass) == []
 
 
 @pytest.mark.parametrize(
@@ -763,7 +760,7 @@ async def test_a_clean_started_during_the_tour_keeps_the_robot() -> None:
 
     assert raised.value.translation_key == "photo_tour_robot_busy"
     assert [command for _, command, _ in _commands(hass)] == ["go_to_room", "emote"]
-    hass.bus.async_fire.assert_not_called()
+    assert _photo_events(hass) == []
 
 
 async def test_tour_stops_when_it_cannot_read_photos_before_the_snap() -> None:
@@ -899,7 +896,7 @@ async def test_a_robot_moved_while_the_photo_was_saved_is_not_mislabeled() -> No
 
     assert raised.value.translation_key == "photo_tour_robot_busy"
     assert [command for _, command, _ in _commands(hass)] == ["go_to_room", "emote"]
-    hass.bus.async_fire.assert_not_called()
+    assert _photo_events(hass) == []
 
 
 async def test_a_robot_sent_to_another_room_is_left_there() -> None:

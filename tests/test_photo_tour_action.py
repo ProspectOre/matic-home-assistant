@@ -8,6 +8,7 @@ from homeassistant.core import ServiceCall
 from homeassistant.exceptions import HomeAssistantError, Unauthorized
 
 from custom_components.matic_robot.const import DOMAIN
+from custom_components.matic_robot.photo_check_result import PhotoCheck
 from custom_components.matic_robot.photo_tours import TourStop
 from tests.test_services import _registered_handler, _registered_services
 
@@ -40,9 +41,10 @@ async def _run(
         },
     )
     taken = [{"viewpoint": "Stove", "url": "/api/matic_robot/photo/e/p"}]
-    tour = AsyncMock(return_value=taken)
+    done = PhotoCheck(taken, [])
+    tour = AsyncMock(return_value=done)
     if tour_error is not None:
-        tour.side_effect = [tour_error, taken]
+        tour.side_effect = [tour_error, done]
     with (
         patch(
             "custom_components.matic_robot.service_context.resolve_loaded_matic_vacuums",
@@ -78,7 +80,7 @@ async def test_returns_each_robots_photos_in_turn() -> None:
     ]
     assert response == {
         "robots": [
-            {"entity_id": entity_id, "photos": signed}
+            {"entity_id": entity_id, "photos": signed, "missed": []}
             for entity_id in ("vacuum.a", "vacuum.b")
         ]
     }
@@ -116,6 +118,7 @@ async def test_reported_failures_name_the_robot_and_the_others_carry_on() -> Non
     assert failed == {
         "entity_id": "vacuum.a",
         "photos": [],
+        "missed": [],
         "error": {
             "reason": "photo_tour_low_battery",
             "message": "Message for photo_tour_low_battery",

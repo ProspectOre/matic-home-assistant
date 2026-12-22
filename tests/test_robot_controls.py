@@ -164,12 +164,12 @@ async def test_tour_checks_privacy_with_the_room_read_before_the_snap() -> None:
         patch.object(RobotControls, "async_send_user_command") as send,
         patch.object(photo_tours, "_async_check_schedule", AsyncMock()),
     ):
-        photos = await photo_tours.async_run_photo_tour(
+        check = await photo_tours.async_run_photo_tour(
             _hass(), entry, "vacuum.matic", [TourStop(room="Kitchen")]
         )
 
     send.assert_awaited_once_with(UserCommand.EMOTE_SNAP)
-    assert [photo["room"] for photo in photos] == ["Kitchen"]
+    assert [photo["room"] for photo in check.photos] == ["Kitchen"]
 
 
 @pytest.mark.parametrize(

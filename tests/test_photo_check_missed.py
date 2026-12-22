@@ -1,0 +1,214 @@
+"""A photo check that can't photograph one stop, and what it reports."""
+
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+import pytest
+from homeassistant.exceptions import HomeAssistantError
+
+from custom_components.matic_robot import photo_tours
+from custom_components.matic_robot.client import CannotConnectError
+from custom_components.matic_robot.photo_check_result import (
+    PhotoCheck,
+    PhotoCheckFailed,
+)
+from custom_components.matic_robot.photo_tours import TourStop
+from tests import test_photo_tours
+from tests.test_photo_tours import (
+    DOCKED,
+    MOVING,
+    _commands,
+    _entry,
+    _hass,
+    _parked_in,
+    _photo,
+    _Photos,
+)
+
+# The photo tour tests' fake clock and recorded robot commands, both autouse.
+clock = test_photo_tours.clock
+robot_commands = test_photo_tours.robot_commands
+
+
+class _Robot:
+    """A robot that parks where it is sent, except in the rooms it can't enter."""
+
+    def __init__(self, blocked: dict[str, SimpleNamespace] | None = None) -> None:
+        self.state: SimpleNamespace | Exception = DOCKED
+        self.blocked = blocked or {}
+
+    async def go_to(self, room: str) -> None:
+        self.state = self.blocked.get(room) or _parked_in(room)
+
+    async def read(self) -> SimpleNamespace:
+        if isinstance(self.state, Exception):
+            raise self.state
+        return self.state
+
+
+async def _check(
+    robot: _Robot, rooms: list[str], *arrivals, **options
+) -> tuple[PhotoCheck | PhotoCheckFailed, SimpleNamespace, SimpleNamespace]:
+    """Run a check of ``rooms``; ``arrivals`` are what each photo read finds."""
+    hass, entry = _hass(), _entry([], _Photos(*arrivals))
+    entry.runtime_data.client.async_get_state = robot.read
+    test_photo_tours._sent.go_to_room.side_effect = robot.go_to
+    try:
+        check = await photo_tours.async_run_photo_tour(
+            hass,
+            entry,
+            "vacuum.matic",
+            [TourStop(room=room) for room in rooms],
+            **options,
+        )
+    except PhotoCheckFailed as err:
+        return err, hass, entry
+    return check, hass, entry
+
+
+def _finished(hass: SimpleNamespace) -> dict:
+    """The one finished event, which comes last."""
+    names = [call.args[0] for call in hass.bus.async_fire.call_args_list]
+    assert names.count("matic_robot_photo_check_finished") == 1
+    name, data = hass.bus.async_fire.call_args.args
+    assert name == "matic_robot_photo_check_finished"
+    return data
+
+
+# One read before each snap, then one read every two seconds for 40 seconds.
+NO_PHOTO = [None] * 21
+
+
+async def test_a_stop_without_a_photo_is_missed_and_the_check_goes_on() -> None:
+    check, hass, _ = await _check(
+        _Robot(),
+        ["Kitchen", "Den", "Hall"],
+        *(None, _photo(1)),
+        *NO_PHOTO,
+        *(None, _photo(2)),
+        route="Morning check",
+    )
+
+    assert isinstance(check, PhotoCheck)
+    assert [photo["room"] for photo in check.photos] == ["Kitchen", "Hall"]
+    (missed,) = check.missed
+    assert missed.stop == {"room": "Den"}
+    assert missed.error.translation_key == "photo_tour_no_photo"
+    assert _commands(hass)[-1][0] == "return_to_base"
+    assert _finished(hass) == {
+        "entity_id": "vacuum.matic",
+        "route": "Morning check",
+        "photos": check.photos,
+        "missed": [{"room": "Den", "reason": "photo_tour_no_photo"}],
+        "error": None,
+    }
+
+
+async def test_a_robot_still_parked_at_the_last_stop_is_sent_to_the_next() -> None:
+    # The robot never leaves the kitchen for the den.
+    robot = _Robot({"Den": _parked_in("Kitchen")})
+    check, hass, _ = await _check(
+        robot, ["Kitchen", "Den", "Hall"], None, _photo(1), None, _photo(2)
+    )
+
+    assert isinstance(check, PhotoCheck)
+    assert [photo["room"] for photo in check.photos] == ["Kitchen", "Hall"]
+    assert _finished(hass)["missed"] == [
+        {"room": "Den", "reason": "photo_tour_no_arrival"}
+    ]
+
+
+@pytest.mark.parametrize(
+    "left_as",
+    [
+        MOVING,
+        # Parked somewhere the check never sent it.
+        _parked_in("Study"),
+    ],
+)
+async def test_a_robot_that_may_have_another_task_ends_the_check(left_as) -> None:
+    robot = _Robot({"Den": left_as})
+    failed, hass, _ = await _check(robot, ["Kitchen", "Den", "Hall"], None, _photo(1))
+
+    assert isinstance(failed, PhotoCheckFailed)
+    assert failed.translation_key == "photo_tour_no_arrival"
+    assert failed.translation_placeholders == {"room": "Den"}
+    # The kitchen's photo is still handed over.
+    assert [photo["room"] for photo in failed.check.photos] == ["Kitchen"]
+    assert [command for _, command, _ in _commands(hass)] == [
+        "go_to_room",
+        "emote",
+        "go_to_room",
+    ]
+    finished = _finished(hass)
+    assert finished["error"] == "photo_tour_no_arrival"
+    assert [photo["photo_id"] for photo in finished["photos"]] == ["photo-1"]
+
+
+async def test_a_robot_lost_after_a_missed_stop_ends_the_check(monkeypatch) -> None:
+    robot = _Robot()
+
+    async def no_photo(*_args) -> None:
+        robot.state = CannotConnectError("offline")
+        raise photo_tours._error("photo_tour_no_photo", room="Kitchen")
+
+    monkeypatch.setattr(photo_tours, "_async_photograph", no_photo)
+    failed, _, _ = await _check(robot, ["Kitchen", "Den"])
+
+    assert isinstance(failed, PhotoCheckFailed)
+    assert failed.translation_key == "photo_tour_no_photo"
+
+
+async def test_a_check_that_misses_every_stop_fails_with_the_first_reason() -> None:
+    failed, hass, _ = await _check(_Robot(), ["Kitchen", "Den"], *NO_PHOTO, *NO_PHOTO)
+
+    assert isinstance(failed, PhotoCheckFailed)
+    assert failed.translation_placeholders == {"room": "Kitchen"}
+    assert len(failed.check.missed) == 2
+    assert _finished(hass)["error"] == "photo_tour_no_photo"
+    assert _commands(hass)[-1][0] == "return_to_base"
+
+
+async def test_a_refused_check_never_finishes() -> None:
+    hass = _hass()
+    entry = _entry([], _Photos(), cleaning=True)
+
+    with pytest.raises(HomeAssistantError) as raised:
+        await photo_tours.async_run_photo_tour(
+            hass, entry, "vacuum.matic", [TourStop(room="Den")]
+        )
+
+    assert not isinstance(raised.value, PhotoCheckFailed)
+    hass.bus.async_fire.assert_not_called()
+
+
+async def test_progress_names_every_stop_and_where_it_stands(monkeypatch) -> None:
+    seen: list[list[str]] = []
+    robot = _Robot({"Den": _parked_in("Kitchen")})
+    original = photo_tours._async_photograph
+
+    async def photograph(hass, entry, *args) -> object:
+        progress = entry.runtime_data.photo_tours.progress
+        assert [stop["name"] for stop in progress["stops"]] == [
+            "Kitchen",
+            "Den",
+            "Hall",
+        ]
+        assert progress["route"] == "Morning check"
+        seen.append([stop["state"] for stop in progress["stops"]])
+        return await original(hass, entry, *args)
+
+    monkeypatch.setattr(photo_tours, "_async_photograph", photograph)
+    await _check(
+        robot,
+        ["Kitchen", "Den", "Hall"],
+        *(None, _photo(1), None, _photo(2)),
+        route="Morning check",
+    )
+
+    assert seen == [
+        ["now", "waiting", "waiting"],
+        ["saved", "now", "waiting"],
+        ["saved", "missed", "now"],
+    ]

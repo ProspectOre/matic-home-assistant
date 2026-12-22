@@ -51,6 +51,8 @@ async def test_unload_during_docking_stops_the_tour_before_the_dock_is_sent() ->
         "total": 1,
         "current": None,
         "next": None,
+        "route": None,
+        "stops": [{"name": "Kitchen", "state": "saved"}],
         "id": runner.progress["id"],
     }
 

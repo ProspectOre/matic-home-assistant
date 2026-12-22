@@ -23,6 +23,7 @@ are disabled by default; enable them from the device's entity list.
 | Mopping water flow (0.5× to 2.0×) | `number.matic_water_flow` | on |
 | Map · 3D photo map | `camera.matic_map` · `camera.matic_photorealistic_map` | on · off |
 | Take photo · Latest photo | `button.matic_take_photo` · `image.matic_latest_photo` | on |
+| One button per saved [photo route](photo-routes.md) | `button.matic_photo_route_…` | on |
 | Robot schedules | `calendar.matic_native_schedules` | on |
 | Cues · Cleaning run | `event.matic_cues` · `event.matic_cleaning_run` | on |
 | Firmware | `update.matic_firmware` | on |
