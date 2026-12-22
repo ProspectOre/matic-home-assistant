@@ -17,7 +17,7 @@ interface RunHistoryCallbacks {
 }
 
 const thumbnailScope = () => ({
-  reads: new Set<string>(), retry: new Map<string, number>(),
+  reads: new Set<string>(), retry: new Map<string, number>(), asked: new Set<string>(),
   timers: new Set<number>(), controller: new AbortController(),
 });
 
