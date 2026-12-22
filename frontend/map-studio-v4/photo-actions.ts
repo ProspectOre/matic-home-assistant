@@ -1,28 +1,33 @@
 import type { SceneMetadata } from "./backend-contracts";
-import { LitElement, html, svg, css, nothing, type PropertyValues } from "lit";
+import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { BackendError, type MaticBackend } from "./backend";
-import type { Localize } from "./contracts";
-import { camera, cameraPreview, cameraStyles, locationAt, type Stop, type Pose } from "./tour-camera";
+import type { DateFormat, Localize, PhotoMarks } from "./contracts";
+import type { RouteMarks } from "./photo-route-marks";
+import { actionStyles } from "./photo-actions-styles";
+import { NUDGE, cameraStyles, type Stop, type Pose } from "./tour-camera";
+import { mapRooms, nearestOrder, roomAt, roomCenter, routeMarks, routeStops, tapped } from "./photo-route-map";
 import { privacyForm, privacyStyles } from "./photo-privacy";
 import { REFUSALS } from "./viewpoint-editor";
-import { photoReason } from "./photo-reasons";
-import { mdiReplay, mdiLockOutline } from "@mdi/js";
+import { photoReason, routeRefusal } from "./photo-reasons";
+import { mdiArrowDown, mdiArrowUp, mdiCameraOutline, mdiLockOutline, mdiTrashCanOutline } from "@mdi/js";
 import { icon, iconClose, iconChevronDown } from "./icons";
 import { controls } from "./controls";
 import { selectControls } from "./select-controls";
 import { formControls } from "./form-controls";
-import { translate } from "./localize";
+import { formatDateTime, translate } from "./localize";
 import { base, tokens } from "./tokens";
-import { tourKey, readTours, writeTours, type Route, type Tours } from "./tour-library";
-import type { PhotoGallery } from "./photo-gallery-data";
+import { lastCheckKey, readLastCheck, writeLastCheck } from "./tour-library";
+import { MAX_CHECK_PHOTOS, type GalleryRoute, type PhotoGallery } from "./photo-gallery-data";
 import { drafts, offlineDraftOwners } from "./photo-draft";
 import { settings, type Settings } from "./photo-controls-data";
+import { confirmDelete, lastOfRoute, routeList, routeListStyles, type RouteRow } from "./photo-route-list";
 import { liveStyles, tourLive, tourResult, type TourDone } from "./tour-live";
 
 type Place = { room: string; viewpoint?: string };
 type Result = { entity_id: string; error?: { reason: string }; missed?: (Place & { reason: string })[];
   photos: (Place & { photo_id?: string; analysis?: { summary: string }; analysis_error?: string })[] };
 
+type StartKind = "photo" | "check" | GalleryRoute;
 type Mode = "home" | "tour" | "privacy";
 
 export class PhotoActions extends LitElement {
@@ -31,7 +36,8 @@ export class PhotoActions extends LitElement {
     userKey: {attribute:false}, mapKey: {attribute:false},
     mapData: { attribute: false },
     backend: { attribute: false }, entryId: { attribute: false }, gallery: { attribute: false },
-    localize: { attribute: false }, refresh: { attribute: false },
+    previews: { attribute: false }, dates: { attribute: false },
+    tap: { attribute: false }, localize: { attribute: false }, refresh: { attribute: false },
   };
   draftOwner: object | null = null;
   haConnected = true;
@@ -40,93 +46,13 @@ export class PhotoActions extends LitElement {
   userKey: string | null = null;
   mapKey: string | null = null;
   mapData: SceneMetadata | null = null;
+  /** Photos' previews read so far, by photo ID. */
+  previews: Readonly<Record<string, string | null>> = {};
+  dates?: DateFormat;
+  /** Where the map was last tapped, to start or build a check. */
+  tap: PhotoMarks["tap"] = null;
 
-  static override styles = [tokens, base, controls, selectControls, formControls, cameraStyles, privacyStyles, liveStyles, css`
-    :host { display:block; min-inline-size:0 }
-    .stack, form, label { display:grid; gap:var(--ms-space-2); min-inline-size:0 }
-    form { gap:var(--ms-space-3) }
-    .row { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ms-space-2) }
-    .row > .grow { flex:1 1 8rem; min-inline-size:0 }
-    .row > .ms-btn { flex:1 1 auto }
-    .row > .compact { flex:none }
-    .row > .browse { display:none }
-    /* A short sheet hides the gallery below these controls. The side panel, 320px wide, shows it. */
-    @media (orientation:landscape) and (max-height: 440px) {
-      @container (min-width: 340px) { .row > .browse { display:inline-flex; min-block-size:var(--ms-control) } }
-    }
-    @media (min-height: 600px) {
-      .footer { position:sticky; inset-block-end:0; background:color-mix(in srgb, var(--ms-surface-card) 95%, var(--ms-text)); padding-block:var(--ms-space-1); z-index:1 }
-      input, textarea, summary, select { scroll-margin-block-end:4rem }
-    }
-    .library { padding-inline:.625rem; background:var(--ms-surface-card); border-radius:1rem }
-    .library .ms-btn { background:transparent; text-align:start; padding-inline:.5rem }
-    .library .review { display:grid; gap:.25rem; justify-content:start; padding-block:.75rem; overflow-wrap:anywhere }
-    .library .review .ms-meta { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-inline-size:100% }
-    .library .shelf { flex:none; gap:.25rem; justify-content:space-between; padding-inline:.5rem }
-    .library .library-top { display:flex; align-items:center; gap:.25rem; flex-wrap:wrap }
-    .library .quick { flex:1 1 8rem; gap:.5rem; justify-content:start; padding-block:.75rem }
-    .library .quick .ms-icon { flex:none; color:var(--ms-accent) }
-    .library .quick span { display:grid; min-inline-size:0; gap:.125rem }
-    .library .quick small { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; color:var(--ms-text-quiet); font:var(--ms-t-meta) }
-    .library .shelf:only-child { inline-size:100% }
-    .library .tool { color:var(--ms-text-quiet) }
-    .library .tool .ms-icon { inline-size:1.125rem }
-    .library .shelf[aria-expanded=true] .ms-icon { transform:rotate(180deg) }
-    .library > * + * { border-block-start:1px solid var(--ms-line) }
-    .name-tour { flex:1 1 100%; padding:.75rem; background:var(--ms-surface-card); border-radius:1rem }
-    .name-tour input { inline-size:100%; min-block-size:var(--ms-control); border:1px solid var(--ms-line); border-radius:.625rem; padding:.625rem; background:var(--ms-surface-sunken) }
-    .tour { inline-size:100%; max-inline-size:42rem; margin-inline:auto; gap:var(--ms-space-3) }
-    .tour h3 { font:var(--ms-t-title) }
-    h3[tabindex="-1"]:focus { outline:none }
-    .tour .tool { padding:0; inline-size:var(--ms-control); background:transparent }
-    .floor { display:block; inline-size:100%; max-block-size:min(32vh,22rem); color:var(--ms-text);
-      border-radius:1.1rem; background:radial-gradient(var(--ms-line) 1px, transparent 1px) 0 0/14px 14px, var(--ms-surface-sunken) }
-    .floor polygon { fill:var(--ms-surface-card); stroke:var(--ms-line); stroke-linejoin:round; stroke-width:3; vector-effect:non-scaling-stroke }
-    .floor [role=button] { cursor:pointer; outline:none; -webkit-tap-highlight-color:transparent }
-    .floor [role=button]:is(:hover,:focus-visible) polygon { stroke:var(--ms-accent); stroke-width:3 }
-    .floor .selected polygon { fill:color-mix(in srgb, var(--ms-accent) 12%, var(--ms-surface-card)); stroke:var(--ms-accent); stroke-width:2 }
-    .floor .excluded polygon { fill:var(--ms-surface-sunken) }
-    .floor .excluded { color:var(--ms-text-quiet) }
-    .floor text { fill:currentColor; pointer-events:none; font-weight:var(--ms-w-medium) }
-    .floor .badge { fill:var(--ms-accent) }
-    .floor .number { fill:var(--ms-on-accent) }
-    .route { display:grid; gap:.25rem; margin:0; padding:0; list-style:none }
-    .route:empty { display:none }
-    .stop { gap:.25rem; flex-wrap:nowrap; padding-inline-start:.5rem; border-radius:.875rem; max-inline-size:100%; background:var(--ms-surface-card); font:var(--ms-t-body) }
-    .stop .ms-select { inline-size:auto; max-inline-size:46%; min-block-size:var(--ms-control) }
-    .stop .grow { flex:1 1 auto; display:flex; align-items:center; gap:.625rem; color:var(--ms-text); text-align:start }
-    .stop .number { display:grid; place-items:center; flex:none; inline-size:1.5rem; block-size:1.5rem; border-radius:50%;
-      background:var(--ms-accent); color:var(--ms-on-accent); font:var(--ms-t-meta); font-variant-numeric:tabular-nums }
-    .stop .aim { font:var(--ms-t-meta); color:var(--ms-text-quiet) }
-    .stop .compact { padding:0; inline-size:var(--ms-control); background:transparent }
-    .stop .ms-icon { inline-size:1rem }
-    .tour .picker { flex:1 1 auto; min-inline-size:0; max-inline-size:100%; position:relative }
-    .picker select { inline-size:100%; min-block-size:var(--ms-control) }
-    .tour summary { display:flex; align-items:center; justify-content:space-between; font:var(--ms-t-body); list-style:none }
-    .tour summary::-webkit-details-marker { display:none }
-    .tour details[open] summary .ms-icon { transform:rotate(180deg) }
-    .tour:has(.adjust) > .adjust ~ * { display:none }
-    .tour .footer { padding-block:var(--ms-space-2) }
-    .tour .footer button { min-block-size:3.125rem; border-radius:1rem }
-    .why { font:var(--ms-t-meta); color:var(--ms-text-quiet) }
-    .notice { margin:0; padding:.75rem 1rem; border-radius:1rem; background:var(--ms-surface-card) }
-    .notice.error { border-inline-start:.25rem solid var(--ms-danger) }
-    @media (forced-colors: active) { .stop .number { background:Highlight; color:HighlightText } }
-    p,h3 { margin:0; overflow-wrap:anywhere }
-    h3 { font:var(--ms-t-body); font-weight:var(--ms-w-medium) }
-    input,textarea,select { min-inline-size:0; max-inline-size:100%; font:inherit; color:inherit }
-    textarea,input[type=number] { background:var(--ms-surface-card); border:1px solid var(--ms-line);
-      padding:var(--ms-space-2); border-radius:var(--ms-radius-sm); min-block-size:var(--ms-control) }
-    .check { display:flex; align-items:center; min-block-size:var(--ms-control) }
-    .check input { inline-size:1.2rem; block-size:1.2rem; flex:none; accent-color:var(--ms-accent) }
-    .ms-btn { white-space:normal; overflow-wrap:anywhere }
-    .ms-btn:disabled { cursor:default }
-    summary { min-block-size:var(--ms-control); padding-block:var(--ms-space-3); cursor:pointer }
-    .row, .stack, form, .check { overflow-wrap:anywhere }
-    .stack > .row > select.grow { inline-size: auto; min-block-size:var(--ms-control) }
-    .summary { padding:var(--ms-space-3); background:var(--ms-surface-sunken); border-radius:var(--ms-radius-sm) }
-    .summary bdi { font-weight:var(--ms-w-medium) }
-  `];
+  static override styles = [tokens, base, controls, selectControls, formControls, cameraStyles, privacyStyles, liveStyles, routeListStyles, actionStyles];
 
   backend!: MaticBackend;
   entryId!: string;
@@ -141,134 +67,196 @@ export class PhotoActions extends LitElement {
   #selected: Stop | null = null;
   #savingName = "";
   #naming = false;
-  #waitingForSpot = false;
+  /** The next map tap places the selected stop instead of aiming it. */
+  #moving = false;
   #saveError = "";
   #dragged = false;
   #choose(stop: Stop | null) {
     this.#selected = stop;
-    this.#waitingForSpot = false;
+    this.#moving = false;
     this.#savingName = this.#saveError = "";
     this.#naming = false;
     this.requestUpdate();
   }
 
-  #tours: Tours = {saved:[], last:null};
+  /** The last check run without saving it, kept in this browser. */
+  #last: Stop[] | null = null;
   #libraryKey: string | null = null;
-  #libraryOpen = false;
-  #editingRoute: Route | null = null;
-  #deleting: Route | null = null;
+  /** The saved route being edited. */
+  #editing: GalleryRoute | null = null;
+  /** The route Delete was pressed for, until confirmed. */
+  #confirmDelete: GalleryRoute | null = null;
   #routeName = "";
   #showSave = false;
 
-  #storeTours(tours: Tours) {
-    if (!this.#libraryKey || !this.mapKey) return false;
-    const current = readTours(this.#libraryKey, this.mapKey);
-    if (tours.saved === this.#tours.saved && tours.last) {
-      // A tour may have run for several minutes while another tab saved a route.
-      tours = {...tours, saved:current.saved};
-    } else if (JSON.stringify(current) !== JSON.stringify(this.#tours)) {
-      this.#tours = current;
-      this.#editingRoute = this.#deleting = null;
-      this.#message = this.#t("v4_tours_changed", "Saved checks changed in another tab. Review the updated list before saving.");
-      this.requestUpdate();
-      return false;
-    }
-    if (!writeTours(this.#libraryKey, this.mapKey, tours)) {
-      this.#message = this.#t("v4_tours_storage", "Couldn’t save changes on this device. Check browser storage and try again.");
-      this.requestUpdate();
-      return false;
-    }
-    this.#tours = readTours(this.#libraryKey, this.mapKey);
+  #remember(stops: Stop[] | null) {
+    if (!this.#libraryKey || !this.mapKey) return true;
+    const kept = writeLastCheck(this.#libraryKey, this.mapKey, stops);
+    this.#last = readLastCheck(this.#libraryKey, this.mapKey);
+    return kept;
+  }
+
+  /** The route the stops on screen still match, so running them runs the route. */
+  #unchanged() {
+    const route = this.#editing;
+    return route && this.mapKey && JSON.stringify(routeStops(route, this.mapKey)) === JSON.stringify(this.#stops) ? route : null;
+  }
+
+  #setRoutes(routes: readonly GalleryRoute[]) {
+    this.dispatchEvent(new CustomEvent("routes-changed", {detail:routes}));
+  }
+
+  async #changeRoute(change: () => Promise<void>, failed: string) {
+    const { signal } = this.#life;
+    this.#busy = true;
     this.#message = "";
     this.requestUpdate();
-    return true;
+    try {
+      await change();
+    } catch (error) {
+      if (signal.aborted) return;
+      const gone = this.#editing && error instanceof BackendError && error.status === 404;
+      if (gone) this.#forget(this.#editing!);
+      this.#message = this.#alertText = gone
+        ? this.#t("v4_route_gone", "This route was deleted in Home Assistant. Save it again to keep it.")
+        : routeRefusal((key, fallback) => this.#t(key, fallback), error instanceof BackendError ? error.code : undefined) ?? failed;
+    } finally {
+      if (!signal.aborted) { this.#busy = false; this.requestUpdate(); }
+    }
   }
 
-  #saveRoute(event: Event) {
+  #forget(route: GalleryRoute) {
+    this.#editing = null;
+    this.#confirmDelete = null;
+    this.#setRoutes(this.gallery.routes.filter(item => item.id !== route.id));
+  }
+
+  async #saveRoute(event: Event) {
     event.preventDefault();
     const name = this.#routeName.trim();
-    if (!name || this.#busy || !this.#state || !this.#validRoute(this.#state,this.#stops)) return;
-    const other = this.#tours.saved.filter(route => route !== this.#editingRoute);
-    if (other.some(route => route.name.toLowerCase() === name.toLowerCase())) {
-      this.#message = this.#t("v4_tours_duplicate", "That name is already in use. Choose another name.");
-      this.requestUpdate();
-      return;
-    }
-    const route = {name, stops:structuredClone(this.#stops)};
-    if (!this.#storeTours({...this.#tours, saved:[route,...other]})) return;
-    this.#editingRoute = this.#tours.saved[0] ?? null;
-    this.#showSave = false;
-    this.#message = this.#t("v4_tours_saved", "Check saved on this device.");
+    if (!name || this.#busy || !this.haConnected || !this.#state || !this.#validRoute(this.#state,this.#stops)) return;
+    const { signal } = this.#life;
+    const editing = this.#editing;
+    await this.#changeRoute(async () => {
+      const { saveRoute } = await import("./photo-changes");
+      const saved = await saveRoute(this.backend, this.entryId, editing?.id ?? null, {name, stops:this.#stops}, signal);
+      if (signal.aborted) return;
+      this.#editing = saved;
+      this.#stops = routeStops(saved, this.mapKey!);
+      this.#showSave = false;
+      this.#setRoutes([...this.gallery.routes.filter(route => route.id !== saved.id), saved]);
+      this.#message = editing ? this.#t("v4_route_updated", "Route updated.")
+        : this.#t("v4_route_saved", "Route saved. It also has a button in Home Assistant, ready for dashboards and automations.");
+    }, this.#t("v4_route_save_failed", "Couldn’t save the route. Check the connection and try again."));
   }
 
-  #reviewRoute(route: Route) {
+  async #deleteRoute(route: GalleryRoute) {
+    if (this.#busy || !this.haConnected) return;
+    const { signal } = this.#life;
+    await this.#changeRoute(async () => {
+      const { deleteRoute } = await import("./photo-changes");
+      await deleteRoute(this.backend, this.entryId, route.id, signal);
+      if (signal.aborted) return;
+      this.#forget(route);
+      this.#clear();
+      this.#open("home");
+      this.#message = this.#t("v4_route_deleted", "{name} was deleted.", {name:route.name});
+    }, this.#t("v4_route_delete_failed", "Couldn’t delete the route. Check the connection and try again."));
+  }
+
+  #edit(stops: Stop[], route: GalleryRoute | null) {
     if (this.#busy) return;
     this.#clear();
-    this.#answers = [];
     this.#done = null;
-    this.#editingRoute = route === this.#tours.last ? null : route;
-    this.#stops = structuredClone(route.stops);
+    this.#editing = route;
+    this.#stops = structuredClone(stops);
     if (this.draftOwner) drafts.delete(this.draftOwner);
     this.#open("tour");
   }
 
+  #here(route: GalleryRoute) {
+    return !!this.mapKey && route.missionId === this.gallery.map?.missionId;
+  }
+
+  #ready(s: Settings, route: GalleryRoute) {
+    return this.#here(route) && !!s.vacuum && s.allowed && !s.running && this.#validRoute(s, routeStops(route, this.mapKey!));
+  }
+
+  get #opener() {
+    return { previews:this.previews, open:(photo: string, opener: HTMLElement) =>
+      this.dispatchEvent(new CustomEvent("photo-open", {detail:{photo, opener}})) };
+  }
+
+  /** Saved routes, each ready to start, and the last check that wasn't saved. */
   #library(s: Settings) {
-    const {last, saved} = this.#tours;
-    if (!last && !saved.length) return nothing;
-    const namesFor = (route: Route) => {
-      if (!this.#validRoute(s,route.stops)) return this.#t("v4_tours_review", "Review unavailable stops");
-      const views = this.#views(s);
-      return route.stops.map(stop => "room" in stop ? s.rooms[stop.room] : views.find(v => v.id === stop.viewpoint)?.name).join(", ");
-    };
-    const match = last && saved.find(r => JSON.stringify(r.stops) === JSON.stringify(last.stops));
-    const row = (route: Route) => {
-      const title = route === last ? this.#t("v4_tours_recent", "Last check") : route.name;
-      return html`<div class="row saved-route">
-        <button class="ms-btn grow review" ?disabled=${this.#busy} @click=${() => this.#reviewRoute(route)}>
-          <bdi>${title}</bdi><span class="ms-meta">${namesFor(route)}</span>
-        </button>
-        ${this.#deleting === route ? html`<button class="ms-btn compact" @click=${() => { this.#deleting = null; this.requestUpdate(); }}>
-          ${this.#t("v4_photo_cancel", "Cancel")}</button>
-          <button class="ms-btn compact ms-btn--danger" @click=${() => {
-            if (this.#storeTours(route === last ? {saved,last:null} : {last,saved:saved.filter(r => r !== route)})) this.#deleting = null;
-          }}>${this.#t("v4_tours_delete", "Remove")}</button>`
-          : html`<button class="ms-btn compact tool" ?disabled=${this.#busy}
-            aria-label=${this.#t("v4_tours_forget", "Remove {name}", {name:title})}
-            @click=${() => { this.#deleting = route; this.requestUpdate(); }}>${icon(iconClose)}</button>`}
-      </div>`;
-    };
-    return html`<div class="library">
-      <div class="library-top">
-        ${last ? html`<button class="ms-btn quick" ?disabled=${this.#busy} @click=${() => this.#reviewRoute(last)}>
-          ${icon(mdiReplay)}<span>${this.#t("v4_tours_again", "Run again")}
-            <small>${match && this.#validRoute(s,last.stops) ? match.name : namesFor(last)}</small></span></button>` : nothing}
-        <button class="ms-btn shelf" aria-expanded=${String(this.#libraryOpen)}
-          @click=${() => { this.#libraryOpen = !this.#libraryOpen; this.#deleting = null; this.requestUpdate(); }}>
-          ${saved.length ? this.#t("v4_tours_title", "Saved checks") : this.#t("v4_tours_recent", "Last check")} ${icon(iconChevronDown)}</button>
-      </div>
-      ${this.#libraryOpen ? html`${saved.map(row)}${last ? row(last) : nothing}` : nothing}
-    </div>`;
+    const { routes } = this.gallery;
+    const last = this.#last;
+    const again = last && !routes.some(route => this.#here(route) && JSON.stringify(routeStops(route, this.mapKey!)) === JSON.stringify(last)) ? last : null;
+    const wait = Math.ceil((this.#until - Date.now()) / 60000);
+    const review = this.#t("v4_tours_review", "Review unavailable stops");
+    const rows = routes.map((route): RouteRow => {
+      const here = this.#here(route), { map } = this.gallery, elsewhere = !!map && route.missionId !== map.missionId;
+      const photo = lastOfRoute(this.gallery, route.id);
+      return {
+        name:route.name, openable:here, ready:this.haConnected && wait <= 0 && this.#ready(s, route), forget:null,
+        detail:elsewhere ? this.#t("v4_route_other_floor", "On another floor") : !here ? this.#t("v4_route_map", "The robot’s map is unavailable. Try again shortly.")
+          : s.allowed && !this.#validRoute(s, routeStops(route, this.mapKey!)) ? review : route.stops.map(stop => stop.label).join(", "),
+        last:photo && {photo:photo.id, when:formatDateTime(photo.capturedAt, this.dates, {dateStyle:"medium", timeStyle:"short"})},
+        edit:() => this.#edit(routeStops(route, this.mapKey!), route), start:() => void this.#start(route),
+        remove:elsewhere ? () => void this.#askDelete(route) : null,
+      };
+    });
+    if (again) rows.push({
+      name:this.#t("v4_tours_again", "Run again"), openable:true, ready:false, last:null, start:() => {}, remove:null,
+      detail:this.#validRoute(s, again) ? again.map(stop => this.#stopName(s, stop)).join(", ") : review,
+      edit:() => this.#edit(again, null), forget:() => { this.#remember(null); this.requestUpdate(); },
+    });
+    return html`${routeList((key, fallback, values) => this.#t(key, fallback, values), rows, this.#opener, {busy:this.#busy,
+      note:routes.length && wait > 0 ? this.#t("v4_photo_delay", "Next check available in about {minutes} min.", { minutes: wait }) : null})}${this.#deleteConfirm()}`;
   }
 
   #saveControls(s: Settings) {
-    if (!this.#libraryKey || !this.#validRoute(s,this.#stops)) return nothing;
-    if (!this.#showSave) return html`<button class="ms-btn compact save-route" ?disabled=${this.#busy} @click=${async () => {
-      this.#routeName = this.#editingRoute?.name ?? "";
+    if (!this.mapKey || !this.#validRoute(s,this.#stops) || (this.#unchanged() && !this.#showSave)) return nothing;
+    if (!this.#showSave) return html`<button class="ms-btn compact save-route" ?disabled=${this.#busy || !this.haConnected} @click=${async () => {
+      this.#routeName = this.#editing?.name ?? "";
       this.#showSave = true;
       this.#message = "";
       this.requestUpdate();
       await this.updateComplete;
       this.renderRoot.querySelector<HTMLInputElement>(".name-tour input")?.focus();
-    }}>${this.#editingRoute ? this.#t("v4_tours_update", "Update check") : this.#t("v4_tours_save", "Save check")}</button>`;
-    return html`<form class="name-tour stack" @submit=${this.#saveRoute}>
-      <input type="text" required maxlength="64" pattern=".*\\S.*" .value=${this.#routeName}
-        placeholder=${this.#t("v4_tours_name", "Check name")} aria-label=${this.#t("v4_tours_name", "Check name")}
+    }}>${this.#editing ? this.#t("v4_route_update", "Update route") : this.#t("v4_route_save", "Save route")}</button>`;
+    return html`<form class="name-tour stack" @submit=${(event: Event) => void this.#saveRoute(event)}>
+      <input type="text" required maxlength="64" pattern=".*\\S.*" .value=${this.#routeName} ?disabled=${this.#busy}
+        placeholder=${this.#t("v4_route_name", "Route name")} aria-label=${this.#t("v4_route_name", "Route name")}
         @input=${(e: Event) => { this.#routeName = (e.target as HTMLInputElement).value; }}>
-      <p class="ms-meta">${this.#t("v4_tours_local", "Saves stops and camera angles on this device. AI questions aren’t saved.")}</p>
-      <div class="row"><button type="button" class="ms-btn" @click=${() => { this.#showSave = false; this.#message = ""; this.requestUpdate(); }}>
+      <p class="ms-meta">${this.#t("v4_route_private", "Home Assistant keeps the stops and camera angles. AI questions aren’t saved.")}</p>
+      <div class="row"><button type="button" class="ms-btn" ?disabled=${this.#busy} @click=${() => { this.#showSave = false; this.#message = ""; this.requestUpdate(); }}>
         ${this.#t("v4_photo_cancel", "Cancel")}</button>
-        <button class="ms-btn ms-btn--primary">${this.#t("v4_camera_save", "Save")}</button></div>
+        <button class="ms-btn ms-btn--primary" ?disabled=${this.#busy || !this.haConnected}>${this.#t("v4_camera_save", "Save")}</button></div>
     </form>`;
+  }
+
+  async #askDelete(route: GalleryRoute) {
+    this.#confirmDelete = route;
+    this.requestUpdate();
+    await this.updateComplete;
+    this.renderRoot.querySelector<HTMLButtonElement>(".confirm-delete button")?.focus();
+  }
+
+  #deleteConfirm() {
+    const route = this.#confirmDelete;
+    if (!route) return nothing;
+    return confirmDelete((key, fallback, values) => this.#t(key, fallback, values), route.name, { busy:this.#busy, connected:this.haConnected,
+      keep:() => { this.#confirmDelete = null; this.requestUpdate(); }, remove:() => void this.#deleteRoute(route) });
+  }
+
+  /** Rename and Delete for the saved route on screen. */
+  #routeTools() {
+    const route = this.#editing;
+    if (!route || this.#showSave) return nothing;
+    return this.#confirmDelete ? this.#deleteConfirm()
+      : html`<div class="row route-tools">${this.#unchanged() ? html`<button class="ms-btn" ?disabled=${this.#busy} @click=${() => { this.#routeName = route.name; this.#showSave = true; this.requestUpdate(); }}>${this.#t("v4_route_rename", "Rename")}</button>` : nothing}
+        <button class="ms-btn ms-btn--danger" ?disabled=${this.#busy} @click=${() => void this.#askDelete(route)}>${this.#t("v4_route_delete", "Delete route")}</button></div>`;
   }
 
   #task = "";
@@ -279,8 +267,7 @@ export class PhotoActions extends LitElement {
   #message = "";
   /** The message, when it reports a problem rather than a change. */
   #alertText = "";
-  #answers: { place: string; summary: string }[] = [];
-  /** The tour this browser just finished: photos saved and the first one, to open. */
+  /** The check this browser just finished, shown until dismissed. */
   #done: TourDone | null = null;
   #liveAlbum: string | null = null;
   /** Move focus to the finished tour once the live card gives way to it. */
@@ -304,18 +291,17 @@ export class PhotoActions extends LitElement {
       this.#linkEpoch++;
       this.#consent = false;
     }
-    const key = tourKey(this.userKey, this.entryId, this.mapKey);
+    const key = lastCheckKey(this.userKey, this.entryId, this.mapKey);
     if (key !== this.#libraryKey || changed.has("draftOwner") || changed.has("entryId") || changed.has("userKey") || changed.has("backend") || this.#life.signal.aborted) {
       this.#libraryKey = key;
-      this.#tours = readTours(key,this.mapKey ?? "");
-      this.#libraryOpen = this.#failed = false;
+      this.#last = readLastCheck(key, this.mapKey ?? "");
+      this.#failed = false;
       this.#roomChecks = 0;
       window.clearTimeout(this.#timer);
       this.#life.abort();
       this.#life = new AbortController();
       this.#state = null;
       this.#mode = "home";
-      this.#answers = [];
       this.#done = null;
       this.#clear();
       this.#busy = this.#tour = this.#stopping = false;
@@ -334,17 +320,18 @@ export class PhotoActions extends LitElement {
     if (this.draftOwner && !offlineDraftOwners.has(this.draftOwner) && this.#libraryKey && this.#state && !this.#failed && !this.#busy && !this.#tour
       && (this.#mode === "tour" || (this.#mode === "privacy" && this.#returnTo === "tour"))
       && this.#validRoute(this.#state, this.#stops)) {
-      drafts.set(this.draftOwner, {key:this.#libraryKey, revision:this.#state.revision, stops:structuredClone(this.#stops), editing:structuredClone(this.#editingRoute)});
+      drafts.set(this.draftOwner, {key:this.#libraryKey, revision:this.#state.revision, stops:structuredClone(this.#stops), editing:this.#editing});
     }
     this.#life.abort();
     this.#clear();
-    this.#answers = [];
     this.#done = null;
     window.clearTimeout(this.#timer);
+    this.#showRoute(false);
   }
 
   #clear() {
-    this.#editingRoute = this.#deleting = null;
+    this.#editing = null;
+    this.#confirmDelete = null;
     this.#routeName = "";
     this.#showSave = false;
     this.#choose(null);
@@ -409,7 +396,10 @@ export class PhotoActions extends LitElement {
   }
 
   #lastMessage = "";
-  protected override updated() {
+  protected override updated(changed: PropertyValues<this>) {
+    const tap = changed.has("tap") ? this.tap : null;
+    if (tap) this.#tapped(tap);
+    this.#showRoute(!!tap);
     if (this.#message && this.#lastMessage !== this.#message) {
       this.renderRoot.querySelector(".feedback")?.scrollIntoView({ block: "nearest" });
     }
@@ -428,8 +418,10 @@ export class PhotoActions extends LitElement {
     }
     const live = this.#tour || !!this.#state?.running;
     this.toggleAttribute("live", live);
-    // The gallery shows the running tour's album under this card as its photos arrive.
-    const album = live && !this.#failed ? this.#state?.progress?.id ?? null : null;
+    // This card shows the check's photos, so the gallery leaves that album out below.
+    const shown = this.#mode === "home" ? this.#done?.rows.find(row => row.photo)?.photo : null;
+    const album = live && !this.#failed ? this.#state?.progress?.id ?? null
+      : shown ? this.gallery.albums.find(({photos}) => photos.some(({id}) => id === shown))?.id ?? null : null;
     if (album !== this.#liveAlbum) {
       this.#liveAlbum = album;
       this.dispatchEvent(new CustomEvent("photo-tour-live", { detail:album }));
@@ -442,9 +434,9 @@ export class PhotoActions extends LitElement {
     if (draft && this.#state?.allowed && draft.key === this.#libraryKey && draft.revision === this.#state.revision
       && this.#validRoute(this.#state, draft.stops)) {
       this.#stops = draft.stops;
-      // Do not overwrite a route another tab removed or changed meanwhile.
-      this.#editingRoute = draft.editing
-        ? this.#tours.saved.find(route => JSON.stringify(route) === JSON.stringify(draft.editing)) ?? null : null;
+      // Do not overwrite a route someone removed or changed meanwhile.
+      this.#editing = draft.editing
+        ? this.gallery.routes.find(route => JSON.stringify(route) === JSON.stringify(draft.editing)) ?? null : null;
     }
     this.#open("tour");
   }
@@ -453,7 +445,6 @@ export class PhotoActions extends LitElement {
     this.#message = "";
     if (mode === "tour") {
       this.#done = null;
-      this.#answers = [];
     }
     if (mode === "privacy") {
       this.#returnTo = this.#mode;
@@ -541,7 +532,7 @@ export class PhotoActions extends LitElement {
   get #count() { return this.#stops.reduce((sum, s) => sum + (s.look_around ?? 1), 0); }
 
   #validRoute(state: Settings, stops: Stop[]) {
-    return stops.length > 0 && stops.reduce((n,stop) => n + (stop.look_around ?? 1),0) <= 12 &&
+    return stops.length > 0 && stops.reduce((n,stop) => n + (stop.look_around ?? 1),0) <= MAX_CHECK_PHOTOS &&
       stops.every(stop => "room" in stop ? Object.hasOwn(state.rooms, stop.room) && !state.blocked.includes(stop.room)
         && (!stop.pose || (this.mapData && stop.pose.map_session_key === this.mapKey))
         : this.#views(state).some(v => v.id === stop.viewpoint));
@@ -557,19 +548,35 @@ export class PhotoActions extends LitElement {
       Object.hasOwn(state.rooms, v.roomId) && !state.blocked.includes(v.roomId));
   }
 
-  async #start(tour: boolean) {
+  /** Whether Home Assistant still has the route as shown here. If not, shows what it has now. */
+  #stillSaved(route: GalleryRoute, routes: readonly GalleryRoute[]) {
+    const now = routes.find(({id}) => id === route.id);
+    if (JSON.stringify(now) === JSON.stringify(route)) return true;
+    this.#setRoutes(routes);
+    this.#clear();
+    this.#open("home");
+    this.#message = this.#alertText = now ? this.#t("v4_route_changed", "This route changed in Home Assistant, so the check didn’t start. Look at its stops, then start it again.")
+      : routeRefusal((key, fallback) => this.#t(key, fallback), "photo_route_unknown")!;
+    return false;
+  }
+
+  async #start(kind: StartKind) {
     const state = this.#state;
-    if (!state || !this.haConnected || this.#busy || state.running || (tour ? !this.#eligible(state) : !state.button)) return;
+    const saved = typeof kind === "object" ? kind : null;
+    const tour = kind !== "photo";
+    const route = saved ?? (tour ? this.#unchanged() : null);
+    const eligible = (now: Settings) => saved ? this.#ready(now, saved) : tour ? this.#eligible(now) : !!now.button;
+    if (!state || !this.haConnected || this.#busy || state.running || !eligible(state)) return;
     const { signal } = this.#life;
     const epoch = this.#linkEpoch;
     this.#busy = true;
-    this.#answers = [];
     this.#done = null;
     this.#message = "";
     this.requestUpdate();
     try {
-      const current = await this.#request().catch(error => {
-        if (epoch !== this.#linkEpoch) return null;
+      const [current, routes] = await Promise.all([this.#request(),
+        route && this.backend.photoGallery(this.entryId, signal).then(gallery => gallery.routes)]).catch(error => {
+        if (epoch !== this.#linkEpoch) return [null, null];
         throw error;
       });
       if (signal.aborted) return;
@@ -579,8 +586,9 @@ export class PhotoActions extends LitElement {
         return;
       }
       this.#set(current);
+      if (route && !this.#stillSaved(route, routes!)) return;
       if (current.revision !== state.revision || current.button !== state.button || current.vacuum !== state.vacuum ||
-        current.running || (tour && (!this.#eligible(current) || current.wait || current.tasks[this.#task] !== state.tasks[this.#task]))) {
+        current.running || (tour && (!eligible(current) || current.wait || current.tasks[this.#task] !== state.tasks[this.#task]))) {
         this.#clear();
         this.#open("home");
         if (current.running) this.#message = "";
@@ -602,7 +610,8 @@ export class PhotoActions extends LitElement {
       window.clearTimeout(this.#timer);
       this.#timer = window.setTimeout(() => void this.#load(), 600);
       this.requestUpdate();
-      const data = { stops: this.#stops, report_failures: true, ...(this.#task
+      // Running a saved route by its ID names the route in the check's progress and event.
+      const data = { ...(route ? { route: route.id } : { stops: this.#stops }), report_failures: true, ...(this.#task
         ? { question: this.#question.trim(), ai_task_entity_id: this.#task } : {}) };
       this.#consent = false;
       const reply = await this.backend.service("matic_robot", "run_photo_tour", data, current.vacuum!,
@@ -618,19 +627,18 @@ export class PhotoActions extends LitElement {
           this.#message = photoReason((k, f) => this.#t(k, f), robot.error.reason, true);
         } else this.#fail(robot?.error?.reason, true);
       } else {
-        const last = {name:"", stops:structuredClone(this.#stops)};
+        const last = route ? null : structuredClone(this.#stops);
         const place = (stop: Place) => stop.viewpoint || stop.room;
-        const answers = robot.photos.flatMap(p => p.analysis?.summary ? [{place:place(p), summary:p.analysis.summary}]
-          : p.analysis_error ? [{place:place(p), summary:this.#t("v4_photo_no_answer", "No answer from the AI task.")}] : []);
-        const missed = (robot.missed ?? []).map(stop => ({place:place(stop), reason:stop.reason === "photo_tour_no_arrival"
-          ? this.#t("v4_photo_missed_arrival", "The robot couldn’t get there.") : this.#t("v4_photo_missed_photo", "No photo arrived.")}));
+        const rows = [...robot.photos.map(photo => ({place:place(photo), photo:photo.photo_id ?? null, note:photo.analysis?.summary
+          || (photo.analysis_error ? this.#t("v4_photo_no_answer", "No answer from the AI task.") : null)})),
+          ...(robot.missed ?? []).map(stop => ({place:place(stop), photo:null, note:stop.reason === "photo_tour_no_arrival"
+            ? this.#t("v4_photo_missed_arrival", "The robot couldn’t get there.") : this.#t("v4_photo_missed_photo", "No photo arrived.")}))];
         const ended = robot.error ? photoReason((k, f) => this.#t(k, f), robot.error.reason, true) : null;
         this.#clear();
-        this.#answers = answers;
-        this.#done = {count:robot.photos.length, first:robot.photos[0]?.photo_id ?? null, missed, ended};
+        this.#done = {route:route?.name ?? null, rows, ended};
         this.#focusResult = true;
         this.#open("home");
-        if (this.#libraryKey && !this.#storeTours({...this.#tours, last})) {
+        if (last && !this.#remember(last)) {
           this.#message = this.#t("v4_tours_last_failed", "This device couldn’t remember the route, so Run again won’t offer it. Check browser storage before the next check.");
         }
       }
@@ -670,94 +678,84 @@ export class PhotoActions extends LitElement {
     }
   }
 
-  #floor(s: Settings, edit: () => void) {
+  /** Any change to the stops withdraws the consent given for them. */
+  readonly #edited = () => { this.#consent = false; this.requestUpdate(); };
+
+  /** A map tap while building: aim or place the stop being adjusted, else add the room or viewpoint tapped. */
+  #tapped(point: { readonly x: number; readonly y: number }) {
+    const { mapData: map } = this;
+    const s = this.#state;
+    const key = this.gallery.map?.mapSessionKey;
+    if (!map || !s || !key || !s.allowed || this.#mode === "privacy" || this.#busy || s.running) return;
+    if (this.#mode === "home") {
+      // A tap on a room or viewpoint starts a check there.
+      if (!s.vacuum || !tapped(map, this.#views(s), point)) return;
+      this.#resumeCheck();
+    }
+    this.#message = "";
+    const active = this.#selected;
+    if (active && "room" in active) {
+      const { pose } = active;
+      const inside = roomAt(map, point)?.id === active.room;
+      if (pose && !this.#moving) {
+        // Too near the spot to give a direction.
+        if (Math.hypot(point.x - pose.x, point.y - pose.y) >= 0.1) pose.heading = Math.atan2(point.y - pose.y, point.x - pose.x);
+        this.#edited();
+        return;
+      }
+      if (inside) {
+        active.pose = {x:point.x, y:point.y, heading:pose?.heading ?? 0, map_session_key:key};
+        active.look_around ??= 1;
+        this.#moving = false;
+        this.#saveError = "";
+        this.#edited();
+        return;
+      }
+      if (this.#moving) {
+        this.#saveError = this.#t("v4_camera_no_center", "Choose a spot inside this room on the map.");
+        this.requestUpdate();
+        return;
+      }
+    }
+    const hit = tapped(map, this.#views(s), point);
+    if (!hit) return;
+    const view = "roomId" in hit;
+    const existing = this.#stops.find(stop => view ? "viewpoint" in stop && stop.viewpoint === hit.id : "room" in stop && stop.room === hit.id);
+    if (existing) { this.#choose(existing); return; }
+    if (!view && s.blocked.includes(hit.id)) {
+      this.#message = this.#t("v4_photo_blocked_named", "Photos are off in {room}. Choose another room.", {room:hit.name});
+    } else if (view || Object.hasOwn(s.rooms, hit.id)) this.#add(view ? {viewpoint:hit.id, look_around:1} : {room:hit.id});
+    this.requestUpdate();
+  }
+
+  #add(...stops: Stop[]) {
+    this.#choose(null);
+    const room = MAX_CHECK_PHOTOS - this.#count;
+    if (room <= 0) this.#message = this.#t("v4_photo_full", "This check has all 12 photos. Remove a stop to add another.");
+    else this.#stops.push(...stops.slice(0, room));
+    this.#edited();
+  }
+
+  /** Every allowed room not yet on the check, each next one the nearest to the last. */
+  #addRooms(s: Settings, rooms: readonly string[]) {
     const map = this.mapData;
-    if (!map) return nothing;
-    const rooms = map.rooms.filter(r => r.identityVerified && r.boundary.length >= 3 && Object.hasOwn(s.rooms, r.id));
-    if (!rooms.length) return nothing;
-    let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
-    for (const room of rooms) for (const [x, y] of room.boundary) {
-      left = Math.min(left, x);
-      right = Math.max(right, x);
-      top = Math.min(top, -y);
-      bottom = Math.max(bottom, -y);
-    }
-    const unit = Math.max((right - left) / 25, (bottom - top) / 17);
-    if (!Number.isFinite(unit) || unit <= 0) return nothing;
-    const selectedStop = this.#selected;
-    const active = selectedStop && "room" in selectedStop ? selectedStop : null;
-    const target = rooms.find(room => room.id === active?.room);
-    const views = this.#views(s);
-    const route = this.#stops.map(stop => {
-      if ("room" in stop) return { id:stop.room, pose:stop.pose, count:stop.look_around ?? 1 };
-      const view = views.find(v => v.id === stop.viewpoint);
-      return { id:view?.roomId, pose:view, count:stop.look_around };
-    });
-    const positions = new Map(route.map((item, i) => [item.id, i]));
-    if (selectedStop) {
-      const index = this.#stops.indexOf(selectedStop);
-      if (index >= 0) positions.set(route[index]!.id, index);
-    }
-    return html`<svg class="floor" viewBox=${[left-unit, top-unit, right-left+2*unit, bottom-top+2*unit].join(" ")}>
-      ${rooms.map(room => {
-        const {id, boundary, center} = room;
-        const blocked = s.blocked.includes(id);
-        const position = positions.get(id) ?? -1;
-        const item = route[position];
-        const enabled = !blocked && !this.#busy && (position >= 0 || (!this.#selected && this.#count < 12));
-        const add = () => {
-          if (!enabled) return;
-          if (this.#selected && position < 0) return;
-          if (position >= 0) { this.#choose(this.#stops[position]!); return; }
-          this.#choose(null);
-          this.#stops.push({room:id});
-          edit();
-        };
-        const name = s.rooms[id]!;
-        const selected = position >= 0;
-        let minX = Infinity, maxX = -Infinity;
-        for (const [x] of boundary) {
-          minX = Math.min(minX, x);
-          maxX = Math.max(maxX, x);
-        }
-        const width = 2 * Math.min(center[0] - minX, maxX - center[0]);
-        const caption = name.length * unit * .6 < width ? name : name.slice(0, Math.max(1,Math.floor(width/unit/.65)-2)) + "…";
-        const preview = !blocked && item?.pose && !(active?.pose && target?.id === id)
-          ? cameraPreview(map, room, item.pose, unit, item.count, position+1, caption) : nothing;
-        return svg`<g role=${enabled ? "button" : nothing} tabindex=${enabled ? "0" : nothing}
-          aria-pressed=${enabled ? String(selected) : nothing} aria-label=${enabled ? name : nothing} class=${blocked ? "excluded" : selected ? "selected" : ""}
-          @click=${(event: MouseEvent) => {
-            if (active && (active.pose || this.#waitingForSpot) && target?.id === id && enabled) {
-              const matrix = (event.currentTarget as SVGGElement).ownerSVGElement?.getScreenCTM();
-              if (!matrix) return;
-              const at = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
-              const spot = locationAt(map, target, at.x, -at.y);
-              if (spot && this.gallery.map) {
-                active.pose = { ...spot, heading:active.pose?.heading ?? 0, map_session_key:this.gallery.map.mapSessionKey };
-                active.look_around ??= 1;
-                this.#waitingForSpot = false;
-                this.#saveError = "";
-                edit();
-              }
-            } else add();
-          }} @keydown=${(e: KeyboardEvent) => {
-            if (enabled && !e.repeat && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); add(); }
-          }}>
-          <title>${name}</title>
-          <polygon points=${boundary.map(([x,y]) => x + "," + -y).join(" ")}/>
-          ${preview !== nothing ? preview : width > unit*2 && !(active?.pose && target?.id === id) ? svg`<g transform=${`translate(${center[0]} ${-center[1]})`} pointer-events="none" text-anchor="middle" dominant-baseline="central" font-size=${unit}>
-            ${selected ? svg`<circle class="badge" cy=${-unit} r=${unit}/>
-              <text class="number" y=${-unit}>${position+1}</text>`
-              : blocked ? svg`<g transform=${`translate(${-unit*.65} ${-unit*1.8}) scale(${unit/12})`}>
-                <rect x="1" y="7" width="14" height="11" rx="2" fill="currentColor"/>
-                <path d="M4 8V5A4 4 0 0 1 12 5V8" stroke="currentColor" stroke-width="2" fill="none"/></g>` : nothing}
-            <text y=${selected || blocked ? unit : 0}>${caption}</text>
-          </g>` : nothing}
-        </g>`;
-      })}
-      ${active?.pose && target && !this.#busy ? camera(map, target, active.pose, unit, active.look_around ?? 1,
-        pose => { active.pose = pose; edit(); }, this.#t("v4_camera_position", "Camera position"), this.#t("v4_camera_direction", "Camera direction")) : nothing}
-    </svg>`;
+    const marks = map ? routeMarks(map, this.#views(s), this.#stops, null, []).stops : [];
+    const used = new Set(this.#stops.flatMap(stop => "room" in stop ? [stop.room] : []));
+    this.#add(...nearestOrder(map, rooms.filter(id => !used.has(id)), marks.at(-1) ?? null).map(room => ({room})));
+  }
+
+  #sentMarks = "null";
+  /** Draw the check on the map while it is built or runs from here. */
+  #showRoute(tapUsed: boolean) {
+    const s = this.#state;
+    const marks: RouteMarks | null = !s?.allowed || !this.mapData || this.#failed || !this.isConnected ? null
+      : this.#mode === "tour" ? routeMarks(this.mapData, this.#views(s), this.#stops, this.#selected, s.blocked)
+      // Nothing to draw on the landing page, but a tap there starts a check.
+      : this.#mode === "home" && s.vacuum && !s.running && !this.#tour ? {stops:[], closed:[]} : null;
+    const next = JSON.stringify(marks);
+    if (next === this.#sentMarks && !tapUsed) return;
+    this.#sentMarks = next;
+    this.dispatchEvent(new CustomEvent("photo-route", {detail:marks}));
   }
 
   #move(stop: Stop, to: number, edit: () => void) {
@@ -796,7 +794,7 @@ export class PhotoActions extends LitElement {
     const id = "room" in stop ? stop.room : saved?.roomId;
     const map = this.mapData;
     const key = this.gallery.map?.mapSessionKey;
-    const room = map?.rooms.find(r => r.id === id && r.identityVerified && r.boundary.length >= 3);
+    const room = map ? mapRooms(map).find(r => r.id === id) : undefined;
     const pose = "room" in stop ? stop.pose : null;
     const count = stop.look_around ?? 1;
     const replace = (next: Stop) => {
@@ -806,11 +804,22 @@ export class PhotoActions extends LitElement {
     };
     const precise = () => {
       if (!room || !map || !key) return;
-      const point = saved ?? locationAt(map, room, ...room.center);
-      if (!point) { this.#waitingForSpot = true; this.#saveError = this.#t("v4_camera_no_center", "Choose a spot inside this room on the map."); this.requestUpdate(); return; }
+      const center = roomCenter(map, room);
+      const point = saved ?? (roomAt(map, center)?.id === room.id ? center : null);
+      if (!point) { this.#moving = true; this.#saveError = this.#t("v4_camera_no_center", "Choose a spot inside this room on the map."); this.requestUpdate(); return; }
       replace({room:room.id, pose:{x:point.x, y:point.y, heading:saved?.heading ?? 0, map_session_key:key}, look_around:count});
     };
+    const nudge = (event: KeyboardEvent) => {
+      const dx = Number(event.key === "ArrowRight") - Number(event.key === "ArrowLeft");
+      const dy = Number(event.key === "ArrowUp") - Number(event.key === "ArrowDown");
+      if (!pose || !map || (!dx && !dy)) return;
+      event.preventDefault();
+      const next = {x:pose.x + dx*NUDGE, y:pose.y + dy*NUDGE};
+      if (roomAt(map, next)?.id === id) { Object.assign(pose, next); edit(); }
+    };
     const degrees = pose ? Math.round(pose.heading*180/Math.PI + 3600)%360 : 0;
+    const tool = (path: string, label: string, off: boolean, act: () => void) => html`<button class="ms-btn compact tool" aria-label=${label} title=${label}
+      ?disabled=${this.#busy || off} @click=${act}>${icon(path)}</button>`;
     return html`<section class="adjust stack">
       <div class="row"><bdi class="grow">${index+1}. ${saved?.name ?? s.rooms[id ?? ""]}</bdi>
         <button class="ms-btn ms-btn--primary compact" ?disabled=${this.#busy} @click=${() => this.#choose(null)}>${this.#t("v4_camera_done", "Done")}</button></div>
@@ -820,14 +829,16 @@ export class PhotoActions extends LitElement {
         <button class="ms-btn" aria-pressed=${String(!!pose)} ?disabled=${this.#busy}
           @click=${() => { if (!pose) precise(); }}>${this.#t("v4_camera_precise", "Set position")}</button>
       </div>` : nothing}
-      ${pose ? html`<p class="ms-meta">${this.#t("v4_camera_hint", "Drag the camera to move it. Drag the dot to aim.")}</p>
-        <div class="row"><input type="range" min="0" max="359" step="1" .value=${String(degrees)}
-          aria-label=${this.#t("v4_camera_direction", "Camera direction")} ?disabled=${this.#busy}
+      ${pose ? html`<p class="ms-meta" role="status">${this.#moving ? this.#t("v4_camera_move_hint", "Tap where the robot should stand, or use the arrow keys.")
+          : this.#t("v4_camera_hint", "Tap the map to point the camera.")}</p>
+        <div class="row"><button class="ms-btn ms-btn--secondary compact" aria-pressed=${String(this.#moving)} ?disabled=${this.#busy} @keydown=${nudge}
+          @click=${() => { this.#moving = !this.#moving; this.#saveError = ""; this.requestUpdate(); }}>${this.#t("v4_viewpoint_move", "Move")}</button>
+          <input type="range" min="0" max="359" step="1" .value=${String(degrees)}
+          aria-label=${this.#t("v4_camera_direction", "Camera direction")} aria-valuetext=${`${degrees}°`} ?disabled=${this.#busy}
           @input=${(e: Event) => { pose.heading = Number((e.target as HTMLInputElement).value)*Math.PI/180; edit(); }}>
-          <output>${degrees}°</output>
           <select class="ms-select" style="width:auto" ?disabled=${this.#busy} aria-label=${this.#t("v4_photo_turns", "Photos at this viewpoint")}
             @change=${(e: Event) => { stop.look_around = Number((e.target as HTMLSelectElement).value); edit(); }}>
-            ${[1,2,3,4].map(n => html`<option value=${n} ?selected=${count === n} ?disabled=${this.#count-count+n>12}>
+            ${[1,2,3,4].map(n => html`<option value=${n} ?selected=${count === n} ?disabled=${this.#count-count+n>MAX_CHECK_PHOTOS}>
               ${n === 1 ? this.#t("v4_photo_single", "1 photo") : this.#t("v4_photo_multiple", "{count} photos", {count:n})}</option>`)}
           </select></div>
         ${this.#naming ? html`<form class="row" @submit=${(e: Event) => { e.preventDefault(); void this.#saveCamera(pose); }}>
@@ -835,18 +846,16 @@ export class PhotoActions extends LitElement {
             aria-label=${this.#t("v4_camera_name", "Viewpoint name")} placeholder=${this.#t("v4_camera_name", "Viewpoint name")}
             .value=${this.#savingName} @input=${(e: Event) => { this.#savingName = (e.target as HTMLInputElement).value; }}>
           <button class="ms-btn ms-btn--secondary" ?disabled=${this.#busy}>${this.#t("v4_camera_save", "Save")}</button>
-        </form>` : html`<button class="ms-btn" ?disabled=${this.#busy} @click=${async () => {
+        </form>` : nothing}` : nothing}
+      ${this.#saveError ? html`<p role="status">${this.#saveError}</p>` : nothing}
+      <div class="row tools">
+        ${pose && !this.#naming ? html`<button class="ms-btn keep" ?disabled=${this.#busy} @click=${async () => {
           this.#naming = true; this.requestUpdate(); await this.updateComplete;
           this.renderRoot.querySelector<HTMLInputElement>(".adjust input[type=text]")?.focus();
-        }}>${this.#t("v4_camera_keep", "Save as viewpoint")}</button>`}` : nothing}
-      ${this.#saveError ? html`<p role="status">${this.#saveError}</p>` : nothing}
-      <div class="row">
-        ${this.#stops.length > 1 ? html`<button class="ms-btn" ?disabled=${this.#busy || !index}
-          @click=${() => this.#move(stop,index-1,edit)}>${this.#t("v4_camera_earlier", "Earlier")}</button>
-          <button class="ms-btn" ?disabled=${this.#busy || index === this.#stops.length-1}
-          @click=${() => this.#move(stop,index+1,edit)}>${this.#t("v4_camera_later", "Later")}</button>` : nothing}
-        <button class="ms-btn" ?disabled=${this.#busy}
-          @click=${() => { this.#stops.splice(index,1); this.#choose(null); edit(); }}>${this.#t("v4_camera_remove", "Remove")}</button>
+        }}>${this.#t("v4_camera_keep", "Save as viewpoint")}</button>` : html`<span class="keep"></span>`}
+        ${this.#stops.length > 1 ? html`${tool(mdiArrowUp, this.#t("v4_camera_earlier", "Earlier"), !index, () => this.#move(stop,index-1,edit))}
+          ${tool(mdiArrowDown, this.#t("v4_camera_later", "Later"), index === this.#stops.length-1, () => this.#move(stop,index+1,edit))}` : nothing}
+        ${tool(mdiTrashCanOutline, this.#t("v4_camera_remove", "Remove"), false, () => { this.#stops.splice(index,1); this.#choose(null); edit(); })}
       </div>
     </section>`;
   }
@@ -883,7 +892,7 @@ export class PhotoActions extends LitElement {
         ${"viewpoint" in stop ? html`<select class="ms-select" aria-label=${this.#t("v4_photo_turns", "Photos at this viewpoint")}
           ?disabled=${this.#busy} @change=${(e: Event) => { stop.look_around = Number((e.target as HTMLSelectElement).value); edit(); }}>
           ${[1,2,3,4].map(n => html`<option value=${n} ?selected=${stop.look_around === n}
-            ?disabled=${this.#count - stop.look_around + n > 12}>${n === 1 ? this.#t("v4_photo_single", "1 photo") : this.#t("v4_photo_multiple", "{count} photos", { count: n })}</option>`)}
+            ?disabled=${this.#count - stop.look_around + n > MAX_CHECK_PHOTOS}>${n === 1 ? this.#t("v4_photo_single", "1 photo") : this.#t("v4_photo_multiple", "{count} photos", { count: n })}</option>`)}
         </select>` : nothing}
         <button class="ms-btn compact" aria-label=${this.#t("v4_photo_remove", "Remove stop {number}", { number: index + 1 })}
           ?disabled=${this.#busy} @click=${() => { this.#stops.splice(index, 1); this.#choose(null); edit(); }}>${icon(iconClose)}</button>
@@ -894,37 +903,36 @@ export class PhotoActions extends LitElement {
     const views = this.#views(s);
     const rooms = Object.keys(s.rooms).filter(id => !s.blocked.includes(id));
     const wait = Math.ceil((this.#until - Date.now()) / 60000);
-    const edit = () => { this.#consent = false; this.requestUpdate(); };
-    const floor = this.#floor(s, edit);
+    const edit = this.#edited;
+    const onMap = !!this.mapData && mapRooms(this.mapData).some(room => Object.hasOwn(s.rooms, room.id));
+    const left = rooms.filter(id => !this.#stops.some(stop => "room" in stop && stop.room === id));
     const valid = this.#validRoute(s,this.#stops);
     const why = this.#whyNot(s, wait);
     return html`<div class="stack tour">
-      <div class="row"><h3 class="grow" tabindex="-1">${this.#editingRoute?.name || this.#t("v4_photo_tour", "Photo check")}</h3>
+      <div class="row"><h3 class="grow" tabindex="-1">${this.#editing?.name || this.#t("v4_photo_tour", "Photo check")}</h3>
         <button class="ms-btn compact tool" aria-label=${this.#t("v4_photo_privacy", "Photo privacy")} title=${this.#t("v4_photo_privacy", "Photo privacy")} ?disabled=${this.#busy} @click=${() => this.#open("privacy")}>${icon(mdiLockOutline)}</button>
         <button class="ms-btn compact tool" aria-label=${this.#t("v4_photo_cancel", "Cancel")} ?disabled=${this.#busy} @click=${() => { this.#clear(); this.#open("home"); }}>${icon(iconClose)}</button></div>
       ${!s.allowed ? html`<p>${this.#t("v4_photo_off", "Checks are off. Allow unattended checks in Photo privacy to continue.")}</p>`
         : !s.vacuum || !rooms.length ? html`<p>${this.#t("v4_photo_no_stops", "No stops available. Check the robot, current map and no-photo rooms.")}</p>`
-        : html`<p class="ms-meta">${this.#selected ? this.#t("v4_camera_edit", "Adjust this stop, then tap Done.")
-          : floor === nothing ? this.#t("v4_photo_route_list", "Add stops in the order to visit. The robot docks after the last photo.")
+        : html`<p class="ms-meta" ?hidden=${!!this.#selected}>${!onMap ? this.#t("v4_photo_route_list", "Add stops in the order to visit. The robot docks after the last photo.")
           : this.#stops.length ? this.#t("v4_camera_tap", "Tap more rooms to add them, or tap a stop to aim its camera.")
-          : this.#t("v4_photo_route", "Tap rooms in the order to visit. The robot docks after the last photo.")}</p>
-        ${floor}
+          : this.#t("v4_photo_route", "Tap rooms on the map in the order to visit. The robot docks after the last photo.")}</p>
         ${this.#selected && this.#stops.includes(this.#selected) ? this.#adjust(s, this.#selected, edit) : nothing}
         ${this.#stops.length && !valid ? html`<p role="alert">${this.#t("v4_tours_stale", "Remove unavailable stops or check Photo privacy before starting.")}</p>` : nothing}
         ${this.#route(s, edit)}
         <div class="row">
-          ${this.#count < 12 ? html`<div class="picker grow"><select class="ms-select" aria-label=${this.#t("v4_photo_add", "Add a stop")} ?disabled=${this.#busy}
+          ${this.#count < MAX_CHECK_PHOTOS ? html`<div class="picker grow"><select class="ms-select" aria-label=${this.#t("v4_photo_add", "Add a stop")} ?disabled=${this.#busy}
             @change=${(e: Event) => {
               const select = e.target as HTMLSelectElement;
               const id = select.value.slice(2);
-              if (id) this.#stops.push(select.value.startsWith("r:") ? { room: id } : { viewpoint: id, look_around: 1 });
+              if (id) this.#add(select.value.startsWith("r:") ? { room: id } : { viewpoint: id, look_around: 1 });
               select.selectedIndex = 0;
-              edit();
             }}>
             <option value="">${this.#t("v4_photo_add", "Add a stop")}</option>
             <optgroup label=${this.#t("v4_photo_rooms", "Rooms")}>${rooms.map(id => html`<option value=${"r:" + id}>${s.rooms[id]}</option>`)}</optgroup>
             ${views.length ? html`<optgroup label=${this.#t("v4_photo_views", "Viewpoints")}>${views.map(v => html`<option value=${"v:" + v.id}>${v.name}</option>`)}</optgroup>` : nothing}
-          </select></div>` : nothing}
+          </select></div>
+          ${left.length > 1 ? html`<button class="ms-btn ms-btn--secondary compact" ?disabled=${this.#busy} @click=${() => this.#addRooms(s, rooms)}>${this.#stops.length ? this.#t("v4_photo_add_rest", "Add the other rooms") : this.#t("v4_photo_add_all", "Add every room")}</button>` : nothing}` : nothing}
           <p class="ms-meta compact" role="status">${this.#t("v4_photo_budget", "{count} of 12 photos", { count: this.#count })}</p>
         </div>
         ${this.#stops.some(stop => (stop.look_around ?? 1) > 1) ? html`<p>${this.#t("v4_photo_turn_warn", "The robot turns between photos. Check that it can’t see into private rooms.")}</p>` : nothing}
@@ -942,11 +950,12 @@ export class PhotoActions extends LitElement {
           @change=${(e: Event) => { this.#consent = (e.target as HTMLInputElement).checked; this.requestUpdate(); }}>
           ${this.#t("v4_photo_consent", "Send every full photo and my question to {task} for this check. Its provider may use the cloud.", { task: this.#task })}</label>` : nothing}
         ${wait > 0 ? html`<p role="status">${this.#t("v4_photo_delay", "Next check available in about {minutes} min.", { minutes: wait })}</p>` : nothing}
+        ${this.#routeTools()}
         `}
       <div class="row footer">
         ${s.allowed && rooms.length ? this.#saveControls(s) : nothing}
         ${s.allowed && s.vacuum && rooms.length && !(this.#showSave && valid) ? html`<button class="ms-btn ms-btn--primary" ?disabled=${this.#busy || !this.haConnected || wait > 0 || !this.#eligible(s)}
-          aria-describedby=${why ? "start-why" : nothing} @click=${() => void this.#start(true)}>${this.#t("v4_photo_start", "Start check")}</button>` : nothing}
+          aria-describedby=${why ? "start-why" : nothing} @click=${() => void this.#start("check")}>${this.#t("v4_photo_start", "Start check")}</button>` : nothing}
       </div>
       ${why && s.allowed && s.vacuum && rooms.length && !(this.#showSave && valid) ? html`<p class="why" id="start-why">${why}</p>` : nothing}
     </div>`;
@@ -954,14 +963,13 @@ export class PhotoActions extends LitElement {
 
   #live(s: Settings) {
     return tourLive((key, fallback, values) => this.#t(key, fallback, values), {
-      progress:s.progress ?? null, running:s.running, failed:this.#failed || !this.haConnected, offline:!this.haConnected, stopping:this.#stopping, stop:() => void this.#stop(),
+      progress:s.progress ?? null, running:s.running, failed:this.#failed || !this.haConnected, offline:!this.haConnected, stopping:this.#stopping, stop:() => void this.#stop(), ...this.#opener,
     });
   }
 
   #result() {
-    return this.#done ? tourResult((key, fallback, values) => this.#t(key, fallback, values), this.#done, this.#answers,
-      () => { this.#done = null; this.#answers = []; this.requestUpdate(); },
-      photo => this.dispatchEvent(new CustomEvent("photo-open", {detail:photo}))) : nothing;
+    return this.#done ? tourResult((key, fallback, values) => this.#t(key, fallback, values), this.#done,
+      () => { this.#done = null; this.requestUpdate(); }, this.#opener) : nothing;
   }
 
   protected override render() {
@@ -973,11 +981,11 @@ export class PhotoActions extends LitElement {
       ${this.#tour || s.running ? this.#live(s)
         : this.#mode === "privacy" ? this.#privacy(s) : this.#mode === "tour" ? this.#builder(s)
         : html`${this.#result()}<div class="row">
-          <button class="ms-btn ms-btn--primary" ?disabled=${this.#busy || !this.haConnected || !s.button} @click=${() => void this.#start(false)}>${this.#t("v4_photo_take", "Take photo")}</button>
-          <button class="ms-btn ms-btn--secondary" ?disabled=${this.#busy} @click=${() => this.#resumeCheck()}>${this.#t("v4_photo_tour", "Photo check")}</button>
+          <button class="ms-btn ms-btn--primary" ?disabled=${this.#busy} @click=${() => this.#resumeCheck()}>${this.#t("v4_photo_new", "New photo check")}</button>
+          <button class="ms-btn ms-btn--secondary take" ?disabled=${this.#busy || !this.haConnected || !s.button} @click=${() => void this.#start("photo")}>${icon(mdiCameraOutline)}${this.#t("v4_photo_take", "Take photo")}</button>
           <button class="ms-btn compact" aria-label=${this.#t("v4_photo_privacy", "Photo privacy")} title=${this.#t("v4_photo_privacy", "Photo privacy")} ?disabled=${this.#busy} @click=${() => this.#open("privacy")}>${icon(mdiLockOutline)}</button>
           ${this.hasPhotos ? html`<button class="ms-btn compact browse" type="button" @click=${() => this.dispatchEvent(new Event("photo-browse"))}>${this.#t("v4_photos_browse", "Browse")}</button>` : nothing}
-        </div>${this.#library(s)}${!s.button ? html`<p class="ms-meta">${this.#t("v4_photo_enable", "Check that the robot is online and its Take photo button is enabled in Home Assistant.")}</p>` : nothing}`}
+        </div>${s.allowed && s.vacuum && this.mapData && !this.gallery.routes.length ? html`<p class="ms-meta">${this.#t("v4_photo_tap", "Or tap a room on the map to look there.")}</p>` : nothing}${this.#library(s)}${!s.button ? html`<p class="ms-meta">${this.#t("v4_photo_enable", "Check that the robot is online and its Take photo button is enabled in Home Assistant.")}</p>` : nothing}`}
       ${!this.#busy && !s.running && !this.#tour && this.#mode === "home" && (!s.button || !s.vacuum || !Object.keys(s.rooms).length)
         ? html`<p class="ms-meta" role="status">${!s.button ? nothing : !s.vacuum
           ? this.#t("v4_photo_robot_wait", "Photo checks need a connected robot.")

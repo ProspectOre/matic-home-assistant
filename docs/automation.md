@@ -16,6 +16,7 @@ shown on your robot's device page.
 | Matic: Clean on a schedule | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FProspectOre%2Fmatic-home-assistant%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fmatic_robot%2Froom_rotation.yaml) |
 | Matic: Send firmware alerts | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FProspectOre%2Fmatic-home-assistant%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fmatic_robot%2Ffirmware_intelligence.yaml) |
 | Matic: Photo check on alert | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FProspectOre%2Fmatic-home-assistant%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fmatic_robot%2Fphoto_on_alert.yaml) |
+| Matic: Photo route check | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FProspectOre%2Fmatic-home-assistant%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fmatic_robot%2Fphoto_route.yaml) |
 
 - Every cleaning blueprint starts only when the robot is docked or idle, and
   runs the plan in Smart Order, so the longest-waiting rooms and custom areas go
@@ -35,9 +36,14 @@ shown on your robot's device page.
   phone hears at once and then sees the photo in the same notification, or
   why there is none; tapping the photo opens it in Matic Map, and Send
   another sends the robot to look again, even during the cooldown. Enable photo
-  tours and set no-photo rooms in the integration's settings first.
+  checks and set no-photo rooms in the integration's settings first.
   Notifications use pixelated previews unless full resolution is selected.
   Alerts during a check or its cooldown are ignored.
+- Photo route check runs a saved [photo route](photo-routes.md) at any trigger you
+  choose, such as a time or the last person leaving, and can wait until nobody
+  is home. With an AI Task entity it stays quiet unless the AI sees a problem,
+  can't tell (a dark room, for example) or gives no answer, a stop is missed or the check fails. Without one, it sends every
+  check. **Check again** on the notification repeats it, even during the cooldown.
 
 ## Clean action
 

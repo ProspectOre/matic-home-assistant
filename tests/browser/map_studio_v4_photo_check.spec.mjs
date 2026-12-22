@@ -7,7 +7,7 @@ import { spaceTab } from "./map_studio_v4_space_nav.mjs";
 
 test("check excludes private rooms and other floors, bounds turns and requires explicit AI consent", async ({ page }) => {
   const controls = await photoActions(page);
-  await controls.getByRole("button", { name: "Photo check" }).click();
+  await controls.getByRole("button", { name: "New photo check" }).click();
   const add = controls.getByLabel("Add a stop");
   await expect(add.locator("option")).toHaveText(["Add a stop", "Kitchen", "Hall", "Back door"]);
   await add.selectOption("r:r1");
@@ -30,7 +30,7 @@ test("check excludes private rooms and other floors, bounds turns and requires e
     ] }] } };
   });
   await run.click();
-  await expect(controls.getByText("Kitchen: Door looks closed.")).toBeVisible();
+  await expect(controls.locator(".result li")).toHaveText("Kitchen Door looks closed.");
   await expect(controls.getByRole("heading", { name: "Check finished" })).toBeFocused();
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([{
     domain: "matic_robot", service: "run_photo_tour", target: { entity_id: "vacuum.synthetic" },
@@ -41,7 +41,7 @@ test("check excludes private rooms and other floors, bounds turns and requires e
 
 test("Start says why it is off until the stops and any AI question are ready", async ({ page }) => {
   const controls = await photoActions(page);
-  await controls.getByRole("button", { name: "Photo check" }).click();
+  await controls.getByRole("button", { name: "New photo check" }).click();
   const start = controls.getByRole("button", { name: "Start check" });
   await expect(start).toBeDisabled();
   await expect(start).toHaveAccessibleDescription("Can’t start until you add a stop.");
@@ -58,11 +58,11 @@ test("Start says why it is off until the stops and any AI question are ready", a
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 });
 
-test("a check started here tracks each stop, shows its photos as they arrive and opens the album", async ({ page }) => {
+test("a check started here tracks each stop, puts each photo in its stop and keeps them in the result", async ({ page }) => {
   const controls = await photoActions(page);
   const panel = page.locator("[data-test-panel=true]");
   const gallery = panel.locator("matic-photo-gallery-v4");
-  await controls.getByRole("button", { name: "Photo check" }).click();
+  await controls.getByRole("button", { name: "New photo check" }).click();
   await controls.getByLabel("Add a stop").selectOption("r:r1");
   await controls.getByLabel("Add a stop").selectOption("r:r2");
   await page.evaluate(() => {
@@ -72,7 +72,7 @@ test("a check started here tracks each stop, shows its photos as they arrive and
   const stops = controls.locator(".live li");
   await page.evaluate(() => Object.assign(window.__photoControls, { running: true,
     progress: { id: "tour-2", phase: "visiting", saved: 1, total: 2, current: "Hall", next: null, route: "Morning check",
-      stops: [{ name: "Kitchen", state: "saved" }, { name: "Study", state: "missed" }, { name: "Hall", state: "now" }] } }));
+      stops: [{ name: "Kitchen", state: "saved", photos: ["p2"] }, { name: "Study", state: "missed", photos: [] }, { name: "Hall", state: "now", photos: [] }] } }));
   await expect(stops).toHaveText(["Kitchen Saved", "Study Missed", "3 Hall Now"]);
   await expect(controls.locator(".live .label")).toContainText("Morning check");
   await expect(stops.nth(2)).toHaveAttribute("aria-current", "step");
@@ -85,34 +85,37 @@ test("a check started here tracks each stop, shows its photos as they arrive and
   await expect(stops.nth(2)).not.toHaveAttribute("aria-current", "step");
   await expect(controls).toHaveAttribute("live", "");
   expect(await controls.evaluate(el => getComputedStyle(el).position)).toBe("sticky");
-  const album = gallery.locator(".live-album");
-  await expect(album.getByRole("heading")).toHaveText("Photos from this check 2 photos");
-  await expect(album.locator(".caption bdi")).toHaveText(["Hall", "Kitchen"]);
-  await expect(gallery.locator(".shot")).toHaveCount(3);
-  // A room filter applies to the check's photos too; the heading still counts the whole album.
-  await gallery.getByLabel("Room or viewpoint").selectOption("Hall");
-  await expect(album.locator(".caption bdi")).toHaveText(["Hall"]);
-  await expect(album.getByRole("heading")).toHaveText("Photos from this check 2 photos");
-  await gallery.getByLabel("Room or viewpoint").selectOption("");
+  // The card holds the check's photos, so its album is not repeated below.
+  await expect(gallery.locator(".shot")).toHaveCount(1);
+  await expect(stops.nth(0).locator("img")).toBeVisible();
+  const thumb = controls.getByRole("button", { name: "Open the photo of Kitchen" });
+  await thumb.click();
+  await expect(gallery.getByRole("dialog")).toHaveAccessibleName(/^Kitchen · /);
+  await gallery.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+  await expect(thumb).toBeFocused();
   await page.evaluate(() => {
     Object.assign(window.__photoControls, { running: false, progress: null });
     window.__finishTour({ robots: [{ entity_id: "vacuum.synthetic", photos: [{ room: "Kitchen", photo_id: "p2" }, { room: "Hall", photo_id: "p3", analysis_error: "photo_tour_ai_failed" }],
       missed: [{ room: "Study", reason: "photo_tour_no_arrival" }, { room: "Den", reason: "photo_tour_no_photo" }] }] });
   });
   await expect(controls.getByRole("heading", { name: "Check finished" })).toBeFocused();
-  await expect(controls.locator(".result li")).toHaveText(["Study was missed. The robot couldn’t get there.",
-    "Den was missed. No photo arrived.", "Hall: No answer from the AI task."]);
-  await expect(controls.getByText("2 photos saved in a new album below. Check that the robot returns to the dock.")).toBeVisible();
-  await expect(album).toHaveCount(0);
+  await expect(controls.locator(".result li")).toHaveText(["Kitchen", "Hall No answer from the AI task.",
+    "Study The robot couldn’t get there.", "Den No photo arrived."]);
+  await expect(controls.locator(".result .label")).toHaveText("2 photos");
+  await expect(gallery.locator(".shot")).toHaveCount(1);
   await expect(controls).not.toHaveAttribute("live", "");
-  await controls.getByRole("button", { name: "View photos" }).click();
-  await expect(gallery.getByRole("dialog")).toHaveAccessibleName(/^Kitchen · /);
+  await controls.getByRole("button", { name: "Open the photo of Hall" }).click();
+  await expect(gallery.getByRole("dialog")).toHaveAccessibleName(/^Hall · /);
+  await gallery.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+  // Dismissing the result puts its album back among the others.
+  await controls.getByRole("button", { name: "Dismiss message" }).click();
+  await expect(gallery.locator(".shot")).toHaveCount(3);
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls.map(c => c.service))).toEqual(["run_photo_tour"]);
 });
 
 test("a check that ends early keeps its photos on screen and says why it ended", async ({ page }) => {
   const controls = await photoActions(page);
-  await controls.getByRole("button", { name: "Photo check" }).click();
+  await controls.getByRole("button", { name: "New photo check" }).click();
   await controls.getByLabel("Add a stop").selectOption("r:r1");
   await page.evaluate(() => {
     window.__tourResponse = Promise.resolve({ robots: [{ entity_id: "vacuum.synthetic", missed: [],
@@ -121,13 +124,13 @@ test("a check that ends early keeps its photos on screen and says why it ended",
   await controls.getByRole("button", { name: "Start check" }).click();
   await expect(controls.getByRole("heading", { name: "Check ended early" })).toBeFocused();
   await expect(controls.getByText(/The robot is busy with another task/)).toBeVisible();
-  await controls.getByRole("button", { name: "View photos" }).click();
+  await controls.getByRole("button", { name: "Open the photo of Kitchen" }).click();
   await expect(page.locator("[data-test-panel=true]").getByRole("dialog")).toHaveAccessibleName(/^Kitchen · /);
 });
 
 test("Stop check remains available during the service wait and never repeats the check", async ({ page }) => {
   const controls = await photoActions(page);
-  await controls.getByRole("button", { name: "Photo check" }).click();
+  await controls.getByRole("button", { name: "New photo check" }).click();
   await controls.getByLabel("Add a stop").selectOption("r:r1");
   await page.evaluate(() => {
     window.__tourResponse = new Promise(resolve => {
@@ -141,7 +144,7 @@ test("Stop check remains available during the service wait and never repeats the
   await expect(controls.getByRole("button", { name: "Stop check" })).toBeVisible();
   await page.evaluate(() => {
     window.__photoControls.running = true;
-    window.__photoControls.progress = {id:"active", phase:"visiting", current:"Kitchen", next:null, saved:0, total:1, route:null, stops:[{name:"Kitchen",state:"now"}]};
+    window.__photoControls.progress = {id:"active", phase:"visiting", current:"Kitchen", next:null, saved:0, total:1, route:null, stops:[{name:"Kitchen",state:"now", photos: [] }]};
   });
   await expect(controls.getByRole("progressbar")).toHaveAttribute("aria-valuenow","0");
   await expect(controls.getByRole("status")).toHaveText("Kitchen");
@@ -152,7 +155,7 @@ test("Stop check remains available during the service wait and never repeats the
 
 test("check caps a twelve-photo route and unlocking a stop restores the picker", async ({ page }) => {
   const controls = await photoActions(page);
-  await controls.getByRole("button", { name: "Photo check" }).click();
+  await controls.getByRole("button", { name: "New photo check" }).click();
   const add = controls.getByLabel("Add a stop");
   for (let i = 0; i < 3; i++) {
     await add.selectOption("v:v1");
@@ -169,9 +172,9 @@ test("check caps a twelve-photo route and unlocking a stop restores the picker",
 
 test("Start still says why it is off after the open save form loses its last stop", async ({ page }) => {
   const controls = await photoActions(page);
-  await controls.getByRole("button", { name: "Photo check" }).click();
+  await controls.getByRole("button", { name: "New photo check" }).click();
   await controls.getByLabel("Add a stop").selectOption("r:r1");
-  await controls.getByRole("button", { name: "Save check" }).click();
+  await controls.getByRole("button", { name: "Save route" }).click();
   await controls.getByRole("button", { name: "Remove stop 1" }).click();
   await expect(controls.getByRole("button", { name: "Start check" })).toBeDisabled();
   await expect(controls.getByText("Can’t start until you add a stop.")).toBeVisible();
@@ -184,7 +187,7 @@ test("Photos resumes a check, updates saved shots and refuses to stop a replacem
       revision:"v", vacuum:"vacuum.synthetic", button:"button.snap", rooms:{r1:"Kitchen"},
       tasks:{}, allowed:true, blocked:[], seconds:900, wait:0, running:true,
       progress:{id:"one",phase:"visiting",saved:1,total:3,current:"Kitchen",next:"Hall",
-        route:null,stops:[{name:"Kitchen",state:"now"},{name:"Hall",state:"waiting"}]},
+        route:null,stops:[{name:"Kitchen",state:"now", photos: [] },{name:"Hall",state:"waiting", photos: [] }]},
     };
   });
   await openPhotos(panel);
@@ -208,10 +211,17 @@ test("Photos resumes a check, updates saved shots and refuses to stop a replacem
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 });
 
-test("saved checks reopen for review and Run again never repeats AI consent", async ({page}) => {
+const save = async (controls, name) => {
+  await controls.getByRole("button", { name: "Save route" }).click();
+  await controls.getByLabel("Route name").fill(name);
+  await controls.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(controls.getByText(/^Route saved\./)).toBeVisible();
+};
+
+test("a route is saved in Home Assistant without the AI question, then renamed, changed and deleted", async ({ page }) => {
   const controls = await photoActions(page);
   const button = name => controls.getByRole("button", {name, exact:typeof name === "string"});
-  await button("Photo check").click();
+  await button("New photo check").click();
   await controls.getByLabel("Add a stop").selectOption("r:r1");
   await controls.getByLabel("Add a stop").selectOption("v:v1");
   await controls.getByLabel("Photos at this viewpoint").selectOption("3");
@@ -219,51 +229,118 @@ test("saved checks reopen for review and Run again never repeats AI consent", as
   await controls.getByLabel("AI task").selectOption("ai_task.test");
   await controls.getByRole("textbox", {name:"Question",exact:true}).fill("Private question");
   await controls.getByRole("checkbox").check();
-  await button("Save check").click();
-  await controls.getByLabel("Check name").fill("Morning check");
+  await save(controls, "Morning check");
+  const routes = "/api/matic_robot/photo_gallery/synthetic-entry/routes";
+  expect(await page.evaluate(() => window.__routeWrites)).toEqual([{ method: "POST", path: routes,
+    body: { name: "Morning check", stops: [{ room: "r1" }, { viewpoint: "v1", look_around: 3 }] } }]);
+  // Nothing changed since, so there is nothing to save again.
+  await expect(button("Update route")).toHaveCount(0);
+  await button("Rename").click();
+  await controls.getByLabel("Route name").fill("Front rooms");
   await button("Save").click();
-  await expect(controls.getByText("Check saved on this device.")).toBeVisible();
+  await expect(controls.getByText("Route updated.")).toBeVisible();
+  await expect(controls.getByRole("heading", { name: "Front rooms" })).toBeVisible();
+  await button("Cancel").click();
+  await expect(controls.locator(".saved-route")).toHaveText(/Front rooms\s*Kitchen, Back door\s*Start/);
+
+  await button("Edit Front rooms").click();
+  await expect(controls.getByLabel("Photos at this viewpoint")).toHaveValue("3");
+  await button("Remove stop 2").click();
+  await button("Update route").click();
+  await button("Save").click();
+  await expect(controls.getByText("Route updated.")).toBeVisible();
+  await button("Delete route").click();
+  await expect(button("Keep")).toBeFocused();
+  await button("Delete route").click();
+  await expect(controls.getByText("Front rooms was deleted.")).toBeVisible();
+  await expect(controls.locator(".saved-route")).toHaveCount(0);
+  expect((await page.evaluate(() => window.__routeWrites)).slice(1)).toEqual([
+    { method: "PUT", path: `${routes}/route-1`, body: { name: "Front rooms", stops: [{ room: "r1" }, { viewpoint: "v1", look_around: 3 }] } },
+    { method: "PUT", path: `${routes}/route-1`, body: { name: "Front rooms", stops: [{ room: "r1" }] } },
+    { method: "DELETE", path: `${routes}/route-1`, body: null },
+  ]);
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+});
+
+test("Start on a saved route runs it by its ID and leaves no last check behind", async ({ page }) => {
+  const controls = await photoActions(page);
+  const button = name => controls.getByRole("button", {name, exact:typeof name === "string"});
+  await button("New photo check").click();
+  await controls.getByLabel("Add a stop").selectOption("r:r1");
+  await save(controls, "Morning check");
+  await button("Cancel").click();
+  await page.evaluate(() => { window.__tourResponse = {robots:[{entity_id:"vacuum.synthetic",photos:[{room:"Kitchen"}]}]}; });
+  await button("Start Morning check").click();
+  await expect(controls.getByRole("heading", { name: "Check finished" })).toBeFocused();
+  await expect(button(/^Run again/)).toHaveCount(0);
+  // Opened and started unchanged, it is still the same route.
+  await button("Edit Morning check").click();
+  await button("Start check").click();
+  await expect(controls.getByRole("heading", { name: "Check finished" })).toBeFocused();
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls.map(call => call.data)))
+    .toEqual(Array(2).fill({ route: "route-1", report_failures: true }));
+});
+
+test("Run again reopens the last unsaved check and never repeats AI consent", async ({ page }) => {
+  const controls = await photoActions(page);
+  const button = name => controls.getByRole("button", {name, exact:typeof name === "string"});
+  await button("New photo check").click();
+  await controls.getByLabel("Add a stop").selectOption("r:r1");
+  await controls.getByLabel("Add a stop").selectOption("v:v1");
+  await controls.getByLabel("Photos at this viewpoint").selectOption("3");
+  await controls.locator("summary").click();
+  await controls.getByLabel("AI task").selectOption("ai_task.test");
+  await controls.getByRole("textbox", {name:"Question",exact:true}).fill("Private question");
+  await controls.getByRole("checkbox").check();
   await page.evaluate(() => { window.__tourResponse = {robots:[{entity_id:"vacuum.synthetic",photos:[{room:"Kitchen"}]}]}; });
   await button("Start check").click();
   await expect(button(/^Run again/)).toBeVisible();
-  const stored = await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith("matic:tours:")).map(k => localStorage[k]));
-  expect(stored).toHaveLength(1);
-  expect(stored[0]).not.toMatch(/Private question|ai_task|consent|analysis/);
+  const stored = await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith("matic:photo-check:")).map(k => localStorage[k]));
+  expect(stored).toEqual([JSON.stringify([{ room: "r1" }, { viewpoint: "v1", look_around: 3 }])]);
   await button(/^Run again/).click();
   await expect(controls.getByText("4 of 12 photos")).toBeVisible();
   await controls.locator("summary").click();
   await expect(controls.getByLabel("AI task")).toHaveValue("");
   await expect(controls.getByRole("textbox", {name:"Question",exact:true})).toHaveCount(0);
   await button("Cancel").click();
-  await button(/^Saved checks/).click();
-  await button(/^Morning check/).click();
-  await expect(controls.getByLabel("Photos at this viewpoint")).toHaveValue("3");
-  await button("Remove stop 2").click();
-  await button("Update check").click();
-  await button("Save").click();
-  await button("Cancel").click();
-  await expect(button(/^Morning check/)).not.toContainText("Back door");
-  await button("Remove Morning check").click();
-  await button("Remove").click();
-  await expect(button(/^Morning check/)).toHaveCount(0);
+  // Another person, or another map, has no last check here.
+  const owner = await controls.evaluate(el => el.userKey);
+  await controls.evaluate(el => {el.userKey="another-user";});
+  await expect(button("New photo check")).toBeVisible();
+  await expect(button(/^Run again/)).toHaveCount(0);
+  await controls.evaluate((el, key) => { el.userKey=key; },owner);
+  await expect(button(/^Run again/)).toBeVisible();
+  await button("Remove Last check").click();
+  await expect(button(/^Run again/)).toHaveCount(0);
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toHaveLength(1);
 });
 
-test("a newly private saved stop blocks Start and stays removable after reentry", async ({page}) => {
+test("a browser that can’t remember the last check says so after the check", async ({ page }) => {
+  const controls = await photoActions(page);
+  await controls.getByRole("button", { name: "New photo check" }).click();
+  await controls.getByLabel("Add a stop").selectOption("r:r1");
+  await page.evaluate(() => {
+    Storage.prototype.setItem = () => { throw new DOMException("full", "QuotaExceededError"); };
+    window.__tourResponse = {robots:[{entity_id:"vacuum.synthetic",photos:[{room:"Kitchen"}]}]};
+  });
+  await controls.getByRole("button", { name: "Start check" }).click();
+  await expect(controls.getByText(/couldn’t remember the route/)).toBeVisible();
+});
+
+test("a newly private stop blocks a saved route until it is removed", async ({page}) => {
   const controls = await photoActions(page);
   const panel = page.locator("[data-test-panel]");
   const button = name => controls.getByRole("button", {name,exact:typeof name === "string"});
-  await button("Photo check").click();
+  await button("New photo check").click();
   await controls.getByLabel("Add a stop").selectOption("r:r1");
   await controls.getByLabel("Add a stop").selectOption("r:r2");
-  await button("Save check").click();
-  await controls.getByLabel("Check name").fill("Evening");
-  await button("Save").click();
+  await save(controls, "Evening");
   await spaceTab(panel,"Home").click();
   await page.evaluate(() => {window.__photoControls.blocked = ["r1","r3"];});
   await openPhotos(panel);
-  await button(/^Saved checks/).click();
-  await button(/^Evening/).click();
+  await expect(controls.locator(".saved-route")).toContainText("Review unavailable stops");
+  await expect(button("Start Evening")).toBeDisabled();
+  await button("Edit Evening").click();
   await expect(button("Start check")).toBeDisabled();
   await expect(controls.getByRole("alert")).toContainText("Remove unavailable stops");
   await button("Remove stop 1").click();
@@ -271,36 +348,131 @@ test("a newly private saved stop blocks Start and stays removable after reentry"
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 });
 
-test("storage refusal preserves the draft and changing user or map hides the previous routes", async ({page}) => {
+test("a refused save keeps the stops and name, and a route deleted elsewhere can be saved again", async ({page}) => {
   const controls = await photoActions(page);
   const button = name => controls.getByRole("button", {name, exact:typeof name === "string"});
-  await button("Photo check").click();
+  await button("New photo check").click();
   await controls.getByLabel("Add a stop").selectOption("r:r1");
-  await button("Save check").click();
-  await controls.getByLabel("Check name").fill("Device check");
-  await page.evaluate(() => {
-    const write = Storage.prototype.setItem;
-    Storage.prototype.setItem = function(key, value) {
-      if (key.startsWith("matic:tours:")) throw new DOMException("full","QuotaExceededError");
-      return write.call(this,key,value);
-    };
-    window.restoreStorage = () => { Storage.prototype.setItem = write; };
-  });
+  await button("Save route").click();
+  await controls.getByLabel("Route name").fill("Evening");
+  await page.evaluate(() => { window.__routeReply = { status: 400, body: { error: "photo_route_name_taken" } }; });
   await button("Save").click();
-  await expect(controls.getByText(/Check browser storage/)).toBeVisible();
-  await expect(controls.getByLabel("Check name")).toHaveValue("Device check");
-  await page.evaluate(() => window.restoreStorage());
+  await expect(controls.getByRole("alert")).toHaveText("Another route already has this name. Choose another name.");
+  await expect(controls.getByLabel("Route name")).toHaveValue("Evening");
+  await page.evaluate(() => { window.__routeReply = { status: 503 }; });
   await button("Save").click();
-  await button("Cancel").click();
-  await expect(button(/^Saved checks/)).toBeVisible();
-  const owner = await controls.evaluate(el => el.userKey);
-  await controls.evaluate(el => {el.userKey="another-user";});
-  await expect(button("Photo check")).toBeVisible();
-  await expect(button(/^Saved checks/)).toHaveCount(0);
-  await controls.evaluate((el, key) => { el.userKey=key; },owner);
-  await expect(button(/^Saved checks/)).toBeVisible();
-  await controls.evaluate(el => {el.mapKey="b".repeat(64);});
-  await expect(button("Photo check")).toBeVisible();
-  await expect(button(/^Saved checks/)).toHaveCount(0);
+  await expect(controls.getByRole("alert")).toHaveText("Couldn’t save the route. Check the connection and try again.");
+  // Home Assistant is reloading the robot. The route was never saved, so it can't have been deleted.
+  await page.evaluate(() => { window.__routeReply = { status: 404 }; });
+  await button("Save").click();
+  await expect(controls.getByRole("alert")).toHaveText("Couldn’t save the route. Check the connection and try again.");
+  await page.evaluate(() => { window.__routeReply = null; });
+  await button("Save").click();
+  await expect(controls.getByText(/^Route saved\./)).toBeVisible();
+
+  await controls.getByLabel("Add a stop").selectOption("r:r2");
+  await page.evaluate(() => { window.__photoGalleryReply.routes = []; });
+  await button("Update route").click();
+  await button("Save").click();
+  await expect(controls.getByRole("alert")).toContainText("This route was deleted in Home Assistant.");
+  await button("Save").click();
+  await expect(controls.getByText(/^Route saved\./)).toBeVisible();
+  expect((await page.evaluate(() => window.__routeWrites)).at(-1)).toMatchObject({ method: "POST", body: { stops: [{ room: "r1" }, { room: "r2" }] } });
+});
+
+test("a route saved on another floor can’t be opened or started, only deleted", async ({page}) => {
+  const other = { route_id: "up", name: "Upstairs", mission_id: 8,
+    stops: [{ label: "Landing", room_id: "r9", viewpoint_id: "v2", spot: null, look_around: 1 }] };
+  const panel = await mountPanel(page, { ...GALLERY, routes: [other] });
+  await openPhotos(panel);
+  const controls = panel.locator("matic-photo-actions-v4");
+  await expect(controls.locator(".saved-route")).toContainText("On another floor");
+  await expect(controls.getByRole("button", { name: "Edit Upstairs" })).toBeDisabled();
+  await expect(controls.getByRole("button", { name: "Start Upstairs" })).toHaveCount(0);
+  const remove = controls.getByRole("button", { name: "Delete Upstairs" });
+  await remove.click();
+  await expect(controls.getByRole("button", { name: "Keep" })).toBeFocused();
+  await controls.getByRole("button", { name: "Keep" }).click();
+  await expect(controls.locator(".saved-route")).toHaveCount(1);
+  await remove.click();
+  await controls.getByRole("button", { name: "Delete route" }).click();
+  await expect(controls.getByText("Upstairs was deleted.")).toBeVisible();
+  await expect(controls.locator(".saved-route")).toHaveCount(0);
+  expect((await page.evaluate(() => window.__routeWrites)).map(({ method }) => method)).toEqual(["DELETE"]);
+});
+
+test("a route waits for the map without claiming to be on another floor", async ({ page }) => {
+  const route = { route_id: "door", name: "Evening", mission_id: 7,
+    stops: [{ label: "Kitchen", room_id: "r1", viewpoint_id: null, spot: null, look_around: 1 }] };
+  // The gallery read a map that Matic Map no longer shows, then no map at all.
+  for (const map of [{ map_session_key: "b".repeat(64), mission_id: 7 }, null]) {
+    const panel = await mountPanel(page, { ...GALLERY, map, routes: [route] });
+    await openPhotos(panel);
+    const controls = panel.locator("matic-photo-actions-v4");
+    await expect(controls.locator(".saved-route")).toContainText("The robot’s map is unavailable.");
+    await expect(controls.getByRole("button", { name: "Start Evening" })).toBeDisabled();
+    await expect(controls.getByRole("button", { name: "Delete Evening" })).toHaveCount(0);
+  }
+});
+
+test("Start sends nothing when the route changed or was deleted in Home Assistant since it was shown", async ({ page }) => {
+  const route = { route_id: "door", name: "Evening", mission_id: 7,
+    stops: [{ label: "Kitchen", room_id: "r1", viewpoint_id: null, spot: null, look_around: 1 }] };
+  const panel = await mountPanel(page, { ...GALLERY, routes: [route] });
+  await page.evaluate((gallery) => {
+    window.__photoControls = { revision: "v", vacuum: "vacuum.synthetic", button: "button.snap", rooms: { r1: "Kitchen", r2: "Hall" },
+      tasks: {}, allowed: true, blocked: [], seconds: 900, wait: 0, running: false, progress: null };
+    window.__photoGalleryReply = gallery;
+  }, { ...GALLERY, routes: [route] });
+  await openPhotos(panel);
+  const controls = panel.locator("matic-photo-actions-v4");
+  const start = controls.getByRole("button", { name: "Start Evening" });
+  await expect(start).toBeEnabled();
+  await page.evaluate(() => { Object.assign(window.__photoGalleryReply.routes[0].stops[0], { label: "Hall", room_id: "r2" }); });
+  await start.click();
+  await expect(controls.getByRole("alert")).toContainText("This route changed in Home Assistant, so the check didn’t start.");
+  await expect(controls.locator(".saved-route .review")).toContainText("Hall");
+  await page.evaluate(() => { window.__photoGalleryReply.routes = []; });
+  await start.click();
+  await expect(controls.getByRole("alert")).toHaveText("This route was deleted, so the check didn’t start.");
+  await expect(controls.locator(".saved-route")).toHaveCount(0);
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+});
+
+test("Compare tells two stops in one room apart", async ({ page }) => {
+  const check = (id, at, index, x) => ({ ...shot(id, at), pose: { x, y: 2, heading: 0.5, mission_id: 7 },
+    check: { stop: "Kitchen", index, turn: 0, route: "Evening", route_id: "door" } });
+  const panel = await mountPanel(page, { ...GALLERY, albums: [
+    { album: "new", photos: [check("n2", "2026-12-02T08:01:00Z", 1, 5), check("n1", "2026-12-02T08:00:00Z", 0, 1)] },
+    { album: "old", photos: [check("o2", "2026-12-01T08:01:00Z", 1, 5), check("o1", "2026-12-01T08:00:00Z", 0, 1)] },
+  ] });
+  await openPhotos(panel);
+  const gallery = panel.locator("matic-photo-gallery-v4");
+  await gallery.locator(".shot").first().click();
+  const viewer = gallery.getByRole("dialog");
+  await viewer.getByRole("button", { name: "Compare with earlier" }).click();
+  await expect(viewer.locator("figure").first()).toContainText("Dec 1, 2026");
+});
+
+test("a route shows its latest photo, its album has its name and Compare finds the same stop", async ({ page }) => {
+  const route = { route_id: "door", name: "Is the door shut", mission_id: 7,
+    stops: [{ label: "Back door", room_id: "r1", viewpoint_id: "v1", spot: null, look_around: 1 }] };
+  const check = (id, at, turn, extra) => ({ ...shot(id, at), ...extra, check: { stop: "Back door", index: 0, turn, route: "Is the door shut", route_id: "door" } });
+  // The robot stood elsewhere the day before, so only the stop says these show the same thing.
+  const before = { pose: { x: 5, y: 5, heading: 2, mission_id: 7 } };
+  const panel = await mountPanel(page, { ...GALLERY, routes: [route], albums: [
+    { album: "new", photos: [check("n2", "2026-12-02T08:01:00Z", 1), check("n1", "2026-12-02T08:00:00Z", 0)] },
+    { album: "old", photos: [check("o2", "2026-12-01T08:01:00Z", 1, before), check("o1", "2026-12-01T08:00:00Z", 0, before)] },
+  ] });
+  await openPhotos(panel);
+  const gallery = panel.locator("matic-photo-gallery-v4");
+  await expect(gallery.locator(".album-title")).toHaveText(["Is the door shut", "Is the door shut"]);
+  await expect(gallery.locator(".caption bdi").first()).toHaveText("Back door");
+  await gallery.getByLabel("Room or viewpoint").selectOption("Back door");
+  await expect(gallery.locator(".shot")).toHaveCount(4);
+  await panel.getByRole("button", { name: /^Open the latest photo from Is the door shut, / }).click();
+  const viewer = gallery.getByRole("dialog");
+  await expect(viewer).toHaveAccessibleName(/^Back door, Kitchen · /);
+  await viewer.getByRole("button", { name: "Compare with earlier" }).click();
+  await expect(viewer.locator("figure").first()).toContainText("Dec 1, 2026");
 });

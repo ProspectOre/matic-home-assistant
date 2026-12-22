@@ -89,6 +89,7 @@ def _photo(entry_id: str, record: PhotoRecord) -> dict[str, Any]:
         "source": record.source.value,
         "starred": record.starred,
         "area": place.area,
+        "check": None if record.check is None else asdict(record.check),
         "pose": (
             None
             if place.x is None or place.y is None

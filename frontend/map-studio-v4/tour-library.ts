@@ -1,20 +1,16 @@
 import type { Stop } from "./tour-camera";
 
-export type Route = {name: string; stops: Stop[]};
-export type Tours = {saved: Route[]; last: Route | null};
-
-export function tourKey(user: string | null, entry: string, map: string | null) {
-  return user && entry && map ? "matic:tours:v1:" + JSON.stringify([user,entry,map]) : null;
+/** Where this browser keeps the last check a person ran without saving it as a route. */
+export function lastCheckKey(user: string | null, entry: string, map: string | null) {
+  return user && entry && map ? "matic:photo-check:v1:" + JSON.stringify([user,entry,map]) : null;
 }
 
 // Rebuild an allowlisted service payload. Never persist prompts, consent, results or photos.
-function route(value: unknown, map: string): Route | null {
-  if (!value || typeof value !== "object" || !("stops" in value) || !("name" in value) ||
-      typeof value.name !== "string" || value.name.length > 64 || !Array.isArray(value.stops) ||
-      !value.stops.length || value.stops.length > 12) return null;
+function checked(value: unknown, map: string): Stop[] | null {
+  if (!Array.isArray(value) || !value.length || value.length > 12) return null;
   const stops: Stop[] = [];
   let photos = 0;
-  for (const stop of value.stops) {
+  for (const stop of value) {
     if (!stop || typeof stop !== "object" || ("room" in stop) === ("viewpoint" in stop)) return null;
     const id = stop.room ?? stop.viewpoint;
     const count = stop.look_around ?? 1;
@@ -31,27 +27,25 @@ function route(value: unknown, map: string): Route | null {
     } else if (count === 1) stops.push({room:id});
     else return null;
   }
-  return {name:value.name.trim(), stops};
+  return stops;
 }
 
-export function readTours(key: string | null, map: string): Tours {
-  const empty = {saved:[], last:null};
-  if (!key) return empty;
+export function readLastCheck(key: string | null, map: string): Stop[] | null {
+  if (!key) return null;
   try {
-    const value = JSON.parse(localStorage.getItem(key) ?? "null");
-    if (!Array.isArray(value?.saved)) return empty;
-    const saved = value.saved.map((v: unknown) => route(v,map)).filter((v: Route | null) => v?.name);
-    return {saved, last:route(value.last,map)};
-  } catch { return empty; }
+    return checked(JSON.parse(localStorage.getItem(key) ?? "null"), map);
+  } catch { return null; }
 }
 
-export function writeTours(key: string, map: string, tours: Tours): boolean {
+/** Remember a check, or forget it with null. False when the browser refuses. */
+export function writeLastCheck(key: string, map: string, stops: readonly Stop[] | null): boolean {
   try {
-    const saved = tours.saved.map(v => route(v,map));
-    const last = route(tours.last,map);
-    if (saved.some(v => !v?.name) || (tours.last && !last)) return false;
-    if (!saved.length && !last) localStorage.removeItem(key);
-    else localStorage.setItem(key,JSON.stringify({saved,last}));
+    if (!stops) localStorage.removeItem(key);
+    else {
+      const last = checked(stops, map);
+      if (!last) return false;
+      localStorage.setItem(key,JSON.stringify(last));
+    }
     return true;
   } catch { return false; }
 }

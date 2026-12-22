@@ -21,6 +21,7 @@ MAX_SUMMARY_LENGTH = 512
 PHOTO_ANSWER_SCHEMA = probatio.Schema(
     {
         probatio.Required("problem"): cv.boolean,
+        probatio.Required("unclear"): cv.boolean,
         probatio.Required("summary"): probatio.All(
             cv.string, probatio.Length(min=1, max=MAX_SUMMARY_LENGTH)
         ),
@@ -74,7 +75,8 @@ async def async_answer_about_photo(
             instructions=(
                 "Inspect the attached photo taken by a Matic robot. Answer the "
                 "user's question using only visible evidence. If the image does not "
-                "show enough to answer, say so in summary and set problem to false. "
+                "show enough to answer, for example because it is dark or blurred, say "
+                "so in summary, set unclear to true and set problem to false. "
                 "Do not infer people, identities, intent, or events outside the "
                 "image. User question: " + question
             ),
@@ -93,6 +95,7 @@ async def async_answer_about_photo(
     if (
         not isinstance(data, Mapping)
         or type(data.get("problem")) is not bool
+        or type(data.get("unclear")) is not bool
         or not isinstance((summary := data.get("summary")), str)
         or not summary.strip()
         or len(summary) > MAX_SUMMARY_LENGTH
@@ -100,6 +103,7 @@ async def async_answer_about_photo(
         raise _error("photo_tour_ai_failed")
     return {
         "problem": data["problem"],
+        "unclear": data["unclear"],
         "summary": summary.strip(),
         "ai_task_entity_id": ai_task_entity_id,
         "disclosure": AI_DISCLOSURE,

@@ -38,7 +38,9 @@ from .photo_check_result import (
     MissedStop,
     PhotoCheck,
     PhotoCheckFailed,
+    finished_event,
 )
+from .photo_library import CheckShot
 from .photo_links import photo_map_url, photo_preview_url, photo_url
 from .photo_tour_state import arrived_at, free, left_parked, never_left, parked
 from .plan_model import resolve_room_reference
@@ -186,6 +188,7 @@ class PhotoTours:
         question: str | None = None,
         ai_task_entity_id: str | None = None,
         route: str | None = None,
+        route_id: str | None = None,
         context: Context | None = None,
     ) -> PhotoCheck:
         """Visit each stop in turn, photograph it, then dock.
@@ -196,7 +199,8 @@ class PhotoTours:
         photograph is missed and the check goes on. The robot is sent to the
         dock after the last photo and after a failure when ownership is still
         confirmed. A check that ends early raises ``PhotoCheckFailed`` with the
-        photos it took. ``route`` names the saved route the stops came from.
+        photos it took. ``route`` and ``route_id`` say which saved route the
+        stops came from.
         """
         if self._closed:
             raise _error("photo_tour_stopped")
@@ -218,6 +222,7 @@ class PhotoTours:
                 _check_tour_start(entry, stops, skip_cooldown=skip_cooldown),
                 deadline=monotonic() + MAX_TOUR_SECONDS,
                 route=route,
+                route_id=route_id,
             )
             self._active_tour = tour
             try:
@@ -272,6 +277,16 @@ class _TourQuestion:
 
 
 @dataclass(slots=True)
+class _Seen:
+    """What the check has seen on its way that decides whether it goes on."""
+
+    # When each snap that has no photo yet was sent.
+    unanswered: list[datetime] = field(default_factory=list)
+    # It was off its dock, so one that charges again was sent home.
+    set_out: bool = False
+
+
+@dataclass(slots=True)
 class _Tour:
     """One running tour: where it is allowed to go and where it has been."""
 
@@ -285,16 +300,17 @@ class _Tour:
     shots: list[_Shot]
     deadline: float
     route: str | None = None
+    route_id: str | None = None
     album: str = field(default_factory=lambda: uuid4().hex)
     # The area the robot reported when the check set off.
     origin: str | None = None
     # The area the robot reported at each stop it reached.
     arrivals: list[str] = field(default_factory=list)
-    # When each snap that has no photo yet was sent.
-    unanswered: list[datetime] = field(default_factory=list)
+    seen: _Seen = field(default_factory=_Seen)
     photos: list[dict[str, Any]] = field(default_factory=list)
     # By the stop's index.
     missed: dict[int, MissedStop] = field(default_factory=dict)
+    taken: dict[int, list[str]] = field(default_factory=dict)
 
     phase: str = "preparing"
     started: bool = False
@@ -326,7 +342,14 @@ class _Tour:
                 return "now"
             return "waiting" if index in left else "saved"
 
-        return [{"name": name, "state": state(index)} for index, name in labels.items()]
+        return [
+            {
+                "name": name,
+                "state": state(index),
+                "photos": list(self.taken.get(index, ())),
+            }
+            for index, name in labels.items()
+        ]
 
     def ended(self, err: HomeAssistantError) -> PhotoCheckFailed:
         """Announce that the check ended early and return the error to raise."""
@@ -339,19 +362,7 @@ class _Tour:
             return
         self.hass.bus.async_fire(
             PHOTO_CHECK_FINISHED_EVENT,
-            {
-                ATTR_ENTITY_ID: self.entity_id,
-                "route": self.route,
-                "photos": [
-                    {k: v for k, v in photo.items() if not k.startswith("analysis")}
-                    for photo in self.photos
-                ],
-                "missed": [
-                    {**item.stop, "reason": item.error.translation_key}
-                    for item in self.missed.values()
-                ],
-                "error": err.translation_key if err is not None else None,
-            },
+            finished_event(self.entity_id, self.route, self.result, err),
             context=self.context,
         )
 
@@ -369,15 +380,25 @@ class _Tour:
                     shot,
                     self.arrivals,
                     self.album,
-                    self.unanswered,
+                    self.seen,
                 )
                 self.saved += 1
+                await self._async_file(shot, photo)
                 result = self._announce(shot, photo)
                 if self.question is not None:
                     self.phase = "analyzing"
                     await self._async_answer(result, shot, self.question)
         except TimeoutError as err:
             raise _error("photo_tour_timeout") from err
+
+    async def _async_file(self, shot: _Shot, photo: PhotoRecord) -> None:
+        """Keep which stop of which route the photo shows."""
+        taken = self.taken.setdefault(shot.index, [])
+        check = CheckShot(
+            self._label(shot), shot.index, len(taken), self.route, self.route_id
+        )
+        taken.append(photo.photo_id)
+        await self.entry.runtime_data.photos.async_file_check(photo.photo_id, check)
 
     def _announce(self, shot: _Shot, photo: PhotoRecord) -> dict[str, Any]:
         """Keep a saved photo for the caller and fire its event."""
@@ -520,7 +541,8 @@ class _Tour:
             self.arrivals.append(state.current_area)
             return True
         if not self.arrivals:
-            return never_left(state, self.origin)
+            gone_home = self.seen.set_out and state.is_charging
+            return not gone_home and never_left(state, self.origin)
         return left_parked(state, self.arrivals[-1])
 
     def operation_timeout(self) -> asyncio.Timeout:
@@ -607,7 +629,7 @@ async def _async_photograph(
     shot: _Shot,
     arrivals: list[str],
     album: str,
-    unanswered: list[datetime],
+    seen: _Seen,
 ) -> PhotoRecord:
     client = entry.runtime_data.client
     robot = RobotControls(hass, entry, entity_id)
@@ -639,6 +661,7 @@ async def _async_photograph(
     label = shot.viewpoint.name if shot.viewpoint is not None else room_area
 
     async def at_stop(candidate: RobotOperationalState) -> bool:
+        seen.set_out |= not (parked(candidate) or candidate.is_charging)
         if not arrived_at(candidate, room_area):
             return False
         return shot.viewpoint is None or _at_viewpoint(
@@ -686,7 +709,7 @@ async def _async_photograph(
     if not left_parked(current, arrivals[-1]):
         raise _error("photo_tour_robot_busy")
     before = {photo.photo_id for photo in photos.album(album)}
-    unanswered.append(dt_util.utcnow())
+    seen.unanswered.append(dt_util.utcnow())
     if robot.reachable:
         # State read here can be newer than the state watch used for manual snaps.
         await robot.async_take_photo(album, verified_area=current.current_area)
@@ -697,13 +720,13 @@ async def _async_photograph(
         if shots := [
             photo
             for photo in photos.album(album)
-            if photo.photo_id not in before and not _is_late(photo, unanswered)
+            if photo.photo_id not in before and not _is_late(photo, seen.unanswered)
         ]:
             # The robot can be redirected while its photo is being saved.
             # Check the room again before returning a label for that image.
             if not left_parked(await _async_state(client), arrivals[-1]):
                 raise _error("photo_tour_robot_busy")
-            unanswered.clear()
+            seen.unanswered.clear()
             return shots[-1]
     raise _error("photo_tour_no_photo", room=label)
 

@@ -1,5 +1,5 @@
 // Drives Photos into each photo tour state for the walkthrough stage, the
-// way a person would: open Photo check, tap rooms on the plan, then aim a
+// way a person would: open Photo check, add rooms, then aim a
 // stop or start the tour. The fixture backend answers the tour
 // (activity-fixtures.ts). Selectors avoid text, so pseudo-language cells
 // reach the same states.
@@ -26,7 +26,7 @@ const ROUTE: Readonly<Record<PhotoTourScenario, readonly string[]>> = {
 /** What each staged tour waits for before the frame reports ready. */
 const READY: Readonly<Record<PhotoTourScenario, string>> = {
   "photos-tour-setup": ".route li:nth-child(3)",
-  "photos-tour-adjust": ".floor .camera",
+  "photos-tour-adjust": ".adjust input[type=range]",
   "photos-tour-running": ".live li.saved",
   "photos-tour-done": ".result",
   "photos-tour-error": ".notice.error",
@@ -40,7 +40,7 @@ export async function stagePhotoTour(
   find: <T extends Element>(selector: string) => T | null,
 ): Promise<string | null> {
   let actions: HTMLElement | null = null;
-  for (let attempt = 0; attempt < 100 && !actions?.shadowRoot?.querySelector(".ms-btn--secondary"); attempt += 1) {
+  for (let attempt = 0; attempt < 100 && !actions?.shadowRoot?.querySelector(".row .ms-btn--primary"); attempt += 1) {
     actions = find<HTMLElement>("matic-photo-actions-v4");
     await pause();
   }
@@ -54,11 +54,13 @@ export async function stagePhotoTour(
     }
     return null;
   };
-  root.querySelector<HTMLButtonElement>(".row .ms-btn--secondary")?.click();
+  root.querySelector<HTMLButtonElement>(".row .ms-btn--primary")?.click();
   for (const room of ROUTE[scenario]) {
-    const target = await step(`.floor [role=button][aria-label="${room}"]`);
-    if (!target) return `The plan did not offer ${room}.`;
-    target.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
+    const picker = await step(".picker select") as HTMLSelectElement | null;
+    const option = picker && [...picker.options].find((item) => item.text === room);
+    if (!option) return `The check did not offer ${room}.`;
+    picker!.value = option.value;
+    picker!.dispatchEvent(new Event("change"));
     await pause();
   }
   if (scenario === "photos-tour-adjust") {

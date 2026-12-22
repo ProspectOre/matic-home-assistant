@@ -155,82 +155,65 @@ test("the saved-map walkthrough opens a dated comparison", async ({ page }) => {
   await expect(comparison.getByRole("status")).toContainText("shown side by side");
 });
 
-test("a precise tour stop sends the dragged position and heading without saving by default", async ({ page }) => {
+test("a precise stop sends its position and heading without saving by default", async ({ page }) => {
   await openFrame(page, "steps=photos");
   const gallery = page.locator("matic-photo-gallery-v4");
-  await gallery.getByRole("button", { name: "Photo check", exact: true }).click();
-  await gallery.evaluate(el => {
+  await gallery.getByRole("button", { name: "New photo check", exact: true }).click();
+  await gallery.evaluate((el) => {
     window.cameraCalls = [];
     el.backend.service = async (domain, action, data) => {
       window.cameraCalls.push({ domain, action, data });
-      return { robots: [{entity_id:"vacuum.preview", photos:[{room:"Kitchen"}]}] };
+      return { robots: [{ entity_id: "vacuum.preview", photos: [{ room: "Kitchen" }] }] };
     };
-
   });
-  const floor = gallery.locator("svg.floor");
-  const kitchen = floor.getByRole("button", { name: "Kitchen" });
-  await kitchen.click();
+  await gallery.getByLabel("Add a stop").selectOption({ label: "Kitchen" });
+  const kitchen = gallery.getByRole("list", { name: "Stops" }).getByRole("button", { name: /Kitchen/ }).first();
   await kitchen.click();
   await gallery.getByRole("button", { name: "Set position" }).click();
-  const drag = async (pin, dx, dy) => {
-    const box = await pin.boundingBox();
-    const x = box.x + box.width/2, y = box.y + box.height/2;
-    await page.mouse.move(x, y);
-    await page.mouse.down();
-    await page.mouse.move(x+dx, y+dy, {steps:5});
-    await page.mouse.up();
-  };
-  const pins = floor.locator(".camera .pin");
-  await drag(pins.last(), -12, 8);
-  await drag(pins.first(), -10, -18);
-  const angle = Number(await gallery.getByRole("slider").inputValue());
-  expect(angle).toBeGreaterThan(0);
+  await gallery.getByRole("slider", { name: "Camera direction" }).fill("35");
   await gallery.getByLabel("Photos at this viewpoint").selectOption("2");
-  await gallery.getByRole("button", { name:"Done", exact:true }).click();
-  await expect(floor.locator(".overview .cone")).toHaveCount(2);
-  await expect(floor.locator(".overview .caption")).toHaveText("Kitchen");
+  await gallery.getByRole("button", { name: "Done", exact: true }).click();
   await expect(gallery.locator(".stop")).toContainText("Camera set");
   await kitchen.click();
-  await expect(gallery.getByRole("slider")).toHaveValue(String(angle));
+  await expect(gallery.getByRole("slider", { name: "Camera direction" })).toHaveValue("35");
   await gallery.getByRole("button", { name: "Done", exact: true }).click();
   expect(await page.evaluate(() => window.cameraCalls)).toEqual([]);
-  await gallery.getByRole("button", {name:"Start check"}).click();
+  await gallery.getByRole("button", { name: "Start check" }).click();
   await expect.poll(() => page.evaluate(() => window.cameraCalls.length)).toBe(1);
   const [call] = await page.evaluate(() => window.cameraCalls);
   expect(call.action).toBe("run_photo_tour");
   const [stop] = call.data.stops;
-  expect(stop).toMatchObject({room:"room-a",look_around:2,pose:{map_session_key:"a".repeat(64)}});
-  expect(stop.pose.x).toBeLessThan(2.25);
-  expect(stop.pose.y).toBeLessThan(1.75);
-  expect(Math.round(stop.pose.heading*180/Math.PI)).toBe(angle);
+  expect(stop).toMatchObject({ room: "room-a", look_around: 2, pose: { map_session_key: "a".repeat(64) } });
+  expect(Math.round(stop.pose.heading * 180 / Math.PI)).toBe(35);
 });
 
-test("a saved camera can be reused and dragged earlier in a check", async ({ page }) => {
+test("a saved viewpoint can be reused and moved earlier in a check", async ({ page }) => {
   await openFrame(page, "steps=photos");
   const gallery = page.locator("matic-photo-gallery-v4");
-  await gallery.getByRole("button", { name: "Photo check", exact: true }).click();
-  await gallery.evaluate(el => {
+  await gallery.getByRole("button", { name: "New photo check", exact: true }).click();
+  await gallery.evaluate((el) => {
     window.cameraCalls = [];
     el.backend.saveViewpoint = async (_, value) => {
-      window.cameraCalls.push({action:"save", data:value});
-      return {...value, id:"new", roomId:"room-a", missionId:7};
+      window.cameraCalls.push({ action: "save", data: value });
+      return { ...value, id: "new", roomId: "room-a", missionId: 7 };
     };
   });
-  const kitchen = gallery.locator("svg.floor").getByRole("button", { name:"Kitchen" });
-  await kitchen.click();
-  await kitchen.click();
-  await gallery.getByRole("button", { name:"Set position" }).click();
-  await gallery.getByRole("button", { name:"Save as viewpoint" }).click();
-  await gallery.getByRole("textbox", { name:"Viewpoint name" }).fill("Sink");
-  await gallery.getByRole("button", { name:"Save", exact:true }).click();
+  await gallery.getByLabel("Add a stop").selectOption({ label: "Kitchen" });
+  const stops = gallery.getByRole("list", { name: "Stops" });
+  await stops.getByRole("button", { name: /Kitchen/ }).first().click();
+  await gallery.getByRole("button", { name: "Set position" }).click();
+  await gallery.getByRole("button", { name: "Save as viewpoint" }).click();
+  await gallery.getByRole("textbox", { name: "Viewpoint name" }).fill("Sink");
+  await gallery.getByRole("button", { name: "Save", exact: true }).click();
   await expect(gallery.getByText("Viewpoint saved.")).toBeVisible();
-  await gallery.getByRole("button", { name:"Done", exact:true }).click();
-  await gallery.getByLabel("Add a stop").selectOption({label:"Sink"});
-  await expect(gallery.locator(".overview .number")).toHaveText("2");
-  const handles = gallery.locator(".handle");
-  await handles.last().dragTo(handles.first());
+  await gallery.getByRole("button", { name: "Done", exact: true }).click();
+  await gallery.getByLabel("Add a stop").selectOption({ label: "Sink" });
+  await expect(gallery.locator(".stop bdi")).toHaveText(["Kitchen", "Sink"]);
+  await stops.getByRole("button", { name: /Sink/ }).first().click();
+  await gallery.getByRole("button", { name: "Earlier" }).click();
+  await gallery.getByRole("button", { name: "Done", exact: true }).click();
   await expect(gallery.locator(".stop bdi")).toHaveText(["Sink", "Kitchen"]);
-  expect(await page.evaluate(() => window.cameraCalls.map(c => c.action))).toEqual(["save"]);
+  expect(await page.evaluate(() => window.cameraCalls.map((call) => call.action))).toEqual(["save"]);
 });
 
 test("Photos walkthrough covers populated, empty and forbidden libraries", async ({ page }) => {
@@ -239,27 +222,22 @@ test("Photos walkthrough covers populated, empty and forbidden libraries", async
   await expect(page.getByRole("heading", { name: "Photos", exact: true })).toBeVisible();
   await expect(gallery.getByRole("group", { name: "Filter photos" })).toBeVisible();
 
-  await gallery.getByRole("button", { name: "Photo check", exact: true }).click();
-  const floor = gallery.locator("svg.floor");
-  await expect(floor.getByRole("button", { name: "Bedroom" })).toHaveCount(0);
-  await floor.getByRole("button", { name: "Kitchen" }).click();
-  await floor.getByRole("button", { name: "Office" }).press("Enter");
-  await expect(floor.locator(".selected .number")).toHaveText(["1", "2"]);
+  await gallery.getByRole("button", { name: "New photo check", exact: true }).click();
+  const picker = gallery.getByLabel("Add a stop");
+  // Photos are off in the bedroom, so it is not offered.
+  await expect(picker.locator("option", { hasText: "Bedroom" })).toHaveCount(0);
+  await picker.selectOption({ label: "Kitchen" });
+  await picker.selectOption({ label: "Office" });
   await expect(gallery.locator(".stop bdi")).toHaveText(["Kitchen", "Office"]);
-  await floor.getByRole("button", { name: "Kitchen" }).click();
-  await expect(gallery.getByLabel("Add a stop")).toBeHidden();
-  await gallery.getByRole("button", {name:"Set position"}).click();
-  const slider = gallery.getByRole("slider", {name:"Camera direction"});
-  await slider.fill("35");
-  await expect(gallery.locator("output")).toHaveText("35°");
-  await floor.getByRole("group", {name:"Camera direction"}).press("ArrowUp");
-  await expect(slider).toHaveValue("40");
-  await gallery.getByRole("button", {name:"Later"}).click();
-  await gallery.getByRole("button", {name:"Done", exact:true}).click();
-  await expect(floor.getByRole("button", { name: "Office" }).locator(".number")).toHaveText("1");
-  await floor.getByRole("button", {name:"Kitchen"}).click();
-  await gallery.getByRole("button", {name:"Remove", exact:true}).click();
-  await gallery.getByLabel("Add a stop").selectOption("v:back-door");
+  const stops = gallery.getByRole("list", { name: "Stops" });
+  await stops.getByRole("button", { name: /Kitchen/ }).first().click();
+  await expect(picker).toBeHidden();
+  await gallery.getByRole("button", { name: "Later" }).click();
+  await gallery.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(gallery.locator(".stop bdi")).toHaveText(["Office", "Kitchen"]);
+  await stops.getByRole("button", { name: /Kitchen/ }).first().click();
+  await gallery.getByRole("button", { name: "Remove", exact: true }).click();
+  await picker.selectOption("v:back-door");
   await expect(gallery.locator(".stop bdi")).toHaveText(["Office", "Back door"]);
   await expect(gallery.getByText("2 of 12 photos")).toBeVisible();
 
@@ -291,13 +269,13 @@ test("Photo check walkthrough stages setup, aim, running, finished and refused t
   const live = gallery.locator("matic-photo-actions-v4");
   await expect(live.getByRole("status")).toHaveText("Living room");
   await expect(live.locator(".live li")).toHaveText([/Office\s*Saved/, /Kitchen\s*Saved/, /Living room\s*Now/]);
-  await expect(gallery.locator(".live-album .shot")).toHaveCount(2);
+  await expect(live.locator(".live .thumb")).toHaveCount(2);
   await expect(live.getByRole("button", { name: "Stop check" })).toBeInViewport();
 
   gallery = await staged("photos-tour-done");
   await expect(gallery.getByRole("heading", { name: "Check finished" })).toBeVisible();
-  await expect(gallery.getByText("Office: Simulated answer: the window is closed.")).toBeVisible();
-  await expect(gallery.locator(".album-heading").first()).toHaveText(/^Photo check .* · 2 photos$/);
+  await expect(gallery.locator(".result li")).toHaveText([/Office\s*Simulated answer: the window is closed\./, /Kitchen/]);
+  await expect(gallery.locator(".result .thumb")).toHaveCount(2);
 
   gallery = await staged("photos-tour-error");
   await expect(gallery.getByRole("alert")).toHaveText(/below 20%, so the check didn’t finish\. Charge the robot and check any photos below, then try again\./);

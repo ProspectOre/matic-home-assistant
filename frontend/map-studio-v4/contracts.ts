@@ -1,3 +1,4 @@
+import type { RouteMarks } from "./photo-route-marks";
 import type { AreaOutline } from "./area-outline";
 import type { ManualRoomSequencePreview, QueueSnapshot } from "./backend-contracts";
 import type { RunHistory, RunTrail } from "./run-history-data";
@@ -443,6 +444,10 @@ export interface PhotoMarks {
   readonly viewpoints: readonly ViewpointMark[];
   /** A viewpoint being placed on this map; while it is set, a map tap places or aims it. */
   readonly draft: ViewpointDraft | null;
+  /** The photo check being built on this map; while it is set, a map tap adds or aims a stop. */
+  readonly route: RouteMarks | null;
+  /** Where the map was last tapped for `route`, until Photos has used it. */
+  readonly tap: { readonly x: number; readonly y: number } | null;
 }
 
 export interface ReportedState {

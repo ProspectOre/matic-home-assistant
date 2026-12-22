@@ -2,6 +2,26 @@ import { REFUSALS } from "./viewpoint-editor";
 
 type Translate = (key: string, fallback: string) => string;
 
+/** Why Home Assistant refused to save or start a saved route; undefined for any other reason. */
+export function routeRefusal(t: Translate, key: string | undefined): string | undefined {
+  switch (key) {
+    case "photo_route_name_invalid": return t("v4_route_name_invalid", "Give the route a name of up to 64 characters.");
+    case "photo_route_name_taken": return t("v4_route_name_taken", "Another route already has this name. Choose another name.");
+    case "photo_route_limit": return t("v4_route_limit", "This robot has 20 routes. Delete one to save another.");
+    case "photo_route_unknown": return t("v4_route_unknown", "This route was deleted, so the check didn’t start.");
+    case "photo_route_room_no_photo":
+    case "photo_tour_room_blocked": return t("v4_route_blocked", "Photos are off in one of these rooms. Remove that stop, then save again.");
+    case "photo_route_other_floor":
+    case "viewpoint_other_floor": return t("v4_route_moved", "This route is on another floor. Carry the robot there before starting it.");
+    case "photo_route_stop_gone":
+    case "photo_tour_viewpoint_room_gone": return t("v4_route_stop_gone", "A stop is no longer on the map. Edit the route and choose another.");
+    case "photo_route_map_unavailable":
+    case "photo_tour_rooms_unavailable": return t("v4_route_map", "The robot’s map is unavailable. Try again shortly.");
+    case "photo_tour_viewpoint_in_no_go_zone": return t(...REFUSALS.viewpoint_in_no_go_zone!);
+    default: return undefined;
+  }
+}
+
 /**
  * Why a tour or a Take photo press failed, as state, consequence and next
  * step. A tour can fail before its first stop or after it has moved and saved
@@ -41,6 +61,6 @@ export function photoReason(t: Translate, key: string | undefined, tour: boolean
     case "photo_tour_viewpoint_room_gone": return t("v4_camera_moved", "This spot is outside the room. Move the camera or choose Automatic.");
     case "photo_tour_rooms_unavailable":
     case "photo_tour_room_unknown": return t("v4_photo_map", "The map or photo privacy changed, so the check didn’t finish. Check the current map, excluded rooms in Photo privacy and any photos below.");
-    default: return t("v4_photo_unconfirmed", "Home Assistant can’t confirm how the check ended. Check the robot and the photos below before trying again.");
+    default: return routeRefusal(t, key) ?? t("v4_photo_unconfirmed", "Home Assistant can’t confirm how the check ended. Check the robot and the photos below before trying again.");
   }
 }

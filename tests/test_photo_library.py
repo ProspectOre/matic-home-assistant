@@ -29,6 +29,7 @@ from custom_components.matic_robot.client.models import (
 from custom_components.matic_robot.const import DOMAIN
 from custom_components.matic_robot.photo_library import (
     MANUAL_ALBUM,
+    CheckShot,
     PhotoLibrary,
     PhotoPlace,
     PhotoSource,
@@ -163,6 +164,24 @@ async def test_a_requested_photo_goes_to_its_album(
     _entries(library, _snap(3))
     await library.async_read()
     assert library.photo(_id(3)).album == MANUAL_ALBUM
+
+
+async def test_a_photo_keeps_which_stop_of_a_check_it_shows(
+    hass: HomeAssistant, folder: Path
+) -> None:
+    library = _library(hass, _snap(1))
+    await library.async_read()
+    check = CheckShot("Back door", 2, 1, "Evening check", "route-1")
+    await library.async_file_check(_id(1), check)
+    # A photo removed meanwhile, and a closed library, change nothing.
+    await library.async_file_check(_id(9), check)
+    await library.async_shutdown()
+    await library.async_file_check(_id(1), CheckShot("Late", 0))
+
+    reloaded = _library(hass)
+    await reloaded.async_load()
+    assert reloaded.photo(_id(1)).check == check
+    await reloaded.async_shutdown()
 
 
 async def test_an_old_photo_has_no_place_and_an_expired_one_is_skipped(

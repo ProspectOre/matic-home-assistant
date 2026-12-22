@@ -79,7 +79,11 @@ async def test_ai_attachment_is_immutable_even_if_newer_photo_arrives(
         # A newer capture arrives before the AI Task has resolved its input.
         await source.async_stage_photo("entry-one", "newer-photo", b"newer image")
         return SimpleNamespace(
-            data={"problem": True, "summary": "A wet patch is visible."}
+            data={
+                "problem": True,
+                "unclear": False,
+                "summary": "A wet patch is visible.",
+            }
         )
 
     monkeypatch.setattr(camera_ai, "_async_generate_data", generate_data)
@@ -97,6 +101,7 @@ async def test_ai_attachment_is_immutable_even_if_newer_photo_arrives(
     assert submitted["entity_id"] == "ai_task.selected_entity"
     assert submitted["instructions"].endswith("Is water visible?")
     assert result["problem"] is True
+    assert result["unclear"] is False
     assert "may be cloud-based" in result["disclosure"]
     assert len(source._staged) == 1  # only the synthetic newer capture remains
 
@@ -149,7 +154,9 @@ async def test_concurrent_ai_calls_keep_their_own_photo_snapshots(
             both_ready.set()
         await both_ready.wait()
         images[question] = await asyncio.to_thread(Path(resolved.path).read_bytes)
-        return SimpleNamespace(data={"problem": False, "summary": "No issue visible."})
+        return SimpleNamespace(
+            data={"problem": False, "unclear": False, "summary": "No issue visible."}
+        )
 
     monkeypatch.setattr(camera_ai, "_async_generate_data", generate_data)
     results = await asyncio.gather(
@@ -451,9 +458,14 @@ async def test_ai_rejects_bad_questions_and_non_ai_task_entities(
     "data",
     [
         None,
-        {"problem": 1, "summary": "Not a boolean."},
-        {"problem": False, "summary": "  "},
-        {"problem": False, "summary": "x" * (camera_ai.MAX_SUMMARY_LENGTH + 1)},
+        {"problem": 1, "unclear": False, "summary": "Not a boolean."},
+        {"problem": False, "summary": "No word on whether it could tell."},
+        {"problem": False, "unclear": False, "summary": "  "},
+        {
+            "problem": False,
+            "unclear": False,
+            "summary": "x" * (camera_ai.MAX_SUMMARY_LENGTH + 1),
+        },
     ],
 )
 async def test_ai_rejects_invalid_structured_answers(

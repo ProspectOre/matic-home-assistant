@@ -16,6 +16,7 @@ const shot = (id, capturedAt, { area = "Hall", pose = AT_DOOR, starred = false }
 const GALLERY = {
   map: null,
   viewpoints: [],
+  routes: [],
   albums: [{ album: "manual", photos: [
     shot("now", "2026-11-19T18:00:00+00:00"),
     // 0.3 m away and 20° turned: the same view.

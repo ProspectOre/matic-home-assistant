@@ -97,6 +97,18 @@ class PhotoPlace:
 
 
 @dataclass(frozen=True, slots=True)
+class CheckShot:
+    """Which photo of a photo check this is, by the names it had then."""
+
+    stop: str
+    # The stop's place in the check, and the photo's place in its look-around.
+    index: int
+    turn: int = 0
+    route: str | None = None
+    route_id: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class PhotoRecord:
     """One saved photo. ``size`` counts the full image and its preview."""
 
@@ -109,6 +121,7 @@ class PhotoRecord:
     has_preview: bool
     place: PhotoPlace
     starred: bool = False
+    check: CheckShot | None = None
 
 
 class StarLimitError(Exception):
@@ -256,6 +269,14 @@ class PhotoLibrary:
             record = self._records[photo_id] = replace(record, starred=starred)
             self._async_changed()
             return record
+
+    async def async_file_check(self, photo_id: str, check: CheckShot) -> None:
+        """Note which stop of a check a saved photo shows."""
+        async with self._lock:
+            record = self._records.get(photo_id)
+            if record is not None and not self._closed:
+                self._records[photo_id] = replace(record, check=check)
+                self._async_changed()
 
     async def async_image(
         self, photo_id: str, *, preview: bool = False
@@ -601,6 +622,7 @@ def _decode_record(data: Any) -> PhotoRecord | None:
             bool(data["has_preview"]),
             PhotoPlace(**data["place"]),
             bool(data.get("starred", False)),
+            CheckShot(**check) if (check := data.get("check")) else None,
         )
     except KeyError, TypeError, ValueError:
         return None

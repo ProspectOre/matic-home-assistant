@@ -35,18 +35,28 @@ const management = (includeCurrentCapture = false) => {
 const photos: PhotoGallery = {
   map: { mapSessionKey: "a".repeat(64), missionId: 7 },
   viewpoints: [{ id: "back-door", name: "Back door", missionId: 7, x: 1, y: 2, heading: 0, roomId: "room-a" }],
+  routes: [
+    { id: "evening", name: "Evening check", missionId: 7, stops: [
+      { label: "Office", roomId: "room-c", viewpointId: null, spot: null, lookAround: 1 },
+      { label: "Kitchen", roomId: "room-a", viewpointId: null, spot: null, lookAround: 1 },
+      { label: "Living room", roomId: "room-b", viewpointId: null, spot: null, lookAround: 1 },
+    ] },
+    { id: "door", name: "Is the back door shut", missionId: 7, stops: [
+      { label: "Back door", roomId: "room-a", viewpointId: "back-door", spot: null, lookAround: 1 },
+    ] },
+  ],
   albums: [
     { id: "tour-2", photos: [
       { id: "tour-new", capturedAt: timestamps[2]!, fromMaticApp: false, starred: true, area: "Kitchen", pose: null,
-        url: `/api/matic_robot/photo/${entryId}/tour-new`, previewUrl: `/api/matic_robot/photo/${entryId}/preview/tour-new` },
+        url: `/api/matic_robot/photo/${entryId}/tour-new`, previewUrl: `/api/matic_robot/photo/${entryId}/preview/tour-new`, check: { stop: "Kitchen", index: 1, turn: 0, route: "Evening check", routeId: "evening" } },
       { id: "tour-old", capturedAt: "2026-12-01T09:10:00Z", fromMaticApp: false, starred: false, area: "Office", pose: null,
-        url: `/api/matic_robot/photo/${entryId}/tour-old`, previewUrl: `/api/matic_robot/photo/${entryId}/preview/tour-old` },
+        url: `/api/matic_robot/photo/${entryId}/tour-old`, previewUrl: `/api/matic_robot/photo/${entryId}/preview/tour-old`, check: { stop: "Office", index: 0, turn: 0, route: "Evening check", routeId: "evening" } },
     ] },
     { id: "manual", photos: [
       { id: "kitchen-before", capturedAt: "2026-11-30T18:25:00Z", fromMaticApp: false, starred: false, area: "Kitchen", pose: null,
-        url: `/api/matic_robot/photo/${entryId}/kitchen-before`, previewUrl: `/api/matic_robot/photo/${entryId}/preview/kitchen-before` },
+        url: `/api/matic_robot/photo/${entryId}/kitchen-before`, previewUrl: `/api/matic_robot/photo/${entryId}/preview/kitchen-before`, check: null },
       { id: "app-photo", capturedAt: "2026-11-30T10:00:00Z", fromMaticApp: true, starred: false, area: null, pose: null,
-        url: `/api/matic_robot/photo/${entryId}/app-photo`, previewUrl: `/api/matic_robot/photo/${entryId}/preview/app-photo` },
+        url: `/api/matic_robot/photo/${entryId}/app-photo`, previewUrl: `/api/matic_robot/photo/${entryId}/preview/app-photo`, check: null },
     ] },
   ],
 };
@@ -90,7 +100,8 @@ const catalog = async (includeCurrentCapture = false) => {
 };
 
 // Fictional room illustrations for the walkthrough. No household images.
-const image = (path: string) => {
+const image = (url: string) => {
+  const path = url.split("?")[0]!;
   const earlier = path.endsWith("kitchen-before");
   const kitchen = earlier || path.endsWith("tour-new");
   const study = path.endsWith("tour-old");
@@ -113,7 +124,7 @@ const image = (path: string) => {
 export const activityFixtureBackend = {
   photoGallery: async () => {
     if (photosAccessDenied) throw Object.assign(new Error("forbidden"), { status: 403 });
-    return photosEmpty ? { map: null, viewpoints: [], albums: [] } : photos;
+    return photosEmpty ? { map: null, viewpoints: [], routes: [], albums: [] } : photos;
   },
   photoChange: async (path: string, init: RequestInit) => {
     if (!path.endsWith("/controls")) throw new Error("unsupported walkthrough action");
@@ -123,7 +134,7 @@ export const activityFixtureBackend = {
       tasks: { "ai_task.example": "Example task" }, allowed: true, blocked: ["room-d"], seconds: 900,
       // Two of the staged tour's three photos are saved: tour-2's Office and Kitchen.
       ...(tourRunning ? { running: true, progress: { id: "tour-2", phase: "visiting", saved: 2, total: 3, current: "Living room", next: null, route: "Evening check",
-        stops: [{ name: "Office", state: "saved" }, { name: "Kitchen", state: "saved" }, { name: "Living room", state: "now" }] } } : {}),
+        stops: [{ name: "Office", state: "saved", photos: ["tour-old"] }, { name: "Kitchen", state: "saved", photos: ["tour-new"] }, { name: "Living room", state: "now", photos: [] }] } } : {}),
       ...(init.body ? JSON.parse(String(init.body)) : {}) };
   },
   // Only a staged photo tour calls a service: it runs until the page closes, fails, or returns tour-2.

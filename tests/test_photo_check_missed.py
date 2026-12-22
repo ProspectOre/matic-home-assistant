@@ -258,6 +258,36 @@ async def test_a_robot_that_never_left_is_sent_to_the_second_stop(start) -> None
     assert [photo["room"] for photo in check.photos] == ["Kitchen"]
 
 
+async def test_a_robot_that_stands_still_off_its_dock_is_sent_to_the_next_stop() -> (
+    None
+):
+    """It was idle away from the dock and never moved for the first stop."""
+    idle = SimpleNamespace(**{**vars(DOCKED), "is_charging": False})
+    robot = _Robot({"Den": SimpleNamespace(**{**vars(idle), "current_area": "Study"})})
+    robot.state = idle
+    check, _, _ = await _check(robot, ["Den", "Kitchen"], None, _photo(1))
+
+    assert isinstance(check, PhotoCheck)
+    assert [photo["room"] for photo in check.photos] == ["Kitchen"]
+
+
+async def test_a_robot_sent_home_on_the_way_stays_home() -> None:
+    """Someone docks it from the Matic app before it reaches the first stop."""
+    robot = _Robot({"Den": MOVING})
+    reads = 0
+
+    async def read() -> SimpleNamespace:
+        nonlocal reads
+        reads += 1
+        return DOCKED if reads > 5 else robot.state
+
+    robot.read = read
+    failed, hass, _ = await _check(robot, ["Den", "Kitchen"])
+
+    assert isinstance(failed, PhotoCheckFailed)
+    assert [name for _, name, _ in _commands(hass)] == ["go_to_room"]
+
+
 async def test_a_robot_parked_in_the_last_missed_room_is_docked(monkeypatch) -> None:
     robot = _Robot()
 

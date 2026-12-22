@@ -14,7 +14,7 @@ const shot = (index) => ({
   url: `${ROUTE}/q${index}`, preview_url: `${ROUTE}/preview/q${index}`,
 });
 // More than one page of 60, so the linked photo starts off the grid.
-const GALLERY = { map: null, viewpoints: [], albums: [{ album: "manual", photos: Array.from({ length: 70 }, (_, index) => shot(index)) }] };
+const GALLERY = { map: null, viewpoints: [], routes: [], albums: [{ album: "manual", photos: Array.from({ length: 70 }, (_, index) => shot(index)) }] };
 
 const mount = async (page, link) => {
   const { panelTag } = await installPanelFixture(page, { photoGallery: GALLERY });

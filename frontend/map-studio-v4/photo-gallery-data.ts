@@ -10,6 +10,16 @@ export interface PhotoPose {
   readonly missionId: number | null;
 }
 
+/** Which photo of a photo check this is, by the names it had then. */
+export interface CheckShot {
+  readonly stop: string;
+  readonly index: number;
+  /** The photo's place in a look-around. */
+  readonly turn: number;
+  readonly route: string | null;
+  readonly routeId: string | null;
+}
+
 export interface GalleryPhoto {
   readonly id: string;
   readonly capturedAt: string;
@@ -19,6 +29,7 @@ export interface GalleryPhoto {
   readonly pose: PhotoPose | null;
   readonly url: string;
   readonly previewUrl: string;
+  readonly check: CheckShot | null;
 }
 
 export interface PhotoAlbum {
@@ -37,6 +48,23 @@ export interface GalleryViewpoint {
   readonly roomId: string;
 }
 
+/** One stop of a saved route: a viewpoint, a spot with its camera angle, or a room the robot aims in itself. */
+export interface GalleryRouteStop {
+  readonly label: string;
+  readonly roomId: string;
+  readonly viewpointId: string | null;
+  readonly spot: { readonly x: number; readonly y: number; readonly heading: number } | null;
+  readonly lookAround: number;
+}
+
+/** A photo route saved in Home Assistant (photo_routes.py). */
+export interface GalleryRoute {
+  readonly id: string;
+  readonly name: string;
+  readonly missionId: number;
+  readonly stops: readonly GalleryRouteStop[];
+}
+
 /** The map Matic Map shows now, as the server read it. */
 export interface GalleryMap {
   readonly mapSessionKey: string;
@@ -46,6 +74,7 @@ export interface GalleryMap {
 export interface PhotoGallery {
   readonly map: GalleryMap | null;
   readonly viewpoints: readonly GalleryViewpoint[];
+  readonly routes: readonly GalleryRoute[];
   /** Newest album first. */
   readonly albums: readonly PhotoAlbum[];
 }
@@ -54,6 +83,9 @@ export interface PhotoGallery {
 const MAX_PHOTOS = 5_000;
 const MAX_ALBUMS = MAX_PHOTOS;
 const MAX_VIEWPOINTS = 50;
+// MAX_ROUTES in photo_routes.py and MAX_TOUR_PHOTOS in service_schemas.py.
+const MAX_ROUTES = 20;
+export const MAX_CHECK_PHOTOS = 12;
 
 const fail = (code: string): never => {
   throw new ContractError(code);
@@ -104,6 +136,18 @@ const pose = (value: unknown): PhotoPose | null => {
   };
 };
 
+const shot = (value: unknown): CheckShot | null => {
+  if (value === null || value === undefined) return null;
+  const raw = record(value);
+  return {
+    stop: text(raw.stop, 512),
+    index: number(raw.index),
+    turn: number(raw.turn),
+    route: optionalText(raw.route),
+    routeId: optionalText(raw.route_id),
+  };
+};
+
 const photo = (value: unknown, entryId: string): GalleryPhoto => {
   const raw = record(value);
   const id = text(raw.photo_id);
@@ -118,6 +162,7 @@ const photo = (value: unknown, entryId: string): GalleryPhoto => {
     pose: pose(raw.pose),
     url: photoPath(raw.url, route, id),
     previewUrl: photoPath(raw.preview_url, `${route}preview/`, id),
+    check: shot(raw.check),
   };
 };
 
@@ -132,6 +177,30 @@ export const parseGalleryViewpoint = (value: unknown): GalleryViewpoint => {
     y: number(raw.y),
     heading: number(raw.heading),
     roomId: text(raw.room_id),
+  };
+};
+
+const routeStop = (value: unknown): GalleryRouteStop => {
+  const raw = record(value);
+  const spot = raw.spot === null ? null : record(raw.spot);
+  const count = number(raw.look_around);
+  return {
+    label: text(raw.label),
+    roomId: text(raw.room_id),
+    viewpointId: raw.viewpoint_id === null ? null : text(raw.viewpoint_id),
+    spot: spot && { x: number(spot.x), y: number(spot.y), heading: number(spot.heading) },
+    lookAround: Number.isInteger(count) && count >= 1 && count <= 4 ? count : fail("invalid-photo-gallery"),
+  };
+};
+
+/** One route, as the gallery lists it and a save returns it. */
+export const parseGalleryRoute = (value: unknown): GalleryRoute => {
+  const raw = record(value);
+  return {
+    id: text(raw.route_id),
+    name: text(raw.name, 64),
+    missionId: missionId(raw.mission_id),
+    stops: list(raw.stops, MAX_CHECK_PHOTOS).map(routeStop),
   };
 };
 
@@ -152,5 +221,5 @@ export function parsePhotoGallery(value: unknown, entryId: string): PhotoGallery
     return { id: text(album.album), photos: parsed };
   });
   if (photos > MAX_PHOTOS) fail("invalid-photo-gallery");
-  return { map: galleryMap(raw.map), viewpoints: list(raw.viewpoints, MAX_VIEWPOINTS).map(parseGalleryViewpoint), albums };
+  return { map: galleryMap(raw.map), viewpoints: list(raw.viewpoints, MAX_VIEWPOINTS).map(parseGalleryViewpoint), routes: list(raw.routes, MAX_ROUTES).map(parseGalleryRoute), albums };
 }

@@ -84,7 +84,9 @@ async def prepare_api(hass: HomeAssistant, tmp_path: Path) -> list[ServiceCall]:
                     "summary": "A wet patch is visible.",
                 },
             }
-            for room in (stop.get("room") for stop in call.data["stops"])
+            for room in (
+                stop.get("room") for stop in call.data.get("stops", [{"room": "Hall"}])
+            )
         ]
         return {"robots": [{"entity_id": VACUUM, "photos": photos}]}
 
@@ -145,6 +147,15 @@ def inputs_for(filename: str) -> dict[str, Any]:
             "notify_service": "notify.blueprint_test_phone",
             "cooldown": {"seconds": 0},
         }
+    if filename == "photo_route.yaml":
+        return {
+            "vacuum": VACUUM,
+            "route": "Evening check",
+            "when": [{"trigger": "state", "entity_id": [PERSON], "to": "Work"}],
+            "household": [PERSON],
+            "phone_app": False,
+            "notify_service": "notify.blueprint_test_phone",
+        }
     inputs: dict[str, Any] = {"vacuum": VACUUM, "plan": "Saved test plan"}
     if filename == "clean_when_away.yaml":
         inputs.update(household=[PERSON], settle_time={"seconds": 0})
@@ -159,7 +170,7 @@ def inputs_for(filename: str) -> dict[str, Any]:
 
 async def fire_source_trigger(hass: HomeAssistant, filename: str) -> None:
     """Drive state/time/report triggers, never automation.trigger."""
-    if filename == "clean_when_away.yaml":
+    if filename in {"clean_when_away.yaml", "photo_route.yaml"}:
         hass.states.async_set(PERSON, "Work")
     elif filename == "pet_aware.yaml":
         hass.states.async_set(PET, "off")
@@ -259,6 +270,17 @@ async def test_import_save_reload_and_source_trigger(
             ("matic_robot", "firmware_notification"),
         ]
         assert calls[-1].data["action"] == "delivered"
+    elif filename == "photo_route.yaml":
+        assert [(call.domain, call.service) for call in calls] == [
+            ("matic_robot", "run_photo_tour"),
+            ("notify", "blueprint_test_phone"),
+        ]
+        assert calls[0].data["route"] == "Evening check"
+        assert calls[1].data == {
+            "title": "Evening check",
+            "message": "Hall: A wet patch is visible.",
+            "data": {},
+        }
     elif filename == "photo_on_alert.yaml":
         assert [(call.domain, call.service) for call in calls] == [
             ("notify", "blueprint_test_phone"),

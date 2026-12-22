@@ -16,6 +16,7 @@ from pytest_homeassistant_custom_component.common import (
 )
 
 from custom_components.matic_robot.const import DOMAIN
+from custom_components.matic_robot.photo_library import CheckShot
 from custom_components.matic_robot.photo_routes import PhotoRoutes
 
 from .hermes_sim import SimulatedRobot
@@ -85,6 +86,14 @@ async def test_a_saved_route_gets_a_button_that_runs_it(
     assert event.data["route"] == "Morning check"
     assert [photo["room"] for photo in event.data["photos"]] == ["Kitchen", "Study"]
     assert (event.data["missed"], event.data["error"]) == ([], None)
+    # Matic Map groups and compares photos by the route and stop they show.
+    library = loaded_entry.runtime_data.photos
+    assert [
+        library.photo(photo["photo_id"]).check for photo in event.data["photos"]
+    ] == [
+        CheckShot("Kitchen", 0, 0, "Morning check", route["route_id"]),
+        CheckShot("Study", 1, 0, "Morning check", route["route_id"]),
+    ]
 
     # An automation's press waits for the cooldown; a person's does not.
     await _dock(hass, loaded_entry, robot)

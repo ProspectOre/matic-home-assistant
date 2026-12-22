@@ -1,0 +1,194 @@
+blueprint:
+  name: "Matic: Photo route check"
+  description: >-
+    Runs a saved photo route when you choose, such as every night or when
+    everyone leaves, and tells your phone what it found. Choose an AI Task
+    entity to look at each photo for you: then you hear about a check only when
+    it sees a problem or can't tell, a stop was missed or the check could not finish. That
+    entity receives the full photos and your question, and its provider may be
+    cloud-based. The robot docks when it is done.
+  domain: automation
+  source_url: https://github.com/ProspectOre/matic-home-assistant/blob/main/blueprints/automation/matic_robot/photo_route.yaml
+  input:
+    vacuum:
+      name: Robot
+      description: The robot that takes the photos, for example vacuum.matic.
+      selector:
+        entity:
+          integration: matic_robot
+          domain: vacuum
+    route:
+      name: Photo route
+      description: >-
+        The name of a route saved in Matic Map's Photos, for example Evening
+        check.
+      selector:
+        text:
+    when:
+      name: When to check
+      description: >-
+        For example a time, the last person leaving home, or an alarm being
+        armed.
+      selector:
+        trigger:
+    household:
+      name: Only while these people are out
+      description: >-
+        The check is skipped while any of them is home. Leave empty to check
+        either way.
+      default: []
+      selector:
+        entity:
+          domain: person
+          multiple: true
+    notify_service:
+      name: Notification action
+      description: >-
+        For example notify.mobile_app_my_phone. Other notification actions,
+        such as Telegram or email, get the text without the photo.
+      selector:
+        text:
+    phone_app:
+      name: Home Assistant phone app
+      description: >-
+        Turn off when the notification action is not the Home Assistant phone
+        app, which shows the photo and the Open photo and Check again buttons.
+      default: true
+      selector:
+        boolean:
+    ai_task_entity_id:
+      name: AI Task entity (optional)
+      description: >-
+        Receives every full photo of the check and your question, and says
+        whether it sees a problem.
+      default: ""
+      selector:
+        entity:
+          domain: ai_task
+    question:
+      name: Question
+      description: Asked about every photo when an AI Task entity is chosen.
+      default: >-
+        Is there a problem visible, such as an open door, water, smoke or
+        something left on?
+      selector:
+        text:
+          multiline: true
+    only_problems:
+      name: Only tell me about problems
+      description: >-
+        Stay quiet when the AI Task entity sees no problem in any photo. A photo
+        too dark or blurred to judge is still reported.
+        Without an AI Task entity nobody has looked, so every check is sent.
+      default: true
+      selector:
+        boolean:
+    full_resolution_notification:
+      name: Send the full photo
+      description: >-
+        By default the notification shows a pixelated preview. Choose this only
+        when everyone who receives the notification may see the full photo.
+      default: false
+      selector:
+        boolean:
+
+mode: single
+max_exceeded: silent
+
+variables:
+  vacuum: !input vacuum
+  route: !input route
+  household: !input household
+  notify_service: !input notify_service
+  phone_app: !input phone_app
+  ai_task_entity_id: !input ai_task_entity_id
+  question: !input question
+  only_problems: !input only_problems
+  full_resolution_notification: !input full_resolution_notification
+  tag: "{{ 'matic_route_' ~ this.entity_id }}"
+  check_again: "{{ 'MATIC_CHECK_AGAIN_' ~ this.entity_id }}"
+
+triggers:
+  - triggers: !input when
+  - trigger: event
+    event_type: mobile_app_notification_action
+    id: matic_check_again
+
+conditions:
+  - condition: or
+    conditions:
+      # A person asked, so it runs whoever is home.
+      - "{{ trigger.id == 'matic_check_again' and trigger.event.data.action == check_again }}"
+      - >-
+        {{ trigger.id != 'matic_check_again'
+           and expand(household) | selectattr('state', 'eq', 'home') | list | count == 0 }}
+
+actions:
+  - action: matic_robot.run_photo_tour
+    target:
+      entity_id: "{{ vacuum }}"
+    data: >-
+      {{ dict({'route': route | trim, 'report_failures': true,
+               'full_resolution': full_resolution_notification,
+               'skip_cooldown': trigger.id == 'matic_check_again'},
+              **({'question': question, 'ai_task_entity_id': ai_task_entity_id}
+                 if ai_task_entity_id else {})) }}
+    response_variable: check
+    continue_on_error: true
+  - variables:
+      result: >-
+        {{ check.robots[0]
+           if check is defined and check.robots | default([]) | length > 0
+           else {'photos': [], 'missed': [],
+                 'error': {'message': 'The check did not start. Check the robot and the route name.'}} }}
+      photos: "{{ result.photos }}"
+      # What deserves attention: a problem in a photo, a photo nobody could
+      # look at, a missed stop and a check that ended early.
+      findings: >-
+        {% set ns = namespace(lines=[]) %}
+        {% for photo in photos %}
+          {% set place = photo.viewpoint | default(photo.room) %}
+          {% if photo.analysis is defined and (photo.analysis.problem or photo.analysis.unclear) %}
+            {% set ns.lines = ns.lines + [place ~ ': ' ~ photo.analysis.summary] %}
+          {% elif photo.analysis_error is defined %}
+            {% set ns.lines = ns.lines + [place ~ ': the AI task gave no answer, so look for yourself.'] %}
+          {% endif %}
+        {% endfor %}
+        {% for stop in result.missed | default([]) %}
+          {% set ns.lines = ns.lines + [stop.viewpoint | default(stop.room) ~ ' was missed. ' ~ stop.message] %}
+        {% endfor %}
+        {% if result.error is defined %}
+          {% set ns.lines = ns.lines + [result.error.message] %}
+        {% endif %}
+        {{ ns.lines }}
+      # The photo to show: the first with a problem, else the first.
+      shown: >-
+        {% set ns = namespace(photo=none) %}
+        {% for photo in photos if ns.photo is none
+             and (photo.analysis_error is defined
+                  or (photo.analysis is defined
+                      and (photo.analysis.problem or photo.analysis.unclear))) %}
+          {% set ns.photo = photo %}
+        {% endfor %}
+        {{ ns.photo or (photos[0] if photos | length > 0 else {}) }}
+  - if: >-
+      {{ findings | length == 0 and only_problems and ai_task_entity_id | length > 0 }}
+    then:
+      - stop: Nothing to report
+  - action: "{{ notify_service }}"
+    data:
+      title: "{{ route | trim }}"
+      message: >-
+        {% if findings | length > 0 %}{{ findings | join('\n') }}
+        {%- else %}{{ '1 photo' if photos | length == 1 else photos | length ~ ' photos' }}
+        {{- '. No problem seen.' if ai_task_entity_id else ' taken.' }}
+        {%- endif %}
+      data: >-
+        {{ dict({'group': 'matic_photo_check', 'tag': tag,
+                 'url': shown.map_url | default('/matic-map'),
+                 'clickAction': shown.map_url | default('/matic-map'),
+                 'actions': ([{'action': 'URI', 'title': 'Open photo', 'uri': shown.map_url}]
+                             if shown.map_url is defined else [])
+                            + [{'action': check_again, 'title': 'Check again'}]},
+                **({'image': shown.url} if shown.url is defined else {}))
+           if phone_app else {} }}
