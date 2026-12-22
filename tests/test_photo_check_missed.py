@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime, timedelta
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from homeassistant.exceptions import HomeAssistantError
@@ -283,3 +284,37 @@ async def test_a_check_cut_off_from_outside_still_finishes(monkeypatch, error) -
         )
 
     assert _finished(hass)["error"] == "photo_tour_stopped"
+
+
+@pytest.mark.parametrize("own", [True, False])
+async def test_a_late_photo_is_never_given_to_the_next_stop(clock, own: bool) -> None:
+    """The den's photo arrives while the check waits for the hall's."""
+
+    def taken_at(name: str, seconds: float) -> SimpleNamespace:
+        return SimpleNamespace(
+            photo_id=name,
+            captured_at=test_photo_tours.START + timedelta(seconds=seconds),
+        )
+
+    def now() -> datetime:
+        return test_photo_tours.START + timedelta(seconds=clock[0])
+
+    with patch.object(photo_tours.dt_util, "utcnow", now):
+        check, _, _ = await _check(
+            _Robot(),
+            ["Den", "Hall"],
+            *NO_PHOTO,
+            None,
+            taken_at("late", 9),
+            *([taken_at("own", 60)] if own else []),
+        )
+
+    if own:
+        assert isinstance(check, PhotoCheck)
+        assert [(p["room"], p["photo_id"]) for p in check.photos] == [("Hall", "own")]
+    else:
+        assert isinstance(check, PhotoCheckFailed)
+        assert [item.stop for item in check.check.missed] == [
+            {"room": "Den"},
+            {"room": "Hall"},
+        ]

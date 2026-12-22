@@ -257,7 +257,8 @@ actions:
                      if repeat.item.analysis is defined
                      else ('Photo taken at ' if place | lower == sensor_name | lower else place ~ ', ')
                        ~ (as_datetime(repeat.item.captured_at) | as_local)
-                         .strftime('%-I:%M %p') }}
+                         .strftime('%-I:%M %p')
+                       ~ ('. The AI task gave no answer.' if repeat.item.analysis_error is defined else '') }}
                 data: >-
                   {{ dict(phone_data,
                           tag=tag if repeat.first else tag ~ '_' ~ repeat.index,

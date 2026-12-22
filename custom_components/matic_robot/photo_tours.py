@@ -7,7 +7,7 @@ import logging
 import math
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import datetime, timedelta
 from time import monotonic
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
@@ -290,6 +290,8 @@ class _Tour:
     origin: str | None = None
     # The area the robot reported at each stop it reached.
     arrivals: list[str] = field(default_factory=list)
+    # When each snap that has no photo yet was sent.
+    unanswered: list[datetime] = field(default_factory=list)
     photos: list[dict[str, Any]] = field(default_factory=list)
     # By the stop's index.
     missed: dict[int, MissedStop] = field(default_factory=dict)
@@ -361,7 +363,13 @@ class _Tour:
             async with self.operation_timeout():
                 await _async_check_schedule(entry)
                 photo = await _async_photograph(
-                    self.hass, entry, self.entity_id, shot, self.arrivals, self.album
+                    self.hass,
+                    entry,
+                    self.entity_id,
+                    shot,
+                    self.arrivals,
+                    self.album,
+                    self.unanswered,
                 )
                 self.saved += 1
                 result = self._announce(shot, photo)
@@ -599,6 +607,7 @@ async def _async_photograph(
     shot: _Shot,
     arrivals: list[str],
     album: str,
+    unanswered: list[datetime],
 ) -> PhotoRecord:
     client = entry.runtime_data.client
     robot = RobotControls(hass, entry, entity_id)
@@ -676,7 +685,8 @@ async def _async_photograph(
         raise _error("photo_tour_low_battery", battery=str(current.battery_percentage))
     if not left_parked(current, arrivals[-1]):
         raise _error("photo_tour_robot_busy")
-    taken = len(photos.album(album))
+    before = {photo.photo_id for photo in photos.album(album)}
+    unanswered.append(dt_util.utcnow())
     if robot.reachable:
         # State read here can be newer than the state watch used for manual snaps.
         await robot.async_take_photo(album, verified_area=current.current_area)
@@ -684,13 +694,29 @@ async def _async_photograph(
     while monotonic() < deadline:
         await asyncio.sleep(POLL_SECONDS)
         await photos.async_refresh()
-        if len(shots := photos.album(album)) > taken:
+        if shots := [
+            photo
+            for photo in photos.album(album)
+            if photo.photo_id not in before and not _is_late(photo, unanswered)
+        ]:
             # The robot can be redirected while its photo is being saved.
             # Check the room again before returning a label for that image.
             if not left_parked(await _async_state(client), arrivals[-1]):
                 raise _error("photo_tour_robot_busy")
+            unanswered.clear()
             return shots[-1]
     raise _error("photo_tour_no_photo", room=label)
+
+
+def _is_late(photo: PhotoRecord, unanswered: list[datetime]) -> bool:
+    """Return whether a photo answers an earlier stop's snap, not the last one.
+
+    Halfway between the two snaps leaves the most room for the robot's clock.
+    """
+    if len(unanswered) < 2:
+        return False
+    earlier, latest = unanswered[-2:]
+    return photo.captured_at < earlier + (latest - earlier) / 2
 
 
 async def _async_image(entry: MaticConfigEntry, photo_id: str, room: str) -> bytes:

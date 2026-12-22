@@ -61,18 +61,18 @@ def _photo(number: int) -> RobotPhoto:
 class _Photos:
     """Reveal one queued photo per refresh, or nothing for ``None``.
 
-    A photo goes to the album the last snap asked for, once. Any other is manual.
+    A photo goes to the album the oldest open snap asked for. Any other is manual.
     """
 
     def __init__(self, *arrivals: RobotPhoto | None) -> None:
         self._arrivals = list(arrivals)
         self._albums: dict[str, list[RobotPhoto]] = {}
         self._saved: dict[str, RobotPhoto] = {}
-        self.expected: str | None = None
+        self.expected: list[str] = []
         self.albums_asked: list[str] = []
 
     def async_expect_photo(self, album: str):
-        self.expected = album
+        self.expected.append(album)
         self.albums_asked.append(album)
         return MagicMock()
 
@@ -93,7 +93,7 @@ class _Photos:
             raise arrival
         if arrival is None:
             return False
-        album, self.expected = self.expected or "manual", None
+        album = self.expected.pop(0) if self.expected else "manual"
         self._albums.setdefault(album, []).append(arrival)
         self._saved[arrival.photo_id] = arrival
         return True
@@ -870,8 +870,7 @@ async def test_tour_rechecks_robot_after_schedule_refresh(
             entry,
             "vacuum.matic",
             photo_tours._Shot(TourStop(room="Kitchen"), "Kitchen"),
-            [],
-            "album",
+            *([], "album", []),
         )
 
     assert raised.value.translation_key == expected
@@ -1151,7 +1150,7 @@ async def test_schedule_refresh_must_be_fresh_and_complete(failure) -> None:
     assert raised.value.translation_key == "photo_tour_schedule_conflict"
 
 
-async def _photograph_kitchen(_hass, _entry, _entity, _room, arrivals, _album):
+async def _photograph_kitchen(_hass, _entry, _entity, _room, arrivals, *_):
     arrivals.append("Kitchen")
     return _photo(1)
 
@@ -1173,7 +1172,7 @@ async def test_dock_cleanup_errors_do_not_mask_tour_failures(monkeypatch) -> Non
     hass = _hass()
     entry = _entry([], _Photos())
 
-    async def failed_photograph(_hass, _entry, _entity, _room, arrivals, _album):
+    async def failed_photograph(_hass, _entry, _entity, _room, arrivals, *_):
         arrivals.append("Kitchen")
         raise HomeAssistantError("original-photo-error")
 
@@ -1285,7 +1284,7 @@ async def test_tour_error_before_arrival_preserves_error_without_dock(
     hass = _hass()
     entry = _entry([], _Photos())
 
-    async def fail_before_arrival(_hass, _entry, _entity, _room, arrivals, _album):
+    async def fail_before_arrival(_hass, _entry, _entity, _room, arrivals, *_):
         assert not arrivals
         raise HomeAssistantError("before-arrival-error")
 
@@ -1351,7 +1350,7 @@ async def test_cleanup_deadline_expiry_skips_overdue_dock(monkeypatch, clock) ->
     hass = _hass()
     entry = _entry([], _Photos())
 
-    async def photograph(_hass, _entry, _entity, _room, arrivals, _album):
+    async def photograph(_hass, _entry, _entity, _room, arrivals, *_):
         arrivals.append("Kitchen")
         clock[0] = photo_tours.MAX_TOUR_SECONDS
         return _photo(1)

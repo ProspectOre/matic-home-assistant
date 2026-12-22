@@ -269,6 +269,20 @@ async def test_a_photo_does_not_hide_what_went_wrong(
     }
 
 
+async def test_a_photo_the_ai_could_not_judge_says_so(hass: HomeAssistant) -> None:
+    calls = await setup_blueprint(
+        hass,
+        photos=[photo(analysis_error="photo_tour_ai_failed")],
+        ai_task_entity_id="ai_task.home",
+    )
+
+    await open_door(hass)
+
+    assert calls.notified[1]["message"] == (
+        "Photo taken at 1:01 AM. The AI task gave no answer."
+    )
+
+
 async def test_plain_targets_get_text_only(hass: HomeAssistant) -> None:
     calls = await setup_blueprint(
         hass, photos=[photo()], phone_app=False, viewpoint="", room=" Kitchen "
