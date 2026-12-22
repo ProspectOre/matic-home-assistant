@@ -27,10 +27,10 @@ import { css } from "lit";
 // to every browser.
 export const tokens = css`
 :host {
---ms-safe-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
---ms-safe-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
---ms-safe-left: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
---ms-safe-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
+--ms-safe-top: var(--safe-area-inset-top, env(safe-area-inset-top));
+--ms-safe-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom));
+--ms-safe-left: var(--safe-area-inset-left, env(safe-area-inset-left));
+--ms-safe-right: var(--safe-area-inset-right, env(safe-area-inset-right));
 --ms-safe-start: var(--ms-safe-left);
 --ms-safe-end: var(--ms-no-end, var(--ms-safe-right));
 --ms-accent: var(--primary-color, light-dark(#0678ce, #58a6e8));

@@ -201,7 +201,8 @@ export const shellStyles = [tokens, base, controls, css`
       flex-direction: column;
       block-size: auto;
       max-block-size: calc(100% - 2rem);
-      padding: 0 max(var(--ms-space-3), var(--ms-safe-right)) max(var(--ms-space-3), var(--ms-safe-bottom)) max(var(--ms-space-3), var(--ms-safe-left));
+      padding-block: 0 max(var(--ms-space-3), var(--ms-safe-bottom));
+      padding-inline: max(var(--ms-space-3), var(--ms-safe-start)) max(var(--ms-space-3), var(--ms-safe-end));
       border-start-start-radius: var(--ms-radius-lg);
       border-start-end-radius: var(--ms-radius-lg);
       box-shadow: 0 -8px 26px rgb(0 0 0 / 14%);
