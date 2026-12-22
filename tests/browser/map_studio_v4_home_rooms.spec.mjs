@@ -268,8 +268,8 @@ test.describe("home by state", () => {
       await expect(cleanBar(gallery).nth(1)).toHaveText("Choose rooms");
       await expect(cleanBar(gallery).nth(2)).toHaveText("Clean an area");
       await expect(cleanBar(gallery).nth(3)).toHaveAccessibleName(/^Repeat last clean, /);
-      await expect(shortcutsGroup(gallery).locator(".shortcut")).toHaveCount(1);
-      await expect(planCard(gallery).locator(".shortcut-open")).toHaveAccessibleName(/^Settings for Daily clean/);
+      await expect(shortcutsGroup(gallery).locator(".saved-row")).toHaveCount(1);
+      await expect(planCard(gallery).locator(".saved-row__open")).toHaveAccessibleName(/^Daily clean/);
       await expect(planCard(gallery).getByRole("button", { name: "Run Daily clean" })).toBeVisible();
       expect(await group.evaluate((element, other) => !!(element.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING), await shortcutsGroup(gallery).elementHandle())).toBe(true);
       for (const name of ["Your plans", "Clean custom area", "Cleaning history", "Map history", "Map details"]) {
@@ -588,21 +588,21 @@ const focusedText = (page) => page.evaluate(() => {
   return active ? `${active.tagName.toLowerCase()} ${active.getAttribute("aria-label") ?? active.textContent.replace(/\s+/g, " ").trim()}` : null;
 });
 
-const planCard = (gallery) => shortcutsGroup(gallery).locator(".shortcut").first();
+const planCard = (gallery) => shortcutsGroup(gallery).locator(".saved-row").first();
 const planRun = (gallery) => planCard(gallery).getByRole("button", { name: "Run Daily clean" });
 
 test.describe("the plan card", () => {
   test("names the default plan with the picker's lines", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "ready" });
-    await expect(planCard(gallery).locator(".shortcut-open")).toHaveAccessibleName("Settings for Daily clean");
-    await expect(planCard(gallery).locator(".shortcut-run strong bdi")).toHaveText("Daily clean");
+    await expect(planCard(gallery).locator(".saved-row__open")).toHaveAccessibleName("Daily clean 3 rooms · Smart Order");
+    await expect(planCard(gallery).locator(".saved-row__open .ms-row__title bdi")).toHaveText("Daily clean");
     await expect(planCard(gallery).locator(".line")).toHaveCount(0);
   });
 
   test("the shortcut keeps due work in the next run preview", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "home-plan-due" });
     await expect(planCard(gallery).locator(".line")).toHaveCount(0);
-    await planCard(gallery).locator(".shortcut-open").click();
+    await planCard(gallery).locator(".saved-row__open").click();
     await gallery.locator("[data-plan-preview]").click();
     await expect(gallery.getByText("Mop due in Kitchen and Living room", { exact: true })).toBeVisible();
     await expect(gallery.getByText("Heavy duty vacuum due in Living room", { exact: true })).toBeVisible();
@@ -624,26 +624,25 @@ test.describe("the plan card", () => {
     const gallery = await loadGallery(page, { scenario: "home-plan-paused" });
     await expect(planCard(gallery).locator(".ms-chip")).toHaveText("Paused");
     await expect(planCard(gallery).locator(".line")).toHaveCount(0);
-    await expect(planCard(gallery).locator(".shortcut-open")).toHaveAccessibleName("Daily clean");
+    await expect(planCard(gallery).locator(".saved-row__open")).toHaveAccessibleName(/^Daily clean Paused/);
     await expect(planRun(gallery)).toHaveCount(0);
-    await expect(planCard(gallery).locator(".shortcut-open")).toHaveAccessibleDescription("Paused");
-    await planCard(gallery).locator(".shortcut-open").click();
+    await planCard(gallery).locator(".saved-row__open").click();
     expect(await snapshot(page)).toMatchObject({ workflow: "plan", planView: "edit" });
   });
 
   test("a plan shortcut opens settings and returns by Done or Escape", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "ready" });
-    await planCard(gallery).locator(".shortcut-open").click();
+    await planCard(gallery).locator(".saved-row__open").click();
     expect(await snapshot(page)).toMatchObject({ workflow: "plan", planView: "edit", planOrigin: "home" });
     await gallery.getByRole("button", { name: "Done" }).click();
     expect((await snapshot(page)).workflow).toBe("none");
-    await expect.poll(() => focusedText(page)).toMatch(/^button Settings for Daily clean/);
+    await expect.poll(() => focusedText(page)).toMatch(/^button Daily clean/);
 
     await page.keyboard.press("Enter");
     expect(await snapshot(page)).toMatchObject({ workflow: "plan", planView: "edit", planOrigin: "home" });
     await page.keyboard.press("Escape");
     expect((await snapshot(page)).workflow).toBe("none");
-    await expect.poll(() => focusedText(page)).toMatch(/^button Settings for Daily clean/);
+    await expect.poll(() => focusedText(page)).toMatch(/^button Daily clean/);
   });
 
   // The installed panel routes a shortcut's select-plan and Run plan through
@@ -676,7 +675,7 @@ test.describe("the plan card", () => {
     }, fixture.panelTag);
     await page.setViewportSize({ width: 1024, height: 768 });
     await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
-    const run = panel.locator('.shortcut button[data-launcher="run:plan:daily"]');
+    const run = panel.locator('.saved-row button[data-launcher="run:plan:daily"]');
     await expect(run).toHaveAccessibleName(/^Run Daily/);
     await expect(run).not.toHaveAttribute("aria-disabled", "true", { timeout: 15_000 });
     await page.evaluate(() => window.__panelFixture.failNextService("run_selected_plan", {
@@ -699,7 +698,7 @@ test.describe("the plan card", () => {
         const state = element.getWorkspaceSnapshot();
         element.replaceWorkspaceState({ ...state, resources: { ...state.resources, plans: { ...state.resources.plans, status: next, problem: next === "error" ? "plans-unavailable" : null } } });
       }, status);
-      await expect(planCard(gallery).locator(".shortcut-open")).toHaveAccessibleName(/^Daily clean/);
+      await expect(planCard(gallery).locator(".saved-row__open")).toHaveAccessibleName(/^Daily clean/);
       await expect(chooseRooms(gallery)).not.toHaveAttribute("aria-disabled", "true");
     });
   }
@@ -769,7 +768,7 @@ test.describe("the plan card", () => {
   // plan is already gone.
   test("Escape from a Run whose plan is gone returns home with focus on the card or heading", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "ready" });
-    await planCard(gallery).getByRole("button", { name: "Settings for Daily clean", exact: true }).click();
+    await planCard(gallery).locator(".saved-row__open").click();
     await gallery.locator("[data-plan-preview]").click();
     await expect(gallery.getByRole("heading", { level: 2, name: "Daily clean" })).toBeVisible();
     await gallery.evaluate((element) => {
@@ -792,9 +791,9 @@ test.describe("the plan card", () => {
       const plans = state.resources.plans;
       element.replaceWorkspaceState({ ...state, resources: { ...state.resources, plans: { ...plans, value: { ...plans.value, plans: plans.value.plans.map((plan) => ({ ...plan, name: longName })) } } } });
     }, name);
-    await expect(planCard(gallery).locator(".shortcut-open")).toHaveAccessibleName(`Settings for ${name}`);
-    await expect(planCard(gallery).locator(".shortcut-run strong bdi")).toHaveText(name);
-    const title = planCard(gallery).locator(".card-name");
+    await expect(planCard(gallery).locator(".saved-row__open")).toHaveAccessibleName(`${name} 3 rooms · Smart Order`);
+    await expect(planCard(gallery).locator(".saved-row__open .ms-row__title bdi")).toHaveText(name);
+    const title = planCard(gallery).locator(".ms-row__title bdi");
     const widths = await title.evaluate((element) => ({ scroll: element.scrollWidth, client: element.clientWidth }));
     expect(widths.scroll, JSON.stringify(widths)).toBeLessThanOrEqual(widths.client + 1);
     // The card itself stays inside the sheet.

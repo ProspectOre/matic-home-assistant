@@ -6,17 +6,17 @@ Open **Matic Map** in the Home Assistant sidebar to plan, clean and browse maps.
 
 ## Saved plans
 
-Open **Plans** > **Create a plan**. Name the plan, then open **Rooms** or **Rooms and custom areas**
-and choose at least one item. Open a room to change its cleaning mode, coverage or schedule.
+Open **Plans** > **Create a plan**. Name the plan, then choose rooms on the map or in the list, and
+custom areas under them. Tap a chosen room to change its cleaning mode, coverage or schedule.
 New rooms use the robot's defaults. **Smart Stop** is off by default for each room and custom area. Turn on **Tiptoe** in a room to keep the robot quiet there at any hour; other rooms follow the quiet hours in **Robot settings**, and one-time cleans and custom areas can't use a room's Tiptoe.
-Choose **Cleaning order** to use **Smart Order** or **Saved order**. With **Saved order**,
-drag the handle or tap a row to choose its position. Select **Save**.
+Under **Rules**, set the **Cleaning order** to **Smart Order** or **Saved order**. With **Saved order**,
+drag a row by its handle or tap its number to choose a position. Select **Save**.
 New plans ask the robot to return to the dock after cleaning.
 
 <a id="run-and-edit"></a>
-Tap a saved plan anywhere except **Run** to edit its settings. Choose **Next run**
-to preview the run. **Reconnect** keeps room settings and restarts the schedule count when you save.
-**Run** starts the clean directly from the list. In **Edit**, **Plan enabled** controls whether the plan can start here,
+A plan has the same row on **Home** and in **Plans**. **Run** starts it. Tap the rest of the row to edit
+the plan, which opens on its rooms. Choose **Next run** to preview the run. **Reconnect** keeps room settings and restarts the schedule count when you save.
+Under **Name and rules**, **Plan enabled** controls whether the plan can start here,
 in automations or through Home Assistant actions. Use **Pause** in the Now bar to pause a clean in progress.
 **Show on Home** updates your [shortcuts](#home-shortcuts) immediately. Tap **Done** to leave an unchanged plan.
 After edits, tap **Save** or **Cancel**. Cancel asks before discarding changes. **More actions** > **Delete** removes the plan.
@@ -145,5 +145,5 @@ Assistant; automations need only the saved name.
 
 ## Home shortcuts
 
-New plans and areas appear on **Home** by default. Turn off **Show on Home** to hide one. Tap a shortcut to run it. Tap the gear on the right to edit it. If shortcuts don’t load, tap **Try again** in settings.
+New plans and areas appear on **Home** by default. Turn off **Show on Home** to hide one. **Run** starts one. Tap the rest of its row to open it. If shortcuts don’t load, tap **Try again** in settings.
 Tap the dotted handle beside **Shortcuts**. Drag a row by its handle or use the arrows. Each move saves automatically for you and this robot. Tap **Done** to exit.

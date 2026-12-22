@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { installPanelFixture, openPlanPicker, openPlanRooms } from "./map_studio_v4_panel_fixture.mjs";
+import { installPanelFixture, openPlanPicker, openPlanRooms, openPlanRules } from "./map_studio_v4_panel_fixture.mjs";
 import { spaceTab } from "./map_studio_v4_space_nav.mjs";
 
 const plan = (id, name) => ({
@@ -23,7 +23,8 @@ async function setup(page, plans = [plan("daily", "Daily")]) {
   await panel.getByRole("button", { name: `Edit ${plans[0].name}`, exact: true }).click();
   // Opening Edit moves focus to its heading a frame later; typing before
   // that would lose the keystrokes to the focus move.
-  await expect(panel.getByRole("heading", { level: 2, name: "Edit plan" })).toBeFocused();
+  await expect(panel.getByRole("heading", { level: 2, name: plans[0].name })).toBeFocused();
+  await openPlanRules(panel);
   return { panel, fixture };
 }
 
@@ -529,6 +530,7 @@ for (const result of ["success", "reject", "timeout", "lost reply"]) {
     const fits = () => panel.locator(".sheet-body").evaluate(el => el.scrollWidth <= el.clientWidth + 1);
     expect(await fits()).toBe(true);
     await row.click();
+    await openPlanRules(panel);
     await expect(field).toHaveValue(name);
     expect(await fits()).toBe(true);
   });

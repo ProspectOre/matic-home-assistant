@@ -2,7 +2,6 @@ import { html, nothing } from "lit";
 import type { CleaningMode, CoverageSetting, PlanRoom } from "./backend-contracts";
 import type { PlanDraftArea } from "./contracts";
 import { isNativeSelectControl } from "./gesture-controller";
-import { icon, iconBack } from "./icons";
 import { COVERAGES, MODES, coverageLabel, modeLabel, scheduleLine, settingLabel } from "./plan-cadence";
 import { formatNumber, type Translate } from "./plan-copy";
 import { roomSmartStop, roomTiptoe } from "./room-smart-stop";
@@ -33,8 +32,6 @@ export interface RoomSheetContext {
   readonly locale: string;
   /** The shared reason's id while a save holds every Edit control, else null. */
   readonly held: string | null;
-  /** The list the sheet returns to, as its heading names it. */
-  readonly back: string;
   readonly close: () => void;
 }
 
@@ -93,33 +90,28 @@ const modeFields = (context: RoomSheetContext, target: RoomSheetTarget, note: st
 };
 
 const group = (id: string, title: string, body: unknown) => html`<section class="sheet-group" aria-labelledby=${id}>
-  <h4 class="ms-group-title" id=${id}>${title}</h4>
+  <h3 class="ms-group-title" id=${id}>${title}</h3>
   <div class="ms-group">${body}</div>
 </section>`;
 
 /**
  * One room's or custom area's settings in plan Edit, opened from its row:
  * Cleaning, Stopping, Limits and Cleaning routine for a room; Cleaning and
- * Stopping for a custom area, which runs every time. Back and Escape return
- * to the row.
+ * Stopping for a custom area, which runs every time. The panel's heading
+ * names it; Back there and Escape return to the row.
  */
 export const roomSheet = (context: RoomSheetContext, target: RoomSheetTarget) => {
   const { t, held } = context;
   const room = target.kind === "room" ? target.room : null;
-  return html`<section class="room-sheet" data-room-sheet=${target.key} aria-labelledby="room-sheet-title"
+  return html`<div class="room-sheet" data-room-sheet=${target.key}
     @keydown=${(event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented || isNativeSelectControl(event)) return;
       event.preventDefault();
       event.stopPropagation();
       context.close();
     }}>
-    <div class="room-sheet__head">
-      <button class="ms-btn ms-btn--secondary" type="button" data-room-sheet-back @click=${context.close}>
-        ${icon(iconBack, { directional: true })}<span>${context.back}</span></button>
-      <h3 id="room-sheet-title" tabindex="-1"><bdi dir="auto">${target.name}</bdi></h3>
-      ${target.kind === "area" ? html`<p class="ms-meta">${t("v4_plan_area_every_run", "Custom area · Every run")}</p>
-        ${target.problem ? html`<p class="ms-meta">${target.problem}</p>` : nothing}` : nothing}
-    </div>
+    ${target.kind === "area" ? html`<p class="ms-meta">${t("v4_plan_area_every_run", "Custom area · Every run")}</p>
+      ${target.problem ? html`<p class="ms-meta">${target.problem}</p>` : nothing}` : nothing}
     ${group("sheet-cleaning", t("v4_room_sheet_cleaning", "Cleaning"), html`<div class="sheet-fields">
       ${modeFields(context, target, room ? modeChangeNote(room, t) : null)}</div>
       ${room && target.kind === "room" ? roomTiptoe(t, target.name, room, held, (tiptoe) => target.change({ tiptoe }), target.tiptoeDefault) : nothing}`)}
@@ -137,5 +129,5 @@ export const roomSheet = (context: RoomSheetContext, target: RoomSheetTarget) =>
     ${target.kind === "room" ? html`
       ${group("sheet-limits", t("v4_room_sheet_limits", "Limits"), target.limit)}
       <div class="sheet-routine">${target.routine}</div>` : nothing}
-  </section>`;
+  </div>`;
 };

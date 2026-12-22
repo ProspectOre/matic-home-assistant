@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { loadGallery } from "./map_studio_v4_gallery.mjs";
-import { openPlanPicker } from "./map_studio_v4_panel_fixture.mjs";
+import { openPlanPicker, openPlanRules } from "./map_studio_v4_panel_fixture.mjs";
 
 const settleSheet = (gallery) => gallery.locator(".mobile-sheet").evaluate((element) => new Promise((resolve) => {
   let last = -1;
@@ -24,11 +24,10 @@ test("short phone keeps plan footer reachable below the reserved map controls", 
   await gallery.getByRole("button", { name: /^Daily clean/ }).click();
   await settleSheet(gallery);
   const sheet = gallery.locator(".mobile-sheet");
-  await expect(sheet).toHaveAttribute("data-detent", "full");
+  // Half height keeps the plan's rooms on the map in view.
+  await expect(sheet).toHaveAttribute("data-detent", "half");
   // The form's last control scrolls above the footer.
-  await gallery.locator("details[data-plan-edit-group]").evaluateAll((groups) => {
-    for (const group of groups) group.open = true;
-  });
+  await openPlanRules(gallery);
   const runEnd = gallery.getByRole("switch", { name: "Skip occupied rooms" });
   await runEnd.scrollIntoViewIfNeeded();
   await expect(runEnd).toBeInViewport();
@@ -46,19 +45,19 @@ test("plan settings overview on a phone @mobile", async ({ page }, info) => {
   await openPlanPicker(gallery);
   await gallery.getByRole("button", { name: /^Daily clean/ }).click();
   await settleSheet(gallery);
-  const options = gallery.locator(".plan-options");
-  await expect(options.getByRole("switch")).toHaveCount(2);
+  // The rooms come first, over a map that stays in view and undimmed.
+  await expect(gallery.locator(".mobile-sheet")).toHaveAttribute("data-detent", "half");
   const footer = await gallery.locator(".action-bar").boundingBox();
-  for (const row of await gallery.locator(".plan-options > *, .edit-group > summary, .plan-occupancy").all()) {
-    const box = await row.boundingBox();
-    expect(box.height).toBeGreaterThanOrEqual(44);
-    expect(box.y + box.height).toBeLessThanOrEqual(footer.y);
-  }
+  const first = await gallery.locator("#edit-rooms .ms-row, .edit-rooms li").first().boundingBox();
+  expect(first.y + first.height).toBeLessThanOrEqual(footer.y);
+  await expect(gallery.locator("[data-rules-summary]")).toHaveText("Smart Order · Shown on Home");
+  for (const row of await gallery.locator(".edit-group > summary").all()) expect((await row.boundingBox()).height).toBeGreaterThanOrEqual(44);
   const actions = gallery.locator(".action-bar");
   await expect(actions.getByRole("button")).toHaveText(["Done"]);
   const done = actions.getByRole("button", { name: "Done" });
   expect((await done.boundingBox()).width).toBeGreaterThan(340);
   await gallery.locator(".mobile-sheet").screenshot({ path: info.outputPath("plan-overview.png"), scale: "css", animations: "disabled" });
+  await openPlanRules(gallery);
   await gallery.getByRole("textbox", { name: "Plan name" }).fill("New name");
   await expect(actions.getByRole("button")).toHaveText(["Cancel", "Save"]);
   await actions.getByRole("button", { name: "Cancel" }).click();
@@ -85,6 +84,7 @@ test("unsaved plan dialog keeps editing safe on a phone @mobile", async ({ page 
   const gallery = await loadGallery(page, { narrow: true });
   await openPlanPicker(gallery);
   await gallery.getByRole("button", { name: /^Daily clean/ }).click();
+  await openPlanRules(gallery);
   const field = gallery.getByRole("textbox", { name: "Plan name" });
   await field.fill("Evening clean");
   const cancel = gallery.locator(".action-bar").getByRole("button", { name: "Cancel" });
