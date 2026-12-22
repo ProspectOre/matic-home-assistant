@@ -198,6 +198,8 @@ export class MaticMapCanvasV4 extends LitElement {
   .map-rail:has(> .ms-chip) .map-tools:has(.map-controls-pending) { position: relative; inset: auto; }
   .map-rail > .ms-chip { position: static; grid-area: 2 / 1 / auto / -1; }
 }
+/* Large text: Ride along goes under Map options, clear of the floor. */
+@container (max-width: 20rem) { .map-tools { flex-direction: column-reverse; align-items: end; } }
 @container (max-width: 29rem) {
 /* Keep the top row of room labels below the selection controls. */
 .map-rail:has(.choosing) ~ .scene-window { inset-block-start: min(0.75rem + var(--ms-control) + 2 * var(--ms-space-1) + var(--ms-space-2), (100% - var(--map-sheet-offset, 0px)) / 3); }

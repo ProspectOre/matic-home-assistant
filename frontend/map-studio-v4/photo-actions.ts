@@ -49,7 +49,7 @@ export class PhotoActions extends LitElement {
     .row > .ms-btn { flex:1 1 auto }
     .row > .compact { flex:none }
     .row > .browse { display:none }
-    @media (orientation:landscape) and (max-height: 440px) {
+    @media (orientation:landscape) and (max-height: 440px) and (max-width: 639px) {
       .row > .browse { display:inline-flex; min-block-size:var(--ms-control) }
     }
     @media (min-height: 600px) {

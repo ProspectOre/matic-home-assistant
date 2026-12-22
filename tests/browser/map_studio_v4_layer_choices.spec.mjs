@@ -308,8 +308,8 @@ test("Zoom updates the camera in place and Fit restores the floor and launcher f
   await expect(controls).toHaveCount(0);
 });
 
-test("short landscape keeps map controls usable above the robot status and restores the full sheet", async ({ page }) => {
-  await page.setViewportSize({ width: 844, height: 390 });
+test("a short sheet keeps map controls usable above the robot status and goes back to full", async ({ page }) => {
+  await page.setViewportSize({ width: 600, height: 390 });
   const panel = await mount(page);
   const sheet = panel.locator(".mobile-sheet");
   await expect(sheet).toHaveAttribute("data-detent", "full");

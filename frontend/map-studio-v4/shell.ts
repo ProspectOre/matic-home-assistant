@@ -1315,7 +1315,7 @@ export class MaticMapShellV4 extends LitElement {
     const toast = this._toast && shouldToast(this._toast, status, !state.fullMap && (showDrawTools || !narrow || this.#sheet.detent !== "peek"),
       this.#t(this._toast.key, this._toast.fallback, this._toast.placeholders)) ? this._toast : null;
     return html`
-      <div class=${`root ${narrow ? "narrow" : "wide"}${compact ? " compact" : ""}`} @keydown=${this.#keyboard}>
+      <div class=${`root ${narrow ? "narrow" : "wide"}${this.#sheet.compact ? " compact" : ""}`} @keydown=${this.#keyboard}>
         <button class="skip-link ms-btn ms-btn--primary" type="button" @click=${this.#skipToMap}>${this.#t("v4_skip_to_map", "Skip to the map")}</button>
         <button class="skip-link ms-btn ms-btn--primary" type="button" @click=${this.#skipToWorkspace}>${this.#t("v4_skip_to_workspace", "Skip to the panel")}</button>
         <div class="app">

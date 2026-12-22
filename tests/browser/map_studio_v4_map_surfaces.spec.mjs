@@ -248,11 +248,11 @@ test.describe("help", () => {
     await expect(viewButton(retained)).toBeVisible();
   });
 
-  test("short landscape keeps map help visible and in the viewport", async ({ page }) => {
+  test("a short sheet keeps map help visible and in the viewport", async ({ page }) => {
     const gallery = await loadGallery(page, {
       scenario: "ready",
       narrow: true,
-      viewport: { width: 844, height: 390 },
+      viewport: { width: 600, height: 390 },
     });
     await patchState(gallery, { view: "top" });
     await gallery.locator(".stage").evaluate((stage) => {
@@ -288,7 +288,7 @@ test.describe("help", () => {
     expect(bounds).not.toBeNull();
     expect(bounds.height).toBeGreaterThan(80);
     expect(bounds.x).toBeGreaterThanOrEqual(0);
-    expect(bounds.x + bounds.width).toBeLessThanOrEqual(844);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(600);
     expect(bounds.y).toBeGreaterThanOrEqual(0);
     expect(bounds.y + bounds.height).toBeLessThanOrEqual(390);
     await dialog.getByRole("button", { name: "Close" }).click();
