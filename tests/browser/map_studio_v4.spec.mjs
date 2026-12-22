@@ -5989,11 +5989,11 @@ test.describe("Map Studio v0.4 foundation", () => {
 
   const DRAW_TOOL_NAMES = ["Points", "Paint", "Erase", "Move map", "Undo", "Redo", "Clear", /^Brush width, 60 cm/];
 
-  async function expectDrawTools(gallery, tools) {
+  async function expectDrawTools(gallery, tools, names = DRAW_TOOL_NAMES) {
     await expect(tools).toHaveCount(8);
     for (let index = 0; index < 8; index += 1) {
       const tool = tools.nth(index);
-      await expect(tool).toHaveAccessibleName(DRAW_TOOL_NAMES[index]);
+      await expect(tool).toHaveAccessibleName(names[index]);
       const bounds = await tool.boundingBox();
       expect(bounds.width, `tool ${index} width`).toBeGreaterThanOrEqual(44);
       expect(bounds.height, `tool ${index} height`).toBeGreaterThanOrEqual(44);
@@ -6036,7 +6036,8 @@ test.describe("Map Studio v0.4 foundation", () => {
     const toolbar = dock.locator(".draw-tools");
     await expect(toolbar).toHaveRole("toolbar");
     await expect(toolbar).toHaveClass(/draw-tools--row/);
-    await expectDrawTools(gallery, toolbar.locator("button"));
+    // The brush sits beside the tools that use it, so a short row scrolls Clear away and not the brush.
+    await expectDrawTools(gallery, toolbar.locator("button"), [...DRAW_TOOL_NAMES.slice(0, 4), DRAW_TOOL_NAMES[7], ...DRAW_TOOL_NAMES.slice(4, 7)]);
     await expect(gallery.locator(".sheet-tools")).toHaveCount(0);
     const dockBounds = await dock.boundingBox();
     const inspector = await gallery.locator(".inspector").boundingBox();
@@ -8114,7 +8115,7 @@ for (const narrow of [false, true]) for (const direction of ["ltr", "rtl"]) {
     const zone = toolbar.getByRole("button", { name: "Points", exact: true });
     const paint = toolbar.getByRole("button", { name: "Paint", exact: true });
     const erase = toolbar.getByRole("button", { name: "Erase", exact: true });
-    const brush = toolbar.getByRole("button", { name: /^Brush width/ });
+    const last = toolbar.getByRole("button", { name: narrow ? /^Brush width/ : "Clear", exact: true });
     await expect(toolbar.locator('button[tabindex="0"]')).toHaveCount(1);
     await paint.focus();
     const before = await snapshot(page);
@@ -8122,12 +8123,12 @@ for (const narrow of [false, true]) for (const direction of ["ltr", "rtl"]) {
     await expect(erase).toBeFocused();
     await expect(paint).toHaveAttribute("tabindex", "-1");
     await erase.press("End");
-    await expect(brush).toBeFocused();
-    await brush.press(forward);
+    await expect(last).toBeFocused();
+    await last.press(forward);
     await expect(zone).toBeFocused();
     await zone.press(backward);
-    await expect(brush).toBeFocused();
-    await brush.press("Home");
+    await expect(last).toBeFocused();
+    await last.press("Home");
     await expect(zone).toBeFocused();
     // Moving focus never paints or changes the map camera / chosen tool.
     expect((await snapshot(page)).draw).toEqual(before.draw);

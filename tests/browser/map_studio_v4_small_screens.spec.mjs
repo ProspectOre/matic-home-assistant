@@ -73,22 +73,55 @@ test.describe("a phone on its side", () => {
     expect(panel.x - options.x - options.width).toBeLessThan(20);
   });
 
-  test("every drawing tool is on the map beside the panel", async ({ page }) => {
+  test("right to left, the panel keeps clear of a notch on its own side", async ({ page }) => {
+    const gallery = await stage(page, "rooms-ready", [844, 390]);
+    await page.evaluate(() => { document.documentElement.dir = "rtl"; });
+    const clean = gallery.getByRole("button", { name: /^Clean \d+ rooms$/u });
+    const options = gallery.getByRole("button", { name: "Map options", exact: true });
+    await gallery.evaluate((element) => element.style.setProperty("--safe-area-inset-left", "62px"));
+    await expect.poll(async () => (await clean.boundingBox()).x).toBeGreaterThanOrEqual(62);
+    const panel = await gallery.locator(".inspector").boundingBox();
+    expect((await options.boundingBox()).x - panel.x - panel.width).toBeLessThan(20);
+    await gallery.evaluate((element) => {
+      element.style.setProperty("--safe-area-inset-left", "0px");
+      element.style.setProperty("--safe-area-inset-right", "62px");
+    });
+    await expect.poll(async () => (await clean.boundingBox()).x).toBeLessThan(62);
+    const floor = await gallery.getByRole("combobox", { name: "Choose floor" }).boundingBox();
+    expect(floor.x + floor.width).toBeLessThanOrEqual(844 - 62);
+  });
+
+  test("the drawing tools stay in one row on the map, clear of the point editor", async ({ page }) => {
     for (const size of [[640, 360], [667, 375], [844, 390]]) {
-      const gallery = await stage(page, "draw", size);
+      const gallery = await stage(page, "draw-points", size);
       const map = await gallery.locator("matic-map-canvas-v4").boundingBox();
-      for (const tool of ["outline", "paint", "erase"]) {
+      const dock = gallery.locator(".map-dock");
+      const buttons = dock.locator(".draw-tools button");
+      const inside = async (button, tool) => {
+        const box = await button.boundingBox();
+        const at = JSON.stringify([size, tool, await button.textContent(), box]);
+        expect(Math.min(box.width, box.height), at).toBeGreaterThanOrEqual(44);
+        expect(box.x, at).toBeGreaterThanOrEqual(map.x);
+        expect(box.x + box.width, at).toBeLessThanOrEqual(map.x + map.width);
+      };
+      await gallery.evaluate((element) => {
+        const state = element.getWorkspaceSnapshot();
+        element.replaceWorkspaceState({ ...state, draw: { ...state.draw, tool: "outline", circles: [{ x: 2.25, y: 1.75, radius: 0.7 }],
+          outline: { closed: true, points: [{ x: 1, y: 1 }, { x: 3.5, y: 1 }, { x: 3.5, y: 2.5 }, { x: 1, y: 2.5 }] } } });
+      });
+      await expect(buttons).toHaveCount(7);
+      for (const button of await buttons.all()) await inside(button, "outline");
+      await gallery.getByRole("button", { name: "Point 1", exact: true }).click();
+      const editor = await gallery.locator(".zone-help").boundingBox();
+      expect(editor.y + editor.height, String(size)).toBeLessThanOrEqual((await dock.boundingBox()).y);
+      for (const tool of ["paint", "erase"]) {
         await gallery.locator(`[data-tool=${tool}]`).click();
-        const buttons = gallery.locator(".map-dock .draw-tools button");
-        await expect(buttons).toHaveCount(tool === "outline" ? 7 : 8);
-        for (const button of await buttons.all()) {
-          const box = await button.boundingBox();
-          const at = JSON.stringify([size, tool, await button.textContent(), box]);
-          expect(box.width, at).toBeGreaterThanOrEqual(44);
-          expect(box.x, at).toBeGreaterThanOrEqual(map.x);
-          expect(box.x + box.width, at).toBeLessThanOrEqual(map.x + map.width);
-          expect(box.y + box.height, at).toBeLessThanOrEqual(map.y + map.height);
-        }
+        await expect(buttons).toHaveCount(8);
+        await buttons.first().scrollIntoViewIfNeeded();
+        for (const button of (await buttons.all()).slice(0, 6)) await inside(button, tool);
+        await buttons.last().scrollIntoViewIfNeeded();
+        await inside(buttons.last(), tool);
+        expect((await dock.boundingBox()).height, tool).toBeLessThan(80);
       }
     }
   });

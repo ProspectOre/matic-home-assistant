@@ -1,6 +1,5 @@
 import { LitElement, adoptStyles, css, html, nothing } from "lit";
 import { controls } from "./controls";
-import type { renderDrawTools } from "./draw-tools";
 import { icon, iconClose, iconHelp, iconMapOptions } from "./icons";
 import { RovingFocusController } from "./roving-focus";
 import { readCanvasPalette, watchTheme } from "./theme-probe";
@@ -127,7 +126,7 @@ export class MaticMapCanvasV4 extends LitElement {
     }
 
     /* Navigation has stable corners; only orbit controls follow the sheet. */
-    .map-rail { --row: calc(44px + 2 * var(--ms-space-2)); position: absolute; inset: 0.75rem; inset-inline: max(0.75rem, var(--ms-safe-left)) max(0.75rem, var(--ms-safe-right)); z-index: 6; pointer-events: none; }
+    .map-rail { --row: calc(44px + 2 * var(--ms-space-2)); position: absolute; inset: 0.75rem; inset-inline: max(0.75rem, var(--ms-safe-start)) max(0.75rem, var(--ms-safe-end)); z-index: 6; pointer-events: none; }
     .map-rail > * { pointer-events: auto; }
     slot[name="scrim"] { display: contents; pointer-events: none; }
     ::slotted(.sheet-scrim) { pointer-events: auto; }
@@ -216,7 +215,7 @@ export class MaticMapCanvasV4 extends LitElement {
   localize?: Localize;
   dates?: DateFormat;
   outlineEditor?: OutlineEditor;
-  renderDrawTools?: typeof renderDrawTools;
+  renderDrawTools?: (layout: "row") => TemplateResult | undefined;
   drawReady = false;
   onDrawOverlayStatus?: (status: RendererModuleStatus) => void;
   retry?: (event: Event) => void;
@@ -771,12 +770,8 @@ export class MaticMapCanvasV4 extends LitElement {
 
   #renderDock(showScene: boolean) {
     const state = this.state;
-    if (!showScene || state.workflow !== "draw" || this.narrow || !this.#drawToolsReady()) return nothing;
-    return this.renderDrawTools?.(state, {
-      intent: (intent) => this.#intent(intent),
-      openBrush: () => this.#intent({ type: "set-precision-open", value: !state.precisionOpen }),
-      t: (key, fallback, placeholders) => this.#t(key, fallback, placeholders),
-    }, "row");
+    return showScene && state.workflow === "draw" && !this.narrow && this.#drawToolsReady()
+      ? this.renderDrawTools?.("row") : nothing;
   }
 
   #showScene(): boolean {

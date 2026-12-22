@@ -737,7 +737,8 @@ test.describe("Draw tools", () => {
     const toolbar = toolbarOf(canvasOf(gallery));
     const tools = toolbar.locator("button");
     await expect(tools).toHaveCount(8);
-    for (const [index, name] of DRAW_TOOLS.entries()) await expect(tools.nth(index)).toHaveAccessibleName(name);
+    const names = [...DRAW_TOOLS.slice(0, 4), DRAW_TOOLS[7], ...DRAW_TOOLS.slice(4, 7)];
+    for (const [index, name] of names.entries()) await expect(tools.nth(index)).toHaveAccessibleName(name);
     await expect(gallery.locator(".action-bar").getByRole("button", { name: "Clear" })).toHaveCount(0);
     const clear = toolbar.getByRole("button", { name: "Clear", exact: true });
     const before = (await snapshot(page)).draw.circles.length;
@@ -1781,7 +1782,7 @@ test.describe("Final review", () => {
       expect(box.x + box.width).toBeLessThanOrEqual(canvas.x + canvas.width);
       expect(await toolbar.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
     };
-    const labelWidth = () => buttons.last().locator(".ms-btn__label").evaluate((label) => label.getBoundingClientRect().width);
+    const labelWidth = () => toolbar.locator(".draw-brush .ms-btn__label").evaluate((label) => label.getBoundingClientRect().width);
     // The 664 px inspector canvas cannot hold eight labelled 44 px tools (≈766 px): labels drop first.
     await inside();
     expect(await labelWidth()).toBeLessThanOrEqual(1);

@@ -72,7 +72,7 @@ const drawCanvasStyles = css`
     }
 
     .map-scale {
-      inset-inline-start: max(0.9rem, var(--ms-safe-left));
+      inset-inline-start: max(0.9rem, var(--ms-safe-start));
       inset-block-end: calc(5.2rem + var(--map-sheet-offset, 0px));
       display: grid;
       justify-items: start;
@@ -101,10 +101,12 @@ const drawCanvasStyles = css`
       .map-dock .draw-tools button { padding-inline: 0; inline-size: var(--ms-control); }
       .map-dock .draw-tools .ms-btn__label { position: absolute; overflow: hidden; inline-size: 1px; block-size: 1px; margin: -1px; padding: 0; border: 0; clip-path: inset(50%); white-space: nowrap; }
     }
-    /* Eight 44px tools need 386px: a narrower map wraps them, and the scale leaves for the top. */
+    /* Beside the panel on a small phone the map is 320px wide: seven 44px tools fit side by side. An
+       eighth scrolls, so the row never grows over the point editor or a toast. */
     @container (max-width: 420px) {
-      .map-dock .draw-tools { flex-wrap: wrap; justify-content: center; }
-      .map-root:has(.map-dock) .map-scale { inset-block-end: auto; inset-block-start: 76px; }
+      .map-dock { max-inline-size: 100%; }
+      .map-dock .draw-tools { gap: 0; padding-inline: 1px; overflow-x: auto; }
+      .map-dock .draw-tools button { flex: none; }
     }
     .zone-overlay { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
     .zone-overlay svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }

@@ -16,9 +16,9 @@ export const shellStyles = [tokens, base, controls, css`
     }
 
     /* Fixed layout widths also hold when HA uses a different root font size. */
-    .root { --ms-inspector: calc(380px + var(--ms-safe-right)); position: relative; min-block-size: 0; block-size: 100%; }
+    .root { --ms-inspector: calc(380px + var(--ms-safe-end)); position: relative; min-block-size: 0; block-size: 100%; }
     /* The compact inspector, 640 to 1023 px landscape. */
-    @container (max-width: 1023px) { .root { --ms-inspector: calc(320px + var(--ms-safe-right)); } }
+    @container (max-width: 1023px) { .root { --ms-inspector: calc(320px + var(--ms-safe-end)); } }
 
     .skip-link:focus {
       position: absolute;
@@ -44,7 +44,7 @@ export const shellStyles = [tokens, base, controls, css`
       gap: min(var(--ms-space-2), 2vi);
       min-inline-size: 0;
       padding-block-start: var(--ms-safe-top);
-      padding-inline: max(var(--ms-space-3), var(--ms-safe-left)) max(var(--ms-space-3), var(--ms-safe-right));
+      padding-inline: max(var(--ms-space-3), var(--ms-safe-start)) max(var(--ms-space-3), var(--ms-safe-end));
       border-block-end: 1px solid var(--ms-line);
       background: var(--ms-local);
       box-shadow: var(--ms-shadow-1);
@@ -93,12 +93,12 @@ export const shellStyles = [tokens, base, controls, css`
       min-inline-size: 0;
       min-block-size: 0;
       padding-block-end: var(--ms-safe-bottom);
-      padding-inline-end: var(--ms-safe-right);
+      padding-inline-end: var(--ms-safe-end);
       border-inline-start: 1px solid var(--ms-line);
       background: var(--ms-local);
     }
     /* The panel covers that edge, so the map beside it needs no inset there. */
-    .wide .workspace:not(.full-map) .canvas { --safe-area-inset-right: 0px; }
+    .wide .workspace:not(.full-map) .canvas { --ms-no-end: 0px; }
 
     /* The Now bar: the inspector's head, the top of the phone sheet and the Full map pill. */
     .now-bar { display: flex; flex: 1; flex-wrap: wrap; gap: var(--ms-space-2); align-items: center; min-inline-size: 0; }
