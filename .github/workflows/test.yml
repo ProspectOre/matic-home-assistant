@@ -57,7 +57,13 @@ jobs:
           cache: pip
       - run: python -m pip install --upgrade pip
         if: ${{ !fromJSON(env.RECHECK) }}
-      - run: python -m pip install -e '.[test]'
+      # The second install moves dependencies back to the versions this Home
+      # Assistant ships. The pytest helper patches a habluetooth function that
+      # version 10 removed.
+      - run: |
+          python -m pip install -e '.[test]'
+          constraints=$(python -c 'from importlib.util import find_spec; print(find_spec("homeassistant").submodule_search_locations[0])')/package_constraints.txt
+          python -m pip install --constraint "$constraints" -e '.[test]'
         if: ${{ !fromJSON(env.RECHECK) }}
       - run: pytest --cov=custom_components/matic_robot --cov-report=term-missing
         if: ${{ !fromJSON(env.RECHECK) }}
