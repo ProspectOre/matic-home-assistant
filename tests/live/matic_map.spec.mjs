@@ -390,11 +390,11 @@ test("rooms chosen in Matic Map are cleaned and the run finishes", async ({ page
   expect(started.current_area).toBe("Kitchen");
   expect(started.commands.filter(({ channel }) => channel === "user_command")).toHaveLength(1);
   await captureNativeOwnership(page, robot, testInfo, "first-command-cleaning");
-  await expect(page.locator(".now-detail").filter({ hasText: "In Kitchen" })).toBeVisible();
+  await expect(page.locator(".now-title").filter({ hasText: "Cleaning Kitchen" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Stop" })).toBeVisible();
 
   await step(robot, "finish_room");
-  await expect(page.getByText("In Study")).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(".now-title").filter({ hasText: "Cleaning Study" })).toBeVisible({ timeout: 30_000 });
   await captureNativeOwnership(page, robot, testInfo, "first-room-finished");
   await step(robot, "finish_room");
   await captureNativeOwnership(page, robot, testInfo, "second-room-finished");
@@ -476,7 +476,7 @@ test("Go to room sends the docked robot to one room", async ({ page, robot }) =>
   await returnToTasksHome(page);
 });
 
-test("Skip in Change this clean drops a room from a clean started in Matic Map", async ({ page, robot }) => {
+test("Skip in a room's menu drops a room from a clean started in Matic Map", async ({ page, robot }) => {
   await returnToTasksHome(page);
   await expectReadyToClean(page, robot);
   const panel = page.getByRole("complementary", { name: "Cleaning panel" });
@@ -487,13 +487,12 @@ test("Skip in Change this clean drops a room from a clean started in Matic Map",
   await page.getByRole("button", { name: "Clean 2 rooms" }).click();
   await expect.poll(async () => (await robotState(robot)).phase).toBe("cleaning");
   expect((await robotState(robot)).plan).toEqual(["Kitchen", "Study"]);
-  await expect(page.locator(".now-detail").filter({ hasText: "In Kitchen" })).toBeVisible();
+  await expect(page.locator(".now-title").filter({ hasText: "Cleaning Kitchen" })).toBeVisible();
 
   // Queue changes live on Home.
   await returnToTasksHome(page);
-  const queue = page.getByRole("region", { name: "This clean's queue" });
-  await queue.getByRole("button", { name: "Change this clean", exact: true }).click();
-  await queue.getByRole("combobox", { name: "Room", exact: true }).selectOption({ label: "Study" });
+  const queue = page.getByRole("region", { name: "This clean" });
+  await queue.getByRole("button", { name: "Change Study", exact: true }).click();
   try {
     await queue.getByRole("button", { name: "Skip" }).click();
     // Verify the simulated robot's queue independently of the panel's notice.

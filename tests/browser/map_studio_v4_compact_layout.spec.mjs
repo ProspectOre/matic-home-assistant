@@ -73,7 +73,7 @@ test.describe("Now bar (MS-STATUS-01, MS-STATUS-05)", () => {
 
   test("the backend's Stop fence keeps Stopping while the robot still reports cleaning", async ({ page }) => {
     const gallery = await stage(page, "cleaning", { width: 1440, height: 900 });
-    await expect(strip(gallery).title).toHaveText("Cleaning");
+    await expect(strip(gallery).title).toHaveText("Cleaning Kitchen");
     await gallery.evaluate((element) => {
       const state = element.getWorkspaceSnapshot();
       element.replaceWorkspaceState({
@@ -96,8 +96,9 @@ test.describe("Now bar (MS-STATUS-01, MS-STATUS-05)", () => {
   test("cleaning names the room the robot reports when it is on this floor", async ({ page }) => {
     const gallery = await stage(page, "cleaning", { width: 1440, height: 900 });
     await patch(gallery, { currentArea: "the kitchen" });
-    await expect(strip(gallery).detail).toHaveText("In Kitchen");
+    await expect(strip(gallery).title).toHaveText("Cleaning Kitchen");
     await patch(gallery, { currentArea: "Garage" });
+    await expect(strip(gallery).title).toHaveText("Cleaning");
     await expect(strip(gallery).detail).toHaveText("92% battery");
     await patch(gallery, { currentArea: null, coherence: "unavailable" });
     await expect(strip(gallery).detail).toHaveText("Live map unavailable");

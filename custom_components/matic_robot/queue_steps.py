@@ -13,8 +13,8 @@ from dataclasses import dataclass
 from typing import Literal
 
 from .client import CleaningMode, CoverageSetting
-from .map_schema import QueueArea, QueueStep
-from .plan_model import AreaLeg, CleaningRoom
+from .map_schema import QueueArea, QueuePast, QueueStep
+from .plan_model import AreaLeg, CleaningRoom, PlanLeg
 from .plan_queue import run_queue
 from .plan_records import RecoveryCheckpoint
 
@@ -32,6 +32,8 @@ class RunSteps:
     later: tuple[QueueStep, ...]
     # Every custom area the run still lists, for Clean again.
     areas: tuple[QueueArea, ...]
+    # The rooms and areas the run confirmed as cleaned, in run order.
+    past: tuple[QueuePast, ...]
 
 
 def run_steps(
@@ -54,7 +56,9 @@ def run_steps(
     done = checkpoint.completed_room_ids | checkpoint.settled_room_ids
     if checkpoint.leg_index is None:
         unfinished = tuple(room for room in rooms if room.room_id not in done)
-        return RunSteps(unfinished, False, None, (), ())
+        completed = [r for r in rooms if r.room_id in checkpoint.completed_room_ids]
+        past = tuple(_past_room(room, room_names, confirmed=True) for room in completed)
+        return RunSteps(unfinished, False, None, (), (), past)
     index = checkpoint.leg_index
     current = legs[index] if 0 <= index < len(legs) else []
     later: list[QueueStep] = []
@@ -67,12 +71,29 @@ def run_steps(
                 for room in leg
                 if room.room_id not in done
             )
+    past = tuple(_past_steps(checkpoint, legs[: index + 1], room_names))
     if isinstance(current, AreaLeg):
         ended = index in checkpoint.finished_area_legs | checkpoint.skipped_area_legs
         area = None if ended else _area_step(current, "current")
-        return RunSteps((), True, area, tuple(later), areas)
+        return RunSteps((), True, area, tuple(later), areas, past)
     unfinished = tuple(room for room in current if room.room_id not in done)
-    return RunSteps(unfinished, False, None, tuple(later), areas)
+    return RunSteps(unfinished, False, None, tuple(later), areas, past)
+
+
+def unconfirmed_rooms(
+    steps: RunSteps, queued: Iterable[QueueStep], room_names: Mapping[str, str]
+) -> list[QueuePast]:
+    """Return the current leg's rooms that left the robot's queue without a result.
+
+    The robot can drop a room from its queue long before the run can confirm
+    it, sometimes only when the whole mission ends.
+    """
+    waiting = {step["id"] for step in queued if step["kind"] == "room"}
+    return [
+        _past_room(room, room_names, confirmed=False)
+        for room in steps.rooms
+        if room.room_id not in waiting
+    ]
 
 
 def queue_settings(
@@ -114,6 +135,43 @@ def _room_step(
         "source": "executor",
         "cleaning_mode": mode.value if mode else None,
         "coverage_setting": coverage.value if coverage else None,
+    }
+
+
+def _past_steps(
+    checkpoint: RecoveryCheckpoint,
+    legs: Iterable[PlanLeg],
+    room_names: Mapping[str, str],
+) -> Iterable[QueuePast]:
+    finished = checkpoint.finished_area_legs - checkpoint.skipped_area_legs
+    for index, leg in enumerate(legs):
+        if not isinstance(leg, AreaLeg):
+            for room in leg:
+                if room.room_id in checkpoint.completed_room_ids:
+                    yield _past_room(room, room_names, confirmed=True)
+        elif index in finished:
+            step = _area_step(leg, "waiting")
+            yield {
+                "kind": "area",
+                "id": step["id"],
+                "name": step["name"],
+                "confirmed": True,
+                "cleaning_mode": step["cleaning_mode"],
+                "coverage_setting": step["coverage_setting"],
+            }
+
+
+def _past_room(
+    room: CleaningRoom, room_names: Mapping[str, str], *, confirmed: bool
+) -> QueuePast:
+    step = _room_step(room, room_names, "waiting")
+    return {
+        "kind": "room",
+        "id": step["id"],
+        "name": step["name"],
+        "confirmed": confirmed,
+        "cleaning_mode": step["cleaning_mode"],
+        "coverage_setting": step["coverage_setting"],
     }
 
 

@@ -35,41 +35,43 @@ and, during a plan run, its `run_id`.
 
 ## Matic Map
 
-While a clean is active, Matic Map's Home lists what is left of it. The read
-is private to the selected robot and is polled only during a live clean.
+While a clean is active, Matic Map's Home shows it as one list, **This clean**:
+what is done, the room or custom area the robot is on, then what follows. The
+card above names the place, such as **Cleaning Kitchen**. The read is private to
+the selected robot and is polled only during a live clean.
 
 - The part the robot is on comes from the robot's own queue, in robot order,
   with each room's known mode and coverage. If that readback is unavailable or stale,
-  the remaining stops are unknown. Queue edits wait for fresh data. Crossing
-  a room never puts it back in the waiting list.
+  the remaining stops are unknown, and the list says so. Queue edits wait for
+  fresh data. Crossing a room never puts it back in the waiting list.
 - During a plan run, the parts after it follow in run order: their rooms and
-  custom areas, each with its mode and coverage. A custom area the robot is
-  cleaning is listed as the current item. Skipped and finished rooms and
-  areas are left out.
+  custom areas, each with its mode and coverage.
+- During a plan run, a room or custom area stays in the list with a tick once
+  the run confirms it. The robot can drop a room from its queue before the run
+  has a result, and then the room says **Waiting for its result**. Skipped
+  rooms and areas are left out. A clean started in the Matic app has no such
+  record, so its finished rooms leave the list.
 
-The list says where its order comes from, such as **Robot queue, then the
-plan**, and never changes order before Home Assistant confirms a change. While
+The list never changes order before Home Assistant confirms a change. While
 a change is pending, another change cannot be sent. After a timeout, check
 the robot’s queue before making another change. Nothing retries automatically. A custom area cleaned outside a plan run, for example one started in
 the Matic app, is named but can't be changed here.
 
-In **This clean's queue**, the current step says **Cleaning now**. Select
-**Change this clean** to open the controls, or the arrow beside a room or custom
-area to open them on that row. Check the name above the controls
-before choosing **Skip**, **Clean next** or **Clean again**. Selecting a row alone
-doesn't change the queue.
+Select the arrow on a room or custom area to open its menu. It offers only the
+changes that row can take: **Skip**, **Clean next** or **Clean again**. Opening a
+menu doesn't change the queue. If the robot refuses a change, the row says why.
 
-Changing a room’s mode or coverage creates a draft. You can switch rooms and
-come back to it while that visit is still waiting. Choose **Apply settings** for
-a waiting room or **Restart room** to start the current room over. The queue
+Changing a room’s mode or coverage creates a draft. You can open another room's
+menu and come back to it while that visit is still waiting. Choose **Apply settings** for
+a waiting room or **Restart room** to start the current room over. The list
 shows the robot’s confirmed settings until the change comes through. These
 changes apply to this clean only. The saved plan stays the same.
 
 For the custom area being cleaned, **Skip** moves on and **Clean again** adds it
-to the end of the run. A room outside the queue has **Add room** instead. It sends
-the selected cleaning mode and coverage through `clean_room_again`. A custom area
+to the end of the run. **Add a room** adds one that isn't in the list. It starts from
+your default cleaning mode and coverage and sends them through `clean_room_again`. A custom area
 keeps its own settings unless you change them. The controls wait for confirmation,
-then a notice explains what changed or why the robot refused the change.
+then a notice says what changed.
 
 ## Plan runs
 

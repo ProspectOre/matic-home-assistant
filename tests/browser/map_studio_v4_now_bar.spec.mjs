@@ -40,7 +40,7 @@ for (const narrow of [false, true]) {
   test(`Stop is in the Now bar at peek, half, full and in full map${narrow ? " @mobile" : ""}`, async ({ page }) => {
     const gallery = await loadGallery(page, "cleaning", narrow);
     await expect(nowBar(gallery)).toHaveCount(1);
-    await expect(nowBar(gallery).locator(".now-title")).toHaveText("Cleaning");
+    await expect(nowBar(gallery).locator(".now-title")).toHaveText("Cleaning Kitchen");
     if (narrow) {
       const sheet = gallery.locator(".mobile-sheet");
       const collapse = gallery.getByRole("button", { name: "Collapse panel", exact: true });
@@ -170,7 +170,7 @@ test("pausing a plan run keeps the plan", async ({ page }) => {
     "sensor.synthetic_cleaning_history": { state: "ready", attributes: structuredClone(ACTIVE_HISTORY) },
   });
   const runId = () => panel.evaluate((element) => element.getWorkspaceSnapshot().lastRun?.runId ?? null);
-  await expect(nowBar(panel).locator(".now-title")).toHaveText("Cleaning");
+  await expect(nowBar(panel).locator(".now-title")).toHaveText("Cleaning Kitchen");
   await nowBar(panel).getByRole("button", { name: "Pause", exact: true }).click();
   await expect.poll(async () => (await motionCalls(page)).length).toBe(1);
   // A paused part holds: the run stays running and its rooms stay its own.
@@ -250,7 +250,7 @@ test("a save while the robot cleans leaves Stop one tap away", async ({ page }) 
       room_order: ["room-kitchen", "room-hall"], return_to_base: true, finish_current_room: false, finish_current_room_threshold: 50,
     }],
   });
-  await expect(nowBar(panel).locator(".now-title")).toHaveText("Cleaning");
+  await expect(nowBar(panel).locator(".now-title")).toHaveText("Cleaning Kitchen");
   await openPlanPicker(panel);
   await panel.getByRole("button", { name: /^Daily/ }).click();
   await panel.locator("matic-map-shell-v4").first().evaluate((shell) => shell.dispatchEvent(new CustomEvent("matic-workspace-intent", {

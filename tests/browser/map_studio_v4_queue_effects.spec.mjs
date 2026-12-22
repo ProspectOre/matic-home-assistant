@@ -32,27 +32,22 @@ test("adding a queue room sends the requested room settings", async ({ page }) =
   }, "vacuum.synthetic"]);
 });
 
-test("the current queue leads the phone panel and its room action only selects a room @mobile", async ({ page }) => {
+test("the current list leads the phone panel and opening a row's menu changes nothing @mobile", async ({ page }) => {
   const gallery = await loadGallery(page, { scenario: "cleaning-live-queue", narrow: true });
-  const queue = gallery.getByRole("list", { name: "This clean's queue" });
-  const room = gallery.getByRole("combobox", { name: "Room", exact: true });
-  const changes = gallery.getByRole("button", { name: "Change this clean", exact: true });
-  await expect(queue).toBeVisible();
-  const items = queue.getByRole("listitem");
-  const target = items.last();
+  const list = gallery.getByRole("list", { name: "This clean", exact: true });
+  await expect(list).toBeVisible();
+  const target = list.getByRole("listitem").last();
   const name = await target.locator("strong").innerText();
-  // The change form stays folded under the queue until a row asks for it.
-  await expect(changes).toHaveAttribute("aria-expanded", "false");
-  await expect(room).toBeHidden();
-  expect((await queue.boundingBox()).y).toBeLessThan((await changes.boundingBox()).y);
+  await expect(list.getByRole("combobox")).toHaveCount(0);
   await page.evaluate(() => {
     window.queueActions = [];
     document.addEventListener("matic-workspace-action", event => window.queueActions.push(event.detail.id));
   });
   await target.getByRole("button", { name: `Change ${name}`, exact: true }).click();
-  await expect(changes).toHaveAttribute("aria-expanded", "true");
-  await expect(room).toBeFocused();
-  await expect(room.locator("option:checked")).toHaveText(name);
+  await expect(target.getByRole("group", { name: `Change ${name}` })).toBeVisible();
+  for (const control of await target.locator("button:visible, select:visible").all()) {
+    expect((await control.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  }
   expect(await page.evaluate(() => window.queueActions)).toEqual([]);
 });
 

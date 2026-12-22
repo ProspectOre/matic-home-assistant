@@ -255,7 +255,7 @@ test("a cold unavailable scene keeps Stop available and recovers queue controls 
   const panel = page.locator(fixture.panelTag);
   await expect.poll(() => page.evaluate(() => window.__panelFixture.pendingSceneReadCount())).toBe(1);
   await expect(panel.getByRole("button", { name: "Stop cleaning" })).toBeEnabled();
-  await expect(panel.getByRole("region", { name: "This clean's queue" }).getByRole("status")).toHaveText("Loading…");
+  await expect(panel.getByRole("region", { name: "This clean" }).getByRole("status")).toHaveText("Loading…");
   expect(await panel.evaluate((element) => element.getWorkspaceSnapshot().map.available)).toBe(false);
   expect(await panel.evaluate((element) => element.getWorkspaceSnapshot().resources.plans.status)).toBe("idle");
   expect(await page.evaluate(() => window.__panelFixture.planReads)).toBe(0);
@@ -470,7 +470,7 @@ test("a no-map queue fallback waits two seconds without loading workflows, then 
   const panel = page.locator(fixture.panelTag);
   await expect(panel.getByRole("button", { name: "Stop cleaning" })).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.__panelFixture.pendingSceneReadCount())).toBe(1);
-  await expect(panel.getByRole("region", { name: "This clean's queue" }).getByRole("status")).toHaveText("Loading…");
+  await expect(panel.getByRole("region", { name: "This clean" }).getByRole("status")).toHaveText("Loading…");
   expect(await panel.evaluate((element) => element.getWorkspaceSnapshot().map.available)).toBe(false);
   const beforeAdmission = await panel.evaluate((element) => {
     const state = element.getWorkspaceSnapshot();
@@ -491,7 +491,7 @@ test("a no-map queue fallback waits two seconds without loading workflows, then 
   await page.clock.runFor(Math.max(0, 2_000 - elapsedAtBoundary));
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().optionalUiReady)).toBe(true);
   expect(queueModuleRequests).toBe(0);
-  await expect(panel.getByRole("region", { name: "This clean's queue" }).getByRole("status")).toContainText("unavailable");
+  await expect(panel.getByRole("region", { name: "This clean" }).getByRole("status")).toContainText("unavailable");
   console.info("[workspace queue fallback admission]", JSON.stringify({ beforeAdmission, beforeDeadline, atDeadline: {
     queueModuleRequests, ...await panel.evaluate((element) => {
       const state = element.getWorkspaceSnapshot();
@@ -597,7 +597,7 @@ test("queue module failure keeps Stop available and explicit retry restores the 
   const panel = page.locator(fixture.panelTag);
   await expect(panel.getByRole("button", { name: "Stop cleaning" })).toBeVisible();
   await expect.poll(() => moduleAttempts).toBe(1);
-  await expect(panel.getByRole("region", { name: "This clean's queue" }).getByRole("status")).toBeVisible();
+  await expect(panel.getByRole("region", { name: "This clean" }).getByRole("status")).toBeVisible();
   await panel.getByRole("button", { name: "Stop cleaning" }).click();
   await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls
     .some(({ service }) => service === "stop_intelligent_cleaning"))).toBe(true);
@@ -610,13 +610,13 @@ test("queue module failure keeps Stop available and explicit retry restores the 
   await fixture.remount();
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
   const resumed = page.locator(fixture.panelTag);
-  await expect(resumed.getByRole("list", { name: "This clean's queue" })).toContainText("Kitchen");
+  await expect(resumed.getByRole("list", { name: "This clean" })).toContainText("Kitchen");
   await expect(resumed.locator(".queue button")).toHaveCount(0);
   await expect(resumed.getByRole("button", { name: "Stop cleaning" })).toBeEnabled();
   await expect(resumed.getByRole("button", { name: "Check robot status" })).toBeEnabled();
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
   await reportCurrentVacuum(resumed);
-  await expect(resumed.getByRole("region", { name: "This clean's queue" })).toBeVisible();
+  await expect(resumed.getByRole("region", { name: "This clean" })).toBeVisible();
   await expect(resumed.getByRole("button", { name: "Stop cleaning" })).toBeVisible();
   await openQueueChanges(resumed);
   await expect(resumed.getByRole("group", { name: "Change Kitchen" }).getByRole("button", { name: "Skip" })).toBeVisible();
@@ -643,7 +643,7 @@ test("queue writes load with the lazy workflow and never delay static Stop", asy
   expect(firstMapPaths.some((path) => /\/chunks\/catalog-writes-[^/]+\.js$/u.test(path))).toBe(false);
   await expect(panel.getByRole("button", { name: "Stop cleaning" })).toBeVisible();
   await expect.poll(() => writeModuleRequests).toBe(1);
-  await expect(panel.getByRole("region", { name: "This clean's queue" }).getByRole("status")).toHaveText("Loading…");
+  await expect(panel.getByRole("region", { name: "This clean" }).getByRole("status")).toHaveText("Loading…");
   await expect(panel.getByRole("button", { name: "Stop cleaning" })).toBeEnabled();
   await panel.getByRole("button", { name: "Stop cleaning" }).click();
   await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls
@@ -667,15 +667,16 @@ test("queue actions wait for lazy writes, then a rapid duplicate tap sends one s
   const panel = page.locator(fixture.panelTag);
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().map.available)).toBe(true);
   await expect.poll(() => writeModuleRequests).toBe(1);
-  await expect(panel.getByRole("region", { name: "This clean's queue" }).getByRole("status")).toHaveText("Loading…");
+  await expect(panel.getByRole("region", { name: "This clean" }).getByRole("status")).toHaveText("Loading…");
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls
     .filter(({ service }) => service === "skip_room").length)).toBe(0);
   releaseModule();
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().queueControllerStatus)).toBe("ready");
+  await openQueueChanges(panel, "Kitchen");
   await page.evaluate(() => window.__panelFixture.deferNextService());
   await panel.evaluate((element) => {
     const button = element.shadowRoot.querySelector("matic-map-shell-v4")
-      .shadowRoot.querySelector('[role="group"][aria-label="Change Kitchen"] button');
+      .shadowRoot.querySelector('.queue-actions button');
     button.click();
     button.click();
   });
@@ -743,7 +744,7 @@ test("battery-only updates preserve queue admission and a ready action", async (
   const panel = page.locator(fixture.panelTag);
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().map.available)).toBe(true);
   await expect.poll(() => writeModuleRequests).toBe(1);
-  await expect(panel.getByRole("region", { name: "This clean's queue" }).getByRole("status")).toHaveText("Loading…");
+  await expect(panel.getByRole("region", { name: "This clean" }).getByRole("status")).toHaveText("Loading…");
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls
     .filter(({ service }) => service === "skip_room").length)).toBe(0);
   await panel.evaluate((element) => {

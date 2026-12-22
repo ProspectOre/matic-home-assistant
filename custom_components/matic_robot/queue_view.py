@@ -18,12 +18,12 @@ from .client import (
     resolve_current_queue_room,
 )
 from .http import PRIVATE_NO_STORE_HEADERS, QUEUE_API_URL, runtime_for_entry
+from .map_schema import QueuePast, QueueSource, QueueStep
 from .map_schema import QueueSnapshot as QueueProjection
-from .map_schema import QueueSource, QueueStep
 from .plan_model import CleaningRoom
 from .plan_records import LastRun, RecoveryCheckpoint
 from .queue_revision import queue_revision
-from .queue_steps import RunSteps, queue_settings, run_steps
+from .queue_steps import RunSteps, queue_settings, run_steps, unconfirmed_rooms
 
 QUEUE_READ_SECONDS = 12
 
@@ -125,6 +125,7 @@ class MaticQueueView(HomeAssistantView):
                         snapshot.session_tag,
                         checkpoint,
                     ),
+                    unconfirmed_rooms(steps, rows, room_names) if steps else (),
                 )
         fallback = _managed_rows(
             steps.rooms if steps is not None else (),
@@ -223,6 +224,7 @@ def _response(
     steps: list[QueueStep],
     run: RunSteps | None,
     revision: str | None = None,
+    unconfirmed: Sequence[QueuePast] = (),
 ) -> web.Response:
     body: QueueProjection = {
         "entry_id": entry_id,
@@ -232,6 +234,7 @@ def _response(
         "current_room_id": current_room_id,
         "steps": steps[:256],
         "areas": list(run.areas[:256]) if run is not None else [],
+        "past": [*(run.past if run is not None else ()), *unconfirmed][:256],
     }
     if revision is not None:
         body["queue_revision"] = revision

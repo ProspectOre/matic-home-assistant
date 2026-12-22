@@ -177,7 +177,7 @@ const queueChangeNotice = (
   const { translation_key: key } = (error ?? {}) as Record<string, unknown>;
   const copy = typeof key === "string" ? QUEUE_REFUSED[key] : undefined;
   return copy
-    ? makeNotice("error", copy[0], copy[1])
+    ? { ...makeNotice("error", copy[0], copy[1]), target: { kind: action.kind, id: action.targetId } }
     : makeNotice("warning", "v4_notice_queue_unconfirmed", "The earlier change may still take effect after you check. Another change could repeat it. Check the queue in the Matic app before continuing.");
 };
 

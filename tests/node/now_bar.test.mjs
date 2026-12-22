@@ -100,7 +100,7 @@ test("queue prefixes, duplicates and transit rooms never imply completed work", 
   const step = (id, kind = "room") => ({ kind, id, name: id, position: "waiting", source: "robot", cleaningMode: null, coverageSetting: null });
   const cleaning = (queue) => ({ ...ready, activity: "cleaning", lastRun: run, resources: { ...ready.resources,
     queue: { ...ready.resources.queue, value: queue && { entryId: ready.selection.entryId, runId: "run-1", source: "robot",
-      observedAt: 1, currentRoomId: "office", steps: [], areas: [], ...queue } } } });
+      observedAt: 1, currentRoomId: "office", steps: [], areas: [], past: [], ...queue } } } });
   const steps = [step("office"), step("bedroom"), step("bath"), step("bath"), step("rug", "area")];
   for (const source of ["robot", "executor"]) {
     for (const length of [2, 7, 5, 8, 1, 3]) {
@@ -123,7 +123,8 @@ test("queue prefixes, duplicates and transit rooms never imply completed work", 
     for (const percent of [44, 100]) {
       const status = statusCopy({ ...active, coherence,
         lastRun: { ...run, estimate: { room: "Kitchen", roomId: "kitchen", percent } } });
-      assert.equal(status.title, "Cleaning edges");
+      // The title names the room only while the map confirms where the robot is.
+      assert.equal(status.title, coherence === "current" ? "Cleaning Kitchen" : "Cleaning edges");
       assert.equal(status.estimate, "55% overall · about 44 min left");
       if (coherence !== "current") assert.doesNotMatch(status.detail, /Kitchen/u);
     }
@@ -143,7 +144,7 @@ test("mixed targets, map verification and alarms never manufacture progress", ()
       target: { kind: "area", id: "rug", name: "Rug" } },
     robotRun: { phase: null, percent: 100, remainingSeconds: 60 },
   };
-  assert.equal(statusCopy(active).title, "Cleaning");
+  assert.equal(statusCopy(active).title, "Cleaning Rug");
   assert.equal(statusCopy(active).detail, "");
   assert.equal(statusCopy(active).estimate, undefined);
   for (const lastRun of [null, { ...active.lastRun, roomCount: 0, completedRoomCount: 0 }]) {

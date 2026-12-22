@@ -264,6 +264,56 @@ async def test_a_run_that_reaches_an_area_during_the_read_is_withheld(monkeypatc
     assert body["areas"] == []
 
 
+def _past(body):
+    return [(item["kind"], item["id"], item["confirmed"]) for item in body["past"]]
+
+
+async def test_what_the_run_is_past_stays_listed(monkeypatch):
+    checkpoint = _checkpoint(
+        [_room("room-kitchen"), RUG, MAT, _room("room-study"), _room("room-hall")],
+        leg_index=3,
+        completed_room_ids=["room-kitchen"],
+        finished_area_legs=[1, 2],
+        skipped_area_legs=[2],
+    )
+    queue = QueueSnapshot(
+        current_region_id=HALL_ID,
+        rooms=(QueueRoom(HALL_ID, CleaningMode.VACUUM, CoverageSetting.QUICK),),
+    )
+    runtime = _runtime(checkpoint, current_area="Hall", queue=queue)
+
+    body = await _read(monkeypatch, runtime)
+
+    # The skipped area is not done, and the robot dropped Study before the run
+    # had a result for it.
+    assert _past(body) == [
+        ("room", "room-kitchen", True),
+        ("area", "area-rug", True),
+        ("room", "room-study", False),
+    ]
+    assert body["past"][0] == {
+        "kind": "room",
+        "id": "room-kitchen",
+        "name": "Kitchen",
+        "confirmed": True,
+        "cleaning_mode": "vacuum",
+        "coverage_setting": "standard",
+    }
+
+
+async def test_an_unread_robot_queue_reports_no_room_as_left(monkeypatch):
+    checkpoint = _checkpoint(
+        [_room("room-kitchen"), _room("room-hall")],
+        leg_index=0,
+        completed_room_ids=["room-kitchen"],
+    )
+
+    body = await _read(monkeypatch, _runtime(checkpoint, current_area="Hall"))
+
+    assert body["source"] == "current_room"
+    assert _past(body) == [("room", "room-kitchen", True)]
+
+
 def test_later_rooms_keep_their_plan_name_and_known_settings_only():
     checkpoint = RecoveryCheckpoint.parse(
         {
@@ -313,6 +363,7 @@ def test_a_checkpoint_without_a_leg_index_lists_its_unfinished_rooms():
     assert steps is not None
     assert [room.room_id for room in steps.rooms] == ["room-study"]
     assert (steps.later, steps.areas) == ((), ())
+    assert [item["id"] for item in steps.past] == ["room-kitchen"]
 
 
 @pytest.mark.parametrize(

@@ -37,7 +37,7 @@ for (const [viewport, fontSize] of [
     }, fontSize);
     const shell = page.locator(fixture.panelTag).locator("matic-map-shell-v4");
     const status = shell.locator(".now-bar .now-copy");
-    await expect(status).toContainText("In Master Bedroom");
+    await expect(status).toContainText("Cleaning Master Bedroom");
     await expect(status.locator(".now-detail")).toContainText("About 35% of this room");
     const layout = await status.evaluate((element) => {
       const rect = element.getBoundingClientRect();
@@ -67,7 +67,7 @@ for (const [viewport, fontSize] of [
       if (await collapse.isVisible()) await collapse.press("Enter");
       await expect(sheet).toHaveAttribute("data-detent", "peek");
     }
-    await expect(status).toContainText("In Master Bedroom");
+    await expect(status).toContainText("Cleaning Master Bedroom");
     await expect(status.locator(".now-detail")).toContainText("About 35% of this room");
     expect(await status.evaluate((element) => element.scrollWidth <= element.clientWidth + 1 && element.scrollHeight <= element.clientHeight + 1)).toBe(true);
     await expect(stop).toBeVisible();
@@ -492,7 +492,9 @@ test("packaged cleaning status stays on overall progress across room boundaries 
   const panel = page.locator(panelTag);
   const shell = panel.locator("matic-map-shell-v4");
   const detail = shell.locator(".now-bar .now-detail");
-  await expect(detail).toHaveText("2 of 8 rooms done · In Kitchen · 55% overall · about 44 min left");
+  const title = shell.locator(".now-bar .now-title");
+  await expect(title).toHaveText("Cleaning Kitchen");
+  await expect(detail).toHaveText("2 of 8 rooms done · Edges · 55% overall · about 44 min left");
   for (const area of ["Hallway", "Kitchen"]) {
     await panel.evaluate((el, area) => {
       const states = structuredClone(el.hass.states);
@@ -502,7 +504,9 @@ test("packaged cleaning status stays on overall progress across room boundaries 
       estimate.attributes.estimated_percent = 100;
       el.hass = { ...el.hass, states };
     }, area);
-    await expect(detail).toHaveText("2 of 8 rooms done · " + (area === "Kitchen" ? "In Kitchen · " : "") + "55% overall · about 44 min left");
+    // Off the mapped rooms, the pass under way is the title.
+    await expect(title).toHaveText(area === "Kitchen" ? "Cleaning Kitchen" : "Cleaning edges");
+    await expect(detail).toHaveText(`2 of 8 rooms done${area === "Kitchen" ? " · Edges" : ""} · 55% overall · about 44 min left`);
   }
   // Hold the map check in a second packaged shell so a fixture poll cannot
   // replace it with a fresh map between assertions.
@@ -533,7 +537,7 @@ test("packaged status drops stale or partial estimates and recovers on a fresh r
   const panel = page.locator(panelTag);
   const detail = panel.locator(".now-bar .now-detail");
   const meter = panel.getByRole("progressbar", { name: "Run progress" });
-  const base = "1 of 3 rooms done · In Kitchen";
+  const base = "1 of 3 rooms done";
   await expect(detail).toHaveText(base + " · About 35% of this room");
   const update = (percent, minutes, age, clock = "last_updated") => panel.evaluate((el, params) => {
     const [percent, minutes, age, clock] = params;
