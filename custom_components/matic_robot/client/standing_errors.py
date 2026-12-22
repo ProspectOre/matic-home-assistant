@@ -29,6 +29,8 @@ class StandingErrors:
             self._docked = codes
         else:
             self._docked = frozenset()
-        if self._standing.isdisjoint(state.error_codes):
+        if not self._standing:
             return state
+        # Marked even when this report lacks the code: Home Assistant shows
+        # error codes from its last health sample beside newer reports.
         return replace(state, standing_error_codes=self._standing)
