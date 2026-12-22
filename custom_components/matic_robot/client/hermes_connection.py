@@ -28,6 +28,7 @@ from .exceptions import (
     RequestTimeoutError,
     TransportError,
 )
+from .models import RobotInfo
 from .observations import ActivityJournal, ObservationCallback
 from .proto.hermes_grpc import HermesStub
 from .proto.hermes_pb2 import (
@@ -75,6 +76,30 @@ class HermesConnection:
         self.activity_journal = ActivityJournal(observation_callback)
         self.supervisor = ConnectionSupervisor(
             self._async_open, self._observe_link_loss
+        )
+
+    @property
+    def pinned_info(self) -> RobotInfo | None:
+        """Return what a signed-in connection proves without asking the robot."""
+        if (
+            self._credential is None
+            or self._certificate_fingerprint is None
+            or self._serial_number is None
+            or self._hostname is None
+        ):
+            return None
+        return RobotInfo(
+            serial_number=self._serial_number,
+            name="",
+            hostname=self._hostname,
+            port=self._port,
+            ip4_address="",
+            ip6_address="",
+            encrypted=True,
+            requires_auth=True,
+            network_auth=False,
+            hardware_revision="",
+            answered=False,
         )
 
     def _observe_link_loss(self, reason: str, elapsed_ms: int) -> None:

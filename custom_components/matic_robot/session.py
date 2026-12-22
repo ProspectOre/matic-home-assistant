@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.event import async_call_later, async_track_time_interval
 
@@ -173,7 +174,7 @@ class RobotSession:
         Raises what Home Assistant expects from a failed setup.
         """
         try:
-            self.info = await self.client.async_get_info()
+            self.info = self._with_saved_details(await self.client.async_get_info())
             self._raw = await self.client.async_get_state()
         except AuthenticationRequiredError as err:
             raise ConfigEntryAuthFailed(
@@ -219,6 +220,21 @@ class RobotSession:
         self._pose_recovery.start()
         await self.heartbeat.async_start()
         await self.tiptoe.recover_if_possible()
+
+    def _with_saved_details(self, info: RobotInfo) -> RobotInfo:
+        """Keep the device's saved name and hardware when the robot gave none."""
+        if info.answered:
+            return info
+        device = dr.async_get(self.hass).async_get_device_by_identifier(
+            (DOMAIN, info.serial_number), self._entry.entry_id
+        )
+        if device is None:
+            return info
+        return replace(
+            info,
+            name=device.name or "",
+            hardware_revision=device.hw_version or "",
+        )
 
     def pose_on(self, floor_plan: FloorPlan | None) -> RobotPose | None:
         """Return the newest pose on this floor plan's map, however old."""

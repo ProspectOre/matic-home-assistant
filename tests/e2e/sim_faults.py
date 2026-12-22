@@ -14,6 +14,8 @@ from enum import Enum, auto
 from time import monotonic
 from typing import Any
 
+from grpclib.const import Status
+from grpclib.exceptions import GRPCError
 from grpclib.protocol import H2Protocol
 from grpclib.server import Server
 from h2.errors import ErrorCodes
@@ -34,10 +36,10 @@ class Fault(Enum):
 class Faults:
     """Scripted failures, each keyed by a collection or channel name.
 
-    ``bot_info`` names the identity read, which only ``delay`` and ``stall``
-    hold.
+    ``bot_info`` names the identity read, which only ``delay``, ``stall`` and
+    ``refuse`` affect.
 
-    ``delay`` and ``stall`` hold until ``clear``. ``reset`` and ``corrupt``
+    ``delay``, ``stall`` and ``refuse`` hold until ``clear``. ``reset`` and ``corrupt``
     are queued: the first stream that has handled ``after`` messages takes
     the fault, so the client's retry or resubscription succeeds. Queuing one
     wakes the open subscriptions of that name, which makes it take effect at
@@ -47,6 +49,7 @@ class Faults:
     def __init__(self, wake: Callable[[str], None]) -> None:
         self._wake = wake
         self._pace: dict[str, float | None] = {}
+        self._refused: dict[str, Status] = {}
         self._queued: list[tuple[str, Fault, int]] = []
         self._cleared = asyncio.Event()
 
@@ -57,6 +60,10 @@ class Faults:
     def stall(self, name: str) -> None:
         """Send nothing more on ``name``; a command is applied but never acked."""
         self._pace[name] = None
+
+    def refuse(self, name: str, status: Status) -> None:
+        """Answer every request for ``name`` with an error status."""
+        self._refused[name] = status
 
     def reset(self, name: str, *, after: int = 0) -> None:
         """Reset one stream after ``after`` messages.
@@ -78,6 +85,7 @@ class Faults:
     def clear(self) -> None:
         """Drop every fault and release the streams a delay or stall holds."""
         self._pace.clear()
+        self._refused.clear()
         self._queued.clear()
         self._cleared.set()
         self._cleared = asyncio.Event()
@@ -87,7 +95,9 @@ class Faults:
         self._wake(name)
 
     async def pace(self, name: str) -> None:
-        """Hold a reply for its delay, or until ``clear`` while stalled."""
+        """Refuse, or hold a reply for its delay or until ``clear``."""
+        if name in self._refused:
+            raise GRPCError(self._refused[name], "service unavailable")
         if name in self._pace:
             with suppress(TimeoutError):
                 async with asyncio.timeout(self._pace[name]):

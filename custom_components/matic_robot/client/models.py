@@ -35,6 +35,8 @@ class RobotInfo:
     requires_auth: bool
     network_auth: bool
     hardware_revision: str
+    # False when the robot did not answer and only the pinned identity is known.
+    answered: bool = True
 
 
 class RobotActivity(StrEnum):
