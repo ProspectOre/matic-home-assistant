@@ -126,13 +126,10 @@ or publication and do not replace physical acceptance.
 
 - Test runs on GitHub-hosted runners for every pull request and every push
   to `main` or a release branch. A test rejects any other runner. Its `ci`
-  check, required along with `review`, needs the build, the tests, both live
-  lanes, every browser shard, the agent-text check and the HACS and hassfest
-  validators. The agent-text checker is vendored byte-identical; change it at
+  check, required along with `review`, needs the build, the tests, the live lane
+  on the locked and the newest Home Assistant, every browser shard, the
+  agent-text check and the HACS and hassfest validators. The agent-text checker is vendored byte-identical; change it at
   its shared source.
-- Test's `live` job runs twice: on the Home Assistant `uv.lock` pins and on the
-  newest stable release. A new release can turn the second one red with no
-  change here; fix the integration, do not pin the lane back.
 - Nightly runs `check.py --all` and the live lane on the oldest supported,
   newest stable and beta Home Assistant. GitHub starts it from the default
   branch only.
