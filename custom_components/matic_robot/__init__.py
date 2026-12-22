@@ -72,7 +72,11 @@ from .slam_history_collector import async_collect_slam_history
 from .slam_map_store import SlamMapStore
 from .slam_view_data import observe_trail
 from .tiptoe import async_remove_tiptoe
-from .vacuum_catalog import FloorSegmentCatalog, async_remove_floor_catalogs
+from .vacuum_catalog import (
+    FloorSegmentCatalog,
+    async_load_floor_catalogs,
+    async_remove_floor_catalogs,
+)
 from .viewpoints import Viewpoints
 from .wifi_survey import WifiSurveyStore
 from .workspace_socket import workspace_socket
@@ -261,6 +265,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: MaticConfigEntry) -> boo
             photos,
             viewpoints,
             photo_routes,
+            room_catalog=await async_load_floor_catalogs(hass, entry),
             cleaning_mode=CleaningMode(
                 entry.options.get(CONF_CLEANING_MODE, CleaningMode.BOTH)
             ),
@@ -410,6 +415,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: MaticConfigEntry) -> bo
     if unload_ok:
         if (photo_source := existing_photo_attachment_source(hass)) is not None:
             await photo_source.async_release_entry(entry.entry_id)
+        await entry.runtime_data.room_catalog.async_flush()
         await entry.runtime_data.run_trails.async_shutdown()
         await entry.runtime_data.wifi_survey.async_shutdown()
         await entry.runtime_data.photos.async_shutdown()

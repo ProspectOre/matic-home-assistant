@@ -9,14 +9,15 @@ from hashlib import sha256
 from typing import Any
 
 from homeassistant.components.vacuum import Segment
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.storage import Store
 
 from .client import FloorPlan, Room
-from .const import DOMAIN
-from .room_identity import recreated_rooms
+from .const import CONF_SERIAL_NUMBER, DOMAIN
+from .room_moves import RoomMoves
 
 SegmentSignature = tuple[tuple[str, str, str | None], ...]
 
@@ -52,6 +53,18 @@ def _store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
     )
 
 
+async def async_load_floor_catalogs(
+    hass: HomeAssistant, entry: ConfigEntry
+) -> FloorSegmentCatalog:
+    """Load a robot's floor catalogs, also when its vacuum entity is disabled."""
+    catalog = FloorSegmentCatalog()
+    entity_id = er.async_get(hass).async_get_entity_id(
+        "vacuum", DOMAIN, f"{entry.data[CONF_SERIAL_NUMBER]}_vacuum"
+    )
+    await catalog.async_load(hass, entry.entry_id, entity_id)
+    return catalog
+
+
 async def async_remove_floor_catalogs(hass: HomeAssistant, entry_id: str) -> None:
     """Delete a removed robot's floor catalogs."""
     await _store(hass, entry_id).async_remove()
@@ -72,11 +85,11 @@ class FloorSegmentCatalog:
         # The catalogs as last read from entity options, to tell which floors
         # a downgraded release changed there.
         self._options_copy: dict[str, Any] = {}
+        self._rooms = RoomMoves()
         self._unsaved = False
-        self._loaded = False
 
     async def async_load(
-        self, hass: HomeAssistant, entry_id: str, entity_id: str
+        self, hass: HomeAssistant, entry_id: str, entity_id: str | None
     ) -> None:
         """Load the catalogs, taking any 0.5 wrote to the entity options.
 
@@ -88,12 +101,12 @@ class FloorSegmentCatalog:
         """
         self._store = _store(hass, entry_id)
         stored = await self._store.async_load()
-        self._loaded = True
         if stored is not None:
             self._catalog = stored["catalog"]
             self._options_copy = stored["options_copy"]
+            self._rooms = RoomMoves(stored.get("rooms"))
         registry = er.async_get(hass)
-        entity_entry = registry.async_get(entity_id)
+        entity_entry = registry.async_get(entity_id) if entity_id else None
         options: Mapping[str, Any] = (
             entity_entry.options.get("vacuum", {}) if entity_entry else {}
         )
@@ -126,7 +139,7 @@ class FloorSegmentCatalog:
                 catalog[_UNSCOPED_CATALOG_OPTION] = unscoped
         self._options_copy = copy
         await self._store.async_save(self._stored())
-        if _FLOOR_SCOPE_OPTION in options:
+        if entity_id and _FLOOR_SCOPE_OPTION in options:
             registry.async_update_entity_options(
                 entity_id,
                 "vacuum",
@@ -139,25 +152,38 @@ class FloorSegmentCatalog:
 
     def _stored(self) -> dict[str, Any]:
         self._unsaved = False
-        return {"catalog": self._catalog, "options_copy": self._options_copy}
+        return {
+            "catalog": self._catalog,
+            "options_copy": self._options_copy,
+            "rooms": self._rooms.stored,
+        }
+
+    def _save_later(self) -> None:
+        # A pending save reads the catalogs when it is written.
+        if not self._unsaved:
+            self._unsaved = True
+            self._store.async_delay_save(self._stored, SAVE_DELAY_SECONDS)
 
     async def async_flush(self) -> None:
         """Write a pending save now, before a reload reads or removal deletes it."""
         if self._unsaved:
             await self._store.async_save(self._stored())
 
-    def rooms_on_other_floors(self, floor_plan: FloorPlan) -> frozenset[str] | None:
-        """Return the rooms last seen on other floors, or None before loading."""
-        if not self._loaded:
-            return None
+    @callback
+    def follow(self, floor_plan: FloorPlan) -> Mapping[str, str]:
+        """Return where this floor's re-created rooms are now, old ID to new.
+
+        A floor seen for the first time since this was recorded starts from
+        the rooms its Area mapping was last saved with.
+        """
         scope = _floor_scope(floor_plan)
-        return frozenset(
-            segment.id
-            for other, catalog in _floor_catalogs(self._catalog).items()
-            if other != scope
-            for segment in _segments_from_payload(catalog.get("last_seen_segments"))
-            or ()
-        )
+        saved = _floor_catalogs(self._catalog).get(scope, {})
+        segments = _segments_from_payload(saved.get("last_seen_segments")) or []
+        if self._rooms.update(
+            scope, floor_plan, {segment.id: segment.name for segment in segments}
+        ):
+            self._save_later()
+        return self._rooms.moves(scope, floor_plan)
 
     def _options(self, entity_entry: er.RegistryEntry) -> dict[str, object]:
         """Return core's vacuum options with this robot's catalogs."""
@@ -179,8 +205,7 @@ class FloorSegmentCatalog:
         catalog = {key: options[key] for key in _CATALOG_OPTIONS if key in options}
         if catalog != self._catalog:
             self._catalog = deepcopy(catalog)
-            self._unsaved = True
-            self._store.async_delay_save(self._stored, SAVE_DELAY_SECONDS)
+            self._save_later()
         current: Mapping[str, Any] = entity_entry.options.get("vacuum", {})
         core = {
             key: value for key, value in current.items() if key not in _CORE_OPTIONS
@@ -244,6 +269,7 @@ class FloorSegmentCatalog:
         if (entity_entry := entity_registry.async_get(entity_id)) is None:
             return
         options = self._options(entity_entry)
+        self.follow(floor_plan)
         current = _segments_for_floor(floor_plan)
         signature = _segment_signature(current)
         current_payload = [asdict(segment) for segment in current]
@@ -368,7 +394,13 @@ class FloorSegmentCatalog:
             _segment_signature(previous) != signature
             and floor_plan.room_inventory_complete
         ):
-            lost = _follow_rooms(options, previous, floor_plan, ar.async_get(hass))
+            lost = _follow_rooms(
+                options,
+                previous,
+                floor_plan,
+                self.follow(floor_plan),
+                ar.async_get(hass),
+            )
             # A lost room stays listed, so its Repair returns after a restart
             # and clears by itself if the room does.
             options["last_seen_segments"] = [
@@ -396,6 +428,7 @@ def _follow_rooms(
     options: dict[str, object],
     previous: list[Segment],
     floor_plan: FloorPlan,
+    moves: Mapping[str, str],
     area_registry: ar.AreaRegistry,
 ) -> list[Segment]:
     """Move the Area mapping to the rooms on the map now; return the lost ones.
@@ -407,13 +440,8 @@ def _follow_rooms(
     mapping = options.get("area_mapping")
     if not isinstance(mapping, dict) or not mapping:
         return []
-    live = {room.id: room.name for room in floor_plan.rooms}
-    known = {segment.id: segment.name for segment in previous}
-    moves = recreated_rooms(
-        {room_id: name for room_id, name in known.items() if room_id not in live},
-        live,
-        known,
-    )
+    live = {room.id for room in floor_plan.rooms}
+    known = {segment.id for segment in previous}
     followed: dict[str, list[str]] = {
         area_id: list(dict.fromkeys(moves.get(room_id, room_id) for room_id in rooms))
         for area_id, rooms in mapping.items()

@@ -83,7 +83,7 @@ def plan_room_issue_id(entry_id: str) -> str:
     return f"plan_room_missing_{digest}"
 
 
-def _plan_room_ids(plan: Mapping[str, Any]) -> set[str]:
+def plan_room_ids(plan: Mapping[str, Any]) -> set[str]:
     """Return the stored room IDs of one plan, ignoring malformed rows."""
     rooms = plan.get("rooms")
     if not isinstance(rooms, list):
@@ -145,7 +145,7 @@ def _stale_plans(plans: Mapping[str, Any], floor_plan: FloorPlan) -> list[str]:
         for plan_id, plan in plans.items()
         if isinstance(plan, Mapping)
         and plan_setting(plan, "enabled")
-        and not _plan_room_ids(plan) <= room_map.keys()
+        and not plan_room_ids(plan) <= room_map.keys()
         and not plan_on_another_floor(plan, room_map, floors)
     ]
 

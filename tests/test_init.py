@@ -774,6 +774,7 @@ async def test_unload_closes_client_only_after_all_platforms_unload(
             slam_map=slam_map,
             slam_history=slam_history,
             run_trails=run_trails,
+            room_catalog=SimpleNamespace(async_flush=AsyncMock()),
             wifi_survey=_wifi_survey(),
             photos=SimpleNamespace(async_shutdown=AsyncMock()),
             photo_tours=PhotoTours(),
@@ -865,8 +866,6 @@ async def test_unload_fences_external_command_before_managed_cleanup_wait(
     manager.control.async_cancel_and_wait = hold_existing_cleanup
     client = SimpleNamespace(async_shutdown=AsyncMock())
     slam_map = SimpleNamespace(async_shutdown=AsyncMock())
-    slam_history = SimpleNamespace(async_shutdown=AsyncMock())
-    run_trails = SimpleNamespace(async_shutdown=AsyncMock())
     entry = SimpleNamespace(
         entry_id="entry",
         disabled_by=None,
@@ -875,8 +874,9 @@ async def test_unload_fences_external_command_before_managed_cleanup_wait(
             cleaning_plans=manager,
             session=SimpleNamespace(async_stop=client.async_shutdown),
             slam_map=slam_map,
-            slam_history=slam_history,
-            run_trails=run_trails,
+            slam_history=SimpleNamespace(async_shutdown=AsyncMock()),
+            run_trails=SimpleNamespace(async_shutdown=AsyncMock()),
+            room_catalog=SimpleNamespace(async_flush=AsyncMock()),
             wifi_survey=_wifi_survey(),
             photos=SimpleNamespace(async_shutdown=AsyncMock()),
             photo_tours=PhotoTours(),

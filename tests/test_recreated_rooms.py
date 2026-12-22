@@ -11,7 +11,6 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
-import pytest
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import entity_registry as er
@@ -23,6 +22,7 @@ from custom_components.matic_robot.plan_model import (
 )
 from custom_components.matic_robot.plan_room_relink import PlanRoomRelinker
 from custom_components.matic_robot.room_identity import recreated_rooms
+from custom_components.matic_robot.room_moves import _MAX_FLOORS, RoomMoves
 from custom_components.matic_robot.vacuum_catalog import FloorSegmentCatalog
 
 SAVE = "custom_components.matic_robot.plan_room_relink.async_save_plan_room_links"
@@ -135,21 +135,73 @@ async def test_a_vacuum_without_a_mapping_is_never_reported(hass) -> None:
     assert "area_mapping" not in vacuum.options
 
 
-async def test_rooms_on_other_floors_are_known_once_loaded(hass) -> None:
-    home, shed = _floor(k1="Kitchen"), _floor("shed", w1="Workshop")
+async def test_a_floor_starts_from_the_rooms_its_areas_were_saved_with(hass) -> None:
+    """The first map after an upgrade can already show the re-created rooms."""
+    home, shed = _floor(k1="Kitchen"), _floor("shed", k9="Kitchen")
     vacuum = _Mapped(hass, home)
-    assert vacuum.catalog.rooms_on_other_floors(home) is None
     await vacuum.load()
     vacuum.show(shed)
+    vacuum.catalog._rooms = RoomMoves()
 
-    assert vacuum.catalog.rooms_on_other_floors(home) == {"w1"}
-    assert vacuum.catalog.rooms_on_other_floors(shed) == {"k1"}
+    assert vacuum.catalog.follow(_floor(k2="Kitchen")) == {"k1": "k2"}
+    # A room of another floor is never a match.
+    assert vacuum.catalog.follow(shed) == {}
+
+    # The moves outlive a restart, so a plan can still follow later.
+    await vacuum.catalog.async_flush()
+    restarted = FloorSegmentCatalog()
+    await restarted.async_load(hass, "entry", None)
+    assert restarted.follow(_floor(k2="Kitchen")) == {"k1": "k2"}
+
+
+def _follow(rooms: RoomMoves, floor: FloorPlan) -> dict[str, str]:
+    rooms.update("home", floor, {})
+    return rooms.moves("home", floor)
+
+
+def test_a_room_that_was_there_already_never_replaces_a_removed_one() -> None:
+    rooms = RoomMoves()
+    assert _follow(rooms, _floor(b1="Bath", b2="Bath", s1="Study")) == {}
+
+    assert _follow(rooms, _floor(b2="Bath", s1="Study")) == {}
+    # Nor does a room that takes the name later, or one of two candidates.
+    assert _follow(rooms, _floor(b2="Den", s1="Bath")) == {}
+    assert _follow(rooms, _floor(b3="Bath")) == {}
+
+
+def test_moves_follow_later_edits_and_undo() -> None:
+    rooms = RoomMoves()
+    _follow(rooms, _floor(k1="Kitchen", s1="Study"))
+
+    # The app can remove a room on one map and add it back on a later one.
+    assert _follow(rooms, _floor(s1="Study")) == {}
+    assert _follow(rooms, _floor(k2="Kitchen", s1="Study")) == {"k1": "k2"}
+    assert _follow(rooms, _floor(k3="Kitchen")) == {"k1": "k3", "k2": "k3"}
+    assert _follow(rooms, _floor(k1="Kitchen")) == {"k2": "k1", "k3": "k1"}
+
+
+def test_an_incomplete_map_moves_nothing() -> None:
+    rooms = RoomMoves()
+    _follow(rooms, _floor(k1="Kitchen"))
+    partial = replace(_floor(k2="Kitchen"), room_inventory_complete=False)
+
+    assert _follow(rooms, partial) == {}
+    assert _follow(rooms, _floor(k1="Kitchen", k2="Kitchen")) == {}
+
+
+def test_only_the_latest_floors_are_remembered() -> None:
+    rooms = RoomMoves()
+    for floor in range(_MAX_FLOORS + 2):
+        assert rooms.update(str(floor), _floor(k1="Kitchen"), {})
+    assert not rooms.update("5", _floor(k1="Kitchen"), {})
+    assert list(rooms.stored) == [str(floor) for floor in range(2, _MAX_FLOORS + 2)]
 
 
 class _Plans:
     """One saved plan with a removed kitchen, and the relinker that moves it."""
 
-    def __init__(self, elsewhere: frozenset[str] | None = frozenset()) -> None:
+    def __init__(self) -> None:
+        self.moves = {"k1": "k2", "x1": "x2"}
         self.floor = _floor(k2="Kitchen", s1="Study")
         self.plans = {
             "home": {"name": "Home", "rooms": [{"room_id": "k1"}, {"room_id": "s1"}]},
@@ -159,7 +211,6 @@ class _Plans:
         self.map_is_current = True
         self.manager = MagicMock()
         self.manager.catalog.plans.return_value = self.plans
-        self.manager.catalog.known_room_names.return_value = {"k1": "Kitchen"}
         self.manager.ledger.active_run_id.return_value = None
         self.entry = SimpleNamespace(
             state=ConfigEntryState.LOADED,
@@ -171,9 +222,7 @@ class _Plans:
                 slam_map=SimpleNamespace(
                     floor_plan_is_current=lambda _floor: self.map_is_current
                 ),
-                room_catalog=SimpleNamespace(
-                    rooms_on_other_floors=lambda _floor: elsewhere
-                ),
+                room_catalog=SimpleNamespace(follow=lambda _floor: self.moves),
             ),
         )
         self.refused = MagicMock()
@@ -206,11 +255,11 @@ async def test_a_recreated_plan_room_is_saved_once() -> None:
     plans.refused.assert_not_called()
 
 
-@pytest.mark.parametrize("elsewhere", [None, frozenset({"k1"})])
-def test_a_room_that_may_be_on_another_floor_is_left_to_the_user(elsewhere) -> None:
-    plans = _Plans(elsewhere)
+def test_a_plan_that_already_has_the_new_room_is_left_to_the_user() -> None:
+    plans = _Plans()
+    plans.plans["home"]["rooms"].append({"room_id": "k2"})
 
-    assert plans.settled_rooms() == ["k1", "s1"]
+    assert plans.settled_rooms() == ["k1", "s1", "k2"]
     assert plans.tasks == []
     assert plans.relinker.async_settle(None) is plans.plans
 
@@ -258,6 +307,7 @@ async def test_a_busy_room_is_tried_again_and_a_refused_move_is_not() -> None:
     assert plans.tasks == []
 
     # Another map is another chance.
+    plans.moves = {"k1": "k3"}
     plans.floor = _floor(k3="Kitchen", s1="Study")
     plans.entry.runtime_data.session.floor.value = plans.floor
     assert plans.settled_rooms() == ["k3", "s1"]

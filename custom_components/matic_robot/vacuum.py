@@ -113,19 +113,15 @@ class MaticVacuum(MaticEntity, StateVacuumEntity):
 
     async def async_added_to_hass(self) -> None:
         """Auto-link unconfigured robot rooms to matching Home Assistant Areas."""
-        await self._segment_catalog.async_load(
-            self.hass, self._config_entry.entry_id, self.entity_id
-        )
         await super().async_added_to_hass()
         self._sync_segments()
 
     async def async_will_remove_from_hass(self) -> None:
-        """Save the floor catalogs and take back the room mapping Repair.
+        """Take back the room mapping Repair.
 
         Core clears that Repair only from the entity that raised it. The next
         load raises it again if a mapped room is still gone.
         """
-        await self._segment_catalog.async_flush()
         if self.registry_entry is not None:
             ir.async_delete_issue(
                 self.hass,

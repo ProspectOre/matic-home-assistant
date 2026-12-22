@@ -120,6 +120,7 @@ async def test_a_new_robot_starts_with_an_empty_store(
     assert hass_storage[KEY]["data"] == {
         "catalog": {"matic_floor_catalogs": {}},
         "options_copy": {},
+        "rooms": {},
     }
     assert _options(hass, entity_id) == {}
     catalog._store = MagicMock()

@@ -667,7 +667,9 @@ async def test_area_bindings_upgrade_once_per_new_usable_floor(hass) -> None:
     slam_map = SimpleNamespace(
         set_expected_mission_id=MagicMock(), async_add_listener=MagicMock()
     )
-    entry.runtime_data = SimpleNamespace(room_catalog=FloorSegmentCatalog())
+    catalog = FloorSegmentCatalog()
+    await catalog.async_load(hass, "entry", None)
+    entry.runtime_data = SimpleNamespace(room_catalog=catalog)
     plan_unsubscribe = MagicMock()
     plans = MagicMock()
     plans.catalog.areas.return_value = {}

@@ -18,7 +18,7 @@ from .plan_model import (
     plan_floor_token,
     relink_plan_rooms,
 )
-from .plan_room_repairs import async_save_plan_room_links, plan_room_links
+from .plan_room_repairs import async_save_plan_room_links, plan_room_ids
 from .room_coherence import current_floor_plan
 
 if TYPE_CHECKING:
@@ -33,10 +33,10 @@ PlanRoomLinks = dict[str, dict[str, str]]
 class PlanRoomRelinker:
     """Save the plan moves that need no decision from the user.
 
-    A move is saved by itself when one room on the map took the removed
-    room's name and the removed room was not on another floor. It waits for a
-    verified map and for a run to end. The Repair keeps the rest: a room with
-    no replacement, and a move the plans refused.
+    The room catalog says which rooms of this floor were re-created, by the
+    rule the Areas follow. A move waits for a verified map and for a run to
+    end. The Repair keeps the rest: a room with no clear replacement, and a
+    move the plans refused.
     """
 
     def __init__(
@@ -74,22 +74,15 @@ class PlanRoomRelinker:
         }
 
     def _links(self, plans: Mapping[str, Any], floor_plan: FloorPlan) -> PlanRoomLinks:
-        """Return each plan's moves, leaving out rooms of another floor."""
-        elsewhere = self._entry.runtime_data.room_catalog.rooms_on_other_floors(
-            floor_plan
-        )
-        if elsewhere is None:
-            return {}
-        found = plan_room_links(
-            plans,
-            floor_plan,
-            self._plans.catalog.known_room_names(self._serial_number),
-        )
-        return {
-            plan_id: own
-            for plan_id, moves in found.items()
-            if (own := {old: new for old, new in moves.items() if old not in elsewhere})
-        }
+        """Return each plan's moves, unless its new room is already in it."""
+        moves = self._entry.runtime_data.room_catalog.follow(floor_plan)
+        links: PlanRoomLinks = {}
+        for plan_id, plan in plans.items():
+            rooms = plan_room_ids(plan)
+            own = {old: new for old, new in moves.items() if old in rooms}
+            if own and rooms.isdisjoint(own.values()):
+                links[plan_id] = own
+        return links
 
     @callback
     def _async_start(self, links: PlanRoomLinks) -> None:

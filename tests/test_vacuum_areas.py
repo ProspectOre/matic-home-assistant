@@ -631,9 +631,6 @@ async def test_lifecycle_runs_area_mapping_and_change_checks() -> None:
     entity._segment_catalog.reconcile = MagicMock(
         side_effect=lambda *_args: calls.append("segments")
     )
-    entity._segment_catalog.async_load = AsyncMock(
-        side_effect=lambda *_args: calls.append("load")
-    )
     with patch.object(
         MaticEntity,
         "async_added_to_hass",
@@ -641,10 +638,7 @@ async def test_lifecycle_runs_area_mapping_and_change_checks() -> None:
     ):
         await entity.async_added_to_hass()
 
-    assert calls == ["load", "subscribe", "segments", "map"]
-    entity._segment_catalog.async_load.assert_awaited_once_with(
-        entity.hass, "entry", "vacuum.test"
-    )
+    assert calls == ["subscribe", "segments", "map"]
     entity._segment_catalog.auto_map.assert_called_once()
     entity._segment_catalog.reconcile.assert_called_once()
 
@@ -659,11 +653,9 @@ async def test_lifecycle_runs_area_mapping_and_change_checks() -> None:
     parent_update.assert_called_once()
 
 
-async def test_removing_a_vacuum_that_was_never_registered_saves_its_catalog() -> None:
+async def test_removing_a_vacuum_that_was_never_registered() -> None:
     entity = _vacuum()
-    entity._segment_catalog.async_flush = AsyncMock()
     with patch.object(MaticEntity, "async_will_remove_from_hass") as parent_remove:
         await entity.async_will_remove_from_hass()
 
-    entity._segment_catalog.async_flush.assert_awaited_once_with()
     parent_remove.assert_awaited_once_with()

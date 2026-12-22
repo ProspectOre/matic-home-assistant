@@ -129,3 +129,41 @@ async def test_plans_and_areas_follow_recreated_rooms(
         "hall": [rooms["Hall"]],
     }
     assert repairs() == set()
+
+
+async def test_plans_follow_with_the_vacuum_entity_disabled(
+    hass: HomeAssistant, plan: PlanRun, robot: SimulatedRobot, floor: SimFloor
+) -> None:
+    """The entity keeps the Areas; the plans do not depend on it."""
+    runtime = plan.entry.runtime_data
+    async with asyncio.timeout(20):
+        while runtime.session.floor.value is None:
+            await plan.poll()
+    await plan.call(
+        DOMAIN, "save_plan", plan_id="daily", name="Daily", rooms=[{"room": "Study"}]
+    )
+    registry = er.async_get(hass)
+    entity_id = next(
+        entry.entity_id
+        for entry in er.async_entries_for_config_entry(registry, plan.entry.entry_id)
+        if entry.domain == "vacuum"
+    )
+    assert await hass.config_entries.async_unload(plan.entry.entry_id)
+    registry.async_update_entity(entity_id, disabled_by=er.RegistryEntryDisabler.USER)
+    assert await hass.config_entries.async_setup(plan.entry.entry_id)
+    runtime = plan.entry.runtime_data
+    async with asyncio.timeout(20):
+        while runtime.session.floor.value is None:
+            await plan.poll()
+
+    sim_kitchen, sim_study, sim_hall = floor.rooms
+    edited = SimFloor(
+        floor.mission_id,
+        floor.partition_id,
+        (sim_kitchen, _renumbered(sim_study, "4"), sim_hall),
+    )
+    rooms = await _show(hass, plan, robot, edited)
+
+    serial = runtime.session.info.serial_number
+    saved = runtime.cleaning_plans.catalog.plan(serial, "daily")
+    assert [room["room_id"] for room in saved["rooms"]] == [rooms["Study"]]
