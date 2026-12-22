@@ -425,6 +425,8 @@ class PinnedChannel(Channel):
         self._expected_fingerprint = expected_fingerprint
         self._link = _Link()
         self.lost = self._link.lost
+        # A server may close a connection after a set number of requests.
+        self.requests = 0
 
     @property
     def too_many_pings(self) -> bool:
@@ -438,6 +440,7 @@ class PinnedChannel(Channel):
 
     def request(self, *args: Any, **kwargs: Any) -> Stream[Any, Any]:
         """Create the bounded stream used by every generated Hermes stub."""
+        self.requests += 1
         stream = super().request(*args, **kwargs)
         _patch_grpclib(stream)
         return stream

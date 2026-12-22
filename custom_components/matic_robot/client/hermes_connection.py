@@ -102,9 +102,12 @@ class HermesConnection:
             answered=False,
         )
 
-    def _observe_link_loss(self, reason: str, elapsed_ms: int) -> None:
+    def _observe_link_loss(self, reason: str, elapsed_ms: int, requests: int) -> None:
         self.activity_journal.record_transport(
-            "hermes_link_lost", reason=reason, elapsed_ms=elapsed_ms
+            "hermes_link_lost",
+            reason=reason,
+            elapsed_ms=elapsed_ms,
+            requests=requests,
         )
 
     async def async_channel(self) -> PinnedChannel:

@@ -109,7 +109,7 @@ def _fresh_state_name(state: object) -> str:
     """Classify only operational fields present in the direct snapshot."""
     flags = ("returning", "cleaning", "paused", "charging", "charging_idle")
     values = tuple(getattr(state, flag, None) for flag in flags)
-    errors = getattr(state, "error_codes", None)
+    errors = getattr(state, "blocking_error_codes", None)
     if any(type(value) is not bool for value in values) or not isinstance(
         errors, tuple
     ):

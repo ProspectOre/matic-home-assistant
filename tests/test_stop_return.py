@@ -68,16 +68,7 @@ def _client(session: object = False) -> SimpleNamespace:
     )
     return SimpleNamespace(
         async_get_active_cleaning_session_state=reader,
-        async_get_state=AsyncMock(
-            return_value=SimpleNamespace(
-                returning=False,
-                cleaning=False,
-                paused=False,
-                charging=False,
-                charging_idle=False,
-                error_codes=(),
-            )
-        ),
+        async_get_state=AsyncMock(return_value=direct_state()),
         async_send_user_command=AsyncMock(),
     )
 
@@ -193,14 +184,7 @@ async def test_replacement_during_fresh_state_read_prevents_dock(hass) -> None:
 
     async def replacement_state() -> SimpleNamespace:
         hass.states.async_set(ENTITY, "cleaning", {})
-        return SimpleNamespace(
-            returning=False,
-            cleaning=False,
-            paused=False,
-            charging=False,
-            charging_idle=False,
-            error_codes=(),
-        )
+        return direct_state()
 
     client.async_get_state = AsyncMock(side_effect=replacement_state)
 

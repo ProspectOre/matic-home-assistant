@@ -49,7 +49,7 @@ async def test_poll_sleep_timeout_keeps_specific_error_and_private_goal_deltas(
     client = MaticHermesClient("robot.invalid", 16320)
     client.async_get_property = AsyncMock(return_value=payload)
     client.async_get_cleaning_session_identity = AsyncMock(return_value=b"owned")
-    monkeypatch.setattr(f"{LOGGER}._MIXED_COVERAGE_READBACK_TIMEOUT", 0.01)
+    monkeypatch.setattr(f"{LOGGER}._COVERAGE_READBACK_TIMEOUT", 0.01)
     monkeypatch.setattr(f"{LOGGER}._MIXED_COVERAGE_READBACK_INTERVAL", 60.0)
     caplog.set_level(logging.DEBUG, logger=LOGGER)
 
@@ -85,7 +85,7 @@ async def test_stalled_read_is_bounded_and_reports_last_sample(
         return_value=b"",
     )
     client.async_get_cleaning_session_identity = AsyncMock(side_effect=stalled)
-    monkeypatch.setattr(f"{LOGGER}._MIXED_COVERAGE_READBACK_TIMEOUT", 0.01)
+    monkeypatch.setattr(f"{LOGGER}._COVERAGE_READBACK_TIMEOUT", 0.01)
     caplog.set_level(logging.DEBUG, logger=LOGGER)
     with pytest.raises(MaticError, match="readback verification timed out"):
         await client._async_wait_for_mixed_coverage_readback(
@@ -95,10 +95,10 @@ async def test_stalled_read_is_bounded_and_reports_last_sample(
         )
     assert f"stage={stage}" in caplog.text
     if stage == "coverage_plan":
-        assert "sample=unobserved" in caplog.text
+        assert "last_sample=unobserved" in caplog.text
         assert "actual_count=None" in caplog.text
     else:
-        assert "sample=malformed" in caplog.text
+        assert "last_sample=malformed (" in caplog.text
         assert "actual_count=0" in caplog.text
     assert "private-" not in caplog.text
 
@@ -109,7 +109,7 @@ async def test_transport_timeout_is_preserved_without_readback_diagnostics(
     client = MaticHermesClient("robot.invalid", 16320)
     failure = TimeoutError("transport")
     client.async_get_property = AsyncMock(side_effect=failure)
-    monkeypatch.setattr(f"{LOGGER}._MIXED_COVERAGE_READBACK_TIMEOUT", 60.0)
+    monkeypatch.setattr(f"{LOGGER}._COVERAGE_READBACK_TIMEOUT", 60.0)
     caplog.set_level(logging.DEBUG, logger=LOGGER)
     with pytest.raises(TimeoutError) as caught:
         await client._async_wait_for_mixed_coverage_readback(
@@ -130,7 +130,7 @@ async def test_external_cancellation_is_preserved_without_timeout_diagnostics(
         await asyncio.Event().wait()
 
     client.async_get_property = AsyncMock(side_effect=stalled)
-    monkeypatch.setattr(f"{LOGGER}._MIXED_COVERAGE_READBACK_TIMEOUT", 60.0)
+    monkeypatch.setattr(f"{LOGGER}._COVERAGE_READBACK_TIMEOUT", 60.0)
     caplog.set_level(logging.DEBUG, logger=LOGGER)
     task = asyncio.create_task(
         client._async_wait_for_mixed_coverage_readback(
@@ -148,10 +148,8 @@ def test_goal_diagnostics_bound_deltas_and_redact_unexpected_rooms(caplog):
     expected = Counter({(f"expected-private-{i}", 0, 0, 0, 0): 1 for i in range(33)})
     actual = Counter({(f"unexpected-private-{i}", 1, 0, 1, 0): 2 for i in range(33)})
     caplog.set_level(logging.DEBUG, logger=LOGGER)
-    _log_mixed_readback_timeout(
-        expected, actual, stage="poll_interval", malformed=False
-    )
-    assert "sample=observed expected_count=33 actual_count=66" in caplog.text
+    _log_mixed_readback_timeout(expected, actual, stage="poll_interval", malformed=None)
+    assert "last_sample=observed expected_count=33 actual_count=66" in caplog.text
     assert "missing_omitted=1" in caplog.text
     assert "unexpected_omitted=1" in caplog.text
     assert "(32, 0, 0, 0, 0, 1)" in caplog.text
@@ -160,7 +158,43 @@ def test_goal_diagnostics_bound_deltas_and_redact_unexpected_rooms(caplog):
     assert "private" not in caplog.text
 
 
-def test_goal_diagnostics_are_debug_only(caplog):
-    caplog.set_level(logging.INFO, logger=LOGGER)
-    _log_mixed_readback_timeout(Counter(), None, stage="coverage_plan", malformed=False)
-    assert not caplog.records
+def test_goal_diagnostics_reach_the_default_log(caplog):
+    """A failed start is explained without asking for debug logs first."""
+    _log_mixed_readback_timeout(Counter(), None, stage="coverage_plan", malformed=None)
+    assert [record.levelno for record in caplog.records] == [logging.WARNING]
+
+
+async def test_a_long_plan_that_reads_back_slowly_is_confirmed(monkeypatch):
+    """Eight rooms on firmware v189.8 needed more than 8 seconds of reads."""
+    commands = encode_mixed_coverage_commands(
+        mission_id=42,
+        partition_id=str(UUID(int=10)),
+        region_ids=[str(UUID(int=value)) for value in range(1, 9)],
+        settings=[CoverageSetting.QUICK] * 8,
+        modes=[CleaningMode.VACUUM] * 6 + [CleaningMode.BOTH] * 2,
+        session_id=UUID(int=20),
+    )
+    loop = asyncio.get_running_loop()
+    real_time = loop.time
+    waited = 0.0
+    monkeypatch.setattr(loop, "time", lambda: real_time() + waited)
+    plans = iter([b"", b"", coverage_plan_from_command(commands.update)])
+
+    async def slow_read(_name):
+        nonlocal waited
+        waited += 4.0
+        await asyncio.sleep(0)
+        return next(plans)
+
+    client = MaticHermesClient("robot.invalid", 16320)
+    client.async_get_property = AsyncMock(side_effect=slow_read)
+    client.async_get_cleaning_session_identity = AsyncMock(return_value=b"owned")
+
+    await client._async_wait_for_mixed_coverage_readback(
+        Counter(coverage_command_goal_signatures(commands.update)),
+        require_current=Mock(),
+        expected_identity=b"owned",
+    )
+
+    assert waited > 8
+    assert client.async_get_property.await_count == 3

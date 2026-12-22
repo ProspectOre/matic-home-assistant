@@ -31,7 +31,13 @@ const drawn = async (page, { view, circles, size = viewport }) => {
     element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), view: choice });
   }, view);
   await expect.poll(async () => (await camera(gallery)).orthographic).toBe(view === "top");
-  const home = await camera(gallery);
+  // The panel takes its height a frame after the page loads, and the map fits again.
+  let home = null;
+  await expect.poll(async () => {
+    const was = home;
+    home = await camera(gallery);
+    return was?.distance === home.distance;
+  }, "the household's map has settled").toBe(true);
   await gallery.evaluate((element, areaCircles) => {
     const state = element.getWorkspaceSnapshot();
     element.replaceWorkspaceState({ ...state, workflow: "draw", draw: { ...state.draw, circles: areaCircles, dirty: true, strokeCount: 1 } });
