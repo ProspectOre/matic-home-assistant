@@ -104,6 +104,8 @@ const layout = css`
     }
     .map-rail:has(> .ms-chip) .map-control-panel { inset-block-start: calc(100% + var(--row)); }
   }
+  /* Large text puts Ride along under Map options, where the panel opens. */
+  @container (max-width: 20rem) { .map-tools:has([data-map-panel]) > button { display: none; } }
   @container (min-width: 650px) and (max-height: 490px) {
     .map-control-panel { grid-template-columns: repeat(2, minmax(0, 1fr)); inline-size: min(100%, 41rem); column-gap: var(--ms-space-4); align-items: start; }
     .map-control-panel > [role="group"] + [role="group"] { grid-column: 2; grid-row: 1 / span 2; margin: 0; border: 0; }

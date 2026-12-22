@@ -101,6 +101,11 @@ const drawCanvasStyles = css`
       .map-dock .draw-tools button { padding-inline: 0; inline-size: var(--ms-control); }
       .map-dock .draw-tools .ms-btn__label { position: absolute; overflow: hidden; inline-size: 1px; block-size: 1px; margin: -1px; padding: 0; border: 0; clip-path: inset(50%); white-space: nowrap; }
     }
+    /* Eight 44px tools need 386px: a narrower map wraps them, and the scale leaves for the top. */
+    @container (max-width: 420px) {
+      .map-dock .draw-tools { flex-wrap: wrap; justify-content: center; }
+      .map-root:has(.map-dock) .map-scale { inset-block-end: auto; inset-block-start: 76px; }
+    }
     .zone-overlay { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
     .zone-overlay svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
     .zone-overlay path { stroke: var(--ms-resolved-indicator, var(--ms-accent)); stroke-width: 2; fill-opacity: .08; }

@@ -73,6 +73,26 @@ test.describe("a phone on its side", () => {
     expect(panel.x - options.x - options.width).toBeLessThan(20);
   });
 
+  test("every drawing tool is on the map beside the panel", async ({ page }) => {
+    for (const size of [[640, 360], [667, 375], [844, 390]]) {
+      const gallery = await stage(page, "draw", size);
+      const map = await gallery.locator("matic-map-canvas-v4").boundingBox();
+      for (const tool of ["outline", "paint", "erase"]) {
+        await gallery.locator(`[data-tool=${tool}]`).click();
+        const buttons = gallery.locator(".map-dock .draw-tools button");
+        await expect(buttons).toHaveCount(tool === "outline" ? 7 : 8);
+        for (const button of await buttons.all()) {
+          const box = await button.boundingBox();
+          const at = JSON.stringify([size, tool, await button.textContent(), box]);
+          expect(box.width, at).toBeGreaterThanOrEqual(44);
+          expect(box.x, at).toBeGreaterThanOrEqual(map.x);
+          expect(box.x + box.width, at).toBeLessThanOrEqual(map.x + map.width);
+          expect(box.y + box.height, at).toBeLessThanOrEqual(map.y + map.height);
+        }
+      }
+    }
+  });
+
   test("Stop stays in view while the panel scrolls at 200% text", async ({ page }) => {
     const gallery = await stage(page, "cleaning", [844, 390], LARGE_TEXT);
     const stop = gallery.getByRole("button", { name: "Stop cleaning", exact: true });
@@ -120,5 +140,20 @@ test.describe("200% text", () => {
       expect(apart, JSON.stringify([size, ride, floor])).toBe(true);
       expect(ride.x + ride.width).toBeLessThanOrEqual(size[0]);
     }
+  });
+
+  test("the open Map options panel ends above the sheet", async ({ page }) => {
+    const gallery = await stage(page, "cleaning", [390, 844], LARGE_TEXT);
+    const ride = gallery.getByRole("button", { name: /^Ride along/u });
+    const options = gallery.getByRole("button", { name: "Map options", exact: true });
+    await expect(ride).toBeVisible();
+    await options.click();
+    const panel = gallery.locator("[data-map-panel]");
+    await expect(panel).toBeVisible();
+    await expect(ride).toBeHidden();
+    const [box, sheet] = [await panel.boundingBox(), await gallery.locator(".mobile-sheet").boundingBox()];
+    expect(box.y + box.height).toBeLessThanOrEqual(sheet.y);
+    await options.click();
+    await expect(ride).toBeVisible();
   });
 });

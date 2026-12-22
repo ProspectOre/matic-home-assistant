@@ -46,7 +46,7 @@ export const renderDrawTools = (
     aria-describedby=${held ? "draw-held-reason" : nothing}
     @click=${() => { if (!held) handlers.intent(intent); }}
   >${icon(path, { directional })}<span class="ms-btn__label">${label}</span></button>`;
-  return html`
+  const toolbar = html`
     <div
       class=${`draw-tools draw-tools--${layout} ms-cluster`}
       data-zone=${String(draw.tool === "outline")}
@@ -86,4 +86,7 @@ export const renderDrawTools = (
       ${held ? html`<p class="ms-sr-only" id="draw-held-reason">${held}</p>` : nothing}
     </div>
   `;
+  return layout === "row"
+    ? html`<div class="map-dock ms-surface ms-surface--floating" data-map-control>${toolbar}</div>`
+    : toolbar;
 };

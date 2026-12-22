@@ -138,9 +138,7 @@ export class MaticMapCanvasV4 extends LitElement {
     .map-control > summary { list-style: none; }
     .map-control > summary::-webkit-details-marker { display: none; }
     .map-controls-pending { position: absolute; inset-block-start: calc(100% + var(--ms-space-1)); inset-inline-end: 0; z-index: 18; max-inline-size: min(20rem, calc(100vw - 1.5rem)); padding: var(--ms-space-2); }
-    .camera-steps { position: absolute; inset-block-end: var(--map-sheet-offset, 0px); inset-inline-end: 0; }
     :host([narrow]) .map-context { max-inline-size: calc(100% - 52px); gap: var(--ms-space-1); }
-    :host([data-sheet-full]) .camera-steps { display: none; }
 
 
     /* Only the saved date needs a second row. Keep room selection above the labels. */
@@ -773,19 +771,12 @@ export class MaticMapCanvasV4 extends LitElement {
 
   #renderDock(showScene: boolean) {
     const state = this.state;
-    if (!showScene) return nothing;
-    if (state.workflow === "draw" && !this.narrow && this.#drawToolsReady() && this.renderDrawTools) {
-      return html`
-        <div class="map-dock ms-surface ms-surface--floating" data-map-control>
-          ${this.renderDrawTools(state, {
-            intent: (intent) => this.#intent(intent),
-            openBrush: () => this.#intent({ type: "set-precision-open", value: !state.precisionOpen }),
-            t: (key, fallback, placeholders) => this.#t(key, fallback, placeholders),
-          }, "row")}
-        </div>
-      `;
-    }
-    return nothing;
+    if (!showScene || state.workflow !== "draw" || this.narrow || !this.#drawToolsReady()) return nothing;
+    return this.renderDrawTools?.(state, {
+      intent: (intent) => this.#intent(intent),
+      openBrush: () => this.#intent({ type: "set-precision-open", value: !state.precisionOpen }),
+      t: (key, fallback, placeholders) => this.#t(key, fallback, placeholders),
+    }, "row");
   }
 
   #showScene(): boolean {
