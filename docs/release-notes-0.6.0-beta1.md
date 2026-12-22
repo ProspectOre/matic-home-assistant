@@ -50,7 +50,8 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
 - **Activity.** Browse cleans, photo checks and saved maps by day. Filter by
   type, room or day, then choose **Clear filters** to see everything again.
   Open a clean to see the result for each room and custom area. This includes
-  cleans started in the Matic app or by a schedule on the robot.
+  cleans started in the Matic app or by a schedule on the robot. Each clean's row
+  shows the robot's small map of what it vacuumed and mopped, when it kept one.
 - **How a clean ended.** Finished, stopped, ended after the current room by
   Smart Stop, low battery, a robot problem, or another task took over.
 - **What started a clean.** A clean from the robot's history says whether the

@@ -2,9 +2,9 @@ import { expect, test } from "@playwright/test";
 import { build } from "esbuild";
 
 // Cleaning history's map pictures: a failed read, a 404 included, is asked
-// again after a minute, and only the newest twelve object URLs are kept.
+// again after a minute, and only the newest sixty object URLs are kept.
 
-test("run pictures retry a failed read and keep the newest twelve", async ({ page }) => {
+test("run pictures retry a failed read and keep the newest sixty", async ({ page }) => {
   const bundle = await build({ stdin: { contents: 'export { readRunThumbnail } from "./frontend/map-studio-v4/run-history-data";', resolveDir: process.cwd() }, bundle: true, format: "esm", write: false });
   await page.route("**/run-thumbnails.js", (route) => route.fulfill({ contentType: "text/javascript", body: bundle.outputFiles[0].text }));
   await page.goto("/");
@@ -31,12 +31,12 @@ test("run pictures retry a failed read and keep the newest twelve", async ({ pag
     await read("transient");
     const afterFailure = "transient" in store.value.runThumbnails;
     const retryDelay = timers[0]?.delay;
-    const before = store.value;
-    timers[0].callback();
-    const rerendered = store.value !== before;
     await read("transient");
     const callsWithinMinute = calls.length;
+    const before = store.value;
     now += 60_001;
+    timers[0].callback();
+    const rerendered = store.value !== before;
     await read("transient");
     const retried = store.value.runThumbnails.transient?.startsWith("blob:");
 
@@ -50,7 +50,7 @@ test("run pictures retry a failed read and keep the newest twelve", async ({ pag
     const revoke = URL.revokeObjectURL;
     URL.revokeObjectURL = (url) => { revoked.push(url); revoke(url); };
     const first = store.value.runThumbnails.transient;
-    for (let index = 0; index < 11; index += 1) await read(`run-${index}`);
+    for (let index = 0; index < 59; index += 1) await read(`run-${index}`);
     return {
       afterFailure, retryDelay, rerendered, callsWithinMinute, retried, laterMissing, later,
       kept: Object.keys(store.value.runThumbnails).length, firstRevoked: revoked.includes(first),
@@ -63,6 +63,6 @@ test("run pictures retry a failed read and keep the newest twelve", async ({ pag
   expect(result.retried).toBe(true);
   expect(result.laterMissing).toBe(true);
   expect(result.later).toBe(true);
-  expect(result.kept).toBe(12);
+  expect(result.kept).toBe(60);
   expect(result.firstRevoked).toBe(true);
 });

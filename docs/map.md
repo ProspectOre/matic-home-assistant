@@ -114,8 +114,8 @@ colours. A room or area that overlaps one says what the robot skips there.
 
 **Activity** groups cleans, photo checks and map updates by day, newest first. Open **All types** and choose
 **Cleans**, **Photos** or **Maps** to narrow the list. Filter by room or day, or use
-**Clear filters** to see everything again.
-
+**Clear filters** to see everything again. Each clean's row shows the robot's
+small map of it, when kept: teal is vacuumed, purple mopped, navy both.
 Open a clean to see how it ended, the result for each room and custom area,
 and any map picture or trail the robot recorded. When the robot reports what started a clean,
 you can see whether it came from the Matic app, a schedule, the robot's button,
