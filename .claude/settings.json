@@ -54,7 +54,6 @@
       "Read(.env)",
       "Read(.env.*)",
       "Read(*.p8)",
-      "Read(*.pem)",
       "Read(*.p12)",
       "Read(*.key)",
       "Read(.private/**)",

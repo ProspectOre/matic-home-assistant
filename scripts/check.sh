@@ -26,7 +26,7 @@ step() {
   local name=$1; shift
   if ! "$@" >"$log" 2>&1; then
     echo "--- FAIL $name"
-    tail -n 80 "$log"
+    cat "$log"
     failed+=("$name")
   fi
 }
