@@ -92,6 +92,15 @@ test("the palette stays apart with normal vision and each simulated colour-visio
   assert.ok(closest(ROOM_PALETTE) >= 9, `all base colours: ${closest(ROOM_PALETTE)}`);
 });
 
+test("no room colour is blue, which means a chosen room", () => {
+  for (const colour of ROOM_PALETTE) {
+    const [, a, b] = seen(colour, VISION.normal);
+    const hue = (Math.atan2(b, a) * 180 / Math.PI + 360) % 360;
+    // Only the pale lavender comes near the violet side of blue.
+    assert.ok(hue < 200 || hue > 310 || Math.hypot(a, b) <= 21, `${colour} has hue ${Math.round(hue)}`);
+  }
+});
+
 test("a typical floor takes the first, gentlest colours in palette order", () => {
   const rooms = [square("a", 0, 0), square("b", 60, 0), square("c", 0, 60), square("d", 60, 60)];
   assert.deepEqual([...new Set(roomSlots(rooms, CELL).values())].sort((x, y) => x - y), [0, 1, 2, 3]);
