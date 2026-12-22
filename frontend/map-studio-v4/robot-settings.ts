@@ -37,7 +37,7 @@ export class MaticRobotSettingsV4 extends SpaceView {
 
   static override styles = [...SpaceView.styles, css`
 .ms-row__trail.warning { color: var(--ms-warning); }
-.tiptoe-times { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--ms-space-2) var(--ms-space-3); padding: 0 var(--ms-space-4) var(--ms-space-3); }
+.tiptoe-times { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--ms-space-2) var(--ms-space-3); padding: var(--ms-space-2) var(--ms-space-4) var(--ms-space-3); }
 .tiptoe-times > small { grid-column: 1 / -1; }
 .tiptoe > .notice { margin: 0 var(--ms-space-4) var(--ms-space-3); }
 `];

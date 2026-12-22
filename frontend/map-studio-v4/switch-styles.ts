@@ -48,11 +48,12 @@ block-size: calc(20rem/14);
 translate: 0 -50%;
 border-radius: 50%;
 background: var(--switch-unchecked-button-color, var(--ms-surface-card));
-box-shadow: var(--ms-shadow-1);
+/* The ring keeps an off thumb visible on a card of its own color. */
+box-shadow: 0 0 0 1px var(--ms-line-strong), var(--ms-shadow-1);
 transition: inset-inline-start var(--ms-d1) var(--ms-ease-out), background-color var(--ms-d1) var(--ms-ease-out);
 }
 .ms-switch[aria-checked="true"]::before { background: color-mix(in srgb, var(--switch-checked-track-color, var(--ms-resolved-indicator, var(--ms-accent))) 54%, transparent); }
-.ms-switch[aria-checked="true"]::after { inset-inline-start: calc(100% - 24rem/14); background: var(--switch-checked-button-color, var(--ms-resolved-indicator, var(--ms-accent))); }
+.ms-switch[aria-checked="true"]::after { box-shadow: var(--ms-shadow-1); inset-inline-start: calc(100% - 24rem/14); background: var(--switch-checked-button-color, var(--ms-resolved-indicator, var(--ms-accent))); }
 .ms-switch:focus-visible { outline: 0; }
 .ms-switch:focus-visible::before { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: 5px; }
 .ms-switch:disabled, .ms-switch[aria-disabled="true"] { cursor: default; opacity: 0.55; }

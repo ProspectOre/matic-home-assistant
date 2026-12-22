@@ -10,6 +10,10 @@ export const actionStyles = css`
   .row > .ms-btn { flex:1 1 auto }
   .row > .compact { flex:none }
   .row > .browse { display:none }
+  /* When the row is too narrow, Photo privacy moves down with Take photo, never alone. */
+  .pair { display:flex; flex:1 1 auto; align-items:center; gap:var(--ms-space-2) }
+  .pair > .take { flex:1 1 auto }
+  .pair > .compact { flex:none }
   /* A short sheet hides the gallery below these controls. The side panel, 320px wide, shows it. */
   @media (orientation:landscape) and (max-height: 440px) {
     @container (min-width: 340px) { .row > .browse { display:inline-flex; min-block-size:var(--ms-control) } }
