@@ -250,8 +250,8 @@ class MaticHousehold extends LitElement {
     const ended = run && run.outcome !== "running" && (state.activity === "idle" || state.activity === "docked" || pausedRunEnded(state));
     const status = {
       ...statusCopy({ ...state, coherence: "current", dataMode: "live", comparisonActive: false }, this.hass?.localize),
-      // The cleaning history is an administrator's, so this names only a clean that ended badly.
-      ...(ended ? { lastClean: html`<span class="last-clean ms-meta ms-num">${t("v4_last_clean", "Last clean")} · ${recordedCleanLine(run, t)}</span>` } : {}),
+      // The cleaning history is an administrator's, so this names only a clean from here that ended badly.
+      ...(ended ? { lastClean: html`<span class="last-clean ms-meta ms-num">${recordedCleanLine(run, t, false)}</span>` } : {}),
     };
     const now = nowBar({
       status,

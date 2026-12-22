@@ -42,7 +42,7 @@ test("a clean that ended badly is named under the robot's status", async ({ page
   for (const [outcome, text] of [["partial", "Didn't finish"], ["unverified", "Result not reported"]]) {
     await gallery.evaluate((element, value) => element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(),
       lastRun: { runId: "synthetic-run", outcome: value, completedRoomCount: 1, roomCount: 3 } }), outcome);
-    await expect(lastClean).toHaveText(`Last clean · ${text} · 1 of 3 rooms done`);
+    await expect(lastClean).toHaveText(`Last clean from Home Assistant · ${text} · 1 of 3 rooms done`);
     await expect(gallery.locator(".now-title")).toHaveText("Docked");
   }
 });

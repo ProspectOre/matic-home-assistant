@@ -908,6 +908,7 @@
     "v4_repeat_changed": "The last clean changed. Nothing started. Check the robot’s status before continuing.",
     "v4_repeat_daily_limit": "A room has a daily clean limit. Check the robot’s status before choosing rooms.",
     "v4_last_clean": "Last clean",
+    "v4_last_clean_ha": "Last clean from Home Assistant",
     "v4_last_clean_none": "None yet",
     "v4_last_clean_partial": "Didn't finish",
     "v4_last_clean_retry": "Couldn't load. Try again",

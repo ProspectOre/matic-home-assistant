@@ -6,7 +6,7 @@ const HISTORY_PAYLOAD = JSON.parse(readFileSync(new URL("./fixtures/matic_cleani
 const ACTIVE_HISTORY_PAYLOAD = JSON.parse(readFileSync(new URL("./fixtures/matic_active_cleaning_history.json", import.meta.url), "utf8"));
 
 const HARNESS = "/retained-run-test.js";
-const PARTIAL = /Last clean · Didn't finish · 1 of 3 rooms done/;
+const PARTIAL = /Last clean from Home Assistant · Didn't finish · 1 of 3 rooms done/;
 
 test("retained outcomes are entry-scoped, invalidate on outcome-only changes, reject malformed records and keep a running run", async ({ page }) => {
   const bundle = await build({ stdin: { contents: `
@@ -190,7 +190,7 @@ test("a retained result preserves current map warning and active-run priority an
   await expect(shell.locator(".now-title")).toHaveText("Map is read-only");
   await shell.evaluate(element => element.state = { ...element.state, coherence: "current" });
   await expect(shell.locator(".now-title")).toHaveText("Docked");
-  await expect(shell.locator(".last-clean")).toHaveText(/^\s*Last clean · Result not reported\s*$/);
+  await expect(shell.locator(".last-clean")).toHaveText(/^\s*Last clean from Home Assistant · Result not reported\s*$/);
   await shell.evaluate(element => {
     const state = element.state;
     element.state = { ...state, resources: { ...state.resources, entry: { ...state.resources.entry, planRunning: true } } };

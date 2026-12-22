@@ -69,24 +69,25 @@ type OpenLastClean = (runId: string | null) => void;
 const renderLastClean = (state: HomeRootHost["state"], t: HomeRootHost["t"], dates: HomeRootHost["dates"], open: OpenLastClean) => {
   const { runs: read, entry } = state.resources;
   const history = read.value?.entryId === entry?.entryId ? read.value : null;
-  const row = (detail: string, runId?: string | null) => {
-    const content = html`<span>${t("v4_last_clean", "Last clean")} · ${detail}</span>`;
+  const last = (detail: string) => `${t("v4_last_clean", "Last clean")} · ${detail}`;
+  const row = (line: string, runId?: string | null) => {
+    const content = html`<span>${line}</span>`;
     return runId === undefined ? html`<span class="last-clean ms-meta ms-num">${content}</span>`
       : html`<button class="last-clean ms-meta ms-num" type="button" data-launcher="last-clean"
         @click=${() => runId === null && read.problem === "runs-module-unavailable" ? reloadInto("none") : open(runId)}>${content}${icon(iconChevronRight, { directional: true })}</button>`;
   };
   const recorded = state.lastRun?.outcome === "running" ? null : state.lastRun;
   const listed = history?.runs.find(({ id }) => id === recorded?.runId);
-  if (recorded && !listed?.endedAt) return row(recordedCleanLine(recorded, t), recorded.runId);
+  if (recorded && (!listed || listed.outcome === "running")) return row(recordedCleanLine(recorded, t, !!history), recorded.runId);
   if (read.status === "error" || (!history && read.status === "idle")) {
-    return row(t("v4_last_clean_retry", "Couldn't load. Try again"), null);
+    return row(last(t("v4_last_clean_retry", "Couldn't load. Try again")), null);
   }
-  if (!history) return row(t("v4_workflow_loading", "Loading…"));
+  if (!history) return row(last(t("v4_workflow_loading", "Loading…")));
   const run = history.runs[0];
-  if (!run) return row(t("v4_last_clean_none", "None yet"));
+  if (!run) return row(last(t("v4_last_clean_none", "None yet")));
   // Never reach past a newer clean that has no result yet. One still listed as running is read again.
-  return !run.endedAt && run.outcome === "running" ? row(t("v4_workflow_loading", "Loading…"))
-    : row(lastCleanLine(run, t, dates), run.id);
+  return !run.endedAt && run.outcome === "running" ? row(last(t("v4_workflow_loading", "Loading…")))
+    : row(last(lastCleanLine(run, t, dates)), run.id);
 };
 
 /**

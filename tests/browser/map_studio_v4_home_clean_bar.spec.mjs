@@ -61,6 +61,10 @@ test("the last clean's ending never replaces the robot's status", async ({ page 
     // Home Assistant's own record of a clean the history does not list yet.
     [/Didn't finish · 1 of 3 rooms done/, list(latest), recorded],
     [/Low battery/, list({ ...latest, id: "newer" }), recorded],
+    // It lost its end when Home Assistant restarted, and the robot has cleaned since.
+    [/Low battery/, list({ ...latest, id: "since" }, { ...latest, id: "newer", endedAt: null, outcome: "unknown", ending: "unknown" }), recorded],
+    // Without the history a later clean can't be ruled out, so the line says whose clean it was.
+    [/^\s*Last clean from Home Assistant · Didn't finish · 1 of 3 rooms done/, null, recorded, "error"],
     // A newer clean without a result hides the older one's.
     [/^\s*Last clean · Loading…\s*$/, list({ ...latest, id: "now", endedAt: null, outcome: "running", ending: "running" }, latest)],
     // One that is over but never got an end or a result says so.
