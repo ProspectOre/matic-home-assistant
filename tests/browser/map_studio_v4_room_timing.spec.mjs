@@ -41,17 +41,17 @@ for (const [viewport, fontSize] of [
     await expect(status.locator(".now-detail")).toContainText("About 35% of this room");
     const layout = await status.evaluate((element) => {
       const rect = element.getBoundingClientRect();
-      const sheet = element.closest(".mobile-sheet").getBoundingClientRect();
+      const panel = element.closest(".inspector").getBoundingClientRect();
       const controls = [...element.parentElement.querySelectorAll("button")].map((button) => button.getBoundingClientRect());
       const estimate = element.querySelector(".now-detail");
       return {
         textFits: element.scrollWidth <= element.clientWidth + 1 && element.scrollHeight <= element.clientHeight + 1,
         estimateFits: estimate.scrollWidth <= estimate.clientWidth + 1 && estimate.scrollHeight <= estimate.clientHeight + 1,
-        withinSheet: rect.top >= sheet.top && rect.bottom <= sheet.bottom,
+        withinPanel: rect.top >= panel.top && rect.bottom <= panel.bottom,
         overlapsControl: controls.some((control) => rect.left < control.right && rect.right > control.left && rect.top < control.bottom && rect.bottom > control.top),
       };
     });
-    expect(layout).toEqual({ textFits: true, estimateFits: true, withinSheet: true, overlapsControl: false });
+    expect(layout).toEqual({ textFits: true, estimateFits: true, withinPanel: true, overlapsControl: false });
     const stop = shell.getByRole("button", { name: "Stop cleaning", exact: true });
     await expect(stop).toBeVisible();
     const box = await stop.boundingBox();
@@ -61,8 +61,12 @@ for (const [viewport, fontSize] of [
 
     const sheet = shell.getByRole("complementary", { name: "Cleaning panel" });
     const collapse = sheet.getByRole("button", { name: "Collapse panel", exact: true });
-    if (await collapse.isVisible()) await collapse.press("Enter");
-    await expect(sheet).toHaveAttribute("data-detent", "peek");
+    // On its side the phone has the panel beside the map, and nothing to collapse.
+    if (viewport.width > viewport.height) await expect(collapse).toHaveCount(0);
+    else {
+      if (await collapse.isVisible()) await collapse.press("Enter");
+      await expect(sheet).toHaveAttribute("data-detent", "peek");
+    }
     await expect(status).toContainText("In Master Bedroom");
     await expect(status.locator(".now-detail")).toContainText("About 35% of this room");
     expect(await status.evaluate((element) => element.scrollWidth <= element.clientWidth + 1 && element.scrollHeight <= element.clientHeight + 1)).toBe(true);
@@ -221,8 +225,12 @@ for (const viewport of [{ width: 320, height: 700 }, { width: 390, height: 844 }
     expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
     const sheet = shell.getByRole("complementary", { name: "Cleaning panel" });
     const collapse = sheet.getByRole("button", { name: "Collapse panel", exact: true });
-    if (await collapse.isVisible()) await collapse.press("Enter");
-    await expect(sheet).toHaveAttribute("data-detent", "peek");
+    // On its side the phone has the panel beside the map, and nothing to collapse.
+    if (viewport.width > viewport.height) await expect(collapse).toHaveCount(0);
+    else {
+      if (await collapse.isVisible()) await collapse.press("Enter");
+      await expect(sheet).toHaveAttribute("data-detent", "peek");
+    }
     await expect(status).toContainText("Finishing Master Bedroom");
     await expect(stop).toBeVisible();
     const collapsedStop = await stop.boundingBox();
