@@ -53,7 +53,7 @@ export const shellWorkflowStyles = css`
     .workspace:has([trail-review]) .sheet-scrim { display:none; }
     .workspace.comparison { grid-template-columns: minmax(0, 1fr); }
     .workspace.comparison > .canvas { display: none; }
-    .workspace.comparison > .inspector { padding-inline-start: var(--ms-safe-start); }
+    .workspace.comparison > .inspector:not(.mobile-sheet) { padding-inline-start: var(--ms-safe-start); }
     .comparison .panel-heading, .comparison .panel-description, .comparison .sheet-handle,
     .comparison .sheet-grip > .skip-link, .comparison .sheet-scrim { display:none; }
     .comparison .sheet-grip { pointer-events:none; }

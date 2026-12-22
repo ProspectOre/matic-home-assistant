@@ -196,6 +196,17 @@ test.describe("a phone on its side", () => {
     await expect.poll(async () => (await gallery.locator(".inspector > .now-bar").boundingBox()).x).toBeGreaterThanOrEqual(62);
   });
 
+  test("comparing maps on an upright phone keeps the same space at both edges", async ({ page }) => {
+    const gallery = await stage(page, "history-comparison", [390, 844]);
+    await gallery.evaluate((element) => element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), comparisonActive: true }));
+    await expect(gallery.locator(".workspace.comparison")).toHaveCount(1);
+    await expect(gallery.locator(".workspace.comparison > .mobile-sheet")).toHaveCount(1);
+    await expect.poll(() => gallery.locator(".workspace.comparison > .inspector").evaluate((element) => {
+      const { paddingInlineStart, paddingInlineEnd } = getComputedStyle(element);
+      return parseFloat(paddingInlineStart) > 0 && paddingInlineStart === paddingInlineEnd;
+    })).toBe(true);
+  });
+
   test("the panel scrolls to the whole main button and its reason when they outgrow it", async ({ page }) => {
     for (const [width, height] of [[640, 360], [667, 375], [844, 390]]) {
       for (const [steps, font] of [["rooms-ready", ""], ["rooms-ready", LARGE_TEXT], ["plan-saved-intelligent", LARGE_TEXT], ["area-review-new", LARGE_TEXT]]) {
