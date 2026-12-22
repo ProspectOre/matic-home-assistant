@@ -373,6 +373,7 @@ def direct_state(**changes: Any) -> SimpleNamespace:
             "charging": False,
             "charging_idle": False,
             "error_codes": (),
+            "blocking_error_codes": changes.get("error_codes", ()),
             **changes,
         }
     )

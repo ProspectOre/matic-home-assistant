@@ -57,7 +57,7 @@ async def test_stalled_preference_read_reports_its_own_timeout_stage(
 
     client.async_get_property = AsyncMock(side_effect=read)
     client.async_get_cleaning_session_identity = AsyncMock(return_value=b"owned")
-    monkeypatch.setattr(api_module, "_MIXED_COVERAGE_READBACK_TIMEOUT", 0.01)
+    monkeypatch.setattr(api_module, "_COVERAGE_READBACK_TIMEOUT", 0.01)
     with caplog.at_level(logging.DEBUG, logger=api_module.__name__):
         with pytest.raises(MaticError, match="readback verification timed out"):
             await client._async_wait_for_mixed_coverage_readback(

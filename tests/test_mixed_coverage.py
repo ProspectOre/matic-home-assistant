@@ -1291,7 +1291,7 @@ async def test_mixed_update_readback_mismatch_stops_only_owned_session(
         return coverage_plan_from_command(update, drop_goal_index=-2)
 
     monkeypatch.setattr(
-        "custom_components.matic_robot.client.hermes_commands._MIXED_COVERAGE_READBACK_TIMEOUT",
+        "custom_components.matic_robot.client.hermes_commands._COVERAGE_READBACK_TIMEOUT",
         0.01,
     )
     client.async_get_cleaning_session_identity = AsyncMock(side_effect=current_identity)
@@ -1352,7 +1352,7 @@ async def test_mixed_update_malformed_readback_fails_closed(mixed_client, monkey
         return b"" if reads <= 4 else identity
 
     monkeypatch.setattr(
-        "custom_components.matic_robot.client.hermes_commands._MIXED_COVERAGE_READBACK_TIMEOUT",
+        "custom_components.matic_robot.client.hermes_commands._COVERAGE_READBACK_TIMEOUT",
         0.01,
     )
     client.async_get_cleaning_session_identity = AsyncMock(side_effect=current_identity)
@@ -1371,7 +1371,7 @@ async def test_mixed_update_readback_request_is_bounded(mixed_client, monkeypatc
     client, identity, args = mixed_client
     reads = 0
     monkeypatch.setattr(
-        "custom_components.matic_robot.client.hermes_commands._MIXED_COVERAGE_READBACK_TIMEOUT",
+        "custom_components.matic_robot.client.hermes_commands._COVERAGE_READBACK_TIMEOUT",
         0.001,
     )
 

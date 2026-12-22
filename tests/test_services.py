@@ -5443,6 +5443,7 @@ async def test_native_reconciliation_schedule_and_stop_fence_guards(hass) -> Non
             charging=False,
             charging_idle=True,
             error_codes=(),
+            blocking_error_codes=(),
         )
     )
     with pytest.raises(ServiceValidationError) as blocked:

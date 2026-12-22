@@ -100,7 +100,7 @@ class ConnectionSupervisor:
     def __init__(
         self,
         open_channel: Callable[[float], Awaitable[PinnedChannel]],
-        on_link_lost: Callable[[str, int], None] | None = None,
+        on_link_lost: Callable[[str, int, int], None] | None = None,
     ) -> None:
         self._open = open_channel
         self._on_link_lost = on_link_lost
@@ -217,7 +217,9 @@ class ConnectionSupervisor:
             self._publish(None, None)
             if self._on_link_lost is not None:
                 self._on_link_lost(
-                    channel.end_reason, round((monotonic() - connected_at) * 1000)
+                    channel.end_reason,
+                    round((monotonic() - connected_at) * 1000),
+                    channel.requests,
                 )
             if channel.too_many_pings:
                 self._keepalive_seconds *= 2

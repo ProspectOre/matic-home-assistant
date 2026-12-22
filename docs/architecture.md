@@ -43,12 +43,11 @@ a certificate-bound address; [vacuum catalogs](../custom_components/matic_robot/
 keep each floor's Area mapping in the integration's store and give core only the active floor's. They also record which rooms of each floor the Matic app [re-created](../custom_components/matic_robot/room_moves.py) under the same name. The Area mapping and the [relinker](../custom_components/matic_robot/plan_room_relink.py) for saved plans both follow that record; core's and the plans' Repairs cover what is left. [Migrations](../custom_components/matic_robot/migrations.py) upgrade config entries from what 0.5.4 saved. A config entry older than 0.5's (below 1.3) or a plan file older than 0.5.1's (below 1.13) stops the integration before it writes any store, with a Repair that asks for 0.5.4 first; those two versions are all the saved data shows, so 0.5.1 to 0.5.3, and 0.5.0 without a plan file, read as 0.5.4. The [plan storage](../custom_components/matic_robot/plan_storage.py) has no version step: 0.5.4 and 0.6 both write 1.13. The [plan parser](../custom_components/matic_robot/plan_state.py) repairs what older releases saved once per start, and each commit repairs the containers of what it saves.
 
 Each config entry has one [robot session](../custom_components/matic_robot/session.py).
-It reads identity and state once at setup; after that a `kabuki_state` watch,
-reopened by the supervisor whenever it ends, is the only writer of its state
-store, at most one snapshot a second. [Robot health](../custom_components/matic_robot/robot_health.py)
-shows an error code or bag flag once two samples 30 seconds apart carry it. A
-failed dial, or 10 seconds with no live state subscription, makes the robot
-and the entities that show its state unavailable until the next snapshot;
+It reads identity and state once at setup; after that a `kabuki_state` watch, reopened by the supervisor whenever it ends, is the
+only writer of its state store, at most one snapshot a second. [Robot health](../custom_components/matic_robot/robot_health.py)
+shows an error code or bag flag once two samples 30 seconds apart carry it. An unnamed code already reported on the dock stays
+visible but does not make an idle robot read as failed. A failed dial, or 10 seconds with no live state subscription, makes the
+robot and the entities that show its state unavailable until the next snapshot;
 the keepalive ping ends a silent connection. One `latest_pose` watch feeds the map trail and Matic Map. If the browser loses workspace updates, it reads the same cached position through an administrator-only HTTP view.
 The session raises the identity Repair, starts reauthentication when a dial or
 subscription is refused, and closes on unload and when Home Assistant stops.

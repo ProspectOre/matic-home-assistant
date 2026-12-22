@@ -13,7 +13,7 @@ from .tiptoe_codec import Tiptoe
 # Labels backed by physical observations and the OEM 1.182.1 decoder replay.
 # Keep raw Hermes codes alongside names; this is not a firmware-wide guarantee.
 # https://github.com/ProspectOre/matic-home-assistant/issues/382
-_OBSERVED_ERROR_NAMES = {
+OBSERVED_ERROR_NAMES = {
     205: "Bag missing",
     206: "Bag full",
     207: "Lid open (observed with code 207)",
@@ -147,6 +147,15 @@ class RobotOperationalState:
     bag_missing: bool | None = None
     heading_to_sink: bool = False
     waiting_for_refill: bool = False
+    # Unnamed codes carried over from the dock; see ``StandingErrors``.
+    standing_error_codes: frozenset[int] = frozenset()
+
+    @property
+    def blocking_error_codes(self) -> tuple[int, ...]:
+        """Return the error codes that can mean something stopped the robot."""
+        return tuple(
+            code for code in self.error_codes if code not in self.standing_error_codes
+        )
 
     @property
     def refill_trip(self) -> bool:
@@ -167,7 +176,9 @@ class RobotOperationalState:
             code in self.state_codes for code in _CHARGING_TO_RESUME
         ):
             return RobotActivity.WAITING_FOR_REFILL
-        if self.paused and (self.cleaning or self.is_charging or not self.error_codes):
+        if self.paused and (
+            self.cleaning or self.is_charging or not self.blocking_error_codes
+        ):
             return RobotActivity.PAUSED
         # During a clean the app shows the drive to the sink as cleaning,
         # heading to the sink; without a clean it is ordinary navigation.
@@ -189,7 +200,7 @@ class RobotOperationalState:
         # activity; ``error_codes`` remains exposed separately as ``problem``.
         if self.cleaning:
             return RobotActivity.CLEANING
-        if self.error_codes:
+        if self.blocking_error_codes:
             return RobotActivity.ERROR
         return RobotActivity.READY
 
@@ -210,8 +221,8 @@ class RobotOperationalState:
         if self.cleaning or self.paused:
             return True
         if self.is_charging:
-            return False if not self.error_codes or identity_cleared else None
-        if not self.error_codes and (not self.state_codes or identity_cleared):
+            return False if not self.blocking_error_codes or identity_cleared else None
+        if not self.blocking_error_codes and (not self.state_codes or identity_cleared):
             return False
         return None
 
@@ -231,7 +242,7 @@ class RobotOperationalState:
         the Robot alert sensor always exposes raw codes too.
         """
         return tuple(
-            _OBSERVED_ERROR_NAMES.get(code, f"error_code_{code}")
+            OBSERVED_ERROR_NAMES.get(code, f"error_code_{code}")
             for code in self.error_codes
         )
 

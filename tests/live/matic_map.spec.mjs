@@ -139,6 +139,11 @@ async function workspaceState(page) {
   });
 }
 
+// Saved areas that finish loading later put the drawing tool back to Points.
+async function areasLoaded(page) {
+  await expect.poll(async () => (await workspaceState(page))?.resources.areas.status, { timeout: 30_000 }).toBe("ready");
+}
+
 async function captureNativeOwnership(page, robot, testInfo, label) {
   const simulator = await robotState(robot);
   const workspace = await workspaceState(page);
@@ -546,6 +551,7 @@ test("a custom area is drawn, saved and cleaned through Home Assistant", async (
   await openCustomAreas(panel);
   await panel.getByRole("button", { name: "New area", exact: true }).click();
   await expect(panel.getByRole("heading", { name: "Draw an area" })).toBeVisible();
+  await areasLoaded(page);
   await page.getByRole("button", { name: "Paint", exact: true }).click();
   await fitCurrentMap(page);
   // The simulator sends photo and structure collections over separate live
@@ -627,6 +633,7 @@ test("a Home area clean runs once without saving the drawing", async ({ page, ro
   await page.getByRole("button", { name: "Clean an area", exact: true }).click();
   await expect(panel.getByRole("heading", { name: "Draw an area" })).toBeVisible();
   await expect.poll(async () => (await workspaceState(page))?.areaOrigin).toBe("home");
+  await areasLoaded(page);
   await page.getByRole("button", { name: "Paint", exact: true }).click({ timeout: 12_000 });
   await fitCurrentMap(page);
   await expect.poll(async () => (await workspaceState(page))?.map.complete, { timeout: 30_000 }).toBe(true);
@@ -845,7 +852,8 @@ test("Home Assistant reconnect restores fresh robot state without replaying comm
     // closes during a second real browser network outage.
     await openCustomAreas(page);
     await page.getByRole("button", { name: "New area", exact: true }).click();
-    await page.getByRole("button", { name: "Paint", exact: true }).click();
+    await areasLoaded(page);
+  await page.getByRole("button", { name: "Paint", exact: true }).click();
     await fitCurrentMap(page);
     await expect.poll(async () => (await workspaceState(page))?.map.complete, {
       timeout: 30_000,

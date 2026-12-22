@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass, replace
@@ -38,6 +39,8 @@ if TYPE_CHECKING:
     from . import MaticConfigEntry, MaticRuntimeData
     from .plans import CleaningPlanManager
     from .session import RobotSession
+
+_LOGGER = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -483,6 +486,12 @@ class RobotCommands:
         except MixedCoverageBootstrapEnded:
             raise
         except (MaticError, TimeoutError) as err:
+            # A bare MaticError carries this client's own fixed text. Transport
+            # errors can quote the robot, so only their type is logged.
+            _LOGGER.warning(
+                "Starting rooms with different settings failed: %s",
+                str(err) if type(err) is MaticError else type(err).__name__,
+            )
             raise HomeAssistantError(
                 "Mixed coverage dispatch could not be verified",
                 translation_domain=DOMAIN,
