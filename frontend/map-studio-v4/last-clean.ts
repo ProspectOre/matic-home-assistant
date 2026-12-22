@@ -1,5 +1,5 @@
 import type { RunRecord, RunStarter } from "./run-history-data";
-import type { DateFormat } from "./contracts";
+import type { DateFormat, WorkspaceState } from "./contracts";
 import { formatRelativeDate } from "./time-formats";
 import type { Translate } from "./plan-copy";
 
@@ -66,6 +66,12 @@ export const runOutcomeLabel = (run: RunRecord, t: Translate, targetDisplay?: st
     ? t("v4_run_not_finished", "Didn't finish; the reason wasn't reported")
     : t("v4_run_unknown", "Result not reported");
 };
+
+/** How Home Assistant's own record says a clean ended, for when the cleaning history doesn't list it. */
+export const recordedCleanLine = (run: NonNullable<WorkspaceState["lastRun"]>, t: Translate): string => [
+  run.outcome === "unverified" ? t("v4_run_unknown", "Result not reported") : t("v4_last_clean_partial", "Didn't finish"),
+  run.roomCount ? t("v4_rooms_confirmed", "{completed} of {total} rooms done", { completed: run.completedRoomCount, total: run.roomCount }) : "",
+].filter(Boolean).join(" · ");
 
 /** How a clean ended, what it finished and which day, on one line. */
 export const lastCleanLine = (run: RunRecord, t: Translate, dates?: DateFormat): string => {

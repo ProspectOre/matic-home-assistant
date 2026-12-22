@@ -6,10 +6,12 @@ import { selectControls } from "./select-controls";
 import { PANEL_TAG } from "./element-tags";
 
 import { icon, iconChevronDown, iconHome } from "./icons";
+import { recordedCleanLine } from "./last-clean";
 import { translate } from "./localize";
 import { nowBar, selectNowActions, type NowAction, type NowActionId } from "./now-bar";
 import { statusCopy } from "./shell-presentation";
 import { shellStyles } from "./shell-styles";
+import { pausedRunEnded } from "./state";
 import { ResolvedTheme } from "./theme-probe";
 
 /** The tag panel.ts renders for a signed-in user who is not an administrator. */
@@ -93,6 +95,7 @@ class MaticHousehold extends LitElement {
 .inspector h2 { margin: 0; font: var(--ms-t-head); }
 .household-actions { display: grid; gap: var(--ms-space-2); }
 .household-actions .ms-btn { justify-content: start; white-space: normal; overflow-wrap: anywhere; text-align: start; }
+.last-clean { flex: 1 0 100%; color: var(--ms-text-quiet); }
 .notice { padding: var(--ms-space-2) var(--ms-space-3); }
 .narrow .workspace { grid-template-rows: auto auto; }
 .narrow .canvas { block-size: min(60vh, 32rem); }
@@ -243,7 +246,13 @@ class MaticHousehold extends LitElement {
     const entryId = state.selection.entryId;
     const vacuum = this.#entity("vacuum.", (entity) => matic(entity, entryId))?.[0];
     // Status reads as on the live map: the room camera stands in for it here.
-    const status = statusCopy({ ...state, coherence: "current", dataMode: "live", comparisonActive: false }, this.hass?.localize);
+    const run = state.lastRun;
+    const ended = run && run.outcome !== "running" && (state.activity === "idle" || state.activity === "docked" || pausedRunEnded(state));
+    const status = {
+      ...statusCopy({ ...state, coherence: "current", dataMode: "live", comparisonActive: false }, this.hass?.localize),
+      // The cleaning history is an administrator's, so this names only a clean that ended badly.
+      ...(ended ? { lastClean: html`<span class="last-clean ms-meta ms-num">${t("v4_last_clean", "Last clean")} · ${recordedCleanLine(run, t)}</span>` } : {}),
+    };
     const now = nowBar({
       status,
       actions: vacuum ? this.#actions(state) : [],

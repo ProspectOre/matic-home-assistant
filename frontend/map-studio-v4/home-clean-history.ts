@@ -5,7 +5,7 @@ import type { HomeRootHost } from "./home-root";
 import { liveMapFailed } from "./home-map-status";
 import { homeState, showsLiveClean, type StatusPresentation } from "./shell-presentation";
 import { canStartMotion, pausedRunEnded } from "./state";
-import { lastCleanLine, roomsSummary } from "./last-clean";
+import { lastCleanLine, recordedCleanLine, roomsSummary } from "./last-clean";
 import { rowContentStyles } from "./list-styles";
 import { reloadInto } from "./lazy-chunk";
 import { homeRetry } from "./home-retry";
@@ -77,18 +77,16 @@ const renderLastClean = (state: HomeRootHost["state"], t: HomeRootHost["t"], dat
   };
   const recorded = state.lastRun?.outcome === "running" ? null : state.lastRun;
   const listed = history?.runs.find(({ id }) => id === recorded?.runId);
-  if (recorded && !listed?.endedAt) return row([
-    recorded.outcome === "unverified" ? t("v4_run_unknown", "Result not reported") : t("v4_last_clean_partial", "Didn't finish"),
-    recorded.roomCount ? t("v4_rooms_confirmed", "{completed} of {total} rooms done", { completed: recorded.completedRoomCount, total: recorded.roomCount }) : "",
-  ].filter(Boolean).join(" · "), recorded.runId);
+  if (recorded && !listed?.endedAt) return row(recordedCleanLine(recorded, t), recorded.runId);
   if (read.status === "error" || (!history && read.status === "idle")) {
     return row(t("v4_last_clean_retry", "Couldn't load. Try again"), null);
   }
   if (!history) return row(t("v4_workflow_loading", "Loading…"));
   const run = history.runs[0];
   if (!run) return row(t("v4_last_clean_none", "None yet"));
-  // Never reach past a newer clean that has no result yet.
-  return run.endedAt ? row(lastCleanLine(run, t, dates), run.id) : row(t("v4_workflow_loading", "Loading…"));
+  // Never reach past a newer clean that has no result yet. One still listed as running is read again.
+  return !run.endedAt && run.outcome === "running" ? row(t("v4_workflow_loading", "Loading…"))
+    : row(lastCleanLine(run, t, dates), run.id);
 };
 
 /**
@@ -112,8 +110,9 @@ export const homeStatus = (state: HomeRootHost["state"], status: StatusPresentat
 // module loads, so they stay while optional actions reload. It wraps, never
 // truncates, at 320 px and 400% zoom.
 export const cleanBarStyles = css`
-  /* The last clean's line is one tap across the whole status card; the grabber above still moves the sheet. */
-  .now-bar:has(> .now-copy > button.last-clean) { position: relative; }
+  /* The last clean's line is one tap across the whole status card; the grabber above still moves the sheet.
+     Beside a short map the bar is already sticky, which holds that tap too. */
+  :where(.now-bar:has(> .now-copy > button.last-clean)) { position: relative; }
   .last-clean { display: flex; flex: 1 0 100%; gap: var(--ms-space-1); align-items: center; justify-content: space-between; box-sizing: border-box; inline-size: 100%; margin: 0; padding: 0; border: 0; color: var(--ms-text-quiet); background: none; text-align: start; }
   button.last-clean { cursor: pointer; }
   button.last-clean::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }

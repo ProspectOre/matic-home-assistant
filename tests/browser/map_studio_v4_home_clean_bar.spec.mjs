@@ -62,7 +62,9 @@ test("the last clean's ending never replaces the robot's status", async ({ page 
     [/Didn't finish · 1 of 3 rooms done/, list(latest), recorded],
     [/Low battery/, list({ ...latest, id: "newer" }), recorded],
     // A newer clean without a result hides the older one's.
-    [/^\s*Last clean · Loading…\s*$/, list({ ...latest, id: "now", endedAt: null }, latest)],
+    [/^\s*Last clean · Loading…\s*$/, list({ ...latest, id: "now", endedAt: null, outcome: "running", ending: "running" }, latest)],
+    // One that is over but never got an end or a result says so.
+    [/^\s*Last clean · Result not reported/, list({ ...latest, id: "now", endedAt: null, outcome: "unknown", ending: "unknown" }, latest)],
     [/^\s*Last clean · Loading…\s*$/, null, null, "loading"],
     [/None yet/, list()],
   ]) {
@@ -72,6 +74,19 @@ test("the last clean's ending never replaces the robot's status", async ({ page 
     await expect(status).toContainText("92% battery");
     await expect(status.locator(".battery-ring")).toBeVisible();
   }
+});
+
+test("beside a short map the status stays in view while the panel scrolls past the last clean", async ({ page }) => {
+  const gallery = await stage(page, { width: 844, height: 390 }, "steps=home-daily-summary");
+  await expect(gallery.locator("button.last-clean")).toBeVisible();
+  const status = nowBar(gallery);
+  const moved = await gallery.locator(".inspector").evaluate((inspector) => {
+    inspector.append(Object.assign(document.createElement("div"), { style: "flex: none; block-size: 1000px" }));
+    inspector.scrollTop = 400;
+    return inspector.scrollTop;
+  });
+  expect(moved).toBe(400);
+  await expect(status).toBeInViewport({ ratio: 1 });
 });
 
 test("the idle battery indicator follows the reported charge and clears with missing data", async ({ page }) => {
