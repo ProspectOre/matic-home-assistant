@@ -694,6 +694,7 @@ class SlamMapStore:
         """Add the pages of one map collection for as long as the client runs."""
 
         async def add(entry: HermesCollectionEntry) -> None:
+            await self._missions.async_expect(client, structural, self._verified_floor)
             try:
                 if structural:
                     await self.async_add_structure(entry)
@@ -775,6 +776,9 @@ class SlamMapStore:
     def live_session_verified(self) -> bool:
         """Return whether both live map collections confirmed this session."""
         return self._live_photo_seen and self._live_structure_seen
+
+    def _verified_floor(self) -> int | None:
+        return self._expected_mission_id if self.live_session_verified else None
 
     @property
     def structure_tile_count(self) -> int:
@@ -946,6 +950,7 @@ class SlamMapStore:
                 self._stream_failures, maximum=MAX_HEALTH_COUNTER
             )
         self._stream_states[name] = state
+        self._missions.follow_stream(name == "map_integrated", state)
         self._notify_listeners()
 
     def _notify_listeners(self) -> None:
