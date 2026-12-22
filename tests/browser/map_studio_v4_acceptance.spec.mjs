@@ -624,6 +624,23 @@ test.describe("narrow touch", () => {
   });
 });
 
+test("packaged Start keeps its claim when the tab that lost marks it first @safety", async ({page}) => {
+  const panel = await mount(page);
+  // The tab that loses remembers the winner's claim as a start it can't confirm.
+  // A slow winner sees that mark before its own admission returns.
+  await page.evaluate(() => {
+    const { userKey, entryKey } = document.body.lastElementChild.getWorkspaceSnapshot().owner;
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (claim, key) {
+      if (this.name === "claims") localStorage.setItem("matic.start." + JSON.stringify([userKey, entryKey]), String(claim.at));
+      return put.call(this, claim, key);
+    };
+  });
+  await button(panel, "Clean everything").click();
+  await expect.poll(() => calls(page)).toEqual(["clean_room_sequence"]);
+  expect(await command(panel)).toBe("starting");
+});
+
 for (const [left, right] of [[true,"paused"], [false,true]]) {
   test("packaged conflicting stale tabs serialize " + (left ? "Pause versus Resume" : "Start versus Pause") + " @safety", async ({page,context}) => {
     const other = await context.newPage();

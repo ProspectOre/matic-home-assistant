@@ -8,16 +8,19 @@ import { quietCovers, readQuietMotion, renewQuiet, type ReadMotionStatus } from 
 type Claim = { at: number; activity: string };
 // A numeric fence still blocks Start unless the explicit recheck can renew it.
 type Decision = boolean | number | { readonly staleIdleThrough: number };
+/** Admission won: when its claim was written, which other tabs may already remember as a start. */
+export type Admission = { readonly claimed: number };
 const SETTLEMENT_MS = 20_000;
 const fresh = (reported: number, now: number) => reported <= now && now - reported < 90_000;
 const identity = (state: WorkspaceState) => state.resources.entry && entryCoherenceIdentity(state.resources.entry);
 
 export async function reserveMotion(store: WorkspaceStore, projection: HassProjection, kind: string,
-  at: number, initial: WorkspaceState, revision: number, current: () => boolean, read: ReadMotionStatus): Promise<boolean | number> {
+  at: number, initial: WorkspaceState, revision: number, current: () => boolean, read: ReadMotionStatus): Promise<false | number | Admission> {
   const robot = projection.entryKey;
   if (!robot) return false;
   const reported = projection.vacuumReportedAt ?? 0;
   let verifiedIdleThrough: number | null = null;
+  let claimed = 0;
   const validate = (previous?: Claim): Decision => {
     const state = store.value, now = Date.now();
     // The Home shortcut's internal Run view returns to Home at Starting.
@@ -116,6 +119,7 @@ export async function reserveMotion(store: WorkspaceStore, projection: HassProje
                 else rollback.delete(robot);
               };
             }
+            if (decision === true) claimed = written;
             finish(decision);
           } catch { finish(false); }
           finally { db.close(); }
@@ -134,13 +138,12 @@ export async function reserveMotion(store: WorkspaceStore, projection: HassProje
       if (!await readQuietMotion(robot, read, AbortSignal.timeout(remaining)) || !current()) return false;
     } catch { return false; }
     verifiedIdleThrough = decision.staleIdleThrough;
-    const checked = await reserve();
-    return checked === true;
+    return await reserve() === true && { claimed };
   }
   if (kind === "start" && typeof decision === "number"
     && await renewQuiet(store, projection, decision, at, current, read)) {
     const checked = await reserve();
-    return typeof checked === "object" ? false : checked;
+    return checked === true ? { claimed } : typeof checked === "number" && checked;
   }
-  return decision;
+  return decision === true ? { claimed } : decision;
 }
