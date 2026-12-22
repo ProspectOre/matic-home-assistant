@@ -36,7 +36,7 @@ export const mapOffsets = (fullMap: boolean, narrow: boolean, draw: boolean, she
     `--map-sheet-offset:${fullMap ? "calc(var(--ms-control-lg) + 3 * var(--ms-space-3))" : narrow ? `${sheet}px` : "0px"}`,
     `--ms-toast-offset:${fullMap
       ? `calc(var(--ms-control-lg) + 3 * var(--ms-space-3) + max(var(--ms-space-3), var(--ms-safe-bottom)) + ${narrow ? "52px" : dock ? "5.25rem" : "0px"})`
-      : narrow ? `calc(${sheet}px + var(--ms-space-2))` : dock ? "5.25rem" : "4.75rem"}`,
+      : narrow ? `calc(${sheet}px + var(--ms-space-2))` : "calc(4.5rem + max(var(--ms-space-3), var(--ms-safe-bottom)))"}`,
   ];
 };
 

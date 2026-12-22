@@ -158,7 +158,7 @@ export const shellStyles = [tokens, base, controls, css`
       inset-inline: 0;
       inset-block-end: var(--ms-toast-offset);
       inline-size: fit-content;
-      max-inline-size: min(28rem, calc(100% - 2 * var(--ms-space-3)));
+      max-inline-size: min(28rem, 100% - 2 * var(--ms-space-3));
       margin-inline: auto;
       box-shadow: var(--ms-shadow-2);
     }

@@ -73,6 +73,40 @@ test.describe("a phone on its side", () => {
     expect(panel.x - options.x - options.width).toBeLessThan(20);
   });
 
+  test("the drawing tools and the point editor keep clear of the notch and the home indicator", async ({ page }) => {
+    for (const [size, notch] of [[[852, 393], 59], [[844, 390], 62], [[667, 375], 47]]) {
+      const gallery = await stage(page, "draw-points", size);
+      await gallery.evaluate((element, side) => {
+        element.style.setProperty("--safe-area-inset-left", `${side}px`);
+        element.style.setProperty("--safe-area-inset-right", `${side}px`);
+        element.style.setProperty("--safe-area-inset-bottom", "21px");
+        const state = element.getWorkspaceSnapshot();
+        element.replaceWorkspaceState({ ...state, draw: { ...state.draw, tool: "outline", circles: [{ x: 2.25, y: 1.75, radius: 0.7 }],
+          outline: { closed: true, points: [{ x: 1, y: 1 }, { x: 3.5, y: 1 }, { x: 3.5, y: 2.5 }, { x: 1, y: 2.5 }] } } });
+      }, notch);
+      const map = await gallery.locator("matic-map-canvas-v4").boundingBox();
+      const clear = async (part, at) => {
+        const box = await part.boundingBox();
+        expect(box.x, at).toBeGreaterThanOrEqual(notch - 1);
+        expect(box.x + box.width, at).toBeLessThanOrEqual(map.x + map.width + 1);
+        expect(box.y + box.height, at).toBeLessThanOrEqual(size[1] - 21 + 1);
+        return box;
+      };
+      const dock = gallery.locator(".map-dock");
+      const outline = await clear(dock, `${size} outline`);
+      await gallery.getByRole("button", { name: "Point 4", exact: true }).click();
+      const editor = await clear(gallery.locator(".zone-help"), `${size} editor`);
+      expect(editor.y + editor.height, String(size)).toBeLessThanOrEqual(outline.y);
+      await gallery.locator("[data-tool=paint]").click();
+      await expect(dock.locator(".draw-tools button")).toHaveCount(8);
+      const paint = await clear(dock, `${size} paint`);
+      expect(paint.height, String(size)).toBeLessThan(80);
+      await dock.locator(".draw-tools button").last().scrollIntoViewIfNeeded();
+      const last = await dock.locator(".draw-tools button").last().boundingBox();
+      expect(last.x + last.width, String(size)).toBeLessThanOrEqual(paint.x + paint.width + 1);
+    }
+  });
+
   test("right to left, the panel keeps clear of a notch on its own side", async ({ page }) => {
     const gallery = await stage(page, "rooms-ready", [844, 390]);
     await page.evaluate(() => { document.documentElement.dir = "rtl"; });

@@ -64,16 +64,16 @@ const drawCanvasStyles = css`
     .map-root[data-workflow="draw"][data-draw-tool="pan"].navigating { cursor: grabbing; }
     .map-dock, .map-scale { position: absolute; z-index: 4; }
     .map-dock {
-      inset-inline: 0;
-      inset-block-end: calc(0.75rem + var(--map-sheet-offset, 0px));
+      inset-inline: var(--ms-safe-start) var(--ms-safe-end);
+      inset-block-end: calc(max(0.75rem, var(--ms-safe-bottom)) + var(--map-sheet-offset, 0px));
       margin-inline: auto;
       inline-size: fit-content;
-      max-inline-size: calc(100% - 1rem);
+      max-inline-size: calc(100% - 1rem - var(--ms-safe-start) - var(--ms-safe-end));
     }
 
     .map-scale {
       inset-inline-start: max(0.9rem, var(--ms-safe-start));
-      inset-block-end: calc(5.2rem + var(--map-sheet-offset, 0px));
+      inset-block-end: calc(4.45rem + max(0.75rem, var(--ms-safe-bottom)) + var(--map-sheet-offset, 0px));
       display: grid;
       justify-items: start;
       gap: 0.25rem;
@@ -102,9 +102,9 @@ const drawCanvasStyles = css`
       .map-dock .draw-tools .ms-btn__label { position: absolute; overflow: hidden; inline-size: 1px; block-size: 1px; margin: -1px; padding: 0; border: 0; clip-path: inset(50%); white-space: nowrap; }
     }
     /* Beside the panel on a small phone the map is 320px wide: seven 44px tools fit side by side. An
-       eighth scrolls, so the row never grows over the point editor or a toast. */
-    @container (max-width: 420px) {
-      .map-dock { max-inline-size: 100%; }
+       eighth, or a notch, scrolls the row, so it never grows over the point editor or a toast. */
+    @container (max-width: 480px) {
+      .map-dock { max-inline-size: calc(100% - var(--ms-safe-start) - var(--ms-safe-end)); }
       .map-dock .draw-tools { gap: 0; padding-inline: 1px; overflow-x: auto; }
       .map-dock .draw-tools button { flex: none; }
     }
@@ -120,7 +120,7 @@ const drawCanvasStyles = css`
     .zone-midpoint { font-size: 18px; }
     .zone-midpoint::before { inset: 13px; background: var(--ms-surface-card); }
     .zone-midpoint { color: var(--ms-accent); }
-    .zone-help { position: absolute; inset: auto auto 88px 50%; translate: -50% 0; width: max-content; max-width: calc(100% - 24px); display: grid; justify-items: center; gap: 6px; font-size: 12px; pointer-events: none; }
+    .zone-help { position: absolute; inset-inline: var(--ms-safe-start) var(--ms-safe-end); bottom: calc(76px + max(12px, var(--ms-safe-bottom))); margin-inline: auto; width: max-content; max-width: calc(100% - 24px - var(--ms-safe-start) - var(--ms-safe-end)); display: grid; justify-items: center; gap: 6px; font-size: 12px; pointer-events: none; }
     .zone-point-actions { display: flex; align-items: center; gap: 4px; max-width: 100%; padding: 4px; border-radius: 14px; pointer-events: auto; }
     .zone-selection { padding-inline: 8px; color: var(--ms-text-quiet); white-space: nowrap; font-weight: var(--ms-w-medium); }
     .zone-point-actions .ms-btn { white-space: nowrap; padding-inline: 10px; border-radius: 10px; font-size: 12px; }
