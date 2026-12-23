@@ -45,6 +45,7 @@ from .models import (
     CleaningSessionRecord,
     FloorPlan,
     HermesCollectionEntry,
+    MapZone,
     RobotInfo,
     RobotOperationalState,
     RobotPose,
@@ -77,7 +78,7 @@ from .wifi_status import WIFI_STATUS_MAX_BYTES, decode_wifi_status
 from .wire import (
     decode_fields,
 )
-from .zones import MAX_ZONES, decode_zones
+from .zones import MAX_ZONES, decode_zone, decode_zones
 
 _LOGGER = logging.getLogger(__name__)
 _LATEST_POSE_VALUE_MAX_BYTES = 16 * 1024
@@ -487,6 +488,20 @@ class HermesReads(HermesCollections):
             except DecodeError:
                 continue
         return tuple(images)
+
+    async def async_get_zones(self) -> tuple[MapZone, ...]:
+        """Read every zone, or raise when one can't be told from the rest.
+
+        Telemetry skips a zone it can't decode. An edit compares the robot's
+        whole list before and after, so here that is an error.
+        """
+        entries = await self.async_get_collection_entries("zones", limit=MAX_ZONES + 1)
+        if len(entries) > MAX_ZONES:
+            raise ProtocolError("The robot has more zones than can be read")
+        try:
+            return tuple(decode_zone(entry) for entry in entries)
+        except DecodeError as err:
+            raise ProtocolError("One of the robot's zones can't be read") from err
 
     async def async_get_telemetry(self) -> RobotTelemetry:
         """Read the complete decoded local telemetry surface."""

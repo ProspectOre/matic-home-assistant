@@ -95,6 +95,13 @@ def decode_zone(entry: HermesCollectionEntry) -> MapZone:
     if len(class_values) > 1:
         raise DecodeError("zone class is repeated")
     class_value = int(class_values[0]) if class_values else 0
+    region_ids = [
+        int(field.value)
+        for field in key_fields
+        if field.number == 2 and field.wire_type == 0
+    ]
+    if len(region_ids) > 1 or any(region_id > 0xFFFFFFFF for region_id in region_ids):
+        raise DecodeError("zone region is repeated or out of range")
     border = _single(entry.value, 1, 2)
     border_fields = decode_fields(border, max_fields=MAX_ZONE_POINTS)
     outer = [
@@ -117,6 +124,7 @@ def decode_zone(entry: HermesCollectionEntry) -> MapZone:
         class_value=class_value,
         outline=_ring(outer[0]),
         holes=holes,
+        region_id=region_ids[0] if region_ids else 0,
         field_paths=tuple(
             sorted(
                 {
@@ -404,4 +412,41 @@ def zone_overlaps_circle(zone: MapZone, center: _Point, radius: float) -> bool:
     """Return whether a cleaning disc reaches into a zone."""
     return _zone_contains(zone, center) or any(
         _segment_distance(center, a, b) < radius for a, b in _zone_edges(zone)
+    )
+
+
+# The robot redraws a circle on its 1.5 cm grid, so its edge is not tested.
+_COVER_TOLERANCE_METERS = 0.05
+
+
+def no_go_covers_circle(
+    zones: tuple[MapZone, ...], floor_plan: FloorPlan, center: _Point, radius: float
+) -> bool:
+    """Return whether no-go regions hold all of a circle that lies in rooms.
+
+    Parts of the circle in or beyond a wall don't count: the robot can't drive
+    there, and may leave them out of the region it makes.
+    """
+    no_go = [
+        zone
+        for zone in zones
+        if zone.kind == "no_go" and zone.mission_id == floor_plan.mission_id
+    ]
+    reach = radius - _COVER_TOLERANCE_METERS
+    probes = [center] + [
+        (
+            center[0] + distance * math.cos(step * math.tau / 24),
+            center[1] + distance * math.sin(step * math.tau / 24),
+        )
+        for distance in (reach / 3, reach * 2 / 3, reach)
+        for step in range(24)
+    ]
+    return all(
+        any(_zone_contains(zone, probe) for zone in no_go)
+        for probe in probes
+        if (room := room_at(floor_plan, probe)) is not None
+        and all(
+            _segment_distance(probe, a, b) > _COVER_TOLERANCE_METERS
+            for a, b in _edges(room.boundary)
+        )
     )
