@@ -255,6 +255,8 @@ async def test_a_list_the_robot_ends_early_is_not_an_empty_one() -> None:
     with pytest.raises(TransportError, match="deletion"):
         await client.async_delete_photo(PHOTO)
     sent.assert_not_awaited()
+    # One that ends after every photo it should hold is complete.
+    assert await client._async_scan_photos({OTHER}) == ({OTHER}, set())
 
 
 async def test_the_only_photo_is_gone_when_the_robot_withdraws_it() -> None:
