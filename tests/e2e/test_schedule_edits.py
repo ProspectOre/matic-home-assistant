@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from http import HTTPStatus
 from uuid import UUID
 
@@ -11,7 +12,7 @@ from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
 
-from custom_components.matic_robot.client import schedule_edits
+from custom_components.matic_robot.client import MaticHermesClient, schedule_edits
 from custom_components.matic_robot.http import SCHEDULES_API_URL
 
 from .hermes_sim import SimulatedRobot
@@ -136,9 +137,28 @@ async def test_off_on_and_remove_each_send_one_edit(
     ]
     # Nothing here starts, stops or moves the robot.
     assert robot.received() == []
-    await hass.async_block_till_done(wait_background_tasks=False)
-    telemetry = loaded_entry.runtime_data.session.telemetry.value
-    assert [schedule.name for schedule in telemetry.schedules][-1] == "Evening"
+    # The full read that updates the calendar follows on its own.
+    session = loaded_entry.runtime_data.session
+    async with asyncio.timeout(10):
+        while [item.name for item in session.telemetry.value.schedules] != ["Evening"]:
+            await hass.async_block_till_done()
+
+
+async def test_a_stalled_read_does_not_confirm_a_removal(
+    api, robot: SimulatedRobot, monkeypatch: pytest.MonkeyPatch, quick_readback: None
+) -> None:
+    row = await _named(api, "Morning")
+    robot.ignore_schedule_edits = True
+    client = MaticHermesClient
+    real = client.async_get_tracked_collection_entries
+
+    async def stalled(self, collection: str):
+        sent = robot.received("edit_schedule")
+        return () if sent else await real(self, collection)
+
+    monkeypatch.setattr(client, "async_get_tracked_collection_entries", stalled)
+    unconfirmed = (504, {"error": "schedule_unconfirmed"})
+    assert await api("DELETE", _edit(row)) == unconfirmed
 
 
 async def test_a_schedule_changed_in_the_app_is_left_alone(

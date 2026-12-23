@@ -87,7 +87,7 @@ class ScheduleEditor:
             stored = _stored(key, (await self._async_entries()).get(key, b""))
             return stored is not None and stored.schedule.enabled is enabled
 
-        def hold() -> None:
+        def hold(_entries: dict[bytes, bytes]) -> None:
             # Held from before the send, so a cancelled request holds it too.
             self._unconfirmed[key] = (
                 revision,
@@ -111,14 +111,26 @@ class ScheduleEditor:
     async def async_remove(self, key: bytes, revision: str) -> None:
         """Remove the schedule if it is still the one at ``revision``."""
         absent = 0
+        others = False
 
         async def shown() -> bool:
             nonlocal absent
-            absent = 0 if (await self._async_entries()).get(key) else absent + 1
+            entries = await self._async_entries()
+            # A stalled read looks empty, so it proves nothing while others are left.
+            if entries.get(key) or (others and not entries):
+                absent = 0
+            else:
+                absent += 1
             return absent >= _REMOVED_READS
 
+        def note_others(entries: dict[bytes, bytes]) -> None:
+            nonlocal others
+            others = len(entries) > 1
+
         async with self._lock:
-            await self._async_edit(ScheduleEdit.REMOVE, key, revision, shown)
+            await self._async_edit(
+                ScheduleEdit.REMOVE, key, revision, shown, note_others
+            )
 
     async def _async_edit(
         self,
@@ -126,16 +138,16 @@ class ScheduleEditor:
         key: bytes,
         revision: str,
         shown: Callable[[], Awaitable[bool]],
-        sending: Callable[[], None] | None = None,
+        sending: Callable[[dict[bytes, bytes]], None],
     ) -> None:
         """Send one edit at most once, then wait for the robot to show it."""
         may_have_been_sent = False
 
         async def before_send() -> None:
             nonlocal may_have_been_sent
-            _require(key, await self._async_entries(), revision)
-            if sending is not None:
-                sending()
+            entries = await self._async_entries()
+            _require(key, entries, revision)
+            sending(entries)
             may_have_been_sent = True
 
         try:
