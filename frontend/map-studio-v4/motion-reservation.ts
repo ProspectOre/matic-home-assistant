@@ -50,12 +50,12 @@ export async function reserveMotion(store: WorkspaceStore, projection: HassProje
     const fence = Math.max(previous?.at ?? 0, stopped);
     const toggle = Number(localStorage.getItem("matic.toggle." + robot));
     if (verifiedIdleThrough !== null) {
+      if (state.selection.roomIds !== initial.selection.roomIds
+        || state.selection.roomSettings !== initial.selection.roomSettings
+        || state.selection.useRoomSchedule !== initial.selection.useRoomSchedule) return null;
       // An on-demand read is evidence for this click only. A different tab
       // can claim motion or Stop while it is in flight; never outvote it.
-      return (previous?.at ?? 0) === verifiedIdleThrough && !stopped && !toggle
-        && state.selection.roomIds === initial.selection.roomIds
-        && state.selection.roomSettings === initial.selection.roomSettings
-        && state.selection.useRoomSchedule === initial.selection.useRoomSchedule;
+      return (previous?.at ?? 0) === verifiedIdleThrough && !stopped && !toggle;
     }
     if (kind === "start" && Math.max(fence, toggle) < at
       && quietCovers(store, projection, Math.max(fence, toggle), now)) return true;

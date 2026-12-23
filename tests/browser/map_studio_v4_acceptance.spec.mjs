@@ -253,7 +253,7 @@ test("verified status retires an old claim but never a newer Stop @safety", asyn
   await expect.poll(() => calls(page)).toEqual(["clean_room_sequence"]);
 });
 
-for (const outcome of ["quiet", "settled claim", "recent claim", "busy", "unavailable", "too slow", "newer Stop", "competing claim", "room changed"]) {
+for (const outcome of ["quiet", "settled claim", "recent claim", "busy", "unavailable", "too slow", "newer Stop", "competing claim", "left Rooms"]) {
   test("packaged room Start checks a long-docked robot before dispatch: " + outcome + " @safety", async ({page}) => {
     const panel = await mount(page);
     await panel.evaluate(el => {
@@ -268,8 +268,7 @@ for (const outcome of ["quiet", "settled claim", "recent claim", "busy", "unavai
       }};
     });
     await button(panel, "Choose rooms").click();
-    const room = panel.getByRole("checkbox", {name:"Kitchen",exact:true});
-    await room.check();
+    await panel.getByRole("checkbox", {name:"Kitchen",exact:true}).check();
     const setClaim = age => page.evaluate(age => new Promise((resolve, reject) => {
       const open = indexedDB.open("matic.motion", 1);
       open.onupgradeneeded = () => open.result.createObjectStore("claims");
@@ -292,7 +291,10 @@ for (const outcome of ["quiet", "settled claim", "recent claim", "busy", "unavai
     }
     await expect.poll(() => page.evaluate(() => window.statusReads), {timeout:2000}).toBe(1);
     expect(await calls(page)).toEqual([]);
-    if (outcome === "room changed") await room.uncheck();
+    if (outcome === "left Rooms") {
+      await page.keyboard.press("Escape");
+      await expect.poll(() => panel.evaluate(el => el.getWorkspaceSnapshot().workflow)).toBe("none");
+    }
     if (outcome === "competing claim") await setClaim(0);
     if (outcome !== "too slow") await page.evaluate(outcome => {
       if (outcome === "newer Stop") localStorage.setItem("matic.stop.synthetic-entry", String(Date.now() + 1));
@@ -301,8 +303,8 @@ for (const outcome of ["quiet", "settled claim", "recent claim", "busy", "unavai
     if (outcome === "quiet" || outcome === "settled claim") {
       await expect.poll(() => calls(page)).toEqual(["clean_room_sequence"]);
     } else {
-      // A changed choice or a late answer only ends this tap; the others say the robot may be busy.
-      await expect.poll(() => command(panel)).toBe(["room changed", "too slow"].includes(outcome) ? "idle" : "failed");
+      // Leaving the page or a late answer only ends this tap; the others say the robot may be busy.
+      await expect.poll(() => command(panel)).toBe(["left Rooms", "too slow"].includes(outcome) ? "idle" : "failed");
       if (["busy", "unavailable"].includes(outcome)) {
         await expect(panel.locator("[data-notice-toast]")).toContainText("Command not sent. Check the robot before sending another.");
         await expect(button(panel, "Check robot status")).toBeEnabled();
