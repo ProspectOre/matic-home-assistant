@@ -20,7 +20,11 @@ class FakeChannel:
         self.options = options
         self.lost = asyncio.Event()
         self.too_many_pings = False
+        self.end_reason = "socket_closed"
         self.requests = 0
+        self.worn = asyncio.Event()
+        self.idle = asyncio.Event()
+        self.idle.set()
         self.closed = 0
 
     async def __connect__(self) -> None:

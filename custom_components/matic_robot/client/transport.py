@@ -30,6 +30,9 @@ from .tls import validate_certificate
 MAX_HERMES_MESSAGE_BYTES = 16 * 1024 * 1024
 # A ping the robot has not answered after this long means the link is dead.
 KEEPALIVE_TIMEOUT_SECONDS = 10.0
+# The robot ends a connection at its 1,000th request and fails what is in
+# flight. The gap leaves room for what is sent while a replacement is dialed.
+REQUEST_BUDGET = 900
 
 # asyncio runs a timer up to one clock tick before its time.
 _TIMER_SLACK = get_clock_info("monotonic").resolution
@@ -179,7 +182,19 @@ class BoundedStream(Stream[Any, Any]):
             scope.__enter__()
         self._channel._calls_started += 1
         self._channel._last_call_started = monotonic()
+        cast(PinnedChannel, self._channel).stream_opened()
         return self
+
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: TracebackType | None,
+    ) -> None:
+        try:
+            await super().__aexit__(exc_type, exc_val, exc_tb)
+        finally:
+            cast(PinnedChannel, self._channel).stream_closed()
 
     async def recv_message(self) -> Any | None:
         if not self._recv_initial_metadata_done:
@@ -425,8 +440,13 @@ class PinnedChannel(Channel):
         self._expected_fingerprint = expected_fingerprint
         self._link = _Link()
         self.lost = self._link.lost
-        # A server may close a connection after a set number of requests.
         self.requests = 0
+        # Set once ``REQUEST_BUDGET`` is spent.
+        self.worn = asyncio.Event()
+        self._streams = 0
+        # Set while no request or subscription is open.
+        self.idle = asyncio.Event()
+        self.idle.set()
 
     @property
     def too_many_pings(self) -> bool:
@@ -441,9 +461,22 @@ class PinnedChannel(Channel):
     def request(self, *args: Any, **kwargs: Any) -> Stream[Any, Any]:
         """Create the bounded stream used by every generated Hermes stub."""
         self.requests += 1
+        if self.requests >= REQUEST_BUDGET:
+            self.worn.set()
         stream = super().request(*args, **kwargs)
         _patch_grpclib(stream)
         return stream
+
+    def stream_opened(self) -> None:
+        """Count a stream that must end before this channel may close."""
+        self._streams += 1
+        self.idle.clear()
+
+    def stream_closed(self) -> None:
+        """Mark the channel idle when its last stream ends."""
+        self._streams -= 1
+        if not self._streams:
+            self.idle.set()
 
     def close(self) -> None:
         """Close the connection; a closed channel never dials again."""

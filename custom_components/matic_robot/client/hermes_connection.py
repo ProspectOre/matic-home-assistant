@@ -35,7 +35,7 @@ from .proto.hermes_pb2 import (
     ChannelRequest,
     Unit,
 )
-from .supervisor import ConnectionSupervisor
+from .supervisor import ConnectionSupervisor, LinkEnd
 from .tls import async_robot_client_context
 from .transport import (
     TRANSPORT_ERRORS,
@@ -74,9 +74,7 @@ class HermesConnection:
         self._seconds_from_gmt = seconds_from_gmt
         self._command_health: dict[str, str] = {}
         self.activity_journal = ActivityJournal(observation_callback)
-        self.supervisor = ConnectionSupervisor(
-            self._async_open, self._observe_link_loss
-        )
+        self.supervisor = ConnectionSupervisor(self._async_open, self._observe_link_end)
 
     @property
     def pinned_info(self) -> RobotInfo | None:
@@ -102,9 +100,11 @@ class HermesConnection:
             answered=False,
         )
 
-    def _observe_link_loss(self, reason: str, elapsed_ms: int, requests: int) -> None:
+    def _observe_link_end(
+        self, kind: LinkEnd, reason: str, elapsed_ms: int, requests: int
+    ) -> None:
         self.activity_journal.record_transport(
-            "hermes_link_lost",
+            f"hermes_link_{kind}",
             reason=reason,
             elapsed_ms=elapsed_ms,
             requests=requests,
