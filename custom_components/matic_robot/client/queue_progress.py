@@ -78,10 +78,8 @@ class QueueProgress:
         """Record one pushed state; return whether the session must be read."""
         now = monotonic()
         self._settle()
-        if self._lost_at is not None:
-            if now - self._lost_at > SETTLED_SECONDS:
-                self._identity, self._bound = None, False
-            self._lost_at = None
+        self._forget_after_gap()
+        self._lost_at = None
         active = state.native_session_activity()
         if active is None:
             self._stay = None
@@ -138,6 +136,11 @@ class QueueProgress:
         ):
             self._reached, self._fresh = stay.area, False
 
+    def _forget_after_gap(self) -> None:
+        """Start over once states were missed for long enough to clean elsewhere."""
+        if self._lost_at is not None and monotonic() - self._lost_at > SETTLED_SECONDS:
+            self._identity, self._bound = None, False
+
     def room_left(self) -> None:
         """Forget the reached room, which a queue change dropped."""
         self._reached = self._stay = None
@@ -174,6 +177,7 @@ class QueueProgress:
         the robot is between rooms or names another room than the last one it
         is known to have cleaned.
         """
+        self._forget_after_gap()
         self.identify(identity)
         here = resolve_current_queue_room(floor.rooms, area)
         if self._reached is not None:

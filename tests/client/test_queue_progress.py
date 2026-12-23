@@ -222,8 +222,19 @@ def test_a_long_gap_in_the_reports_starts_over(clean: Clean, gap: int, room):
     clean.begins()
     clean.cleans("Kitchen")
     clean.progress.stream_ended()
-    clean.says("Kitchen", after=gap)
+    clean.now += gap
+    # Asked while the reports are still missing, and again once they are back.
     assert clean.on() == (room, room is not None)
+    clean.says("Kitchen")
+    assert clean.on() == (room, room is not None)
+
+
+def test_a_long_gap_starts_over_at_the_next_report(clean: Clean):
+    clean.begins()
+    clean.cleans("Kitchen")
+    clean.progress.stream_ended()
+    clean.says("Kitchen", after=40)
+    assert clean.on() == (None, False)
 
 
 def test_an_uncertain_room_refuses_a_change(clean: Clean):
