@@ -81,8 +81,7 @@ the room** or **Going to the spot**. A trip sent from the Matic app has no
 
 To clean one spot, tap it in Matic Map, press **Clean a stain**, set the size
 and choose **Dry stain** or **Wet spill**. A dry stain is vacuumed and mopped; a
-wet spill is only mopped. Both mop the spot
-three times. The robot goes home when it is done, and **Stop** ends it early.
+wet spill is only mopped. Both ask for three mop passes. **Stop** ends it early.
 
 It is a clean like any other, with these differences:
 
