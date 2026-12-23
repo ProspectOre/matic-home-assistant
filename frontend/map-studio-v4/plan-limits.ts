@@ -71,6 +71,8 @@ export class PlanLimits {
     if (!room) return held ? html`<bdi>${held.name}</bdi>
       <span class="ms-meta">${dailyLimitStatusCopy(held, t, value => formatNumber(state.locale, value))}</span>` : nothing;
     const daily = held ?? latest ?? room.dailyLimit;
+    // The list of cleans comes with the room list, so a newer or unconfirmed count leaves it out.
+    const stale = latest && (latest.reason || latest.completedToday !== room.dailyLimit?.completedToday);
     const count = (value: number) => formatNumber(state.locale, value);
     const offline = !state.host.connected || !state.host.robotConnected;
     const value = unknown && held?.limit ? t("v4_daily_limit_per_day", "{count} per day", { count: count(held.limit) })
@@ -109,7 +111,7 @@ export class PlanLimits {
         },
         held ? t("v4_daily_limit_scope", "Applies to plans and one-time cleans.")
           : inline ? t("v4_daily_limit_plan_scope", "Saves immediately for all plans and one-time cleans.")
-          : null, room.dailyLimit?.cleans, room.dailyLimitLocked) : nothing}
+          : null, stale ? undefined : room.dailyLimit?.cleans, room.dailyLimitLocked) : nothing}
     </details>`;
   }
 
