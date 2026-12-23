@@ -48,11 +48,14 @@ async def test_a_plan_never_credits_an_area_it_gave_up(
     )
     finishes = _record(hass, f"{DOMAIN}_plan_finished")
     await plan.start_service("run_selected_plan", plan="rug")
+    await plan.wait_for_area_accepted(AREA_ID)
     robot.finish_session(unreachable=True)
     robot.arrive_at_dock()
     if not last:
         # The plan goes on with its next room.
         await _poll_until(plan, lambda: robot.current_area == "Study")
+        # A room that ends before the plan saw it start isn't this case.
+        await plan.wait_for_room_start()
         robot.finish_room()
         robot.finish_session()
         robot.arrive_at_dock()
