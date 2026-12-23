@@ -72,8 +72,8 @@ The card's actions match what the robot is doing:
 - **Robot**: its status and **Ride along**. Pause, Resume and Stop are
   in the Now bar.
 - **Room**: its size, whether the robot is in it, carpet or vent under your tap
-  while **Carpet** is on. Choose **Clean**, **Go to room**, or **Go to this spot**
-  to send the robot to the ringed point you tapped.
+  while **Carpet** is on. Choose **Clean**, or **Go to this spot** for the ringed
+  point you tapped. A card opened from a link offers **Go to room** instead.
 - **Zone**: its kind, what the robot does there, size and rooms.
 - **Trail point**: when the robot was there, by the robot's own clock, how far
   into the clean that was, and **Earlier point** and **Later point** to step

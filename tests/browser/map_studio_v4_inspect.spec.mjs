@@ -75,31 +75,23 @@ test("a room card cleans or visits that room, while zones and the robot show wha
   await expect.poll(async () => (await snapshot(panel)).followMode).toBe("follow");
 
   await tap(page, panel, 0.5, 0.9);
-  await expect(card(panel).getByRole("button", { name: "Clean" })).toBeVisible();
-  await expect(card(panel).getByRole("button", { name: "Go to room" })).toBeVisible();
+  await expect(card(panel).locator(".inspect-actions button")).toHaveText(["Clean", "Go to this spot"]);
   await card(panel).getByRole("button", { name: "Close details" }).click();
 });
 
-for (const [name, service] of [["Clean", "clean_room_sequence"], ["Go to room", "go_to_room"]]) {
-  test(`the room card's ${name} sends the catalog ID for the tapped room`, async ({ page }) => {
-    const panel = await mount(page);
-    await tap(page, panel, 0.5, 0.9);
-    await card(panel).getByRole("button", { name, exact: true }).click();
-    await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls.map((call) => call.service))).toEqual([service]);
-    const { data, previews } = await page.evaluate(() => ({
-      data: window.__panelFixture.serviceCalls[0].data, previews: window.__panelFixture.roomPreviews,
-    }));
-    if (service === "clean_room_sequence") {
-      const rooms = [{ room: "room-a", cleaning_mode: "mop", coverage_setting: "quick" }];
-      expect(previews).toHaveLength(1);
-      expect(previews[0].entries).toEqual(rooms.map((room) => ({ ...room, smart_stop: false, smart_stop_threshold: 50 })));
-      expect(data).toMatchObject({ rooms, use_room_schedule: true });
-    } else {
-      expect(data.room).toBe("room-a");
-      expect(previews).toHaveLength(0);
-    }
-  });
-}
+test("the room card's Clean sends the catalog ID for the tapped room", async ({ page }) => {
+  const panel = await mount(page);
+  await tap(page, panel, 0.5, 0.9);
+  await card(panel).getByRole("button", { name: "Clean", exact: true }).click();
+  await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls.map((call) => call.service))).toEqual(["clean_room_sequence"]);
+  const { data, previews } = await page.evaluate(() => ({
+    data: window.__panelFixture.serviceCalls[0].data, previews: window.__panelFixture.roomPreviews,
+  }));
+  const rooms = [{ room: "room-a", cleaning_mode: "mop", coverage_setting: "quick" }];
+  expect(previews).toHaveLength(1);
+  expect(previews[0].entries).toEqual(rooms.map((room) => ({ ...room, smart_stop: false, smart_stop_threshold: 50 })));
+  expect(data).toMatchObject({ rooms, use_room_schedule: true });
+});
 
 test("the room card sends the robot to the exact spot tapped, and rings it", async ({ page }) => {
   const panel = await mount(page);
@@ -120,6 +112,27 @@ test("the room card sends the robot to the exact spot tapped, and rings it", asy
   expect(data).toMatchObject({ room: "room-a", map_session_key: key });
   expect(data.x).toBeCloseTo(0.5, 1);
   expect(data.y).toBeCloseTo(0.9, 1);
+});
+
+test("a room card opened with Enter goes to the ringed middle of the view", async ({ page }) => {
+  const panel = await mount(page);
+  await panel.locator("matic-map-canvas-v4 .map-root").focus();
+  await page.keyboard.press("Enter");
+  await expect(card(panel).locator(".inspect-actions button")).toHaveText(["Clean", "Go to this spot"]);
+});
+
+test("a map replaced since the tap leaves only the room to go to", async ({ page }) => {
+  const panel = await mount(page);
+  await tap(page, panel, 0.5, 0.9);
+  await expect(card(panel).locator(".inspect-actions button")).toHaveText(["Clean", "Go to this spot"]);
+  // Read before the panel hands its own state back to the canvas.
+  const actions = await panel.locator("matic-map-canvas-v4").evaluate(async (canvas) => {
+    const { resources } = canvas.state;
+    canvas.state = { ...canvas.state, resources: { ...resources, entry: { ...resources.entry, mapSessionKey: "c".repeat(64) } } };
+    await canvas.updateComplete;
+    return [...canvas.renderRoot.querySelectorAll(".inspect-actions button")].map((button) => button.textContent);
+  });
+  expect(actions).toEqual(["Clean", "Go to room"]);
 });
 
 test("a room card shows its verified completion day and its own mop schedule", async ({ page }) => {
@@ -222,7 +235,7 @@ test("while the robot cleans, Stop stays in the Now bar, not on its card", async
   // Room actions stay visible with a shared explanation during a clean.
   await tap(page, panel, 0.5, 0.9);
   await expect(card(panel).getByRole("heading", { name: "Kitchen" })).toBeVisible();
-  for (const name of ["Clean", "Go to room"]) {
+  for (const name of ["Clean", "Go to this spot"]) {
     const action = card(panel).getByRole("button", { name, exact: true });
     await expect(action).toBeDisabled();
     await expect(action).toHaveAccessibleDescription(/stop.*clean/i);
