@@ -242,9 +242,10 @@ async def _async_send(
             or plans.control.stop_pending(serial_number)
             or plans.history.running_run(serial_number) is not None
             or not at_rest(state)
-            or (docked and state.activity not in resting)
         ):
-            raise ZoneEditError("zone_not_docked" if docked else "zone_busy")
+            raise ZoneEditError("zone_busy")
+        if docked and state.activity not in resting:
+            raise ZoneEditError("zone_not_docked")
         check()
         try:
             await send(sent)

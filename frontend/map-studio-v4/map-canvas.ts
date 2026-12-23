@@ -575,7 +575,7 @@ export class MaticMapCanvasV4 extends LitElement {
       marked: layers.inspectMarker(state, inspected) !== null,
       inspect: inspected && scene ? layers.inspectPanel({ state, scene, inspected, t, localize: this.localize, dates: this.dates, backend: this.backend,
         intent: (intent) => this.#intent(intent),
-        inspect: (next) => this.#inspect(next), close: () => this.#closeInspect() }) : nothing }) ?? nothing;
+        inspect: (next) => this.#inspect(next), current: () => this.#inspected, close: () => this.#closeInspect() }) : nothing }) ?? nothing;
   }
 
   // Focus goes back to the map, since the card's buttons leave with it.

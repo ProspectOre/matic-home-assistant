@@ -225,6 +225,7 @@ async def test_a_busy_robot_is_left_alone(
     robot._set_phase(Phase.PARKED)
     assert await ask(x=2.4, radius=0.2) == (409, "zone_not_docked")
     robot._set_phase(Phase.CLEANING)
+    assert await ask(x=2.4, radius=0.2) == (409, "zone_busy")
     assert await ask(remove=region_token(zone)) == (409, "zone_busy")
     assert robot.received("nogo_command") == []
     robot._set_phase(Phase.PARKED)

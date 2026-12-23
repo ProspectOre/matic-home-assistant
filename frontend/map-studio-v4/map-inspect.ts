@@ -198,6 +198,8 @@ interface InspectContext {
   readonly backend: MaticBackend | null | undefined;
   readonly intent: (intent: WorkspaceIntent) => void;
   readonly inspect: (inspected: Inspected) => void;
+  /** What the card shows now, or null once it is closed. */
+  readonly current: () => Inspected | null;
   readonly close: () => void;
 }
 
@@ -222,15 +224,16 @@ const openEditor = async ({ inspect, intent }: InspectContext, next: (module: ty
   }
 };
 
-// What the card shows now, so an edit that ends later leaves another card alone.
-let shown: Inspected | null = null;
+// An edit can end after its card was closed or replaced. It then leaves the view
+// alone, and a refusal becomes a notice.
 const whileBusy = async (
-  { inspect, close }: InspectContext, busy: Inspected, edit: Promise<string | null>, refused: (problem: string) => Inspected,
+  { inspect, current, close, intent }: InspectContext, busy: Inspected, edit: Promise<string | null>, refused: (problem: string) => Inspected,
 ): Promise<void> => {
-  inspect(shown = busy);
+  inspect(busy);
   const problem = await edit;
-  if (shown !== busy) return;
-  if (problem) inspect(refused(problem));
+  if (current() !== busy) {
+    if (problem) intent({ type: "set-notice", notice: { tone: "error", key: "v4_zone_refused", fallback: "Your last zone edit didn’t go through. {reason}", placeholders: { reason: problem } } });
+  } else if (problem) inspect(refused(problem));
   else close();
 };
 
@@ -373,7 +376,6 @@ const robotDetails = (context: InspectContext): Details => {
 /** The details card for what was tapped, with the actions that fit the robot's state. */
 export const inspectPanel = (context: InspectContext) => {
   const { inspected, t, close } = context;
-  shown = inspected;
   // On a phone the scrubber already shows the position. Keep the map clear.
   if (inspected.kind === "trail" && inspected.scrub) return nothing;
   const details = inspected.kind === "robot" ? robotDetails(context)

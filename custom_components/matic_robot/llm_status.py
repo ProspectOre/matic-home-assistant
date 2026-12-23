@@ -154,13 +154,14 @@ class MaticGetZonesTool(MaticTool):
     name = "MaticGetZones"
     title = "Get zones"
     description = (
-        "Returns the zones drawn in the Matic app on the current map and the "
+        "Returns the zones on the robot's current map and the "
         "rooms each one covers. kind is no_go (the robot never enters), stairs "
         "(the robot stays off), pass_through (the robot drives through without "
         "cleaning) or unknown. Reads "
         "up to 64 zones. When zones_readable is false, the robot's zones couldn't "
-        "be read, so say they are unknown. Read-only: zones are changed in the "
-        "Matic app."
+        "be read, so say they are unknown. Read-only: an administrator can "
+        "add or remove no-go and pass-through zones in Matic Map, and the Matic "
+        "app changes every kind."
     )
     annotations = READ_ONLY
     parameters = llm.Tool.parameters.extend(ROBOT_FIELD)
