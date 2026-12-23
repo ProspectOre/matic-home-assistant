@@ -22,14 +22,22 @@ Checks (stdlib only, no network):
   hook            every script directly in .claude/hooks/ is named by a hook
                   command in .claude/settings.json; an unregistered hook never runs. Docs,
                   data files and helpers that another hook sources are exempt.
-  attribution     no commit and no pull request title carries AI/tool
-                  attribution (an AI Co-Authored-By trailer, a "Generated with
-                  <tool>" line). On a pull request every commit from its base to
+  attribution     no pull request title carries AI/tool attribution (an AI
+                  Co-Authored-By trailer, a "Generated with <tool>" line).
+                  In a commit, that text or an AI tool as the author only warns:
+                  removing it means rewriting pushed history, which agents may
+                  not force-push, so a failure would hold the pull request up.
+                  GitHub's default squash message turns such an author into a
+                  Co-authored-by trailer, so a warned pull request is merged
+                  with its own message. On a pull request every commit from its base to
                   its head is read (check out with fetch-depth: 0, or the head and
                   base are fetched from origin, and a shallow clone is deepened;
                   when either stays missing, or fewer commits are found than the
-                  pull request has, the check fails); on any other event, the
-                  head commit. A title edited after the last run is not
+                  pull request has, the check warns). A pull request into another
+                  branch skips commits already on the default branch: they passed
+                  its own checks, and a merge of it into a release branch would
+                  otherwise re-read history that cannot be rewritten. On any other
+                  event, the head commit. A title edited after the last run is not
                   re-checked, and a push run may be skipped when its tree already
                   passed; merge-pr refuses an attributed squash message on the
                   merges it makes.
@@ -87,8 +95,10 @@ ATTRIBUTION = [
 ]
 NEWLINE = r"(?:\r?\n|(?:\\r)?\\n)"  # a real line break or a JSON-escaped one
 TOKEN_SHAPES = {
-    # Legacy PEM may put RFC 1421 headers (Proc-Type, DEK-Info) and a blank line before the body.
-    "private key": re.compile(r"-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIVATE KEY-----[ \t]*" + NEWLINE +
+    # Legacy PEM and OpenPGP armor may put headers (Proc-Type, DEK-Info; Version, Comment) and a blank line
+    # before the body.
+    "private key": re.compile(r"-----BEGIN (?:(?:RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIVATE KEY|PGP PRIVATE KEY BLOCK)-----"
+                              r"[ \t]*" + NEWLINE +
                               r"(?:[A-Za-z][A-Za-z0-9-]*:[^\r\n\\]*" + NEWLINE + r"){0,8}(?:[ \t]*" + NEWLINE + r")?"
                               r"[A-Za-z0-9+/=]{40,}"),
     "AWS access key": re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
@@ -117,54 +127,71 @@ def git(root, *args):
     return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, env=env)
 
 
-def commit_messages(root, pr):
-    """Messages to check for attribution: the PR's own commits, or the head commit on a push.
+def commits_to_check(root, pr):
+    """(where, author, message) to check for attribution: the PR's own commits, or the head commit on a push.
+    The message is None when the commits can't be read.
 
     A pull_request checkout is GitHub's synthetic merge commit, often at depth 1, so its
     message is "Merge X into Y"; read the PR head instead, fetching it when it is absent."""
     if not pr:
-        out = git(root, "log", "-1", "--format=%B")
-        return [("head commit", out.stdout)] if out.returncode == 0 else []
+        out = git(root, "log", "-1", "--format=%an <%ae>%n%B")
+        author, _, body = out.stdout.partition("\n")
+        return [("head commit", author, body)] if out.returncode == 0 else []
     head = (pr.get("head") or {}).get("sha") or ""
     base = (pr.get("base") or {}).get("sha") or ""
     count = max(int(pr.get("commits") or 1), 1)
     if not re.fullmatch(r"[0-9a-f]{40}", head):
-        return [("pull request commits", None)]
+        return [("pull request commits", "", None)]
     if git(root, "cat-file", "-e", head + "^{commit}").returncode != 0:
         git(root, "fetch", "--no-tags", "--quiet", "--depth", str(count + 1), "origin", ref_for(pr, head))
     if git(root, "cat-file", "-e", head + "^{commit}").returncode != 0:
-        return [("pull request commits", None)]
+        return [("pull request commits", "", None)]
     # Without the base, the newest commits by date could be the base's own after a merge from it,
-    # hiding older PR commits, so the base is fetched and the check fails closed without it.
+    # hiding older PR commits, so the base is fetched and the commits count as unread without it.
     if not re.fullmatch(r"[0-9a-f]{40}", base):
-        return [("pull request commits", None)]
+        return [("pull request commits", "", None)]
     if git(root, "cat-file", "-e", base + "^{commit}").returncode != 0:
         git(root, "fetch", "--no-tags", "--quiet", "--depth", "1", "origin", base)
     if git(root, "cat-file", "-e", base + "^{commit}").returncode != 0:
-        return [("pull request commits", None)]
+        return [("pull request commits", "", None)]
     found = pr_log(root, base, head)
     # A shallow clone stops the log at its boundary, so earlier commits would pass unread.
     if found is not None and len(found) < count and git(root, "rev-parse", "--is-shallow-repository").stdout.strip() == "true":
         git(root, "fetch", "--no-tags", "--quiet", "--unshallow", "origin", ref_for(pr, head))
         found = pr_log(root, base, head)
     if found is None or len(found) < count:
-        return [("pull request commits", None)]
-    return found
+        return [("pull request commits", "", None)]
+    landed = default_tip(root, pr)
+    return pr_log(root, base, head, landed) if landed else found
+
+
+def default_tip(root, pr):
+    """The default branch's tip for a pull request into another branch, or None."""
+    base = pr.get("base") or {}
+    branch = (base.get("repo") or {}).get("default_branch") or ""
+    if not branch or base.get("ref") == branch or not re.fullmatch(r"[\w.-]+(?:/[\w.-]+)*", branch):
+        return None
+    ref = f"refs/remotes/origin/{branch}"
+    if git(root, "rev-parse", "-q", "--verify", ref + "^{commit}").returncode != 0:
+        git(root, "fetch", "--no-tags", "--quiet", "origin", f"+refs/heads/{branch}:{ref}")
+    out = git(root, "rev-parse", "-q", "--verify", ref + "^{commit}")
+    return out.stdout.strip() if out.returncode == 0 else None
 
 
 def ref_for(pr, head):
     return f"+refs/pull/{int(pr.get('number') or 0)}/head" if pr.get("number") else head
 
 
-def pr_log(root, base, head):
-    out = git(root, "log", "--format=%H%n%B%x00", f"{base}..{head}")
+def pr_log(root, base, head, landed=None):
+    out = git(root, "log", "--format=%H%n%an <%ae>%n%B%x00", f"{base}..{head}", *(["--not", landed] if landed else []))
     if out.returncode != 0:
         return None
     found = []
     for entry in out.stdout.split("\0"):
-        sha, _, body = entry.strip("\n").partition("\n")
+        sha, _, rest = entry.strip("\n").partition("\n")
+        author, _, body = rest.partition("\n")
         if sha:
-            found.append((f"commit {sha[:12]}", body))
+            found.append((f"commit {sha[:12]}", author, body))
     return found
 
 
@@ -275,7 +302,8 @@ def command_runs(name, words):
 
 
 def registered_hook_commands(path, errors):
-    """Return every hooks.<event>[].hooks[].command string in a Claude settings file."""
+    """Return every hooks.<event>[].hooks[] command line in a Claude settings file. An entry with
+    `args` (exec form, run without a shell) counts as its command and arguments quoted together."""
     if not path.is_file():
         return []
     try:
@@ -290,14 +318,19 @@ def registered_hook_commands(path, errors):
             entries = matcher.get("hooks") if isinstance(matcher, dict) else None
             for entry in (entries if isinstance(entries, list) else []):
                 command = entry.get("command") if isinstance(entry, dict) else None
-                if isinstance(command, str):
+                args = entry.get("args") if isinstance(entry, dict) else None
+                if isinstance(command, str) and isinstance(args, list) and all(isinstance(a, str) for a in args):
+                    commands.append(shlex.join([command, *args]))
+                elif isinstance(command, str):
                     commands.append(command)
     return commands
 
 
-def check(root, event_path=None):
+def check(root, event_path=None, warnings=None):
+    """The problems that fail the check. What only warns is added to the warnings list, when given."""
     root = Path(root).resolve()
     errors = []
+    warnings = [] if warnings is None else warnings
     cfg_path = root / ".github/agent-text.json"
     cfg = json.loads(cfg_path.read_text()) if cfg_path.exists() else {}
     files = tracked(root)
@@ -344,14 +377,20 @@ def check(root, event_path=None):
         pr = {}
         if event_path and Path(event_path).is_file():
             pr = json.loads(Path(event_path).read_text()).get("pull_request") or {}
-        messages = commit_messages(root, pr)
-        if pr:
-            messages.append(("pull request title", pr.get("title") or ""))
-        for where, text in messages:
+        if attributed(pr.get("title")):
+            errors.append("attribution: pull request title carries AI/tool attribution; remove it")
+        found = len(warnings)
+        for where, author, text in commits_to_check(root, pr):
             if text is None:
-                errors.append(f"attribution: could not read the {where}; check out with fetch-depth: 0")
+                warnings.append(f"attribution: could not read the {where}; check out with fetch-depth: 0")
             elif attributed(text):
-                errors.append(f"attribution: {where} carries AI/tool attribution; remove it")
+                warnings.append(f"attribution: {where} carries AI/tool attribution")
+            # Read as the trailer a squash merge would write for this author.
+            if author and attributed(f"Co-authored-by: {author}"):
+                warnings.append(f"attribution: {where} is authored by {author}")
+        if pr and len(warnings) > found:
+            warnings.append("attribution: leave the commits as they are; squash merge with your own --subject and "
+                            "--body, so the default message can't carry this to the base branch")
 
     allow = DEFAULT_SECRET_ALLOW + list(cfg.get("secret_allow", []))
     for f in files:
@@ -371,9 +410,13 @@ def check(root, event_path=None):
 
 
 def main(argv):
-    errors = check(argv[1] if len(argv) > 1 else ".")
+    warnings = []
+    errors = check(argv[1] if len(argv) > 1 else ".", warnings=warnings)
+    actions = os.environ.get("GITHUB_ACTIONS")
+    for w in warnings:
+        print(f"::warning::{w}" if actions else f"warning: {w}")
     for e in errors:
-        print(f"::error::{e}" if os.environ.get("GITHUB_ACTIONS") else e)
+        print(f"::error::{e}" if actions else e)
     if errors:
         return 1
     print("agent-text: ok")
