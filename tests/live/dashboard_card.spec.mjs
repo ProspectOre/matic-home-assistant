@@ -40,10 +40,11 @@ test("the card shows the live map, cleans, opens Matic Map and is edited in Home
     await page.locator("hui-card-edit-mode").hover();
     await page.locator("hui-card-edit-mode").getByRole("button", { name: "Edit card", exact: true }).click();
     const editor = page.locator("hui-dialog-edit-card");
-    const map = editor.getByLabel("Show the map", { exact: true });
+    // Home Assistant 2026.12 names the switch itself; 2026.10 labels its host element.
+    const map = editor.getByRole("switch", { name: "Show the map", exact: true }).or(editor.getByLabel("Show the map", { exact: true }));
     await expect(map).toBeVisible({ timeout: 15_000 });
     if (process.env.MATIC_CARD_SHOT) await page.screenshot({ path: `${process.env.MATIC_CARD_SHOT}-editor.png` });
-    await map.click();
+    await map.press("Space");
     await editor.getByRole("button", { name: "Save", exact: true }).click();
     await expect.poll(async () => (await call(page, { type: "lovelace/config", url_path: URL_PATH, force: true })).views[0].sections[0].cards[0])
       .toEqual({ type: "custom:matic-map-card", entity, show_map: false });

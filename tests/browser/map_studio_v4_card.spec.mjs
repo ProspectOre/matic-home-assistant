@@ -179,6 +179,8 @@ test("a card taken off the page stops reading the map, and returns with it", asy
   const count = () => page.evaluate(() => window.__card.map.reads.length);
   await page.evaluate(() => window.__card.card.remove());
   const before = await count();
+  // Home Assistant still sends it states, such as the robot starting to clean.
+  await page.evaluate(() => window.__card.load("household-cleaning"));
   await page.waitForTimeout(3_500);
   expect(await count()).toBe(before);
   await page.evaluate(() => document.getElementById("cell").append(window.__card.card));
