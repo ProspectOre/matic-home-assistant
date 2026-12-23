@@ -107,6 +107,9 @@ replaced before it is committed.
 - Native schedules expose all three cleaning modes, ordered and unordered
   rooms, disabled entries and local-time occurrences through the HA calendar.
   A new native scheduled session takes over without a managed STOP.
+- Child lock, pet waste avoidance, voice assistant, Deep Mop and water flow send
+  the robot's own bytes, follow a change made in the app, and don't show one the
+  robot didn't take.
 - The Wi-Fi survey switch starts a scheduled scan, records signal strength at
   a fresh pose without a network name, stops sampling, and clears saved cells.
 - Grouped native history held past verification reconciles only the original

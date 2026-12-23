@@ -11,15 +11,15 @@ discuss an item, open a
 
 ## Before 0.6 beta 1
 
-Beta 1 waits for these, and for the last fixes and robot checks. The
-[draft notes](release-notes-0.6.0-beta1.md) list what is already in it.
+Everything planned for beta 1 is built; the
+[draft notes](release-notes-0.6.0-beta1.md) list it. What is left is trying the
+newest parts on a real robot. So far these have run on the simulated robot only:
 
-- Translations (PRO-89).
 - Renaming the robot (PRO-108), its floors and its rooms (PRO-111).
 - Deleting photos from the robot (PRO-122).
-- No-go, pass-through and carpet areas (PRO-111).
-- Editing the robot's own schedules (PRO-111), and its sink refill schedules
-  (PRO-110).
+- No-go, pass-through, carpet and hard-floor areas (PRO-111).
+- Adding and changing the robot's own cleaning schedules (PRO-111) and its sink
+  refill schedules (PRO-110).
 - Target stain: pick a spot and clean it dry or wet (PRO-108).
 
 ## Before 0.6 is stable

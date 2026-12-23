@@ -1,8 +1,9 @@
-"""Edits the simulated robot takes: new names and photo deletions.
+"""Edits the simulated robot takes: settings, new names and photo deletions.
 
 Each message is read with the simulator's own reader, so an integration that
-encoded one wrongly would change nothing here. The shapes are the ones the
-robot's app builds; they have not been recorded from a robot.
+encoded one wrongly would change nothing here. The settings are the shapes a
+robot reported. The others are the ones the robot's app builds; they have not
+been recorded from a robot.
 """
 
 from __future__ import annotations
@@ -40,9 +41,21 @@ def photo_value(photo: SimPhoto) -> bytes:
     return value
 
 
+# The robot reports a setting in the shape it is written.
+_SETTINGS = {
+    "child_lock_enabled_command": "child_lock_enabled_state",
+    "deep_mop_override_setting_command": "deep_mop_override_setting_state",
+    "petwaste_enabled_command": "petwaste_enabled_state",
+    "voice_enabled_command": "voice_enabled_state",
+    "water_flow_override_command": "water_flow_override_state",
+}
+
+
 def apply_edit(robot: SimulatedRobot, channel: str, payload: bytes) -> None:
     """Make the change ``payload`` asks for; other channels do nothing."""
-    if channel == "new_bot_name":
+    if channel in _SETTINGS:
+        robot.set_property(_SETTINGS[channel], payload)
+    elif channel == "new_bot_name":
         robot.name = _text(payload, 1)
     elif channel == "floor_command":
         edit = _part(payload, 3)
