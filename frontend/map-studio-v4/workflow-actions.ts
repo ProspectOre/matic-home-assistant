@@ -39,10 +39,20 @@ const ROOMS_BUSY: Reason = { reason: "Can't change rooms until the robot finishe
 
 const PLAN_SAVING: Reason = { reason: "Waiting for Home Assistant to save the plan.", reasonKey: "v4_reason_plan_saving" };
 
-const motionBlockReason = (state: WorkspaceState): Reason => {
+const ROBOT_BUSY: Reason = { reason: "Waiting for the robot to finish what it's doing.", reasonKey: "v4_reason_robot_operation_waiting" };
+
+const stoppable = (state: WorkspaceState): boolean =>
+  hasStoppableWork(state) && state.command !== "settling" && state.resources.entry?.stopSettlePending !== true;
+
+export const motionBlockReason = (state: WorkspaceState): Reason => {
   // Stop is the Now bar's; the space keeps its action and says what frees it.
-  if (hasStoppableWork(state) && state.command !== "settling" && state.resources.entry?.stopSettlePending !== true) {
-    return { reason: "Stop the current clean first.", reasonKey: "v4_reason_stop_clean_first" };
+  // A drive to a room or the dock, and a command nobody confirmed, are not a clean.
+  if (stoppable(state)) {
+    if (!hasStoppableWork({ ...state, unconfirmedStart: false })) {
+      return { reason: "Check the robot before sending another command.", reasonKey: "v4_check_matic" };
+    }
+    return state.activity === "returning" && !hasStoppableWork({ ...state, unconfirmedStart: false, activity: "idle" })
+      ? ROBOT_BUSY : { reason: "Stop the current clean first.", reasonKey: "v4_reason_stop_clean_first" };
   }
   if (!canEditCoordinates(state)) {
     return { reason: "Waiting for the map to be ready.", reasonKey: "v4_reason_clean_rooms_verification" };
@@ -54,13 +64,11 @@ const motionBlockReason = (state: WorkspaceState): Reason => {
     ? { reason: "Waiting for Home Assistant to check the next run.", reasonKey: "v4_reason_run_plan_checking" }
     : state.pendingAction === "save-plan"
       ? PLAN_SAVING
-      : { reason: "Waiting for the robot to finish what it's doing.", reasonKey: "v4_reason_robot_operation_waiting" };
+      : ROBOT_BUSY;
 };
 
-const roomsBlockReason = (state: WorkspaceState): Reason => {
-  const reason = motionBlockReason(state);
-  return reason.reasonKey === "v4_reason_stop_clean_first" ? ROOMS_BUSY : reason;
-};
+const roomsBlockReason = (state: WorkspaceState): Reason =>
+  stoppable(state) ? ROOMS_BUSY : motionBlockReason(state);
 
 const PLAN_PAUSED: Reason = { reason: "Can't run this plan until you turn it on.", reasonKey: "v4_reason_run_plan_paused" };
 

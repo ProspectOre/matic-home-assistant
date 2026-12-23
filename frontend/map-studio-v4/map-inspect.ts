@@ -11,8 +11,9 @@ import type { TrailPoint } from "./run-history-data";
 import { backingLinks } from "./trail-path";
 import { resolveSceneRoom } from "./spatial-identity";
 import { statusCopy } from "./shell-presentation";
-import { canFollowRobot, canSelectRooms, canShowExactPose, canStartMotion, heldReasonKey } from "./state";
+import { canFollowRobot, canSelectRooms, canShowExactPose, canStartMotion, heldReasonKey, roomKey } from "./state";
 import { rgba, type CanvasPalette } from "./theme-probe";
+import { motionBlockReason } from "./workflow-actions";
 import { zoneLabel, zoneNote } from "./zone-style";
 
 type Translate = (key: string, fallback: string, placeholders?: NoticePlaceholders) => string;
@@ -178,8 +179,6 @@ interface Details {
 const button = (label: string, onClick: () => void, disabled = false, describedBy?: string, kind = "ms-btn--sm") =>
   html`<button class="ms-btn ${kind}" type="button" ?disabled=${disabled} aria-describedby=${describedBy ?? nothing} @click=${onClick}>${label}</button>`;
 
-const roomKey = (name: string | null | undefined): string => name?.toLocaleLowerCase().trim() ?? "";
-
 const size = ({ state, t }: InspectContext, squareMetres: number): readonly [string, string] =>
   [t("v4_inspect_size", "Size"), t("v4_inspect_square_metres", "{area} m²", {
     area: new Intl.NumberFormat(state.locale, { maximumFractionDigits: squareMetres < 10 ? 1 : 0 }).format(squareMetres),
@@ -208,9 +207,8 @@ const roomDetails = (context: InspectContext, inspected: Extract<Inspected, { ki
   }
   const canAct = canActOnRoom(state);
   const enabled = canStartMotion(state) && canSelectRooms(state);
-  const held = heldReasonKey(state);
-  const actionReason = canAct && roomId && !enabled
-    ? held ? t(held.reasonKey, held.reason) : t("v4_reason_stop_clean_first", "Stop the current clean first.") : undefined;
+  const blocked = canAct && roomId && !enabled ? heldReasonKey(state) ?? motionBlockReason(state) : null;
+  const actionReason = blocked ? t(blocked.reasonKey, blocked.reason) : undefined;
   const reasonId = actionReason ? "inspect-action-reason" : undefined;
   return {
     title: room.name,
