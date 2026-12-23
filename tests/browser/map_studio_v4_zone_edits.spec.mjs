@@ -205,6 +205,23 @@ for (const [name, leave, left] of [
   });
 }
 
+test("a card closed while the form loads stays closed", async ({ page }) => {
+  const panel = await mount(page);
+  let load;
+  const asked = new Promise((resolve) => page.route("**/map_studio_v4/chunks/zone-editor-*.js", (route) => { load = () => route.continue(); resolve(); }));
+  await tap(page, panel, 0.5, 0.9);
+  await button(panel, "Add a zone").click();
+  await asked;
+  await button(panel, "Close details").click();
+  await expect(card(panel)).toHaveCount(0);
+  const loaded = page.waitForEvent("requestfinished", (request) => request.url().includes("zone-editor"));
+  await load();
+  await loaded;
+  await panel.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 100))));
+  await expect(card(panel)).toHaveCount(0);
+  await openForm(page, panel);
+});
+
 test("a robot off its dock can't be given a zone", async ({ page }) => {
   const panel = await mount(page, undefined, { initialRobotStates: robot("idle") });
   await openForm(page, panel);

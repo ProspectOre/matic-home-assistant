@@ -6,7 +6,7 @@ import math
 import struct
 from collections import defaultdict
 from collections.abc import Iterable, Iterator
-from itertools import pairwise
+from itertools import chain, pairwise
 
 from google.protobuf.message import DecodeError
 
@@ -417,6 +417,8 @@ def zone_overlaps_circle(zone: MapZone, center: _Point, radius: float) -> bool:
 
 # The robot redraws a circle on its 1.5 cm grid, so its edge is not tested.
 _COVER_TOLERANCE_METERS = 0.05
+# Points across each side of an earlier zone when checking it is still held.
+_COVER_GRID_CELLS = 32
 
 
 def zones_cover_circle(
@@ -445,4 +447,45 @@ def zones_cover_circle(
             _segment_distance(probe, a, b) > _COVER_TOLERANCE_METERS
             for a, b in _edges(room.boundary)
         )
+    )
+
+
+def zones_cover_zone(zones: Iterable[MapZone], old: MapZone) -> bool:
+    """Return whether zones of the same kind still hold all of an earlier zone.
+
+    Its corners and a grid across it are tested. A robot that redraws the zone
+    can move its edge a little, so a point also counts as held when one just
+    beside it is.
+    """
+    regions = [
+        (_StripIndex(zone.outline), [_StripIndex(hole) for hole in zone.holes])
+        for zone in zones
+        if (zone.mission_id, zone.class_value) == (old.mission_id, old.class_value)
+    ]
+    min_x, min_y, max_x, max_y = _bounds(old.outline)
+    outline = _StripIndex(old.outline)
+    holes = [_StripIndex(hole) for hole in old.holes]
+    grid = (
+        (
+            min_x + (column + 0.5) * (max_x - min_x) / _COVER_GRID_CELLS,
+            min_y + (row + 0.5) * (max_y - min_y) / _COVER_GRID_CELLS,
+        )
+        for column in range(_COVER_GRID_CELLS)
+        for row in range(_COVER_GRID_CELLS)
+    )
+    inside = (
+        probe
+        for probe in grid
+        if outline.contains(probe) and not any(hole.contains(probe) for hole in holes)
+    )
+    near = _COVER_TOLERANCE_METERS
+    beside = [(dx, dy) for dx in (0.0, near, -near) for dy in (0.0, near, -near)]
+    return all(
+        any(
+            region.contains(point) and not any(hole.contains(point) for hole in gaps)
+            for dx, dy in beside
+            for point in ((x + dx, y + dy),)
+            for region, gaps in regions
+        )
+        for x, y in chain(old.outline, inside)
     )

@@ -267,6 +267,20 @@ async def test_an_edit_that_loses_another_area_says_so(
     assert [zone.kind for zone in _zones(plan.entry)] == ["no_go"]
 
 
+async def test_a_zone_the_new_one_touches_keeps_all_it_held(
+    plan: PlanRun, robot: EditableRobot, ask: Callable[..., Awaitable[Answer]]
+) -> None:
+    x, y = STUDY
+    robot.add_zone(square(x - 0.3, y, 0.2), 0)
+    # The robot leaves both, side by side.
+    assert await ask() == (204, None)
+
+    # It puts the new circle in the place of the one it touches.
+    robot.set_collection("zones", [])
+    robot.lose_on_edit = robot.add_zone(square(x - 0.3, y, 0.2), 0)
+    assert await ask() == (409, "zone_other_areas_changed")
+
+
 async def test_the_reply_can_be_lost_but_not_the_command(
     plan: PlanRun, robot: EditableRobot, ask: Callable[..., Awaitable[Answer]]
 ) -> None:

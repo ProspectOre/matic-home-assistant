@@ -21,6 +21,7 @@ from custom_components.matic_robot.client.zones import (
     zone_overlaps_circle,
     zone_overlaps_polygon,
     zones_cover_circle,
+    zones_cover_zone,
 )
 from tests.wire_builders import _bfield, _fixed32, _varint, _vfield
 
@@ -217,3 +218,21 @@ def test_zone_coverage_counts_only_floor_the_robot_can_reach() -> None:
     )
     assert zones_cover_circle(halves, floor, (1.01, 1.0), 0.5)
     assert not zones_cover_circle(halves[:1], floor, (1.01, 1.0), 0.5)
+
+
+def test_an_earlier_zone_is_held_only_while_all_of_it_is() -> None:
+    old = _zone(holes=(HOLE,))
+    bigger = ((-0.5, 0.0), (2.0, 0.0), (2.0, 2.0), (-0.5, 2.0))
+    # Joined to more floor, redrawn a little smaller, or split in two.
+    assert zones_cover_zone((_zone(outline=bigger),), old)
+    redrawn = ((0.03, 0.03), (1.97, 0.03), (1.97, 1.97), (0.03, 1.97))
+    assert zones_cover_zone((_zone(outline=redrawn, holes=(HOLE,)),), old)
+    left = _zone(outline=((0.0, 0.0), (1.0, 0.0), (1.0, 2.0), (0.0, 2.0)))
+    right = _zone(outline=((1.0, 0.0), (2.0, 0.0), (2.0, 2.0), (1.0, 2.0)))
+    assert zones_cover_zone((left, right), old)
+    # Trimmed, opened in the middle, gone, or now another kind or floor.
+    assert not zones_cover_zone((left,), old)
+    assert not zones_cover_zone((old,), _zone())
+    assert not zones_cover_zone((), old)
+    assert not zones_cover_zone((replace(old, class_value=3),), old)
+    assert not zones_cover_zone((replace(old, mission_id=8),), old)

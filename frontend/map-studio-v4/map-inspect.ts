@@ -215,10 +215,11 @@ interface Details {
 
 // The zone form loads with the first zone someone adds or removes.
 let editor: typeof import("./zone-editor") | undefined;
-const openEditor = async ({ inspect, intent }: InspectContext, next: (module: typeof import("./zone-editor")) => Inspected): Promise<void> => {
+const openEditor = async ({ inspected, inspect, current, intent }: InspectContext, next: (module: typeof import("./zone-editor")) => Inspected): Promise<void> => {
   try {
     editor = await import("./zone-editor");
-    inspect(next(editor));
+    // The card may have closed or changed while the form loaded.
+    if (current() === inspected) inspect(next(editor));
   } catch {
     intent({ type: "set-notice", notice: { tone: "error", key: "v4_zone_form_failed", fallback: "The form couldn’t load. Check your connection and try again." } });
   }
