@@ -974,14 +974,12 @@ export class EffectController {
     }
   }
 
-  async actOnInspectedRoom(intent: Extract<WorkspaceIntent, { type: "clean-inspected-room" | "go-to-inspected-room" }>): Promise<void> {
+  async actOnInspectedRoom(intent: Extract<WorkspaceIntent, { type: "clean-inspected-room" | "send-to-inspected-room" }>): Promise<void> {
     const state = this.#store.value;
     if (this.#accessDenied || state.workflow !== "none" || !canStartMotion(state)
       || !state.resources.plans.value?.rooms.some((room) => room.roomId === intent.roomId)) return;
-    if (intent.type === "go-to-inspected-room") {
-      const room = intent.roomId;
-      await this.#motion.dispatch("matic_robot", intent.at ? "go_to_spot" : "go_to_room",
-        intent.at ? { room, ...intent.at } : { room });
+    if (intent.type === "send-to-inspected-room") {
+      await this.#motion.dispatch("matic_robot", intent.service, { room: intent.roomId, ...intent.data });
       return;
     }
     return cleanFromHome(this.#store, {

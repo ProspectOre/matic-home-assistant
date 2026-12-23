@@ -23,7 +23,6 @@ from .commands import (
     CoverageUpdateGoal,
     QueueAction,
     QueueChangeError,
-    StainKind,
     UserCommand,
     encode_coverage_command,
     encode_coverage_goal_update,
@@ -33,7 +32,6 @@ from .commands import (
     encode_mission_id,
     encode_mixed_coverage_commands,
     encode_redo_coverage_command,
-    encode_stain_command,
     encode_user_command,
     requeue_coverage_goals,
 )
@@ -902,28 +900,6 @@ class HermesCommands(HermesReads):
             require_current()
         await self._connection._async_send_user_payload(
             payload, command_name="START_CUSTOM_COVERAGE"
-        )
-
-    async def async_start_stain_clean(
-        self,
-        floor_plan: FloorPlan,
-        circle: tuple[float, float, float],
-        kind: StainKind,
-        *,
-        session_id: UUID,
-        require_current: Callable[[], None],
-    ) -> None:
-        """Start a stain clean once the robot is seen to hold no other task."""
-        payload = encode_stain_command(
-            mission_id=floor_plan.mission_id,
-            circle=circle,
-            kind=kind,
-            session_id=session_id,
-        )
-        await self._async_require_idle_native_session()
-        require_current()
-        await self._connection._async_send_user_payload(
-            payload, command_name="START_STAIN_CLEAN"
         )
 
     async def async_set_binary_setting(self, setting: str, enabled: bool) -> None:

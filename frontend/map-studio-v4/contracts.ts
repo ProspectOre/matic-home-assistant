@@ -589,7 +589,7 @@ export interface WorkspaceState extends ReportedState, ViewState {}
 
 export type WorkspaceIntent =
   | { readonly type: "clean-inspected-room"; readonly roomId: string }
-  | { readonly type: "go-to-inspected-room"; readonly roomId: string; readonly at?: { readonly x: number; readonly y: number; readonly map_session_key: string } }
+  | { readonly type: "send-to-inspected-room"; readonly service: "go_to_room" | "go_to_spot" | "clean_stain"; readonly roomId: string; readonly data?: Readonly<Record<string, unknown>> }
   | { readonly type: "set-host"; readonly host: HostState }
   | {
       readonly type: "set-operational-state";
@@ -908,7 +908,7 @@ export interface RouteLike {
 
 const workspaceIntentTypes: Readonly<Record<WorkspaceIntent["type"], true>> = {
   "clean-inspected-room": true,
-  "go-to-inspected-room": true,
+  "send-to-inspected-room": true,
   "set-host": true,
   "set-operational-state": true,
   "set-narrow-hint": true,
