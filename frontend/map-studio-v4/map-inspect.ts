@@ -16,6 +16,7 @@ import { rgba, type CanvasPalette } from "./theme-probe";
 import { motionBlockReason } from "./workflow-actions";
 import { zoneLabel, zoneNote, zoneStyle, ZONE_FILL_ALPHA } from "./zone-style";
 import type { MaticBackend } from "./backend";
+import type { CircleDraft } from "./circle-form";
 import type { ZoneDraft } from "./zone-editor";
 
 type Translate = (key: string, fallback: string, placeholders?: NoticePlaceholders) => string;
@@ -116,7 +117,7 @@ const canGoToSpot = (state: WorkspaceState, { spot }: Extract<Inspected, { kind:
 const trailMarks = new WeakMap<TrailPoint, MapPoint>();
 
 /** The map point the inspect marker rings: a trail point, or the spot the robot can be sent to or a zone put on. */
-export const inspectMarker = (state: WorkspaceState, inspected: Inspected | null): MapPoint | ZoneDraft | null => {
+export const inspectMarker = (state: WorkspaceState, inspected: Inspected | null): MapPoint | CircleDraft | null => {
   if (inspected?.kind === "room") return canGoToSpot(state, inspected) ? inspected.draft ?? inspected.at : null;
   if (inspected?.kind !== "trail" || !trailPlace(state, inspected)) return null;
   const { point } = inspected;
@@ -138,12 +139,12 @@ export const stillInspectable = (state: WorkspaceState, inspected: Inspected): b
   }
 };
 
-/** The floor a drafted zone would take, in its kind's colour. */
+/** The floor a drafted circle would take, in its zone's colour. */
 const drawDraft = (
-  context: CanvasRenderingContext2D, { x, y, radius, kind }: ZoneDraft, palette: CanvasPalette,
+  context: CanvasRenderingContext2D, { x, y, radius, kind }: CircleDraft, palette: CanvasPalette,
   project: (x: number, y: number) => MapPoint | null,
 ): void => {
-  const colour = zoneStyle(kind).colour ?? palette.text;
+  const colour = zoneStyle(kind as MapZoneOverlay["kind"])?.colour ?? palette.text;
   context.beginPath();
   for (let step = 0; step < 48; step += 1) {
     const at = project(x + radius * Math.cos(step * Math.PI / 24), y + radius * Math.sin(step * Math.PI / 24));
@@ -163,7 +164,7 @@ const drawDraft = (
 /** A ring around the inspected point, or the drafted zone's edge, on the 2D overlay above the trail. */
 export const drawInspectMarker = (
   context: CanvasRenderingContext2D,
-  point: MapPoint | ZoneDraft,
+  point: MapPoint | CircleDraft,
   palette: CanvasPalette,
   project: (x: number, y: number) => MapPoint | null,
 ): void => {

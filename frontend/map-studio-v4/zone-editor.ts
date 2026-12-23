@@ -1,24 +1,13 @@
-import { html, nothing } from "lit";
+import { html } from "lit";
 import type { MaticBackend } from "./backend";
 import type { MapZoneOverlay } from "./backend-contracts";
 import type { WorkspaceIntent, WorkspaceNotice, WorkspaceState } from "./contracts";
+import { circleForm, editProgress, editStyles, type CircleDraft, type CircleFormActions, type EditProgress, type Translate } from "./circle-form";
 import type { MapPoint } from "./renderer-camera";
 import { zoneLabel, zoneNote } from "./zone-style";
 
-type Translate = (key: string, fallback: string, placeholders?: WorkspaceNotice["placeholders"]) => string;
-type Kind = "no_go" | "pass_through";
-
-/** Where an edit stands: being sent, or refused for the reason shown in the card. */
-interface EditProgress {
-  readonly busy?: boolean;
-  readonly problem?: string | undefined;
-}
-
-/** A circle on the map, in metres, that the marker draws while its card is open. */
-export interface ZoneDraft extends MapPoint, EditProgress {
-  readonly radius: number;
-  readonly kind: Kind;
-}
+type ZoneKind = "no_go" | "pass_through";
+export type ZoneDraft = CircleDraft<ZoneKind>;
 
 export interface ZoneEditContext {
   readonly state: WorkspaceState;
@@ -27,11 +16,11 @@ export interface ZoneEditContext {
   readonly intent: (intent: WorkspaceIntent) => void;
 }
 
-const KINDS: readonly Kind[] = ["no_go", "pass_through"];
+const KINDS: readonly ZoneKind[] = ["no_go", "pass_through"];
 // The same limits as zone_edits.py, which has the last word.
-const RADIUS = { min: .15, max: 1, initial: .25 };
+const RADIUS = { min: .15, max: 1 };
 
-export const newDraft = ({ x, y }: MapPoint): ZoneDraft => ({ x, y, radius: RADIUS.initial, kind: "no_go" });
+export const newDraft = ({ x, y }: MapPoint): ZoneDraft => ({ x, y, radius: .25, kind: "no_go" });
 
 // Nothing was sent for any of these; the card stays open so the person can fix it.
 const refusal = (code: string, t: Translate): string | null => {
@@ -87,63 +76,26 @@ export const removeZone = (context: ZoneEditContext, { region }: MapZoneOverlay)
   send(context, `${zonesPath(context.state)}/${encodeURIComponent(region!)}`, { method: "DELETE" },
     { tone: "success", key: "v4_zone_removed", fallback: "Zone removed." });
 
-const styles = html`<style>
-  .zone-edit { display: grid; gap: var(--ms-space-2); margin-block-start: var(--ms-space-2); }
-  .zone-edit p { margin: 0; }
-  .zone-edit [role="status"]:empty { position: absolute; }
-  .zone-edit .inspect-actions { margin: 0; }
-  .zone-edit fieldset { display: grid; gap: var(--ms-space-1); margin: 0; padding: 0; border: 0; }
-  .zone-edit label { display: flex; gap: var(--ms-space-2); align-items: center; min-block-size: var(--ms-control); cursor: pointer; }
-  .zone-edit label small { display: block; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
-  .zone-edit input { accent-color: var(--ms-resolved-indicator, var(--ms-accent)); }
-  .zone-edit input[type="radio"] { flex: none; inline-size: 1.25rem; block-size: 1.25rem; margin: 0; }
-  .zone-edit .zone-size { display: grid; grid-template-columns: 1fr auto; gap: 0; }
-  .zone-edit input[type="range"] { grid-column: 1 / -1; inline-size: 100%; min-block-size: var(--ms-control); margin: 0; touch-action: pan-y; }
-  .zone-edit input:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: 2px; }
-</style>`;
-
-const progress = ({ busy, problem }: EditProgress, t: Translate) => html`
-  <p role="status">${busy ? t("v4_zone_sending", "Waiting for the robot’s map to show it…") : nothing}</p>
-  ${problem ? html`<p role="alert">${problem}</p>` : nothing}`;
-
-/** The add form: which kind, how wide, and what stops it. */
-export const zoneForm = ({ state, t }: Pick<ZoneEditContext, "state" | "t">, draft: ZoneDraft, current: boolean, actions: {
-  readonly change: (draft: ZoneDraft) => void;
-  readonly add: () => void;
-  readonly cancel: () => void;
-}) => {
-  const { busy = false, kind, radius } = draft;
-  const metres = radius * 2;
-  const width = new Intl.NumberFormat(state.locale, { style: "unit", unit: state.imperial ? "foot" : "meter", maximumFractionDigits: 1 })
-    .format(state.imperial ? metres / .3048 : metres);
-  const blocked = !current ? refusal("map_changed", t) : state.activity !== "docked" ? refusal("zone_not_docked", t) : null;
-  const edit = (change: Partial<ZoneDraft>) => actions.change({ x: draft.x, y: draft.y, radius, kind, ...change });
-  return html`${styles}<div class="zone-edit">
-    <fieldset ?disabled=${busy}>
-      <legend class="ms-sr-only">${t("v4_zone_kind", "Kind of zone")}</legend>
-      ${KINDS.map((option) => html`<label><input type="radio" name="zone-kind" value=${option} .checked=${option === kind}
-        @change=${() => edit({ kind: option })}><span>${zoneLabel(option, t)}<small>${zoneNote(option, t)}</small></span></label>`)}
-    </fieldset>
-    <label class="zone-size"><span>${t("v4_zone_width", "Width")}</span><span data-zone-width aria-hidden="true">${width}</span>
-      <input type="range" min=${RADIUS.min * 2} max=${RADIUS.max * 2} step="0.1" .value=${String(metres)} aria-valuetext=${width}
-        ?disabled=${busy} @input=${(event: Event) => edit({ radius: Number((event.currentTarget as HTMLInputElement).value) / 2 })}></label>
-    ${progress({ busy, problem: busy ? undefined : draft.problem ?? blocked ?? undefined }, t)}
-    <div class="inspect-actions">
-      <button class="ms-btn ms-btn--primary" type="button" ?disabled=${busy || !!blocked} @click=${actions.add}>${t("v4_zone_add_confirm", "Add zone")}</button>
-      <button class="ms-btn ms-btn--secondary" type="button" ?disabled=${busy} @click=${actions.cancel}>${t("v4_cancel", "Cancel")}</button>
-    </div>
-  </div>`;
-};
+/** The form that adds a zone: which kind, how wide, and what stops it. */
+export const zoneForm = ({ state, t }: Pick<ZoneEditContext, "state" | "t">, draft: ZoneDraft, current: boolean, actions: CircleFormActions<ZoneKind>) =>
+  circleForm({
+    state, t, draft, limits: RADIUS,
+    legend: t("v4_zone_kind", "Kind of zone"),
+    choices: KINDS.map((kind) => ({ value: kind, label: zoneLabel(kind, t), note: zoneNote(kind, t) })),
+    confirm: t("v4_zone_add_confirm", "Add zone"),
+    blocked: !current ? refusal("map_changed", t) : state.activity !== "docked" ? refusal("zone_not_docked", t) : null,
+    ...actions,
+  });
 
 /** The question asked before a zone is removed. */
 export const removalQuestion = (t: Translate, kind: MapZoneOverlay["kind"], state: EditProgress, actions: {
   readonly remove: () => void;
   readonly cancel: () => void;
-}) => html`${styles}<div class="zone-edit">
+}) => html`${editStyles}<div class="zone-edit">
   <p>${kind === "no_go"
     ? t("v4_zone_remove_no_go", "Remove this no-go zone? The robot will be able to drive and clean here.")
     : t("v4_zone_remove_pass_through", "Remove this pass-through zone? The robot will clean here.")}</p>
-  ${progress(state, t)}
+  ${editProgress(state, t)}
   <div class="inspect-actions">
     <button class="ms-btn ms-btn--primary ms-btn--danger" type="button" ?disabled=${state.busy} @click=${actions.remove}>${t("v4_zone_remove_confirm", "Remove zone")}</button>
     <button class="ms-btn ms-btn--secondary" type="button" ?disabled=${state.busy} @click=${actions.cancel}>${t("v4_cancel", "Cancel")}</button>
