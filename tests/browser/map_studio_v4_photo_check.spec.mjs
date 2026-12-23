@@ -63,6 +63,37 @@ test("a finished check drops a photo that is deleted, and closes with its last o
   expect(await page.evaluate(() => window.__photoDeletes)).toEqual(ids);
 });
 
+test("a photo deleted while its check runs is in neither the live card nor the result", async ({ page }) => {
+  const controls = await photoActions(page);
+  await controls.getByRole("button", { name: "New photo check" }).click();
+  await controls.getByLabel("Add a stop").selectOption("r:r1");
+  const [gone, kept] = GALLERY.albums.find(({ photos }) => photos.length > 1).photos.map(({ photo_id: id }) => id);
+  await page.evaluate(([first, second]) => {
+    window.__tourResponse = new Promise((resolve) => {
+      window.__finishCheck = () => resolve({ robots: [{ entity_id: "vacuum.synthetic", photos: [{ room: "Kitchen", photo_id: first }, { room: "Hall", photo_id: second }] }] });
+    });
+    // The controls are read once more before the start, so the check shows as running just after it.
+    const calls = window.__panelFixture.serviceCalls;
+    const poll = setInterval(() => {
+      if (!calls.length) return;
+      clearInterval(poll);
+      Object.assign(window.__photoControls, { running: true, progress: { id: "active", phase: "visiting", current: "Hall", next: null, saved: 1, total: 2,
+        route: null, stops: [{ name: "Kitchen", state: "saved", photos: [first] }, { name: "Hall", state: "now", photos: [] }] } });
+    }, 10);
+  }, [gone, kept]);
+  await controls.getByRole("button", { name: "Start check" }).click();
+  const live = controls.locator(".live .thumb");
+  await live.click();
+  const viewer = page.getByRole("dialog");
+  await viewer.getByRole("button", { name: "Delete photo" }).click();
+  await viewer.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(live).toHaveCount(0);
+  await viewer.getByRole("button", { name: "Close", exact: true }).click();
+  await page.evaluate(() => { Object.assign(window.__photoControls, { running: false, progress: null }); window.__finishCheck(); });
+  await expect(controls.locator(".result li")).toHaveText(["Hall"]);
+  expect(await page.evaluate(() => window.__photoDeletes)).toEqual([gone]);
+});
+
 test("Start says why it is off until the stops and any AI question are ready", async ({ page }) => {
   const controls = await photoActions(page);
   await controls.getByRole("button", { name: "New photo check" }).click();

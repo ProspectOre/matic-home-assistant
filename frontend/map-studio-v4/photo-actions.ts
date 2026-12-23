@@ -22,7 +22,7 @@ import { draftRoute, drafts, offlineDraftOwners, type CheckDraft } from "./photo
 import { settings, type Settings } from "./photo-controls-data";
 import { confirmDelete, lastOfRoute, routeList, routeListStyles, type RouteRow } from "./photo-route-list";
 import { onPhotoDeleted } from "./photo-deletions";
-import { checkRows, liveStyles, tourLive, tourResult, withoutResult, type CheckResult, type TourDone } from "./tour-live";
+import { checkRows, liveStyles, tourLive, tourResult, withoutDeleted, type CheckResult, type TourDone } from "./tour-live";
 
 type StartKind = "photo" | "check" | GalleryRoute;
 type Mode = "home" | "tour" | "privacy";
@@ -267,6 +267,7 @@ export class PhotoActions extends LitElement {
   #alertText = "";
   /** The check this browser just finished, shown until dismissed. */
   #done: TourDone | null = null;
+  readonly #deleted = new Set<string>();
   #liveAlbum: string | null = null;
   /** Move focus to the finished tour once the live card gives way to it. */
   #focusResult = false;
@@ -281,7 +282,7 @@ export class PhotoActions extends LitElement {
 
   readonly #t = (key: string, fallback: string, values?: Record<string, string | number>) => translate(this.localize, key, fallback, values);
 
-  constructor() { super(); onPhotoDeleted(this, id => { this.#done = this.#done && withoutResult(this.#done, id); this.requestUpdate(); }); }
+  constructor() { super(); onPhotoDeleted(this, id => { this.#deleted.add(id); this.#done = this.#done && withoutDeleted(this.#done, this.#deleted); this.requestUpdate(); }); }
 
   protected override willUpdate(changed: PropertyValues<this>) {
     if (changed.has("mapData") && !this.mapData && this.#selected) this.#choose(null);
@@ -636,8 +637,7 @@ export class PhotoActions extends LitElement {
         const last = route ? null : structuredClone(this.#stops);
         const ended = robot.error ? photoReason(this.#t, robot.error.reason, true) : null;
         this.#clear();
-        this.#done = {route:route?.name ?? null, rows:checkRows(this.#t, robot), ended};
-        this.#focusResult = true;
+        this.#focusResult = !!(this.#done = withoutDeleted({route:route?.name ?? null, rows:checkRows(this.#t, robot), ended}, this.#deleted));
         this.#open("home");
         if (last && !this.#remember(last)) {
           this.#message = this.#t("v4_tours_last_failed", "This device couldn’t remember the route, so Run again won’t offer it. Check browser storage before the next check.");
@@ -964,7 +964,7 @@ export class PhotoActions extends LitElement {
 
   #live(s: Settings) {
     return tourLive(this.#t, {
-      progress:s.progress ?? null, running:s.running, failed:this.#failed || !this.haConnected, offline:!this.haConnected, stopping:this.#stopping, stop:() => void this.#stop(), ...this.#opener,
+      progress:s.progress ?? null, running:s.running, failed:this.#failed || !this.haConnected, offline:!this.haConnected, stopping:this.#stopping, deleted:this.#deleted, stop:() => void this.#stop(), ...this.#opener,
     });
   }
 

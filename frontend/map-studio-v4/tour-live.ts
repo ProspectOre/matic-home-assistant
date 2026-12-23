@@ -48,9 +48,9 @@ export const checkRows = (t: Translate, { photos, missed = [] }: CheckResult): T
     ? t("v4_photo_missed_arrival", "The robot couldn’t get there.") : t("v4_photo_missed_photo", "No photo arrived.") }))];
 };
 
-/** A finished check without a deleted photo, or null when nothing else is left to show. */
-export const withoutResult = (done: TourDone, id: string): TourDone | null => {
-  const rows = done.rows.filter(({ photo }) => photo !== id);
+/** A finished check without the deleted photos, or null when nothing else is left to show. */
+export const withoutDeleted = (done: TourDone, deleted: ReadonlySet<string>): TourDone | null => {
+  const rows = done.rows.filter(({ photo }) => !photo || !deleted.has(photo));
   return rows.length ? { ...done, rows } : null;
 };
 
@@ -121,6 +121,8 @@ export function tourLive(t: Translate, options: {
   failed: boolean;
   stopping: boolean;
   offline?: boolean;
+  /** Photos deleted meanwhile: the check still reports the ones it took. */
+  deleted: ReadonlySet<string>;
   stop: () => void;
 } & PhotoOpener) {
   const { running, failed, stopping } = options;
@@ -139,14 +141,16 @@ export function tourLive(t: Translate, options: {
     ${p ? html`<div class="track" role="progressbar" aria-label=${t("v4_live_saved", "Photos saved")}
       aria-valuemin="0" aria-valuemax=${p.total} aria-valuenow=${p.saved}>
       <span style=${`inline-size:${100 * p.saved / p.total}%`}></span></div>` : nothing}
-    ${p?.stops.length ? html`<ol class="stops" tabindex="0" aria-label=${t("v4_live_stops", "Stops")}>${p.stops.map(({name, state, photos}, index) => html`<li
+    ${p?.stops.length ? html`<ol class="stops" tabindex="0" aria-label=${t("v4_live_stops", "Stops")}>${p.stops.map(({name, state, photos}, index) => {
+      const photo = photos.filter(id => !options.deleted.has(id)).at(-1);
+      return html`<li
         class=${state} aria-current=${state === "now" ? "step" : nothing}>
-        ${photos.length ? photoThumb(photos.at(-1)!, t("v4_live_open", "Open the photo of {place}", {place:name}), options)
+        ${photo ? photoThumb(photo, t("v4_live_open", "Open the photo of {place}", {place:name}), options)
           : html`<span class="mark" aria-hidden="true">${state === "saved" ? icon(iconDone) : state === "missed" ? icon(iconClose) : index + 1}</span>`}
         <div class="text"><bdi>${name}</bdi>
         ${state === "waiting" ? nothing : html`<p>${state === "saved" ? t("v4_live_stop_done", "Saved")
           : state === "now" ? t("v4_live_stop_now", "Now") : t("v4_live_stop_missed", "Missed")}</p>`}</div>
-      </li>`)}</ol>` : nothing}
+      </li>`; })}</ol>` : nothing}
   </section>`;
 }
 
