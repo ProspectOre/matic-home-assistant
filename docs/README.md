@@ -15,8 +15,8 @@
 | Skip a room, clean one next or clean one again mid-clean | [Changing a running clean](queue-changes.md) |
 | Draw reusable areas | [Custom areas](cleaning.md#custom-areas) |
 | Find your way around Home, Plans and Activity, the map and its layers | [Matic Map](map.md) |
-| Add or remove a no-go, pass-through, carpet or hard-floor zone | [Zones](zones.md) |
 | Put the live map and controls on a dashboard | [Dashboard card](dashboard-card.md) |
+| Add or remove a no-go, pass-through, carpet or hard-floor zone | [Zones](zones.md) |
 | Build your own dashboard or use room statistics | [Entities](entities.md) |
 | Understand what actually finished | [Cleaning results](native-cleaning-results.md) |
 | Photograph rooms and viewpoints while respecting privacy settings | [Photo checks](photo-tours.md) |

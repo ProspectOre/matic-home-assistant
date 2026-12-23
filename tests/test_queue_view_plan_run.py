@@ -330,8 +330,21 @@ async def test_a_room_skipped_in_the_current_part_is_left_out(monkeypatch, readd
     )
 
 
+async def test_finished_rooms_stay_while_the_current_room_is_unclear(monkeypatch):
+    checkpoint = _checkpoint(
+        [_room("room-kitchen"), _room("room-hall")],
+        leg_index=0,
+        completed_room_ids=["room-kitchen"],
+    )
+
+    body = await _read(monkeypatch, _runtime(checkpoint, current_area="Porch"))
+
+    assert (body["source"], body["steps"]) == ("unavailable", [])
+    assert _past(body) == [("room", "room-kitchen", True)]
+
+
 @pytest.mark.parametrize("current_area", ["Porch", "Study"])
-async def test_finished_rooms_stay_while_the_current_room_is_unclear(
+async def test_the_list_names_the_queued_room_while_the_robot_drives_elsewhere(
     monkeypatch, current_area
 ):
     checkpoint = _checkpoint(
@@ -348,7 +361,8 @@ async def test_finished_rooms_stay_while_the_current_room_is_unclear(
         monkeypatch, _runtime(checkpoint, current_area=current_area, queue=queue)
     )
 
-    assert (body["source"], body["steps"]) == ("unavailable", [])
+    assert body["current_room_id"] == "room-hall"
+    assert _rows(body) == [("room", "room-hall", "current", "robot")]
     assert _past(body) == [("room", "room-kitchen", True)]
 
 

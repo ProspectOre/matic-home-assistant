@@ -19,7 +19,7 @@ from .tiptoe_codec import Tiptoe, TiptoeField, decode_tiptoe
 from .zone_edits import ZoneEdits
 
 
-class MaticHermesClient(HermesEdits, StainCleans, ZoneEdits):
+class MaticHermesClient(HermesEdits, ZoneEdits, StainCleans):
     """Certificate-pinned client for a single Matic robot.
 
     Collections, decoded reads and validated commands come from the classes

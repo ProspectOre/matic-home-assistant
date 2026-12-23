@@ -76,16 +76,14 @@ physical-test limits.
 
 ## Writes are explicit, checked and reversible
 
-An administrator can rename the robot, a floor or a room, delete a photo, turn a
-cleaning schedule on or off, or remove one, and add or remove a no-go,
-pass-through, carpet or hard-floor zone, from Matic Map. Home Assistant writes
-these only from that direct action, never from an automation. None of the
-app's write commands carries a revision or confirmation, so after each write
-Home Assistant reads the data back, names, zones and schedules for a few seconds
-and photos for up to 30, and reports a write that does not show up as not
-confirmed.
-It never sends one twice. Deleting a map, deleting a floor and factory reset
-stay in the app.
+An administrator can rename the robot, a floor or a room, delete a photo, add
+and remove no-go, pass-through, carpet and hard-floor zones, and add, change,
+turn on or off or remove a cleaning or refill schedule, from Matic Map. Home
+Assistant writes these only from that direct action, never from an automation.
+None of the app's write commands carries a revision or confirmation, so after
+each write Home Assistant reads the data back, for up to 30 seconds with photos,
+and reports a write that does not show up as not confirmed. It never sends one
+twice. Deleting a map, deleting a floor and factory reset stay in the app.
 
 - **Names.** To undo a new name, rename it back. A floor that used one of the
   Matic app's preset names gets the same words as a custom name instead; pick
@@ -102,13 +100,17 @@ stay in the app.
   can't prove that, so Home Assistant may keep a copy the robot has deleted.
   Closing the viewer or the page does not stop a deletion under way.
 - **Schedules.** One that changed after the person saw it is left alone, and
-  removing one asks first, because Home Assistant can't add it back.
-- **Zones.** A zone edit reads the robot's zones, checks the map, the robot's
-  state and that no command is under way, sends once, and then waits until two
-  reads in a row show the edit with every other zone as it was. A zone that
-  changed in the app since Matic Map showed it is not removed. Adding a no-go or
-  pass-through zone needs the robot on its dock and keeps half a metre around it
-  free. Stair zones are left to the robot and the app.
+  removing one asks first, because it can't be undone. A change keeps everything
+  else the app stored in the schedule. Its rooms and cleaning mode can change only
+  when encoding them again gives the stored bytes; otherwise they stay as they
+  are, and Matic Map says so. A schedule whose state or key this version doesn't
+  know is listed but not changed.
+- **Zones.** An edit checks the map, the robot's state and that no command is
+  under way, sends once, and waits until two reads in a row show it with every
+  other zone as it was. A zone that changed in the app since Matic Map showed it
+  is not removed. Adding a no-go or pass-through zone needs the robot on its dock
+  and keeps half a metre around it free. Stair zones are left to the robot and
+  the app.
 
 ## Native schedules and plans don't collide
 

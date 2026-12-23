@@ -38,6 +38,7 @@ from .exceptions import (
     CertificateMismatchError,
     CoverageGuardError,
     CoverageGuardReason,
+    EndpointUnsupportedError,
     IdentityRefusedError,
     InvalidRobotCertificateError,
     MaticError,
@@ -82,6 +83,7 @@ from .models import (
     ZoneKind,
 )
 from .observations import MAX_OBSERVATIONS
+from .queue_progress import QueueChange
 from .queue_snapshot import (
     QueueRoom,
     QueueSnapshot,
@@ -90,9 +92,20 @@ from .queue_snapshot import (
 )
 from .readback import async_confirm_readback
 from .schedule_edits import (
+    ScheduleArrivedError,
     ScheduleChangedError,
     ScheduleUnconfirmedError,
     StoredSchedule,
+)
+from .schedule_messages import (
+    ScheduleKind,
+    WeeklyTime,
+    encode_cleaning_event,
+    encode_refill_event,
+    encode_zone,
+    with_cleaning,
+    with_name,
+    with_weekly_time,
 )
 from .slam_tiles import (
     MAX_SLAM_TILES,
@@ -156,6 +169,7 @@ __all__ = [
     "CuesGestureStatus",
     "CuesVoiceStatus",
     "EditableZoneKind",
+    "EndpointUnsupportedError",
     "FloorPlan",
     "HermesCollectionEntry",
     "HermesCredential",
@@ -171,6 +185,7 @@ __all__ = [
     "PairingModeRequiredError",
     "PeerIdentity",
     "QueueAction",
+    "QueueChange",
     "QueueChangeError",
     "QueueRoom",
     "QueueSnapshot",
@@ -182,7 +197,9 @@ __all__ = [
     "RobotTelemetry",
     "Room",
     "RunProgress",
+    "ScheduleArrivedError",
     "ScheduleChangedError",
+    "ScheduleKind",
     "ScheduleUnconfirmedError",
     "SinkLocationUnavailableError",
     "SlamSemanticTile",
@@ -194,6 +211,7 @@ __all__ = [
     "TiptoeField",
     "UserCommand",
     "WatchStatus",
+    "WeeklyTime",
     "ZoneKind",
     "apply_coverage_tile",
     "async_confirm_readback",
@@ -208,7 +226,10 @@ __all__ = [
     "decode_slam_structure_tile",
     "decode_slam_tile",
     "decode_tiptoe",
+    "encode_cleaning_event",
     "encode_posture",
+    "encode_refill_event",
+    "encode_zone",
     "is_sha256_hex",
     "mission_token",
     "native_session_hash",
@@ -227,6 +248,9 @@ __all__ = [
     "uuid_string",
     "validate_certificate",
     "wire_shape",
+    "with_cleaning",
+    "with_name",
+    "with_weekly_time",
     "zone_overlaps_circle",
     "zone_overlaps_polygon",
     "zones_cover_circle",

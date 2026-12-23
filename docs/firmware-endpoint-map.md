@@ -32,6 +32,7 @@ Hermes is Matic's local gRPC protocol. The registry in
 | `wifi_status` | Connection and signal; SSID is a live, unrecorded attribute |
 | `time_zone` | Robot timezone |
 | `schedule_events` | Schedule count, live unrecorded definitions, and the schedule calendar |
+| `sink_summons` | Refill schedules, read when an administrator opens the schedule list |
 | `coverage_session_history` | Native session and per-mode room results |
 | `dock_detections`, `sink_summon_locations` | Location counts |
 | `coverage_time` | Accumulated coverage seconds |
@@ -56,7 +57,7 @@ The registry includes `approximate_trajectory`, `planned_path`,
 `coverage_corridor`, `coverage_marker`,
 `displayed_mission`, `labeled_missions`, `jukebox_state`,
 `map_combined_coverage`, `map_compressed_rgb_higher`,
-`zones`, `schedule_event_previews`, `sink_summons`, and `map_vents`. Inspection returns
+`zones`, `schedule_event_previews`, and `map_vents`. Inspection returns
 fingerprints and value-free wire shapes; it does not decode these into entities.
 
 ## Writes
@@ -77,7 +78,8 @@ fingerprints and value-free wire shapes; it does not decode these into entities.
 | `floor_command` | One floor's name, read back from `displayed_mission` |
 | `rename_area_command` | One room's name, read back from `coverage_plan` |
 | `delete_instamatic_snap` | Deleting one photo, read back from `instamatic_snaps` |
-| `edit_schedule` | Remove a cleaning schedule, or flip it on or off, by its `schedule_events` key; confirmed by reading `schedule_events` |
+| `edit_schedule` | Add, replace or remove a cleaning schedule, or flip it on or off, by its `schedule_events` key; confirmed by reading `schedule_events` |
+| `edit_sink_summon_schedule` | Add, replace or remove a refill schedule by its `sink_summons` key; confirmed by reading `sink_summons` |
 | `wifi_scan_command` | One Wi-Fi scan for the opt-in signal survey; empty payload, result read from `wifi_status` |
 
 The names and photo deletion messages match the app's own encoder and pass on
