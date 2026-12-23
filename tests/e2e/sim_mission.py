@@ -122,8 +122,7 @@ def displayed_mission(floors: tuple[SimFloor, ...], active: SimFloor) -> bytes:
 
     def labeled(floor: SimFloor) -> bytes:
         mission = b"\x15" + struct.pack("<I", floor.mission_id)
-        label_text = f"Floor {floor.mission_id}".encode()
-        label = bytes_field(2, label_text)
+        label = bytes_field(2, (floor.label or f"Floor {floor.mission_id}").encode())
         return bytes_field(1, mission) + bytes_field(2, label)
 
     active_floor = labeled(active)
@@ -234,6 +233,7 @@ class SimFloor:
     mission_id: int
     partition_id: UUID
     rooms: tuple[SimRoom, ...]
+    label: str | None = None
 
     def room(self, room_id: UUID) -> SimRoom:
         return next(room for room in self.rooms if room.id == room_id)

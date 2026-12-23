@@ -22,7 +22,9 @@ from .daily_limit_view import MaticDailyLimitView
 from .floor_layers import MaticFloorLayersView
 from .household_map import MaticHouseholdMapView
 from .motion_status_view import MaticMotionStatusView
+from .names_view import MaticNamesView
 from .photo_controls_view import MaticPhotoControlsView
+from .photo_delete_view import MaticPhotoDeleteView
 from .photo_gallery_view import MaticPhotoGalleryView
 from .photo_route_view import MaticPhotoRoutesView, MaticPhotoRouteView
 from .photo_star_view import MaticPhotoStarView
@@ -189,6 +191,8 @@ async def async_register_frontend(hass: HomeAssistant) -> None:
     hass.http.register_view(MaticPhotoRoutesView)
     hass.http.register_view(MaticPhotoRouteView)
     hass.http.register_view(MaticPhotoStarView)
+    hass.http.register_view(MaticPhotoDeleteView)
+    hass.http.register_view(MaticNamesView)
     hass.http.register_view(floor_layers_view)
     hass.http.register_view(run_thumbnail_view)
     frontend.add_extra_js_url(hass, MATIC_ICONS_PATH)

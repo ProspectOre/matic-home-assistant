@@ -1,0 +1,200 @@
+"""Matic Map's route for the names of the robot, its floors and rooms."""
+
+from __future__ import annotations
+
+import json
+from types import SimpleNamespace
+from typing import Any
+from unittest.mock import AsyncMock, Mock, patch
+
+import pytest
+from homeassistant.exceptions import Unauthorized
+from homeassistant.helpers.http import KEY_HASS
+
+from custom_components.matic_robot import names_view
+from custom_components.matic_robot.client.exceptions import CannotConnectError
+from custom_components.matic_robot.names_view import MaticNamesView
+
+
+class _Request(dict):
+    def __init__(self, body: Any = None, *, admin: bool = True, length: int = 0):
+        super().__init__(hass_user=SimpleNamespace(is_admin=admin))
+        self.content_length = length
+        self._body = body
+        self.app = {KEY_HASS: object()}
+
+    async def json(self) -> Any:
+        if isinstance(self._body, Exception):
+            raise self._body
+        return self._body
+
+
+def _runtime() -> Any:
+    """A robot with two floors, two rooms and a photo spot, doing nothing."""
+    floors = [SimpleNamespace(mission_id=n, label=f"Floor {n}") for n in (7, 8)]
+    rooms = [SimpleNamespace(id=n, name=n.title()) for n in ("kitchen", "study")]
+    return SimpleNamespace(
+        client=SimpleNamespace(
+            async_get_info=AsyncMock(
+                return_value=SimpleNamespace(name="Robot", answered=True)
+            ),
+            async_get_displayed_mission=AsyncMock(
+                return_value=SimpleNamespace(mapped_floors=floors)
+            ),
+            async_get_floor_plan=AsyncMock(
+                return_value=SimpleNamespace(mission_id=7, rooms=rooms)
+            ),
+            async_get_active_cleaning_session_state=AsyncMock(return_value=False),
+            async_rename_robot=AsyncMock(),
+            async_rename_floor=AsyncMock(),
+            async_rename_room=AsyncMock(),
+        ),
+        session=SimpleNamespace(
+            info=SimpleNamespace(serial_number="serial"),
+            heartbeat=SimpleNamespace(async_request_floor_plan_refresh=AsyncMock()),
+        ),
+        photo_tours=SimpleNamespace(running=False),
+        cleaning_plans=SimpleNamespace(
+            ledger=SimpleNamespace(active_run_id=Mock(return_value=None))
+        ),
+        viewpoints=SimpleNamespace(all=(SimpleNamespace(name="Back door"),)),
+    )
+
+
+async def _send(runtime: Any, method: str, request: _Request) -> tuple[int, Any]:
+    with (
+        patch.object(names_view, "runtime_for_entry", return_value=runtime),
+        patch.object(names_view, "_device", return_value=None),
+    ):
+        response = await getattr(MaticNamesView(), method)(request, "e")
+    assert response.headers["Cache-Control"] == "private, no-store, max-age=0"
+    return response.status, json.loads(response.body)
+
+
+async def test_the_route_lists_what_the_robot_calls_things() -> None:
+    assert await _send(_runtime(), "get", _Request()) == (
+        200,
+        {
+            "robot": "Robot",
+            "home_assistant": None,
+            "floors": [
+                {"id": 7, "name": "Floor 7", "active": True},
+                {"id": 8, "name": "Floor 8", "active": False},
+            ],
+            "rooms": [
+                {"id": "kitchen", "name": "Kitchen"},
+                {"id": "study", "name": "Study"},
+            ],
+        },
+    )
+
+
+async def test_a_robot_without_a_map_or_a_reported_name_still_answers() -> None:
+    runtime = _runtime()
+    runtime.client.async_get_info.return_value.answered = False
+    runtime.client.async_get_displayed_mission.side_effect = CannotConnectError
+    runtime.client.async_get_floor_plan.side_effect = CannotConnectError
+    assert await _send(runtime, "get", _Request()) == (
+        200,
+        {"robot": None, "home_assistant": None, "floors": [], "rooms": []},
+    )
+
+
+async def test_an_unreachable_or_unloaded_robot_has_no_names() -> None:
+    runtime = _runtime()
+    runtime.client.async_get_info.side_effect = CannotConnectError
+    unavailable = {"error": "robot_unavailable"}
+    assert await _send(runtime, "get", _Request()) == (409, unavailable)
+    assert await _send(None, "get", _Request()) == (404, unavailable)
+    assert await _send(None, "put", _Request({"name": "New"})) == (404, unavailable)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        None,
+        [],
+        {},
+        {"floor": 7},
+        {"name": 1},
+        {"name": " "},
+        {"name": "x" * 65},
+        {"name": "two\nlines"},
+        {"name": "New", "floor": True},
+        {"name": "New", "room": 1},
+        {"name": "New", "floor": 7, "room": "study"},
+        ValueError("bad"),
+    ],
+)
+async def test_the_route_refuses_a_malformed_body(body: Any) -> None:
+    runtime = _runtime()
+    refused = (400, {"error": "invalid_name"})
+    assert await _send(runtime, "put", _Request(body)) == refused
+    runtime.client.async_rename_robot.assert_not_awaited()
+
+
+async def test_the_route_refuses_an_oversized_body() -> None:
+    request = _Request({"name": "New"}, length=1025)
+    assert await _send(_runtime(), "put", request) == (400, {"error": "invalid_name"})
+
+
+@pytest.mark.parametrize(
+    ("body", "error"),
+    [
+        ({"name": "New", "floor": 9}, "unknown"),
+        ({"name": "floor 8", "floor": 7}, "name_taken"),
+        ({"name": "New", "room": "hall"}, "unknown"),
+        # The app writes rooms with and without "the".
+        ({"name": "the study", "room": "kitchen"}, "name_taken"),
+        ({"name": "back door", "room": "kitchen"}, "name_taken"),
+    ],
+)
+async def test_the_route_refuses_a_name_that_would_confuse(
+    body: dict[str, Any], error: str
+) -> None:
+    runtime = _runtime()
+    assert await _send(runtime, "put", _Request(body)) == (409, {"error": error})
+    runtime.client.async_rename_floor.assert_not_awaited()
+    runtime.client.async_rename_room.assert_not_awaited()
+
+
+@pytest.mark.parametrize("busy", ["tour", "plan", "clean", "unclear"])
+async def test_a_room_keeps_its_name_while_the_robot_works(busy: str) -> None:
+    runtime = _runtime()
+    if busy == "tour":
+        runtime.photo_tours.running = True
+    elif busy == "plan":
+        runtime.cleaning_plans.ledger.active_run_id.return_value = "run"
+    else:
+        state = True if busy == "clean" else None
+        runtime.client.async_get_active_cleaning_session_state.return_value = state
+    request = _Request({"name": "New", "room": "study"})
+    assert await _send(runtime, "put", request) == (409, {"error": "robot_busy"})
+    runtime.client.async_rename_room.assert_not_awaited()
+
+
+async def test_a_room_can_change_only_the_case_of_its_name() -> None:
+    runtime = _runtime()
+    status, _body = await _send(
+        runtime, "put", _Request({"name": " STUDY ", "room": "study"})
+    )
+    assert status == 200
+    plan = runtime.client.async_get_floor_plan.return_value
+    runtime.client.async_rename_room.assert_awaited_once_with(
+        plan, plan.rooms[1], "STUDY"
+    )
+    runtime.session.heartbeat.async_request_floor_plan_refresh.assert_awaited_once()
+
+
+async def test_a_change_the_robot_does_not_confirm_is_reported() -> None:
+    runtime = _runtime()
+    runtime.client.async_rename_floor.side_effect = CannotConnectError
+    request = _Request({"name": "New", "floor": 7})
+    assert await _send(runtime, "put", request) == (409, {"error": "unconfirmed"})
+    runtime.session.heartbeat.async_request_floor_plan_refresh.assert_not_awaited()
+
+
+async def test_only_administrators_read_or_change_names() -> None:
+    for method in ("get", "put"):
+        with pytest.raises(Unauthorized):
+            await _send(_runtime(), method, _Request({"name": "New"}, admin=False))
