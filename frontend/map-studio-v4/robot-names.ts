@@ -70,7 +70,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ms-space-2) var(--ms-space-3); min-block-size: var(--ms-control-lg); padding: var(--ms-space-2) var(--ms-space-4); border-block-start: 1px solid var(--ms-line); }
 li > .ms-row__body { overflow-wrap: anywhere; }
 form { display: grid; flex: 1; gap: var(--ms-space-2); min-inline-size: 0; }
-form p { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
+form p { margin: 0; }
 form [role="alert"] { color: color-mix(in srgb, var(--ms-danger) 82%, var(--ms-text)); }
 .actions { display: flex; flex-wrap: wrap; gap: var(--ms-space-2); }
 .actions .ms-btn { flex: 1 1 auto; }
@@ -195,7 +195,7 @@ form [role="alert"] { color: color-mix(in srgb, var(--ms-danger) 82%, var(--ms-t
 
   #form(target: Target) {
     const note = target.room !== undefined
-      ? this.#t("v4_name_room_note", "Saved plans and cleaning history keep this room. Change its name in automations and scripts that mention it.")
+      ? this.#t("v4_name_room_note", "Saved plans and cleaning history follow the new name. Change the old name in automations and scripts that mention it.")
       : target.floor === undefined && this.#names?.homeAssistant
         ? this.#t("v4_name_robot_note", "Home Assistant keeps showing the name set there: {name}.", { name: this.#names.homeAssistant }) : "";
     return html`<form @submit=${(event: SubmitEvent) => void this.#save(event, target)}>
@@ -203,8 +203,8 @@ form [role="alert"] { color: color-mix(in srgb, var(--ms-danger) 82%, var(--ms-t
         <input type="text" name="name" required maxlength=${MAX_NAME} autocomplete="off" dir="auto" .value=${this.#draft} ?disabled=${this.#busy}
           aria-describedby="name-note" @input=${(event: Event) => { this.#draft = (event.currentTarget as HTMLInputElement).value; }}
           @keydown=${(event: KeyboardEvent) => { if (event.key === "Escape" && !this.#busy) { event.stopPropagation(); this.#done(target); } }}></label>
-      ${note ? html`<p id="name-note">${note}</p>` : nothing}
-      ${this.#error ? html`<p role="alert">${this.#error}</p>` : nothing}
+      ${note ? html`<p class="ms-meta" id="name-note">${note}</p>` : nothing}
+      ${this.#error ? html`<p class="ms-meta" role="alert">${this.#error}</p>` : nothing}
       <div class="actions">
         <button class="ms-btn ms-btn--secondary" type="button" ?disabled=${this.#busy} @click=${() => this.#done(target)}>${this.#t("v4_cancel", "Cancel")}</button>
         <button class="ms-btn ms-btn--primary" type="submit" ?disabled=${this.#busy || !this.connected}>${this.#busy ? this.#t("v4_saving", "Saving…") : this.#t("v4_save", "Save")}</button>

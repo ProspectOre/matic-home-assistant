@@ -30,7 +30,7 @@ test("the robot, a floor and a room are renamed on the robot @mobile", async ({ 
     const input = names.getByRole("textbox", { name: field });
     await expect(input).toBeFocused();
     await input.fill(` ${to} `);
-    if (field === "Room") await expect(input).toHaveAccessibleDescription(/Saved plans and cleaning history keep this room\./);
+    if (field === "Room") await expect(input).toHaveAccessibleDescription(/Saved plans and cleaning history follow the new name\./);
     await names.getByRole("button", { name: "Save", exact: true }).click();
     await expect(names.getByRole("status")).toHaveText("Name saved");
     await expect(names.getByRole("button", { name: `Rename ${to}` })).toBeFocused();

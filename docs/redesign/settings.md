@@ -13,6 +13,7 @@ table names more than one place, each shows and changes that same value.
 | Daily clean limit | Plans → Daily clean limits, a plan’s room settings or Choose rooms | Every plan and one-time clean started from Home Assistant |
 | Cleaning routine | Plans > Rooms > Cleaning routine | Shared across plans or This plan only |
 | Count app-started cleans | Robot settings, and the integration's options | Shared cleaning routines |
+| Names of the robot, its floors and rooms | Robot settings, and the Matic app; the robot keeps them | Everything that shows or matches them |
 | Photo privacy | Robot settings, Photos, and the integration's options | Every photo Home Assistant asks for |
 | Cleaning order, Skip occupied rooms | The plan | That plan's runs |
 

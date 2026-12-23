@@ -69,7 +69,14 @@ fingerprints and value-free wire shapes; it does not decode these into entities.
 | `voice_enabled_command` | Matic Cues |
 | `deep_mop_override_setting_command` | Double-pass mopping |
 | `water_flow_override_command` | Water flow, 0.5–2.0 in 0.1 steps |
+| `new_bot_name` | The robot's name, read back from its identity |
+| `floor_command` | One floor's name, read back from `displayed_mission` |
+| `rename_area_command` | One room's name, read back from `coverage_plan` |
+| `delete_instamatic_snap` | Deleting one photo, read back from `instamatic_snaps` |
 | `wifi_scan_command` | One Wi-Fi scan for the opt-in signal survey; empty payload, result read from `wifi_status` |
+
+The names and photo deletion messages match the app's own encoder and pass on
+the simulated robot. They have not been tried on a robot.
 
 New commands follow [Contributing](../CONTRIBUTING.md#changes-and-pull-requests).
 

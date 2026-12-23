@@ -1504,7 +1504,7 @@
     "v4_name_unconfirmed": "Home Assistant can't confirm the new name. Check that the robot is online, then try again.",
     "v4_name_room": "Room",
     "v4_name_floor": "Floor",
-    "v4_name_room_note": "Saved plans and cleaning history keep this room. Change its name in automations and scripts that mention it.",
+    "v4_name_room_note": "Saved plans and cleaning history follow the new name. Change the old name in automations and scripts that mention it.",
     "v4_name_robot_note": "Home Assistant keeps showing the name set there: {name}.",
     "v4_rename_named": "Rename {name}",
     "v4_names": "Names",

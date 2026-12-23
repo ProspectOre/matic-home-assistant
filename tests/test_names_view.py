@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, Mock, patch
@@ -14,6 +15,7 @@ from homeassistant.helpers.http import KEY_HASS
 from custom_components.matic_robot import names_view
 from custom_components.matic_robot.client.exceptions import CannotConnectError
 from custom_components.matic_robot.names_view import MaticNamesView
+from tests.session_fakes import SYNTHETIC_INFO
 
 
 class _Request(dict):
@@ -192,6 +194,18 @@ async def test_a_change_the_robot_does_not_confirm_is_reported() -> None:
     request = _Request({"name": "New", "floor": 7})
     assert await _send(runtime, "put", request) == (409, {"error": "unconfirmed"})
     runtime.session.heartbeat.async_request_floor_plan_refresh.assert_not_awaited()
+
+
+async def test_a_robot_removed_from_the_device_list_is_still_renamed() -> None:
+    runtime = _runtime()
+    runtime.session.info = replace(SYNTHETIC_INFO, name="Robot")
+    request = _Request({"name": "New"})
+    hass = request.app[KEY_HASS] = Mock()
+    hass.config_entries.async_get_entry.return_value.title = "Someone's title"
+    assert (await _send(runtime, "put", request))[0] == 200
+    runtime.client.async_rename_robot.assert_awaited_once_with("New")
+    assert runtime.session.info.name == "New"
+    hass.config_entries.async_update_entry.assert_not_called()
 
 
 async def test_only_administrators_read_or_change_names() -> None:

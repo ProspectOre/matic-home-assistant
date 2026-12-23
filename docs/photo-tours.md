@@ -70,9 +70,9 @@ Each result names its stop: `room` for a room stop, or `viewpoint`, `room` and
 `url` and `preview_url`. The default `url` serves a pixelated WebP mosaic of
 the robot's preview, or of the full image when there is no preview. Set
 `full_resolution: true` only when a full photo is wanted; `preview_url` always
-refers to the preview. `map_url` opens the photo in Matic Map's Photos, for
-a notification to open on a tap. Each photo also fires `matic_robot_photo_taken` with the
-same fields, with links that need a signed-in user.
+refers to the preview. `map_url` opens the photo in Matic Map's Photos, for a
+notification to open on a tap. Each photo also fires `matic_robot_photo_taken`
+with the same fields and links that need a signed-in user.
 
 In Matic Map, Photos and Activity show sharp thumbnails from the original photos. Notification previews stay unchanged.
 
@@ -80,14 +80,14 @@ In Matic Map, Photos and Activity show sharp thumbnails from the original photos
 comes back when a check can't do everything.
 
 The action's links are signed: each opens that one photo, without signing in,
-for 24 hours, so a phone or other notify target can fetch it. Browsers never
-cache them.
+for 24 hours, so a phone or other notify target can fetch it. Browsers never cache them.
 Home Assistant saves every photo it reads from the robot to
 `matic_robot/photos/<entry id>` in its configuration folder, so links survive a
 restart. Each check files its photos in an album of its own; other snaps go
 to the Manual album. Photos older than 30 days are removed, and the oldest go
-first once the folder passes 500 MB. Home Assistant does not delete images
-from the robot; manage those in the Matic app. If a photo can't be written, a
+first once the folder passes 500 MB; the robot keeps its own copies. To delete
+a photo from the robot and Home Assistant, an administrator opens it in Matic
+Map and chooses **Delete photo**. It can't be undone. If a photo can't be written, a
 Repair names the folder and the photo is saved on the next read.
 
 ```yaml
