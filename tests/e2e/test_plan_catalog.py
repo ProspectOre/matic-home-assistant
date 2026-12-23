@@ -292,6 +292,15 @@ async def test_a_room_preview_is_what_the_robot_is_sent(
     assert _sent(robot) == [("Kitchen", {0, 1}), ("Study", {0})]
 
 
+def _running(plan: PlanRun, name: str) -> bool:
+    """Whether Home Assistant confirmed that the robot cleans ``name``."""
+    manager = plan.entry.runtime_data.cleaning_plans
+    active = manager.repository.robot(plan.robot.serial_number).get("active_plan") or {}
+    return name in (active.get("room"), active.get("area")) and (
+        active.get("status") == "running"
+    )
+
+
 async def test_one_time_mixed_sequence_runs_a_reviewed_area_between_rooms(
     matic_map: MaticMap, plan: PlanRun, robot: SimulatedRobot
 ) -> None:
@@ -351,13 +360,12 @@ async def test_one_time_mixed_sequence_runs_a_reviewed_area_between_rooms(
     reply = asyncio.create_task(matic_map.ws.receive_json())
     expected = [("Kitchen", False), ("One-time rug", True), ("Study", False)]
     for index, (name, custom_area) in enumerate(expected):
+        # A robot cleans for longer than Home Assistant takes to read back which
+        # clean it started, so end none before then.
         async with asyncio.timeout(20):
-            while (
-                robot.session is None
-                or robot.session.current_visit is None
-                or len(plan.coverage_commands()) <= index
-            ):
+            while len(plan.coverage_commands()) <= index or not _running(plan, name):
                 await plan.poll()
+        assert robot.session is not None
         visit = robot.session.current_visit
         assert visit is not None
         assert visit.custom_area is custom_area
