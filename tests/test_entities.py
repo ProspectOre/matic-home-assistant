@@ -1474,6 +1474,7 @@ async def test_saved_plan_select_and_native_button() -> None:
         "run_selected_plan",
         {"entity_id": "vacuum.test_robot"},
         blocking=True,
+        context=None,
     )
 
     registry_entry = SimpleNamespace(
@@ -1517,7 +1518,6 @@ async def test_custom_area_select_and_native_button() -> None:
     assert serial == "synthetic-serial"
     listener()
     area_select.async_write_ha_state.assert_called_once()
-
     area_button = button.MaticAreaButton(entry)
     assert area_button.available is True
     local_hass = SimpleNamespace(services=SimpleNamespace(async_call=AsyncMock()))
@@ -1531,8 +1531,8 @@ async def test_custom_area_select_and_native_button() -> None:
         "clean_area",
         {"entity_id": "vacuum.test_robot", "area": "litter_box"},
         blocking=True,
+        context=None,
     )
-
     history.catalog.area.side_effect = KeyError(None)
     assert area_button.available is False
     assert button.MaticAreaButton(_entry(with_floor_plan=False)).available is False

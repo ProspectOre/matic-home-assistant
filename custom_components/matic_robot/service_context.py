@@ -80,6 +80,7 @@ def register_robot_action(
     *,
     supports_response: SupportsResponse = SupportsResponse.NONE,
     admin_only: bool = False,
+    users_need_admin: bool = False,
 ) -> None:
     """Register an action on the Matic vacuums a call targets.
 
@@ -88,6 +89,10 @@ def register_robot_action(
     the whole target and returns its own response. The schema first refuses a
     target with no loaded robot or with an unavailable one, as the domain
     actions did; core would skip such a robot and act on the rest.
+
+    ``admin_only`` also refuses automations, which have no user.
+    ``users_need_admin`` refuses only a user who is not an administrator, so
+    automations keep working; a script a person runs acts as that person.
     """
 
     def require_loaded_robots(data: dict[str, Any]) -> dict[str, Any]:
@@ -96,7 +101,7 @@ def register_robot_action(
 
     async def async_call(entities: list[Entity], call: ServiceCall) -> Any:
         entity_ids = [entity.entity_id for entity in entities]
-        if admin_only:
+        if admin_only or (users_need_admin and call.context.user_id is not None):
             await async_require_admin(hass, call, lambda: entity_ids)
         return await handler(call, entity_ids)
 

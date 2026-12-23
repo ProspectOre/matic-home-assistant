@@ -1,4 +1,4 @@
-"""Decide who may read a robot's live map."""
+"""Decide who may read a robot's live map and saved photos."""
 
 from __future__ import annotations
 
@@ -29,14 +29,32 @@ def may_read_map(request: web.Request, runtime: MaticRuntimeData) -> bool:
     401, as a failed sign-in, and a panel that asks every second would get its
     own address banned.
     """
+    return _may_read(request, runtime, Platform.CAMERA, "map")
+
+
+def may_read_photos(request: web.Request, runtime: MaticRuntimeData) -> bool:
+    """Return whether this request may open the robot's saved photos.
+
+    The rule of ``may_read_map``, with the Latest photo image in place of the
+    Map camera. Home Assistant's own content user holds the links a photo check
+    signs, each for one photo and one day, so those open for whoever has one.
+    """
+    return request[KEY_HASS_USER].system_generated or _may_read(
+        request, runtime, Platform.IMAGE, "latest_photo"
+    )
+
+
+def _may_read(
+    request: web.Request, runtime: MaticRuntimeData, platform: Platform, key: str
+) -> bool:
     user = request[KEY_HASS_USER]
     if user.is_admin:
         return True
     registry = er.async_get(request.app[KEY_HASS])
-    camera = registry.async_get_entity_id(
-        Platform.CAMERA, DOMAIN, f"{runtime.session.info.serial_number}_map"
+    entity_id = registry.async_get_entity_id(
+        platform, DOMAIN, f"{runtime.session.info.serial_number}_{key}"
     )
-    entry = registry.async_get(camera) if camera is not None else None
+    entry = registry.async_get(entity_id) if entity_id is not None else None
     return (
         entry is not None
         and not entry.disabled

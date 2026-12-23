@@ -177,6 +177,7 @@ class MaticPlanButton(MaticPlanDataEntity, _MaticFloorBoundButton):
             "run_selected_plan",
             {ATTR_ENTITY_ID: self._vacuum_entity_id()},
             blocking=True,
+            context=self._context,
         )
 
 
@@ -214,6 +215,7 @@ class MaticAreaButton(MaticPlanDataEntity, _MaticFloorBoundButton):
                 "area": area["id"],
             },
             blocking=True,
+            context=self._context,
         )
 
 

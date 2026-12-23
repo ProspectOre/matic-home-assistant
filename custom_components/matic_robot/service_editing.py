@@ -65,6 +65,7 @@ def register_editing_services(runtime: ServiceRuntime) -> None:
         SERVICE_RESET_PLAN_HISTORY,
         partial(_async_reset_plan_history, hass, manager),
         RESET_PLAN_HISTORY_SCHEMA,
+        users_need_admin=True,
     )
     register_robot_action(
         hass,
@@ -72,6 +73,7 @@ def register_editing_services(runtime: ServiceRuntime) -> None:
         partial(_async_reset_room_cadence, hass, manager),
         RESET_ROOM_CADENCE_SCHEMA,
         supports_response=SupportsResponse.OPTIONAL,
+        users_need_admin=True,
     )
     register_robot_action(
         hass,
@@ -79,6 +81,7 @@ def register_editing_services(runtime: ServiceRuntime) -> None:
         partial(_async_delete_room_schedule, hass, manager),
         DELETE_ROOM_SCHEDULE_SCHEMA,
         supports_response=SupportsResponse.ONLY,
+        users_need_admin=True,
     )
     register_robot_action(
         hass,
@@ -93,6 +96,7 @@ def register_editing_services(runtime: ServiceRuntime) -> None:
         partial(_async_save_plan, hass, manager),
         SAVE_PLAN_SCHEMA,
         supports_response=SupportsResponse.OPTIONAL,
+        users_need_admin=True,
     )
     register_robot_action(
         hass,
@@ -100,6 +104,7 @@ def register_editing_services(runtime: ServiceRuntime) -> None:
         partial(_async_delete_plan, hass, manager),
         PLAN_REFERENCE_SCHEMA,
         supports_response=SupportsResponse.OPTIONAL,
+        users_need_admin=True,
     )
 
 
