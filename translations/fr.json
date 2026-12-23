@@ -81,7 +81,10 @@
   "Cleaning can resume": "Le nettoyage peut reprendre",
   "Cancel": "Annuler",
   "Choose floor": "Choisir l’étage",
-  "Clear": "Tout effacer",
+  "Clear": {
+    "*": "Tout effacer",
+    "common.v4_clear": "Désélectionner"
+  },
   "Collapse panel": "Réduire le panneau",
   "Copied": "Copié",
   "Copy summary": "Copier le résumé",
@@ -89,7 +92,10 @@
   "Exit full map": "Quitter la carte plein écran",
   "Fit map": "Ajuster la carte",
   "Full map": "Carte plein écran",
-  "View": "Vue",
+  "View": {
+    "*": "Vue",
+    "common.v4_archive_view": "Voir"
+  },
   "Layers": "Calques",
   "Map options": "Options de la carte",
   "2D photo": "Photo 2D",
@@ -360,7 +366,10 @@
   "Where you tapped": "Où vous avez touché",
   "Robot": "Robot",
   "In this room": "Dans cette pièce",
-  "Clean": "Nettoyer",
+  "Clean": {
+    "*": "Nettoyer",
+    "common.v4_run_clean": "Nettoyage"
+  },
   "Rooms": "Pièces",
   "Not recorded": "Non enregistré",
   "Trail point": "Point du trajet",
