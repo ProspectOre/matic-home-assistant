@@ -403,7 +403,7 @@ export const resetRoomCadence = async (context: CatalogWriteContext, action: Res
     "reset_room_cadence",
     { plan: action.planId, room_id: action.roomId, modes: action.mode === "both" ? ["mop", "coverage"] : [action.mode] },
     action.mode === "both"
-      ? notice("success", "v4_notice_reset_schedule", "Schedule progress reset")
+      ? notice("success", "v4_notice_reset_schedule", "Progress reset")
       : action.mode === "mop"
         ? notice("success", "v4_notice_reset_mop", "Mop count reset")
         : notice("success", "v4_notice_reset_vacuum", "Vacuum count reset"),
@@ -776,7 +776,7 @@ export const runPlanPreflight = async (context: PlanPreflightContext): Promise<v
   const preview = catalog.plans.find((candidate) => candidate.id === plan)?.nextRunPreview;
   const token = preview?.previewToken ?? "";
   if (!preview || preview.blocker || !/^[0-9a-f]{64}$/u.test(token)) {
-    store.dispatch({ type: "result", notice: notice("warning", "v4_notice_plan_preview_none", "This plan has no next-run preview; review its rooms and schedules.") });
+    store.dispatch({ type: "result", notice: notice("warning", "v4_notice_plan_preview_none", "This plan has no next-run preview; review its rooms and cleaning routines.") });
     return;
   }
   if (JSON.stringify(displayedPreview) !== JSON.stringify(preview)) {
