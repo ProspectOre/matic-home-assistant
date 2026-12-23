@@ -336,3 +336,20 @@ test("Plans keeps the selected camera and applies every view immediately", async
   await expect.poll(camera).toBe(false);
   expect((await state(panel)).homeView).toBeNull();
 });
+
+for (const narrow of [false, true]) {
+  test(`map loading notes sit below a saved map's date (narrow: ${narrow})`, async ({ page }) => {
+    const gallery = await loadGallery(page, { scenario: "history-detail", narrow });
+    const date = canvas(gallery).locator(".map-rail > .ms-chip");
+    await expect(date).toBeVisible();
+    // The note shows only while a renderer module loads, so this places one where the canvas does.
+    await canvas(gallery).evaluate((element) => {
+      const note = document.createElement("div");
+      note.className = "renderer-status";
+      note.innerHTML = '<p class="loading">Loading map details and room names…</p>';
+      element.renderRoot.querySelector(".map-root").append(note);
+    });
+    const [above, below] = [await date.boundingBox(), await canvas(gallery).locator(".renderer-status .loading").boundingBox()];
+    expect(below.y).toBeGreaterThanOrEqual(above.y + above.height);
+  });
+}

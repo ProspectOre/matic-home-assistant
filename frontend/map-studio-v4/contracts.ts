@@ -621,12 +621,7 @@ export type WorkspaceIntent =
   | { readonly type: "enter-full-map" }
   | { readonly type: "exit-full-map" }
   | { readonly type: "set-precision-open"; readonly value: boolean }
-  | {
-      readonly type: "set-zoom";
-      readonly value: number;
-      readonly originX?: number;
-      readonly originY?: number;
-    }
+  | { readonly type: "set-zoom"; readonly value: number; readonly originX?: number; readonly originY?: number }
   | { readonly type: "step-zoom"; readonly factor: number }
   | { readonly type: "fit-map" }
   | { readonly type: "set-brush"; readonly value: number }

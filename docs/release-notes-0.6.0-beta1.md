@@ -289,6 +289,7 @@ changes for an automation, script or dashboard:
 | `run_selected_plan`, `preview_plan` or another action without `plan`, on a robot with several plans | The same action with `plan` |
 | `select` in `save_plan` | Nothing; saving a plan no longer chooses it |
 | `selected_plan` in the `list_plans` response | Nothing; name the plan in each action |
+| `selected_plan`, `selected_plan_name`, `selected_area` and `selected_area_name` attributes of `sensor.matic_cleaning_history` | Nothing; each plan and area has its own button |
 | **Default plan** in the integration's settings | The plan's own button |
 
 ### Other entities, actions and attributes
