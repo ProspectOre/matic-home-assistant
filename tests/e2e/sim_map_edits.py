@@ -1,4 +1,4 @@
-"""A simulated robot whose no-go areas can be added and removed."""
+"""A simulated robot whose no-go and pass-through areas can be added and removed."""
 
 from __future__ import annotations
 
@@ -63,7 +63,7 @@ def _read_varints(packed: bytes) -> list[int]:
 
 
 class EditableRobot(SimulatedRobot):
-    """Applies ``nogo_command`` edits to its zones, as a robot shows them.
+    """Applies zone edits to its ``zones``; the channel decides the kind.
 
     ``ignore_edits`` takes the command and changes nothing.
     ``lose_on_edit`` names a region that vanishes with the next edit.
@@ -83,7 +83,8 @@ class EditableRobot(SimulatedRobot):
         return key
 
     def apply_command(self, channel: str, payload: bytes) -> None:
-        if channel != "nogo_command":
+        class_value = {"nogo_command": 0, "no_clean_command": 3}.get(channel)
+        if class_value is None:
             super().apply_command(channel, payload)
             return
         assert self.floor is not None
@@ -100,7 +101,8 @@ class EditableRobot(SimulatedRobot):
         removed = message(payload, 3)
         if removed is not None:
             keys = {
-                zone_key(mission_id, region_id) for region_id in _read_varints(removed)
+                zone_key(mission_id, region_id, class_value)
+                for region_id in _read_varints(removed)
             }
             self._zones([zone for zone in zones if zone[0] not in keys])
             return
@@ -119,9 +121,11 @@ class EditableRobot(SimulatedRobot):
         region_id = next(
             number
             for number in range(len(zones) + 1)
-            if zone_key(mission_id, number) not in taken
+            if zone_key(mission_id, number, class_value) not in taken
         )
-        self._zones([*zones, (zone_key(mission_id, region_id), zone_value(ring))])
+        self._zones(
+            [*zones, (zone_key(mission_id, region_id, class_value), zone_value(ring))]
+        )
 
     def _zones(self, zones: list[tuple[bytes, bytes]]) -> None:
         self.set_collection("zones", zones)

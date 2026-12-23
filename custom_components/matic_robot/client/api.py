@@ -11,13 +11,13 @@ from .exceptions import MaticError, RequestTimeoutError
 from .hermes_commands import HermesCommands
 from .hermes_connection import HermesConnection
 from .models import HermesCollectionEntry, RobotOperationalState, RobotPose
-from .no_go_edits import NoGoEdits
 from .observations import ActivityJournal, ObservationCallback, map_watch_observer
 from .supervisor import OnWatchStatus, async_watch
 from .tiptoe_codec import Tiptoe, TiptoeField, decode_tiptoe
+from .zone_edits import ZoneEdits
 
 
-class MaticHermesClient(NoGoEdits, HermesCommands):
+class MaticHermesClient(ZoneEdits, HermesCommands):
     """Certificate-pinned client for a single Matic robot.
 
     Collections, decoded reads and validated commands come from the classes

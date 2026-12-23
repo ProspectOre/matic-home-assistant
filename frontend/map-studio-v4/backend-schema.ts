@@ -296,8 +296,9 @@ export interface AreasCatalog {
   readonly zones: readonly MapZoneOverlay[];
 }
 
-/** The body that adds a no-go area on the map `map_session_key` names. */
-export interface NoGoAreaSave {
+/** The body that adds an area on the map `map_session_key` names. */
+export interface MapZoneSave {
+  readonly kind: "no_go" | "pass_through";
   readonly x: number;
   readonly y: number;
   readonly radius: number;

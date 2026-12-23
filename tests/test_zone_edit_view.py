@@ -1,4 +1,4 @@
-"""Requests Matic Map's no-go endpoints turn away."""
+"""Requests Matic Map's zone endpoints turn away."""
 
 from __future__ import annotations
 
@@ -11,12 +11,12 @@ from homeassistant.exceptions import Unauthorized
 from homeassistant.helpers.http import KEY_HASS
 
 from custom_components.matic_robot.const import DOMAIN
-from custom_components.matic_robot.no_go_view import (
-    MaticNoGoAreasView,
-    MaticNoGoAreaView,
+from custom_components.matic_robot.zone_edit_view import (
+    MaticZonesView,
+    MaticZoneView,
 )
 
-BODY = {"x": 1.5, "y": 2, "radius": 0.3, "map_session_key": "a" * 64}
+BODY = {"kind": "no_go", "x": 1.5, "y": 2, "radius": 0.3, "map_session_key": "a" * 64}
 
 
 class _Request(dict):
@@ -46,25 +46,26 @@ class _Request(dict):
     [
         None,
         {**BODY, "extra": 1},
+        {**BODY, "kind": "stairs"},
         {**BODY, "x": "1"},
         {**BODY, "radius": True},
         {**BODY, "map_session_key": 5},
     ],
 )
 async def test_a_malformed_area_is_refused(body: Any) -> None:
-    response = await MaticNoGoAreasView().post(_Request(body), "e")
+    response = await MaticZonesView().post(_Request(body), "e")
     assert response.status == 400
 
 
 async def test_a_robot_that_is_not_loaded_is_not_found() -> None:
     request = _Request(BODY, loaded=False)
-    assert (await MaticNoGoAreasView().post(request, "e")).status == 404
-    assert (await MaticNoGoAreaView().delete(request, "e", "7-0-a")).status == 404
+    assert (await MaticZonesView().post(request, "e")).status == 404
+    assert (await MaticZoneView().delete(request, "e", "7-0-0-a")).status == 404
 
 
 async def test_only_an_administrator_edits_the_map() -> None:
     request = _Request(BODY, admin=False)
     with pytest.raises(Unauthorized):
-        await MaticNoGoAreasView().post(request, "e")
+        await MaticZonesView().post(request, "e")
     with pytest.raises(Unauthorized):
-        await MaticNoGoAreaView().delete(request, "e", "7-0-a")
+        await MaticZoneView().delete(request, "e", "7-0-0-a")

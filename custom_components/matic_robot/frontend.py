@@ -22,7 +22,6 @@ from .daily_limit_view import MaticDailyLimitView
 from .floor_layers import MaticFloorLayersView
 from .household_map import MaticHouseholdMapView
 from .motion_status_view import MaticMotionStatusView
-from .no_go_view import MaticNoGoAreasView, MaticNoGoAreaView
 from .photo_controls_view import MaticPhotoControlsView
 from .photo_gallery_view import MaticPhotoGalleryView
 from .photo_route_view import MaticPhotoRoutesView, MaticPhotoRouteView
@@ -45,6 +44,7 @@ from .slam_scene import MaticSlamScenePagesView, MaticSlamSceneView
 from .viewpoint_view import MaticViewpointsView, MaticViewpointView
 from .wifi_survey import MaticWifiHeatmapView
 from .workspace_socket import async_register as async_register_workspace_socket
+from .zone_edit_view import MaticZonesView, MaticZoneView
 
 if TYPE_CHECKING:
     from . import MaticConfigEntry
@@ -177,8 +177,8 @@ async def async_register_frontend(hass: HomeAssistant) -> None:
     hass.http.register_view(MaticSlamPoseView(scene_view))
     hass.http.register_view(MaticAreasView)
     hass.http.register_view(MaticAreaReviewView)
-    hass.http.register_view(MaticNoGoAreasView)
-    hass.http.register_view(MaticNoGoAreaView)
+    hass.http.register_view(MaticZonesView)
+    hass.http.register_view(MaticZoneView)
     hass.http.register_view(MaticPlansView)
     hass.http.register_view(MaticQueueView)
     hass.http.register_view(MaticDailyLimitView)

@@ -18,9 +18,9 @@ from custom_components.matic_robot.client.zones import (
     MAX_ZONES,
     decode_zone,
     decode_zones,
-    no_go_covers_circle,
     zone_overlaps_circle,
     zone_overlaps_polygon,
+    zones_cover_circle,
 )
 from tests.wire_builders import _bfield, _fixed32, _varint, _vfield
 
@@ -198,22 +198,22 @@ def test_zone_overlap_with_cleaning_circles() -> None:
     assert zone_overlaps_circle(pinched, (-0.1, -0.1), 0.2)
 
 
-def test_no_go_coverage_counts_only_floor_the_robot_can_reach() -> None:
+def test_zone_coverage_counts_only_floor_the_robot_can_reach() -> None:
     room = Room("study", "Study", "study", b"", SQUARE)
     floor = FloorPlan(7, "floor", b"", (room,))
     zone = _zone()
-    assert no_go_covers_circle((zone,), floor, (1.0, 1.0), 0.5)
+    assert zones_cover_circle((zone,), floor, (1.0, 1.0), 0.5)
     # Past the wall there is nothing to keep the robot out of.
-    assert no_go_covers_circle((zone,), floor, (1.9, 1.0), 0.5)
-    # A hole, another floor's zone, stairs and no zone at all leave it open.
-    assert not no_go_covers_circle((_zone(holes=(HOLE,)),), floor, (1.0, 1.0), 0.5)
-    for other in (replace(zone, mission_id=8), replace(zone, kind="stairs")):
-        assert not no_go_covers_circle((other,), floor, (1.0, 1.0), 0.5)
-    assert not no_go_covers_circle((), floor, (1.0, 1.0), 0.5)
+    assert zones_cover_circle((zone,), floor, (1.9, 1.0), 0.5)
+    # A hole, another floor's zone and no zone at all leave it open.
+    assert not zones_cover_circle((_zone(holes=(HOLE,)),), floor, (1.0, 1.0), 0.5)
+    other = replace(zone, mission_id=8)
+    assert not zones_cover_circle((other,), floor, (1.0, 1.0), 0.5)
+    assert not zones_cover_circle((), floor, (1.0, 1.0), 0.5)
     # Two regions can hold a circle between them.
     halves = (
         _zone(outline=((0.0, 0.0), (1.0, 0.0), (1.0, 2.0), (0.0, 2.0))),
         _zone(outline=((1.0, 0.0), (2.0, 0.0), (2.0, 2.0), (1.0, 2.0))),
     )
-    assert no_go_covers_circle(halves, floor, (1.01, 1.0), 0.5)
-    assert not no_go_covers_circle(halves[:1], floor, (1.01, 1.0), 0.5)
+    assert zones_cover_circle(halves, floor, (1.01, 1.0), 0.5)
+    assert not zones_cover_circle(halves[:1], floor, (1.01, 1.0), 0.5)
