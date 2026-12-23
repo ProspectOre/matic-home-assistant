@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager, nullcontext
@@ -11,6 +12,7 @@ from typing import Any
 from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
+from aiohttp import web
 from homeassistant.exceptions import HomeAssistantError, Unauthorized
 from homeassistant.helpers.http import KEY_HASS
 
@@ -223,6 +225,37 @@ async def test_commands_wait_for_a_new_room_name_only_until_it_is_sent() -> None
     refused = (409, {"error": "robot_unavailable"})
     assert await _send(runtime, "put", request) == refused
     client.async_send_room_name.assert_awaited_once()
+
+
+async def test_two_rooms_renamed_at_once_do_not_get_the_same_name() -> None:
+    runtime = _runtime()
+    view = MaticNamesView()
+    sent, shown = asyncio.Event(), asyncio.Event()
+
+    async def confirm(_plan: Any, room: Any, name: str) -> None:
+        sent.set()
+        await shown.wait()
+        room.name = name
+
+    runtime.client.async_confirm_room_name.side_effect = confirm
+
+    def rename(room: str) -> asyncio.Task[web.Response]:
+        request: Any = _Request({"name": "Den", "room": room})
+        return asyncio.create_task(view.put(request, "e"))
+
+    with (
+        patch.object(names_view, "runtime_for_entry", return_value=runtime),
+        patch.object(names_view, "_device", return_value=None),
+    ):
+        first = rename("study")
+        await sent.wait()
+        second = rename("kitchen")
+        await asyncio.sleep(0)
+        shown.set()
+        assert (await first).status == 200
+        refused = await second
+    assert (refused.status, refused.body) == (409, b'{"error":"name_taken"}')
+    runtime.client.async_send_room_name.assert_awaited_once()
 
 
 async def test_a_room_can_change_only_the_case_of_its_name() -> None:

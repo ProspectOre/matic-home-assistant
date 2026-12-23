@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from http import HTTPStatus
@@ -35,6 +36,10 @@ class MaticNamesView(HomeAssistantView):
     url = NAMES_API_URL
     name = "api:matic_robot:names"
 
+    def __init__(self) -> None:
+        """Take one change at a time, so two can't both claim a free name."""
+        self._changing = asyncio.Lock()
+
     @require_admin
     async def get(self, request: web.Request, entry_id: str) -> web.Response:
         """Return the names the robot has now."""
@@ -58,14 +63,19 @@ class MaticNamesView(HomeAssistantView):
         if runtime is None:
             return self._refuse("robot_unavailable", HTTPStatus.NOT_FOUND)
         try:
-            if change.room is not None:
-                refusal = await _async_rename_room(runtime, change.room, change.name)
-            elif change.floor is not None:
-                refusal = await _async_rename_floor(runtime, change.floor, change.name)
-            else:
-                refusal = None
-                await runtime.client.async_rename_robot(change.name)
-                _show_robot_name(hass, entry_id, runtime, change.name)
+            async with self._changing:
+                if change.room is not None:
+                    refusal = await _async_rename_room(
+                        runtime, change.room, change.name
+                    )
+                elif change.floor is not None:
+                    refusal = await _async_rename_floor(
+                        runtime, change.floor, change.name
+                    )
+                else:
+                    refusal = None
+                    await runtime.client.async_rename_robot(change.name)
+                    _show_robot_name(hass, entry_id, runtime, change.name)
         except MaticError:
             return self._refuse("unconfirmed", HTTPStatus.CONFLICT)
         except HomeAssistantError:
