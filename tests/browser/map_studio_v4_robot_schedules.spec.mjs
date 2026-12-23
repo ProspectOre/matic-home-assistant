@@ -219,6 +219,11 @@ test("another form starts empty, and an add that arrived late keeps what was ent
   await page.evaluate(() => { window.__scheduleRefusal = [409, "schedule_arrived"]; });
   await form.getByRole("button", { name: "Save" }).click();
   await expect(section.getByRole("status")).toContainText("is there after all, so nothing was sent");
+
+  // The robot went offline: neither the save nor the read after it works.
+  await page.evaluate(() => { window.__scheduleRefusal = [503, "robot_unavailable"]; window.__schedulesUnread = true; });
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(section.getByRole("status")).toContainText("Couldn’t read the robot's schedules");
   await expect(form.getByLabel("Time")).toHaveValue("07:00");
 });
 

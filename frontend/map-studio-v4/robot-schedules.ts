@@ -119,7 +119,8 @@ li { border-block-start: 1px solid var(--ms-line); }
     return this.backend.photoChange(`/api/matic_robot/schedules/${encodeURIComponent(this.entryId)}`, init, signal);
   }
 
-  async #read(message = ""): Promise<void> {
+  /** `keep` leaves an open form and what was entered in it if the read fails. */
+  async #read(message = "", keep = false): Promise<void> {
     const { signal } = this.#life;
     this.#busy = true;
     this.requestUpdate();
@@ -131,7 +132,7 @@ li { border-block-start: 1px solid var(--ms-line); }
       this.#message = message;
     } catch {
       if (signal.aborted) return;
-      this.#listed = null;
+      if (!keep) this.#listed = null;
       this.#message = [message, this.#t("v4_schedules_unread", "Couldn’t read the robot's schedules. Check that the robot is online, then try again.")].filter(Boolean).join(" ");
     }
     this.#busy = false;
@@ -161,7 +162,7 @@ li { border-block-start: 1px solid var(--ms-line); }
           : this.#t("v4_schedule_not_sent", "This change wasn't sent. Check that the robot is online, then try again.");
     }
     if (signal.aborted) return false;
-    await this.#read(message);
+    await this.#read(message, !settled);
     return settled;
   }
 
