@@ -382,6 +382,24 @@ export class RendererCamera {
     this.homeTop = Math.max(depth / 2, width / (2 * aspect)) * 1.12;
   }
 
+  /**
+   * Follows the canvas to a new size. The map keeps its zoom against the fit,
+   * not its distance: a panel's first layout can be a sliver, whose fit is
+   * several times farther than the one the household ends up with.
+   */
+  resize(keepZoom: boolean): void {
+    // Layout is clean here, so frames use this size instead of measuring.
+    this.measureViewport();
+    const previous = this.current.orthographic ? this.homeTop : this.homeThree;
+    this.updateHomeDistances();
+    const home = this.current.orthographic ? this.homeTop : this.homeThree;
+    if (home !== previous) {
+      if (this.fitActive) this.fit(false);
+      else if (keepZoom) this.current = { ...this.current, distance: this.clampDistance(this.current.distance * home / previous) };
+    }
+    this.#host.requestRender();
+  }
+
   get sceneFitBounds(): SceneFitBounds | null {
     const scene = this.#host.scene();
     return scene ? this.#sceneGeometryBounds(scene) : null;
