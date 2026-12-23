@@ -208,20 +208,32 @@ async def test_a_map_replaced_before_the_command_sends_nothing(
     serial_number = runtime.session.info.serial_number
     floor = runtime.session.floor.value
     assert floor is not None
-    read_zones = type(runtime.client).async_get_zones
+    client = type(runtime.client)
+    read_pose, read_zones = client.async_get_latest_pose, client.async_get_zones
 
-    async def replace_the_map(client: Any) -> Any:
+    def replace_the_map() -> None:
         if control.command_lock(serial_number).locked():
             runtime.session.floor.set(replace(floor, mission_id=floor.mission_id + 1))
+
+    async def replaced_at_the_pose(client: Any, mission_id: int) -> Any:
+        replace_the_map()
+        return await read_pose(client, mission_id)
+
+    async def replaced_at_the_zones(client: Any) -> Any:
+        replace_the_map()
         return await read_zones(client)
 
     monkeypatch.setattr(zone_edits, "map_session_key", lambda _: key)
     monkeypatch.setattr(runtime.slam_map, "floor_plan_is_current", lambda _: True)
-    monkeypatch.setattr(type(runtime.client), "async_get_zones", replace_the_map)
-    assert await ask(x=2.4, radius=0.2, map_session_key=key) == (409, "map_changed")
+    with patch.object(client, "async_get_latest_pose", replaced_at_the_pose):
+        assert await ask(x=2.4, radius=0.2, map_session_key=key) == (
+            409,
+            "map_changed",
+        )
     runtime.session.floor.set(floor)
+    monkeypatch.setattr(client, "async_get_zones", replaced_at_the_zones)
     assert await ask(remove=region_token(zone)) == (409, "zone_changed")
-    monkeypatch.setattr(type(runtime.client), "async_get_zones", read_zones)
+    monkeypatch.setattr(client, "async_get_zones", read_zones)
     monkeypatch.setattr(runtime.slam_map, "floor_plan_is_current", lambda _: False)
     assert await ask(remove=region_token(zone)) == (409, "map_changed")
     assert robot.received("nogo_command") == []
@@ -244,6 +256,31 @@ async def test_a_busy_robot_is_left_alone(
     with patch.object(PhotoTours, "running", PropertyMock(return_value=True)):
         assert await ask(remove=region_token(zone)) == (409, "zone_busy")
     assert await ask(remove=region_token(zone)) == (204, None)
+
+
+async def test_stop_does_not_wait_for_an_edit_that_is_still_reading(
+    plan: PlanRun,
+    robot: EditableRobot,
+    ask: Callable[..., Awaitable[Answer]],
+) -> None:
+    runtime = plan.entry.runtime_data
+    control = runtime.cleaning_plans.control
+    serial_number = runtime.session.info.serial_number
+    reading = asyncio.Event()
+
+    async def read_zones(client: object) -> tuple[MapZone, ...]:
+        if control.command_lock(serial_number).locked():
+            reading.set()
+            await asyncio.Event().wait()
+        return ()
+
+    with patch.object(type(runtime.client), "async_get_zones", read_zones):
+        edit = asyncio.create_task(ask())
+        await reading.wait()
+        control.request_stop(serial_number)
+        assert await asyncio.wait_for(edit, 2) == (409, "zone_busy")
+    assert not control.command_lock(serial_number).locked()
+    assert robot.received("nogo_command") == []
 
 
 async def test_a_zone_that_took_the_id_of_the_one_shown_is_kept(

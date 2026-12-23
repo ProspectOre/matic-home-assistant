@@ -7,11 +7,12 @@ sent, only a person looking at the map can say whether to send another.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import math
 import struct
 from collections import Counter
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Coroutine
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING
 
@@ -48,6 +49,7 @@ DOCK_CLEARANCE_METERS = 0.5
 # Two reads of an empty list take three seconds each.
 READBACK_TIMEOUT_SECONDS = 12.0
 READBACK_INTERVAL_SECONDS = 0.5
+STOP_CHECK_SECONDS = 0.1
 
 # Tells a carpet or hard-floor zone's token from the other zones'.
 _FLOOR_TOKEN = "floor-"
@@ -99,14 +101,14 @@ async def async_add_zone(
     # kinds need it on its dock with room to leave.
     floor = kind in FLOOR_ZONE_KINDS
     async with runtime.map_edits:
-        earlier = await _async_read(runtime, floor)
-        async with _async_resting_robot(runtime, docked=not floor):
+        async with _async_resting_robot(
+            runtime, floor=floor, docked=not floor
+        ) as before:
             floor_plan = _shown_floor(runtime, map_key)
             if room_at(floor_plan, center) is None:
                 raise ZoneEditError("zone_outside_rooms")
             if not floor:
                 await _async_check_dock(runtime, floor_plan.mission_id, center, radius)
-            before = await _async_read_again(runtime, floor, earlier)
             # Matic Map and the readback both stop at this many.
             if len(before) >= MAX_ZONES:
                 raise ZoneEditError("zone_limit")
@@ -148,10 +150,8 @@ async def async_remove_zone(
     runtime = entry.runtime_data
     floor = token.startswith(_FLOOR_TOKEN)
     async with runtime.map_edits:
-        earlier = await _async_read(runtime, floor)
-        async with _async_resting_robot(runtime, docked=False):
-            # Read last, so the ID can't have passed to another zone meanwhile.
-            before = await _async_read_again(runtime, floor, earlier)
+        async with _async_resting_robot(runtime, floor=floor, docked=False) as before:
+            # Read just now, so the ID can't have passed to another zone.
             floor_plan = _current_floor(runtime)
             target = next(
                 (
@@ -236,24 +236,48 @@ async def _async_read_again(
     raise ZoneEditError("zone_unreadable")
 
 
+async def _async_unless[T](
+    stopped: Callable[[], bool], work: Coroutine[object, object, T]
+) -> T:
+    """Finish ``work``, or drop it as soon as Stop is asked for."""
+    task = asyncio.create_task(work)
+    try:
+        while not task.done():
+            if stopped():
+                raise ZoneEditError("zone_busy")
+            await asyncio.wait({task}, timeout=STOP_CHECK_SECONDS)
+        return await task
+    finally:
+        task.cancel()
+
+
 @asynccontextmanager
 async def _async_resting_robot(
-    runtime: MaticRuntimeData, *, docked: bool
-) -> AsyncIterator[None]:
-    """Hold the command lock while the robot rests and nothing else uses it.
+    runtime: MaticRuntimeData, *, floor: bool, docked: bool
+) -> AsyncIterator[_Zones]:
+    """Hold the command lock on a resting robot, and give its zones.
 
-    What an edit depends on is read inside, right before it is sent. The lock is
-    let go before the readback, so Stop never waits for that.
+    What an edit depends on is read inside, right before it is sent. Those reads
+    can take seconds, so they end when Stop is pressed. The lock is let go
+    before the readback, so Stop never waits for that.
     """
     serial_number = runtime.session.info.serial_number
     plans = runtime.cleaning_plans
+    generation = plans.control.stop_request_generation(serial_number)
+
+    def stopped() -> bool:
+        return plans.control.stop_request_generation(serial_number) != generation
+
+    earlier = await _async_read(runtime, floor)
     async with plans.control.external_command(serial_number):
+        zones = await _async_unless(stopped, _async_read_again(runtime, floor, earlier))
         try:
             state = await runtime.client.async_get_state()
         except MaticError as err:
             raise ZoneEditError("zone_unreadable") from err
         if (
-            plans.control.lock(serial_number).locked()
+            stopped()
+            or plans.control.lock(serial_number).locked()
             or plans.control.stop_pending(serial_number)
             or plans.history.running_run(serial_number) is not None
             or runtime.photo_tours.running
@@ -263,7 +287,7 @@ async def _async_resting_robot(
         resting = (RobotActivity.DOCKED, RobotActivity.CHARGING)
         if docked and state.activity not in resting:
             raise ZoneEditError("zone_not_docked")
-        yield
+        yield zones
 
 
 async def _async_check_dock(

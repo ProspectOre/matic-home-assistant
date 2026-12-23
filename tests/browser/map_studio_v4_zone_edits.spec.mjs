@@ -252,6 +252,20 @@ test("a robot off its dock can't be given a zone", async ({ page }) => {
   await expect(button(panel, "Add zone")).toBeDisabled();
 });
 
+test("a robot with a problem stops an open form, and its room's card still leads to a carpet zone", async ({ page }) => {
+  const carpet = { ...zone("carpet", 0.2, "floor-7-2-9-abc"), outline: [[0.2, 0.2], [1, 0.2], [1, 1.3], [0.2, 1.3]] };
+  const panel = await mount(page, undefined, { initialAreasCatalog: { ...AREAS, zones: [carpet] } });
+  await openForm(page, panel);
+  await panel.evaluate((element, states) => { element.hass = { ...element.hass, states: { ...element.hass.states, ...states } }; }, robot("error"));
+  await expect(card(panel).getByRole("alert")).toHaveText("Check the robot before sending another command.");
+  await expect(button(panel, "Add zone")).toBeDisabled();
+  await button(panel, "Cancel").click();
+  await expect(button(panel, "Clean")).toHaveCount(0);
+  await button(panel, "Carpet zone").click();
+  await expect(card(panel).getByText("The robot treats this floor as carpet.")).toBeVisible();
+  await expect(button(panel, "Remove")).toHaveCount(0);
+});
+
 test("the form fits a phone without hiding its buttons @mobile", async ({ page }) => {
   const panel = await mount(page);
   await openForm(page, panel);
