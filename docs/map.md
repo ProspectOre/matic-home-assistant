@@ -107,17 +107,8 @@ The card's actions match what the robot is doing:
 - **Carpet** outlines rugs and carpet in brown. If the robot also finds floor vents,
   the layer becomes **Carpet and vents** and shows vents in blue.
 
-No-go, stair and pass-through zones show in the Matic app's colours. A room or
-area that overlaps one says what the robot skips there.
-
-To add a no-go or pass-through zone, tap the spot in a room and choose **Add a
-zone**. Pick the kind and the width of the circle, from 0.3 to 2 m, and choose
-**Add zone**. The robot has to be on its dock, and the zone can't come within
-half a metre of it. To remove one, tap it and choose **Remove**; this also works
-for zones drawn in the Matic app. Matic Map says a zone was added or removed
-only once the robot's own map shows it. If it can't confirm the change, check
-the zones on the map before trying again. Only an administrator can change
-zones, and stairs can be changed only in the Matic app.
+No-go, stair and pass-through zones show in the Matic app's colours. To add or
+remove one, see [Zones](zones.md).
 
 ## Activity
 
