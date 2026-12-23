@@ -41,7 +41,8 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   **Save as plan** is a button in words above the rooms.
 - **Robot settings.** The gear opens settings as their own page. **Photo privacy**
   and **Count app-started cleans** are there too, so you no longer need the
-  integration's own settings for them.
+  integration's own settings for them. So are **Cleaning defaults**, the mode and
+  coverage new plan rooms and one-time cleans start with.
 - **Vacuum coverage.** One line says what Quick, Optimal or Heavy duty does.
 - **Clean everything for the whole household.** Users who are not administrators
   can start it when a room has a daily limit. It follows the shared routines and

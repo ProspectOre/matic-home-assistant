@@ -1,4 +1,4 @@
-import { html, nothing } from "lit";
+import { css, html, nothing } from "lit";
 import type { CleaningMode, CoverageSetting, PlanRoom } from "./backend-contracts";
 import type { PlanDraftArea } from "./contracts";
 import { isNativeSelectControl } from "./gesture-controller";
@@ -7,6 +7,16 @@ import { COVERAGES, MODES, coverageLabel, modeLabel, scheduleLine, settingLabel 
 import { formatNumber, type Translate } from "./plan-copy";
 import { roomSmartStop, roomTiptoe } from "./room-smart-stop";
 import { modeChangeNote, roomModePatch } from "./room-mode";
+
+/** The titled groups of a room's or custom area's settings. */
+export const sheetStyles = css`
+.sheet-group { min-inline-size: 0; }
+.sheet-group > .ms-group-title { margin-inline: 0; margin-block-start: var(--ms-space-2); }
+.sheet-group > .ms-group > :is(.ms-switch-row, .sheet-fields, .room-stop) { padding: var(--ms-space-2) var(--ms-space-4); }
+.sheet-fields { display: grid; gap: var(--ms-space-2); }
+.ms-split.room-mode { grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr)); }
+.room-mode .ms-field { min-inline-size: 0; align-content: end; }
+`;
 
 type Setting = Pick<PlanRoom, "cleaningMode" | "coverageSetting">;
 
@@ -36,6 +46,14 @@ export interface RoomSheetContext {
   readonly close: () => void;
 }
 
+/** A custom area's cleaning settings, in a plan or on its own screen. */
+interface AreaTarget {
+  readonly kind: "area";
+  readonly name: string;
+  readonly area: Setting & Pick<PlanDraftArea, "smartStop">;
+  readonly change: (patch: Partial<Setting & Pick<PlanDraftArea, "smartStop">>) => void;
+}
+
 export type RoomSheetTarget =
   | {
     readonly kind: "room";
@@ -50,18 +68,14 @@ export type RoomSheetTarget =
     /** The room's cleaning routine block (plan-cadence.ts scheduleBlock). */
     readonly routine: unknown;
   }
-  | {
-    readonly kind: "area";
+  | AreaTarget & {
     readonly key: string;
-    readonly name: string;
-    readonly area: PlanDraftArea;
-    readonly change: (patch: Partial<PlanDraftArea>) => void;
     /** What the area needs before it can clean, or null. */
     readonly problem: string | null;
   };
 
 /** Cleaning mode and, unless the mode only mops, vacuum coverage, both named for the room or area. */
-const modeFields = (context: RoomSheetContext, target: RoomSheetTarget, note: string | null) => {
+const modeFields = (context: Pick<RoomSheetContext, "t" | "held">, target: RoomSheetTarget | AreaTarget, note: string | null) => {
   const { t, held } = context;
   const value: Setting = target.kind === "room" ? target.room : target.area;
   const names = target.kind === "room"
@@ -96,6 +110,24 @@ const group = (id: string, title: string, body: unknown) => html`<section class=
   <div class="ms-group">${body}</div>
 </section>`;
 
+const cleaningGroup = (t: Translate, body: unknown) => group("sheet-cleaning", t("v4_room_sheet_cleaning", "Cleaning"), body);
+const stoppingGroup = (t: Translate, body: unknown) => group("sheet-stopping", t("v4_room_sheet_stopping", "Stopping"), body);
+
+/** A custom area's Cleaning and, when its clean can use it, Stopping. */
+export const areaGroups = (context: Pick<RoomSheetContext, "t" | "held">, target: AreaTarget, stop = true) => {
+  const { t, held } = context;
+  return html`${cleaningGroup(t, html`<div class="sheet-fields">${modeFields(context, target, null)}</div>`)}
+    ${stop ? stoppingGroup(t, html`<label class="ms-switch-row">
+      <span class="ms-row__body"><span>${t("v4_smart_stop", "Smart Stop")}</span>
+        <small class="ms-meta" id="area-stop-hint">${t("v4_smart_stop_area_hint", "Finish this area before docking.")}</small></span>
+      <button class="ms-switch" type="button" role="switch" aria-checked=${String(target.area.smartStop)}
+        aria-label=${t("v4_smart_stop_for_area", "Smart Stop for {area}", { area: target.name })}
+        aria-describedby=${["area-stop-hint", held].filter(Boolean).join(" ")}
+        aria-disabled=${held ? "true" : nothing}
+        @click=${() => { if (!held) target.change({ smartStop: !target.area.smartStop }); }}></button>
+    </label>`) : nothing}`;
+};
+
 /**
  * One room's or custom area's settings in plan Edit, opened from its row:
  * Cleaning, Stopping, Limits and Cleaning routine for a room; Cleaning and
@@ -104,7 +136,6 @@ const group = (id: string, title: string, body: unknown) => html`<section class=
  */
 export const roomSheet = (context: RoomSheetContext, target: RoomSheetTarget) => {
   const { t, held } = context;
-  const room = target.kind === "room" ? target.room : null;
   return html`<div class="room-sheet" data-room-sheet=${target.key}
     @keydown=${(event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented || isNativeSelectControl(event)) return;
@@ -113,23 +144,12 @@ export const roomSheet = (context: RoomSheetContext, target: RoomSheetTarget) =>
       context.close();
     }}>
     ${target.kind === "area" ? html`<p class="ms-meta">${t("v4_plan_area_every_run", "Custom area · Every run")}</p>
-      ${target.problem ? html`<p class="ms-meta">${target.problem}</p>` : nothing}` : nothing}
-    ${group("sheet-cleaning", t("v4_room_sheet_cleaning", "Cleaning"), html`<div class="sheet-fields">
-      ${modeFields(context, target, room ? modeChangeNote(room, t) : null)}</div>
-      ${room && target.kind === "room" ? roomTiptoe(t, target.name, room, held, (tiptoe) => target.change({ tiptoe }), target.tiptoeDefault) : nothing}`)}
-    ${group("sheet-stopping", t("v4_room_sheet_stopping", "Stopping"), target.kind === "room"
-      ? roomSmartStop(t, context.locale, target.name, target.room, held, target.change, "plan")
-      : html`<label class="ms-switch-row">
-        <span class="ms-row__body"><span>${t("v4_smart_stop", "Smart Stop")}</span>
-          <small class="ms-meta" id="area-stop-hint">${t("v4_smart_stop_area_hint", "Finish this area before docking.")}</small></span>
-        <button class="ms-switch" type="button" role="switch" aria-checked=${String(target.area.smartStop)}
-          aria-label=${t("v4_smart_stop_for_area", "Smart Stop for {area}", { area: target.name })}
-          aria-describedby=${["area-stop-hint", held].filter(Boolean).join(" ")}
-          aria-disabled=${held ? "true" : nothing}
-          @click=${() => { if (!held) target.change({ smartStop: !target.area.smartStop }); }}></button>
-      </label>`)}
-    ${target.kind === "room" ? html`
+      ${target.problem ? html`<p class="ms-meta">${target.problem}</p>` : nothing}
+      ${areaGroups(context, target)}` : html`
+      ${cleaningGroup(t, html`<div class="sheet-fields">${modeFields(context, target, modeChangeNote(target.room, t))}</div>
+        ${roomTiptoe(t, target.name, target.room, held, (tiptoe) => target.change({ tiptoe }), target.tiptoeDefault)}`)}
+      ${stoppingGroup(t, roomSmartStop(t, context.locale, target.name, target.room, held, target.change, "plan"))}
       ${group("sheet-limits", t("v4_room_sheet_limits", "Limits"), target.limit)}
-      <div class="sheet-routine">${target.routine}</div>` : nothing}
+      <div class="sheet-routine">${target.routine}</div>`}
   </div>`;
 };

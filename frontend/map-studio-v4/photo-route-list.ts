@@ -1,4 +1,4 @@
-import { mdiCameraOutline, mdiPlay, mdiReplay, mdiTrashCanOutline } from "@mdi/js";
+import { mdiCameraOutline, mdiReplay, mdiTrashCanOutline } from "@mdi/js";
 import { css, html, nothing } from "lit";
 import { icon, iconClose } from "./icons";
 import type { GalleryPhoto, PhotoGallery } from "./photo-gallery-data";
@@ -31,8 +31,7 @@ export const routeListStyles = css`
   .library .review bdi { font-weight:var(--ms-w-medium); overflow-wrap:anywhere }
   .library .review .ms-meta { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-inline-size:100% }
   .library .review .when { white-space:normal }
-  .library .start { flex:none; gap:.25rem; padding-inline:.75rem; border-radius:1.5rem }
-  .library .start .ms-icon { inline-size:1.125rem }
+  .library .start { flex:none; min-block-size:var(--ms-control); padding-inline:var(--ms-space-4); background:color-mix(in srgb, var(--ms-accent) 12%, var(--ms-local)) }
   .library .tool { flex:none; padding:0; inline-size:var(--ms-control); background:transparent; color:var(--ms-text-quiet) }
   .library .tool .ms-icon { inline-size:1.125rem }
   .library > p { padding:.625rem .75rem }
@@ -60,8 +59,8 @@ export function routeList(t: Translate, rows: readonly RouteRow[], photos: Photo
         ${last ? html`<span class="ms-meta when">${last.when}</span>` : nothing}</button>
       ${forget ? html`<button class="ms-btn tool" ?disabled=${options.busy} aria-label=${t("v4_tours_forget", "Remove {name}", { name:t("v4_tours_recent", "Last check") })} @click=${forget}>${icon(iconClose)}</button>`
         : remove ? html`<button class="ms-btn tool" ?disabled=${options.busy} aria-label=${t("v4_route_delete_named", "Delete {name}", { name })} @click=${remove}>${icon(mdiTrashCanOutline)}</button>`
-        : html`<button class="ms-btn ms-btn--secondary start" aria-label=${t("v4_route_start", "Start {name}", { name })} ?disabled=${options.busy || !ready}
-          @click=${start}>${icon(mdiPlay)}${t("v4_route_run", "Start")}</button>`}
+        : html`<button class="ms-btn start" aria-label=${t("v4_route_start", "Start {name}", { name })} ?disabled=${options.busy || !ready}
+          @click=${start}>${t("v4_route_run", "Start")}</button>`}
     </div>`)}
     ${options.note ? html`<p class="ms-meta" role="status">${options.note}</p>` : nothing}
   </section>`;

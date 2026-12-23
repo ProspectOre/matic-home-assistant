@@ -153,9 +153,9 @@ export interface AcknowledgeQueueUncertainAction {
 }
 
 /** A robot setting Home Assistant exposes as an entity, named by its `matic_setting` attribute. */
-export type RobotSettingKey = "deep_mop" | "child_lock" | "tiptoe" | "tiptoe_start" | "tiptoe_end";
+export type RobotSettingKey = "cleaning_mode" | "coverage_setting" | "deep_mop" | "child_lock" | "tiptoe" | "tiptoe_start" | "tiptoe_end";
 
-/** Set one robot setting through its entity: on or off, or a "HH:MM" time. */
+/** Set one robot setting through its entity: on or off, a "HH:MM" time, or a select's option. */
 export interface RobotSettingAction {
   readonly id: "set-robot-setting";
   readonly setting: RobotSettingKey;

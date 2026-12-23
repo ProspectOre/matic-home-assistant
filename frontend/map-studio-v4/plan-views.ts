@@ -7,7 +7,7 @@ import type { PropertyValues } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { RovingFocusController } from "./roving-focus";
 import { roomStopSummary, tiptoeRoomDefault } from "./room-smart-stop";
-import { areaSummary, roomSheet, roomSummary } from "./plan-room-sheet";
+import { areaSummary, roomSheet, roomSummary, sheetStyles } from "./plan-room-sheet";
 import { icon, iconChevronDown, iconChevronRight, iconNewArea, iconNoticeWarning } from "./icons";
 import { iconDue, iconPlus } from "./workflow-icons";
 import { shelfRow } from "./shelf-row";
@@ -26,7 +26,7 @@ import {
 } from "./plan-copy";
 import { scheduleLine, settingLabel } from "./plan-cadence";
 import { homePinSwitch } from "./home-shortcuts";
-import { savedPlanRow } from "./saved-row";
+import { cleanUnderWay, savedPlanRow } from "./saved-row";
 import { planViewStyles } from "./plan-view-styles";
 import { zoneOverlapNotes } from "./zone-style";
 import { roomSheetOpen } from "./draft-navigation";
@@ -59,7 +59,7 @@ export class MaticPlanViewsV4 extends LitElement {
     });
   }
 
-  static override styles = [...planViewStyles, ...planLimitStyles];
+  static override styles = [...planViewStyles, ...planLimitStyles, sheetStyles];
   readonly #limits = new PlanLimits(this, intent => this.#intent(intent));
 
   static override properties = {
@@ -140,7 +140,7 @@ export class MaticPlanViewsV4 extends LitElement {
   #planRow(plan: SavedPlan, isDefault: boolean, position: number) {
     const hint = this.#t("v4_plan_default_hint", "Home Assistant uses this plan when Run plan doesn't specify one.");
     return savedPlanRow({
-      state: this.state, t: this.#t, held: false, emit: (intent) => this.#intent(intent),
+      state: this.state, t: this.#t, held: cleanUnderWay(this.state, this.#t) !== null, emit: (intent) => this.#intent(intent),
       open: (pin) => this.#intent({ type: "select-plan", planId: pin.id, edit: true }),
       run: (pin) => this.dispatchEvent(new CustomEvent("matic-plan-run", {
         detail: { planId: pin.id }, bubbles: true, composed: true,
@@ -164,7 +164,8 @@ export class MaticPlanViewsV4 extends LitElement {
     }
     // The default plan first, then the catalog's order.
     const plans = [...catalog.plans].sort((a, b) => Number(b.id === catalog.selectedPlan) - Number(a.id === catalog.selectedPlan));
-    return html`<ul class="ms-group">
+    const waits = cleanUnderWay(this.state, this.#t);
+    return html`${waits ? html`<p class="ms-meta picker-reason" id="home-reason">${waits}</p>` : nothing}<ul class="ms-group">
       ${plans.map((plan, position) => this.#planRow(plan, plan.id === catalog.selectedPlan, position))}
       <li><button class="ms-row" type="button" @click=${() => this.#intent({ type: "select-plan", planId: null })}>
         <span class="ms-row__lead">${icon(iconPlus)}</span>

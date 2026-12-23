@@ -8,7 +8,7 @@ Open **Matic Map** in the Home Assistant sidebar to plan, clean and browse maps.
 
 Open **Plans** > **Create a plan**. Name the plan, then choose rooms on the map or in the list, and
 custom areas under them. Tap a chosen room to change its cleaning mode, coverage or schedule.
-New rooms use the robot's defaults. **Smart Stop** is off by default for each room and custom area. Turn on **Tiptoe** in a room to keep the robot quiet there at any hour; other rooms follow the quiet hours in **Robot settings**, and one-time cleans and custom areas can't use a room's Tiptoe.
+New rooms use **Cleaning defaults** from **Robot settings**. **Smart Stop** is off by default for each room and custom area. Turn on **Tiptoe** in a room to keep the robot quiet there at any hour; other rooms follow the quiet hours in **Robot settings**, and one-time cleans and custom areas can't use a room's Tiptoe.
 Under **Rules**, set the **Cleaning order** to **Smart Order** or **Saved order**. With **Saved order**,
 drag a row by its handle or tap its number to choose a position. Select **Save**.
 New plans ask the robot to return to the dock after cleaning.

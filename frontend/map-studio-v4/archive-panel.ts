@@ -146,7 +146,7 @@ class MaticArchivePanelV4 extends LitElement {
           </select>
         </label>
         <button class="ms-btn ms-btn--secondary" type="button" data-map-action="compare-date" ?disabled=${this.busy || !this._otherDate || !row.sceneUrl}
-          @click=${() => { if (this._otherDate) this.onCompare([row.id, this._otherDate]); }}>${this.#t("v4_archive_compare_date", "Compare with…")}</button></div>` : nothing}
+          @click=${() => { if (this._otherDate) this.onCompare([row.id, this._otherDate]); }}>${this.#t("v4_archive_compare_date", "Compare dates")}</button></div>` : nothing}
       ${!this.diagnostics || choices.length ? nothing : html`<p class="ms-meta">${this.#t("v4_archive_no_compare_date", "Save another map before comparing two dates.")}</p>`}
     </section>`;
   }
