@@ -43,7 +43,8 @@ the selected robot and is polled only during a live clean.
 - The part the robot is on comes from the robot's own queue, in robot order,
   with each room's known mode and coverage. If that readback is unavailable or stale,
   the remaining stops are unknown, and the list says so. Queue edits wait for
-  fresh data. Crossing a room never puts it back in the waiting list.
+  fresh data. While the robot drives through another room, the list stays on
+  the room it is going to or has just cleaned.
 - During a plan run, the parts after it follow in run order: their rooms and
   custom areas, each with its mode and coverage.
 - During a plan run, a room or custom area stays in the list with a tick once
@@ -129,8 +130,12 @@ This has been checked on the simulator only, not yet on a robot.
 
 ## Limits
 
-- The robot must be cleaning a room on the current map. While it is between
-  rooms or in a space outside the map, try again once it is in a room.
+- The robot must be cleaning a room on the current map. On the way to the
+  first room, a change keeps every room. After that, a change waits until the
+  robot has cleaned in its room for about 30 seconds, because it can name a
+  room it only drives through or a neighbor of the one it cleans. Until then,
+  or for a moment while it names a neighbor, the change is refused and nothing
+  is sent. The same applies after Home Assistant restarts.
 - The custom area the robot is cleaning can't be moved. It can't be skipped
   while its part is still starting; try again once the robot is cleaning it. Rooms in the robot's queue can't be changed while it is in a
   custom area.

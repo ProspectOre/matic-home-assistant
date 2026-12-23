@@ -117,7 +117,7 @@ class Phase(StrEnum):
 _PHASE_STATES: dict[Phase, tuple[int, ...]] = {
     Phase.DOCKED: (106,),
     Phase.CHARGING: (107,),
-    Phase.CLEANING: (101, 119, 209, 212),
+    Phase.CLEANING: (101, 119, 209, 212, 130),
     Phase.PAUSED: (109, 200, 119),
     Phase.RETURNING: (104, 105),
     Phase.STOPPED: (),

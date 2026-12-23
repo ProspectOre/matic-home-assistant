@@ -1,0 +1,254 @@
+"""Follow a clean the way the robot reported real ones."""
+
+from __future__ import annotations
+
+import pytest
+
+from custom_components.matic_robot.client import (
+    MaticHermesClient,
+    hermes_reads,
+    queue_progress,
+)
+from custom_components.matic_robot.client.commands import QueueChangeError
+from custom_components.matic_robot.client.exceptions import MaticError
+from custom_components.matic_robot.client.models import (
+    FloorPlan,
+    HermesCollectionEntry,
+    Room,
+)
+from custom_components.matic_robot.client.queue_progress import QueueProgress
+from tests.queue_reports import report
+
+ROOMS = tuple(
+    Room(f"id-{name.lower()}", name, name.lower(), b"", ())
+    for name in ("Kitchen", "Study", "Hall")
+)
+KITCHEN, STUDY, HALL = ROOMS
+FLOOR = FloorPlan(42, "floor", b"partition", ROOMS)
+QUEUE = ["kitchen", "study", "hall"]
+OLD, RUN, OTHER = b"old", b"run", b"other"
+
+
+class Clean:
+    """One robot's reports, with the clock and session the test sets."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        self.now = 1000.0
+        self.session = OLD
+        self.area: str | None = None
+        self.progress = QueueProgress()
+        monkeypatch.setattr(queue_progress, "monotonic", lambda: self.now)
+
+    def says(self, area=None, *, phase=False, after=0.0, **flags) -> None:
+        self.now += after
+        self.area = area
+        if self.progress.observe(report(area, phase=phase, **flags)):
+            self.progress.identify(self.session)
+
+    def begins(self) -> None:
+        """Leave the dock with a new session."""
+        self.says(charging=True)
+        self.session = RUN
+        self.says()
+
+    def cleans(self, area: str, seconds: float = 40) -> None:
+        self.says(area, phase=True)
+        self.says(area, phase=True, after=seconds)
+
+    def on(self, regions=QUEUE) -> tuple[Room | None, bool]:
+        return self.progress.current_room(FLOOR, self.session, self.area, regions)
+
+
+@pytest.fixture
+def clean(monkeypatch: pytest.MonkeyPatch) -> Clean:
+    return Clean(monkeypatch)
+
+
+def test_the_first_room_is_current_on_the_way_through_another(clean: Clean):
+    clean.begins()
+    assert clean.on() == (KITCHEN, True)
+    clean.says("the Study", after=5)
+    assert clean.on() == (KITCHEN, True)
+    clean.says("the Kitchen", after=13)
+    assert clean.on() == (KITCHEN, True)
+
+
+def test_a_passing_neighbor_is_not_a_new_room(clean: Clean):
+    clean.begins()
+    clean.says("Kitchen", phase=True)
+    clean.says("Study", phase=True, after=5)
+    assert clean.on() == (KITCHEN, False)
+    clean.cleans("Kitchen")
+    clean.says("Study", phase=True)
+    clean.says("Study", phase=True, after=20)
+    assert clean.on() == (KITCHEN, False)
+    clean.says("Kitchen")
+    assert clean.on() == (KITCHEN, True)
+
+
+def test_a_room_is_reached_after_a_stay_with_a_phase(clean: Clean):
+    clean.begins()
+    clean.cleans("Kitchen")
+    clean.says("Study")
+    clean.says("Study", after=28)
+    clean.says("Study", after=5)
+    # A slow drive: no phase yet, however long it takes.
+    assert clean.on() == (KITCHEN, False)
+    clean.says("Study", phase=True)
+    assert clean.on() == (STUDY, True)
+    # A phase that drops out mid-room changes nothing.
+    clean.says("Study", after=50)
+    assert clean.on() == (STUDY, True)
+    # Neither does crossing the finished room on the way to the next.
+    clean.says("Kitchen")
+    assert clean.on() == (STUDY, False)
+
+
+def test_a_stay_is_judged_when_asked_without_another_report(clean: Clean):
+    clean.begins()
+    clean.cleans("Kitchen")
+    clean.says("Study", phase=True)
+    clean.now += 31
+    assert clean.on() == (STUDY, True)
+
+
+def test_pausing_ends_a_stay_and_keeps_the_room(clean: Clean):
+    clean.begins()
+    clean.cleans("Kitchen")
+    clean.says("Study", phase=True)
+    clean.says("Study", paused=True, after=60)
+    assert clean.on() == (KITCHEN, False)
+    clean.says("Study", phase=True, after=5)
+    assert clean.on() == (KITCHEN, False)
+
+
+def test_a_trip_to_the_sink_is_not_a_stay(clean: Clean):
+    clean.begins()
+    clean.cleans("Kitchen")
+    for _ in range(2):
+        clean.says("Study", phase=True, after=40, cleaning=True, heading_to_sink=True)
+    assert clean.on() == (KITCHEN, False)
+
+
+def test_a_recharge_keeps_the_same_clean(clean: Clean):
+    clean.begins()
+    clean.cleans("Kitchen")
+    clean.cleans("Study")
+    clean.says(returning=True)
+    clean.says(charging=True)
+    clean.says("Kitchen", after=600)
+    assert clean.on() == (STUDY, False)
+    clean.cleans("Study")
+    assert clean.on() == (STUDY, True)
+
+
+def test_a_restart_waits_for_a_room_to_be_reached(clean: Clean):
+    clean.session = RUN
+    clean.says("Study")
+    assert clean.on() == (None, False)
+    clean.says("Study", phase=True, after=40)
+    assert clean.on() == (STUDY, True)
+
+
+def test_a_restart_during_a_recharge_is_not_a_new_clean(clean: Clean):
+    clean.session = RUN
+    clean.says(charging=True)
+    clean.says("Study")
+    assert clean.on() == (None, False)
+
+
+def test_a_clean_that_replaces_this_one_starts_over(clean: Clean):
+    clean.begins()
+    clean.cleans("Kitchen")
+    clean.session = OTHER
+    # The stay so far belongs to the replaced clean.
+    assert clean.on() == (None, False)
+    clean.says("Kitchen", phase=True, after=5)
+    assert clean.on() == (None, False)
+    clean.says("Kitchen", phase=True, after=40)
+    assert clean.on() == (KITCHEN, True)
+
+
+def test_the_session_key_may_arrive_after_the_first_report(clean: Clean):
+    clean.says(charging=True)
+    clean.session = b""
+    clean.says("Study")
+    clean.progress.identify(None)
+    clean.session = RUN
+    assert clean.on() == (KITCHEN, True)
+
+
+def test_a_robot_that_reports_no_phase_is_known_only_in_its_first_room(clean: Clean):
+    clean.begins()
+    clean.says("Kitchen")
+    assert clean.on() == (KITCHEN, True)
+    clean.says("Study", after=600)
+    assert clean.on() == (None, False)
+
+
+def test_a_plan_that_repeats_its_first_room_is_uncertain(clean: Clean):
+    clean.begins()
+    assert clean.on([*QUEUE, "kitchen"]) == (None, False)
+    assert clean.on(["elsewhere"]) == (None, False)
+
+
+def test_a_skipped_room_is_forgotten(clean: Clean):
+    clean.begins()
+    clean.cleans("Kitchen")
+    clean.cleans("Study")
+    clean.progress.room_left()
+    clean.says("Kitchen")
+    assert clean.on(["kitchen", "hall"]) == (None, False)
+
+
+@pytest.mark.parametrize(("gap", "room"), [(5, KITCHEN), (40, None)])
+def test_a_long_gap_in_the_reports_starts_over(clean: Clean, gap: int, room):
+    clean.begins()
+    clean.cleans("Kitchen")
+    clean.progress.stream_ended()
+    clean.says("Kitchen", after=gap)
+    assert clean.on() == (room, room is not None)
+
+
+def test_an_uncertain_room_refuses_a_change(clean: Clean):
+    clean.begins()
+    assert clean.progress.require_room(FLOOR, RUN, None, QUEUE) == KITCHEN
+    clean.cleans("Kitchen")
+    for area, session in (("Study", RUN), ("Kitchen", OTHER)):
+        with pytest.raises(QueueChangeError, match="current_room_unknown"):
+            clean.progress.require_room(FLOOR, session, area, QUEUE)
+
+
+async def test_the_state_stream_reads_the_session_beside_the_reports(monkeypatch):
+    """A slow or failed session read never holds up a state."""
+    client = MaticHermesClient("robot.invalid", 16320)
+    states = iter([report("Kitchen"), report("Kitchen"), report("Kitchen")])
+    monkeypatch.setattr(
+        hermes_reads, "decode_operational_state", lambda _: next(states)
+    )
+    waiting = hermes_reads.asyncio.Event()
+    reads = 0
+
+    async def entries(_name):
+        for _ in range(3):
+            yield HermesCollectionEntry(b"", b"")
+
+    async def identity():
+        nonlocal reads
+        reads += 1
+        if reads == 1:
+            raise MaticError("lost")
+        await waiting.wait()
+
+    monkeypatch.setattr(client, "async_subscribe_collection_entries", entries)
+    monkeypatch.setattr(client, "async_get_cleaning_session_identity", identity)
+
+    async for _state in client.async_subscribe_state():
+        await hermes_reads.asyncio.sleep(0)
+
+    # The failed read is tried again with the next report, one at a time.
+    assert reads == 2
+    task = client._identify_task
+    assert task is not None
+    await hermes_reads.asyncio.wait([task])
+    assert task.cancelled()

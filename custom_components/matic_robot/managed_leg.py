@@ -245,6 +245,8 @@ class _LegRun:
     stop_sent: bool = False
     # The room the robot finishes before ending the mission on a Smart Stop.
     last_room: CleaningRoom | None = None
+    # The robot holds only ``last_room``, so it crosses any other room.
+    waiting_dropped: bool = False
     room_observer: observation.LegOutcomeObserver | None = None
     finish_task: asyncio.Task[None] | None = None
     observed_ids: set[str] = field(default_factory=set)
@@ -289,8 +291,20 @@ class _LegRun:
         self.dispatch_attempted = True
         self.bind_native_identity(None)
 
-    def end_after(self, room: CleaningRoom) -> None:
+    def end_after(self, room: CleaningRoom, kept_id: str | None) -> None:
+        """Note that the robot's mission ends after the room it kept.
+
+        ``room`` was active at the request, which it also is while the robot
+        only drives through it to an earlier room.
+        """
         self.last_room = room
+        order = [item.room_id for item in self.leg]
+        if kept_id in order:
+            kept = order.index(kept_id)
+            if kept <= order.index(room.room_id):
+                self.last_room = self.leg[kept]
+                self.waiting_dropped = True
+                self.observed_ids.intersection_update(order[: kept + 1])
 
     def skipped_room_ids(self) -> Collection[str]:
         if self.run_id is None:
@@ -525,15 +539,27 @@ class _LegRun:
     async def async_enter_room(self, room: CleaningRoom) -> None:
         """Make ``room`` the active room once the run still owns the task."""
 
-        async def confirm_ownership() -> None:
-            return None
+        async def finish_request_settled() -> None:
+            # The robot can reach its room while it still takes the request.
+            if (
+                self.finish_task is not None
+                and self.finish_room_event is not None
+                and self.finish_room_event.is_set()
+            ):
+                await asyncio.wait({self.finish_task})
 
         await observation.async_wait_with_native_identity(
-            confirm_ownership,
+            finish_request_settled,
             self.robot.session_identity,
             self.native_identity,
             cancel_event=self.cancel_event,
         )
+        if (
+            self.waiting_dropped
+            and self.last_room is not None
+            and room.room_id != self.last_room.room_id
+        ):
+            return
         if (
             self.finish_room_event is not None
             and self.finish_room_event.is_set()

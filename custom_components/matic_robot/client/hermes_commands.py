@@ -62,7 +62,7 @@ from .exceptions import (
     SinkLocationUnavailableError,
     TransportError,
 )
-from .floor_plan import resolve_current_queue_room, room_name_key
+from .floor_plan import room_name_key
 from .hermes_reads import HermesReads
 from .mixed_bootstrap import MixedCoverageBootstrap
 from .models import FloorPlan, Room
@@ -245,11 +245,12 @@ class HermesCommands(HermesReads):
         cleaning_mode: CleaningMode | None = None,
         coverage_setting: CoverageSetting | None = None,
         expected: bytes | None = None,
-    ) -> None:
+    ) -> Room:
         """Change the queue of the running clean, only mission ``expected`` if set.
 
         Like the app's queue sheet, resend the goals from the current room on under
         the task's session ID; wait until the plan holds them and no dropped goal.
+        Returns the current room.
         """
         identity = await self.async_get_cleaning_session_identity()
         active = await self.async_get_active_cleaning_session_state()
@@ -260,13 +261,13 @@ class HermesCommands(HermesReads):
         except DecodeError as err:
             raise MaticError("Native task identity cannot be read") from err
         state = await self.async_get_state()
-        current = resolve_current_queue_room(floor_plan.rooms, state.current_area)
-        if current is None:
-            raise QueueChangeError("current_room_unknown")
         try:
             plan = coverage_plan_goals(await self.async_get_property("coverage_plan"))
         except DecodeError as err:
             raise QueueChangeError("plan_unreadable") from err
+        current = self.queue_progress.require_room(
+            floor_plan, identity, state.current_area, queue_region_order(plan)
+        )
         goals = requeue_coverage_goals(
             [CoverageUpdateGoal(goal.round_id, *goal.signature) for goal in plan],
             action=action,
@@ -307,20 +308,22 @@ class HermesCommands(HermesReads):
                     if queue_readback_matches(
                         goals, held, dropped=dropped, expected_order=expected_order
                     ):
-                        return
+                        if action is QueueAction.SKIP and room == current:
+                            self.queue_progress.room_left()
+                        return current
         except TimeoutError as err:
             raise MaticError("Robot did not confirm the queue change") from err
 
     async def async_end_after_current_room(
         self, floor_plan: FloorPlan, identity: bytes
-    ) -> None:
+    ) -> Room:
         """Skip every room still waiting in mission ``identity``.
 
-        The robot finishes the room it is cleaning and ends the mission. Raises
+        The robot finishes the returned room and ends the mission. Raises
         QueueChangeError ``last_room`` when no room is waiting, and
         ``no_clean_running`` when ``identity`` is not the running mission.
         """
-        await self.async_change_queue(
+        return await self.async_change_queue(
             floor_plan, QueueAction.END_AFTER_CURRENT, None, expected=identity
         )
 

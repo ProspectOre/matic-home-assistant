@@ -1,0 +1,163 @@
+"""Follow which queued room the robot is cleaning."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from time import monotonic
+
+from .commands import QueueChangeError
+from .floor_plan import resolve_current_queue_room
+from .models import FloorPlan, RobotOperationalState, Room
+
+# While it cleans one room, the robot can name a neighbor for up to 20 seconds.
+# A longer stay with a cleaning phase means it is cleaning there.
+SETTLED_SECONDS = 30.0
+
+
+@dataclass(slots=True)
+class _Stay:
+    """One unbroken report of the same area while cleaning."""
+
+    area: str | None
+    since: float
+    phase: bool = False
+
+
+class QueueProgress:
+    """Tell the room being cleaned from one the robot only drives through.
+
+    The robot's plan keeps finished rooms and doesn't mark them, and its area
+    is where it is, not what it cleans. It reports no cleaning phase on the way
+    to a room, but a phase can also drop out for most of a minute mid-room, so
+    a missing phase proves nothing. A room counts as reached once the robot
+    stayed in it and reported a phase there.
+    """
+
+    def __init__(self) -> None:
+        # The session the rest is about: empty for none, None when unknown.
+        self._identity: bytes | None = None
+        self._active: bool | None = None
+        self._bound = False
+        # The robot was idle since the session above was last seen running.
+        self._idle = False
+        # The session was followed from its start.
+        self._fresh = False
+        self._reached: str | None = None
+        self._phase = False
+        self._areas: set[str | None] = set()
+        self._stay: _Stay | None = None
+        self._lost_at: float | None = None
+
+    def observe(self, state: RobotOperationalState) -> bool:
+        """Record one pushed state; return whether ``identify`` should follow."""
+        now = monotonic()
+        if self._lost_at is not None:
+            if now - self._lost_at > SETTLED_SECONDS:
+                self._identity, self._bound = None, False
+            self._lost_at = None
+        active = state.native_session_activity()
+        if active is None:
+            self._stay = None
+            return False
+        if active is not self._active:
+            self._active = active
+            self._bound = False
+        self._idle = self._idle or not active
+        if not state.cleaning or state.paused or state.refill_trip:
+            self._stay = None
+        else:
+            if self._stay is None or self._stay.area != state.current_area:
+                self._stay = _Stay(state.current_area, now)
+            self._areas.add(state.current_area)
+            if state.cleaning_phase is not None:
+                self._stay.phase = self._phase = True
+        return not self._bound or self._settled() is not None
+
+    def identify(self, identity: bytes | None) -> None:
+        """Tie what was observed to the robot's session."""
+        if identity is None or (self._active and not identity):
+            return
+        if identity != self._identity:
+            # What came before belongs to another session, except the stay
+            # that began when the robot left its idle state.
+            self._fresh = bool(
+                self._active and self._idle and self._identity is not None
+            )
+            stay = self._stay
+            if stay is not None and not self._fresh:
+                stay = self._stay = _Stay(stay.area, monotonic())
+            self._reached = None
+            self._phase = stay is not None and stay.phase
+            self._areas = set() if stay is None else {stay.area}
+            self._identity = identity
+        elif (area := self._settled()) is not None:
+            self._reached, self._fresh = area, False
+        self._bound = True
+        self._idle = not self._active
+
+    def _settled(self) -> str | None:
+        """Return the area of a stay long enough to show a newly reached room."""
+        stay = self._stay
+        if (
+            stay is None
+            or not stay.phase
+            or stay.area == self._reached
+            or monotonic() - stay.since < SETTLED_SECONDS
+        ):
+            return None
+        return stay.area
+
+    def room_left(self) -> None:
+        """Forget the reached room, which a queue change dropped."""
+        self._reached = self._stay = None
+
+    def stream_ended(self) -> None:
+        """Note that states are missed from here on."""
+        self._lost_at = monotonic()
+
+    def require_room(
+        self,
+        floor: FloorPlan,
+        identity: bytes,
+        area: str | None,
+        regions: Sequence[str],
+    ) -> Room:
+        """Return the queue's current room, or refuse the change if uncertain."""
+        room, certain = self.current_room(floor, identity, area, regions)
+        if room is None or not certain:
+            raise QueueChangeError("current_room_unknown")
+        return room
+
+    def current_room(
+        self,
+        floor: FloorPlan,
+        identity: bytes,
+        area: str | None,
+        regions: Sequence[str],
+    ) -> tuple[Room | None, bool]:
+        """Return the queue's current room and whether that is certain.
+
+        ``regions`` is the plan's rooms in order. The room is uncertain while
+        the robot is between rooms or names another room than the last one it
+        is known to have cleaned.
+        """
+        self.identify(identity)
+        here = resolve_current_queue_room(floor.rooms, area)
+        if self._reached is not None:
+            room = resolve_current_queue_room(floor.rooms, self._reached)
+            return room, room is not None and room == here
+        first = next((r for r in floor.rooms if r.protocol_id == regions[0]), None)
+        if not self._fresh or first is None or regions.count(regions[0]) > 1:
+            return None, False
+        if here == first:
+            return first, True
+        if self._phase:
+            return first, False
+        # Nothing was cleaned yet, unless the robot already left the first room
+        # and doesn't report phases.
+        left = any(
+            resolve_current_queue_room(floor.rooms, seen) == first
+            for seen in self._areas
+        )
+        return (None, False) if left else (first, True)

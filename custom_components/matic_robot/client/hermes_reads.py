@@ -9,6 +9,7 @@ import struct
 from collections.abc import (
     AsyncGenerator,
 )
+from contextlib import suppress
 from dataclasses import replace
 from uuid import UUID
 
@@ -22,6 +23,7 @@ from .cleaning_session import (
     native_history_collection_revision,
 )
 from .commands import QueueChangeError
+from .coverage_goals import coverage_plan_goals, queue_region_order
 from .coverage_receipts import native_session_hash
 from .endpoints import HERMES_ENDPOINT_MAP, HermesEndpointKind
 from .exceptions import (
@@ -29,11 +31,12 @@ from .exceptions import (
     CannotConnectError,
     EndpointUnsupportedError,
     IdentityRefusedError,
+    MaticError,
     NativeHistoryIncompleteError,
     ProtocolError,
     TransportError,
 )
-from .floor_plan import decode_floor_plans, decode_pose, resolve_current_queue_room
+from .floor_plan import decode_floor_plans, decode_pose
 from .hermes_collections import HermesCollections
 from .hermes_connection import RPC_TIMEOUT, HermesConnection
 from .history import (
@@ -54,6 +57,7 @@ from .models import (
 from .operational_state import decode_operational_state, decode_pose_observation_time
 from .proto.hermes_bot_info_grpc import HermesDiscoveryRPCStub
 from .proto.hermes_bot_info_pb2 import Unit as DiscoveryUnit
+from .queue_progress import QueueProgress
 from .queue_snapshot import QueueSnapshot, decode_queue_snapshot, queue_session_tag
 from .standing_errors import StandingErrors
 from .telemetry import (
@@ -113,6 +117,8 @@ class HermesReads(HermesCollections):
         super().__init__(connection)
         self._endpoint_health: dict[str, str] = {}
         self._standing_errors = StandingErrors()
+        self.queue_progress = QueueProgress()
+        self._identify_task: asyncio.Task[None] | None = None
 
     async def async_get_info(self) -> RobotInfo:
         """Read identity and connection metadata from the robot.
@@ -192,14 +198,31 @@ class HermesReads(HermesCollections):
                         decode_operational_state(entry.value)
                     )
                     self._connection.activity_journal.observe_state(state, "push")
+                    self._follow_queue(state)
                     yield state
                 except DecodeError as err:
                     raise ProtocolError(
                         "Hermes returned malformed subscribed robot state"
                     ) from err
         finally:
+            self.queue_progress.stream_ended()
+            if self._identify_task is not None:
+                self._identify_task.cancel()
             self._connection.activity_journal.record(
                 "state_stream_ended", source="push"
+            )
+
+    def _follow_queue(self, state: RobotOperationalState) -> None:
+        """Record a pushed state; read its session beside the stream if needed."""
+        if self.queue_progress.observe(state) and (
+            self._identify_task is None or self._identify_task.done()
+        ):
+            self._identify_task = asyncio.create_task(self._async_identify_queue())
+
+    async def _async_identify_queue(self) -> None:
+        with suppress(MaticError, DecodeError):
+            self.queue_progress.identify(
+                await self.async_get_cleaning_session_identity()
             )
 
     async def async_get_displayed_mission(self) -> MissionClientState:
@@ -280,17 +303,12 @@ class HermesReads(HermesCollections):
     async def async_get_active_queue(
         self, expected_floor_plan: FloorPlan
     ) -> QueueSnapshot | None:
-        """Read the active robot queue against one verified room on this floor."""
+        """Read the active queue from the room the robot is cleaning on."""
         identity = await self.async_get_cleaning_session_identity()
         if not identity:
             return None
         state = await self.async_get_state()
         if not state.cleaning or state.native_session_activity() is not True:
-            return None
-        current = resolve_current_queue_room(
-            expected_floor_plan.rooms, state.current_area
-        )
-        if current is None:
             return None
         payload = await self.async_get_property("coverage_plan")
         try:
@@ -305,6 +323,14 @@ class HermesReads(HermesCollections):
                 or matching[0].partition_id_wire
                 != expected_floor_plan.partition_id_wire
             ):
+                return None
+            current, _certain = self.queue_progress.current_room(
+                expected_floor_plan,
+                identity,
+                state.current_area,
+                queue_region_order(coverage_plan_goals(payload)),
+            )
+            if current is None:
                 return None
             snapshot = decode_queue_snapshot(
                 payload, current_region_id=current.protocol_id

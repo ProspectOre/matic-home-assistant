@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from copy import deepcopy
 from dataclasses import asdict
 from datetime import timedelta
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -157,7 +158,7 @@ async def test_a_finish_request_ends_the_mission_only_when_the_robot_takes_it(
 ):
     event = asyncio.Event()
     event.set()
-    end = AsyncMock(side_effect=error)
+    end = AsyncMock(side_effect=error, return_value=SimpleNamespace(id="kept"))
     finished: list = []
 
     await async_end_after_current_room(
@@ -165,10 +166,11 @@ async def test_a_finish_request_ends_the_mission_only_when_the_robot_takes_it(
         end,
         lambda: identity,
         lambda: KITCHEN,
-        finished.append,
+        lambda *ended: finished.append(ended),
     )
 
-    assert finished == ([KITCHEN] if ended else [])
+    kept = None if error else "kept"
+    assert finished == ([(KITCHEN, kept)] if ended else [])
     if identity:
         end.assert_awaited_once_with(identity)
     else:
@@ -261,7 +263,7 @@ class _Robot:
 
     async def end_after_current_room(
         self, _motion_token: int, floor_token: str, identity: bytes
-    ) -> None:
+    ) -> SimpleNamespace:
         self.ended_after.append((floor_token, identity))
         if self.moves_on or (
             self.queue_error is not None
@@ -276,6 +278,7 @@ class _Robot:
             )
         if self.queue_error is not None:
             raise self.queue_error
+        return SimpleNamespace(id=(STUDY if self.moves_on else KITCHEN).room_id)
 
     async def _next_room(self) -> None:
         await asyncio.sleep(0.01)
