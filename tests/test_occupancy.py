@@ -35,6 +35,7 @@ from custom_components.matic_robot.service_schemas import (
     SAVE_PLAN_SCHEMA,
     SAVED_PLAN_SERVICE_SCHEMA,
 )
+from tests.event_capture import record_events
 from tests.plans.fakes import memory_manager
 from tests.session_fakes import FakeRobot, robot_client, robot_port
 from tests.test_services import (
@@ -524,8 +525,7 @@ async def test_preview_of_unknown_plan_reads_no_occupancy(hass) -> None:
 
 async def test_executor_fires_room_held_with_the_run_id(hass) -> None:
     manager = await _manager(hass)
-    events = []
-    hass.bus.async_listen(f"{DOMAIN}_room_held", events.append)
+    events = record_events(hass, f"{DOMAIN}_room_held")
     held = [
         {
             "room_id": "room-kitchen",

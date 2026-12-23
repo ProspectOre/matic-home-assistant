@@ -17,6 +17,7 @@ from custom_components.matic_robot.managed_executor import (
 )
 from custom_components.matic_robot.managed_run import RoomStoppedInPlaceError
 from custom_components.matic_robot.plans import CleaningPlanManager
+from tests.event_capture import record_events
 from tests.plans.fakes import memory_manager, plan_room, run_plan_call
 from tests.session_fakes import robot_port
 
@@ -24,8 +25,7 @@ from tests.session_fakes import robot_port
 async def test_native_stop_in_place_is_a_controlled_partial_run(hass) -> None:
     """A stopped native task never credits a room or fails the automation."""
     manager = memory_manager(hass)
-    events = []
-    hass.bus.async_listen(EVENT_PLAN_FINISHED, events.append)
+    events = record_events(hass, EVENT_PLAN_FINISHED)
 
     async def stopped_leg(*_args, **_kwargs):
         cause = RoomStoppedInPlaceError("Kitchen ended in place")
@@ -58,8 +58,7 @@ async def test_native_stop_in_place_is_a_controlled_partial_run(hass) -> None:
 async def test_docked_stop_upgrades_only_after_correlated_final_command(hass) -> None:
     """A stop is not reported docked until the watcher confirms DOCK."""
     manager = memory_manager(hass)
-    events = []
-    hass.bus.async_listen(EVENT_PLAN_DOCKED, events.append)
+    events = record_events(hass, EVENT_PLAN_DOCKED)
     await manager.ledger.async_begin_run(
         "serial",
         "away",

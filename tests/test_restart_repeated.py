@@ -13,6 +13,7 @@ from custom_components.matic_robot.managed_observation import NativeRoomVerdict
 from custom_components.matic_robot.plan_model import CleaningRoom
 from custom_components.matic_robot.plans import CleaningPlanManager
 from custom_components.matic_robot.restart import async_recover_managed_run
+from tests.event_capture import record_events
 from tests.plans.fakes import recovery_record
 
 
@@ -48,8 +49,7 @@ async def test_second_shutdown_during_recovery_preserves_checkpoint(
         client.async_get_cleaning_session_identity.side_effect = identity
     else:
         manager.recovery.async_mark_recovery_status = AsyncMock(side_effect=shutdown)
-    events = []
-    hass.bus.async_listen("matic_robot_plan_finished", events.append)
+    events = record_events(hass, "matic_robot_plan_finished")
     with (
         patch("custom_components.matic_robot.restart.RECOVERY_RETRY_SECONDS", 0),
         patch(

@@ -28,6 +28,7 @@ from custom_components.matic_robot.managed_run import (
 )
 from custom_components.matic_robot.plan_model import CleaningRoom
 from custom_components.matic_robot.plans import CleaningPlanManager
+from tests.event_capture import record_events
 from tests.plans.fakes import (
     LEG_OUTCOME,
     leg_outcomes,
@@ -155,9 +156,7 @@ async def test_plan_failure_keeps_the_room_reason_after_translation(
     """The actual room boundary and terminal run agree on native failures."""
     robot = FakeRobot()
     manager = memory_manager(hass)
-    events = []
-    hass.bus.async_listen(f"{DOMAIN}_room_failed", events.append)
-    hass.bus.async_listen(EVENT_PLAN_FINISHED, events.append)
+    events = record_events(hass, f"{DOMAIN}_room_failed", EVENT_PLAN_FINISHED)
 
     async def reject_dispatch(_call) -> None:
         if error == "entity_error":
@@ -272,8 +271,7 @@ async def test_unload_waits_for_terminal_save_and_always_clears_run_scope(
     saving = asyncio.Event()
     release = asyncio.Event()
     set_run_id = MagicMock()
-    events = []
-    hass.bus.async_listen(EVENT_PLAN_FINISHED, events.append)
+    events = record_events(hass, EVENT_PLAN_FINISHED)
 
     async def save(data):
         if data["robots"]["serial"]["last_run"]["outcome"] != "running":
@@ -325,8 +323,7 @@ async def test_initial_save_failure_still_retires_the_run(
     manager.repository.store = SimpleNamespace(
         async_save=AsyncMock(side_effect=error if persistent_failure else [error, None])
     )
-    events = []
-    hass.bus.async_listen(EVENT_PLAN_FINISHED, events.append)
+    events = record_events(hass, EVENT_PLAN_FINISHED)
     set_run_id = MagicMock()
     with pytest.raises(OSError, match="synthetic initial storage failure"):
         await async_execute_rooms(
@@ -519,9 +516,12 @@ async def test_multi_room_exit_closes_earlier_room_history(hass, terminal) -> No
             "serial", plan_id, older_room, run_id="earlier-run"
         )
     manager.repository.robot("serial")["active_plan"] = None
-    events = []
-    for event in ("room_started", "room_ended_unverified", "plan_finished"):
-        hass.bus.async_listen(f"{DOMAIN}_{event}", events.append)
+    events = record_events(
+        hass,
+        f"{DOMAIN}_room_started",
+        f"{DOMAIN}_room_ended_unverified",
+        f"{DOMAIN}_plan_finished",
+    )
     mark_resumed = manager.ledger.async_mark_resumed
 
     async def mark_resumed_with_terminal_state(
@@ -627,8 +627,7 @@ async def test_restart_closes_orphaned_room_status_without_new_credit(
     robot["rotations"]["away"]["rooms"][room.room_id]["last_result"] = old_result
     robot["rotations"]["away"]["rooms"]["malformed"] = {"last_result": []}
     global_before = deepcopy(robot["rooms"])
-    events = []
-    hass.bus.async_listen(f"{DOMAIN}_room_ended_unverified", events.append)
+    events = record_events(hass, f"{DOMAIN}_room_ended_unverified")
     recovered = CleaningPlanManager(hass)
     recovered.repository.store = SimpleNamespace(
         async_load=AsyncMock(return_value=deepcopy(manager.repository.data)),

@@ -13,6 +13,7 @@ from homeassistant.exceptions import ServiceValidationError
 from custom_components.matic_robot.area_skip import RunningAreaSkip
 from custom_components.matic_robot.managed_area import async_run_area_leg
 from custom_components.matic_robot.plan_model import AreaLeg
+from tests.event_capture import record_events
 from tests.plans.fakes import memory_manager
 from tests.session_fakes import FakeRobot
 from tests.wire_builders import _session_identity
@@ -43,9 +44,12 @@ async def _run_area(
     await manager.ledger.async_begin_run(
         "serial", "away", "run", 0, trigger="user", service="run_selected_plan"
     )
-    events: list = []
-    for outcome in ("started", "finished", "failed"):
-        hass.bus.async_listen(f"matic_robot_area_{outcome}", events.append)
+    events = record_events(
+        hass,
+        "matic_robot_area_started",
+        "matic_robot_area_finished",
+        "matic_robot_area_failed",
+    )
     sender = AsyncMock()
     call = ServiceCall(
         hass,

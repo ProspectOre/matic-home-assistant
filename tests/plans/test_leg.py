@@ -31,6 +31,7 @@ from custom_components.matic_robot.managed_run import (
 from custom_components.matic_robot.plan_model import CleaningRoom
 from custom_components.matic_robot.robot_commands import CleanRooms
 from custom_components.matic_robot.run_control import ManagedMotionReplacedError
+from tests.event_capture import record_events
 from tests.plans.fakes import (
     LEG_OUTCOME,
     OWNED_SESSION,
@@ -648,8 +649,7 @@ async def test_leg_cancellation_records_history(hass, reason: str | None) -> Non
     robot = FakeRobot()
     manager = leg_manager(reason)
     cancel_event = asyncio.Event()
-    events = []
-    hass.bus.async_listen(f"{DOMAIN}_room_cancelled", events.append)
+    events = record_events(hass, f"{DOMAIN}_room_cancelled")
 
     async def send_command(_call) -> None:
         robot.show("cleaning", current_area="Kitchen")
