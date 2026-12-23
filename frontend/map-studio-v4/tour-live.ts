@@ -48,6 +48,12 @@ export const checkRows = (t: Translate, { photos, missed = [] }: CheckResult): T
     ? t("v4_photo_missed_arrival", "The robot couldn’t get there.") : t("v4_photo_missed_photo", "No photo arrived.") }))];
 };
 
+/** A finished check without a deleted photo, or null when nothing else is left to show. */
+export const withoutResult = (done: TourDone, id: string): TourDone | null => {
+  const rows = done.rows.filter(({ photo }) => photo !== id);
+  return rows.length ? { ...done, rows } : null;
+};
+
 /** How a card shows and opens a photo: its preview, once read, and the viewer. */
 export interface PhotoOpener {
   previews: Readonly<Record<string, string | null>>;

@@ -39,6 +39,30 @@ test("check excludes private rooms and other floors, bounds turns and requires e
   }]);
 });
 
+test("a finished check drops a photo that is deleted, and closes with its last one", async ({ page }) => {
+  const controls = await photoActions(page);
+  await controls.getByRole("button", { name: "New photo check" }).click();
+  await controls.getByLabel("Add a stop").selectOption("r:r1");
+  const ids = GALLERY.albums.find(({ photos }) => photos.length > 1).photos.slice(0, 2).map(({ photo_id: id }) => id);
+  await page.evaluate((photos) => {
+    window.__tourResponse = { robots: [{ entity_id: "vacuum.synthetic", photos: photos.map((id, index) => ({ room: `Stop ${index + 1}`, photo_id: id })) }] };
+  }, ids);
+  await controls.getByRole("button", { name: "Start check" }).click();
+  const rows = controls.locator(".result li");
+  await expect(rows).toHaveText(["Stop 1", "Stop 2"]);
+  const viewer = page.getByRole("dialog");
+  for (const left of [["Stop 2"], []]) {
+    await rows.first().getByRole("button").click();
+    await viewer.getByRole("button", { name: "Delete photo" }).click();
+    await viewer.getByRole("button", { name: "Delete", exact: true }).click();
+    await expect(rows).toHaveText(left);
+    const close = viewer.getByRole("button", { name: "Close", exact: true });
+    if (await close.isVisible()) await close.click();
+  }
+  await expect(controls.getByRole("heading", { name: "Check finished" })).toHaveCount(0);
+  expect(await page.evaluate(() => window.__photoDeletes)).toEqual(ids);
+});
+
 test("Start says why it is off until the stops and any AI question are ready", async ({ page }) => {
   const controls = await photoActions(page);
   await controls.getByRole("button", { name: "New photo check" }).click();
