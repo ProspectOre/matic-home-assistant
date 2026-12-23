@@ -99,6 +99,24 @@ worktrees can run their browser tests at the same time.
 as the plan setting defaults. After changing one, run
 `uv run scripts/contract_types.py`; `scripts/check.py` fails until you do.
 
+## Translations
+
+`translations/es.json` and `translations/fr.json` hold the Spanish and French
+for each English text in `strings.json`. To correct a translation, change it
+there and run `uv run scripts/translations.py`, which writes the files Home
+Assistant reads. Corrections from native speakers are welcome: no native
+speaker has checked the first version.
+
+When you change an English text, run the same command. The old translation is
+removed and Home Assistant shows the English until someone translates the new
+text. `uv run scripts/translations.py --missing` lists those texts; none should
+be left when a release is made.
+
+- Keep names such as Matic Map, Matic (Unofficial) and Home Assistant, and
+  every `{placeholder}`, code span and link target.
+- Use Home Assistant's own words for its screens and buttons.
+- Spanish says *tú* and French says *vous*.
+
 ## Changes and pull requests
 
 A change keeps the rules in [AGENTS.md](AGENTS.md), which apply to people and
