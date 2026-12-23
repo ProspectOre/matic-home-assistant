@@ -20,6 +20,7 @@ from custom_components.matic_robot.client.models import (
 from custom_components.matic_robot.plan_model import CleaningRoom
 from custom_components.matic_robot.restart import async_recover_managed_run
 from tests.client.test_coverage_receipts import active_key, history_key
+from tests.event_capture import record_events
 from tests.plans.fakes import recovery_record
 from tests.session_fakes import take_robot_after_room_completed, verifying_write
 
@@ -59,8 +60,7 @@ async def test_verification_recovers_real_history_without_motion(hass, recovery_
     manager, entry, _, _ = recovery_state
     client = entry.runtime_data.client
     client.async_get_cleaning_session_records.side_effect = [(), (completed_record(),)]
-    events = []
-    hass.bus.async_listen("matic_robot_room_completed", events.append)
+    events = record_events(hass, "matic_robot_room_completed")
     await async_recover_managed_run(hass, entry, "serial")
     await hass.async_block_till_done()
     run = manager.history.snapshot("serial")["last_run"]
@@ -111,8 +111,7 @@ async def test_restart_requires_the_exact_ended_bootstrap(
     client.async_get_cleaning_session_records.return_value = (
         CleaningSessionRecord(key, session),
     )
-    skipped = []
-    hass.bus.async_listen("matic_robot_room_skipped", skipped.append)
+    skipped = record_events(hass, "matic_robot_room_skipped")
 
     await async_recover_managed_run(hass, entry, "serial")
     await hass.async_block_till_done()
@@ -251,8 +250,7 @@ async def test_multiroom_verification_deduplicates_prior_credit(
     await manager.ledger.async_mark_completed(
         "serial", "plan", room, duration_seconds=30
     )
-    events = []
-    hass.bus.async_listen("matic_robot_room_completed", events.append)
+    events = record_events(hass, "matic_robot_room_completed")
     now = dt_util.utcnow()
     record = CleaningSessionRecord(
         b"finished",
@@ -330,8 +328,7 @@ async def test_recovery_settles_a_room_without_credit_as_the_leg_runner_does(
     entry.runtime_data.client.async_get_cleaning_session_records.return_value = (
         _hall_unattempted_record(hall),
     )
-    skipped = []
-    hass.bus.async_listen("matic_robot_room_skipped", skipped.append)
+    skipped = record_events(hass, "matic_robot_room_skipped")
     await async_recover_managed_run(hass, entry, "serial")
     await hass.async_block_till_done()
     run = manager.history.snapshot("serial")["last_run"]
@@ -361,8 +358,7 @@ async def test_recovery_does_not_settle_a_room_after_losing_the_robot(
     entry.runtime_data.client.async_get_cleaning_session_records.return_value = (
         _hall_unattempted_record(),
     )
-    skipped = []
-    hass.bus.async_listen("matic_robot_room_skipped", skipped.append)
+    skipped = record_events(hass, "matic_robot_room_skipped")
     take_robot_after_room_completed(hass, manager, during_write=during_write)
     await async_recover_managed_run(hass, entry, "serial")
     await hass.async_block_till_done()
@@ -426,8 +422,7 @@ async def test_final_room_completion_wins_over_graceful_stop(
     entry.runtime_data.client.async_get_cleaning_session_records.return_value = (
         completed_record(),
     )
-    events = []
-    hass.bus.async_listen("matic_robot_plan_finished", events.append)
+    events = record_events(hass, "matic_robot_plan_finished")
     await async_recover_managed_run(hass, entry, "serial")
     await hass.async_block_till_done()
     run = manager.history.snapshot("serial")["last_run"]
@@ -476,8 +471,7 @@ async def test_recovery_cancellation_attribution(hass, recovery_state, stage, ac
             return ()
 
         client.async_get_cleaning_session_records.side_effect = history
-    events = []
-    hass.bus.async_listen("matic_robot_plan_finished", events.append)
+    events = record_events(hass, "matic_robot_plan_finished")
     # Recovery runs as its own task, which unload awaits.
     await hass.async_create_task(async_recover_managed_run(hass, entry, "serial"))
     await hass.async_block_till_done()
@@ -566,9 +560,9 @@ async def test_recovery_closes_an_unproven_room_as_the_leg_runner_does(
     entry.runtime_data.client.async_get_cleaning_session_records.return_value = (
         completed_record(),
     )
-    events = []
-    for result in ("ended_unverified", "cancelled"):
-        hass.bus.async_listen(f"matic_robot_room_{result}", events.append)
+    events = record_events(
+        hass, "matic_robot_room_ended_unverified", "matic_robot_room_cancelled"
+    )
     await async_recover_managed_run(hass, entry, "serial")
     await hass.async_block_till_done()
     assert [
@@ -609,9 +603,9 @@ async def test_recovery_leaves_an_unproven_room_after_losing_the_robot(
         "custom_components.matic_robot.restart.async_verify_leg_completion",
         verified_room,
     )
-    events = []
-    for result in ("ended_unverified", "cancelled"):
-        hass.bus.async_listen(f"matic_robot_room_{result}", events.append)
+    events = record_events(
+        hass, "matic_robot_room_ended_unverified", "matic_robot_room_cancelled"
+    )
     take_robot_after_room_completed(hass, manager, during_write=during_write)
     await async_recover_managed_run(hass, entry, "serial")
     await hass.async_block_till_done()

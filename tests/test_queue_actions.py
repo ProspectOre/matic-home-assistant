@@ -30,6 +30,7 @@ from custom_components.matic_robot.plan_model import CleaningRoom
 from custom_components.matic_robot.run_history import _ROOM_RESULTS
 from custom_components.matic_robot.run_machine import RoomSettled
 from custom_components.matic_robot.verified_completion import global_room
+from tests.event_capture import record_events
 from tests.plans.fakes import (
     LEG_OUTCOME,
     kitchen_leg_ends,
@@ -68,8 +69,7 @@ async def test_skip_during_a_plan_run_is_noted_for_the_run(hass) -> None:
         SERIAL, "plan", "run-1", 2, trigger="user", service="run_selected_plan"
     )
     token = manager.control.begin_managed_motion(SERIAL)
-    events = []
-    hass.bus.async_listen("matic_robot_queue_changed", events.append)
+    events = record_events(hass, "matic_robot_queue_changed")
 
     await entity.async_send_command("skip_room", {"room": "Study"})
     await hass.async_block_till_done()
@@ -92,8 +92,7 @@ async def test_skip_during_a_plan_run_is_noted_for_the_run(hass) -> None:
 
 async def test_queue_changes_outside_a_plan_run_carry_no_run(hass) -> None:
     entity, session, _manager = _cleaning_entity(hass)
-    events = []
-    hass.bus.async_listen("matic_robot_queue_changed", events.append)
+    events = record_events(hass, "matic_robot_queue_changed")
 
     await entity.async_send_command("clean_room_next", {"room": "Kitchen"})
     await entity.async_send_command("skip_room", {"room": "Kitchen"})
@@ -264,9 +263,9 @@ async def test_plan_run_settles_a_skipped_room_as_skipped(hass) -> None:
     manager = memory_manager(hass)
     robot.on_start = AsyncMock()
     rooms = [plan_room("Kitchen", "room-kitchen"), plan_room("Study", "room-study")]
-    events = []
-    for event in ("room_skipped", "room_ended_unverified"):
-        hass.bus.async_listen(f"matic_robot_{event}", events.append)
+    events = record_events(
+        hass, "matic_robot_room_skipped", "matic_robot_room_ended_unverified"
+    )
     mark_resumed = manager.ledger.async_mark_resumed
 
     async def skip_first_room_then_stop(
@@ -335,8 +334,7 @@ async def test_leg_settles_a_skipped_room_without_credit(hass, monkeypatch) -> N
     manager = leg_manager()
     manager.ledger.skipped_room_ids = MagicMock(return_value=frozenset({"room-office"}))
     manager.ledger.async_mark_settled = AsyncMock(return_value=True)
-    skipped = []
-    hass.bus.async_listen("matic_robot_room_skipped", skipped.append)
+    skipped = record_events(hass, "matic_robot_room_skipped")
 
     robot.on_start = kitchen_leg_ends(hass, robot)
     reads = 0

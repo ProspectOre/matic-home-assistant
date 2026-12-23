@@ -39,6 +39,7 @@ from custom_components.matic_robot.plan_storage import STOP_FENCE_EXPIRES_AT
 from custom_components.matic_robot.session import RobotSession
 from custom_components.matic_robot.session_listeners import _FinishedSessions
 from custom_components.matic_robot.stores import Store
+from tests.event_capture import record_events
 from tests.plans.fakes import memory_manager
 from tests.session_fakes import idle_client, session_entry, start_session
 
@@ -408,8 +409,7 @@ async def test_native_reconciliation_recovery_is_lifecycle_bound() -> None:
 
 
 async def test_restart_recovery_credits_late_native_completion(hass) -> None:
-    events = []
-    hass.bus.async_listen("matic_robot_room_reconciled", events.append)
+    events = record_events(hass, "matic_robot_room_reconciled")
     now = datetime(2026, 8, 13, 12, tzinfo=UTC)
     room = Room(
         "room-kitchen",
