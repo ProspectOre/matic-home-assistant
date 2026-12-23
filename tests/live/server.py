@@ -42,7 +42,10 @@ sys.path.insert(0, str(REPOSITORY))
 
 from custom_components.matic_robot import managed_observation  # noqa: E402
 from custom_components.matic_robot import wifi_survey as wifi_survey_module  # noqa: E402
-from custom_components.matic_robot.client import tls  # noqa: E402
+from custom_components.matic_robot.client import (  # noqa: E402
+    queue_progress,
+    tls,
+)
 from custom_components.matic_robot.client.cleaning_session import (  # noqa: E402
     decode_cleaning_session,
 )
@@ -510,6 +513,8 @@ def run(
     # Keep survey evidence deterministic and the live observation bounded.
     wifi_survey_module.SCAN_REST_SECONDS = 0.25
     managed_observation.SESSION_HISTORY_TIMEOUT_SECONDS = 15
+    # The simulator never names a neighboring room while it cleans.
+    queue_progress.SETTLED_SECONDS = 0
     robot, simulator = start_robot_thread(
         workspace,
         control_port,

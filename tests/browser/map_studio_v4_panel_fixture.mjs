@@ -396,14 +396,21 @@ export async function installPanelFixture(page, {
       if (path === "/api/matic_robot/schedules/synthetic-entry") {
         const rows = window.__schedules ??= [];
         const fail = (status, error) => new Response(JSON.stringify({ error }), { status });
-        if (options.method === "GET") return window.__schedulesUnread ? fail(503, "robot_unavailable") : json({ schedules: rows });
+        if (options.method === "GET") return window.__schedulesUnread ? fail(503, "robot_unavailable") : json({ schedules: rows, can_add_refill: !window.__noSink,
+          rooms: [{ id: "r1", name: "Kitchen" }, { id: "r2", name: "Hall" }] });
         const body = JSON.parse(options.body);
         (window.__scheduleEdits ??= []).push([options.method, body]);
         if (window.__scheduleRefusal) return fail(...window.__scheduleRefusal);
+        if (options.method === "POST") {
+          const { rooms, ...added } = body;
+          rows.push({ id: "0f", revision: "1", enabled: true, editable: true, timezone: null, ...added,
+            ...rooms ? { rooms: rooms.map((id) => ({ r1: "Kitchen", r2: "Hall" })[id]), room_count: rooms.length } : {} });
+          return new Response(null, { status: 204 });
+        }
         const index = rows.findIndex(({ id, revision }) => id === body.id && revision === body.revision);
         if (index < 0) return fail(409, "schedule_changed");
         if (options.method === "DELETE") rows.splice(index, 1);
-        else rows[index] = { ...rows[index], enabled: body.enabled, revision: `${rows[index].revision}+` };
+        else rows[index] = { ...rows[index], ...body, revision: `${rows[index].revision}+` };
         return new Response(null, { status: 204 });
       }
       if (photoGallery && path === "/api/matic_robot/photo_gallery/synthetic-entry/controls") {

@@ -15,7 +15,7 @@ Find the tabs below the [Now bar](#now-bar) on desktop or at the bottom of the p
 - **Photos** lets you browse photos and plan a photo check.
 - **Activity** groups [cleans, photos, and saved maps](#activity) by day.
 
-The gear opens **Robot settings**. Set **Cleaning defaults**, the cleaning mode and vacuum coverage new plan rooms and one-time cleans start with. Turn **Double-pass mopping**, **Pet-waste avoidance**, **Tiptoe** and **Child lock** on or off, set **Mopping water flow** from 0.5× to 2.0×, set Tiptoe's quiet hours in the robot's time, see a full or missing bag and firmware, open **Matic app schedules** to turn a schedule the robot keeps on or off or remove it, rename the robot, its floors and the current floor's rooms under **Names**, set **Photo privacy** and **Count app-started cleans**, change **Map display**, manage **Maps and storage** or copy **Map details** for support. While quiet hours are on, Home says when they end.
+The gear opens **Robot settings**. Set **Cleaning defaults**, the cleaning mode and vacuum coverage new plan rooms and one-time cleans start with. Turn **Double-pass mopping**, **Pet-waste avoidance**, **Tiptoe** and **Child lock** on or off, set **Mopping water flow** from 0.5× to 2.0×, set Tiptoe's quiet hours in the robot's time, see a full or missing bag and firmware, open **Matic app schedules** to add, change, turn on or off or remove the cleaning and refill schedules the robot keeps, rename the robot, its floors and the current floor's rooms under **Names**, set **Photo privacy** and **Count app-started cleans**, change **Map display**, manage **Maps and storage** or copy **Map details** for support. While quiet hours are on, Home says when they end.
 With multiple robots, the name appears beside the gear. Switch robots in settings. The area, device or entity ID distinguishes matching names.
 If the **Matic Map** title has a chevron, tap it to open the Home Assistant sidebar.
 
@@ -72,8 +72,8 @@ The card's actions match what the robot is doing:
 - **Robot**: its status and **Ride along**. Pause, Resume and Stop are
   in the Now bar.
 - **Room**: its size, whether the robot is in it, carpet or vent under your tap
-  while **Carpet** is on. Choose **Clean**, or **Go to this spot** for the ringed
-  point you tapped. A card opened from a link offers **Go to room** instead.
+  while **Carpet** is on. Choose **Clean**, or, at the ringed point, **Go to this
+  spot** or [**Clean a stain**](robot-command-actions.md#clean-a-stain). Links offer **Go to room**.
 - **Zone**: its kind, what the robot does there, size and rooms.
 - **Trail point**: when the robot was there, by the robot's own clock, how far
   into the clean that was, and **Earlier point** and **Later point** to step
@@ -107,8 +107,8 @@ The card's actions match what the robot is doing:
 - **Carpet** outlines rugs and carpet in brown. If the robot also finds floor vents,
   the layer becomes **Carpet and vents** and shows vents in blue.
 
-No-go, stair and pass-through zones from the Matic app show read only, in its
-colours. A room or area that overlaps one says what the robot skips there.
+No-go, stair and pass-through zones show in the Matic app's colours. To add or
+remove one, see [Zones](zones.md).
 
 ## Activity
 

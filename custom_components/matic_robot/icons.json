@@ -83,6 +83,7 @@
     "clean_room_next": { "service": "mdi:arrow-collapse-up" },
     "clean_room_again": { "service": "mdi:repeat" },
     "clean_area": { "service": "mdi:vector-square" },
+    "clean_stain": { "service": "mdi:target" },
     "clean_room_sequence": { "service": "mdi:format-list-numbered" },
     "preview_room_sequence": { "service": "mdi:eye-outline" },
     "preview_plan": { "service": "mdi:eye-outline" },

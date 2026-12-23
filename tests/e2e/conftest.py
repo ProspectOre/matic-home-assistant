@@ -20,7 +20,7 @@ from pytest_homeassistant_custom_component.common import (
     mock_integration,
 )
 
-from custom_components.matic_robot.client import tls
+from custom_components.matic_robot.client import queue_progress, tls
 from custom_components.matic_robot.client.api import MaticHermesClient
 from custom_components.matic_robot.client.auth import HermesCredential
 from custom_components.matic_robot.const import DOMAIN
@@ -59,6 +59,8 @@ async def simulator(
     """Start the simulator on loopback and trust its CA in place of Matic's."""
     running = await start_simulator(robot, tmp_path)
     monkeypatch.setattr(tls, "MATIC_INTERMEDIATE_CA", running.ca_path)
+    # The simulator never names a neighboring room while it cleans.
+    monkeypatch.setattr(queue_progress, "SETTLED_SECONDS", 0)
     # The client dials the robot's mDNS name first; answer it with loopback.
     resolve = socket.getaddrinfo
 

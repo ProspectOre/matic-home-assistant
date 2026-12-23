@@ -12,6 +12,7 @@ from custom_components.matic_robot.client import MaticHermesClient, hermes_reads
 from custom_components.matic_robot.client.commands import QueueChangeError
 from custom_components.matic_robot.client.models import FloorPlan, Room
 from custom_components.matic_robot.client.queue_snapshot import QueueRoom, QueueSnapshot
+from tests.queue_reports import room_reached
 
 KITCHEN = Room("stable-kitchen-id", "Kitchen", "synthetic-kitchen", b"", ())
 FLOOR = FloorPlan(42, "synthetic-floor", b"synthetic-partition", (KITCHEN,))
@@ -32,11 +33,17 @@ def _client(*, identity=b"session", area="The Kitchen", active=True, cleaning=Tr
     client.async_get_state = AsyncMock(return_value=state)
     client.async_get_property = AsyncMock(return_value=b"synthetic-plan")
     client.async_send_user_command = AsyncMock()
+    room_reached(client.queue_progress, identity, area)
     return client
 
 
 def _decoders(monkeypatch, plans=(FLOOR,), snapshot=SNAPSHOT):
     monkeypatch.setattr(hermes_reads, "decode_floor_plans", lambda _payload: plans)
+    monkeypatch.setattr(
+        hermes_reads,
+        "coverage_plan_goals",
+        lambda _payload: (SimpleNamespace(region_id=KITCHEN.protocol_id),),
+    )
     monkeypatch.setattr(
         hermes_reads,
         "decode_queue_snapshot",
@@ -54,22 +61,24 @@ async def test_active_queue_requires_a_session_identity(monkeypatch):
 
 
 @pytest.mark.parametrize(
-    ("area", "active", "cleaning"),
-    [
-        ("Kitchen", True, False),
-        ("Kitchen", None, True),
-        (None, True, True),
-        ("Kitchenette", True, True),
-    ],
+    ("active", "cleaning"),
+    [(True, False), (None, True)],
 )
-async def test_active_queue_requires_active_cleaning_in_one_exact_room(
-    monkeypatch, area, active, cleaning
-):
-    client = _client(area=area, active=active, cleaning=cleaning)
+async def test_active_queue_requires_active_cleaning(monkeypatch, active, cleaning):
+    client = _client(active=active, cleaning=cleaning)
     _decoders(monkeypatch)
 
     assert await client.async_get_active_queue(FLOOR) is None
     client.async_get_property.assert_not_awaited()
+    client.async_send_user_command.assert_not_awaited()
+
+
+@pytest.mark.parametrize("area", [None, "Kitchenette"])
+async def test_active_queue_requires_a_known_room(monkeypatch, area):
+    client = _client(area=area)
+    _decoders(monkeypatch)
+
+    assert await client.async_get_active_queue(FLOOR) is None
     client.async_send_user_command.assert_not_awaited()
 
 
@@ -80,7 +89,6 @@ async def test_active_queue_rejects_ambiguous_room_names(monkeypatch):
     ambiguous_floor = FloorPlan(42, "floor", b"p", (KITCHEN, duplicate))
 
     assert await client.async_get_active_queue(ambiguous_floor) is None
-    client.async_get_property.assert_not_awaited()
 
 
 @pytest.mark.parametrize(

@@ -301,7 +301,9 @@ class RunProgress:
 
 
 # What a zone drawn in the Matic app tells the robot to do there.
-type ZoneKind = Literal["no_go", "stairs", "pass_through", "unknown"]
+type ZoneKind = Literal[
+    "no_go", "stairs", "pass_through", "carpet", "hard_floor", "unknown"
+]
 
 
 @dataclass(frozen=True, slots=True)
@@ -315,6 +317,9 @@ class MapZone:
     holes: tuple[tuple[tuple[float, float], ...], ...] = ()
     # The entry's field numbers and wire types, for diagnostics; no geometry.
     field_paths: tuple[str, ...] = field(default=(), compare=False)
+    # Numbered per mission and class; the key leaves it off for region 0. A
+    # carpet or hard-floor zone has a UUID, held here as its integer.
+    region_id: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -349,6 +354,8 @@ class RobotTelemetry:
     dock_detections: int | None = None
     sink_summon_locations: int | None = None
     zones: tuple[MapZone, ...] = ()
+    # Where a person told the robot which floor it is on.
+    floor_zones: tuple[MapZone, ...] = ()
     coverage_time_seconds: int | None = None
     # Raw part codes from the newest monthly recap. None when it could not be
     # read; empty when it suggests nothing.

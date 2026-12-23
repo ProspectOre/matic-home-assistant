@@ -60,6 +60,7 @@ from .plan_model import (
     plan_floor_token,
 )
 from .plan_repository import MetadataAdmissionClosedError
+from .zone_edits import EDITABLE_ZONE_KINDS, region_token
 
 
 class MaticAreasView(HomeAssistantView):
@@ -92,6 +93,10 @@ class MaticAreasView(HomeAssistantView):
         return [
             {
                 "kind": zone.kind,
+                # The other kinds can't be removed from Home Assistant.
+                "region": region_token(zone)
+                if zone.kind in EDITABLE_ZONE_KINDS
+                else None,
                 "outline": [list(point) for point in zone.outline],
                 "holes": [[list(point) for point in hole] for hole in zone.holes],
                 "room_ids": [
@@ -144,13 +149,17 @@ class MaticAreasView(HomeAssistantView):
             )
         serial_number = str(runtime.session.info.serial_number)
         catalog = runtime.cleaning_plans.catalog
+        telemetry = runtime.session.telemetry.value
         payload = await hass.async_add_executor_job(
             partial(
                 _project_areas,
                 entry_id,
                 floor_plan,
                 catalog.areas(serial_number),
-                runtime.session.telemetry.value.zones,
+                (
+                    *telemetry.zones,
+                    *(zone for zone in telemetry.floor_zones if zone.kind != "unknown"),
+                ),
             )
         )
         if (

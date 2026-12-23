@@ -279,13 +279,14 @@ export type AreaBindingStatus = "current" | "legacy" | "invalid" | "mission_chan
 
 export interface MapZoneOverlay {
   readonly kind: ZoneKind;
+  readonly region: string | null;
   readonly outline: readonly (readonly number[])[];
   readonly holes: readonly (readonly (readonly number[])[])[];
   readonly room_ids: readonly string[];
   readonly area_ids: readonly string[];
 }
 
-export type ZoneKind = "no_go" | "stairs" | "pass_through" | "unknown";
+export type ZoneKind = "no_go" | "stairs" | "pass_through" | "carpet" | "hard_floor" | "unknown";
 
 export interface AreasCatalog {
   readonly scene_url: string;
@@ -294,6 +295,17 @@ export interface AreasCatalog {
   readonly areas: readonly SavedArea[];
   readonly zones: readonly MapZoneOverlay[];
 }
+
+/** The body that adds an area on the map `map_session_key` names. */
+export interface MapZoneSave {
+  readonly kind: EditableZoneKind;
+  readonly x: number;
+  readonly y: number;
+  readonly radius: number;
+  readonly map_session_key: string;
+}
+
+export type EditableZoneKind = "no_go" | "pass_through" | "carpet" | "hard_floor";
 
 /** The body that creates (no `area_id`) or replaces an area. */
 export interface AreaSave {

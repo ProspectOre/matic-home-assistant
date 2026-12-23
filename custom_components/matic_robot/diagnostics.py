@@ -105,6 +105,9 @@ async def async_get_config_entry_diagnostics(
             ),
             "visible_network_count": len(telemetry.wifi_networks),
             "scheduled_cleanings": telemetry.scheduled_cleanings,
+            "floor_zone_class_values": [
+                zone.class_value for zone in telemetry.floor_zones
+            ],
             "zone_kinds": [zone.kind for zone in telemetry.zones],
             "zone_class_values": [zone.class_value for zone in telemetry.zones],
             "zone_field_paths": [list(zone.field_paths) for zone in telemetry.zones],

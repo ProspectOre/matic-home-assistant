@@ -1,12 +1,16 @@
-"""Decode the robot's ``zones`` collection: no-go, stair and pass-through zones."""
+"""Decode the robot's zones.
+
+``zones`` holds no-go, stair and pass-through zones. ``semantics_override`` holds
+carpet and hard-floor zones, where a person corrected the floor type.
+"""
 
 from __future__ import annotations
 
 import math
 import struct
 from collections import defaultdict
-from collections.abc import Iterator
-from itertools import pairwise
+from collections.abc import Callable, Iterable, Iterator
+from itertools import chain, pairwise
 
 from google.protobuf.message import DecodeError
 
@@ -25,6 +29,18 @@ _MAX_ZONE_VALUE_BYTES = 256 * 1024
 # 2026-12-09 showed a no-go zone with no field 3, a stair zone with 3 = 2 and a
 # pass-through zone with 3 = 3. The app refuses any other class.
 _ZONE_KINDS: dict[int, ZoneKind] = {0: "no_go", 2: "stairs", 3: "pass_through"}
+# Floor types at value field 2 of ``semantics_override``. 1 and 2 let the robot
+# expect wires there, 3 and 4 don't; ``class_value`` keeps which one it is.
+_FLOOR_KINDS: dict[int, ZoneKind] = {
+    1: "hard_floor",
+    2: "carpet",
+    3: "hard_floor",
+    4: "carpet",
+}
+
+
+type _Point = tuple[float, float]
+type _Ring = tuple[_Point, ...]
 
 
 def _single(payload: bytes, number: int, wire_type: int) -> bytes:
@@ -40,7 +56,7 @@ def _single(payload: bytes, number: int, wire_type: int) -> bytes:
     return values[0]
 
 
-def _ring(payload: bytes) -> tuple[tuple[float, float], ...]:
+def _ring(payload: bytes) -> _Ring:
     ring = tuple(
         point(field.value, max_fields=4)
         for field in decode_fields(payload, max_fields=MAX_ZONE_POINTS)
@@ -95,7 +111,35 @@ def decode_zone(entry: HermesCollectionEntry) -> MapZone:
     if len(class_values) > 1:
         raise DecodeError("zone class is repeated")
     class_value = int(class_values[0]) if class_values else 0
-    border = _single(entry.value, 1, 2)
+    region_ids = [
+        int(field.value)
+        for field in key_fields
+        if field.number == 2 and field.wire_type == 0
+    ]
+    if len(region_ids) > 1 or any(region_id > 0xFFFFFFFF for region_id in region_ids):
+        raise DecodeError("zone region is repeated or out of range")
+    outline, holes = _border(entry.value)
+    return MapZone(
+        mission_id=mission_id,
+        kind=_ZONE_KINDS.get(class_value, "unknown"),
+        class_value=class_value,
+        outline=outline,
+        holes=holes,
+        region_id=region_ids[0] if region_ids else 0,
+        field_paths=tuple(
+            sorted(
+                {
+                    *_field_paths(entry.key, "key", 2, 4),
+                    *_field_paths(entry.value, "value", 2, MAX_ZONE_POINTS + 8),
+                }
+            )
+        ),
+    )
+
+
+def _border(value: bytes) -> tuple[_Ring, tuple[_Ring, ...]]:
+    """Read a region's outer border and its holes."""
+    border = _single(value, 1, 2)
     border_fields = decode_fields(border, max_fields=MAX_ZONE_POINTS)
     outer = [
         field.value
@@ -111,35 +155,58 @@ def decode_zone(entry: HermesCollectionEntry) -> MapZone:
     )
     if len(holes) > MAX_ZONE_HOLES:
         raise DecodeError("zone has too many holes")
+    return _ring(outer[0]), holes
+
+
+def decode_floor_zone(entry: HermesCollectionEntry) -> MapZone:
+    """Decode one ``semantics_override`` entry, or raise ``DecodeError``.
+
+    The key holds the mission at field 1 and the zone's UUID at 2 -> 2, which
+    leaves out a word that is 0. The value has a zone's border at field 1 and
+    the floor type at field 2.
+    """
+    if len(entry.value) > _MAX_ZONE_VALUE_BYTES:
+        raise DecodeError("floor zone exceeds its size bound")
+    mission_id = struct.unpack("<I", _single(_single(entry.key, 1, 2), 2, 5))[0]
+    words = {1: 0, 2: 0}
+    for field in decode_fields(_single(_single(entry.key, 2, 2), 2, 2), max_fields=2):
+        if field.wire_type != 1 or not isinstance(field.value, bytes):
+            raise DecodeError("floor zone has an invalid UUID")
+        words[field.number] = int.from_bytes(field.value, "little")
+    floor_types = [
+        int(field.value)
+        for field in decode_fields(entry.value, max_fields=4)
+        if field.number == 2 and field.wire_type == 0
+    ]
+    region_id = words[1] << 64 | words[2]
+    if len(words) != 2 or not region_id or len(floor_types) > 1:
+        raise DecodeError("floor zone has an invalid UUID or floor type")
+    floor_type = floor_types[0] if floor_types else 0
+    outline, holes = _border(entry.value)
     return MapZone(
         mission_id=mission_id,
-        kind=_ZONE_KINDS.get(class_value, "unknown"),
-        class_value=class_value,
-        outline=_ring(outer[0]),
+        kind=_FLOOR_KINDS.get(floor_type, "unknown"),
+        class_value=floor_type,
+        outline=outline,
         holes=holes,
-        field_paths=tuple(
-            sorted(
-                {
-                    *_field_paths(entry.key, "key", 2, 4),
-                    *_field_paths(entry.value, "value", 2, MAX_ZONE_POINTS + 8),
-                }
-            )
-        ),
+        region_id=region_id,
     )
 
 
-def decode_zones(entries: tuple[HermesCollectionEntry, ...]) -> tuple[MapZone, ...]:
+def decode_zones(
+    entries: tuple[HermesCollectionEntry, ...],
+    decode: Callable[[HermesCollectionEntry], MapZone] = decode_zone,
+) -> tuple[MapZone, ...]:
     """Decode valid zones, skipping malformed entries."""
     zones: list[MapZone] = []
     for entry in entries[:MAX_ZONES]:
         try:
-            zones.append(decode_zone(entry))
+            zones.append(decode(entry))
         except DecodeError:
             continue
     return tuple(zones)
 
 
-_Point = tuple[float, float]
 # How far off a room edge overlap probes sit; well under the 1.5 cm map grid.
 _PROBE_OFFSET_METERS = 1e-4
 # Zone edges are bucketed on this many cells per side of the shared bounds,
@@ -404,4 +471,80 @@ def zone_overlaps_circle(zone: MapZone, center: _Point, radius: float) -> bool:
     """Return whether a cleaning disc reaches into a zone."""
     return _zone_contains(zone, center) or any(
         _segment_distance(center, a, b) < radius for a, b in _zone_edges(zone)
+    )
+
+
+# The robot redraws a circle on its 1.5 cm grid, so its edge is not tested.
+_COVER_TOLERANCE_METERS = 0.05
+# Points across each side of an earlier zone when checking it is still held.
+_COVER_GRID_CELLS = 32
+
+
+def zones_cover_circle(
+    zones: Iterable[MapZone], floor_plan: FloorPlan, center: _Point, radius: float
+) -> bool:
+    """Return whether zones on this floor hold all of a circle that lies in rooms.
+
+    Parts of the circle in or beyond a wall don't count: the robot can't drive
+    there, and may leave them out of the region it makes.
+    """
+    here = [zone for zone in zones if zone.mission_id == floor_plan.mission_id]
+    reach = radius - _COVER_TOLERANCE_METERS
+    probes = [center] + [
+        (
+            center[0] + distance * math.cos(step * math.tau / 24),
+            center[1] + distance * math.sin(step * math.tau / 24),
+        )
+        for distance in (reach / 3, reach * 2 / 3, reach)
+        for step in range(24)
+    ]
+    return all(
+        any(_zone_contains(zone, probe) for zone in here)
+        for probe in probes
+        if (room := room_at(floor_plan, probe)) is not None
+        and all(
+            _segment_distance(probe, a, b) > _COVER_TOLERANCE_METERS
+            for a, b in _edges(room.boundary)
+        )
+    )
+
+
+def zones_cover_zone(zones: Iterable[MapZone], old: MapZone) -> bool:
+    """Return whether zones of the same kind still hold all of an earlier zone.
+
+    Its corners and a grid across it are tested. A robot that redraws the zone
+    can move its edge a little, so a point also counts as held when one just
+    beside it is.
+    """
+    regions = [
+        (_StripIndex(zone.outline), [_StripIndex(hole) for hole in zone.holes])
+        for zone in zones
+        if (zone.mission_id, zone.class_value) == (old.mission_id, old.class_value)
+    ]
+    min_x, min_y, max_x, max_y = _bounds(old.outline)
+    outline = _StripIndex(old.outline)
+    holes = [_StripIndex(hole) for hole in old.holes]
+    grid = (
+        (
+            min_x + (column + 0.5) * (max_x - min_x) / _COVER_GRID_CELLS,
+            min_y + (row + 0.5) * (max_y - min_y) / _COVER_GRID_CELLS,
+        )
+        for column in range(_COVER_GRID_CELLS)
+        for row in range(_COVER_GRID_CELLS)
+    )
+    inside = (
+        probe
+        for probe in grid
+        if outline.contains(probe) and not any(hole.contains(probe) for hole in holes)
+    )
+    near = _COVER_TOLERANCE_METERS
+    beside = [(dx, dy) for dx in (0.0, near, -near) for dy in (0.0, near, -near)]
+    return all(
+        any(
+            region.contains(point) and not any(hole.contains(point) for hole in gaps)
+            for dx, dy in beside
+            for point in ((x + dx, y + dy),)
+            for region, gaps in regions
+        )
+        for x, y in chain(old.outline, inside)
     )

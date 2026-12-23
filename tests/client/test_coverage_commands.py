@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from base64 import b64decode
 from collections.abc import Iterator
 from uuid import UUID
@@ -11,8 +12,10 @@ import pytest
 from custom_components.matic_robot.client.commands import (
     CleaningMode,
     CoverageSetting,
+    StainKind,
     encode_coverage_command,
     encode_custom_coverage_command,
+    encode_stain_command,
 )
 from custom_components.matic_robot.client.wire import (
     bytes_fields,
@@ -252,3 +255,60 @@ def test_custom_coverage_bounds_mission_and_geometry_count() -> None:
         encode_custom_coverage_command(mission_id=-1, circles=((0.0, 0.0, 0.4),))
     with pytest.raises(ValueError, match="at most 512"):
         encode_custom_coverage_command(mission_id=42, circles=((0.0, 0.0, 0.4),) * 513)
+
+
+@pytest.mark.parametrize(
+    ("kind", "goals", "size", "digest"),
+    [
+        (
+            StainKind.DRY,
+            20,
+            1933,
+            "342caf2e07d6ef60a2ca474f7b351936e9112e59da24a349d084b7230728d1df",
+        ),
+        (
+            StainKind.WET,
+            12,
+            1189,
+            "4cdf103e7bcb0f6b49a1366b8f758bc6eb682e2ce83bc258f923a22c182138a4",
+        ),
+    ],
+)
+def test_a_stain_clean_matches_the_app_encoder(
+    kind: StainKind, goals: int, size: int, digest: str
+) -> None:
+    """Size and digest of the app encoder's bytes for these made-up inputs."""
+
+    def made_up(number: int) -> UUID:
+        return UUID(int=0x4000 << 64 | 0x8000 << 48 | number)
+
+    ids = map(made_up, (2, *range(3, 3 + goals), 3 + goals))
+    payload = encode_stain_command(
+        mission_id=42,
+        circle=(-2.0, -1.0, 0.5),
+        kind=kind,
+        session_id=made_up(1),
+        command_id_factory=lambda: next(ids),
+    )
+    assert len(payload) == size
+    assert hashlib.sha256(payload).hexdigest() == digest
+    assert next(ids, None) is None
+
+
+def test_every_stain_clean_has_its_own_identifiers() -> None:
+    session = UUID(PARTITION_ID)
+    seen = [
+        set(
+            _official_custom_ids(
+                encode_stain_command(
+                    mission_id=42,
+                    circle=(0.0, 0.0, 0.3),
+                    kind=StainKind.WET,
+                    session_id=session,
+                )
+            )
+        )
+        for _ in range(2)
+    ]
+    assert [len(ids) for ids in seen] == [15, 15]
+    assert seen[0] & seen[1] == {session}

@@ -43,6 +43,9 @@ reachable. Close the controls with the same button, Escape or a tap outside.
   Room names and zones start on. Trail, floor types and Wi-Fi start off. Each
   robot keeps its own choices in this browser. Changing zone visibility leaves
   the robot’s restrictions in place.
+* A room's card can **Add a zone** where it was tapped, and the card of a no-go
+  or pass-through zone can remove it after a question. A carpet or hard-floor
+  zone can fill a room, so the room's card comes first and leads to the zone.
 * **Ride along** keeps Matic centered while you drag to rotate or pinch to zoom.
   In 3D, drag vertically to tilt. Tap **Ride along** again to exit.
 * With a mouse, **Turn** and **Tilt** float over the 3D map. On touch, where two fingers

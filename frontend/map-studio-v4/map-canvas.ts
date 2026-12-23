@@ -13,6 +13,7 @@ import type { PoseMotion } from "./pose-motion";
 import { GestureController, isNativeSelectControl } from "./gesture-controller";
 import { RendererController, topView, type CameraState, type RendererDiagnostics, type RendererModuleName, type RendererModuleStatus, type RendererSurfaceDetail } from "./renderer-controller";
 import { type MapPoint } from "./renderer-camera";
+import type { MaticBackend } from "./backend";
 import type { Inspected } from "./map-inspect";
 import { layersNeeded, trailVisible } from "./renderer-overlays";
 import {
@@ -210,6 +211,7 @@ export class MaticMapCanvasV4 extends LitElement {
   state: WorkspaceState = initialWorkspaceState();
   localize?: Localize;
   dates?: DateFormat;
+  backend?: MaticBackend | null;
   outlineEditor?: OutlineEditor;
   renderDrawTools?: (layout: "row") => TemplateResult | undefined;
   drawReady = false;
@@ -574,9 +576,9 @@ export class MaticMapCanvasV4 extends LitElement {
     const inspected = this.#inspected;
     return layers?.mapLegends({ state, scene, spot: this.#wifiSpot, t,
       marked: layers.inspectMarker(state, inspected) !== null,
-      inspect: inspected && scene ? layers.inspectPanel({ state, scene, inspected, t, localize: this.localize, dates: this.dates,
+      inspect: inspected && scene ? layers.inspectPanel({ state, scene, inspected, t, localize: this.localize, dates: this.dates, backend: this.backend,
         intent: (intent) => this.#intent(intent),
-        inspect: (next) => this.#inspect(next), close: () => this.#closeInspect() }) : nothing }) ?? nothing;
+        inspect: (next) => this.#inspect(next), current: () => this.#inspected, close: () => this.#closeInspect() }) : nothing }) ?? nothing;
   }
 
   // Focus goes back to the map, since the card's buttons leave with it.
