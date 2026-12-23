@@ -183,6 +183,8 @@
     "v4_map_unavailable": "Carte indisponible",
     "v4_map_missing_clean": "Vous pouvez quand même tout nettoyer. Il faut la carte pour choisir des pièces.",
     "v4_map_unavailable_status": "Le nettoyage nécessite une carte en direct.",
+    "v4_map_unsupported": "Version de la carte non prise en charge",
+    "v4_map_unsupported_status": "Lancez les nettoyages dans l’app Matic et vérifiez s’il existe une mise à jour de Matic (Unofficial).",
     "v4_map_load_failed": "Home Assistant n’a pas pu charger la carte.",
     "v4_active_map_unavailable": "Carte en direct indisponible",
     "v4_mapped_floors": "Étages cartographiés",
@@ -296,8 +298,54 @@
     "v4_key_carpet": "Tapis",
     "v4_key_vent": "Grille d’aération",
     "v4_key_no_go": "Zone interdite",
-    "v4_zone_edit_elsewhere": "Modifiez les zones dans l’app Matic.",
-    "v4_map_edit_elsewhere": "Modifiez les pièces, les étages et les zones dans l’app Matic.",
+    "v4_zone_edit_elsewhere": "Modifiez cette zone dans l’app Matic.",
+    "v4_zone_map_changed": "La carte a changé, rien n’a donc été envoyé. Fermez ceci et touchez à nouveau l’endroit.",
+    "v4_zone_outside_rooms": "Touchez l’intérieur d’une pièce pour placer une zone.",
+    "v4_zone_limit": "Cette carte contient déjà autant de zones que Matic Map peut en afficher.",
+    "v4_zone_already_there": "Cet endroit est déjà dans une zone de ce type.",
+    "v4_zone_near_dock": "C’est trop près de la base. Éloignez la zone ou réduisez-la, afin que le robot puisse sortir et revenir.",
+    "v4_zone_dock_unknown": "Le robot n’a pas indiqué où il se trouve, rien n’a donc été envoyé. Réessayez dans une minute.",
+    "v4_zone_changed": "Cette zone a changé depuis que vous l’avez ouverte, rien n’a donc été envoyé. Vérifiez la carte et touchez-la à nouveau.",
+    "v4_zone_unreadable": "Les zones du robot n’ont pas pu être lues, rien n’a donc été envoyé. Réessayez dans une minute.",
+    "v4_key_carpet_zone": "Zone de tapis",
+    "v4_zone_carpet_note": "Le robot traite ce sol comme un tapis.",
+    "v4_key_hard_floor_zone": "Zone de sol dur",
+    "v4_zone_hard_floor_note": "Le robot traite ce sol comme un sol dur.",
+    "v4_zone_carpet_added": "Zone de tapis ajoutée. Touchez-la pour la retirer.",
+    "v4_zone_hard_floor_added": "Zone de sol dur ajoutée. Touchez-la pour la retirer.",
+    "v4_zone_remove_floor": "Retirer cette zone ? Le robot déterminera lui-même le type de sol ici.",
+    "v4_zone_refused": "Votre dernière modification de zone n’a pas été appliquée. {reason}",
+    "v4_zone_not_docked": "Le robot doit être sur sa base pour ajouter une zone.",
+    "v4_zone_busy": "Le robot est occupé. Réessayez lorsqu’il se sera arrêté.",
+    "v4_zone_not_sent": "Le robot n’a pas pu être joint, rien n’a donc été envoyé. Réessayez dans une minute.",
+    "v4_zone_others_changed": "La modification a été faite, mais une autre zone a aussi changé. Vérifiez toutes les zones sur la carte.",
+    "v4_zone_unconfirmed": "La carte du robot n’a pas confirmé cette modification. Vérifiez les zones sur la carte avant de réessayer.",
+    "v4_zone_no_go_added": "Zone interdite ajoutée. Touchez-la pour la retirer.",
+    "v4_zone_pass_through_added": "Zone de passage ajoutée. Touchez-la pour la retirer.",
+    "v4_zone_removed": "Zone retirée.",
+    "v4_zone_sending": "En attente de son affichage sur la carte du robot…",
+    "v4_zone_kind": "Type de zone",
+    "v4_zone_width": "Largeur",
+    "v4_stain_title": "Nettoyer une tache",
+    "v4_stain_kind": "Type de tache",
+    "v4_stain_dry": "Tache sèche",
+    "v4_stain_dry_note": "Aspire et lave l’endroit.",
+    "v4_stain_wet": "Liquide renversé",
+    "v4_stain_wet_note": "Lave seulement, sans aspirer.",
+    "v4_stain_clean": "Nettoyer cet endroit",
+    "v4_stain_not_ready": "Le robot ne peut pas lancer de nettoyage pour le moment.",
+    "v4_notice_start_daily_limit": "La limite quotidienne de nettoyages est atteinte, rien n’a donc été envoyé.",
+    "v4_notice_start_map_changed": "La carte a changé, rien n’a donc été envoyé. Touchez à nouveau l’endroit.",
+    "v4_notice_stain_near_no_go": "Le cercle atteint une zone interdite ou un escalier, rien n’a donc été envoyé. Réduisez-le ou déplacez-le.",
+    "v4_notice_start_zones_unknown": "Les zones interdites du robot ne peuvent pas être lues pour le moment, rien n’a donc été envoyé. Réessayez dans une minute.",
+    "v4_zone_add": "Ajouter une zone",
+    "v4_zone_add_confirm": "Ajouter la zone",
+    "v4_zone_remove": "Retirer",
+    "v4_zone_remove_confirm": "Retirer la zone",
+    "v4_zone_remove_no_go": "Retirer cette zone interdite ? Le robot pourra circuler et nettoyer ici.",
+    "v4_zone_remove_pass_through": "Retirer cette zone de passage ? Le robot nettoiera ici.",
+    "v4_zone_form_failed": "Le formulaire n’a pas pu être chargé. Vérifiez votre connexion et réessayez.",
+    "v4_map_edit_elsewhere": "Modifiez les pièces et les étages dans l’app Matic. Touchez une pièce pour ajouter une zone.",
     "v4_key_robot_zone": "Zone définie dans l’app Matic",
     "v4_key_stairs": "Escaliers",
     "v4_key_pass_through": "Zone de passage",
@@ -483,6 +531,13 @@
     "v4_plan_name_invalid": "Utilisez des lettres ou des chiffres dans le nom du plan.",
     "v4_plan_name_example": "p. ex. Nettoyage du matin",
     "v4_new_plan": "Nouveau plan",
+    "v4_plan_duplicate": "Dupliquer",
+    "v4_plan_duplicate_limit": "Impossible de dupliquer ce plan tant qu’il compte plus de 100 pièces.",
+    "v4_plan_copy_name": "Copie de {name}",
+    "v4_plan_copy_name_numbered": "Copie de {name} ({number})",
+    "v4_reason_save_plan_offline": "Impossible d’enregistrer tant que Home Assistant n’est pas reconnecté.",
+    "v4_reason_save_plan_unavailable": "Impossible d’enregistrer, car vos plans n’ont pas été chargés. Choisissez Réessayer.",
+    "v4_reason_save_plan_loading": "Impossible d’enregistrer tant que vos plans ne sont pas chargés.",
     "v4_plan_unsaved": "Modifications non enregistrées",
     "v4_edit": "Modifier",
     "v4_edit_plan_named": "Modifier {plan}",
@@ -542,6 +597,8 @@
     "v4_cadence_coverage_available_modes": "Impossible d’ajouter une rotation d’aspiration tant que le mode de nettoyage de cette pièce n’inclut pas l’aspiration.",
     "v4_notice_stop_unconfirmed": "Vérifiez si le robot s’est arrêté.",
     "v4_start_unconfirmed": "Commande non confirmée",
+    "v4_notice_not_sent": "Commande non envoyée. Réessayez.",
+    "v4_notice_not_sent_held": "Commande non envoyée. Vérifiez le robot avant d’en envoyer une autre.",
     "v4_notice_action_unconfirmed": "Commande non confirmée. Vérifiez le robot avant d’en envoyer une autre.",
     "v4_notice_map_changed": "La carte a changé. Choisissez de nouveau ce qu’il faut nettoyer.",
     "v4_check_matic": "Vérifiez le robot avant d’envoyer une autre commande.",
@@ -595,7 +652,7 @@
     "v4_notice_queue_next": "{room} est la prochaine.",
     "v4_notice_queue_again": "{room} sera nettoyée de nouveau.",
     "v4_notice_queue_not_cleaning": "Les pièces et les zones ne peuvent être changées que pendant que le robot nettoie.",
-    "v4_notice_queue_between_rooms": "Le robot n’est pas dans une pièce de cette carte pour le moment. Réessayez quand il en nettoiera une.",
+    "v4_notice_queue_between_rooms": "Le robot est entre deux pièces. Réessayez lorsqu’il nettoiera.",
     "v4_notice_queue_unreadable": "Ce nettoyage comprend une zone personnalisée ; ses pièces ne peuvent donc pas être changées ici. Utilisez l’app Matic.",
     "v4_notice_queue_not_queued": "Cette pièce n’est pas en attente dans ce nettoyage.",
     "v4_notice_queue_room_already_queued": "Cette pièce est déjà en attente dans ce nettoyage.",
@@ -861,6 +918,10 @@
     "v4_tiptoe_restore_notice": "Home Assistant n’a pas pu rétablir Tiptoe après une pièce du plan et continue d’essayer. Si cela persiste, vérifiez Tiptoe dans l’app Matic.",
     "v4_deep_mop": "Lavage en deux passages",
     "v4_deep_mop_scope": "Laver chaque surface deux fois à chaque exécution.",
+    "v4_water_flow": "Débit d’eau du lavage",
+    "v4_water_flow_scope": "Quantité d’eau que le robot utilise pour laver.",
+    "v4_pet_waste": "Évitement des déjections d’animaux",
+    "v4_pet_waste_scope": "Le robot contourne les déjections d’animaux.",
     "v4_setting_needs_home_assistant": "Impossible de changer ce réglage tant que Home Assistant n’est pas reconnecté.",
     "v4_setting_needs_robot": "Impossible de changer ce réglage tant que le robot n’est pas en ligne.",
     "v4_setting_waiting": "En attente de ce réglage de la part du robot.",
@@ -880,7 +941,41 @@
     "v4_firmware_check_regression": "Certaines lectures du robot échouent",
     "v4_firmware_check_current": "À jour",
     "v4_matic_app_schedules": "Horaires de l’app Matic",
-    "v4_matic_app_schedules_detail": "Conservés par le robot. Modifiez-les dans l’app Matic.",
+    "v4_matic_app_schedules_detail": "Ajoutez, modifiez ou supprimez ce que le robot lance de lui-même.",
+    "v4_schedules_add": "Le robot les exécute de lui-même, même lorsque Home Assistant est arrêté.",
+    "v4_schedules_none": "Le robot n’a aucun horaire.",
+    "v4_schedules_unread": "Impossible de lire les horaires du robot. Vérifiez que le robot est en ligne, puis réessayez.",
+    "v4_schedules_calendar": "Ouvrir le calendrier",
+    "v4_schedule_unnamed": "Nettoyage programmé",
+    "v4_schedule_every_day": "Tous les jours",
+    "v4_schedule_rooms_one": "1 pièce",
+    "v4_schedule_rooms": "{count} pièces",
+    "v4_schedule_app_only": "Celui-ci ne peut être modifié que dans l’app Matic.",
+    "v4_schedule_remove": "Supprimer l’horaire",
+    "v4_schedule_remove_named": "Retirer {name}",
+    "v4_schedule_remove_confirm": "Supprimer {name} ? Le robot ne l’exécutera plus. Cette action est irréversible.",
+    "v4_schedule_keep": "Garder l’horaire",
+    "v4_schedule_removed": "{name} a été supprimé.",
+    "v4_schedule_changed": "Cet horaire a changé depuis que vous l’avez ouvert. Rien n’a été envoyé. Vérifiez-le ci-dessous, puis réessayez.",
+    "v4_schedule_arrived": "L’horaire que vous aviez ajouté est bien là, rien n’a donc été envoyé. Vérifiez-le ci-dessous. Enregistrez à nouveau pour ajouter aussi celui-ci.",
+    "v4_schedule_not_sent": "Cette modification n’a pas été envoyée. Vérifiez que le robot est en ligne, puis réessayez.",
+    "v4_schedule_unconfirmed": "Le robot n’a pas confirmé cette modification. Vérifiez l’horaire dans l’app Matic avant de réessayer.",
+    "v4_schedule_added": "L’horaire a été ajouté.",
+    "v4_schedule_saved": "L’horaire a été modifié.",
+    "v4_schedule_refill": "Remplissage d’eau",
+    "v4_schedule_change_named": "Modifier {name}",
+    "v4_schedule_needs_sink": "Pour ajouter un horaire de remplissage, enregistrez d’abord l’emplacement de l’évier de cet étage dans l’app Matic.",
+    "v4_schedule_add_cleaning": "Ajouter un horaire de nettoyage",
+    "v4_schedule_add_refill": "Ajouter un horaire de remplissage",
+    "v4_schedule_needs_name": "Saisissez un nom.",
+    "v4_schedule_needs_day": "Choisissez au moins un jour.",
+    "v4_schedule_needs_time": "Saisissez une heure.",
+    "v4_schedule_rooms_app_only": "Les pièces et le mode de nettoyage de cet horaire ne peuvent être modifiés que dans l’app Matic. Ils restent inchangés.",
+    "v4_schedule_needs_room": "Choisissez au moins une pièce.",
+    "v4_schedule_refill_detail": "Le robot se rend à l’emplacement de l’évier et attend que vous remplissiez son eau.",
+    "v4_schedule_days": "Jours",
+    "v4_schedule_time_zone": "Heure ({zone})",
+    "v4_schedule_time": "Heure",
     "v4_setting_busy": "Disponible à la fin du nettoyage",
     "v4_count_app_cleans": "Compter les nettoyages lancés dans l’app",
     "v4_count_app_cleans_detail": "Les pièces nettoyées depuis l’app Matic ou ses horaires font avancer les routines partagées.",
@@ -982,13 +1077,9 @@
     "v4_queue_waiting": "En attente",
     "v4_mode_mop": "Laver",
     "v4_mode_vacuum": "Aspirer",
-    "v4_mode_vacuum_mop": "Aspirer et laver",
-    "v4_coverage_heavy_duty": "Intensive",
-    "v4_coverage_quick": "Rapide",
     "v4_coverage_quick_hint": "Rapide fait un seul passage à vive allure.",
     "v4_coverage_optimal_hint": "Optimale parcourt le sol dans les deux sens, pour le nettoyage quotidien.",
     "v4_coverage_heavy_hint": "Intensive est plus lente et plus puissante, pour la saleté fine incrustée dans le sol.",
-    "v4_coverage_standard": "Optimale",
     "v4_queue_catalog_failed": "Impossible de charger les pièces de ce nettoyage.",
     "v4_queue_catalog_held": "Impossible de modifier la file d’attente tant que la carte actuelle et la liste des pièces ne sont pas prêtes.",
     "v4_queue_room_or_area": "Pièce ou zone",
@@ -1491,7 +1582,28 @@
     "v4_layer_trail_waiting": "Le trajet apparaît à mesure que le robot se déplace.",
     "v4_layer_zones_note": "Masquées sur la carte. Les restrictions s’appliquent toujours.",
     "v4_household_map_unavailable": "Home Assistant ne peut pas afficher la carte pour le moment. Si cela persiste, demandez à un administrateur Home Assistant de vérifier la caméra Carte du robot.",
-    "v4_household_note": "Demandez à un administrateur Home Assistant de modifier les plans, les photos ou les réglages du robot."
+    "v4_household_note": "Demandez à un administrateur Home Assistant de modifier les plans, les photos ou les réglages du robot.",
+    "v4_photo_delete_title": "Supprimer la photo ?",
+    "v4_photo_delete_detail": "Cette action supprime la photo du robot, donc aussi de l’app Matic, et de Home Assistant. Elle est irréversible.",
+    "v4_photo_delete_failed": "Home Assistant ne peut pas confirmer la suppression de la photo, elle reste donc ici. Vérifiez que le robot est en ligne, puis réessayez.",
+    "v4_photo_keep": "Garder la photo",
+    "v4_photo_deleting": "Suppression…",
+    "v4_name_invalid": "Utilisez de 1 à 64 lettres, chiffres ou symboles.",
+    "v4_name_taken": "Ce nom est déjà utilisé. Choisissez-en un autre.",
+    "v4_name_busy": "Impossible de renommer une pièce tant que le robot n’a pas terminé et que Home Assistant n’a pas enregistré son nettoyage.",
+    "v4_name_unknown": "Cet élément n’est plus sur la carte du robot. Fermez Noms, puis rouvrez-le.",
+    "v4_name_saved": "Nom enregistré",
+    "v4_name_unconfirmed": "Home Assistant ne peut pas confirmer le nouveau nom. Vérifiez que le robot est en ligne, puis réessayez.",
+    "v4_name_room": "Pièce",
+    "v4_name_floor": "Étage",
+    "v4_name_room_note": "Les plans enregistrés et l’historique de nettoyage suivent le nouveau nom. Changez l’ancien nom dans les automatisations et les scripts qui le mentionnent.",
+    "v4_name_robot_note": "Home Assistant continue d’afficher le nom défini là-bas : {name}.",
+    "v4_rename_named": "Renommer {name}",
+    "v4_names": "Noms",
+    "v4_names_detail": "Renommer le robot, ses étages et ses pièces",
+    "v4_names_note": "L’app Matic affiche aussi ces noms.",
+    "v4_names_failed": "Impossible de charger les noms. Vérifiez que le robot est en ligne, puis réessayez.",
+    "v4_photo_delete": "Supprimer la photo"
   },
   "config": {
     "flow_title": "{name}",
@@ -1742,6 +1854,12 @@
         "heavy_duty": "Intensive",
         "quick": "Rapide",
         "standard": "Optimale"
+      }
+    },
+    "stain": {
+      "options": {
+        "dry": "Tache sèche",
+        "wet": "Liquide renversé"
       }
     },
     "firmware_notification_action": {
@@ -2398,7 +2516,7 @@
       "message": "{room} ne peut être ignorée, déplacée ou nettoyée de nouveau que pendant que le robot nettoie."
     },
     "queue_current_room_unknown": {
-      "message": "Le robot n’est pas dans une pièce de cette carte pour le moment ; {room} ne peut donc pas encore être modifiée. Réessayez quand il nettoiera une pièce."
+      "message": "Le robot est entre deux pièces, {room} ne peut donc pas encore être modifiée. Réessayez lorsqu’il nettoiera depuis un moment."
     },
     "queue_plan_unreadable": {
       "message": "Ce nettoyage comprend une zone personnalisée ou un plan que l’intégration ne peut pas lire ; {room} ne peut donc pas être modifiée. Utilisez l’app Matic."
@@ -2712,6 +2830,9 @@
     "spot_outside_room": {
       "message": "Ce point n’est plus dans {room}. Touchez de nouveau la carte."
     },
+    "stain_in_no_go_zone": {
+      "message": "Ce cercle atteint une zone interdite ou un escalier. Réduisez-le ou déplacez-le."
+    },
     "spot_task_changed": {
       "message": "Le nettoyage s’est terminé avant que le robot puisse être envoyé à ce point. Réessayez."
     },
@@ -2907,6 +3028,36 @@
         "map_session_key": {
           "name": "Clé de la carte",
           "description": "La carte sur laquelle le point a été choisi. Le robot n’est pas envoyé si sa carte a changé depuis."
+        }
+      }
+    },
+    "clean_stain": {
+      "name": "Nettoyer une tache",
+      "description": "Nettoie un endroit sur la carte actuelle du robot, comme Target stain dans l’app Matic. Matic Map l’utilise lorsque vous touchez le sol.",
+      "fields": {
+        "room": {
+          "name": "Pièce",
+          "description": "Nom ou identifiant de la pièce où se trouve la tache."
+        },
+        "x": {
+          "name": "X",
+          "description": "Mètres le long de l’axe x de la carte."
+        },
+        "y": {
+          "name": "Y",
+          "description": "Mètres le long de l’axe y de la carte."
+        },
+        "radius": {
+          "name": "Rayon",
+          "description": "Distance entre le centre de la tache et le bord du cercle à nettoyer."
+        },
+        "stain": {
+          "name": "Tache",
+          "description": "Tache sèche aspire et lave l’endroit. Liquide renversé le lave seulement."
+        },
+        "map_session_key": {
+          "name": "Légende de la carte",
+          "description": "La carte sur laquelle la tache a été choisie. Le robot ne démarre pas si sa carte a changé depuis."
         }
       }
     },

@@ -183,6 +183,8 @@
     "v4_map_unavailable": "Mapa no disponible",
     "v4_map_missing_clean": "Aún puedes limpiar todo. Para elegir habitaciones hace falta el mapa.",
     "v4_map_unavailable_status": "Para limpiar hace falta un mapa en vivo.",
+    "v4_map_unsupported": "Versión del mapa no compatible",
+    "v4_map_unsupported_status": "Inicia las limpiezas en la app de Matic y busca una actualización de Matic (Unofficial).",
     "v4_map_load_failed": "Home Assistant no pudo cargar el mapa.",
     "v4_active_map_unavailable": "Mapa en vivo no disponible",
     "v4_mapped_floors": "Pisos con mapa",
@@ -296,8 +298,54 @@
     "v4_key_carpet": "Alfombra",
     "v4_key_vent": "Rejilla de ventilación",
     "v4_key_no_go": "Zona prohibida",
-    "v4_zone_edit_elsewhere": "Edita las zonas en la app de Matic.",
-    "v4_map_edit_elsewhere": "Edita las habitaciones, los pisos y las zonas en la app de Matic.",
+    "v4_zone_edit_elsewhere": "Edita esta zona en la app de Matic.",
+    "v4_zone_map_changed": "El mapa cambió, así que no se envió nada. Cierra esto y vuelve a tocar el punto.",
+    "v4_zone_outside_rooms": "Toca dentro de una habitación para colocar una zona.",
+    "v4_zone_limit": "Este mapa ya tiene todas las zonas que Matic Map puede mostrar.",
+    "v4_zone_already_there": "Este punto ya está en una zona de este tipo.",
+    "v4_zone_near_dock": "Está demasiado cerca de la base. Aléjala o hazla más pequeña para que el robot pueda salir y volver.",
+    "v4_zone_dock_unknown": "El robot no ha indicado dónde está, así que no se envió nada. Inténtalo de nuevo en un minuto.",
+    "v4_zone_changed": "Esta zona cambió desde que la abriste, así que no se envió nada. Revisa el mapa y vuelve a tocarla.",
+    "v4_zone_unreadable": "No se pudieron leer las zonas del robot, así que no se envió nada. Inténtalo de nuevo en un minuto.",
+    "v4_key_carpet_zone": "Zona de alfombra",
+    "v4_zone_carpet_note": "El robot trata este suelo como alfombra.",
+    "v4_key_hard_floor_zone": "Zona de suelo duro",
+    "v4_zone_hard_floor_note": "El robot trata este suelo como suelo duro.",
+    "v4_zone_carpet_added": "Zona de alfombra añadida. Tócala para quitarla.",
+    "v4_zone_hard_floor_added": "Zona de suelo duro añadida. Tócala para quitarla.",
+    "v4_zone_remove_floor": "¿Quitar esta zona? El robot decidirá por sí mismo qué tipo de suelo hay aquí.",
+    "v4_zone_refused": "Tu último cambio de zona no se aplicó. {reason}",
+    "v4_zone_not_docked": "El robot tiene que estar en su base para añadir una zona.",
+    "v4_zone_busy": "El robot está ocupado. Inténtalo de nuevo cuando se haya detenido.",
+    "v4_zone_not_sent": "No se pudo comunicar con el robot, así que no se envió nada. Inténtalo de nuevo en un minuto.",
+    "v4_zone_others_changed": "El cambio se hizo, pero otra zona también cambió. Revisa todas las zonas del mapa.",
+    "v4_zone_unconfirmed": "El mapa del robot no ha confirmado este cambio. Revisa las zonas del mapa antes de intentarlo de nuevo.",
+    "v4_zone_no_go_added": "Zona prohibida añadida. Tócala para quitarla.",
+    "v4_zone_pass_through_added": "Zona de paso añadida. Tócala para quitarla.",
+    "v4_zone_removed": "Zona quitada.",
+    "v4_zone_sending": "Esperando a que aparezca en el mapa del robot…",
+    "v4_zone_kind": "Tipo de zona",
+    "v4_zone_width": "Ancho",
+    "v4_stain_title": "Limpiar una mancha",
+    "v4_stain_kind": "Tipo de mancha",
+    "v4_stain_dry": "Mancha seca",
+    "v4_stain_dry_note": "Aspira y trapea el punto.",
+    "v4_stain_wet": "Derrame",
+    "v4_stain_wet_note": "Solo trapea, sin aspirar.",
+    "v4_stain_clean": "Limpiar este punto",
+    "v4_stain_not_ready": "El robot no puede iniciar una limpieza ahora.",
+    "v4_notice_start_daily_limit": "Se alcanzó el límite diario de limpiezas, así que no se envió nada.",
+    "v4_notice_start_map_changed": "El mapa cambió, así que no se envió nada. Vuelve a tocar el punto.",
+    "v4_notice_stain_near_no_go": "El círculo llega a una zona prohibida o a unas escaleras, así que no se envió nada. Hazlo más pequeño o muévelo.",
+    "v4_notice_start_zones_unknown": "Las zonas prohibidas del robot no se pueden leer ahora, así que no se envió nada. Inténtalo de nuevo en un minuto.",
+    "v4_zone_add": "Añadir una zona",
+    "v4_zone_add_confirm": "Añadir zona",
+    "v4_zone_remove": "Quitar",
+    "v4_zone_remove_confirm": "Quitar zona",
+    "v4_zone_remove_no_go": "¿Quitar esta zona prohibida? El robot podrá circular y limpiar aquí.",
+    "v4_zone_remove_pass_through": "¿Quitar esta zona de paso? El robot limpiará aquí.",
+    "v4_zone_form_failed": "No se pudo cargar el formulario. Revisa tu conexión e inténtalo de nuevo.",
+    "v4_map_edit_elsewhere": "Edita las habitaciones y los pisos en la app de Matic. Toca una habitación para añadir una zona.",
     "v4_key_robot_zone": "Zona definida en la app de Matic",
     "v4_key_stairs": "Escaleras",
     "v4_key_pass_through": "Zona de paso",
@@ -483,6 +531,13 @@
     "v4_plan_name_invalid": "Usa letras o números en el nombre del plan.",
     "v4_plan_name_example": "p. ej., Limpieza de la mañana",
     "v4_new_plan": "Nuevo plan",
+    "v4_plan_duplicate": "Duplicar",
+    "v4_plan_duplicate_limit": "No se puede duplicar este plan hasta que tenga 100 habitaciones o menos.",
+    "v4_plan_copy_name": "Copia de {name}",
+    "v4_plan_copy_name_numbered": "Copia de {name} ({number})",
+    "v4_reason_save_plan_offline": "No se puede guardar hasta que Home Assistant se vuelva a conectar.",
+    "v4_reason_save_plan_unavailable": "No se puede guardar porque tus planes no se cargaron. Elige Intentar de nuevo.",
+    "v4_reason_save_plan_loading": "No se puede guardar hasta que terminen de cargarse tus planes.",
     "v4_plan_unsaved": "Cambios sin guardar",
     "v4_edit": "Editar",
     "v4_edit_plan_named": "Editar {plan}",
@@ -542,6 +597,8 @@
     "v4_cadence_coverage_available_modes": "No se puede añadir una rotación de aspirado hasta que el modo de limpieza de esta habitación incluya aspirar.",
     "v4_notice_stop_unconfirmed": "Comprueba si el robot se detuvo.",
     "v4_start_unconfirmed": "Orden sin confirmar",
+    "v4_notice_not_sent": "La orden no se envió. Inténtalo de nuevo.",
+    "v4_notice_not_sent_held": "La orden no se envió. Comprueba el robot antes de enviar otra.",
     "v4_notice_action_unconfirmed": "Orden sin confirmar. Comprueba el robot antes de enviar otra.",
     "v4_notice_map_changed": "El mapa cambió. Vuelve a elegir qué limpiar.",
     "v4_check_matic": "Comprueba el robot antes de enviar otra orden.",
@@ -595,7 +652,7 @@
     "v4_notice_queue_next": "{room} es la siguiente.",
     "v4_notice_queue_again": "{room} se limpiará de nuevo.",
     "v4_notice_queue_not_cleaning": "Las habitaciones y áreas solo se pueden cambiar mientras el robot limpia.",
-    "v4_notice_queue_between_rooms": "El robot no está ahora en una habitación de este mapa. Inténtalo de nuevo cuando esté limpiando una.",
+    "v4_notice_queue_between_rooms": "El robot está entre habitaciones. Inténtalo de nuevo cuando esté limpiando.",
     "v4_notice_queue_unreadable": "Esta limpieza incluye un área personalizada, así que sus habitaciones no se pueden cambiar aquí. Usa la app de Matic.",
     "v4_notice_queue_not_queued": "Esa habitación no está en espera en esta limpieza.",
     "v4_notice_queue_room_already_queued": "Esa habitación ya está en espera en esta limpieza.",
@@ -861,6 +918,10 @@
     "v4_tiptoe_restore_notice": "Home Assistant no pudo restaurar Tiptoe después de una habitación del plan y lo sigue intentando. Si esto continúa, revisa Tiptoe en la app de Matic.",
     "v4_deep_mop": "Trapeado de doble pasada",
     "v4_deep_mop_scope": "Trapear cada zona dos veces en cada ejecución.",
+    "v4_water_flow": "Flujo de agua al trapear",
+    "v4_water_flow_scope": "Cuánta agua usa el robot al trapear.",
+    "v4_pet_waste": "Evitar desechos de mascotas",
+    "v4_pet_waste_scope": "El robot esquiva los excrementos de mascotas.",
     "v4_setting_needs_home_assistant": "No se puede cambiar hasta que Home Assistant se vuelva a conectar.",
     "v4_setting_needs_robot": "No se puede cambiar hasta que el robot tenga conexión.",
     "v4_setting_waiting": "Esperando a que el robot informe de este ajuste.",
@@ -880,7 +941,41 @@
     "v4_firmware_check_regression": "Fallan algunas lecturas del robot",
     "v4_firmware_check_current": "Actualizado",
     "v4_matic_app_schedules": "Horarios de la app de Matic",
-    "v4_matic_app_schedules_detail": "Los guarda el robot. Edítalos en la app de Matic.",
+    "v4_matic_app_schedules_detail": "Añade, cambia o elimina lo que el robot ejecuta por sí solo.",
+    "v4_schedules_add": "El robot los ejecuta por sí solo, incluso cuando Home Assistant está apagado.",
+    "v4_schedules_none": "El robot no tiene horarios.",
+    "v4_schedules_unread": "No se pudieron leer los horarios del robot. Comprueba que el robot esté conectado e inténtalo de nuevo.",
+    "v4_schedules_calendar": "Abrir el calendario",
+    "v4_schedule_unnamed": "Limpieza programada",
+    "v4_schedule_every_day": "Todos los días",
+    "v4_schedule_rooms_one": "1 habitación",
+    "v4_schedule_rooms": "{count} habitaciones",
+    "v4_schedule_app_only": "Este solo se puede cambiar en la app de Matic.",
+    "v4_schedule_remove": "Eliminar el horario",
+    "v4_schedule_remove_named": "Quitar {name}",
+    "v4_schedule_remove_confirm": "¿Eliminar {name}? El robot dejará de ejecutarlo. No se puede deshacer.",
+    "v4_schedule_keep": "Conservar el horario",
+    "v4_schedule_removed": "Se eliminó {name}.",
+    "v4_schedule_changed": "Este horario cambió desde que lo abriste. No se envió nada. Revísalo abajo e inténtalo de nuevo.",
+    "v4_schedule_arrived": "El horario que añadiste antes sí está, así que no se envió nada. Revísalo abajo. Guarda de nuevo para añadir también este.",
+    "v4_schedule_not_sent": "Este cambio no se envió. Comprueba que el robot esté conectado e inténtalo de nuevo.",
+    "v4_schedule_unconfirmed": "El robot no ha confirmado este cambio. Revisa el horario en la app de Matic antes de intentarlo de nuevo.",
+    "v4_schedule_added": "Se añadió el horario.",
+    "v4_schedule_saved": "Se cambió el horario.",
+    "v4_schedule_refill": "Relleno de agua",
+    "v4_schedule_change_named": "Cambiar {name}",
+    "v4_schedule_needs_sink": "Para añadir un horario de relleno, primero guarda la ubicación del fregadero de este piso en la app de Matic.",
+    "v4_schedule_add_cleaning": "Añadir horario de limpieza",
+    "v4_schedule_add_refill": "Añadir horario de relleno",
+    "v4_schedule_needs_name": "Escribe un nombre.",
+    "v4_schedule_needs_day": "Elige al menos un día.",
+    "v4_schedule_needs_time": "Escribe una hora.",
+    "v4_schedule_rooms_app_only": "Las habitaciones y el modo de limpieza de este horario solo se pueden cambiar en la app de Matic. Se quedan como están.",
+    "v4_schedule_needs_room": "Elige al menos una habitación.",
+    "v4_schedule_refill_detail": "El robot va a la ubicación del fregadero y espera a que rellenes su agua.",
+    "v4_schedule_days": "Días",
+    "v4_schedule_time_zone": "Hora ({zone})",
+    "v4_schedule_time": "Hora",
     "v4_setting_busy": "Disponible cuando termine la limpieza",
     "v4_count_app_cleans": "Contar las limpiezas iniciadas en la app",
     "v4_count_app_cleans_detail": "Las habitaciones limpiadas desde la app de Matic o sus horarios hacen avanzar las rutinas compartidas.",
@@ -982,13 +1077,9 @@
     "v4_queue_waiting": "En espera",
     "v4_mode_mop": "Trapear",
     "v4_mode_vacuum": "Aspirar",
-    "v4_mode_vacuum_mop": "Aspirar y trapear",
-    "v4_coverage_heavy_duty": "Intensiva",
-    "v4_coverage_quick": "Rápida",
     "v4_coverage_quick_hint": "Rápida hace una sola pasada veloz.",
     "v4_coverage_optimal_hint": "Óptima cruza el piso en ambos sentidos, para la limpieza diaria.",
     "v4_coverage_heavy_hint": "Intensiva es más lenta y potente, para la suciedad fina incrustada en el piso.",
-    "v4_coverage_standard": "Óptima",
     "v4_queue_catalog_failed": "No se pudieron cargar las habitaciones de esta limpieza.",
     "v4_queue_catalog_held": "No se puede cambiar la cola hasta que el mapa actual y la lista de habitaciones estén listos.",
     "v4_queue_room_or_area": "Habitación o área",
@@ -1491,7 +1582,28 @@
     "v4_layer_trail_waiting": "El recorrido aparece a medida que el robot se mueve.",
     "v4_layer_zones_note": "Ocultas en el mapa. Las restricciones siguen vigentes.",
     "v4_household_map_unavailable": "Home Assistant no puede mostrar el mapa ahora. Si esto continúa, pide a un administrador de Home Assistant que revise la cámara Mapa del robot.",
-    "v4_household_note": "Pide a un administrador de Home Assistant que cambie los planes, las fotos o los ajustes del robot."
+    "v4_household_note": "Pide a un administrador de Home Assistant que cambie los planes, las fotos o los ajustes del robot.",
+    "v4_photo_delete_title": "¿Eliminar la foto?",
+    "v4_photo_delete_detail": "Se elimina la foto del robot, por lo que la app de Matic también la pierde, y de Home Assistant. No se puede deshacer.",
+    "v4_photo_delete_failed": "Home Assistant no puede confirmar que la foto se eliminó, así que sigue aquí. Comprueba que el robot esté conectado e inténtalo de nuevo.",
+    "v4_photo_keep": "Conservar la foto",
+    "v4_photo_deleting": "Eliminando…",
+    "v4_name_invalid": "Usa de 1 a 64 letras, números o símbolos.",
+    "v4_name_taken": "Este nombre ya está en uso. Elige otro.",
+    "v4_name_busy": "No se puede cambiar el nombre de una habitación hasta que el robot termine y Home Assistant haya registrado su limpieza.",
+    "v4_name_unknown": "Esto ya no está en el mapa del robot. Cierra Nombres y vuelve a abrirlo.",
+    "v4_name_saved": "Nombre guardado",
+    "v4_name_unconfirmed": "Home Assistant no puede confirmar el nuevo nombre. Comprueba que el robot esté conectado e inténtalo de nuevo.",
+    "v4_name_room": "Habitación",
+    "v4_name_floor": "Piso",
+    "v4_name_room_note": "Los planes guardados y el historial de limpieza usan el nuevo nombre. Cambia el nombre anterior en las automatizaciones y los scripts que lo mencionen.",
+    "v4_name_robot_note": "Home Assistant sigue mostrando el nombre configurado allí: {name}.",
+    "v4_rename_named": "Cambiar el nombre de {name}",
+    "v4_names": "Nombres",
+    "v4_names_detail": "Cambia el nombre del robot, de sus pisos y de sus habitaciones",
+    "v4_names_note": "La app de Matic también muestra estos nombres.",
+    "v4_names_failed": "No se pudieron cargar los nombres. Comprueba que el robot esté conectado e inténtalo de nuevo.",
+    "v4_photo_delete": "Eliminar la foto"
   },
   "config": {
     "flow_title": "{name}",
@@ -1742,6 +1854,12 @@
         "heavy_duty": "Intensiva",
         "quick": "Rápida",
         "standard": "Óptima"
+      }
+    },
+    "stain": {
+      "options": {
+        "dry": "Mancha seca",
+        "wet": "Derrame"
       }
     },
     "firmware_notification_action": {
@@ -2398,7 +2516,7 @@
       "message": "{room} solo se puede omitir, mover o limpiar de nuevo mientras el robot limpia."
     },
     "queue_current_room_unknown": {
-      "message": "El robot no está ahora en una habitación de este mapa, así que {room} aún no se puede cambiar. Inténtalo de nuevo cuando esté limpiando una habitación."
+      "message": "El robot está entre habitaciones, así que {room} aún no se puede cambiar. Inténtalo de nuevo cuando lleve un momento limpiando."
     },
     "queue_plan_unreadable": {
       "message": "Esta limpieza incluye un área personalizada o un plan que la integración no puede leer, así que {room} no se puede cambiar. Usa la app de Matic."
@@ -2712,6 +2830,9 @@
     "spot_outside_room": {
       "message": "Ese punto ya no está en {room}. Toca el mapa de nuevo."
     },
+    "stain_in_no_go_zone": {
+      "message": "Ese círculo llega a una zona prohibida o a unas escaleras. Hazlo más pequeño o muévelo."
+    },
     "spot_task_changed": {
       "message": "La limpieza terminó antes de poder enviar el robot a ese punto. Inténtalo de nuevo."
     },
@@ -2907,6 +3028,36 @@
         "map_session_key": {
           "name": "Clave del mapa",
           "description": "El mapa en el que se eligió el punto. El robot no se envía si su mapa cambió desde entonces."
+        }
+      }
+    },
+    "clean_stain": {
+      "name": "Limpiar una mancha",
+      "description": "Limpia un punto del mapa actual del robot, como Target stain en la app de Matic. Matic Map lo usa cuando tocas el suelo.",
+      "fields": {
+        "room": {
+          "name": "Habitación",
+          "description": "Nombre o ID de la habitación donde está la mancha."
+        },
+        "x": {
+          "name": "X",
+          "description": "Metros en el eje x del mapa."
+        },
+        "y": {
+          "name": "Y",
+          "description": "Metros en el eje y del mapa."
+        },
+        "radius": {
+          "name": "Radio",
+          "description": "Distancia desde el centro de la mancha hasta el borde del círculo que se va a limpiar."
+        },
+        "stain": {
+          "name": "Mancha",
+          "description": "Mancha seca aspira y trapea el punto. Derrame solo lo trapea."
+        },
+        "map_session_key": {
+          "name": "Leyenda del mapa",
+          "description": "El mapa en el que se eligió la mancha. El robot no empieza si su mapa ha cambiado desde entonces."
         }
       }
     },
