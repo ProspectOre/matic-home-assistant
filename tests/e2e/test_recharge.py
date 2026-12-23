@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+from homeassistant.core import HomeAssistant
 
 from .hermes_sim import Phase, SimulatedRobot
 from .plan_run import PlanRun, expect_finished
@@ -34,8 +35,9 @@ async def test_a_recharge_holds_the_room_and_the_clean_carries_on(
     assert len(plan.coverage_commands()) == 1
 
 
+@pytest.mark.parametrize("restart", [False, True])
 async def test_a_clean_that_ends_low_on_charge_keeps_its_credit(
-    plan: PlanRun, robot: SimulatedRobot
+    plan: PlanRun, robot: SimulatedRobot, hass: HomeAssistant, restart: bool
 ) -> None:
     """A robot can keep an ended task's identity for a while after it docks."""
     await plan.start()
@@ -44,10 +46,14 @@ async def test_a_clean_that_ends_low_on_charge_keeps_its_credit(
     robot.finish_room()
     robot.low_charge_recharge()
     await plan.held_for("low_charge")
+    if restart:
+        assert await hass.config_entries.async_reload(plan.entry.entry_id)
+        await plan.wait_for_recovery()
+        await plan.held_for("low_charge")
     robot.finish_session()
     robot.arrive_at_dock()
 
-    finished = await plan.outcome()
+    finished = await plan.wait_for_finished()
     expect_finished(
         finished, "completed", "all_rooms_verified", 2, "docked", "charging"
     )

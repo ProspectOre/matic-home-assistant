@@ -433,18 +433,19 @@ class _LegRun:
         self.dispatch = replace(dispatch, native_identity=self.native_identity)
         await self.checkpoint_dispatch(self.dispatch)
         if start_state is RobotActivity.PAUSED or recovered_suspended:
-            await self.async_hold(
+            goes_on = await self.async_resumed(
                 self.recovered_suspend_reason or "paused",
                 managed_run.remaining_completion_time(
                     self.dispatch, self.call.data["completion_timeout"]
                 ),
             )
         else:
+            goes_on = True
             await self.manager.ledger.async_mark_resumed(
                 self.serial_number, self.plan_id, self.active_room
             )
         self.room_started = True
-        return True
+        return goes_on
 
     async def async_watch(self) -> None:
         """Follow the mission room by room until it ends within its budget."""
@@ -489,21 +490,11 @@ class _LegRun:
                             f"{self.active_room.name} stopped without verified "
                             "completion"
                         )
-                    try:
-                        await self.async_hold(
-                            _HOLD_REASONS[outcome],
-                            self.call.data["completion_timeout"],
-                        )
-                    except NativeTaskEndedError:
-                        # A mission that finished low on charge can look held
-                        # until the robot clears its identity. History decides.
-                        if outcome is not RoomRunOutcome.SUSPENDED:
-                            raise
-                        mission_timeout.reschedule(None)
-                        if not await self.async_verify_end(
-                            history=self.async_finished_history
-                        ):
-                            raise
+                    if not await self.async_resumed(
+                        _HOLD_REASONS[outcome],
+                        self.call.data["completion_timeout"],
+                        mission_timeout,
+                    ):
                         return
         finally:
             refresh_task.cancel()
@@ -518,6 +509,29 @@ class _LegRun:
             self.native_identity,
             cancel_event=self.cancel_event,
         )
+
+    async def async_resumed(
+        self,
+        reason: str,
+        seconds: float,
+        mission_timeout: asyncio.Timeout | None = None,
+    ) -> bool:
+        """Hold the leg; return False once history settles a mission that ended.
+
+        A mission that finished low on charge can look held until the robot
+        clears its identity, so its history decides.
+        """
+        try:
+            await self.async_hold(reason, seconds)
+        except NativeTaskEndedError:
+            if reason != "low_charge":
+                raise
+            if mission_timeout is not None:
+                mission_timeout.reschedule(None)
+            if not await self.async_verify_end(history=self.async_finished_history):
+                raise
+            return False
+        return True
 
     async def async_hold(self, reason: str, seconds: float) -> None:
         """Record a paused or low-charge leg and wait for its owned resume."""
