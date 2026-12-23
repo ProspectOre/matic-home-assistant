@@ -182,7 +182,7 @@ export class RobotMotionController {
       const reply = this.#backend.service(domain, service, data, entityId, { acknowledgementTimeout: "mutation" });
       // The robot's report, or a Smart Stop's phase, settles these. Without
       // the chunk the hold stays for Check robot status.
-      if (!startingClean) void import("./motion-status").then(({ settleAccepted }) =>
+      if (!startingClean || visiting) void import("./motion-status").then(({ settleAccepted }) =>
         settleAccepted(this.#store, this, this.#callbacks, projection, service, data, sent, reply)).catch(() => undefined);
       await reply;
       if (!current()) return false;
