@@ -44,6 +44,9 @@ const BLOCKING: readonly CadenceReason[] = [
   "room_not_on_current_map", "shared_schedule_unavailable", "invalid_cadence_policy", "coverage_requires_vacuum",
 ];
 
+/** Whether a box was ticked by touch or mouse, which shows no focus ring, rather than from the keyboard. */
+const byPointer = (event: Event): boolean => !(event.currentTarget as HTMLElement).matches(":focus-visible");
+
 /**
  * The plan picker and a plan's Run view. Their rows and copy
  * load with the workflow views, since only the plan workflows show them.
@@ -74,6 +77,8 @@ export class MaticPlanViewsV4 extends LitElement {
   protected _roomQuery = "";
   /** The control a move or an area change was made from, focused again once the rows have moved. */
   #refocus: string | null = null;
+  /** A row ticked by touch or mouse takes focus back where it went, without the list following it. */
+  #refocusInPlace = false;
   /** Restore a toggled interval only within this edit session. */
   readonly #choices = new Map<string, RoomCadencePolicy>();
   readonly #intervals = new Map<string, number>();
@@ -381,8 +386,9 @@ export class MaticPlanViewsV4 extends LitElement {
     if (this.renderRoot.querySelector("[data-check-rooms]:focus")) this.#refocus = null;
     if (this.#refocus) {
       (this.renderRoot.querySelector<HTMLElement>(this.#refocus)
-        ?? this.renderRoot.querySelector<HTMLElement>(".edit input[type=checkbox]"))?.focus();
+        ?? this.renderRoot.querySelector<HTMLElement>(".edit input[type=checkbox]"))?.focus({ preventScroll: this.#refocusInPlace });
       this.#refocus = null;
+      this.#refocusInPlace = false;
     }
   }
 
@@ -408,12 +414,13 @@ export class MaticPlanViewsV4 extends LitElement {
    * An unticked area keeps its settings until Save, as a room does, so
    * ticking it again restores them.
    */
-  #toggleArea(areaId: string, saved?: SavedArea): void {
+  #toggleArea(areaId: string, event: Event, saved?: SavedArea): void {
     const draft = this.state.planDraft;
     const parked = draft.parkedAreas ?? [];
     const others = (list: readonly PlanDraftArea[]) => list.filter((area) => area.areaId !== areaId);
     const area = draft.areas.find((candidate) => candidate.areaId === areaId);
     if (this.#held()) return;
+    this.#refocusInPlace = byPointer(event);
     if (area) {
       this.#refocus = `[data-area-add="${CSS.escape(areaId)}"]`;
       this.#patch({ areas: others(draft.areas), parkedAreas: [...others(parked), area] });
@@ -492,7 +499,12 @@ export class MaticPlanViewsV4 extends LitElement {
         aria-disabled=${held || limited ? "true" : nothing}
         aria-describedby=${held ?? (limited ? "room-limit" : nothing)}
         @click=${(event: Event) => { if (held || limited) event.preventDefault(); }}
-        @change=${() => this.#intent({ type: "toggle-room", roomId })}
+        @change=${(event: Event) => {
+          // Ticking or unticking moves the row between the plan's rooms and the rest, which drops focus.
+          this.#refocus = `[data-room-check="${CSS.escape(roomId)}"]`;
+          this.#refocusInPlace = byPointer(event);
+          this.#intent({ type: "toggle-room", roomId });
+        }}
       >${room ? nothing : html`<span class="ms-row__body"><span class="ms-row__title"><bdi>${name}</bdi></span></span>`}</label>
       ${order?.number ?? nothing}
       ${room && missing ? html`<span class="ms-row__body" data-room-missing-row=${roomId}>
@@ -662,7 +674,7 @@ export class MaticPlanViewsV4 extends LitElement {
         aria-disabled=${gate.disabled}
         aria-describedby=${gate.described}
         @click=${(event: Event) => { if (held) event.preventDefault(); }}
-        @change=${() => this.#toggleArea(area.areaId)}
+        @change=${(event: Event) => this.#toggleArea(area.areaId, event)}
       ></label>
       ${order?.number ?? nothing}
       ${this.#disclosure(key, this.#t("v4_area_settings_named", "Settings for {area}", { area: name }), html`
@@ -705,7 +717,7 @@ export class MaticPlanViewsV4 extends LitElement {
             aria-disabled=${held || atLimit ? "true" : nothing}
             aria-describedby=${held ?? (atLimit ? "area-limit" : nothing)}
             @click=${(event: Event) => { if (held || atLimit) event.preventDefault(); }}
-            @change=${() => this.#toggleArea(area.id, area)}
+            @change=${(event: Event) => this.#toggleArea(area.id, event, area)}
           ><span class="ms-row__body">
             <span class="ms-row__title"><bdi>${area.name}</bdi></span>
             <span class="ms-row__detail">${settingLabel(this.#t, area)}</span>

@@ -1,4 +1,5 @@
 import { householdState } from "./gallery-household";
+import { houseScenarioState } from "./gallery-house";
 import { draftSteps } from "../map-studio-v4/plan-copy";
 import { parseWifiSignal } from "../map-studio-v4/wifi-signal";
 import { liveCameraKey } from "../map-studio-v4/camera-preferences";
@@ -270,7 +271,7 @@ export const createGalleryState = (scenario: GalleryScenario): WorkspaceState =>
   const base = verified();
   const state = { ...base, cameraKey: liveCameraKey(base) };
   const activityState = galleryActivityState(scenario, state, createGalleryState) ?? galleryLiveCleanState(scenario, state)
-    ?? householdState(scenario, createGalleryState);
+    ?? householdState(scenario, createGalleryState) ?? houseScenarioState(scenario, createGalleryState);
   if (activityState) return activityState;
   const settingsState = gallerySettingsState(scenario, state, createGalleryState);
   if (settingsState) return settingsState;

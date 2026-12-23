@@ -49,6 +49,10 @@ export type GalleryScenario =
   | "unsupported"
   | "multi-robot"
   | "plans"
+  | "house-plans"
+  | "house-plan-run"
+  | "house-plan-edit"
+  | "house-plan-running"
   | "plan-saved-intelligent"
   | "plan-saved-ordered"
   | "plan-run-paused"
@@ -173,6 +177,10 @@ export const GALLERY_SCENARIOS: readonly GalleryScenario[] = [
   "unsupported",
   "multi-robot",
   "plans",
+  "house-plans",
+  "house-plan-run",
+  "house-plan-edit",
+  "house-plan-running",
   "plan-saved-intelligent",
   "plan-saved-ordered",
   "plan-run-paused",
