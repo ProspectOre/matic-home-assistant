@@ -10,7 +10,6 @@ const catalog = {
   rooms: [{ room_id: "room-a", name: "Kitchen", shared_cadence_reasons: unverified, shared_cadence: {
     scope: "shared", mop_every_n: 3, coverage_every_n: 2, periodic_coverage_setting: "heavy_duty", do_mop_next: false, do_coverage_next: false,
   }, shared_cadence_progress: null }],
-  selected_plan: "daily",
   plans: [{
     id: "daily", name: "Daily clean", enabled: true, run_behavior: "intelligent",
     rooms: [{

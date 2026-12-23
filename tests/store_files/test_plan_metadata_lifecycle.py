@@ -351,25 +351,21 @@ async def test_robot_removal_wins_while_plan_waits_for_store_lock(hass) -> None:
     assert SERIAL not in reloaded.repository.data["robots"]
 
 
-@pytest.mark.parametrize("operation", ("delete", "select", "history", "cadence"))
+@pytest.mark.parametrize("operation", ("delete", "history", "cadence"))
 async def test_plan_mutation_waiting_for_store_rejects_after_removal(
     hass, monkeypatch, operation: str
 ) -> None:
     """Plan edits admitted before removal fail closed at the Store boundary."""
     manager = CleaningPlanManager(hass)
     await manager.async_load()
+    await manager.catalog.async_save_plan(SERIAL, "plan", {"name": "Plan", "rooms": []})
     await manager.catalog.async_save_plan(
-        SERIAL, "plan", {"name": "Plan", "rooms": []}, select=False
-    )
-    await manager.catalog.async_save_plan(
-        SERIAL, "other", {"name": "Other", "rooms": []}, select=True
+        SERIAL, "other", {"name": "Other", "rooms": []}
     )
     before_plans = deepcopy(manager.repository.robot(SERIAL)["plans"])
-    before_selection = manager.repository.robot(SERIAL)["selected_plan"]
 
     calls = {
         "delete": lambda: manager.catalog.async_delete_plan(SERIAL, "plan"),
-        "select": lambda: manager.catalog.async_select_plan(SERIAL, "plan"),
         "history": lambda: manager.ledger.async_reset_history(SERIAL, "plan"),
         "cadence": lambda: manager.cadence.async_reset_cadence(SERIAL, "plan", []),
     }
@@ -397,7 +393,6 @@ async def test_plan_mutation_waiting_for_store_rejects_after_removal(
         await asyncio.sleep(0)
         assert SERIAL in manager.repository.removed_robots
         assert manager.repository.robot(SERIAL)["plans"] == before_plans
-        assert manager.repository.robot(SERIAL)["selected_plan"] == before_selection
         manager.repository.store_lock.release()
         with pytest.raises(
             MetadataAdmissionClosedError, match="unavailable during unload"

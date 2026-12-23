@@ -158,7 +158,6 @@ export const syntheticPlans = (): PlansCatalog => ({
     coverageSetting: "standard",
   },
   rooms: rooms.map(({ roomId, name }) => ({ roomId, name })),
-  selectedPlan: "daily",
   plans: [{
     id: "daily",
     name: "Daily clean",
@@ -200,7 +199,6 @@ export const syntheticAreas = (): AreasCatalog => ({
     status: "current",
     canRebind: false,
   }],
-  selectedArea: "entryway",
   zones: [],
 });
 

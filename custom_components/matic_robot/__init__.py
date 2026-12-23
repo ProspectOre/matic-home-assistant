@@ -41,6 +41,10 @@ from .const import (
     DOMAIN,
     PLATFORMS,
 )
+from .default_plan_upgrade import (
+    async_delete_defaults_issue,
+    async_upgrade_default_entities,
+)
 from .firmware import FirmwareTracker
 from .floor_sync import AreaBindingSync, async_follow_slam_mission
 from .frontend import (
@@ -60,6 +64,7 @@ from .native_history_sync import NativeHistorySync, async_resume_native_reconcil
 from .photo_library import PhotoLibrary, PhotoPlace, async_remove_photos
 from .photo_routes import PhotoRoutes
 from .photo_tours import PhotoTours
+from .plan_name_repairs import async_delete_unnamed_plan_issue
 from .plan_storage import PlanStoreTooOldError
 from .plans import CleaningPlanManager, async_get_plan_manager
 from .restart import async_recover_managed_run
@@ -218,6 +223,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: MaticConfigEntry) -> boo
                 _entry_update_listener(entry, plans, serial_number)
             )
         )
+        await async_upgrade_default_entities(hass, entry, plans.catalog)
         area_binding_upgrade = await plans.catalog.async_upgrade_area_bindings(
             serial_number, session.floor.value
         )
@@ -435,6 +441,8 @@ async def async_remove_entry(hass: HomeAssistant, entry: MaticConfigEntry) -> No
     await plans.async_remove_robot(serial_number)
     clear_slam_scene_cache(hass, entry.entry_id)
     async_delete_custom_area_issue(hass, entry.entry_id)
+    async_delete_unnamed_plan_issue(hass, entry.entry_id)
+    async_delete_defaults_issue(hass, entry.entry_id)
     async_delete_robot_alert_issues(hass, entry.entry_id)
     tracker: FirmwareTracker | None = hass.data.get(DOMAIN, {}).get(
         DATA_FIRMWARE_TRACKER

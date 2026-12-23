@@ -316,8 +316,7 @@ export const savePlan = async (context: CatalogWriteContext): Promise<void> => {
   if (!plans || !draft.name.trim() || (!draft.rooms.length && !draft.areas.length) || !canEditCoordinates(state)) return;
   if (!draftIsLive(state, store.value)) return;
   let savedId = draft.id;
-  // Home Assistant makes a new plan the default only when none exists.
-  const request = planSaveRequest(draft, plans.selectedPlan === draft.id);
+  const request = planSaveRequest(draft);
   const saved = await serviceMutation(context, "save_plan", request, notice("success", "v4_notice_plan_saved", "Plan saved"), (response) => {
     const acknowledgedId = response === undefined && draft.id ? draft.id : parseSavedPlanId(response);
     if (draft.id && acknowledgedId !== draft.id) throw new BackendError("invalid-plan-save-response");
@@ -591,7 +590,7 @@ export const setPlanEnabled = async (context: CatalogWriteContext, enabled: bool
     return;
   }
   const sent = catalog && plan
-    ? await writer.send("save_plan", planSaveRequest({ ...draftForPlan(plan), enabled }, catalog.selectedPlan === id))
+    ? await writer.send("save_plan", planSaveRequest({ ...draftForPlan(plan), enabled }))
     : writer.current() ? false : null;
   if (sent === null) return;
   store.dispatch({
@@ -624,7 +623,7 @@ const refreshPlansAfterWrite = (context: CatalogWriteContext) => {
  * A save replaces the whole plan, so every area the draft holds is sent, with
  * its settings; parked rooms and areas never are.
  */
-const planSaveRequest = (draft: PlanDraft, select: boolean): Record<string, unknown> => ({
+const planSaveRequest = (draft: PlanDraft): Record<string, unknown> => ({
   ...(draft.id ? { plan_id: draft.id } : { create_only: true }),
   name: draft.name.trim(),
   enabled: draft.enabled,
@@ -660,7 +659,6 @@ const planSaveRequest = (draft: PlanDraft, select: boolean): Record<string, unkn
   // Overrides for rooms still in the plan; the action drops the rest anyway.
   occupancy_sensors: Object.fromEntries(Object.entries(draft.occupancySensors)
     .filter(([roomId]) => draft.rooms.some((room) => room.roomId === roomId))),
-  select,
 });
 
 /** Save, delete and Reset: refused unless the map is editable, then pending as a plan save. */
@@ -727,7 +725,6 @@ interface PlanPreflightContext {
   readonly displayedPreview: NextRunPreview;
   readonly entryId: string;
   readonly generation: number;
-  readonly selectedPlanId: string | null;
   readonly planDraft: PlanDraft;
   readonly signal: AbortSignal;
   readonly disposed: () => boolean;
@@ -746,8 +743,7 @@ export const runPlanPreflight = async (context: PlanPreflightContext): Promise<v
     const latest = store.value;
     return !context.signal.aborted && !context.disposed()
       && latest.selection.entryId === context.entryId && latest.generation === context.generation
-      && latest.workflow === "plan" && latest.selection.planId === context.selectedPlanId
-      && (latest.selection.planId || latest.resources.plans.value?.selectedPlan) === plan
+      && latest.workflow === "plan" && latest.selection.planId === plan
       && latest.planDraft === context.planDraft;
   };
   let pendingOwned = true;

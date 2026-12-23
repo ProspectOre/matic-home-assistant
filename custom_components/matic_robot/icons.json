@@ -17,8 +17,8 @@
       "clear_wifi_survey": { "default": "mdi:wifi-remove" },
       "take_photo": { "default": "mdi:camera" },
       "photo_route": { "default": "mdi:camera-marker-outline" },
-      "run_selected_plan": { "default": "mdi:play-circle-outline" },
-      "clean_selected_area": { "default": "mdi:vector-square" }
+      "run_plan": { "default": "mdi:play-circle-outline" },
+      "clean_area": { "default": "mdi:vector-square" }
     },
     "calendar": {
       "native_schedules": { "default": "mdi:calendar-clock" }
@@ -35,9 +35,7 @@
     },
     "select": {
       "cleaning_mode": { "default": "mdi:robot-vacuum" },
-      "coverage_setting": { "default": "mdi:map-marker-path" },
-      "saved_cleaning_plan": { "default": "mdi:playlist-check" },
-      "custom_cleaning_area": { "default": "mdi:vector-square" }
+      "coverage_setting": { "default": "mdi:map-marker-path" }
     },
     "sensor": {
       "bag_pass_expires": { "default": "mdi:calendar-clock" },
@@ -48,7 +46,6 @@
       "battery": { "default": "mdi:battery" },
       "cleaning_history": { "default": "mdi:history" },
       "active_cleaning_plan": { "default": "mdi:progress-clock" },
-      "next_cleaning_room": { "default": "mdi:playlist-play" },
       "current_area": { "default": "mdi:map-marker" },
       "wifi_state": { "default": "mdi:wifi" },
       "local_cleaning_sessions": { "default": "mdi:history" },

@@ -9,7 +9,7 @@ async function mount(page, { visual = true, top = 0, embedded = false, moduleSou
   }, { visual });
   const { panelTag } = await installPanelFixture(page, {
     moduleSource,
-    initialPlanCatalog: { rooms: [{ room_id: "office", name: "Office" }], plans: [], selected_plan: null },
+    initialPlanCatalog: { rooms: [{ room_id: "office", name: "Office" }], plans: [] },
   });
   await page.evaluate(({ embedded, top }) => {
     document.documentElement.style.height = "754px";

@@ -51,7 +51,7 @@ async function load(page, { status = 409, conflict = "map-rechecking", failures 
           });
         }
         return new Response(JSON.stringify({ scene_url: held ? "/api/matic_robot/slam_scene/old" : entry.sceneUrl,
-          rooms: [], areas: [], selected_area: null,
+          rooms: [], areas: [],
         }), { headers: { "Content-Type": "application/json" } });
       },
     }));

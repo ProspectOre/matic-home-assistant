@@ -20,7 +20,6 @@ const PLANS = {
     rooms: [{ room_id: KITCHEN, cleaning_mode: "vacuum", coverage_setting: "standard" }],
     room_order: [KITCHEN], return_to_base: true, finish_current_room: false, finish_current_room_threshold: 50,
   }],
-  selected_plan: "daily",
 };
 const run = (id, plan, day) => ({
   id, source: "home_assistant", plan_name: plan, outcome: "finished", ending: "finished",

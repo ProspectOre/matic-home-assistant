@@ -624,7 +624,6 @@ test.describe("Custom areas", () => {
 
 const PLAN_CATALOG = {
   rooms: [{ room_id: "room-a", name: "Kitchen" }],
-  selected_plan: "daily",
   plans: [{
     id: "daily",
     name: "Daily clean",
@@ -650,7 +649,6 @@ const AREA_CATALOG = {
   scene_url: "/api/matic_robot/slam_scene/synthetic",
   rooms: [],
   areas: [{ id: "entryway", name: "Entryway", circles: [{ x: 0, y: 0, radius: 0.2 }], cleaning_mode: "vacuum", coverage_setting: "standard", status: "current", can_rebind: false }],
-  selected_area: null,
 };
 
 async function mountPanel(page, options) {

@@ -40,7 +40,7 @@ class MaticGetOperationsTool(MaticTool):
     description = (
         "Returns read-only status for every loaded robot: live activity, whether "
         "a plan is running, the active room and its sampled time estimate, the "
-        "selected plan, and dust-bag observations."
+        "names of its saved plans, and dust-bag observations."
     )
     annotations = READ_ONLY
 
@@ -317,10 +317,7 @@ def _robot_summary(hass: HomeAssistant, entry: MaticConfigEntry) -> JsonObjectTy
                 "last_run": snapshot.get("last_run"),
                 "current_room_timing": _sampled_room_timing(hass, entry),
             },
-            "selected_plan": {
-                "id": snapshot.get("selected_plan"),
-                "name": snapshot.get("selected_plan_name"),
-            },
+            "saved_plans": list(manager.catalog.plan_names(serial_number).values()),
             "native_reconciliation": manager.ledger.pending_native_reconciliation(
                 serial_number
             ),

@@ -38,7 +38,7 @@ One term per concept. Use the "Use" column everywhere, including code comments t
 | One execution / a stage of it | run / part ("Part 2") | job |
 | Cleaning order | Smart Order (longest-waiting rooms first), Saved order; reset with "Reset Smart Order" | Intelligent rotation, Intelligent cleaning, Run all, "Reset room cleaning history" |
 | Finish the room when Stop arrives | Smart Stop, set for each room or custom area in a plan or one-time clean. The percentage uses estimated time. "Stop now and dock" ends it early | intelligent stop, finish current room, stop right away |
-| Run actions | Run plan (saved plan), Clean {count} rooms (one-time clean) | Start default plan, Clean entire plan |
+| Run actions | Run plan (saved plan; its button is "Run {plan}", a custom area's "Clean {area}"), Clean {count} rooms (one-time clean) | Start default plan, Clean entire plan |
 | How a room is mopped over time | cleaning routine, progress; "counted" | Smart cleaning, recurrence |
 | Schedules the robot keeps itself | Matic app schedules | Robot schedules |
 | Past runs | Cleaning history | run history, cleaning runs, past cleans |
@@ -126,7 +126,7 @@ Allowed only in Advanced actions, their fields and "Copy support info": ID handl
 - Actions: verb-first names, one name per action across action, button and blueprint. Descriptions are third person and start with what the user gets ("Reads", "Starts"). A field description is never just the field name; raw keys appear only in backticks after the plain explanation. ID fields say where the value comes from and are marked `advanced`.
 - Config and options flows: field labels are nouns; each `data_description` says what the value does or where to find it.
 - Blueprints: names are "Matic: <verb phrase of 4 words or fewer>" ("Matic: Clean when everyone leaves"). In descriptions "Matic" is never the noun for the robot. Descriptions state every condition that stops the action, and each must be true in the code. Notification text never names a tool identifier.
-- Blueprint inputs: every input has a name (a noun phrase of 4 words or fewer, in glossary terms) and a description with what it controls, its default and one example. Prefer selectors to free text. The plan input is the exception: it is a typed name, blank for the default plan, because the plan select entity holds one robot-wide selection and can't express a different plan per automation.
+- Blueprint inputs: every input has a name (a noun phrase of 4 words or fewer, in glossary terms) and a description with what it controls, its default and one example. Prefer selectors to free text. The plan input is the exception: it is a typed name, blank only while the robot has one plan, because a blueprint can't list the plans of the robot chosen in another input.
 - Assistant tools: the description's first sentence says what the tool returns and whether it is read-only. Tool and field names are identifiers in backticks, never in anything a person reads. Tool errors follow Errors and aborts so the model can relay them.
 - Release notes lead with what changed for the household and any action needed.
 

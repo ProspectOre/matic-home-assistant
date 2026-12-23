@@ -12,13 +12,17 @@ from unittest.mock import AsyncMock
 import pytest
 from homeassistant.components.recorder.history import get_last_state_changes
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.core import Context, HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import restore_state
 from homeassistant.helpers.restore_state import RestoreStateData
 from homeassistant.setup import async_setup_component
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    MockUser,
+    async_mock_service,
+)
 from pytest_homeassistant_custom_component.components.recorder.common import (
     async_wait_recording_done,
 )
@@ -36,7 +40,12 @@ from custom_components.matic_robot.plans import (
 from tests.session_fakes import set_operational
 from tests.test_entities import _entry
 
-BUTTONS = ("run_selected_plan", "clean_selected_area")
+BUTTONS = (
+    "run_plan_one",
+    "run_plan_two",
+    "clean_area_area-one",
+    "clean_area_area-two",
+)
 PLATFORMS = ["button", "select", "vacuum", "switch", "number"]
 
 
@@ -84,14 +93,6 @@ async def platforms(hass: HomeAssistant) -> AsyncIterator[SimpleNamespace]:
     entry.runtime_data = dependency.runtime_data
     entry.add_to_hass(hass)
     registry = er.async_get(hass)
-    for domain, suffix in [
-        *(("button", key) for key in BUTTONS),
-        ("select", "saved_cleaning_plan"),
-        ("select", "custom_cleaning_area"),
-    ]:
-        registry.async_get_or_create(
-            domain, DOMAIN, f"{serial}_{suffix}", config_entry=entry, disabled_by=None
-        )
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     await hass.async_block_till_done()
     entities = {
@@ -102,8 +103,6 @@ async def platforms(hass: HomeAssistant) -> AsyncIterator[SimpleNamespace]:
         hass.states.get(entities[key]) is not None
         for key in (
             *BUTTONS,
-            "saved_cleaning_plan",
-            "custom_cleaning_area",
             "vacuum",
             "cleaning_mode",
             "coverage",
@@ -119,33 +118,6 @@ async def platforms(hass: HomeAssistant) -> AsyncIterator[SimpleNamespace]:
     await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     await hass.async_block_till_done()
     entry.mock_state(hass, ConfigEntryState.NOT_LOADED)
-
-
-async def test_select_service_updates_persistent_selection_and_display(
-    hass: HomeAssistant, platforms: SimpleNamespace
-) -> None:
-    """Displayed names pass through HA validation into real manager storage."""
-    for suffix, option, selected_key, expected in (
-        ("saved_cleaning_plan", "First plan", "selected_plan", "one"),
-        ("custom_cleaning_area", "First area", "selected_area", "area-one"),
-    ):
-        entity_id = platforms.entities[suffix]
-        await hass.services.async_call(
-            "select",
-            "select_option",
-            {"entity_id": entity_id, "option": option},
-            blocking=True,
-        )
-        await hass.async_block_till_done()
-        assert hass.states.get(entity_id).state == option
-        assert (
-            platforms.manager.history.snapshot(platforms.serial)[selected_key]
-            == expected
-        )
-    reloaded = CleaningPlanManager(hass)
-    await reloaded.async_load()
-    assert reloaded.history.snapshot(platforms.serial)["selected_plan"] == "one"
-    assert reloaded.history.snapshot(platforms.serial)["selected_area"] == "area-one"
 
 
 async def test_config_select_service_updates_entry_and_native_preference(
@@ -168,26 +140,94 @@ async def test_config_select_service_updates_entry_and_native_preference(
         assert er.async_get(hass).async_get(entity_id).entity_category.value == "config"
 
 
-@pytest.mark.parametrize("button", BUTTONS)
+@pytest.mark.parametrize(
+    ("button", "entity_id", "service", "item"),
+    [
+        ("run_plan_one", "button.run_first_plan", "run_selected_plan", {"plan": "one"}),
+        (
+            "run_plan_two",
+            "button.run_second_plan",
+            "run_selected_plan",
+            {"plan": "two"},
+        ),
+        (
+            "clean_area_area-one",
+            "button.clean_first_area",
+            "clean_area",
+            {"area": "area-one"},
+        ),
+        (
+            "clean_area_area-two",
+            "button.clean_second_area",
+            "clean_area",
+            {"area": "area-two"},
+        ),
+    ],
+)
 async def test_button_press_reaches_owned_vacuum_service(
-    hass: HomeAssistant, platforms: SimpleNamespace, button: str
+    hass: HomeAssistant,
+    platforms: SimpleNamespace,
+    hass_admin_user: MockUser,
+    button: str,
+    entity_id: str,
+    service: str,
+    item: dict[str, str],
 ) -> None:
-    """Exercise native button.press, including the real ownership lookup."""
-    service = "clean_area" if button == "clean_selected_area" else button
-    calls: list[ServiceCall] = []
-
-    async def record(call: ServiceCall) -> None:
-        calls.append(call)
-
-    hass.services.async_register(DOMAIN, service, record)
+    """Each button names its own plan or area, and who pressed it."""
+    calls = async_mock_service(hass, DOMAIN, service)
+    assert platforms.entities[button].endswith(entity_id.removeprefix("button."))
+    context = Context(user_id=hass_admin_user.id)
     await hass.services.async_call(
-        "button", "press", {"entity_id": platforms.entities[button]}, blocking=True
+        "button",
+        "press",
+        {"entity_id": platforms.entities[button]},
+        blocking=True,
+        context=context,
     )
-    assert len(calls) == 1
-    expected: dict[str, Any] = {"entity_id": platforms.entities["vacuum"]}
-    if service == "clean_area":
-        expected["area"] = "area-two"
-    assert calls[0].data == expected
+    (call,) = calls
+    assert call.data == {"entity_id": platforms.entities["vacuum"], **item}
+    assert call.context is context
+
+
+@pytest.mark.parametrize("kind", ["plan", "area"])
+async def test_buttons_follow_saved_plans_and_areas(
+    hass: HomeAssistant, platforms: SimpleNamespace, kind: str
+) -> None:
+    """A rename keeps the entity ID, a delete removes it, a save adds one."""
+    catalog = platforms.manager.catalog
+    serial = platforms.serial
+    if kind == "plan":
+        key, verb, item_id = "run_plan", "Run", "one"
+        value = catalog.plan(serial, "one")
+        save, delete = catalog.async_save_plan, catalog.async_delete_plan
+    else:
+        key, verb, item_id = "clean_area", "Clean", "area-one"
+        value = {"name": "First area"}
+        save, delete = catalog.async_save_area, catalog.async_delete_area
+    entity_id = platforms.entities[f"{key}_{item_id}"]
+    registry = er.async_get(hass)
+    before = hass.states.get(entity_id)
+    assert before.attributes["friendly_name"].endswith(f"{verb} First {kind}")
+
+    await save(serial, item_id, {**value, "name": "Evening"})
+    await hass.async_block_till_done()
+    renamed = hass.states.get(entity_id)
+    assert renamed.attributes["friendly_name"].endswith(f"{verb} Evening")
+    assert renamed.state == before.state
+
+    await save(serial, "three", {**value, "name": "Morning"})
+    await hass.async_block_till_done()
+    added = registry.async_get_entity_id("button", DOMAIN, f"{serial}_{key}_three")
+    assert added is not None
+    assert (
+        hass.states.get(added).attributes["friendly_name"].endswith(f"{verb} Morning")
+    )
+
+    await delete(serial, item_id)
+    await hass.async_block_till_done()
+    assert registry.async_get(entity_id) is None
+    assert hass.states.get(entity_id) is None
+    assert hass.states.get(added) is not None
 
 
 @pytest.mark.parametrize(

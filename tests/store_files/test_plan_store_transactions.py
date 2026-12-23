@@ -110,49 +110,6 @@ async def test_failed_plan_write_is_not_persisted_by_queued_peer_write(
     )
 
 
-async def test_failed_plan_selection_is_not_persisted_by_later_peer_write(
-    hass, monkeypatch
-) -> None:
-    """A failed selection cannot leak into a later whole-root Store write."""
-    manager = CleaningPlanManager(hass)
-    await manager.async_load()
-    await manager.catalog.async_save_plan(TARGET, "first-plan", {"name": "First"})
-    await manager.catalog.async_save_plan(
-        TARGET, "second-plan", {"name": "Second"}, select=False
-    )
-    original_write = Store._write_prepared_data
-    target_selections: list[str | None] = []
-    failed = False
-
-    def fail_selection(store, mode: str, payload: str | bytes) -> None:
-        nonlocal failed
-        if store is manager.repository.store:
-            robot = json.loads(payload)["data"]["robots"].get(TARGET, {})
-            selected = robot.get("selected_plan")
-            target_selections.append(selected)
-            if selected == "second-plan" and not failed:
-                failed = True
-                raise WriteError("synthetic selection write failure")
-        original_write(store, mode, payload)
-
-    monkeypatch.setattr(Store, "_write_prepared_data", fail_selection)
-    with pytest.raises(
-        HomeAssistantError, match="Cleaning plan state could not be saved"
-    ):
-        await manager.catalog.async_select_plan(TARGET, "second-plan")
-
-    assert failed
-    assert manager.history.snapshot(TARGET)["selected_plan"] == "first-plan"
-    await manager.catalog.async_save_plan(PEER, "peer-plan", {"name": "Peer"})
-
-    reloaded = CleaningPlanManager(hass)
-    await reloaded.async_load()
-    assert reloaded.history.snapshot(TARGET)["selected_plan"] == "first-plan"
-    assert reloaded.catalog.plan(TARGET, "second-plan")["name"] == "Second"
-    assert reloaded.catalog.plan(PEER, "peer-plan")["name"] == "Peer"
-    assert target_selections[-1] == "first-plan"
-
-
 async def test_failed_history_reset_is_not_persisted_by_later_peer_write(
     hass, monkeypatch
 ) -> None:

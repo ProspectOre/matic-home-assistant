@@ -2156,7 +2156,6 @@ async def test_clean_room_sequence_schedule_selection_controls_shared_accounting
         "serial",
         MANUAL_ROOM_SEQUENCE_PLAN_ID,
         {"name": "Legacy saved plan", "rooms": []},
-        select=False,
     )
     manager.repository.robot("serial")["shared_room_cadence"][room.id]["progress"] = {
         "mop": 1,
@@ -3371,7 +3370,7 @@ async def test_intelligent_exact_preview_stop_and_reset_actions(hass) -> None:
     plan_id = plan.pop("id")
     plan["rooms"][0]["smart_stop"] = True
     plan["rooms"][0]["smart_stop_threshold"] = 0
-    await manager.catalog.async_save_plan("serial", plan_id, plan, select=False)
+    await manager.catalog.async_save_plan("serial", plan_id, plan)
     services.async_call.reset_mock()
     stop = ServiceCall(
         hass,
@@ -3964,7 +3963,7 @@ async def test_plan_crud_is_complete(hass) -> None:
         "room-study",
         "room-kitchen",
     ]
-    assert plans["selected_plan"] == "away_cleaning"
+    assert set(plans) == {"entity_id", "room_count", "plans"}
     assert deleted["deleted_plan_id"] == "away_cleaning"
     assert manager.catalog.plans("serial") == {}
 

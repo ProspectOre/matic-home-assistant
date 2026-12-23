@@ -98,8 +98,6 @@ def _stored() -> dict[str, Any]:
                     },
                     "broken": "not a plan",
                 },
-                "selected_plan": "gone",
-                "selected_area": None,
                 "areas": {"nook": {"schema_version": 1, "name": "Nook"}, "bad": 3},
                 "rooms": {
                     "kitchen": {

@@ -73,9 +73,6 @@ const retryFocus = directive(class extends AsyncDirective {
 interface SavedRow {
   readonly pin: HomePin;
   readonly name: string;
-  readonly chips?: unknown;
-  /** The id of the text inside `chips` that explains them. */
-  readonly chipsHint?: string | undefined;
   /** What it cleans, on one line. */
   readonly detail: string;
   readonly action: PrimaryAction | null;
@@ -110,7 +107,7 @@ const savedRow = (host: SavedRowHost, row: SavedRow) => {
   const warning = instead === null && !paused && !held && !enabled && action?.reason ? action : null;
   const described = instead !== null || warning ? reasonId : null;
   const body = html`<span class="ms-row__body">
-    <span class="ms-row__title"><bdi>${row.name}</bdi>${row.chips ?? nothing}${paused
+    <span class="ms-row__title"><bdi>${row.name}</bdi>${paused
       ? html`<span class="ms-chip">${t("v4_paused", "Paused")}</span>` : nothing}</span>
     <span class="ms-row__detail" id=${instead === null ? nothing : reasonId} role=${check ? "status" : nothing}><bdi dir="auto">${instead ?? row.detail}</bdi></span>
     ${warning ? html`<span class="ms-row__detail saved-row__reason" id=${reasonId}>${icon(iconNoticeWarning)}<span>${actionReason(t, warning, false, emit)}</span></span>` : nothing}
@@ -132,16 +129,16 @@ const savedRow = (host: SavedRowHost, row: SavedRow) => {
   return html`<li class="saved-row">
     <button class="ms-row saved-row__open" type="button" data-launcher=${`open:${key}`}
       data-plan-row=${pin.kind === "plan" ? pin.id : nothing}
-      aria-describedby=${[described, row.chipsHint].filter(Boolean).join(" ") || nothing} @click=${open}>${body}${button === nothing
+      aria-describedby=${described ?? nothing} @click=${open}>${body}${button === nothing
         ? html`<span class="ms-row__trail">${icon(iconChevronRight, { directional: true })}</span>` : nothing}</button>
     ${button}
   </li>`;
 };
 
-export const savedPlanRow = (host: SavedRowHost, plan: SavedPlan, position: number, chips?: unknown, chipsHint?: string) => {
+export const savedPlanRow = (host: SavedRowHost, plan: SavedPlan, position: number) => {
   const action = savedPlanAction(host.state, plan);
   return savedRow(host, {
-    pin: { kind: "plan", id: plan.id }, name: plan.name, chips, chipsHint, position,
+    pin: { kind: "plan", id: plan.id }, name: plan.name, position,
     detail: planSummary(host.t, host.state.locale, plan),
     action: "label" in action ? action : null, paused: !plan.enabled,
     capped: "label" in action && action.reasonKey === "v4_daily_limit_blocker" ? dailyLimitSummary(host.t, plan) : null,

@@ -364,7 +364,7 @@ test("the panel reads a plan run's areas and sends a change to one", async ({ pa
   await page.goto("/");
   const fixture = await installPanelFixture(page, { moduleSource: "typescript",
     initialPlanCatalog: { rooms: [{ room_id: "room-a", name: "Kitchen", cleaning_mode: "vacuum", coverage_setting: "standard" }],
-      plans: [], selected_plan: null },
+      plans: [] },
     initialRobotStates: { "vacuum.synthetic": { state: "cleaning", attributes: { matic_entry_id: "synthetic-entry" } } } });
   await page.evaluate(() => {
     window.__queueReply = { entry_id: "synthetic-entry", run_id: null, source: "executor",
@@ -388,7 +388,7 @@ test("the panel reads a plan run's areas and sends a change to one", async ({ pa
 test("packaged queue keeps per-room drafts and only sends settings on Apply", async ({page}) => {
   const rooms = [{ room_id:"room-a", name:"Kitchen" }, { room_id:"room-b", name:"Living room" }];
   const fixture = await installPanelFixture(page, {moduleSource:"packaged",
-    initialPlanCatalog:{ rooms, plans:[], selected_plan:null },
+    initialPlanCatalog:{ rooms, plans:[] },
     initialRobotStates: { "vacuum.synthetic": { state:"cleaning", attributes:{matic_entry_id:"synthetic-entry"} } } });
   await page.evaluate(rooms => {
     window.__queueReply = { entry_id:"synthetic-entry",run_id:null,source:"robot",current_room_id:"room-a",
@@ -425,7 +425,7 @@ test("packaged queue keeps per-room drafts and only sends settings on Apply", as
 for (const skip of [false, true]) for (const outcome of ["success", "rejected", "lost"]) {
   test(`packaged mixed queue ${skip ? "Skip" : "Clean next"} — ${outcome}`, async ({page}) => {
     const fixture = await installPanelFixture(page, {moduleSource:"packaged",
-      initialPlanCatalog:{rooms:[{room_id:"office",name:"Hallway"}],plans:[],selected_plan:null},
+      initialPlanCatalog:{rooms:[{room_id:"office",name:"Hallway"}],plans:[]},
       initialRobotStates:{"vacuum.synthetic":{state:"cleaning",attributes:{matic_entry_id:"synthetic-entry"}}}});
     await page.clock.install();
     await page.evaluate(() => {
@@ -474,7 +474,7 @@ for (const skip of [false, true]) for (const outcome of ["success", "rejected", 
 
 test("packaged queue never reconstructs a skipped visit from a stale or partial response", async ({page}) => {
   const {panelTag} = await installPanelFixture(page,{moduleSource:"packaged",
-    initialPlanCatalog:{rooms:[{room_id:"office",name:"Office"},{room_id:"hall",name:"Hallway"}],plans:[],selected_plan:null},
+    initialPlanCatalog:{rooms:[{room_id:"office",name:"Office"},{room_id:"hall",name:"Hallway"}],plans:[]},
     initialRobotStates:{"vacuum.synthetic":{state:"cleaning",attributes:{matic_entry_id:"synthetic-entry"}}}});
   await page.clock.install();
   await page.evaluate(() => {

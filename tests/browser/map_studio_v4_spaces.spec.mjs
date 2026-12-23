@@ -141,7 +141,6 @@ test.describe("a dirty draft asks once when switching tab, pressing Back, pressi
   test("Save from the robot's name saves the plan, then opens robot settings", async ({ page }) => {
     const panel = await mountPanel(page, { initialPlanCatalog: {
       rooms: [{ room_id: "kitchen", name: "Kitchen", boundary: [[0, 0], [6, 0], [6, 5], [0, 5]] }],
-      selected_plan: "daily",
       plans: [{ id: "daily", name: "Daily", enabled: true, run_behavior: "ordered",
         rooms: [{ room_id: "kitchen", cleaning_mode: "vacuum", coverage_setting: "standard" }],
         room_order: ["kitchen"], return_to_base: true, finish_current_room: false, finish_current_room_threshold: 50 }],

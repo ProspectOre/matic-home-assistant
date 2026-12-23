@@ -207,7 +207,6 @@ def _runtime(*, entries=None, revision: int = 7, pose=True) -> SimpleNamespace:
             catalog=SimpleNamespace(
                 areas=MagicMock(return_value={}),
                 plans=MagicMock(return_value={}),
-                selected_area=MagicMock(return_value=None),
                 async_save_area=AsyncMock(),
                 async_delete_area=AsyncMock(),
             ),
@@ -215,7 +214,7 @@ def _runtime(*, entries=None, revision: int = 7, pose=True) -> SimpleNamespace:
                 preview=MagicMock(return_value={"rooms": [], "entries": []})
             ),
             history=SimpleNamespace(
-                snapshot=MagicMock(return_value={"selected_plan": None}),
+                snapshot=MagicMock(return_value={}),
                 running_run=MagicMock(return_value=None),
                 next_run_estimate_seconds=MagicMock(return_value=None),
             ),
@@ -1086,7 +1085,6 @@ async def test_area_workspace_lists_current_and_stale_private_areas() -> None:
         },
         "legacy": {"name": "Legacy"},
     }
-    runtime.cleaning_plans.catalog.selected_area.return_value = "review"
     no_go = ((0.2, 0.2), (0.6, 0.2), (0.6, 0.6), (0.2, 0.6))
     runtime.session.telemetry.value.zones = (
         MapZone(1, "no_go", 1, no_go),
@@ -1103,10 +1101,7 @@ async def test_area_workspace_lists_current_and_stale_private_areas() -> None:
         response = await view.get(_request(hass), "entry")
 
     assert classify.call_count == 3
-    # The selection is read directly; snapshot() deep-copies the plan history.
-    runtime.cleaning_plans.catalog.selected_area.assert_called_once_with(
-        "synthetic-serial"
-    )
+    # snapshot() deep-copies the plan history, which the areas don't need.
     runtime.cleaning_plans.history.snapshot.assert_not_called()
     room_geometry = classify.call_args_list[0].kwargs["room_geometry"]
     assert all(
@@ -1154,7 +1149,6 @@ async def test_area_workspace_lists_current_and_stale_private_areas() -> None:
                 "can_rebind": False,
             },
         ],
-        "selected_area": "review",
         "zones": [
             {
                 "kind": "no_go",
@@ -2699,7 +2693,6 @@ async def test_plan_workspace_projects_area_entries_and_mission_boundaries(
         serial,
         "spots",
         {"name": "Spots", "rooms": [], "entries": [_area_entry("rug")]},
-        select=False,
     )
     await manager.catalog.async_save_plan(
         serial,
@@ -2723,7 +2716,6 @@ async def test_plan_workspace_projects_area_entries_and_mission_boundaries(
                 },
             ],
         },
-        select=False,
     )
     manager.repository.robot(serial)["plans"]["corrupt"] = {
         "name": "Corrupt",
@@ -2859,7 +2851,6 @@ async def test_area_delete_keeps_the_area_and_plans_a_delete_would_empty(
             serial,
             plan_id,
             {"name": name, "rooms": [], "entries": [_area_entry("rug")]},
-            select=False,
         )
     runtime.cleaning_plans = manager
     saves = manager.repository.store.async_save.await_count

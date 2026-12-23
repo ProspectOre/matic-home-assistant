@@ -922,7 +922,6 @@ test.describe("saving next to a shared schedule", () => {
   const raw = { scope: "shared", mop_every_n: 3, coverage_every_n: 2, periodic_coverage_setting: "heavy_duty", do_mop_next: false, do_coverage_next: false };
   const catalog = {
     rooms: [{ room_id: "room-a", name: "Kitchen", shared_cadence: raw }],
-    selected_plan: "daily",
     plans: [{
       id: "daily", name: "Daily clean", enabled: true, run_behavior: "intelligent",
       rooms: [{ room_id: "room-a", cleaning_mode: "vacuum", coverage_setting: "standard" }],
@@ -1104,7 +1103,6 @@ test.describe("room menu and Reset", () => {
 test.describe("Reset through Home Assistant", () => {
   const catalog = {
     rooms: [{ room_id: "room-a", name: "Kitchen" }],
-    selected_plan: "daily",
     plans: [{
       id: "daily", name: "Daily clean", enabled: true, run_behavior: "intelligent",
       rooms: [{
