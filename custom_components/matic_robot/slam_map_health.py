@@ -25,21 +25,17 @@ class SlamMapHealth:
     bootstrap_photo_seen: bool
     bootstrap_structure_seen: bool
     bootstrap_failures: int
-    live_verified: bool
+    unreadable_layer: bool
 
     @property
     def unsupported(self) -> bool:
         """Whether the robot sent map pages and a whole layer of them can't be read.
 
-        A first read that failed says nothing about the pages, and one bad page
-        beside readable ones is damage, not a format this integration lacks.
+        A first read that failed or came back empty says nothing about the pages,
+        and one bad page beside readable ones is damage, not a format this
+        integration lacks.
         """
-        return (
-            self.invalid_tiles > 0
-            and not self.live_verified
-            and self.bootstrap_state == "complete"
-            and not (self.bootstrap_photo_seen and self.bootstrap_structure_seen)
-        )
+        return self.unreadable_layer and self.bootstrap_state == "complete"
 
     @property
     def state(self) -> MapHealthState:

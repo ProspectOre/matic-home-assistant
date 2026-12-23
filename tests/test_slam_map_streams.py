@@ -142,6 +142,27 @@ async def test_slam_map_store_reports_a_map_version_it_cannot_read(
     assert store.health.state == "degraded"
 
 
+async def test_slam_map_store_calls_an_empty_layer_neither_damage_nor_a_version(
+    hass,
+) -> None:
+    """A layer with no pages, and one bad page beside a good one, are readable maps."""
+    store = SlamMapStore(hass, "empty-layer-entry")
+    await store.async_load()
+
+    async def snapshot(name, *, limit):
+        if name == "map_compressed_rgb":
+            return (synthetic_slam_entry(), HermesCollectionEntry(b"bad", b"bad"))
+        return ()
+
+    await store.async_prime(
+        SimpleNamespace(async_get_tracked_collection_entries=snapshot)
+    )
+
+    assert store.health.bootstrap_state == "complete"
+    assert store.health.invalid_tiles == 1
+    assert store.health.state == "degraded"
+
+
 async def test_slam_map_store_prime_is_noop_after_shutdown(hass) -> None:
     store = SlamMapStore(hass, "prime-closed-entry")
     await store.async_load()

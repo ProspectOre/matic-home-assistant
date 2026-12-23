@@ -128,6 +128,7 @@ class SlamMapStore:
         self._bootstrap_state: MapBootstrapState = "not_started"
         self._bootstrap_photo_seen = False
         self._bootstrap_structure_seen = False
+        self._unreadable_layer = False
         self._bootstrap_failures = 0
         self._listeners: set[Callable[[], None]] = set()
         self._missions = MissionCandidates(MAX_RETIRED_MISSIONS)
@@ -182,6 +183,7 @@ class SlamMapStore:
         self._bootstrap_state = "not_started"
         self._bootstrap_photo_seen = False
         self._bootstrap_structure_seen = False
+        self._unreadable_layer = False
         self._bootstrap_failures = 0
         self._notify_listeners()
 
@@ -525,6 +527,7 @@ class SlamMapStore:
         # Promotion itself requires live photographic and structural evidence.
         self._live_photo_seen = True
         self._live_structure_seen = True
+        self._unreadable_layer = False
         self._content_changed()
 
     def _content_changed(self, *, topology_changed: bool = True) -> None:
@@ -545,7 +548,9 @@ class SlamMapStore:
             self._live_structure_seen = True
         else:
             self._live_photo_seen = True
-        return not was_confirmed and self._live_photo_seen and self._live_structure_seen
+        confirmed = self._live_photo_seen and self._live_structure_seen
+        self._unreadable_layer &= not confirmed
+        return confirmed and not was_confirmed
 
     def _invalidate_live_session(self) -> None:
         """Fail closed while a newly observed map mission is classified."""
@@ -632,6 +637,7 @@ class SlamMapStore:
         self._bootstrap_state = "running"
         self._bootstrap_photo_seen = False
         self._bootstrap_structure_seen = False
+        self._unreadable_layer = False
         self._bootstrap_failures = 0
         self._notify_listeners()
         generation = self._selection_generation
@@ -675,6 +681,7 @@ class SlamMapStore:
                     layer_seen = True
                 except DecodeError:
                     self._record_invalid()
+            self._unreadable_layer |= bool(result) and not layer_seen
             if index == 0:
                 self._bootstrap_photo_seen = layer_seen
             else:
@@ -845,7 +852,7 @@ class SlamMapStore:
             bootstrap_photo_seen=self._bootstrap_photo_seen,
             bootstrap_structure_seen=self._bootstrap_structure_seen,
             bootstrap_failures=self._bootstrap_failures,
-            live_verified=self.live_session_verified,
+            unreadable_layer=self._unreadable_layer,
         )
 
     def _has_balanced_layers(self) -> bool:
