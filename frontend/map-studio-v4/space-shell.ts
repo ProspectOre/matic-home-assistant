@@ -104,3 +104,4 @@ export const workflowStatusCopy = (workflow: Workflow, status: ChunkStatus): Chu
 };
 
 export { selectControls } from "./select-controls";
+export { panelBack, panelTitle } from "./panel-heading";

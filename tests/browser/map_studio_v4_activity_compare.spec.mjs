@@ -446,8 +446,10 @@ for (const width of [320, 390]) {
     await expect(search).toHaveValue("Pantry");
     await selected.click();
     const guest = gallery.getByRole("button", { name: "Settings for Guest bedroom" });
+    const guestPage = gallery.getByRole("heading", { level: 2, name: "Guest bedroom", exact: true });
     await guest.click();
-    await expect(guest).toHaveAttribute("aria-expanded", "true");
+    await expect(guestPage).toBeVisible();
+    await gallery.getByRole("button", { name: "Back to Choose rooms", exact: true }).click();
     // The selected-only list removes the row as soon as it is unchecked.
     await gallery.getByRole("checkbox", { name: "Guest bedroom", exact: true }).click();
     await expect(boxes).toHaveCount(1);
@@ -459,7 +461,7 @@ for (const width of [320, 390]) {
     await gallery.getByRole("dialog").getByRole("button", { name: "Done" }).click();
     await search.fill("Guest bedroom");
     await guest.click();
-    await expect(guest).toHaveAttribute("aria-expanded", "true");
+    await expect(guestPage).toBeVisible();
   });
 }
 
@@ -477,6 +479,7 @@ test("cleaning settings target the chosen room without rewriting the others @mob
   const read = () => gallery.evaluate((el) => el.getWorkspaceSnapshot().selection.roomSettings.map((r) => r.cleaningMode));
   await gallery.getByRole("combobox", { name: "Cleaning mode for Bedroom" }).selectOption("mop");
   await expect.poll(read).toEqual(["vacuum", "vacuum", "vacuum", "mop"]);
+  await gallery.getByRole("button", { name: "Back to Choose rooms", exact: true }).click();
   await gallery.getByRole("button", { name: "Clear", exact: true }).click();
   await gallery.getByRole("checkbox", { name: "Office" }).check();
   await settings.click();
@@ -487,16 +490,16 @@ test("cleaning settings target the chosen room without rewriting the others @mob
 });
 
 for (const width of [320, 390]) {
-  test(`expanded room distinguishes saved limits at ${width}px @mobile`, async ({ page }, info) => {
+  test(`an open room distinguishes saved limits at ${width}px @mobile`, async ({ page }, info) => {
     const gallery = await loadGallery(page, { scenario: "rooms-ready", narrow: true });
     await page.setViewportSize({ width, height: 844 });
     await settleWorkspace(gallery);
     await gallery.getByRole("button", { name: "Expand panel", exact: true }).press("Enter");
-    const kitchen = gallery.getByRole("button", { name: "Settings for Kitchen", exact: true });
-    await kitchen.click();
-    const row = kitchen.locator("xpath=ancestor::li");
-    await expect(row.getByRole("group", { name: "Daily clean limit for Kitchen" })).toHaveAccessibleDescription("Applies to plans and one-time cleans.");
-    const choices = row.getByRole("group", { name: "Daily clean limit for Kitchen" });
+    await gallery.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
+    const room = gallery.locator("[data-room-sheet]");
+    await room.getByText("Daily clean limit", { exact: true }).click();
+    await expect(room.getByRole("group", { name: "Daily clean limit for Kitchen" })).toHaveAccessibleDescription("Saves immediately for all plans and one-time cleans.");
+    const choices = room.getByRole("group", { name: "Daily clean limit for Kitchen" });
     await expect(choices.getByRole("button", { pressed: true })).toHaveText("No limit");
     await choices.getByRole("button", { name: "Custom" }).click();
     await choices.getByRole("textbox").fill("10");
@@ -504,10 +507,10 @@ for (const width of [320, 390]) {
     expect(await choices.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     await page.keyboard.press("Escape");
     await expect(choices.getByRole("button", { name: "Custom" })).toBeFocused();
-    await expect(row.getByRole("switch", { name: "Smart Stop for Kitchen" })).toHaveAccessibleDescription(/This clean only.*Stop sends the robot straight to the dock/);
+    await expect(room.getByRole("switch", { name: "Smart Stop for Kitchen" })).toHaveAccessibleDescription(/This clean only.*Stop sends the robot straight to the dock/);
     await settleWorkspace(gallery);
-    expect(await row.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-    if (width === 390) await row.screenshot({ path: info.outputPath("expanded-room.png"), scale: "css", animations: "disabled" });
+    expect(await room.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    if (width === 390) await room.screenshot({ path: info.outputPath("open-room.png"), scale: "css", animations: "disabled" });
   });
 }
 
@@ -543,6 +546,6 @@ test("one-time Smart Stop uses the room slider and remembers limits @mobile", as
   await settleWorkspace(gallery);
   await gallery.locator(".room-stop").screenshot({ path: test.info().outputPath("stop-enabled.png"), scale: "css", animations: "disabled" });
   await page.screenshot({ path: test.info().outputPath("smart-stop-room.png"), scale: "css", animations: "disabled" });
-  await gallery.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
+  await gallery.getByRole("button", { name: "Back to Choose rooms", exact: true }).click();
   await expect(gallery.locator("[data-smart-stop]")).toContainText("Smart Stop · 65% of estimated room time");
 });

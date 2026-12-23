@@ -67,8 +67,11 @@ test.describe("plan origin", () => {
   });
 });
 
+/** The panel's heading while a chosen room's settings are open. */
+const openRoom = (gallery, name) => gallery.getByRole("heading", { level: 2, name, exact: true });
+
 test.describe("room daily limits", () => {
-  test("shows a room's cap and dispatches the selected cap from its settings disclosure", async ({ page }) => {
+  test("shows a room's cap and dispatches the selected cap from its settings", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "rooms-ready" });
     await gallery.evaluate((element) => {
       const state = element.getWorkspaceSnapshot();
@@ -91,10 +94,12 @@ test.describe("room daily limits", () => {
     });
     await expect(roomsGroup(gallery).getByText("1 of 3 completed today")).toBeVisible();
     await gallery.locator('[data-room-disclosure="room-a"]').click();
+    const limits = gallery.getByRole("region", { name: "Limits", exact: true });
+    await expect(limits).toContainText("1 of 3 completed today");
+    await limits.getByText("Daily clean limit", { exact: true }).click();
     const cap = gallery.getByRole("group", { name: "Daily clean limit for Kitchen" });
     await expect(cap.getByRole("button", { pressed: true })).toHaveText("3");
-    await expect(cap).toHaveAccessibleDescription("Applies to plans and one-time cleans.");
-    await expect(roomsGroup(gallery).getByText("1 of 3 completed today")).toHaveCount(1);
+    await expect(cap).toHaveAccessibleDescription("Saves immediately for all plans and one-time cleans.");
     await cap.getByRole("button", { name: "2", exact: true }).click();
     await expect.poll(() => page.evaluate(() => window.__dailyLimitIntent)).toEqual({
       type: "set-room-daily-limit", roomId: "room-a", limit: 2,
@@ -153,8 +158,8 @@ test.describe("room daily limits", () => {
         const limit = gallery.getByRole("group", { name: "Daily clean limit for Kitchen" });
         await expect(limit.getByRole("button", { pressed: true })).toBeFocused();
         await expect(limit.getByRole("button", { pressed: true })).toHaveText("2");
-        await expect(roomsGroup(gallery).getByRole("combobox")).toHaveCount(0);
-        await expect(roomsGroup(gallery).getByRole("switch")).toHaveCount(0);
+        await expect(limit).toBeInViewport();
+        await expect(roomsGroup(gallery)).toHaveCount(0);
         await panelOf(gallery).screenshot({ path: info.outputPath("daily-edit.png"), scale: "css", animations: "disabled" });
         await limit.getByRole("button", { name: "Custom" }).click();
         const entry = limit.getByRole("textbox");
@@ -162,7 +167,7 @@ test.describe("room daily limits", () => {
         await entry.fill("2");
         await expect(limit.getByRole("button", { name: "Save" })).toBeDisabled();
         await entry.fill("5");
-        await expect(entry).toHaveAccessibleDescription(/Current limit · 2 per day/);
+        await expect(entry).toHaveAccessibleDescription(/Saves immediately for all plans and one-time cleans/);
         await expect(limit.getByRole("button", { name: "Save" })).toBeEnabled();
         await panelOf(gallery).screenshot({ path: info.outputPath("custom-limit.png"), scale: "css", animations: "disabled" });
         await limit.getByRole("button", { name: "Cancel" }).click();
@@ -179,8 +184,8 @@ test.describe("room daily limits", () => {
         });
         await expect(limit.getByRole("button", { pressed: true })).toHaveText("3");
         await expect(gallery.getByRole("button", { name: "Clean 1 room", exact: true })).toBeEnabled();
-        await edit.click();
-        await expect(gallery.getByRole("button", { name: "Settings for Kitchen" })).toBeVisible();
+        await gallery.getByRole("button", { name: "Back to Choose rooms", exact: true }).click();
+        await expect(gallery.getByRole("button", { name: "Settings for Kitchen" })).toBeFocused();
       }
       await expect(roomsGroup(gallery).getByRole("checkbox", { checked: true })).toHaveCount(4);
     });
@@ -389,11 +394,12 @@ test.describe("home by state", () => {
     await expect(panelOf(gallery).getByRole("button", { name: /diagnostics/i })).toHaveCount(0);
   });
 
-  for (const scenario of ["map-unavailable", "unsupported"]) {
+  for (const [scenario, reason] of [["map-unavailable", "Cleaning needs a live map."],
+    ["unsupported", "Start cleans in the Matic app, and check for a Matic (Unofficial) update."]]) {
     test(`${scenario}: the map reason and one recovery action (H8)`, async ({ page }) => {
       const gallery = await loadGallery(page, { scenario });
       await expect(home(gallery)).toBeAttached();
-      await expect(panelOf(gallery).locator(".now-detail")).toHaveText("Cleaning needs a live map.");
+      await expect(panelOf(gallery).locator(".now-detail")).toHaveText(reason);
       await expect(homeReason(gallery)).toHaveCount(0);
       await expect(homeCards(gallery)).toHaveCount(0);
       await expect(chooseRooms(gallery)).toHaveCount(0);
@@ -1071,6 +1077,7 @@ for (const narrow of [true, false]) {
       await gallery.getByRole("button", { name: "Settings for Office" }).click();
       await gallery.getByRole("combobox", { name: "Cleaning mode for Office" }).selectOption("mop");
       await expect.poll(async () => (await snapshot(page)).selection.roomSettings.find((room) => room.roomId === "room-c").cleaningMode).toBe("mop");
+      await gallery.getByRole("button", { name: "Back to Choose rooms", exact: true }).click();
       await expect(settingsRow(gallery)).toHaveAccessibleName("Cleaning settings Vacuum and mop · Optimal");
       await expect(roomBox(gallery, "Office")).toHaveAccessibleName("Office Mop");
       // A room override stays visible on its row; the settings modal continues
@@ -1084,25 +1091,25 @@ for (const narrow of [true, false]) {
       await expect(settingsRow(gallery)).toHaveAccessibleName("Cleaning settings Vacuum and mop · Optimal");
     });
 
-    test("one disclosure opens at a time, and Mop holds the coverage select with its hint (R28)", async ({ page }) => {
+    test("a room opens over the list, and Mop leaves out vacuum coverage (R28)", async ({ page }) => {
       const gallery = await loadGallery(page, { scenario: "rooms-ready", narrow });
       const kitchen = gallery.getByRole("button", { name: "Settings for Kitchen" });
       const box = await kitchen.boundingBox();
       expect(box.width).toBeGreaterThanOrEqual(44);
       expect(box.height).toBeGreaterThanOrEqual(44);
       await kitchen.click();
-      await expect(kitchen).toHaveAttribute("aria-expanded", "true");
+      await expect(openRoom(gallery, "Kitchen")).toBeFocused();
       await expect(gallery.getByRole("combobox", { name: "Cleaning mode for Kitchen" })).toBeVisible();
       await expect(gallery.getByRole("combobox", { name: "Vacuum coverage for Kitchen" })).toBeVisible();
-      await gallery.getByRole("button", { name: "Settings for Living room" }).click();
-      await expect(kitchen).toHaveAttribute("aria-expanded", "false");
-      await expect(gallery.getByRole("combobox", { name: "Cleaning mode for Living room" })).toBeVisible();
-      await expect(gallery.getByRole("combobox", { name: "Cleaning mode for Kitchen" })).toHaveCount(0);
-      await settingsRow(gallery).click();
-      await expect(gallery.getByRole("combobox", { name: /^Cleaning mode for / })).toHaveCount(0);
-      const modal = gallery.getByRole("dialog", { name: "Cleaning settings" });
-      await expect(modal).toBeVisible();
-      await modal.getByRole("button", { name: "Done" }).click();
+      // The page a plan uses, without what only a plan's room has.
+      const sheet = gallery.locator("[data-room-sheet]");
+      for (const name of ["Cleaning", "Stopping", "Limits"]) await expect(sheet.getByRole("region", { name, exact: true })).toBeVisible();
+      await expect(sheet.getByRole("switch", { name: /^Tiptoe/ })).toHaveCount(0);
+      await expect(roomsGroup(gallery)).toHaveCount(0);
+      await expect(gallery.getByRole("button", { name: "Clean 4 rooms", exact: true })).toBeVisible();
+      await gallery.getByRole("button", { name: "Back to Choose rooms", exact: true }).click();
+      await expect(kitchen).toBeFocused();
+      await expect(gallery.getByRole("combobox", { name: / for Kitchen$/ })).toHaveCount(0);
 
       await kitchen.click();
       await gallery.getByRole("combobox", { name: "Cleaning mode for Kitchen" }).selectOption("mop");
@@ -1132,13 +1139,13 @@ for (const narrow of [true, false]) {
       expect((await snapshot(page)).workflow).toBe("rooms");
     });
 
-    test("Escape peels the menu, then the disclosure, then Rooms (Review Focus 4)", async ({ page }) => {
+    test("Escape peels the menu, then the room, then Rooms (Review Focus 4)", async ({ page }) => {
       const gallery = await loadGallery(page, { scenario: "ready", narrow });
       await chooseRooms(gallery).click();
       await roomsGroup(gallery).getByText("Kitchen", { exact: true }).click();
       const kitchen = gallery.getByRole("button", { name: "Settings for Kitchen" });
       await kitchen.click();
-      await expect(kitchen).toHaveAttribute("aria-expanded", "true");
+      await expect(openRoom(gallery, "Kitchen")).toBeVisible();
       const view = gallery.getByRole("button", { name: "Map options", exact: true });
       await view.click();
       await expect(gallery.getByRole("group", { name: "View", exact: true })).toBeVisible();
@@ -1146,9 +1153,8 @@ for (const narrow of [true, false]) {
       await expect(gallery.getByRole("group", { name: "View", exact: true })).toHaveCount(0);
       await expect(view).toHaveAttribute("aria-expanded", "false");
       await expect(view).toBeFocused();
-      await expect(kitchen).toHaveAttribute("aria-expanded", "true");
+      await expect(openRoom(gallery, "Kitchen")).toBeVisible();
       await page.keyboard.press("Escape");
-      await expect(kitchen).toHaveAttribute("aria-expanded", "false");
       await expect(kitchen).toBeFocused();
       expect((await snapshot(page)).workflow).toBe("rooms");
       await page.keyboard.press("Escape");
@@ -1156,7 +1162,7 @@ for (const narrow of [true, false]) {
       await expect.poll(() => focusedText(page)).toMatch(/^button Choose rooms/);
     });
 
-    test("Escape closes an open disclosure first and leaves Rooms second (§5 Keyboard)", async ({ page }) => {
+    test("Escape closes an open room first and leaves Rooms second (§5 Keyboard)", async ({ page }) => {
       const gallery = await loadGallery(page, { scenario: "ready", narrow });
       await chooseRooms(gallery).click();
       await roomsGroup(gallery).getByText("Kitchen", { exact: true }).click();
@@ -1164,10 +1170,9 @@ for (const narrow of [true, false]) {
       await kitchen.click();
       await gallery.getByRole("combobox", { name: "Vacuum coverage for Kitchen" }).focus();
       await page.keyboard.press("Escape");
-      await expect(kitchen).toHaveAttribute("aria-expanded", "true");
-      await kitchen.focus();
+      await expect(openRoom(gallery, "Kitchen")).toBeVisible();
+      await openRoom(gallery, "Kitchen").focus();
       await page.keyboard.press("Escape");
-      await expect(kitchen).toHaveAttribute("aria-expanded", "false");
       await expect(kitchen).toBeFocused();
       expect((await snapshot(page)).workflow).toBe("rooms");
       await page.keyboard.press("Escape");
@@ -1298,7 +1303,7 @@ for (const narrow of [true, false]) {
 }
 
 test.describe("the Rooms view: RTL and forced colors", () => {
-  test("mirrors the open chevron and keeps the Settings button inside its row in RTL", async ({ page }) => {
+  test("mirrors the chevrons and keeps the Settings button inside its row in RTL", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "rooms-ready", narrow: true });
     await page.evaluate(() => { document.documentElement.dir = "rtl"; });
     await settingsRow(gallery).click();
@@ -1310,8 +1315,6 @@ test.describe("the Rooms view: RTL and forced colors", () => {
     })).toBe("mirrored");
     await modal.getByRole("button", { name: "Done" }).click();
     const kitchen = gallery.getByRole("button", { name: "Settings for Kitchen" });
-    await kitchen.click();
-    await expect(kitchen).toHaveAttribute("aria-expanded", "true");
     // The row is a bare li with no role of its own: the listitem that holds the button.
     const row = await kitchen.locator("xpath=ancestor::li").boundingBox();
     const button = await kitchen.boundingBox();

@@ -415,8 +415,15 @@ export const createGalleryState = (scenario: GalleryScenario): WorkspaceState =>
       return {
         ...state,
         coherence: "blocked",
-        map: { ...state.map, available: false, exactPose: false },
-        resources: { ...state.resources, entry: null },
+        map: { available: false, complete: false, floorCoherent: false, sessionVerified: false, exactPose: false },
+        resources: {
+          ...state.resources,
+          entry: state.resources.entry
+            ? { ...state.resources.entry, health: "unsupported", mapFloorCoherent: false, mapSessionVerified: false,
+              mapSessionKey: null, mapBlockReason: "bootstrap_empty", mapComplete: false }
+            : null,
+          scene: { status: "idle", value: null, problem: null },
+        },
       };
     case "multi-robot":
       return {
@@ -877,6 +884,8 @@ export const createGalleryState = (scenario: GalleryScenario): WorkspaceState =>
         effective: { "room-a": { cleaningMode: "vacuum_and_mop", coverageSetting: "standard" }, "room-b": { cleaningMode: "vacuum", coverageSetting: "heavy_duty" } },
       });
     }
+    case "rooms-room-sheet":
+      return { ...createGalleryState("rooms-ready"), expandedRoom: "room-a" };
     case "rooms-empty":
       return { ...withPlans(state, { ...syntheticPlans(), rooms: [], plans: [] }), workflow: "rooms" };
     // Custom areas in plans. Run lists the areas in their places and parts.
@@ -912,6 +921,15 @@ export const createGalleryState = (scenario: GalleryScenario): WorkspaceState =>
     case "plan-edit-room-sheet":
       // Kitchen's settings sheet, opened from its row, with Smart Stop at 80%.
       return { ...createGalleryState("plan-edit-smart-stop"), expandedRoom: "room-a" };
+    // A reload keeps the plan on screen; Save says it waits for the plans.
+    case "plan-edit-loading": {
+      const edit = createGalleryState("plan-edit-smart-stop");
+      return {
+        ...edit,
+        planDraft: { ...edit.planDraft, name: "Weekday clean", dirty: true },
+        resources: { ...edit.resources, plans: { ...edit.resources.plans, status: "loading" } },
+      };
+    }
     case "plan-edit-area-sheet":
       return { ...createGalleryState("plan-edit-smart-stop"), expandedRoom: "area:entryway" };
     case "plan-edit-area-stale": {

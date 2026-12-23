@@ -700,6 +700,48 @@ def _coverage_goal(
     return goal + _field(7, target)
 
 
+def encode_robot_name(name: str) -> bytes:
+    """Encode the robot's new name for ``new_bot_name``."""
+    return _field(1, name.encode())
+
+
+def encode_floor_name(mission_id: int, name: str) -> bytes:
+    """Encode one floor's new name for ``floor_command``."""
+    return _field(
+        3, _field(1, encode_mission_id(mission_id)) + _field(2, name.encode())
+    )
+
+
+def encode_room_name(
+    mission_id: int, partition_id: str, room_id: str, name: str
+) -> bytes:
+    """Encode one room's new name for ``rename_area_command``.
+
+    ``partition_id`` and ``room_id`` are the protocol UUIDs of the floor plan.
+    """
+    region = _field(1, _field(2, _sparse_uuid(room_id)))
+    label = _field(2, _field(2, name.encode()))
+    return (
+        _field(1, encode_mission_id(mission_id))
+        + _field(4, _field(1, _sparse_uuid(partition_id)))
+        + _field(5, region + label)
+    )
+
+
+def encode_photo_deletion(photo_id: str) -> bytes:
+    """Encode one photo's ID for ``delete_instamatic_snap``."""
+    return _field(1, _sparse_uuid(photo_id))
+
+
+def _sparse_uuid(value: str) -> bytes:
+    """Encode a UUID message as edits carry it: without a word that is zero."""
+    number = UUID(value).int
+    words = (number >> 64, number & ((1 << 64) - 1))
+    return _field(
+        2, b"".join(_fixed64(n, word) for n, word in enumerate(words, 1) if word)
+    )
+
+
 def encode_tiptoe(field: str, value: int | bool) -> bytes:
     """Change one preference without replacing the other two."""
     if field == "enabled" and isinstance(value, bool):

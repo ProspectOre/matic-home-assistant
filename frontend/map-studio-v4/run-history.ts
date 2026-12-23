@@ -16,6 +16,7 @@ import { formatDuration } from "./time-formats";
 import type { MaticBackend } from "./backend";
 import { photosInRunWindow, activityRooms, activityTimeline, filterActivityTimeline, groupActivityDays, type ActivityKindFilter } from "./activity-timeline-data";
 import type { GalleryPhoto, PhotoGallery } from "./photo-gallery-data";
+import { onPhotoDeleted, withoutPhoto } from "./photo-deletions";
 import { readPhotoPreview } from "./photo-preview-cache";
 import { initialWorkspaceState } from "./state";
 import type { RunHistory, RunItem, RunItemResult, RunRecord, TrailPoint } from "./run-history-data";
@@ -190,7 +191,6 @@ export class MaticRunHistoryV4 extends LitElement {
   _gallery: PhotoGallery | null = null;
   _galleryStatus: "idle" | "loading" | "ready" | "error" = "idle";
   _previews: Readonly<Record<string, string>> = {};
-
   _viewer: MaticPhotoGalleryV4["runViewer"] = null;
   readonly #viewerChunk = new LazyChunk(this, () => import("./photo-gallery"));
   #queued = new Set<string>();
@@ -205,6 +205,9 @@ export class MaticRunHistoryV4 extends LitElement {
   #galleryKey = "";
   #galleryBackend: MaticBackend | null = null;
   #galleryController: AbortController | null = null;
+
+  // An open viewer hands its own gallery back when it closes.
+  constructor() { super(); onPhotoDeleted(this, id => { if (this._gallery && !this._viewer) this._gallery = withoutPhoto(this._gallery, id); }); }
 
   // A link to a run (space-link.ts) opens its row and focuses it once drawn;
   // one that is gone, or the last run, which is always open, opens none.
@@ -958,10 +961,7 @@ export class MaticRunHistoryV4 extends LitElement {
         ? chunkStatus(this.#viewerChunk.status, this.localize, () => window.location.reload())
         : html`<matic-photo-gallery-v4 .runViewer=${viewer} .backend=${this.backend} .entryId=${this.#galleryKey}
             .dates=${this.dates} .localize=${this.localize}
-            @run-viewer-closed=${(event: CustomEvent<PhotoGallery>) => {
-              this._gallery = event.detail;
-              this._viewer = null;
-            }}></matic-photo-gallery-v4>`}
+            @run-viewer-closed=${({ detail }: CustomEvent<PhotoGallery>) => { this._gallery = detail; this._viewer = null; }}></matic-photo-gallery-v4>`}
     </section>`;
   }
 

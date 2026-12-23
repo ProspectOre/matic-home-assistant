@@ -40,11 +40,18 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   browser and floor within 24 hours to [restore a local draft](privacy.md#recover-an-interrupted-edit).
   You choose whether to restore or discard it.
 - **Choose rooms.** **Cancel** and **Clean** sit together at the bottom, and
-  **Save as plan** is a button in words above the rooms.
+  **Save as plan** is a button in words above the rooms. A room's settings open
+  on the same screen as in a plan.
 - **Robot settings.** The gear opens settings as their own page. **Photo privacy**
   and **Count app-started cleans** are there too, so you no longer need the
   integration's own settings for them. So are **Cleaning defaults**, the mode and
   coverage new plan rooms and one-time cleans start with.
+- **Names.** Administrators can rename the robot, its floors and the current
+  floor's rooms under **Names** in Robot settings. The Matic app shows the same
+  names. Saved plans, cleaning history and Home Assistant areas follow a renamed
+  room; automations that mention its old name need the new one.
+- **Delete photo.** Administrators can delete a photo from the robot and Home
+  Assistant while viewing it. Matic Map asks first, because it can't be undone.
 - **Vacuum coverage.** One line says what Quick, Optimal or Heavy duty does.
 - **Clean everything for the whole household.** Users who are not administrators
   can start it when a room has a daily limit. It follows the shared routines and
@@ -54,6 +61,8 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
 - **Plans.** Preview the next clean before you start it. **Edit** opens on
   the plan's rooms; its name, cleaning order and other rules are in one row
   under them. A plan looks and works the same on **Home** and in **Plans**.
+  **More actions** > **Duplicate** starts a new plan from this one. **Save**
+  always stays in view and says what it is waiting for.
 - **Activity.** Browse cleans, photo checks and saved maps by day. Filter by
   type, room or day, then choose **Clear filters** to see everything again.
   Open a clean to see the result for each room and custom area. This includes
@@ -292,6 +301,7 @@ changes for an automation, script or dashboard:
 | `run_selected_plan`, `preview_plan` or another action without `plan`, on a robot with several plans | The same action with `plan` |
 | `select` in `save_plan` | Nothing; saving a plan no longer chooses it |
 | `selected_plan` in the `list_plans` response | Nothing; name the plan in each action |
+| `selected_plan`, `selected_plan_name`, `selected_area` and `selected_area_name` attributes of `sensor.matic_cleaning_history` | Nothing; each plan and area has its own button |
 | **Default plan** in the integration's settings | The plan's own button |
 
 ### Other entities, actions and attributes
@@ -345,6 +355,8 @@ These pass on the simulated robot only. If one goes wrong for you, please
   plan worked on a robot.
 - **Photo checks at an exact spot.** Saved viewpoints, photos taken around a full
   turn, and going on after a stop the robot can't reach.
+- **Renaming the robot, a floor or a room, and deleting a photo.** Try the
+  deletion on a photo you don't need.
 - **Going back to 0.5.** The steps under [Before you update](#before-you-update)
   were run on test copies, not on a home in use.
 

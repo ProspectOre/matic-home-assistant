@@ -294,8 +294,8 @@ test("Rooms source UI labels the daily cap, reports progress and emits its setti
     const state = createGalleryState("rooms-ready");
     const plans = state.resources.plans.value;
     state.resources.plans.value = { ...plans, rooms: plans.rooms.map((room) => room.roomId === "room-a"
-      ? { ...room, dailyLimit: { limit: 3, completedToday: 1, reached: false } }
-      : room.roomId === "room-b" ? { ...room, dailyLimit: { limit: 2, completedToday: 2, reached: true } }
+      ? { ...room, dailyLimit: { limit: 3, completedToday: 1, reached: false, cleans: [{ source: "app", minute: 495 }] } }
+      : room.roomId === "room-b" ? { ...room, dailyLimit: { limit: 2, completedToday: 1, reached: false, cleans: [{ source: "app", minute: 855 }] } }
         : room.roomId === "room-c" ? { ...room, dailyLimit: { limit: 2, completedToday: 0, reached: true, reason: "completion_history_unverified" } }
           : room) };
     const admitted = state.manualRoomPreview.value;
@@ -306,8 +306,16 @@ test("Rooms source UI labels the daily cap, reports progress and emits its setti
     window.__dailyUiIntents = [];
     const view = document.createElement("matic-map-rooms-v4");
     view.state = state;
-    view.addEventListener("matic-workspace-intent", (event) => window.__dailyUiIntents.push(event.detail));
-    document.body.append(view);
+    // The shell keeps which room is open; here the test does.
+    view.addEventListener("matic-workspace-intent", ({ detail }) => {
+      if (detail.type === "open-room") view.state = { ...view.state, expandedRoom: detail.roomId };
+      else window.__dailyUiIntents.push(detail);
+    });
+    const space = document.createElement("div");
+    space.attachShadow({ mode: "open" }).append(view);
+    const shell = document.createElement("div");
+    shell.attachShadow({ mode: "open" }).append(space);
+    document.body.append(shell);
   }, module);
 
   const view = page.locator("matic-map-rooms-v4");
@@ -319,8 +327,18 @@ test("Rooms source UI labels the daily cap, reports progress and emits its setti
   await expect(view.getByText("Daily limit reached · 0 of 2")).toHaveCount(0);
   await expect(view.locator(".check-lines")).toContainText("Skipping Living room and Office this time.");
   await expect(view.locator(".check-lines")).not.toContainText("when the limit resets");
+  // The room list was read before Living room's second clean, the check of this clean after it: the room's page says what its row says.
+  await view.getByRole("button", { name: "Settings for Living room" }).click();
+  await expect(view.getByRole("region", { name: "Limits", exact: true })).toContainText("2 of 2 completed today");
+  // Its list of cleans holds only the first, so the page leaves it out.
+  await view.getByText("Daily clean limit", { exact: true }).click();
+  await expect(view.getByRole("group", { name: "Daily clean limit for Living room" })).toBeVisible();
+  await expect(view.locator(".limit-history")).toHaveCount(0);
+  await view.evaluate(el => { el.state = { ...el.state, expandedRoom: null }; });
   await view.getByRole("button", { name: "Settings for Kitchen" }).click();
+  await view.getByText("Daily clean limit", { exact: true }).click();
   const cap = view.getByRole("group", { name: "Daily clean limit for Kitchen" });
+  await expect(view.locator(".limit-history li")).toHaveCount(1);
   await expect(cap.getByRole("button", { pressed: true })).toHaveText("3");
   await cap.getByRole("button", { name: "2", exact: true }).click();
   expect(await page.evaluate(() => window.__dailyUiIntents.at(-1))).toEqual({
@@ -362,13 +380,14 @@ test("Rooms source UI labels the daily cap, reports progress and emits its setti
   await expect(cap.getByRole("button", { name: "Save" })).toBeDisabled();
   await input.fill("42");
   await view.evaluate(el => {
-    el.state = { ...el.state, selection: { ...el.state.selection, floorId: "another-floor" } };
+    const { resources } = el.state;
+    el.state = { ...el.state, resources: { ...resources, plans: { ...resources.plans, value: { ...resources.plans.value, floorToken: "another-floor" } } } };
   });
   await expect(cap).toHaveCount(0);
-  await view.getByRole("button", { name: "Settings for Kitchen" }).click();
+  await view.getByText("Daily clean limit", { exact: true }).click();
   await expect(cap.getByRole("button", { name: "100 per day", pressed: true })).toBeVisible();
   expect(await count()).toBe(before + 1);
-  const axe = await new AxeBuilder({ page }).include("matic-map-rooms-v4").analyze();
+  const axe = await new AxeBuilder({ page }).analyze();
   expect(axe.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
 });
 

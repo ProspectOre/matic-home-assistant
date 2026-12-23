@@ -90,8 +90,8 @@ export const swipeStyles = css`
   .grip::before { inset-inline-start: 9px; }
   .grip::after { inset-inline-end: 9px; }
   .divider:focus-visible .grip { outline: 2px solid var(--ms-accent); outline-offset: 2px; }
-  .adjust { display: flex; align-items: center; gap: var(--ms-space-2); color: var(--ms-text-quiet); font: var(--ms-t-meta); }
-  .adjust input { flex: 1 1 auto; max-inline-size: 20rem; min-block-size: 44px; margin: 0; accent-color: var(--ms-accent); }
+  .adjust { grid-template-columns: auto minmax(0, 20rem); align-items: center; gap: var(--ms-space-2); }
+  .adjust > .ms-range { padding: 0; }
   .legend { display: flex; flex-wrap: wrap; gap: var(--ms-space-1) var(--ms-space-4); margin: 0; padding: 0; list-style: none; font: var(--ms-t-meta); }
   .legend li { display: inline-flex; align-items: center; gap: var(--ms-space-2); }
   .legend svg { inline-size: 1.5rem; block-size: .75rem; overflow: visible; }

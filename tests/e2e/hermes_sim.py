@@ -61,6 +61,7 @@ from custom_components.matic_robot.client.proto.hermes_pb2 import (
 )
 
 from .sim_certificate import RobotCertificate, make_robot_certificate
+from .sim_edits import apply_edit, photo_value
 from .sim_faults import UNDECODABLE, Fault, Faults, LimitedServer, Link
 from .sim_mission import (
     IDLE_SESSION_KEY,
@@ -520,6 +521,7 @@ class SimulatedRobot:
             edit_schedule(self, channel, payload)
             return
         if channel != "user_command":
+            apply_edit(self, channel, payload)
             return
         if self._held_commands is not None:
             self._held_commands.append(payload)
@@ -565,16 +567,10 @@ class SimulatedRobot:
             self._set_phase(Phase.RETURNING)
 
     def _save_photo(self, photo: SimPhoto) -> None:
-        assert photo.captured_at is not None
-        captured_at = photo.captured_at.astimezone(datetime.UTC)
-        timestamp = varint_field(1, int(captured_at.timestamp()))
-        timestamp += varint_field(2, captured_at.microsecond * 1000)
-        value = bytes_field(1, timestamp) + bytes_field(2, bytes_field(1, photo.image))
-        if photo.preview is not None:
-            value += bytes_field(3, bytes_field(1, photo.preview))
         existing = self._collections.get("instamatic_snaps", [])
         self.set_collection(
-            "instamatic_snaps", [*existing, (uuid_wire(photo.photo_id), value)]
+            "instamatic_snaps",
+            [*existing, (uuid_wire(photo.photo_id), photo_value(photo))],
         )
 
     def next_sequence(self) -> SequenceId:

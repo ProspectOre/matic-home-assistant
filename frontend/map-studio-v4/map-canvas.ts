@@ -173,6 +173,8 @@ export class MaticMapCanvasV4 extends LitElement {
     }
 
     .renderer-status { position: absolute; z-index: 5; inset-inline: 0.75rem; inset-block-start: calc(0.75rem + 44px + var(--ms-space-2) + var(--ms-space-2)); display: grid; gap: var(--ms-space-2); max-inline-size: min(25rem, calc(100% - 1.5rem)); margin-inline: auto; }
+    /* Under a saved map's date, which takes the row below the tools. */
+    .map-rail:has(> .ms-chip) ~ .renderer-status { margin-block-start: calc(var(--ms-control) + var(--ms-space-2)); }
     .renderer-status :is(.loading, .problem, .detail-notice) { margin: 0; padding: var(--ms-space-3); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); background: var(--ms-surface-card); box-shadow: 0 4px 16px rgb(0 0 0 / 16%); color: var(--ms-text); }
     .renderer-status .problem { display: grid; gap: var(--ms-space-2); }
     .renderer-status .problem p, .renderer-status .loading, .renderer-status .detail-notice { font: var(--ms-t-meta); }
