@@ -48,9 +48,7 @@ Select **Exit full map** to bring back the panel.
 
 ## Map options
 
-- Matic Map opens with the whole floor in view, facing the same way each time. It keeps your 3D or 2D choice.
-  How you turn, tilt, move or zoom the map lasts until you leave the page.
-- Use **−** and **+** to zoom or **Fit map** to see the whole floor. The question mark opens gesture and keyboard help.
+- Matic Map opens on the whole floor, in 3D or 2D as you left it; turns, tilts and zooms last until you leave the page. Use **−** and **+** to zoom or **Fit map** to see the whole floor again. The question mark opens gesture and keyboard help.
 - For a preset or a precise zoom from 100% to 1000%, open the gear, then **Map display** and **Map zoom**.
   **Auto detail** adapts to your device. Choose **Efficient** for smoother movement,
   **Balanced** for more detail, or **Maximum** to draw every point. Without WebGL,
