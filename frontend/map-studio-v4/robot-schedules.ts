@@ -1,7 +1,7 @@
-import { mdiTrashCanOutline } from "@mdi/js";
+import { mdiPencilOutline, mdiTrashCanOutline } from "@mdi/js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { BackendError, type MaticBackend } from "./backend";
-import type { CleaningMode } from "./backend-contracts";
+import type { CleaningMode, CoverageSetting } from "./backend-contracts";
 import { modeLabel } from "./cleaning-labels";
 import type { DateFormat, Localize } from "./contracts";
 import { controls } from "./controls";
@@ -10,6 +10,8 @@ import { listStyles } from "./list-styles";
 import { translate } from "./localize";
 import { formatNumber, type Translate } from "./plan-copy";
 import { moreInfo } from "./robot-details";
+import { weekdayName, type ScheduleDraft, type ScheduleKind } from "./robot-schedule-form";
+import "./robot-schedule-form";
 import { switchStyles } from "./switch-styles";
 import { base, tokens } from "./tokens";
 
@@ -17,26 +19,38 @@ import { base, tokens } from "./tokens";
 interface Schedule {
   readonly id: string;
   readonly revision: string;
-  readonly name: string | null;
+  readonly kind: ScheduleKind;
   readonly enabled: boolean | null;
   readonly editable: boolean;
   readonly weekdays: readonly string[];
   readonly minute: number | null;
   readonly timezone: string | null;
-  readonly cleaning_mode: CleaningMode | null;
-  readonly rooms: readonly string[];
-  readonly room_count: number;
+  // Only a cleaning schedule has these.
+  readonly name?: string | null;
+  readonly cleaning_mode?: CleaningMode | null;
+  readonly rooms?: readonly string[];
+  readonly room_count?: number;
+  // Only one whose rooms and settings are all known here.
+  readonly room_ids?: readonly string[];
+  readonly coverage_setting?: CoverageSetting;
 }
 
-const WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
+interface Listed {
+  readonly schedules: readonly Schedule[];
+  /** Rooms a new cleaning schedule can have: those of the floor the robot is on. */
+  readonly rooms: readonly { readonly id: string; readonly name: string }[];
+  readonly can_add_refill: boolean;
+}
+
 // Answers that prove nothing reached the robot. Any other failure, a lost
 // reply included, leaves the outcome open.
 const NOT_SENT = new Set(["robot_unavailable", "robot_not_found", "invalid_request"]);
 
 /**
- * The cleaning schedules the robot keeps itself: read when the row opens, each
- * with a switch and a removal that asks first. Every change is followed by a
- * fresh read, so what shows is what the robot has.
+ * The cleaning and refill schedules the robot keeps itself: read when the row
+ * opens, each with a switch, a form to change it, and a removal that
+ * asks first. Every change is followed by a fresh read, so what shows is what
+ * the robot has.
  */
 class RobotSchedules extends LitElement {
   static override properties = {
@@ -61,7 +75,7 @@ li { border-block-start: 1px solid var(--ms-line); }
 .confirm p { margin: 0; overflow-wrap: anywhere; }
 .actions { display: flex; flex-wrap: wrap; gap: var(--ms-space-2); }
 .actions .ms-btn { flex: 1 1 auto; }
-.remove { flex: none; min-inline-size: var(--ms-control); padding: 0; }
+.icon { flex: none; min-inline-size: var(--ms-control); padding: 0; }
 .footer { padding: var(--ms-space-3) var(--ms-space-4); border-block-start: 1px solid var(--ms-line); }
 `];
 
@@ -76,7 +90,9 @@ li { border-block-start: 1px solid var(--ms-line); }
   #life = new AbortController();
   #open = false;
   #busy = false;
-  #schedules: readonly Schedule[] | null = null;
+  #listed: Listed | null = null;
+  // The schedule in the form, or the kind of the one being added.
+  #editing: Schedule | ScheduleKind | null = null;
   #confirming: string | null = null;
   #message = "";
 
@@ -87,7 +103,7 @@ li { border-block-start: 1px solid var(--ms-line); }
       this.#life.abort();
       this.#life = new AbortController();
       this.#open = this.#busy = false;
-      this.#schedules = this.#confirming = null;
+      this.#listed = this.#confirming = this.#editing = null;
       this.#message = "";
     }
   }
@@ -107,43 +123,68 @@ li { border-block-start: 1px solid var(--ms-line); }
     this.#busy = true;
     this.requestUpdate();
     try {
-      const reply = await this.#send({ method: "GET" }, signal) as { schedules?: unknown } | null;
+      const reply = await this.#send({ method: "GET" }, signal) as Partial<Listed> | null;
       if (signal.aborted) return;
-      if (!Array.isArray(reply?.schedules)) throw new Error("invalid-schedules");
-      this.#schedules = reply.schedules as Schedule[];
+      if (!Array.isArray(reply?.schedules) || !Array.isArray(reply.rooms)) throw new Error("invalid-schedules");
+      this.#listed = reply as Listed;
       this.#message = message;
     } catch {
       if (signal.aborted) return;
-      this.#schedules = null;
+      this.#listed = null;
       this.#message = [message, this.#t("v4_schedules_unread", "Couldn’t read the robot's schedules. Check that the robot is online, then try again.")].filter(Boolean).join(" ");
     }
     this.#busy = false;
     this.requestUpdate();
   }
 
-  async #change(method: "PUT" | "DELETE", schedule: Schedule, enabled?: boolean): Promise<void> {
-    if (this.#held()) return;
+  async #change(method: "POST" | "PUT" | "DELETE", body: object, done = ""): Promise<boolean> {
+    if (this.#held()) return false;
     const { signal } = this.#life;
     this.#busy = true;
     this.#confirming = null;
     this.#message = this.#t("v4_saving", "Saving…");
     this.requestUpdate();
-    let message = method === "DELETE" ? this.#t("v4_schedule_removed", "{name} was removed.", { name: this.#name(schedule) }) : "";
+    let message = done;
+    let settled = true;
     try {
-      await this.#send({ method, headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: schedule.id, revision: schedule.revision, enabled }) }, signal);
+      await this.#send({ method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, signal);
     } catch (error) {
       const code = error instanceof BackendError ? error.code : "";
+      settled = !NOT_SENT.has(code);
       message = code === "schedule_changed"
         ? this.#t("v4_schedule_changed", "This schedule changed since you opened it. Nothing was sent. Check it below, then try again.")
-        : NOT_SENT.has(code)
-          ? this.#t("v4_schedule_not_sent", "This change wasn't sent. Check that the robot is online, then try again.")
-          : this.#t("v4_schedule_unconfirmed", "The robot hasn't confirmed this change. Check the schedule in the Matic app before you try again.");
+        : settled
+          ? this.#t("v4_schedule_unconfirmed", "The robot hasn't confirmed this change. Check the schedule in the Matic app before you try again.")
+          : this.#t("v4_schedule_not_sent", "This change wasn't sent. Check that the robot is online, then try again.");
     }
-    if (signal.aborted) return;
+    if (signal.aborted) return false;
     await this.#read(message);
+    return settled;
+  }
+
+  async #remove(schedule: Schedule): Promise<void> {
+    await this.#change("DELETE", { id: schedule.id, revision: schedule.revision },
+      this.#t("v4_schedule_removed", "{name} was removed.", { name: this.#name(schedule) }));
     // The removed row, or the question it was asked in, held the focus.
-    if (method === "DELETE") this.#focus("[data-toggle]");
+    this.#focus("[data-toggle]");
+  }
+
+  async #save(fields: object): Promise<void> {
+    const editing = this.#editing;
+    if (!editing) return;
+    const settled = typeof editing === "string"
+      ? await this.#change("POST", { kind: editing, ...fields }, this.#t("v4_schedule_added", "The schedule was added."))
+      : await this.#change("PUT", { id: editing.id, revision: editing.revision, ...fields }, this.#t("v4_schedule_saved", "The schedule was changed."));
+    // What the person entered stays while nothing was sent.
+    if (settled && this.#editing === editing) this.#edit(null);
+  }
+
+  #edit(target: Schedule | ScheduleKind | null): void {
+    const from = this.#editing;
+    this.#editing = target;
+    this.#confirming = null;
+    this.requestUpdate();
+    if (from && !target) this.#focus(typeof from === "string" ? `[data-add="${from}"]` : `[data-edit="${from.id}"]`);
   }
 
   #focus(selector: string): void {
@@ -156,7 +197,7 @@ li { border-block-start: 1px solid var(--ms-line); }
 
   #toggle(event: Event): void {
     this.#open = !this.#open;
-    this.#confirming = null;
+    this.#confirming = this.#editing = null;
     this.#message = "";
     this.requestUpdate();
     if (!this.#open) return;
@@ -172,71 +213,98 @@ li { border-block-start: 1px solid var(--ms-line); }
   }
 
   #name(schedule: Schedule): string {
-    return schedule.name ?? this.#t("v4_schedule_unnamed", "Scheduled clean");
+    return schedule.kind === "refill" ? this.#t("v4_schedule_refill", "Water refill")
+      : schedule.name ?? this.#t("v4_schedule_unnamed", "Scheduled clean");
   }
 
   #detail(schedule: Schedule): string {
     const language = this.dates?.language;
-    const format = (options: Intl.DateTimeFormatOptions, at: number): string =>
-      new Intl.DateTimeFormat(language, { ...options, timeZone: "UTC" }).format(at);
-    // January 1, 2024 was a Monday.
     const days = schedule.weekdays.length === 7 ? this.#t("v4_schedule_every_day", "Every day")
-      : schedule.weekdays.map((day) => format({ weekday: "short" }, Date.UTC(2024, 0, 1 + WEEKDAYS.indexOf(day)))).join(", ");
-    const time = schedule.minute === null ? "" : format({ timeStyle: "short" }, schedule.minute * 60_000);
-    // The robot's clock is named when it isn't the one Home Assistant shows.
-    const zone = time && schedule.timezone && schedule.timezone !== this.dates?.timeZone ? ` (${schedule.timezone})` : "";
-    const count = schedule.room_count;
-    const rooms = schedule.rooms.length === count ? schedule.rooms.join(", ")
+      : schedule.weekdays.map((day) => weekdayName(language, day, "short")).join(", ");
+    const time = schedule.minute === null ? ""
+      : new Intl.DateTimeFormat(language, { timeStyle: "short", timeZone: "UTC" }).format(schedule.minute * 60_000);
+    const zone = time && this.#zone(schedule.timezone);
+    const { rooms = [], room_count: count = 0 } = schedule;
+    const where = rooms.length === count ? rooms.join(", ")
       : count === 1 ? this.#t("v4_schedule_rooms_one", "1 room")
         : this.#t("v4_schedule_rooms", "{count} rooms", { count: formatNumber(language ?? "", count) });
-    return [days, `${time}${zone}`, schedule.cleaning_mode ? modeLabel(this.#t, schedule.cleaning_mode) : "", rooms].filter(Boolean).join(" · ");
+    return [days, zone ? `${time} (${zone})` : time, schedule.cleaning_mode ? modeLabel(this.#t, schedule.cleaning_mode) : "", where].filter(Boolean).join(" · ");
+  }
+
+  /** The robot's time zone, named only when it isn't the one Home Assistant shows. */
+  #zone(timezone: string | null): string | null {
+    return timezone !== this.dates?.timeZone ? timezone : null;
+  }
+
+  #form(editing: Schedule | ScheduleKind) {
+    const draft: ScheduleDraft = typeof editing === "string"
+      ? { kind: editing, name: "", named: editing === "cleaning", stored: false, weekdays: [], minute: null, zone: null,
+        cleaning: editing === "cleaning" ? { rooms: [], mode: "vacuum", coverage: "standard" } : null }
+      : { kind: editing.kind, name: this.#name(editing), named: Boolean(editing.name), stored: true, weekdays: editing.weekdays, minute: editing.minute, zone: this.#zone(editing.timezone),
+        cleaning: editing.room_ids && editing.cleaning_mode && editing.coverage_setting
+          ? { rooms: editing.room_ids, mode: editing.cleaning_mode, coverage: editing.coverage_setting } : null };
+    return html`<matic-schedule-form-v4 .draft=${draft} .rooms=${this.#listed?.rooms ?? []} .held=${this.#held()}
+      .localize=${this.localize} .dates=${this.dates} @cancel=${() => this.#edit(null)}
+      @save=${(event: CustomEvent<object>) => void this.#save(event.detail)}></matic-schedule-form-v4>`;
   }
 
   #row(schedule: Schedule, index: number) {
     const name = this.#name(schedule);
     if (this.#confirming === schedule.id) return html`<li><div class="confirm" role="group" aria-label=${this.#t("v4_schedule_remove", "Remove schedule")}>
-      <p id="question">${this.#t("v4_schedule_remove_confirm", "Remove {name}? The robot stops cleaning on it. Home Assistant can't bring it back, so you would have to set it up again in the Matic app.", { name })}</p>
+      <p id="question">${this.#t("v4_schedule_remove_confirm", "Remove {name}? The robot stops running it. This can't be undone.", { name })}</p>
       <div class="actions">
         <button class="ms-btn ms-btn--secondary" type="button" aria-describedby="question"
           @click=${() => this.#ask(null, schedule.id)}>${this.#t("v4_schedule_keep", "Keep schedule")}</button>
         <button class="ms-btn ms-btn--primary ms-btn--danger" type="button" ?disabled=${this.#held()}
-          @click=${() => void this.#change("DELETE", schedule)}>${this.#t("v4_schedule_remove", "Remove schedule")}</button>
+          @click=${() => void this.#remove(schedule)}>${this.#t("v4_schedule_remove", "Remove schedule")}</button>
       </div></div></li>`;
+    if (typeof this.#editing === "object" && this.#editing?.id === schedule.id) return html`<li>${this.#form(this.#editing)}</li>`;
     return html`<li class="schedule">
       <span class="ms-row__body"><strong id=${`name-${index}`} dir="auto">${name}</strong>
         <small class="ms-meta" id=${`detail-${index}`}>${this.#detail(schedule)}</small>
         ${schedule.editable ? nothing : html`<small class="ms-meta">${this.#t("v4_schedule_app_only", "This one can only be changed in the Matic app.")}</small>`}</span>
-      ${schedule.editable ? html`<button class="ms-btn remove" type="button" data-remove=${schedule.id} ?disabled=${this.#held()}
+      ${schedule.editable ? html`<button class="ms-btn icon" type="button" data-edit=${schedule.id} ?disabled=${this.#held()}
+          aria-label=${this.#t("v4_schedule_change_named", "Change {name}", { name })} aria-describedby=${`detail-${index}`}
+          @click=${() => this.#edit(schedule)}>${icon(mdiPencilOutline)}</button>
+        <button class="ms-btn icon" type="button" data-remove=${schedule.id} ?disabled=${this.#held()}
           aria-label=${this.#t("v4_schedule_remove_named", "Remove {name}", { name })} aria-describedby=${`detail-${index}`}
           @click=${() => this.#ask(schedule, schedule.id)}>${icon(mdiTrashCanOutline)}</button>
         <button class="ms-switch" type="button" role="switch" aria-labelledby=${`name-${index}`} aria-describedby=${`detail-${index}`}
           aria-checked=${String(schedule.enabled)} aria-disabled=${String(this.#held())}
-          @click=${() => void this.#change("PUT", schedule, !schedule.enabled)}></button>` : nothing}
+          @click=${() => void this.#change("PUT", { id: schedule.id, revision: schedule.revision, enabled: !schedule.enabled })}></button>` : nothing}
     </li>`;
   }
 
   #content() {
-    const schedules = this.#schedules;
+    const listed = this.#listed;
+    const editing = this.#editing;
     const offline = !this.connected ? this.#t("v4_setting_needs_home_assistant", "Can't change this until Home Assistant reconnects.")
       : !this.robotConnected ? this.#t("v4_setting_needs_robot", "Can't change this until the robot is online.") : "";
     const status = offline || this.#message || (this.#busy ? this.#t("v4_workflow_loading", "Loading…") : "");
-    return html`<p class="message" role="status">${status || (schedules?.length === 0
-        ? this.#t("v4_schedules_none", "The robot has no schedules. Add one in the Matic app.")
-        : this.#t("v4_schedules_add", "The robot keeps these. Add or change one in the Matic app."))}</p>
-      ${schedules ? html`<ul>${schedules.map((schedule, index) => this.#row(schedule, index))}</ul>` : nothing}
-      ${schedules && !this.calendar ? nothing : html`<div class="footer actions">
-        ${schedules ? nothing : html`<button class="ms-btn ms-btn--secondary" type="button" ?disabled=${this.#busy || !this.connected}
+    const add = (kind: ScheduleKind, label: string, offered: boolean) => !listed || !offered || editing === kind ? nothing
+      : html`<button class="ms-btn ms-btn--secondary" type="button" data-add=${kind} ?disabled=${this.#held()}
+        @click=${() => this.#edit(kind)}>${label}</button>`;
+    return html`<p class="message" role="status">${status || (listed?.schedules.length === 0
+        ? this.#t("v4_schedules_none", "The robot has no schedules.")
+        : this.#t("v4_schedules_add", "The robot runs these by itself, even when Home Assistant is off."))}</p>
+      ${listed ? html`<ul>${listed.schedules.map((schedule, index) => this.#row(schedule, index))}
+        ${typeof editing === "string" ? html`<li>${this.#form(editing)}</li>` : nothing}</ul>` : nothing}
+      ${listed && !listed.can_add_refill ? html`<p class="message">${this.#t("v4_schedule_needs_sink", "To add a refill schedule, first save this floor's sink location in the Matic app.")}</p>` : nothing}
+      <div class="footer actions">
+        ${listed ? nothing : html`<button class="ms-btn ms-btn--secondary" type="button" ?disabled=${this.#busy || !this.connected}
           @click=${() => void this.#read()}>${this.#t("v4_retry", "Try again")}</button>`}
+        ${add("cleaning", this.#t("v4_schedule_add_cleaning", "Add cleaning schedule"), Boolean(listed?.rooms.length))}
+        ${add("refill", this.#t("v4_schedule_add_refill", "Add refill schedule"), Boolean(listed?.can_add_refill))}
         ${this.calendar ? html`<button class="ms-btn ms-btn--secondary" type="button"
           @click=${(event: Event) => moreInfo(event.currentTarget, this.calendar!)}>${this.#t("v4_schedules_calendar", "Open calendar")}</button>` : nothing}
-      </div>`}`;
+      </div>`;
   }
 
   protected override render() {
     return html`<div class="ms-group group"><div>
       <button class="ms-row" type="button" data-toggle aria-expanded=${String(this.#open)} @click=${(event: Event) => this.#toggle(event)}>
         <span class="ms-row__body"><strong>${this.#t("v4_matic_app_schedules", "Matic app schedules")}</strong>
-          ${this.#open ? nothing : html`<small>${this.#t("v4_matic_app_schedules_detail", "Turn one on or off, or remove it.")}</small>`}</span>
+          ${this.#open ? nothing : html`<small>${this.#t("v4_matic_app_schedules_detail", "Add, change or remove what the robot runs by itself.")}</small>`}</span>
         <span class="ms-row__trail">${icon(this.#open ? iconChevronUp : iconChevronDown)}</span>
       </button>
       ${this.#open ? this.#content() : nothing}

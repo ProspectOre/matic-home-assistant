@@ -15,7 +15,7 @@ Find the tabs below the [Now bar](#now-bar) on desktop or at the bottom of the p
 - **Photos** lets you browse photos and plan a photo check.
 - **Activity** groups [cleans, photos, and saved maps](#activity) by day.
 
-The gear opens **Robot settings**. Set **Cleaning defaults**, the cleaning mode and vacuum coverage new plan rooms and one-time cleans start with. Turn **Double-pass mopping**, **Tiptoe** and **Child lock** on or off, set Tiptoe's quiet hours in the robot's time, see a full or missing bag and firmware, open **Matic app schedules** to turn a schedule the robot keeps on or off or remove it, set **Photo privacy** and **Count app-started cleans**, change **Map display**, manage **Maps and storage** or copy **Map details** for support. While quiet hours are on, Home says when they end.
+The gear opens **Robot settings**. Set **Cleaning defaults**, the cleaning mode and vacuum coverage new plan rooms and one-time cleans start with. Turn **Double-pass mopping**, **Tiptoe** and **Child lock** on or off, set Tiptoe's quiet hours in the robot's time, see a full or missing bag and firmware, open **Matic app schedules** to add, change, turn on or off or remove the cleaning and refill schedules the robot keeps, set **Photo privacy** and **Count app-started cleans**, change **Map display**, manage **Maps and storage** or copy **Map details** for support. While quiet hours are on, Home says when they end.
 With multiple robots, the name appears beside the gear. Switch robots in settings. The area, device or entity ID distinguishes matching names.
 If the **Matic Map** title has a chevron, tap it to open the Home Assistant sidebar.
 

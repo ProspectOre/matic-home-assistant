@@ -164,8 +164,10 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
 - **Robot schedules.** `calendar.matic_native_schedules` shows each enabled
   weekly schedule from the Matic app, with its rooms and cleaning mode.
   Schedule details stay out of Recorder. In Matic Map, an administrator can open
-  **Matic app schedules** in Robot settings to turn one on or off or remove it.
-  Adding or changing one stays in the Matic app.
+  **Matic app schedules** in Robot settings to add, change, turn on or off or
+  remove a cleaning schedule or a water refill schedule. A schedule that cleans
+  its rooms in different ways keeps its rooms and cleaning mode; those change in
+  the Matic app.
 - **Water refill.** When the robot runs out of water while mopping, it drives to
   the sink and waits there to be refilled. The vacuum shows paused with a
   `water_refill` attribute of `heading_to_sink` or `waiting_for_refill`, a plan
@@ -337,8 +339,8 @@ These pass on the simulated robot only. If one goes wrong for you, please
 - **Starting and stopping a clean as a user who isn't an administrator.**
 - **Two changes to a running clean.** Clean room next, and skipping the custom
   area the robot is cleaning. Skipping a waiting room worked on a robot.
-- **Turning a Matic app schedule on or off, or removing it.** Check the result
-  in the Matic app. Home Assistant can't bring back a schedule it removed.
+- **Adding, changing, switching or removing a Matic app schedule**, for cleaning
+  or water refills. Check the result in the Matic app.
 - **The Tiptoe switch and its start and end times.** Tiptoe for one room of a
   plan worked on a robot.
 - **Photo checks at an exact spot.** Saved viewpoints, photos taken around a full

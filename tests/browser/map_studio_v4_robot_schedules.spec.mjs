@@ -6,7 +6,7 @@ import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
 
 const EVERY_DAY = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 const row = (changes) => ({
-  id: "0a", revision: "1", name: "Morning", enabled: true, editable: true, weekdays: EVERY_DAY, minute: 480,
+  id: "0a", revision: "1", kind: "cleaning", name: "Morning", enabled: true, editable: true, weekdays: EVERY_DAY, minute: 480,
   timezone: null, cleaning_mode: "vacuum", rooms: ["Kitchen", "Hall"], room_count: 2, ...changes,
 });
 const SCHEDULES = [
@@ -60,7 +60,7 @@ test("removing a schedule asks first and says it can't be undone @mobile", async
   const remove = section.getByRole("button", { name: "Remove Morning" });
   await remove.click();
   const question = section.getByRole("group", { name: "Remove schedule" });
-  await expect(question).toContainText("Home Assistant can't bring it back");
+  await expect(question).toContainText("This can't be undone.");
   await expect(question.getByRole("button", { name: "Keep schedule" })).toBeFocused();
   await question.getByRole("button", { name: "Keep schedule" }).click();
   await expect(remove).toBeFocused();
@@ -94,7 +94,7 @@ for (const [refusal, message] of [
 
 test("an empty list and a failed read say what to do", async ({ page }) => {
   const section = await openSchedules(page, []);
-  await expect(section.getByRole("status")).toHaveText("The robot has no schedules. Add one in the Matic app.");
+  await expect(section.getByRole("status")).toHaveText("The robot has no schedules.");
   const toggle = section.getByRole("button", { name: /^Matic app schedules/ });
   await toggle.click();
   await page.evaluate(() => { window.__schedulesUnread = true; });
@@ -103,4 +103,102 @@ test("an empty list and a failed read say what to do", async ({ page }) => {
   await page.evaluate((rows) => { window.__schedulesUnread = false; window.__schedules = rows; }, SCHEDULES);
   await section.getByRole("button", { name: "Try again" }).click();
   await expect(section.getByRole("switch", { name: "Morning" })).toBeVisible();
+});
+
+const REFILL = { id: "0d", revision: "1", kind: "refill", enabled: true, editable: true, weekdays: ["sunday"], minute: 925, timezone: null };
+
+test("a new cleaning schedule says what is missing, then sends what was chosen @mobile", async ({ page }) => {
+  const section = await openSchedules(page);
+  await section.getByRole("button", { name: "Add cleaning schedule" }).click();
+  const form = section.getByRole("form", { name: "Add cleaning schedule" });
+  const save = form.getByRole("button", { name: "Save" });
+  const problem = form.getByRole("alert");
+  await expect(form.getByLabel("Name")).toBeFocused();
+  await save.click();
+  await expect(problem).toHaveText("Enter a name.");
+  await form.getByLabel("Name").fill(" After dinner ");
+  await save.click();
+  await expect(problem).toHaveText("Choose at least one day.");
+  await form.getByRole("button", { name: "Friday" }).click();
+  await form.getByRole("button", { name: "Monday" }).click();
+  await save.click();
+  await expect(problem).toHaveText("Enter a time.");
+  await form.getByLabel("Time").fill("20:05");
+  await save.click();
+  await expect(problem).toHaveText("Choose at least one room.");
+  await form.getByLabel("Hall").check();
+  await form.getByLabel("Cleaning mode").selectOption("mop");
+  await expect(form.getByLabel("Vacuum coverage")).toHaveCount(0);
+  await form.getByLabel("Cleaning mode").selectOption("vacuum_and_mop");
+  await form.getByLabel("Vacuum coverage").selectOption("quick");
+  expect(await edits(page)).toEqual([]);
+  await save.click();
+  await expect(section.getByRole("status")).toHaveText("The schedule was added.");
+  expect(await edits(page)).toEqual([["POST", { kind: "cleaning", weekdays: ["monday", "friday"], minute: 1205,
+    name: "After dinner", rooms: ["r2"], cleaning_mode: "vacuum_and_mop", coverage_setting: "quick" }]]);
+  await expect(section.getByRole("switch", { name: "After dinner" })).toBeVisible();
+  await expect(section.getByRole("button", { name: "Add cleaning schedule" })).toBeFocused();
+});
+
+test("a cleaning schedule changes its name, rooms and mode, unless those can't be read @mobile", async ({ page }) => {
+  const section = await openSchedules(page, [
+    row({ id: "0e", name: "Dinner", rooms: ["Kitchen"], room_count: 1, room_ids: ["r1"], coverage_setting: "heavy_duty" }),
+    row({ id: "0f", name: "Stains" }),
+  ]);
+  await section.getByRole("button", { name: "Change Dinner" }).click();
+  const form = section.getByRole("form");
+  await expect(form.getByLabel("Name")).toHaveValue("Dinner");
+  await expect(form.getByLabel("Kitchen")).toBeChecked();
+  await expect(form.getByLabel("Vacuum coverage")).toHaveValue("heavy_duty");
+  await form.getByLabel("Name").fill("Supper");
+  await form.getByLabel("Kitchen").uncheck();
+  await form.getByLabel("Hall").check();
+  await form.getByLabel("Cleaning mode").selectOption("vacuum_and_mop");
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(section.getByRole("status")).toHaveText("The schedule was changed.");
+
+  await section.getByRole("button", { name: "Change Stains" }).click();
+  await expect(form).toContainText("rooms and cleaning mode can only be changed in the Matic app");
+  await expect(form.getByLabel("Cleaning mode")).toHaveCount(0);
+  await form.getByLabel("Name").fill("Spots");
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(section.getByRole("switch", { name: "Spots" })).toBeVisible();
+  expect(await edits(page)).toEqual([
+    ["PUT", { id: "0e", revision: "1", weekdays: EVERY_DAY, minute: 480, name: "Supper", rooms: ["r2"], cleaning_mode: "vacuum_and_mop", coverage_setting: "heavy_duty" }],
+    ["PUT", { id: "0f", revision: "1", weekdays: EVERY_DAY, minute: 480, name: "Spots" }],
+  ]);
+});
+
+test("a refill schedule is added, and moved without losing what was entered @mobile", async ({ page }) => {
+  const section = await openSchedules(page, [REFILL]);
+  await section.getByRole("button", { name: "Change Water refill" }).click();
+  const form = section.getByRole("form", { name: "Change Water refill" });
+  await expect(form.getByRole("button", { name: "Sunday" })).toHaveAttribute("aria-pressed", "true");
+  await expect(form.getByLabel("Time")).toHaveValue("15:25");
+  await expect(form.getByLabel("Name")).toHaveCount(0);
+  await form.getByRole("button", { name: "Tuesday" }).click();
+  await form.getByLabel("Time").fill("00:30");
+  await page.evaluate(() => { window.__scheduleRefusal = [503, "robot_unavailable"]; });
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(section.getByRole("status")).toHaveText("This change wasn't sent. Check that the robot is online, then try again.");
+  await expect(form.getByLabel("Time")).toHaveValue("00:30");
+  await page.evaluate(() => { window.__scheduleRefusal = null; });
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(section.getByRole("status")).toHaveText("The schedule was changed.");
+  await expect(section.getByRole("switch", { name: "Water refill" })).toHaveAccessibleDescription(/^Tue, Sun · 12:30\sAM$/);
+  await expect(section.getByRole("button", { name: "Change Water refill" })).toBeFocused();
+  expect((await edits(page))[1]).toEqual(["PUT", { id: "0d", revision: "1", weekdays: ["tuesday", "sunday"], minute: 30 }]);
+
+  await section.getByRole("button", { name: "Add refill schedule" }).click();
+  await section.getByRole("form").getByRole("button", { name: "Cancel" }).click();
+  await expect(section.getByRole("button", { name: "Add refill schedule" })).toBeFocused();
+  expect(await edits(page)).toHaveLength(2);
+});
+
+test("a floor without a sink location says why no refill can be added", async ({ page }) => {
+  await page.addInitScript(() => { window.__noSink = true; });
+  const section = await openSchedules(page, [REFILL]);
+  await expect(section).toContainText("first save this floor's sink location in the Matic app");
+  await expect(section.getByRole("button", { name: "Add refill schedule" })).toHaveCount(0);
+  await expect(section.getByRole("button", { name: "Change Water refill" })).toBeVisible();
 });

@@ -90,10 +90,11 @@ needs a recording or the app's own text.
   An ID anywhere else in a schedule is not a room.
 - The entry's key is the mission ID (`1/2`, fixed32) and the event ID (`3/1/2`,
   a UUID). `edit_schedule` takes that key as is: field `3` removes the
-  schedule, field `4` flips it on or off. A flip doesn't say which way, so it is
-  sent only right after a read shows the other state, and never again until a
-  read settles the first. The layout matches encoder samples; a real robot has
-  not been sent one yet.
+  schedule, field `4` flips it on or off, and field `2` holds the key (`1`) and
+  a whole event (`2`) to add or replace. Its rooms carry the same goals as a
+  start command. A flip doesn't say which way, so it is sent only right after a
+  read shows the other state, and never again until a read settles the first.
+  The layout matches encoder samples; a real robot has not been sent one yet.
 - Weekdays run Monday to Sunday.
 - The app acknowledges every schedule record on the stream before the robot
   sends the next. A reader that closes its side without acknowledging sees
@@ -101,6 +102,17 @@ needs a recording or the app's own text.
   [#384](https://github.com/ProspectOre/matic-home-assistant/issues/384).
 - Parsing is bounded: 64 KiB per schedule, 1,024 fields per goal list, 16,384
   fields across all rooms and 256 distinct rooms.
+
+## Refill schedules (`sink_summons`)
+
+- The key holds the event ID (`1/1/2`, a UUID), then the mission ID (`2/2`).
+- The event has the days and time at `1` as in a cleaning schedule, the wait in
+  seconds at `4/1` (1800 in the app) and on or off at `6`. One made in the app
+  matched this layout by hash.
+- `edit_sink_summon_schedule` adds or replaces one with a key and event in field
+  `1` and removes one by its key in field `2`. On or off resends the event.
+- The stored UTC offset (`1/3/4/3`) was the summer one in December, so times are
+  shown from the zone name (`1/3/4/2`), and an edit keeps both.
 
 ## Cleaning settings (coverage goals)
 

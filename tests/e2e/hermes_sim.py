@@ -82,7 +82,7 @@ from .sim_mission import (
     varint_field,
     wifi_status,
 )
-from .sim_schedules import edit_schedule
+from .sim_schedules import EDIT_CHANNELS, edit_schedule
 
 # Official-app payloads for the ``user_command`` channel, from captures.
 STOP_PAYLOAD = bytes.fromhex("7a040a022200")
@@ -516,8 +516,8 @@ class SimulatedRobot:
                 if result is not None:
                     self.set_property("wifi_status", result)
             return
-        if channel == "edit_schedule":
-            edit_schedule(self, payload)
+        if channel in EDIT_CHANNELS:
+            edit_schedule(self, channel, payload)
             return
         if channel != "user_command":
             return
