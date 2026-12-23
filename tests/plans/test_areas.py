@@ -66,13 +66,9 @@ async def test_custom_areas_round_trip_by_id_and_name_without_snapshot(hass) -> 
 
     assert manager.catalog.area("serial", "litter_box") == {"id": "litter_box", **saved}
     assert manager.catalog.area("serial", "LITTER BOX") == {"id": "litter_box", **saved}
-    assert manager.catalog.area("serial") == {"id": "litter_box", **saved}
     assert manager.catalog.areas("serial") == {"litter_box": saved}
     assert "areas" not in manager.history.snapshot("serial")
-    assert manager.history.snapshot("serial")["selected_area_name"] == "Litter box"
-    await manager.catalog.async_select_area("serial", "litter_box")
-    with pytest.raises(KeyError):
-        await manager.catalog.async_select_area("serial", "missing")
+    assert manager.catalog.area_names("serial") == {"litter_box": "Litter box"}
     with pytest.raises(KeyError):
         manager.catalog.area("serial", "missing")
 
@@ -118,7 +114,9 @@ async def test_saved_area_frame_point_limit_is_aggregate_and_replacement_safe(
         assert manager.catalog.areas("serial") == before
         assert manager.repository.store.async_save.await_count == 2
         # Replacing an existing area subtracts its previous snapshot first.
-        await manager.catalog.async_save_area("serial", "first", area)
+        await manager.catalog.async_save_area(
+            "serial", "first", {**area, "name": "Renamed"}
+        )
     assert manager.repository.store.async_save.await_count == 3
 
 
@@ -560,7 +558,7 @@ async def test_area_start_publishes_the_area_without_touching_room_records(
 ) -> None:
     manager = memory_manager(hass)
     await manager.catalog.async_save_plan(
-        "serial", "away", {"name": "Away", "rooms": []}, select=False
+        "serial", "away", {"name": "Away", "rooms": []}
     )
 
     # Nothing is published without the run that owns the area.

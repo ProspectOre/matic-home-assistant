@@ -4,7 +4,6 @@ import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
 const ROOM_CATALOG = {
   rooms: [{ room_id: "kitchen", name: "Kitchen", boundary: [[0, 0], [6, 0], [6, 5], [0, 5]] }],
   plans: [],
-  selected_plan: null,
 };
 
 test("source renderer explains simplified photographic fallback wherever the photo shows and hides it in 2D rooms @safety", async ({ page, browserName }) => {

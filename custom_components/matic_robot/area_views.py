@@ -150,7 +150,6 @@ class MaticAreasView(HomeAssistantView):
                 entry_id,
                 floor_plan,
                 catalog.areas(serial_number),
-                catalog.selected_area(serial_number),
                 runtime.session.telemetry.value.zones,
             )
         )
@@ -345,7 +344,6 @@ def _project_areas(
     entry_id: str,
     floor_plan: FloorPlan,
     saved_areas: dict[str, dict[str, Any]],
-    selected_area: str | None,
     zones: tuple[MapZone, ...],
 ) -> AreasCatalog:
     """Bind saved areas to one floor plan, off the event loop."""
@@ -386,7 +384,6 @@ def _project_areas(
         "floor_token": _area_review_floor_token(floor_plan),
         "rooms": MaticAreasView._rooms(floor_plan),
         "areas": areas,
-        "selected_area": selected_area,
         "zones": MaticAreasView._zones(zones, floor_plan, areas),
     }
 

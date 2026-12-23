@@ -3,7 +3,7 @@ import { installPanelFixture, openPlanPicker, openPlanRules } from "./map_studio
 import { spaceTab } from "./map_studio_v4_space_nav.mjs";
 
 const catalog = {
-  rooms: [{ room_id: "kitchen", name: "Kitchen" }], selected_plan: "daily",
+  rooms: [{ room_id: "kitchen", name: "Kitchen" }],
   plans: [{ id: "daily", name: "Daily", enabled: true, run_behavior: "ordered",
     rooms: [{ room_id: "kitchen", cleaning_mode: "vacuum", coverage_setting: "standard",
       cadence: { scope: "plan", mop_every_n: 2, coverage_every_n: null,
@@ -193,7 +193,7 @@ test("a switch on a plan deleted elsewhere goes back to Plans and sends nothing"
         const response = await fetch(path, ...args);
         if (!gone.armed || !path.endsWith("/plans/synthetic")) return response;
         const body = await response.json();
-        return new Response(JSON.stringify({ ...body, plans: [], selected_plan: null }),
+        return new Response(JSON.stringify({ ...body, plans: [] }),
           { status: 200, headers: { "content-type": "application/json" } });
       },
     };

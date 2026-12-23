@@ -144,9 +144,7 @@ def _command(area: dict[str, Any], floor_plan: FloorPlan) -> object:
 
 
 def _resolved(area: dict[str, Any], floor_plan: FloorPlan) -> dict[str, object]:
-    (projected,) = _project_areas("entry", floor_plan, {"area": area}, None, ())[
-        "areas"
-    ]
+    (projected,) = _project_areas("entry", floor_plan, {"area": area}, ())["areas"]
     return {
         "status": area_binding_status(area, floor_plan).value,
         "review": area_binding_allows_review(area, floor_plan),

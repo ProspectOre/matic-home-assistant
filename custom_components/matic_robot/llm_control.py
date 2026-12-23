@@ -32,7 +32,7 @@ class MaticRunPlanTool(MaticTool):
     name = "MaticRunPlan"
     title = "Run plan"
     description = (
-        "Starts a saved plan, by name or the default plan, when Matic Map would "
+        "Starts a saved plan, by name, or the only saved plan, when Matic Map would "
         "allow it, and returns whether the cleaning run started. When the robot "
         "can't start, returns the reason to tell the user."
     )
@@ -63,7 +63,7 @@ class MaticRunPlanTool(MaticTool):
         try:
             plan = manager.catalog.plan(robot.serial_number, plan_id)
         except KeyError:
-            # No plan was named and the robot has no saved plan to default to.
+            # No plan was named and the robot has no saved plan.
             return await _async_refusal(
                 hass, llm_context, "exceptions", "unknown_plan", {"plan": ""}
             )
@@ -260,7 +260,7 @@ class MaticResetScheduleTool(MaticTool):
         try:
             plan = manager.catalog.plan(robot.serial_number, plan_id)
         except KeyError:
-            # No plan was named and the robot has no saved plan to default to.
+            # No plan was named and the robot has no saved plan.
             return await _async_refusal(
                 hass, llm_context, "exceptions", "unknown_plan", {"plan": ""}
             )

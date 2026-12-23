@@ -183,14 +183,14 @@ class MaticHousehold extends LitElement {
     return Object.entries(this.hass?.states ?? {}).find(([id, entity]) => id.startsWith(prefix) && test(entity));
   }
 
-  /** The enabled saved plans, as the robot's Default cleaning plan select lists them. */
+  /** The enabled saved plans, as the robot's plan buttons name them. */
   #plans(vacuum: string): readonly string[] {
     const device = this.hass?.entities?.[vacuum]?.device_id;
-    const select = device ? Object.entries(this.hass?.entities ?? {}).find(([id, entry]) =>
-      id.startsWith("select.") && entry.device_id === device && entry.platform === "matic_robot"
-      && entry.translation_key === "saved_cleaning_plan")?.[0] : undefined;
-    const options = select ? this.hass?.states?.[select]?.attributes?.options : undefined;
-    return Array.isArray(options) ? options.filter((name): name is string => typeof name === "string" && name.length > 0) : [];
+    return Object.entries(device ? this.hass?.entities ?? {} : {}).flatMap(([id, entry]) => {
+      const { plan_name: name, plan_enabled: enabled } = this.hass?.states?.[id]?.attributes ?? {};
+      return id.startsWith("button.") && entry.device_id === device && entry.platform === "matic_robot"
+        && entry.translation_key === "run_plan" && enabled === true && typeof name === "string" && name ? [name] : [];
+    });
   }
 
   /** This robot's call in flight, if any. */

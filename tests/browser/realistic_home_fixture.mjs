@@ -71,11 +71,11 @@ export const realisticRooms = () => structuredClone(ROOMS);
 export const realisticAreas = () => structuredClone(AREAS);
 export const realisticAreasCatalog = () => ({
   ...structuredClone(wire.areas), scene_url: "/api/matic_robot/slam_scene/synthetic",
-  rooms: realisticRooms(), areas: realisticAreas(), selected_area: null,
+  rooms: realisticRooms(), areas: realisticAreas(),
 });
 export const realisticPlansCatalog = () => ({
   ...structuredClone(wire.plans), rooms: ROOMS.map(({ room_id, name }) => ({ room_id, name })),
-  plans: structuredClone(PLANS), selected_plan: "daily",
+  plans: structuredClone(PLANS),
 });
 
 const CELL = 0.015;

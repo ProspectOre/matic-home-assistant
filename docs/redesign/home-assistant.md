@@ -12,14 +12,14 @@ These change defaults; existing installs keep what they have.
 
 - **Day-one device page**: about nine entities enabled and uncategorized —
   the vacuum, Battery, Charging, Problem, Robot alert, Current room, Last
-  clean (Robot cleaning runs), Run plan, and the map camera. Everything else
+  clean (Robot cleaning runs), a Run button for each plan, and the map camera. Everything else
   is either a config entity (settings) or diagnostic, and the timing and
   progress sensors (the three "Current room …" timers, Run progress, Time
-  remaining, Cleaning phase, Next room to clean, Active cleaning plan, the
+  remaining, Cleaning phase, Active cleaning plan, the
   five Cues entities) are disabled by default. Matic Map shows that
   information already.
-- **Run plan** and **Default cleaning plan** are enabled by default, so the
-  device page can start the default plan without the options menu.
+- Each saved plan and custom area has its own enabled button, so the device
+  page can start any of them. There is no default plan.
 
 ## Every install (no entity IDs or actions change)
 

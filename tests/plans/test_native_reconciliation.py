@@ -146,7 +146,9 @@ async def test_pending_native_stop_completion_is_reconciled_on_history_import(
 
         async def fail_save(data):
             if save_failure == "concurrent_edit":
-                manager.repository.robot("serial")["selected_plan"] = "new-selection"
+                manager.repository.robot("serial")["rotation_resets"] = {
+                    "home": "edited"
+                }
             elif save_failure == "replacement":
                 manager.control.replace_managed_motion("serial")
             raise error_type("synthetic reconciliation save")
@@ -166,7 +168,7 @@ async def test_pending_native_stop_completion_is_reconciled_on_history_import(
         await hass.async_block_till_done()
         assert events == []
         if save_failure == "concurrent_edit":
-            before["robots"]["serial"]["selected_plan"] = "new-selection"
+            before["robots"]["serial"]["rotation_resets"] = {"home": "edited"}
         elif save_failure == "replacement":
             before["robots"]["serial"].pop("pending_native_reconciliation")
         assert manager.repository.data == before
