@@ -1678,7 +1678,7 @@
       },
       "reset": {
         "title": "Reset Smart Order",
-        "description": "The next run starts again from the first room, and each room's last-cleaned record is cleared. Plans and settings stay. This can't be undone.",
+        "description": "A plan you reset starts again from its first room. Resetting every plan also clears each room's last-cleaned record. Plans and settings stay. This can't be undone.",
         "menu_options": {
           "reset_history": "Reset one plan",
           "confirm_reset_all_history": "Reset every plan"
@@ -1730,7 +1730,7 @@
       },
       "native_cleanings": {
         "title": "Count app-started cleans",
-        "description": "Rooms cleaned from the Matic app or its schedules move shared routines forward. Cleaning routines kept in one plan and Smart Order don't change.",
+        "description": "Rooms cleaned from the Matic app or its schedules move shared routines forward. Cleaning routines kept in one plan don't change. Smart Order counts these cleans whether this is on or off.",
         "data": {
           "include_native_cleanings": "Count app-started cleans"
         },
@@ -3160,7 +3160,7 @@
     },
     "reset_plan_history": {
       "name": "Reset Smart Order",
-      "description": "Clears which rooms a plan has already cleaned, so its next run starts over. Plans and room settings are kept.",
+      "description": "Clears which rooms a plan has already cleaned, so its next run starts over. Resetting every plan also clears each room's last-cleaned record. Plans and room settings are kept.",
       "fields": {
         "plan": {
           "name": "Cleaning plan",
@@ -3168,7 +3168,7 @@
         },
         "all_plans": {
           "name": "Reset every plan",
-          "description": "Reset Smart Order for every saved plan."
+          "description": "Reset Smart Order for every saved plan and clear each room's last-cleaned record. This can't be undone."
         }
       }
     },

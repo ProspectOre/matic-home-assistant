@@ -50,7 +50,7 @@ with a duration above zero. These cleans never create a plan run.
 lets them advance [shared cleaning counts](room-schedules.md).
 
 - Counting starts when the option is turned on, with no backfill. Turning it
-  off keeps earlier counts. Creating or rebinding a shared schedule starts a
+  off keeps earlier counts. Creating or rebinding a shared routine starts a
   new count.
 - A clean counts only with a known starter, matching floor and room, a finished
   ending and completed modes with durations. Cancelled, partial and unclear
