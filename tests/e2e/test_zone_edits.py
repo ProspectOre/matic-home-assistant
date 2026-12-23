@@ -204,16 +204,13 @@ async def test_a_map_replaced_before_the_command_sends_nothing(
     key = map_session_key(runtime)
     robot.add_zone(square(*STUDY, 0.2), 0)
     (zone,) = await runtime.client.async_get_zones()
-    control = runtime.cleaning_plans.control
-    serial_number = runtime.session.info.serial_number
     floor = runtime.session.floor.value
     assert floor is not None
     client = type(runtime.client)
     read_pose, read_zones = client.async_get_latest_pose, client.async_get_zones
 
     def replace_the_map() -> None:
-        if control.command_lock(serial_number).locked():
-            runtime.session.floor.set(replace(floor, mission_id=floor.mission_id + 1))
+        runtime.session.floor.set(replace(floor, mission_id=floor.mission_id + 1))
 
     async def replaced_at_the_pose(client: Any, mission_id: int) -> Any:
         replace_the_map()
@@ -259,28 +256,27 @@ async def test_a_busy_robot_is_left_alone(
 
 
 async def test_stop_does_not_wait_for_an_edit_that_is_still_reading(
-    plan: PlanRun,
-    robot: EditableRobot,
-    ask: Callable[..., Awaitable[Answer]],
+    plan: PlanRun, robot: EditableRobot, ask: Callable[..., Awaitable[Answer]]
 ) -> None:
-    runtime = plan.entry.runtime_data
-    control = runtime.cleaning_plans.control
-    serial_number = runtime.session.info.serial_number
-    reading = asyncio.Event()
+    client = type(plan.entry.runtime_data.client)
+    read_zones = client.async_get_zones
+    reading, stopped = asyncio.Event(), asyncio.Event()
 
-    async def read_zones(client: object) -> tuple[MapZone, ...]:
-        if control.command_lock(serial_number).locked():
-            reading.set()
-            await asyncio.Event().wait()
-        return ()
+    async def slow_read(self: Any) -> tuple[MapZone, ...]:
+        reading.set()
+        await stopped.wait()
+        zones: tuple[MapZone, ...] = await read_zones(self)
+        return zones
 
-    with patch.object(type(runtime.client), "async_get_zones", read_zones):
+    with patch.object(client, "async_get_zones", slow_read):
         edit = asyncio.create_task(ask())
         await reading.wait()
-        control.request_stop(serial_number)
-        assert await asyncio.wait_for(edit, 2) == (409, "zone_busy")
-    assert not control.command_lock(serial_number).locked()
-    assert robot.received("nogo_command") == []
+        await asyncio.wait_for(plan.call("vacuum", "stop"), 2)
+        assert len(robot.received("user_command")) == 1
+        assert robot.received("nogo_command") == []
+        stopped.set()
+        # Stopped on its dock, the robot is at rest and can take the edit.
+        assert await edit == (204, None)
 
 
 async def test_a_zone_that_took_the_id_of_the_one_shown_is_kept(
@@ -288,17 +284,33 @@ async def test_a_zone_that_took_the_id_of_the_one_shown_is_kept(
 ) -> None:
     robot.add_zone(square(*STUDY, 0.2), 1)
     runtime = plan.entry.runtime_data
+    client = type(runtime.client)
     (shown,) = await runtime.client.async_get_zones()
+    read_zones = client.async_get_zones
+    others: list[bytes] = []
+
+    async def then_changed(self: Any) -> tuple[MapZone, ...]:
+        zones: tuple[MapZone, ...] = await read_zones(self)
+        if not others:
+            robot.set_collection("zones", [])
+            others.append(robot.add_zone(square(0.3, 1.2, 0.1), 1))
+        return zones
+
+    # The first read still has the zone shown.
+    with patch.object(client, "async_get_zones", then_changed):
+        assert await ask(remove=region_token(shown)) == (409, "zone_changed")
+    assert robot.received("nogo_command") == []
+    assert [key for key, _ in robot.entries("zones") or []] == others
+
+
+async def test_an_edit_does_not_wait_for_another_command(
+    plan: PlanRun, robot: EditableRobot, ask: Callable[..., Awaitable[Answer]]
+) -> None:
+    runtime = plan.entry.runtime_data
     serial_number = runtime.session.info.serial_number
     async with runtime.cleaning_plans.control.command_lock(serial_number):
-        removal = asyncio.create_task(ask(remove=region_token(shown)))
-        # Time enough for a removal that reads the zones too soon.
-        await asyncio.sleep(0.5)
-        robot.set_collection("zones", [])
-        other = robot.add_zone(square(0.3, 1.2, 0.1), 1)
-    assert await removal == (409, "zone_changed")
+        assert await asyncio.wait_for(ask(), 5) == (409, "zone_busy")
     assert robot.received("nogo_command") == []
-    assert [key for key, _ in robot.entries("zones") or []] == [other]
 
 
 async def test_an_area_changed_in_the_matic_app_is_not_removed(
