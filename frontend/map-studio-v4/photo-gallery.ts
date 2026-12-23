@@ -611,7 +611,11 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     const next = viewed && neighbor(this.#filteredPhotos(viewed), viewed);
     this._gallery = withoutPhoto(this._gallery, id);
     if (!viewed) return;
-    if (!next) return this.#close();
+    if (!next) {
+      // Its tile has to be gone first, or closing gives it the focus.
+      await this.updateComplete;
+      return this.#close();
+    }
     void this.#show(next);
     await this.updateComplete;
     this.renderRoot.querySelector<HTMLElement>(".viewer .media")?.focus();
@@ -625,7 +629,8 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     this.#dropCompare();
     this._open = this._delete = null;
     const target = this.#opener?.isConnected ? this.#opener
-      : this.renderRoot.querySelector<HTMLElement>(".empty-library button, .shot, .filters button");
+      : this.renderRoot.querySelector<HTMLElement>(".empty-library button, .shot, .filters button")
+        ?? this.renderRoot.querySelector<HTMLElement>(".empty-library");
     target?.focus({ preventScroll: !!this.runViewer });
     this.#opener = null;
     if (this.runViewer) this.dispatchEvent(new CustomEvent("run-viewer-closed", { detail: this._gallery }));

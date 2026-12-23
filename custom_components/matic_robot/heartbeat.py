@@ -120,6 +120,8 @@ class Heartbeat:
         self._verified_floor_mission_id: int | None = None
         self._floor_read_generation = 0
         self._floor_reads_in_flight = 0
+        # Mission, room ID and name of a room rename the robot has not confirmed.
+        self._sent_room_name: tuple[int, str, str] | None = None
         self._cached_telemetry: RobotTelemetry | None = None
         self._map_refresh_due = 0.0
         self._slow_refresh_due = 0.0
@@ -219,6 +221,38 @@ class Heartbeat:
         self._map_refresh_due = 0.0
         await self.async_request_refresh()
 
+    @callback
+    def async_show_room_name(self, mission_id: int, room_id: str, name: str) -> None:
+        """Show a room name just sent, over every read, until it is settled."""
+        self._sent_room_name = (mission_id, room_id, name)
+        store = self._session.floor
+        store.set(self._with_sent_room_name(store.value))
+
+    async def async_settle_room_name(self, *, confirmed: bool) -> None:
+        """Go by the robot's own room names again, and read them now."""
+        async with self._reads:
+            # No read that began before the robot answered is left to publish.
+            if confirmed:
+                # Used if the read below fails.
+                self._cached_floor_plan = self._with_sent_room_name(
+                    self._cached_floor_plan
+                )
+            self._sent_room_name = None
+            self._map_refresh_due = 0.0
+        await self.async_refresh()
+
+    def _with_sent_room_name(self, floor_plan: FloorPlan | None) -> FloorPlan | None:
+        if floor_plan is None or self._sent_room_name is None:
+            return floor_plan
+        mission_id, room_id, name = self._sent_room_name
+        if floor_plan.mission_id != mission_id:
+            return floor_plan
+        rooms = tuple(
+            replace(room, name=name, named=True) if room.id == room_id else room
+            for room in floor_plan.rooms
+        )
+        return replace(floor_plan, rooms=rooms)
+
     @property
     def floor_read_generation(self) -> int:
         """Return the admission epoch for asynchronous floor-scoped reads."""
@@ -313,7 +347,7 @@ class Heartbeat:
         # Nothing may await between here and publication.
         if session.error.value is not None:
             return
-        session.floor.set(floor_plan)
+        session.floor.set(self._with_sent_room_name(floor_plan))
         # A room may have started or ended during any of the awaits above.
         if self._tiptoe_generation != tiptoe_generation:
             telemetry = replace(telemetry, tiptoe=session.telemetry.value.tiptoe)

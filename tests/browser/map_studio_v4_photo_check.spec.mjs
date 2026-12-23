@@ -39,6 +39,74 @@ test("check excludes private rooms and other floors, bounds turns and requires e
   }]);
 });
 
+test("a finished check drops a photo that is deleted, and closes with its last one", async ({ page }) => {
+  const controls = await photoActions(page);
+  await controls.getByRole("button", { name: "New photo check" }).click();
+  await controls.getByLabel("Add a stop").selectOption("r:r1");
+  const ids = GALLERY.albums.find(({ photos }) => photos.length > 1).photos.slice(0, 2).map(({ photo_id: id }) => id);
+  await page.evaluate((photos) => {
+    window.__tourResponse = { robots: [{ entity_id: "vacuum.synthetic", photos: photos.map((id, index) => ({ room: `Stop ${index + 1}`, photo_id: id })) }] };
+  }, ids);
+  await controls.getByRole("button", { name: "Start check" }).click();
+  const rows = controls.locator(".result li");
+  await expect(rows).toHaveText(["Stop 1", "Stop 2"]);
+  const viewer = page.getByRole("dialog");
+  for (const left of [["Stop 2"], []]) {
+    await rows.first().getByRole("button").click();
+    await viewer.getByRole("button", { name: "Delete photo" }).click();
+    await viewer.getByRole("button", { name: "Delete", exact: true }).click();
+    await expect(rows).toHaveText(left);
+    const close = viewer.getByRole("button", { name: "Close", exact: true });
+    if (await close.isVisible()) await close.click();
+  }
+  await expect(controls.getByRole("heading", { name: "Check finished" })).toHaveCount(0);
+  expect(await page.evaluate(() => window.__photoDeletes)).toEqual(ids);
+});
+
+for (const then of ["the check finishes", "the check ends early", "Photos is opened again"]) test(`a photo deleted from a running check stays out once ${then}`, async ({ page }) => {
+  const early = then === "the check ends early";
+  const controls = await photoActions(page);
+  await controls.getByRole("button", { name: "New photo check" }).click();
+  await controls.getByLabel("Add a stop").selectOption("r:r1");
+  const [gone, kept] = GALLERY.albums.find(({ photos }) => photos.length > 1).photos.map(({ photo_id: id }) => id);
+  await page.evaluate(([first, second, ended]) => {
+    window.__tourResponse = new Promise((resolve) => {
+      window.__finishCheck = () => resolve({ robots: [{ entity_id: "vacuum.synthetic", ...(ended
+        ? { error: { reason: "photo_tour_robot_busy" }, photos: [{ room: "Kitchen", photo_id: first }] }
+        : { photos: [{ room: "Kitchen", photo_id: first }, { room: "Hall", photo_id: second }] }) }] });
+    });
+    // The controls are read once more before the start, so the check shows as running just after it.
+    const calls = window.__panelFixture.serviceCalls;
+    const poll = setInterval(() => {
+      if (!calls.length) return;
+      clearInterval(poll);
+      Object.assign(window.__photoControls, { running: true, progress: { id: "active", phase: "visiting", current: "Hall", next: null, saved: 1, total: 2,
+        route: null, stops: [{ name: "Kitchen", state: "saved", photos: [first] }, { name: "Hall", state: "now", photos: [] }] } });
+    }, 10);
+  }, [gone, kept, early]);
+  await controls.getByRole("button", { name: "Start check" }).click();
+  const live = controls.locator(".live .thumb");
+  await live.click();
+  const viewer = page.getByRole("dialog");
+  await viewer.getByRole("button", { name: "Delete photo" }).click();
+  await viewer.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(live).toHaveCount(0);
+  await viewer.getByRole("button", { name: "Close", exact: true }).click();
+  if (then === "Photos is opened again") {
+    const panel = page.locator("[data-test-panel=true]");
+    await spaceTab(panel, "Home").click();
+    await openPhotos(panel);
+    await expect(controls.locator(".live .stops li")).toHaveCount(2);
+    await expect(live).toHaveCount(0);
+    expect(await page.evaluate(() => window.__photoDeletes)).toEqual([gone]);
+    return;
+  }
+  await page.evaluate(() => { Object.assign(window.__photoControls, { running: false, progress: null }); window.__finishCheck(); });
+  if (early) await expect(controls.getByRole("heading", { name: "Check ended early" })).toBeFocused();
+  await expect(controls.locator(".result li")).toHaveText(early ? [] : ["Hall"]);
+  expect(await page.evaluate(() => window.__photoDeletes)).toEqual([gone]);
+});
+
 test("Start says why it is off until the stops and any AI question are ready", async ({ page }) => {
   const controls = await photoActions(page);
   await controls.getByRole("button", { name: "New photo check" }).click();

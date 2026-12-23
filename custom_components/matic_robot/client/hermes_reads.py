@@ -83,7 +83,13 @@ from .wifi_status import WIFI_STATUS_MAX_BYTES, decode_wifi_status
 from .wire import (
     decode_fields,
 )
-from .zones import MAX_ZONES, decode_floor_zone, decode_zone, decode_zones
+from .zones import (
+    MAX_ZONES,
+    decode_floor_zone,
+    decode_zone,
+    decode_zones,
+    stored_zones,
+)
 
 _LOGGER = logging.getLogger(__name__)
 _LATEST_POSE_VALUE_MAX_BYTES = 16 * 1024
@@ -532,15 +538,15 @@ class HermesReads(HermesCollections):
         self, collection: str, decode: Callable[[HermesCollectionEntry], MapZone]
     ) -> tuple[MapZone, ...]:
         # The robot sends the next zone only once the last one is acknowledged. A
-        # zone that changes meanwhile comes again, and its latest version counts.
+        # zone that changes meanwhile is sent again.
         updates = await self.async_get_tracked_collection_entries(
             collection, limit=2 * MAX_ZONES
         )
-        entries = {entry.key: entry for entry in updates}
+        entries = stored_zones(updates)
         if len(entries) > MAX_ZONES:
             raise ProtocolError("The robot has more zones than can be read")
         try:
-            return tuple(decode(entry) for entry in entries.values())
+            return tuple(decode(entry) for entry in entries)
         except DecodeError as err:
             raise ProtocolError("One of the robot's zones can't be read") from err
 

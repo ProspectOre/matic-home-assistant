@@ -56,7 +56,7 @@ For everyday use, start with [plans and stopping](cleaning.md#saved-plans).
 | Return-home stop | `plan_finished: cancelled`, STOP plus final DOCK with the same `run_id`, then `plan_docked: stopped_docked` | Never credit the room that was stopped |
 | Stop during a room | Cancellation/interruption event, native result, and no unverified completion credit | Preserve its recorded cleaning opportunity separately from completion |
 | Finish-current-room threshold | Policy decision, threshold/progress, room completion, `plan_finished: cancelled` with `managed_stop`, then `plan_docked: stopped_docked` | Credit only when native completion verification passes |
-| Recharge and resume | Run status `suspended` with `low_charge` while the robot charges, the same native mission, and resumed room timeline | A resumed room can complete; an unreconciled low-charge stop is `recharge_suspended` |
+| Recharge and resume | Run status `suspended` with `low_charge` while the robot charges, the same native mission, and resumed room timeline | A resumed room can complete; an unreconciled low-charge stop is `recharge_suspended`. A charge that begins during a pause or a refill keeps the reason `paused` or `water_refill` |
 | Mixed settings | Per-room settings, owned native session, and command timeline | Preserve per-room settings; verify completion for every requested mode |
 | Custom areas in a plan | `area_started` and `area_finished` per area in run order, the robot heading back to the dock between missions, then one `plan_finished` | Each area's own owned session ends; the robot's unnamed native area summary is not used for credit |
 | All selected rooms verify | `plan_finished: completed`, matching `run_id`, all room events | Credit verified rooms only |

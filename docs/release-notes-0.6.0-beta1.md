@@ -16,8 +16,14 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   on photo checks.
 - **A dashboard card.** Put the live map, the robot's status, **Clean everything**
   and your saved plans on any dashboard. [Add the card](dashboard-card.md).
-- **More of the Matic app.** Robot schedules on a calendar, no-go, stair
-  and pass-through zones on the map, bag alerts, maintenance reminders and an opt-in Wi-Fi signal map.
+- **Spanish and French.** Matic Map, the dashboard card, setup, actions
+  and Repairs follow each user's Home Assistant language, and entity names
+  follow the one set for the whole system. The translations are
+  automatic and no Spanish or French speaker has checked them yet;
+  [report anything that reads wrong](https://github.com/ProspectOre/matic-home-assistant/issues).
+- **More of the Matic app.** Edit robot schedules, rename rooms, add no-go and
+  pass-through zones, clean a stain, and see bag alerts, maintenance reminders
+  and an opt-in Wi-Fi signal map.
 
 ## Matic Map
 
@@ -189,6 +195,9 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   holds the room and its clock, and Matic Map says **Heading to the sink** and
   **Waiting for a water refill**. The robot carries on by itself once refilled;
   Start is refused meanwhile, because it would replace the clean.
+- **Charging in the middle of a clean.** While the robot charges to resume, a
+  plan holds the room and its clock, so Smart Stop and the room's usual time no
+  longer count the charging.
 - **Robot alert.** Names a full or missing bag. Either one raises a Repair with
   the fix, which clears when the robot stops reporting it.
 - **Maintenance suggested.** On while the robot's newest monthly recap suggests
@@ -353,16 +362,21 @@ These pass on the simulated robot only. If one goes wrong for you, please
 - **A long plan from start to finish.** Two-room plans finished on a robot; a
   plan of eight rooms was started and then stopped.
 - **Starting and stopping a clean as a user who isn't an administrator.**
-- **Two changes to a running clean.** Clean room next, and skipping the custom
-  area the robot is cleaning. Skipping a waiting room worked on a robot.
+- **Clean next and Smart Stop while the robot drives through another room.** Clean
+  room next, skipping a waiting room and skipping the custom area being cleaned
+  worked on a robot.
+- **Charging in the middle of a plan.** The room and its clock should wait.
 - **Adding, changing, switching or removing a Matic app schedule**, for cleaning
   or water refills. Check the result in the Matic app.
 - **The Tiptoe switch and its start and end times.** Tiptoe for one room of a
   plan worked on a robot.
-- **Photo checks at an exact spot.** Saved viewpoints, photos taken around a full
-  turn, and going on after a stop the robot can't reach.
+- **Photos taken around a full turn.** A photo check of saved viewpoints, with one
+  stop the robot couldn't reach, worked on a robot.
 - **Renaming the robot, a floor or a room, and deleting a photo.** Try the
   deletion on a photo you don't need.
+- **Adding or removing a zone, and cleaning a stain.** Check a new zone in the
+  Matic app before you rely on it.
+- **Water flow and pet waste avoidance in Matic Map's Robot settings.**
 - **Going back to 0.5.** The steps under [Before you update](#before-you-update)
   were run on test copies, not on a home in use.
 

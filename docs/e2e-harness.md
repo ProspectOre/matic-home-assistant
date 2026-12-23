@@ -84,7 +84,7 @@ replaced before it is committed.
   unloads cleanly.
 - A clean started outside Home Assistant is paused, resumed and sent home; a
   held task gets STOP, then DOCK once the stop settles.
-- Low-charge recharge and resume.
+- Low-charge recharge and resume. Robot settings: set, refused, set in the app.
 - Robot errors appear only after a confirming sample and clear again.
 - Managed plan runs (`clean_room_sequence`, Kitchen then Study), following the
   [plan run contract](e2e-contract.md): all rooms verified from native

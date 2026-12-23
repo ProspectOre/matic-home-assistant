@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager, nullcontext
@@ -11,10 +12,12 @@ from typing import Any
 from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
+from aiohttp import web
 from homeassistant.exceptions import HomeAssistantError, Unauthorized
 from homeassistant.helpers.http import KEY_HASS
 
 from custom_components.matic_robot import names_view
+from custom_components.matic_robot.client import FloorPlan, Room
 from custom_components.matic_robot.client.exceptions import CannotConnectError
 from custom_components.matic_robot.names_view import MaticNamesView
 from tests.session_fakes import SYNTHETIC_INFO
@@ -36,7 +39,8 @@ class _Request(dict):
 def _runtime() -> Any:
     """A robot with two floors, two rooms and a photo spot, doing nothing."""
     floors = [SimpleNamespace(mission_id=n, label=f"Floor {n}") for n in (7, 8)]
-    rooms = [SimpleNamespace(id=n, name=n.title()) for n in ("kitchen", "study")]
+    rooms = tuple(Room(n, n.title(), n, b"", ()) for n in ("kitchen", "study"))
+    plan = FloorPlan(7, "partition", b"", rooms)
     return SimpleNamespace(
         client=SimpleNamespace(
             async_get_info=AsyncMock(
@@ -45,17 +49,20 @@ def _runtime() -> Any:
             async_get_displayed_mission=AsyncMock(
                 return_value=SimpleNamespace(mapped_floors=floors)
             ),
-            async_get_floor_plan=AsyncMock(
-                return_value=SimpleNamespace(mission_id=7, rooms=rooms)
-            ),
+            async_get_floor_plan=AsyncMock(return_value=plan),
             async_get_active_cleaning_session_state=AsyncMock(return_value=False),
             async_rename_robot=AsyncMock(),
             async_rename_floor=AsyncMock(),
-            async_rename_room=AsyncMock(),
+            async_send_room_name=AsyncMock(),
+            async_confirm_room_name=AsyncMock(),
         ),
         session=SimpleNamespace(
             info=SimpleNamespace(serial_number="serial"),
-            heartbeat=SimpleNamespace(async_request_floor_plan_refresh=AsyncMock()),
+            heartbeat=SimpleNamespace(
+                async_request_floor_plan_refresh=AsyncMock(),
+                async_show_room_name=Mock(),
+                async_settle_room_name=AsyncMock(),
+            ),
         ),
         photo_tours=SimpleNamespace(running=False),
         cleaning_plans=SimpleNamespace(
@@ -165,7 +172,7 @@ async def test_the_route_refuses_a_name_that_would_confuse(
     runtime = _runtime()
     assert await _send(runtime, "put", _Request(body)) == (409, {"error": error})
     runtime.client.async_rename_floor.assert_not_awaited()
-    runtime.client.async_rename_room.assert_not_awaited()
+    runtime.client.async_send_room_name.assert_not_awaited()
 
 
 @pytest.mark.parametrize("busy", ["tour", "plan", "result", "clean", "unclear"])
@@ -183,10 +190,10 @@ async def test_a_room_keeps_its_name_while_the_robot_works(busy: str) -> None:
         runtime.client.async_get_active_cleaning_session_state.return_value = state
     request = _Request({"name": "New", "room": "study"})
     assert await _send(runtime, "put", request) == (409, {"error": "robot_busy"})
-    runtime.client.async_rename_room.assert_not_awaited()
+    runtime.client.async_send_room_name.assert_not_awaited()
 
 
-async def test_no_command_can_start_a_clean_during_a_room_rename() -> None:
+async def test_commands_wait_for_a_new_room_name_only_until_it_is_sent() -> None:
     runtime = _runtime()
     held = False
 
@@ -205,17 +212,72 @@ async def test_no_command_can_start_a_clean_during_a_room_rename() -> None:
     runtime.cleaning_plans.control.external_command = hold
     client = runtime.client
     client.async_get_active_cleaning_session_state.side_effect = check
-    client.async_rename_room.side_effect = check
+    client.async_send_room_name.side_effect = check
+
+    heartbeat = runtime.session.heartbeat
+    heartbeat.async_show_room_name.side_effect = check
+
+    def let_go(*_args: Any) -> None:
+        assert not held
+        # A clean that starts now goes by the name the robot will report.
+        heartbeat.async_show_room_name.assert_called_once_with(7, "study", "Den")
+        heartbeat.async_settle_room_name.assert_not_awaited()
+
+    client.async_confirm_room_name.side_effect = let_go
     request = _Request({"name": "Den", "room": "study"})
     assert (await _send(runtime, "put", request))[0] == 200
-    client.async_rename_room.assert_awaited_once()
+    client.async_send_room_name.assert_awaited_once()
+    client.async_confirm_room_name.assert_awaited_once()
+    heartbeat.async_settle_room_name.assert_awaited_once_with(confirmed=True)
 
     runtime.cleaning_plans.control.external_command = Mock(
         side_effect=HomeAssistantError()
     )
     refused = (409, {"error": "robot_unavailable"})
     assert await _send(runtime, "put", request) == refused
-    client.async_rename_room.assert_awaited_once()
+    client.async_send_room_name.assert_awaited_once()
+
+
+async def test_two_rooms_renamed_at_once_do_not_get_the_same_name() -> None:
+    runtime = _runtime()
+    view = MaticNamesView()
+    sent, shown = asyncio.Event(), asyncio.Event()
+
+    async def confirm(*_args: Any) -> None:
+        sent.set()
+        await shown.wait()
+        plan = runtime.client.async_get_floor_plan.return_value
+        rooms = (plan.rooms[0], replace(plan.rooms[1], name="Den"))
+        runtime.client.async_get_floor_plan.return_value = replace(plan, rooms=rooms)
+
+    runtime.client.async_confirm_room_name.side_effect = confirm
+
+    def rename(room: str) -> asyncio.Task[web.Response]:
+        request: Any = _Request({"name": "Den", "room": room})
+        return asyncio.create_task(view.put(request, "e"))
+
+    with (
+        patch.object(names_view, "runtime_for_entry", return_value=runtime),
+        patch.object(names_view, "_device", return_value=None),
+    ):
+        first = rename("study")
+        await sent.wait()
+        second = rename("kitchen")
+        await asyncio.sleep(0)
+        shown.set()
+        assert (await first).status == 200
+        refused = await second
+    assert (refused.status, refused.body) == (409, b'{"error":"name_taken"}')
+    runtime.client.async_send_room_name.assert_awaited_once()
+
+
+async def test_an_unconfirmed_room_name_is_not_kept() -> None:
+    runtime = _runtime()
+    runtime.client.async_confirm_room_name.side_effect = CannotConnectError()
+    request = _Request({"name": "Den", "room": "study"})
+    assert await _send(runtime, "put", request) == (409, {"error": "unconfirmed"})
+    settle = runtime.session.heartbeat.async_settle_room_name
+    settle.assert_awaited_once_with(confirmed=False)
 
 
 async def test_a_room_can_change_only_the_case_of_its_name() -> None:
@@ -225,10 +287,10 @@ async def test_a_room_can_change_only_the_case_of_its_name() -> None:
     )
     assert status == 200
     plan = runtime.client.async_get_floor_plan.return_value
-    runtime.client.async_rename_room.assert_awaited_once_with(
+    runtime.client.async_send_room_name.assert_awaited_once_with(
         plan, plan.rooms[1], "STUDY"
     )
-    runtime.session.heartbeat.async_request_floor_plan_refresh.assert_awaited_once()
+    runtime.session.heartbeat.async_settle_room_name.assert_awaited_once()
 
 
 async def test_a_change_the_robot_does_not_confirm_is_reported() -> None:

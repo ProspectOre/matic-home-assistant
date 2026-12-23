@@ -69,7 +69,8 @@ class _CachedLayers:
     overrides: _Pages
     # The carpet and hard-floor zones when the read began. An edit of them
     # changes override pages, so a read from before one doesn't count.
-    floor_zones: tuple[MapZone, ...] = ()
+    # In no order, since the robot may list the same zones in another.
+    floor_zones: frozenset[MapZone] = frozenset()
 
     @property
     def missing_base_pages(self) -> bool:
@@ -204,7 +205,7 @@ class MaticFloorLayersView(HomeAssistantView):
             identity = runtime.slam_map.mission_identity
             if identity is None or identity.mission_id is None:
                 return None
-            floor_zones = runtime.session.telemetry.value.floor_zones
+            floor_zones = frozenset(runtime.session.telemetry.value.floor_zones)
             previous = self._cache.get(entry_id)
             if previous is not None and previous.floor_zones != floor_zones:
                 previous = replace(previous, overrides={})
@@ -265,9 +266,8 @@ class MaticFloorLayersView(HomeAssistantView):
     def _cached(self, entry_id: str, runtime: MaticRuntimeData) -> _CachedLayers | None:
         """Return the last read unless carpet or hard-floor zones changed since."""
         cached = self._cache.get(entry_id)
-        if (
-            cached is not None
-            and cached.floor_zones != runtime.session.telemetry.value.floor_zones
+        if cached is not None and cached.floor_zones != frozenset(
+            runtime.session.telemetry.value.floor_zones
         ):
             return None
         return cached
@@ -297,20 +297,22 @@ class MaticFloorLayersView(HomeAssistantView):
         task = self._start_refresh(hass, entry, runtime, map_key)
         if cached is not None:
             return self._response(cached, entry_id)
-        if task is None:
-            return web.Response(
-                status=HTTPStatus.SERVICE_UNAVAILABLE,
-                headers=PRIVATE_NO_STORE_HEADERS,
-            )
-        try:
-            await asyncio.shield(task)
-        except asyncio.CancelledError:
+        # A refresh under way may have begun before a zone edit; the next has not.
+        for _ in range(2):
+            if task is None:
+                break
+            try:
+                await asyncio.shield(task)
+            except asyncio.CancelledError:
+                if not _still_current(hass, entry_id, runtime, map_key):
+                    return _conflict()
+                raise
             if not _still_current(hass, entry_id, runtime, map_key):
                 return _conflict()
-            raise
-        if not _still_current(hass, entry_id, runtime, map_key):
-            return _conflict()
-        cached = self._cache.get(entry_id)
+            cached = self._cached(entry_id, runtime)
+            if cached is not None:
+                break
+            task = self._start_refresh(hass, entry, runtime, map_key)
         if cached is None or cached.map_key != map_key:
             return web.Response(
                 status=HTTPStatus.SERVICE_UNAVAILABLE,

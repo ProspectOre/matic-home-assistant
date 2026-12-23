@@ -136,6 +136,18 @@ test("a refused zone keeps its form open with the reason", async ({ page }) => {
   expect(await requests(page)).toHaveLength(2);
 });
 
+test("an edit the robot takes long to confirm is waited for", async ({ page }) => {
+  const panel = await mount(page, [{ status: 409, error: "zone_other_areas_changed" }]);
+  await openForm(page, panel);
+  await page.evaluate(() => { window.__zoneGate = new Promise((resolve) => { window.__openZoneGate = resolve; }); });
+  await page.clock.install();
+  await button(panel, "Add zone").click();
+  await expect.poll(() => requests(page)).toHaveLength(1);
+  await page.clock.fastForward(60_000);
+  await page.evaluate(() => window.__openZoneGate());
+  await expect.poll(() => notice(panel)).toEqual({ tone: "warning", key: "v4_zone_others_changed" });
+});
+
 for (const [name, answer, key] of [
   ["not confirmed", { status: 409, error: "zone_unconfirmed" }, "v4_zone_unconfirmed"],
   ["answered by a broken gateway", { status: 502 }, "v4_zone_unconfirmed"],
@@ -263,7 +275,9 @@ test("a robot with a problem stops an open form, and its room's card still leads
   await expect(button(panel, "Clean")).toHaveCount(0);
   await button(panel, "Carpet zone").click();
   await expect(card(panel).getByText("The robot treats this floor as carpet.")).toBeVisible();
+  // It can be removed here once the robot is well again, so nothing points to the app.
   await expect(button(panel, "Remove")).toHaveCount(0);
+  await expect(card(panel).getByText("Edit this zone in the Matic app.")).toHaveCount(0);
 });
 
 test("the form fits a phone without hiding its buttons @mobile", async ({ page }) => {

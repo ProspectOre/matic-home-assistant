@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import struct
 from dataclasses import replace
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from google.protobuf.message import DecodeError
 
+from custom_components.matic_robot.client.api import MaticHermesClient
 from custom_components.matic_robot.client.models import (
     FloorPlan,
     HermesCollectionEntry,
@@ -131,10 +133,13 @@ def test_decode_zone_rejects_malformed_entries(entry: HermesCollectionEntry) -> 
 
 def test_decode_zones_skips_bad_entries_and_bounds_the_count() -> None:
     good = HermesCollectionEntry(_key(1), _value())
-    bad = HermesCollectionEntry(_key(1), b"")
+    bad = HermesCollectionEntry(_key(2), b"\xff")
 
     assert decode_zones((bad, good)) == (decode_zone(good),)
-    assert len(decode_zones((good,) * (MAX_ZONES + 5))) == MAX_ZONES
+    many = tuple(
+        replace(good, key=_key(1, 0, region_id)) for region_id in range(MAX_ZONES + 5)
+    )
+    assert len(decode_zones(many)) == MAX_ZONES
 
 
 def test_zone_overlap_with_rooms_respects_holes() -> None:
@@ -236,3 +241,17 @@ def test_an_earlier_zone_is_held_only_while_all_of_it_is() -> None:
     assert not zones_cover_zone((), old)
     assert not zones_cover_zone((replace(old, class_value=3),), old)
     assert not zones_cover_zone((replace(old, mission_id=8),), old)
+
+
+async def test_a_zone_removed_during_the_read_is_left_out() -> None:
+    removed, kept = (
+        HermesCollectionEntry(_key(7, 0, region_id), _value()) for region_id in (1, 2)
+    )
+    client = MaticHermesClient("robot.local", 1, hostname="robot.local")
+    updates = (removed, kept, replace(removed, value=b""))
+    read = AsyncMock(return_value=updates)
+    with patch.object(client, "async_get_tracked_collection_entries", read):
+        (zone,) = await client.async_get_zones()
+    assert zone.region_id == 2
+    # Telemetry's read, which skips a zone it can't decode.
+    assert decode_zones(updates) == (zone,)

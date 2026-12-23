@@ -73,6 +73,8 @@ test("a deleted photo leaves the grid and the next one opens; the last one close
   await remove.click();
   await expect(viewer).toHaveCount(0);
   await expect(gallery.getByText("No photos yet.")).toBeVisible();
+  // Focus stays in the gallery, not on the tile that went with its photo.
+  await expect.poll(() => gallery.evaluate((element) => element.shadowRoot.activeElement?.className)).toBe("empty-library");
   expect(await deletes(page)).toEqual(["mid", "old", "new", "new"]);
 });
 
