@@ -596,16 +596,13 @@ export class MaticBackend {
     return this.#request("areaDelete", url, init, REQUEST_TIMEOUTS.mutation, signal, read);
   }
 
-  async reserveMotion(store: import("./state").WorkspaceStore, projection: import("./contracts").HassProjection, kind: string, current: () => boolean): Promise<false | number | import("./motion-reservation").Admission> {
+  async reserveMotion(store: import("./state").WorkspaceStore, projection: import("./contracts").HassProjection, kind: string, current: () => boolean): Promise<null | number | import("./motion-reservation").Admission | import("./motion-reservation").Refusal> {
     const at = Date.now(), initial = store.value, revision = store.navigationRevision;
-    let timer: number | undefined;
-    try {
-      const guard = await Promise.race([
-        import("./motion-reservation"),
-        new Promise<null>(resolve => { timer = window.setTimeout(() => resolve(null), 3000); }),
-      ]);
-      return !!guard && guard.reserveMotion(store, projection, kind, at, initial, revision, current, this.readMotionStatus.bind(this));
-    } finally { clearTimeout(timer); }
+    const guard = await Promise.race([
+      import("./motion-reservation"),
+      new Promise<null>(resolve => { window.setTimeout(resolve, 3000, null); }),
+    ]);
+    return guard && guard.reserveMotion(store, projection, kind, at, initial, revision, current, this.readMotionStatus.bind(this));
   }
 
   async service(
@@ -624,7 +621,7 @@ export class MaticBackend {
       denialReported = true;
       requestFailed(error);
     };
-    let timeout: number | null = null;
+    let timeout: number | undefined;
     let cancelWait: (() => void) | null = null;
     try {
       const request = options.returnResponse
@@ -638,8 +635,7 @@ export class MaticBackend {
         request,
         new Promise<never>((_resolve, reject) => {
           cancelWait = () => {
-            if (timeout !== null) window.clearTimeout(timeout);
-            timeout = null;
+            window.clearTimeout(timeout);
             reject(Object.assign(new DOMException("Aborted", "AbortError"), { completion: request }));
           };
           this.#serviceWaits.add(cancelWait);
@@ -650,7 +646,7 @@ export class MaticBackend {
       reportDenial(error);
       throw error;
     } finally {
-      if (timeout !== null) window.clearTimeout(timeout);
+      window.clearTimeout(timeout);
       if (cancelWait) this.#serviceWaits.delete(cancelWait);
     }
   }
