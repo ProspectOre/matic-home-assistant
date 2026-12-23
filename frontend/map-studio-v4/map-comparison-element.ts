@@ -388,7 +388,7 @@ export class MaticMapComparisonV4 extends LitElement {
     for (const [index, canvas] of canvases.entries()) {
       if (!canvas) continue;
       if (changedPair) canvas.rendererController?.setComparisonBounds(null);
-      canvas.previewMode = true;
+      canvas.comparisonMode = true;
       canvas.cameraChanged = (camera) => this.#syncCamera(index as 0 | 1, camera);
       canvas.sceneInstalled = (scene) => {
         if (scenes[index] === scene) queueMicrotask(() => this.#framePreviews(scenes, canvases));

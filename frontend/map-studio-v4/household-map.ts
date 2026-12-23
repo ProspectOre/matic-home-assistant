@@ -58,7 +58,6 @@ export class HouseholdMapFeed {
   readonly #backend: MaticBackend;
   readonly #changed: () => void;
   #entryId: string | null = null;
-  #connected = false;
   #working = false;
   #timer: number | null = null;
   #expiry: number | null = null;
@@ -107,13 +106,11 @@ export class HouseholdMapFeed {
   }
 
   connect(): void {
-    this.#connected = true;
     document.addEventListener("visibilitychange", this.#visible);
     this.#schedule(0);
   }
 
   disconnect(): void {
-    this.#connected = false;
     document.removeEventListener("visibilitychange", this.#visible);
     this.#clear();
   }
@@ -155,8 +152,7 @@ export class HouseholdMapFeed {
   }
 
   #schedule(delay: number): void {
-    // An element off the page still gets Home Assistant's updates; connect() starts it again.
-    if (!this.#connected || !this.#entryId || this.#reading) return;
+    if (!this.#entryId || this.#reading) return;
     if (this.#timer !== null) window.clearTimeout(this.#timer);
     this.#timer = window.setTimeout(() => {
       this.#timer = null;

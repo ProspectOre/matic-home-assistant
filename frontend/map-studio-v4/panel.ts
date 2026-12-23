@@ -16,7 +16,6 @@ import type {
 } from "./contracts";
 import { isWorkspaceIntent } from "./contracts";
 import { PANEL_TAG, SHELL_TAG } from "./element-tags";
-import { CommonTranslations } from "./common-translations";
 import { HassAdapter, needsDrawer } from "./hass-adapter";
 import { MaticBackend } from "./backend";
 import { EffectController } from "./effects";
@@ -42,6 +41,28 @@ type RoomSelectionContext = Readonly<{
   effects: EffectController | null;
 }>;
 
+// Home Assistant never loads an integration's `common` translations for a
+// custom panel, so the panel asks once per connection and language. A rejected
+// load keeps its pair recorded and is asked again 30 s later, so while loads
+// keep rejecting the panel sends one request every 30 s, with one retry timer
+// at a time; a detached panel waits until it is attached again. Hass updates
+// never ask more often, and a load that never settles is left alone.
+// One request per (connection, language) is enough because Home Assistant's
+// frontend changes language in one synchronous call: `_selectLanguage`
+// (src/state/translations-mixin.ts) writes the language into hass through
+// `_updateHass` (src/state/hass-base-mixin.ts, synchronous assignment) and then
+// clears its loaded-integration cache via `_refetchCachedHassTranslations`,
+// before Lit delivers that hass to this panel. A request for the new language
+// therefore always reaches the backend; no localize-identity guard is needed.
+const commonTranslationsRequested = new WeakMap<object, string>();
+const NO_CONNECTION: object = {};
+const COMMON_RETRY_MS = 30_000;
+// Forgets a failed pair so the next update asks again, unless a newer
+// language has already replaced it (that load may still be pending).
+const forgetFailedPair = (owner: object, language: string): void => {
+  if (commonTranslationsRequested.get(owner) === language) commonTranslationsRequested.delete(owner);
+};
+
 class MaticMapPanelV4 extends LitElement {
   static override styles = [tokens, base, css`
 :host { display: block; block-size: 100%; color-scheme: light dark; }
@@ -62,7 +83,6 @@ class MaticMapPanelV4 extends LitElement {
   protected _workspace: WorkspaceState = initialWorkspaceState();
 
   readonly #adapter = new HassAdapter();
-  readonly #common = new CommonTranslations(this);
   readonly #store = new WorkspaceStore(this._workspace);
   #roomSelection: RoomSelectionModule | null = null;
   #roomSelectionLoad?: Promise<RoomSelectionModule | null>;
@@ -102,6 +122,12 @@ class MaticMapPanelV4 extends LitElement {
       (viewport?.height ?? window.innerHeight) + (viewport?.offsetTop ?? 0) - this.getBoundingClientRect().top,
     )}px`;
   };
+  #commonRetry: {
+    readonly owner: object;
+    readonly language: string;
+    readonly timer: ReturnType<typeof setTimeout>;
+  } | null = null;
+
   #project(
     hass: HassLike | undefined = this.hass,
     panel: PanelLike | undefined = this.panel,
@@ -112,8 +138,37 @@ class MaticMapPanelV4 extends LitElement {
       : this.#adapter.project(hass, panel);
   }
 
+  #requestCommonTranslations(): void {
+    const hass = this.hass;
+    const load = hass?.loadBackendTranslation;
+    if (!hass || typeof load !== "function") return;
+    const owner = hass.connection ?? NO_CONNECTION;
+    const language = hass.language ?? "";
+    if (commonTranslationsRequested.get(owner) === language) return;
+    commonTranslationsRequested.set(owner, language);
+    void Promise.resolve().then(() => load.call(hass, "common", "matic_robot")).catch(() => {
+      if (commonTranslationsRequested.get(owner) !== language) return;
+      // A detached panel cannot retry, so it forgets the pair for its reattach.
+      if (!this.isConnected) {
+        forgetFailedPair(owner, language);
+        return;
+      }
+      // The newest failure owns the one retry timer.
+      if (this.#commonRetry) clearTimeout(this.#commonRetry.timer);
+      this.#commonRetry = {
+        owner,
+        language,
+        timer: setTimeout(() => {
+          this.#commonRetry = null;
+          forgetFailedPair(owner, language);
+          this.#requestCommonTranslations();
+        }, COMMON_RETRY_MS),
+      };
+    });
+  }
+
   protected override shouldUpdate(changed: PropertyValues<this>): boolean {
-    this.#common.request();
+    this.#requestCommonTranslations();
     if (!changed.has("hass")
       || [...changed.keys()].some((property) => property !== "hass")) return true;
     const previousHass = changed.get("hass") as HassLike | undefined;
@@ -149,6 +204,7 @@ class MaticMapPanelV4 extends LitElement {
     }, { signal: events.signal });
     observer.observe(this);
     this.#fitViewport();
+    this.#requestCommonTranslations();
     this.#unsubscribe = this.#store.subscribe((state) => {
       if (state.workflow !== this.#observedWorkflow || state.generation !== this.#observedGeneration
         || state.selection.entryId !== this.#observedEntryId) {
@@ -188,6 +244,13 @@ class MaticMapPanelV4 extends LitElement {
     if (this.#roomSelectionStatus === "loading") this.#setRoomSelectionStatus("idle");
     this.#stopViewport?.();
     this.#stopViewport = null;
+    // A detached panel drops its waiting retry and the failed pair with it, so
+    // reattaching asks again.
+    if (this.#commonRetry) {
+      clearTimeout(this.#commonRetry.timer);
+      forgetFailedPair(this.#commonRetry.owner, this.#commonRetry.language);
+      this.#commonRetry = null;
+    }
     this.#unsubscribe?.();
     this.#unsubscribe = null;
     this.#stopControllers();

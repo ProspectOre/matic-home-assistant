@@ -310,7 +310,7 @@ const roomDetails = (context: InspectContext, inspected: Extract<Inspected, { ki
       ...canGoToSpot(state, inspected) ? [button(t("v4_stain_title", "Clean a stain"),
         () => void openForm(context, async () => ({ ...unedited, stain: (stains = await import("./stain-form")).newStain(inspected.at) })), !enabled, reasonId, "ms-btn--secondary"),
       button(t("v4_zone_add", "Add a zone"),
-        () => void openEditor(context, ({ newDraft }) => ({ ...inspected, draft: newDraft(inspected.at) })), false, undefined, "ms-btn--secondary")] : [],
+        () => void openEditor(context, ({ newDraft }) => ({ ...inspected, draft: newDraft(inspected.at) })), !enabled, reasonId, "ms-btn--secondary")] : [],
     ] : [],
   };
 };

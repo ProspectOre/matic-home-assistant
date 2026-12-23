@@ -14,8 +14,6 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   clean one again while the robot is cleaning, from Matic Map or an action.
 - **Robot photos.** Take a photo, browse photos in Matic Map and send the robot
   on photo checks.
-- **A dashboard card.** Put the live map, the robot's status, **Clean everything**
-  and your saved plans on any dashboard. [Add the card](dashboard-card.md).
 - **More of the Matic app.** Robot schedules on a calendar, no-go, stair
   and pass-through zones on the map, bag alerts, maintenance reminders and an opt-in Wi-Fi signal map.
 
@@ -81,9 +79,11 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   **Cleaning Kitchen**, and lists the clean: what a plan run has finished, the
   robot's own queue, then the run's later rooms and custom areas. Open a room
   or area to skip it, clean it next or clean it again, or add another room.
-- **Zones.** No-go, stair and pass-through zones set in the Matic app show on
-  the map, read only, in the app's colours; stairs carry a stairs sign. A room
-  or custom area that overlaps one says what the robot skips there.
+- **Zones.** No-go, stair and pass-through zones show on the map in the Matic
+  app's colours; stairs carry a stairs sign. A room or custom area that overlaps
+  one says what the robot skips there. Tap a spot in a room to add a round no-go
+  or pass-through zone, or tap a zone to remove it. Matic Map confirms each
+  change from the robot's own map.
 - **Wi-Fi signal.** Turn on the robot's **Wi-Fi survey** switch, and the robot
   scans Wi-Fi again 5 seconds after each scan ends while it's away from the dock. In **Map
   options**, turn on **Wi-Fi signal** to see surveyed cells in four bands,

@@ -90,7 +90,7 @@ maps. Use Home Assistant automations to decide when plans run.
 | Mop or deep-clean a room every few cleans | [Cleaning routine](docs/room-schedules.md) |
 | Find my way around Home, Plans and Activity, the map and its layers | [Matic Map](docs/map.md) |
 | Clean when I leave, or when another device says so | [Automations and blueprints](docs/automation.md) |
-| Build a dashboard | [Dashboard card](docs/dashboard-card.md) and [entities](docs/entities.md) |
+| Build a dashboard | [Entities](docs/entities.md) |
 | See everything else | [All guides](docs/README.md) |
 
 <a id="limits-and-troubleshooting"></a>

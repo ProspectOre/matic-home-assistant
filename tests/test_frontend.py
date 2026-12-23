@@ -31,7 +31,6 @@ _STUDIO_V4_DIRECTORY = frontend.MATIC_MAP_STUDIO_V4_DIRECTORY
 _SCENE_PARSER_SOURCE = (
     _REPOSITORY / "frontend" / "map-studio-v4" / "scene-parser.ts"
 ).read_text(encoding="utf-8")
-_CARD_GUIDE = "https://github.com/ProspectOre/matic-home-assistant/blob/main/docs/dashboard-card.md"
 _STUDIO_V4_CHUNK_DIRECTORY = _STUDIO_V4_DIRECTORY / "chunks"
 # One lazy chunk per space, and robot settings, each named by its element.
 _STUDIO_V4_SPACE_CHUNKS = {
@@ -222,26 +221,10 @@ def test_v4_foundation_is_local_licensed_and_within_initial_budget() -> None:
         assert owner.is_file()
         assert notice.name in owner.read_text(encoding="utf-8")
     assert 'from"lit"' not in _STUDIO_V4_JS
-    assert "https://" not in _STUDIO_V4_JS.replace(_CARD_GUIDE, "")
+    assert "https://" not in _STUDIO_V4_JS
     assert frontend.MATIC_MAP_PANEL_ELEMENT == (
         f"matic-map-panel-v0-4-0-{frontend.MATIC_MAP_STUDIO_V4_VERSION}"
     )
-
-
-def test_the_card_loader_is_small_and_loads_the_card_only_when_shown() -> None:
-    """Home Assistant loads it on every page, so it reaches nothing at once."""
-    loader = _STUDIO_V4_DIRECTORY / "card-loader.js"
-    source = loader.read_text(encoding="utf-8")
-    assert frontend.MATIC_MAP_CARD_PATH.endswith("/map-studio-v4/card-loader.js")
-    assert len(gzip.compress(loader.read_bytes(), mtime=0)) <= 1536
-    assert re.findall(r'import\b\W*"[^"]*"\)?', source) == ['import("./card.js")']
-    assert len(re.findall(r"\bimport\b", source)) == 1
-    assert (_STUDIO_V4_DIRECTORY / "card.js").is_file()
-    # The guide its Help button opens is in this repository.
-    assert source.count(_CARD_GUIDE) == 1
-    assert (_REPOSITORY / _CARD_GUIDE.partition("/blob/main/")[2]).is_file()
-    # Matic Map opens without the card.
-    assert "matic-map-card" not in _startup_source()
 
 
 def _startup_source() -> str:

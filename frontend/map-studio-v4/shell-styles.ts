@@ -3,39 +3,7 @@ import { base, tokens } from "./tokens";
 import { controls } from "./controls";
 
 // Shell layout and responsive surfaces. Interaction state stays in shell.ts.
-/** The status bar and notices, for the shell and the dashboard card. */
-export const statusStyles = css`
-    /* The Now bar: the inspector's head, the top of the phone sheet, the Full map pill and the dashboard card. */
-    .now-bar { display: flex; flex: 1; flex-wrap: wrap; gap: var(--ms-space-2); align-items: center; min-inline-size: 0; }
-    .battery-ring { inline-size: 2.5rem; }
-    .now-copy { flex: 1 1 8rem; min-inline-size: 0; }
-    .now-title, .now-detail { display: block; overflow-wrap: anywhere; }
-    .now-title { font: var(--ms-t-head); }
-    .now-bar > .ms-btn { flex: none; }
-    .now-actions { display: flex; flex-wrap: wrap; gap: var(--ms-space-2); min-inline-size: 0; }
-    /* Notice slot and toast: the
-       text stays --ms-text on the tone's tint; the glyph carries the tone. */
-    .notice {
-      --notice-tone: var(--ms-accent);
-      --ms-local: color-mix(in srgb, var(--notice-tone) 12%, var(--ms-surface-card));
-      display: flex;
-      gap: var(--ms-space-2);
-      align-items: center;
-      padding-inline-start: var(--ms-space-3);
-      border-radius: var(--ms-radius-md);
-      background: var(--ms-local);
-      color: var(--ms-text);
-      font: var(--ms-t-meta);
-    }
-    .notice[data-tone="success"] { --notice-tone: var(--ms-success); }
-    .notice[data-tone="warning"] { --notice-tone: var(--ms-warning); }
-    .notice[data-tone="error"] { --notice-tone: var(--ms-danger); }
-    .notice > .ms-icon { color: var(--notice-tone); }
-    .notice > .ms-btn { flex: none; }
-    .notice-text { flex: 1; min-inline-size: 0; padding-block: var(--ms-space-2); }
-`;
-
-export const shellStyles = [tokens, base, controls, statusStyles, css`
+export const shellStyles = [tokens, base, controls, css`
     :host {
       display: block;
       min-inline-size: 0;
@@ -133,7 +101,15 @@ export const shellStyles = [tokens, base, controls, statusStyles, css`
     /* The panel covers that edge, so the map beside it needs no inset there. */
     .wide .workspace:not(.full-map) .canvas { --ms-no-end: 0px; }
 
+    /* The Now bar: the inspector's head, the top of the phone sheet and the Full map pill. */
+    .now-bar { display: flex; flex: 1; flex-wrap: wrap; gap: var(--ms-space-2); align-items: center; min-inline-size: 0; }
+    .battery-ring { inline-size: 2.5rem; }
     .compact .battery-ring { display: none; }
+    .now-copy { flex: 1 1 8rem; min-inline-size: 0; }
+    .now-title, .now-detail { display: block; overflow-wrap: anywhere; }
+    .now-title { font: var(--ms-t-head); }
+    .now-bar > .ms-btn { flex: none; }
+    .now-actions { display: flex; flex-wrap: wrap; gap: var(--ms-space-2); min-inline-size: 0; }
     .inspector > .now-bar, .sheet-grip > .now-bar { --ms-local: var(--ms-surface-card); border-radius: var(--ms-radius-md); background: var(--ms-local); padding: var(--ms-space-2) var(--ms-space-3); }
     /* The spaces: a tab list under the wide Now bar, a tab bar at the foot of the phone sheet. */
     .inspector > .now-bar, .space-tabs { flex: none; margin: var(--ms-space-3) var(--ms-space-4) 0; }
@@ -156,6 +132,26 @@ export const shellStyles = [tokens, base, controls, statusStyles, css`
     .compact .workflow-body { flex-basis: 5rem; }
     :is(.panel-top, .sheet-body, .workflow-body):focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: -2px; }
 
+    /* Notice slot and toast: the
+       text stays --ms-text on the tone's tint; the glyph carries the tone. */
+    .notice {
+      --notice-tone: var(--ms-accent);
+      --ms-local: color-mix(in srgb, var(--notice-tone) 12%, var(--ms-surface-card));
+      display: flex;
+      gap: var(--ms-space-2);
+      align-items: center;
+      padding-inline-start: var(--ms-space-3);
+      border-radius: var(--ms-radius-md);
+      background: var(--ms-local);
+      color: var(--ms-text);
+      font: var(--ms-t-meta);
+    }
+    .notice[data-tone="success"] { --notice-tone: var(--ms-success); }
+    .notice[data-tone="warning"] { --notice-tone: var(--ms-warning); }
+    .notice[data-tone="error"] { --notice-tone: var(--ms-danger); }
+    .notice > .ms-icon { color: var(--notice-tone); }
+    .notice > .ms-btn { flex: none; }
+    .notice-text { flex: 1; min-inline-size: 0; padding-block: var(--ms-space-2); }
     [data-notice-slot] { margin-block-start: var(--ms-space-3); }
     /* One placement: centred in the map canvas, --ms-toast-offset up. */
     .notice-toast {

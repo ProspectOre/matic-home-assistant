@@ -69,8 +69,8 @@ export const addZone = (context: ZoneEditContext, { kind, x, y, radius }: ZoneDr
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ kind, x, y, radius, map_session_key: mapKey }),
   }, kind === "no_go"
-    ? { tone: "success", key: "v4_zone_no_go_added", fallback: "No-go zone added." }
-    : { tone: "success", key: "v4_zone_pass_through_added", fallback: "Pass-through zone added." });
+    ? { tone: "success", key: "v4_zone_no_go_added", fallback: "No-go zone added. Tap it to remove it." }
+    : { tone: "success", key: "v4_zone_pass_through_added", fallback: "Pass-through zone added. Tap it to remove it." });
 
 export const removeZone = (context: ZoneEditContext, { region }: MapZoneOverlay): Promise<string | null> =>
   send(context, `${zonesPath(context.state)}/${encodeURIComponent(region!)}`, { method: "DELETE" },

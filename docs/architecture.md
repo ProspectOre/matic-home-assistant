@@ -123,7 +123,6 @@ owns the canvases and the frame loop; its camera, GPU resources, overlays,
 robot mesh and hit-testing are modules beside it, held to a [frame cost](performance-frame-cost.md).
 The [gesture controller](../frontend/map-studio-v4/gesture-controller.ts)
 owns map interaction. Workflow, history and drawing assets load on demand.
-The [dashboard card](../frontend/map-studio-v4/card.ts) and the household view share their [controls](../frontend/map-studio-v4/household-controls.ts) and [map feed](../frontend/map-studio-v4/household-map.ts). Home Assistant loads the card's small [loader](../frontend/map-studio-v4/card-loader.ts) on every page; it registers the card and imports the rest once a dashboard shows one.
 
 The [map store](../custom_components/matic_robot/slam_map_store.py) owns live
 admission and recovery. It validates pages in the executor, and the scene, history

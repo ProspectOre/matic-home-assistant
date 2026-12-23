@@ -4,7 +4,7 @@
 
 Every Home Assistant user can open **Matic Map** in the sidebar. Administrators get everything below. Other users get robot status, Stop, Pause, Resume and **Send to dock**, **Clean everything** (every room, robot defaults, shared routines and daily limits), **Shortcuts** to run each enabled plan, and the same live map: 3D and 2D, turning, zooming, room names and **Ride along**. Whoever may see the `Map` camera sees it; [Privacy](privacy.md#map-access) says how to close it.
 Choosing rooms, areas, editing, Photos, Activity, saved maps and Robot settings are not shown to them. Their buttons call Home Assistant actions, so Home Assistant's permissions apply.
-For a shared dashboard, add the [Matic Map card](dashboard-card.md).
+For a shared dashboard, add `camera.matic_map` to a Picture Entity card.
 
 ## Home, Plans, Photos and Activity
 
@@ -107,8 +107,8 @@ The card's actions match what the robot is doing:
 - **Carpet** outlines rugs and carpet in brown. If the robot also finds floor vents,
   the layer becomes **Carpet and vents** and shows vents in blue.
 
-No-go, stair and pass-through zones from the Matic app show read only, in its
-colours. A room or area that overlaps one says what the robot skips there.
+No-go, stair and pass-through zones show in the Matic app's colours. To add or
+remove one, see [Zones](zones.md).
 
 ## Activity
 

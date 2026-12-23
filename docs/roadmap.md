@@ -29,10 +29,11 @@ checks are still open:
 | --- | --- |
 | Smaller, streamed storage for large photographic maps (PRO-71) | Memory measured on a real host |
 | Named robot alerts as Repairs (PRO-82) | Each code needs a recording or the Matic app's own text |
-| Editing the robot's rooms, zones and schedules (PRO-86, PRO-111) | A feasibility study; today these stay in the Matic app |
+| Editing the robot's rooms and schedules (PRO-86, PRO-111) | A feasibility study; today these stay in the Matic app |
 | Follow-me and point-to-go from Home Assistant (PRO-123) | New commands need the app's exact bytes and a try on a real robot |
 
 Also planned: the robot's position streamed to Matic Map with smooth motion
 (PRO-164), dock and cleaned-so-far map layers (PRO-170), a smoother Wi-Fi layer
 (PRO-171), before and after photos for each room of a plan (PRO-119), pairing
-through a Bluetooth proxy (PRO-44), translations (PRO-89), and the protocol client as its own library (PRO-181).
+through a Bluetooth proxy (PRO-44), a Matic Map dashboard card and translations
+(PRO-89), and the protocol client as its own library (PRO-181).

@@ -356,7 +356,7 @@ test("while the robot cleans, Stop stays in the Now bar, not on its card", async
   // Room actions stay visible with a shared explanation during a clean.
   await tap(page, panel, 0.5, 0.9);
   await expect(card(panel).getByRole("heading", { name: "Kitchen" })).toBeVisible();
-  for (const name of ["Clean", "Go to this spot", "Clean a stain"]) {
+  for (const name of ["Clean", "Go to this spot", "Clean a stain", "Add a zone"]) {
     const action = card(panel).getByRole("button", { name, exact: true });
     await expect(action).toBeDisabled();
     await expect(action).toHaveAccessibleDescription(/stop.*clean/i);

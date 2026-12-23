@@ -1093,7 +1093,6 @@ async def test_area_workspace_lists_current_and_stale_private_areas() -> None:
     )
     hass = _hass(_entry(runtime))
     view = MaticAreasView()
-
     with patch(
         "custom_components.matic_robot.area_views.area_binding_status",
         wraps=area_binding_status,
