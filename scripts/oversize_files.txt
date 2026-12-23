@@ -1,6 +1,6 @@
 custom_components/matic_robot/area_binding_geometry.py 1629
 custom_components/matic_robot/config_flow.py 1607
-custom_components/matic_robot/managed_observation.py 1026
+custom_components/matic_robot/managed_observation.py 1030
 custom_components/matic_robot/plan_ledger.py 1653
 frontend/map-studio-v4/effects.ts 1190
 frontend/map-studio-v4/shell.ts 1728
@@ -30,7 +30,7 @@ tests/test_photo_tours.py 1427
 tests/test_plan_entries.py 1048
 tests/test_restart.py 1454
 tests/test_services.py 5987
-tests/test_session_ownership.py 2280
+tests/test_session_ownership.py 2281
 tests/test_slam_history_edges.py 1020
 tests/test_slam_scene.py 3015
 tests/test_stop_return.py 1439

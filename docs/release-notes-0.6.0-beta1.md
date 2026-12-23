@@ -170,9 +170,6 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   holds the room and its clock, and Matic Map says **Heading to the sink** and
   **Waiting for a water refill**. The robot carries on by itself once refilled;
   Start is refused meanwhile, because it would replace the clean.
-- **Charging in the middle of a clean.** While the robot charges to resume, a
-  plan holds the room and its clock, so Smart Stop and the room's usual time no
-  longer count the charging.
 - **Robot alert.** Names a full or missing bag. Either one raises a Repair with
   the fix, which clears when the robot stops reporting it.
 - **Maintenance suggested.** On while the robot's newest monthly recap suggests
