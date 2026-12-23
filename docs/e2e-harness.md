@@ -38,7 +38,7 @@ with `curl -X POST http://127.0.0.1:8124/step/<name>` for a name in `STEPS`;
 | `user_command` | STOP, PAUSE, RESUME and DOCK are matched against the captured official-app bytes, which the simulator holds separately from the integration's encoders, and move the robot between phases. A coverage START starts a native task; an UPDATE with the task's session ID keeps finished rooms and replaces the rest. A NavigateTo with a room goal, a sink posture or a map-tap posture moves the robot (see below). |
 | Robot state | `kabuki_state` for docked, charging, cleaning, paused, returning, stopped, low-charge recharge and a blocking fault, using state-code sets seen on real robots, with battery, errors, software version and current area. |
 | Floor and task | `coverage_plan` serves the floor and retains the commanded goals as room visits, so a room cleaned again appears twice; `active_session_key` carries the task's session, and sixteen zero bytes when idle where a robot reports a v4 UUID, so a test that needs the idle revision a handoff saves sets one; `coverage_session_history` gets a record with per-room, per-mode results when the task ends, in the older shape without a mission or floor; a test can add an app-started record in the current shape, which names its mission and floor. One live photographic and one structural map page confirm the floor. `sink_summon_locations` holds a sink posture once a test saves one. |
-| Navigation | The robot's state codes while driving somewhere are not recorded, so it arrives at once: ready in the room without a task, paused with one. A sink trip waits until the `refilled` step, then returns. A map-tap posture parks at its point: `latest_pose` reports that point and the posture's heading as a quaternion, and the current area is the room containing it. `block_next_goal` makes the next posture unreachable; the robot then reports nothing, because how a real robot reports one is not recorded. |
+| Navigation | The robot arrives at once: ready in the room without a task, paused with one. `DrivingRobot` in `sim_drive.py`, the live server's robot, reports the drive from `hold_drive` until `finish_drive`, then names the room with an article, as a robot did. A sink trip waits until the `refilled` step, then returns. A map-tap posture parks at its point: `latest_pose` reports that point and the posture's heading as a quaternion, and the current area is the room containing it. `block_next_goal` makes the next posture unreachable; the robot then reports nothing, because how a real robot reports one is not recorded. |
 
 Tests move the robot with scripted steps such as `start_cleaning`, `finish_room`,
 `finish_session`, `arrive_at_dock`, `low_charge_recharge`, `fault`,
@@ -119,6 +119,9 @@ replaced before it is committed.
   photos kept on disk across a reload.
 - Entities go unavailable while the robot is off the network or silent, then
   recover. A reset or undecodable message makes the state stream resubscribe.
+- A three-room plan runs from the dock and back to it while the connection
+  passes the robot's 1,000 requests in every room and on the way home: one
+  command, no lost link and no unavailable state.
 - A keepalive ping finds a silent link with no request waiting; refused pings
   double its interval; one stream's fault leaves the others open.
 - A lost or unacknowledged plan start fails the run and is not sent again.
@@ -129,7 +132,8 @@ replaced before it is committed.
 - In a browser against Home Assistant: choosing Kitchen and Study sends one
   coverage command, the panel follows the robot and returns to ready at the
   dock. Open history reflects delayed completion without a page reload.
-  Go to room and Map-started Skip preserve their command and queue contracts.
+  Go to this spot parks the robot where the map was tapped, twice in a row, and
+  the panel is free after each arrival. Go to room and Map-started Skip preserve their command and queue contracts.
   Drawing, saving and cleaning a custom area reaches the native area mission;
   history shows the next native schedule; the Wi-Fi layer reads a survey cell
   and responds to the survey switch.
