@@ -153,9 +153,8 @@ test("Go to this spot is confirmed by the drive, however long, and leaves the pa
   for (const early of [true, false]) {
     await page.evaluate(() => window.__panelFixture.deferNextServiceResponse());
     await go.click();
-    await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls.at(-1)?.service)).toBe("go_to_spot");
-    const sent = await page.evaluate(() => window.__panelFixture.serviceCalls.length);
-    expect(sent).toBe(early ? 1 : 2);
+    await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls.map(({ service }) => service)))
+      .toEqual(early ? ["go_to_spot"] : ["go_to_spot", "go_to_spot"]);
     await page.clock.fastForward(1_000);
     if (early) {
       // Only an accepted command makes the trip this one.
