@@ -31,7 +31,7 @@ ${rowContentStyles}
 /* The separator runs from where the row's text starts (the border, the padding, and the lead or checkbox with its gap) to where its trailing value ends. */
 .ms-group > * { --ms-row-inset: calc(var(--ms-space-4) + 1px); position: relative; }
 .ms-group > :has(.ms-row__lead) { --ms-row-inset: calc(var(--ms-control-sm) + var(--ms-space-4) + var(--ms-space-3) + 1px); }
-.ms-group > :has(> .ms-check) { --ms-row-inset: calc(1.25rem + var(--ms-space-3) * 3 + var(--ms-space-1) + 1px); }
+.ms-group > :has(> .ms-check) { --ms-check-end: calc(max(1.25rem + var(--ms-space-3) * 2, var(--ms-control)) + var(--ms-space-3)); --ms-row-inset: calc(var(--ms-check-end) + var(--ms-space-1) + 1px); }
 .ms-group > :has(> .ms-check .ms-row__body) { --ms-row-inset: calc(1.25rem + var(--ms-space-3) * 2 + 1px); }
 .ms-row--expanded .ms-group > * { --ms-row-inset: calc(var(--ms-space-2) + 1px); }
 .ms-group > .ms-row:has(> .ms-check) > .ms-row__body { padding-inline-start: var(--ms-space-1); }
@@ -46,6 +46,8 @@ ${rowContentStyles}
 .ms-group > .ms-row:not(button) { cursor: default; }
 .ms-group > .ms-row:has(> .ms-check) { padding-inline-start: 0; }
 .ms-group > .ms-row > .ms-check:has(.ms-row__body) { flex: 1; }
+/* A lone checkbox is a full 44px target, and a long detail line cannot squeeze it. */
+.ms-group > .ms-row > .ms-check:not(:has(.ms-row__body)) { flex: none; justify-content: center; min-inline-size: var(--ms-control); }
 .ms-group-title { margin: var(--ms-space-4) var(--ms-space-3) var(--ms-space-2); color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 .ms-row .ms-chip { flex: none; }
 .ms-row__title { display: flex; gap: var(--ms-space-1) var(--ms-space-2); align-items: center; min-inline-size: 0; font: var(--ms-t-body); font-weight: var(--ms-w-medium); }

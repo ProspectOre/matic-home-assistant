@@ -64,7 +64,7 @@ export const planViewStyles = [tokens, base, controls, selectControls, formContr
 /* Saved order: the number is a picker, and the grip drags the row. */
 .order-number { position: relative; display: grid; place-items: center; flex: none; inline-size: var(--ms-control); block-size: var(--ms-control); margin-inline: calc(var(--ms-space-3) * -1) calc(var(--ms-space-2) * -1); }
 /* The number sits between the checkbox and the text, so the separator starts after it. */
-.ms-group > .order-step:has(> .ms-check) { --ms-row-inset: calc(1.25rem + var(--ms-space-3) * 3 + var(--ms-space-1) + var(--ms-control) - var(--ms-space-2) + 1px); }
+.ms-group > .order-step:has(> .ms-check) { --ms-row-inset: calc(var(--ms-check-end) + var(--ms-space-1) + var(--ms-control) - var(--ms-space-2) + 1px); }
 .order-number select.ms-select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .order-number:focus-within { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: -4px; border-radius: var(--ms-radius-sm); }
 .order-grip { display: grid; place-items: center; flex: none; width: 44px; min-height: 48px; touch-action: none; cursor: grab; user-select: none; }
