@@ -84,8 +84,8 @@ export const stepper = (o: StepperOptions): TemplateResult => {
     const atEnd = delta < 0 ? value === null : value === INTERVAL_MAX;
     const reason = atEnd
       ? delta < 0
-        ? t("v4_cadence_stepper_off_reason", "This schedule is already off.")
-        : t("v4_cadence_stepper_max_reason", "Every 100 cleans is the longest schedule.")
+        ? t("v4_cadence_stepper_off_reason", "This is already off.")
+        : t("v4_cadence_stepper_max_reason", "Every 100 cleans is the most you can set.")
       : null;
     const endId = `${id}-${delta < 0 ? "min" : "max"}`;
     const name = delta < 0

@@ -1051,7 +1051,7 @@
       'device_class': None,
       'disabled_by': 'integration',
       'entity_category': 'diagnostic',
-      'name': 'Robot cleaning runs',
+      'name': 'Recorded cleans',
       'options': None,
       'state': None,
       'supported_features': 0,

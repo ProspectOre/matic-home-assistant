@@ -15,14 +15,14 @@ New plans ask the robot to return to the dock after cleaning.
 
 <a id="run-and-edit"></a>
 A plan has the same row on **Home** and in **Plans**. **Run** starts it. Tap the rest of the row to edit
-the plan, which opens on its rooms. Choose **Next run** to preview the run. **Reconnect** keeps room settings and restarts the schedule count when you save.
+the plan, which opens on its rooms. Choose **Next run** to preview the run. **Reconnect** keeps room settings and starts the cleaning routine's count over when you save.
 Under **Name and rules**, **Plan enabled** controls whether the plan can start here,
 in automations or through Home Assistant actions. Use **Pause** in the Now bar to pause a clean in progress.
 **Show on Home** updates your [shortcuts](#home-shortcuts) immediately. Tap **Done** to leave an unchanged plan.
 After edits, tap **Save** or **Cancel**. Cancel asks before discarding changes. **More actions** > **Delete** removes the plan.
 
 **Matic (Unofficial) settings** (Settings > Devices & services > Matic (Unofficial) >
-Configure) sets the default plan and resets room cleaning history. Rooms can
+Configure) sets the default plan and resets Smart Order. Rooms can
 also have [cleaning routines](room-schedules.md).
 
 <a id="how-a-plan-runs"></a>

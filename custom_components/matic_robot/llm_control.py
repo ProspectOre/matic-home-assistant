@@ -216,10 +216,10 @@ class MaticStopCleaningTool(MaticTool):
 
 
 class MaticResetScheduleTool(MaticTool):
-    """Reset schedule progress exactly as Matic Map's plan editor does."""
+    """Reset progress exactly as Matic Map's plan editor does."""
 
     name = "MaticResetSchedule"
-    title = "Reset schedule progress"
+    title = "Reset progress"
     description = (
         "Resets mopping or vacuum rotation progress for one room or every room of "
         "a saved plan, as Matic Map does, and returns what was reset. Cleaning "
