@@ -294,8 +294,8 @@ test("Rooms source UI labels the daily cap, reports progress and emits its setti
     const state = createGalleryState("rooms-ready");
     const plans = state.resources.plans.value;
     state.resources.plans.value = { ...plans, rooms: plans.rooms.map((room) => room.roomId === "room-a"
-      ? { ...room, dailyLimit: { limit: 3, completedToday: 1, reached: false } }
-      : room.roomId === "room-b" ? { ...room, dailyLimit: { limit: 2, completedToday: 1, reached: false } }
+      ? { ...room, dailyLimit: { limit: 3, completedToday: 1, reached: false, cleans: [{ source: "app", minute: 495 }] } }
+      : room.roomId === "room-b" ? { ...room, dailyLimit: { limit: 2, completedToday: 1, reached: false, cleans: [{ source: "app", minute: 855 }] } }
         : room.roomId === "room-c" ? { ...room, dailyLimit: { limit: 2, completedToday: 0, reached: true, reason: "completion_history_unverified" } }
           : room) };
     const admitted = state.manualRoomPreview.value;
@@ -330,10 +330,15 @@ test("Rooms source UI labels the daily cap, reports progress and emits its setti
   // The room list was read before Living room's second clean, the check of this clean after it: the room's page says what its row says.
   await view.getByRole("button", { name: "Settings for Living room" }).click();
   await expect(view.getByRole("region", { name: "Limits", exact: true })).toContainText("2 of 2 completed today");
+  // Its list of cleans holds only the first, so the page leaves it out.
+  await view.getByText("Daily clean limit", { exact: true }).click();
+  await expect(view.getByRole("group", { name: "Daily clean limit for Living room" })).toBeVisible();
+  await expect(view.locator(".limit-history")).toHaveCount(0);
   await view.evaluate(el => { el.state = { ...el.state, expandedRoom: null }; });
   await view.getByRole("button", { name: "Settings for Kitchen" }).click();
   await view.getByText("Daily clean limit", { exact: true }).click();
   const cap = view.getByRole("group", { name: "Daily clean limit for Kitchen" });
+  await expect(view.locator(".limit-history li")).toHaveCount(1);
   await expect(cap.getByRole("button", { pressed: true })).toHaveText("3");
   await cap.getByRole("button", { name: "2", exact: true }).click();
   expect(await page.evaluate(() => window.__dailyUiIntents.at(-1))).toEqual({
