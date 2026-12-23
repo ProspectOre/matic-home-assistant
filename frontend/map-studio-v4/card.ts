@@ -84,7 +84,8 @@ class MaticMapCardBody extends LitElement {
 
   /** Home Assistant sends every state change in the home; the card draws only the robot's. */
   protected override shouldUpdate(changed: PropertyValues<this>): boolean {
-    this.#common.request();
+    // Off the page it asks for nothing, so a failed load isn't repeated with every state change.
+    if (this.isConnected) this.#common.request();
     const before = changed.get("hass");
     const now = this.hass;
     if (!before || !now || changed.size > 1) return true;

@@ -233,6 +233,27 @@ test("a card taken off the page before an answer has its buttons back when it re
   await expect(button(card, "Clean everything")).not.toHaveAttribute("aria-disabled", "true");
 });
 
+test("a card taken off the page asks for no translations until it returns", async ({ page }) => {
+  await loadCard(page, { config: { show_map: false } });
+  const asked = await page.evaluate(async () => {
+    const { card } = window.__card;
+    let count = 0;
+    const loadBackendTranslation = () => { count += 1; return Promise.reject(new Error("synthetic refusal")); };
+    card.remove();
+    for (const battery of [50, 49, 48]) {
+      const states = { ...window.__card.hass.states };
+      states["vacuum.synthetic_robot"] = { ...states["vacuum.synthetic_robot"], attributes: { ...states["vacuum.synthetic_robot"].attributes, battery_level: battery } };
+      window.__card.patch({ states, loadBackendTranslation, connection: { fixture: true }, language: "fr" });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    const away = count;
+    document.getElementById("cell").append(card);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    return [away, count];
+  });
+  expect(asked).toEqual([0, 1]);
+});
+
 test("a card whose module fails to load says what to do", async ({ page }) => {
   await page.route("**/map_studio_v4/card.js", (route) => route.abort());
   const card = await loadCard(page);
