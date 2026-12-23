@@ -20,6 +20,7 @@ from custom_components.matic_robot.firmware import (
     fingerprint_entry,
     snapshot_timestamp,
 )
+from tests.event_capture import record_events
 from tests.wire_builders import _bfield, _fixed64, _vfield
 
 
@@ -75,9 +76,9 @@ async def test_firmware_changes_publish_only_after_persistence(
     summary = tracker.summary("entry")
     listener = MagicMock()
     tracker.async_add_listener("entry", listener)
-    events = []
-    for event_type in ("matic_robot_firmware_changed", "matic_robot_firmware_analyzed"):
-        hass.bus.async_listen(event_type, events.append)
+    events = record_events(
+        hass, "matic_robot_firmware_changed", "matic_robot_firmware_analyzed"
+    )
 
     started = asyncio.Event()
     finish = asyncio.Event()
@@ -163,8 +164,7 @@ async def test_tracker_loads_observes_and_signals_version_changes(hass) -> None:
     listener.assert_called_once()
     remove_listener()
 
-    events = []
-    hass.bus.async_listen("matic_robot_firmware_changed", events.append)
+    events = record_events(hass, "matic_robot_firmware_changed")
     assert (
         await tracker.async_observe_version("entry", "v169.0", 26, device_id="device")
         is True
@@ -327,8 +327,7 @@ async def test_report_replay_and_notification_actions_are_revision_bound(hass) -
     bad2["captured_at"] = "2026-07-20T00:15:00+00:00"
     await tracker.async_record_snapshot("entry", bad2)
     current = tracker.report("entry")
-    events = []
-    hass.bus.async_listen("matic_robot_firmware_report_updated", events.append)
+    events = record_events(hass, "matic_robot_firmware_report_updated")
     tracker.replay_reports()
     await hass.async_block_till_done()
     assert events[-1].data == {
@@ -592,8 +591,7 @@ async def test_wire_shape_candidates_stay_silent_and_compatible(hass) -> None:
     )
     await tracker.async_load()
     assert await tracker.async_observe_version("entry", "v169.0", 25) is True
-    events = []
-    hass.bus.async_listen("matic_robot_firmware_analyzed", events.append)
+    events = record_events(hass, "matic_robot_firmware_analyzed")
     current = _snapshot("v169.0", wire_shapes=["1:2", "18:2", "18:2/17:2"])
 
     with (

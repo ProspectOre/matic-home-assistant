@@ -7,6 +7,7 @@ import logging
 from copy import deepcopy
 
 import pytest
+from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
 
 import custom_components.matic_robot.const as const_module
@@ -200,7 +201,9 @@ async def test_stale_dock_is_noop_and_matching_dock_commits(hass, monkeypatch) -
     original_save = manager.repository.store.async_save
     events: list[object] = []
     manager.repository.async_add_listener(SERIAL, lambda: events.append("listener"))
-    hass.bus.async_listen(const_module.EVENT_PLAN_DOCKED, events.append)
+    hass.bus.async_listen(
+        const_module.EVENT_PLAN_DOCKED, callback(lambda event: events.append(event))
+    )
 
     async def count_saves(data) -> None:
         nonlocal saves
@@ -565,7 +568,9 @@ async def test_removal_skips_queued_dock_mutation_and_callback(hass, monkeypatch
     before_run = deepcopy(manager.repository.robot(SERIAL)["last_run"])
     events: list[object] = []
     manager.repository.async_add_listener(SERIAL, lambda: events.append("listener"))
-    hass.bus.async_listen(const_module.EVENT_PLAN_DOCKED, events.append)
+    hass.bus.async_listen(
+        const_module.EVENT_PLAN_DOCKED, callback(lambda event: events.append(event))
+    )
     writes = 0
     original_save = manager.repository.store.async_save
 

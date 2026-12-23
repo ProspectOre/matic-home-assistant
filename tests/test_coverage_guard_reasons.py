@@ -25,6 +25,7 @@ from custom_components.matic_robot.managed_run import (
     failure_reason_code,
 )
 from custom_components.matic_robot.plan_model import CleaningRoom
+from tests.event_capture import record_events
 from tests.plans.fakes import memory_manager
 from tests.session_fakes import FakeRobot, run_step
 
@@ -302,9 +303,7 @@ async def test_mixed_guard_fails_run_without_credit_stop_or_replacement(hass, re
 
     robot.on_start = reject_dispatch
     manager = memory_manager(hass)
-    events = []
-    hass.bus.async_listen(f"{DOMAIN}_room_failed", events.append)
-    hass.bus.async_listen(EVENT_PLAN_FINISHED, events.append)
+    events = record_events(hass, f"{DOMAIN}_room_failed", EVENT_PLAN_FINISHED)
     stop_sender = AsyncMock()
     session_identity = AsyncMock(return_value=b"")
     call = ServiceCall(
