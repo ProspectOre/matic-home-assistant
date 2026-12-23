@@ -303,14 +303,15 @@ test("Escape closes Map options before open room settings", async ({ page }) => 
   const gallery = await loadGallery(page, { scenario: "rooms-ready" });
   const room = gallery.locator('[data-room-disclosure="room-a"]');
   await room.click();
-  await expect(room).toHaveAttribute("aria-expanded", "true");
+  const heading = gallery.getByRole("heading", { level: 2, name: "Kitchen", exact: true });
+  await expect(heading).toBeFocused();
   const options = gallery.getByRole("button", { name: "Map options", exact: true });
   await options.click();
   await gallery.getByRole("button", { name: "Zoom in", exact: true }).press("Escape");
   await expect(options).toHaveAttribute("aria-expanded", "false");
-  await expect(room).toHaveAttribute("aria-expanded", "true");
+  await expect(heading).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(room).toHaveAttribute("aria-expanded", "false");
+  await expect(room).toBeFocused();
 });
 
 test("Plans keeps the selected camera and applies every view immediately", async ({ page }) => {

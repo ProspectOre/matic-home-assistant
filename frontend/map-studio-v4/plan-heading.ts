@@ -3,13 +3,14 @@ import { LitElement, css, html, nothing } from "lit";
 import type { PropertyValues } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 import { controls } from "./controls";
-import { icon, iconBack } from "./icons";
+import { icon } from "./icons";
 import { iconOverflow } from "./workflow-icons";
 import { base, tokens } from "./tokens";
 import type { Localize, NoButtonAction, PrimaryAction, WorkspaceIntent, WorkspaceState } from "./contracts";
 import { PLAN_TOOLS_TAG, PLAN_VIEWS_TAG, PLANS_SPACE_TAG } from "./element-tags";
 import { WORKSPACE_INTENT_EVENT } from "./map-canvas";
 import { MenuController } from "./menu-controller";
+import { duplicateDraft } from "./plan-duplicate";
 import { deleteSubject, heldReasonKey, initialWorkspaceState } from "./state";
 import { translate } from "./localize";
 import type { Translate } from "./plan-copy";
@@ -38,7 +39,7 @@ class MaticPlanToolsV4 extends LitElement {
   state: WorkspaceState = initialWorkspaceState();
   localize?: Localize;
 
-  #t(key: string, fallback: string, placeholders?: Readonly<Record<string, string>>): string {
+  #t(key: string, fallback: string, placeholders?: Readonly<Record<string, string | number>>): string {
     return translate(this.localize, key, fallback, placeholders);
   }
 
@@ -60,27 +61,49 @@ class MaticPlanToolsV4 extends LitElement {
     return this.state.workflow === "areaReview" ? "confirmDeleteArea" as const : "confirmDeletePlan" as const;
   }
 
-  // Delete waits for an unsaved edit and for any command still pending: a
-  // write asked for then would be refused while the dialog closed as if it
-  // had been sent.
-  #deleteReason(): string | null {
+  // Every action waits for an unsaved edit and for any command still pending:
+  // a delete asked for then would be refused while its dialog closed as if it
+  // had been sent, and a duplicate would leave the edit behind.
+  #heldReason(): string | null {
     if (this.state.workflow === "areaReview") {
       const held = heldReasonKey(this.state);
       if (held) return this.#t(held.reasonKey, held.reason);
       return this.state.areaDraft.dirty || this.state.draw.dirty
         ? this.#t("v4_delete_plan_unsaved", "Save or discard your changes first.") : null;
     }
-    const { command, pendingAction, planDraft } = this.state;
+    const { command, pendingAction, planDraft, planWriteBlock } = this.state;
     if (pendingAction === "save-plan") return this.#t("v4_reason_plan_saving", "Waiting for Home Assistant to save the plan.");
+    if (planWriteBlock) return this.#t("v4_reason_plan_change_pending", "Waiting for Home Assistant to confirm the plan change.");
     if (planDraft.dirty) return this.#t("v4_delete_plan_unsaved", "Save or discard your changes first.");
     return command === "pending" ? this.#t("v4_reason_robot_operation_waiting", "Waiting for the robot to finish what it's doing.") : null;
   }
 
   #delete(event: Event): void {
-    if (this.#deleteReason() || !deleteSubject(this.state, this.#dialog)) return;
+    if (this.#heldReason() || !deleteSubject(this.state, this.#dialog)) return;
     const launcher = (event.currentTarget as HTMLElement).closest(".more")?.querySelector("button");
     this.#menu.close(false);
     this.#intent({ type: "open-dialog", dialog: this.#dialog }, launcher ?? this);
+  }
+
+  /** Opens a new, unsaved plan with this one's rooms, custom areas and rules. */
+  #duplicate(): void {
+    const copy = this.#heldReason() ? null : duplicateDraft(this.state, (key, fallback, placeholders) => this.#t(key, fallback, placeholders));
+    if (!copy) return;
+    this.#menu.close(false);
+    this.#intent({ type: "select-plan", planId: null });
+    this.#intent({ type: "patch-plan-draft", patch: copy });
+  }
+
+  #item(label: string, held: string | null, act: (event: Event) => void) {
+    return html`<button
+      class="ms-row ms-row--menu"
+      type="button"
+      role="menuitem"
+      tabindex="-1"
+      aria-disabled=${held ? "true" : nothing}
+      aria-describedby=${held ? "held-reason" : nothing}
+      @click=${act}
+    >${label}</button>`;
   }
 
   protected override render() {
@@ -103,9 +126,10 @@ class MaticPlanToolsV4 extends LitElement {
         ${reason ? html`<p class="reason ms-meta" id="edit-reason">${reason}</p>` : nothing}
       `;
     }
-    // Delete is the plan's, so a room's page leaves it out.
+    // The menu is the plan's, so a room's page leaves it out.
     if (!deleteSubject(this.state, this.#dialog) || roomSheetOpen(this.state)) return nothing;
-    const held = this.#deleteReason();
+    const held = this.#heldReason();
+    const area = this.state.workflow === "areaReview";
     return html`
       <div class="more" @keydown=${this.#menu.keydown} @focusout=${this.#menu.focusout}>
         <button
@@ -119,16 +143,11 @@ class MaticPlanToolsV4 extends LitElement {
         >${icon(iconOverflow)}</button>
         ${this.#menu.open ? html`
           <div class="menu ms-surface ms-surface--overlay" @mousedown=${(event: Event) => event.preventDefault()}>
-            <div role="menu" aria-label=${this.#t("v4_more_actions", "More actions")}><button
-              class="ms-row ms-row--menu"
-              type="button"
-              role="menuitem"
-              tabindex="-1"
-              aria-disabled=${held ? "true" : nothing}
-              aria-describedby=${held ? "delete-reason" : nothing}
-              @click=${this.#delete}
-            >${this.state.workflow === "areaReview" ? this.#t("v4_delete_area_action", "Delete area") : this.#t("plan_delete", "Delete")}</button></div>
-            ${held ? html`<p class="reason ms-meta" id="delete-reason">${held}</p>` : nothing}
+            <div role="menu" aria-label=${this.#t("v4_more_actions", "More actions")}>
+              ${area ? nothing : this.#item(this.#t("v4_plan_duplicate", "Duplicate"), held, () => this.#duplicate())}
+              ${this.#item(area ? this.#t("v4_delete_area_action", "Delete area") : this.#t("plan_delete", "Delete"), held, (event) => this.#delete(event))}
+            </div>
+            ${held ? html`<p class="reason ms-meta" id="held-reason">${held}</p>` : nothing}
           </div>
         ` : nothing}
       </div>
@@ -140,48 +159,6 @@ if (!customElements.get(PLAN_TOOLS_TAG)) customElements.define(PLAN_TOOLS_TAG, M
 
 // The shell's plan-only pieces load with the Plans space, since only its
 // workflows show them.
-
-/** The room or custom area whose page is open over the plan, by name. */
-const openRoomName = (state: WorkspaceState): string | null => {
-  if (!roomSheetOpen(state)) return null;
-  const key = state.expandedRoom ?? "";
-  if (!key.startsWith("area:")) return state.resources.plans.value?.rooms.find((room) => room.roomId === key)?.name ?? null;
-  const id = key.slice("area:".length);
-  return state.resources.areas.value?.areas.find((area) => area.id === id)?.name
-    ?? state.planDraft.areas.find((area) => area.areaId === id)?.name ?? null;
-};
-
-// The plan's one heading: the open room, else the plan by its own name and a
-// chip that says it has unsaved changes; a new plan has no name yet.
-export const planTitle = (state: WorkspaceState, title: string, t: Translate) => {
-  const room = openRoomName(state);
-  if (room !== null) return html`<bdi>${room}</bdi>`;
-  const name = state.planDraft.id === null ? "" : state.planDraft.name.trim();
-  return html`${name ? html`<bdi>${name}</bdi>` : title}${state.planDraft.id && state.planDraft.dirty
-    ? html` <span class="ms-chip">${t("v4_plan_unsaved", "Unsaved changes")}</span>` : nothing}`;
-};
-
-/** Back from a room's page to the plan. The plan's own Edit view has Done or Cancel instead. */
-export const planBack = (state: WorkspaceState, intent: (intent: WorkspaceIntent) => void, t: Translate) => {
-  if (!roomSheetOpen(state)) return nothing;
-  const name = state.planDraft.name.trim() || (state.planDraft.id ? t("v4_edit_plan", "Edit plan") : t("v4_new_plan", "New plan"));
-  return html`<button
-    class="panel-back ms-btn ms-btn--secondary"
-    type="button"
-    aria-label=${t("v4_back_to", "Back to {name}", { name })}
-    @click=${() => intent({ type: "set-plan-view", view: "edit", roomId: null })}
-  >${icon(iconBack, { directional: true })}<span class="ms-btn__label"><bdi>${name}</bdi></span></button>`;
-};
-
-const openPages = new WeakMap<object, string | null>();
-
-/** A room's page that opens over the plan is named by the panel's heading, so the heading takes focus. */
-export const followRoomPage = (shell: { readonly state: WorkspaceState; readonly renderRoot: ParentNode }): void => {
-  const page = roomSheetOpen(shell.state) ? shell.state.expandedRoom : null;
-  const before = openPages.get(shell) ?? null;
-  openPages.set(shell, page);
-  if (page !== null && page !== before) shell.renderRoot.querySelector<HTMLElement>("#workspace-title")?.focus({ preventScroll: true });
-};
 
 const planToolsTag = unsafeStatic(PLAN_TOOLS_TAG);
 

@@ -681,6 +681,8 @@ export type WorkspaceIntent =
   | { readonly type: "select-area"; readonly areaId: string | null; readonly workflow?: "areaReview" }
   | { readonly type: "focus-area"; readonly areaId: string | null }
   | { readonly type: "set-plan-view"; readonly view: PlanView; readonly roomId?: string | null }
+  /** Opens one room's or custom area's settings over plan Edit or Choose rooms; null closes them. */
+  | { readonly type: "open-room"; readonly roomId: string | null }
   | { readonly type: "set-plan-enabled"; readonly enabled: boolean }
   | { readonly type: "patch-plan-draft"; readonly patch: Partial<PlanDraft> }
   | { readonly type: "patch-area-draft"; readonly patch: Partial<AreaDraft> }
@@ -963,6 +965,7 @@ const workspaceIntentTypes: Readonly<Record<WorkspaceIntent["type"], true>> = {
   "select-area": true,
   "focus-area": true,
   "set-plan-view": true,
+  "open-room": true,
   "set-plan-enabled": true,
   "patch-plan-draft": true,
   "patch-area-draft": true,
