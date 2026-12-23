@@ -17,8 +17,10 @@ from homeassistant.exceptions import HomeAssistantError, Unauthorized
 from homeassistant.helpers.http import KEY_HASS
 
 from custom_components.matic_robot import names_view
+from custom_components.matic_robot.client import FloorPlan, Room
 from custom_components.matic_robot.client.exceptions import CannotConnectError
 from custom_components.matic_robot.names_view import MaticNamesView
+from custom_components.matic_robot.stores import Store
 from tests.session_fakes import SYNTHETIC_INFO
 
 
@@ -38,7 +40,8 @@ class _Request(dict):
 def _runtime() -> Any:
     """A robot with two floors, two rooms and a photo spot, doing nothing."""
     floors = [SimpleNamespace(mission_id=n, label=f"Floor {n}") for n in (7, 8)]
-    rooms = [SimpleNamespace(id=n, name=n.title()) for n in ("kitchen", "study")]
+    rooms = tuple(Room(n, n.title(), n, b"", ()) for n in ("kitchen", "study"))
+    plan = FloorPlan(7, "partition", b"", rooms)
     return SimpleNamespace(
         client=SimpleNamespace(
             async_get_info=AsyncMock(
@@ -47,9 +50,7 @@ def _runtime() -> Any:
             async_get_displayed_mission=AsyncMock(
                 return_value=SimpleNamespace(mapped_floors=floors)
             ),
-            async_get_floor_plan=AsyncMock(
-                return_value=SimpleNamespace(mission_id=7, rooms=rooms)
-            ),
+            async_get_floor_plan=AsyncMock(return_value=plan),
             async_get_active_cleaning_session_state=AsyncMock(return_value=False),
             async_rename_robot=AsyncMock(),
             async_rename_floor=AsyncMock(),
@@ -58,6 +59,7 @@ def _runtime() -> Any:
         ),
         session=SimpleNamespace(
             info=SimpleNamespace(serial_number="serial"),
+            floor=Store(plan),
             heartbeat=SimpleNamespace(async_request_floor_plan_refresh=AsyncMock()),
         ),
         photo_tours=SimpleNamespace(running=False),
@@ -212,6 +214,9 @@ async def test_commands_wait_for_a_new_room_name_only_until_it_is_sent() -> None
 
     def let_go(*_args: Any) -> None:
         assert not held
+        # A clean that starts now goes by the name the robot will report.
+        rooms = runtime.session.floor.value.rooms
+        assert [room.name for room in rooms] == ["Kitchen", "Den"]
 
     client.async_confirm_room_name.side_effect = let_go
     request = _Request({"name": "Den", "room": "study"})
@@ -232,10 +237,10 @@ async def test_two_rooms_renamed_at_once_do_not_get_the_same_name() -> None:
     view = MaticNamesView()
     sent, shown = asyncio.Event(), asyncio.Event()
 
-    async def confirm(_plan: Any, room: Any, name: str) -> None:
+    async def confirm(*_args: Any) -> None:
         sent.set()
         await shown.wait()
-        room.name = name
+        runtime.client.async_get_floor_plan.return_value = runtime.session.floor.value
 
     runtime.client.async_confirm_room_name.side_effect = confirm
 
@@ -256,6 +261,19 @@ async def test_two_rooms_renamed_at_once_do_not_get_the_same_name() -> None:
         refused = await second
     assert (refused.status, refused.body) == (409, b'{"error":"name_taken"}')
     runtime.client.async_send_room_name.assert_awaited_once()
+
+
+@pytest.mark.parametrize("cached", [None, FloorPlan(8, "partition", b"", ())])
+async def test_an_unconfirmed_room_name_is_read_again_and_other_floors_stay(
+    cached: FloorPlan | None,
+) -> None:
+    runtime = _runtime()
+    runtime.session.floor.set(cached)
+    runtime.client.async_confirm_room_name.side_effect = CannotConnectError()
+    request = _Request({"name": "Den", "room": "study"})
+    assert await _send(runtime, "put", request) == (409, {"error": "unconfirmed"})
+    assert runtime.session.floor.value is cached
+    runtime.session.heartbeat.async_request_floor_plan_refresh.assert_awaited_once()
 
 
 async def test_a_room_can_change_only_the_case_of_its_name() -> None:

@@ -15,9 +15,10 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.http import KEY_HASS, HomeAssistantView
 
-from .client import MaticError, room_name_key
+from .client import FloorPlan, MaticError, Room, room_name_key
 from .const import DOMAIN
 from .http import NAMES_API_URL, PRIVATE_NO_STORE_HEADERS, runtime_for_entry
+from .stores import Store
 
 if TYPE_CHECKING:
     from . import MaticConfigEntry, MaticRuntimeData
@@ -83,7 +84,7 @@ class MaticNamesView(HomeAssistantView):
             return self._refuse("robot_unavailable", HTTPStatus.CONFLICT)
         if refusal is not None:
             return self._refuse(refusal, HTTPStatus.CONFLICT)
-        if change.floor is not None or change.room is not None:
+        if change.floor is not None:
             await runtime.session.heartbeat.async_request_floor_plan_refresh()
         return await self._names(hass, entry_id, runtime)
 
@@ -197,7 +198,8 @@ async def _async_rename_room(
     ledger = runtime.cleaning_plans.ledger
     serial_number = runtime.session.info.serial_number
     # Held so that no clean starts between the check and the new name, and let
-    # go before the readback, so that Stop never waits for that.
+    # go before the readback, so that Stop never waits for that. A clean started
+    # meanwhile goes by the new name, which the robot reports from then on.
     async with runtime.cleaning_plans.control.external_command(serial_number):
         if (
             runtime.photo_tours.running
@@ -207,8 +209,25 @@ async def _async_rename_room(
         ):
             return "robot_busy"
         await client.async_send_room_name(plan, room, name)
-    await client.async_confirm_room_name(plan, room, name)
+        _show_room_name(runtime.session.floor, plan, room, name)
+    try:
+        await client.async_confirm_room_name(plan, room, name)
+    finally:
+        # Unconfirmed, the robot's own answer replaces the name again.
+        await runtime.session.heartbeat.async_request_floor_plan_refresh()
     return None
+
+
+def _show_room_name(
+    floor: Store[FloorPlan | None], plan: FloorPlan, room: Room, name: str
+) -> None:
+    current = floor.value
+    if current is not None and current.mission_id == plan.mission_id:
+        rooms = tuple(
+            replace(item, name=name, named=True) if item.id == room.id else item
+            for item in current.rooms
+        )
+        floor.set(replace(current, rooms=rooms))
 
 
 def _taken(name: str, others: Iterable[str]) -> bool:
