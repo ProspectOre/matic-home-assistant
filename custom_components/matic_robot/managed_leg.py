@@ -28,6 +28,7 @@ from . import managed_observation as observation
 from . import managed_reconciliation as history_reconciliation
 from . import managed_run
 from .client import (
+    CleaningSessionRecord,
     CoverageGuardError,
     MaticError,
     RobotActivity,
@@ -35,10 +36,16 @@ from .client import (
     native_session_hash,
 )
 from .grouped_native_reconciliation import build_grouped_native_reconciliation
-from .leg_finish import async_end_after_current_room
+from .leg_finish import (
+    async_end_after_current_room,
+    async_left_active_room,
+    async_request_settled,
+    kept_before,
+)
 from .leg_settlement import LegSettlement, RoomResult, fire_room_event
 from .managed_run import (
     NativeTaskEndedError,
+    NativeTaskStoppedError,
     PlanCancelledError,
     PreparedRoomDispatch,
     RoomInterruptedError,
@@ -47,10 +54,10 @@ from .managed_run import (
     RoomStartTimeoutError,
     RoomStoppedInPlaceError,
 )
-from .native_completion import RobotEnded
+from .native_completion import RobotEnded, stopped_session
 from .plan_model import CleaningRoom
 from .plans import CleaningPlanManager
-from .robot_port import RobotPort
+from .robot_port import RobotPort, SessionHistory
 from .run_control import ManagedMotionReplacedError, evidence_is_current
 from .run_floor import async_wait_for_run_floor
 from .run_machine import CheckpointWrite, LegVerifying, RunEvent
@@ -92,13 +99,15 @@ class _OneRoomRecord:
     marks_aborted = True
     marks_settled = False
 
-    async def async_verify(self, run: _LegRun, *, mission_ended: bool) -> bool:
+    async def async_verify(
+        self, run: _LegRun, history: SessionHistory, *, mission_ended: bool
+    ) -> bool:
         dispatch = run.dispatch
         assert dispatch is not None
         room = run.leg[0]
         evidence: list[tuple[str, int]] = []
         verdict = await observation.async_adjudicate_room_end(
-            run.robot.session_history,
+            history,
             dispatch.history_baseline,
             room,
             dispatch.dispatched_at,
@@ -154,12 +163,14 @@ class _GroupedRecord:
     marks_aborted = False
     marks_settled = True
 
-    async def async_verify(self, run: _LegRun, *, mission_ended: bool) -> bool:
+    async def async_verify(
+        self, run: _LegRun, history: SessionHistory, *, mission_ended: bool
+    ) -> bool:
         dispatch = run.dispatch
         assert dispatch is not None
         run.credited.update(
             await observation.async_verify_leg_completion(
-                run.robot.session_history,
+                history,
                 dispatch.history_baseline,
                 run.leg,
                 dispatch.dispatched_at,
@@ -292,19 +303,14 @@ class _LegRun:
         self.bind_native_identity(None)
 
     def end_after(self, room: CleaningRoom, kept_id: str | None) -> None:
-        """Note that the robot's mission ends after the room it kept.
-
-        ``room`` was active at the request, which it also is while the robot
-        only drives through it to an earlier room.
-        """
+        """Note that the robot's mission ends after the room it kept."""
         self.last_room = room
-        order = [item.room_id for item in self.leg]
-        if kept_id in order:
-            kept = order.index(kept_id)
-            if kept <= order.index(room.room_id):
-                self.last_room = self.leg[kept]
-                self.waiting_dropped = True
-                self.observed_ids.intersection_update(order[: kept + 1])
+        if (last := kept_before(self.leg, room, kept_id)) is not None:
+            self.last_room = self.leg[last]
+            self.waiting_dropped = True
+            self.observed_ids.intersection_update(
+                item.room_id for item in self.leg[: last + 1]
+            )
 
     def skipped_room_ids(self) -> Collection[str]:
         if self.run_id is None:
@@ -442,18 +448,22 @@ class _LegRun:
         self.dispatch = replace(dispatch, native_identity=self.native_identity)
         await self.checkpoint_dispatch(self.dispatch)
         if start_state is RobotActivity.PAUSED or recovered_suspended:
-            await self.async_hold(
-                self.recovered_suspend_reason or "paused",
+            state = self.robot.observed()
+            charging = state is not None and state.charging_to_resume
+            goes_on = await self.async_resumed(
+                self.recovered_suspend_reason
+                or ("low_charge" if charging else "paused"),
                 managed_run.remaining_completion_time(
                     self.dispatch, self.call.data["completion_timeout"]
                 ),
             )
         else:
+            goes_on = True
             await self.manager.ledger.async_mark_resumed(
                 self.serial_number, self.plan_id, self.active_room
             )
         self.room_started = True
-        return True
+        return goes_on
 
     async def async_watch(self) -> None:
         """Follow the mission room by room until it ends within its budget."""
@@ -498,9 +508,12 @@ class _LegRun:
                             f"{self.active_room.name} stopped without verified "
                             "completion"
                         )
-                    await self.async_hold(
-                        _HOLD_REASONS[outcome], self.call.data["completion_timeout"]
-                    )
+                    if not await self.async_resumed(
+                        _HOLD_REASONS[outcome],
+                        self.call.data["completion_timeout"],
+                        mission_timeout,
+                    ):
+                        return
         finally:
             refresh_task.cancel()
             await asyncio.gather(refresh_task, return_exceptions=True)
@@ -514,6 +527,31 @@ class _LegRun:
             self.native_identity,
             cancel_event=self.cancel_event,
         )
+
+    async def async_resumed(
+        self,
+        reason: str,
+        seconds: float,
+        mission_timeout: asyncio.Timeout | None = None,
+    ) -> bool:
+        """Hold the leg; return False once history settles a mission that ended.
+
+        A mission that finished low on charge can look held until the robot
+        clears its identity, so its history decides. The charge can also begin
+        during another hold.
+        """
+        assert self.room_observer is not None
+        try:
+            await self.async_hold(reason, seconds)
+        except NativeTaskEndedError:
+            if reason != "low_charge" and not self.room_observer.recharging:
+                raise
+            if mission_timeout is not None:
+                mission_timeout.reschedule(None)
+            if not await self.async_verify_end(history=self.async_finished_history):
+                raise
+            return False
+        return True
 
     async def async_hold(self, reason: str, seconds: float) -> None:
         """Record a paused or low-charge leg and wait for its owned resume."""
@@ -536,37 +574,10 @@ class _LegRun:
             self.serial_number, self.plan_id, self.active_room
         )
 
-    def left_active_room(self, room: CleaningRoom) -> bool:
-        """Return whether the robot still cleans past the active room.
-
-        The report that named ``room`` can be old by now: the mission may have
-        ended, or the robot named a neighbor and is back.
-        """
-        state = self.robot.observed()
-        return room.room_id != self.active_room.room_id and (
-            state is None
-            or (
-                state.activity in {RobotActivity.CLEANING, RobotActivity.PAUSED}
-                and not observation.area_matches_room(
-                    state.current_area, self.active_room
-                )
-            )
-        )
-
     async def async_enter_room(self, room: CleaningRoom) -> None:
         """Make ``room`` the active room once the run still owns the task."""
-
-        async def finish_request_settled() -> None:
-            # The robot can reach its room while it still takes the request.
-            if (
-                self.finish_task is not None
-                and self.finish_room_event is not None
-                and self.finish_room_event.is_set()
-            ):
-                await asyncio.wait({self.finish_task})
-
         await observation.async_wait_with_native_identity(
-            finish_request_settled,
+            lambda: async_request_settled(self.finish_task, self.finish_room_event),
             self.robot.session_identity,
             self.native_identity,
             cancel_event=self.cancel_event,
@@ -583,7 +594,7 @@ class _LegRun:
             and not self.stop_sent
             and (self.last_room is None or room.room_id != self.last_room.room_id)
         ):
-            if not self.left_active_room(room):
+            if not await async_left_active_room(self.robot, self.active_room, room):
                 return
             # The robot kept the next room: the queue change failed or came
             # too late. Honor the finish request at this boundary.
@@ -605,7 +616,30 @@ class _LegRun:
             self.serial_number, self.plan_id, room
         )
 
-    async def async_verify_end(self, *, mission_ended: bool = False) -> bool:
+    async def async_finished_history(
+        self, *, session_hash: str | None = None
+    ) -> tuple[CleaningSessionRecord, ...]:
+        """Read history, keeping only missions that ended on their own.
+
+        The robot can list the rooms of a stopped mission as completed, and a
+        stop at the dock looks like a finish. A mission that gives
+        any other reason ends the leg.
+        """
+        records = await self.robot.session_history(session_hash=session_hash)
+        owned = native_session_hash(self.native_identity or b"", active=True)
+        if owned is not None and stopped_session(records, owned):
+            raise NativeTaskStoppedError(
+                f"{self.active_room.name} was stopped while the robot charged"
+            )
+        return tuple(
+            record
+            for record in records
+            if not record.decoded or record.session.stop_reason == "finished"
+        )
+
+    async def async_verify_end(
+        self, *, mission_ended: bool = False, history: SessionHistory | None = None
+    ) -> bool:
         """Read the ended mission's history; return whether it gave a verdict."""
         write = await self.advance(
             LegVerifying(
@@ -616,7 +650,9 @@ class _LegRun:
         await self.manager.ledger.async_mark_verifying(
             self.serial_number, self.plan_id, self.active_room, checkpoint=write
         )
-        return await self.record.async_verify(self, mission_ended=mission_ended)
+        return await self.record.async_verify(
+            self, history or self.robot.session_history, mission_ended=mission_ended
+        )
 
     def late_marker(self, credited_ids: Collection[str] = ()) -> Any:
         """Return what a late history record settles this leg's rooms by."""
@@ -701,7 +737,7 @@ class _LegRun:
                 self.manager.ledger.async_mark_interrupted,
                 str(err),
                 None
-                if isinstance(err, RoomStoppedInPlaceError)
+                if isinstance(err, (NativeTaskStoppedError, RoomStoppedInPlaceError))
                 else self.late_marker(),
             )
             self.announce(

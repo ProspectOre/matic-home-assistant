@@ -65,7 +65,12 @@ class QueueProgress:
             self._active = active
             self._bound = False
         self._idle = self._idle or not active
-        if not state.cleaning or state.paused or state.refill_trip:
+        if (
+            not state.cleaning
+            or state.paused
+            or state.refill_trip
+            or state.recharge_and_resume
+        ):
             self._stay = None
         else:
             if self._stay is None or self._stay.area != state.current_area:

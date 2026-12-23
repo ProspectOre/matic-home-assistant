@@ -37,6 +37,7 @@ from custom_components.matic_robot.robot_commands import PlanStart, RobotCommand
 from tests.client.test_coverage_receipts import history_key
 from tests.event_capture import record_events
 from tests.plans.fakes import memory_manager
+from tests.queue_reports import report
 from tests.session_fakes import FakeRobot, take_robot_after_room_completed
 from tests.test_entities import _entry
 from tests.test_queue_changes import (
@@ -245,6 +246,48 @@ async def test_a_finish_request_waits_while_the_robot_is_between_rooms(monkeypat
 
     assert end.await_count == 3
     assert finished == [(KITCHEN, "kept")]
+
+
+@pytest.mark.parametrize(
+    ("kept", "active", "place"),
+    [
+        (KITCHEN.room_id, KITCHEN, 0),
+        (KITCHEN.room_id, STUDY, 0),
+        (STUDY.room_id, KITCHEN, None),
+        ("elsewhere", STUDY, None),
+        (None, STUDY, None),
+    ],
+)
+def test_the_kept_room_counts_unless_the_robot_moved_on(kept, active, place):
+    assert leg_finish.kept_before([KITCHEN, STUDY], active, kept) == place
+
+
+@pytest.mark.parametrize(
+    ("state", "room", "identity", "left"),
+    [
+        (report("Study"), STUDY, b"task", True),
+        (report("Study", paused=True), STUDY, b"task", True),
+        (report("Study"), STUDY, None, True),
+        (report("Study"), STUDY, b"", False),
+        (report("Kitchen"), STUDY, b"task", False),
+        (report("Study", returning=True), STUDY, b"task", False),
+        (
+            report("Study", cleaning=True, charging=True, low_charge=True),
+            STUDY,
+            b"task",
+            True,
+        ),
+        (None, STUDY, b"task", True),
+        (report("Study"), KITCHEN, b"task", False),
+    ],
+)
+async def test_a_late_room_report_stops_only_a_robot_that_moved_on(
+    state, room, identity, left
+):
+    robot = SimpleNamespace(
+        observed=lambda: state, session_identity=AsyncMock(return_value=identity)
+    )
+    assert await leg_finish.async_left_active_room(robot, KITCHEN, room) is left
 
 
 class _Robot:
