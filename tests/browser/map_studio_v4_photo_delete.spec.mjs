@@ -3,6 +3,7 @@
 import { expect, test } from "@playwright/test";
 
 import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
+import { loadGallery } from "./map_studio_v4_gallery_fixture.mjs";
 import { openPhotos } from "./map_studio_v4_space_nav.mjs";
 
 const ROUTE = "/api/matic_robot/photo/synthetic-entry";
@@ -63,13 +64,16 @@ test("a deleted photo leaves the grid and the next one opens; the last one close
     await expect(question).toHaveCount(0);
     expect((await deletes(page)).at(-1)).toBe(id);
   }
-  // A photo another person already deleted counts as deleted.
+  // Home Assistant not knowing the robot or photo says nothing about the robot's copy.
   await page.evaluate(() => { window.__photoDeleteStatus = 404; });
   await trash.click();
   await remove.click();
+  await expect(question.getByRole("alert")).toBeVisible();
+  await page.evaluate(() => { window.__photoDeleteStatus = 204; });
+  await remove.click();
   await expect(viewer).toHaveCount(0);
   await expect(gallery.getByText("No photos yet.")).toBeVisible();
-  expect(await deletes(page)).toEqual(["mid", "old", "new"]);
+  expect(await deletes(page)).toEqual(["mid", "old", "new", "new"]);
 });
 
 test("a deletion the robot doesn't confirm keeps the photo and can be tried again", async ({ page }) => {
@@ -118,3 +122,50 @@ for (const [status, left] of [[409, 3], [204, 2]]) {
     expect(await deletes(page)).toEqual(["new"]);
   });
 }
+
+for (const [status, left] of [[409, 2], [204, 1]]) {
+  test(`a deletion answered ${status} after Activity's viewer closed still finishes`, async ({ page }) => {
+    const gallery = await loadGallery(page, { scenario: "runs" });
+    await gallery.evaluate((element) => {
+      const state = element.getWorkspaceSnapshot();
+      const runs = state.resources.runs;
+      const run = { ...runs.value.runs[0], startedAt: "2026-12-01T09:05:00Z", endedAt: "2026-12-01T09:25:00Z" };
+      element.replaceWorkspaceState({ ...state, trail: null, resources: { ...state.resources, runs: { ...runs, value: { ...runs.value, runs: [run] } } } });
+    });
+    await gallery.getByRole("combobox", { name: "Filter by type" }).selectOption("cleans");
+    await gallery.locator('[data-run="run-3"]').click();
+    const photos = gallery.getByRole("region", { name: "Photos from the same time" }).locator(".run-photo");
+    await expect(photos).toHaveCount(2);
+    await gallery.locator("matic-run-history-v4").evaluate((history, reply) => {
+      history.backend.photoChange = (path, init, signal) => new Promise((resolve, reject) => {
+        window.__deletion = { path, method: init.method, stopped: () => signal?.aborted ?? false,
+          finish: () => reply === 204 ? resolve(null) : reject(new Error("unconfirmed")) };
+      });
+    }, status);
+    await photos.first().click();
+    const viewer = gallery.getByRole("dialog");
+    await viewer.getByRole("button", { name: "Delete photo" }).click();
+    await viewer.getByRole("button", { name: "Delete", exact: true }).click();
+    await viewer.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(viewer).toHaveCount(0);
+    expect(await page.evaluate(() => [window.__deletion.method, window.__deletion.stopped()])).toEqual(["DELETE", false]);
+    await page.evaluate(() => window.__deletion.finish());
+    await page.waitForTimeout(100);
+    await expect(photos).toHaveCount(left);
+  });
+}
+
+test("a photo opened again while it is deleted gives way to the next one", async ({ page }) => {
+  const gallery = await mount(page);
+  const { viewer, trash, question } = await open(gallery, 0);
+  await page.evaluate(() => { window.__photoDeleteHold = new Promise((resolve) => { window.__finishDelete = resolve; }); });
+  await trash.click();
+  await question.getByRole("button", { name: "Delete", exact: true }).click();
+  await viewer.getByRole("button", { name: "Close" }).click();
+  await gallery.locator(".shot").first().click();
+  const caption = await viewer.getAttribute("aria-label");
+  await page.evaluate(() => window.__finishDelete());
+  await expect(gallery.locator(".shot")).toHaveCount(2);
+  await expect(viewer).toBeVisible();
+  await expect(viewer).not.toHaveAttribute("aria-label", caption);
+});

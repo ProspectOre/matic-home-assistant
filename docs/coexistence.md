@@ -96,6 +96,7 @@ deleting a floor and factory reset stay in the app.
   every other one, which takes up to a minute with many photos. Until then Home
   Assistant keeps its copy. If it was the robot's only photo, an empty list
   can't prove that, so Home Assistant may keep a copy the robot has deleted.
+  Closing the viewer or the page does not stop a deletion under way.
 
 ## Native schedules and plans don't collide
 

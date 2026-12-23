@@ -26,12 +26,14 @@ from tests.test_photo_library import (
 )
 
 
-async def _delete(runtime: Any, *, admin: bool = True) -> tuple[int, Any]:
+async def _delete(
+    runtime: Any, photo_id: str = _id(1), *, admin: bool = True
+) -> tuple[int, Any]:
     request = MagicMock()
     request.app = {KEY_HASS: object()}
     request.__getitem__.return_value = SimpleNamespace(is_admin=admin)
     with patch.object(photo_delete_view, "runtime_for_entry", return_value=runtime):
-        response = await MaticPhotoDeleteView().delete(request, "e", "p1")
+        response = await MaticPhotoDeleteView().delete(request, "e", photo_id)
     assert response.headers["Cache-Control"] == "private, no-store, max-age=0"
     return response.status, response.body and json.loads(response.body)
 
@@ -40,10 +42,13 @@ async def test_the_route_reports_what_happened_to_the_photo() -> None:
     delete = AsyncMock(side_effect=[True, False, CannotConnectError()])
     runtime = SimpleNamespace(photos=SimpleNamespace(async_delete=delete))
     assert await _delete(runtime) == (204, None)
-    delete.assert_awaited_once_with("p1")
+    delete.assert_awaited_once_with(_id(1))
     assert await _delete(runtime) == (404, None)
     assert await _delete(runtime) == (409, {"error": "unconfirmed"})
     assert await _delete(None) == (404, None)
+    for unknown in ("p1", f"{{{_id(1)}}}"):
+        assert await _delete(runtime, unknown) == (404, None)
+    assert delete.await_count == 3
 
 
 async def test_only_administrators_delete_photos() -> None:
@@ -75,7 +80,42 @@ async def test_only_the_chosen_photo_goes_and_stays_gone(
     # A read that began before the deletion can still deliver the photo.
     await library.async_read()
     assert library.photo(_id(1)) is None
-    assert await library.async_delete(_id(1)) is False
+    # Deleting it again, from a page that still showed it, asks nothing new.
+    assert await library.async_delete(_id(1)) is True
+    library._client.async_delete_photo.assert_awaited_once()
+
+
+@pytest.mark.usefixtures("folder")
+async def test_a_photo_home_assistant_no_longer_keeps_is_deleted_from_the_robot(
+    hass: HomeAssistant,
+) -> None:
+    library = _library(hass)
+    library._client.async_delete_photo = AsyncMock()
+    assert await library.async_delete(_id(1)) is True
+    library._client.async_delete_photo.assert_awaited_once_with(_id(1))
+
+
+@pytest.mark.usefixtures("folder")
+async def test_a_deletion_finishes_after_its_caller_gives_up(
+    hass: HomeAssistant,
+) -> None:
+    library = _library(hass, _snap(1))
+    await library.async_read()
+    sent, confirmed = asyncio.Event(), asyncio.Event()
+
+    async def wait(_photo_id: str) -> None:
+        sent.set()
+        await confirmed.wait()
+
+    library._client.async_delete_photo = AsyncMock(side_effect=wait)
+    deletion = asyncio.create_task(library.async_delete(_id(1)))
+    await sent.wait()
+    deletion.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await deletion
+    confirmed.set()
+    await hass.async_block_till_done()
+    assert library.photo(_id(1)) is None
 
 
 async def test_an_unconfirmed_deletion_keeps_home_assistants_copy(
@@ -110,14 +150,15 @@ async def test_a_library_that_closed_meanwhile_is_left_alone(
 ) -> None:
     library = _library(hass, _snap(1))
     await library.async_read()
-    confirmed = asyncio.Event()
+    sent, confirmed = asyncio.Event(), asyncio.Event()
 
     async def wait(_photo_id: str) -> None:
+        sent.set()
         await confirmed.wait()
 
     library._client.async_delete_photo = AsyncMock(side_effect=wait)
     deletion = asyncio.create_task(library.async_delete(_id(1)))
-    await asyncio.sleep(0)
+    await sent.wait()
     library._closed = True
     confirmed.set()
     assert await deletion is False

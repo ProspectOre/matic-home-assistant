@@ -7,7 +7,8 @@ import { dialogStyles } from "./dialog-styles";
 import type { DateFormat, Localize, NoticePlaceholders, PhotoMarks, ViewpointDraft, WorkspaceIntent } from "./contracts";
 import type { RouteMarks } from "./photo-route-marks";
 import { formatDateTime, translate } from "./localize";
-import { deletePhoto, deleteQuestion, neighbor, withoutPhoto } from "./photo-delete";
+import { deletePhoto, deleteQuestion, neighbor } from "./photo-delete";
+import { onPhotoDeleted, withoutPhoto } from "./photo-deletions";
 import { downloadName, earlierOfSamePlace, withStar } from "./photo-compare";
 import type { GalleryPhoto, GalleryRoute, GalleryViewpoint, PhotoAlbum, PhotoGallery } from "./photo-gallery-data";
 import { forgetPhotoLink, photoLink } from "./photo-link";
@@ -233,6 +234,11 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
   #opener: HTMLElement | null = null;
   #swipe: PointerEvent | null = null;
   #compareRead: AbortController | null = null;
+
+  constructor() {
+    super();
+    onPhotoDeleted(this, id => void this.#dropPhoto(id));
+  }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("dates")) this.#labels = new WeakMap();
@@ -586,29 +592,25 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>(asked ? ".ask .keep" : ".delete-open")?.focus());
   }
 
-  /** Whether the viewer still shows this photo's deletion under way. */
-  #deleting(photo: GalleryPhoto): boolean {
-    return this._open?.id === photo.id && this._delete === "busy";
-  }
-
   async #deletePhoto(photo: GalleryPhoto): Promise<void> {
     const { backend, entryId } = this;
-    const read = this.#controller;
-    if (!backend || !entryId || !read) return;
+    if (!backend || !entryId) return;
     this._delete = "busy";
     try {
-      await deletePhoto(backend, entryId, photo.id, read.signal);
+      await deletePhoto(backend, entryId, photo.id);
     } catch {
-      if (!read.signal.aborted && this.#deleting(photo)) this._delete = "failed";
-      return;
+      // The person may have closed the viewer or opened another photo meanwhile.
+      if (this._open?.id === photo.id && this._delete === "busy") this._delete = "failed";
     }
-    if (read.signal.aborted || !this._gallery) return;
-    const viewed = this.#deleting(photo);
-    const next = neighbor(this.#filteredPhotos(photo), photo);
-    this._gallery = withoutPhoto(this._gallery, photo.id);
-    // The person may have closed the viewer or opened another photo meanwhile.
+  }
+
+  /** Drops a deleted photo; a viewer showing it moves to the next one. */
+  async #dropPhoto(id: string): Promise<void> {
+    if (!this._gallery) return;
+    const viewed = this._open?.id === id ? this._open : null;
+    const next = viewed && neighbor(this.#filteredPhotos(viewed), viewed);
+    this._gallery = withoutPhoto(this._gallery, id);
     if (!viewed) return;
-    this._delete = null;
     if (!next) return this.#close();
     void this.#show(next);
     await this.updateComplete;

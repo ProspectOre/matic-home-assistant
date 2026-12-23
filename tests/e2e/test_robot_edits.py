@@ -212,7 +212,9 @@ async def test_only_the_chosen_photo_is_deleted(
     assert (await admin.delete(path)).status == HTTPStatus.NO_CONTENT
     assert len(robot.entries("instamatic_snaps") or []) == 1
     assert [photo.photo_id for photo in library.records] == [str(keep)]
-    assert (await admin.delete(path)).status == HTTPStatus.NOT_FOUND
+    # Asking again is harmless: the photo is already gone.
+    assert (await admin.delete(path)).status == HTTPStatus.NO_CONTENT
+    assert len(robot.entries("instamatic_snaps") or []) == 1
 
 
 async def test_a_change_the_robot_ignores_is_not_reported_as_done(

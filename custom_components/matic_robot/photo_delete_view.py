@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from http import HTTPStatus
+from uuid import UUID
 
 from aiohttp import web
 from homeassistant.components.http.decorators import require_admin
@@ -22,11 +23,17 @@ class MaticPhotoDeleteView(HomeAssistantView):
     async def delete(
         self, request: web.Request, entry_id: str, photo_id: str
     ) -> web.Response:
-        """Answer 204 once it is gone, or 409 when the robot didn't confirm it."""
+        """Answer 204 once it is gone, or 409 when the robot didn't confirm it.
+
+        404 means the ID or the robot is unknown, or the robot was unloaded
+        before Home Assistant's copy was deleted.
+        """
         runtime = runtime_for_entry(request.app[KEY_HASS], entry_id)
         try:
-            deleted = runtime is not None and await runtime.photos.async_delete(
-                photo_id
+            deleted = (
+                runtime is not None
+                and _is_photo_id(photo_id)
+                and await runtime.photos.async_delete(photo_id)
             )
         except MaticError:
             return self.json(
@@ -38,3 +45,11 @@ class MaticPhotoDeleteView(HomeAssistantView):
             status=HTTPStatus.NO_CONTENT if deleted else HTTPStatus.NOT_FOUND,
             headers=PRIVATE_NO_STORE_HEADERS,
         )
+
+
+def _is_photo_id(text: str) -> bool:
+    """Whether ``text`` is a photo ID as the library writes it."""
+    try:
+        return str(UUID(text)) == text
+    except ValueError:
+        return False

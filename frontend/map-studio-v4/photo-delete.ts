@@ -1,25 +1,20 @@
 import { html, nothing } from "lit";
-import { BackendError, type MaticBackend } from "./backend";
-import type { GalleryPhoto, PhotoGallery } from "./photo-gallery-data";
+import type { MaticBackend } from "./backend";
+import { announceDeletedPhoto } from "./photo-deletions";
+import type { GalleryPhoto } from "./photo-gallery-data";
 
 type Text = (key: string, fallback: string) => string;
 
-/** Deletes a photo from the robot and Home Assistant; one that is already gone counts as deleted. */
-export const deletePhoto = async (backend: MaticBackend, entryId: string, photoId: string, signal: AbortSignal): Promise<void> => {
-  try {
-    await backend.photoChange(
-      `/api/matic_robot/photo_gallery/${encodeURIComponent(entryId)}/photos/${encodeURIComponent(photoId)}`, { method: "DELETE" }, signal);
-  } catch (error) {
-    if (!(error instanceof BackendError) || error.status !== 404) throw error;
-  }
+/**
+ * Deletes a photo from the robot and Home Assistant, then tells every open
+ * view. It takes no abort signal: closing the viewer must not cut off a
+ * deletion the robot may already have received.
+ */
+export const deletePhoto = async (backend: MaticBackend, entryId: string, photoId: string): Promise<void> => {
+  await backend.photoChange(
+    `/api/matic_robot/photo_gallery/${encodeURIComponent(entryId)}/photos/${encodeURIComponent(photoId)}`, { method: "DELETE" });
+  announceDeletedPhoto(photoId);
 };
-
-/** The gallery without one photo, and without its album when that was the last one. */
-export const withoutPhoto = (gallery: PhotoGallery, id: string): PhotoGallery => ({
-  ...gallery,
-  albums: gallery.albums.map((album) => album.photos.some((photo) => photo.id === id)
-    ? { ...album, photos: album.photos.filter((photo) => photo.id !== id) } : album).filter(({ photos }) => photos.length),
-});
 
 /** The photo to show after `photo` is deleted: the next older one, else the next newer one. */
 export const neighbor = (photos: readonly GalleryPhoto[], photo: GalleryPhoto): GalleryPhoto | null => {

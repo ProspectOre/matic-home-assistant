@@ -277,12 +277,24 @@ class PhotoLibrary:
     async def async_delete(self, photo_id: str) -> bool:
         """Delete a photo from the robot and then from Home Assistant.
 
-        Return False when there is no such photo. Raises MaticError, and keeps
-        the photo here, when the robot does not confirm the deletion.
+        The robot is asked even about a photo Home Assistant no longer keeps.
+        Raises MaticError, and keeps the photo here, when the robot does not
+        confirm the deletion. Return False when the library closed meanwhile,
+        so its copy is still on disk.
+
+        A caller that gives up, such as a closed browser tab, does not stop a
+        deletion the robot may already have received.
         """
+        return await asyncio.shield(
+            self._hass.async_create_task(
+                self._async_delete(photo_id), "Matic photo deletion"
+            )
+        )
+
+    async def _async_delete(self, photo_id: str) -> bool:
         async with self._deleting:
-            if photo_id not in self._records:
-                return False
+            if photo_id in self._deleted:
+                return True
             await self._client.async_delete_photo(photo_id)
             async with self._lock:
                 if self._closed:
