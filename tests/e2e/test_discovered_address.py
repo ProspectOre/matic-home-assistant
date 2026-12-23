@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from base64 import b64encode
 from ipaddress import ip_address
+from unittest.mock import AsyncMock
 
 import pytest
 from homeassistant import config_entries
@@ -161,3 +162,23 @@ async def test_a_newer_announcement_does_not_wait_for_an_older_one(
     release.set()
     assert await older == "already_configured"
     assert dict(loaded_entry.data) == configured
+
+
+async def test_an_ignored_robot_is_not_treated_as_set_up(
+    monkeypatch: pytest.MonkeyPatch,
+    hass: HomeAssistant,
+    robot: SimulatedRobot,
+    simulator: RunningSimulator,
+) -> None:
+    MockConfigEntry(
+        domain=DOMAIN,
+        unique_id=robot.serial_number,
+        source=config_entries.SOURCE_IGNORE,
+    ).add_to_hass(hass)
+    fetch = AsyncMock()
+    monkeypatch.setattr(config_flow_discovery, "async_fetch_peer_certificate", fetch)
+
+    reason = await _announce(hass, robot, simulator.host, simulator.port)
+
+    assert reason == "already_configured"
+    fetch.assert_not_awaited()

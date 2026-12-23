@@ -81,7 +81,8 @@ Every Home Assistant user who can see entities can open it; disable the entity
 if that is not wanted. Saved photos follow that entity: a user who isn't an
 administrator can open one only while they can see it. Browsers never cache
 them. A photo check returns links signed for 24
-hours, each opening one photo without signing in, so notifications can show
+hours, unless the person who ran it can't see that entity. Each opens one
+photo without signing in, so notifications can show
 it; anyone holding such a link can open that photo until it expires. Home Assistant backups may include
 credentials, plans, maps and saved photos—protect backups and screenshots
 accordingly. Removing the robot erases its saved photos, viewpoints and photo routes.

@@ -88,6 +88,49 @@ async def test_a_saved_photo_follows_the_latest_photo_entity(
     assert (await anonymous.get(photo["url"])).status == HTTPStatus.OK
 
 
+async def test_a_photo_check_signs_links_only_for_who_may_see_photos(
+    hass: HomeAssistant,
+    loaded_entry: MockConfigEntry,
+    robot: SimulatedRobot,
+    hass_client: ClientSessionGenerator,
+    hass_client_no_auth: ClientSessionGenerator,
+) -> None:
+    robot.set_native_schedules([])
+    await _configure_tour(hass, loaded_entry)
+    limited = MockUser().add_to_hass(hass)
+    limited.mock_policy({"entities": {"domains": {"vacuum": True}}})
+    household = MockUser().add_to_hass(hass)
+    household.mock_policy({"entities": True})
+    anonymous = await hass_client_no_auth()
+
+    async def link(user: MockUser) -> str:
+        robot.arrive_at_dock()
+        await poll(hass, loaded_entry, robot)
+        robot.queue_photo(_webp((10, 20, 30)), photo_id=uuid4())
+        tour = await hass.services.async_call(
+            DOMAIN,
+            "run_photo_tour",
+            {
+                "entity_id": VACUUM,
+                "stops": [{"room": "Study"}],
+                "full_resolution": True,
+                "skip_cooldown": True,
+            },
+            blocking=True,
+            return_response=True,
+            context=Context(user_id=user.id),
+        )
+        (photo,) = tour["robots"][0]["photos"]
+        assert ("authSig" in photo["preview_url"]) == ("authSig" in photo["url"])
+        return str(photo["url"])
+
+    assert (await anonymous.get(await link(household))).status == HTTPStatus.OK
+    refused = await link(limited)
+    assert (await anonymous.get(refused)).status == HTTPStatus.UNAUTHORIZED
+    # The photo is there, for someone who may see it.
+    assert (await (await hass_client()).get(refused)).status == HTTPStatus.OK
+
+
 async def test_a_run_button_needs_control_of_the_vacuum(
     hass: HomeAssistant, loaded_entry: MockConfigEntry, robot: SimulatedRobot
 ) -> None:

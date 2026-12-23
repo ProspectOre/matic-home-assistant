@@ -14,6 +14,8 @@ from .const import DOMAIN
 
 if TYPE_CHECKING:
     from aiohttp import web
+    from homeassistant.auth.models import User
+    from homeassistant.core import HomeAssistant
 
     from . import MaticRuntimeData
 
@@ -29,7 +31,9 @@ def may_read_map(request: web.Request, runtime: MaticRuntimeData) -> bool:
     401, as a failed sign-in, and a panel that asks every second would get its
     own address banned.
     """
-    return _may_read(request, runtime, Platform.CAMERA, "map")
+    return _may_read(
+        request.app[KEY_HASS], request[KEY_HASS_USER], runtime, Platform.CAMERA, "map"
+    )
 
 
 def may_read_photos(request: web.Request, runtime: MaticRuntimeData) -> bool:
@@ -39,18 +43,28 @@ def may_read_photos(request: web.Request, runtime: MaticRuntimeData) -> bool:
     Map camera. Home Assistant's own content user holds the links a photo check
     signs, each for one photo and one day, so those open for whoever has one.
     """
-    return request[KEY_HASS_USER].system_generated or _may_read(
-        request, runtime, Platform.IMAGE, "latest_photo"
+    return user_may_read_photos(request.app[KEY_HASS], request[KEY_HASS_USER], runtime)
+
+
+def user_may_read_photos(
+    hass: HomeAssistant, user: User, runtime: MaticRuntimeData
+) -> bool:
+    """Apply the rule of ``may_read_photos`` to a user outside a web request."""
+    return user.system_generated or _may_read(
+        hass, user, runtime, Platform.IMAGE, "latest_photo"
     )
 
 
 def _may_read(
-    request: web.Request, runtime: MaticRuntimeData, platform: Platform, key: str
+    hass: HomeAssistant,
+    user: User,
+    runtime: MaticRuntimeData,
+    platform: Platform,
+    key: str,
 ) -> bool:
-    user = request[KEY_HASS_USER]
     if user.is_admin:
         return True
-    registry = er.async_get(request.app[KEY_HASS])
+    registry = er.async_get(hass)
     entity_id = registry.async_get_entity_id(
         platform, DOMAIN, f"{runtime.session.info.serial_number}_{key}"
     )

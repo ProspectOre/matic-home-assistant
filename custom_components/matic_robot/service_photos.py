@@ -19,6 +19,7 @@ from homeassistant.util.json import JsonValueType
 from . import service_context as context
 from .client import pose_observation_is_current
 from .managed_run import validation_error
+from .map_access import user_may_read_photos
 from .photo_check_result import (
     PhotoCheck,
     PhotoCheckFailed,
@@ -67,9 +68,11 @@ def robot_json(
     entity_id: str,
     check: PhotoCheck,
     err: HomeAssistantError | None = None,
+    *,
+    sign: bool = True,
 ) -> dict[str, JsonValueType]:
     """One robot's photos and missed stops, and why its check ended early."""
-    photos = [signed_photo(hass, photo) for photo in check.photos]
+    photos = [signed_photo(hass, photo) if sign else photo for photo in check.photos]
     robot: dict[str, JsonValueType] = {
         "entity_id": entity_id,
         "photos": cast(list[JsonValueType], photos),
@@ -78,6 +81,20 @@ def robot_json(
     if err is not None:
         robot["error"] = failure_json(err)
     return robot
+
+
+async def _async_may_share(
+    hass: HomeAssistant, call: ServiceCall, entry: MaticConfigEntry
+) -> bool:
+    """Return whether the caller may hand out links that need no sign-in.
+
+    A person who can't see Latest photo gets plain links, which the photo views
+    refuse them. An automation with no user behind it gets signed ones.
+    """
+    if (user_id := call.context.user_id) is None:
+        return True
+    user = await hass.auth.async_get_user(user_id)
+    return user is not None and user_may_read_photos(hass, user, entry.runtime_data)
 
 
 def register_photo_services(runtime: ServiceRuntime) -> None:
@@ -127,6 +144,7 @@ def _register_check(hass: HomeAssistant) -> None:
             }
         robots: list[JsonValueType] = []
         for entity_id, entry, stops, route in checks:
+            sign = await _async_may_share(hass, call, entry)
             try:
                 check = await async_run_photo_tour(
                     hass,
@@ -149,9 +167,9 @@ def _register_check(hass: HomeAssistant) -> None:
                     if isinstance(err, PhotoCheckFailed)
                     else PhotoCheck([], [])
                 )
-                robots.append(robot_json(hass, entity_id, kept, err))
+                robots.append(robot_json(hass, entity_id, kept, err, sign=sign))
                 continue
-            robots.append(robot_json(hass, entity_id, check))
+            robots.append(robot_json(hass, entity_id, check, sign=sign))
         return {"robots": robots}
 
     register_robot_action(

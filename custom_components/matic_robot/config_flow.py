@@ -52,6 +52,7 @@ from .config_flow_discovery import (
     async_select_discovery_host,
     discovery_certificate_identity,
     fallback_robot_name,
+    robot_is_set_up,
     robot_label,
 )
 from .config_flow_pairing_import import PairingImportFlow
@@ -384,12 +385,10 @@ class MaticRobotConfigFlow(PairingImportFlow, config_entries.ConfigFlow, domain=
         )
         self.context["title_placeholders"] = {"name": robot_label(discovery_info)}
         if self._discovered_serial:
-            configured = self.hass.config_entries.async_entry_for_domain_unique_id(
-                DOMAIN, self._discovered_serial
-            )
+            configured = robot_is_set_up(self.hass, self._discovered_serial)
             # Each announcement of a robot already set up proves its own address.
             await self.async_set_unique_id(
-                self._discovered_serial, raise_on_progress=configured is None
+                self._discovered_serial, raise_on_progress=not configured
             )
             self._abort_if_configured_with_updates(
                 await async_proved_address(discovery_info) if configured else {}

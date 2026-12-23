@@ -80,8 +80,8 @@ In Matic Map, Photos and Activity show sharp thumbnails from the original photos
 comes back when a check can't do everything.
 
 The action's links are signed: each opens that one photo, without signing in,
-for 24 hours, so a phone or other notify target can fetch it. Browsers never
-cache them.
+for 24 hours, so a phone or other notify target can fetch it. They are not signed
+for a person who can't see Latest photo. Browsers never cache them.
 Home Assistant saves every photo it reads from the robot to
 `matic_robot/photos/<entry id>` in its configuration folder, so links survive a
 restart. Each check files its photos in an album of its own; other snaps go

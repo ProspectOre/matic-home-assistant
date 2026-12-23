@@ -9,8 +9,9 @@ from ipaddress import ip_address
 from typing import Any
 
 from homeassistant.components.zeroconf import async_get_async_instance
+from homeassistant.config_entries import SOURCE_IGNORE
 from homeassistant.const import CONF_HOST, CONF_PORT
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 from zeroconf import IPVersion, ServiceStateChange
 from zeroconf.asyncio import AsyncServiceBrowser, AsyncServiceInfo
@@ -23,7 +24,7 @@ from .client import (
     decode_bot_information,
     validate_certificate,
 )
-from .const import DEFAULT_PORT, SERVICE_TYPE
+from .const import DEFAULT_PORT, DOMAIN, SERVICE_TYPE
 from .entity import hostname_suffix
 
 MANUAL_DISCOVERY_SECONDS = 3
@@ -49,6 +50,13 @@ def robot_label(discovery_info: ZeroconfServiceInfo) -> str:
     if advertised is not None and advertised.name:
         return advertised.name
     return fallback_robot_name(discovery_info.hostname)
+
+
+@callback
+def robot_is_set_up(hass: HomeAssistant, serial_number: str) -> bool:
+    """Return whether the robot has an entry, not counting one the user ignored."""
+    entry = hass.config_entries.async_entry_for_domain_unique_id(DOMAIN, serial_number)
+    return entry is not None and entry.source != SOURCE_IGNORE
 
 
 async def async_discover_robots(
