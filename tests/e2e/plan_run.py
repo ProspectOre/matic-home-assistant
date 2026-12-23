@@ -150,6 +150,19 @@ class PlanRun:
                 ),
             )
 
+    def held(self) -> str | None:
+        """Why the run is waiting for the robot to carry on, or None."""
+        ledger = self.entry.runtime_data.cleaning_plans.ledger
+        active = ledger.active_target(self.robot.serial_number)
+        assert active is not None
+        return active.suspend_reason if active.status == "suspended" else None
+
+    async def held_for(self, reason: str | None) -> None:
+        """Poll until the run waits for ``reason``, or runs again for None."""
+        async with asyncio.timeout(10):
+            while self.held() != reason:
+                await self.poll()
+
     async def start(self, *rooms: str | dict[str, str]) -> None:
         """Run ``clean_room_sequence``, Kitchen then Study unless rooms are given.
 
