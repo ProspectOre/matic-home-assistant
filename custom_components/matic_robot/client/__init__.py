@@ -107,12 +107,13 @@ from .supervisor import WatchStatus
 from .tiptoe_codec import Tiptoe, TiptoeField, decode_tiptoe
 from .tls import PeerIdentity, async_fetch_peer_certificate, validate_certificate
 from .wire import uuid_string, wire_shape
+from .zone_edits import EditableZoneKind
 from .zones import (
     MAX_ZONES,
-    no_go_covers_circle,
     room_at,
     zone_overlaps_circle,
     zone_overlaps_polygon,
+    zones_cover_circle,
 )
 
 __all__ = [
@@ -146,6 +147,7 @@ __all__ = [
     "CoverageVerifier",
     "CuesGestureStatus",
     "CuesVoiceStatus",
+    "EditableZoneKind",
     "FloorPlan",
     "HermesCollectionEntry",
     "HermesCredential",
@@ -199,7 +201,6 @@ __all__ = [
     "mission_token",
     "native_session_hash",
     "new_hermes_user_id",
-    "no_go_covers_circle",
     "pose_observation_age_seconds",
     "pose_observation_is_current",
     "pose_vector_paths",
@@ -216,4 +217,5 @@ __all__ = [
     "wire_shape",
     "zone_overlaps_circle",
     "zone_overlaps_polygon",
+    "zones_cover_circle",
 ]

@@ -53,7 +53,6 @@ from .map_schema import (
     MapZoneOverlay,
     SavedArea,
 )
-from .no_go_areas import region_token
 from .plan_model import (
     AreaFramePointLimitError,
     AreaInUseError,
@@ -61,6 +60,7 @@ from .plan_model import (
     plan_floor_token,
 )
 from .plan_repository import MetadataAdmissionClosedError
+from .zone_edits import EDITABLE_ZONE_KINDS, region_token
 
 
 class MaticAreasView(HomeAssistantView):
@@ -93,8 +93,10 @@ class MaticAreasView(HomeAssistantView):
         return [
             {
                 "kind": zone.kind,
-                # Only a no-go area can be removed from Home Assistant.
-                "region": region_token(zone) if zone.kind == "no_go" else None,
+                # The other kinds can't be removed from Home Assistant.
+                "region": region_token(zone)
+                if zone.kind in EDITABLE_ZONE_KINDS
+                else None,
                 "outline": [list(point) for point in zone.outline],
                 "holes": [[list(point) for point in hole] for hole in zone.holes],
                 "room_ids": [

@@ -693,23 +693,23 @@ def _drawn_circle(x: float, y: float, radius: float) -> bytes:
     return _field(1, centre + _float_field(2, radius))
 
 
-def encode_no_go_addition(
+def encode_zone_addition(
     *, mission_id: int, x: float, y: float, radius: float
 ) -> bytes:
-    """Encode the ``nogo_command`` that makes one circle a no-go area.
+    """Encode the command that makes one circle a zone; its channel sets the kind.
 
     The layout matches a sample from the app's encoder; no robot has received
     one built here yet.
     """
     if not all(math.isfinite(value) for value in (x, y, radius)) or radius <= 0:
-        raise ValueError("a no-go area needs a finite centre and a positive radius")
+        raise ValueError("a zone needs a finite centre and a positive radius")
     return _field(1, encode_mission_id(mission_id)) + _field(
         4, _field(2, _drawn_circle(x, y, radius))
     )
 
 
-def encode_no_go_removal(*, mission_id: int, region_id: int) -> bytes:
-    """Encode the ``nogo_command`` that removes one no-go region by its ID.
+def encode_zone_removal(*, mission_id: int, region_id: int) -> bytes:
+    """Encode the command that removes one region; its channel sets the kind.
 
     ``region_id`` is field 2 of the region's ``zones`` key, 0 when left off.
     """

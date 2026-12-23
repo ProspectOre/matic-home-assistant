@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 import struct
 from collections import defaultdict
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from itertools import pairwise
 
 from google.protobuf.message import DecodeError
@@ -419,19 +419,15 @@ def zone_overlaps_circle(zone: MapZone, center: _Point, radius: float) -> bool:
 _COVER_TOLERANCE_METERS = 0.05
 
 
-def no_go_covers_circle(
-    zones: tuple[MapZone, ...], floor_plan: FloorPlan, center: _Point, radius: float
+def zones_cover_circle(
+    zones: Iterable[MapZone], floor_plan: FloorPlan, center: _Point, radius: float
 ) -> bool:
-    """Return whether no-go regions hold all of a circle that lies in rooms.
+    """Return whether zones on this floor hold all of a circle that lies in rooms.
 
     Parts of the circle in or beyond a wall don't count: the robot can't drive
     there, and may leave them out of the region it makes.
     """
-    no_go = [
-        zone
-        for zone in zones
-        if zone.kind == "no_go" and zone.mission_id == floor_plan.mission_id
-    ]
+    here = [zone for zone in zones if zone.mission_id == floor_plan.mission_id]
     reach = radius - _COVER_TOLERANCE_METERS
     probes = [center] + [
         (
@@ -442,7 +438,7 @@ def no_go_covers_circle(
         for step in range(24)
     ]
     return all(
-        any(_zone_contains(zone, probe) for zone in no_go)
+        any(_zone_contains(zone, probe) for zone in here)
         for probe in probes
         if (room := room_at(floor_plan, probe)) is not None
         and all(
