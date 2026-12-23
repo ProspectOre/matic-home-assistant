@@ -370,7 +370,7 @@ test("Layers explains hidden restrictions and empty data without changing contro
   await expect(quick(panel, "floor-types")).toHaveAccessibleDescription("");
 });
 
-test("desktop launch fits a distant saved camera and keeps both layer keys compact", async ({ page }) => {
+test("desktop launch frames the home whatever view was left and keeps both layer keys compact", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 841 });
   const wifiSignal = { ...SURVEY, cells: [
     { x: 0.152, y: 0.152, size: 0.3048, dbm: -48, samples: 3, updated_at: Math.floor(Date.now() / 1000) },
@@ -386,7 +386,7 @@ test("desktop launch fits a distant saved camera and keeps both layer keys compa
   await page.evaluate(({ key, cameraKey }) => {
     localStorage.setItem(key, JSON.stringify({
       version: 4, cameraKey, view: "top",
-      cameras: { top: { yaw: 0, pitch: 1.5, zoom: 0.125, targetX: 1, targetZ: -1 } },
+      cameras: { top: { yaw: 0.4, pitch: 1.5, zoom: 1.5, targetX: 1, targetZ: -1 } },
       layers: { "synthetic-entry": { floorTypes: true, wifi: true, labels: true, zones: true } },
     }));
   }, { key: PREFERENCES, cameraKey });

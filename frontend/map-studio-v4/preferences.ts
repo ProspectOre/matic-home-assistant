@@ -1,16 +1,13 @@
-import { normalizeCamera } from "./camera-preferences";
-import type { CameraPreference, LayerChoice, MapAppearance, MapQuality, MapView, WorkspaceState } from "./contracts";
+import type { LayerChoice, MapAppearance, MapQuality, MapView, WorkspaceState } from "./contracts";
 import { parseLayerChoices } from "./layer-choices";
 
-
+/** The camera is left out on purpose: Matic Map always opens on the whole home, framed. */
 export interface MapPreferences {
   readonly version: 4;
   readonly view: MapView;
   readonly appearance: MapAppearance;
   readonly labels: boolean;
   readonly quality: MapQuality;
-  readonly cameras: Readonly<Partial<Record<MapView, CameraPreference>>>;
-  readonly cameraKey: string | null;
   readonly layers: Readonly<Record<string, LayerChoice>>;
 }
 
@@ -20,8 +17,6 @@ const defaults = (): MapPreferences => ({
   appearance: "photo",
   labels: true,
   quality: "auto",
-  cameras: {},
-  cameraKey: null,
   layers: {},
 });
 
@@ -33,18 +28,6 @@ const identityFor = (userKey: string): string => {
 export const preferencesKey = (userKey: string, version = 4): string =>
   `matic-map-studio:v${version}:${identityFor(userKey)}`;
 
-const cameraPreference = (value: unknown): CameraPreference | null => {
-  if (!value || typeof value !== "object") return null;
-  const raw = value as Record<string, unknown>;
-  const keys = ["yaw", "pitch", "zoom", "targetX", "targetZ"] as const;
-  if (!keys.every((key) => typeof raw[key] === "number" && Number.isFinite(raw[key]))) {
-    return null;
-  }
-  const camera = normalizeCamera(raw as unknown as CameraPreference);
-  // The 3D view used to open turned by exactly this much. Nobody chose it by hand, so it follows the map.
-  return camera.yaw === -Math.PI / 4 ? { ...camera, yaw: 0 } : camera;
-};
-
 export const parsePreferences = (value: unknown): MapPreferences => {
   const fallback = defaults();
   if (!value || typeof value !== "object") return fallback;
@@ -55,22 +38,12 @@ export const parsePreferences = (value: unknown): MapPreferences => {
     || raw.quality === "maximum"
     ? raw.quality
     : fallback.quality;
-  const rawCameras = raw.cameras as Record<string, unknown> | null | undefined;
-  const cameras: Partial<Record<MapView, CameraPreference>> = {};
-  for (const name of ["three", "top"] as const) {
-    const parsed = cameraPreference(rawCameras?.[name]);
-    // A distant overview is useful during a gesture, but restoring it can
-    // leave the floor smaller than its labels. Drop its pan along with zoom.
-    if (parsed && parsed.zoom >= 0.5) cameras[name] = parsed;
-  }
   return {
     version: 4,
     view,
     appearance: raw.appearance === "rooms" ? "rooms" : fallback.appearance,
     labels: typeof raw.labels === "boolean" ? raw.labels : fallback.labels,
     quality,
-    cameras,
-    cameraKey: typeof raw.cameraKey === "string" && raw.cameraKey.length <= 1024 ? raw.cameraKey : null,
     layers: parseLayerChoices(raw.layers),
   };
 };
@@ -82,8 +55,6 @@ export const preferencesOf = (state: WorkspaceState): MapPreferences => ({
   appearance: state.appearance,
   labels: state.labelsVisible,
   quality: state.quality,
-  cameras: state.cameras,
-  cameraKey: state.cameraKey,
   layers: state.layerChoices,
 });
 
