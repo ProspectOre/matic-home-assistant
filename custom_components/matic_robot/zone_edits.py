@@ -15,6 +15,7 @@ from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING
 
 from .client import (
+    MAX_MAP_COORDINATE,
     MAX_ZONES,
     EditableZoneKind,
     FloorPlan,
@@ -83,7 +84,7 @@ async def async_add_zone(
     """Make a circle an area of ``kind`` on the map ``map_key`` names."""
     runtime = entry.runtime_data
     if (
-        not all(math.isfinite(value) for value in (*center, radius))
+        not all(abs(value) <= MAX_MAP_COORDINATE for value in center)
         or not MIN_RADIUS_METERS <= radius <= MAX_RADIUS_METERS
     ):
         raise ZoneEditError("invalid_request")
