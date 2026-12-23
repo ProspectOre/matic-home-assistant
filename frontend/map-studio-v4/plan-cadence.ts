@@ -42,7 +42,7 @@ const coverageNeedsVacuum = (t: Translate): string =>
 export const cadenceProblem = (t: Translate, reasons: readonly CadenceReason[]): string | null => {
   if (reasons.includes("coverage_requires_vacuum")) return coverageNeedsVacuum(t);
   if (reasons.includes("identity_changed") || reasons.includes("room_not_on_current_map")) {
-    return t("v4_cadence_identity_blocked", "This room's schedule was set up on a different map, so it can't run. Review the room's schedule before cleaning.");
+    return t("v4_cadence_identity_blocked", "This room's cleaning routine was set up on a different map, so it can't run. Review it before cleaning.");
   }
   if (reasons.includes("shared_schedule_unavailable")) {
     return t("v4_cadence_shared_unavailable", "The shared routine is unavailable. Review this room before cleaning.");
@@ -58,7 +58,7 @@ export const cadenceProblem = (t: Translate, reasons: readonly CadenceReason[]):
     return unverified.join(" ");
   }
   if (reasons.includes("cadence_progress_unverified")) {
-    return t("v4_cadence_progress_unverified", "Reset schedule progress to resume this schedule.");
+    return t("v4_cadence_progress_unverified", "Reset progress to resume this routine.");
   }
   if (reasons.includes("invalid_cadence_policy")) {
     return t("v4_cadence_policy_invalid", "Check the cleaning routine for this room.");
@@ -288,7 +288,7 @@ const modeBlocked = ({ room }: ScheduleInput, f: Facts): { readonly mop: boolean
 const statusLine = (t: Translate, locale: string, f: Facts, kind: ScheduleKind): Pick<ScheduleRow, "status" | "dueNext"> => {
   const every = f.policy[FIELDS[kind].every];
   const due = nextIn(f, kind);
-  if (every === null) return { status: t("v4_cadence_status_off", "Not scheduled") };
+  if (every === null) return { status: t("v4_cadence_status_off", "No routine") };
   if (every === 1) return { status: t("v4_cadence_status_every", "Due every clean") };
   // Due next clean (the flag, or the count the save keeps) wins over "Keeps the progress so far".
   if (f.policy[FIELDS[kind].flag] || due === 1) return { dueNext: true, status: t("v4_cadence_status_next", "Due next clean") };
@@ -307,7 +307,7 @@ const explanation = (t: Translate, f: Facts): string | null => {
     return t("v4_cadence_shared_leave_effect", "This plan starts counting from zero. Other plans keep their progress.");
   }
   if (!participating && policy.scope === "shared" && scheduled) {
-    return t("v4_cadence_new_shared_effect", "Plans that share this schedule count cleans together, starting at zero.");
+    return t("v4_cadence_new_shared_effect", "Plans that share this routine count cleans together, starting at zero.");
   }
   if (participating) return null;
   // A paused private schedule keeps its counters, so a row turned back on
@@ -318,7 +318,7 @@ const explanation = (t: Translate, f: Facts): string | null => {
     return t("v4_cadence_new_private_effect", "Only cleans completed in this plan count. The count starts at zero.");
   }
   if (f.savedPolicy && (policy.mopEveryN !== f.savedPolicy.mopEveryN || policy.coverageEveryN !== f.savedPolicy.coverageEveryN)) {
-    return t("v4_cadence_existing_effect", "Changing the frequency keeps your progress. Turning the schedule off pauses the count.");
+    return t("v4_cadence_existing_effect", "Changing the frequency keeps your progress. Turning the routine off pauses the count.");
   }
   return null;
 };
@@ -383,8 +383,8 @@ export const scheduleModel = (t: Translate, locale: string, input: ScheduleInput
     sharedReason: !unjoinable(f)
       ? null
       : f.sharedBroken
-        ? t("v4_cadence_shared_broken_reason", "Can't count across all plans until you fix this room's shared schedule in a plan that uses it.")
-        : t("v4_cadence_shared_mode_reason", "Can't count across all plans until this room's cleaning mode works with its shared schedule."),
+        ? t("v4_cadence_shared_broken_reason", "Can't count across all plans until you fix this room's shared routine in a plan that uses it.")
+        : t("v4_cadence_shared_mode_reason", "Can't count across all plans until this room's cleaning mode works with its shared routine."),
   };
 };
 
@@ -554,7 +554,7 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
     role=${role ?? nothing}
     tabindex=${role ? "-1" : nothing}
     aria-label=${kind === "both"
-      ? t("v4_reset_cadence_button_named", "Reset schedule progress for {room}", { room: name })
+      ? t("v4_reset_cadence_button_named", "Reset progress for {room}", { room: name })
       : kind === "mop"
         ? t("v4_reset_mop_cadence_button_named", "Reset mop count for {room}", { room: name })
         : t("v4_reset_coverage_cadence_button_named", "Reset vacuum count for {room}", { room: name })}
@@ -566,7 +566,7 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
       context.intent({ type: "request-room-cadence-reset", planId: draft.id, roomId: room.roomId, mode: kind });
     }}
   >${kind === "both"
-    ? t("v4_reset_cadence_button", "Reset schedule progress")
+    ? t("v4_reset_cadence_button", "Reset progress")
     : kind === "mop" ? t("v4_reset_mop_cadence_button", "Reset mop count") : t("v4_reset_coverage_cadence_button", "Reset vacuum count")}</button>`;
   const more = t("v4_room_more_named", "More for {room}", { room: name });
   const { menu } = context;
@@ -766,7 +766,7 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
     ${next && !model.joinPending ? html`<label class="ms-switch-row">
       <span class="ms-row__body">
         <span id="sched-next-label">${next.label}</span>
-        <small class="ms-meta" id="sched-next-hint">${t("v4_cadence_next_hint", "Your usual schedule resumes afterward.")}</small>
+        <small class="ms-meta" id="sched-next-hint">${t("v4_cadence_next_hint", "Your usual routine resumes afterward.")}</small>
       </span>
       <button
         class="ms-switch"
@@ -795,7 +795,7 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
           ${withRoom(t("v4_count_join_plan", "Open {room} in another plan. Under Cleaning routine, choose “Shared across plans” and save.", { room: ROOM_MARK }), name)}</p>
         <p class="schedule-note"><strong>${t("v4_source_map", "Matic Map")}</strong> ${t("v4_count_map", "Shared plans and one-time room cleans count together.")}</p>
         <p class="schedule-note"><strong>${t("v4_source_app", "Matic app and robot")}</strong> ${t("v4_count_app", "Completed rooms count if “Count app-started cleans” is on.")}</p>
-        <p class="schedule-note"><strong>${t("v4_source_actions", "Home Assistant")}</strong> ${t("v4_count_actions", "Room sequences count if “Use shared room schedule” is on. Custom areas never count.")}</p>`
+        <p class="schedule-note"><strong>${t("v4_source_actions", "Home Assistant")}</strong> ${t("v4_count_actions", "Room sequences count if “Use shared routines” is on. Custom areas never count.")}</p>`
         : html`<p class="schedule-note">${t("v4_count_private", "Only this plan counts. Cleaning this room any other way leaves its progress unchanged.")}</p>`}
       <p class="schedule-note">${room.smartStop
         ? html`<strong>${t("v4_smart_stop", "Smart Stop")}</strong> ${t("v4_frequency_stop_count", "Confirmed rooms count. Skipped rooms keep their progress.")}`

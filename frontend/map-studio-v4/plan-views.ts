@@ -499,7 +499,7 @@ export class MaticPlanViewsV4 extends LitElement {
           <span class="ms-row__detail">${settingLabel(this.#t, room)}</span>
           ${schedule ? html`<small>${schedule}</small>` : nothing}
           <small data-room-missing>${relink ? (schedule
-            ? this.#t("v4_plan_room_relink_note", "Reconnect to the current map. Settings stay the same, but the schedule count restarts.")
+            ? this.#t("v4_plan_room_relink_note", "Reconnect to the current map. Settings stay the same, but the routine's count restarts.")
             : this.#t("v4_plan_room_relink_keep", "Reconnect to the current map to keep your settings."))
             : this.#t("v4_plan_room_unmatched", "This room is missing from the map. Uncheck it to remove it from the plan.")}</small>
           ${relink ? html`<button class="ms-btn ms-btn--secondary relink" type="button" data-room-relink=${roomId}
@@ -765,8 +765,8 @@ export class MaticPlanViewsV4 extends LitElement {
     const roomsSummary = [
       roomSummary,
       needsAttention ? this.#t("v4_needs_attention", "Needs attention") : null,
-      scheduledRooms === 1 ? this.#t("v4_plan_rule_schedules_one", "1 scheduled room")
-        : scheduledRooms ? this.#t("v4_plan_rule_schedules", "{count} scheduled rooms", { count: this.#count(scheduledRooms) }) : null,
+      scheduledRooms === 1 ? this.#t("v4_plan_rule_schedules_one", "1 room with a routine")
+        : scheduledRooms ? this.#t("v4_plan_rule_schedules", "{count} rooms with routines", { count: this.#count(scheduledRooms) }) : null,
       this.#smartStopSummaryFor(draft.rooms.filter((room) => room.smartStop).length,
         draft.areas.filter((area) => area.smartStop).length),
     ].filter(Boolean).join(" · ");

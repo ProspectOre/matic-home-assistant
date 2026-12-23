@@ -11,7 +11,7 @@ administrator.
 | API | Tools | Changes anything |
 | --- | --- | --- |
 | **Matic: Robot status, read-only (administrators only)** | The read tools below | No |
-| **Matic: Robot status and control (administrators only)** | The read tools and the control tools below | Starts, stops and moves the robot, resets schedule progress and takes photos |
+| **Matic: Robot status and control (administrators only)** | The read tools and the control tools below | Starts, stops and moves the robot, resets routine progress and takes photos |
 | **Matic: Firmware research (administrators only)** | Firmware reports and research records | Writes research records only |
 
 Choose the read-only API to let an agent or MCP client look but not act.

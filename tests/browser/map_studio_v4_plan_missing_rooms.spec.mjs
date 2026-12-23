@@ -33,7 +33,7 @@ test("a re-created plan room is skipped in Run and moved in Edit", async ({ page
   const list = gallery.getByRole("list", { name: "Rooms", exact: true });
   const stale = list.locator("li", { has: page.locator("[data-room-missing]") });
   await expect(stale).toContainText("Bedroom");
-  await expect(stale).toContainText("Reconnect to the current map. Settings stay the same, but the schedule count restarts.");
+  await expect(stale).toContainText("Reconnect to the current map. Settings stay the same, but the routine's count restarts.");
   // Its saved settings show, but stay as they are until it moves.
   await expect(stale.locator("[data-room-disclosure]")).toHaveCount(0);
   await stale.getByRole("button", { name: "Reconnect Bedroom", exact: true }).click();
