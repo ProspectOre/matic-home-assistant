@@ -505,13 +505,16 @@ class HermesReads(HermesCollections):
     async def _async_get_every_zone(
         self, collection: str, decode: Callable[[HermesCollectionEntry], MapZone]
     ) -> tuple[MapZone, ...]:
-        entries = await self.async_get_collection_entries(
-            collection, limit=MAX_ZONES + 1
+        # The robot sends the next zone only once the last one is acknowledged. A
+        # zone that changes meanwhile comes again, and its latest version counts.
+        updates = await self.async_get_tracked_collection_entries(
+            collection, limit=2 * MAX_ZONES
         )
+        entries = {entry.key: entry for entry in updates}
         if len(entries) > MAX_ZONES:
             raise ProtocolError("The robot has more zones than can be read")
         try:
-            return tuple(decode(entry) for entry in entries)
+            return tuple(decode(entry) for entry in entries.values())
         except DecodeError as err:
             raise ProtocolError("One of the robot's zones can't be read") from err
 
