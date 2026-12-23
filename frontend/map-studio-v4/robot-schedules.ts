@@ -45,7 +45,7 @@ interface Listed {
 
 // Answers that prove nothing reached the robot. Any other failure, a lost
 // reply included, leaves the outcome open.
-const NOT_SENT = new Set(["robot_unavailable", "robot_not_found", "invalid_request", "schedule_arrived"]);
+const NOT_SENT = new Set(["robot_unavailable", "robot_not_found", "invalid_request", "schedule_arrived", "schedule_app_only"]);
 
 /**
  * The cleaning and refill schedules the robot keeps itself: read when the row
@@ -157,6 +157,8 @@ li { border-block-start: 1px solid var(--ms-line); }
         ? this.#t("v4_schedule_changed", "This schedule changed since you opened it. Nothing was sent. Check it below, then try again.")
         : code === "schedule_arrived"
           ? this.#t("v4_schedule_arrived", "The schedule you added before is there after all, so nothing was sent. Check it below. Save again to add this one too.")
+        : code === "schedule_app_only"
+          ? this.#t("v4_schedule_app_only", "This one can only be changed in the Matic app.")
         : settled
           ? this.#t("v4_schedule_unconfirmed", "The robot hasn't confirmed this change. Check the schedule in the Matic app before you try again.")
           : this.#t("v4_schedule_not_sent", "This change wasn't sent. Check that the robot is online, then try again.");

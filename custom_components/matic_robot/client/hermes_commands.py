@@ -930,9 +930,10 @@ class HermesCommands(HermesReads):
         )
 
     async def async_set_water_flow(self, factor: float) -> None:
-        """Set the verified 0.5x to 2.0x water-flow factor."""
-        if not math.isfinite(factor) or not 0.5 <= factor <= 2.0:
-            raise ValueError("Water flow must be between 0.5 and 2.0")
+        """Set the verified 0.5x to 1.5x water-flow factor; the robot keeps 1.5x
+        for anything higher."""
+        if not math.isfinite(factor) or not 0.5 <= factor <= 1.5:
+            raise ValueError("Water flow must be between 0.5 and 1.5")
         rounded = round(factor, 1)
         if not math.isclose(factor, rounded, abs_tol=1e-6):
             raise ValueError("Water flow must use 0.1 increments")

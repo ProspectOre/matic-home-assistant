@@ -92,6 +92,7 @@ from .queue_snapshot import (
 )
 from .readback import async_confirm_readback
 from .schedule_edits import (
+    ScheduleAppOnlyError,
     ScheduleArrivedError,
     ScheduleChangedError,
     ScheduleUnconfirmedError,
@@ -197,6 +198,7 @@ __all__ = [
     "RobotTelemetry",
     "Room",
     "RunProgress",
+    "ScheduleAppOnlyError",
     "ScheduleArrivedError",
     "ScheduleChangedError",
     "ScheduleKind",

@@ -9,12 +9,9 @@ from typing import Any
 from homeassistant.components.switch import SwitchEntity, SwitchEntityDescription
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import MaticConfigEntry
-from .client import MaticError
-from .const import DOMAIN
 from .entity import MaticEntity
 from .stores import Store
 
@@ -125,20 +122,12 @@ class MaticSettingSwitch(MaticEntity, SwitchEntity):
 
     async def _async_set(self, enabled: bool) -> None:
         setting = self.entity_description.api_setting
-        try:
-            if setting == "deep_mop":
-                await self.session.client.async_set_deep_mop(enabled)
-            else:
-                await self.session.client.async_set_binary_setting(
-                    setting,
-                    enabled,
-                )
-        except MaticError:
-            raise HomeAssistantError(
-                translation_domain=DOMAIN,
-                translation_key="setting_unconfirmed",
-            ) from None
-        await self.session.heartbeat.async_request_full_refresh()
+        client = self.session.client
+        await self._async_change_setting(
+            client.async_set_deep_mop(enabled)
+            if setting == "deep_mop"
+            else client.async_set_binary_setting(setting, enabled)
+        )
 
 
 class TiptoeSwitch(MaticEntity, SwitchEntity):
@@ -190,13 +179,7 @@ class TiptoeSwitch(MaticEntity, SwitchEntity):
         await self._set(False)
 
     async def _set(self, enabled: bool) -> None:
-        try:
-            await self.session.tiptoe.change("enabled", enabled)
-        except MaticError:
-            raise HomeAssistantError(
-                translation_domain=DOMAIN, translation_key="setting_unconfirmed"
-            ) from None
-        await self.session.heartbeat.async_request_full_refresh()
+        await self._async_change_setting(self.session.tiptoe.change("enabled", enabled))
 
 
 class MaticWifiSurveySwitch(MaticEntity, SwitchEntity):

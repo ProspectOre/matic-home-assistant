@@ -8,12 +8,9 @@ from typing import Any
 from homeassistant.components.number import NumberEntity, NumberEntityDescription
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import MaticConfigEntry
-from .client import MaticError
-from .const import DOMAIN
 from .entity import MaticEntity
 from .stores import Store
 
@@ -24,7 +21,7 @@ WATER_FLOW_DESCRIPTION = NumberEntityDescription(
     translation_key="water_flow",
     entity_category=EntityCategory.CONFIG,
     native_min_value=0.5,
-    native_max_value=2.0,
+    native_max_value=1.5,
     native_step=0.1,
     native_unit_of_measurement="\N{MULTIPLICATION SIGN}",
 )
@@ -70,12 +67,7 @@ class MaticWaterFlowNumber(MaticEntity, NumberEntity):
         return super().available and self.native_value is not None
 
     async def async_set_native_value(self, value: float) -> None:
-        """Set the robot's official 0.5x to 2.0x water-flow factor."""
-        try:
-            await self.session.client.async_set_water_flow(value)
-        except MaticError:
-            raise HomeAssistantError(
-                translation_domain=DOMAIN,
-                translation_key="setting_unconfirmed",
-            ) from None
-        await self.session.heartbeat.async_request_full_refresh()
+        """Set the robot's official 0.5x to 1.5x water-flow factor."""
+        await self._async_change_setting(
+            self.session.client.async_set_water_flow(value)
+        )

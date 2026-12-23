@@ -2,16 +2,18 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Awaitable, Iterable
 from typing import Any
 from urllib.parse import urljoin
 
 from homeassistant.core import callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import Entity
 from homeassistant.util import slugify
 
 from . import MaticConfigEntry
+from .client import MaticError
 from .const import DOMAIN, MATIC_MAP_URL_PATH
 from .stores import Store
 
@@ -69,6 +71,24 @@ class MaticEntity(Entity):
         stores = {id(store): store for store in (self.session.error, *self._stores())}
         for store in stores.values():
             self.async_on_remove(store.subscribe(self._handle_store_update))
+
+    async def _async_change_setting(self, change: Awaitable[None]) -> None:
+        """Change a robot setting, then show the value the robot has.
+
+        It is read again after a change the robot did not confirm too, because
+        the robot may have kept another value than the one sent.
+        """
+        try:
+            await change
+        except MaticError:
+            confirmed = False
+        else:
+            confirmed = True
+        await self.session.heartbeat.async_request_full_refresh()
+        if not confirmed:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="setting_unconfirmed"
+            )
 
     @callback
     def _handle_store_update(self) -> None:

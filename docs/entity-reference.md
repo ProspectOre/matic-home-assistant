@@ -19,7 +19,7 @@ are disabled by default; enable them from the device's entity list.
 | Cues voice assistant · Double-pass mopping | `switch.matic_voice_assistant` · `switch.matic_deep_mop` | on |
 | Tiptoe · Tiptoe start · Tiptoe end | `switch.matic_tiptoe` · `time.matic_tiptoe_start` · `time.matic_tiptoe_end` | on |
 | Wi-Fi survey · Clear Wi-Fi survey | `switch.matic_wifi_survey` · `button.matic_clear_wifi_survey` | on |
-| Mopping water flow (0.5× to 2.0×) | `number.matic_water_flow` | on |
+| Mopping water flow (0.5× to 1.5×) | `number.matic_water_flow` | on |
 | Map · 3D photo map | `camera.matic_map` · `camera.matic_photorealistic_map` | on · off |
 | Take photo · Latest photo | `button.matic_take_photo` · `image.matic_latest_photo` | on |
 | One button per saved [photo route](photo-routes.md) | `button.matic_photo_route_…` | on |

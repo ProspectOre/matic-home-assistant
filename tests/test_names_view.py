@@ -18,7 +18,10 @@ from homeassistant.helpers.http import KEY_HASS
 
 from custom_components.matic_robot import names_view
 from custom_components.matic_robot.client import FloorPlan, Room
-from custom_components.matic_robot.client.exceptions import CannotConnectError
+from custom_components.matic_robot.client.exceptions import (
+    CannotConnectError,
+    EndpointUnsupportedError,
+)
 from custom_components.matic_robot.names_view import MaticNamesView
 from tests.session_fakes import SYNTHETIC_INFO
 
@@ -108,7 +111,7 @@ async def test_the_route_lists_what_the_robot_calls_things() -> None:
 
 async def test_a_robot_without_a_map_or_a_reported_name_still_answers() -> None:
     runtime = _runtime()
-    runtime.client.async_get_info.return_value.answered = False
+    runtime.client.async_get_info.return_value.name = ""
     runtime.client.async_get_displayed_mission.side_effect = CannotConnectError
     runtime.client.async_get_floor_plan.side_effect = CannotConnectError
     assert await _send(runtime, "get", _Request()) == (
@@ -299,6 +302,13 @@ async def test_a_change_the_robot_does_not_confirm_is_reported() -> None:
     request = _Request({"name": "New", "floor": 7})
     assert await _send(runtime, "put", request) == (409, {"error": "unconfirmed"})
     runtime.session.heartbeat.async_request_floor_plan_refresh.assert_not_awaited()
+
+
+async def test_a_robot_that_reports_no_name_is_not_renamed() -> None:
+    runtime = _runtime()
+    runtime.client.async_rename_robot.side_effect = EndpointUnsupportedError
+    request = _Request({"name": "New"})
+    assert await _send(runtime, "put", request) == (409, {"error": "unsupported"})
 
 
 async def test_a_robot_removed_from_the_device_list_is_still_renamed() -> None:

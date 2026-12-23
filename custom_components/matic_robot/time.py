@@ -7,12 +7,9 @@ from typing import Any, Literal
 from homeassistant.components.time import TimeEntity
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import MaticConfigEntry
-from .client import MaticError
-from .const import DOMAIN
 from .entity import MaticEntity
 from .stores import Store
 
@@ -62,12 +59,8 @@ class TiptoeTime(MaticEntity, TimeEntity):
         }
 
     async def async_set_value(self, value: time) -> None:
-        try:
-            await self.session.tiptoe.change(
+        await self._async_change_setting(
+            self.session.tiptoe.change(
                 self.field, value.hour * 3600 + value.minute * 60 + value.second
             )
-        except MaticError:
-            raise HomeAssistantError(
-                translation_domain=DOMAIN, translation_key="setting_unconfirmed"
-            ) from None
-        await self.session.heartbeat.async_request_full_refresh()
+        )

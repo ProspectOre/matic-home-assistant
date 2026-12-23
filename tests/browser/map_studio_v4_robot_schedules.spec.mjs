@@ -76,12 +76,13 @@ test("removing a schedule asks first and says it can't be undone @mobile", async
 
 for (const [refusal, message] of [
   [[409, "schedule_changed"], "This schedule changed since you opened it. Nothing was sent. Check it below, then try again."],
+  [[409, "schedule_app_only"], "This one can only be changed in the Matic app."],
   [[503, "robot_unavailable"], "This change wasn't sent. Check that the robot is online, then try again."],
   [[504, "schedule_unconfirmed"], "The robot hasn't confirmed this change. Check the schedule in the Matic app before you try again."],
   // A reply this page can't read leaves the outcome open.
   [[500, "Internal Server Error"], "The robot hasn't confirmed this change. Check the schedule in the Matic app before you try again."],
 ]) {
-  test(`a ${refusal[0]} answer says what happened and shows the robot's own state`, async ({ page }) => {
+  test(`a ${refusal[1]} answer says what happened and shows the robot's own state`, async ({ page }) => {
     const section = await openSchedules(page);
     await page.evaluate((value) => { window.__scheduleRefusal = value; }, refusal);
     const morning = section.getByRole("switch", { name: "Morning" });

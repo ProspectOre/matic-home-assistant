@@ -30,7 +30,7 @@ test("Mopping water flow is one choice in the robot's steps and Pet-waste avoida
   const ui = await gallery(page, "robot");
   const flow = ui.getByRole("combobox", { name: "Mopping water flow", exact: true });
   await expect(flow).toHaveAccessibleDescription("How much water the robot uses when it mops.");
-  await expect(flow.locator("option")).toHaveText(["0.5", "0.6", "0.7", "0.8", "0.9", "1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2.0"].map(value => `${value}×`));
+  await expect(flow.locator("option")).toHaveText(["0.5", "0.6", "0.7", "0.8", "0.9", "1.0", "1.1", "1.2", "1.3", "1.4", "1.5"].map(value => `${value}×`));
   await expect(flow).toHaveValue("1");
   const pet = ui.getByRole("switch", { name: "Pet-waste avoidance", exact: true });
   await expect(pet).toHaveAttribute("aria-checked", "true");

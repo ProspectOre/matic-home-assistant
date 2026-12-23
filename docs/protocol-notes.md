@@ -128,7 +128,7 @@ robot's goals back within 30 seconds and accepts only these differences:
 
 - Mop behavior `3` may be missing from a mop-enabled room when the other three
   mop behaviors are each present once at the requested setting.
-- A Heavy duty vacuum group may come back as setting `3` instead of `0`.
+- Heavy duty vacuum goals, in a schedule too, may come back as `3`, not `0`.
 - With double-pass mopping on, a complete Standard mop group may come back as
   setting `3`. Double-pass must read as on both before and after the goals are
   read.

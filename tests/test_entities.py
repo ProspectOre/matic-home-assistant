@@ -1442,8 +1442,8 @@ async def test_setting_confirmation_failure_uses_safe_translation(
 
     assert error.value.translation_domain == "matic_robot"
     assert error.value.translation_key == "setting_unconfirmed"
-    assert error.value.__suppress_context__ is True
-    session.heartbeat.async_request_full_refresh.assert_not_awaited()
+    assert error.value.__context__ is None
+    session.heartbeat.async_request_full_refresh.assert_awaited_once_with()
 
 
 async def test_plan_button_runs_its_plan_for_the_person_who_pressed_it() -> None:

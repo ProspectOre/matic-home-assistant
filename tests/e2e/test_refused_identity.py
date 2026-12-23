@@ -79,3 +79,13 @@ async def test_a_refusal_counts_unless_the_connection_proves_the_identity(
         setattr(client._connection, f"_{missing}", None)
         with pytest.raises(ProtocolError, match="service unavailable"):
             await client.async_get_info()
+
+
+async def test_a_status_that_cannot_be_read_leaves_the_name_empty(
+    simulator: RunningSimulator, credential: HermesCredential, robot: SimulatedRobot
+) -> None:
+    _refuse(robot)
+    async with hermes_client(simulator, credential) as client:
+        assert (await client.async_get_info()).name == robot.name
+        robot.set_property("kabuki_state", b"\x0a\xff")
+        assert (await client.async_get_info()).name == ""

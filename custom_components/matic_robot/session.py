@@ -225,7 +225,7 @@ class RobotSession:
         await self.tiptoe.recover_if_possible()
 
     def _with_saved_details(self, info: RobotInfo) -> RobotInfo:
-        """Keep the device's saved name and hardware when the robot gave none."""
+        """Keep the device's saved name and hardware if the robot gave none."""
         if info.answered:
             return info
         device = dr.async_get(self.hass).async_get_device_by_identifier(
@@ -235,7 +235,7 @@ class RobotSession:
             return info
         return replace(
             info,
-            name=device.name or "",
+            name=info.name or device.name or "",
             hardware_revision=device.hw_version or "",
         )
 

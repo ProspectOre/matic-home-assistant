@@ -3,8 +3,8 @@ import type { WorkspaceState } from "./contracts";
 import type { Translate } from "./plan-copy";
 import { sendSetting, settingRow } from "./setting-switch";
 
-/** The multipliers the water flow number takes: 0.5× to 2× in steps of 0.1. */
-const FACTORS = Array.from({ length: 16 }, (_, index) => String((index + 5) / 10));
+/** The multipliers the water flow number takes: 0.5× to 1.5× in steps of 0.1, as in the Matic app. */
+const FACTORS = Array.from({ length: 11 }, (_, index) => String((index + 5) / 10));
 
 /**
  * The robot's water flow for mopping, as the multiplier its number entity

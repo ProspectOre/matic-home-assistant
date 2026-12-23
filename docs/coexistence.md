@@ -81,7 +81,7 @@ and remove no-go, pass-through, carpet and hard-floor zones, and add, change,
 turn on or off or remove a cleaning or refill schedule, from Matic Map. Home
 Assistant writes these only from that direct action, never from an automation.
 None of the app's write commands carries a revision or confirmation, so after
-each write Home Assistant reads the data back, for up to 30 seconds with photos,
+each write Home Assistant reads the data back, for up to 45 seconds with photos,
 and reports a write that does not show up as not confirmed. It never sends one
 twice. Deleting a map, deleting a floor and factory reset stay in the app.
 
@@ -96,8 +96,8 @@ twice. Deleting a map, deleting a floor and factory reset stay in the app.
 - **Photos.** Deleting one can't be undone, so Matic Map asks first. It counts
   as deleted only when the robot no longer lists that photo and still lists
   every other one, which takes up to a minute with many photos. Until then Home
-  Assistant keeps its copy. If it was the robot's only photo, an empty list
-  can't prove that, so Home Assistant may keep a copy the robot has deleted.
+  Assistant keeps its copy. The robot's only photo counts as deleted when the
+  robot, still connected, lists none twice in a row.
   Closing the viewer or the page does not stop a deletion under way.
 - **Schedules.** One that changed after the person saw it is left alone, and
   removing one asks first, because it can't be undone. A change keeps everything

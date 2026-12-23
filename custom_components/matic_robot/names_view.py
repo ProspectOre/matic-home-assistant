@@ -15,7 +15,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.http import KEY_HASS, HomeAssistantView
 
-from .client import MaticError, room_name_key
+from .client import EndpointUnsupportedError, MaticError, room_name_key
 from .const import DOMAIN
 from .http import NAMES_API_URL, PRIVATE_NO_STORE_HEADERS, runtime_for_entry
 
@@ -76,6 +76,8 @@ class MaticNamesView(HomeAssistantView):
                     refusal = None
                     await runtime.client.async_rename_robot(change.name)
                     _show_robot_name(hass, entry_id, runtime, change.name)
+        except EndpointUnsupportedError:
+            return self._refuse("unsupported", HTTPStatus.CONFLICT)
         except MaticError:
             return self._refuse("unconfirmed", HTTPStatus.CONFLICT)
         except HomeAssistantError:
@@ -106,8 +108,8 @@ class MaticNamesView(HomeAssistantView):
         device = _device(hass, entry_id, runtime)
         return self.json(
             {
-                # Without an answer there is no name to show or read back.
-                "robot": info.name if info.answered else None,
+                # Without a reported name there is nothing to read back.
+                "robot": info.name or None,
                 # The name an administrator gave the device in Home Assistant,
                 # which stays in front of the robot's own.
                 "home_assistant": None if device is None else device.name_by_user,

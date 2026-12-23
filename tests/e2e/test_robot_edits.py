@@ -8,6 +8,7 @@ from typing import Any
 from uuid import UUID
 
 import pytest
+from grpclib.const import Status
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
@@ -72,6 +73,28 @@ async def test_the_robots_name_changes_everywhere_it_is_shown(
     body = await response.json()
     assert (body["robot"], body["home_assistant"]) == (old, "My robot")
     assert loaded_entry.title == "Downstairs"
+
+
+async def test_a_robot_that_refuses_its_identity_is_renamed_from_its_status(
+    hass: HomeAssistant,
+    admin: Any,
+    loaded_entry: MockConfigEntry,
+    robot: SimulatedRobot,
+) -> None:
+    robot.faults.refuse("bot_info", Status.UNAVAILABLE)
+    response = await admin.put(_names(loaded_entry), json={"name": "Dusty"})
+    assert response.status == HTTPStatus.OK
+    assert (await response.json())["robot"] == robot.name == "Dusty"
+
+    # A name given in the Matic app shows after a restart.
+    robot.name = "Rusty"
+    robot.set_property("kabuki_state", robot.kabuki_state())
+    assert await hass.config_entries.async_reload(loaded_entry.entry_id)
+    await hass.async_block_till_done()
+    (device,) = dr.async_entries_for_config_entry(
+        dr.async_get(hass), loaded_entry.entry_id
+    )
+    assert device.name == "Rusty"
 
 
 async def test_a_floors_name_changes_on_the_robot(
@@ -215,6 +238,12 @@ async def test_only_the_chosen_photo_is_deleted(
     # Asking again is harmless: the photo is already gone.
     assert (await admin.delete(path)).status == HTTPStatus.NO_CONTENT
     assert len(robot.entries("instamatic_snaps") or []) == 1
+
+    # The robot's last photo can go too.
+    path = path.replace(str(drop), str(keep))
+    assert (await admin.delete(path)).status == HTTPStatus.NO_CONTENT
+    assert not robot.entries("instamatic_snaps")
+    assert library.photo_count == 0
 
 
 async def test_a_change_the_robot_ignores_is_not_reported_as_done(
