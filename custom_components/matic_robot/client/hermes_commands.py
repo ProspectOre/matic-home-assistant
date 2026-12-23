@@ -58,14 +58,13 @@ from .exceptions import (
     CoverageGuardReason,
     MaticError,
     MixedCoverageBootstrapEnded,
-    RequestTimeoutError,
     SinkLocationUnavailableError,
-    TransportError,
 )
 from .floor_plan import resolve_current_queue_room, room_name_key
 from .hermes_reads import HermesReads
 from .mixed_bootstrap import MixedCoverageBootstrap
 from .models import FloorPlan, Room
+from .readback import async_confirm_readback
 from .telemetry import (
     decode_binary_state,
     decode_deep_mop_state,
@@ -976,22 +975,14 @@ class HermesCommands(HermesReads):
         expected: bool | float,
     ) -> None:
         """Wait for one acknowledged setting write to appear in fresh state."""
-        retried = False
-        try:
-            async with asyncio.timeout(_SETTING_READBACK_TIMEOUT_SECONDS):
-                while True:
-                    try:
-                        observed = decode(await self.async_get_property(property_name))
-                    except TransportError:
-                        # One read may land on a connection that just ended.
-                        if retried:
-                            raise
-                        retried = True
-                        observed = None
-                    if observed is not None and observed == expected:
-                        return
-                    await asyncio.sleep(_SETTING_READBACK_INTERVAL_SECONDS)
-        except TimeoutError as err:
-            raise RequestTimeoutError(
-                "The robot did not confirm the requested setting"
-            ) from err
+
+        async def shown() -> bool:
+            observed = decode(await self.async_get_property(property_name))
+            return observed is not None and observed == expected
+
+        await async_confirm_readback(
+            shown,
+            within=_SETTING_READBACK_TIMEOUT_SECONDS,
+            interval=_SETTING_READBACK_INTERVAL_SECONDS,
+            failure="The robot did not confirm the requested setting",
+        )
