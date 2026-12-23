@@ -48,6 +48,7 @@ from .client import (
 )
 from .config_flow_discovery import (
     async_discover_robots,
+    async_proved_address,
     async_select_discovery_host,
     discovery_certificate_identity,
     fallback_robot_name,
@@ -381,18 +382,17 @@ class MaticRobotConfigFlow(PairingImportFlow, config_entries.ConfigFlow, domain=
         hostname, self._discovered_serial = discovery_certificate_identity(
             discovery_info
         )
-        host = await async_select_discovery_host(discovery_info)
+        self.context["title_placeholders"] = {"name": robot_label(discovery_info)}
+        if self._discovered_serial:
+            configured = await self.async_set_unique_id(self._discovered_serial)
+            self._abort_if_configured_with_updates(
+                await async_proved_address(discovery_info) if configured else {}
+            )
         self._discovered = {
-            CONF_HOST: host,
+            CONF_HOST: await async_select_discovery_host(discovery_info),
             CONF_PORT: discovery_info.port,
             CONF_HOSTNAME: hostname,
         }
-        self.context["title_placeholders"] = {"name": robot_label(discovery_info)}
-        if self._discovered_serial:
-            await self.async_set_unique_id(self._discovered_serial)
-            self._abort_if_configured_with_updates(
-                {CONF_HOST: host, CONF_PORT: discovery_info.port}
-            )
         self._pairing_data = dict(self._discovered)
         return self._show_pairing_form("pair")
 
