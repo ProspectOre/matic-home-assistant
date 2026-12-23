@@ -56,17 +56,16 @@ async def test_only_nameable_schedules_with_a_known_state_change() -> None:
     client.async_get_tracked_collection_entries = AsyncMock(
         return_value=(
             HermesCollectionEntry(b"other", suggested),
-            HermesCollectionEntry(KEY, b"\xff"),
+            HermesCollectionEntry(b"garbled", b"\xff"),
             HermesCollectionEntry(KEY, suggested),
         )
     )
-    (stored,) = await client.schedules.async_read()
-    assert (stored.key, stored.schedule.enabled) == (KEY, None)
+    # One the robot can't be asked for by name is still listed.
+    unnamed, stored = await client.schedules.async_read()
+    assert (unnamed.key, unnamed.editable) == (b"other", False)
+    assert (stored.key, stored.schedule.enabled, stored.editable) == (KEY, None, False)
 
-    async def transmit(_channel, _payload, *, before_send):
-        await before_send()
-        raise AssertionError("sent")
-
-    client._connection._async_send_channel_payload = transmit
+    client._connection._async_send_channel_payload = AsyncMock()
     with pytest.raises(ScheduleChangedError):
         await client.schedules.async_set_enabled(KEY, stored.revision, True)
+    client._connection._async_send_channel_payload.assert_not_awaited()

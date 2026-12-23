@@ -6,13 +6,13 @@ import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
 
 const EVERY_DAY = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 const row = (changes) => ({
-  id: "0a", revision: "1", name: "Morning", enabled: true, weekdays: EVERY_DAY, minute: 480,
+  id: "0a", revision: "1", name: "Morning", enabled: true, editable: true, weekdays: EVERY_DAY, minute: 480,
   timezone: null, cleaning_mode: "vacuum", rooms: ["Kitchen", "Hall"], room_count: 2, ...changes,
 });
 const SCHEDULES = [
   row({}),
   row({ id: "0b", name: null, enabled: false, weekdays: ["monday", "friday"], minute: 1110, timezone: "Asia/Tokyo", cleaning_mode: null, rooms: ["Hall"], room_count: 3 }),
-  row({ id: "0c", name: "Suggested", enabled: null, rooms: [], room_count: 1 }),
+  row({ id: "0c", name: "Suggested", enabled: null, editable: false, rooms: [], room_count: 1 }),
 ];
 
 const openSchedules = async (page, schedules = SCHEDULES) => {
@@ -42,8 +42,8 @@ test("schedules show their days, time and rooms, and a switch turns one off @mob
   const unnamed = section.getByRole("switch", { name: "Scheduled clean" });
   await expect(unnamed).toHaveAttribute("aria-checked", "false");
   await expect(unnamed).toHaveAccessibleDescription(/^Mon, Fri · 6:30\sPM \(Asia\/Tokyo\) · 3 rooms$/);
-  // A state the robot doesn't say can't be changed here.
-  await expect(section.getByRole("listitem").filter({ hasText: "Suggested" })).toContainText("can't tell if this one is on");
+  // One no edit can name, or whose state is unknown.
+  await expect(section.getByRole("listitem").filter({ hasText: "Suggested" })).toContainText("can only be changed in the Matic app");
   await expect(section.getByRole("switch")).toHaveCount(2);
   await expect(section.getByRole("button", { name: "Remove Suggested" })).toHaveCount(0);
 

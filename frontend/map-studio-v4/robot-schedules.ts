@@ -19,6 +19,7 @@ interface Schedule {
   readonly revision: string;
   readonly name: string | null;
   readonly enabled: boolean | null;
+  readonly editable: boolean;
   readonly weekdays: readonly string[];
   readonly minute: number | null;
   readonly timezone: string | null;
@@ -201,12 +202,11 @@ li { border-block-start: 1px solid var(--ms-line); }
         <button class="ms-btn ms-btn--primary ms-btn--danger" type="button" ?disabled=${this.#held()}
           @click=${() => void this.#change("DELETE", schedule)}>${this.#t("v4_schedule_remove", "Remove schedule")}</button>
       </div></div></li>`;
-    const known = schedule.enabled !== null;
     return html`<li class="schedule">
       <span class="ms-row__body"><strong id=${`name-${index}`} dir="auto">${name}</strong>
         <small class="ms-meta" id=${`detail-${index}`}>${this.#detail(schedule)}</small>
-        ${known ? nothing : html`<small class="ms-meta">${this.#t("v4_schedule_state_unknown", "Home Assistant can't tell if this one is on. Change it in the Matic app.")}</small>`}</span>
-      ${known ? html`<button class="ms-btn remove" type="button" data-remove=${schedule.id} ?disabled=${this.#held()}
+        ${schedule.editable ? nothing : html`<small class="ms-meta">${this.#t("v4_schedule_app_only", "This one can only be changed in the Matic app.")}</small>`}</span>
+      ${schedule.editable ? html`<button class="ms-btn remove" type="button" data-remove=${schedule.id} ?disabled=${this.#held()}
           aria-label=${this.#t("v4_schedule_remove_named", "Remove {name}", { name })} aria-describedby=${`detail-${index}`}
           @click=${() => this.#ask(schedule, schedule.id)}>${icon(mdiTrashCanOutline)}</button>
         <button class="ms-switch" type="button" role="switch" aria-labelledby=${`name-${index}`} aria-describedby=${`detail-${index}`}

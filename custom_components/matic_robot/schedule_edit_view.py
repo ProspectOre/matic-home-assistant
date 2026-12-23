@@ -124,6 +124,7 @@ class MaticSchedulesView(HomeAssistantView):
                 "revision": stored.revision,
                 "name": schedule.name,
                 "enabled": schedule.enabled,
+                "editable": stored.editable,
                 "weekdays": schedule.weekdays,
                 "minute": schedule.minute_of_day,
                 "timezone": schedule.timezone or robot_zone,

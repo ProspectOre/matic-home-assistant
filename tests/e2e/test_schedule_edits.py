@@ -89,6 +89,7 @@ async def test_the_list_shows_what_the_robot_keeps(api, floor: SimFloor) -> None
         "id": schedule_key(MORNING).hex(),
         "name": "Morning",
         "enabled": True,
+        "editable": True,
         "weekdays": [
             "monday",
             "tuesday",
@@ -122,6 +123,8 @@ async def test_off_on_and_remove_each_send_one_edit(
     # Asking for what the robot already has sends nothing.
     row = await _named(api, "Morning")
     assert await api("PUT", _edit(row, enabled=True)) == (204, None)
+    client = loaded_entry.runtime_data.client
+    assert client.command_health["edit_schedule"] == "acknowledged"
 
     assert await api("DELETE", _edit(row)) == (204, None)
     _status, body = await api("GET")

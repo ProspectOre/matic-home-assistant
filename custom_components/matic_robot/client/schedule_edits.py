@@ -42,10 +42,6 @@ class ScheduleUnconfirmedError(MaticError):
     """An edit was sent, but the robot has not shown its result."""
 
 
-class _AlreadySet(MaticError):
-    """The robot already has the requested state, so nothing is sent."""
-
-
 @dataclass(frozen=True, slots=True)
 class StoredSchedule:
     """One cleaning schedule with what an edit needs to name it."""
@@ -54,6 +50,11 @@ class StoredSchedule:
     # Changes with any change to the schedule the robot stores.
     revision: str
     schedule: CleaningSchedule
+
+    @property
+    def editable(self) -> bool:
+        """Whether an edit can name this schedule and knows if it is on."""
+        return is_schedule_key(self.key) and self.schedule.enabled is not None
 
 
 class ScheduleEditor:
@@ -72,7 +73,7 @@ class ScheduleEditor:
         return {entry.key: entry.value for entry in entries}
 
     async def async_read(self) -> tuple[StoredSchedule, ...]:
-        """Read the schedules the robot has now, leaving out any it can't name."""
+        """Read the schedules the robot has now."""
         return tuple(
             stored
             for key, value in (await self._async_entries()).items()
@@ -86,11 +87,7 @@ class ScheduleEditor:
             stored = _stored(key, (await self._async_entries()).get(key, b""))
             return stored is not None and stored.schedule.enabled is enabled
 
-        def check(current: StoredSchedule) -> None:
-            if current.schedule.enabled is enabled:
-                raise _AlreadySet
-            if current.schedule.enabled is None:
-                raise ScheduleChangedError("The schedule's state is unknown")
+        def hold() -> None:
             # Held from before the send, so a cancelled request holds it too.
             self._unconfirmed[key] = (
                 revision,
@@ -103,10 +100,12 @@ class ScheduleEditor:
                 raise ScheduleUnconfirmedError(
                     "An earlier change to this schedule is not confirmed yet"
                 )
-            try:
-                await self._async_edit(ScheduleEdit.TOGGLE, key, revision, shown, check)
-            except _AlreadySet:
+            current = _require(key, await self._async_entries(), revision)
+            if current.schedule.enabled is enabled:
                 return
+            if not current.editable:
+                raise ScheduleChangedError("The schedule's state is unknown")
+            await self._async_edit(ScheduleEdit.TOGGLE, key, revision, shown, hold)
             self._unconfirmed.pop(key, None)
 
     async def async_remove(self, key: bytes, revision: str) -> None:
@@ -127,18 +126,16 @@ class ScheduleEditor:
         key: bytes,
         revision: str,
         shown: Callable[[], Awaitable[bool]],
-        check: Callable[[StoredSchedule], None] | None = None,
+        sending: Callable[[], None] | None = None,
     ) -> None:
         """Send one edit at most once, then wait for the robot to show it."""
         may_have_been_sent = False
 
         async def before_send() -> None:
             nonlocal may_have_been_sent
-            current = _stored(key, (await self._async_entries()).get(key, b""))
-            if current is None or current.revision != revision:
-                raise ScheduleChangedError("The schedule changed before the edit")
-            if check is not None:
-                check(current)
+            _require(key, await self._async_entries(), revision)
+            if sending is not None:
+                sending()
             may_have_been_sent = True
 
         try:
@@ -161,7 +158,14 @@ class ScheduleEditor:
             raise ScheduleUnconfirmedError(str(err)) from err
 
 
+def _require(key: bytes, entries: dict[bytes, bytes], revision: str) -> StoredSchedule:
+    current = _stored(key, entries.get(key, b""))
+    if current is None or current.revision != revision:
+        raise ScheduleChangedError("The schedule changed before the edit")
+    return current
+
+
 def _stored(key: bytes, value: bytes) -> StoredSchedule | None:
-    if not is_schedule_key(key) or (schedule := decode_schedule(value)) is None:
+    if (schedule := decode_schedule(value)) is None:
         return None
     return StoredSchedule(key, hashlib.sha256(value).hexdigest(), schedule)
