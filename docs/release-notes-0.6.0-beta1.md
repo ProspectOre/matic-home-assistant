@@ -118,7 +118,7 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   holding each room, and each held room fires **Room held**.
 - **Rooms changed in the Matic app.** Your plans and Home Assistant areas follow
   a room when a map edit renames it or gives it a new ID under the same name.
-  Its settings stay, and a new ID restarts its schedule progress. A Repair
+  Its settings stay, and a new ID restarts its cleaning routine progress. A Repair
   appears only when a room a plan or an area uses is gone with no clear
   replacement, and clears by itself if the room comes back.
 - **Tiptoe for one room.** Turn on **Tiptoe** for a room in a plan and the robot
@@ -211,7 +211,7 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   Cleaning finished.
 - **Logbook.** Each run event shows once in the logbook, for example "Matic
   Cleaning run: Room finished".
-- **How a clean ended.** The Cleaning finished event and the Robot cleaning runs
+- **How a clean ended.** The Cleaning finished event and the Recorded cleans
   sensor say whether a clean finished on its own or was stopped, and `unknown`
   for any other ending. Their `started_by` and `latest_started_by` name what
   the robot recorded as starting it.

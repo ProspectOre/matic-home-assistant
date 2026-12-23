@@ -1257,9 +1257,9 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(gallery.locator("[data-plan-run]")).toHaveText(["Run"]);
     const weekend = gallery.getByRole("button", { name: /^Weekend refresh/ });
     await expect(weekend.locator(".ms-chip")).toHaveCount(0);
-    await expect(gallery.getByText("Reset schedule progress to run this plan.", { exact: true })).toBeVisible();
+    await expect(gallery.getByText("Reset progress to run this plan.", { exact: true })).toBeVisible();
     await expect(weekend.locator(".line")).toHaveCount(0);
-    await expect(weekend).toHaveAccessibleDescription(/Reset schedule progress to run this plan/);
+    await expect(weekend).toHaveAccessibleDescription(/Reset progress to run this plan/);
     await expect(gallery.getByRole("button", { name: "Run plan Weekend refresh" })).toHaveCount(0);
     const paused = gallery.getByRole("button", { name: /^Guest prep/ });
     await expect(paused.getByText("Paused", { exact: true })).toBeVisible();
@@ -1505,7 +1505,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(gallery.getByText("Needs attention", { exact: true })).toHaveCount(1);
     await expect(gallery.locator(".problem")).toHaveCount(0);
     await expect(gallery.getByRole("button", { name: "Try again", exact: true })).toHaveCount(0);
-    await expect(gallery.getByText("Reset Living room’s schedule progress to run this plan.").first()).toBeVisible();
+    await expect(gallery.getByText("Reset Living room’s progress to run this plan.").first()).toBeVisible();
     await gallery.getByRole("button", { name: "Review Living room", exact: true }).click();
     expect(await gallery.evaluate((element) => element.getWorkspaceSnapshot().planView)).toBe("edit");
     // Edit opens that room's settings sheet with its heading focused; Back returns to the row.
@@ -9293,7 +9293,7 @@ test.describe("plan primary action", () => {
     // plan-cadence-blocked: Kitchen holds invalid_cadence_policy and mop_progress_unverified; progress wins.
     expect(await primary(page, "plan-cadence-blocked", { state: run })).toEqual({
       id: "run-plan", label: "Run plan", labelKey: "v4_action_run_plan", enabled: false,
-      reason: "Reset {room}’s schedule progress to run this plan.",
+      reason: "Reset {room}’s progress to run this plan.",
       reasonKey: "v4_reason_plan_room_progress",
       reasonPlaceholders: { room: "Kitchen" },
       jump: { label: "Review {room}", labelKey: "v4_review_room", labelPlaceholders: { room: "Kitchen" }, roomId: "room-a" },
@@ -9301,11 +9301,11 @@ test.describe("plan primary action", () => {
     const cases = [
       [["coverage_progress_unverified", "identity_changed"], "v4_reason_plan_room_progress"],
       [["room_not_on_current_map", "identity_changed"], "v4_reason_plan_room_map",
-        "Can't run this plan until you review {room}'s schedule on this map."],
+        "Can't run this plan until you review {room}'s cleaning routine on this map."],
       [["shared_schedule_unavailable", "room_not_on_current_map"], "v4_reason_plan_room_off_map",
         "Can't run this plan until {room} is on the current map or removed from the plan."],
       [["coverage_requires_vacuum", "shared_schedule_unavailable"], "v4_reason_plan_room_schedule",
-        "Can't run this plan until you fix {room}'s schedule."],
+        "Can't run this plan until you fix {room}'s cleaning routine."],
       [["coverage_requires_vacuum", "invalid_cadence_policy"], "v4_reason_plan_room_schedule"],
       [["mop_due", "coverage_requires_vacuum"], "v4_reason_plan_room_mode",
         "Can't run this plan until {room} uses a vacuum mode or its vacuum rotation is off."],
@@ -9355,7 +9355,7 @@ test.describe("plan primary action", () => {
     }, GALLERY_TAG);
     // The reason ends in the link that opens that room.
     await expect(gallery.locator(".action-reason")).toHaveText(
-      "Reset Kitchen’s schedule progress to run this plan. Review Kitchen",
+      "Reset Kitchen’s progress to run this plan. Review Kitchen",
     );
   });
 });
@@ -10163,7 +10163,7 @@ test.describe("plan shell", () => {
     const gallery = await wide(page, "plan-cadence-blocked");
     await intent(page, { type: "set-plan-view", view: "run" });
     const reason = gallery.locator(".workflow > .action-bar .action-reason");
-    await expect(reason).toContainText("Reset Kitchen’s schedule progress to run this plan.");
+    await expect(reason).toContainText("Reset Kitchen’s progress to run this plan.");
     await expect(reason.locator("bdi").first()).toHaveText("Kitchen");
     const review = reason.getByRole("button", { name: "Review Kitchen", exact: true });
     await expect(review.locator("bdi")).toHaveText("Kitchen");

@@ -62,11 +62,11 @@ cannot clear a due mop.
 | Customized or fixed plan | Uses its own settings | No |
 | Matic Map > Clean everything or Choose rooms | Yes, by default | Yes |
 | Choose rooms with **Use shared routines** off | Uses your selection | Yes, for compatible confirmed work |
-| Matic app, app schedule or robot controls | Uses its own settings | Only confirmed room cleans with **App-started cleanings** on |
+| Matic app, app schedule or robot controls | Uses its own settings | Only confirmed room cleans with **Count app-started cleans** on |
 | Home Assistant room sequence | Only when requested | Only when tracking is enabled |
 | Custom area | No | No |
 
-**App-started cleanings** is on by default. Change it with **Count app-started cleans** in Matic Map's
+**Count app-started cleans** is on by default. Change it in Matic Map's
 **Robot settings**, or in the integration's settings. It counts eligible results from
 activation onward, not earlier cleans, and does not change what the Matic app or robot
 requests. An imported clean can advance the count, but does not confirm a vacuum coverage level. A due Heavy duty
@@ -121,7 +121,7 @@ finishes, even if the result arrives later. With one clean per room, Kitchen fin
   skips the room and checks again automatically. Tap **Check again** on Home or Plans to refresh sooner.
 - For rooms with limits, use Matic Map or a saved plan. Other Home Assistant starts are refused.
 - Confirmed same-day cleans started from the Matic app, a robot schedule or the robot’s button
-  count once per room. **App-started cleanings** controls shared routines only.
+  count once per room. **Count app-started cleans** controls shared routines only.
 
 ## Understand progress and results
 
@@ -140,8 +140,8 @@ every plan using this routine. The other count and cleaning history stay intact.
 Edits and resets wait while the
 affected room is queued, running, or its result is still being confirmed.
 
-When Home Assistant can't confirm a shared schedule's counts, plans that use it
-can't run until you choose **Reset schedule progress** under the room's reason.
+When Home Assistant can't confirm a shared routine's counts, plans that use it
+can't run until you choose **Reset progress** under the room's reason.
 That resets mopping and the vacuum rotation together, since resetting one of
 them leaves the other's count unconfirmed.
 

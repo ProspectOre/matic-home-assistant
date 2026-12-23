@@ -84,7 +84,7 @@ test.describe("the plan shortcut opens the full due list", () => {
   test("a blocked plan's reason shows whole too", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "home-plan-blocked", viewport: { width: 1440, height: 900 } });
     const card = shortcutTile(gallery, "Daily clean");
-    await expect(card.locator(".saved-row__open")).toHaveAccessibleDescription("Reset Kitchen’s schedule progress to run this plan.");
+    await expect(card.locator(".saved-row__open")).toHaveAccessibleDescription("Reset Kitchen’s progress to run this plan.");
     await expect(card.getByRole("button", { name: "Review" })).toBeVisible();
     await expect(runButton(gallery, "Daily clean")).toHaveCount(0);
     expect(await card.evaluate((element) => element.scrollHeight > element.clientHeight + 1)).toBe(false);

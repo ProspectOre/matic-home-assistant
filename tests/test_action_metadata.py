@@ -34,7 +34,8 @@ DENYLIST = re.compile(
     r"fingerprint|sha-256|wire-shape|hermes|token|ledger|epoch|stable id|"
     r"native|oem|coherence|reconciliation|runner lock|handoff|recheck|"
     r"credential|bond|local access|pinned|certificate|tls|workspace|"
-    r"map studio|routine|cleaning system|intent)(s|es)?\b|\bverif\w*",
+    r"map studio|(?<!cleaning )(?<!shared )(?<!this )routine|cleaning system|"
+    r"intent)(s|es)?\b|\bverif\w*",
     re.IGNORECASE,
 )
 
@@ -44,7 +45,7 @@ def test_action_names_follow_the_glossary() -> None:
     assert {key: names[key] for key in ADVANCED_ACTIONS} == ADVANCED_ACTIONS
     assert names["run_selected_plan"] == "Run plan"
     assert names["stop_intelligent_cleaning"] == "Stop cleaning"
-    assert names["reset_plan_history"] == "Reset room cleaning history"
+    assert names["reset_plan_history"] == "Reset Smart Order"
     ordinary = set(names) - set(ADVANCED_ACTIONS)
     assert not any(names[key].startswith("Advanced:") for key in ordinary)
 
