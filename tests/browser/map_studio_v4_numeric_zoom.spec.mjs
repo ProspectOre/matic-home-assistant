@@ -117,7 +117,7 @@ test("numeric zoom rejects invalid input and closes without losing camera state"
   await expect.poll(() => percent(canvas)).toBeCloseTo(400, 5);
 });
 
-for (const mode of ["2D", "3D"]) test(`open numeric zoom tracks viewport changes without replacing an edit in ${mode}`, async ({ page }) => {
+for (const mode of ["2D", "3D"]) test(`open numeric zoom holds through viewport changes without replacing an edit in ${mode}`, async ({ page }) => {
   const gallery = await mount(page, "ready", false);
   await selectMapView(gallery, mode === "2D" ? "2D photo" : "3D");
   const canvas = gallery.locator(".map-canvas");
@@ -128,18 +128,21 @@ for (const mode of ["2D", "3D"]) test(`open numeric zoom tracks viewport changes
   const output = dialog.getByLabel("Current zoom", { exact: true });
   await dialog.getByRole("button", { name: "400%", exact: true }).click();
   await expect.poll(() => percent(canvas)).toBeCloseTo(400, 5);
-  await page.setViewportSize({ width: 1100, height: 760 });
-  await expect.poll(() => percent(canvas)).not.toBeCloseTo(400, 1);
-  const resized = Math.round(await percent(canvas));
-  await expect(output).toHaveText(`${resized}%`);
-  await expect(input).toHaveValue(String(resized));
-  await input.press("Enter");
-  await expect.poll(() => percent(canvas)).toBeCloseTo(resized, 5);
+  const fitDistance = () => canvas.evaluate(element => element.rendererDiagnostics().fitDistance);
+  const resize = async (width) => {
+    const before = await fitDistance();
+    await page.setViewportSize({ width, height: 760 });
+    await expect.poll(fitDistance).not.toBeCloseTo(before, 2);
+  };
+  await resize(1100);
+  await expect.poll(() => percent(canvas)).toBeCloseTo(400, 5);
+  await expect(output).toHaveText("400%");
+  await expect(input).toHaveValue("400");
 
   await input.fill("375");
-  await page.setViewportSize({ width: 1080, height: 760 });
-  await expect.poll(() => percent(canvas)).not.toBeCloseTo(resized, 1);
-  await expect(output).toHaveText(`${Math.round(await percent(canvas))}%`);
+  await resize(1080);
+  await expect.poll(() => percent(canvas)).toBeCloseTo(400, 5);
+  await expect(output).toHaveText("400%");
   await expect(input).toHaveValue("375");
   await expect(input).toBeFocused();
   await input.press("Enter");
@@ -193,9 +196,11 @@ test("numeric zoom stays accurate through fitted resizing, host reconnect and re
   await expect.poll(() => canvas.evaluate(element => element.rendererDiagnostics()?.sceneRevision)).not.toBeNull();
   await dialog.getByRole("button", { name: "400%", exact: true }).click();
   await expect.poll(() => percent(canvas)).toBeCloseTo(400, 5);
+  const zoomedWidth = await canvas.evaluate(element => element.clientWidth);
   await page.setViewportSize({ width: 1000, height: 760 });
-  await expect.poll(() => percent(canvas)).not.toBeCloseTo(400, 1);
-  await expect(dialog.getByLabel("Current zoom", { exact: true })).toHaveText(`${Math.round(await percent(canvas))}%`);
+  await expect.poll(() => canvas.evaluate(element => element.clientWidth)).toBeLessThan(zoomedWidth);
+  await expect.poll(() => percent(canvas)).toBeCloseTo(400, 5);
+  await expect(dialog.getByLabel("Current zoom", { exact: true })).toHaveText("400%");
 
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
   await page.setViewportSize({ width: 1180, height: 760 });

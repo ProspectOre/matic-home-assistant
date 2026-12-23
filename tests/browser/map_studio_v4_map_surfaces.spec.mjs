@@ -617,7 +617,7 @@ test.describe("Full map", () => {
     expect(exit.width).toBeGreaterThanOrEqual(44);
   });
 
-  test("a fitted map stays fitted across the toggle and a moved one keeps its target (framed bounds)", async ({ page }) => {
+  test("a fitted map stays fitted across the toggle and a moved one keeps its target and zoom (framed bounds)", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "ready", viewport: { width: 1024, height: 768 } });
     await selectMapView(gallery, "3D");
     await fitMap(gallery);
@@ -643,7 +643,8 @@ test.describe("Full map", () => {
     await drag(page, from, { x: from.x + 80, y: from.y + 30 });
     await expect.poll(async () => (await renderer()).fitActive).toBe(false);
     const moved = await three();
-    const movedDistance = (await renderer()).cameraDistance;
+    const zoom = async () => { const { fitDistance, cameraDistance } = await renderer(); return fitDistance / cameraDistance; };
+    const movedZoom = await zoom();
     await fullMapToggle(gallery).click();
     await expect.poll(async () => (await snapshot(page)).fullMap).toBe(true);
     await page.waitForTimeout(100);
@@ -651,7 +652,7 @@ test.describe("Full map", () => {
     expect(after.targetX).toBeCloseTo(moved.targetX, 4);
     expect(after.targetZ).toBeCloseTo(moved.targetZ, 4);
     expect(after.yaw).toBeCloseTo(moved.yaw, 4);
-    expect((await renderer()).cameraDistance).toBeCloseTo(movedDistance, 6);
+    expect(await zoom()).toBeCloseTo(movedZoom, 6);
   });
 });
 

@@ -617,8 +617,8 @@ export class EffectController {
         appearance: loadedPreferences.appearance,
         labelsVisible: loadedPreferences.labels,
         quality: loadedPreferences.quality,
-        cameras: loadedPreferences.cameras,
-        cameraKey: loadedPreferences.cameraKey,
+        cameras: {},
+        cameraKey: null,
         layerChoices: loadedPreferences.layers,
       } : {}),
     });
