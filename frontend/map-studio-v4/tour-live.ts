@@ -1,6 +1,7 @@
 import { mdiImageOutline } from "@mdi/js";
 import { css, html, nothing } from "lit";
 import { icon, iconClose, iconDone } from "./icons";
+import { deletedPhotos } from "./photo-deletions";
 
 /** A running tour as the photo controls report it (photo_tours.py `progress`). */
 export interface TourProgress {
@@ -48,10 +49,10 @@ export const checkRows = (t: Translate, { photos, missed = [] }: CheckResult): T
     ? t("v4_photo_missed_arrival", "The robot couldn’t get there.") : t("v4_photo_missed_photo", "No photo arrived.") }))];
 };
 
-/** A finished check without the deleted photos, or null when nothing else is left to show. */
-export const withoutDeleted = (done: TourDone, deleted: ReadonlySet<string>): TourDone | null => {
-  const rows = done.rows.filter(({ photo }) => !photo || !deleted.has(photo));
-  return rows.length ? { ...done, rows } : null;
+/** A finished check without the deleted photos, or null when that leaves nothing to say. */
+export const withoutDeleted = (done: TourDone): TourDone | null => {
+  const rows = done.rows.filter(({ photo }) => !photo || !deletedPhotos.has(photo));
+  return rows.length || done.ended ? { ...done, rows } : null;
 };
 
 /** How a card shows and opens a photo: its preview, once read, and the viewer. */
@@ -121,8 +122,6 @@ export function tourLive(t: Translate, options: {
   failed: boolean;
   stopping: boolean;
   offline?: boolean;
-  /** Photos deleted meanwhile: the check still reports the ones it took. */
-  deleted: ReadonlySet<string>;
   stop: () => void;
 } & PhotoOpener) {
   const { running, failed, stopping } = options;
@@ -142,7 +141,7 @@ export function tourLive(t: Translate, options: {
       aria-valuemin="0" aria-valuemax=${p.total} aria-valuenow=${p.saved}>
       <span style=${`inline-size:${100 * p.saved / p.total}%`}></span></div>` : nothing}
     ${p?.stops.length ? html`<ol class="stops" tabindex="0" aria-label=${t("v4_live_stops", "Stops")}>${p.stops.map(({name, state, photos}, index) => {
-      const photo = photos.filter(id => !options.deleted.has(id)).at(-1);
+      const photo = photos.filter(id => !deletedPhotos.has(id)).at(-1);
       return html`<li
         class=${state} aria-current=${state === "now" ? "step" : nothing}>
         ${photo ? photoThumb(photo, t("v4_live_open", "Open the photo of {place}", {place:name}), options)

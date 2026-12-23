@@ -63,14 +63,17 @@ test("a finished check drops a photo that is deleted, and closes with its last o
   expect(await page.evaluate(() => window.__photoDeletes)).toEqual(ids);
 });
 
-test("a photo deleted while its check runs is in neither the live card nor the result", async ({ page }) => {
+for (const then of ["the check finishes", "the check ends early", "Photos is opened again"]) test(`a photo deleted from a running check stays out once ${then}`, async ({ page }) => {
+  const early = then === "the check ends early";
   const controls = await photoActions(page);
   await controls.getByRole("button", { name: "New photo check" }).click();
   await controls.getByLabel("Add a stop").selectOption("r:r1");
   const [gone, kept] = GALLERY.albums.find(({ photos }) => photos.length > 1).photos.map(({ photo_id: id }) => id);
-  await page.evaluate(([first, second]) => {
+  await page.evaluate(([first, second, ended]) => {
     window.__tourResponse = new Promise((resolve) => {
-      window.__finishCheck = () => resolve({ robots: [{ entity_id: "vacuum.synthetic", photos: [{ room: "Kitchen", photo_id: first }, { room: "Hall", photo_id: second }] }] });
+      window.__finishCheck = () => resolve({ robots: [{ entity_id: "vacuum.synthetic", ...(ended
+        ? { error: { reason: "photo_tour_robot_busy" }, photos: [{ room: "Kitchen", photo_id: first }] }
+        : { photos: [{ room: "Kitchen", photo_id: first }, { room: "Hall", photo_id: second }] }) }] });
     });
     // The controls are read once more before the start, so the check shows as running just after it.
     const calls = window.__panelFixture.serviceCalls;
@@ -80,7 +83,7 @@ test("a photo deleted while its check runs is in neither the live card nor the r
       Object.assign(window.__photoControls, { running: true, progress: { id: "active", phase: "visiting", current: "Hall", next: null, saved: 1, total: 2,
         route: null, stops: [{ name: "Kitchen", state: "saved", photos: [first] }, { name: "Hall", state: "now", photos: [] }] } });
     }, 10);
-  }, [gone, kept]);
+  }, [gone, kept, early]);
   await controls.getByRole("button", { name: "Start check" }).click();
   const live = controls.locator(".live .thumb");
   await live.click();
@@ -89,8 +92,18 @@ test("a photo deleted while its check runs is in neither the live card nor the r
   await viewer.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(live).toHaveCount(0);
   await viewer.getByRole("button", { name: "Close", exact: true }).click();
+  if (then === "Photos is opened again") {
+    const panel = page.locator("[data-test-panel=true]");
+    await spaceTab(panel, "Home").click();
+    await openPhotos(panel);
+    await expect(controls.locator(".live .stops li")).toHaveCount(2);
+    await expect(live).toHaveCount(0);
+    expect(await page.evaluate(() => window.__photoDeletes)).toEqual([gone]);
+    return;
+  }
   await page.evaluate(() => { Object.assign(window.__photoControls, { running: false, progress: null }); window.__finishCheck(); });
-  await expect(controls.locator(".result li")).toHaveText(["Hall"]);
+  if (early) await expect(controls.getByRole("heading", { name: "Check ended early" })).toBeFocused();
+  await expect(controls.locator(".result li")).toHaveText(early ? [] : ["Hall"]);
   expect(await page.evaluate(() => window.__photoDeletes)).toEqual([gone]);
 });
 

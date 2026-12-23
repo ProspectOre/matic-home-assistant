@@ -3,8 +3,14 @@ import type { PhotoGallery } from "./photo-gallery-data";
 
 const PHOTO_DELETED = "matic-photo-deleted";
 
+const deleted = new Set<string>();
+
+/** Photos deleted since the page loaded: a photo check still reports the ones it took. */
+export const deletedPhotos: ReadonlySet<string> = deleted;
+
 /** Tells every open view that a photo is gone; the view that asked may be closed by now. */
 export const announceDeletedPhoto = (id: string): void => {
+  deleted.add(id);
   window.dispatchEvent(new CustomEvent(PHOTO_DELETED, { detail: id }));
 };
 
