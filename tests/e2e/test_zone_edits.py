@@ -456,7 +456,7 @@ async def test_a_refused_command_or_unread_map_changes_nothing(
     assert await ask() == (409, "zone_unreadable")
     robot.unsupported.discard("zones")
     # A region that can't be read could be the one an edit would lose.
-    robot.set_collection("zones", [(zone_key(7, 0), b"")])
+    robot.set_collection("zones", [(zone_key(7, 0), b"\xff")])
     assert await ask() == (409, "zone_unreadable")
     robot.set_collection("zones", [])
     monkeypatch.setattr(

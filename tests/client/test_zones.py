@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import struct
 from dataclasses import replace
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from google.protobuf.message import DecodeError
 
+from custom_components.matic_robot.client.api import MaticHermesClient
 from custom_components.matic_robot.client.models import (
     FloorPlan,
     HermesCollectionEntry,
@@ -236,3 +238,14 @@ def test_an_earlier_zone_is_held_only_while_all_of_it_is() -> None:
     assert not zones_cover_zone((), old)
     assert not zones_cover_zone((replace(old, class_value=3),), old)
     assert not zones_cover_zone((replace(old, mission_id=8),), old)
+
+
+async def test_a_zone_removed_during_the_read_is_left_out() -> None:
+    removed, kept = (
+        HermesCollectionEntry(_key(7, 0, region_id), _value()) for region_id in (1, 2)
+    )
+    client = MaticHermesClient("robot.local", 1, hostname="robot.local")
+    updates = AsyncMock(return_value=(removed, kept, replace(removed, value=b"")))
+    with patch.object(client, "async_get_tracked_collection_entries", updates):
+        (zone,) = await client.async_get_zones()
+    assert zone.region_id == 2
