@@ -13,6 +13,8 @@ const command = async (page) => {
 
 async function tapMap(page, x, y) {
   const map = page.getByRole("region", { name: "Interactive map", exact: true });
+  // The code that answers a tap loads after the map is drawn.
+  await expect.poll(() => map.evaluate((region) => Boolean(region.getRootNode().host.rendererController.layers))).toBe(true);
   const at = await map.evaluate((region, point) => {
     const canvas = region.getRootNode().host;
     const { x, y } = canvas.rendererController.mapToScreen(point);
