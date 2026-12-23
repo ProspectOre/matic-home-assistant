@@ -79,8 +79,8 @@ physical-test limits.
 An administrator can rename the robot, a floor or a room, and delete a photo,
 from Matic Map. Home Assistant writes these only from that direct action, never
 from an automation. None of the app's write commands carries a revision or
-confirmation, so after each write Home Assistant reads the data back for up to
-10 seconds and reports a write that does not show up as not confirmed. It never
+confirmation, so after each write Home Assistant reads the data back, names
+for up to 10 seconds and photos for up to 30, and reports a write that does not show up as not confirmed. It never
 sends one twice. It does not write zones or schedules, and deleting a map,
 deleting a floor and factory reset stay in the app.
 
