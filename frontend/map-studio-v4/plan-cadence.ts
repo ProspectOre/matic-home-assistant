@@ -3,14 +3,13 @@ import { html, nothing } from "lit";
 import { ref } from "lit/directives/ref.js";
 import type {
   CadenceReason,
-  CleaningMode,
   CoverageSetting,
   PlanRoom,
   PlansCatalog,
   RoomCadencePolicy,
   RoomCadenceProgress,
 } from "./backend-contracts";
-import { CLEANING_MODES } from "./backend-contracts";
+import { COVERAGES, modeLabel } from "./cleaning-labels";
 import type { CadenceResetMode, WorkspaceIntent, WorkspaceState } from "./contracts";
 import { formatList } from "./localize";
 import { formatNumber, shortRoomList, type Translate } from "./plan-copy";
@@ -21,15 +20,6 @@ import type { MenuController } from "./menu-controller";
 import { MOP_INTERVAL_MIN, snapInterval, stepper } from "./stepper";
 
 export { snapInterval, stepInterval } from "./stepper";
-
-export const MODES: readonly CleaningMode[] = CLEANING_MODES;
-export const COVERAGES: readonly CoverageSetting[] = ["quick", "standard", "heavy_duty"];
-
-export const modeLabel = (t: Translate, mode: CleaningMode): string =>
-  mode === "vacuum" ? t("vacuum", "Vacuum") : mode === "mop" ? t("mop", "Mop") : t("vacuum_and_mop", "Vacuum and mop");
-
-export const coverageLabel = (t: Translate, value: CoverageSetting): string =>
-  value === "quick" ? t("quick", "Quick") : value === "standard" ? t("standard", "Optimal") : t("heavy_duty", "Heavy duty");
 
 const coverageNeedsVacuum = (t: Translate): string =>
   t("v4_cadence_coverage_requires_vacuum", "The vacuum rotation needs a cleaning mode that includes vacuuming, so change the mode or turn the rotation off.");

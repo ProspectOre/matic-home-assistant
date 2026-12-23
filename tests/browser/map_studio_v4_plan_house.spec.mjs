@@ -83,10 +83,14 @@ test.describe("plans in a lived-in house", () => {
     }
   });
 
-  test("a run in progress keeps Stop in reach and says why each runnable plan is held", async ({ page }) => {
+  test("a run in progress keeps Stop in reach and says once why every plan waits", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "house-plan-running", viewport: PHONE });
     await expect(gallery.getByRole("button", { name: "Stop cleaning", exact: true })).toBeVisible();
-    await expect(gallery.getByText("Stop the current clean first.")).toHaveCount(4);
-    await expect(gallery.getByRole("button", { name: /^Guest ready/ })).not.toContainText("Stop the current clean first.");
+    const reason = "You can start a new clean when it's done.";
+    await expect(gallery.getByText(reason, { exact: true })).toHaveCount(1);
+    await expect(gallery.getByText("Stop the current clean first.")).toHaveCount(0);
+    const runs = gallery.locator(".saved-row__run");
+    await expect(runs).toHaveCount(4);
+    for (const run of await runs.all()) await expect(run).toHaveAccessibleDescription(reason);
   });
 });

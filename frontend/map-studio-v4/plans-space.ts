@@ -94,8 +94,7 @@ export function recover(
 export class MaticPlansSpaceV4 extends SpaceView {
   static override styles = [...SpaceView.styles, sheetStyles, css`
 .fact { flex: 0 1 auto; min-inline-size: 0; text-align: end; overflow-wrap: anywhere; }
-.pin:not(:has(*)) { display: none; }
-.pin > .ms-switch-row { padding: var(--ms-space-2) var(--ms-space-4); }
+.pin > .ms-group:not(:has(*)) { display: none; }
 `];
 
   // The shell tracks edits across editor remounts and owns the storage baseline.
@@ -304,7 +303,7 @@ export class MaticPlansSpaceV4 extends SpaceView {
         ${this.#areaReviewSummary()}
         ${this.#line(draft.id === null ? null : this.#inPlans(draft.id), "p")}
         ${held ? html`<p class="ms-sr-only" id="review-held-reason">${held}</p>` : nothing}
-        ${draft.id === null ? nothing : html`<div class="ms-group pin">${homePinSwitch(this.tr, this.state, { kind: "area", id: draft.id }, (intent) => this.emit(intent))}</div>`}
+        ${draft.id === null ? nothing : html`<div class="sheet-group pin"><div class="ms-group">${homePinSwitch(this.tr, this.state, { kind: "area", id: draft.id }, (intent) => this.emit(intent))}</div></div>`}
       </div>
     `;
   }

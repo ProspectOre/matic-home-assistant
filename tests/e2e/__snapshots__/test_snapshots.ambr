@@ -765,7 +765,10 @@
       'unit_of_measurement': '×',
     }),
     'select.simulated_matic_cleaning_mode': dict({
-      'attributes': None,
+      'attributes': dict({
+        'matic_entry_id': str,
+        'matic_setting': 'cleaning_mode',
+      }),
       'device_class': None,
       'disabled_by': None,
       'entity_category': 'config',
@@ -782,7 +785,10 @@
       'unit_of_measurement': None,
     }),
     'select.simulated_matic_coverage': dict({
-      'attributes': None,
+      'attributes': dict({
+        'matic_entry_id': str,
+        'matic_setting': 'coverage_setting',
+      }),
       'device_class': None,
       'disabled_by': None,
       'entity_category': 'config',

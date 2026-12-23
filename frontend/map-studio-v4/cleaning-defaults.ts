@@ -2,7 +2,7 @@ import { html, nothing } from "lit";
 import type { CleaningMode, CoverageSetting } from "./backend-contracts";
 import type { WorkspaceState } from "./contracts";
 import { coverageHint } from "./coverage-hint";
-import { COVERAGES, MODES, coverageLabel, modeLabel } from "./plan-cadence";
+import { COVERAGES, MODES, coverageLabel, modeLabel } from "./cleaning-labels";
 import type { Translate } from "./plan-copy";
 import { settingValue, type CleaningDefaultKey } from "./robot-setting-values";
 import { sendSetting, settingUnavailable } from "./setting-switch";

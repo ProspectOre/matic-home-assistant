@@ -3,7 +3,8 @@ import type { CleaningMode, CoverageSetting, PlanRoom } from "./backend-contract
 import type { PlanDraftArea } from "./contracts";
 import { isNativeSelectControl } from "./gesture-controller";
 import { coverageHint } from "./coverage-hint";
-import { COVERAGES, MODES, coverageLabel, modeLabel, scheduleLine, settingLabel } from "./plan-cadence";
+import { COVERAGES, MODES, coverageLabel, modeLabel } from "./cleaning-labels";
+import { scheduleLine, settingLabel } from "./plan-cadence";
 import { formatNumber, type Translate } from "./plan-copy";
 import { roomSmartStop, roomTiptoe } from "./room-smart-stop";
 import { modeChangeNote, roomModePatch } from "./room-mode";
