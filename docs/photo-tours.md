@@ -12,7 +12,7 @@ Precise stops have been tested in simulation. Testing on a robot is still pendin
 In **Photos**, choose **Take photo** where the robot stands, or **New photo check** and
 [build it on the map](photo-routes.md#build-a-route-on-the-map).
 If you switch tabs while drafting a check, choose **New photo check** to pick up the stops on the same
-connected robot and map. The draft does not keep the AI task, question or consent, and **Cancel** clears it.
+robot and map. **Close** keeps them too, until you leave Photos. The AI task, question and consent are not kept.
 **Run again** opens the last successful check for review. On a phone held sideways where the panel is still a sheet, **Browse** jumps to the gallery filters.
 Review **Photo privacy** for exclusions, check permission and cooldown. Under **Ask AI about each photo**, choose a task
 and confirm sharing for this check. Answers appear only while Photos stays open. **Start check** says why it is off.

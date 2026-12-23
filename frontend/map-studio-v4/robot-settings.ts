@@ -8,6 +8,7 @@ import { isSelectedRobotUnavailable } from "./state";
 import { robotDetails } from "./robot-details";
 import { cleaningDefaults } from "./cleaning-defaults";
 import { settingSwitch } from "./setting-switch";
+import { waterFlowSetting } from "./water-flow-setting";
 import { tiptoeControl } from "./tiptoe-control";
 import { MapOptions } from "./map-options";
 import "./robot-options";
@@ -23,7 +24,8 @@ const REVEAL_STOPPERS = ["wheel", "touchmove", "keydown", "pointerdown"] as cons
 
 /**
  * Robot settings: the robot switcher, when there is a robot to switch to,
- * the robot's own settings (Double-pass mopping, Tiptoe, Child lock), the
+ * the robot's own settings (Double-pass mopping, Mopping water flow,
+ * Pet-waste avoidance, Tiptoe, Child lock), the
  * bag, firmware and Matic app schedules, the integration's own options
  * (robot-options.ts), and Map details,
  * the one entry to the map's support information, which load as the row opens.
@@ -38,6 +40,7 @@ export class MaticRobotSettingsV4 extends SpaceView {
 
   static override styles = [...SpaceView.styles, css`
 .ms-row__trail.warning { color: var(--ms-warning); }
+.water-flow { flex: none; inline-size: 6.5rem; }
 .defaults { display: grid; gap: var(--ms-space-2); padding: var(--ms-space-3) var(--ms-space-4); }
 .defaults-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--ms-space-2) var(--ms-space-3); }
 .tiptoe-times { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--ms-space-2) var(--ms-space-3); padding: var(--ms-space-2) var(--ms-space-4) var(--ms-space-3); }
@@ -140,6 +143,10 @@ export class MaticRobotSettingsV4 extends SpaceView {
         ? html`${cleaningDefaults(this.tr, this.state)}
           <div class="ms-group settings-group">${settingSwitch(this.tr, this.state, {
             key: "deep_mop", label: this.t("v4_deep_mop", "Double-pass mopping"), scope: this.t("v4_deep_mop_scope", "Mop each area twice on every run."),
+          })}
+          ${waterFlowSetting(this.tr, this.state)}
+          ${settingSwitch(this.tr, this.state, {
+            key: "pet_waste_avoidance", label: this.t("v4_pet_waste", "Pet-waste avoidance"), scope: this.t("v4_pet_waste_scope", "The robot steers around pet waste."),
           })}</div>
           ${tiptoeControl(this.tr, this.state, this.state.locale)}
           ${robotDetails(this.tr, this.state)}` : nothing}
@@ -149,7 +156,7 @@ export class MaticRobotSettingsV4 extends SpaceView {
         ${this.state.host.administrator ? html`<div>
           <button class="ms-row" type="button" aria-expanded=${String(this._mapsStorage)}
             @click=${(event: Event) => { this._mapsStorage = !this._mapsStorage; if (this._mapsStorage) this.#reveal(event.currentTarget as HTMLElement); else this.#stopReveal(); }}>
-            <span class="ms-row__body"><strong>${this.t("v4_archive_title", "Map history")}</strong>
+            <span class="ms-row__body"><span>${this.t("v4_archive_title", "Map history")}</span>
               ${this._mapsStorage ? nothing : html`<small>${this.t("v4_archive_settings_detail", "Choose whether to save map changes.")}</small>`}</span>
             <span class="ms-row__trail">${icon(this._mapsStorage ? iconChevronUp : iconChevronDown)}</span>
           </button>
@@ -157,7 +164,7 @@ export class MaticRobotSettingsV4 extends SpaceView {
         </div>` : nothing}
         <div>
           <button class="ms-row" type="button" aria-expanded=${String(open)} @click=${(event: Event) => { this._diagnostics = !open; if (open) this.#stopReveal(); else this.#reveal(event.currentTarget as HTMLElement); }}>
-            <span class="ms-row__body"><strong>${this.t("v4_map_details", "Map details")}</strong>${open ? nothing : html`<small>${this.t("v4_diagnostics_quick_detail", "Map status and support")}</small>`}</span>
+            <span class="ms-row__body"><span>${this.t("v4_map_details", "Map details")}</span>${open ? nothing : html`<small>${this.t("v4_diagnostics_quick_detail", "Map status and support")}</small>`}</span>
             <span class="ms-row__trail">${icon(open ? iconChevronUp : iconChevronDown)}</span>
           </button>
           ${open ? this.#details() : nothing}

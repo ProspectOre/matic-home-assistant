@@ -1,4 +1,5 @@
-import { css } from "lit";
+import { css, unsafeCSS } from "lit";
+import { PLAN_TOOLS_TAG } from "./element-tags";
 import { savedRowStyles } from "./saved-row-styles";
 
 // Shell rules for markup that renders only once the workflow chunk is ready
@@ -9,6 +10,8 @@ import { savedRowStyles } from "./saved-row-styles";
 export const shellWorkflowStyles = css`
     .ms-btn--primary[aria-disabled="true"]:not(.clean-bar > *) { --ms-local: var(--ms-surface-sunken); color: var(--ms-text); background: var(--ms-local); border-color: transparent; }
     .narrow .panel-top { max-block-size: 50%; padding-block-start: var(--ms-space-1); overflow: auto; overscroll-behavior: contain; }
+    /* The open More menu holds focus and hangs below the heading: a scroller there would cut off all but its first line. */
+    .narrow .panel-top:has(${unsafeCSS(PLAN_TOOLS_TAG)}:focus-within) { overflow: visible; }
     /* Editing a plan leaves the grip only its handle; the heading below it still swipes the sheet. */
     .narrow .sheet-grip:not(:has(.now-bar)) { min-block-size: 24px; padding-block: 0; }
     .compact .sheet-grip .action-bar { display: contents; }
@@ -75,6 +78,8 @@ export const shellWorkflowStyles = css`
     .panel-back { flex: none; }
     /* A long plan or room name wraps to a second line before it is cut. */
     .panel-heading bdi { display: -webkit-box; overflow: hidden; overflow-wrap: anywhere; text-overflow: ellipsis; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+    /* A custom area's name has the heading to itself: its Back is the arrow alone, as on a phone. */
+    [data-workflow="areaReview"] .panel-heading h2 bdi { -webkit-line-clamp: 3; }
     .panel-description { margin: var(--ms-space-1) 0 var(--ms-space-4); color: var(--ms-text-quiet); font: var(--ms-t-meta); }
     .panel-heading { margin-block-end: var(--ms-space-2); }
     .mobile-sheet[data-workflow="none"] .panel-heading:has(> .ms-sr-only:only-child) { margin-block-end: 0; }
@@ -132,8 +137,8 @@ export const shellWorkflowStyles = css`
     .action-jump { text-decoration: underline; }
 
 
-    .narrow .panel-back { inline-size: var(--ms-control); padding-inline: 0; }
-    .narrow .panel-back .ms-btn__label {
+    :is(.narrow, [data-workflow="areaReview"]) .panel-back { inline-size: var(--ms-control); padding-inline: 0; }
+    :is(.narrow, [data-workflow="areaReview"]) .panel-back .ms-btn__label {
       position: absolute;
       overflow: hidden;
       inline-size: 1px;

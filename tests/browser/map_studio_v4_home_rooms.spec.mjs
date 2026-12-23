@@ -394,11 +394,12 @@ test.describe("home by state", () => {
     await expect(panelOf(gallery).getByRole("button", { name: /diagnostics/i })).toHaveCount(0);
   });
 
-  for (const scenario of ["map-unavailable", "unsupported"]) {
+  for (const [scenario, reason] of [["map-unavailable", "Cleaning needs a live map."],
+    ["unsupported", "Start cleans in the Matic app, and check for a Matic (Unofficial) update."]]) {
     test(`${scenario}: the map reason and one recovery action (H8)`, async ({ page }) => {
       const gallery = await loadGallery(page, { scenario });
       await expect(home(gallery)).toBeAttached();
-      await expect(panelOf(gallery).locator(".now-detail")).toHaveText("Cleaning needs a live map.");
+      await expect(panelOf(gallery).locator(".now-detail")).toHaveText(reason);
       await expect(homeReason(gallery)).toHaveCount(0);
       await expect(homeCards(gallery)).toHaveCount(0);
       await expect(chooseRooms(gallery)).toHaveCount(0);

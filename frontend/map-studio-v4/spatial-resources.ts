@@ -74,6 +74,9 @@ interface FloorListReads {
 const mapChangedNotice = notice("info", "v4_notice_map_changed", "The map changed, so choose what to clean again.");
 
 /** Owns admitted spatial frames, their read lifecycles and recovery. */
+/** What an entry without a confirmed floor is waiting for: a map version that can't be read never confirms one. */
+const unconfirmed = (entry: MapEntry) => entry.health === "unsupported" ? "blocked" : "verifying";
+
 export class SpatialResources {
   readonly #store: WorkspaceStore;
   readonly #backend: MaticBackend;
@@ -553,7 +556,7 @@ export class SpatialResources {
       draftMapSessionKey: verifiedSession ?? previousDraftSession,
       managedLock: entryManagedLock(entry),
       generation: stamp.generation,
-      coherence: coherent ? (degraded ? "degraded" : retainedReadOnly ? "verifying" : "current") : "verifying",
+      coherence: coherent ? (degraded ? "degraded" : retainedReadOnly ? "verifying" : "current") : unconfirmed(entry),
       dataMode: "live",
       resources: {
         entry,
@@ -615,7 +618,7 @@ export class SpatialResources {
       const degraded = selected.health === "problem" || selected.health === "limited";
       this.#store.dispatch({
         type: "result",
-        coherence: coherent ? (degraded ? "degraded" : "current") : "verifying",
+        coherence: coherent ? (degraded ? "degraded" : "current") : unconfirmed(selected),
         map: {
           available: state.resources.scene.value !== null,
           complete: selected.mapComplete && !selected.mapTruncated,
