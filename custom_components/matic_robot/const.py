@@ -109,3 +109,8 @@ CUES_EVENT_TYPES: Final = (
 )
 
 CONF_INCLUDE_NATIVE_CLEANINGS = "include_native_cleanings"
+
+# The buttons for one saved plan and one saved custom area. Each unique ID is
+# the serial number, this key and the item's ID.
+PLAN_BUTTON_KEY: Final = "run_plan"
+AREA_BUTTON_KEY: Final = "clean_area"

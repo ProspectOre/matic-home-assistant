@@ -13,9 +13,9 @@ const ROOMS = [
   { id: "room-a", name: "Kitchen", center: [30, 40], boundary: [[0, 0], [60, 0], [60, 80], [0, 80]] },
   { id: "room-b", name: "Office", center: [80, 40], boundary: [[60, 0], [100, 0], [100, 80], [60, 80]] },
 ];
-const PLANS = { cleaning_defaults: { cleaning_mode: "mop", coverage_setting: "quick" }, rooms: ROOMS.map(({ id, name }) => ({ room_id: id, name })), plans: [], selected_plan: null };
+const PLANS = { cleaning_defaults: { cleaning_mode: "mop", coverage_setting: "quick" }, rooms: ROOMS.map(({ id, name }) => ({ room_id: id, name })), plans: [] };
 const AREAS = {
-  scene_url: "/api/matic_robot/slam_scene/synthetic", rooms: [], areas: [], selected_area: null,
+  scene_url: "/api/matic_robot/slam_scene/synthetic", rooms: [], areas: [],
   zones: [{ kind: "no_go", outline: [[1.2, 0.3], [1.5, 0.3], [1.5, 0.6], [1.2, 0.6]], holes: [], room_ids: ["room-b"], area_ids: [] }],
 };
 const CLEANING = { "vacuum.synthetic": { state: "cleaning", attributes: { matic_entry_id: "synthetic-entry" } } };

@@ -53,29 +53,3 @@ async def test_photo_settings_apply_to_the_next_tour(
         )
     assert refused.value.translation_key == "photo_tour_room_blocked"
     assert robot.received() == []
-
-
-async def test_the_default_plan_chosen_in_settings_is_the_one_run(
-    hass: HomeAssistant, plan: PlanRun, robot: SimulatedRobot, floor: SimFloor
-) -> None:
-    for plan_id, room in (("morning", "Kitchen"), ("evening", "Study")):
-        await plan.call(
-            DOMAIN,
-            "save_plan",
-            plan_id=plan_id,
-            name=plan_id.title(),
-            run_behavior="ordered",
-            rooms=[{"room": room}],
-        )
-    form = await _menu(hass, plan, "default_plan")
-
-    done = await hass.config_entries.options.async_configure(
-        form["flow_id"], {"plan": "morning"}
-    )
-
-    assert (done["type"], done["reason"]) == (FlowResultType.ABORT, "default_plan_set")
-    assert done["description_placeholders"] == {"plan_name": "Morning"}
-    # Run selected plan, as its button and Matic Map's Run do, runs Morning.
-    await plan.start_service("run_selected_plan")
-    assert robot.session is not None
-    assert robot.session.rooms == [floor.rooms[0].id]

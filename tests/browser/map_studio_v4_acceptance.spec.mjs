@@ -5,7 +5,7 @@ async function mount(page, active = false) {
   const {panelTag} = await installPanelFixture(page, {
     moduleSource: "packaged",
     sceneRooms: [{id:"room-a", name:"Kitchen",center:[50,40],boundary:[[0,0],[100,0],[100,80],[0,80]]}],
-    initialPlanCatalog:{rooms:[{room_id:"room-a",name:"Kitchen",boundary:[[0,0],[5,0],[5,5]]}],plans:[],selected_plan:null},
+    initialPlanCatalog:{rooms:[{room_id:"room-a",name:"Kitchen",boundary:[[0,0],[5,0],[5,5]]}],plans:[]},
     initialRobotStates:{"vacuum.synthetic":{state:active==="paused"?"paused":active?"cleaning":"idle",attributes:{matic_entry_id:"synthetic-entry"}}},
   });
   await page.evaluate(() => {

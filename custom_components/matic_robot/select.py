@@ -13,8 +13,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from . import MaticConfigEntry
 from .client import CleaningMode, CoverageSetting
 from .const import CONF_CLEANING_MODE, CONF_COVERAGE_SETTING, DOMAIN
-from .entity import MaticEntity, MaticPlanDataEntity
-from .plan_model import plan_setting
+from .entity import MaticEntity
 from .stores import Store
 from .workspace_socket import DATA_WORKSPACE_SOCKET
 
@@ -45,19 +44,6 @@ def _notify_cleaning_defaults_changed(hass: HomeAssistant, entry_id: str) -> Non
         manager.cleaning_defaults_changed(entry_id)
 
 
-SAVED_PLAN_DESCRIPTION = SelectEntityDescription(
-    key="saved_cleaning_plan",
-    translation_key="saved_cleaning_plan",
-    entity_registry_enabled_default=True,
-)
-
-CUSTOM_AREA_DESCRIPTION = SelectEntityDescription(
-    key="custom_cleaning_area",
-    translation_key="custom_cleaning_area",
-    entity_registry_enabled_default=False,
-)
-
-
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: MaticConfigEntry,
@@ -68,8 +54,6 @@ async def async_setup_entry(
         [
             MaticCleaningModeSelect(entry),
             MaticCoverageSettingSelect(entry),
-            MaticSavedPlanSelect(entry),
-            MaticCustomAreaSelect(entry),
         ]
     )
 
@@ -138,76 +122,3 @@ class MaticCoverageSettingSelect(MaticEntity, SelectEntity):
         self.hass.config_entries.async_update_entry(self._config_entry, options=options)
         _notify_cleaning_defaults_changed(self.hass, self._config_entry.entry_id)
         self.async_write_ha_state()
-
-
-class MaticSavedPlanSelect(MaticPlanDataEntity, SelectEntity):
-    """Choose the named saved plan used by run/preview/retry entities."""
-
-    entity_description = SAVED_PLAN_DESCRIPTION
-
-    def __init__(self, entry: MaticConfigEntry) -> None:
-        super().__init__(entry)
-        self._serial_number = self.session.info.serial_number
-        self._history = entry.runtime_data.cleaning_plans
-        self._attr_unique_id = f"{self._serial_number}_saved_cleaning_plan"
-
-    def _stores(self) -> Iterable[Store[Any]]:
-        return ()
-
-    @property
-    def options(self) -> list[str]:
-        """Return enabled human-readable plan names."""
-        return [
-            plan.get("name", plan_id)
-            for plan_id, plan in self._history.catalog.plans(
-                self._serial_number
-            ).items()
-            if plan_setting(plan, "enabled")
-        ]
-
-    @property
-    def current_option(self) -> str | None:
-        """Return the selected plan's human-readable name."""
-        value = self._history.history.snapshot(self._serial_number)[
-            "selected_plan_name"
-        ]
-        return str(value) if value is not None else None
-
-    async def async_select_option(self, option: str) -> None:
-        """Select a saved plan by its displayed name."""
-        plan = self._history.catalog.plan(self._serial_number, option)
-        await self._history.catalog.async_select_plan(self._serial_number, plan["id"])
-
-
-class MaticCustomAreaSelect(MaticPlanDataEntity, SelectEntity):
-    """Choose the private saved area used by the native clean-area button."""
-
-    entity_description = CUSTOM_AREA_DESCRIPTION
-
-    def __init__(self, entry: MaticConfigEntry) -> None:
-        super().__init__(entry)
-        self._serial_number = self.session.info.serial_number
-        self._areas = entry.runtime_data.cleaning_plans
-        self._attr_unique_id = f"{self._serial_number}_custom_cleaning_area"
-
-    def _stores(self) -> Iterable[Store[Any]]:
-        return ()
-
-    @property
-    def options(self) -> list[str]:
-        """Return human-readable saved-area names."""
-        return [
-            str(area.get("name", area_id))
-            for area_id, area in self._areas.catalog.areas(self._serial_number).items()
-        ]
-
-    @property
-    def current_option(self) -> str | None:
-        """Return the selected area's human-readable name."""
-        value = self._areas.history.snapshot(self._serial_number)["selected_area_name"]
-        return str(value) if value is not None else None
-
-    async def async_select_option(self, option: str) -> None:
-        """Select a saved custom area by its displayed name."""
-        area = self._areas.catalog.area(self._serial_number, option)
-        await self._areas.catalog.async_select_area(self._serial_number, area["id"])

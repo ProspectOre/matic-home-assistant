@@ -365,7 +365,6 @@ async def test_areas_bytes() -> None:
         },
         "legacy": {"name": "Legacy"},
     }
-    runtime.cleaning_plans.catalog.selected_area.return_value = "table"
     no_go = ((0.2, 0.2), (0.6, 0.2), (0.6, 0.6), (0.2, 0.6))
     hole = ((0.3, 0.3), (0.4, 0.3), (0.4, 0.4))
     runtime.session.telemetry.value.zones = (MapZone(1, "no_go", 1, no_go, (hole,)),)
@@ -770,7 +769,6 @@ AREAS = {
             "can_rebind": False,
         },
     ],
-    "selected_area": "table",
     "zones": [
         {
             "kind": "no_go",

@@ -14,7 +14,6 @@ const cadence = (scope, mopEvery, coverageEvery, periodicCoverage, doMopNext = f
 
 const planCatalog = ({ enabled = true, policy }) => ({
   rooms: [{ room_id: "room-a", name: "Kitchen" }],
-  selected_plan: "daily",
   plans: [{
     id: "daily",
     name: "Daily clean",
@@ -238,7 +237,6 @@ const exerciseCadenceRoundtrip = async ({ page }) => {
     return_to_base: true,
     occupancy_aware: false,
     occupancy_sensors: {},
-    select: true,
   });
   expect(calls).toEqual([
     payload(true, sharedEdited),
@@ -313,7 +311,6 @@ const sharedScheduleCatalog = (paused = false) => {
     }],
     plans: [roomPlan("daily", "Daily clean", shared), roomPlan("weekend", "Weekend clean", shared),
       roomPlan("private", "Private clean", privatePolicy)],
-    selected_plan: "daily",
   };
 };
 

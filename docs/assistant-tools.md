@@ -34,7 +34,7 @@ robot for its cleaning history; the others read what Home Assistant already
 holds.
 
 The control tools use Matic Map's own actions and checks: `MaticRunPlan` (a
-plan name or the default plan), `MaticCleanRooms` (up to 100 room names and one
+plan name, which can be left out while the robot has one plan), `MaticCleanRooms` (up to 100 room names and one
 cleaning mode; each room keeps its saved schedule), `MaticStopCleaning`,
 `MaticResetSchedule` (mopping or vacuum rotation progress for one room or a
 whole plan), `MaticGoToRoom` (one room, using [Go to room](actions.md#go-to-room)),

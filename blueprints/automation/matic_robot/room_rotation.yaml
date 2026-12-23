@@ -19,7 +19,7 @@ blueprint:
       name: Plan
       description: >-
         Name of a plan saved in Matic Map, for example Main floor. Leave empty
-        to use the default plan.
+        only if the robot has one plan; with several, nothing is cleaned.
       default: ""
       selector:
         text:

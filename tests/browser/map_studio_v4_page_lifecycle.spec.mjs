@@ -332,7 +332,6 @@ test("@safety page suspension aborts saved-plan preflight and preserves its draf
     moduleSource: "typescript",
     initialPlanCatalog: {
       rooms: [{ room_id: "room-a", name: "Kitchen" }],
-      selected_plan: "daily",
       plans: [{
         id: "daily",
         name: "Daily clean",
@@ -428,7 +427,6 @@ test("@safety page suspension aborts saved-plan preflight and preserves its draf
   await page.evaluate(() => {
     window.__planLifecycleProbe.pending.resolve(new Response(JSON.stringify({
       rooms: [{ room_id: "room-a", name: "Kitchen" }],
-      selected_plan: "daily",
       plans: [{
         id: "daily",
         name: "Daily clean",

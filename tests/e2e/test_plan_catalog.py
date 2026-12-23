@@ -168,14 +168,13 @@ async def test_the_plan_list_shows_each_saved_plan_and_its_next_run(
         {"room": "Study", "cleaning_mode": "mop", "coverage_setting": "quick"},
         {"room": "Kitchen", "cleaning_mode": "vacuum"},
         run_behavior="ordered",
-        select=True,
     )
-    await matic_map.save("morning", {"room": "Kitchen"}, select=False)
+    await matic_map.save("morning", {"room": "Kitchen"})
 
     catalog = await matic_map.plans()
 
     assert [room["name"] for room in catalog["rooms"]] == ["Kitchen", "Study"]
-    assert catalog["selected_plan"] == "evening"
+    assert "selected_plan" not in catalog
     assert [(saved["id"], saved["name"]) for saved in catalog["plans"]] == [
         ("evening", "Evening"),
         ("morning", "Morning"),
@@ -268,7 +267,6 @@ async def test_a_room_preview_is_what_the_robot_is_sent(
             "cleaning_mode": "vacuum",
             "cadence": {"scope": "shared", "mop_every_n": 1},
         },
-        select=False,
     )
 
     stale = await matic_map.refused(
@@ -393,8 +391,8 @@ async def test_deleting_a_plan_removes_it_unless_it_is_running(
     robot: SimulatedRobot,
     hass_storage: dict[str, Any],
 ) -> None:
-    await matic_map.save("evening", {"room": "Study"}, select=False)
-    await matic_map.save("morning", {"room": "Kitchen"}, select=False)
+    await matic_map.save("evening", {"room": "Study"})
+    await matic_map.save("morning", {"room": "Kitchen"})
     await matic_map.call("run_selected_plan", plan="morning")
 
     locked = await matic_map.refused("delete_plan", plan="morning")

@@ -218,8 +218,6 @@ class MaticGetPlanReadinessTool(MaticTool):
             map_status = "rechecking"
 
         plan_id = resolve_plan_id(manager, serial_number, args.get("plan"))
-        if plan_id is None:
-            plan_id = manager.history.snapshot(serial_number).get("selected_plan")
         plans = manager.catalog.plans(serial_number)
         plan = plans.get(plan_id) if isinstance(plan_id, str) else None
         if not isinstance(plan, Mapping):
@@ -228,7 +226,7 @@ class MaticGetPlanReadinessTool(MaticTool):
                 map_status,
                 {"id": plan_id, "name": None},
                 [],
-                "No saved plan is selected or available.",
+                "The robot has no saved plan.",
             )
 
         plan_summary = {"id": plan_id, "name": str(plan.get("name", plan_id))}

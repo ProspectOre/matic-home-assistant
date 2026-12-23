@@ -16,7 +16,7 @@ const QUEUE_PLAN = {
 };
 const QUEUE_CATALOG = {
   rooms: [{ room_id: "room-a", name: "Kitchen", cleaning_mode: "vacuum", coverage_setting: "standard" }],
-  plans: [QUEUE_PLAN], selected_plan: "daily",
+  plans: [QUEUE_PLAN],
 };
 const QUEUE_USER_DATA = {
   "matic_robot_home_shortcuts.synthetic-entry": { version: 2, pins: [{ kind: "plan", id: "daily" }], excluded: [] },
