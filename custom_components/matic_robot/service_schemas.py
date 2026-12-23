@@ -54,6 +54,23 @@ def _sha256_hex(value: str) -> str:
 _DIGEST = probatio.All(cv.string, _sha256_hex)
 
 
+def _finite(value: Any) -> float:
+    number = float(value)
+    if not math.isfinite(number):
+        raise probatio.Invalid("expected a finite number")
+    return number
+
+
+GO_TO_SPOT_SERVICE_SCHEMA = cv.make_entity_service_schema(
+    {
+        probatio.Required("room"): _NAME,
+        probatio.Required("x"): _finite,
+        probatio.Required("y"): _finite,
+        probatio.Required("map_session_key"): _DIGEST,
+    }
+)
+
+
 def _one_place(stop: dict[str, Any]) -> dict[str, Any]:
     """Only a saved viewpoint or an explicit camera pose can turn in place."""
     if ("room" in stop) == ("viewpoint" in stop):

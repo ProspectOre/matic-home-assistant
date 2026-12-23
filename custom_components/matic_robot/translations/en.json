@@ -28,6 +28,7 @@
     "v4_action_clean_rooms": "Clean rooms",
     "v4_action_dock": "Send to dock",
     "v4_action_go_to_room": "Go to room",
+    "v4_action_go_to_spot": "Go to this spot",
     "v4_action_clean_rooms_count": "Clean {count} rooms",
     "v4_action_resume": "Resume",
     "v4_action_pause": "Pause",
@@ -2710,6 +2711,15 @@
     "viewpoint_other_floor": {
       "message": "{viewpoint} is on another floor. Carry the robot to that floor first."
     },
+    "spot_map_changed": {
+      "message": "The robot's map changed since you chose that spot. Tap it again."
+    },
+    "spot_outside_room": {
+      "message": "That spot is no longer in {room}. Tap the map again."
+    },
+    "spot_task_changed": {
+      "message": "The clean ended before the robot could be sent to that spot. Try again."
+    },
     "viewpoint_task_changed": {
       "message": "The clean ended before the robot could be sent to the viewpoint. Try again."
     },
@@ -2836,6 +2846,28 @@
         "room": {
           "name": "Room",
           "description": "Room name or room ID. A name shared by two rooms is refused; use the room ID instead."
+        }
+      }
+    },
+    "go_to_spot": {
+      "name": "Go to a spot",
+      "description": "Sends the robot to one spot on its current map without cleaning. Matic Map uses this when you tap the floor. In automations, use Go to room.",
+      "fields": {
+        "room": {
+          "name": "Room",
+          "description": "Name or ID of the room the spot is in."
+        },
+        "x": {
+          "name": "X",
+          "description": "Metres along the map's x axis."
+        },
+        "y": {
+          "name": "Y",
+          "description": "Metres along the map's y axis."
+        },
+        "map_session_key": {
+          "name": "Map key",
+          "description": "The map the spot was chosen on. The robot isn't sent when its map has changed since."
         }
       }
     },

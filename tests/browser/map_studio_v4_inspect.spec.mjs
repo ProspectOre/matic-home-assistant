@@ -101,6 +101,27 @@ for (const [name, service] of [["Clean", "clean_room_sequence"], ["Go to room", 
   });
 }
 
+test("the room card sends the robot to the exact spot tapped, and rings it", async ({ page }) => {
+  const panel = await mount(page);
+  const canvas = panel.locator("matic-map-canvas-v4");
+  const marked = () => canvas.evaluate((element) => element.rendererController.layers.inspectMarker(
+    element.state, { kind: "room", roomId: "room-a", at: { x: 0.5, y: 0.9 }, spot: element.state.resources.entry.mapSessionKey }));
+  await tap(page, panel, 0.5, 0.9);
+  const go = card(panel).getByRole("button", { name: "Go to this spot" });
+  await expect(go).toBeVisible();
+  expect(await marked()).toEqual({ x: 0.5, y: 0.9 });
+  const spills = await card(panel).locator(".inspect-actions button").evaluateAll((buttons) =>
+    buttons.filter((button) => button.scrollWidth > button.clientWidth).map((button) => button.textContent));
+  expect(spills).toEqual([]);
+  const key = await panel.evaluate((element) => element.getWorkspaceSnapshot().resources.entry.mapSessionKey);
+  await go.click();
+  await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls.map((call) => call.service))).toEqual(["go_to_spot"]);
+  const { data } = await page.evaluate(() => window.__panelFixture.serviceCalls[0]);
+  expect(data).toMatchObject({ room: "room-a", map_session_key: key });
+  expect(data.x).toBeCloseTo(0.5, 1);
+  expect(data.y).toBeCloseTo(0.9, 1);
+});
+
 test("a room card shows its verified completion day and its own mop schedule", async ({ page }) => {
   const attributes = { matic_entry_id: "synthetic-entry", run: null,
     last_completed_by_room: { "room-a": { at: "2026-12-01T12:00:00Z" }, "room-b": { at: "invalid" } } };

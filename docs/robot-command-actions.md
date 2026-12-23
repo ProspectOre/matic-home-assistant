@@ -54,6 +54,13 @@ robot reaches the room and waits there for 10 minutes before heading back on
 its own; `stay_put` keeps it there, and **Send to dock** in Matic Map or
 `vacuum.return_to_base` sends it back at once.
 
+To send the robot to an exact spot, tap the floor in Matic Map and press **Go to
+this spot**. The robot parks there facing the way it came, under the same rules.
+Home Assistant refuses a spot outside its room, within 25 cm of a no-go zone or
+stairs, or chosen on a map the robot has since replaced. The action behind it,
+`matic_robot.go_to_spot`, takes map coordinates that change when the home is
+mapped again, so use **Go to room** in automations.
+
 ```yaml
 actions:
   - action: matic_robot.go_to_room
