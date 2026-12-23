@@ -287,6 +287,21 @@ and the first use of each logs a warning. Matic (Unofficial) 0.7 removes them.
 | `pause`, `stop` | `vacuum.pause`, `vacuum.stop` |
 | `dock`, `return_home` | `vacuum.return_to_base` |
 
+## Not yet tried on a real robot
+
+These pass on the simulated robot only. If one goes wrong for you, please
+[open an issue](https://github.com/ProspectOre/matic-home-assistant/issues/new/choose).
+
+- **Refilling at the sink in the middle of a mop.** A refill with no clean
+  running worked on a robot.
+- **A long plan from start to finish.** Two-room plans finished on a robot; a
+  plan of eight rooms was started and then stopped.
+- **Starting and stopping a clean as a user who isn't an administrator.**
+- **Photo checks.** Going on after a stop the robot can't reach, turning the
+  camera to the saved direction, and photos before and after a clean.
+- **Going back to 0.5.** The steps under [Before you update](#before-you-update)
+  were run on test copies, not on a home in use.
+
 ## Before you update
 
 - **Update from 0.5.4 through 0.5.7.** From anything older, install 0.5.4 first and
