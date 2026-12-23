@@ -14,8 +14,7 @@ Room and plan fields accept a name or an ID. Names match regardless of case, an
 ID wins over a name, and a name that matches more than one room is refused.
 ID fields (`preview_token`, `expected_run_id`, `plan_id`, `revision`), timeouts
 and `stop_now` are hidden until you turn on **Advanced mode** in your Home
-Assistant user settings. The full schema is in
-[services.yaml](../custom_components/matic_robot/services.yaml).
+Assistant user settings. The full schema is in [services.yaml](../custom_components/matic_robot/services.yaml).
 
 ## Cleaning
 
