@@ -6,6 +6,7 @@ import logging
 from collections import Counter
 from collections.abc import (
     Callable,
+    Iterable,
     Mapping,
     MutableMapping,
     Sequence,
@@ -75,6 +76,14 @@ _MAX_PERSISTED_ROOM_FRAME_POINTS_PER_ROBOT = MAX_FLOOR_PLAN_BOUNDARY_POINTS
 
 class PlanAlreadyExistsError(HomeAssistantError):
     """A new plan would replace an existing plan."""
+
+
+class PlanNotNamedError(KeyError):
+    """Raised when a request names no plan and the robot has several."""
+
+    def __init__(self, names: Iterable[str]) -> None:
+        super().__init__(None)
+        self.names = tuple(names)
 
 
 class SavedPlanLimitError(HomeAssistantError):
@@ -245,18 +254,17 @@ class PlanCatalog:
                     record["fingerprint"] = after
         return AreaBindingUpgradeResult(len(staged), pending)
 
-    def area(self, serial_number: str, reference: str | None = None) -> dict[str, Any]:
+    def area(self, serial_number: str, reference: str) -> dict[str, Any]:
         """Return one locally saved area by stable ID or exact name."""
         robot = self.repository.robot(serial_number)
         areas = robot["areas"]
-        requested = reference or robot.get("selected_area")
-        if requested in areas:
-            return {"id": requested, **deepcopy(areas[requested])}
-        folded = (requested or "").casefold()
+        if reference in areas:
+            return {"id": reference, **deepcopy(areas[reference])}
+        folded = reference.casefold()
         for key, value in areas.items():
             if str(value.get("name", key)).casefold() == folded:
                 return {"id": key, **deepcopy(value)}
-        raise KeyError(requested)
+        raise KeyError(reference)
 
     async def async_save_area(
         self,
@@ -280,7 +288,6 @@ class PlanCatalog:
                     "aggregate room frame boundary point limit exceeded"
                 )
             robot["areas"][area_id] = deepcopy(dict(area))
-            robot["selected_area"] = area_id
 
         await self.repository.async_mutate_area_metadata(
             serial_number, save, precondition=precondition
@@ -321,8 +328,6 @@ class PlanCatalog:
                 robot["area_history"].pop(area_id, None)
                 for rotation in robot["rotations"].values():
                     rotation.get("areas", {}).pop(area_id, None)
-                if robot.get("selected_area") == area_id:
-                    robot["selected_area"] = next(iter(robot["areas"]), None)
 
         await self.repository.async_run_owned_metadata(
             serial_number,
@@ -332,24 +337,16 @@ class PlanCatalog:
             reject_on_admission_close=True,
         )
 
-    async def async_select_area(self, serial_number: str, area_id: str) -> None:
-        """Persist the custom area used by native entities."""
-
-        def select(robot: dict[str, Any]) -> None:
-            if area_id not in robot["areas"]:
-                raise KeyError(area_id)
-            robot["selected_area"] = area_id
-
-        await self.repository.async_mutate_area_metadata(serial_number, select)
-
     def plan(self, serial_number: str, plan_id: str | None = None) -> dict[str, Any]:
-        """Return one saved plan by ID, name, or current selection."""
+        """Return one saved plan by ID or name, or the only one when unnamed."""
         robot = self.repository.robot(serial_number)
         plans = robot["plans"]
         transient = self.transient_definitions.plan(serial_number, plan_id or "")
         if transient is not None:
             return {"id": plan_id, **transient}
-        requested = plan_id or robot.get("selected_plan")
+        if not plan_id and len(plans) > 1:
+            raise PlanNotNamedError(_names(plans).values())
+        requested = plan_id or next(iter(plans), None)
         if requested in plans:
             return {"id": requested, **deepcopy(plans[requested])}
         folded = (requested or "").casefold()
@@ -364,7 +361,6 @@ class PlanCatalog:
         plan_id: str,
         plan: Mapping[str, Any],
         *,
-        select: bool = True,
         create_only: bool = False,
         floor_token: str | None = None,
         room_identities: Mapping[str, str] | None = None,
@@ -386,7 +382,6 @@ class PlanCatalog:
                         serial_number,
                         plan_id,
                         plan,
-                        select=select,
                         floor_token=floor_token,
                         room_identities=room_identities,
                     )
@@ -406,7 +401,6 @@ class PlanCatalog:
         plan_id: str,
         plan: Mapping[str, Any],
         *,
-        select: bool,
         floor_token: str | None,
         room_identities: Mapping[str, str] | None,
     ) -> CadenceMutation:
@@ -452,8 +446,6 @@ class PlanCatalog:
             raise edits.binding_error
         _write_cadence_edits(save, edits)
         plans[plan_id] = saved_plan
-        if select or robot.get("selected_plan") is None:
-            robot["selected_plan"] = plan_id
         return CadenceMutation(
             plan_id,
             frozenset(changed_plan_rooms),
@@ -520,31 +512,22 @@ class PlanCatalog:
         robot["plans"].pop(plan_id, None)
         robot["rotation_resets"].pop(plan_id, None)
         robot["plan_room_cadence"].pop(plan_id, None)
-        if robot.get("selected_plan") == plan_id:
-            robot["selected_plan"] = next(iter(robot["plans"]), None)
         return CadenceMutation(plan_id, plan_room_ids, frozenset(), deletes_plan=True)
 
-    async def async_select_plan(self, serial_number: str, plan_id: str) -> None:
-        """Persist the selected plan used by native entities."""
+    async def async_take_selection(
+        self, serial_number: str
+    ) -> tuple[str | None, str | None]:
+        """Remove the default plan and area 0.5 stored, and return their IDs."""
 
-        async def commit(_lease: MetadataLockLease) -> None:
-            async with self.repository.commit(serial_number, user=True) as robot:
-                if plan_id not in robot["plans"]:
-                    raise KeyError(plan_id)
-                robot["selected_plan"] = plan_id
+        async def commit(_lease: MetadataLockLease) -> tuple[str | None, str | None]:
+            async with self.repository.commit(serial_number) as robot:
+                return (
+                    _stored_id(robot.pop("selected_plan", None), robot["plans"]),
+                    _stored_id(robot.pop("selected_area", None), robot["areas"]),
+                )
 
-        await self.repository.async_run_owned_metadata(
-            serial_number,
-            commit,
-            domain_locks=(self.repository.plan_write_lock(serial_number),),
-            notify=True,
-            reject_on_admission_close=True,
-        )
-
-    def selected_area(self, serial_number: str) -> str | None:
-        """Return the selected area id without copying the plan history."""
-        selected: str | None = self.repository.robot(serial_number).get("selected_area")
-        return selected
+        taken = await self.repository.async_run_owned_metadata(serial_number, commit)
+        return taken or (None, None)
 
     def plan_name(self, serial_number: str, plan_id: str | None) -> str | None:
         if plan_id is None:
@@ -598,7 +581,6 @@ class PlanCatalog:
                             serial_number,
                             plan_id,
                             relink_plan_rooms(plans[plan_id], plan_links),
-                            select=False,
                             floor_token=floor_token,
                             room_identities=room_identities,
                         )
@@ -612,11 +594,23 @@ class PlanCatalog:
             reject_on_admission_close=True,
         )
 
-    def area_name(self, serial_number: str, area_id: str | None) -> str | None:
-        if area_id is None:
-            return None
-        area = self.repository.robot(serial_number)["areas"].get(area_id)
-        return str(area.get("name", area_id)) if area else area_id
+    def plan_names(self, serial_number: str) -> dict[str, str]:
+        """Return each saved plan's name by its ID."""
+        return _names(self.repository.robot(serial_number)["plans"])
+
+    def area_names(self, serial_number: str) -> dict[str, str]:
+        """Return each saved custom area's name by its ID."""
+        return _names(self.repository.robot(serial_number)["areas"])
+
+
+def _stored_id(value: object, records: Mapping[str, Any]) -> str | None:
+    """Return a stored ID that still names a record."""
+    return value if isinstance(value, str) and value in records else None
+
+
+def _names(records: Mapping[str, Mapping[str, Any]]) -> dict[str, str]:
+    """Return each record's name by its ID, or the ID for one without a name."""
+    return {key: str(record.get("name", key)) for key, record in records.items()}
 
 
 @dataclass(frozen=True, slots=True)

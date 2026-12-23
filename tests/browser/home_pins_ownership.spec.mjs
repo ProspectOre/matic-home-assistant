@@ -33,12 +33,11 @@ async function setup(page, stores) {
     const h = { user: "u1", hold: new Set(), held, log, data, failSetAt: 0, failSetAlso: 0, sets: 0, plansFail: 0, denied: new Set() };
     // Every plan id these tests pin exists, unless a test narrows the catalog.
     h.planIds = ["daily", "weekend", "u1-plan", "u2-plan", "fresh", "stale", "b-plan", "b-weekend"];
-    h.selectedPlan = "daily";
     h.areaIds = ["entryway"];
     h.planCatalog = (base) => {
       const [template] = base.plans;
       const plans = h.planIds.map((id) => base.plans.find((plan) => plan.id === id) ?? { ...template, id, name: id });
-      return { ...base, plans, selectedPlan: h.selectedPlan };
+      return { ...base, plans };
     };
     const connection = {
       subscribeMessage: async () => () => undefined,
@@ -143,7 +142,7 @@ test("explicit off survives catalog refresh while newly saved plans default on",
     h.store.dispatch({ type: "set-home-pin", pin, pinned: false });
   });
   await expect.poll(() => storedPins(page, "u1", "synthetic-entry")).toEqual(expect.not.arrayContaining([plan("weekend")]));
-  await reloadPlans(page, ["daily", "weekend", "fresh"], "daily");
+  await reloadPlans(page, ["daily", "weekend", "fresh"]);
   await expect.poll(() => pins(page)).toMatchObject({ status: "ready", pins: expect.arrayContaining([plan("daily"), plan("fresh")]) });
   expect(await pins(page)).not.toMatchObject({ pins: expect.arrayContaining([plan("weekend")]) });
   expect(await page.evaluate((key) => window.pinsHarness.data.u1[key].excluded, keyOf("synthetic-entry"))).toContainEqual(plan("weekend"));
@@ -249,14 +248,14 @@ test("a failed pin save is rolled back after a queued catalog save also fails, a
     h.failSetAt = baseline + 1;
     h.failSetAlso = baseline + 2;
   }, baseline);
-  await reloadPlans(page, ["daily", "new-catalog-plan"], "daily");
+  await reloadPlans(page, ["daily", "new-catalog-plan"]);
   await releaseIgnoringFailure(page, 0);
   await expect.poll(() => page.evaluate(() => window.pinsHarness.sets)).toBe(baseline + 2);
   // Reconcile the failed user toggle while retaining the catalog addition;
   // that visible state prevents the store subscription from retrying cleanup.
   await expect.poll(() => pins(page)).toMatchObject({ status: "ready", pins: [plan("daily"), plan("new-catalog-plan")] });
   expect(await storedPins(page, "u1", "synthetic-entry")).toEqual([plan("daily")]);
-  await reloadPlans(page, ["daily", "new-catalog-plan"], "daily");
+  await reloadPlans(page, ["daily", "new-catalog-plan"]);
   await page.waitForTimeout(50);
   expect(await page.evaluate(() => window.pinsHarness.sets)).toBe(baseline + 2);
 
@@ -468,24 +467,21 @@ test("a failed unpin preserves a different pin's queued exclusion", async ({ pag
   await expect.poll(() => page.evaluate(() => window.pinsHarness.reloaded.store.value.homePins)).toMatchObject({ status: "ready", pins: [plan("daily")] });
 });
 
-test("with no record yet, a plan list that failed first seeds the default plan once it loads", async ({ page }) => {
+test("with no record yet, a plan list that failed first seeds the first plan once it loads", async ({ page }) => {
   await setup(page, { u1: {} });
-  await page.evaluate(() => { window.pinsHarness.plansFail = 1; window.pinsHarness.areaIds = []; window.pinsHarness.planIds = []; window.pinsHarness.selectedPlan = null; });
+  await page.evaluate(() => { window.pinsHarness.plansFail = 1; window.pinsHarness.areaIds = []; window.pinsHarness.planIds = []; });
   await sync(page, "u1", "synthetic-entry");
   await expect.poll(() => page.evaluate(() => window.pinsHarness.store.value.resources.plans.status)).toBe("error");
   await expect.poll(() => pins(page)).toMatchObject({ status: "ready", pins: [] });
   expect(await page.evaluate(() => window.pinsHarness.log.filter((call) => call.type === "frontend/set_user_data").length)).toBe(0);
-  // The plans come back: the default plan is seeded then, and written.
-  const selected = await page.evaluate(async () => {
+  // The plans come back: the first plan is seeded then, and written.
+  await page.evaluate(async () => {
     const h = window.pinsHarness;
     h.planIds = ["first"];
-    h.selectedPlan = "first";
     await h.controller.loadPlans({ force: true });
-    return h.store.value.resources.plans.value.selectedPlan;
   });
-  expect(selected).toBeTruthy();
-  await expect.poll(() => pins(page)).toMatchObject({ status: "ready", pins: [plan(selected)] });
-  await expect.poll(() => page.evaluate((key) => window.pinsHarness.data.u1[key]?.pins ?? null, keyOf("synthetic-entry"))).toEqual([plan(selected)]);
+  await expect.poll(() => pins(page)).toMatchObject({ status: "ready", pins: [plan("first")] });
+  await expect.poll(() => page.evaluate((key) => window.pinsHarness.data.u1[key]?.pins ?? null, keyOf("synthetic-entry"))).toEqual([plan("first")]);
 });
 
 const storedPins = (page, user, entry) => page.evaluate(([user, key]) => window.pinsHarness.data[user]?.[key]?.pins ?? null, [user, keyOf(entry)]);
@@ -525,23 +521,22 @@ test("two tabs writing different robots at once keep both robots' shortcuts @hou
 });
 
 const setUserDataWrites = (page) => page.evaluate(() => window.pinsHarness.log.filter((call) => call.type === "frontend/set_user_data").length);
-const reloadPlans = (page, ids, selected) => page.evaluate(async ([ids, selected]) => {
+const reloadPlans = (page, ids) => page.evaluate(async (ids) => {
   const h = window.pinsHarness;
   h.planIds = ids;
-  h.selectedPlan = selected;
   await h.controller.loadPlans({ force: true });
-}, [ids, selected]);
+}, ids);
 
 test("a user with no plans yet gets the default shortcut once they save their first plan, and after a reload", async ({ page }) => {
   await setup(page, { u1: {} });
-  await page.evaluate(() => { window.pinsHarness.planIds = []; window.pinsHarness.areaIds = []; window.pinsHarness.selectedPlan = null; });
+  await page.evaluate(() => { window.pinsHarness.planIds = []; window.pinsHarness.areaIds = []; });
   await sync(page, "u1", "synthetic-entry");
   await expect.poll(() => pins(page)).toMatchObject({ status: "ready", pins: [] });
   await page.waitForTimeout(50);
-  // No plan, no default: nothing is decided, so no record is written.
+  // No plan: nothing is decided, so no record is written.
   expect(await setUserDataWrites(page)).toBe(0);
-  // The first saved plan becomes the default, and with it the first shortcut.
-  await reloadPlans(page, ["first"], "first");
+  // The first saved plan becomes the first shortcut.
+  await reloadPlans(page, ["first"]);
   await expect.poll(() => pins(page)).toMatchObject({ status: "ready", pins: [plan("first")] });
   await expect.poll(() => storedPins(page, "u1", "synthetic-entry")).toEqual([plan("first")]);
   // A reload reads that record.
@@ -587,7 +582,7 @@ test("returning to the same entry rereads shortcuts and ignores its stale read",
 
 test("with no plans, a reload after the first plan was saved elsewhere seeds it then", async ({ page }) => {
   await setup(page, { u1: {} });
-  await page.evaluate(() => { window.pinsHarness.planIds = ["first"]; window.pinsHarness.areaIds = []; window.pinsHarness.selectedPlan = "first"; });
+  await page.evaluate(() => { window.pinsHarness.planIds = ["first"]; window.pinsHarness.areaIds = []; });
   await sync(page, "u1", "synthetic-entry");
   await expect.poll(() => pins(page)).toMatchObject({ status: "ready", pins: [plan("first")] });
   await expect.poll(() => storedPins(page, "u1", "synthetic-entry")).toEqual([plan("first")]);
@@ -599,12 +594,12 @@ test("a pin whose plan was deleted leaves home and the record, and the same id c
   // "ghost" was deleted before this session (another dashboard, a service call).
   await expect.poll(() => storedPins(page, "u1", "synthetic-entry")).toEqual([plan("daily"), plan("weekend")]);
   await expect.poll(() => pins(page)).toMatchObject({ status: "ready", pins: [plan("daily"), plan("weekend")] });
-  // The default plan is deleted now; another becomes the default, unpinned.
-  await reloadPlans(page, ["weekend"], "weekend");
+  // A pinned plan is deleted now.
+  await reloadPlans(page, ["weekend"]);
   await expect.poll(() => storedPins(page, "u1", "synthetic-entry")).toEqual([plan("weekend")]);
   await expect.poll(() => pins(page)).toMatchObject({ status: "ready", pins: [plan("weekend")] });
   // A new plan saved under the same name gets the same id; it was never pinned.
-  await reloadPlans(page, ["weekend", "daily", "ghost"], "weekend");
+  await reloadPlans(page, ["weekend", "daily", "ghost"]);
   await page.waitForTimeout(50);
   expect(await pins(page)).toMatchObject({ status: "ready", pins: [plan("weekend")] });
   expect(await storedPins(page, "u1", "synthetic-entry")).toEqual([plan("weekend")]);
@@ -615,8 +610,8 @@ test("a cleanup write that fails is tried once, not on every plan reload", async
   await page.evaluate(() => { window.pinsHarness.failSetAt = 1; });
   await sync(page, "u1", "synthetic-entry");
   await expect.poll(() => page.evaluate(() => window.pinsHarness.sets)).toBe(1);
-  await reloadPlans(page, ["daily", "weekend"], "daily");
-  await reloadPlans(page, ["daily", "weekend"], "daily");
+  await reloadPlans(page, ["daily", "weekend"]);
+  await reloadPlans(page, ["daily", "weekend"]);
   await page.waitForTimeout(50);
   expect(await page.evaluate(() => window.pinsHarness.sets)).toBe(1);
   // Hidden either way: a pin with no plan shows nothing on home.

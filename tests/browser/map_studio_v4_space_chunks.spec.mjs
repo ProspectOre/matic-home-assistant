@@ -44,7 +44,7 @@ const holdRoomSelectionChunk = async (page) => {
   } };
 };
 
-const roomCatalog = { rooms: [{ room_id: "room-a", name: "Kitchen" }], plans: [], selected_plan: null };
+const roomCatalog = { rooms: [{ room_id: "room-a", name: "Kitchen" }], plans: [] };
 
 const mountRoomPanel = async (page) => {
   const fixture = await installPanelFixture(page, {
@@ -109,7 +109,7 @@ test("room selection import failure is cached and Try again reloads into Rooms",
   const fixture = await installPanelFixture(page, {
     moduleSource: "packaged",
     userData: null,
-    initialPlanCatalog: { rooms: [{ room_id: "room-a", name: "Kitchen" }], plans: [], selected_plan: null },
+    initialPlanCatalog: { rooms: [{ room_id: "room-a", name: "Kitchen" }], plans: [] },
   });
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
   const panel = page.locator(fixture.panelTag);

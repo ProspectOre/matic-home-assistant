@@ -24,7 +24,6 @@ const AREAS_CATALOG = {
   scene_url: "/api/matic_robot/slam_scene/synthetic",
   rooms: [],
   areas: [area("rug", "Rug", 1), area("desk", "Desk", 4), area("steps", "Steps", 6), area("hall", "Hall", 8)],
-  selected_area: null,
   zones: [
     { kind: "no_go", outline: NO_GO, holes: [], room_ids: [], area_ids: ["rug"] },
     { kind: "unknown", outline: NO_GO, holes: [], room_ids: [], area_ids: ["desk"] },

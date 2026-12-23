@@ -41,6 +41,18 @@ AREA_PLAN = "entry-area"
 SMART_STOP_PLAN = "smart-stop-room"
 SMART_STOP_AREA_PLAN = "smart-stop-area"
 LEGACY_AREA_ID = "legacy_rug"
+# The older release's button for its default plan, turned on and renamed, and
+# its selector for that default, turned on.
+RUN_BUTTON = "button.drill_run_plan"
+PLAN_SELECTOR = "select.drill_default_plan"
+# Entities the older release has only for its default plan and area.
+DEFAULT_ENTITIES = (
+    ("button", "run_selected_plan"),
+    ("button", "clean_selected_area"),
+    ("select", "saved_cleaning_plan"),
+    ("select", "custom_cleaning_area"),
+    ("sensor", "next_cleaning_room"),
+)
 
 
 def _scene(page_x: int = 0) -> bytes:
@@ -151,8 +163,8 @@ def registries(hass: HomeAssistant) -> None:
 
     The test Home Assistant starts with empty registries instead of loading
     the config directory's, so recreate the Area the vacuum maps its Kitchen
-    room to and the vacuum's entity options, where 0.5 keeps the floor
-    catalogs.
+    room to, the vacuum's entity options, where 0.5 keeps the floor catalogs,
+    and the entities of the default plan and area and of each saved one.
     """
     ar.async_get(hass).async_create("Kitchen")
     path = Path(os.environ["MATIC_DRILL_CONFIG"]) / ".storage" / "core.entity_registry"
@@ -161,10 +173,27 @@ def registries(hass: HomeAssistant) -> None:
     registry = er.async_get(hass)
     for stored in json.loads(path.read_text())["data"]["entities"]:
         domain, object_id = stored["entity_id"].split(".", 1)
-        if stored["platform"] != DOMAIN or domain != "vacuum":
+        unique_id = stored["unique_id"]
+        if stored["platform"] != DOMAIN or not (
+            domain == "vacuum"
+            or any(
+                domain == old and unique_id.endswith(f"_{key}")
+                for old, key in DEFAULT_ENTITIES
+            )
+            or "_run_plan_" in unique_id
+            or "_clean_area_" in unique_id
+        ):
             continue
         entity = registry.async_get_or_create(
-            domain, DOMAIN, stored["unique_id"], suggested_object_id=object_id
+            domain,
+            DOMAIN,
+            unique_id,
+            suggested_object_id=object_id,
+            disabled_by=(
+                er.RegistryEntryDisabler(stored["disabled_by"])
+                if stored["disabled_by"]
+                else None
+            ),
         )
         for options_domain, options in stored["options"].items():
             registry.async_update_entity_options(
@@ -319,6 +348,54 @@ async def _run_smart_stop_area_plan(plan: PlanRun, robot: SimulatedRobot) -> Non
     )
 
 
+def _turn_on_default_entities(hass: HomeAssistant, robot: SimulatedRobot) -> None:
+    """Turn on the older release's Run plan button and plan selector.
+
+    The matching area button and selector stay off, as they start.
+    """
+    registry = er.async_get(hass)
+    for domain, key, entity_id in (
+        ("button", "run_selected_plan", RUN_BUTTON),
+        ("select", "saved_cleaning_plan", PLAN_SELECTOR),
+    ):
+        old = registry.async_get_entity_id(
+            domain, DOMAIN, f"{robot.serial_number}_{key}"
+        )
+        assert old is not None
+        registry.async_update_entity(old, disabled_by=None, new_entity_id=entity_id)
+
+
+def _check_saved_item_buttons(hass: HomeAssistant, plan: PlanRun) -> None:
+    """The old button now runs what was the default plan, and every saved plan
+    and area has its own. Nothing of the defaults is left."""
+    registry = er.async_get(hass)
+    serial = plan.entry.unique_id
+    for domain, key in DEFAULT_ENTITIES:
+        assert not registry.async_get_entity_id(domain, DOMAIN, f"{serial}_{key}")
+    stored = plan.entry.runtime_data.cleaning_plans.repository.robot(serial)
+    assert not {"selected_plan", "selected_area"} & stored.keys()
+    buttons = {
+        entity.unique_id.removeprefix(f"{serial}_"): entity
+        for entity in er.async_entries_for_config_entry(registry, plan.entry.entry_id)
+        if entity.domain == "button"
+    }
+    assert {key for key in buttons if key.startswith(("run_plan_", "clean_area_"))} == {
+        *(f"run_plan_{plan_id}" for plan_id in stored["plans"]),
+        *(f"clean_area_{area_id}" for area_id in stored["areas"]),
+    }
+    assert buttons[f"run_plan_{PLAN}"].entity_id == RUN_BUTTON
+    for key, entity in buttons.items():
+        if key.startswith(("run_plan_", "clean_area_")):
+            assert entity.disabled_by is None
+            assert hass.states.get(entity.entity_id) is not None
+    (issue,) = (
+        issue
+        for (domain, issue_id), issue in ir.async_get(hass).issues.items()
+        if domain == DOMAIN and issue_id.startswith("default_plan_removed")
+    )
+    assert issue.translation_placeholders["entities"] == f"- `{PLAN_SELECTOR}`"
+
+
 async def _settle(plan: PlanRun) -> None:
     """Poll a few times so recovery can settle a run left by an earlier phase."""
     for _ in range(3):
@@ -360,6 +437,7 @@ async def test_seed(
         name="Entry area",
         run_behavior="ordered",
         rooms=[{"area": "Entry rug"}],
+        select=False,
     )
     await plan.call(
         DOMAIN,
@@ -368,6 +446,7 @@ async def test_seed(
         name="Smart Stop room",
         run_behavior="ordered",
         rooms=[{"room": "Kitchen", "cleaning_mode": "vacuum"}],
+        select=False,
     )
     await plan.call(
         DOMAIN,
@@ -376,7 +455,9 @@ async def test_seed(
         name="Smart Stop area",
         run_behavior="ordered",
         rooms=[{"area": "Entry rug"}],
+        select=False,
     )
+    _turn_on_default_entities(hass, robot)
     await _run_plan(plan, robot)
     await _run_area_plan(plan, robot)
     await _run_smart_stop_room_plan(plan, robot)
@@ -390,10 +471,13 @@ async def test_seed(
     _add_legacy_area()
 
 
-async def test_upgrade(plan: PlanRun, robot: SimulatedRobot) -> None:
+async def test_upgrade(
+    hass: HomeAssistant, plan: PlanRun, robot: SimulatedRobot
+) -> None:
     """Newer release on the older stores: settle the interrupted run, then
     run the saved plan again. Setup converts the 0.5 area's binding to v7 and
-    leaves the v1 area as saved, invalid until it is redrawn."""
+    leaves the v1 area as saved, invalid until it is redrawn. The button that
+    ran the default plan becomes that plan's own."""
     from custom_components.matic_robot.area_binding import (
         AreaBindingStatus,
         area_binding_status,
@@ -401,6 +485,7 @@ async def test_upgrade(plan: PlanRun, robot: SimulatedRobot) -> None:
 
     assert _stored_binding_version(AREA_ID) == 7
     assert _stored_binding_version(LEGACY_AREA_ID) == 1
+    _check_saved_item_buttons(hass, plan)
     await _settle(plan)
     await _run_plan(plan, robot)
     if os.environ.get("MATIC_DRILL_SKIP_AREA_PLAN") != "1":
@@ -469,7 +554,12 @@ async def test_downgrade(
     assert areas[LEGACY_AREA_ID]["status"] == "current"
     assert areas[LEGACY_AREA_ID]["circles"] == [{"x": 3.0, "y": 0.75, "radius": 0.25}]
     assert _stored_binding_version(LEGACY_AREA_ID) == 3
-    assert PLAN in plan.entry.runtime_data.cleaning_plans.plans(plan.entry.unique_id)
+    assert set(plan.entry.runtime_data.cleaning_plans.plans(plan.entry.unique_id)) == {
+        PLAN,
+        AREA_PLAN,
+        SMART_STOP_PLAN,
+        SMART_STOP_AREA_PLAN,
+    }
     assert not plan.entry.runtime_data.slam_history.catalog()
     assert not [
         record

@@ -82,7 +82,7 @@ async function mountPanelWithFailedFirstMap(page, robotState, savedMap = false) 
     moduleSource: "packaged",
     initialPlanCatalog: {
       rooms: [{ room_id: "room-a", name: "Kitchen", cleaning_mode: "vacuum", coverage_setting: "standard" }],
-      plans: [QUEUE_PLAN], selected_plan: "daily",
+      plans: [QUEUE_PLAN],
     },
     initialRobotStates: { "vacuum.synthetic": { state: robotState, attributes: { matic_entry_id: "synthetic-entry" } } },
     userData: { "matic_robot_home_shortcuts.synthetic-entry": { version: 2, pins: [{ kind: "plan", id: "daily" }], excluded: [] } },
@@ -216,7 +216,7 @@ for (const activity of ["docked", "cleaning"]) {
     const fixture = await installPanelFixture(page, {
       moduleSource: "packaged",
       initialRobotStates: { "vacuum.synthetic": { state: activity, attributes: { matic_entry_id: "synthetic-entry" } } },
-      initialPlanCatalog: { rooms: [{ room_id: "room-a", name: "Kitchen" }], plans: [], selected_plan: null },
+      initialPlanCatalog: { rooms: [{ room_id: "room-a", name: "Kitchen" }], plans: [] },
     });
     await page.evaluate(() => {
       const panel = window.__panelFixture.createPanel();

@@ -18,9 +18,9 @@ git fetch origin tag v0.5.4
 
 | Phase | Code | What it does |
 | --- | --- | --- |
-| seed | older | Saves plans and a version-1 map-history sample, finishes a run, then stops Home Assistant mid-clean. It adds a second area with the whole-floor v1 binding 0.3 wrote to the stored file. The stores are copied as the pre-upgrade backup. |
+| seed | older | Saves plans and a version-1 map-history sample, turns on and renames the button and the selector of the default plan, finishes a run, then stops Home Assistant mid-clean. It adds a second area with the whole-floor v1 binding 0.3 wrote to the stored file. The stores are copied as the pre-upgrade backup. |
 | migrate | this checkout | Starts on a copy of the seeded stores against a robot with no map and stops, so the map cache it leaves came only from the migration. |
-| upgrade | this checkout | Converts the 0.5 area binding to v7 and leaves the v1 one as saved and invalid, migrates map history to v2, creates automatic, kept and trash records, settles the interrupted run and finishes the plan. |
+| upgrade | this checkout | Converts the 0.5 area binding to v7 and leaves the v1 one as saved and invalid, migrates map history to v2, creates automatic, kept and trash records, settles the interrupted run and finishes the plan. Requires the old button to be the default plan's button with the same entity ID, an enabled button for every other plan and area, no other entity of the defaults, and a Repair naming the selector. |
 | downgrade | older | Starts the integration on the newer stores without starting a run. Requires no error, Matic Map listing the converted area as invalid without circles and the v1 area as current after 0.5.4 converts it, and the version-1 map-history reader leaving v2 unread with its bytes unchanged (0.5.4 keeps a temporary, empty history). |
 | restore | older | Runs the plan on the matching pre-upgrade version-1 backup. |
 

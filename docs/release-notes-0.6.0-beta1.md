@@ -257,13 +257,46 @@ templates that use one.
 
 Entity IDs assume a robot named "Matic".
 
+### The default plan and default custom area
+
+0.6 has no default plan or default custom area. Each saved plan has a **Run
+{plan}** button and each custom area a **Clean {area}** button, on from the
+start, that follow a rename and go when you delete the plan or area. What
+changes for an automation, script or dashboard:
+
+- **The old Run plan button.** If you had turned it on, it is now the button of
+  the plan that was the default when you updated, with the same entity ID. The
+  same goes for Clean custom area. An automation that picked a plan in the
+  selector and then pressed the button now always runs that one plan.
+- **The selectors and Next room to clean.** They are gone. If one was in use, a
+  Repair lists the automations and scripts that still name it. Check dashboards
+  and templates yourself.
+- **Run plan without a plan.** An action or blueprint that leaves `plan` empty
+  still works while the robot has one plan. With several, it used to run the
+  default; now it fails, cleans nothing and names the plans, and a Repair names
+  the automation or script. The same goes for the other actions that let you leave `plan` out.
+- **Saving a plan with `select`.** The action refuses the field. Remove it.
+
+| Removed | Use instead |
+| --- | --- |
+| `select.matic_saved_cleaning_plan` (Default cleaning plan) | The button of the plan to run, or `run_selected_plan` with `plan` |
+| `select.matic_custom_cleaning_area` (Custom cleaning area) | The button of the area to clean, or `clean_area` with `area` |
+| `button.matic_run_selected_plan`, `button.matic_clean_selected_area`, if never turned on | The button of the plan or area |
+| `sensor.matic_next_cleaning_room` (Next room to clean) | The `next_room` attribute of the plan's button, or `preview_plan` for the whole order |
+| `run_selected_plan`, `preview_plan` or another action without `plan`, on a robot with several plans | The same action with `plan` |
+| `select` in `save_plan` | Nothing; saving a plan no longer chooses it |
+| `selected_plan` in the `list_plans` response | Nothing; name the plan in each action |
+| **Default plan** in the integration's settings | The plan's own button |
+
+### Other entities, actions and attributes
+
 | Removed | Use instead |
 | --- | --- |
 | `intelligent_clean` (Run Smart Order) | `run_selected_plan` with `run_behavior: intelligent` |
 | `clean_entire_plan` (Run saved order) | `run_selected_plan` with `run_behavior: ordered` |
-| `select_plan` | `select.select_option` on `select.matic_saved_cleaning_plan` (Default cleaning plan), which is off until you enable it |
+| `select_plan` | The plan's own button, or `run_selected_plan` with `plan` |
 | `save_plan_room`, `move_plan_room`, `delete_plan_room` | `save_plan` with the plan's whole room list, or the plan editor in Matic Map |
-| `button.matic_intelligent_clean`, `button.matic_clean_entire_plan` | `button.matic_run_selected_plan` (Run plan), or `run_selected_plan` with `run_behavior` |
+| `button.matic_intelligent_clean`, `button.matic_clean_entire_plan` | The plan's own button, or `run_selected_plan` with `plan` and `run_behavior` |
 | `button.matic_stop_intelligent_cleaning` | `vacuum.stop` on `vacuum.matic` |
 | `binary_sensor.matic_paused`, `binary_sensor.matic_returning` | `vacuum.matic` in state `paused` or `returning` |
 | `sensor.matic_activity` | The state of `vacuum.matic`: `ready` reads `idle`, and `charging` reads `docked` with `binary_sensor.matic_charging` on. Its `errors` are on `binary_sensor.matic_problem`, where the first item is what `primary_error` held. Its error codes are the `codes` attribute of `sensor.matic_robot_alert`, and `current_area` is `sensor.matic_current_area` |
@@ -319,6 +352,9 @@ These pass on the simulated robot only. If one goes wrong for you, please
   hides custom areas 0.6 converted, so plans that use them won't run there
   until the areas are redrawn. Without the backup, 0.5 shows an empty live map
   until the robot sends it again.
+- **No more default plan.** An action, automation or blueprint that runs a plan
+  without naming it stops working on a robot with several plans. See
+  [what changes](#the-default-plan-and-default-custom-area).
 - **Run plan returns sooner.** Run plan (`run_selected_plan`) and Clean room
   sequence (`clean_room_sequence`) now return once the robot has the run's
   first command, with its `run_id`, instead of when the run ends. An automation

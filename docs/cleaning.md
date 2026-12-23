@@ -22,8 +22,8 @@ in automations or through Home Assistant actions. Use **Pause** in the Now bar t
 After edits, tap **Save** or **Cancel**. Cancel asks before discarding changes. **More actions** > **Delete** removes the plan.
 
 **Matic (Unofficial) settings** (Settings > Devices & services > Matic (Unofficial) >
-Configure) sets the default plan and resets Smart Order. Rooms can
-also have [cleaning routines](room-schedules.md).
+Configure) resets Smart Order. Each plan also has a
+[button](entities.md#plan-and-area-buttons) in Home Assistant. Rooms can also have [cleaning routines](room-schedules.md).
 
 <a id="how-a-plan-runs"></a>
 ### How a plan runs
