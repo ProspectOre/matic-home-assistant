@@ -304,6 +304,8 @@ class SavedArea(TypedDict):
 
 class MapZoneOverlay(TypedDict):
     kind: ZoneKind
+    # Names a no-go area to remove; None for the kinds only the Matic app edits.
+    region: str | None
     outline: list[list[float]]
     holes: list[list[list[float]]]
     room_ids: list[str]
@@ -317,6 +319,15 @@ class AreasCatalog(TypedDict):
     areas: list[SavedArea]
     selected_area: str | None
     zones: list[MapZoneOverlay]
+
+
+class NoGoAreaSave(TypedDict):
+    """The body that adds a no-go area on the map `map_session_key` names."""
+
+    x: float
+    y: float
+    radius: float
+    map_session_key: str
 
 
 class AreaSave(TypedDict):

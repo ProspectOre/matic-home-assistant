@@ -108,6 +108,8 @@ class MaticRuntimeData:
     photo_tours: PhotoTours = field(default_factory=PhotoTours)
     live_coverage: LiveCoverage = field(default_factory=LiveCoverage)
     room_catalog: FloorSegmentCatalog = field(default_factory=FloorSegmentCatalog)
+    # Held while the robot's map is edited and read back.
+    map_edits: asyncio.Lock = field(default_factory=asyncio.Lock)
 
 
 MaticConfigEntry = ConfigEntry[MaticRuntimeData]

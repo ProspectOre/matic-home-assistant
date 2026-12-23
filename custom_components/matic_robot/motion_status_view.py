@@ -31,7 +31,7 @@ def _locally_quiet(runtime: MaticRuntimeData) -> bool:
     )
 
 
-def _at_rest(state: RobotOperationalState) -> bool:
+def at_rest(state: RobotOperationalState) -> bool:
     """Return whether the robot has no task: on its dock, or parked after a visit.
 
     A parked robot keeps state codes, so its task activity reads as unknown. A
@@ -73,7 +73,7 @@ class MaticMotionStatusView(HomeAssistantView):
                         RobotActivity.DOCKED,
                         RobotActivity.CHARGING,
                     )
-                    and _at_rest(state)
+                    and at_rest(state)
                     and runtime_for_entry(hass, entry_id) is runtime
                     and _locally_quiet(runtime)
                     and control.motion_generation(serial) == generation

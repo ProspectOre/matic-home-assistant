@@ -21,6 +21,7 @@ from .client import (
     FloorPlan,
     HermesCollectionEntry,
     MappedFloor,
+    MapZone,
     MaticError,
     RobotOperationalState,
     RobotTelemetry,
@@ -179,6 +180,14 @@ class Heartbeat:
         if state is None:
             self._slow_refresh_due = 0
         store.set(replace(store.value, tiptoe=state))
+
+    @callback
+    def async_publish_zones(self, zones: tuple[MapZone, ...]) -> None:
+        """Publish the zones an edit read back, ahead of the next slow read."""
+        store = self._session.telemetry
+        if self._cached_telemetry is not None:
+            self._cached_telemetry = replace(self._cached_telemetry, zones=zones)
+        store.set(replace(store.value, zones=zones))
 
     async def async_request_full_refresh(self) -> None:
         """Read settings again at once after a local write."""

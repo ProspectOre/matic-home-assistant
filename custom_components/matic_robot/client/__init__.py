@@ -87,6 +87,7 @@ from .queue_snapshot import (
     decode_queue_snapshot,
     queue_session_tag,
 )
+from .readback import async_confirm_readback
 from .slam_tiles import (
     MAX_SLAM_TILES,
     MAX_TILE_ENTRY_BYTES,
@@ -106,7 +107,13 @@ from .supervisor import WatchStatus
 from .tiptoe_codec import Tiptoe, TiptoeField, decode_tiptoe
 from .tls import PeerIdentity, async_fetch_peer_certificate, validate_certificate
 from .wire import uuid_string, wire_shape
-from .zones import room_at, zone_overlaps_circle, zone_overlaps_polygon
+from .zones import (
+    MAX_ZONES,
+    no_go_covers_circle,
+    room_at,
+    zone_overlaps_circle,
+    zone_overlaps_polygon,
+)
 
 __all__ = [
     "HERMES_ENDPOINTS",
@@ -117,6 +124,7 @@ __all__ = [
     "MAX_OBSERVATIONS",
     "MAX_SLAM_TILES",
     "MAX_TILE_ENTRY_BYTES",
+    "MAX_ZONES",
     "ROBOT_ALERTS",
     "ROBOT_ALERT_OPTIONS",
     "TILE_HEIGHT",
@@ -174,6 +182,7 @@ __all__ = [
     "WatchStatus",
     "ZoneKind",
     "apply_coverage_tile",
+    "async_confirm_readback",
     "async_fetch_peer_certificate",
     "coverage_floor_hash",
     "coverage_region_hash",
@@ -190,6 +199,7 @@ __all__ = [
     "mission_token",
     "native_session_hash",
     "new_hermes_user_id",
+    "no_go_covers_circle",
     "pose_observation_age_seconds",
     "pose_observation_is_current",
     "pose_vector_paths",
