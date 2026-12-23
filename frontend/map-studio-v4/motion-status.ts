@@ -88,9 +88,9 @@ const HOME: ReadonlySet<string> = new Set(["returning", "docked", "idle"]);
  * browser clock that is off cannot hide the change. Finish after this room
  * sends the robot nothing; the plan's own phase settles it, and shows that Home
  * Assistant accepted it even before the reply, so Stop now is offered at once.
- * A trip to a room or spot has ended once the robot is idle after the report
- * that confirmed it (robot-motion-controller.ts), so the next command need not
- * wait out the time a start without any report is given.
+ * A trip to a room or spot has ended once the robot is idle after it reported
+ * the drive, so the next command need not wait out the time a start without any
+ * report is given. A robot already in that room can report idle before it leaves.
  * A lost reply, a page reload and a Stop sent before the robot left the dock
  * never settle here and keep their hold.
  */
@@ -102,10 +102,12 @@ export function settleAccepted(store: WorkspaceStore, motion: RobotMotionControl
   const goal = service === "pause" ? "paused" : service === "send_command" ? "cleaning" : null;
   const visiting = service.startsWith("go_to_");
   let accepted = false;
+  let drove = false;
   const effect = (p: HassProjection): "ended" | "under-way" | "replaced" | null => {
     if (visiting) {
+      if (p.activity === "returning") drove = true;
       if (!accepted || store.value.unconfirmedStart || p.activity === "returning") return null;
-      return p.activity === "idle" ? "ended" : "replaced";
+      return p.activity !== "idle" ? "replaced" : drove ? "ended" : null;
     }
     if (goal === null && data.stop_now !== true && p.smartStop) return "under-way";
     if (!accepted || p.activity === before.activity || !((p.vacuumReportedAt ?? 0) > (before.vacuumReportedAt ?? 0))) return null;
