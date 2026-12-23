@@ -173,6 +173,76 @@ test("Go to this spot is confirmed by the drive, however long, and leaves the pa
   }
 });
 
+test("a second spot goes straight after a short drive, but not over another tab's command @safety", async ({ page }) => {
+  await page.clock.install();
+  const panel = await mount(page);
+  const report = (state) => panel.evaluate((element, state) => {
+    const h = element.hass, now = new Date().toISOString();
+    element.hass = { ...h, states: { ...h.states,
+      "vacuum.synthetic": { ...h.states["vacuum.synthetic"], state, last_reported: now } } };
+  }, state);
+  const services = () => page.evaluate(() => window.__panelFixture.serviceCalls.map(({ service }) => service));
+  const command = () => panel.evaluate((element) => element.getWorkspaceSnapshot().command);
+  await tap(page, panel, 0.5, 0.9);
+  const go = card(panel).getByRole("button", { name: "Go to this spot", exact: true });
+  const visit = async (sent) => {
+    await go.click();
+    await expect.poll(services).toEqual(sent);
+    // Three seconds from the tap to the arrival.
+    for (const state of ["returning", "idle"]) {
+      await page.clock.fastForward(1_500);
+      await report(state);
+    }
+    await expect.poll(command).toBe("idle");
+    await expect(go).toBeEnabled();
+  };
+  await visit(["go_to_spot"]);
+  await visit(["go_to_spot", "go_to_spot"]);
+
+  // Another tab sent something after this trip, so its end proves nothing.
+  await page.evaluate(() => new Promise((resolve, reject) => {
+    const open = indexedDB.open("matic.motion", 1);
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const claims = open.result.transaction("claims", "readwrite");
+      claims.objectStore("claims").put({ at: Date.now(), activity: "idle" }, "synthetic-entry");
+      claims.oncomplete = () => { open.result.close(); resolve(); };
+    };
+  }));
+  await page.clock.fastForward(500);
+  await go.click();
+  await expect.poll(command).toBe("failed");
+  expect(await services()).toEqual(["go_to_spot", "go_to_spot"]);
+});
+
+test("a robot still idle in the room it was sent to holds a second spot until it drives @safety", async ({ page }) => {
+  await page.clock.install();
+  const panel = await mount(page);
+  const report = (state) => panel.evaluate((element, state) => {
+    const h = element.hass, last_reported = new Date().toISOString();
+    element.hass = { ...h, states: { ...h.states,
+      "vacuum.synthetic": { ...h.states["vacuum.synthetic"], state, last_reported },
+      "sensor.synthetic_current_room": { state: "Kitchen", last_reported,
+        attributes: { matic_entry_id: "synthetic-entry", matic_metric: "current_area" } } } };
+  }, state);
+  const services = () => page.evaluate(() => window.__panelFixture.serviceCalls.length);
+  const state = () => panel.evaluate((element) => {
+    const { command, unconfirmedStart } = element.getWorkspaceSnapshot();
+    return { command, unconfirmedStart };
+  });
+  await tap(page, panel, 0.5, 0.9);
+  const go = card(panel).getByRole("button", { name: "Go to this spot", exact: true });
+  await go.click();
+  await expect.poll(services).toBe(1);
+  await page.clock.fastForward(500);
+  await report("idle");
+  await expect.poll(state).toEqual({ command: "idle", unconfirmedStart: false });
+  await page.clock.fastForward(500);
+  await go.click();
+  await expect.poll(state).toEqual({ command: "failed", unconfirmedStart: true });
+  expect(await services()).toBe(1);
+});
+
 test("a Go to this spot nobody confirmed asks for a check, not for a clean to stop", async ({ page }) => {
   await page.clock.install();
   const panel = await mount(page);

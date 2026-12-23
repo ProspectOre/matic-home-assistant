@@ -706,8 +706,8 @@ class SimulatedRobot:
             self._refresh_pose()
 
     def _navigate(self, navigation: Navigation) -> None:
-        # The robot's state codes while it drives somewhere are not recorded,
-        # so it arrives at once. Without a task it stands ready there; a task
+        # It arrives at once, unless sim_drive.DrivingRobot holds the
+        # drive. Without a task it stands ready there; a task
         # it holds stays held, paused until Resume.
         assert self.floor is not None
         if navigation.mission_wire != fixed32_int(2, self.floor.mission_id):
