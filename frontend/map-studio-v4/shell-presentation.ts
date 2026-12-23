@@ -63,7 +63,11 @@ export const showsOnRow = (state: WorkspaceState): boolean =>
   !!(state.notice?.target && state.workflow === "none" && state.activity === "cleaning" && !state.smartStop && !state.fullMap
     && state.map.available && state.resources.queue.value?.steps.length && readyPlans(state));
 
-export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: DateFormat): StatusPresentation => {
+/** `runUnderway`: whether a run goes on while the robot stands still, which the household view reads from Home Assistant instead of the catalog. */
+export const statusCopy = (
+  state: WorkspaceState, localize?: Localize, dates?: DateFormat,
+  runUnderway = !!(state.resources.entry?.planRunning || state.resources.entry?.runnerLocked || state.resources.entry?.nativeSessionActive),
+): StatusPresentation => {
   const t = (key: string, fallback: string, placeholders?: NoticePlaceholders): string =>
     translate(localize, key, fallback, placeholders, dates);
   const confirmedRooms = (run: { completedRoomCount: number; roomCount: number }): string =>
@@ -132,8 +136,7 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
   if (state.command === "failed" && (state.unconfirmedStart || state.notice?.key === unconfirmed.key))
     return { title: t("v4_start_unconfirmed", "Command unconfirmed"), detail: "" };
   const idle = state.activity === "idle" || state.activity === "docked" || state.activity === "unknown";
-  if ((state.resources.entry?.planRunning || state.resources.entry?.runnerLocked || state.resources.entry?.nativeSessionActive)
-    && idle) {
+  if (runUnderway && idle) {
     return {
       title: t("v4_task_in_progress", "Run in progress"),
       detail: noMapToShow(state)
