@@ -15,7 +15,7 @@ New plans ask the robot to return to the dock after cleaning.
 
 <a id="run-and-edit"></a>
 A plan has the same row on **Home** and in **Plans**. **Run** starts it. Tap the rest of the row to edit
-the plan, which opens on its rooms. Choose **Next run** to preview the run. **Reconnect** keeps room settings and restarts the routine's count when you save.
+the plan, which opens on its rooms. Choose **Next run** to preview the run. **Reconnect** keeps room settings and starts the cleaning routine's count over when you save.
 Under **Name and rules**, **Plan enabled** controls whether the plan can start here,
 in automations or through Home Assistant actions. Use **Pause** in the Now bar to pause a clean in progress.
 **Show on Home** updates your [shortcuts](#home-shortcuts) immediately. Tap **Done** to leave an unchanged plan.

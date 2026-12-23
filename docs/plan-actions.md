@@ -35,7 +35,7 @@ Assistant reconnects; if the Repair stays, set Tiptoe back in the Matic app.
 | Create or replace cleaning plan (`save_plan`) | Saves `name` and `rooms` (rooms and custom areas, in order). The ID comes from the name unless you pass `plan_id`. Saving an existing ID replaces that plan by default. |
 | Delete cleaning plan (`delete_plan`) | Deletes `plan`; refused while it runs. |
 | Reset Smart Order (`reset_plan_history`) | Clears which rooms `plan` has cleaned, or every plan with `all_plans: true`. |
-| Reset routine progress (`reset_room_cadence`) | Resets mopping, vacuum rotation or both (`modes`) for one `room_id`, or every room with a routine, in the required `plan`. |
+| Reset cleaning routine progress (`reset_room_cadence`) | Resets mopping, vacuum rotation or both (`modes`) for one `room_id`, or every room with a cleaning routine, in the required `plan`. |
 | Delete shared routine (`delete_room_schedule`) | Removes one room's shared routine from every plan that uses it, given its `room_id` and current `expected_token` from Matic Map. Usual cleaning settings and cleaning history remain. |
 
 Set `create_only: true` to reject a name or ID that already exists. Matic Map

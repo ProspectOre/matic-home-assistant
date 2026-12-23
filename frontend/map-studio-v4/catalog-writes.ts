@@ -774,7 +774,7 @@ export const runPlanPreflight = async (context: PlanPreflightContext): Promise<v
   const preview = catalog.plans.find((candidate) => candidate.id === plan)?.nextRunPreview;
   const token = preview?.previewToken ?? "";
   if (!preview || preview.blocker || !/^[0-9a-f]{64}$/u.test(token)) {
-    store.dispatch({ type: "result", notice: notice("warning", "v4_notice_plan_preview_none", "This plan has no next-run preview; review its rooms and routines.") });
+    store.dispatch({ type: "result", notice: notice("warning", "v4_notice_plan_preview_none", "This plan has no next-run preview; review its rooms and cleaning routines.") });
     return;
   }
   if (JSON.stringify(displayedPreview) !== JSON.stringify(preview)) {

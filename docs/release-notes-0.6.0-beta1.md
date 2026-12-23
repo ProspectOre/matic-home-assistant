@@ -117,7 +117,7 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   holding each room, and each held room fires **Room held**.
 - **Rooms changed in the Matic app.** Your plans and Home Assistant areas follow
   a room when a map edit renames it or gives it a new ID under the same name.
-  Its settings stay, and a new ID restarts its routine progress. A Repair
+  Its settings stay, and a new ID restarts its cleaning routine progress. A Repair
   appears only when a room a plan or an area uses is gone with no clear
   replacement, and clears by itself if the room comes back.
 - **Tiptoe for one room.** Turn on **Tiptoe** for a room in a plan and the robot

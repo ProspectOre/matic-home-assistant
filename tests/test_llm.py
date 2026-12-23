@@ -2414,7 +2414,7 @@ async def test_action_errors_relay_their_translated_reason() -> None:
         hass, patches, MaticResetScheduleTool(), {"schedule": "mop", "scope": "plan"}
     )
     assert result.data["reason"] == (
-        "This room's routine progress is in use by a running plan. Wait for the run "
+        "This room's cleaning routine is in use by a running plan. Wait for the run "
         "to finish, then try again."
     )
 

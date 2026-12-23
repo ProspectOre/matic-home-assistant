@@ -118,7 +118,7 @@ test.describe("room schedule model", () => {
       return [m1.mop.status, m1.mop.label, m2.mop.status, m3.mop.status, m3.coverage.status, m3.coverage.label, m3.next?.label,
         m4.mop.status, m5.mop.status, m6.mop.status, m6.coverage.status, m6.coverage.label, m3.mop.label];`);
     expect(rows).toEqual(["Due in 2 cleans", "Mop every 3 cleans", "Keeps the progress so far", "Due every clean", "Due next clean",
-      "Quick vacuum every 5 cleans", "Quick vacuum on the next clean", "Due next clean", null, null, "No routine", "Heavy duty vacuum", "Mop every clean"]);
+      "Quick vacuum every 5 cleans", "Quick vacuum on the next clean", "Due next clean", null, null, "Off", "Heavy duty vacuum", "Mop every clean"]);
   });
 
   test("joins a shared schedule with its exact values, read-only until Save", async ({ page }) => {
@@ -449,12 +449,12 @@ test.describe("room schedule model", () => {
     expect(result).toEqual([
       "Plans that share this routine count cleans together, starting at zero.",
       "Only cleans completed in this plan count. The count starts at zero.",
-      "Changing the frequency keeps your progress. Turning the routine off pauses the count.",
+      "Changing the frequency keeps your progress. Turning it off pauses the count.",
       null,
       null,
-      "Changing the frequency keeps your progress. Turning the routine off pauses the count.",
+      "Changing the frequency keeps your progress. Turning it off pauses the count.",
       "Only cleans completed in this plan count. The count starts at zero.",
-      "Changing the frequency keeps your progress. Turning the routine off pauses the count.",
+      "Changing the frequency keeps your progress. Turning it off pauses the count.",
       "Only cleans completed in this plan count. The count starts at zero.",
     ]);
   });
@@ -530,7 +530,7 @@ test.describe("Schedule block", () => {
     await expect(mop).toHaveValue("100");
     const increase = schedule.getByRole("button", { name: "Increase Mop every 100 cleans" });
     await expect(increase).toHaveAttribute("aria-disabled", "true");
-    await expect(increase).toHaveAccessibleDescription("Every 100 cleans is the longest routine.");
+    await expect(increase).toHaveAccessibleDescription("Every 100 cleans is the most you can set.");
     await increase.focus();
     await page.keyboard.press("Enter");
     await expect(mop).toHaveValue("100");
@@ -654,7 +654,7 @@ test.describe("Schedule block", () => {
     // Codex P2 (#253): the switch can't bring forward work its row holds.
     const next = schedule.getByRole("switch", { name: "Heavy duty vacuum on the next clean" });
     await expect(next).toHaveAttribute("aria-disabled", "true");
-    await expect(next).toHaveAccessibleDescription("Your usual routine resumes afterward. The vacuum rotation needs a cleaning mode that includes vacuuming, so change the mode or turn the rotation off.");
+    await expect(next).toHaveAccessibleDescription("Your cleaning routine resumes afterward. The vacuum rotation needs a cleaning mode that includes vacuuming, so change the mode or turn the rotation off.");
     await next.click({ force: true });
     await expect(next).toHaveAttribute("aria-checked", "false");
     expect((await snapshot(page)).planDraft.dirty).toBe(false);

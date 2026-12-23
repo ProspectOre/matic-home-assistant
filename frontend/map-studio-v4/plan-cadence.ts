@@ -288,7 +288,7 @@ const modeBlocked = ({ room }: ScheduleInput, f: Facts): { readonly mop: boolean
 const statusLine = (t: Translate, locale: string, f: Facts, kind: ScheduleKind): Pick<ScheduleRow, "status" | "dueNext"> => {
   const every = f.policy[FIELDS[kind].every];
   const due = nextIn(f, kind);
-  if (every === null) return { status: t("v4_cadence_status_off", "No routine") };
+  if (every === null) return { status: t("v4_cadence_status_off", "Off") };
   if (every === 1) return { status: t("v4_cadence_status_every", "Due every clean") };
   // Due next clean (the flag, or the count the save keeps) wins over "Keeps the progress so far".
   if (f.policy[FIELDS[kind].flag] || due === 1) return { dueNext: true, status: t("v4_cadence_status_next", "Due next clean") };
@@ -318,7 +318,7 @@ const explanation = (t: Translate, f: Facts): string | null => {
     return t("v4_cadence_new_private_effect", "Only cleans completed in this plan count. The count starts at zero.");
   }
   if (f.savedPolicy && (policy.mopEveryN !== f.savedPolicy.mopEveryN || policy.coverageEveryN !== f.savedPolicy.coverageEveryN)) {
-    return t("v4_cadence_existing_effect", "Changing the frequency keeps your progress. Turning the routine off pauses the count.");
+    return t("v4_cadence_existing_effect", "Changing the frequency keeps your progress. Turning it off pauses the count.");
   }
   return null;
 };
@@ -766,7 +766,7 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
     ${next && !model.joinPending ? html`<label class="ms-switch-row">
       <span class="ms-row__body">
         <span id="sched-next-label">${next.label}</span>
-        <small class="ms-meta" id="sched-next-hint">${t("v4_cadence_next_hint", "Your usual routine resumes afterward.")}</small>
+        <small class="ms-meta" id="sched-next-hint">${t("v4_cadence_next_hint", "Your cleaning routine resumes afterward.")}</small>
       </span>
       <button
         class="ms-switch"

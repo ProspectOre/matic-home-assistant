@@ -414,8 +414,8 @@
     "v4_area_review_rooms": "Rooms covered",
     "v4_area_review_rooms_unavailable": "Room coverage is unavailable.",
     "v4_area_review_no_rooms": "No rooms covered",
-    "v4_plan_rule_schedules_one": "1 room with a routine",
-    "v4_plan_rule_schedules": "{count} rooms with routines",
+    "v4_plan_rule_schedules_one": "1 room with a cleaning routine",
+    "v4_plan_rule_schedules": "{count} rooms with cleaning routines",
     "v4_saved_floor": "Saved floor {number}",
     "v4_saved_floor_count": "Saved floors",
     "v4_saved_map": "Saved map",
@@ -554,7 +554,7 @@
     "v4_notice_plan_delete_failed": "Couldn’t confirm deletion. Check Plans before trying again.",
     "v4_notice_plan_preview_missing": "The next-run preview isn't ready; reload your plans, then try again.",
     "v4_notice_plan_preview_refresh_failed": "The next-run preview didn't refresh; check the plan, then try again.",
-    "v4_notice_plan_preview_none": "This plan has no next-run preview; review its rooms and routines.",
+    "v4_notice_plan_preview_none": "This plan has no next-run preview; review its rooms and cleaning routines.",
     "v4_notice_plan_preview_changed": "The next run changed; check it before you run the plan.",
     "v4_notice_room_preview_blocked": "A room can't use these settings, so check the note above the rooms.",
     "v4_notice_room_preview_changed": "The room settings changed, so check them and start again.",
@@ -677,14 +677,14 @@
     "v4_cadence_shared_leave_effect": "This plan starts counting from zero. Other plans keep their progress.",
     "v4_cadence_new_shared_effect": "Plans that share this routine count cleans together, starting at zero.",
     "v4_cadence_new_private_effect": "Only cleans completed in this plan count. The count starts at zero.",
-    "v4_cadence_existing_effect": "Changing the frequency keeps your progress. Turning the routine off pauses the count.",
+    "v4_cadence_existing_effect": "Changing the frequency keeps your progress. Turning it off pauses the count.",
     "v4_room_cadence_named": "Cleaning routine for {room}",
     "v4_room_schedule": "Cleaning routine",
     "v4_room_more_named": "More for {room}",
     "v4_cadence_level_named": "Vacuum level for {room}",
     "v4_cadence_off": "Off",
     "v4_cadence_stepper_off_reason": "This is already off.",
-    "v4_cadence_stepper_max_reason": "Every 100 cleans is the longest routine.",
+    "v4_cadence_stepper_max_reason": "Every 100 cleans is the most you can set.",
     "v4_stepper_decrease": "Decrease {label}",
     "v4_stepper_increase": "Increase {label}",
     "v4_cadence_description": "Skipped work stays due until the robot confirms it.",
@@ -711,7 +711,7 @@
     "v4_cadence_status_next": "Due next clean",
     "v4_cadence_status_in": "Due in {count} cleans",
     "v4_cadence_status_every": "Due every clean",
-    "v4_cadence_status_off": "No routine",
+    "v4_cadence_status_off": "Off",
     "v4_cadence_status_edited": "Keeps the progress so far",
     "v4_cadence_next_quick": "Quick vacuum on the next clean",
     "v4_cadence_next_optimal": "Optimal vacuum on the next clean",
@@ -719,7 +719,7 @@
     "v4_cadence_shared_edit_effect": "Changes also apply to {plans}.",
     "v4_cadence_shared_mode_reason": "Can't count across all plans until this room's cleaning mode works with its shared routine.",
     "v4_cadence_shared_broken_reason": "Can't count across all plans until you fix this room's shared routine in a plan that uses it.",
-    "v4_cadence_next_hint": "Your usual routine resumes afterward.",
+    "v4_cadence_next_hint": "Your cleaning routine resumes afterward.",
     "v4_reason_reset_unsaved": "Save or cancel your changes first.",
     "v4_reason_reset_busy": "Wait for the robot to be idle and the map to be live.",
     "v4_cadence_mop_requires_vacuum": "This mode already mops every clean. Choose Vacuum above for occasional mopping.",
@@ -1473,7 +1473,7 @@
     "v4_draw_overlay_action_unavailable": "Wait for map drawing to load before reviewing or saving this area.",
     "v4_map_simplified_detail": "Showing a simplified map because full graphics support is unavailable.",
     "v4_plan_room_relink": "Reconnect {room}",
-    "v4_plan_room_relink_note": "Reconnect to the current map. Settings stay the same, but the routine's count restarts.",
+    "v4_plan_room_relink_note": "Reconnect to the current map. Settings stay the same, but the count starts over.",
     "v4_wifi_measured": "Measured",
     "v4_wifi_estimated": "Estimated",
     "v4_wifi_estimate_source": "Nearest reading {distance} away",
@@ -1723,7 +1723,7 @@
       },
       "native_cleanings": {
         "title": "Count app-started cleans",
-        "description": "Rooms cleaned from the Matic app or its schedules move shared routines forward. Routines kept in one plan and Smart Order don't change.",
+        "description": "Rooms cleaned from the Matic app or its schedules move shared routines forward. Cleaning routines kept in one plan and Smart Order don't change.",
         "data": {
           "include_native_cleanings": "Count app-started cleans"
         },
@@ -1799,7 +1799,7 @@
         },
         "cadence": {
           "name": "Mopping and vacuum coverage",
-          "description": "Rooms only. Mop or run a vacuum rotation every few cleans instead of every clean. Leave empty to keep the room's current routine."
+          "description": "Rooms only. Mop or run a vacuum rotation every few cleans instead of every clean. Leave empty to keep the room's current cleaning routine."
         }
       }
     },
@@ -2549,7 +2549,7 @@
       "message": "{room} isn't in {plan}. Check the room ID with List cleaning plans, then try again."
     },
     "cadence_reset_blocked": {
-      "message": "This room's routine progress is in use by a running plan. Wait for the run to finish, then try again."
+      "message": "This room's cleaning routine is in use by a running plan. Wait for the run to finish, then try again."
     },
     "invalid_investigator": {
       "message": "Use a lowercase investigator name of up to 48 characters, such as openclaw."
@@ -2755,7 +2755,7 @@
         "step": {
           "init": {
             "title": "Pair {name} again",
-            "description": "Home Assistant stopped talking to {name}, which no longer matches the robot it was set up with. If it was reset, stay next to it: you will turn on Pairing mode in the Matic app and type a six-digit code, and nothing is saved until the robot accepts it. If Home Assistant has no Bluetooth adapter of its own, choose Advanced options on the pairing screen to import a pairing made on another device. A replacement robot is added as a new robot. If only the address changed, close this dialog and use Update robot address (Settings > Devices & services > Matic (Unofficial) > the entry's ⋮ menu > Reconfigure). Removing the robot instead erases its plans, room settings, routine progress, custom areas, history and saved maps.",
+            "description": "Home Assistant stopped talking to {name}, which no longer matches the robot it was set up with. If it was reset, stay next to it: you will turn on Pairing mode in the Matic app and type a six-digit code, and nothing is saved until the robot accepts it. If Home Assistant has no Bluetooth adapter of its own, choose Advanced options on the pairing screen to import a pairing made on another device. A replacement robot is added as a new robot. If only the address changed, close this dialog and use Update robot address (Settings > Devices & services > Matic (Unofficial) > the entry's ⋮ menu > Reconfigure). Removing the robot instead erases its plans, room settings, cleaning routine progress, custom areas, history and saved maps.",
             "submit": "Continue to pairing"
           }
         },
@@ -2825,7 +2825,7 @@
         "step": {
           "init": {
             "title": "Move plan rooms to new rooms",
-            "description": "These plans skip rooms a map edit removed or gave new IDs. Review each linked plan and replacement room below, then move each room and save; its cleaning settings and routine stay, routine progress resets, and rooms without a replacement stay unchanged:\n\n{rooms}",
+            "description": "These plans skip rooms a map edit removed or gave new IDs. Review each linked plan and replacement room below, then move each room and save; its settings and cleaning routine stay, its progress resets, and rooms without a replacement stay unchanged:\n\n{rooms}",
             "submit": "Move rooms"
           }
         },
@@ -3023,7 +3023,7 @@
         },
         "override_room_schedule": {
           "name": "Override shared routines",
-          "description": "Use the settings you chose instead of the routine's. Cleans that match a routine still count toward it."
+          "description": "Use the settings you chose instead of the shared routine's. Cleans that match it still count toward it."
         },
         "wait": {
           "name": "Wait for the run to end",
@@ -3033,7 +3033,7 @@
     },
     "preview_room_sequence": {
       "name": "Preview room sequence",
-      "description": "Shows the entries and order a one-time clean would use right now, including routines and Smart Stop settings, without starting the robot.",
+      "description": "Shows the entries and order a one-time clean would use right now, including cleaning routines and Smart Stop settings, without starting the robot.",
       "fields": {
         "rooms": {
           "name": "Rooms",
@@ -3057,7 +3057,7 @@
         },
         "override_room_schedule": {
           "name": "Override shared routines",
-          "description": "Use the settings you chose instead of the routine's; matching cleans still count toward it."
+          "description": "Use the settings you chose instead of the shared routine's; matching cleans still count toward it."
         }
       }
     },
@@ -3166,7 +3166,7 @@
       }
     },
     "reset_room_cadence": {
-      "name": "Reset routine progress",
+      "name": "Reset cleaning routine progress",
       "description": "Resets a cleaning routine's progress (mopping, vacuum rotation, or both) and any 'do it next clean' settings, without changing cleaning history.",
       "fields": {
         "plan": {
@@ -3175,10 +3175,10 @@
         },
         "room_id": {
           "name": "Room ID",
-          "description": "Room ID to reset. Omit this field to reset every room with a routine in the plan."
+          "description": "Room ID to reset. Omit this field to reset every room with a cleaning routine in the plan."
         },
         "modes": {
-          "name": "Routine parts",
+          "name": "What to reset",
           "description": "Reset mopping, vacuum rotation, or both. Omit this field to reset both."
         }
       }
@@ -3308,15 +3308,15 @@
     },
     "delete_room_schedule": {
       "name": "Delete shared routine",
-      "description": "Removes one room’s shared routine, progress and next-clean requests from every plan that uses it. Plans keep their usual cleaning settings; routines kept in one plan and cleaning history remain.",
+      "description": "Removes one room’s shared routine, progress and next-clean requests from every plan that uses it. Plans keep their usual cleaning settings; cleaning routines kept in one plan and cleaning history remain.",
       "fields": {
         "room_id": {
           "name": "Room ID",
           "description": "Room ID from the current Matic Map plans catalog."
         },
         "expected_token": {
-          "name": "Routine confirmation",
-          "description": "The latest confirmation value for this room’s shared routine. Review and confirm again if the routine or a plan changes."
+          "name": "Confirmation",
+          "description": "The latest confirmation value for this room’s shared routine. Review and confirm again if it or a plan changes."
         }
       }
     }

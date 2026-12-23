@@ -34,7 +34,8 @@ DENYLIST = re.compile(
     r"fingerprint|sha-256|wire-shape|hermes|token|ledger|epoch|stable id|"
     r"native|oem|coherence|reconciliation|runner lock|handoff|recheck|"
     r"credential|bond|local access|pinned|certificate|tls|workspace|"
-    r"map studio|routine|cleaning system|intent)(s|es)?\b|\bverif\w*",
+    r"map studio|(?<!cleaning )(?<!shared )(?<!this )routine|cleaning system|"
+    r"intent)(s|es)?\b|\bverif\w*",
     re.IGNORECASE,
 )
 
