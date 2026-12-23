@@ -52,3 +52,37 @@ async def test_a_clean_that_ends_low_on_charge_keeps_its_credit(
         finished, "completed", "all_rooms_verified", 2, "docked", "charging"
     )
     assert len(plan.coverage_commands()) == 1
+
+
+@pytest.mark.parametrize("rooms", [("Kitchen",), ("Kitchen", "Study")])
+async def test_a_stop_while_charging_earns_no_credit(
+    plan: PlanRun, robot: SimulatedRobot, rooms: tuple[str, ...]
+) -> None:
+    """The robot can list a stopped room as completed."""
+    await plan.start(*rooms)
+    for _room in rooms:
+        robot.finish_room()
+        await plan.poll()
+    robot.low_charge_recharge()
+    await plan.held_for("low_charge")
+    assert robot.session is not None
+    robot.session.stopped = True
+    robot._end_session(completed=True)
+    robot.arrive_at_dock()
+
+    finished = await plan.outcome()
+    expect_finished(
+        finished,
+        "unverified",
+        "native_task_ended",
+        0,
+        "docked",
+        "charging",
+        rooms=len(rooms),
+    )
+    assert len(plan.coverage_commands()) == 1
+    history = plan.entry.runtime_data.cleaning_plans.history
+    for _wait in range(5):
+        await plan.poll()
+    credited = history.snapshot(robot.serial_number)["last_completed_by_room"]
+    assert all(room["runs"] == 0 for room in credited.values())

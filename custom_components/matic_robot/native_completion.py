@@ -290,6 +290,17 @@ def match_single_room_robot_ended(
 _CANCELLED_STOP_REASONS = frozenset({"stopped", "bot_cancelled"})
 
 
+def cancelled_session(
+    records: Iterable[CleaningSessionRecord], session_hash: str
+) -> bool:
+    """Report whether the session's own record says it was cancelled."""
+    return any(
+        record.session.stop_reason in _CANCELLED_STOP_REASONS
+        and native_session_hash(record.key) == session_hash
+        for record in records
+    )
+
+
 def has_cancelled_single_room_record(
     records: Iterable[CleaningSessionRecord],
     *,

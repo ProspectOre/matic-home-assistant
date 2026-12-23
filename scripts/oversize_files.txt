@@ -30,7 +30,7 @@ tests/test_photo_tours.py 1427
 tests/test_plan_entries.py 1055
 tests/test_restart.py 1454
 tests/test_services.py 6017
-tests/test_session_ownership.py 2281
+tests/test_session_ownership.py 2280
 tests/test_slam_history_edges.py 1020
 tests/test_slam_scene.py 3032
 tests/test_stop_return.py 1439

@@ -58,18 +58,15 @@ REPLACEMENT = b"synthetic-oem-session"
 
 @pytest.fixture(autouse=True)
 def fast_identity_polls(monkeypatch):
-    monkeypatch.setattr(
-        "custom_components.matic_robot.managed_observation.ACTIVE_SESSION_UNKNOWN_RETRY_SECONDS",
-        0.001,
-    )
-    monkeypatch.setattr(
-        "custom_components.matic_robot.managed_dispatch.DISPATCH_IDENTITY_RECOVERY_TIMEOUT_SECONDS",
-        0.02,
-    )
-    # Give up on a robot that stops answering after 50 ms, not two minutes.
-    monkeypatch.setattr(
-        "custom_components.matic_robot.managed_run.RECONNECT_SECONDS", 0.05
-    )
+    integration = "custom_components.matic_robot"
+    for name, seconds in (
+        ("managed_observation.ACTIVE_SESSION_UNKNOWN_RETRY_SECONDS", 0.001),
+        ("managed_observation.SESSION_HISTORY_RETRY_SECONDS", 0),
+        ("managed_dispatch.DISPATCH_IDENTITY_RECOVERY_TIMEOUT_SECONDS", 0.02),
+        # Give up on a robot that stops answering after 50 ms, not two minutes.
+        ("managed_run.RECONNECT_SECONDS", 0.05),
+    ):
+        monkeypatch.setattr(f"{integration}.{name}", seconds)
 
 
 @pytest.mark.parametrize("multi_room", [False, True])
@@ -85,13 +82,8 @@ def fast_identity_polls(monkeypatch):
     ],
 )
 async def test_lost_session_releases_plan_without_stop_credit_or_next_leg(
-    hass, monkeypatch, multi_room, replacement, suspension
+    hass, multi_room, replacement, suspension
 ):
-    monkeypatch.setattr(
-        "custom_components.matic_robot.managed_observation."
-        "SESSION_HISTORY_RETRY_SECONDS",
-        0,
-    )
     robot = FakeRobot()
     manager = memory_manager(hass)
     suspended = asyncio.Event()
