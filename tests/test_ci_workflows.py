@@ -128,7 +128,7 @@ def test_a_local_browser_run_reuses_only_its_own_checkouts_server(
 def test_live_browser_accepts_an_isolated_server_and_control_port() -> None:
     """Parallel Home Assistant compatibility runs need independent ports."""
     config = (ROOT / "playwright.live.config.mjs").read_text(encoding="utf-8")
-    live_spec = (ROOT / "tests" / "live" / "matic_map.spec.mjs").read_text(
+    live_robot = (ROOT / "tests" / "live" / "live_robot.mjs").read_text(
         encoding="utf-8"
     )
     assert "process.env.MATIC_LIVE_PORT ?? 8123" in config
@@ -137,8 +137,8 @@ def test_live_browser_accepts_an_isolated_server_and_control_port() -> None:
     assert "--port ${port} --control-port ${controlPort}" in config
     assert "baseURL: origin," in config
     assert "liveSimulatorControlURL: `http://127.0.0.1:${controlPort}`" in config
-    assert "testInfo.project.metadata.liveSimulatorControlURL" in live_spec
-    assert "new URL(baseURL).port) + 1" not in live_spec
+    assert "testInfo.project.metadata.liveSimulatorControlURL" in live_robot
+    assert "new URL(baseURL).port) + 1" not in live_robot
 
 
 def test_live_server_imports_without_pytest() -> None:
