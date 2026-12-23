@@ -185,8 +185,9 @@ class Heartbeat:
     def async_publish_zones(self, zones: tuple[MapZone, ...]) -> None:
         """Publish the zones an edit read back, ahead of the next slow read."""
         store = self._session.telemetry
-        if self._cached_telemetry is not None:
-            self._cached_telemetry = replace(self._cached_telemetry, zones=zones)
+        self._cached_telemetry = replace(
+            self._cached_telemetry or store.value, zones=zones
+        )
         store.set(replace(store.value, zones=zones))
 
     async def async_request_full_refresh(self) -> None:
