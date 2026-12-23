@@ -119,7 +119,7 @@ export const dialogCopy = (
         : t("v4_reset_keep_mop", "The mop count and cleaning history stay the same.");
       return {
         title: resetMode === "both"
-          ? t("v4_reset_cadence_title", "Reset schedule progress?")
+          ? t("v4_reset_cadence_title", "Reset progress?")
           : resetMode === "mop"
             ? t("v4_reset_mop_cadence_title", "Reset mop count?")
             : t("v4_reset_coverage_cadence_title", "Reset vacuum count?"),

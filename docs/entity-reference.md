@@ -41,7 +41,7 @@ are disabled by default; enable them from the device's entity list.
 | Wi-Fi status · Wi-Fi signal | `sensor.matic_wifi_state` · `sensor.matic_wifi_signal` | off |
 | *Room* Wi-Fi signal, one per room | `sensor.matic_<room>_wifi_signal` | off |
 | Coverage time | `sensor.matic_coverage_time` | off |
-| Robot cleaning runs | `sensor.matic_local_cleaning_sessions` | off |
+| Recorded cleans | `sensor.matic_local_cleaning_sessions` | off |
 | Cleaning · Charging · Low charge · Problem | `binary_sensor.matic_cleaning` · `_charging` · `_low_charge` · `_problem` | on |
 | Robot alert · Bag full · Bag missing | `sensor.matic_robot_alert` · `binary_sensor.matic_bag_full` · `_bag_missing` | on |
 | Following a person | `binary_sensor.matic_following_person` | on |

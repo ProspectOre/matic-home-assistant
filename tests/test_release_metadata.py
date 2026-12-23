@@ -323,7 +323,7 @@ def test_options_flow_titles_use_only_placeholders_the_step_supplies() -> None:
             for step_name, step in translations["options"]["step"].items()
             if "{" in step.get("title", "")
         }
-        assert titled == {"confirm_reset_history": "Reset history for {plan_name}?"}
+        assert titled == {"confirm_reset_history": "Reset Smart Order for {plan_name}?"}
 
 
 def test_every_options_flow_field_has_inline_guidance() -> None:
@@ -853,7 +853,7 @@ def test_user_copy_matches_pairing_and_plan_behavior() -> None:
         } == {
             "run_selected_plan": "Run plan",
             "stop_intelligent_cleaning": "Stop cleaning",
-            "reset_plan_history": "Reset room cleaning history",
+            "reset_plan_history": "Reset Smart Order",
             "inspect_hermes_endpoint": "Advanced: Inspect robot data",
             "firmware_snapshot": "Advanced: Record firmware snapshot",
             "firmware_investigator": "Advanced: Choose firmware investigator",

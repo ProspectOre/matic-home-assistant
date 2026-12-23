@@ -613,10 +613,10 @@ test.describe("the plan card", () => {
     await expect(card.locator(".line")).toHaveCount(0);
     await expect(planRun(gallery)).toHaveCount(0);
     const review = card.getByRole("button", { name: "Review" });
-    await expect(review).toHaveAccessibleDescription("Reset Kitchen’s schedule progress to run this plan.");
+    await expect(review).toHaveAccessibleDescription("Reset Kitchen’s progress to run this plan.");
     await review.click();
     expect(await snapshot(page)).toMatchObject({ workflow: "plan", planView: "edit", expandedRoom: "room-a" });
-    await expect(gallery.getByRole("button", { name: "Reset schedule progress for Kitchen" })).toBeVisible();
+    await expect(gallery.getByRole("button", { name: "Reset progress for Kitchen" })).toBeVisible();
   });
 
   test("a paused shortcut opens settings without a warning or Run button", async ({ page }) => {
