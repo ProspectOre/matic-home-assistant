@@ -142,17 +142,14 @@ export class MaticPlanViewsV4 extends LitElement {
       : nothing;
   }
 
-  #planRow(plan: SavedPlan, isDefault: boolean, position: number) {
-    const hint = this.#t("v4_plan_default_hint", "Home Assistant uses this plan when Run plan doesn't specify one.");
+  #planRow(plan: SavedPlan, position: number) {
     return savedPlanRow({
       state: this.state, t: this.#t, held: cleanUnderWay(this.state, this.#t) !== null, emit: (intent) => this.#intent(intent),
       open: (pin) => this.#intent({ type: "select-plan", planId: pin.id, edit: true }),
       run: (pin) => this.dispatchEvent(new CustomEvent("matic-plan-run", {
         detail: { planId: pin.id }, bubbles: true, composed: true,
       })),
-    }, plan, position, isDefault
-      ? html`<span class="ms-chip" title=${hint}>${this.#t("v4_plan_default", "Default")}</span><span id="plan-default-hint" hidden>${hint}</span>`
-      : nothing, isDefault ? "plan-default-hint" : undefined);
+    }, plan, position);
   }
 
   #picker() {
@@ -167,11 +164,9 @@ export class MaticPlanViewsV4 extends LitElement {
         <button class="ms-btn ms-btn--primary" type="button" @click=${() => this.#intent({ type: "select-plan", planId: null })}>${create}</button>
       </div>${areas}`;
     }
-    // The default plan first, then the catalog's order.
-    const plans = [...catalog.plans].sort((a, b) => Number(b.id === catalog.selectedPlan) - Number(a.id === catalog.selectedPlan));
     const waits = cleanUnderWay(this.state, this.#t);
     return html`${waits ? html`<p class="ms-meta picker-reason" id="home-reason">${waits}</p>` : nothing}<ul class="ms-group">
-      ${plans.map((plan, position) => this.#planRow(plan, plan.id === catalog.selectedPlan, position))}
+      ${catalog.plans.map((plan, position) => this.#planRow(plan, position))}
       <li><button class="ms-row" type="button" @click=${() => this.#intent({ type: "select-plan", planId: null })}>
         <span class="ms-row__lead">${icon(iconPlus)}</span>
         <span class="ms-row__body"><span class="ms-row__title">${create}</span></span>

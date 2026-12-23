@@ -15,6 +15,7 @@ import custom_components.matic_robot.plan_state as plan_state_module
 from custom_components.matic_robot.managed_executor import async_execute_rooms
 from custom_components.matic_robot.plan_catalog import (
     MAX_SAVED_PLANS_PER_ROBOT,
+    PlanNotNamedError,
     SavedPlanLimitError,
 )
 from custom_components.matic_robot.plan_model import (
@@ -192,7 +193,6 @@ async def test_load_repairs_malformed_plan_storage_without_inventing_history(
                         },
                         "areas": {"corrupt": "not-an-area"},
                         "rotation_resets": {"away": 7},
-                        "selected_plan": ["not", "hashable"],
                         "active_plan": {"plan_id": 7},
                         "last_run": "not-a-run",
                     },
@@ -220,8 +220,6 @@ async def test_load_repairs_malformed_plan_storage_without_inventing_history(
         "plan_room_cadence": {},
         "managed_native_sessions": {},
         "native_completion_dedup": [],
-        "selected_plan": "valid",
-        "selected_area": None,
         "active_plan": None,
         "last_run": None,
     }
@@ -369,13 +367,21 @@ async def test_room_native_plan_lifecycle_preview_selection_and_reset(hass) -> N
             "return_to_base": False,
         },
     )
-    await manager.catalog.async_select_plan("serial", "whole_home")
-    assert manager.history.snapshot("serial")["selected_plan_name"] == "Whole home"
+    assert manager.catalog.plan_names("serial") == {
+        "whole_home": "Whole home",
+        "upstairs": "Upstairs",
+    }
+    with pytest.raises(PlanNotNamedError) as unnamed:
+        manager.planning.preview("serial", room_map)
+    assert unnamed.value.names == ("Whole home", "Upstairs")
     await manager.ledger.async_mark_completed(
         "serial", "whole_home", plan_room("Kitchen", "room-kitchen")
     )
-    assert manager.planning.preview("serial", room_map)["rooms"][0]["name"] == "Study"
-    rotation = manager.planning.preview("serial", room_map)["rotation"]
+    assert (
+        manager.planning.preview("serial", room_map, "whole_home")["rooms"][0]["name"]
+        == "Study"
+    )
+    rotation = manager.planning.preview("serial", room_map, "whole_home")["rotation"]
     assert rotation[0]["room"] == "Study"
     assert rotation[0]["selection_reason"] == "no_prior_opportunity"
     assert rotation[1]["room"] == "Kitchen"
@@ -417,7 +423,7 @@ async def test_room_native_plan_lifecycle_preview_selection_and_reset(hass) -> N
     manager.repository.robot("serial")["plans"]["whole_home"]["run_behavior"] = (
         "ordered"
     )
-    ordered_preview = manager.planning.preview("serial", room_map)
+    ordered_preview = manager.planning.preview("serial", room_map, "whole_home")
     assert ordered_preview["rotation_basis"] == "saved_order"
     assert ordered_preview["rooms"][0]["name"] == "Kitchen"
     assert ordered_preview["rotation"][0]["last_completion"] is not None
@@ -426,11 +432,11 @@ async def test_room_native_plan_lifecycle_preview_selection_and_reset(hass) -> N
     )
     await manager.ledger.async_reset_history("serial", "whole_home")
     assert manager.history.snapshot("serial")["completed_runs"] == 0
-    reset_preview = manager.planning.preview("serial", room_map)
+    reset_preview = manager.planning.preview("serial", room_map, "whole_home")
     assert reset_preview["rooms"][0]["name"] == "Kitchen"
     assert all(item["last_completion"] is None for item in reset_preview["rotation"])
     await manager.catalog.async_delete_plan("serial", "whole_home")
-    assert manager.history.snapshot("serial")["selected_plan"] == "upstairs"
+    assert manager.catalog.plan("serial")["id"] == "upstairs"
     await manager.ledger.async_reset_history("serial")
 
 
@@ -443,8 +449,6 @@ async def test_plan_validation_rejects_disabled_empty_unknown_and_missing(hass) 
         manager.planning.preview("serial", {}, "disabled")
     with pytest.raises(KeyError):
         manager.catalog.plan("serial", "missing")
-    with pytest.raises(KeyError):
-        await manager.catalog.async_select_plan("serial", "missing")
 
     await manager.catalog.async_save_plan(
         "serial", "empty", {"name": "Empty", "enabled": True, "rooms": []}
@@ -466,7 +470,6 @@ async def test_reset_history_revalidates_plan_after_metadata_wait(hass) -> None:
     manager = CleaningPlanManager(hass)
     await manager.async_load()
     await manager.catalog.async_save_plan("serial", "selected", {"name": "Selected"})
-    await manager.catalog.async_select_plan("serial", "selected")
 
     delete_write_started = asyncio.Event()
     allow_delete_write = asyncio.Event()
@@ -521,14 +524,12 @@ async def test_reset_history_revalidates_plan_after_metadata_wait(hass) -> None:
 
     assert save_calls == 1
     robot = manager.repository.robot("serial")
-    assert robot["selected_plan"] is None
     assert "selected" not in robot["plans"]
     assert "selected" not in robot["rotation_resets"]
 
     reloaded = CleaningPlanManager(hass)
     await reloaded.async_load()
     persisted = reloaded.repository.robot("serial")
-    assert persisted["selected_plan"] is None
     assert "selected" not in persisted["plans"]
     assert "selected" not in persisted["rotation_resets"]
 
@@ -566,7 +567,7 @@ async def test_saved_plan_limit_rejects_creation_but_allows_replacement(hass) ->
     manager.repository.store.async_save.assert_not_awaited()
 
     await manager.catalog.async_save_plan(
-        "serial", "plan-0", {"name": "Replacement", "rooms": []}, select=False
+        "serial", "plan-0", {"name": "Replacement", "rooms": []}
     )
 
     assert plans["plan-0"]["name"] == "Replacement"

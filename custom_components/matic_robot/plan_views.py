@@ -584,9 +584,6 @@ class MaticPlansView(HomeAssistantView):
                 floor.serial_number
             ).items()
         ]
-        selected_plan = floor.manager.history.snapshot(floor.serial_number).get(
-            "selected_plan"
-        )
         catalog: PlansCatalog = {
             "entry_id": entry_id,
             "floor_token": floor.floor_token,
@@ -596,7 +593,6 @@ class MaticPlansView(HomeAssistantView):
             },
             "rooms": [_catalog_room(floor, room) for room in floor_plan.rooms],
             "plans": plans[:256],
-            "selected_plan": selected_plan,
         }
         catalog["occupancy_choices"] = occupancy_choices(hass, entry_id, floor.room_map)
         return self.json(catalog, headers=PRIVATE_NO_STORE_HEADERS)

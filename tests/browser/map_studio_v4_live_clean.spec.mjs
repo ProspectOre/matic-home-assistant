@@ -187,7 +187,7 @@ test("the queue stays on Home while the live block's chunk loads and after it fa
   await page.goto("/");
   const fixture = await installPanelFixture(page, {
     moduleSource: "packaged",
-    initialPlanCatalog: { rooms: [{ room_id: "room-a", name: "Kitchen", cleaning_mode: "vacuum", coverage_setting: "standard" }], plans: [], selected_plan: null },
+    initialPlanCatalog: { rooms: [{ room_id: "room-a", name: "Kitchen", cleaning_mode: "vacuum", coverage_setting: "standard" }], plans: [] },
     initialRobotStates: { "vacuum.synthetic": { state: "cleaning", attributes: { matic_entry_id: "synthetic-entry" } } },
   });
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));

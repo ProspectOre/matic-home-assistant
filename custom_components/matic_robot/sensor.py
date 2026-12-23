@@ -37,7 +37,6 @@ from .client import (
 )
 from .entity import MaticEntity, MaticPlanDataEntity
 from .native_completion import native_room_key
-from .plan_model import plan_floor_token, room_cadence_identity
 from .room_results import (
     native_statistics_blocked,
     room_statistics_result,
@@ -100,12 +99,6 @@ CURRENT_ROOM_TIMING_DESCRIPTIONS = (
         native_unit_of_measurement=PERCENTAGE,
         entity_registry_enabled_default=False,
     ),
-)
-
-NEXT_ROOM_DESCRIPTION = SensorEntityDescription(
-    key="next_cleaning_room",
-    translation_key="next_cleaning_room",
-    entity_registry_enabled_default=False,
 )
 
 FIRMWARE_COMPATIBILITY_DESCRIPTION = SensorEntityDescription(
@@ -317,7 +310,6 @@ async def async_setup_entry(
                     strict=True,
                 )
             ),
-            MaticNextCleaningRoomSensor(entry),
             MaticFirmwareCompatibilitySensor(entry),
             *(
                 MaticStateSensor(entry, description)
@@ -560,8 +552,6 @@ class MaticCleaningHistorySensor(_MaticPlanSensor):
             "robot_reported_completed_by_room",
             "plans",
             "plan_history",
-            "selected_plan",
-            "selected_plan_name",
             "active_plan",
             "last_interrupted_plan",
             "last_run",
@@ -733,57 +723,6 @@ class MaticActiveCleaningPlanSensor(_MaticPlanSensor):
         """Return the current room or area and its start; absent between them."""
         active = self._history.snapshot(self._serial_number)["active_plan"]
         return {"active": dict(active)} if active else None
-
-
-class MaticNextCleaningRoomSensor(_MaticPlanSensor):
-    """Preview the next room due in the selected saved plan."""
-
-    entity_description = NEXT_ROOM_DESCRIPTION
-    _unrecorded_attributes = frozenset({"preview"})
-
-    def __init__(self, entry: MaticConfigEntry) -> None:
-        super().__init__(entry)
-        self._attr_unique_id = f"{self._serial_number}_next_cleaning_room"
-
-    def _stores(self) -> Iterable[Store[Any]]:
-        return (self.session.floor,)
-
-    def _preview(self) -> dict[str, Any] | None:
-        floor_plan = self.session.floor.value
-        if floor_plan is None:
-            return None
-        if not self._config_entry.runtime_data.slam_map.floor_plan_is_current(
-            floor_plan
-        ):
-            return None
-        try:
-            return self._config_entry.runtime_data.cleaning_plans.planning.preview(
-                self._serial_number,
-                {room.id: room.name for room in floor_plan.rooms},
-                floor_token=plan_floor_token(floor_plan),
-                room_identities={
-                    room.id: room_cadence_identity(floor_plan, room.id)
-                    for room in floor_plan.rooms
-                },
-                floor_plan=floor_plan,
-            )
-        except KeyError, ValueError:
-            return None
-
-    @property
-    def native_value(self) -> str | None:
-        """Return the name of the next room, or custom area, the plan cleans."""
-        preview = self._preview()
-        steps = (preview.get("entries") or preview["rooms"]) if preview else None
-        if not steps:
-            return None
-        return str(steps[0]["name"])
-
-    @property
-    def extra_state_attributes(self) -> dict[str, object] | None:
-        """Return the complete dry-run preview for automation templates."""
-        preview = self._preview()
-        return {"preview": preview} if preview else None
 
 
 class _MaticRoomStatisticsSensor(MaticPlanDataEntity, RestoreSensor):

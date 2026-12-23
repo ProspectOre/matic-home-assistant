@@ -12,7 +12,7 @@ const plan = (id, name) => ({
 async function setup(page, plans = [plan("daily", "Daily")]) {
   const fixture = await installPanelFixture(page, {
     moduleSource: "packaged",
-    initialPlanCatalog: { rooms: [{ room_id: "kitchen", name: "Kitchen", boundary: [[0, 0], [5, 0], [5, 5]] }], plans, selected_plan: plans[0]?.id ?? null },
+    initialPlanCatalog: { rooms: [{ room_id: "kitchen", name: "Kitchen", boundary: [[0, 0], [5, 0], [5, 5]] }], plans },
   });
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
   const panel = page.locator(fixture.panelTag);
@@ -200,7 +200,7 @@ test.describe("UX2 discard dialog navigation", () => {
       moduleSource: "packaged",
       initialPlanCatalog: {
         rooms: [{ room_id: "kitchen", name: "Kitchen", boundary: [[0, 0], [5, 0], [5, 5]] }],
-        plans: [], selected_plan: null,
+        plans: [],
       },
     });
     await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
@@ -237,7 +237,7 @@ test.describe("UX2 discard dialog navigation", () => {
       moduleSource: "packaged",
       initialPlanCatalog: {
         rooms: [{ room_id: "kitchen", name: "Kitchen", boundary: [[0, 0], [5, 0], [5, 5]] }],
-        plans: [], selected_plan: null,
+        plans: [],
       },
     });
     await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
@@ -334,7 +334,7 @@ test.describe("UX2 discard dialog navigation", () => {
     await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
     await dialog.screenshot({ path: info.outputPath("delete-plan.png"), scale: "css", animations: "disabled" });
     await page.evaluate((remaining) => {
-      window.__panelFixture.setPlanCatalog({ plans: [remaining], selected_plan: remaining.id });
+      window.__panelFixture.setPlanCatalog({ plans: [remaining] });
       window.__panelFixture.failNextService("delete_plan");
     }, weekend);
     await dialog.getByRole("button", { name: "Delete", exact: true }).click();
@@ -463,7 +463,7 @@ for (const result of ["success", "reject", "timeout", "lost reply"]) {
   test(`packaged narrow Unicode plan save — ${result}`, async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 780 });
     const fixture = await installPanelFixture(page, { moduleSource: "packaged",
-      initialPlanCatalog: { rooms: [{ room_id: "kitchen", name: "Kitchen", boundary: [[0,0],[5,0],[5,5]] }], plans: [], selected_plan: null } });
+      initialPlanCatalog: { rooms: [{ room_id: "kitchen", name: "Kitchen", boundary: [[0,0],[5,0],[5,5]] }], plans: [] } });
     await page.clock.install();
     await page.evaluate(result => {
       const panel = window.__panelFixture.createPanel();
@@ -541,9 +541,9 @@ for (const draft of ["plan","area"]) {
     const {panelTag} = await installPanelFixture(page,{moduleSource:"packaged",
       scenePoint:{x:50,y:40,color:[185,219,224]},
       sceneRooms:[{id:"kitchen",name:"Kitchen",center:[50,40],boundary:[[0,0],[100,0],[100,80],[0,80]]}],
-      initialAreasCatalog:{rooms:[], areas:[], selected_area:null, scene_url:"/api/matic_robot/slam_scene/synthetic",floor_token:"f".repeat(64)},
+      initialAreasCatalog:{rooms:[], areas:[], scene_url:"/api/matic_robot/slam_scene/synthetic",floor_token:"f".repeat(64)},
       initialPlanCatalog:{
-      rooms:[{room_id:"kitchen", name:"Kitchen",boundary:[[0,0],[5,0],[5,5]]}],plans:[],selected_plan:null}});
+      rooms:[{room_id:"kitchen", name:"Kitchen",boundary:[[0,0],[5,0],[5,5]]}],plans:[]}});
     await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
     const panel = page.locator(panelTag);
     if (draft === "plan") {
@@ -614,10 +614,10 @@ for (const scenario of ["plan", "area", "area with early focus"]) {
         moduleSource: "packaged",
         scenePoint: { x: 50, y: 40, color: [185, 219, 224] },
         sceneRooms: [{ id: "kitchen", name: "Kitchen", center: [50, 40], boundary: [[0,0],[100,0],[100,80],[0,80]] }],
-        initialAreasCatalog: { rooms: [], areas: [], selected_area: null,
+        initialAreasCatalog: { rooms: [], areas: [],
           scene_url: "/api/matic_robot/slam_scene/synthetic", floor_token: token.repeat(64) },
         initialPlanCatalog: { floor_token: token.repeat(64), rooms: [{room_id:"kitchen", name:"Kitchen"}],
-          plans: [], selected_plan: null },
+          plans: [] },
       });
       await tab.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
       const panel = tab.locator(panelTag);
@@ -720,7 +720,7 @@ test("packaged recovery rejects other users, damaged copies and expired edits", 
   const mount = async (tab, user) => {
     const { panelTag } = await installPanelFixture(tab, {
       moduleSource: "packaged",
-      initialPlanCatalog: { rooms: [{ room_id: "kitchen", name: "Kitchen" }], plans: [], selected_plan: null },
+      initialPlanCatalog: { rooms: [{ room_id: "kitchen", name: "Kitchen" }], plans: [] },
     });
     await tab.evaluate(id => {
       const el = window.__panelFixture.createPanel();

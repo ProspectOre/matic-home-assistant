@@ -113,7 +113,7 @@ const houseCatalog = (): PlansCatalog => {
   });
   const bedrooms = planOf(base, "bedrooms", "Bedrooms", [room("primary"), room("guest")]);
   const guestReady = planOf(base, "guest-ready", "Guest ready", [room("guest", { cleaningMode: "vacuum_and_mop" }), room("powder", { cleaningMode: "mop" })], { enabled: false });
-  return { ...syntheticPlans(), rooms: HOUSE.map(({ roomId, name: roomName }) => ({ roomId, name: roomName })), selectedPlan: "daily", plans: [daily, morning, weekend, bedrooms, guestReady] };
+  return { ...syntheticPlans(), rooms: HOUSE.map(({ roomId, name: roomName }) => ({ roomId, name: roomName })), plans: [daily, morning, weekend, bedrooms, guestReady] };
 };
 
 /** The house with its plans, areas and map, on `workflow`. */

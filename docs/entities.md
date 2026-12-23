@@ -27,19 +27,20 @@ stay available.
 Use Matic Map for plans, room selection, and custom areas, or the standard vacuum
 controls for a full-floor clean, pause/resume, Stop, and dock; the vacuum's Stop
 follows a running plan's Smart Stop setting. Default mode and coverage appear
-under **Configuration**. The **Run plan** and **Clean custom area** buttons and
-the plan/area selectors are opt-in dashboard and automation shortcuts; existing
-enabled choices and entity IDs are preserved. **Tiptoe** turns quiet hours on or off, and **Tiptoe start** and **Tiptoe end** set them in the robot's local time; the end can fall on the next day. The switch's `active` attribute is true while quiet hours are on now, `room_hours` while a [plan room](plan-actions.md#tiptoe-for-one-room) has borrowed them, and `restoration_pending` while Home Assistant puts them back and cannot. If that keeps failing, the switch stays with an unknown state, the two times are unavailable, and a Repair names the household's hours. Matic Map shows Tiptoe in **Robot settings**.
+under **Configuration**. Each saved plan and custom area has its own
+[button](#plan-and-area-buttons). **Tiptoe** turns quiet hours on or off, and **Tiptoe start** and **Tiptoe end** set them in the robot's local time; the end can fall on the next day. The switch's `active` attribute is true while quiet hours are on now, `room_hours` while a [plan room](plan-actions.md#tiptoe-for-one-room) has borrowed them, and `restoration_pending` while Home Assistant puts them back and cannot. If that keeps failing, the switch stays with an unknown state, the two times are unavailable, and a Repair names the household's hours. Matic Map shows Tiptoe in **Robot settings**.
 
-**Run plan** runs the default plan the way it is saved, in one or more
-[parts](cleaning.md#how-a-plan-runs). It is unavailable until the map is ready
-and the default plan can run. To pick Smart Order or Saved order for one run,
-call the Run plan action with [`run_behavior`](actions.md#cleaning). To stop a
-plan from a dashboard, use the vacuum's Stop. **Clean custom area** cleans the
-area chosen in **Custom cleaning area**, so enable both. **Next room to clean**
-names the first room or custom area of the default plan's next run; its
-`preview` attribute holds the whole preview. **Active cleaning plan** names a
-running plan from start to end, with the current room or area in its `active`
+### Plan and area buttons
+
+Each saved plan has a **Run {plan}** button and each custom area a **Clean
+{area}** button. A rename keeps the entity ID, and deleting the plan or area
+removes its button. A plan's button runs the plan the way it is saved, in one or
+more [parts](cleaning.md#how-a-plan-runs), and is unavailable while the map isn't ready
+or the plan can't run. Its `next_room` attribute names the room or custom area
+the next run starts with. To pick Smart Order or Saved order for one run, call Run plan with
+[`run_behavior`](actions.md#cleaning). To stop a plan, use the vacuum's Stop.
+
+**Active cleaning plan** names a running plan from start to end, with the current room or area in its `active`
 attribute; **Rooms cleaned by plans** has `plan_running` on for the same span.
 
 ## Cleaning run
@@ -48,8 +49,7 @@ attribute; **Rooms cleaned by plans** has `plan_running` on for the same span.
 starting, each room and custom area starting and ending, the plan ending, and
 the robot's own Cleaning finished. Its event type names the event and its
 attributes hold the event's fields. Its events are the run's logbook entries.
-See
-[run events](automation-events.md#run-events-in-automations-the-logbook-and-the-dashboard)
+See [run events](automation-events.md#run-events-in-automations-the-logbook-and-the-dashboard)
 to trigger on it.
 
 ## Maps

@@ -149,10 +149,6 @@
      }
     },
     "robot_reported_completed_by_room": {},
-    "selected_area": "nook",
-    "selected_area_name": "Nook",
-    "selected_plan": "home",
-    "selected_plan_name": "Home",
     "skipped_runs": 0,
     "suspended_runs": 0,
     "unverified_runs": 0
@@ -635,8 +631,6 @@
        "started_at": "2026-10-20T12:00:00+00:00"
       }
      ],
-     "selected_area": "nook",
-     "selected_plan": "home",
      "shared_room_cadence": {
       "kitchen": {
        "identity": "7df5076fe034ec0d69769c557347f63f84b2d1613deada8684dd56219027b09b",
@@ -683,8 +677,6 @@
      "rooms": {},
      "rotation_resets": {},
      "rotations": {},
-     "selected_area": null,
-     "selected_plan": "p",
      "shared_room_cadence": {}
     }
    },
@@ -852,10 +844,6 @@
      }
     },
     "robot_reported_completed_by_room": {},
-    "selected_area": "nook",
-    "selected_area_name": "Nook",
-    "selected_plan": "home",
-    "selected_plan_name": "Home",
     "skipped_runs": 0,
     "suspended_runs": 0,
     "unverified_runs": 0
@@ -1283,8 +1271,6 @@
        }
       }
      },
-     "selected_area": "nook",
-     "selected_plan": "home",
      "shared_room_cadence": {
       "kitchen": {
        "identity": "7df5076fe034ec0d69769c557347f63f84b2d1613deada8684dd56219027b09b",
@@ -1331,8 +1317,6 @@
      "rooms": {},
      "rotation_resets": {},
      "rotations": {},
-     "selected_area": null,
-     "selected_plan": "p",
      "shared_room_cadence": {}
     }
    },
@@ -1518,10 +1502,6 @@
      }
     },
     "robot_reported_completed_by_room": {},
-    "selected_area": "nook",
-    "selected_area_name": "Nook",
-    "selected_plan": "home",
-    "selected_plan_name": "Home",
     "skipped_runs": 0,
     "suspended_runs": 0,
     "unverified_runs": 0
@@ -2004,8 +1984,6 @@
        "started_at": "2026-10-20T12:00:00+00:00"
       }
      ],
-     "selected_area": "nook",
-     "selected_plan": "home",
      "shared_room_cadence": {
       "kitchen": {
        "identity": "7df5076fe034ec0d69769c557347f63f84b2d1613deada8684dd56219027b09b",
@@ -2052,8 +2030,6 @@
      "rooms": {},
      "rotation_resets": {},
      "rotations": {},
-     "selected_area": null,
-     "selected_plan": "p",
      "shared_room_cadence": {}
     }
    },
@@ -2346,8 +2322,6 @@
        "started_at": "2026-10-20T12:00:00+00:00"
       }
      ],
-     "selected_area": "nook",
-     "selected_plan": "home",
      "shared_room_cadence": {
       "kitchen": {
        "identity": "7df5076fe034ec0d69769c557347f63f84b2d1613deada8684dd56219027b09b",
@@ -2394,8 +2368,6 @@
      "rooms": {},
      "rotation_resets": {},
      "rotations": {},
-     "selected_area": null,
-     "selected_plan": "p",
      "shared_room_cadence": {}
     }
    }

@@ -77,7 +77,7 @@ async def advance(hass: HomeAssistant, **delta: float) -> None:
 async def test_named_zone_counts_as_away_and_blank_plan_is_omitted(
     hass: HomeAssistant,
 ) -> None:
-    """A member at Work is away, and a blank plan runs the default plan."""
+    """A member at Work is away, and a blank plan is left out of the action."""
     for person in PEOPLE:
         hass.states.async_set(person, "home")
     hass.states.async_set(VACUUM, "docked")
