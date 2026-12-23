@@ -509,6 +509,42 @@ async def test_a_neighbor_named_after_a_refused_change_gets_no_stop(hass) -> Non
     ]
 
 
+class _PassingRobot(_Robot):
+    """Synthetic robot that names the study before it takes the request."""
+
+    def __init__(self, hass, manager, *, dropped: bool) -> None:
+        super().__init__(hass, manager)
+        self.dropped = dropped
+
+    async def end_after_current_room(
+        self, _motion_token: int, floor_token: str, identity: bytes
+    ) -> QueueChange:
+        self.ended_after.append((floor_token, identity))
+        self.fake.show("cleaning", current_area=STUDY.name)
+        await asyncio.sleep(0.01)
+        self.fake.show("cleaning", current_area=KITCHEN.name)
+        await asyncio.sleep(0.01)
+        self.hass.async_create_task(
+            self._end({"Kitchen": "completed", "Study": "completed"}),
+            eager_start=False,
+        )
+        kept, study = (replace(ROOMS[0], id=room.room_id) for room in (KITCHEN, STUDY))
+        return QueueChange(kept, (study,) if self.dropped else ())
+
+
+@pytest.mark.parametrize("dropped", [False, True])
+async def test_a_room_entered_during_the_request_counts_unless_it_was_dropped(
+    hass, dropped
+) -> None:
+    robot, events, _error = await _run(
+        hass, lambda manager: _PassingRobot(hass, manager, dropped=dropped)
+    )
+
+    assert UserCommand.STOP not in robot.commands
+    completed = {e["room_id"] for e in _events(events, "room_completed")}
+    assert completed == {KITCHEN.room_id} | (set() if dropped else {STUDY.room_id})
+
+
 class _UnreachableRobot(_Robot):
     """Synthetic robot that cannot enter the kitchen and cleans the study."""
 

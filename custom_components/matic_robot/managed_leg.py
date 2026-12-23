@@ -255,10 +255,8 @@ class _LegRun:
     dispatch_attempted: bool = False
     room_started: bool = False
     stop_sent: bool = False
-    # The room the robot finishes before ending the mission on a Smart Stop.
-    last_room: CleaningRoom | None = None
-    # The robot holds no waiting room, so it only crosses other rooms.
-    waiting_dropped: bool = False
+    # The rooms a Smart Stop took out of the robot's queue, once none waits there.
+    dropped_ids: frozenset[str] | None = None
     room_observer: observation.LegOutcomeObserver | None = None
     finish_task: asyncio.Task[None] | None = None
     observed_ids: set[str] = field(default_factory=set)
@@ -305,14 +303,11 @@ class _LegRun:
 
     def end_after(self, change: QueueChange | None) -> None:
         """Note that the robot holds no waiting room and ends the mission itself."""
-        self.waiting_dropped = True
-        if change is None:
-            return
-        self.last_room = next(
-            (room for room in self.leg if room.room_id == change.current.id), None
+        self.dropped_ids = frozenset(
+            () if change is None else (room.id for room in change.dropped)
         )
-        # It may have crossed a dropped room, but didn't clean it.
-        self.observed_ids.difference_update(room.id for room in change.dropped)
+        # The robot may have crossed a dropped room, but didn't clean it.
+        self.observed_ids -= self.dropped_ids
 
     def skipped_room_ids(self) -> Collection[str]:
         if self.run_id is None:
@@ -583,8 +578,8 @@ class _LegRun:
             self.native_identity,
             cancel_event=self.cancel_event,
         )
-        if self.waiting_dropped:
-            if self.last_room is not None and room.room_id != self.last_room.room_id:
+        if self.dropped_ids is not None:
+            if room.room_id in self.dropped_ids:
                 return
         elif (
             self.finish_room_event is not None
