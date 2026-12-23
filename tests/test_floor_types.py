@@ -393,7 +393,13 @@ async def test_view_reads_again_once_a_floor_zone_changed() -> None:
     runtime = _runtime(
         read=AsyncMock(side_effect=lambda name, limit, **kwargs: next(reads))
     )
+    runtime.session.telemetry.value.floor_zones = ("one", "other")
     view = MaticFloorLayersView()
+    body = json.loads((await view.get(_request(runtime), "entry")).body)
+    assert len(body["layers"]["carpet"]) == 1
+
+    # The same zones in another order are no change.
+    runtime.session.telemetry.value.floor_zones = ("other", "one")
     body = json.loads((await view.get(_request(runtime), "entry")).body)
     assert len(body["layers"]["carpet"]) == 1
 
