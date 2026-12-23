@@ -4,7 +4,7 @@
 
 Every Home Assistant user can open **Matic Map** in the sidebar. Administrators get everything below. Other users get robot status, Stop, Pause, Resume and **Send to dock**, **Clean everything** (every room, robot defaults, shared routines and daily limits), **Shortcuts** to run each enabled plan, and the same live map: 3D and 2D, turning, zooming, room names and **Ride along**. Whoever may see the `Map` camera sees it; [Privacy](privacy.md#map-access) says how to close it.
 Choosing rooms, areas, editing, Photos, Activity, saved maps and Robot settings are not shown to them. Their buttons call Home Assistant actions, so Home Assistant's permissions apply.
-For a shared dashboard, add `camera.matic_map` to a Picture Entity card.
+For a shared dashboard, add the [Matic Map card](dashboard-card.md).
 
 ## Home, Plans, Photos and Activity
 
@@ -15,7 +15,7 @@ Find the tabs below the [Now bar](#now-bar) on desktop or at the bottom of the p
 - **Photos** lets you browse photos and plan a photo check.
 - **Activity** groups [cleans, photos, and saved maps](#activity) by day.
 
-The gear opens **Robot settings**. Set **Cleaning defaults**, the cleaning mode and vacuum coverage new plan rooms and one-time cleans start with. Turn **Double-pass mopping**, **Tiptoe** and **Child lock** on or off, set Tiptoe's quiet hours in the robot's time, see a full or missing bag, firmware and **Matic app schedules**, rename the robot, its floors and the current floor's rooms under **Names**, set **Photo privacy** and **Count app-started cleans**, change **Map display**, manage **Maps and storage** or copy **Map details** for support. While quiet hours are on, Home says when they end.
+The gear opens **Robot settings**. Set **Cleaning defaults**, the cleaning mode and vacuum coverage new plan rooms and one-time cleans start with. Turn **Double-pass mopping**, **Tiptoe** and **Child lock** on or off, set Tiptoe's quiet hours in the robot's time, see a full or missing bag and firmware, open **Matic app schedules** to turn a schedule the robot keeps on or off or remove it, rename the robot, its floors and the current floor's rooms under **Names**, set **Photo privacy** and **Count app-started cleans**, change **Map display**, manage **Maps and storage** or copy **Map details** for support. While quiet hours are on, Home says when they end.
 With multiple robots, the name appears beside the gear. Switch robots in settings. The area, device or entity ID distinguishes matching names.
 If the **Matic Map** title has a chevron, tap it to open the Home Assistant sidebar.
 

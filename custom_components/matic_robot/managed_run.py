@@ -199,6 +199,14 @@ class NativeTaskEndedError(RoomInterruptedError):
     """
 
 
+class NativeTaskStoppedError(NativeTaskEndedError):
+    """The task's own history record says it did not finish.
+
+    No late reconciliation is scheduled: that record can still list the
+    stopped room as completed.
+    """
+
+
 def failure_reason_code(error: BaseException) -> str:
     """Map an internal failure to a stable, non-sensitive event code."""
     guard_error = coverage_guard_cause(error)

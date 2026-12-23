@@ -1,5 +1,6 @@
 import { type MaticBackend } from "./backend";
 import { notice, type HassProjection, type WorkspaceNotice } from "./contracts";
+import type { Admission, Refusal } from "./motion-reservation";
 import {
   canDockRobot,
   canPauseMotion,
@@ -25,6 +26,7 @@ interface MotionRequest {
 }
 
 export const unconfirmed = notice("error", "v4_notice_action_unconfirmed", "Command unconfirmed. Check the robot before sending another.");
+const notSent = notice("error", "v4_notice_not_sent", "Command not sent. Try again.");
 export const STOP_UNCONFIRMED = notice(
   "error",
   "v4_notice_stop_unconfirmed",
@@ -102,7 +104,7 @@ export class RobotMotionController {
   }
 
   releaseMotionFence(): void { this.#remember(0); }
-  #settleTimer: number | null = null;
+  #settleTimer: number | undefined;
 
   constructor(store: WorkspaceStore, backend: MaticBackend, callbacks: MotionCallbacks) {
     this.#store = store;
@@ -114,17 +116,12 @@ export class RobotMotionController {
   invalidate(): void {
     this.#visit = undefined;
     this.#revision += 1;
-    this.#clearSettleTimer();
+    window.clearTimeout(this.#settleTimer);
   }
 
   dispose(): void {
     window.removeEventListener("storage", this.#otherTab);
     this.invalidate();
-  }
-
-  #clearSettleTimer(): void {
-    window.clearTimeout(this.#settleTimer ?? undefined);
-    this.#settleTimer = null;
   }
 
   /** Sends one robot command. True once Home Assistant accepted it. */
@@ -155,7 +152,7 @@ export class RobotMotionController {
     const startingClean = !stopping && !toggle;
     const visiting = service.startsWith("go_to_");
     const settlingCommand = stopping ? "settling" : "starting";
-    this.#clearSettleTimer();
+    window.clearTimeout(this.#settleTimer);
     this.#store.dispatch({ type: "result", command: settlingCommand, notice: null });
     try {
       // A lost acknowledgement must not hold the controls forever.
@@ -167,9 +164,11 @@ export class RobotMotionController {
         this.observe();
         if (typeof reserved === "number" && !this.#sent) this.#remember(reserved);
         // A tab that lost to this claim may have remembered it as a start already.
-        const claimed = typeof reserved === "object" ? reserved.claimed : null;
-        if (claimed === null || (!toggle && this.#sent && this.#sent !== claimed) || this.#store.value.activity !== state.activity) {
-          if (this.#store.value.command === "starting") this.#store.dispatch({ type: "result", command: "failed", notice: unconfirmed });
+        const { claimed, held }: Partial<Admission & Refusal> = Object(reserved);
+        if (!claimed || (!toggle && this.#sent && this.#sent !== claimed) || this.#store.value.activity !== state.activity) {
+          // Without a verdict no command is known to be under way, so nothing holds the panel.
+          if (this.#store.value.command === "starting") this.#store.dispatch({ type: "result",
+            command: this.#sent || held ? "failed" : "idle", notice: this.#sent ? unconfirmed : held ?? notSent });
           return false;
         }
       }
@@ -209,7 +208,6 @@ export class RobotMotionController {
       this.#store.dispatch({ type: "result", command: settlingCommand });
 
       this.#settleTimer = window.setTimeout(() => {
-        this.#settleTimer = null;
         if (!current() || this.#store.value.command !== settlingCommand) return;
         this.#store.dispatch(this.#sent
           ? { type: "result", command: "failed", notice: unconfirmed }

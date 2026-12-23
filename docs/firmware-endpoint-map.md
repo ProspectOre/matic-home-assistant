@@ -73,6 +73,7 @@ fingerprints and value-free wire shapes; it does not decode these into entities.
 | `floor_command` | One floor's name, read back from `displayed_mission` |
 | `rename_area_command` | One room's name, read back from `coverage_plan` |
 | `delete_instamatic_snap` | Deleting one photo, read back from `instamatic_snaps` |
+| `edit_schedule` | Remove a cleaning schedule, or flip it on or off, by its `schedule_events` key; confirmed by reading `schedule_events` |
 | `wifi_scan_command` | One Wi-Fi scan for the opt-in signal survey; empty payload, result read from `wifi_status` |
 
 The names and photo deletion messages match the app's own encoder and pass on

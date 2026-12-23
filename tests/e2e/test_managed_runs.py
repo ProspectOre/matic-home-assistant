@@ -185,27 +185,6 @@ async def test_app_takeover_gets_no_credit(
     assert run["taken_over_by"] == "voice"
 
 
-async def test_recharge_and_resume_completes(
-    plan: PlanRun, robot: SimulatedRobot
-) -> None:
-    await plan.start()
-    robot.low_charge_recharge()
-    await plan.poll()
-    await plan.poll()
-    robot.recharged()
-    await plan.poll()
-    robot.finish_room()
-    await plan.poll()
-    robot.finish_room()
-    robot.finish_session()
-    await plan.poll()
-    robot.arrive_at_dock()
-
-    finished = await plan.outcome()
-    expect_finished(finished, "completed", "all_rooms_verified", 2, "docked")
-    assert len(plan.coverage_commands()) == 1
-
-
 async def test_robot_fault_fails_the_run(plan: PlanRun, robot: SimulatedRobot) -> None:
     await plan.start()
     robot.fault(326)

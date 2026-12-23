@@ -154,6 +154,7 @@ async def test_setup_registers_map_studio_when_frontend_is_loaded() -> None:
         DATA_RUN_THUMBNAIL_VIEW,
         DATA_SLAM_SCENE_VIEW,
         MATIC_ICONS_PATH,
+        MATIC_MAP_CARD_PATH,
         MATIC_MAP_PANEL_ELEMENT,
         MATIC_MAP_STUDIO_V4_PATH,
         MATIC_MAP_STUDIO_V4_ROOT_PATH,
@@ -165,7 +166,7 @@ async def test_setup_registers_map_studio_when_frontend_is_loaded() -> None:
     )
 
     registered = [call.args[0] for call in hass.http.register_view.call_args_list]
-    assert len({view.url for view in registered}) == len(registered) == 33
+    assert len({view.url for view in registered}) == len(registered) == 34
     (pose_view,) = (view for view in registered if isinstance(view, MaticSlamPoseView))
     assert pose_view.url == "/api/matic_robot/slam_pose/{entry_id}"
     assert {
@@ -181,11 +182,9 @@ async def test_setup_registers_map_studio_when_frontend_is_loaded() -> None:
         config.url_path
         for config in hass.http.async_register_static_paths.await_args.args[0]
     }
-    assert MATIC_MAP_STUDIO_V4_ROOT_PATH in registered_paths
-    assert MATIC_ICONS_PATH in registered_paths
-    assert MATIC_ICONS_PATH in hass.data[frontend.DATA_EXTRA_MODULE_URL]
     assert registered_paths == {MATIC_MAP_STUDIO_V4_ROOT_PATH, MATIC_ICONS_PATH}
-    assert hass.data[frontend.DATA_EXTRA_MODULE_URL] == {MATIC_ICONS_PATH}
+    modules = {MATIC_ICONS_PATH, MATIC_MAP_CARD_PATH}
+    assert hass.data[frontend.DATA_EXTRA_MODULE_URL] == modules
     panel = hass.data[frontend.DATA_PANELS]["matic-map"]
     panel_registration.assert_awaited_once_with(
         hass,

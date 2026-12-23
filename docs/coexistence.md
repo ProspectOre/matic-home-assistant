@@ -76,13 +76,14 @@ physical-test limits.
 
 ## Writes are explicit, checked and reversible
 
-An administrator can rename the robot, a floor or a room, and delete a photo,
-from Matic Map. Home Assistant writes these only from that direct action, never
-from an automation. None of the app's write commands carries a revision or
-confirmation, so after each write Home Assistant reads the data back, names
-for up to 10 seconds and photos for up to 30, and reports a write that does not show up as not confirmed. It never
-sends one twice. It does not write zones or schedules, and deleting a map,
-deleting a floor and factory reset stay in the app.
+An administrator can rename the robot, a floor or a room, delete a photo, turn a
+cleaning schedule on or off, or remove one, from Matic Map. Home Assistant
+writes these only from that direct action, never from an automation. None of the
+app's write commands carries a revision or confirmation, so after each write
+Home Assistant reads the data back, names and schedules for a few seconds and
+photos for up to 30, and reports a write that does not show up as not confirmed.
+It never sends one twice. It does not write zones, and deleting a map, deleting
+a floor and factory reset stay in the app.
 
 - **Names.** To undo a new name, rename it back. A floor that used one of the
   Matic app's preset names gets the same words as a custom name instead; pick
@@ -98,6 +99,8 @@ deleting a floor and factory reset stay in the app.
   Assistant keeps its copy. If it was the robot's only photo, an empty list
   can't prove that, so Home Assistant may keep a copy the robot has deleted.
   Closing the viewer or the page does not stop a deletion under way.
+- **Schedules.** One that changed after the person saw it is left alone, and
+  removing one asks first, because Home Assistant can't add it back.
 
 ## Native schedules and plans don't collide
 

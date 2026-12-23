@@ -23,7 +23,7 @@ from custom_components.matic_robot.slam_scene import (
     MaticSlamSceneView,
 )
 
-# Photo links in notifications open for any signed-in user; the household view
+# Saved photos follow the Latest photo image's permission; the household view
 # never requests them. The live map follows the Map camera's permission
 # (tests/e2e/test_household_access.py).
 SIGNED_IN_VIEWS = (
@@ -106,6 +106,6 @@ async def test_every_data_view_refuses_a_user_who_is_not_an_administrator() -> N
                     _non_admin_request(method),
                     **dict.fromkeys(placeholders, "entry"),
                 )
-    # 28 administrator views; some serve more than one method.
-    assert len(guarded) == 28
+    # 29 administrator views; some serve more than one method.
+    assert len(guarded) == 29
     assert handlers > len(guarded)

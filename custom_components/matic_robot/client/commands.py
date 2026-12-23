@@ -6,8 +6,12 @@ import math
 import struct
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from enum import StrEnum
+from enum import IntEnum, StrEnum
 from uuid import UUID, uuid4
+
+from google.protobuf.message import DecodeError
+
+from .wire import decode_fields, first_bytes
 
 
 class UserCommand(StrEnum):
@@ -80,6 +84,7 @@ _FLOAT32_MAX = 3.4028234663852886e38
 _SESSION_KEY_LENGTH = 22
 _SESSION_KEY_PREFIX = bytes.fromhex("1214121209")
 _FIXED64_FIELD_2 = 0x11
+_FIXED32_FIELD_2 = 0x15
 
 
 def encode_user_command(command: UserCommand) -> bytes:
@@ -735,6 +740,41 @@ def encode_tiptoe(field: str, value: int | bool) -> bytes:
     return _field(
         2 if field == "start" else 3, _varint_field(1, value) if value else b""
     )
+
+
+class ScheduleEdit(IntEnum):
+    """An ``edit_schedule`` request that names a schedule by its key alone."""
+
+    REMOVE = 3
+    # Flips the enabled state; the request can't say which way.
+    TOGGLE = 4
+
+
+def is_schedule_key(key: bytes) -> bool:
+    """Whether ``key`` is {1: {2: mission fixed32}, 3: {1: {2: event UUID}}}."""
+    try:
+        mission = first_bytes(key, 1)
+        event = first_bytes(first_bytes(first_bytes(key, 3), 1), 2)
+        words = [(field.number, field.wire_type) for field in decode_fields(event)]
+    except DecodeError:
+        return False
+    return (
+        len(mission) == 5
+        and mission[0] == _FIXED32_FIELD_2
+        # A UUID word that is zero is left out.
+        and words in ([(1, 1), (2, 1)], [(1, 1)], [(2, 1)])
+        and key == _field(1, mission) + _field(3, _field(1, _field(2, event)))
+    )
+
+
+def encode_schedule_edit(edit: ScheduleEdit, key: bytes) -> bytes:
+    """Encode an edit of the schedule stored under this ``schedule_events`` key.
+
+    The layout matches encoder samples; no robot has received one from here yet.
+    """
+    if not is_schedule_key(key):
+        raise ValueError("not a schedule key")
+    return _field(edit, key)
 
 
 def _field(number: int, value: bytes) -> bytes:
