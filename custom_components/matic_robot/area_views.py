@@ -149,13 +149,17 @@ class MaticAreasView(HomeAssistantView):
             )
         serial_number = str(runtime.session.info.serial_number)
         catalog = runtime.cleaning_plans.catalog
+        telemetry = runtime.session.telemetry.value
         payload = await hass.async_add_executor_job(
             partial(
                 _project_areas,
                 entry_id,
                 floor_plan,
                 catalog.areas(serial_number),
-                runtime.session.telemetry.value.zones,
+                (
+                    *telemetry.zones,
+                    *(zone for zone in telemetry.floor_zones if zone.kind != "unknown"),
+                ),
             )
         )
         if (

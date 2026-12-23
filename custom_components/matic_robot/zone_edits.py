@@ -1,7 +1,7 @@
-"""Add and remove the robot's no-go and pass-through areas.
+"""Add and remove the robot's no-go, pass-through, carpet and hard-floor zones.
 
-The robot answers an edit without saying what it did, so the robot's ``zones``
-are read before and after each one. Nothing here retries an edit: once it was
+The robot answers an edit without saying what it did, so the robot's zones of
+that sort are read before and after each one. Nothing here retries an edit: once it was
 sent, only a person looking at the map can say whether to send another.
 """
 
@@ -36,7 +36,8 @@ if TYPE_CHECKING:
     from . import MaticConfigEntry, MaticRuntimeData
 
 # The others, such as stairs, are the robot's own finds.
-EDITABLE_ZONE_KINDS = ("no_go", "pass_through")
+FLOOR_ZONE_KINDS = ("carpet", "hard_floor")
+EDITABLE_ZONE_KINDS = ("no_go", "pass_through", *FLOOR_ZONE_KINDS)
 MIN_RADIUS_METERS = 0.15
 MAX_RADIUS_METERS = 1.0
 # Kept free around the docked robot, so it can leave and come back.
@@ -44,6 +45,9 @@ DOCK_CLEARANCE_METERS = 0.5
 # Two reads of an empty list take three seconds each.
 READBACK_TIMEOUT_SECONDS = 12.0
 READBACK_INTERVAL_SECONDS = 0.5
+
+# Tells a carpet or hard-floor zone's token from the other zones'.
+_FLOOR_TOKEN = "floor-"
 
 type _Zones = tuple[MapZone, ...]
 
@@ -68,7 +72,8 @@ def region_token(zone: MapZone) -> str:
         for x, y in ring:
             digest.update(struct.pack("<dd", x, y))
     key = f"{zone.mission_id}-{zone.class_value}-{zone.region_id}"
-    return f"{key}-{digest.hexdigest()[:16]}"
+    prefix = _FLOOR_TOKEN if zone.kind in FLOOR_ZONE_KINDS else ""
+    return f"{prefix}{key}-{digest.hexdigest()[:16]}"
 
 
 async def async_add_zone(
@@ -87,11 +92,14 @@ async def async_add_zone(
     ):
         raise ZoneEditError("invalid_request")
 
+    # What the robot takes the floor for can't shut it in, so only the other
+    # kinds need it on its dock with room to leave.
+    floor = kind in FLOOR_ZONE_KINDS
     async with runtime.map_edits:
         floor_plan = _shown_floor(runtime, map_key)
         if room_at(floor_plan, center) is None:
             raise ZoneEditError("zone_outside_rooms")
-        before = await _async_read(runtime)
+        before = await _async_read(runtime, floor)
         # Matic Map and the readback both stop at this many.
         if len(before) >= MAX_ZONES:
             raise ZoneEditError("zone_limit")
@@ -101,6 +109,8 @@ async def async_add_zone(
         def check() -> None:
             if _shown_floor(runtime, map_key) != floor_plan:
                 raise ZoneEditError("map_changed")
+            if floor:
+                return
             pose = runtime.session.poses.value.get(floor_plan.mission_id)
             if pose is None:
                 raise ZoneEditError("zone_dock_unknown")
@@ -113,7 +123,7 @@ async def async_add_zone(
                 kind, floor_plan.mission_id, center, radius, on_transmitted=sent
             ),
             check,
-            docked=True,
+            docked=not floor,
         )
         # The robot may join the circle to a region of its kind that it touches.
         # That region may change shape, but has to keep all it held.
@@ -133,6 +143,7 @@ async def async_add_zone(
                 _of_kind(zones, kind), floor_plan, center, radius
             ),
             touched,
+            floor=floor,
         )
 
 
@@ -141,8 +152,9 @@ async def async_remove_zone(
 ) -> None:
     """Remove the area ``token`` names, if it is still as it was shown."""
     runtime = entry.runtime_data
+    floor = token.startswith(_FLOOR_TOKEN)
     async with runtime.map_edits:
-        before = await _async_read(runtime)
+        before = await _async_read(runtime, floor)
         floor_plan = _current_floor(runtime)
         target = next(
             (
@@ -155,7 +167,7 @@ async def async_remove_zone(
             None,
         )
         if target is None:
-            _publish(hass, entry, before)
+            _publish(hass, entry, before, floor=floor)
             raise ZoneEditError("zone_changed")
 
         def check() -> None:
@@ -182,7 +194,7 @@ async def async_remove_zone(
                 for zone in zones
             )
 
-        await _async_confirm(hass, entry, kept, gone)
+        await _async_confirm(hass, entry, kept, gone, floor=floor)
 
 
 def _current_floor(runtime: MaticRuntimeData) -> FloorPlan:
@@ -207,9 +219,14 @@ def _shape(zone: MapZone) -> tuple[object, ...]:
     return zone.mission_id, zone.class_value, zone.outline, zone.holes
 
 
-async def _async_read(runtime: MaticRuntimeData) -> _Zones:
+async def _async_get(runtime: MaticRuntimeData, floor: bool) -> _Zones:
+    client = runtime.client
+    return await (client.async_get_floor_zones() if floor else client.async_get_zones())
+
+
+async def _async_read(runtime: MaticRuntimeData, floor: bool) -> _Zones:
     try:
-        return await runtime.client.async_get_zones()
+        return await _async_get(runtime, floor)
     except MaticError as err:
         raise ZoneEditError("zone_unreadable") from err
 
@@ -263,6 +280,8 @@ async def _async_confirm(
     kept: _Zones,
     done: Callable[[_Zones], bool],
     joined: _Zones = (),
+    *,
+    floor: bool,
 ) -> None:
     """Wait until the robot's zones show the edit, and nothing else changed.
 
@@ -282,7 +301,7 @@ async def _async_confirm(
 
     async def shown() -> bool:
         nonlocal latest
-        previous, latest = latest, await runtime.client.async_get_zones()
+        previous, latest = latest, await _async_get(runtime, floor)
         return (
             previous is not None
             and set(previous) == set(latest)
@@ -302,7 +321,7 @@ async def _async_confirm(
     except MaticError:
         pass
     if latest is not None:
-        _publish(hass, entry, latest)
+        _publish(hass, entry, latest, floor=floor)
     if agreed:
         return
     if latest is not None and done(latest) and not intact(latest):
@@ -310,13 +329,15 @@ async def _async_confirm(
     raise ZoneEditError("zone_unconfirmed")
 
 
-def _publish(hass: HomeAssistant, entry: MaticConfigEntry, zones: _Zones) -> None:
+def _publish(
+    hass: HomeAssistant, entry: MaticConfigEntry, zones: _Zones, *, floor: bool
+) -> None:
     """Show the zones just read, then read everything again.
 
     A slow read already under way may still hold the zones from before.
     """
     heartbeat = entry.runtime_data.session.heartbeat
-    heartbeat.async_publish_zones(zones)
+    heartbeat.async_publish_zones(zones, floor=floor)
     entry.async_create_background_task(
         hass,
         heartbeat.async_request_full_refresh(),

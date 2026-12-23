@@ -1,12 +1,12 @@
 import { html } from "lit";
 import type { MaticBackend } from "./backend";
 import type { MapZoneOverlay } from "./backend-contracts";
+import type { EditableZoneKind as ZoneKind } from "./backend-schema";
 import type { WorkspaceIntent, WorkspaceNotice, WorkspaceState } from "./contracts";
 import { circleForm, editProgress, editStyles, type CircleDraft, type CircleFormActions, type EditProgress, type Translate } from "./circle-form";
 import type { MapPoint } from "./renderer-camera";
-import { zoneLabel, zoneNote } from "./zone-style";
+import { isFloorZone, zoneLabel, zoneNote } from "./zone-style";
 
-type ZoneKind = "no_go" | "pass_through";
 export type ZoneDraft = CircleDraft<ZoneKind>;
 
 export interface ZoneEditContext {
@@ -16,7 +16,13 @@ export interface ZoneEditContext {
   readonly intent: (intent: WorkspaceIntent) => void;
 }
 
-const KINDS: readonly ZoneKind[] = ["no_go", "pass_through"];
+const KINDS: readonly ZoneKind[] = ["no_go", "pass_through", "carpet", "hard_floor"];
+const ADDED: Readonly<Record<ZoneKind, WorkspaceNotice>> = {
+  no_go: { tone: "success", key: "v4_zone_no_go_added", fallback: "No-go zone added. Tap it to remove it." },
+  pass_through: { tone: "success", key: "v4_zone_pass_through_added", fallback: "Pass-through zone added. Tap it to remove it." },
+  carpet: { tone: "success", key: "v4_zone_carpet_added", fallback: "Carpet zone added. Tap it to remove it." },
+  hard_floor: { tone: "success", key: "v4_zone_hard_floor_added", fallback: "Hard-floor zone added. Tap it to remove it." },
+};
 // The same limits as zone_edits.py, which has the last word.
 const RADIUS = { min: .15, max: 1 };
 
@@ -68,9 +74,7 @@ export const addZone = (context: ZoneEditContext, { kind, x, y, radius }: ZoneDr
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ kind, x, y, radius, map_session_key: mapKey }),
-  }, kind === "no_go"
-    ? { tone: "success", key: "v4_zone_no_go_added", fallback: "No-go zone added. Tap it to remove it." }
-    : { tone: "success", key: "v4_zone_pass_through_added", fallback: "Pass-through zone added. Tap it to remove it." });
+  }, ADDED[kind]);
 
 export const removeZone = (context: ZoneEditContext, { region }: MapZoneOverlay): Promise<string | null> =>
   send(context, `${zonesPath(context.state)}/${encodeURIComponent(region!)}`, { method: "DELETE" },
@@ -83,7 +87,7 @@ export const zoneForm = ({ state, t }: Pick<ZoneEditContext, "state" | "t">, dra
     legend: t("v4_zone_kind", "Kind of zone"),
     choices: KINDS.map((kind) => ({ value: kind, label: zoneLabel(kind, t), note: zoneNote(kind, t) })),
     confirm: t("v4_zone_add_confirm", "Add zone"),
-    blocked: !current ? refusal("map_changed", t) : state.activity !== "docked" ? refusal("zone_not_docked", t) : null,
+    blocked: !current ? refusal("map_changed", t) : state.activity !== "docked" && !isFloorZone(draft.kind) ? refusal("zone_not_docked", t) : null,
     ...actions,
   });
 
@@ -94,7 +98,9 @@ export const removalQuestion = (t: Translate, kind: MapZoneOverlay["kind"], stat
 }) => html`${editStyles}<div class="zone-edit">
   <p>${kind === "no_go"
     ? t("v4_zone_remove_no_go", "Remove this no-go zone? The robot will be able to drive and clean here.")
-    : t("v4_zone_remove_pass_through", "Remove this pass-through zone? The robot will clean here.")}</p>
+    : kind === "pass_through"
+      ? t("v4_zone_remove_pass_through", "Remove this pass-through zone? The robot will clean here.")
+      : t("v4_zone_remove_floor", "Remove this zone? The robot will decide for itself what the floor is here.")}</p>
   ${editProgress(state, t)}
   <div class="inspect-actions">
     <button class="ms-btn ms-btn--primary ms-btn--danger" type="button" ?disabled=${state.busy} @click=${actions.remove}>${t("v4_zone_remove_confirm", "Remove zone")}</button>

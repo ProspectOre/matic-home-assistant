@@ -40,6 +40,21 @@ const STYLES: Readonly<Record<MapZoneOverlay["kind"], ZoneStyle>> = {
     note: ["v4_zone_pass_through_note", "The robot drives through without cleaning."],
     overlap: ["v4_zone_overlap_pass_through", "Crosses a pass-through zone · The robot doesn't clean that part"],
   },
+  // Where a person told the robot what the floor is, so nothing is lost there.
+  carpet: {
+    colour: [166, 103, 48],
+    dashed: true,
+    label: ["v4_key_carpet_zone", "Carpet zone"],
+    note: ["v4_zone_carpet_note", "The robot treats this floor as carpet."],
+    overlap: null,
+  },
+  hard_floor: {
+    colour: [71, 128, 143],
+    dashed: true,
+    label: ["v4_key_hard_floor_zone", "Hard-floor zone"],
+    note: ["v4_zone_hard_floor_note", "The robot treats this floor as hard floor."],
+    overlap: null,
+  },
   unknown: {
     colour: null,
     dashed: true,
@@ -48,6 +63,9 @@ const STYLES: Readonly<Record<MapZoneOverlay["kind"], ZoneStyle>> = {
     overlap: null,
   },
 };
+
+/** Zones that say what the floor is; the robot still cleans there. */
+export const isFloorZone = (kind: MapZoneOverlay["kind"]): boolean => kind === "carpet" || kind === "hard_floor";
 
 export const ZONE_FILL_ALPHA = .3;
 

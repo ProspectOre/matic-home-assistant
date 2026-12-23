@@ -281,6 +281,52 @@ async def test_a_zone_the_new_one_touches_keeps_all_it_held(
     assert await ask() == (409, "zone_other_areas_changed")
 
 
+@pytest.mark.parametrize(("kind", "raw"), [("carpet", 2), ("hard_floor", 1)])
+async def test_a_floor_zone_is_added_and_removed_by_its_own_id(
+    plan: PlanRun,
+    robot: EditableRobot,
+    ask: Callable[..., Awaitable[Answer]],
+    hass_client: ClientSessionGenerator,
+    kind: str,
+    raw: int,
+) -> None:
+    # One drawn in the Matic app, with the type that expects no wires there.
+    kept = robot.add_floor_zone(
+        square(0.3, 1.2, 0.1), b"\x11" + (9).to_bytes(8, "little"), 4
+    )
+    robot.add_zone(square(*STUDY, 0.5), 0)
+    await plan.entry.runtime_data.session.heartbeat.async_request_full_refresh()
+    # It can't shut the robot in, so it may go where the robot stands.
+    robot._set_phase(Phase.PARKED)
+    pose = next(iter(plan.entry.runtime_data.session.poses.value.values()))
+    assert await ask(kind=kind, x=pose.x, y=pose.y, radius=0.15) == (204, None)
+    assert robot.received("nogo_command") == robot.received("no_clean_command") == []
+
+    telemetry = plan.entry.runtime_data.session.telemetry.value
+    assert [zone.class_value for zone in telemetry.floor_zones] == [4, raw]
+    # The other zones, and what reads them, are as they were.
+    assert [zone.kind for zone in telemetry.zones] == ["no_go"]
+    added = telemetry.floor_zones[-1]
+    http = await hass_client()
+    areas = await (await http.get(areas_api_url(plan.entry.entry_id))).json()
+    assert [(zone["kind"], zone["region"]) for zone in areas["zones"][1:]] == [
+        ("carpet", region_token(telemetry.floor_zones[0])),
+        (kind, region_token(added)),
+    ]
+
+    assert await ask(kind=kind, x=pose.x, y=pose.y, radius=0.15) == (
+        409,
+        "zone_already_there",
+    )
+    assert await ask(remove=region_token(added)) == (204, None)
+    assert [key for key, _ in robot.entries("semantics_override") or []] == [kept]
+    assert len(robot.received("semantics_override")) == 2
+    # Once gone, its token names nothing.
+    assert await ask(remove=region_token(added)) == (409, "zone_changed")
+    robot.ignore_edits = True
+    assert await ask(kind=kind) == (409, "zone_unconfirmed")
+
+
 async def test_the_reply_can_be_lost_but_not_the_command(
     plan: PlanRun, robot: EditableRobot, ask: Callable[..., Awaitable[Answer]]
 ) -> None:

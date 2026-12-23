@@ -8,7 +8,7 @@ reads `NotRequired` from the class, which postponed annotations hide.
 from typing import Literal, NotRequired, TypedDict
 
 from .area_binding import AreaBindingStatus
-from .client import CleaningMode, CoverageSetting, ZoneKind
+from .client import CleaningMode, CoverageSetting, EditableZoneKind, ZoneKind
 
 type MapHealthState = Literal[
     "empty", "collecting", "incomplete", "ready", "truncated", "degraded"
@@ -323,7 +323,7 @@ class AreasCatalog(TypedDict):
 class MapZoneSave(TypedDict):
     """The body that adds an area on the map `map_session_key` names."""
 
-    kind: Literal["no_go", "pass_through"]
+    kind: EditableZoneKind
     x: float
     y: float
     radius: float

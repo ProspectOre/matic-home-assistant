@@ -6,6 +6,8 @@ import type * as wire from "./backend-schema";
 type AreaCatalogHelpers = typeof import("./plan-catalog").areaCatalogHelpers;
 type AreaCatalogGeometry = Pick<typeof import("./area-outline"), "validOutline">;
 
+const KINDS: readonly wire.ZoneKind[] = ["no_go", "stairs", "pass_through", "carpet", "hard_floor"];
+
 export const parseAreasCatalog = (value: unknown, helpers: AreaCatalogHelpers, geometry: AreaCatalogGeometry): AreasCatalog => {
   const { ContractError, objectValue, boundedString, boundedNumber, booleanValue,
     privatePath, parseRooms, parseCleaningMode, parseCoverage } = helpers;
@@ -54,7 +56,7 @@ export const parseAreasCatalog = (value: unknown, helpers: AreaCatalogHelpers, g
     const zone: Unchecked<wire.MapZoneOverlay> = objectValue(value, "invalid-zone");
     if (!Array.isArray(zone.holes) || zone.holes.length > 64) throw new ContractError("invalid-zone");
     return {
-      kind: zone.kind === "no_go" || zone.kind === "stairs" || zone.kind === "pass_through" ? zone.kind : "unknown",
+      kind: KINDS.find((kind) => kind === zone.kind) ?? "unknown",
       outline: parseRing(zone.outline),
       holes: zone.holes.map(parseRing),
       roomIds: parseIds(zone.room_ids),
@@ -93,7 +95,7 @@ export const parseAreasCatalog = (value: unknown, helpers: AreaCatalogHelpers, g
       } satisfies SavedArea;
     }),
     zones: payload.zones === undefined ? []
-      : Array.isArray(payload.zones) && payload.zones.length <= 64 ? payload.zones.map(parseZone)
+      : Array.isArray(payload.zones) && payload.zones.length <= 128 ? payload.zones.map(parseZone)
         : (() => { throw new ContractError("invalid-zone"); })(),
   };
 };

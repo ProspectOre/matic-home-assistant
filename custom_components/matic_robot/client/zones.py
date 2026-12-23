@@ -1,11 +1,15 @@
-"""Decode the robot's ``zones`` collection: no-go, stair and pass-through zones."""
+"""Decode the robot's zones.
+
+``zones`` holds no-go, stair and pass-through zones. ``semantics_override`` holds
+carpet and hard-floor zones, where a person corrected the floor type.
+"""
 
 from __future__ import annotations
 
 import math
 import struct
 from collections import defaultdict
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from itertools import chain, pairwise
 
 from google.protobuf.message import DecodeError
@@ -25,6 +29,18 @@ _MAX_ZONE_VALUE_BYTES = 256 * 1024
 # 2026-12-09 showed a no-go zone with no field 3, a stair zone with 3 = 2 and a
 # pass-through zone with 3 = 3. The app refuses any other class.
 _ZONE_KINDS: dict[int, ZoneKind] = {0: "no_go", 2: "stairs", 3: "pass_through"}
+# Floor types at value field 2 of ``semantics_override``. 1 and 2 let the robot
+# expect wires there, 3 and 4 don't; ``class_value`` keeps which one it is.
+_FLOOR_KINDS: dict[int, ZoneKind] = {
+    1: "hard_floor",
+    2: "carpet",
+    3: "hard_floor",
+    4: "carpet",
+}
+
+
+type _Point = tuple[float, float]
+type _Ring = tuple[_Point, ...]
 
 
 def _single(payload: bytes, number: int, wire_type: int) -> bytes:
@@ -40,7 +56,7 @@ def _single(payload: bytes, number: int, wire_type: int) -> bytes:
     return values[0]
 
 
-def _ring(payload: bytes) -> tuple[tuple[float, float], ...]:
+def _ring(payload: bytes) -> _Ring:
     ring = tuple(
         point(field.value, max_fields=4)
         for field in decode_fields(payload, max_fields=MAX_ZONE_POINTS)
@@ -102,7 +118,28 @@ def decode_zone(entry: HermesCollectionEntry) -> MapZone:
     ]
     if len(region_ids) > 1 or any(region_id > 0xFFFFFFFF for region_id in region_ids):
         raise DecodeError("zone region is repeated or out of range")
-    border = _single(entry.value, 1, 2)
+    outline, holes = _border(entry.value)
+    return MapZone(
+        mission_id=mission_id,
+        kind=_ZONE_KINDS.get(class_value, "unknown"),
+        class_value=class_value,
+        outline=outline,
+        holes=holes,
+        region_id=region_ids[0] if region_ids else 0,
+        field_paths=tuple(
+            sorted(
+                {
+                    *_field_paths(entry.key, "key", 2, 4),
+                    *_field_paths(entry.value, "value", 2, MAX_ZONE_POINTS + 8),
+                }
+            )
+        ),
+    )
+
+
+def _border(value: bytes) -> tuple[_Ring, tuple[_Ring, ...]]:
+    """Read a region's outer border and its holes."""
+    border = _single(value, 1, 2)
     border_fields = decode_fields(border, max_fields=MAX_ZONE_POINTS)
     outer = [
         field.value
@@ -118,36 +155,58 @@ def decode_zone(entry: HermesCollectionEntry) -> MapZone:
     )
     if len(holes) > MAX_ZONE_HOLES:
         raise DecodeError("zone has too many holes")
+    return _ring(outer[0]), holes
+
+
+def decode_floor_zone(entry: HermesCollectionEntry) -> MapZone:
+    """Decode one ``semantics_override`` entry, or raise ``DecodeError``.
+
+    The key holds the mission at field 1 and the zone's UUID at 2 -> 2, which
+    leaves out a word that is 0. The value has a zone's border at field 1 and
+    the floor type at field 2.
+    """
+    if len(entry.value) > _MAX_ZONE_VALUE_BYTES:
+        raise DecodeError("floor zone exceeds its size bound")
+    mission_id = struct.unpack("<I", _single(_single(entry.key, 1, 2), 2, 5))[0]
+    words = {1: 0, 2: 0}
+    for field in decode_fields(_single(_single(entry.key, 2, 2), 2, 2), max_fields=2):
+        if field.wire_type != 1 or not isinstance(field.value, bytes):
+            raise DecodeError("floor zone has an invalid UUID")
+        words[field.number] = int.from_bytes(field.value, "little")
+    floor_types = [
+        int(field.value)
+        for field in decode_fields(entry.value, max_fields=4)
+        if field.number == 2 and field.wire_type == 0
+    ]
+    region_id = words[1] << 64 | words[2]
+    if len(words) != 2 or not region_id or len(floor_types) > 1:
+        raise DecodeError("floor zone has an invalid UUID or floor type")
+    floor_type = floor_types[0] if floor_types else 0
+    outline, holes = _border(entry.value)
     return MapZone(
         mission_id=mission_id,
-        kind=_ZONE_KINDS.get(class_value, "unknown"),
-        class_value=class_value,
-        outline=_ring(outer[0]),
+        kind=_FLOOR_KINDS.get(floor_type, "unknown"),
+        class_value=floor_type,
+        outline=outline,
         holes=holes,
-        region_id=region_ids[0] if region_ids else 0,
-        field_paths=tuple(
-            sorted(
-                {
-                    *_field_paths(entry.key, "key", 2, 4),
-                    *_field_paths(entry.value, "value", 2, MAX_ZONE_POINTS + 8),
-                }
-            )
-        ),
+        region_id=region_id,
     )
 
 
-def decode_zones(entries: tuple[HermesCollectionEntry, ...]) -> tuple[MapZone, ...]:
+def decode_zones(
+    entries: tuple[HermesCollectionEntry, ...],
+    decode: Callable[[HermesCollectionEntry], MapZone] = decode_zone,
+) -> tuple[MapZone, ...]:
     """Decode valid zones, skipping malformed entries."""
     zones: list[MapZone] = []
     for entry in entries[:MAX_ZONES]:
         try:
-            zones.append(decode_zone(entry))
+            zones.append(decode(entry))
         except DecodeError:
             continue
     return tuple(zones)
 
 
-_Point = tuple[float, float]
 # How far off a room edge overlap probes sit; well under the 1.5 cm map grid.
 _PROBE_OFFSET_METERS = 1e-4
 # Zone edges are bucketed on this many cells per side of the shared bounds,

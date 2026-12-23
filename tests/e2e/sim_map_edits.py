@@ -1,4 +1,4 @@
-"""A simulated robot whose no-go and pass-through areas can be added and removed."""
+"""A simulated robot whose zones can be added and removed."""
 
 from __future__ import annotations
 
@@ -62,6 +62,18 @@ def _read_varints(packed: bytes) -> list[int]:
     return values
 
 
+def _circle_ring(circle: bytes) -> Outline:
+    x, y = (_float(message(circle, 1) or b"", number) for number in (1, 2))
+    radius = _float(circle, 2)
+    return tuple(
+        (
+            x + radius * math.cos(step * math.tau / 32),
+            y + radius * math.sin(step * math.tau / 32),
+        )
+        for step in range(32)
+    )
+
+
 class EditableRobot(SimulatedRobot):
     """Applies zone edits to its ``zones``; the channel decides the kind.
 
@@ -73,7 +85,9 @@ class EditableRobot(SimulatedRobot):
         super().__init__()
         self.ignore_edits = False
         self.lose_on_edit: bytes | None = None
+        self.floor_zones_made = 0
         self.set_collection("zones", [])
+        self.set_collection("semantics_override", [])
 
     def add_zone(self, outline: Outline, region_id: int, class_value: int = 0) -> bytes:
         """Give the robot a region, as if drawn in the Matic app."""
@@ -82,7 +96,46 @@ class EditableRobot(SimulatedRobot):
         self._zones([*(self.entries("zones") or []), (key, zone_value(outline))])
         return key
 
+    def add_floor_zone(self, outline: Outline, uuid: bytes, floor_type: int) -> bytes:
+        """Give the robot a carpet or hard-floor zone, as if from the Matic app."""
+        assert self.floor is not None
+        mission = bytes_field(1, fixed32_int(2, self.floor.mission_id))
+        key = mission + bytes_field(2, bytes_field(2, uuid))
+        value = zone_value(outline) + varint_field(2, floor_type)
+        entries = self.entries("semantics_override") or []
+        self.set_collection("semantics_override", [*entries, (key, value)])
+        return key
+
+    def _edit_floor(self, payload: bytes) -> None:
+        assert self.floor is not None
+        mission = bytes_field(1, fixed32_int(2, self.floor.mission_id))
+        assert payload.startswith(mission)
+        removed = message(payload, 3)
+        if removed is not None:
+            key = mission + bytes_field(2, removed)
+            entries = self.entries("semantics_override") or []
+            self.set_collection(
+                "semantics_override", [entry for entry in entries if entry[0] != key]
+            )
+            return
+        circle = message(payload, 2, 3, 2, 1)
+        assert circle is not None
+        ((_, _, floor_type),) = (
+            field for field in read_fields(message(payload, 2) or b"") if field[0] == 2
+        )
+        assert isinstance(floor_type, int)
+        self.floor_zones_made += 1
+        uuid = b"".join(
+            bytes([number << 3 | 1]) + word.to_bytes(8, "little")
+            for number, word in ((1, 0xA0), (2, self.floor_zones_made))
+        )
+        self.add_floor_zone(_circle_ring(circle), uuid, floor_type)
+
     def apply_command(self, channel: str, payload: bytes) -> None:
+        if channel == "semantics_override":
+            if not self.ignore_edits:
+                self._edit_floor(payload)
+            return
         class_value = {"nogo_command": 0, "no_clean_command": 3}.get(channel)
         if class_value is None:
             super().apply_command(channel, payload)
@@ -108,15 +161,7 @@ class EditableRobot(SimulatedRobot):
             return
         circle = message(payload, 4, 2, 1)
         assert circle is not None
-        x, y = (_float(message(circle, 1) or b"", number) for number in (1, 2))
-        radius = _float(circle, 2)
-        ring = tuple(
-            (
-                x + radius * math.cos(step * math.tau / 32),
-                y + radius * math.sin(step * math.tau / 32),
-            )
-            for step in range(32)
-        )
+        ring = _circle_ring(circle)
         taken = {key for key, _ in zones}
         region_id = next(
             number
