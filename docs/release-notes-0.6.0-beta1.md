@@ -299,9 +299,10 @@ These pass on the simulated robot only. If one goes wrong for you, please
 - **Starting and stopping a clean as a user who isn't an administrator.**
 - **Two changes to a running clean.** Clean room next, and skipping the custom
   area the robot is cleaning. Skipping a waiting room worked on a robot.
-- **Changing Tiptoe's hours.**
-- **Photo checks.** Going on after a stop the robot can't reach, and turning the
-  camera to the saved direction.
+- **The Tiptoe switch and its start and end times.** Tiptoe for one room of a
+  plan worked on a robot.
+- **Photo checks at an exact spot.** Saved viewpoints, photos taken around a full
+  turn, and going on after a stop the robot can't reach.
 - **Going back to 0.5.** The steps under [Before you update](#before-you-update)
   were run on test copies, not on a home in use.
 
