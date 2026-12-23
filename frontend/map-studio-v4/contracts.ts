@@ -780,6 +780,7 @@ export interface HassLike {
   }>>;
   readonly devices?: Readonly<Record<string, {
     readonly name?: string | null; readonly name_by_user?: string | null; readonly area_id?: string | null;
+    readonly primary_config_entry?: string | null;
   }>>;
   readonly areas?: Readonly<Record<string, { readonly name?: string }>>;
   readonly user?: {

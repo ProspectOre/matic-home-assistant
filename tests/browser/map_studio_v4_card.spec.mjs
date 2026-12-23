@@ -137,6 +137,36 @@ test("a robot that is gone or out of reach offers no button, and never another r
   await expect(button(card, "Clean everything")).toHaveCount(0);
 });
 
+for (const [entity, when] of [["vacuum.synthetic_robot", "while shown"], [undefined, "while shown"],
+  ["vacuum.synthetic_robot", "before the page opens"]]) {
+  test(`a robot that goes offline ${when} stays the card's robot (${entity ? "chosen" : "first"})`, async ({ page }) => {
+    // Home Assistant keeps only the name of an entity that is unavailable.
+    const card = await loadCard(page, { config: { entity } });
+    await expect(button(card, "Clean everything")).toBeVisible();
+    await page.evaluate((fresh) => {
+      const { hass, card } = window.__card;
+      const id = "vacuum.synthetic_robot";
+      const { device_id: device } = hass.entities[id];
+      const dropped = Object.entries(hass.states).map(([key, entity]) => [key, hass.entities[key]?.platform === "matic_robot" || entity.attributes?.matic_entry_id
+        ? { state: "unavailable", attributes: { friendly_name: key === id ? "Downstairs" : key } } : entity]);
+      const next = { ...hass,
+        devices: { [device]: { primary_config_entry: hass.states[id].attributes.matic_entry_id } },
+        entities: { ...hass.entities, "vacuum.upstairs": { device_id: "upstairs", platform: "matic_robot" } },
+        states: { ...Object.fromEntries(dropped),
+          "vacuum.upstairs": { state: "docked", attributes: { matic_entry_id: "synthetic-upstairs", friendly_name: "Upstairs" } } } };
+      if (!fresh) { window.__card.patch(next); return; }
+      const other = document.createElement("matic-map-card");
+      other.setConfig({ type: "custom:matic-map-card", entity: id });
+      card.replaceWith(other);
+      other.hass = next;
+    }, when === "before the page opens");
+    await expect(card.locator(".now-title")).toHaveText("Robot offline");
+    await expect(card.locator(".robot")).toHaveText("Downstairs");
+    await expect(card.getByRole("button")).toHaveCount(0);
+    await expect(card.getByText(/robot's Map camera/u)).toHaveCount(0);
+  });
+}
+
 test("two robots' cards each name and command their own", async ({ page }) => {
   const card = await loadCard(page, { config: { show_map: false }, height: 0 });
   await expect(card.locator(".robot")).toHaveCount(0);
