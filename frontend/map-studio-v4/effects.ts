@@ -41,6 +41,7 @@ import {
   needsHistoryCatalog,
   needsPlanCatalog,
 } from "./state";
+import { hostTransition } from "./host-transition";
 import { PreferenceStore, preferencesOf, samePreferences, type MapPreferences } from "./preferences";
 import type { WorkspaceConnection } from "./workspace-transport";
 import { scheduleAfterMapAdmission } from "./map-admission-gate";
@@ -587,42 +588,7 @@ export class EffectController {
       this.#preferenceUser = projection.userKey;
       this.#preferenceSnapshot = loadedPreferences;
     }
-    this.#store.dispatch({
-      type: "transition",
-      owner: { userKey: projection.userKey, entryKey: projection.entryKey },
-      host: projection.host,
-      activity: projection.activity,
-      batteryPercent: projection.batteryPercent,
-      currentArea: projection.currentArea,
-      robotRun: projection.robotRun,
-      robotAlert: projection.robotAlert,
-      goingTo: projection.goingTo,
-      robotSettings: projection.robotSettings ?? {},
-      robotDetails: projection.robotDetails ?? {},
-      roomsLastCleaned: projection.roomsLastCleaned ?? {},
-      lastRun: projection.lastRun ?? null,
-      heldRunId: projection.activity !== "paused" ? null
-        : projection.lastRun?.outcome === "running" ? projection.lastRun.runId : this.#store.value.heldRunId,
-      nextSchedule: projection.nextSchedule ?? null,
-      smartStop: projection.smartStop ?? null,
-      // A Pause or Resume settles once the robot enters or leaves paused.
-      ...(this.#store.value.command === "starting" && ((projection.activity === "paused") !== (this.#store.value.activity === "paused")
-        || (projection.activity === "cleaning" && this.#store.value.activity !== "cleaning"))
-        ? { command: "idle" as const } : {}),
-      robotLabel: projection.robotLabel,
-      robots: projection.robots,
-      locale: projection.language, imperial: projection.imperial,
-      selection: { entryId: projection.entryKey },
-      ...(loadedPreferences ? {
-        view: loadedPreferences.view,
-        appearance: loadedPreferences.appearance,
-        labelsVisible: loadedPreferences.labels,
-        quality: loadedPreferences.quality,
-        layerChoices: loadedPreferences.layers,
-      } : {}),
-      // Home Assistant can detach the page and put it back; the same user finds the map as they left it.
-      ...(owner && owner.userKey !== projection.userKey ? { cameras: {}, cameraKey: null } : {}),
-    });
+    this.#store.dispatch(hostTransition(projection, this.#store.value, loadedPreferences));
     // A new user or robot owns its own Home shortcuts from this moment: the
     // last owner's are cleared and its queued writes cut off.
     this.#motion.observe(projection);
