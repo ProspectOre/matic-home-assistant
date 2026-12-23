@@ -15,10 +15,9 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.http import KEY_HASS, HomeAssistantView
 
-from .client import FloorPlan, MaticError, Room, room_name_key
+from .client import MaticError, room_name_key
 from .const import DOMAIN
 from .http import NAMES_API_URL, PRIVATE_NO_STORE_HEADERS, runtime_for_entry
-from .stores import Store
 
 if TYPE_CHECKING:
     from . import MaticConfigEntry, MaticRuntimeData
@@ -187,6 +186,7 @@ async def _async_rename_room(
     clean that just ended still waits for its result from the robot.
     """
     client = runtime.client
+    heartbeat = runtime.session.heartbeat
     plan = await client.async_get_floor_plan()
     room = next((room for room in plan.rooms if room.id == room_id), None)
     if room is None:
@@ -209,25 +209,14 @@ async def _async_rename_room(
         ):
             return "robot_busy"
         await client.async_send_room_name(plan, room, name)
-        _show_room_name(runtime.session.floor, plan, room, name)
+        heartbeat.async_show_room_name(plan.mission_id, room.id, name)
+    confirmed = False
     try:
         await client.async_confirm_room_name(plan, room, name)
+        confirmed = True
     finally:
-        # Unconfirmed, the robot's own answer replaces the name again.
-        await runtime.session.heartbeat.async_request_floor_plan_refresh()
+        await heartbeat.async_settle_room_name(confirmed=confirmed)
     return None
-
-
-def _show_room_name(
-    floor: Store[FloorPlan | None], plan: FloorPlan, room: Room, name: str
-) -> None:
-    current = floor.value
-    if current is not None and current.mission_id == plan.mission_id:
-        rooms = tuple(
-            replace(item, name=name, named=True) if item.id == room.id else item
-            for item in current.rooms
-        )
-        floor.set(replace(current, rooms=rooms))
 
 
 def _taken(name: str, others: Iterable[str]) -> bool:

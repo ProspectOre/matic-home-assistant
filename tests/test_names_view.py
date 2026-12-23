@@ -20,7 +20,6 @@ from custom_components.matic_robot import names_view
 from custom_components.matic_robot.client import FloorPlan, Room
 from custom_components.matic_robot.client.exceptions import CannotConnectError
 from custom_components.matic_robot.names_view import MaticNamesView
-from custom_components.matic_robot.stores import Store
 from tests.session_fakes import SYNTHETIC_INFO
 
 
@@ -59,8 +58,11 @@ def _runtime() -> Any:
         ),
         session=SimpleNamespace(
             info=SimpleNamespace(serial_number="serial"),
-            floor=Store(plan),
-            heartbeat=SimpleNamespace(async_request_floor_plan_refresh=AsyncMock()),
+            heartbeat=SimpleNamespace(
+                async_request_floor_plan_refresh=AsyncMock(),
+                async_show_room_name=Mock(),
+                async_settle_room_name=AsyncMock(),
+            ),
         ),
         photo_tours=SimpleNamespace(running=False),
         cleaning_plans=SimpleNamespace(
@@ -212,17 +214,21 @@ async def test_commands_wait_for_a_new_room_name_only_until_it_is_sent() -> None
     client.async_get_active_cleaning_session_state.side_effect = check
     client.async_send_room_name.side_effect = check
 
+    heartbeat = runtime.session.heartbeat
+    heartbeat.async_show_room_name.side_effect = check
+
     def let_go(*_args: Any) -> None:
         assert not held
         # A clean that starts now goes by the name the robot will report.
-        rooms = runtime.session.floor.value.rooms
-        assert [room.name for room in rooms] == ["Kitchen", "Den"]
+        heartbeat.async_show_room_name.assert_called_once_with(7, "study", "Den")
+        heartbeat.async_settle_room_name.assert_not_awaited()
 
     client.async_confirm_room_name.side_effect = let_go
     request = _Request({"name": "Den", "room": "study"})
     assert (await _send(runtime, "put", request))[0] == 200
     client.async_send_room_name.assert_awaited_once()
     client.async_confirm_room_name.assert_awaited_once()
+    heartbeat.async_settle_room_name.assert_awaited_once_with(confirmed=True)
 
     runtime.cleaning_plans.control.external_command = Mock(
         side_effect=HomeAssistantError()
@@ -240,7 +246,9 @@ async def test_two_rooms_renamed_at_once_do_not_get_the_same_name() -> None:
     async def confirm(*_args: Any) -> None:
         sent.set()
         await shown.wait()
-        runtime.client.async_get_floor_plan.return_value = runtime.session.floor.value
+        plan = runtime.client.async_get_floor_plan.return_value
+        rooms = (plan.rooms[0], replace(plan.rooms[1], name="Den"))
+        runtime.client.async_get_floor_plan.return_value = replace(plan, rooms=rooms)
 
     runtime.client.async_confirm_room_name.side_effect = confirm
 
@@ -263,17 +271,13 @@ async def test_two_rooms_renamed_at_once_do_not_get_the_same_name() -> None:
     runtime.client.async_send_room_name.assert_awaited_once()
 
 
-@pytest.mark.parametrize("cached", [None, FloorPlan(8, "partition", b"", ())])
-async def test_an_unconfirmed_room_name_is_read_again_and_other_floors_stay(
-    cached: FloorPlan | None,
-) -> None:
+async def test_an_unconfirmed_room_name_is_not_kept() -> None:
     runtime = _runtime()
-    runtime.session.floor.set(cached)
     runtime.client.async_confirm_room_name.side_effect = CannotConnectError()
     request = _Request({"name": "Den", "room": "study"})
     assert await _send(runtime, "put", request) == (409, {"error": "unconfirmed"})
-    assert runtime.session.floor.value is cached
-    runtime.session.heartbeat.async_request_floor_plan_refresh.assert_awaited_once()
+    settle = runtime.session.heartbeat.async_settle_room_name
+    settle.assert_awaited_once_with(confirmed=False)
 
 
 async def test_a_room_can_change_only_the_case_of_its_name() -> None:
@@ -286,7 +290,7 @@ async def test_a_room_can_change_only_the_case_of_its_name() -> None:
     runtime.client.async_send_room_name.assert_awaited_once_with(
         plan, plan.rooms[1], "STUDY"
     )
-    runtime.session.heartbeat.async_request_floor_plan_refresh.assert_awaited_once()
+    runtime.session.heartbeat.async_settle_room_name.assert_awaited_once()
 
 
 async def test_a_change_the_robot_does_not_confirm_is_reported() -> None:
