@@ -72,3 +72,14 @@ async def test_docking_an_idle_robot_ends_the_trip(hass) -> None:
     session.client.async_send_user_command.assert_awaited_once_with(UserCommand.DOCK)
     set_operational(session, **DRIVING)
     assert session.visit.going_to is None
+
+
+def test_a_robot_already_driving_has_set_off(clock: list[float]) -> None:
+    session = _session()
+    set_operational(session, **DRIVING)
+    session.visit.begin("spot")
+    clock[0] += visit.DEPARTURE_SECONDS + 1
+    set_operational(session, battery_percentage=69)
+    assert session.visit.going_to == "spot"
+    set_operational(session, **PARKED)
+    assert session.visit.going_to is None

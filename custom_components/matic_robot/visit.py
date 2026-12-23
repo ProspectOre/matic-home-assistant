@@ -37,7 +37,7 @@ class Visit:
     @callback
     def begin(self, destination: str) -> None:
         """Follow the trip of a navigation command the robot accepted."""
-        self._departed = False
+        self._departed = self._driving()
         self._departs_by = monotonic() + DEPARTURE_SECONDS
         self.destination.set(destination)
 
