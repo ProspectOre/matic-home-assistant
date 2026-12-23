@@ -31,6 +31,7 @@ from .client import (
     CleaningSessionRecord,
     CoverageGuardError,
     MaticError,
+    QueueChange,
     RobotActivity,
     UserCommand,
     native_session_hash,
@@ -38,9 +39,9 @@ from .client import (
 from .grouped_native_reconciliation import build_grouped_native_reconciliation
 from .leg_finish import (
     async_end_after_current_room,
-    async_left_active_room,
     async_request_settled,
-    kept_before,
+    async_still_cleaning,
+    back_in_room,
 )
 from .leg_settlement import LegSettlement, RoomResult, fire_room_event
 from .managed_run import (
@@ -256,7 +257,7 @@ class _LegRun:
     stop_sent: bool = False
     # The room the robot finishes before ending the mission on a Smart Stop.
     last_room: CleaningRoom | None = None
-    # The robot holds only ``last_room``, so it crosses any other room.
+    # The robot holds no waiting room, so it only crosses other rooms.
     waiting_dropped: bool = False
     room_observer: observation.LegOutcomeObserver | None = None
     finish_task: asyncio.Task[None] | None = None
@@ -302,15 +303,16 @@ class _LegRun:
         self.dispatch_attempted = True
         self.bind_native_identity(None)
 
-    def end_after(self, room: CleaningRoom, kept_id: str | None) -> None:
-        """Note that the robot's mission ends after the room it kept."""
-        self.last_room = room
-        if (last := kept_before(self.leg, room, kept_id)) is not None:
-            self.last_room = self.leg[last]
-            self.waiting_dropped = True
-            self.observed_ids.intersection_update(
-                item.room_id for item in self.leg[: last + 1]
-            )
+    def end_after(self, change: QueueChange | None) -> None:
+        """Note that the robot holds no waiting room and ends the mission itself."""
+        self.waiting_dropped = True
+        if change is None:
+            return
+        self.last_room = next(
+            (room for room in self.leg if room.room_id == change.current.id), None
+        )
+        # It may have crossed a dropped room, but didn't clean it.
+        self.observed_ids.difference_update(room.id for room in change.dropped)
 
     def skipped_room_ids(self) -> Collection[str]:
         if self.run_id is None:
@@ -441,7 +443,6 @@ class _LegRun:
                         self.floor_token,
                     ),
                     lambda: self.native_identity,
-                    lambda: self.active_room,
                     self.end_after,
                 )
             )
@@ -582,26 +583,27 @@ class _LegRun:
             self.native_identity,
             cancel_event=self.cancel_event,
         )
-        if (
-            self.waiting_dropped
-            and self.last_room is not None
-            and room.room_id != self.last_room.room_id
-        ):
-            return
-        if (
+        if self.waiting_dropped:
+            if self.last_room is not None and room.room_id != self.last_room.room_id:
+                return
+        elif (
             self.finish_room_event is not None
             and self.finish_room_event.is_set()
             and not self.stop_sent
-            and (self.last_room is None or room.room_id != self.last_room.room_id)
         ):
-            if not await async_left_active_room(self.robot, self.active_room, room):
+            if room.room_id == self.active_room.room_id or back_in_room(
+                self.robot.observed(), self.active_room
+            ):
                 return
-            # The robot kept the next room: the queue change failed or came
-            # too late. Honor the finish request at this boundary.
-            await dispatch_control.async_cleanup_managed_motion(
-                self.managed_user_command, self.motion_token, dispatch_attempted=True
-            )
-            self.stop_sent = True
+            # The robot kept the next room: the queue change failed. Honor the
+            # finish request here, unless the mission has ended.
+            if await async_still_cleaning(self.robot):
+                await dispatch_control.async_cleanup_managed_motion(
+                    self.managed_user_command,
+                    self.motion_token,
+                    dispatch_attempted=True,
+                )
+                self.stop_sent = True
         first_observation = room.room_id not in self.observed_ids
         self.observed_ids.add(room.room_id)
         # A robot can revisit a room within the same native mission. Keep the

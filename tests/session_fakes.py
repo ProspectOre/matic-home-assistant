@@ -13,6 +13,7 @@ from uuid import UUID
 import pytest
 from homeassistant.core import HomeAssistant, callback
 
+from custom_components.matic_robot.client.exceptions import MaticError
 from custom_components.matic_robot.client.models import (
     FloorPlan,
     RobotActivity,
@@ -305,8 +306,9 @@ class FakeRobot:
     async def end_after_current_room(
         self, motion_token: int, floor_token: str, identity: bytes
     ) -> None:
-        """Take a port's end-after-current-room."""
+        """Record a port's end-after-current-room, and keep the waiting rooms."""
         self.ended_after_current.append((motion_token, floor_token, identity))
+        raise MaticError("Robot did not confirm the queue change")
 
     def taking_starts(self) -> Any:
         """Patch the command module so a port bound to an entry starts here."""

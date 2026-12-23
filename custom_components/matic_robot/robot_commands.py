@@ -22,6 +22,7 @@ from .client import (
     FloorPlan,
     MaticError,
     MixedCoverageBootstrapEnded,
+    QueueChange,
     Room,
     UserCommand,
 )
@@ -186,10 +187,10 @@ class RobotCommands:
 
     async def async_end_after_current_room(
         self, motion_token: int, floor_token: str, identity: bytes
-    ) -> Room:
+    ) -> QueueChange:
         """Skip the rooms still waiting in a plan run's own mission ``identity``.
 
-        The robot finishes the returned room and ends the mission. It holds the
+        The robot finishes the current room and ends the mission. It holds the
         plan's command lease, so no other queue change interleaves. Raises
         QueueChangeError when no room waits or the mission is not running.
         """

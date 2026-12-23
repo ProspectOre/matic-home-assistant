@@ -66,6 +66,7 @@ from .floor_plan import room_name_key
 from .hermes_reads import HermesReads
 from .mixed_bootstrap import MixedCoverageBootstrap
 from .models import FloorPlan, Room
+from .queue_progress import QueueChange
 from .telemetry import (
     decode_binary_state,
     decode_deep_mop_state,
@@ -73,9 +74,7 @@ from .telemetry import (
 )
 from .tiptoe_codec import decode_tiptoe
 from .wifi_status import decode_wifi_status, wifi_scan_block
-from .wire import (
-    uuid_string,
-)
+from .wire import uuid_string
 
 _LOGGER = logging.getLogger(__name__)
 _WIFI_SCAN_RESULT_TIMEOUT_SECONDS = 8.0
@@ -245,12 +244,11 @@ class HermesCommands(HermesReads):
         cleaning_mode: CleaningMode | None = None,
         coverage_setting: CoverageSetting | None = None,
         expected: bytes | None = None,
-    ) -> Room:
+    ) -> QueueChange:
         """Change the queue of the running clean, only mission ``expected`` if set.
 
         Like the app's queue sheet, resend the goals from the current room on under
         the task's session ID; wait until the plan holds them and no dropped goal.
-        Returns the current room.
         """
         identity = await self.async_get_cleaning_session_identity()
         active = await self.async_get_active_cleaning_session_state()
@@ -310,18 +308,19 @@ class HermesCommands(HermesReads):
                     ):
                         if action is QueueAction.SKIP and room == current:
                             self.queue_progress.room_left()
-                        return current
+                        return QueueChange.confirmed(
+                            floor_plan, current, plan[:start], plan[start:], goals
+                        )
         except TimeoutError as err:
             raise MaticError("Robot did not confirm the queue change") from err
 
     async def async_end_after_current_room(
         self, floor_plan: FloorPlan, identity: bytes
-    ) -> Room:
+    ) -> QueueChange:
         """Skip every room still waiting in mission ``identity``.
 
-        The robot finishes the returned room and ends the mission. Raises
-        QueueChangeError ``last_room`` when no room is waiting, and
-        ``no_clean_running`` when ``identity`` is not the running mission.
+        The robot finishes the current room and ends. Raises QueueChangeError
+        ``last_room`` when none waits, ``no_clean_running`` for another mission.
         """
         return await self.async_change_queue(
             floor_plan, QueueAction.END_AFTER_CURRENT, None, expected=identity

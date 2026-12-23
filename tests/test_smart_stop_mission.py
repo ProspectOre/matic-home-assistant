@@ -3,7 +3,7 @@
 import asyncio
 from contextlib import asynccontextmanager
 from copy import deepcopy
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
@@ -26,6 +26,7 @@ from custom_components.matic_robot.client.models import (
     CleaningSession,
     CleaningSessionRecord,
 )
+from custom_components.matic_robot.client.queue_progress import QueueChange
 from custom_components.matic_robot.leg_finish import async_end_after_current_room
 from custom_components.matic_robot.managed_executor import async_execute_rooms
 from custom_components.matic_robot.native_completion import (
@@ -45,6 +46,7 @@ from tests.test_queue_changes import (
     FLOOR,
     LIVE,
     QUEUED,
+    ROOMS,
     THIRD,
     _client,
     _goal,
@@ -53,6 +55,8 @@ from tests.test_queue_changes import (
 )
 from tests.test_unreachable_room import KITCHEN, STUDY, _events
 from tests.wire_builders import _session_identity
+
+KEPT = QueueChange(ROOMS[0])
 
 
 @pytest.fixture(autouse=True)
@@ -161,19 +165,17 @@ async def test_a_finish_request_ends_the_mission_only_when_the_robot_takes_it(
 ):
     event = asyncio.Event()
     event.set()
-    end = AsyncMock(side_effect=error, return_value=SimpleNamespace(id="kept"))
+    end = AsyncMock(side_effect=error, return_value=KEPT)
     finished: list = []
 
     await async_end_after_current_room(
         event,
         end,
         lambda: identity,
-        lambda: KITCHEN,
-        lambda *ended: finished.append(ended),
+        finished.append,
     )
 
-    kept = None if error else "kept"
-    assert finished == ([(KITCHEN, kept)] if ended else [])
+    assert finished == ([None if error else KEPT] if ended else [])
     if identity:
         end.assert_awaited_once_with(identity)
     else:
@@ -233,61 +235,60 @@ async def test_a_finish_request_waits_while_the_robot_is_between_rooms(monkeypat
     event = asyncio.Event()
     event.set()
     between = QueueChangeError("current_room_unknown")
-    end = AsyncMock(side_effect=[between, between, SimpleNamespace(id="kept")])
+    end = AsyncMock(side_effect=[between, between, KEPT])
     finished: list = []
 
     await async_end_after_current_room(
         event,
         end,
         lambda: b"ours",
-        lambda: KITCHEN,
-        lambda *ended: finished.append(ended),
+        finished.append,
     )
 
     assert end.await_count == 3
-    assert finished == [(KITCHEN, "kept")]
+    assert finished == [KEPT]
 
 
 @pytest.mark.parametrize(
-    ("kept", "active", "place"),
+    ("state", "back"),
     [
-        (KITCHEN.room_id, KITCHEN, 0),
-        (KITCHEN.room_id, STUDY, 0),
-        (STUDY.room_id, KITCHEN, None),
-        ("elsewhere", STUDY, None),
-        (None, STUDY, None),
+        (report("Kitchen"), True),
+        (report("Kitchen", paused=True), True),
+        (report("Kitchen", returning=True), False),
+        (report("Kitchen", cleaning=True, charging=True, low_charge=True), False),
+        (report("Study"), False),
+        (None, False),
     ],
 )
-def test_the_kept_room_counts_unless_the_robot_moved_on(kept, active, place):
-    assert leg_finish.kept_before([KITCHEN, STUDY], active, kept) == place
+def test_only_a_robot_cleaning_the_room_again_is_back_in_it(state, back):
+    assert leg_finish.back_in_room(state, KITCHEN) is back
 
 
 @pytest.mark.parametrize(
-    ("state", "room", "identity", "left"),
+    ("state", "identity", "cleaning"),
     [
-        (report("Study"), STUDY, b"task", True),
-        (report("Study", paused=True), STUDY, b"task", True),
-        (report("Study"), STUDY, None, True),
-        (report("Study"), STUDY, b"", False),
-        (report("Kitchen"), STUDY, b"task", False),
-        (report("Study", returning=True), STUDY, b"task", False),
-        (
-            report("Study", cleaning=True, charging=True, low_charge=True),
-            STUDY,
-            b"task",
-            True,
-        ),
-        (None, STUDY, b"task", True),
-        (report("Study"), KITCHEN, b"task", False),
+        (report("Study"), b"task", True),
+        (report("Study", paused=True), b"task", True),
+        (report("Study"), None, True),
+        (report("Study"), b"", False),
+        (report("Study", returning=True), b"task", False),
+        (report("Study", cleaning=True, charging=True, low_charge=True), b"task", True),
+        (None, b"task", True),
     ],
 )
-async def test_a_late_room_report_stops_only_a_robot_that_moved_on(
-    state, room, identity, left
-):
+async def test_only_a_running_mission_needs_a_stop(state, identity, cleaning):
     robot = SimpleNamespace(
         observed=lambda: state, session_identity=AsyncMock(return_value=identity)
     )
-    assert await leg_finish.async_left_active_room(robot, KITCHEN, room) is left
+    assert await leg_finish.async_still_cleaning(robot) is cleaning
+
+
+def test_a_change_names_the_rooms_it_dropped_but_not_ones_cleaned_before():
+    first, current, third = (_goal(room.protocol_id) for room in ROOMS[:3])
+    change = QueueChange.confirmed(
+        FLOOR, ROOMS[1], [first], [current, third, first], [current]
+    )
+    assert change == QueueChange(ROOMS[1], (ROOMS[2],))
 
 
 class _Robot:
@@ -329,7 +330,7 @@ class _Robot:
 
     async def end_after_current_room(
         self, _motion_token: int, floor_token: str, identity: bytes
-    ) -> SimpleNamespace:
+    ) -> QueueChange:
         self.ended_after.append((floor_token, identity))
         if self.moves_on or (
             self.queue_error is not None
@@ -344,11 +345,14 @@ class _Robot:
             )
         if self.queue_error is not None:
             raise self.queue_error
-        return SimpleNamespace(id=(STUDY if self.moves_on else KITCHEN).room_id)
+        kept = STUDY if self.moves_on else KITCHEN
+        return QueueChange(replace(ROOMS[0], id=kept.room_id))
 
     async def _next_room(self) -> None:
         await asyncio.sleep(0.01)
         self.fake.show("cleaning", current_area=STUDY.name)
+        if self.moves_on:
+            await self._end({"Kitchen": "completed", "Study": "completed"})
 
     async def command(self, _token: int, command: UserCommand) -> None:
         self.commands.append(command)
@@ -462,21 +466,47 @@ async def test_smart_stop_ends_the_shared_mission_after_the_current_room(
 
 
 @pytest.mark.parametrize(
-    ("queue_error", "moves_on"),
-    [(QueueChangeError("current_room_unknown"), False), (None, True)],
+    ("queue_error", "stops"),
+    [(QueueChangeError("current_room_unknown"), 1), (None, 0)],
 )
-async def test_a_robot_that_keeps_the_next_room_is_stopped_there(
-    hass, queue_error, moves_on
+async def test_a_robot_in_the_next_room_is_stopped_unless_it_dropped_the_rest(
+    hass, queue_error, stops
 ) -> None:
     robot, _events_seen, _error = await _run(
         hass,
         lambda manager: _Robot(
-            hass, manager, queue_error=queue_error, moves_on=moves_on
+            hass, manager, queue_error=queue_error, moves_on=queue_error is None
         ),
     )
 
     assert len(robot.ended_after) == 1
-    assert robot.commands.count(UserCommand.STOP) == 1
+    assert robot.commands.count(UserCommand.STOP) == stops
+
+
+class _NeighborRobot(_Robot):
+    """Synthetic robot that names the study once while it cleans the kitchen."""
+
+    async def _next_room(self) -> None:
+        await asyncio.sleep(0.01)
+        self.fake.show("cleaning", current_area=STUDY.name)
+        self.fake.show("cleaning", current_area=KITCHEN.name)
+        await asyncio.sleep(0.05)
+        await self._end({"Kitchen": "completed", "Study": "unattempted"})
+
+
+async def test_a_neighbor_named_after_a_refused_change_gets_no_stop(hass) -> None:
+    robot, events, _error = await _run(
+        hass,
+        lambda manager: _NeighborRobot(
+            hass, manager, queue_error=QueueChangeError("current_room_unknown")
+        ),
+    )
+
+    assert len(robot.ended_after) == 1
+    assert UserCommand.STOP not in robot.commands
+    assert [e["room_id"] for e in _events(events, "room_completed")] == [
+        KITCHEN.room_id
+    ]
 
 
 class _UnreachableRobot(_Robot):

@@ -6,7 +6,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from time import monotonic
 
-from .commands import QueueChangeError
+from .commands import CoverageUpdateGoal, QueueChangeError
+from .coverage_goals import CoveragePlanGoal
 from .floor_plan import resolve_current_queue_room
 from .models import FloorPlan, RobotOperationalState, Room
 
@@ -22,6 +23,30 @@ class _Stay:
     area: str | None
     since: float
     phase: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class QueueChange:
+    """A queue change the robot confirmed."""
+
+    current: Room
+    # Rooms it took out of the queue that had no earlier turn in this clean.
+    dropped: tuple[Room, ...] = ()
+
+    @classmethod
+    def confirmed(
+        cls,
+        floor: FloorPlan,
+        current: Room,
+        earlier: Sequence[CoveragePlanGoal],
+        queued: Sequence[CoveragePlanGoal],
+        kept: Sequence[CoverageUpdateGoal],
+    ) -> QueueChange:
+        """Compare the goals queued before the change with those kept."""
+        gone = {goal.region_id for goal in queued}
+        gone -= {goal.region_id for goal in earlier}
+        gone -= {goal.region_id for goal in kept}
+        return cls(current, tuple(r for r in floor.rooms if r.protocol_id in gone))
 
 
 class QueueProgress:

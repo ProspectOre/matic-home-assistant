@@ -4,15 +4,16 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable
 
 from homeassistant.exceptions import HomeAssistantError
 
 from .client import (
     MaticError,
+    QueueChange,
     QueueChangeError,
     RobotActivity,
-    Room,
+    RobotOperationalState,
 )
 from .managed_observation import area_matches_room, async_read_session_identity
 from .plan_model import CleaningRoom
@@ -20,6 +21,7 @@ from .robot_port import RobotPort
 
 _LOGGER = logging.getLogger(__name__)
 
+_CLEANING = frozenset({RobotActivity.CLEANING, RobotActivity.PAUSED})
 ROOM_RETRY_SECONDS = 5.0
 # A drive between rooms and the stay that confirms the next one fit in this.
 ROOM_WAIT_SECONDS = 120.0
@@ -27,31 +29,28 @@ ROOM_WAIT_SECONDS = 120.0
 
 async def async_end_after_current_room(
     finish_room_event: asyncio.Event,
-    end: Callable[[bytes], Awaitable[Room]],
+    end: Callable[[bytes], Awaitable[QueueChange]],
     identity: Callable[[], bytes | None],
-    current_room: Callable[[], CleaningRoom],
-    on_ended: Callable[[CleaningRoom, str | None], None],
+    on_ended: Callable[[QueueChange | None], None],
 ) -> None:
     """Wait for a finish-current-room request, then skip every waiting room.
 
     ``end`` asks the robot to drop the waiting rooms of the mission it is
     given. The robot finishes the room it is on and ends the mission itself,
     so no STOP has to land between rooms. Once the robot holds no waiting room,
-    ``on_ended`` gets the room that was current when the request came and the
-    ID of the room the robot kept, if it said. While the robot is between rooms
-    the request is repeated for up to two minutes. When the change fails, the leg's
-    STOP at the next room boundary still applies.
+    ``on_ended`` gets the confirmed change, or None if none was waiting. While
+    the robot is between rooms the request is repeated for up to two minutes.
+    When the change fails, the leg's STOP at the next room still applies.
     """
     await finish_room_event.wait()
-    room = current_room()
     native = identity()
     if not native:
         return
-    kept: str | None = None
+    change: QueueChange | None = None
     waited = 0.0
     while True:
         try:
-            kept = (await end(native)).id
+            change = await end(native)
         except QueueChangeError as err:
             if err.reason == "current_room_unknown" and waited < ROOM_WAIT_SECONDS:
                 # Between rooms: ask again until the robot has settled in one.
@@ -59,30 +58,13 @@ async def async_end_after_current_room(
                 waited += ROOM_RETRY_SECONDS
                 continue
             if err.reason != "last_room":
-                _LOGGER.debug("Matic kept the rooms after %s (%s)", room.room_id, err)
+                _LOGGER.debug("Matic kept its waiting rooms (%s)", err)
                 return
         except (HomeAssistantError, MaticError) as err:
-            _LOGGER.debug(
-                "Matic kept the rooms after %s (%s)", room.room_id, type(err).__name__
-            )
+            _LOGGER.debug("Matic kept its waiting rooms (%s)", type(err).__name__)
             return
         break
-    on_ended(room, kept)
-
-
-def kept_before(
-    leg: Sequence[CleaningRoom], room: CleaningRoom, kept_id: str | None
-) -> int | None:
-    """Return the place in the leg of the room the robot kept, up to ``room``.
-
-    ``room`` was active at the request, which it also is while the robot only
-    drives through it to an earlier room. None means the robot had moved on.
-    """
-    order = [item.room_id for item in leg]
-    if kept_id not in order:
-        return None
-    kept = order.index(kept_id)
-    return kept if kept <= order.index(room.room_id) else None
+    on_ended(change)
 
 
 async def async_request_settled(
@@ -100,21 +82,24 @@ async def async_request_settled(
         await asyncio.wait({task})
 
 
-async def async_left_active_room(
-    robot: RobotPort, active: CleaningRoom, room: CleaningRoom
-) -> bool:
-    """Return whether the robot still cleans past the ``active`` room.
+def back_in_room(state: RobotOperationalState | None, room: CleaningRoom) -> bool:
+    """Return whether the robot, after naming another room, cleans ``room`` again."""
+    return (
+        state is not None
+        and not state.recharge_and_resume
+        and state.activity in _CLEANING
+        and area_matches_room(state.current_area, room)
+    )
 
-    The report that named ``room`` can be old by now: the mission may have
-    ended, or the robot named a neighbor and is back.
-    """
-    if room.room_id == active.room_id:
-        return False
+
+async def async_still_cleaning(robot: RobotPort) -> bool:
+    """Return whether the mission still runs, so ending it needs a STOP."""
     state = robot.observed()
-    if state is not None and not state.recharge_and_resume:
-        if state.activity not in {RobotActivity.CLEANING, RobotActivity.PAUSED}:
-            return False
-        if area_matches_room(state.current_area, active):
-            return False
-    # The last report can trail the end of the mission, which needs no STOP.
+    if (
+        state is not None
+        and not state.recharge_and_resume
+        and state.activity not in _CLEANING
+    ):
+        return False
+    # The last report can trail the end of the mission.
     return await async_read_session_identity(robot.session_identity) != b""

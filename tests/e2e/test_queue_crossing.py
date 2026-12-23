@@ -12,6 +12,7 @@ from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
 from custom_components.matic_robot import leg_finish
 from custom_components.matic_robot.client import queue_progress
 from custom_components.matic_robot.client.models import Room
+from custom_components.matic_robot.client.queue_progress import QueueChange
 from custom_components.matic_robot.const import DOMAIN
 from custom_components.matic_robot.http import queue_api_url
 
@@ -134,9 +135,10 @@ def _kept_rooms(plan: PlanRun, monkeypatch: pytest.MonkeyPatch) -> list[Room]:
     change = client.async_end_after_current_room
     kept: list[Room] = []
 
-    async def confirmed(*args: Any) -> Room:
-        kept.append(await change(*args))
-        return kept[0]
+    async def confirmed(*args: Any) -> QueueChange:
+        confirmed_change = await change(*args)
+        kept.append(confirmed_change.current)
+        return confirmed_change
 
     monkeypatch.setattr(client, "async_end_after_current_room", confirmed)
     return kept
@@ -209,8 +211,9 @@ async def test_smart_stop_while_a_neighbor_is_named_lets_the_room_finish(
     assert len(plan.coverage_commands()) == 1
     if ends:
         # Every room was done before the request could be taken.
-        robot.finish_room()
-        robot.finish_room()
+        for _ in range(2):
+            robot.finish_room()
+            await plan.poll()
     else:
         robot.reach("Kitchen")
         async with asyncio.timeout(10):
@@ -223,7 +226,73 @@ async def test_smart_stop_while_a_neighbor_is_named_lets_the_room_finish(
     robot.arrive_at_dock()
 
     finished = await plan.outcome()
+    assert (finished["reason_code"], finished["completed_room_count"]) == (
+        ("all_rooms_verified", 3) if ends else ("managed_stop", 1)
+    )
+    assert STOP_PAYLOAD not in robot.received()
+
+
+async def test_smart_stop_taken_in_the_next_room_lets_that_room_finish(
+    plan: PlanRun, robot: CrossingRobot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(leg_finish, "ROOM_RETRY_SECONDS", 0.05)
+    robot.crosses = None
+    kept = _kept_rooms(plan, monkeypatch)
+    await _save_smart_stop_plan(plan)
+    await plan.start_service("run_selected_plan", plan="evening")
+    await plan.poll()
+    monkeypatch.setattr(queue_progress, "SETTLED_SECONDS", 30)
+    robot.drive_through("Landing")
+    await plan.poll()
+
+    await _stop(plan)
+    robot.reach("Kitchen")
+    robot.finish_room()
+    await plan.poll()
+    monkeypatch.setattr(queue_progress, "SETTLED_SECONDS", 0)
+    async with asyncio.timeout(10):
+        while not kept:
+            await plan.poll()
+    assert kept[0].name == "Study"
+    robot.finish_room()
+    robot.finish_session()
+    await plan.poll()
+    robot.arrive_at_dock()
+
+    finished = await plan.outcome()
     assert finished["reason_code"] == "managed_stop"
-    if not ends:
-        assert finished["completed_room_count"] == 1
+    assert finished["completed_room_count"] == 2
+    assert STOP_PAYLOAD not in robot.received()
+
+
+async def test_smart_stop_after_a_reorder_credits_the_rooms_cleaned_before(
+    plan: PlanRun, robot: CrossingRobot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    robot.crosses = None
+    kept = _kept_rooms(plan, monkeypatch)
+    await _save_smart_stop_plan(plan)
+    await plan.start_service("run_selected_plan", plan="evening")
+    await plan.poll()
+    await plan.call(DOMAIN, "clean_room_next", room="Hall")
+    # Names the last room on the way, which the change below takes out.
+    robot.drive_through("Study")
+    await plan.poll()
+    robot.reach("Kitchen")
+    await plan.poll()
+    robot.finish_room()
+    await plan.poll()
+
+    await _stop(plan)
+    async with asyncio.timeout(10):
+        while not kept:
+            await plan.poll()
+    assert kept[0].name == "Hall"
+    robot.finish_room()
+    robot.finish_session()
+    await plan.poll()
+    robot.arrive_at_dock()
+
+    finished = await plan.outcome()
+    assert finished["reason_code"] == "managed_stop"
+    assert finished["completed_room_count"] == 2
     assert STOP_PAYLOAD not in robot.received()
