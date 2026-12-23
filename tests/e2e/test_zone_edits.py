@@ -170,6 +170,8 @@ async def test_an_edit_that_would_not_fit_the_map_sends_nothing(
 ) -> None:
     assert await ask(radius=1.5) == (400, "invalid_request")
     assert await ask(radius=0.05) == (400, "invalid_request")
+    assert await ask(x=10**400) == (400, "invalid_request")
+    assert await ask(y=float("nan")) == (400, "invalid_request")
     assert await ask(map_session_key="b" * 64) == (409, "map_changed")
     assert await ask(x=90.0) == (409, "zone_outside_rooms")
 
