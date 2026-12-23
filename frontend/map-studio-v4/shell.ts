@@ -289,6 +289,7 @@ export class MaticMapShellV4 extends LitElement {
     this.#sheet.connect();
     if (this.hasUpdated) this.#sheet.measure(this.getBoundingClientRect());
     document.addEventListener("fullscreenchange", this.#fullscreenChange);
+    document.addEventListener("keydown", this.#unfocusedKeyboard);
   }
 
   override disconnectedCallback(): void {
@@ -298,6 +299,7 @@ export class MaticMapShellV4 extends LitElement {
     this.#hideToast();
     this.#sheet.disconnect();
     document.removeEventListener("fullscreenchange", this.#fullscreenChange);
+    document.removeEventListener("keydown", this.#unfocusedKeyboard);
     super.disconnectedCallback();
   }
 
@@ -924,6 +926,15 @@ export class MaticMapShellV4 extends LitElement {
       `[data-dialog-launcher="${dialog}"]`,
     ) ?? null;
   }
+
+  // A click on empty space leaves nothing focused, so the page's body gets the
+  // key and Escape still goes back. Behind an open modal the panel can't take
+  // focus, and the key is the modal's; at Home it belongs to an open menu.
+  readonly #unfocusedKeyboard = (event: KeyboardEvent): void => {
+    if (event.key !== "Escape" || event.target !== document.body || (this.state.workflow === "none" && !this.state.fullMap)) return;
+    this.#focusPanel();
+    if (this.shadowRoot?.activeElement) this.#keyboard(event);
+  };
 
   #keyboard(event: KeyboardEvent): void {
     if (isNativeSelectControl(event)) return;
