@@ -1,26 +1,7 @@
 import { appendFile } from "node:fs/promises";
-import { expect, test as baseTest } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { openCustomAreas, spaceTab } from "../browser/map_studio_v4_space_nav.mjs";
-
-const test = baseTest.extend({
-  robot: async ({ request }, use, testInfo) => {
-    const controlURL = testInfo.project.metadata.liveSimulatorControlURL;
-    if (typeof controlURL !== "string") {
-      throw new Error("The live simulator control URL is missing from the Playwright project");
-    }
-    await use({
-      step: async (name) => {
-        const response = await request.post(`${controlURL}/step/${name}`);
-        expect(response.ok()).toBe(true);
-      },
-      state: async () => {
-        const response = await request.get(`${controlURL}/state`);
-        expect(response.ok()).toBe(true);
-        return response.json();
-      },
-    });
-  },
-});
+import { test, workspaceState } from "./live_robot.mjs";
 
 // Drives Matic Map in Home Assistant while the live harness plays the robot.
 async function step(robot, name) {
@@ -121,22 +102,6 @@ async function runHistory(page, entryId) {
     }
     return { status: response.status, data };
   }, entryId);
-}
-
-async function workspaceState(page) {
-  return page.evaluate(() => {
-    const visit = (root) => {
-      for (const element of root.querySelectorAll("*")) {
-        if (typeof element.getWorkspaceSnapshot === "function") return element.getWorkspaceSnapshot();
-        if (element.shadowRoot) {
-          const value = visit(element.shadowRoot);
-          if (value) return value;
-        }
-      }
-      return null;
-    };
-    return visit(document);
-  });
 }
 
 // Saved areas that finish loading later put the drawing tool back to Points.
@@ -384,6 +349,7 @@ test("rooms chosen in Matic Map are cleaned and the run finishes", async ({ page
     page.getByRole("complementary", { name: "Cleaning panel" }).getByText("Docked", { exact: true }),
   ).toBeVisible({ timeout: 30_000 });
   await captureNativeOwnership(page, robot, testInfo, "initial-docked");
+  const commandsBefore = (await robotState(robot)).commands.filter(({ channel }) => channel === "user_command").length;
 
   await page.getByRole("button", { name: "Choose rooms", exact: true }).click();
   await page.getByRole("checkbox", { name: "Kitchen" }).check();
@@ -394,7 +360,7 @@ test("rooms chosen in Matic Map are cleaned and the run finishes", async ({ page
   await expect.poll(async () => (await robotState(robot)).phase).toBe("cleaning");
   const started = await robotState(robot);
   expect(started.current_area).toBe("Kitchen");
-  expect(started.commands.filter(({ channel }) => channel === "user_command")).toHaveLength(1);
+  expect(started.commands.filter(({ channel }) => channel === "user_command")).toHaveLength(commandsBefore + 1);
   await captureNativeOwnership(page, robot, testInfo, "first-command-cleaning");
   await expect(page.locator(".now-title").filter({ hasText: "Cleaning Kitchen" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Stop" })).toBeVisible();
