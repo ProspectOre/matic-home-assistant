@@ -16,6 +16,8 @@ from homeassistant.data_entry_flow import FlowResultType
 
 from .blueprint_update import BLUEPRINT_ISSUE_ID, async_update_blueprints
 from .const import DOMAIN
+from .default_plan_upgrade import DEFAULTS_REMOVED
+from .plan_name_repairs import PLAN_NOT_NAMED
 from .plan_room_repairs import PlanRoomRepairFlow, plan_room_issue_id
 from .repair_placeholders import repair_placeholders
 
@@ -74,6 +76,8 @@ async def async_create_fix_flow(
     del hass
     if issue_id == BLUEPRINT_ISSUE_ID:
         return BlueprintRepairFlow()
+    if issue_id.startswith((DEFAULTS_REMOVED, PLAN_NOT_NAMED)):
+        return ConfirmRepairFlow()
     assert data is not None
     if issue_id == plan_room_issue_id(str(data["entry_id"])):
         return PlanRoomRepairFlow(str(data["entry_id"]))

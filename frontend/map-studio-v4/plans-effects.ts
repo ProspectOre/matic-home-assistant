@@ -61,7 +61,7 @@ export class PlansEffects {
     start: (plan: string, token: string) => Promise<unknown>,
   ): Promise<void> {
     const initial = this.#store.value;
-    const plan = initial.selection.planId || initial.resources.plans.value?.selectedPlan;
+    const plan = initial.selection.planId;
     if (!plan || initial.workflow !== "plan" || !initial.planDraft.enabled
       || initial.resources.plans.status !== "ready" || initial.command !== "idle"
       || !canStartMotion(initial) || !initial.selection.entryId) return;
@@ -84,14 +84,12 @@ export class PlansEffects {
         const latest = this.#store.value;
         if (!preflight.signal.aborted && !this.#callbacks.disposed() && latest.selection.entryId === entryId
           && latest.generation === generation && latest.workflow === "plan"
-          && latest.selection.planId === initial.selection.planId
-          && (latest.selection.planId || latest.resources.plans.value?.selectedPlan) === plan
+          && latest.selection.planId === plan
           && latest.planDraft === initial.planDraft) this.#store.dispatch({ type: "result", notice: planPreviewRefreshFailedNotice });
         return;
       }
       await module.runPlanPreflight({
         plan, displayedPreview, entryId, generation,
-        selectedPlanId: initial.selection.planId,
         planDraft: initial.planDraft,
         signal: preflight.signal,
         disposed: this.#callbacks.disposed,

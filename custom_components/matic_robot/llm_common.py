@@ -57,6 +57,9 @@ _ERRORS = {
     "llm_plan_ambiguous": (
         "More than one plan is named {plan}. Use the plan's ID instead."
     ),
+    "llm_plan_required": (
+        "The robot has several plans. Name one of them, then try again: {plans}"
+    ),
     "llm_plan_unknown": "No plan is named {plan}. Check the name, then try again.",
     "llm_plan_unavailable": (
         "The plan can't be previewed. Open it in Matic Map to check it, then try "
@@ -252,18 +255,19 @@ def resolve_plan_id(
     serial_number: str,
     requested: str | None,
 ) -> str | None:
-    """Resolve an explicit plan name without selecting an ambiguous match."""
+    """Resolve a plan name, or the only plan, without picking between several.
+
+    Return ``None`` when no plan is named and the robot has none saved.
+    """
+    plans = manager.catalog.plan_names(serial_number)
     if requested is None:
-        return None
-    plans = manager.catalog.plans(serial_number)
+        if len(plans) > 1:
+            raise tool_error("llm_plan_required", plans=", ".join(plans.values()))
+        return next(iter(plans), None)
     if requested in plans:
         return requested
     folded = requested.casefold()
-    matches = [
-        plan_id
-        for plan_id, plan in plans.items()
-        if str(plan.get("name", plan_id)).casefold() == folded
-    ]
+    matches = [plan_id for plan_id, name in plans.items() if name.casefold() == folded]
     if len(matches) > 1:
         raise tool_error("llm_plan_ambiguous", plan=requested)
     if matches:

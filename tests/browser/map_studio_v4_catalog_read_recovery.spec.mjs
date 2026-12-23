@@ -71,7 +71,7 @@ test("an area retry stays on the same floor when a local draft changes", async (
 test("Home recovers a failed pushed zone update in place", async ({page}) => {
   const outline = [[0.8, 0.8], [1.6, 0.8], [1.6, 1.6], [0.8, 1.6]];
   const {panelTag} = await installPanelFixture(page, {moduleSource: "packaged", initialAreasCatalog: {
-    scene_url: "/api/matic_robot/slam_scene/synthetic", rooms: [], areas: [], selected_area: null,
+    scene_url: "/api/matic_robot/slam_scene/synthetic", rooms: [], areas: [],
     zones: [{kind: "no_go", outline, holes: [], room_ids: [], area_ids: []}],
   }});
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));

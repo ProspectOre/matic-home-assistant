@@ -334,7 +334,7 @@ test("unnamed rooms leave area cleaning available until names arrive @mobile", a
     element.replaceWorkspaceState({ ...state, resources: { ...state.resources,
       scene: { ...scene, value: { ...scene.value, metadata: { ...scene.value.metadata, rooms: [] } } },
       runs: { ...runs, value: { ...runs.value, runs: [], repeatTargets: [], repeatTarget: null } },
-      plans: { ...plans, value: { ...plans.value, rooms: [], plans: [], selectedPlan: null } },
+      plans: { ...plans, value: { ...plans.value, rooms: [], plans: [] } },
     } });
   });
   const area = gallery.getByRole("button", { name: "Clean an area", exact: true });

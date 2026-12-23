@@ -28,9 +28,6 @@ import {
 } from "./backend-contracts";
 import type * as wire from "./backend-schema";
 
-const selectedId = (value: unknown, code: string): string | null =>
-  value === null || value === undefined ? null : boundedString(value, 128, code);
-
 const point = (value: unknown, code: string): readonly [number, number] => {
   if (!Array.isArray(value) || value.length !== 2) throw new ContractError(code);
   return [boundedNumber(value[0], -1_000_000, 1_000_000, code), boundedNumber(value[1], -1_000_000, 1_000_000, code)];
@@ -246,7 +243,7 @@ export const roomPreviewHelpers = {
 
 export const areaCatalogHelpers = {
   ContractError, objectValue, boundedString, boundedNumber, booleanValue,
-  privatePath, parseRooms, parseCleaningMode, parseCoverage, selectedId,
+  privatePath, parseRooms, parseCleaningMode, parseCoverage,
 };
 
 const parsePlanRoom = (value: unknown, legacySmartStop: boolean, legacyThreshold: number): PlanRoom => {
@@ -359,7 +356,6 @@ export const parsePlansCatalog = (value: unknown): PlansCatalog => {
     cleaningDefaults,
     ...(payload.entry_id === undefined ? {} : { entryId: boundedString(payload.entry_id, 128, "invalid-entry-id") }),
     ...(payload.floor_token === undefined ? {} : { floorToken: boundedString(payload.floor_token, 128, "invalid-floor-token") }),
-    selectedPlan: selectedId(payload.selected_plan, "invalid-selected-plan"),
     plans: payload.plans.map((candidate) => {
       const plan: Unchecked<wire.SavedPlan> & {
         readonly finish_current_room?: unknown;

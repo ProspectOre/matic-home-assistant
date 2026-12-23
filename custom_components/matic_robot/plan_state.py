@@ -146,8 +146,6 @@ def normalize_robot(robot: dict[str, Any]) -> bool:
     changed = _normalize_shared_room_cadence(robot["shared_room_cadence"]) or changed
     changed = _normalize_rotations(robot["rotations"]) or changed
     changed = _drop_values_not(str, robot["rotation_resets"]) or changed
-    changed = _normalize_selection(robot, "selected_plan", "plans") or changed
-    changed = _normalize_selection(robot, "selected_area", "areas") or changed
     changed = _normalize_active_plan(robot) or changed
     changed = _normalize_last_run(robot) or changed
     pending = robot.get("pending_native_reconciliation")
@@ -303,15 +301,6 @@ def _normalize_rotations(rotations: dict[str, Any]) -> bool:
                 changed = True
             changed = _drop_values_not(dict, rotation[kind]) or changed
     return changed
-
-
-def _normalize_selection(robot: dict[str, Any], key: str, records: str) -> bool:
-    """Point a selection that names no stored record at the first one."""
-    selected = robot.get(key)
-    if isinstance(selected, str) and selected in robot[records]:
-        return False
-    robot[key] = next(iter(robot[records]), None)
-    return True
 
 
 def _normalize_active_plan(robot: dict[str, Any]) -> bool:

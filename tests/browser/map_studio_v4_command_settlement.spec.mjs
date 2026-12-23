@@ -13,7 +13,7 @@ async function mount(page, { activity = "cleaning", run = null, second = false }
   const { panelTag } = await installPanelFixture(page, {
     moduleSource: "packaged",
     sceneRooms: [{ id: "room-a", name: "Kitchen", center: [50, 40], boundary: [[0, 0], [100, 0], [100, 80], [0, 80]] }],
-    initialPlanCatalog: { rooms: [{ room_id: "room-a", name: "Kitchen", boundary: [[0, 0], [5, 0], [5, 5]] }], plans: [], selected_plan: null },
+    initialPlanCatalog: { rooms: [{ room_id: "room-a", name: "Kitchen", boundary: [[0, 0], [5, 0], [5, 5]] }], plans: [] },
     initialRobotStates: {
       "vacuum.synthetic": { state: activity, last_reported: new Date(Date.now() - 1_000).toISOString(), attributes: { matic_entry_id: "synthetic-entry" } },
       ...(second ? { "vacuum.synthetic_b": { state: "docked", last_reported: new Date(Date.now() - 600_000).toISOString(), attributes: { matic_entry_id: "synthetic-entry-b" } } } : {}),

@@ -20,14 +20,12 @@ const PLAN_CATALOG = {
     dailyPlan,
     { ...dailyPlan, id: "weekend", name: "Weekend refresh" },
   ],
-  selected_plan: "daily",
 };
 const AREA_CATALOG = {
   scene_url: "/api/matic_robot/slam_scene/synthetic",
   rooms: [],
   areas: [{ id: "entryway", name: "Entryway", circles: [{ x: 0, y: 0, radius: 0.2 }],
     cleaning_mode: "vacuum", coverage_setting: "standard", status: "current", can_rebind: false }],
-  selected_area: null,
 };
 const SAVED_PINS = [{ kind: "plan", id: "daily" }, { kind: "area", id: "entryway" }];
 const EXCLUDED_PINS = [{ kind: "plan", id: "weekend" }];

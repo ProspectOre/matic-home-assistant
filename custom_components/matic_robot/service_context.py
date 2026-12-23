@@ -47,6 +47,7 @@ from .firmware import (
 from .managed_run import (
     validation_error,
 )
+from .plan_name_repairs import PLAN_NOT_NAMED, async_report_unnamed_plan
 from .plans import CleaningPlanManager
 from .room_coherence import current_floor_plan as _current_floor_plan
 
@@ -98,7 +99,12 @@ def register_robot_action(
         entity_ids = [entity.entity_id for entity in entities]
         if admin_only:
             await async_require_admin(hass, call, lambda: entity_ids)
-        return await handler(call, entity_ids)
+        try:
+            return await handler(call, entity_ids)
+        except ServiceValidationError as err:
+            if err.translation_key == PLAN_NOT_NAMED:
+                async_report_unnamed_plan(hass, call, entity_ids[0], err)
+            raise
 
     service.async_register_batched_platform_entity_service(
         hass,
