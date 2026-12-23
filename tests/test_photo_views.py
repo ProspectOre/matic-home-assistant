@@ -6,6 +6,7 @@ from io import BytesIO
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
+from homeassistant.components.http.const import KEY_HASS_USER
 from homeassistant.helpers.http import KEY_HASS
 from PIL import Image
 
@@ -18,10 +19,21 @@ from custom_components.matic_robot.photos import (
 from tests.test_photo_tours import START, _photo, _saved
 
 
+class _Request(dict):
+    """A signed-in administrator's request."""
+
+    def __init__(self, app: dict, query: dict[str, str]) -> None:
+        super().__init__(
+            {KEY_HASS_USER: SimpleNamespace(is_admin=True, system_generated=False)}
+        )
+        self.app = app
+        self.query = query
+
+
 async def test_photo_view_serves_recent_photos_privately() -> None:
     store = _saved(_photo(1))
     hass = object()
-    request = SimpleNamespace(app={KEY_HASS: hass}, query={})
+    request = _Request(app={KEY_HASS: hass}, query={})
     view = MaticRobotPhotoView()
 
     with patch.object(
@@ -55,7 +67,7 @@ async def test_photo_view_routes_colliding_ids_to_the_requested_robot() -> None:
         stores[entry_id] = SimpleNamespace(photos=store)
 
     hass = object()
-    request = SimpleNamespace(app={KEY_HASS: hass}, query={})
+    request = _Request(app={KEY_HASS: hass}, query={})
     view = MaticRobotPhotoView()
     with patch.object(
         photos,
@@ -99,7 +111,7 @@ async def test_photo_preview_is_pixelated_private_webp_without_full_fallback() -
     hass = SimpleNamespace(
         async_add_executor_job=AsyncMock(side_effect=run_in_executor)
     )
-    request = SimpleNamespace(app={KEY_HASS: hass}, query={})
+    request = _Request(app={KEY_HASS: hass}, query={})
     view = MaticRobotPhotoPreviewView()
 
     with patch.object(
@@ -147,7 +159,7 @@ async def test_gallery_thumbnail_uses_original_without_exposing_it_in_alerts() -
     hass = SimpleNamespace(
         async_add_executor_job=AsyncMock(side_effect=lambda fn, data: fn(data))
     )
-    request = SimpleNamespace(app={KEY_HASS: hass}, query={"thumbnail": "1"})
+    request = _Request(app={KEY_HASS: hass}, query={"thumbnail": "1"})
     runtime = SimpleNamespace(photos=store)
     with patch.object(photos, "runtime_for_entry", return_value=runtime):
         response = await MaticRobotPhotoView().get(request, "e", "sharp")

@@ -28,6 +28,7 @@ AREA_REVIEW_API_URL = "/api/matic_robot/areas/{entry_id}/review"
 PLANS_API_URL = "/api/matic_robot/plans/{entry_id}"
 DAILY_LIMIT_API_URL = "/api/matic_robot/plans/{entry_id}/daily_limit"
 CLEANING_OPTIONS_API_URL = "/api/matic_robot/cleaning_options/{entry_id}"
+SCHEDULES_API_URL = "/api/matic_robot/schedules/{entry_id}"
 RUNS_API_URL = "/api/matic_robot/runs/{entry_id}"
 QUEUE_API_URL = "/api/matic_robot/queue/{entry_id}"
 HOUSEHOLD_MAP_API_URL = "/api/matic_robot/household_map/{entry_id}"
@@ -41,6 +42,8 @@ VIEWPOINT_API_URL = (
 PHOTO_ROUTES_API_URL = "/api/matic_robot/photo_gallery/{entry_id}/routes"
 PHOTO_ROUTE_API_URL = "/api/matic_robot/photo_gallery/{entry_id}/routes/{route_id}"
 PHOTO_STAR_API_URL = "/api/matic_robot/photo_gallery/{entry_id}/photos/{photo_id}/star"
+PHOTO_API_URL = "/api/matic_robot/photo_gallery/{entry_id}/photos/{photo_id}"
+NAMES_API_URL = "/api/matic_robot/names/{entry_id}"
 
 PRIVATE_NO_STORE_HEADERS = {
     "Cache-Control": "private, no-store, max-age=0",

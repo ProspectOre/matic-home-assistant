@@ -148,7 +148,7 @@ export class MaticActivitySpaceV4 extends SpaceView {
         ${(catalog?.floors.length || 0) > 1 ? html`
           <div class="group">
             <h3 class="ms-section-heading" id="floors-heading">${this.t("v4_mapped_floors", "Mapped floors")}</h3>
-            <div class="list" role="group" aria-labelledby="floors-heading">
+            <div class="ms-group" role="group" aria-labelledby="floors-heading">
             ${(catalog?.floors || []).map((candidate, index) => html`
               <button
                 class="floor ms-row"
@@ -195,7 +195,7 @@ export class MaticActivitySpaceV4 extends SpaceView {
             <p class="timeline-ends" aria-hidden="true"><span>${this.t("map_timeline_oldest", "Oldest")}</span><span>${liveEnd ? live : this.t("map_timeline_newest", "Newest")}</span></p>
           ` : nothing}
           ${snapshots.length > 0 && snapshots.length < 3 ? html`<h3 class="ms-section-heading">${this.t("v4_map_versions", "Saved versions")}</h3>` : nothing}
-          <div class="list">
+          <div class="ms-group">
             ${snapshots.map((snapshot, index) => html`
               <button class="snapshot ms-row" type="button" aria-current=${String(snapshot.id === this.state.selection.historyId)} aria-disabled=${disabled} aria-describedby=${heldBy} @click=${() => { if (!held) this.emit({ type: "set-history", historyId: snapshot.id }); }}>
                 <span>${formatDateTime(snapshot.createdAt, this.dates)}</span>${snapshots.length < 3

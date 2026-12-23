@@ -18,6 +18,7 @@ from .wire import (
     uuid_string,
 )
 
+PHOTO_COLLECTION = "instamatic_snaps"
 MAX_PHOTO_BYTES = 4 * 1024 * 1024
 MAX_PHOTO_PIXELS = 16_000_000
 # Room for the full image, its pixelated preview and the envelope.

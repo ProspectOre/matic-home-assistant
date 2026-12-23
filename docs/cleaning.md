@@ -19,7 +19,7 @@ the plan, which opens on its rooms. Choose **Next run** to preview the run. **Re
 Under **Name and rules**, **Plan enabled** controls whether the plan can start here,
 in automations or through Home Assistant actions. Use **Pause** in the Now bar to pause a clean in progress.
 **Show on Home** updates your [shortcuts](#home-shortcuts) immediately. Tap **Done** to leave an unchanged plan.
-After edits, tap **Save** or **Cancel**. Cancel asks before discarding changes. **More actions** > **Delete** removes the plan.
+After edits, tap **Save** or **Cancel**. Cancel asks before discarding changes. **More actions** > **Duplicate** opens a copy to change and save as a new plan; **More actions** > **Delete** removes the plan.
 
 **Matic (Unofficial) settings** (Settings > Devices & services > Matic (Unofficial) >
 Configure) resets Smart Order. Each plan also has a
@@ -104,7 +104,7 @@ For a spill, choose **Home** > **Clean an area**, draw on the current floor, rev
 On **Home**, **Clean everything** uses the robot's defaults, shared frequency rules and daily limits for every room on its floor.
 Tap **Repeat last clean** to pick from the last five cleans. Tap outside to cancel.
 In **Choose rooms**, select rooms on the map or list. **Cleaning settings** sets the mode and coverage.
-Expand a room to change its settings or [daily clean limit](room-schedules.md#daily-clean-limit).
+Open a room to change its settings, on the same screen a plan uses, or its [daily clean limit](room-schedules.md#daily-clean-limit).
 Coverage affects vacuuming. **Double-pass mopping** adds a mop pass across the robot’s cleans.
 **Use shared routines** includes [work due today](room-schedules.md#one-time-room-cleans).
 **Save as plan** copies your chosen settings and Smart Stop thresholds into a draft.

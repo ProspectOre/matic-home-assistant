@@ -6,8 +6,12 @@ import math
 import struct
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from enum import StrEnum
+from enum import IntEnum, StrEnum
 from uuid import UUID, uuid4
+
+from google.protobuf.message import DecodeError
+
+from .wire import decode_fields, first_bytes
 
 
 class UserCommand(StrEnum):
@@ -80,6 +84,7 @@ _FLOAT32_MAX = 3.4028234663852886e38
 _SESSION_KEY_LENGTH = 22
 _SESSION_KEY_PREFIX = bytes.fromhex("1214121209")
 _FIXED64_FIELD_2 = 0x11
+_FIXED32_FIELD_2 = 0x15
 
 
 def encode_user_command(command: UserCommand) -> bytes:
@@ -680,6 +685,48 @@ def _wrapped_uuid(value: str) -> bytes:
     )
 
 
+def encode_robot_name(name: str) -> bytes:
+    """Encode the robot's new name for ``new_bot_name``."""
+    return _field(1, name.encode())
+
+
+def encode_floor_name(mission_id: int, name: str) -> bytes:
+    """Encode one floor's new name for ``floor_command``."""
+    return _field(
+        3, _field(1, encode_mission_id(mission_id)) + _field(2, name.encode())
+    )
+
+
+def encode_room_name(
+    mission_id: int, partition_id: str, room_id: str, name: str
+) -> bytes:
+    """Encode one room's new name for ``rename_area_command``.
+
+    ``partition_id`` and ``room_id`` are the protocol UUIDs of the floor plan.
+    """
+    region = _field(1, _field(2, _sparse_uuid(room_id)))
+    label = _field(2, _field(2, name.encode()))
+    return (
+        _field(1, encode_mission_id(mission_id))
+        + _field(4, _field(1, _sparse_uuid(partition_id)))
+        + _field(5, region + label)
+    )
+
+
+def encode_photo_deletion(photo_id: str) -> bytes:
+    """Encode one photo's ID for ``delete_instamatic_snap``."""
+    return _field(1, _sparse_uuid(photo_id))
+
+
+def _sparse_uuid(value: str) -> bytes:
+    """Encode a UUID message as edits carry it: without a word that is zero."""
+    number = UUID(value).int
+    words = (number >> 64, number & ((1 << 64) - 1))
+    return _field(
+        2, b"".join(_fixed64(n, word) for n, word in enumerate(words, 1) if word)
+    )
+
+
 def encode_tiptoe(field: str, value: int | bool) -> bytes:
     """Change one preference without replacing the other two."""
     if field == "enabled" and isinstance(value, bool):
@@ -693,6 +740,41 @@ def encode_tiptoe(field: str, value: int | bool) -> bytes:
     return _field(
         2 if field == "start" else 3, _varint_field(1, value) if value else b""
     )
+
+
+class ScheduleEdit(IntEnum):
+    """An ``edit_schedule`` request that names a schedule by its key alone."""
+
+    REMOVE = 3
+    # Flips the enabled state; the request can't say which way.
+    TOGGLE = 4
+
+
+def is_schedule_key(key: bytes) -> bool:
+    """Whether ``key`` is {1: {2: mission fixed32}, 3: {1: {2: event UUID}}}."""
+    try:
+        mission = first_bytes(key, 1)
+        event = first_bytes(first_bytes(first_bytes(key, 3), 1), 2)
+        words = [(field.number, field.wire_type) for field in decode_fields(event)]
+    except DecodeError:
+        return False
+    return (
+        len(mission) == 5
+        and mission[0] == _FIXED32_FIELD_2
+        # A UUID word that is zero is left out.
+        and words in ([(1, 1), (2, 1)], [(1, 1)], [(2, 1)])
+        and key == _field(1, mission) + _field(3, _field(1, _field(2, event)))
+    )
+
+
+def encode_schedule_edit(edit: ScheduleEdit, key: bytes) -> bytes:
+    """Encode an edit of the schedule stored under this ``schedule_events`` key.
+
+    The layout matches encoder samples; no robot has received one from here yet.
+    """
+    if not is_schedule_key(key):
+        raise ValueError("not a schedule key")
+    return _field(edit, key)
 
 
 def _field(number: int, value: bytes) -> bytes:

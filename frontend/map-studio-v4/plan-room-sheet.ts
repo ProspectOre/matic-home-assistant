@@ -9,8 +9,12 @@ import { formatNumber, type Translate } from "./plan-copy";
 import { roomSmartStop, roomTiptoe } from "./room-smart-stop";
 import { modeChangeNote, roomModePatch } from "./room-mode";
 
-/** The titled groups of a room's or custom area's settings. */
+/** One room's or custom area's settings, opened from its row, in titled groups. */
 export const sheetStyles = css`
+.room-sheet { display: grid; gap: var(--ms-space-2); min-inline-size: 0; }
+.room-sheet > p { margin: 0; }
+.sheet-routine { margin-block-start: var(--ms-space-2); }
+.sheet-routine > .sheet-routine__note { display: grid; gap: var(--ms-space-1); padding: var(--ms-space-2) var(--ms-space-4); }
 .sheet-group { min-inline-size: 0; }
 .sheet-group > .ms-group-title { margin-inline: 0; margin-block-start: var(--ms-space-2); }
 .sheet-group > .ms-group > :is(.ms-switch-row, .sheet-fields, .room-stop) { padding: var(--ms-space-2) var(--ms-space-4); }
@@ -38,7 +42,7 @@ export const roomSummary = (t: Translate, locale: string, room: PlanRoom): strin
 export const areaSummary = (t: Translate, area: Setting & Pick<PlanDraftArea, "smartStop">): string =>
   [settingLabel(t, area), area.smartStop && t("v4_smart_stop", "Smart Stop")].filter(Boolean).join(" · ");
 
-/** What the sheet needs from the Edit view that opens it. */
+/** What the sheet needs from the plan editor or room list that opens it. */
 export interface RoomSheetContext {
   readonly t: Translate;
   readonly locale: string;
@@ -62,11 +66,11 @@ export type RoomSheetTarget =
     readonly name: string;
     readonly room: PlanRoom;
     readonly change: (patch: Partial<PlanRoom>) => void;
-    /** What Tiptoe off means for the room: the robot's own quiet hours (tiptoeRoomDefault). */
-    readonly tiptoeDefault: string;
+    /** What Tiptoe off means for the plan's room (tiptoeRoomDefault); null for a one-time clean, which can't change it. */
+    readonly tiptoeDefault: string | null;
     /** The room's daily clean limit row (plan-limits.ts). */
     readonly limit: unknown;
-    /** The room's cleaning routine block (plan-cadence.ts scheduleBlock). */
+    /** The room's cleaning routine: its editor in a plan (plan-cadence.ts scheduleBlock), its note in a one-time clean. */
     readonly routine: unknown;
   }
   | AreaTarget & {
@@ -130,7 +134,7 @@ export const areaGroups = (context: Pick<RoomSheetContext, "t" | "held">, target
 };
 
 /**
- * One room's or custom area's settings in plan Edit, opened from its row:
+ * One room's or custom area's settings in plan Edit or Choose rooms, opened from its row:
  * Cleaning, Stopping, Limits and Cleaning routine for a room; Cleaning and
  * Stopping for a custom area, which runs every time. The panel's heading
  * names it; Back there and Escape return to the row.
@@ -148,8 +152,8 @@ export const roomSheet = (context: RoomSheetContext, target: RoomSheetTarget) =>
       ${target.problem ? html`<p class="ms-meta">${target.problem}</p>` : nothing}
       ${areaGroups(context, target)}` : html`
       ${cleaningGroup(t, html`<div class="sheet-fields">${modeFields(context, target, modeChangeNote(target.room, t))}</div>
-        ${roomTiptoe(t, target.name, target.room, held, (tiptoe) => target.change({ tiptoe }), target.tiptoeDefault)}`)}
-      ${stoppingGroup(t, roomSmartStop(t, context.locale, target.name, target.room, held, target.change, "plan"))}
+        ${target.tiptoeDefault === null ? nothing : roomTiptoe(t, target.name, target.room, held, (tiptoe) => target.change({ tiptoe }), target.tiptoeDefault)}`)}
+      ${stoppingGroup(t, roomSmartStop(t, context.locale, target.name, target.room, held, target.change, target.tiptoeDefault === null ? "once" : "plan"))}
       ${group("sheet-limits", t("v4_room_sheet_limits", "Limits"), target.limit)}
       <div class="sheet-routine">${target.routine}</div>`}
   </div>`;
