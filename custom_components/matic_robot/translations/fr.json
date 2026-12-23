@@ -1932,7 +1932,7 @@
         "name": "Autorisation du tunnel d’assistance",
         "state": {
           "off": "Non autorisé",
-          "on": "Autorisée"
+          "on": "Autorisé"
         }
       },
       "following_person": {

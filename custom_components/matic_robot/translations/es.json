@@ -1932,7 +1932,7 @@
         "name": "Permiso de acceso remoto para soporte",
         "state": {
           "off": "No permitido",
-          "on": "Permitida"
+          "on": "Permitido"
         }
       },
       "following_person": {

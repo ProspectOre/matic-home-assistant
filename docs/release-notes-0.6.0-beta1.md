@@ -16,8 +16,9 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   on photo checks.
 - **A dashboard card.** Put the live map, the robot's status, **Clean everything**
   and your saved plans on any dashboard. [Add the card](dashboard-card.md).
-- **Spanish and French.** Matic Map, the dashboard card, setup, entities, actions
-  and Repairs follow each user's Home Assistant language. The translations are
+- **Spanish and French.** Matic Map, the dashboard card, setup, actions
+  and Repairs follow each user's Home Assistant language, and entity names
+  follow the one set for the whole system. The translations are
   automatic and no Spanish or French speaker has checked them yet;
   [report anything that reads wrong](https://github.com/ProspectOre/matic-home-assistant/issues).
 - **More of the Matic app.** Robot schedules on a calendar, no-go, stair

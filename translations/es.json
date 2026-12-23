@@ -1083,7 +1083,10 @@
   "The room map is unavailable. Existing room restrictions stay in place.": "El mapa de habitaciones no está disponible. Las restricciones actuales se mantienen.",
   "Some blocked rooms are missing from this map. Block their replacements before clearing the old restrictions.": "Algunas habitaciones bloqueadas no están en este mapa. Bloquea sus reemplazos antes de quitar las restricciones antiguas.",
   "Blocked": "Bloqueada",
-  "Allowed": "Permitida",
+  "Allowed": {
+    "*": "Permitida",
+    "entity.binary_sensor.ssh_tunnel_permission.state.on": "Permitido"
+  },
   "Remove restrictions for missing rooms when I save": "Quitar las restricciones de habitaciones que faltan al guardar",
   "Save settings": "Guardar ajustes",
   "Checks are off. Allow unattended checks in Photo privacy to continue.": "Las revisiones están desactivadas. Permite las revisiones sin supervisión en Privacidad de las fotos para continuar.",
