@@ -36,7 +36,7 @@ from custom_components.matic_robot.workspace_socket import (
 pytestmark = pytest.mark.usefixtures("frontend")
 
 VACUUM = "vacuum.simulated_matic"
-# Photo links in notifications open for any signed-in user, as before.
+# Saved photos open for anyone who may read the Latest photo image.
 # The live map opens for anyone who may read the Map camera.
 SIGNED_IN_PATHS = re.compile(rf"^/api/{DOMAIN}/(photo|household_map|slam_scene)/")
 ROOM_MAP_ATTRIBUTES = {

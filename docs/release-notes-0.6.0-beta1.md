@@ -370,6 +370,12 @@ These pass on the simulated robot only. If one goes wrong for you, please
   robot's vacuum entity, with the same fields, targets and responses. A user
   who isn't an administrator needs control of every entity a target names, not
   only the vacuum.
+- **Changing plans needs an administrator.** Saving or deleting a plan,
+  resetting its history or room schedules, and the firmware research actions
+  refuse a person who isn't an administrator, also through a script they run.
+  Automations with no user behind them still work.
+- **Saved photos follow Latest photo.** A user who isn't an administrator can
+  open a saved photo only while they can see the `Latest photo` image.
 - **Everyone sees the live map.** Every Home Assistant user can open Matic
   Map. People who aren't administrators can start and stop cleans and follow
   the robot on the live map, whose 3D photo can show the inside of your home.
