@@ -21,7 +21,8 @@ import { MAX_CHECK_PHOTOS, type GalleryRoute, type PhotoGallery } from "./photo-
 import { draftRoute, drafts, offlineDraftOwners, type CheckDraft } from "./photo-draft";
 import { settings, type Settings } from "./photo-controls-data";
 import { confirmDelete, lastOfRoute, routeList, routeListStyles, type RouteRow } from "./photo-route-list";
-import { checkRows, liveStyles, tourLive, tourResult, type CheckResult, type TourDone } from "./tour-live";
+import { onPhotoDeleted } from "./photo-deletions";
+import { checkRows, liveStyles, tourLive, tourResult, withoutDeleted, type CheckResult, type TourDone } from "./tour-live";
 
 type StartKind = "photo" | "check" | GalleryRoute;
 type Mode = "home" | "tour" | "privacy";
@@ -115,7 +116,7 @@ export class PhotoActions extends LitElement {
       if (gone) this.#forget(this.#editing!);
       this.#message = this.#alertText = gone
         ? this.#t("v4_route_gone", "This route was deleted in Home Assistant. Save it again to keep it.")
-        : routeRefusal((key, fallback) => this.#t(key, fallback), error instanceof BackendError ? error.code : undefined) ?? failed;
+        : routeRefusal(this.#t, error instanceof BackendError ? error.code : undefined) ?? failed;
     } finally {
       if (!signal.aborted) { this.#busy = false; this.requestUpdate(); }
     }
@@ -208,7 +209,7 @@ export class PhotoActions extends LitElement {
       detail:this.#validRoute(s, again) ? again.map(stop => this.#stopName(s, stop)).join(", ") : review,
       edit:() => this.#edit(again, null), forget:() => { this.#remember(null); this.requestUpdate(); },
     });
-    return html`${routeList((key, fallback, values) => this.#t(key, fallback, values), rows, this.#opener, {busy:this.#busy,
+    return html`${routeList(this.#t, rows, this.#opener, {busy:this.#busy,
       note:routes.length && wait > 0 ? this.#t("v4_photo_delay", "Next check available in about {minutes} min.", { minutes: wait }) : null})}${this.#deleteConfirm()}`;
   }
 
@@ -243,7 +244,7 @@ export class PhotoActions extends LitElement {
   #deleteConfirm() {
     const route = this.#confirmDelete;
     if (!route) return nothing;
-    return confirmDelete((key, fallback, values) => this.#t(key, fallback, values), route.name, { busy:this.#busy, connected:this.haConnected,
+    return confirmDelete(this.#t, route.name, { busy:this.#busy, connected:this.haConnected,
       keep:() => { this.#confirmDelete = null; this.requestUpdate(); }, remove:() => void this.#deleteRoute(route) });
   }
 
@@ -278,9 +279,9 @@ export class PhotoActions extends LitElement {
   #roomTimer = 0;
   #tour = false;
 
-  #t(key: string, fallback: string, values?: Record<string, string | number>) {
-    return translate(this.localize, key, fallback, values);
-  }
+  readonly #t = (key: string, fallback: string, values?: Record<string, string | number>) => translate(this.localize, key, fallback, values);
+
+  constructor() { super(); onPhotoDeleted(this, () => { this.#done = this.#done && withoutDeleted(this.#done); this.requestUpdate(); }); }
 
   protected override willUpdate(changed: PropertyValues<this>) {
     if (changed.has("mapData") && !this.mapData && this.#selected) this.#choose(null);
@@ -498,7 +499,7 @@ export class PhotoActions extends LitElement {
 
   /** A problem, worded as state, consequence and next step, shown as an error. */
   #fail(key: string | undefined, tour: boolean) {
-    this.#message = this.#alertText = photoReason((k, f) => this.#t(k, f), key, tour);
+    this.#message = this.#alertText = photoReason(this.#t, key, tour);
   }
 
   async #stop() {
@@ -561,7 +562,7 @@ export class PhotoActions extends LitElement {
     this.#clear();
     this.#open("home");
     this.#message = this.#alertText = now ? this.#t("v4_route_changed", "This route changed in Home Assistant, so the check didn’t start. Look at its stops, then start it again.")
-      : routeRefusal((key, fallback) => this.#t(key, fallback), "photo_route_unknown")!;
+      : routeRefusal(this.#t, "photo_route_unknown")!;
     return false;
   }
 
@@ -629,14 +630,13 @@ export class PhotoActions extends LitElement {
         if (robot?.error?.reason === "photo_tour_stopped") {
           this.#clear();
           this.#open("home");
-          this.#message = photoReason((k, f) => this.#t(k, f), robot.error.reason, true);
+          this.#message = photoReason(this.#t, robot.error.reason, true);
         } else this.#fail(robot?.error?.reason, true);
       } else {
         const last = route ? null : structuredClone(this.#stops);
-        const ended = robot.error ? photoReason((k, f) => this.#t(k, f), robot.error.reason, true) : null;
+        const ended = robot.error ? photoReason(this.#t, robot.error.reason, true) : null;
         this.#clear();
-        this.#done = {route:route?.name ?? null, rows:checkRows((k, f) => this.#t(k, f), robot), ended};
-        this.#focusResult = true;
+        this.#focusResult = !!(this.#done = withoutDeleted({route:route?.name ?? null, rows:checkRows(this.#t, robot), ended}));
         this.#open("home");
         if (last && !this.#remember(last)) {
           this.#message = this.#t("v4_tours_last_failed", "This device couldn’t remember the route, so Run again won’t offer it. Check browser storage before the next check.");
@@ -655,7 +655,7 @@ export class PhotoActions extends LitElement {
   }
 
   #privacy(s: Settings) {
-    return privacyForm(s, this.#draft!, this.#busy || !this.haConnected, (key, fallback) => this.#t(key, fallback),
+    return privacyForm(s, this.#draft!, this.#busy || !this.haConnected, this.#t,
       () => { this.#message = ""; this.requestUpdate(); },
       () => this.#open(this.#returnTo), event => void this.#save(event), () => void this.#reloadPrivacy());
   }
@@ -962,14 +962,13 @@ export class PhotoActions extends LitElement {
   }
 
   #live(s: Settings) {
-    return tourLive((key, fallback, values) => this.#t(key, fallback, values), {
+    return tourLive(this.#t, {
       progress:s.progress ?? null, running:s.running, failed:this.#failed || !this.haConnected, offline:!this.haConnected, stopping:this.#stopping, stop:() => void this.#stop(), ...this.#opener,
     });
   }
 
   #result() {
-    return this.#done ? tourResult((key, fallback, values) => this.#t(key, fallback, values), this.#done,
-      () => { this.#done = null; this.requestUpdate(); }, this.#opener) : nothing;
+    return this.#done ? tourResult(this.#t, this.#done, () => { this.#done = null; this.requestUpdate(); }, this.#opener) : nothing;
   }
 
   protected override render() {

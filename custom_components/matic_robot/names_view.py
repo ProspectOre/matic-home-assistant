@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from http import HTTPStatus
@@ -35,6 +36,10 @@ class MaticNamesView(HomeAssistantView):
     url = NAMES_API_URL
     name = "api:matic_robot:names"
 
+    def __init__(self) -> None:
+        """Take one change at a time, so two can't both claim a free name."""
+        self._changing = asyncio.Lock()
+
     @require_admin
     async def get(self, request: web.Request, entry_id: str) -> web.Response:
         """Return the names the robot has now."""
@@ -58,20 +63,19 @@ class MaticNamesView(HomeAssistantView):
         if runtime is None:
             return self._refuse("robot_unavailable", HTTPStatus.NOT_FOUND)
         try:
-            if change.room is not None:
-                # Held so that no clean starts between the check and the new name.
-                async with runtime.cleaning_plans.control.external_command(
-                    runtime.session.info.serial_number
-                ):
+            async with self._changing:
+                if change.room is not None:
                     refusal = await _async_rename_room(
                         runtime, change.room, change.name
                     )
-            elif change.floor is not None:
-                refusal = await _async_rename_floor(runtime, change.floor, change.name)
-            else:
-                refusal = None
-                await runtime.client.async_rename_robot(change.name)
-                _show_robot_name(hass, entry_id, runtime, change.name)
+                elif change.floor is not None:
+                    refusal = await _async_rename_floor(
+                        runtime, change.floor, change.name
+                    )
+                else:
+                    refusal = None
+                    await runtime.client.async_rename_robot(change.name)
+                    _show_robot_name(hass, entry_id, runtime, change.name)
         except MaticError:
             return self._refuse("unconfirmed", HTTPStatus.CONFLICT)
         except HomeAssistantError:
@@ -182,15 +186,6 @@ async def _async_rename_room(
     clean that just ended still waits for its result from the robot.
     """
     client = runtime.client
-    ledger = runtime.cleaning_plans.ledger
-    serial_number = runtime.session.info.serial_number
-    if (
-        runtime.photo_tours.running
-        or ledger.active_run_id(serial_number) is not None
-        or ledger.pending_native_reconciliation(serial_number) is not None
-        or await client.async_get_active_cleaning_session_state() is not False
-    ):
-        return "robot_busy"
     plan = await client.async_get_floor_plan()
     room = next((room for room in plan.rooms if room.id == room_id), None)
     if room is None:
@@ -199,7 +194,20 @@ async def _async_rename_room(
     others = [item.name for item in plan.rooms if item is not room]
     if _taken(name, [*others, *(spot.name for spot in runtime.viewpoints.all)]):
         return "name_taken"
-    await client.async_rename_room(plan, room, name)
+    ledger = runtime.cleaning_plans.ledger
+    serial_number = runtime.session.info.serial_number
+    # Held so that no clean starts between the check and the new name, and let
+    # go before the readback, so that Stop never waits for that.
+    async with runtime.cleaning_plans.control.external_command(serial_number):
+        if (
+            runtime.photo_tours.running
+            or ledger.active_run_id(serial_number) is not None
+            or ledger.pending_native_reconciliation(serial_number) is not None
+            or await client.async_get_active_cleaning_session_state() is not False
+        ):
+            return "robot_busy"
+        await client.async_send_room_name(plan, room, name)
+    await client.async_confirm_room_name(plan, room, name)
     return None
 
 
