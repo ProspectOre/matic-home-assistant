@@ -93,7 +93,9 @@ deleting a floor and factory reset stay in the app.
   reports progress by room name. The app can still rename it then.
 - **Photos.** Deleting one can't be undone, so Matic Map asks first. It counts
   as deleted only when the robot no longer lists that photo and still lists
-  every other one. Until then Home Assistant keeps its copy.
+  every other one, which takes up to a minute with many photos. Until then Home
+  Assistant keeps its copy. If it was the robot's only photo, an empty list
+  can't prove that, so Home Assistant may keep a copy the robot has deleted.
 
 ## Native schedules and plans don't collide
 

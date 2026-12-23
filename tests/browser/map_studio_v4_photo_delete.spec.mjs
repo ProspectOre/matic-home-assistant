@@ -95,3 +95,26 @@ test("a deletion the robot doesn't confirm keeps the photo and can be tried agai
   await expect(gallery.locator(".shot")).toHaveCount(2);
   await expect(viewer).toBeVisible();
 });
+
+for (const [status, left] of [[409, 3], [204, 2]]) {
+  test(`a deletion answered ${status} after the viewer closed leaves the photo opened since alone`, async ({ page }) => {
+    const gallery = await mount(page);
+    const { viewer, trash, question } = await open(gallery, 0);
+    await page.evaluate((reply) => {
+      window.__photoDeleteStatus = reply;
+      window.__photoDeleteHold = new Promise((resolve) => { window.__finishDelete = resolve; });
+    }, status);
+    await trash.click();
+    await question.getByRole("button", { name: "Delete", exact: true }).click();
+    await viewer.getByRole("button", { name: "Close" }).click();
+    await expect(viewer).toHaveCount(0);
+    await gallery.locator(".shot").nth(1).click();
+    const caption = await viewer.getAttribute("aria-label");
+    await page.evaluate(() => window.__finishDelete());
+    await expect(gallery.locator(".shot")).toHaveCount(left);
+    await page.waitForTimeout(100);
+    await expect(question).toHaveCount(0);
+    await expect(viewer).toHaveAttribute("aria-label", caption);
+    expect(await deletes(page)).toEqual(["new"]);
+  });
+}

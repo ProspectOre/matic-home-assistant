@@ -6,7 +6,8 @@ a robot.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+import asyncio
+from collections.abc import AsyncGenerator, Iterator
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, patch
@@ -33,6 +34,7 @@ from custom_components.matic_robot.client.exceptions import (
 PARTITION = str(UUID(int=1))
 ROOM = str(UUID(int=7))
 PHOTO, OTHER, THIRD = (str(UUID(int=n)) for n in (21, 22, 23))
+_IMAGE = bytes(1024 * 1024)
 
 
 @pytest.fixture(autouse=True)
@@ -40,6 +42,10 @@ def _quick() -> Iterator[None]:
     with (
         patch.object(hermes_edits, "_EDIT_READBACK_TIMEOUT_SECONDS", 0.05),
         patch.object(hermes_edits, "_EDIT_READBACK_INTERVAL_SECONDS", 0),
+        patch.object(hermes_edits, "_PHOTO_READBACK_TIMEOUT_SECONDS", 0.5),
+        patch.object(hermes_edits, "_PHOTO_SCAN_TIMEOUT_SECONDS", 0.3),
+        patch.object(hermes_edits, "_PHOTO_QUIET_SECONDS", 0.02),
+        patch.object(hermes_edits, "_PHOTO_MISSING_SECONDS", 0.1),
     ):
         yield
 
@@ -154,15 +160,33 @@ async def test_a_room_name_is_confirmed_on_the_same_room_and_floor() -> None:
         await client.async_rename_room(before, before.rooms[0], "Test")
 
 
+def _photo_client(*reads: tuple[Any, ...]) -> tuple[MaticHermesClient, AsyncMock]:
+    """A client whose photo streams send these entries and then stay quiet.
+
+    A number in a read is a pause in seconds. The last read repeats.
+    """
+    client, sent = _client()
+    remaining = list(reads)
+
+    async def subscribe(_name: str) -> AsyncGenerator[HermesCollectionEntry]:
+        for item in remaining.pop(0) if len(remaining) > 1 else remaining[0]:
+            if isinstance(item, float):
+                await asyncio.sleep(item)
+            else:
+                yield item
+        await asyncio.Event().wait()
+
+    client.async_subscribe_collection_entries = subscribe
+    return client, sent
+
+
 async def test_a_deleted_photo_is_gone_while_the_others_stay() -> None:
-    client, sent = _client(
-        async_get_tracked_collection_entries=[
-            _photos(PHOTO, OTHER),
-            _photos(PHOTO, OTHER),
-            # A read cut short lists too few photos and proves nothing.
-            _photos(),
-            _photos(OTHER, PHOTO, removed=(PHOTO,)),
-        ]
+    client, sent = _photo_client(
+        _photos(PHOTO, OTHER),
+        # A read cut short lists too few photos and proves nothing.
+        _photos(),
+        _photos(PHOTO, OTHER),
+        _photos(OTHER),
     )
     await client.async_delete_photo(PHOTO)
     sent.assert_awaited_once_with(
@@ -171,29 +195,59 @@ async def test_a_deleted_photo_is_gone_while_the_others_stay() -> None:
 
 
 async def test_a_deletion_that_took_another_photo_is_unconfirmed() -> None:
-    client, _sent = _client(
-        async_get_tracked_collection_entries=[_photos(PHOTO, OTHER), _photos()]
-    )
+    client, _sent = _photo_client(_photos(PHOTO, OTHER, THIRD), _photos(THIRD))
     with pytest.raises(RequestTimeoutError, match="deletion"):
         await client.async_delete_photo(PHOTO)
 
 
-async def test_a_photo_missed_by_one_read_is_still_deleted() -> None:
-    client, sent = _client(
-        async_get_tracked_collection_entries=[
-            _photos(OTHER),
-            _photos(PHOTO, THIRD),
-            _photos(OTHER, THIRD),
-        ]
+async def test_an_empty_list_does_not_prove_the_only_photo_is_gone() -> None:
+    client, sent = _photo_client(_photos(PHOTO), _photos())
+    with pytest.raises(RequestTimeoutError, match="deletion"):
+        await client.async_delete_photo(PHOTO)
+    sent.assert_awaited_once()
+    # Nor does it prove the photo was gone before, so nothing is sent.
+    client, sent = _photo_client(_photos())
+    with pytest.raises(RequestTimeoutError, match="deletion"):
+        await client.async_delete_photo(PHOTO)
+    sent.assert_not_awaited()
+
+
+async def test_the_only_photo_is_gone_when_the_robot_withdraws_it() -> None:
+    client, _sent = _photo_client(_photos(PHOTO), _photos(PHOTO, removed=(PHOTO,)))
+    await client.async_delete_photo(PHOTO)
+
+
+async def test_a_pause_before_the_photo_does_not_count_as_gone() -> None:
+    pause = 0.04
+    client, sent = _photo_client(
+        (*_photos(OTHER), pause, *_photos(PHOTO)), _photos(OTHER)
     )
     await client.async_delete_photo(PHOTO)
     sent.assert_awaited_once()
 
 
+async def test_a_list_that_never_ends_is_not_trusted() -> None:
+    client, sent = _photo_client(
+        (*_photos(PHOTO, OTHER), *(0.005, *_photos(OTHER)) * 99)
+    )
+    with pytest.raises(RequestTimeoutError, match="deletion"):
+        await client.async_delete_photo(PHOTO)
+    sent.assert_not_awaited()
+
+
 async def test_a_photo_the_robot_no_longer_has_needs_no_message() -> None:
     odd = HermesCollectionEntry(b"\xff", b"not a photo ID")
-    client, sent = _client(
-        async_get_tracked_collection_entries=[(odd, *_photos(OTHER))]
-    )
+    client, sent = _photo_client((odd, *_photos(OTHER)))
     await client.async_delete_photo(PHOTO)
     sent.assert_not_awaited()
+
+
+async def test_a_large_photo_library_is_not_too_big_to_read() -> None:
+    """The images pass the 64 MiB cap of an ordinary collection read."""
+    big = tuple(
+        HermesCollectionEntry(entry.key, _IMAGE)
+        for entry in _photos(*(str(UUID(int=n)) for n in range(30, 110)))
+    )
+    client, sent = _photo_client((*big, *_photos(PHOTO)), big)
+    await client.async_delete_photo(PHOTO)
+    sent.assert_awaited_once()

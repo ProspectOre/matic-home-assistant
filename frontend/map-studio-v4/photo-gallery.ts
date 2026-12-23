@@ -586,6 +586,11 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>(asked ? ".ask .keep" : ".delete-open")?.focus());
   }
 
+  /** Whether the viewer still shows this photo's deletion under way. */
+  #deleting(photo: GalleryPhoto): boolean {
+    return this._open?.id === photo.id && this._delete === "busy";
+  }
+
   async #deletePhoto(photo: GalleryPhoto): Promise<void> {
     const { backend, entryId } = this;
     const read = this.#controller;
@@ -594,12 +599,15 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     try {
       await deletePhoto(backend, entryId, photo.id, read.signal);
     } catch {
-      if (!read.signal.aborted) this._delete = "failed";
+      if (!read.signal.aborted && this.#deleting(photo)) this._delete = "failed";
       return;
     }
     if (read.signal.aborted || !this._gallery) return;
+    const viewed = this.#deleting(photo);
     const next = neighbor(this.#filteredPhotos(photo), photo);
     this._gallery = withoutPhoto(this._gallery, photo.id);
+    // The person may have closed the viewer or opened another photo meanwhile.
+    if (!viewed) return;
     this._delete = null;
     if (!next) return this.#close();
     void this.#show(next);
@@ -613,7 +621,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     this.renderRoot.querySelector<HTMLDialogElement>("dialog.viewer")?.close();
     this.#dropFull();
     this.#dropCompare();
-    this._open = null;
+    this._open = this._delete = null;
     const target = this.#opener?.isConnected ? this.#opener
       : this.renderRoot.querySelector<HTMLElement>(".empty-library button, .shot, .filters button");
     target?.focus({ preventScroll: !!this.runViewer });

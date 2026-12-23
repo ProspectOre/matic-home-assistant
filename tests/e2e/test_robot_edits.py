@@ -191,11 +191,13 @@ async def test_a_room_is_not_renamed_during_a_clean(
 
 
 async def test_only_the_chosen_photo_is_deleted(
-    hass: HomeAssistant,
     admin: Any,
     loaded_entry: MockConfigEntry,
     robot: SimulatedRobot,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setattr(hermes_edits, "_PHOTO_QUIET_SECONDS", 0.2)
+    monkeypatch.setattr(hermes_edits, "_PHOTO_MISSING_SECONDS", 0.5)
     library = loaded_entry.runtime_data.photos
     # A zero half of the ID is left out of the message.
     image = _webp((18, 120, 210))

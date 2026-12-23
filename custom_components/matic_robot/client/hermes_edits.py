@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+
 from google.protobuf.message import DecodeError
 
 from .commands import (
@@ -10,7 +12,7 @@ from .commands import (
     encode_robot_name,
     encode_room_name,
 )
-from .exceptions import EndpointUnsupportedError
+from .exceptions import EndpointUnsupportedError, RequestTimeoutError
 from .hermes_commands import HermesCommands
 from .models import FloorPlan, Room
 from .readback import async_confirm_readback
@@ -19,6 +21,12 @@ from .wire import uuid_string
 
 _EDIT_READBACK_TIMEOUT_SECONDS = 10.0
 _EDIT_READBACK_INTERVAL_SECONDS = 0.5
+# Each photo arrives with its image, so a full list takes longer to read.
+_PHOTO_READBACK_TIMEOUT_SECONDS = 30.0
+_PHOTO_SCAN_TIMEOUT_SECONDS = 30.0
+_PHOTO_QUIET_SECONDS = 3.0
+_PHOTO_MISSING_SECONDS = 10.0
+_PHOTO_UNCONFIRMED = "The robot did not confirm the deletion"
 
 
 class HermesEdits(HermesCommands):
@@ -92,44 +100,69 @@ class HermesEdits(HermesCommands):
     async def async_delete_photo(self, photo_id: str) -> None:
         """Delete one photo from the robot, for good.
 
-        A read that ended early looks like a deletion, so the photo counts as
-        gone only when every other photo listed before is listed again. A photo
-        the robot does not list in two reads is already gone.
+        A photo the robot does not list is already gone. A quiet or cut-off
+        read looks the same as a robot without photos, so the photo counts as
+        gone only when the robot withdraws it, or lists every other photo it
+        listed before and not this one.
         """
-        before = await self._async_photo_ids()
-        if photo_id not in before:
-            before |= await self._async_photo_ids()
-        if photo_id not in before:
-            return
+        listed, _withdrawn = await self._async_scan_photos({photo_id})
+        if photo_id not in listed:
+            if listed:
+                return
+            raise RequestTimeoutError(_PHOTO_UNCONFIRMED)
         await self._connection._async_send_channel_payload(
             "delete_instamatic_snap", encode_photo_deletion(photo_id)
         )
-        others = before - {photo_id}
+        others = listed - {photo_id}
 
         async def shown() -> bool:
-            held = await self._async_photo_ids()
-            return photo_id not in held and others <= held
+            held, withdrawn = await self._async_scan_photos(others)
+            return photo_id in withdrawn or (
+                bool(others) and others <= held and photo_id not in held
+            )
 
         await async_confirm_readback(
             shown,
-            within=_EDIT_READBACK_TIMEOUT_SECONDS,
+            within=_PHOTO_READBACK_TIMEOUT_SECONDS,
             interval=_EDIT_READBACK_INTERVAL_SECONDS,
-            failure="The robot did not confirm the deletion",
+            failure=_PHOTO_UNCONFIRMED,
         )
 
-    async def _async_photo_ids(self) -> set[str]:
-        """Return the IDs of the photos the robot lists now."""
+    async def _async_scan_photos(self, expected: set[str]) -> tuple[set[str], set[str]]:
+        """Return the IDs the robot lists and those it withdraws, without images.
+
+        The read goes on until the robot has been quiet for a while, longer
+        while an ``expected`` photo is missing. One still busy at the time
+        limit is incomplete and raises.
+        """
         held: set[str] = set()
-        for entry in await self.async_get_tracked_collection_entries(
-            PHOTO_COLLECTION, limit=4096, idle_timeout=1.0
-        ):
-            try:
-                photo_id = uuid_string(entry.key)
-            except DecodeError:
-                continue
-            # A later entry without a value withdraws the photo.
-            if entry.value:
-                held.add(photo_id)
-            else:
-                held.discard(photo_id)
-        return held
+        withdrawn: set[str] = set()
+        entries = self.async_subscribe_collection_entries(PHOTO_COLLECTION)
+        try:
+            async with asyncio.timeout(_PHOTO_SCAN_TIMEOUT_SECONDS):
+                while True:
+                    quiet = (
+                        _PHOTO_QUIET_SECONDS
+                        if expected <= held
+                        else _PHOTO_MISSING_SECONDS
+                    )
+                    try:
+                        async with asyncio.timeout(quiet):
+                            entry = await anext(entries)
+                    except StopAsyncIteration, TimeoutError:
+                        break
+                    try:
+                        photo_id = uuid_string(entry.key)
+                    except DecodeError:
+                        continue
+                    # An entry without a value withdraws the photo.
+                    present, absent = (
+                        (held, withdrawn) if entry.value else (withdrawn, held)
+                    )
+                    present.add(photo_id)
+                    absent.discard(photo_id)
+        except TimeoutError as err:
+            raise RequestTimeoutError(_PHOTO_UNCONFIRMED) from err
+        finally:
+            await entries.aclose()
+        return held, withdrawn
