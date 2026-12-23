@@ -383,6 +383,7 @@ class RobotControls(RobotCommands):
                 await send(floor_plan)
             except (MaticError, ValueError) as err:
                 raise _navigation_failed(destination) from err
+            self._session.visit.begin(destination)
             await self._session.heartbeat.async_request_refresh()
 
 

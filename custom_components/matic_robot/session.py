@@ -37,6 +37,7 @@ from .repair_placeholders import repair_placeholders
 from .robot_health import RobotHealth
 from .stores import CleaningHistory, LiveState, Store
 from .tiptoe import TiptoeSchedule
+from .visit import Visit
 
 if TYPE_CHECKING:
     from . import MaticConfigEntry
@@ -144,6 +145,7 @@ class RobotSession:
         self.telemetry: Store[RobotTelemetry] = Store(RobotTelemetry())
         self.progress: Store[RunProgress | None] = Store(None)
         self.history: Store[CleaningHistory] = Store(CleaningHistory())
+        self.visit = Visit(lambda: self.state.value.operational)
         self.heartbeat = Heartbeat(hass, entry, self)
         self.tiptoe.publish = self.heartbeat.async_publish_tiptoe
         self._entry = entry
@@ -192,6 +194,7 @@ class RobotSession:
             ) from err
         self.state = Store(self._live(self.health.observe(self._raw)))
         self._stop = [
+            self.state.subscribe(self.visit.async_state_changed),
             self.client.add_connection_listener(self._async_connection_changed),
             async_track_time_interval(
                 self.hass,

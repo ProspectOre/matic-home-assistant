@@ -6,13 +6,13 @@ import type {
   HassProjection,
   PanelLike,
   RobotActivity,
-  RobotAlert,
   RobotChoice,
   RobotRunStatus,
   RobotDetails,
   RobotSettings,
   ScheduledRun,
 } from "./contracts";
+import type { Destination, RobotAlert } from "./robot-report";
 
 const activityForVacuum = (
   state: string,
@@ -307,6 +307,7 @@ export class HassAdapter {
       currentArea,
       robotRun,
       robotAlert,
+      goingTo: (selectedVacuum?.attributes?.going_to ?? null) as Destination | null,
       language,
       imperial: hass?.config?.unit_system?.length === "mi",
       dates,

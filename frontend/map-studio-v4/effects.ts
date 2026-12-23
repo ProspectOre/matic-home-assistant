@@ -596,6 +596,7 @@ export class EffectController {
       currentArea: projection.currentArea,
       robotRun: projection.robotRun,
       robotAlert: projection.robotAlert,
+      goingTo: projection.goingTo,
       robotSettings: projection.robotSettings ?? {},
       robotDetails: projection.robotDetails ?? {},
       roomsLastCleaned: projection.roomsLastCleaned ?? {},
@@ -811,7 +812,7 @@ export class EffectController {
     this.#pins?.invalidate();
     this.#clearPrivate("access-required", this.#store.value.selection.entryId);
     // Stop returns only after a fresh authenticated read or identity change.
-    this.#store.dispatch({ type: "result", activity: "idle", smartStop: null, robotRun: null, robotAlert: null,
+    this.#store.dispatch({ type: "result", activity: "idle", smartStop: null, robotRun: null, robotAlert: null, goingTo: null,
       lastRun: null, roomsLastCleaned: {}, heldRunId: null, homePins: initialWorkspaceState().homePins });
   }
 

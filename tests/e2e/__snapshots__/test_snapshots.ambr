@@ -1293,6 +1293,7 @@
     }),
     'vacuum.simulated_matic': dict({
       'attributes': dict({
+        'going_to': None,
         'matic_entry_id': str,
         'previous_area': None,
         'recharge_and_resume': False,

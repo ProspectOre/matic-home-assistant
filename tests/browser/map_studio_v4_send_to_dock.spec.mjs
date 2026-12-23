@@ -34,11 +34,23 @@ const snapshot = (panel) => panel.evaluate((element) => {
   const { command, activity, unconfirmedStart } = element.getWorkspaceSnapshot();
   return { command, activity, unconfirmedStart };
 });
-const report = (panel, activity) => panel.evaluate((element, { activity, vacuum }) => {
+const report = (panel, activity, attributes = {}) => panel.evaluate((element, { activity, vacuum, attributes }) => {
   const states = structuredClone(element.hass.states);
+  Object.assign(states[vacuum].attributes, attributes);
   Object.assign(states[vacuum], { state: activity, last_reported: new Date().toISOString() });
   element.hass = { ...element.hass, states };
-}, { activity, vacuum: VACUUM });
+}, { activity, vacuum: VACUUM, attributes });
+
+test("a drive to a spot or a room is not called a return to the dock", async ({ page }) => {
+  const panel = await mount(page, { activity: "docked" });
+  const title = nowBar(panel).locator(".now-title");
+  for (const [going_to, text] of [["spot", "Going to the spot"], ["viewpoint", "Going to the spot"], ["room", "Going to the room"],
+    ["sink", "Heading to the sink"], [null, "Returning to the dock"]]) {
+    await report(panel, "returning", { going_to });
+    await expect(title).toHaveText(text);
+    await expect(nowBar(panel).locator(".now-detail")).toHaveText("92% battery");
+  }
+});
 
 test("a parked robot names its room and goes home from the Now bar @safety", async ({ page }) => {
   await page.clock.install();
