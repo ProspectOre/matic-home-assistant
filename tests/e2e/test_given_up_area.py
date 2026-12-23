@@ -8,6 +8,7 @@ import pytest
 from homeassistant.core import HomeAssistant, callback
 
 from custom_components.matic_robot.const import DOMAIN
+from custom_components.matic_robot.run_history import managed_entry
 
 from .hermes_sim import SimulatedRobot
 from .plan_run import PlanRun
@@ -45,6 +46,7 @@ async def test_a_plan_never_credits_an_area_it_gave_up(
         f"{DOMAIN}_area_finished",
         f"{DOMAIN}_room_completed",
     )
+    finishes = _record(hass, f"{DOMAIN}_plan_finished")
     await plan.start_service("run_selected_plan", plan="rug")
     robot.finish_session(unreachable=True)
     robot.arrive_at_dock()
@@ -62,6 +64,11 @@ async def test_a_plan_never_credits_an_area_it_gave_up(
     assert [name for name, _data in events[1:]] == (
         [] if last else [f"{DOMAIN}_room_completed"]
     )
+    ((_name, finished),) = finishes
+    assert (finished["outcome"], finished["reason_code"]) == (
+        "completed",
+        "all_rooms_settled",
+    )
     session = plan.entry.runtime_data.session
     stored = plan.entry.runtime_data.cleaning_plans.repository.robot(
         session.info.serial_number
@@ -69,3 +76,7 @@ async def test_a_plan_never_credits_an_area_it_gave_up(
     record = stored["area_history"][AREA_ID]
     assert record["last_result"] == "interrupted"
     assert not record.get("completed_runs")
+    entry = managed_entry(stored["run_history"][-1], manual=False)
+    assert (entry["outcome"], entry["ending"]) == (
+        ("not_finished", "not_cleaned") if last else ("finished", "finished")
+    )

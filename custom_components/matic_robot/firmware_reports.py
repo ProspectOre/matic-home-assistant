@@ -138,7 +138,10 @@ def shapes(snapshot: dict[str, Any]) -> dict[str, list[str]]:
             path
             for entry in endpoint.get("entries", [])
             for path in (entry.get("wire_shape") or [])
-            if isinstance(path, str) and _SHAPE.fullmatch(path)
+            if isinstance(path, str)
+            and _SHAPE.fullmatch(path)
+            # A clean's nested fields follow how it went, not the firmware.
+            and not (name == "coverage_session_history" and "/" in path)
         }
         if endpoint.get("status") == "populated":
             result[name] = sorted(paths)[:512]

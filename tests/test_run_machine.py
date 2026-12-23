@@ -114,6 +114,20 @@ def test_an_area_saves_only_when_it_is_the_last_leg() -> None:
     assert write == CheckpointWrite({"finished_area_legs": [1, 3]})
 
 
+def test_an_area_the_robot_gave_up_settles_the_run_without_full_credit() -> None:
+    run, write = transition(Run(), AreaFinished(0, last_leg=False, cleaned=False))
+    stored = {"finished_area_legs": [0], "uncleaned_area_legs": [0]}
+    assert write == CheckpointWrite(stored, save=False)
+    # A later area that was cleaned doesn't hide it.
+    run, write = transition(run, AreaFinished(1, last_leg=True))
+    stored = {"finished_area_legs": [0, 1], "uncleaned_area_legs": [0]}
+    assert write == CheckpointWrite(stored)
+    assert run.all_settled((), {0, 1})
+    assert run.end_reason == "all_rooms_settled"
+    checkpoint = RecoveryCheckpoint.parse({"phase": "ready", "leg_index": 1, **stored})
+    assert Run.from_checkpoint(checkpoint).end_reason == "all_rooms_settled"
+
+
 def test_a_verifying_leg_saves_with_its_room_record() -> None:
     """The ledger saves the write in the same store save as the room's record."""
     deadline = SENT + timedelta(minutes=5)

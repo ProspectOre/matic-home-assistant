@@ -31,6 +31,7 @@ class PausedReturns:
             _CLEAN_ENDED not in state.state_codes
             or state.cleaning
             or state.is_charging
+            or state.blocking_error_codes
             or not _STAYING_PUT.isdisjoint(state.state_codes)
         ):
             self._last_driving = None

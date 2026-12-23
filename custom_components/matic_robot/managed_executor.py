@@ -507,7 +507,7 @@ class PlanRun:
         """Run one area or room leg and report whether it settled."""
         if isinstance(leg, AreaLeg):
             self.area_skip = RunningAreaSkip.for_leg(self.progress, index)
-            settled = await area_execution.async_run_area_leg(
+            cleaned = await area_execution.async_run_area_leg(
                 self.hass,
                 self.call,
                 self.manager,
@@ -534,9 +534,11 @@ class PlanRun:
                 skip=self.area_skip,
             )
             await self.progress.advance(
-                AreaFinished(index, last_leg=index + 1 == len(self.legs))
+                AreaFinished(
+                    index, last_leg=index + 1 == len(self.legs), cleaned=cleaned
+                )
             )
-            return settled
+            return True
         resumed = (
             self.manager.ledger.active_target(self.serial_number)
             if self.recovery is not None and index == self.progress.run.leg_index

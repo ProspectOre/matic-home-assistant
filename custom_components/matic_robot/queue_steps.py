@@ -148,7 +148,11 @@ def _past_steps(
     legs: Iterable[PlanLeg],
     room_names: Mapping[str, str],
 ) -> Iterable[QueuePast]:
-    finished = checkpoint.finished_area_legs - checkpoint.skipped_area_legs
+    finished = (
+        checkpoint.finished_area_legs
+        - checkpoint.skipped_area_legs
+        - checkpoint.uncleaned_area_legs
+    )
     for index, leg in enumerate(legs):
         if not isinstance(leg, AreaLeg):
             for room in leg:

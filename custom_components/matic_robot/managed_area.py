@@ -458,7 +458,7 @@ async def async_run_area_leg(
     the area then runs until that session ends. Accepted starts and normal
     owned session ends update area rotation history, never room cadence.
     An area the owner skipped is stopped through ``skip`` and gets no credit.
-    One the robot gave up is announced as failed, and the run goes on.
+    One the robot gave up is announced as failed, and the run goes on: False.
     """
     leg = _AreaLegRun(
         hass=hass,
@@ -505,4 +505,5 @@ async def async_run_area_leg(
     else:
         await leg.async_close_uncredited()
         leg.fire("failed", "area_not_cleaned")
+        return False
     return True

@@ -59,7 +59,7 @@ completion scope and nullable completion flags.
 (`completed`, `recharge_suspended`, `cancelled`, `failed`, or `unverified`),
 verified room count, and `reason_code` explain what the runner
 observed. Common reasons include `all_rooms_verified`, `all_rooms_settled`
-(every room completed, skipped by the owner, unreachable or partly cleaned), `partial_native_result`,
+(every room completed, skipped by the owner, unreachable or partly cleaned, or a custom area given up), `partial_native_result`,
 `stopped_in_place`, `native_task_ended`, `native_task_taken_over`, `connection_lost`, `managed_stop`, `low_charge`,
 `start_timeout`, `completion_timeout`, and `robot_error`; reasons starting with
 `restart_` say why [restart recovery](restart-recovery.md) could not continue.

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from custom_components.matic_robot.client.models import RobotActivity
@@ -70,3 +72,16 @@ def test_a_robot_that_never_drives_on_is_idle_again() -> None:
     assert robot.report(*WAITING) is RobotActivity.RETURNING
     robot.now = 300.1
     assert robot.report(*WAITING) is RobotActivity.READY
+
+
+def test_a_robot_stuck_on_its_way_home_shows_its_problem() -> None:
+    returns = PausedReturns(lambda: 0.0)
+    driving = decode_operational_state(
+        KabukiOutputWire(states=DRIVING).SerializeToString()
+    )
+    returns.observe(driving)
+    stuck = replace(driving, state_codes=WAITING, returning=False, error_codes=(7,))
+    assert returns.observe(stuck).activity is RobotActivity.ERROR
+    # Once it is freed it stands there, and no longer drives home by itself.
+    freed = replace(stuck, error_codes=())
+    assert returns.observe(freed).activity is RobotActivity.READY

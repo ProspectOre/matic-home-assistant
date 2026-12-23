@@ -271,6 +271,18 @@ def _past(body):
     return [(item["kind"], item["id"], item["confirmed"]) for item in body["past"]]
 
 
+async def test_an_area_the_robot_gave_up_is_not_listed_as_done(monkeypatch):
+    checkpoint = _checkpoint(
+        [RUG, MAT, _room("room-study")],
+        leg_index=2,
+        finished_area_legs=[0, 1],
+        uncleaned_area_legs=[0],
+    )
+    body = await _read(monkeypatch, _runtime(checkpoint))
+
+    assert _past(body) == [("area", "area-mat", True)]
+
+
 async def test_what_the_run_is_past_stays_listed(monkeypatch):
     checkpoint = _checkpoint(
         [_room("room-kitchen"), RUG, MAT, _room("room-study"), _room("room-hall")],
