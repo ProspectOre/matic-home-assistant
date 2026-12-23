@@ -247,6 +247,19 @@ async def test_an_area_changed_in_the_matic_app_is_not_removed(
     assert _zones(plan.entry) == await client.async_get_zones()
 
 
+async def test_one_of_two_alike_is_gone_only_once_one_is_left(
+    plan: PlanRun, robot: EditableRobot, ask: Callable[..., Awaitable[Answer]]
+) -> None:
+    robot.add_zone(square(*STUDY, 0.2), 0)
+    kept = robot.add_zone(square(*STUDY, 0.2), 1)
+    (first, _) = await plan.entry.runtime_data.client.async_get_zones()
+    robot.ignore_edits = True
+    assert await ask(remove=region_token(first)) == (409, "zone_unconfirmed")
+    robot.ignore_edits = False
+    assert await ask(remove=region_token(first)) == (204, None)
+    assert [key for key, _ in robot.entries("zones") or []] == [kept]
+
+
 async def test_an_edit_the_map_does_not_show_is_not_called_done(
     plan: PlanRun, robot: EditableRobot, ask: Callable[..., Awaitable[Answer]]
 ) -> None:
