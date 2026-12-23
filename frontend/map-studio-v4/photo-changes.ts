@@ -14,7 +14,7 @@ export const photoChangeResponse = async (
   if (response.status === 204) return null;
   let value: unknown = null;
   try {
-    value = JSON.parse(new TextDecoder().decode(await readBody(response, signal, /\/(controls|routes(\/[^/]+)?)$/.test(response.url) ? 65536 : 4096)));
+    value = JSON.parse(new TextDecoder().decode(await readBody(response, signal, /\/(controls|routes(\/[^/]+)?|schedules\/[^/]+)$/.test(response.url) ? 65536 : 4096)));
   } catch {
     if (response.ok) throw new ContractError("invalid-json-response");
   }

@@ -87,6 +87,11 @@ from .queue_snapshot import (
     decode_queue_snapshot,
     queue_session_tag,
 )
+from .schedule_edits import (
+    ScheduleChangedError,
+    ScheduleUnconfirmedError,
+    StoredSchedule,
+)
 from .slam_tiles import (
     MAX_SLAM_TILES,
     MAX_TILE_ENTRY_BYTES,
@@ -164,10 +169,13 @@ __all__ = [
     "RobotTelemetry",
     "Room",
     "RunProgress",
+    "ScheduleChangedError",
+    "ScheduleUnconfirmedError",
     "SinkLocationUnavailableError",
     "SlamSemanticTile",
     "SlamStructureTile",
     "SlamTile",
+    "StoredSchedule",
     "Tiptoe",
     "TiptoeField",
     "UserCommand",

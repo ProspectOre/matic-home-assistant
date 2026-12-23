@@ -76,12 +76,15 @@ physical-test limits.
 
 ## Writes are explicit, checked and reversible
 
-Home Assistant does not yet write the robot's names, rooms, zones or schedules.
-When it does, it writes only from a direct user action, not from an automation
-by default. None of the app's write commands carries a revision or
+Home Assistant writes the robot's own data only from a direct user action, not
+from an automation by default. Today that is turning a cleaning schedule on or
+off, or removing one, by an administrator in Matic Map. It does not yet write
+the robot's names, rooms or zones. None of the app's write commands carries a revision or
 confirmation, so after each write Home Assistant reads the collection back and
 reports a write that does not show up within a timeout as failed. A write that
-can be undone says how. Deleting a map, deleting a floor and factory reset stay
+can be undone says how. A schedule that changed after the person saw it is left
+alone, and removing one asks first, because Home Assistant can't add it back.
+Deleting a map, deleting a floor and factory reset stay
 in the app.
 
 ## Native schedules and plans don't collide

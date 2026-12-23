@@ -18,7 +18,7 @@ const firmwareCheck = (t: Translate, status: string | undefined): string | null 
 };
 
 /** Home Assistant's more-info dialog for an entity, as its own cards open it. */
-const moreInfo = (target: EventTarget | null, entityId: string): void => {
+export const moreInfo = (target: EventTarget | null, entityId: string): void => {
   target?.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId }, bubbles: true, composed: true }));
 };
 
@@ -31,11 +31,11 @@ const row = (title: unknown, detail: string, entityId: string) => html`<button c
 /**
  * The rest of what Home Assistant has for the robot: Child lock, a full or
  * missing bag (no row otherwise, since the robot alert sensor reads the same
- * with no bag problem as with no data), its name and firmware, and the Matic app schedules calendar. Nothing here
+ * with no bag problem as with no data), and its name and firmware. Nothing here
  * sends a new kind of command; Child lock writes through its switch.
  */
 export const robotDetails = (t: Translate, state: WorkspaceState) => {
-  const { firmware, firmware_check: check, schedules } = state.robotDetails;
+  const { firmware, firmware_check: check } = state.robotDetails;
   const alert = state.robotAlert;
   const installed = firmware?.[1].attributes?.installed_version;
   const about = [
@@ -52,7 +52,6 @@ export const robotDetails = (t: Translate, state: WorkspaceState) => {
       </span>
       <span class="ms-row__trail warning">${icon(iconNoticeWarning)}</span>
     </div>` : nothing}
-    ${schedules ? row(t("v4_matic_app_schedules", "Matic app schedules"), t("v4_matic_app_schedules_detail", "Kept by the robot. Edit them in the Matic app."), schedules[0]) : nothing}
     ${firmware ? row(html`<bdi>${robotName(state) ?? t("v4_robot", "Robot")}</bdi>`, about || t("v4_firmware", "Firmware"), firmware[0]) : nothing}
   </div>`;
 };

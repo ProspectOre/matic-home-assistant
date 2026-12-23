@@ -371,6 +371,20 @@ export async function installPanelFixture(page, {
         if (options.method === "PUT") Object.assign(saved, JSON.parse(options.body));
         return json(saved);
       }
+      // schedule_edit_view.py: the robot's own list; an edit names one row and its revision.
+      if (path === "/api/matic_robot/schedules/synthetic-entry") {
+        const rows = window.__schedules ??= [];
+        const fail = (status, error) => new Response(JSON.stringify({ error }), { status });
+        if (options.method === "GET") return window.__schedulesUnread ? fail(503, "robot_unavailable") : json({ schedules: rows });
+        const body = JSON.parse(options.body);
+        (window.__scheduleEdits ??= []).push([options.method, body]);
+        if (window.__scheduleRefusal) return fail(...window.__scheduleRefusal);
+        const index = rows.findIndex(({ id, revision }) => id === body.id && revision === body.revision);
+        if (index < 0) return fail(409, "schedule_changed");
+        if (options.method === "DELETE") rows.splice(index, 1);
+        else rows[index] = { ...rows[index], enabled: body.enabled, revision: `${rows[index].revision}+` };
+        return new Response(null, { status: 204 });
+      }
       if (photoGallery && path === "/api/matic_robot/photo_gallery/synthetic-entry/controls") {
         const controls = window.__photoControls ??= { revision: "preview", vacuum: "vacuum.synthetic", button: "button.snap",
           rooms: { r1: "Kitchen", r2: "Hall", r3: "Office" }, tasks: { "ai_task.test": "Test task" },
