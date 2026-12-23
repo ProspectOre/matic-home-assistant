@@ -811,6 +811,31 @@ def test_schedule_fingerprint_recurses_only_through_known_containers() -> None:
     assert all(len(path) <= 4 for path in WIRE_SHAPE_NESTED_PATHS["schedule_events"])
 
 
+def test_history_fingerprint_shows_how_a_clean_ended_but_no_name() -> None:
+    entry = _bfield(1, _bfield(3, b"")) + _bfield(
+        2, _bfield(1, b"PrivateRoomZeta") + _bfield(2, _vfield(1, 0))
+    )
+    summary = _bfield(10, _bfield(5, _bfield(1, b""))) + _bfield(11, _bfield(1, entry))
+    fingerprint = fingerprint_entry(
+        HermesCollectionEntry(b"private-key", _bfield(5, summary)),
+        endpoint_name="coverage_session_history",
+    )
+    assert fingerprint["wire_shape"] == [
+        "5:2",
+        "5:2/10:2",
+        "5:2/10:2/5:2",
+        "5:2/10:2/5:2/1:2",
+        "5:2/11:2",
+        "5:2/11:2/1:2",
+        "5:2/11:2/1:2/1:2",
+        "5:2/11:2/1:2/1:2/3:2",
+        "5:2/11:2/1:2/2:2",
+        "5:2/11:2/1:2/2:2/1:2",
+        "5:2/11:2/1:2/2:2/2:2",
+    ]
+    assert "PrivateRoomZeta" not in repr(fingerprint)
+
+
 def test_schedule_shapes_do_not_create_firmware_capability_candidates() -> None:
     previous = _snapshot("v168.11", wire_shapes=["1:2"])
     current = _snapshot("v169.0", wire_shapes=["1:2", "1:2/1:2"])

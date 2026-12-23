@@ -55,6 +55,16 @@ WIRE_SHAPE_NESTED_PATHS: dict[str, tuple[tuple[int, ...], ...]] = {
         (5,),
         (5, 1),
     ),
+    # How a clean ended, without its goals. Room names are never followed.
+    "coverage_session_history": (
+        (5,),
+        (5, 10),
+        (5, 10, 5),
+        (5, 11),
+        (5, 11, 1),
+        (5, 11, 1, 1),
+        (5, 11, 1, 2),
+    ),
     "schedule_events": (
         (1,),
         (1, 1),
@@ -71,7 +81,9 @@ WIRE_SHAPE_NESTED_PATHS: dict[str, tuple[tuple[int, ...], ...]] = {
 # robot's localization state, so a one-value firmware sweep cannot treat added
 # pose paths as durable release capabilities. Transport availability still
 # participates in compatibility drift below.
-WIRE_SHAPE_CANDIDATE_EXCLUDED_ENDPOINTS = frozenset({"latest_pose", "schedule_events"})
+WIRE_SHAPE_CANDIDATE_EXCLUDED_ENDPOINTS = frozenset(
+    {"latest_pose", "schedule_events", "coverage_session_history"}
+)
 
 
 class FirmwareTracker:

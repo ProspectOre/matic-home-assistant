@@ -52,6 +52,8 @@ class Run:
     ended: str | None = None
     # Area legs the owner skipped while the robot cleaned them.
     skipped_area_legs: frozenset[int] = frozenset()
+    # Finished area legs the robot gave up without cleaning.
+    uncleaned_area_legs: frozenset[int] = frozenset()
 
     @classmethod
     def from_checkpoint(cls, checkpoint: RecoveryCheckpoint) -> Run:
@@ -64,6 +66,7 @@ class Run:
             checkpoint.finished_area_legs,
             checkpoint.settled_room_ids,
             skipped_area_legs=checkpoint.skipped_area_legs,
+            uncleaned_area_legs=checkpoint.uncleaned_area_legs,
         )
 
     def all_settled(
@@ -77,7 +80,9 @@ class Run:
     @property
     def end_reason(self) -> str:
         """Name how a run whose every entry settled ended."""
-        return "all_rooms_settled" if self.settled_room_ids else "all_rooms_verified"
+        if self.settled_room_ids or self.uncleaned_area_legs:
+            return "all_rooms_settled"
+        return "all_rooms_verified"
 
     def position(self) -> dict[str, Any]:
         """Return the queue position as the checkpoint stores it."""
@@ -176,6 +181,8 @@ class AreaFinished:
 
     leg_index: int
     last_leg: bool
+    # False when the robot gave the area up.
+    cleaned: bool = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -340,12 +347,21 @@ def transition(run: Run, event: RunEvent) -> tuple[Run, CheckpointWrite]:
                 drop=() if still_settled else ("settled_room_ids",),
                 save=False,
             )
-        case AreaFinished(leg_index, last_leg):
+        case AreaFinished(leg_index, last_leg, cleaned):
             finished = run.finished_area_legs | {leg_index}
+            uncleaned = run.uncleaned_area_legs | (
+                frozenset() if cleaned else {leg_index}
+            )
             # No handoff save follows the last leg, so it saves now; a
             # restart before finalization then still completes the run.
-            return replace(run, finished_area_legs=finished), CheckpointWrite(
-                {"finished_area_legs": sorted(finished)}, save=last_leg
+            return replace(
+                run, finished_area_legs=finished, uncleaned_area_legs=uncleaned
+            ), CheckpointWrite(
+                {
+                    "finished_area_legs": sorted(finished),
+                    **({"uncleaned_area_legs": sorted(uncleaned)} if uncleaned else {}),
+                },
+                save=last_leg,
             )
         case LegVerifying(deadline):
             # The ledger saves it with the room's verifying record.
@@ -470,6 +486,7 @@ def _restarted(record: LastRun) -> Run:
         completed_room_ids=checkpoint.completed_room_ids,
         settled_room_ids=checkpoint.settled_room_ids,
         finished_area_legs=checkpoint.finished_area_legs,
+        uncleaned_area_legs=checkpoint.uncleaned_area_legs,
     )
     if (
         (rooms or area_legs)

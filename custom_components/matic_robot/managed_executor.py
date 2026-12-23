@@ -370,10 +370,9 @@ class PlanRun:
             handoff = settled_handoff
         return await self.async_run_leg(index, leg, handoff)
 
-    def more_legs(self, index: int) -> bool:
-        """Whether a leg follows ``index``; once none does, none can be added."""
+    def close_last_leg(self, index: int) -> None:
+        """Take no more legs once the mission of the last one ended."""
         self.legs_closed = index + 1 >= len(self.legs)
-        return not self.legs_closed
 
     async def async_read_handoff(
         self,
@@ -508,7 +507,7 @@ class PlanRun:
         """Run one area or room leg and report whether it settled."""
         if isinstance(leg, AreaLeg):
             self.area_skip = RunningAreaSkip.for_leg(self.progress, index)
-            settled = await area_execution.async_run_area_leg(
+            cleaned = await area_execution.async_run_area_leg(
                 self.hass,
                 self.call,
                 self.manager,
@@ -531,14 +530,15 @@ class PlanRun:
                 run_id=self.run_id,
                 checkpoint_dispatch=self.save_dispatch,
                 provenance=self.provenance,
-                # Later legs need the area's own record in history.
-                settle_history=partial(self.more_legs, index),
+                on_ended=partial(self.close_last_leg, index),
                 skip=self.area_skip,
             )
             await self.progress.advance(
-                AreaFinished(index, last_leg=index + 1 == len(self.legs))
+                AreaFinished(
+                    index, last_leg=index + 1 == len(self.legs), cleaned=cleaned
+                )
             )
-            return settled
+            return True
         resumed = (
             self.manager.ledger.active_target(self.serial_number)
             if self.recovery is not None and index == self.progress.run.leg_index

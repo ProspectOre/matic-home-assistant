@@ -17,6 +17,7 @@ from .history_semantics import (
     SemanticHistory,
     decode_history_semantics,
     room_duration_seconds,
+    roomless_completion_kind,
 )
 from .models import (
     MODE_STATUSES,
@@ -153,15 +154,41 @@ def decode_cleaning_session(payload: bytes) -> CleaningSession | None:
         return _canonical_cleaning_session(semantics, started_at, ended_at)
     if len(payload) > _CLEANING_SESSION_MAX_BYTES:
         return None
-    # Modern pages are governed by the strict OEM-replayed decoder. If the
-    # structure is recognized but its semantics are unknown, retain the keyed
-    # record without granting room or completion credit.
+    # Modern pages are governed by the strict OEM-replayed decoder. A drawn
+    # area's record names no room, so that decoder refuses it.
     modern = tuple(field for field in fields if field.number == 11)
     if modern:
-        if len(modern) != 1 or modern[0].wire_type != 2:
+        results = field_bytes(modern, 11)
+        if len(modern) != 1 or not results:
             return None
-        return CleaningSession(started_at, ended_at, None, (), (), None)
+        return _roomless_cleaning_session(started_at, ended_at, fields, results[0])
     return _legacy_cleaning_session(started_at, ended_at, fields, summary)
+
+
+def _roomless_cleaning_session(
+    started_at: str | None,
+    ended_at: str | None,
+    fields: tuple[WireField, ...],
+    results: bytes,
+) -> CleaningSession:
+    """Say how a clean without readable rooms ended, but never that it completed."""
+    stop_reason_code = _legacy_stop_reason_code(fields)
+    # The strict decoder reads a record with a start reason (9) but no stop
+    # reason (10) the same way.
+    numbers = {field.number for field in fields}
+    cancelled = ended_at is not None and 9 in numbers and 10 not in numbers
+    kind = roomless_completion_kind(results)
+    return CleaningSession(
+        started_at=started_at,
+        ended_at=ended_at,
+        duration_seconds=_elapsed_seconds(started_at, ended_at),
+        rooms=(),
+        room_durations=(),
+        completed=False if kind in ("not_started", "incomplete") else None,
+        stop_reason_code=stop_reason_code,
+        stop_reason="bot_cancelled" if cancelled else None,
+        completion_kind=kind,
+    )
 
 
 def _legacy_cleaning_session(

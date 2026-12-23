@@ -26,7 +26,7 @@ _PHOTO_READBACK_TIMEOUT_SECONDS = 45.0
 _PHOTO_SCAN_TIMEOUT_SECONDS = 30.0
 _PHOTO_QUIET_SECONDS = 3.0
 _PHOTO_MISSING_SECONDS = 10.0
-_PHOTO_EMPTY_READS = 2
+_PHOTO_MISSING_READS = 2
 _PHOTO_UNCONFIRMED = "The robot did not confirm the deletion"
 
 
@@ -115,29 +115,29 @@ class HermesEdits(HermesCommands):
         without this one. So the robot is told even when it did not list the
         photo, and the photo counts as gone only when the robot withdraws it,
         lists every other photo it listed before and not this one or, when it
-        listed no other, stays quiet twice in a row while it still answers.
+        listed no other, leaves it out twice in a row while it still answers.
         """
         listed, _withdrawn = await self._async_scan_photos({photo_id})
         await self._connection._async_send_channel_payload(
             "delete_instamatic_snap", encode_photo_deletion(photo_id)
         )
         others = listed - {photo_id}
-        empty_reads = 0
+        missing_reads = 0
 
         async def shown() -> bool:
-            nonlocal empty_reads
+            nonlocal missing_reads
             held, withdrawn = await self._async_scan_photos(others or {photo_id})
             if photo_id in withdrawn:
                 return True
             if others:
                 return others <= held and photo_id not in held
-            if held:
-                empty_reads = 0
+            if photo_id in held:
+                missing_reads = 0
                 return False
             # Raises on a link that dropped, which would also look quiet.
             await self.async_get_state()
-            empty_reads += 1
-            return empty_reads == _PHOTO_EMPTY_READS
+            missing_reads += 1
+            return missing_reads == _PHOTO_MISSING_READS
 
         await async_confirm_readback(
             shown,

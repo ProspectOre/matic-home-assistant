@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from uuid import UUID
 
+import pytest
+
 from custom_components.matic_robot.client import native_session_hash
 from custom_components.matic_robot.client.models import (
     CleaningSession,
@@ -13,6 +15,7 @@ from custom_components.matic_robot.plan_records import LastRun
 from custom_components.matic_robot.run_history import (
     append_run_history,
     history_entries,
+    managed_entry,
     native_entry,
     native_run_id,
 )
@@ -51,6 +54,38 @@ def _session(**changes) -> CleaningSession:
         "completed": None,
     }
     return CleaningSession(**{**values, **changes})
+
+
+@pytest.mark.parametrize(
+    ("results", "ending"),
+    [
+        (["unreachable"], "not_cleaned"),
+        (["interrupted", "skipped"], "not_cleaned"),
+        (["unreachable", "completed"], "finished"),
+        (["unreachable", "partial"], "finished"),
+        (["skipped"], "finished"),
+        ([], "finished"),
+    ],
+)
+def test_a_plan_that_cleaned_nothing_never_reads_as_finished(results, ending) -> None:
+    items = [{"name": "A", "result": result} for result in results]
+    run = {"run_id": "r", "outcome": "completed", "rooms": items[:1]}
+    entry = managed_entry({**run, "areas": items[1:]}, manual=False)
+    outcome = "finished" if ending == "finished" else "not_finished"
+    assert (entry["ending"], entry["outcome"]) == (ending, outcome)
+
+
+def test_native_entry_says_the_robot_could_not_clean_there() -> None:
+    def shown(**changes) -> tuple[str, str]:
+        session = _session(rooms=(), **changes)
+        entry = native_entry(CleaningSessionRecord(b"key", session))
+        return entry["outcome"], entry["ending"]
+
+    given_up = {"completed": False, "completion_kind": "not_started"}
+    # The robot calls its own ending finished, whether or not it cleaned.
+    assert shown(stop_reason="finished", **given_up) == ("not_finished", "not_cleaned")
+    assert shown(stop_reason="stopped", **given_up) == ("not_finished", "stopped")
+    assert shown(stop_reason="finished") == ("unknown", "finished")
 
 
 def test_native_entry_names_what_the_robot_recorded_as_starting_it() -> None:

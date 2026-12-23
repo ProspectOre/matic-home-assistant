@@ -13,7 +13,7 @@ import { keepTrailPoint, startsSegment, thinSegments, wentUnseen } from "./trail
 type RunEnding =
   | "running" | "finished" | "stopped" | "smart_stop" | "replaced" | "low_battery"
   | "robot_problem" | "taken_over" | "connection_lost" | "home_assistant" | "interrupted"
-  | "unknown";
+  | "not_cleaned" | "unknown";
 /** What the robot recorded as starting a clean; a source with no wording here reads as null. */
 export type RunStarter = "app" | "schedule" | "button" | "voice" | "gesture" | "matter";
 export type RunItemResult =
@@ -86,7 +86,8 @@ export interface RunTrail {
 const OUTCOMES: readonly wire.RunOutcome[] = ["running", "finished", "not_finished", "unknown"];
 const ENDINGS: readonly RunEnding[] = [
   "running", "finished", "stopped", "smart_stop", "replaced", "low_battery",
-  "robot_problem", "taken_over", "connection_lost", "home_assistant", "interrupted", "unknown",
+  "robot_problem", "taken_over", "connection_lost", "home_assistant", "interrupted",
+  "not_cleaned", "unknown",
 ];
 const RESULTS: readonly RunItemResult[] = [
   "completed", "partial", "stopped", "interrupted", "problem",

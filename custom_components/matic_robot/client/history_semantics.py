@@ -120,7 +120,7 @@ def decode_history_semantics(payload: bytes) -> SemanticHistory | None:
         mode_results = _decode_modern_rooms(summary_fields, budget)
         if mode_results is None:
             return None
-        completion_kind = _completion_kind(mode_results)
+        completion_kind = _completion_kind([item.status for item in mode_results])
         return SemanticHistory(
             mission_id=mission,
             partition_id=partitions[0],
@@ -371,6 +371,36 @@ def _decode_modern_rooms(
     return tuple(results)
 
 
+def roomless_completion_kind(results: bytes) -> str | None:
+    """Return how much of a clean got done when its entries name no room.
+
+    Each entry's modes are read as a room's are. One that can't be read leaves
+    the whole clean unknown.
+    """
+    budget = WireFieldBudget(MAX_HISTORY_FIELDS)
+    statuses: list[str | None] = []
+    try:
+        for entry in _messages(_fields(results, budget), 1):
+            area = _fields(_required_message(_fields(entry, budget), 2), budget)
+            for mode_entry in _messages(area, 2):
+                summary = _fields(
+                    _required_message(_fields(mode_entry, budget), 2), budget
+                )
+                status = _optional_varint(summary, 5) or 0
+                duration = _optional_message(summary, 4)
+                if (
+                    status == 0
+                    and duration is not None
+                    and room_duration_seconds(_fields(duration, budget))
+                ):
+                    # Time spent contradicts a pass never attempted.
+                    return None
+                statuses.append(MODE_STATUSES.get(status))
+    except DecodeError, ValueError, TypeError:
+        return None
+    return _completion_kind(statuses)
+
+
 def room_duration_seconds[Buffer: (bytes, memoryview)](
     fields: tuple[WireField[Buffer], ...],
 ) -> int:
@@ -381,8 +411,7 @@ def room_duration_seconds[Buffer: (bytes, memoryview)](
     return seconds
 
 
-def _completion_kind(results: tuple[CleaningModeResult, ...]) -> str | None:
-    statuses = [result.status for result in results]
+def _completion_kind(statuses: list[str | None]) -> str | None:
     if not statuses or any(status is None for status in statuses):
         return None
     if all(status == "completed" for status in statuses):

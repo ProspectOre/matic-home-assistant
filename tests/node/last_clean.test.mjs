@@ -44,6 +44,10 @@ test("a clean from the robot's history says what the robot recorded as starting 
   assert.equal(runStarterLabel(run("x", { startedBy: null }), t), "Started from the Matic app or the robot");
 });
 
+test("a clean the robot gave up never reads as finished", () => {
+  assert.equal(runOutcomeLabel(run("x", { ending: "not_cleaned", outcome: "not_finished" }), t), "The robot couldn't clean there");
+});
+
 test("a taken-over run names what started the task that replaced it, once known", () => {
   const taken = (takenOverBy) => run("x", { source: "home_assistant", ending: "taken_over", outcome: "not_finished", takenOverBy });
   assert.deepEqual(["app", "schedule", "button", "voice", "gesture", "matter"].map((source) => runOutcomeLabel(taken(source), t)), [

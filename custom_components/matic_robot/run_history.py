@@ -264,6 +264,8 @@ def managed_entry(run: Mapping[str, Any], *, manual: bool) -> RunEntry:
     rooms = _stored_items(run.get("rooms"))
     areas = _stored_items(run.get("areas"))
     ending = run_ending(run)
+    if ending == "finished" and _nothing_cleaned((*rooms, *areas)):
+        ending = "not_cleaned"
     entry: RunEntry = {
         "id": str(run["run_id"]),
         "source": "home_assistant",
@@ -271,7 +273,7 @@ def managed_entry(run: Mapping[str, Any], *, manual: bool) -> RunEntry:
         "ended_at": run_timestamp(run.get("ended_at")),
         "plan_name": None if manual else _optional_name(run.get("plan_name")),
         "outcome": "finished"
-        if run.get("outcome") == "completed"
+        if run.get("outcome") == "completed" and ending != "not_cleaned"
         else _outcome(ending, rooms, areas),
         "ending": ending,
         "rooms": rooms,
@@ -430,7 +432,11 @@ def native_entry(record: CleaningSessionRecord) -> RunEntry:
         # A captured stop reason explains the end without changing completion
         # evidence. Only legacy records lacking a reason use completion here;
         # an explicit unknown reason must not be relabeled as finished.
-        "ending": session.stop_reason
+        # The robot also ends a clean it could not begin as finished.
+        "ending": "not_cleaned"
+        if session.completion_kind == "not_started"
+        and session.stop_reason == "finished"
+        else session.stop_reason
         or ("finished" if session.completed is True else "unknown"),
         "rooms": rooms,
         "areas": [],
@@ -554,6 +560,12 @@ def _outcome(
     }:
         return "not_finished"
     return "unknown"
+
+
+def _nothing_cleaned(items: Sequence[RunItem]) -> bool:
+    """Whether the robot gave up everything a run asked for but the skips."""
+    results = {item["result"] for item in items} - {"skipped"}
+    return bool(results) and results <= {"unreachable", "interrupted"}
 
 
 def _native_room_result(session: CleaningSession, name: str) -> str:

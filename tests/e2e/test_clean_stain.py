@@ -7,11 +7,12 @@ from typing import Any
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.matic_robot.client import MaticError
-from custom_components.matic_robot.const import DOMAIN
+from custom_components.matic_robot.const import DOMAIN, EVENT_CLEANING_FINISHED
 from custom_components.matic_robot.service_schemas import CLEAN_STAIN_SERVICE_SCHEMA
 from custom_components.matic_robot.slam_view_data import map_session_key
 
@@ -68,6 +69,27 @@ async def test_the_robot_cleans_the_circle_and_stop_sends_it_home(
             await plan.poll()
     assert robot.phase is Phase.RETURNING
     assert robot.received().count(STOP_PAYLOAD) == 1
+
+
+async def test_a_stain_the_robot_gave_up_is_reported_as_not_cleaned(
+    plan: PlanRun, robot: SimulatedRobot, hass: HomeAssistant
+) -> None:
+    events: list[dict[str, Any]] = []
+    hass.bus.async_listen(
+        EVENT_CLEANING_FINISHED, callback(lambda event: events.append(event.data))
+    )
+    await plan.call(DOMAIN, "clean_stain", **_stain(plan.entry))
+    await plan.poll()
+    robot.finish_session(unreachable=True)
+    robot.arrive_at_dock()
+    await plan.entry.runtime_data.session.heartbeat.async_request_full_refresh()
+    async with asyncio.timeout(20):
+        while not events:
+            await plan.poll()
+    (data,) = events
+    assert (data["completed"], data["stop_reason"]) == (False, "finished")
+    assert data["duration_seconds"] is not None
+    assert data["rooms"] == data["completed_rooms"] == []
 
 
 async def test_a_running_clean_or_plan_is_never_replaced(

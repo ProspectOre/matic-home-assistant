@@ -36,9 +36,13 @@ credit. A record with no such ID keeps plans from starting, with
 
 The robot's summary of a custom area names no room or area. An area counts as
 finished when the part the plan started for it ends normally while the plan
-still owns the robot. A finished area updates that area's history, never a
-room's schedule. **Plan finished** reports `completed` only when every room is
-confirmed and every area's part has finished.
+still owns the robot. One whose record says the robot never cleaned it, or that
+the clean was cancelled, gets no credit: `matic_robot_area_failed` fires with
+`reason_code: area_not_cleaned` and the plan goes on. A finished area updates
+that area's history, never a room's schedule. **Plan finished** reports
+`completed` when every room has a result and every area's part has ended. Its
+`reason_code` is then `all_rooms_verified`, or `all_rooms_settled` when a room
+was skipped or the robot couldn't clean a room or an area.
 
 ## Cleans started outside Home Assistant
 

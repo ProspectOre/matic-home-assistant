@@ -1269,10 +1269,10 @@ async def _area_leg_checkpoint(manager, checkpoint, room, **changes):
 
 @pytest.fixture
 def fast_area_polls(monkeypatch):
-    monkeypatch.setattr(
-        "custom_components.matic_robot.managed_observation.ROOM_STATUS_REFRESH_SECONDS",
-        0.001,
-    )
+    observation = "custom_components.matic_robot.managed_observation."
+    monkeypatch.setattr(f"{observation}ROOM_STATUS_REFRESH_SECONDS", 0.001)
+    # The robot here never files the area's record.
+    monkeypatch.setattr(f"{observation}SESSION_HISTORY_ATTEMPTS", 1)
 
 
 async def test_restart_rejoins_an_accepted_area_until_its_session_ends(

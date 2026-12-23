@@ -181,6 +181,8 @@ class RecoveryCheckpoint:
     finished_area_legs: frozenset[int]
     # Area legs the owner skipped while the robot cleaned them.
     skipped_area_legs: frozenset[int]
+    # Finished area legs the robot gave up without cleaning.
+    uncleaned_area_legs: frozenset[int]
     # None until the run starts a room, then the rooms it started, in order.
     started_room_ids: tuple[str, ...] | None
     dispatched_at: str | None
@@ -234,6 +236,7 @@ class RecoveryCheckpoint:
             dropped_room_ids=_ids(record, "dropped_room_ids"),
             finished_area_legs=_indices(legs),
             skipped_area_legs=_indices(record.get("skipped_area_legs")),
+            uncleaned_area_legs=_indices(record.get("uncleaned_area_legs")),
             started_room_ids=_texts(record, "started_room_ids"),
             dispatched_at=_text(record, "dispatched_at"),
             completion_deadline=_text(record, "completion_deadline"),

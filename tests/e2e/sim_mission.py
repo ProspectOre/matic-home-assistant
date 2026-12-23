@@ -348,6 +348,21 @@ def app_history_value(
     )
 
 
+def given_up_area() -> bytes:
+    """A summary's end for a drawn area whose vacuum and mop never ran."""
+    modes = b"".join(
+        bytes_field(2, varint_field(1, mode) + bytes_field(2, b"")) for mode in (0, 1)
+    )
+    entry = bytes_field(1, bytes_field(3, b"")) + bytes_field(
+        2, bytes_field(1, b"Custom Area") + modes
+    )
+    return (
+        bytes_field(9, b"")
+        + bytes_field(10, bytes_field(5, bytes_field(1, b"")))
+        + bytes_field(11, bytes_field(1, entry))
+    )
+
+
 @dataclass(slots=True)
 class Visit:
     """One room's consecutive goals in a task's plan, and when it finished."""
@@ -434,15 +449,19 @@ class CoverageSession:
 
         Each finished visit adds 300 s to the room's time in its modes. The stop
         reason is finished or cancelled by the user; a task that ended with
-        rooms left gives none.
+        rooms left gives none. A drawn area the robot gave up gets the modern
+        record without a room; that no recording shows yet, so it is a guess.
         """
         snapshot = bytes_field(1, b"".join(bytes_field(2, goal) for goal in self.goals))
         request = bytes_field(1, bytes_field(1, b"")) + bytes_field(2, snapshot)
-        summary = (
-            bytes_field(3, _timestamp(self.started_at))
-            + bytes_field(4, _timestamp(ended_at))
-            + varint_field(5, 0 if completed else 1)
+        times = bytes_field(3, _timestamp(self.started_at)) + bytes_field(
+            4, _timestamp(ended_at)
         )
+        if unreachable and not self.rooms:
+            return bytes_field(2, bytes_field(1, request)) + bytes_field(
+                5, times + given_up_area()
+            )
+        summary = times + varint_field(5, 0 if completed else 1)
         if self.stopped or not completed:
             summary += bytes_field(10, bytes_field(8, bytes_field(1, b"")))
         elif unreachable or all(visit.finished_at for visit in self.visits):

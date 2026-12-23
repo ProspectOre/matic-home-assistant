@@ -17,6 +17,7 @@ from . import managed_observation as observation
 from . import managed_run
 from .area_skip import RunningAreaSkip
 from .client import (
+    CleaningSession,
     MaticError,
     RobotActivity,
     RobotOperationalState,
@@ -33,6 +34,7 @@ from .managed_run import (
     RoomStartTimeoutError,
     RoomTakenOverError,
 )
+from .native_completion import area_not_cleaned
 from .plan_model import (
     AreaLeg,
 )
@@ -118,32 +120,33 @@ async def _async_wait_for_area_record(
     robot: RobotPort,
     dispatch: PreparedRoomDispatch,
     cancel_event: asyncio.Event,
-) -> None:
+) -> CleaningSession | None:
     """Wait, bounded, for an ended area mission's own history record.
 
-    The next leg dispatches only while native history is unchanged since the
-    handoff, and an area's record can land minutes after the area ends. With a
-    verified session the wait is for that session's own key; otherwise this
-    run owned the robot throughout, so any new key is the area's. A record that
-    never arrives leaves that fence to fail closed.
+    It says whether the robot gave the area up. The next leg also dispatches
+    only while native history is unchanged since the handoff, and an area's
+    record can land minutes after the area ends. With a verified session the
+    wait is for that session's own key; otherwise this run owned the robot
+    throughout, so any new key is the area's. A record that never arrives
+    leaves that fence to fail closed.
     """
     baseline, session_hash = dispatch.history_baseline, dispatch.session_hash
     if baseline is None and session_hash is None:
-        return
+        return None
     if cancel_event.is_set():
         raise PlanCancelledError
 
-    async def wait_for_record() -> None:
+    async def wait_for_record() -> CleaningSession | None:
         for attempt in range(observation.SESSION_HISTORY_ATTEMPTS):
-            keys = await robot.history_keys(session_hash=session_hash)
-            new_keys = (keys or frozenset()) - (baseline or frozenset())
-            if any(
-                session_hash is None or native_session_hash(key) == session_hash
-                for key in new_keys
-            ):
-                return
+            for record in await robot.history_records(session_hash) or ():
+                if record.key not in (baseline or ()) and (
+                    session_hash is None
+                    or native_session_hash(record.key) == session_hash
+                ):
+                    return record.session
             if attempt + 1 < observation.SESSION_HISTORY_ATTEMPTS:
                 await asyncio.sleep(observation.SESSION_HISTORY_RETRY_SECONDS)
+        return None
 
     history = asyncio.create_task(wait_for_record())
     cancelled = asyncio.create_task(cancel_event.wait())
@@ -154,9 +157,9 @@ async def _async_wait_for_area_record(
             )
             if cancel_event.is_set():
                 raise PlanCancelledError
-            history.result()
+            return history.result()
     except TimeoutError:
-        pass
+        return None
     finally:
         history.cancel()
         cancelled.cancel()
@@ -303,18 +306,21 @@ class _AreaLegRun:
         self,
         dispatch: PreparedRoomDispatch,
         *,
-        settle_history: Callable[[], bool],
+        on_ended: Callable[[], None],
         skip: RunningAreaSkip,
-    ) -> None:
-        """Accept the owned start, then wait out the area's own session.
+    ) -> bool:
+        """Wait out the area's own session; False if the robot gave it up.
 
         A recovered dispatch without an identity is a skipped area whose
         mission ended while Home Assistant was down: only its record is read.
         """
         if dispatch.native_identity != b"" or not skip.requested.is_set():
             await self._async_watch_mission(dispatch, skip)
-        if settle_history():
-            await _async_wait_for_area_record(self.robot, dispatch, self.cancel_event)
+        on_ended()
+        session = await _async_wait_for_area_record(
+            self.robot, dispatch, self.cancel_event
+        )
+        return session is None or not area_not_cleaned(session)
 
     async def _async_watch_mission(
         self, dispatch: PreparedRoomDispatch, skip: RunningAreaSkip
@@ -377,8 +383,8 @@ class _AreaLegRun:
             raise PlanCancelledError
         self.fire("finished")
 
-    async def async_close_skipped(self) -> None:
-        """Record a skipped area's end without credit; its skip was announced."""
+    async def async_close_uncredited(self) -> None:
+        """Record the end of an area that was skipped or not cleaned."""
         await self.manager.ledger.async_mark_area_finished(
             self.serial_number, self.area, run_id=self.run_id
         )
@@ -443,7 +449,7 @@ async def async_run_area_leg(
     run_id: str,
     checkpoint_dispatch: Callable[[PreparedRoomDispatch], Awaitable[None]],
     provenance: str,
-    settle_history: Callable[[], bool],
+    on_ended: Callable[[], None],
     skip: RunningAreaSkip,
 ) -> bool:
     """Clean one plan custom area as its own owned native mission.
@@ -452,6 +458,7 @@ async def async_run_area_leg(
     the area then runs until that session ends. Accepted starts and normal
     owned session ends update area rotation history, never room cadence.
     An area the owner skipped is stopped through ``skip`` and gets no credit.
+    One the robot gave up is announced as failed, and the run goes on: False.
     """
     leg = _AreaLegRun(
         hass=hass,
@@ -478,7 +485,7 @@ async def async_run_area_leg(
             expected_revision=expected_dispatch_revision,
             on_dispatching=on_dispatching,
         )
-        await leg.async_watch(dispatch, settle_history=settle_history, skip=skip)
+        cleaned = await leg.async_watch(dispatch, on_ended=on_ended, skip=skip)
     except PlanCancelledError, asyncio.CancelledError:
         # Stop owns its own STOP.
         raise
@@ -492,7 +499,11 @@ async def async_run_area_leg(
             raise
         raise error from err
     if await skip.async_settle():
-        await leg.async_close_skipped()
-    else:
+        await leg.async_close_uncredited()
+    elif cleaned:
         await leg.async_credit()
+    else:
+        await leg.async_close_uncredited()
+        leg.fire("failed", "area_not_cleaned")
+        return False
     return True

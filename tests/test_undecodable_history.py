@@ -558,7 +558,7 @@ async def test_area_record_waiter_is_bounded_and_honours_cancel(monkeypatch):
     )
     cancel = asyncio.Event()
     old = SimpleNamespace(key=b"synthetic-old")
-    new = SimpleNamespace(key=b"synthetic-new")
+    new = SimpleNamespace(key=b"synthetic-new", session=object())
 
     def wait(reader, baseline):
         dispatch = PreparedRoomDispatch((), baseline, dt_util.utcnow())
@@ -572,12 +572,12 @@ async def test_area_record_waiter_is_bounded_and_honours_cancel(monkeypatch):
     unused.assert_not_awaited()
 
     arrives = AsyncMock(side_effect=[(old,), MaticError("busy"), (old, new)])
-    await wait(arrives, frozenset({old.key}))
+    assert await wait(arrives, frozenset({old.key})) is new.session
     assert arrives.await_count == 3
 
     # A record that never arrives leaves the next leg's fence to decide.
     never = AsyncMock(return_value=(old,))
-    await wait(never, frozenset({old.key}))
+    assert await wait(never, frozenset({old.key})) is None
     assert never.await_count == 3
 
     async def stopped(**_: object) -> tuple:
