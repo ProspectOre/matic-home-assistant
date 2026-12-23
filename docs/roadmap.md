@@ -35,5 +35,4 @@ checks are still open:
 Also planned: the robot's position streamed to Matic Map with smooth motion
 (PRO-164), dock and cleaned-so-far map layers (PRO-170), a smoother Wi-Fi layer
 (PRO-171), before and after photos for each room of a plan (PRO-119), pairing
-through a Bluetooth proxy (PRO-44), a Matic Map dashboard card and translations
-(PRO-89), and the protocol client as its own library (PRO-181).
+through a Bluetooth proxy (PRO-44), translations (PRO-89), and the protocol client as its own library (PRO-181).
