@@ -83,7 +83,7 @@ from .sim_mission import (
     varint_field,
     wifi_status,
 )
-from .sim_schedules import edit_schedule
+from .sim_schedules import EDIT_CHANNELS, edit_schedule
 
 # Official-app payloads for the ``user_command`` channel, from captures.
 STOP_PAYLOAD = bytes.fromhex("7a040a022200")
@@ -113,7 +113,7 @@ class Phase(StrEnum):
 _PHASE_STATES: dict[Phase, tuple[int, ...]] = {
     Phase.DOCKED: (106,),
     Phase.CHARGING: (107,),
-    Phase.CLEANING: (101, 119, 209, 212),
+    Phase.CLEANING: (101, 119, 209, 212, 130),
     Phase.PAUSED: (109, 200, 119),
     Phase.RETURNING: (104, 105),
     Phase.STOPPED: (),
@@ -517,8 +517,8 @@ class SimulatedRobot:
                 if result is not None:
                     self.set_property("wifi_status", result)
             return
-        if channel == "edit_schedule":
-            edit_schedule(self, payload)
+        if channel in EDIT_CHANNELS:
+            edit_schedule(self, channel, payload)
             return
         if channel != "user_command":
             apply_edit(self, channel, payload)
@@ -810,7 +810,7 @@ class _Hermes(HermesBase):
                     continue
                 ack = await stream.recv_message()
                 if ack is None:
-                    if name in {"latest_pose", "map_combined_coverage"}:
+                    if name in faults.needs_acknowledging:
                         return
                     tracking = False
                 elif ack.sequence_id != sequence:

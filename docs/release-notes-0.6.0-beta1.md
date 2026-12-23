@@ -90,9 +90,12 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   **Cleaning Kitchen**, and lists the clean: what a plan run has finished, the
   robot's own queue, then the run's later rooms and custom areas. Open a room
   or area to skip it, clean it next or clean it again, or add another room.
-- **Zones.** No-go, stair and pass-through zones set in the Matic app show on
-  the map, read only, in the app's colours; stairs carry a stairs sign. A room
-  or custom area that overlaps one says what the robot skips there.
+- **Zones.** No-go, stair and pass-through zones show on the map in the Matic
+  app's colours; stairs carry a stairs sign. A room or custom area that overlaps
+  one says what the robot skips there. Tap a spot in a room to add a round no-go
+  or pass-through zone, or to tell the robot the floor there is carpet or hard
+  floor. Each can be removed again from the map. Matic Map confirms each change
+  from the robot's own map.
 - **Wi-Fi signal.** Turn on the robot's **Wi-Fi survey** switch, and the robot
   scans Wi-Fi again 5 seconds after each scan ends while it's away from the dock. In **Map
   options**, turn on **Wi-Fi signal** to see surveyed cells in four bands,
@@ -154,6 +157,9 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   `go_to_room` command send the robot to one room, by name or ID, without
   marking it cleaned. In Matic Map, pick one room and press **Go to room**,
   or tap the floor and press **Go to this spot**.
+- **Clean a stain.** Tap the floor in Matic Map, set the size of the spot and
+  choose **Dry stain** or **Wet spill**, like Target stain in the Matic app. See
+  [Clean a stain](robot-command-actions.md#clean-a-stain).
 - **Stay put and emotes.** The `stay_put` command keeps the robot where it is
   instead of returning to the dock. `emote` with `kind: snap` takes a photo
   with the robot's camera.
@@ -173,8 +179,10 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
 - **Robot schedules.** `calendar.matic_native_schedules` shows each enabled
   weekly schedule from the Matic app, with its rooms and cleaning mode.
   Schedule details stay out of Recorder. In Matic Map, an administrator can open
-  **Matic app schedules** in Robot settings to turn one on or off or remove it.
-  Adding or changing one stays in the Matic app.
+  **Matic app schedules** in Robot settings to add, change, turn on or off or
+  remove a cleaning schedule or a water refill schedule. A schedule that cleans
+  its rooms in different ways keeps its rooms and cleaning mode; those change in
+  the Matic app.
 - **Water refill.** When the robot runs out of water while mopping, it drives to
   the sink and waits there to be refilled. The vacuum shows paused with a
   `water_refill` attribute of `heading_to_sink` or `waiting_for_refill`, a plan
@@ -350,8 +358,8 @@ These pass on the simulated robot only. If one goes wrong for you, please
 - **Starting and stopping a clean as a user who isn't an administrator.**
 - **Two changes to a running clean.** Clean room next, and skipping the custom
   area the robot is cleaning. Skipping a waiting room worked on a robot.
-- **Turning a Matic app schedule on or off, or removing it.** Check the result
-  in the Matic app. Home Assistant can't bring back a schedule it removed.
+- **Adding, changing, switching or removing a Matic app schedule**, for cleaning
+  or water refills. Check the result in the Matic app.
 - **The Tiptoe switch and its start and end times.** Tiptoe for one room of a
   plan worked on a robot.
 - **Photo checks at an exact spot.** Saved viewpoints, photos taken around a full

@@ -136,7 +136,7 @@ def _pose_session(
                 session_active=False,
             )
         ),
-        telemetry=Store(SimpleNamespace(zones=())),
+        telemetry=Store(SimpleNamespace(zones=(), floor_zones=())),
         poses=Store({} if pose is None else {1: pose}),
     )
     session.pose_on = partial(RobotSession.pose_on, session)
@@ -1093,7 +1093,6 @@ async def test_area_workspace_lists_current_and_stale_private_areas() -> None:
     )
     hass = _hass(_entry(runtime))
     view = MaticAreasView()
-
     with patch(
         "custom_components.matic_robot.area_views.area_binding_status",
         wraps=area_binding_status,
@@ -1152,6 +1151,7 @@ async def test_area_workspace_lists_current_and_stale_private_areas() -> None:
         "zones": [
             {
                 "kind": "no_go",
+                "region": "1-1-0-b6c6944dee2200e7",
                 "outline": [[0.2, 0.2], [0.6, 0.2], [0.6, 0.6], [0.2, 0.6]],
                 "holes": [],
                 "room_ids": ["room-1"],

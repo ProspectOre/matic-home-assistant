@@ -4,27 +4,44 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from .sim_mission import bytes_field
+from .sim_mission import bytes_field, fixed32_int, read_fields, uuid_wire
 
 if TYPE_CHECKING:
+    from uuid import UUID
+
     from .hermes_sim import SimulatedRobot
 
-_REMOVE, _TOGGLE = 0x1A, 0x22
 _ON, _OFF = bytes_field(8, b""), bytes_field(9, b"")
+# Each channel's collection, and what its request fields ask for.
+EDIT_CHANNELS = {
+    "edit_schedule": ("schedule_events", {2: "save", 3: "remove", 4: "toggle"}),
+    "edit_sink_summon_schedule": ("sink_summons", {1: "save", 2: "remove"}),
+}
 
 
-def edit_schedule(robot: SimulatedRobot, payload: bytes) -> None:
-    """Remove (field 3) or flip (field 4) the schedule under the sent key."""
+def refill_key(event_id: UUID, *, mission_id: int = 42) -> bytes:
+    """Encode the key a real robot stores a refill schedule under."""
+    return bytes_field(1, bytes_field(1, uuid_wire(event_id))) + bytes_field(
+        2, fixed32_int(2, mission_id)
+    )
+
+
+def edit_schedule(robot: SimulatedRobot, channel: str, payload: bytes) -> None:
+    """Save, remove or flip one schedule, storing a saved one as it was sent."""
     if robot.ignore_schedule_edits:
         return
-    tag, length, key = payload[0], payload[1], payload[2:]
-    assert tag in (_REMOVE, _TOGGLE) and length == len(key)
-    kept = []
-    for stored, value in robot.entries("schedule_events") or []:
-        if stored == key:
-            if tag == _REMOVE:
-                continue
+    collection, requests = EDIT_CHANNELS[channel]
+    ((number, _, body),) = read_fields(payload)
+    assert isinstance(body, bytes)
+    stored = dict(robot.entries(collection) or [])
+    match requests[number]:
+        case "save":
+            (_, _, key), (_, _, event) = read_fields(body)
+            stored[key] = event
+        case "remove":
+            stored.pop(body, None)
+        case "toggle":
+            value = stored[body]
             old, new = (_ON, _OFF) if _ON in value else (_OFF, _ON)
-            value = value.replace(old, new)
-        kept.append((stored, value))
-    robot.set_native_schedules(kept)
+            stored[body] = value.replace(old, new)
+    robot.set_collection(collection, stored.items())

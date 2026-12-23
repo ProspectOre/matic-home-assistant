@@ -187,13 +187,19 @@ def readable_zones(entry: MaticConfigEntry) -> tuple[MapZone, ...] | None:
 
 
 def near_no_go_zone(
-    zones: tuple[MapZone, ...], mission_id: int, point: tuple[float, float]
+    zones: tuple[MapZone, ...],
+    mission_id: int,
+    point: tuple[float, float],
+    reach: float = NO_GO_MARGIN_METERS,
 ) -> bool:
-    """Return whether the robot standing at ``point`` would reach a zone it avoids."""
+    """Return whether a zone the robot avoids lies within ``reach`` of ``point``.
+
+    The default is what the robot covers standing there.
+    """
     return any(
         zone.kind in _KEEP_OUT_ZONES
         and zone.mission_id == mission_id
-        and zone_overlaps_circle(zone, point, NO_GO_MARGIN_METERS)
+        and zone_overlaps_circle(zone, point, reach)
         for zone in zones
     )
 

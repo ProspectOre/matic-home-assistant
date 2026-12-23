@@ -3,15 +3,32 @@
 from __future__ import annotations
 
 import math
-import struct
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from enum import IntEnum, StrEnum
+from enum import StrEnum
 from uuid import UUID, uuid4
 
-from google.protobuf.message import DecodeError
-
-from .wire import decode_fields, first_bytes
+from .wire_encoding import (
+    bytes_field as _field,
+)
+from .wire_encoding import (
+    fixed32_field as _fixed32,
+)
+from .wire_encoding import (
+    fixed64_field as _fixed64,
+)
+from .wire_encoding import (
+    float_field as _float_field,
+)
+from .wire_encoding import (
+    varint as _varint,
+)
+from .wire_encoding import (
+    varint_field as _varint_field,
+)
+from .wire_encoding import (
+    wrapped_uuid as _wrapped_uuid,
+)
 
 
 class UserCommand(StrEnum):
@@ -56,6 +73,13 @@ _COVERAGE_SETTING_VALUES = {
 }
 
 
+class StainKind(StrEnum):
+    """What a stain clean is for, as the Matic app asks."""
+
+    DRY = "dry"
+    WET = "wet"
+
+
 class HermesConnectionKind(StrEnum):
     """Connection origins supported by Matic's official Hermes client."""
 
@@ -84,7 +108,6 @@ _FLOAT32_MAX = 3.4028234663852886e38
 _SESSION_KEY_LENGTH = 22
 _SESSION_KEY_PREFIX = bytes.fromhex("1214121209")
 _FIXED64_FIELD_2 = 0x11
-_FIXED32_FIELD_2 = 0x15
 
 
 def encode_user_command(command: UserCommand) -> bytes:
@@ -230,21 +253,11 @@ def encode_coverage_command(
     )
     if len(modes) != len(normalized_regions):
         raise ValueError("one cleaning mode is required per region")
-    goal_field = 1 if ordered else 2
-    goals = b"".join(
-        _field(
-            goal_field,
-            _coverage_goal(
-                partition_id=partition_id,
-                region_id=region_id,
-                spec=spec,
-                command_id=str(command_id_factory()),
-            ),
-        )
-        for region_id, setting, mode in zip(
-            normalized_regions, settings, modes, strict=True
-        )
-        for spec in _coverage_specs(mode, _COVERAGE_SETTING_VALUES[setting])
+    goals = encode_coverage_goals(
+        partition_id=partition_id,
+        rooms=tuple(zip(normalized_regions, settings, modes, strict=True)),
+        ordered=ordered,
+        command_id_factory=command_id_factory,
     )
     coverage = (
         _field(2, _field(2, _field(1, b"")))
@@ -359,6 +372,52 @@ def encode_custom_coverage_command(
     session identity, as it does for room coverage, so it can recognise its
     own mission; otherwise that identity is generated like the other IDs.
     """
+    return _drawn_coverage_command(
+        mission_id=mission_id,
+        circles=circles,
+        specs=_coverage_specs(
+            cleaning_mode, _COVERAGE_SETTING_VALUES[coverage_setting]
+        ),
+        command_id_factory=command_id_factory,
+        session_id=session_id,
+    )
+
+
+def encode_stain_command(
+    *,
+    mission_id: int,
+    circle: tuple[float, float, float],
+    kind: StainKind,
+    session_id: UUID,
+    command_id_factory: Callable[[], UUID] = uuid4,
+) -> bytes:
+    """Encode the app's Target stain clean: one drawn circle, mopped three times.
+
+    A dry stain is vacuumed too. The mop goals carry setting 0, where every
+    other clean sends Standard. Only the goals differ from a custom area.
+    """
+    mop = tuple(_coverage_spec(0, 0, 1, behavior) for behavior in range(4)) * 3
+    vacuum = _coverage_specs(
+        CleaningMode.VACUUM, _COVERAGE_SETTING_VALUES[CoverageSetting.STANDARD]
+    )
+    return _drawn_coverage_command(
+        mission_id=mission_id,
+        circles=(circle,),
+        specs=vacuum + mop if kind is StainKind.DRY else mop,
+        command_id_factory=command_id_factory,
+        session_id=session_id,
+    )
+
+
+def _drawn_coverage_command(
+    *,
+    mission_id: int,
+    circles: Sequence[tuple[float, float, float]],
+    specs: Sequence[bytes],
+    command_id_factory: Callable[[], UUID],
+    session_id: UUID | None,
+) -> bytes:
+    """Encode one coverage command that runs every spec on the drawn circles."""
     if not circles:
         raise ValueError("at least one circle is required")
     if len(circles) > 512:
@@ -375,17 +434,8 @@ def encode_custom_coverage_command(
             raise ValueError("circle radius must be between 0.05 and 2.5 meters")
         normalized.append((x, y, radius))
 
-    setting_value = _COVERAGE_SETTING_VALUES[coverage_setting]
     custom_partition_id = str(command_id_factory())
-    circles_message = b"".join(
-        _field(
-            1,
-            _field(1, _float_field(1, x) + _float_field(2, y))
-            + _float_field(2, radius),
-        )
-        for x, y, radius in normalized
-    )
-    drawn_area = _field(2, circles_message)
+    drawn_area = _field(2, b"".join(_drawn_circle(*circle) for circle in normalized))
     target = (
         _field(1, _field(1, _wrapped_uuid(custom_partition_id)))
         + _field(2, _field(3, drawn_area))
@@ -401,7 +451,7 @@ def encode_custom_coverage_command(
             )
             + _field(7, target),
         )
-        for spec in _coverage_specs(cleaning_mode, setting_value)
+        for spec in specs
     )
     coverage = (
         _field(2, _field(2, _field(1, b"")))
@@ -662,6 +712,29 @@ def _coverage_specs(
     )
 
 
+def encode_coverage_goals(
+    *,
+    partition_id: str,
+    rooms: Sequence[tuple[str, CoverageSetting, CleaningMode]],
+    ordered: bool,
+    command_id_factory: Callable[[], UUID] = uuid4,
+) -> bytes:
+    """Encode every pass over each room, as a start and a schedule both carry them."""
+    return b"".join(
+        _field(
+            1 if ordered else 2,
+            _coverage_goal(
+                partition_id=str(UUID(partition_id)),
+                region_id=str(UUID(region_id)),
+                spec=spec,
+                command_id=str(command_id_factory()),
+            ),
+        )
+        for region_id, setting, mode in rooms
+        for spec in _coverage_specs(mode, _COVERAGE_SETTING_VALUES[setting])
+    )
+
+
 def _coverage_goal(
     *, partition_id: str, region_id: str, spec: bytes, command_id: str
 ) -> bytes:
@@ -675,14 +748,6 @@ def _coverage_goal(
         + _field(3, _field(3, _field(2, _wrapped_uuid(region_id))))
     )
     return goal + _field(7, target)
-
-
-def _wrapped_uuid(value: str) -> bytes:
-    uuid_int = UUID(value).int
-    return _field(
-        2,
-        _fixed64(1, uuid_int >> 64) + _fixed64(2, uuid_int & ((1 << 64) - 1)),
-    )
 
 
 def encode_robot_name(name: str) -> bytes:
@@ -742,68 +807,58 @@ def encode_tiptoe(field: str, value: int | bool) -> bytes:
     )
 
 
-class ScheduleEdit(IntEnum):
-    """An ``edit_schedule`` request that names a schedule by its key alone."""
-
-    REMOVE = 3
-    # Flips the enabled state; the request can't say which way.
-    TOGGLE = 4
+def _drawn_circle(x: float, y: float, radius: float) -> bytes:
+    """Encode one drawn circle, in the map coordinates of room boundaries."""
+    centre = _field(1, _float_field(1, x) + _float_field(2, y))
+    return _field(1, centre + _float_field(2, radius))
 
 
-def is_schedule_key(key: bytes) -> bool:
-    """Whether ``key`` is {1: {2: mission fixed32}, 3: {1: {2: event UUID}}}."""
-    try:
-        mission = first_bytes(key, 1)
-        event = first_bytes(first_bytes(first_bytes(key, 3), 1), 2)
-        words = [(field.number, field.wire_type) for field in decode_fields(event)]
-    except DecodeError:
-        return False
-    return (
-        len(mission) == 5
-        and mission[0] == _FIXED32_FIELD_2
-        # A UUID word that is zero is left out.
-        and words in ([(1, 1), (2, 1)], [(1, 1)], [(2, 1)])
-        and key == _field(1, mission) + _field(3, _field(1, _field(2, event)))
+def encode_zone_addition(
+    *, mission_id: int, x: float, y: float, radius: float
+) -> bytes:
+    """Encode the command that makes one circle a zone; its channel sets the kind.
+
+    The layout matches a sample from the app's encoder; no robot has received
+    one built here yet.
+    """
+    if not all(math.isfinite(value) for value in (x, y, radius)) or radius <= 0:
+        raise ValueError("a zone needs a finite centre and a positive radius")
+    return _field(1, encode_mission_id(mission_id)) + _field(
+        4, _field(2, _drawn_circle(x, y, radius))
     )
 
 
-def encode_schedule_edit(edit: ScheduleEdit, key: bytes) -> bytes:
-    """Encode an edit of the schedule stored under this ``schedule_events`` key.
+def encode_zone_removal(*, mission_id: int, region_id: int) -> bytes:
+    """Encode the command that removes one region; its channel sets the kind.
 
-    The layout matches encoder samples; no robot has received one from here yet.
+    ``region_id`` is field 2 of the region's ``zones`` key, 0 when left off.
     """
-    if not is_schedule_key(key):
-        raise ValueError("not a schedule key")
-    return _field(edit, key)
+    if not 0 <= region_id <= 0xFFFFFFFF:
+        raise ValueError("region_id must fit in an unsigned 32-bit integer")
+    return _field(1, encode_mission_id(mission_id)) + _field(3, _varint(region_id))
 
 
-def _field(number: int, value: bytes) -> bytes:
-    return _varint((number << 3) | 2) + _varint(len(value)) + value
+def encode_floor_zone_addition(
+    *, mission_id: int, floor_type: int, x: float, y: float, radius: float
+) -> bytes:
+    """Encode the command that tells the robot what floor one circle has.
+
+    ``floor_type`` is 1 for hard floor or 2 for carpet. Like the zone commands,
+    this matches a sample and awaits a check on a robot.
+    """
+    if floor_type not in (1, 2):
+        raise ValueError("floor_type must be hard floor or carpet")
+    return _field(1, encode_mission_id(mission_id)) + _field(
+        2,
+        _varint_field(2, floor_type)
+        + _field(3, _field(2, _drawn_circle(x, y, radius))),
+    )
 
 
-def _varint_field(number: int, value: int) -> bytes:
-    return _varint(number << 3) + _varint(value)
-
-
-def _fixed32(number: int, value: int) -> bytes:
-    return _varint((number << 3) | 5) + value.to_bytes(4, "little")
-
-
-def _float_field(number: int, value: float) -> bytes:
-    """Encode protobuf float while matching official omission of zero."""
-    if value == 0:
-        return b""
-    return _fixed32(number, struct.unpack("<I", struct.pack("<f", value))[0])
-
-
-def _fixed64(number: int, value: int) -> bytes:
-    return _varint((number << 3) | 1) + value.to_bytes(8, "little")
-
-
-def _varint(value: int) -> bytes:
-    output = bytearray()
-    while value > 0x7F:
-        output.append((value & 0x7F) | 0x80)
-        value >>= 7
-    output.append(value)
-    return bytes(output)
+def encode_floor_zone_removal(*, mission_id: int, region_id: int) -> bytes:
+    """Encode the command that removes one floor zone by its UUID's integer."""
+    if not 0 < region_id < 1 << 128:
+        raise ValueError("region_id must be a UUID's integer")
+    words = enumerate((region_id >> 64, region_id & ((1 << 64) - 1)), start=1)
+    uuid = b"".join(_fixed64(number, word) for number, word in words if word)
+    return _field(1, encode_mission_id(mission_id)) + _field(3, _field(2, uuid))

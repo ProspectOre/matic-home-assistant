@@ -46,6 +46,11 @@ class Faults:
     once when a subscription is open.
     """
 
+    # A reader that closes its side without acknowledging gets one entry of these.
+    needs_acknowledging = frozenset(
+        {"latest_pose", "map_combined_coverage", "semantics_override", "zones"}
+    )
+
     def __init__(self, wake: Callable[[str], None]) -> None:
         self._wake = wake
         self._pace: dict[str, float | None] = {}

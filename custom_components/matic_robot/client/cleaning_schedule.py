@@ -28,7 +28,7 @@ from .wire import (
 _SCHEDULE_MAX_BYTES = 64 * 1024
 _SCHEDULE_MAX_FIELDS = 1024
 _SCHEDULE_MAX_UUIDS = 256
-_WEEKDAYS = (
+WEEKDAYS = (
     "monday",
     "tuesday",
     "wednesday",
@@ -41,33 +41,38 @@ _SCHEDULE_ROOM_MAX_FIELDS = 16 * 1024
 _SCHEDULE_BLOCK_ROOM_PATH = (7, 3, 3)
 
 
-def decode_schedule(payload: bytes) -> CleaningSchedule | None:
-    """Decode a robot-native weekly cleaning schedule."""
-    if len(payload) > _SCHEDULE_MAX_BYTES:
-        return None
-    try:
-        weekly = telemetry_bytes(
-            payload, 1, max_bytes=_SCHEDULE_MAX_BYTES, max_fields=_SCHEDULE_MAX_FIELDS
-        )
-        days = telemetry_bytes(weekly, 1)
-        schedule_time = telemetry_bytes(weekly, 3)
-        minute_of_day = telemetry_varint(schedule_time, 1)
-    except DecodeError:
-        return None
-
+def decode_weekly(payload: bytes) -> tuple[tuple[str, ...], int | None, str | None]:
+    """Decode the weekdays, the minute of the day and the time zone of an event."""
+    weekly = telemetry_bytes(
+        payload, 1, max_bytes=_SCHEDULE_MAX_BYTES, max_fields=_SCHEDULE_MAX_FIELDS
+    )
+    days = telemetry_bytes(weekly, 1)
+    schedule_time = telemetry_bytes(weekly, 3)
+    minute_of_day = telemetry_varint(schedule_time, 1)
     weekdays: list[str] = []
-    for number, name in enumerate(_WEEKDAYS, start=1):
+    for number, name in enumerate(WEEKDAYS, start=1):
         try:
             if telemetry_varint(days, number):
                 weekdays.append(name)
         except DecodeError:
             continue
     try:
-        timezone_payload = telemetry_bytes(schedule_time, 4)
-        timezone = decode_text_field(timezone_payload, 2)
+        timezone = decode_text_field(telemetry_bytes(schedule_time, 4), 2)
     except DecodeError:
         timezone = None
+    return (
+        tuple(weekdays),
+        minute_of_day if 0 <= minute_of_day < 1440 else None,
+        timezone,
+    )
+
+
+def decode_schedule(payload: bytes) -> CleaningSchedule | None:
+    """Decode a robot-native weekly cleaning schedule."""
+    if len(payload) > _SCHEDULE_MAX_BYTES:
+        return None
     try:
+        weekdays, minute_of_day, timezone = decode_weekly(payload)
         name_fields = bounded_fields(
             payload, max_bytes=_SCHEDULE_MAX_BYTES, max_fields=_SCHEDULE_MAX_FIELDS
         )
@@ -78,8 +83,8 @@ def decode_schedule(payload: bytes) -> CleaningSchedule | None:
         return None
     return CleaningSchedule(
         name=decode_text_from_fields(name_fields, 2),
-        weekdays=tuple(weekdays),
-        minute_of_day=minute_of_day if 0 <= minute_of_day < 1440 else None,
+        weekdays=weekdays,
+        minute_of_day=minute_of_day,
         timezone=timezone,
         ordered=ordered,
         enabled=enabled,

@@ -140,7 +140,7 @@ const settleQueueOperation = (
 
 const QUEUE_REFUSED: Readonly<Record<string, readonly [string, string]>> = {
   queue_no_clean_running: ["v4_notice_queue_not_cleaning", "Rooms and areas can only be changed while the robot is cleaning."],
-  queue_current_room_unknown: ["v4_notice_queue_between_rooms", "The robot isn't in a room on this map right now. Try again once it's cleaning a room."],
+  queue_current_room_unknown: ["v4_notice_queue_between_rooms", "The robot is between rooms. Try again once it's cleaning."],
   queue_plan_unreadable: ["v4_notice_queue_unreadable", "This clean includes a custom area, so its rooms can't be changed here. Use the Matic app."],
   queue_room_not_queued: ["v4_notice_queue_not_queued", "That room isn't waiting in this clean."],
   queue_room_already_queued: ["v4_notice_queue_room_already_queued", "That room is already waiting in this clean."],

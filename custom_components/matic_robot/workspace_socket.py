@@ -17,7 +17,7 @@ from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, Unauthorized
 
-from .client import AuthenticationRequiredError
+from .client import AuthenticationRequiredError, MapZone
 from .const import DOMAIN, EVENT_ACTIVITY_OBSERVED, EVENT_CLEANING_FINISHED
 from .slam_scene import scene_snapshot_key
 from .slam_view_data import catalog_entry_projection, pose_projection
@@ -260,7 +260,7 @@ class WorkspaceSocket:
         serial_number = session.info.serial_number
         plans = runtime.cleaning_plans
         tracked.source_state["session"] = self._session_state(session)
-        tracked.source_state["zones"] = session.telemetry.value.zones
+        tracked.source_state["zones"] = self._zones_state(session)
         tracked.source_state["plans"] = plans.catalog.plans(serial_number)
         tracked.source_state["cleaning_defaults"] = self._cleaning_defaults(runtime)
         tracked.source_state["areas"] = plans.catalog.areas(serial_number)
@@ -375,7 +375,7 @@ class WorkspaceSocket:
             resources.append("robot_state")
         # Robot zones ride the areas view; a zone drawn in the Matic app
         # reaches an open map through this revision.
-        zones = session.telemetry.value.zones
+        zones = self._zones_state(session)
         if zones != tracked.source_state.get("zones"):
             resources.append("areas")
         tracked.source_state["zones"] = zones
@@ -501,6 +501,12 @@ class WorkspaceSocket:
     def _session_state(session: RobotSession) -> tuple[bool, RobotOperationalState]:
         """Return reachability and operational state for change detection."""
         return session.error.value is None, session.state.value.operational
+
+    @staticmethod
+    def _zones_state(session: RobotSession) -> tuple[tuple[MapZone, ...], ...]:
+        """Return every zone the areas view draws."""
+        telemetry = session.telemetry.value
+        return telemetry.zones, telemetry.floor_zones
 
     @staticmethod
     def _cleaning_defaults(runtime: MaticRuntimeData) -> tuple[str, str]:

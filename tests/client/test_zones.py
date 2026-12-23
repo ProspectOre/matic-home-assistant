@@ -3,17 +3,25 @@
 from __future__ import annotations
 
 import struct
+from dataclasses import replace
 
 import pytest
 from google.protobuf.message import DecodeError
 
-from custom_components.matic_robot.client.models import HermesCollectionEntry, MapZone
+from custom_components.matic_robot.client.models import (
+    FloorPlan,
+    HermesCollectionEntry,
+    MapZone,
+    Room,
+)
 from custom_components.matic_robot.client.zones import (
     MAX_ZONES,
     decode_zone,
     decode_zones,
     zone_overlaps_circle,
     zone_overlaps_polygon,
+    zones_cover_circle,
+    zones_cover_zone,
 )
 from tests.wire_builders import _bfield, _fixed32, _varint, _vfield
 
@@ -60,7 +68,7 @@ def test_decode_zone_reads_class_from_the_key_and_keeps_holes() -> None:
     no_go = decode_zone(
         HermesCollectionEntry(_key(42, region_id=1), _value(holes=(HOLE,)))
     )
-    assert no_go == MapZone(42, "no_go", 0, SQUARE, (HOLE,))
+    assert no_go == MapZone(42, "no_go", 0, SQUARE, (HOLE,), region_id=1)
     for class_value, kind in ((2, "stairs"), (3, "pass_through"), (1, "unknown")):
         zone = decode_zone(HermesCollectionEntry(_key(41, class_value), _value()))
         assert (zone.kind, zone.class_value, zone.holes) == (kind, class_value, ())
@@ -95,13 +103,15 @@ def test_decode_zone_names_its_fields_without_reading_the_border() -> None:
         "value/6:2/1:2/1:2",
     )
     # The paths are a diagnostics aid, not part of what makes two zones equal.
-    assert zone == MapZone(42, "stairs", 2, SQUARE)
+    assert zone == MapZone(42, "stairs", 2, SQUARE, region_id=1)
 
 
 @pytest.mark.parametrize(
     "entry",
     [
         HermesCollectionEntry(_key(1, 2) + _vfield(3, 2), _value()),
+        HermesCollectionEntry(_key(1, region_id=1) + _vfield(2, 2), _value()),
+        HermesCollectionEntry(_key(1, region_id=2**32), _value()),
         HermesCollectionEntry(b"", _value()),
         HermesCollectionEntry(_key(1), b""),
         HermesCollectionEntry(_key(1), _bfield(1, b"")),
@@ -187,3 +197,42 @@ def test_zone_overlap_with_cleaning_circles() -> None:
     # A zero-length edge still measures distance to its point.
     pinched = _zone(outline=((0.0, 0.0), (0.0, 0.0), (2.0, 0.0), (2.0, 2.0)))
     assert zone_overlaps_circle(pinched, (-0.1, -0.1), 0.2)
+
+
+def test_zone_coverage_counts_only_floor_the_robot_can_reach() -> None:
+    room = Room("study", "Study", "study", b"", SQUARE)
+    floor = FloorPlan(7, "floor", b"", (room,))
+    zone = _zone()
+    assert zones_cover_circle((zone,), floor, (1.0, 1.0), 0.5)
+    # Past the wall there is nothing to keep the robot out of.
+    assert zones_cover_circle((zone,), floor, (1.9, 1.0), 0.5)
+    # A hole, another floor's zone and no zone at all leave it open.
+    assert not zones_cover_circle((_zone(holes=(HOLE,)),), floor, (1.0, 1.0), 0.5)
+    other = replace(zone, mission_id=8)
+    assert not zones_cover_circle((other,), floor, (1.0, 1.0), 0.5)
+    assert not zones_cover_circle((), floor, (1.0, 1.0), 0.5)
+    # Two regions can hold a circle between them.
+    halves = (
+        _zone(outline=((0.0, 0.0), (1.0, 0.0), (1.0, 2.0), (0.0, 2.0))),
+        _zone(outline=((1.0, 0.0), (2.0, 0.0), (2.0, 2.0), (1.0, 2.0))),
+    )
+    assert zones_cover_circle(halves, floor, (1.01, 1.0), 0.5)
+    assert not zones_cover_circle(halves[:1], floor, (1.01, 1.0), 0.5)
+
+
+def test_an_earlier_zone_is_held_only_while_all_of_it_is() -> None:
+    old = _zone(holes=(HOLE,))
+    bigger = ((-0.5, 0.0), (2.0, 0.0), (2.0, 2.0), (-0.5, 2.0))
+    # Joined to more floor, redrawn a little smaller, or split in two.
+    assert zones_cover_zone((_zone(outline=bigger),), old)
+    redrawn = ((0.03, 0.03), (1.97, 0.03), (1.97, 1.97), (0.03, 1.97))
+    assert zones_cover_zone((_zone(outline=redrawn, holes=(HOLE,)),), old)
+    left = _zone(outline=((0.0, 0.0), (1.0, 0.0), (1.0, 2.0), (0.0, 2.0)))
+    right = _zone(outline=((1.0, 0.0), (2.0, 0.0), (2.0, 2.0), (1.0, 2.0)))
+    assert zones_cover_zone((left, right), old)
+    # Trimmed, opened in the middle, gone, or now another kind or floor.
+    assert not zones_cover_zone((left,), old)
+    assert not zones_cover_zone((old,), _zone())
+    assert not zones_cover_zone((), old)
+    assert not zones_cover_zone((replace(old, class_value=3),), old)
+    assert not zones_cover_zone((replace(old, mission_id=8),), old)

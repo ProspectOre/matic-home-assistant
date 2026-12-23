@@ -11,6 +11,7 @@ from .commands import (
     CoverageSetting,
     QueueAction,
     QueueChangeError,
+    StainKind,
     UserCommand,
     encode_posture,
 )
@@ -37,6 +38,7 @@ from .exceptions import (
     CertificateMismatchError,
     CoverageGuardError,
     CoverageGuardReason,
+    EndpointUnsupportedError,
     IdentityRefusedError,
     InvalidRobotCertificateError,
     MaticError,
@@ -81,16 +83,29 @@ from .models import (
     ZoneKind,
 )
 from .observations import MAX_OBSERVATIONS
+from .queue_progress import QueueChange
 from .queue_snapshot import (
     QueueRoom,
     QueueSnapshot,
     decode_queue_snapshot,
     queue_session_tag,
 )
+from .readback import async_confirm_readback
 from .schedule_edits import (
+    ScheduleArrivedError,
     ScheduleChangedError,
     ScheduleUnconfirmedError,
     StoredSchedule,
+)
+from .schedule_messages import (
+    ScheduleKind,
+    WeeklyTime,
+    encode_cleaning_event,
+    encode_refill_event,
+    encode_zone,
+    with_cleaning,
+    with_name,
+    with_weekly_time,
 )
 from .slam_tiles import (
     MAX_SLAM_TILES,
@@ -111,7 +126,15 @@ from .supervisor import WatchStatus
 from .tiptoe_codec import Tiptoe, TiptoeField, decode_tiptoe
 from .tls import PeerIdentity, async_fetch_peer_certificate, validate_certificate
 from .wire import uuid_string, wire_shape
-from .zones import room_at, zone_overlaps_circle, zone_overlaps_polygon
+from .zone_edits import EditableZoneKind
+from .zones import (
+    MAX_ZONES,
+    room_at,
+    zone_overlaps_circle,
+    zone_overlaps_polygon,
+    zones_cover_circle,
+    zones_cover_zone,
+)
 
 __all__ = [
     "HERMES_ENDPOINTS",
@@ -122,6 +145,7 @@ __all__ = [
     "MAX_OBSERVATIONS",
     "MAX_SLAM_TILES",
     "MAX_TILE_ENTRY_BYTES",
+    "MAX_ZONES",
     "PHOTO_COLLECTION",
     "ROBOT_ALERTS",
     "ROBOT_ALERT_OPTIONS",
@@ -144,6 +168,8 @@ __all__ = [
     "CoverageVerifier",
     "CuesGestureStatus",
     "CuesVoiceStatus",
+    "EditableZoneKind",
+    "EndpointUnsupportedError",
     "FloorPlan",
     "HermesCollectionEntry",
     "HermesCredential",
@@ -159,6 +185,7 @@ __all__ = [
     "PairingModeRequiredError",
     "PeerIdentity",
     "QueueAction",
+    "QueueChange",
     "QueueChangeError",
     "QueueRoom",
     "QueueSnapshot",
@@ -170,19 +197,24 @@ __all__ = [
     "RobotTelemetry",
     "Room",
     "RunProgress",
+    "ScheduleArrivedError",
     "ScheduleChangedError",
+    "ScheduleKind",
     "ScheduleUnconfirmedError",
     "SinkLocationUnavailableError",
     "SlamSemanticTile",
     "SlamStructureTile",
     "SlamTile",
+    "StainKind",
     "StoredSchedule",
     "Tiptoe",
     "TiptoeField",
     "UserCommand",
     "WatchStatus",
+    "WeeklyTime",
     "ZoneKind",
     "apply_coverage_tile",
+    "async_confirm_readback",
     "async_fetch_peer_certificate",
     "coverage_floor_hash",
     "coverage_region_hash",
@@ -194,7 +226,10 @@ __all__ = [
     "decode_slam_structure_tile",
     "decode_slam_tile",
     "decode_tiptoe",
+    "encode_cleaning_event",
     "encode_posture",
+    "encode_refill_event",
+    "encode_zone",
     "is_sha256_hex",
     "mission_token",
     "native_session_hash",
@@ -213,6 +248,11 @@ __all__ = [
     "uuid_string",
     "validate_certificate",
     "wire_shape",
+    "with_cleaning",
+    "with_name",
+    "with_weekly_time",
     "zone_overlaps_circle",
     "zone_overlaps_polygon",
+    "zones_cover_circle",
+    "zones_cover_zone",
 ]
