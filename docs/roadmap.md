@@ -14,7 +14,7 @@ discuss an item, open a
 Beta 1 waits for these, and for the last fixes and robot checks. The
 [draft notes](release-notes-0.6.0-beta1.md) list what is already in it.
 
-- A Matic Map card for dashboards, and translations (PRO-89).
+- Translations (PRO-89).
 - Renaming the robot (PRO-108), its floors and its rooms (PRO-111).
 - Deleting photos from the robot (PRO-122).
 - No-go, pass-through and carpet areas (PRO-111).

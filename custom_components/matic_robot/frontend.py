@@ -90,6 +90,9 @@ MATIC_MAP_STUDIO_V4_ROOT_PATH = (
     f"/matic_robot/{MANIFEST_VERSION}-{MATIC_MAP_STUDIO_V4_VERSION}/map-studio-v4"
 )
 MATIC_MAP_STUDIO_V4_PATH = f"{MATIC_MAP_STUDIO_V4_ROOT_PATH}/index.js"
+# Every Home Assistant page loads this small module, which offers the dashboard
+# card and loads the rest once a dashboard shows one.
+MATIC_MAP_CARD_PATH = f"{MATIC_MAP_STUDIO_V4_ROOT_PATH}/card-loader.js"
 # The panel element name is versioned independently from the integration
 # manifest.  Home Assistant keeps a custom-element registry alive while its
 # SPA changes panels, so reusing the same tag can leave an older constructor
@@ -192,6 +195,7 @@ async def async_register_frontend(hass: HomeAssistant) -> None:
     hass.http.register_view(floor_layers_view)
     hass.http.register_view(run_thumbnail_view)
     frontend.add_extra_js_url(hass, MATIC_ICONS_PATH)
+    frontend.add_extra_js_url(hass, MATIC_MAP_CARD_PATH)
     # Keep panel_custom optional for headless installations.
     from homeassistant.components.panel_custom import async_register_panel
 
