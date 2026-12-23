@@ -70,8 +70,8 @@ class MaticGetSchedulesTool(MaticTool):
         "Returns the weekly cleaning schedules set in the Matic app, with their "
         "rooms and cleaning mode, and the scheduled runs still to start. Reads up "
         "to 64 schedules. When schedules_readable is false, the robot's schedules "
-        "couldn't be read, so say they are unknown. Read-only: schedules are "
-        "changed in the Matic app."
+        "couldn't be read, so say they are unknown. Read-only: this can't "
+        "change a schedule."
     )
     annotations = READ_ONLY
     parameters = llm.Tool.parameters.extend(

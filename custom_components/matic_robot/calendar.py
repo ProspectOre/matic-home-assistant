@@ -31,7 +31,7 @@ async def async_setup_entry(
 
 
 class MaticScheduleCalendar(MaticEntity, CalendarEntity):
-    """Show schedules set in the Matic app; editing stays in the app."""
+    """Show schedules set in the Matic app; Matic Map edits them."""
 
     _attr_translation_key = "native_schedules"
     # Schedule definitions are live context, as on the scheduled cleanings

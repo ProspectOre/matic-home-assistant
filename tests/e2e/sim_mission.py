@@ -53,6 +53,13 @@ def fixed64(number: int, value: int) -> bytes:
     return varint((number << 3) | 1) + struct.pack("<Q", value)
 
 
+def schedule_key(event_id: UUID, *, mission_id: int = 42) -> bytes:
+    """Encode the key a real robot stores a cleaning schedule under."""
+    return bytes_field(1, fixed32_int(2, mission_id)) + bytes_field(
+        3, bytes_field(1, uuid_wire(event_id))
+    )
+
+
 def schedule_event(
     *,
     name: str,
@@ -64,8 +71,11 @@ def schedule_event(
     ordered: bool = False,
     cleaning_mode: str | None = None,
     coverage_setting: int = 1,
+    event_id: UUID | None = None,
 ) -> tuple[bytes, bytes]:
     """Build one synthetic Hermes schedule entry using the observed wire shape.
+
+    Without ``event_id`` the key is only the name, which no edit can use.
 
     Weekdays use the observed protocol fields (1=Monday through 7=Sunday).
     Bytes are constructed independently of the production schedule decoder.
@@ -99,7 +109,7 @@ def schedule_event(
                 spec = varint_field(1, coverage_setting) + varint_field(4, mode)
                 goal += bytes_field(6, bytes_field(3, spec))
             payload += bytes_field(7, bytes_field(1 if ordered else 2, goal))
-    return name.encode(), payload
+    return schedule_key(event_id) if event_id else name.encode(), payload
 
 
 def wifi_status(signal_dbm: int | None, *, ssid: str = "Test LAN") -> bytes:

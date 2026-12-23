@@ -68,7 +68,7 @@ administrators, disable that camera under the device's entities; this also
 removes the camera from dashboards. A user whose permissions leave out the
 camera does not get the map either.
 
-The saved-map, area, plan, queue, photo gallery, Wi-Fi, floor layer and history
+The saved-map, area, plan, queue, schedule, photo gallery, Wi-Fi, floor layer and history
 endpoints, and the workspace updates, require an administrator. The separate
 photographic map camera, a picture for dashboards, is disabled by default; if
 you enable it, Home Assistant's camera permissions govern access.

@@ -11,6 +11,7 @@ import { settingSwitch } from "./setting-switch";
 import { tiptoeControl } from "./tiptoe-control";
 import { MapOptions } from "./map-options";
 import "./robot-options";
+import "./robot-schedules";
 import type { MaticMapCanvasV4 } from "./map-canvas";
 
 // Robot settings' chunk, opened from the gear in the app bar and
@@ -86,6 +87,15 @@ export class MaticRobotSettingsV4 extends SpaceView {
       @reveal=${(event: CustomEvent<HTMLElement>) => this.#reveal(event.detail)}></matic-robot-options-v4>`;
   }
 
+  #schedules() {
+    const { host, robotDetails: details, selection } = this.state;
+    if (!selection.entryId) return nothing;
+    return html`<matic-robot-schedules-v4 .backend=${this.backend} .entryId=${selection.entryId}
+      .connected=${host.connected} .robotConnected=${host.robotConnected} .calendar=${details.schedules?.[0] ?? null}
+      .localize=${this.localize} .dates=${this.dates}
+      @reveal=${(event: CustomEvent<HTMLElement>) => this.#reveal(event.detail)}></matic-robot-schedules-v4>`;
+  }
+
   #storage() {
     if (!this.state.host.administrator) return nothing;
     const open = this._mapsStorage;
@@ -142,7 +152,8 @@ export class MaticRobotSettingsV4 extends SpaceView {
             key: "deep_mop", label: this.t("v4_deep_mop", "Double-pass mopping"), scope: this.t("v4_deep_mop_scope", "Mop each area twice on every run."),
           })}</div>
           ${tiptoeControl(this.tr, this.state, this.state.locale)}
-          ${robotDetails(this.tr, this.state)}` : nothing}
+          ${robotDetails(this.tr, this.state)}
+          ${this.#schedules()}` : nothing}
       ${this.#options()}
       <div class="ms-group settings-group">
         ${this.#mapOptions.render({ state: this.state, t: this.tr, intent: this.emit })}

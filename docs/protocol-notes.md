@@ -87,6 +87,12 @@ needs a recording or the app's own text.
   repeated field `2` the unordered one. Each room is at `7/3/3` within its
   block. The decoder reads both lists, keeps each room once in first-seen
   order, and leaves the order unknown when the lists are missing or mixed.
+- The entry's key is the mission ID (`1/2`, fixed32) and the event ID (`3/1/2`,
+  a UUID). `edit_schedule` takes that key as is: field `3` removes the
+  schedule, field `4` flips it on or off. A flip doesn't say which way, so it is
+  sent only right after a read shows the other state, and never again until a
+  read settles the first. The layout matches encoder samples; a real robot has
+  not been sent one yet.
   An ID anywhere else in a schedule is not a room.
 - Weekdays run Monday to Sunday.
 - The app acknowledges every schedule record on the stream before the robot
