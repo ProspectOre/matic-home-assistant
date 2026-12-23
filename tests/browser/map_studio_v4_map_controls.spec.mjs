@@ -357,11 +357,11 @@ for (const narrow of [false, true]) {
     // The note shows only while a renderer module loads, so this places one where the canvas does.
     await canvas(gallery).evaluate((element) => {
       const note = document.createElement("div");
-      note.className = "renderer-status";
+      note.className = "renderer-status placed";
       note.innerHTML = '<p class="loading">Loading map details and room names…</p>';
       element.renderRoot.querySelector(".map-root").append(note);
     });
-    const [above, below] = [await date.boundingBox(), await canvas(gallery).locator(".renderer-status .loading").boundingBox()];
+    const [above, below] = [await date.boundingBox(), await canvas(gallery).locator(".renderer-status.placed .loading").boundingBox()];
     expect(below.y).toBeGreaterThanOrEqual(above.y + above.height);
   });
 }

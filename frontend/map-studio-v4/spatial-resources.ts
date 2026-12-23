@@ -73,10 +73,10 @@ interface FloorListReads {
 
 const mapChangedNotice = notice("info", "v4_notice_map_changed", "The map changed, so choose what to clean again.");
 
-/** Owns admitted spatial frames, their read lifecycles and recovery. */
 /** What an entry without a confirmed floor is waiting for: a map version that can't be read never confirms one. */
 const unconfirmed = (entry: MapEntry) => entry.health === "unsupported" ? "blocked" : "verifying";
 
+/** Owns admitted spatial frames, their read lifecycles and recovery. */
 export class SpatialResources {
   readonly #store: WorkspaceStore;
   readonly #backend: MaticBackend;

@@ -141,7 +141,7 @@ for (const [width, height] of [[390, 844], [320, 568], [1440, 900]]) {
     const ui = await gallery(page, "area-review-saved");
     await ui.getByRole("textbox", { name: "Area name" }).fill("Entryway under the long table by the window");
     await ui.getByRole("button", { name: "More actions" }).click();
-    const reason = ui.locator("#delete-reason");
+    const reason = ui.locator("#held-reason");
     await expect(reason).toHaveText("Save or discard your changes first.");
     // Nothing clips it: the reason itself is what is drawn at each of its corners.
     expect(await reason.evaluate(element => {

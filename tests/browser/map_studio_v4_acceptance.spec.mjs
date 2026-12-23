@@ -615,7 +615,7 @@ test.describe("narrow touch", () => {
     await button(panel,"Choose rooms").tap();
     await panel.getByRole("checkbox",{name:"Kitchen"}).check();
     await button(panel,"Settings for Kitchen").tap();
-    const name = panel.locator(".room-identity .ms-row__title").filter({hasText:"Kitchen"}).first();
+    const name = panel.getByRole("heading",{level:2,name:"Kitchen",exact:true});
     await expect(name).toBeInViewport({ratio:0.95});
     const mode = panel.getByRole("combobox",{name:"Cleaning mode for Kitchen"});
     await mode.focus();
