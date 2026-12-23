@@ -193,13 +193,21 @@ def decode_floor_zone(entry: HermesCollectionEntry) -> MapZone:
     )
 
 
+def stored_zones(
+    updates: tuple[HermesCollectionEntry, ...],
+) -> tuple[HermesCollectionEntry, ...]:
+    """Keep each zone's latest update; one removed during a read has no value."""
+    latest = {entry.key: entry for entry in updates}
+    return tuple(entry for entry in latest.values() if entry.value)
+
+
 def decode_zones(
     entries: tuple[HermesCollectionEntry, ...],
     decode: Callable[[HermesCollectionEntry], MapZone] = decode_zone,
 ) -> tuple[MapZone, ...]:
     """Decode valid zones, skipping malformed entries."""
     zones: list[MapZone] = []
-    for entry in entries[:MAX_ZONES]:
+    for entry in stored_zones(entries)[:MAX_ZONES]:
         try:
             zones.append(decode(entry))
         except DecodeError:
