@@ -54,7 +54,7 @@ const COVERAGE_GUARD_NOTICES: Readonly<Record<string, readonly [string, string]>
   coverage_activity_unavailable: ["v4_notice_coverage_activity_unknown", "Home Assistant can't confirm whether the robot is cleaning, so check it first."],
   coverage_native_session_active: ["v4_notice_coverage_robot_busy", "The robot is already cleaning, so wait for it to finish."],
   coverage_identity_changed: ["v4_notice_coverage_task_changed", "The clean changed while starting, so check the robot first."],
-  daily_room_limit_reached: ["v4_notice_start_daily_limit", "This room reached its daily clean limit, so nothing was sent."],
+  daily_room_limit_reached: ["v4_notice_start_daily_limit", "The daily clean limit was reached, so nothing was sent."],
   spot_map_changed: ["v4_notice_start_map_changed", "The map changed, so nothing was sent. Tap the spot again."],
   spot_outside_room: ["v4_notice_start_map_changed", "The map changed, so nothing was sent. Tap the spot again."],
   stain_in_no_go_zone: ["v4_notice_stain_near_no_go", "The circle reaches a no-go zone or stairs, so nothing was sent. Make it smaller or move it."],

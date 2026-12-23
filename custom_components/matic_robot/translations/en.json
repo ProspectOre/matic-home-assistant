@@ -325,7 +325,7 @@
     "v4_stain_wet_note": "Only mops, without vacuuming.",
     "v4_stain_clean": "Clean this spot",
     "v4_stain_not_ready": "The robot can’t start a clean right now.",
-    "v4_notice_start_daily_limit": "This room reached its daily clean limit, so nothing was sent.",
+    "v4_notice_start_daily_limit": "The daily clean limit was reached, so nothing was sent.",
     "v4_notice_start_map_changed": "The map changed, so nothing was sent. Tap the spot again.",
     "v4_notice_stain_near_no_go": "The circle reaches a no-go zone or stairs, so nothing was sent. Make it smaller or move it.",
     "v4_notice_start_zones_unknown": "The robot’s no-go zones can’t be read right now, so nothing was sent. Try again in a minute.",
