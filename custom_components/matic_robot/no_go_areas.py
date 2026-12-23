@@ -37,7 +37,8 @@ MIN_RADIUS_METERS = 0.15
 MAX_RADIUS_METERS = 1.0
 # Kept free around the docked robot, so it can leave and come back.
 DOCK_CLEARANCE_METERS = 0.5
-READBACK_TIMEOUT_SECONDS = 10.0
+# Two reads of an empty list take three seconds each.
+READBACK_TIMEOUT_SECONDS = 12.0
 READBACK_INTERVAL_SECONDS = 0.5
 
 type _Zones = tuple[MapZone, ...]
