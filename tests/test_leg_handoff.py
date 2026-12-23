@@ -19,6 +19,7 @@ from custom_components.matic_robot.managed_run import (
 )
 from custom_components.matic_robot.robot_commands import PlanStart
 from tests.client.test_coverage_receipts import history_key
+from tests.event_capture import record_events
 from tests.plans.fakes import memory_manager
 from tests.session_fakes import FakeRobot, one_room_missions
 from tests.test_unreachable_room import KITCHEN, STUDY, _events, _session
@@ -138,9 +139,9 @@ async def _run(
         "finish_current_room": True
     }
     robot.show("docked")
-    events: list = []
-    for name in ("room_skipped", "room_completed"):
-        hass.bus.async_listen(f"matic_robot_{name}", events.append)
+    events = record_events(
+        hass, "matic_robot_room_skipped", "matic_robot_room_completed"
+    )
     call = ServiceCall(
         hass,
         "matic_robot",

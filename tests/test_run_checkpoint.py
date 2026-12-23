@@ -28,6 +28,7 @@ from custom_components.matic_robot.run_machine import (
     RunPhase,
     transition,
 )
+from tests.event_capture import record_events
 from tests.plans.fakes import (
     credit_rooms,
     memory_manager,
@@ -326,8 +327,7 @@ async def test_plan_finished_reports_its_own_end_once_another_run_is_stored(
 ):
     """The finalizer still announces a run whose stored record moved on."""
     manager, _, _, _ = recovery_state
-    events = []
-    hass.bus.async_listen("matic_robot_plan_finished", events.append)
+    events = record_events(hass, "matic_robot_plan_finished")
     await async_finish_plan_run(
         hass,
         manager,

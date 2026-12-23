@@ -27,6 +27,7 @@ from custom_components.matic_robot.run_history import native_run_id, repeat_targ
 from custom_components.matic_robot.run_trails import LIVE_TRAIL_ID, RunTrails
 from custom_components.matic_robot.slam_run_history_view import MaticRunHistoryView
 from custom_components.matic_robot.slam_view_data import observe_trail
+from tests.event_capture import record_events
 from tests.plans.fakes import memory_manager
 from tests.test_slam_scene import (
     _browser_session_key,
@@ -428,10 +429,8 @@ async def test_smart_stop_target_flows_from_admission_through_history_and_dock(
     run = manager.repository.run_record(serial_number, run_id)
     assert run is not None
     started = run.started()
-    finished_events = []
-    docked_events = []
-    hass.bus.async_listen(f"{DOMAIN}_plan_finished", finished_events.append)
-    hass.bus.async_listen(f"{DOMAIN}_plan_docked", docked_events.append)
+    finished_events = record_events(hass, f"{DOMAIN}_plan_finished")
+    docked_events = record_events(hass, f"{DOMAIN}_plan_docked")
     await async_finish_plan_run(
         hass,
         manager,

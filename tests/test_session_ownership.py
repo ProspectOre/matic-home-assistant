@@ -46,6 +46,7 @@ from custom_components.matic_robot.robot_commands import (
     RobotCommands,
 )
 from custom_components.matic_robot.run_control import ManagedMotionReplacedError
+from tests.event_capture import record_events
 from tests.plans.fakes import credit_rooms, memory_manager
 from tests.session_fakes import FakeRobot, run_step
 from tests.wire_builders import _session_identity
@@ -1542,8 +1543,7 @@ async def test_unavailable_native_history_baseline_fails_before_start(hass):
         sent.append(command)
 
     robot.on_start = send_command
-    events = []
-    hass.bus.async_listen("matic_robot_room_failed", events.append)
+    events = record_events(hass, "matic_robot_room_failed")
     sender = AsyncMock()
     with pytest.raises(HomeAssistantError):
         await async_run_room_leg(
