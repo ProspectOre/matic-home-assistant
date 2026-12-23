@@ -20,7 +20,7 @@ export const PAGES_PER_REQUEST = 256;
 export const MAX_ROOM_NAME_BYTES = 256;
 
 export type LoadStatus = "idle" | "loading" | "ready" | "empty" | "error";
-type MapHealth = "ready" | "building" | "limited" | "problem" | "unknown";
+type MapHealth = "ready" | "limited" | "problem" | "unsupported" | "unknown";
 type MapBlockReason = wire.MapBlockReason | null;
 type MapBootstrapState = wire.MapBootstrapState;
 /** The browser's reading of the binding status the areas view sends. */
@@ -619,20 +619,11 @@ export const privatePath = (value: unknown, code: string): string => {
 };
 
 const healthValue = (entry: Unchecked<wire.CatalogRow>): MapHealth => {
-  const state = typeof entry.map_health === "string" ? entry.map_health.toLowerCase() : "";
-  const stream = typeof entry.stream_state === "string" ? entry.stream_state.toLowerCase() : "";
-  const invalid = typeof entry.invalid_tiles === "number" ? entry.invalid_tiles : 0;
-  if (state.includes("error") || state.includes("fail") || state.includes("degrad") || invalid > 0) {
-    return "problem";
-  }
-  if (entry.map_truncated === true || state.includes("truncat") || state.includes("limit")) {
-    return "limited";
-  }
-  if (entry.map_complete === true) return "ready";
-  if (stream.includes("connect") || stream.includes("collect") || stream.includes("run")) {
-    return "building";
-  }
-  return "unknown";
+  const state = entry.map_health;
+  if (state === "unsupported") return state;
+  if (state === "degraded" || Number(entry.invalid_tiles) > 0) return "problem";
+  if (state === "truncated" || entry.map_truncated === true) return "limited";
+  return entry.map_complete === true ? "ready" : "unknown";
 };
 
 export const parseCatalog = (value: unknown): readonly MapEntry[] => {

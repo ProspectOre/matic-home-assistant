@@ -44,7 +44,7 @@ BLUEPRINTS = REPO / "blueprints"
 STRINGS_PATH = INTEGRATION / "strings.json"
 EN_PATH = INTEGRATION / "translations" / "en.json"
 
-_ENTRY_POINTS = ("index.ts", "ha-icons.ts")
+_ENTRY_POINTS = ("index.ts", "ha-icons.ts", "card-loader.ts")
 
 
 @dataclass(frozen=True)
@@ -65,7 +65,8 @@ _IMPORT = re.compile(r"""(?:\bfrom\s*|\bimport\s*\(?\s*)["'](\.{1,2}/[^"']+)["']
 
 
 def _resolve(importer: Path, specifier: str) -> Path:
-    base = importer.parent / specifier
+    # The card's loader names the built file beside it.
+    base = importer.parent / specifier.removesuffix(".js")
     for candidate in (base.with_name(base.name + ".ts"), base / "index.ts"):
         if candidate.is_file():
             return candidate.resolve()

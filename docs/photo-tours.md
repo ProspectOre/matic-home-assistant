@@ -12,7 +12,7 @@ Precise stops have been tested in simulation. Testing on a robot is still pendin
 In **Photos**, choose **Take photo** where the robot stands, or **New photo check** and
 [build it on the map](photo-routes.md#build-a-route-on-the-map).
 If you switch tabs while drafting a check, choose **New photo check** to pick up the stops on the same
-connected robot and map. The draft does not keep the AI task, question or consent, and **Cancel** clears it.
+robot and map. **Close** keeps them too, until you leave Photos. The AI task, question and consent are not kept.
 **Run again** opens the last successful check for review. On a phone held sideways where the panel is still a sheet, **Browse** jumps to the gallery filters.
 Review **Photo privacy** for exclusions, check permission and cooldown. Under **Ask AI about each photo**, choose a task
 and confirm sharing for this check. Answers appear only while Photos stays open. **Start check** says why it is off.
@@ -72,7 +72,7 @@ the robot's preview, or of the full image when there is no preview. Set
 `full_resolution: true` only when a full photo is wanted; `preview_url` always
 refers to the preview. `map_url` opens the photo in Matic Map's Photos, for
 a notification to open on a tap. Each photo also fires `matic_robot_photo_taken` with the
-same fields, with links that need a signed-in user.
+same fields; its links open for a signed-in user who can see Latest photo.
 
 In Matic Map, Photos and Activity show sharp thumbnails from the original photos. Notification previews stay unchanged.
 
@@ -80,14 +80,14 @@ In Matic Map, Photos and Activity show sharp thumbnails from the original photos
 comes back when a check can't do everything.
 
 The action's links are signed: each opens that one photo, without signing in,
-for 24 hours, so a phone or other notify target can fetch it. Browsers never
-cache them.
-Home Assistant saves every photo it reads from the robot to
+for 24 hours, so a phone or other notify target can fetch it. They are not signed
+for a person who can't see Latest photo. Browsers never cache them. Home Assistant saves every photo it reads from the robot to
 `matic_robot/photos/<entry id>` in its configuration folder, so links survive a
 restart. Each check files its photos in an album of its own; other snaps go
 to the Manual album. Photos older than 30 days are removed, and the oldest go
-first once the folder passes 500 MB. Home Assistant does not delete images
-from the robot; manage those in the Matic app. If a photo can't be written, a
+first once the folder passes 500 MB; the robot keeps its own copies. To delete
+a photo from the robot and Home Assistant, an administrator opens it in Matic
+Map and chooses **Delete photo**. It can't be undone. If a photo can't be written, a
 Repair names the folder and the photo is saved on the next read.
 
 ```yaml
@@ -113,7 +113,7 @@ Pass `question` and `ai_task_entity_id` together to have a Home Assistant AI
 Task entity look at each photo. The entity must be able to generate data from
 image attachments; the integration never picks an entity or provider for you.
 It receives the full photo and your question, and its provider may send them
-outside your home. Each photo then carries `analysis`, with `problem` and
+outside your home. A person can ask only if they can see Latest photo. Each photo then carries `analysis`, with `problem` and
 `unclear` (the photo doesn't show enough to tell), each true or false, and a short
 `summary`. The answer is returned to the caller only: it is not added to an event,
 an entity or the log. If the AI task fails, the photo is still returned, with

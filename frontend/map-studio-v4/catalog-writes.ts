@@ -174,7 +174,9 @@ export const setRobotSetting = async (context: CatalogWriteContext, action: Robo
       ? backend.service("switch", value ? "turn_on" : "turn_off", {}, setting.entityId, { acknowledgementTimeout: "mutation" })
       : key === "cleaning_mode" || key === "coverage_setting"
         ? backend.service("select", "select_option", { option: value }, setting.entityId, { acknowledgementTimeout: "mutation" })
-        : backend.service("time", "set_value", { time: `${value}:00` }, setting.entityId, { acknowledgementTimeout: "mutation" }));
+        : key === "water_flow"
+          ? backend.service("number", "set_value", { value: Number(value) }, setting.entityId, { acknowledgementTimeout: "mutation" })
+          : backend.service("time", "set_value", { time: `${value}:00` }, setting.entityId, { acknowledgementTimeout: "mutation" }));
     if (!current()) return;
     // HA's service acknowledgement can precede its state_changed delivery.
     // Keep the last observed value until the selected entity confirms it.

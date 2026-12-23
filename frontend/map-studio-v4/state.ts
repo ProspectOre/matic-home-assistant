@@ -721,6 +721,8 @@ const reduceIntent = (
       return state.planDraft.id !== null && !state.planDraft.dirty
         ? { ...state, ...runView }
         : state;
+    case "open-room":
+      return { ...state, expandedRoom: intent.roomId };
     case "set-plan-enabled":
       // Reflects the Run switch; the effect owns the request.
       return state.workflow === "plan" && state.planView === "run"
@@ -891,7 +893,7 @@ export class WorkspaceStore {
     const exitedRooms = clearRoomSelectionOnHomeExit(this.#state, next);
     const settled = exitedRooms.pendingAction && exitedRooms.command !== "pending" ? { ...exitedRooms, pendingAction: null } : exitedRooms;
     const left = settled.workflow !== "plan"
-      && (settled.planView !== "run" || settled.expandedRoom !== null || settled.planOrigin !== "plans")
+      && (settled.planView !== "run" || (settled.expandedRoom !== null && settled.workflow !== "rooms") || settled.planOrigin !== "plans")
       ? { ...settled, ...runView, planOrigin: "plans" as const }
       : settled;
     const noticed = left.notice && left.notice !== this.#state.notice
@@ -1141,6 +1143,8 @@ export const selectGlobalPrimaryAction = (state: WorkspaceState): PrimaryAction 
       }),
     };
   }
+  // An open plan keeps its Save, which says what it waits for.
+  if (state.workflow === "plan" && state.planView === "edit" && state.host.robotCount) return null;
   if (state.activity === "stopping" || state.command === "settling") {
     return noButton("stopping");
   }

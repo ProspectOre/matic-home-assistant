@@ -66,9 +66,10 @@ Assistant's entity permissions apply.
 The live map follows the permission of the robot's `Map` camera. To keep it to
 administrators, disable that camera under the device's entities; this also
 removes the camera from dashboards. A user whose permissions leave out the
-camera does not get the map either.
+camera does not get the map either. The
+[dashboard card](dashboard-card.md) shows the same map under the same rule.
 
-The saved-map, area, plan, queue, photo gallery, Wi-Fi, floor layer and history
+The saved-map, area, plan, queue, schedule, photo gallery, Wi-Fi, floor layer and history
 endpoints, and the workspace updates, require an administrator. The separate
 photographic map camera, a picture for dashboards, is disabled by default; if
 you enable it, Home Assistant's camera permissions govern access.
@@ -78,9 +79,11 @@ map store; removing the integration deletes it.
 
 `image.matic_latest_photo` shows pictures the robot took inside your home.
 Every Home Assistant user who can see entities can open it; disable the entity
-if that is not wanted. Photo links serve saved photos to any signed-in user,
-and are never cached by the browser. A photo check returns links signed for 24
-hours, each opening one photo without signing in, so notifications can show
+if that is not wanted. Saved photos follow that entity: a user who isn't an
+administrator can open one only while they can see it. Browsers never cache
+them. A photo check returns links signed for 24
+hours, unless the person who ran it can't see that entity. Each opens one
+photo without signing in, so notifications can show
 it; anyone holding such a link can open that photo until it expires. Home Assistant backups may include
 credentials, plans, maps and saved photos—protect backups and screenshots
 accordingly. Removing the robot erases its saved photos, viewpoints and photo routes.
@@ -88,7 +91,9 @@ accordingly. Removing the robot erases its saved photos, viewpoints and photo ro
 [Photo checks](photo-tours.md) need explicit opt-in and defaults to pixelated
 notification previews. Configured no-photo rooms block photo checks, viewpoints and manual
 snapshots requested through Home Assistant. They do not control the Matic app
-or remove existing photos from the robot.
+or remove existing photos from the robot. An administrator can delete one photo
+at a time from the robot and Home Assistant in Matic Map; a Home Assistant
+backup can still hold it.
 
 ## Assistant tools
 

@@ -172,9 +172,7 @@ class RobotOperationalState:
         # error, and reports ``ERROR``.
         # The Matic app ranks the refill wait above a pause and the cleaning
         # flag, and only charging to resume (120, 302) above it.
-        if self.waiting_for_refill and not any(
-            code in self.state_codes for code in _CHARGING_TO_RESUME
-        ):
+        if self.waiting_for_refill and not self.charging_to_resume:
             return RobotActivity.WAITING_FOR_REFILL
         if self.paused and (
             self.cleaning or self.is_charging or not self.blocking_error_codes
@@ -205,9 +203,19 @@ class RobotOperationalState:
         return RobotActivity.READY
 
     @property
+    def charging_to_resume(self) -> bool:
+        """Return whether the robot reports a state the app calls charging to resume.
+
+        The robot reports these codes as a pause, though nobody paused it.
+        """
+        return any(code in self.state_codes for code in _CHARGING_TO_RESUME)
+
+    @property
     def recharge_and_resume(self) -> bool:
         """Return whether a low-charge cleaning task is suspended at the dock."""
-        return self.low_charge and self.cleaning and self.is_charging
+        return self.charging_to_resume or (
+            self.low_charge and self.cleaning and self.is_charging
+        )
 
     def native_session_activity(self, *, identity_cleared: bool = False) -> bool | None:
         """Separate native task evidence from the public physical activity.

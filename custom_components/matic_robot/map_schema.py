@@ -11,7 +11,13 @@ from .area_binding import AreaBindingStatus
 from .client import CleaningMode, CoverageSetting, EditableZoneKind, ZoneKind
 
 type MapHealthState = Literal[
-    "empty", "collecting", "incomplete", "ready", "truncated", "degraded"
+    "empty",
+    "collecting",
+    "incomplete",
+    "ready",
+    "truncated",
+    "degraded",
+    "unsupported",
 ]
 type MapStreamState = Literal["idle", "connecting", "connected", "retrying"]
 type MapBootstrapState = Literal[

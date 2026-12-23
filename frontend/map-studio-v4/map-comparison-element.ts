@@ -10,6 +10,7 @@ import { initialWorkspaceState } from "./state";
 import { base, tokens } from "./tokens";
 import { controls } from "./controls";
 import { selectControls } from "./select-controls";
+import { formControls } from "./form-controls";
 import { icon, iconClose } from "./icons";
 import { MAP_CANVAS_TAG, MAP_COMPARISON_TAG } from "./element-tags";
 import { REGISTERED_SHIFT, classifyStructuralGrid, comparisonBounds, comparisonDecision, decodeCoverageMask, enrichComparisonScene, framesRegistered, roomAnchorShift, synchronizedCamera, type ComparisonCamera, type ComparisonGrid, type MapShift } from "./map-comparison";
@@ -29,7 +30,7 @@ export class MaticMapComparisonV4 extends LitElement {
     recordIds: { attribute: false }, onSelectionChange: { attribute: false }, onClose: { attribute: false },
     localize: { attribute: false }, dates: { attribute: false },
   };
-  static override styles = [tokens, base, controls, selectControls, css`
+  static override styles = [tokens, base, controls, selectControls, formControls, css`
     :host { display: block; min-block-size: 0; color: var(--ms-text); font: var(--ms-t-body); }
     .wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ms-space-3); min-block-size: 0; }
     .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ms-space-2); }
@@ -42,7 +43,7 @@ export class MaticMapComparisonV4 extends LitElement {
     .view { flex: none; padding: 2px; }
     .view > .ms-btn { min-inline-size: max(var(--ms-control), 3rem); }
     .pickers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ms-space-3); }
-    .select { display: grid; gap: var(--ms-space-1); min-inline-size: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); font-weight: var(--ms-w-medium); }
+    .pickers > .ms-field { min-inline-size: 0; }
     .map-preview { --map-sheet-offset: 0px; display: block; block-size: 100%; border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); overflow: hidden; }
     .result { display: grid; gap: var(--ms-space-2); padding: var(--ms-space-3); }
     .result h3 { margin: 0; font: var(--ms-t-meta); font-weight: var(--ms-w-medium); }
@@ -56,7 +57,6 @@ export class MaticMapComparisonV4 extends LitElement {
     .unchanged::before { background: var(--ms-success); }
     .unknown::before { background: repeating-linear-gradient(45deg, var(--ms-text-quiet) 0 2px, transparent 2px 4px); box-shadow: inset 0 0 0 1px var(--ms-text-quiet); }
     @media (forced-colors: active) { .changed::before, .unchanged::before, .unknown::before { forced-color-adjust: none; background: CanvasText; } }
-    .select select { min-block-size: 44px; }
   `, swipeStyles];
 
   backend: Pick<MaticBackend, "scene"> | null = null;
@@ -388,7 +388,7 @@ export class MaticMapComparisonV4 extends LitElement {
     for (const [index, canvas] of canvases.entries()) {
       if (!canvas) continue;
       if (changedPair) canvas.rendererController?.setComparisonBounds(null);
-      canvas.comparisonMode = true;
+      canvas.previewMode = true;
       canvas.cameraChanged = (camera) => this.#syncCamera(index as 0 | 1, camera);
       canvas.sceneInstalled = (scene) => {
         if (scenes[index] === scene) queueMicrotask(() => this.#framePreviews(scenes, canvases));
@@ -490,7 +490,7 @@ export class MaticMapComparisonV4 extends LitElement {
   }
 
   #renderSelect(index: 0 | 1, label: string, selected: string, records: readonly ArchiveRecord[]) {
-    return html`<label class="select"><span>${label}</span><select class="ms-select" .value=${selected} aria-label=${label}
+    return html`<label class="ms-field"><span>${label}</span><select class="ms-select" .value=${selected} aria-label=${label}
       @change=${(event: Event) => this.#select(index, (event.currentTarget as HTMLSelectElement).value)}>
       ${records.map((record) => html`<option value=${record.id} ?selected=${selected === record.id} ?disabled=${record.id === this.#selected?.[1 - index]}>${record.name || this.#date(record)}</option>`)}
     </select></label>`;
@@ -622,8 +622,8 @@ export class MaticMapComparisonV4 extends LitElement {
         </div>`)}
         ${swipe ? this.#renderSwipe() : nothing}
       </div>
-      ${swipe ? html`<label class="adjust"><span>${this.#t("v4_comparison_opacity", "Map B opacity")}</span>
-        <input type="range" min="0" max="100" step="5" .value=${String(this.#opacity)}
+      ${swipe ? html`<label class="ms-field adjust"><span>${this.#t("v4_comparison_opacity", "Map B opacity")}</span>
+        <input class="ms-range" type="range" min="0" max="100" step="5" .value=${String(this.#opacity)}
           aria-valuetext=${this.#t("v4_comparison_opacity_value", "{percent}%", { percent: this.#opacity })}
           @input=${(event: Event) => { this.#opacity = Number((event.currentTarget as HTMLInputElement).value); this.requestUpdate(); }}></label>` : nothing}
       <p class="status ms-meta" role="status">${this.#statusText()}</p>

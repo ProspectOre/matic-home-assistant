@@ -89,6 +89,11 @@ from .queue_snapshot import (
     queue_session_tag,
 )
 from .readback import async_confirm_readback
+from .schedule_edits import (
+    ScheduleChangedError,
+    ScheduleUnconfirmedError,
+    StoredSchedule,
+)
 from .slam_tiles import (
     MAX_SLAM_TILES,
     MAX_TILE_ENTRY_BYTES,
@@ -103,7 +108,7 @@ from .slam_tiles import (
     decode_slam_tile,
     mission_token,
 )
-from .snaps import RobotPhoto, decode_instamatic_snap
+from .snaps import PHOTO_COLLECTION, RobotPhoto, decode_instamatic_snap
 from .supervisor import WatchStatus
 from .tiptoe_codec import Tiptoe, TiptoeField, decode_tiptoe
 from .tls import PeerIdentity, async_fetch_peer_certificate, validate_certificate
@@ -128,6 +133,7 @@ __all__ = [
     "MAX_SLAM_TILES",
     "MAX_TILE_ENTRY_BYTES",
     "MAX_ZONES",
+    "PHOTO_COLLECTION",
     "ROBOT_ALERTS",
     "ROBOT_ALERT_OPTIONS",
     "TILE_HEIGHT",
@@ -176,11 +182,14 @@ __all__ = [
     "RobotTelemetry",
     "Room",
     "RunProgress",
+    "ScheduleChangedError",
+    "ScheduleUnconfirmedError",
     "SinkLocationUnavailableError",
     "SlamSemanticTile",
     "SlamStructureTile",
     "SlamTile",
     "StainKind",
+    "StoredSchedule",
     "Tiptoe",
     "TiptoeField",
     "UserCommand",

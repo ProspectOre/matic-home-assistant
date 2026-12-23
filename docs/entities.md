@@ -63,14 +63,14 @@ needed. Both return PNG images. Every user gets [Matic Map](map.md), limited for
 The robot has a camera. **Take photo** asks it to take a picture, the same as
 the snap emote: it counts down for about nine seconds, then saves the photo on
 the robot. `image.matic_latest_photo` shows the newest photo on the robot,
-including ones taken from the Matic app, as a WebP image. Its state is the
-capture time, so an automation can trigger on a state change of the image
-entity to act on each new photo, for example to send it in a phone
-notification with `image: /api/image_proxy/image.matic_latest_photo`, or save
-it with `image.snapshot`. The `photo_count` attribute counts the photos saved
-in Home Assistant, which keeps them on disk for up to 30 days and 500 MB (see
-[photo checks](photo-tours.md)). A photo deleted in the Matic app stays saved
-here.
+including ones taken from the Matic app, as WebP. Its state is the capture time,
+so an automation can act on each new photo when the state changes, for example
+send it with `image: /api/image_proxy/image.matic_latest_photo` or save it with
+`image.snapshot`. Deleting the newest photo sets an earlier time; to skip that,
+add the condition `{{ trigger.to_state.state > trigger.from_state.state }}`.
+`photo_count` counts the photos saved in Home Assistant, which keeps them for up
+to 30 days and 500 MB (see [photo checks](photo-tours.md)). A photo deleted in
+the Matic app stays saved here.
 
 ## Maintenance
 

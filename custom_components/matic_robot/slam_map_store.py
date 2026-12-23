@@ -37,7 +37,6 @@ from .slam_map_health import (
     SlamMapHealth,
     combined_stream_state,
     layer_overlap,
-    map_health_state,
 )
 from .slam_page_store import Page, SlamPageStore
 from .slam_snapshot import (
@@ -129,6 +128,7 @@ class SlamMapStore:
         self._bootstrap_state: MapBootstrapState = "not_started"
         self._bootstrap_photo_seen = False
         self._bootstrap_structure_seen = False
+        self._unreadable_layer = False
         self._bootstrap_failures = 0
         self._listeners: set[Callable[[], None]] = set()
         self._missions = MissionCandidates(MAX_RETIRED_MISSIONS)
@@ -183,6 +183,7 @@ class SlamMapStore:
         self._bootstrap_state = "not_started"
         self._bootstrap_photo_seen = False
         self._bootstrap_structure_seen = False
+        self._unreadable_layer = False
         self._bootstrap_failures = 0
         self._notify_listeners()
 
@@ -526,6 +527,7 @@ class SlamMapStore:
         # Promotion itself requires live photographic and structural evidence.
         self._live_photo_seen = True
         self._live_structure_seen = True
+        self._unreadable_layer = False
         self._content_changed()
 
     def _content_changed(self, *, topology_changed: bool = True) -> None:
@@ -546,7 +548,9 @@ class SlamMapStore:
             self._live_structure_seen = True
         else:
             self._live_photo_seen = True
-        return not was_confirmed and self._live_photo_seen and self._live_structure_seen
+        confirmed = self._live_photo_seen and self._live_structure_seen
+        self._unreadable_layer &= not confirmed
+        return confirmed and not was_confirmed
 
     def _invalidate_live_session(self) -> None:
         """Fail closed while a newly observed map mission is classified."""
@@ -590,6 +594,7 @@ class SlamMapStore:
         generation = self._selection_generation
         total_bytes = 0
         deadline = monotonic() + MAP_SNAPSHOT_TIMEOUT
+        readable: bool | None = None
         try:
             for index in range(MAP_SNAPSHOT_MAX_PAGES):
                 remaining = deadline - monotonic()
@@ -615,15 +620,18 @@ class SlamMapStore:
                 try:
                     tile = await self._hass.async_add_executor_job(decode, entry)
                 except DecodeError:
+                    readable = readable or False
                     self._record_invalid()
                     self._notify_listeners()
                     continue
+                readable = True
                 if tile.mission_id == mission_id and (
                     token is None or tile.mission_token == token
                 ):
                     return (entry,)
         finally:
             await iterator.aclose()
+        self._unreadable_layer |= tracked and readable is False
         return ()
 
     async def async_prime(self, client: MaticHermesClient) -> None:
@@ -633,6 +641,7 @@ class SlamMapStore:
         self._bootstrap_state = "running"
         self._bootstrap_photo_seen = False
         self._bootstrap_structure_seen = False
+        self._unreadable_layer = False
         self._bootstrap_failures = 0
         self._notify_listeners()
         generation = self._selection_generation
@@ -656,9 +665,7 @@ class SlamMapStore:
             self._bootstrap_state = "not_started"
             self._notify_listeners()
             return
-        for index, (result, structural) in enumerate(
-            zip(results, (False, True), strict=True)
-        ):
+        for result, structural in zip(results, (False, True), strict=True):
             if isinstance(result, asyncio.CancelledError):
                 self._bootstrap_state = "not_started"
                 self._notify_listeners()
@@ -676,10 +683,11 @@ class SlamMapStore:
                     layer_seen = True
                 except DecodeError:
                     self._record_invalid()
-            if index == 0:
-                self._bootstrap_photo_seen = layer_seen
-            else:
+            self._unreadable_layer |= bool(result) and not layer_seen
+            if structural:
                 self._bootstrap_structure_seen = layer_seen
+            else:
+                self._bootstrap_photo_seen = layer_seen
         if self._bootstrap_failures == 0:
             self._bootstrap_state = "complete"
         elif self._bootstrap_failures == len(results):
@@ -827,20 +835,11 @@ class SlamMapStore:
     @property
     def health(self) -> SlamMapHealth:
         """Return bounded operational health without exposing map content."""
-        complete = self.map_complete
-        stream_state = combined_stream_state(self._stream_states.values())
         overlapping_tiles, coverage = layer_overlap(
             self._entries.keys(), self._structure_entries.keys()
         )
         return SlamMapHealth(
-            state=map_health_state(
-                self._truncated,
-                stream_state,
-                self._invalid_tiles,
-                complete,
-                empty=not self._entries and not self._structure_entries,
-            ),
-            complete=complete,
+            complete=self.map_complete,
             truncated=self._truncated,
             photo_tiles=len(self._entries),
             structure_tiles=len(self._structure_entries),
@@ -849,12 +848,13 @@ class SlamMapStore:
             dropped_photo_tiles=self._dropped_photo_tiles,
             dropped_structure_tiles=self._dropped_structure_tiles,
             invalid_tiles=self._invalid_tiles,
-            stream_state=stream_state,
+            stream_state=combined_stream_state(self._stream_states.values()),
             stream_failures=self._stream_failures,
             bootstrap_state=self._bootstrap_state,
             bootstrap_photo_seen=self._bootstrap_photo_seen,
             bootstrap_structure_seen=self._bootstrap_structure_seen,
             bootstrap_failures=self._bootstrap_failures,
+            unreadable_layer=self._unreadable_layer,
         )
 
     def _has_balanced_layers(self) -> bool:

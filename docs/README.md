@@ -16,7 +16,8 @@
 | Draw reusable areas | [Custom areas](cleaning.md#custom-areas) |
 | Find your way around Home, Plans and Activity, the map and its layers | [Matic Map](map.md) |
 | Add or remove a no-go, pass-through, carpet or hard-floor zone | [Zones](zones.md) |
-| Build a dashboard or use room statistics | [Entities](entities.md) |
+| Put the live map and controls on a dashboard | [Dashboard card](dashboard-card.md) |
+| Build your own dashboard or use room statistics | [Entities](entities.md) |
 | Understand what actually finished | [Cleaning results](native-cleaning-results.md) |
 | Photograph rooms and viewpoints while respecting privacy settings | [Photo checks](photo-tours.md) |
 | Save a list of photo stops and run it from a button or automation | [Photo routes](photo-routes.md) |

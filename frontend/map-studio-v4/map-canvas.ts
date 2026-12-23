@@ -174,6 +174,8 @@ export class MaticMapCanvasV4 extends LitElement {
     }
 
     .renderer-status { position: absolute; z-index: 5; inset-inline: 0.75rem; inset-block-start: calc(0.75rem + 44px + var(--ms-space-2) + var(--ms-space-2)); display: grid; gap: var(--ms-space-2); max-inline-size: min(25rem, calc(100% - 1.5rem)); margin-inline: auto; }
+    /* Under a saved map's date, which takes the row below the tools. */
+    .map-rail:has(> .ms-chip) ~ .renderer-status { margin-block-start: calc(var(--ms-control) + var(--ms-space-2)); }
     .renderer-status :is(.loading, .problem, .detail-notice) { margin: 0; padding: var(--ms-space-3); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); background: var(--ms-surface-card); box-shadow: 0 4px 16px rgb(0 0 0 / 16%); color: var(--ms-text); }
     .renderer-status .problem { display: grid; gap: var(--ms-space-2); }
     .renderer-status .problem p, .renderer-status .loading, .renderer-status .detail-notice { font: var(--ms-t-meta); }
@@ -217,7 +219,8 @@ export class MaticMapCanvasV4 extends LitElement {
   retry?: (event: Event) => void;
   #zoneStyled = false;
   narrow = false;
-  comparisonMode = false;
+  /** Only shows the map, for a comparison or the dashboard card. */
+  previewMode = false;
   sceneInstalled?: (scene: WorkspaceState["resources"]["scene"]["value"]) => void;
   cameraChanged?: (camera: CameraState) => void;
   help: TemplateResult | typeof nothing | null = null;
@@ -288,7 +291,7 @@ export class MaticMapCanvasV4 extends LitElement {
       onMotionChange: () => this.requestUpdate(),
       onCamera: (camera, zoomPercent, origin) => {
         this.cameraChanged?.(camera);
-        if (this.comparisonMode || this.state.followMode !== "off") return;
+        if (this.previewMode || this.state.followMode !== "off") return;
         this.#intent({
           type: "set-camera",
           view: topView(this.state),
@@ -394,7 +397,7 @@ export class MaticMapCanvasV4 extends LitElement {
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
-    if (this.comparisonMode) this.#mapOptionsOpen = false;
+    if (this.previewMode) this.#mapOptionsOpen = false;
     if (!this.state.wifiSignal) this.#wifiSpot = null;
     else if (this.state.wifiSignal.cells.length) this.#inspected = null;
     const layers = this.#renderer?.layers;
@@ -710,8 +713,8 @@ export class MaticMapCanvasV4 extends LitElement {
   }
 
   #renderRail(showScene: boolean) {
-    // A comparison preview is named by its Map A or Map B choice and has no tools.
-    if (!showScene || this.comparisonMode) return nothing;
+    // A preview has no tools: a comparison names it by its Map A or Map B choice, and the dashboard card opens Matic Map.
+    if (!showScene || this.previewMode) return nothing;
     const state = this.state;
     const view = topView(state);
     const saved = savedMapPosition(state);

@@ -1305,6 +1305,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(kitchen).toHaveAccessibleName("Kitchen");
     await gallery.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
     await gallery.getByRole("combobox", { name: "Cleaning mode for Kitchen", exact: true }).selectOption("mop");
+    await gallery.getByRole("button", { name: "Back to Choose rooms", exact: true }).click();
     await expect(kitchen).toHaveAccessibleName("Kitchen Mop");
   });
 
@@ -2412,9 +2413,10 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(gallery.locator(".action-bar button")).toHaveCount(0);
     await page.evaluate((tag) => document.querySelector(tag).setScenario("unsupported"), GALLERY_TAG);
     await expect(gallery.locator(".action-bar button")).toHaveCount(0);
-    await expect(gallery.locator(".now-title")).toHaveText("Map unavailable");
-    await expect(gallery.locator(".now-detail")).toContainText("Cleaning needs a live map.");
+    await expect(gallery.locator(".now-title")).toHaveText("Map version not supported");
+    await expect(gallery.locator(".now-detail")).toHaveText("Start cleans in the Matic app, and check for a Matic (Unofficial) update.");
 
+    await page.evaluate((tag) => document.querySelector(tag).setScenario("map-unavailable"), GALLERY_TAG);
     await gallery.evaluate((element) => {
       const state = element.getWorkspaceSnapshot();
       element.replaceWorkspaceState({ ...state, coherence: "unavailable", map: { ...state.map, available: false } });
@@ -9971,7 +9973,7 @@ test.describe("plan shell", () => {
     }
   });
 
-  test("Edit's More actions menu holds Delete, which waits for unsaved changes", async ({ page }) => {
+  test("Edit's More actions menu holds Duplicate and Delete, which wait for unsaved changes", async ({ page }) => {
     const gallery = await wide(page, "plan-saved-intelligent");
     await intent(page, { type: "set-plan-view", view: "edit" });
     const more = gallery.getByRole("button", { name: "More actions", exact: true });
@@ -9980,6 +9982,8 @@ test.describe("plan shell", () => {
     await expect(more).toHaveAttribute("aria-expanded", "false");
     await more.click();
     await expect(more).toHaveAttribute("aria-expanded", "true");
+    await expect(gallery.getByRole("menuitem", { name: "Duplicate", exact: true })).toBeFocused();
+    await page.keyboard.press("ArrowDown");
     await expect(remove).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(gallery.getByRole("menu")).toHaveCount(0);
@@ -10247,7 +10251,7 @@ test.describe("Map Studio accessibility baselines", () => {
     expect(axeFindings(incomplete.filter(({ id }) => id === "aria-prohibited-attr"))).toEqual([]);
   });
 
-  // Whole-clean settings live in a modal; room overrides open on the row.
+  // Whole-clean settings live in a modal; a room's own settings open on its page.
   test("Rooms settings modal and per-room controls have no serious axe finding", async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 768 });
     const gallery = await loadGallery(page, { scenario: "rooms-ready" });
@@ -10260,9 +10264,8 @@ test.describe("Map Studio accessibility baselines", () => {
     expect(axeFindings(violations.filter(({ impact }) => impact === "serious" || impact === "critical"))).toEqual([]);
     expect(axeFindings(incomplete.filter(({ id }) => id === "aria-prohibited-attr"))).toEqual([]);
     await dialog.getByRole("button", { name: "Done" }).click();
-    const kitchen = gallery.getByRole("button", { name: "Settings for Kitchen", exact: true });
-    await kitchen.click();
-    await expect(kitchen).toHaveAttribute("aria-expanded", "true");
+    await gallery.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
+    await expect(gallery.getByRole("heading", { level: 2, name: "Kitchen", exact: true })).toBeFocused();
     await expect(gallery.getByLabel("Cleaning mode for Kitchen")).toBeVisible();
     const result = await new AxeBuilder({ page }).analyze();
     expect(axeFindings(result.violations.filter(({ impact }) => impact === "serious" || impact === "critical"))).toEqual([]);

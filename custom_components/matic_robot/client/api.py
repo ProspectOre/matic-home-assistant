@@ -9,15 +9,17 @@ from .auth import HermesCredential
 from .commands import encode_tiptoe
 from .exceptions import MaticError, RequestTimeoutError
 from .hermes_connection import HermesConnection
+from .hermes_edits import HermesEdits
 from .models import HermesCollectionEntry, RobotOperationalState, RobotPose
 from .observations import ActivityJournal, ObservationCallback, map_watch_observer
+from .schedule_edits import ScheduleEditor
 from .stains import StainCleans
 from .supervisor import OnWatchStatus, async_watch
 from .tiptoe_codec import Tiptoe, TiptoeField, decode_tiptoe
 from .zone_edits import ZoneEdits
 
 
-class MaticHermesClient(ZoneEdits, StainCleans):
+class MaticHermesClient(HermesEdits, StainCleans, ZoneEdits):
     """Certificate-pinned client for a single Matic robot.
 
     Collections, decoded reads and validated commands come from the classes
@@ -50,6 +52,7 @@ class MaticHermesClient(ZoneEdits, StainCleans):
                 observation_callback=observation_callback,
             )
         )
+        self.schedules = ScheduleEditor(self)
 
     async def __aenter__(self) -> MaticHermesClient:
         try:

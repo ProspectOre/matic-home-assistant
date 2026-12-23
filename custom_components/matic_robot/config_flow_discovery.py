@@ -9,7 +9,9 @@ from ipaddress import ip_address
 from typing import Any
 
 from homeassistant.components.zeroconf import async_get_async_instance
-from homeassistant.core import HomeAssistant
+from homeassistant.config_entries import SOURCE_IGNORE
+from homeassistant.const import CONF_HOST, CONF_PORT
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 from zeroconf import IPVersion, ServiceStateChange
 from zeroconf.asyncio import AsyncServiceBrowser, AsyncServiceInfo
@@ -22,12 +24,14 @@ from .client import (
     decode_bot_information,
     validate_certificate,
 )
-from .const import DEFAULT_PORT, SERVICE_TYPE
+from .const import DEFAULT_PORT, DOMAIN, SERVICE_TYPE
 from .entity import hostname_suffix
 
 MANUAL_DISCOVERY_SECONDS = 3
 DISCOVERY_PROBE_TIMEOUT_SECONDS = 5
 DISCOVERY_RESOLVE_TIMEOUT_SECONDS = 2
+PROOF_ATTEMPTS = 3
+PROOF_RETRY_SECONDS = 5
 MAX_DISCOVERY_SERVICES = 64
 MAX_DISCOVERY_ADDRESSES = 32
 DISCOVERY_RESOLVE_CONCURRENCY = 8
@@ -46,6 +50,13 @@ def robot_label(discovery_info: ZeroconfServiceInfo) -> str:
     if advertised is not None and advertised.name:
         return advertised.name
     return fallback_robot_name(discovery_info.hostname)
+
+
+@callback
+def robot_is_set_up(hass: HomeAssistant, serial_number: str) -> bool:
+    """Return whether the robot has an entry, not counting one the user ignored."""
+    entry = hass.config_entries.async_entry_for_domain_unique_id(DOMAIN, serial_number)
+    return entry is not None and entry.source != SOURCE_IGNORE
 
 
 async def async_discover_robots(
@@ -167,7 +178,32 @@ def discovery_certificate_identity(
 async def async_select_discovery_host(
     discovery_info: ZeroconfServiceInfo,
 ) -> str:
-    """Select the first advertised address that proves the robot's identity."""
+    """Return the address to pair with, whether or not it answers yet.
+
+    Pairing checks the certificate again before it saves anything.
+    """
+    return await _async_proved_host(discovery_info) or _preferred_discovery_host(
+        discovery_info
+    )
+
+
+async def async_proved_address(discovery_info: ZeroconfServiceInfo) -> dict[str, Any]:
+    """Return the entry data of the address that proved to be the robot, if any.
+
+    A robot that is already set up moves only to an address whose certificate
+    names it.
+    """
+    for attempt in range(PROOF_ATTEMPTS):
+        if attempt:
+            # A robot that just started can announce itself before it answers.
+            await asyncio.sleep(PROOF_RETRY_SECONDS)
+        if host := await _async_proved_host(discovery_info):
+            return {CONF_HOST: host, CONF_PORT: discovery_info.port or DEFAULT_PORT}
+    return {}
+
+
+async def _async_proved_host(discovery_info: ZeroconfServiceInfo) -> str | None:
+    """Return the first advertised address that proves the robot's identity."""
     hostname = discovery_info.hostname.rstrip(".")
     expected_hostname, expected_serial = discovery_certificate_identity(discovery_info)
     port = discovery_info.port or DEFAULT_PORT
@@ -231,4 +267,4 @@ async def async_select_discovery_host(
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
-    return _preferred_discovery_host(discovery_info)
+    return None

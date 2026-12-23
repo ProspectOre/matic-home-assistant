@@ -98,7 +98,7 @@ def _flow(hass) -> MaticRobotConfigFlow:
     flow = MaticRobotConfigFlow()
     flow.hass = hass
     flow.context = {}
-    flow.async_set_unique_id = AsyncMock()
+    flow.async_set_unique_id = AsyncMock(return_value=None)
     flow._abort_if_unique_id_configured = MagicMock()
     return flow
 
