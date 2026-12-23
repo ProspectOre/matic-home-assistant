@@ -306,6 +306,7 @@ async def interrupted_run(
         floor=SimpleNamespace(value=floor), heartbeat=heartbeat, client=client
     )
     session.state, session.error = robot.state, robot.error
+    session.visit = MagicMock()
     slam_map = SimpleNamespace(floor_plan_is_current=MagicMock(return_value=True))
     runtime = SimpleNamespace(
         client=client, cleaning_plans=manager, session=session, slam_map=slam_map

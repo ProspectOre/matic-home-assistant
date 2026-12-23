@@ -263,6 +263,7 @@ def _session(
             async_confirm_room_completed=confirm_room_completed,
             async_discard_current_room=discard_current_room,
         ),
+        visit=MagicMock(),
     )
 
 

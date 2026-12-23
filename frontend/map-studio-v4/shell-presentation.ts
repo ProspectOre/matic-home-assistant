@@ -194,7 +194,14 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
     title: pausedTitle(room),
     detail: t("v4_can_resume", "Cleaning can resume"),
   };
-  if (state.activity === "returning") return { title: t("v4_stop_return", "Returning to the dock"), detail: battery, quiet: true };
+  // The robot reports returning on every drive without a clean, wherever it goes.
+  if (state.activity === "returning") return {
+    title: !state.goingTo ? t("v4_stop_return", "Returning to the dock")
+      : state.goingTo === "sink" ? t("v4_heading_to_sink", "Heading to the sink")
+      : state.goingTo === "room" ? t("v4_going_to_room", "Going to the room")
+      : t("v4_going_to_spot", "Going to the spot"),
+    detail: battery, quiet: true,
+  };
   if (loadingMap(state)) return { title: t("v4_loading_verified_map", "Loading the current map"), detail: "" };
   if (mapUnavailable) return {
     title: t("v4_map_unavailable", "Map unavailable"),
