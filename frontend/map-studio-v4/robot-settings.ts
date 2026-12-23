@@ -10,6 +10,7 @@ import { cleaningDefaults } from "./cleaning-defaults";
 import { settingSwitch } from "./setting-switch";
 import { tiptoeControl } from "./tiptoe-control";
 import { MapOptions } from "./map-options";
+import "./robot-names";
 import "./robot-options";
 import type { MaticMapCanvasV4 } from "./map-canvas";
 
@@ -24,8 +25,8 @@ const REVEAL_STOPPERS = ["wheel", "touchmove", "keydown", "pointerdown"] as cons
 /**
  * Robot settings: the robot switcher, when there is a robot to switch to,
  * the robot's own settings (Double-pass mopping, Tiptoe, Child lock), the
- * bag, firmware and Matic app schedules, the integration's own options
- * (robot-options.ts), and Map details,
+ * bag, firmware and Matic app schedules, the names the robot keeps
+ * (robot-names.ts), the integration's own options (robot-options.ts), and Map details,
  * the one entry to the map's support information, which load as the row opens.
  */
 export class MaticRobotSettingsV4 extends SpaceView {
@@ -81,9 +82,12 @@ export class MaticRobotSettingsV4 extends SpaceView {
   #options() {
     const { host, selection } = this.state;
     if (!this.backend || !selection.entryId || !host.administrator || isSelectedRobotUnavailable(this.state)) return nothing;
-    return html`<matic-robot-options-v4 .backend=${this.backend} .entryId=${selection.entryId}
+    const reveal = (event: CustomEvent<HTMLElement>) => this.#reveal(event.detail);
+    return html`<matic-robot-names-v4 .backend=${this.backend} .entryId=${selection.entryId}
+      .connected=${host.connected} .localize=${this.localize} @reveal=${reveal}></matic-robot-names-v4>
+    <matic-robot-options-v4 .backend=${this.backend} .entryId=${selection.entryId}
       .connected=${host.connected} .localize=${this.localize}
-      @reveal=${(event: CustomEvent<HTMLElement>) => this.#reveal(event.detail)}></matic-robot-options-v4>`;
+      @reveal=${reveal}></matic-robot-options-v4>`;
   }
 
   #storage() {

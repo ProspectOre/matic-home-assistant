@@ -7,6 +7,7 @@ import { dialogStyles } from "./dialog-styles";
 import type { DateFormat, Localize, NoticePlaceholders, PhotoMarks, ViewpointDraft, WorkspaceIntent } from "./contracts";
 import type { RouteMarks } from "./photo-route-marks";
 import { formatDateTime, translate } from "./localize";
+import { deletePhoto, deleteQuestion, neighbor, withoutPhoto } from "./photo-delete";
 import { downloadName, earlierOfSamePlace, withStar } from "./photo-compare";
 import type { GalleryPhoto, GalleryRoute, GalleryViewpoint, PhotoAlbum, PhotoGallery } from "./photo-gallery-data";
 import { forgetPhotoLink, photoLink } from "./photo-link";
@@ -14,7 +15,7 @@ import { lastOfRoute } from "./photo-route-list";
 import { readPhotoPreview } from "./photo-preview-cache";
 import { base, tokens } from "./tokens";
 import { icon, iconClose } from "./icons";
-import { mdiStar, mdiStarOutline, mdiDownloadOutline, mdiChevronLeft, mdiChevronRight, mdiCompareHorizontal, mdiImageOutline } from "@mdi/js";
+import { mdiTrashCanOutline, mdiStar, mdiStarOutline, mdiDownloadOutline, mdiChevronLeft, mdiChevronRight, mdiCompareHorizontal, mdiImageOutline } from "@mdi/js";
 import "./viewpoint-editor";
 import "./photo-actions";
 
@@ -71,6 +72,7 @@ export class MaticPhotoGalleryV4 extends LitElement {
     _compareFailed: { state: true },
     _viewerError: { state: true },
     _starring: { state: true },
+    _delete: { state: true },
     _shown: { state: true },
     _roomFilter: { state: true },
     _starredOnly: { state: true },
@@ -143,6 +145,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
 .ask .answer { font:var(--ms-t-body); white-space:pre-wrap }
 .viewer .ask .send { background:#8ee1f3; color:#102328; border:none }
 .viewer .ask .send:disabled { opacity:.6 }
+.viewer .ask .delete { background:#ffb4ab; color:#3b0907; }
 .viewer .ask header .ms-btn { background:transparent; border:none; padding-inline:.25rem; }
 .viewer .tools { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--ms-space-2); }
 .viewer .ms-btn { min-block-size:max(44px,var(--ms-control)); border-radius:999px; border:none; gap:.375rem; }
@@ -204,6 +207,8 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
   _compareFailed = false;
   _viewerError: string | null = null;
   _starring = false;
+  /** Where deleting the open photo stands; null until its button is pressed. */
+  _delete: "asked" | "busy" | "failed" | null = null;
   /** How many of the newest photos the grid shows. */
   _shown = PAGE;
   _roomFilter: string | null = null;
@@ -289,6 +294,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     this.#dropCompare();
     this._open = null;
     this._starring = false;
+    this._delete = null;
     this.#opener = null;
   }
 
@@ -500,7 +506,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     if (opener) this.#opener = opener;
     this._linkMissing = false;
     this.#dropCompare();
-    this._viewerError = null;
+    this._viewerError = this._delete = null;
     this._open = photo;
     await this.#readCurrent(photo);
   }
@@ -575,6 +581,34 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     }
   }
 
+  #askDelete(asked: boolean): void {
+    this._delete = asked ? "asked" : null;
+    void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>(asked ? ".ask .keep" : ".delete-open")?.focus());
+  }
+
+  async #deletePhoto(photo: GalleryPhoto): Promise<void> {
+    const { backend, entryId } = this;
+    const read = this.#controller;
+    if (!backend || !entryId || !read) return;
+    this._delete = "busy";
+    try {
+      await deletePhoto(backend, entryId, photo.id, read.signal);
+    } catch {
+      if (!read.signal.aborted) this._delete = "failed";
+      return;
+    }
+    if (read.signal.aborted || !this._gallery) return;
+    const next = neighbor(this.#filteredPhotos(photo), photo);
+    this._gallery = withoutPhoto(this._gallery, photo.id);
+    this._delete = null;
+    if (!next) return this.#close();
+    void this.#show(next);
+    await this.updateComplete;
+    this.renderRoot.querySelector<HTMLElement>(".viewer .media")?.focus();
+    // The deleted photo's tile is gone, so closing returns to the one shown now.
+    if (!this.runViewer) this.#opener = this.#tile(next.id);
+  }
+
   #close(): void {
     this.renderRoot.querySelector<HTMLDialogElement>("dialog.viewer")?.close();
     this.#dropFull();
@@ -599,7 +633,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
   #keydown(event: KeyboardEvent): void {
     // The dialog's own cancel closes the viewer; the sheet must not also close.
     if (event.key === "Escape") return event.stopPropagation();
-    if (this._ask) { event.stopPropagation(); return; }
+    if (this._ask || this._delete) { event.stopPropagation(); return; }
     if (event.key === "ArrowLeft") this.#step(-1);
     else if (event.key === "ArrowRight") this.#step(1);
     else return;
@@ -798,9 +832,10 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     const star = this.#t("v4_photos_star", "Star");
     const download = this.#t("v4_photos_download", "Download");
     const close = this.#t("v4_close", "Close");
+    const remove = this.#t("v4_photo_delete", "Delete photo");
     return html`<dialog class="ms-modal viewer" aria-label=${this.#caption(photo)} @keydown=${this.#keydown}
-      @cancel=${(event: Event) => { event.preventDefault(); this._ask ? this.#backToPhoto() : this.#close(); }}
-      @pointerdown=${(event: PointerEvent) => { this.#swipe = event.isPrimary && !this._ask && event.target instanceof Element &&
+      @cancel=${(event: Event) => { event.preventDefault(); if (this._ask) this.#backToPhoto(); else if (!this._delete) this.#close(); else if (this._delete !== "busy") this.#askDelete(false); }}
+      @pointerdown=${(event: PointerEvent) => { this.#swipe = event.isPrimary && !this._ask && !this._delete && event.target instanceof Element &&
         event.target.closest(".media") && !event.target.closest("button") ? event : null; }}
       @pointerup=${this.#swipeEnd} @pointercancel=${() => { this.#swipe = null; }}>
       <header>
@@ -810,7 +845,8 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
       <div class="media" role="group" aria-label=${this.#caption(photo)} tabindex="-1">
         ${this._compare ? this.#pair(photo, this._compare) : this.#single(photo)}
       </div>
-      ${this._ask ? this.#questionPanel(photo, tasks) : html`<div class="tools">
+      ${this._ask ? this.#questionPanel(photo, tasks) : this._delete ? deleteQuestion((key, fallback) => this.#t(key, fallback),
+        this._delete === "busy", this._delete === "failed", () => this.#askDelete(false), () => void this.#deletePhoto(photo)) : html`<div class="tools">
         ${this._full && !this._compare && Object.keys(tasks).length ? html`<button class="ms-btn ask-open" @click=${() => {
           this._ask = true;
           this.#task = Object.keys(tasks).length === 1 ? Object.keys(tasks)[0]! : "";
@@ -825,6 +861,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
           aria-label=${this._compare ? this.#t("v4_photos_compare_end", "Show one photo") : this.#t("v4_photos_compare", "Compare with earlier")}
           @click=${() => void this.#toggleCompare(photo)}>
           ${icon(this._compare ? mdiImageOutline : mdiCompareHorizontal)}${this._compare ? this.#t("v4_photos_compare_end", "Show one photo") : this.#t("v4_photos_compare_short", "Compare")}</button>` : nothing}
+        ${this._compare ? nothing : html`<button class="ms-btn glyph delete-open" type="button" title=${remove} aria-label=${remove} @click=${() => this.#askDelete(true)}>${icon(mdiTrashCanOutline)}</button>`}
         ${this._viewerError ? html`<p role="alert">${this._viewerError}</p>` : nothing}
       </div>
       <footer>

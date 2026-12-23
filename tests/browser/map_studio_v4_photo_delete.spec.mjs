@@ -1,0 +1,97 @@
+// Deleting a photo from the viewer (photo_delete_view.py): asked first, then
+// gone only once the robot confirmed it.
+import { expect, test } from "@playwright/test";
+
+import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
+import { openPhotos } from "./map_studio_v4_space_nav.mjs";
+
+const ROUTE = "/api/matic_robot/photo/synthetic-entry";
+const shot = (id, hour) => ({
+  photo_id: id, captured_at: `2026-11-19T${hour}:00:00+00:00`, source: "home_assistant", starred: false, area: "Hall", pose: null,
+  url: `${ROUTE}/${id}`, preview_url: `${ROUTE}/preview/${id}`,
+});
+
+const mount = async (page) => {
+  const photoGallery = { map: null, viewpoints: [], routes: [], albums: [{ album: "manual", photos: [shot("new", 18), shot("mid", 12), shot("old", 10)] }] };
+  const { panelTag } = await installPanelFixture(page, { photoGallery });
+  await page.evaluate(async (tag) => {
+    document.body.append(window.__panelFixture.createPanel());
+    await customElements.whenDefined(tag);
+  }, panelTag);
+  const panel = page.locator(panelTag);
+  await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.scene.status)).toBe("ready");
+  await openPhotos(panel);
+  const gallery = panel.locator("matic-photo-gallery-v4");
+  await expect(gallery.locator(".shot img")).toHaveCount(3);
+  return gallery;
+};
+const deletes = (page) => page.evaluate(() => window.__photoDeletes ?? []);
+const open = async (gallery, index) => {
+  await gallery.locator(".shot").nth(index).click();
+  const viewer = gallery.getByRole("dialog");
+  return { viewer, trash: viewer.getByRole("button", { name: "Delete photo" }), question: viewer.getByRole("group", { name: "Delete photo?" }) };
+};
+
+test("deleting asks first, and Keep photo or Escape deletes nothing @mobile", async ({ page }) => {
+  const gallery = await mount(page);
+  const { viewer, trash, question } = await open(gallery, 1);
+  await trash.click();
+  await expect(question).toContainText("so the Matic app loses it too");
+  await expect(question).toContainText("It can't be undone.");
+  const keep = question.getByRole("button", { name: "Keep photo" });
+  await expect(keep).toBeFocused();
+  // The arrow keys can't change which photo the question is about.
+  await page.keyboard.press("ArrowRight");
+  await keep.click();
+  await expect(question).toHaveCount(0);
+  await expect(trash).toBeFocused();
+  await trash.click();
+  await page.keyboard.press("Escape");
+  await expect(question).toHaveCount(0);
+  await expect(viewer).toBeVisible();
+  expect(await deletes(page)).toEqual([]);
+});
+
+test("a deleted photo leaves the grid and the next one opens; the last one closes the viewer", async ({ page }) => {
+  const gallery = await mount(page);
+  const { viewer, trash, question } = await open(gallery, 1);
+  const remove = question.getByRole("button", { name: "Delete", exact: true });
+  for (const [id, left] of [["mid", 2], ["old", 1]]) {
+    await trash.click();
+    await remove.click();
+    await expect(gallery.locator(".shot")).toHaveCount(left);
+    await expect(question).toHaveCount(0);
+    expect((await deletes(page)).at(-1)).toBe(id);
+  }
+  // A photo another person already deleted counts as deleted.
+  await page.evaluate(() => { window.__photoDeleteStatus = 404; });
+  await trash.click();
+  await remove.click();
+  await expect(viewer).toHaveCount(0);
+  await expect(gallery.getByText("No photos yet.")).toBeVisible();
+  expect(await deletes(page)).toEqual(["mid", "old", "new"]);
+});
+
+test("a deletion the robot doesn't confirm keeps the photo and can be tried again", async ({ page }) => {
+  const gallery = await mount(page);
+  const { viewer, trash, question } = await open(gallery, 0);
+  await page.evaluate(() => {
+    window.__photoDeleteStatus = 409;
+    window.__photoDeleteHold = new Promise((resolve) => { window.__finishDelete = resolve; });
+  });
+  await trash.click();
+  await question.getByRole("button", { name: "Delete", exact: true }).click();
+  const busy = question.getByRole("button", { name: "Deleting…" });
+  await expect(busy).toHaveAttribute("aria-disabled", "true");
+  await busy.click({ force: true });
+  await page.keyboard.press("Escape");
+  await expect(question).toBeVisible();
+  await page.evaluate(() => window.__finishDelete());
+  await expect(question.getByRole("alert")).toHaveText("Home Assistant can't confirm the photo was deleted, so it stays here. Check that the robot is online, then try again.");
+  expect(await deletes(page)).toEqual(["new"]);
+  await expect(gallery.locator(".shot")).toHaveCount(3);
+  await page.evaluate(() => { window.__photoDeleteStatus = 204; });
+  await question.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(gallery.locator(".shot")).toHaveCount(2);
+  await expect(viewer).toBeVisible();
+});
