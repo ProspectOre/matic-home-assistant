@@ -89,6 +89,21 @@ test("a paused robot offers Resume", async ({ page }) => {
   ]);
 });
 
+test("a run started here can be paused and resumed while the history sensor reports it running", async ({ page }) => {
+  for (const [scenario, name, call] of [
+    ["household-cleaning", "Pause", { domain: "vacuum", service: "pause", data: {}, target: VACUUM }],
+    ["household-paused", "Resume", { domain: "vacuum", service: "send_command", data: { command: "resume" }, target: VACUUM }],
+  ]) {
+    const gallery = await loadGallery(page, { scenario });
+    await set(gallery, { lastRun: { runId: "synthetic-run", outcome: "running", completedRoomCount: 0, roomCount: 3 } });
+    const button = gallery.getByRole("button", { name, exact: true });
+    await expect(button).toBeEnabled();
+    await expect(gallery.getByRole("button", { name: "Stop cleaning", exact: true })).toBeEnabled();
+    await button.click();
+    await expect.poll(() => calls(gallery)).toEqual([call]);
+  }
+});
+
 test("a refused Stop says so where it was pressed and lets the user press it again", async ({ page }) => {
   const gallery = await loadGallery(page, { scenario: "household-cleaning" });
   await gallery.evaluate((element) => { element.householdFails = true; });
