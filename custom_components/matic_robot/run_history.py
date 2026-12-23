@@ -430,7 +430,11 @@ def native_entry(record: CleaningSessionRecord) -> RunEntry:
         # A captured stop reason explains the end without changing completion
         # evidence. Only legacy records lacking a reason use completion here;
         # an explicit unknown reason must not be relabeled as finished.
-        "ending": session.stop_reason
+        # The robot also ends a clean it could not begin as finished.
+        "ending": "not_cleaned"
+        if session.completion_kind == "not_started"
+        and session.stop_reason == "finished"
+        else session.stop_reason
         or ("finished" if session.completed is True else "unknown"),
         "rooms": rooms,
         "areas": [],

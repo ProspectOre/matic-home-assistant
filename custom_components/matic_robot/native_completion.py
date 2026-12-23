@@ -290,6 +290,18 @@ def match_single_room_robot_ended(
 _CANCELLED_STOP_REASONS = frozenset({"stopped", "bot_cancelled"})
 
 
+def area_not_cleaned(session: CleaningSession) -> bool:
+    """Whether a custom area's own record says the robot did not clean it.
+
+    A record that says nothing readable is no such evidence, and an area
+    cleaned in part still counts: furniture often stands in a drawn area.
+    """
+    return (
+        session.completion_kind == "not_started"
+        or session.stop_reason in _CANCELLED_STOP_REASONS
+    )
+
+
 def stopped_session(
     records: Iterable[CleaningSessionRecord], session_hash: str
 ) -> bool:

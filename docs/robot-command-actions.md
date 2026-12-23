@@ -90,6 +90,9 @@ It is a clean like any other, with these differences:
 - The middle of the circle has to be inside its room, and the circle may not
   reach a no-go zone or stairs. A circle that crosses a wall covers the floor on
   both sides of it.
+- If the robot gives the spot up and goes home, **Cleaning history** says **The
+  robot couldn't clean there**, and `matic_robot_cleaning_finished` reports
+  `completed: false`.
 - It doesn't count as a clean of the room. A room that already reached its daily
   clean limit refuses it.
 

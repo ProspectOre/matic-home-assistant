@@ -81,7 +81,7 @@ async def _run_area(
                 run_id="run",
                 checkpoint_dispatch=AsyncMock(),
                 provenance="user",
-                settle_history=lambda: False,
+                on_ended=MagicMock(),
                 skip=RunningAreaSkip(0, asyncio.Lock()),
             ),
             3,

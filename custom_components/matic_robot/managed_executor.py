@@ -370,10 +370,9 @@ class PlanRun:
             handoff = settled_handoff
         return await self.async_run_leg(index, leg, handoff)
 
-    def more_legs(self, index: int) -> bool:
-        """Whether a leg follows ``index``; once none does, none can be added."""
+    def close_last_leg(self, index: int) -> None:
+        """Take no more legs once the mission of the last one ended."""
         self.legs_closed = index + 1 >= len(self.legs)
-        return not self.legs_closed
 
     async def async_read_handoff(
         self,
@@ -531,8 +530,7 @@ class PlanRun:
                 run_id=self.run_id,
                 checkpoint_dispatch=self.save_dispatch,
                 provenance=self.provenance,
-                # Later legs need the area's own record in history.
-                settle_history=partial(self.more_legs, index),
+                on_ended=partial(self.close_last_leg, index),
                 skip=self.area_skip,
             )
             await self.progress.advance(

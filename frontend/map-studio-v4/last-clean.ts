@@ -61,6 +61,7 @@ export const runOutcomeLabel = (run: RunRecord, t: Translate, targetDisplay?: st
     connection_lost: ["v4_run_connection_lost", "Home Assistant lost contact with the robot"],
     home_assistant: ["v4_run_home_assistant", "Home Assistant disconnected during the clean"],
     interrupted: ["v4_run_interrupted", "Interrupted before it finished"],
+    not_cleaned: ["v4_run_not_cleaned", "The robot couldn't clean there"],
   };
   const label = copy[run.ending];
   if (label) return t(...label);

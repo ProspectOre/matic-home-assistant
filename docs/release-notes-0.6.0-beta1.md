@@ -379,7 +379,9 @@ These pass on the simulated robot only. If one goes wrong for you, please
 - **Adding or removing a zone on a map that already has zones.** Each kind of
   zone was added and removed on a map without any. Check in the Matic app that
   your other zones are still there.
-- **Cleaning a stain.**
+- **Cleaning a stain.** A robot drove to two dry stains and left without cleaning
+  them; why isn't known yet. **Cleaning history** then says **The robot couldn't
+  clean there**, which only the simulated robot has shown.
 - **Going back to 0.5.** The steps under [Before you update](#before-you-update)
   were run on test copies, not on a home in use.
 

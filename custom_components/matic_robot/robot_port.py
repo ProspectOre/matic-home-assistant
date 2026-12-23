@@ -113,6 +113,16 @@ class RobotPort:
             get_activity_run_id=journal.current_run_id,
         )
 
+    async def history_records(
+        self, session_hash: str | None = None
+    ) -> tuple[CleaningSessionRecord, ...] | None:
+        """Read the robot's retained history; None when the read fails."""
+        try:
+            return await self.session_history(session_hash=session_hash)
+        except MaticError as err:
+            _LOGGER.debug("Native Matic history unavailable (%s)", type(err).__name__)
+            return None
+
     async def history_keys(
         self,
         *,

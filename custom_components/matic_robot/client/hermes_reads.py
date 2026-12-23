@@ -61,6 +61,7 @@ from .operational_state import (
     decode_pose_observation_time,
     decode_robot_name,
 )
+from .paused_returns import PausedReturns
 from .proto.hermes_bot_info_grpc import HermesDiscoveryRPCStub
 from .proto.hermes_bot_info_pb2 import Unit as DiscoveryUnit
 from .queue_progress import QueueProgress
@@ -129,6 +130,7 @@ class HermesReads(HermesCollections):
         super().__init__(connection)
         self._endpoint_health: dict[str, str] = {}
         self._standing_errors = StandingErrors()
+        self._paused_returns = PausedReturns()
         self.queue_progress = QueueProgress()
         self._identify_task: asyncio.Task[None] | None = None
 
@@ -201,7 +203,7 @@ class HermesReads(HermesCollections):
             payload = await self.async_get_property("kabuki_state")
 
         try:
-            state = self._standing_errors.observe(decode_operational_state(payload))
+            state = self._decode_state(payload)
             self._connection.activity_journal.observe_state(state, "poll")
             return state
         except DecodeError as err:
@@ -217,9 +219,7 @@ class HermesReads(HermesCollections):
         try:
             async for entry in self.async_subscribe_collection_entries("kabuki_state"):
                 try:
-                    state = self._standing_errors.observe(
-                        decode_operational_state(entry.value)
-                    )
+                    state = self._decode_state(entry.value)
                     self._connection.activity_journal.observe_state(state, "push")
                     self._follow_queue(state)
                     yield state
@@ -234,6 +234,11 @@ class HermesReads(HermesCollections):
             self._connection.activity_journal.record(
                 "state_stream_ended", source="push"
             )
+
+    def _decode_state(self, payload: bytes) -> RobotOperationalState:
+        """Decode a report in the light of the ones before it."""
+        state = decode_operational_state(payload)
+        return self._paused_returns.observe(self._standing_errors.observe(state))
 
     def _follow_queue(self, state: RobotOperationalState) -> None:
         """Record a pushed state; read its session beside the stream if needed."""

@@ -53,6 +53,19 @@ def _session(**changes) -> CleaningSession:
     return CleaningSession(**{**values, **changes})
 
 
+def test_native_entry_says_the_robot_could_not_clean_there() -> None:
+    def shown(**changes) -> tuple[str, str]:
+        session = _session(rooms=(), **changes)
+        entry = native_entry(CleaningSessionRecord(b"key", session))
+        return entry["outcome"], entry["ending"]
+
+    given_up = {"completed": False, "completion_kind": "not_started"}
+    # The robot calls its own ending finished, whether or not it cleaned.
+    assert shown(stop_reason="finished", **given_up) == ("not_finished", "not_cleaned")
+    assert shown(stop_reason="stopped", **given_up) == ("not_finished", "stopped")
+    assert shown(stop_reason="finished") == ("unknown", "finished")
+
+
 def test_native_entry_names_what_the_robot_recorded_as_starting_it() -> None:
     record = CleaningSessionRecord(b"key", _session(initiator="schedule"))
     assert native_entry(record)["started_by"] == "schedule"

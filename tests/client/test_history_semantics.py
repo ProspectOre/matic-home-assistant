@@ -384,10 +384,5 @@ def test_initiator_rejects_unsupported_or_malformed_shapes(reason: bytes) -> Non
 
 
 def test_completion_kind_handles_all_unattempted_and_empty_inputs() -> None:
-    assert semantics._completion_kind(()) is None
-    assert (
-        semantics._completion_kind(
-            (semantics.CleaningModeResult("Room", "vacuum", "unattempted", 0),)
-        )
-        == "not_started"
-    )
+    assert semantics._completion_kind([]) is None
+    assert semantics._completion_kind(["unattempted"]) == "not_started"
