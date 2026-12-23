@@ -8,16 +8,16 @@ from types import TracebackType
 from .auth import HermesCredential
 from .commands import encode_tiptoe
 from .exceptions import MaticError, RequestTimeoutError
-from .hermes_commands import HermesCommands
 from .hermes_connection import HermesConnection
 from .models import HermesCollectionEntry, RobotOperationalState, RobotPose
 from .observations import ActivityJournal, ObservationCallback, map_watch_observer
+from .stains import StainCleans
 from .supervisor import OnWatchStatus, async_watch
 from .tiptoe_codec import Tiptoe, TiptoeField, decode_tiptoe
 from .zone_edits import ZoneEdits
 
 
-class MaticHermesClient(ZoneEdits, HermesCommands):
+class MaticHermesClient(ZoneEdits, StainCleans):
     """Certificate-pinned client for a single Matic robot.
 
     Collections, decoded reads and validated commands come from the classes

@@ -146,6 +146,9 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   `go_to_room` command send the robot to one room, by name or ID, without
   marking it cleaned. In Matic Map, pick one room and press **Go to room**,
   or tap the floor and press **Go to this spot**.
+- **Clean a stain.** Tap the floor in Matic Map, set the size of the spot and
+  choose **Dry stain** or **Wet spill**, like Target stain in the Matic app. See
+  [Clean a stain](robot-command-actions.md#clean-a-stain).
 - **Stay put and emotes.** The `stay_put` command keeps the robot where it is
   instead of returning to the dock. `emote` with `kind: snap` takes a photo
   with the robot's camera.

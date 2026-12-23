@@ -52,6 +52,13 @@ _COVERAGE_SETTING_VALUES = {
 }
 
 
+class StainKind(StrEnum):
+    """What a stain clean is for, as the Matic app asks."""
+
+    DRY = "dry"
+    WET = "wet"
+
+
 class HermesConnectionKind(StrEnum):
     """Connection origins supported by Matic's official Hermes client."""
 
@@ -354,6 +361,52 @@ def encode_custom_coverage_command(
     session identity, as it does for room coverage, so it can recognise its
     own mission; otherwise that identity is generated like the other IDs.
     """
+    return _drawn_coverage_command(
+        mission_id=mission_id,
+        circles=circles,
+        specs=_coverage_specs(
+            cleaning_mode, _COVERAGE_SETTING_VALUES[coverage_setting]
+        ),
+        command_id_factory=command_id_factory,
+        session_id=session_id,
+    )
+
+
+def encode_stain_command(
+    *,
+    mission_id: int,
+    circle: tuple[float, float, float],
+    kind: StainKind,
+    session_id: UUID,
+    command_id_factory: Callable[[], UUID] = uuid4,
+) -> bytes:
+    """Encode the app's Target stain clean: one drawn circle, mopped three times.
+
+    A dry stain is vacuumed too. The mop goals carry setting 0, where every
+    other clean sends Standard. Only the goals differ from a custom area.
+    """
+    mop = tuple(_coverage_spec(0, 0, 1, behavior) for behavior in range(4)) * 3
+    vacuum = _coverage_specs(
+        CleaningMode.VACUUM, _COVERAGE_SETTING_VALUES[CoverageSetting.STANDARD]
+    )
+    return _drawn_coverage_command(
+        mission_id=mission_id,
+        circles=(circle,),
+        specs=vacuum + mop if kind is StainKind.DRY else mop,
+        command_id_factory=command_id_factory,
+        session_id=session_id,
+    )
+
+
+def _drawn_coverage_command(
+    *,
+    mission_id: int,
+    circles: Sequence[tuple[float, float, float]],
+    specs: Sequence[bytes],
+    command_id_factory: Callable[[], UUID],
+    session_id: UUID | None,
+) -> bytes:
+    """Encode one coverage command that runs every spec on the drawn circles."""
     if not circles:
         raise ValueError("at least one circle is required")
     if len(circles) > 512:
@@ -370,7 +423,6 @@ def encode_custom_coverage_command(
             raise ValueError("circle radius must be between 0.05 and 2.5 meters")
         normalized.append((x, y, radius))
 
-    setting_value = _COVERAGE_SETTING_VALUES[coverage_setting]
     custom_partition_id = str(command_id_factory())
     drawn_area = _field(2, b"".join(_drawn_circle(*circle) for circle in normalized))
     target = (
@@ -388,7 +440,7 @@ def encode_custom_coverage_command(
             )
             + _field(7, target),
         )
-        for spec in _coverage_specs(cleaning_mode, setting_value)
+        for spec in specs
     )
     coverage = (
         _field(2, _field(2, _field(1, b"")))

@@ -14,7 +14,7 @@ from homeassistant.core import (
 )
 
 from . import service_context as context
-from .client import MaticError, QueueAction
+from .client import MaticError, QueueAction, StainKind
 from .managed_run import (
     validation_error,
 )
@@ -27,6 +27,7 @@ from .service_names import (
     SERVICE_CLEAN_AREA,
     SERVICE_CLEAN_ROOM_AGAIN,
     SERVICE_CLEAN_ROOM_NEXT,
+    SERVICE_CLEAN_STAIN,
     SERVICE_GO_TO_ROOM,
     SERVICE_GO_TO_SPOT,
     SERVICE_SKIP_ROOM,
@@ -38,6 +39,7 @@ from .service_schemas import (
     CLEAN_AREA_SERVICE_SCHEMA,
     CLEAN_ROOM_AGAIN_SERVICE_SCHEMA,
     CLEAN_SERVICE_SCHEMA,
+    CLEAN_STAIN_SERVICE_SCHEMA,
     GO_TO_ROOM_SERVICE_SCHEMA,
     GO_TO_SPOT_SERVICE_SCHEMA,
     QUEUE_SERVICE_SCHEMA,
@@ -65,6 +67,12 @@ def register_controls_services(runtime: ServiceRuntime) -> None:
         SERVICE_GO_TO_SPOT,
         partial(_async_go_to_spot, hass),
         GO_TO_SPOT_SERVICE_SCHEMA,
+    )
+    register_robot_action(
+        hass,
+        SERVICE_CLEAN_STAIN,
+        partial(_async_clean_stain, hass),
+        CLEAN_STAIN_SERVICE_SCHEMA,
     )
     for service, schema in (
         (SERVICE_SKIP_ROOM, QUEUE_SERVICE_SCHEMA),
@@ -118,10 +126,7 @@ async def _async_go_to_spot(
     hass: HomeAssistant, call: ServiceCall, entity_ids: list[str]
 ) -> None:
     """Send one vacuum to a spot on its map without cleaning it."""
-    if len(entity_ids) != 1:
-        raise validation_error(
-            "Choose exactly one Matic vacuum", "single_robot_required"
-        )
+    _require_one_robot(entity_ids)
     await _async_each_robot(
         hass,
         entity_ids,
@@ -131,6 +136,32 @@ async def _async_go_to_spot(
             call.data["map_session_key"],
         ),
     )
+
+
+async def _async_clean_stain(
+    hass: HomeAssistant, call: ServiceCall, entity_ids: list[str]
+) -> None:
+    """Clean one stain on one vacuum's map."""
+    _require_one_robot(entity_ids)
+    data = call.data
+    await _async_each_robot(
+        hass,
+        entity_ids,
+        lambda robot: robot.async_clean_stain(
+            data["room"],
+            (data["x"], data["y"], data["radius"]),
+            StainKind(data["stain"]),
+            data["map_session_key"],
+        ),
+    )
+
+
+def _require_one_robot(entity_ids: list[str]) -> None:
+    """Refuse map coordinates sent to several robots, whose maps differ."""
+    if len(entity_ids) != 1:
+        raise validation_error(
+            "Choose exactly one Matic vacuum", "single_robot_required"
+        )
 
 
 async def _async_change_queue(

@@ -75,7 +75,7 @@ test("a room card cleans or visits that room, while zones and the robot show wha
   await expect.poll(async () => (await snapshot(panel)).followMode).toBe("follow");
 
   await tap(page, panel, 0.5, 0.9);
-  await expect(card(panel).locator(".inspect-actions button")).toHaveText(["Clean", "Go to this spot", "Add a zone"]);
+  await expect(card(panel).locator(".inspect-actions button")).toHaveText(["Clean", "Go to this spot", "Clean a stain", "Add a zone"]);
   await card(panel).getByRole("button", { name: "Close details" }).click();
 });
 
@@ -118,13 +118,13 @@ test("a room card opened with Enter goes to the ringed middle of the view", asyn
   const panel = await mount(page);
   await panel.locator("matic-map-canvas-v4 .map-root").focus();
   await page.keyboard.press("Enter");
-  await expect(card(panel).locator(".inspect-actions button")).toHaveText(["Clean", "Go to this spot", "Add a zone"]);
+  await expect(card(panel).locator(".inspect-actions button")).toHaveText(["Clean", "Go to this spot", "Clean a stain", "Add a zone"]);
 });
 
 test("a map replaced since the tap leaves only the room to go to", async ({ page }) => {
   const panel = await mount(page);
   await tap(page, panel, 0.5, 0.9);
-  await expect(card(panel).locator(".inspect-actions button")).toHaveText(["Clean", "Go to this spot", "Add a zone"]);
+  await expect(card(panel).locator(".inspect-actions button")).toHaveText(["Clean", "Go to this spot", "Clean a stain", "Add a zone"]);
   // Read before the panel hands its own state back to the canvas.
   const actions = await panel.locator("matic-map-canvas-v4").evaluate(async (canvas) => {
     const { resources } = canvas.state;
@@ -356,7 +356,7 @@ test("while the robot cleans, Stop stays in the Now bar, not on its card", async
   // Room actions stay visible with a shared explanation during a clean.
   await tap(page, panel, 0.5, 0.9);
   await expect(card(panel).getByRole("heading", { name: "Kitchen" })).toBeVisible();
-  for (const name of ["Clean", "Go to this spot", "Add a zone"]) {
+  for (const name of ["Clean", "Go to this spot", "Clean a stain", "Add a zone"]) {
     const action = card(panel).getByRole("button", { name, exact: true });
     await expect(action).toBeDisabled();
     await expect(action).toHaveAccessibleDescription(/stop.*clean/i);

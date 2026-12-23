@@ -317,6 +317,18 @@
     "v4_zone_sending": "Waiting for the robot’s map to show it…",
     "v4_zone_kind": "Kind of zone",
     "v4_zone_width": "Width",
+    "v4_stain_title": "Clean a stain",
+    "v4_stain_kind": "Kind of stain",
+    "v4_stain_dry": "Dry stain",
+    "v4_stain_dry_note": "Vacuums and mops the spot.",
+    "v4_stain_wet": "Wet spill",
+    "v4_stain_wet_note": "Only mops, without vacuuming.",
+    "v4_stain_clean": "Clean this spot",
+    "v4_stain_not_ready": "The robot can’t start a clean right now.",
+    "v4_notice_start_daily_limit": "The daily clean limit was reached, so nothing was sent.",
+    "v4_notice_start_map_changed": "The map changed, so nothing was sent. Tap the spot again.",
+    "v4_notice_stain_near_no_go": "The circle reaches a no-go zone or stairs, so nothing was sent. Make it smaller or move it.",
+    "v4_notice_start_zones_unknown": "The robot’s no-go zones can’t be read right now, so nothing was sent. Try again in a minute.",
     "v4_zone_add": "Add a zone",
     "v4_zone_add_confirm": "Add zone",
     "v4_zone_remove": "Remove",
@@ -1771,6 +1783,12 @@
         "standard": "Optimal"
       }
     },
+    "stain": {
+      "options": {
+        "dry": "Dry stain",
+        "wet": "Wet spill"
+      }
+    },
     "firmware_notification_action": {
       "options": {
         "acknowledge": "Acknowledge",
@@ -2739,6 +2757,9 @@
     "spot_outside_room": {
       "message": "That spot is no longer in {room}. Tap the map again."
     },
+    "stain_in_no_go_zone": {
+      "message": "That circle reaches a no-go zone or stairs. Make it smaller or move it."
+    },
     "spot_task_changed": {
       "message": "The clean ended before the robot could be sent to that spot. Try again."
     },
@@ -2934,6 +2955,36 @@
         "map_session_key": {
           "name": "Map key",
           "description": "The map the spot was chosen on. The robot isn't sent when its map has changed since."
+        }
+      }
+    },
+    "clean_stain": {
+      "name": "Clean a stain",
+      "description": "Cleans one spot on the robot's current map, like Target stain in the Matic app. Matic Map uses this when you tap the floor.",
+      "fields": {
+        "room": {
+          "name": "Room",
+          "description": "Name or ID of the room the stain is in."
+        },
+        "x": {
+          "name": "X",
+          "description": "Metres along the map's x axis."
+        },
+        "y": {
+          "name": "Y",
+          "description": "Metres along the map's y axis."
+        },
+        "radius": {
+          "name": "Radius",
+          "description": "Distance from the middle of the stain to the edge of the circle to clean."
+        },
+        "stain": {
+          "name": "Stain",
+          "description": "Dry vacuums and mops the spot. Wet only mops it."
+        },
+        "map_session_key": {
+          "name": "Map key",
+          "description": "The map the stain was chosen on. The robot doesn't start when its map has changed since."
         }
       }
     },
