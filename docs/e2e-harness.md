@@ -84,7 +84,7 @@ replaced before it is committed.
   unloads cleanly.
 - A clean started outside Home Assistant is paused, resumed and sent home; a
   held task gets STOP, then DOCK once the stop settles.
-- Low-charge recharge and resume.
+- Low-charge recharge and resume. Robot settings: set, refused, set in the app.
 - Robot errors appear only after a confirming sample and clear again.
 - Managed plan runs (`clean_room_sequence`, Kitchen then Study), following the
   [plan run contract](e2e-contract.md): all rooms verified from native
@@ -107,7 +107,6 @@ replaced before it is committed.
 - Native schedules expose all three cleaning modes, ordered and unordered
   rooms, disabled entries and local-time occurrences through the HA calendar.
   A new native scheduled session takes over without a managed STOP.
-- Robot settings send their bytes, follow the app, and show only what took hold.
 - The Wi-Fi survey switch starts a scheduled scan, records signal strength at
   a fresh pose without a network name, stops sampling, and clears saved cells.
 - Grouped native history held past verification reconciles only the original
