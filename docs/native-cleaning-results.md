@@ -60,7 +60,7 @@ lets them advance [shared cleaning counts](room-schedules.md).
   Imported results do not confirm vacuum coverage, so a due vacuum rotation
   stays due. An imported result never clears an explicit one-time request.
 - Each room keeps up to 1,024 completion and reset records. Past that, progress
-  can't be confirmed and its shared schedules wait until you reset both
+  can't be confirmed and its shared routines wait until you reset both
   room-schedule counters. Saved plans and run history are kept.
 
 History matches the robot's own IDs for the clean, the floor and the room, so a
