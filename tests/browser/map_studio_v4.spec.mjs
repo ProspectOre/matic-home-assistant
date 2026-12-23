@@ -10189,6 +10189,8 @@ test.describe("plan shell", () => {
     await expect(sheet).toHaveAttribute("data-detent", "half");
     await intent(page, { type: "set-plan-view", view: "edit" });
     await expect(sheet).toHaveAttribute("data-detent", "half");
+    // Edit takes focus a frame after it renders, which would take the key from the button.
+    await settleWorkspace(gallery);
     await gallery.getByRole("button", { name: "Expand panel" }).press("Enter");
     await expect(sheet).toHaveAttribute("data-detent", "full");
     await intent(page, { type: "set-plan-view", view: "run" });
