@@ -90,6 +90,14 @@ const edgeOf = (area: AreaShape): readonly Line[] => {
 };
 
 const FONT = "600 12px system-ui, sans-serif";
+const PLATE_TEXT = 168;
+/** A name as wide as a plate may be: longer ones end in an ellipsis. */
+const fitName = (context: CanvasRenderingContext2D, name: string): string => {
+  if (context.measureText(name).width <= PLATE_TEXT) return name;
+  const letters = [...name];
+  while (letters.length > 1 && context.measureText(`${letters.join("").trimEnd()}…`).width > PLATE_TEXT) letters.pop();
+  return `${letters.join("").trimEnd()}…`;
+};
 interface Plate { readonly name: string; readonly focused: boolean; readonly at: MapPoint; readonly width: number }
 /** Where each area's name sits: above its shape, or below it at the top edge or under the robot. */
 const plates = (context: CanvasRenderingContext2D, state: WorkspaceState, project: ProjectMeters): readonly Plate[] => {
@@ -101,11 +109,16 @@ const plates = (context: CanvasRenderingContext2D, state: WorkspaceState, projec
     const screen = area.name ? edgeOf(area).flat().flatMap(({ x, y }) => project(x, y, 0, false) ?? []) : [];
     if (!screen.length) return [];
     const xs = screen.map((point) => point.x), ys = screen.map((point) => point.y);
-    const x = (Math.min(...xs) + Math.max(...xs)) / 2, above = Math.min(...ys) - 14;
-    const width = context.measureText(area.name).width + 12;
+    const name = fitName(context, area.name);
+    const width = context.measureText(name).width + 12;
+    // An area in view keeps its whole plate on the canvas; one panned out of view shows none.
+    const edge = context.canvas.clientWidth || Infinity;
+    if (Math.max(...xs) < 0 || Math.min(...xs) > edge) return [];
+    const x = Math.min(Math.max((Math.min(...xs) + Math.max(...xs)) / 2, width / 2 + 4), Math.max(width / 2 + 4, edge - width / 2 - 4));
+    const above = Math.min(...ys) - 14;
     const held = robot !== null && Math.abs(robot.x - x) < width / 2 + 9 && Math.abs(robot.y - above) < 19;
     return [{
-      name: area.name, focused: state.workflow === "areaReview" || area.id === state.areaFocus,
+      name, focused: state.workflow === "areaReview" || area.id === state.areaFocus,
       at: { x, y: above > 10 && !held ? above : Math.max(...ys) + 14 },
       width,
     }];
