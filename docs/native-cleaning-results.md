@@ -46,11 +46,11 @@ Room **Last cleaned** and **Last clean duration** also count cleans started in
 the Matic app or by a robot schedule, when the robot reports a completed mode
 with a duration above zero. These cleans never create a plan run.
 
-**App-started cleanings**, on by default in the integration's options, also
+**Count app-started cleans**, on by default in the integration's options, also
 lets them advance [shared cleaning counts](room-schedules.md).
 
 - Counting starts when the option is turned on, with no backfill. Turning it
-  off keeps earlier counts. Creating or rebinding a shared schedule starts a
+  off keeps earlier counts. Creating or rebinding a shared routine starts a
   new count.
 - A clean counts only with a known starter, matching floor and room, a finished
   ending and completed modes with durations. Cancelled, partial and unclear
@@ -60,7 +60,7 @@ lets them advance [shared cleaning counts](room-schedules.md).
   Imported results do not confirm vacuum coverage, so a due vacuum rotation
   stays due. An imported result never clears an explicit one-time request.
 - Each room keeps up to 1,024 completion and reset records. Past that, progress
-  can't be confirmed and its shared schedules wait until you reset both
+  can't be confirmed and its shared routines wait until you reset both
   room-schedule counters. Saved plans and run history are kept.
 
 History matches the robot's own IDs for the clean, the floor and the room, so a
