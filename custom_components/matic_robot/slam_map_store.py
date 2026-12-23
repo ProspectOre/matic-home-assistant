@@ -594,6 +594,7 @@ class SlamMapStore:
         generation = self._selection_generation
         total_bytes = 0
         deadline = monotonic() + MAP_SNAPSHOT_TIMEOUT
+        readable: bool | None = None
         try:
             for index in range(MAP_SNAPSHOT_MAX_PAGES):
                 remaining = deadline - monotonic()
@@ -619,15 +620,18 @@ class SlamMapStore:
                 try:
                     tile = await self._hass.async_add_executor_job(decode, entry)
                 except DecodeError:
+                    readable = readable or False
                     self._record_invalid()
                     self._notify_listeners()
                     continue
+                readable = True
                 if tile.mission_id == mission_id and (
                     token is None or tile.mission_token == token
                 ):
                     return (entry,)
         finally:
             await iterator.aclose()
+        self._unreadable_layer |= tracked and readable is False
         return ()
 
     async def async_prime(self, client: MaticHermesClient) -> None:
@@ -661,9 +665,7 @@ class SlamMapStore:
             self._bootstrap_state = "not_started"
             self._notify_listeners()
             return
-        for index, (result, structural) in enumerate(
-            zip(results, (False, True), strict=True)
-        ):
+        for result, structural in zip(results, (False, True), strict=True):
             if isinstance(result, asyncio.CancelledError):
                 self._bootstrap_state = "not_started"
                 self._notify_listeners()
@@ -682,10 +684,10 @@ class SlamMapStore:
                 except DecodeError:
                     self._record_invalid()
             self._unreadable_layer |= bool(result) and not layer_seen
-            if index == 0:
-                self._bootstrap_photo_seen = layer_seen
-            else:
+            if structural:
                 self._bootstrap_structure_seen = layer_seen
+            else:
+                self._bootstrap_photo_seen = layer_seen
         if self._bootstrap_failures == 0:
             self._bootstrap_state = "complete"
         elif self._bootstrap_failures == len(results):

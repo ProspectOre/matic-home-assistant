@@ -142,6 +142,31 @@ async def test_slam_map_store_reports_a_map_version_it_cannot_read(
     assert store.health.state == "degraded"
 
 
+@pytest.mark.parametrize("other_floor", [False, True])
+async def test_slam_map_store_reports_an_unreadable_version_on_a_selected_floor(
+    hass, other_floor
+) -> None:
+    """Pages of another floor can be read, so only a layer with none is a format."""
+    store = SlamMapStore(hass, "unsupported-floor-entry")
+    await store.async_load()
+    store.set_expected_mission_id(987654321)
+
+    async def pages(name):
+        yield HermesCollectionEntry(b"newer", b"newer")
+        if other_floor:
+            yield (
+                synthetic_slam_entry()
+                if name == "map_compressed_rgb"
+                else synthetic_structure_entry()
+            )
+
+    await store.async_prime(SimpleNamespace(async_subscribe_collection_entries=pages))
+
+    assert store.health.bootstrap_state == "complete"
+    assert store.health.invalid_tiles == 2
+    assert store.health.state == ("degraded" if other_floor else "unsupported")
+
+
 async def test_slam_map_store_calls_an_empty_layer_neither_damage_nor_a_version(
     hass,
 ) -> None:
