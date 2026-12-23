@@ -13,8 +13,9 @@ from .client import HermesCollectionEntry, apply_coverage_tile
 type TilePosition = tuple[int, int]
 type Tiles = dict[TilePosition, bytes]
 
-# Bounded staging, separate from the lifetime of the robot subscription.
-_BATCH_SECONDS = 0.5
+# Bounded staging, separate from the lifetime of the robot subscription. Each
+# batch with tiles costs one ownership read, and a link carries only so many.
+_BATCH_SECONDS = 1.0
 _BATCH_ENTRIES = 256
 _BATCH_BYTES = 2 * 1024 * 1024
 

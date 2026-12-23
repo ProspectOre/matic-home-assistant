@@ -44,6 +44,15 @@ class _Dialer:
                 await self._dialed.wait()
 
 
+async def _until(condition: Callable[[], object]) -> None:
+    """Let the supervisor's tasks run until ``condition`` holds."""
+    for _ in range(200):
+        if condition():
+            return
+        await asyncio.sleep(0.005)
+    pytest.fail("the condition never held")
+
+
 Supervise = Callable[..., tuple[ConnectionSupervisor, _Dialer]]
 
 
@@ -314,6 +323,87 @@ async def test_listener_hears_each_dial_and_loss_until_it_is_removed(
     remove()
     await supervisor.async_close()
     assert len(seen) == 4
+
+
+async def test_worn_link_is_replaced_and_closed_once_idle(
+    supervise: Supervise,
+) -> None:
+    first, second = FakeChannel(), FakeChannel()
+    supervisor, dialer = supervise(first, second)
+    await supervisor.async_channel()
+    first.idle.clear()
+    dialer.gate.clear()
+
+    first.worn.set()
+    await dialer.dials(2)
+    # The old link serves until its replacement is ready.
+    assert await supervisor.async_channel() is first
+    dialer.gate.set()
+    await _until(lambda: supervisor._channel is second)
+    assert not first.closed
+
+    first.idle.set()
+    await _until(lambda: first.closed)
+    assert await supervisor.async_channel() is second
+    assert not second.closed
+
+
+async def test_failed_replacement_leaves_the_link_serving_and_is_tried_again(
+    supervise: Supervise, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(supervisor_module, "_RENEW_RETRY_SECONDS", 0.01)
+    first, second = FakeChannel(), FakeChannel()
+    supervisor, dialer = supervise(first, TransportError("busy"), second)
+    await supervisor.async_channel()
+
+    first.worn.set()
+    await dialer.dials(2)
+    assert supervisor.connected and supervisor.error is None
+
+    await _until(lambda: supervisor._channel is second)
+    assert await supervisor.async_channel() is second
+
+
+async def test_link_lost_while_its_replacement_dials_is_followed_by_it(
+    supervise: Supervise,
+) -> None:
+    first, second = FakeChannel(), FakeChannel()
+    ends: list[tuple[object, ...]] = []
+    supervisor, dialer = supervise(first, second)
+    supervisor._on_link_end = lambda *end: ends.append(end[:2])
+    await supervisor.async_channel()
+    dialer.gate.clear()
+    first.worn.set()
+    await dialer.dials(2)
+
+    first.too_many_pings = True
+    first.lost.set()
+    request = asyncio.create_task(supervisor.async_channel())
+    await asyncio.sleep(0)
+    dialer.gate.set()
+
+    assert await request is second
+    await _until(lambda: first.closed)
+    assert ends == [("lost", "socket_closed")]
+    assert supervisor._keepalive_seconds == KEEPALIVE_SECONDS * 2
+
+
+async def test_only_two_replaced_links_stay_open_for_their_watches(
+    supervise: Supervise,
+) -> None:
+    links = [FakeChannel() for _ in range(4)]
+    supervisor, _dialer = supervise(*links)
+    await supervisor.async_channel()
+    for index, link in enumerate(links[:3]):
+        link.idle.clear()
+        link.worn.set()
+        await _until(lambda newest=links[index + 1]: supervisor._channel is newest)
+
+    await _until(lambda: links[0].closed)
+    assert [link.closed for link in links] == [1, 0, 0, 0]
+
+    await supervisor.async_close()
+    assert [link.closed for link in links] == [1, 1, 1, 1]
 
 
 async def test_watch_reports_each_subscription_and_delivers_its_values() -> None:

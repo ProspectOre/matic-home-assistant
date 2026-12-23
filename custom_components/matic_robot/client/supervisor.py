@@ -8,7 +8,7 @@ from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import aclosing, suppress
 from random import uniform
 from time import monotonic
-from typing import Literal
+from typing import Literal, cast
 
 from .exceptions import MaticError, TransportError
 from .transport import PinnedChannel
@@ -21,12 +21,17 @@ _LOGGER = logging.getLogger(__name__)
 KEEPALIVE_SECONDS = 60.0
 _FIRST_DELAY = 1.0
 _MAX_DELAY = 30.0
+# The robot also ends a connection that is an hour old.
+MAX_LINK_SECONDS = 3500.0
+_RENEW_RETRY_SECONDS = 10.0
+_MAX_RETIRED = 2
 
 # A watch is ``connecting`` from the start of each subscription, ``connected``
 # from its first value and ``retrying`` once the subscription has ended. A
 # status is reported with the error that ended the subscription, if one did.
 WatchStatus = Literal["connecting", "connected", "retrying"]
 OnWatchStatus = Callable[[WatchStatus, Exception | None], object]
+LinkEnd = Literal["lost", "replaced"]
 
 
 async def _async_wait(event: asyncio.Event, seconds: float) -> None:
@@ -34,6 +39,16 @@ async def _async_wait(event: asyncio.Event, seconds: float) -> None:
     with suppress(TimeoutError):
         async with asyncio.timeout(seconds):
             await event.wait()
+
+
+async def _async_first(seconds: float | None, *events: asyncio.Event) -> None:
+    """Wait for any of ``events``, for ``seconds`` at most."""
+    waits = [asyncio.create_task(event.wait()) for event in events]
+    try:
+        await asyncio.wait(waits, timeout=seconds, return_when=asyncio.FIRST_COMPLETED)
+    finally:
+        for wait in waits:
+            wait.cancel()
 
 
 async def async_watch[T](
@@ -89,24 +104,40 @@ class Backoff:
         return self._delay * uniform(0.5, 1.0)
 
 
+class _Link:
+    """A dialed channel and when it opened."""
+
+    def __init__(self, channel: PinnedChannel) -> None:
+        self.channel = channel
+        self._opened_at = monotonic()
+
+    @property
+    def age(self) -> float:
+        """Seconds since the dial finished."""
+        return monotonic() - self._opened_at
+
+
 class ConnectionSupervisor:
-    """Dial, watch and redial the robot from a single task.
+    """Dial, watch, replace and redial the robot connection.
 
     ``open_channel`` dials with the given keepalive interval, pins the
     certificate and completes the Hermes handshake. The task starts with the
-    first request and is the only code that opens or closes a channel.
+    first request; it and the drain tasks it starts are the only code that
+    opens or closes a channel.
     """
 
     def __init__(
         self,
         open_channel: Callable[[float], Awaitable[PinnedChannel]],
-        on_link_lost: Callable[[str, int, int], None] | None = None,
+        on_link_end: Callable[[LinkEnd, str, int, int], None] | None = None,
     ) -> None:
         self._open = open_channel
-        self._on_link_lost = on_link_lost
+        self._on_link_end = on_link_end
         self._keepalive_seconds = KEEPALIVE_SECONDS
         self._task: asyncio.Task[None] | None = None
         self._channel: PinnedChannel | None = None
+        # Tasks that each close a replaced link once it is idle, oldest first.
+        self._retired: list[asyncio.Task[None]] = []
         # Why requests fail now: the last dial's error, or the close.
         self._error: Exception | None = None
         self._closed = asyncio.Event()
@@ -200,31 +231,87 @@ class ConnectionSupervisor:
 
     async def _async_run(self) -> None:
         backoff = Backoff()
-        while True:
-            try:
-                channel = await self._open(self._keepalive_seconds)
-            except Exception as err:  # Whatever fails a dial is its result.
-                _LOGGER.debug("Hermes connection attempt failed: %s", err)
-                self._publish(None, err)
-                await self._async_pause(backoff.delay(0.0))
-                continue
-            connected_at = monotonic()
-            self._publish(channel, None)
-            try:
-                await channel.lost.wait()
-            finally:
-                channel.close()
-            self._publish(None, None)
-            if self._on_link_lost is not None:
-                self._on_link_lost(
-                    channel.end_reason,
-                    round((monotonic() - connected_at) * 1000),
-                    channel.requests,
+        try:
+            while True:
+                try:
+                    channel = await self._open(self._keepalive_seconds)
+                except Exception as err:  # Whatever fails a dial is its result.
+                    _LOGGER.debug("Hermes connection attempt failed: %s", err)
+                    self._publish(None, err)
+                    await self._async_pause(backoff.delay(0.0))
+                    continue
+                link = await self._async_hold(_Link(channel))
+                self._publish(None, None)
+                self._note_lost(link)
+                await self._async_pause(backoff.delay(link.age))
+        finally:
+            for retiring in self._retired:
+                retiring.cancel()
+            await asyncio.gather(*self._retired, return_exceptions=True)
+
+    async def _async_hold(self, link: _Link) -> _Link:
+        """Publish ``link`` and each replacement; return the one that is lost.
+
+        A replacement is dialed before the robot's own limit ends the link, so
+        no request is in flight when that happens. If the dial fails, the link
+        serves on while the dial is tried again.
+        """
+        self._publish(link.channel, None)
+        try:
+            while True:
+                channel = link.channel
+                await _async_first(
+                    MAX_LINK_SECONDS - link.age, channel.lost, channel.worn
                 )
-            if channel.too_many_pings:
-                self._keepalive_seconds *= 2
-                _LOGGER.debug(
-                    "The robot refused keepalive pings; now one every %.0f s",
-                    self._keepalive_seconds,
-                )
-            await self._async_pause(backoff.delay(monotonic() - connected_at))
+                if channel.lost.is_set():
+                    return link
+                try:
+                    newer = _Link(await self._open(self._keepalive_seconds))
+                except Exception as err:
+                    _LOGGER.debug("Hermes replacement connection failed: %s", err)
+                    await _async_wait(channel.lost, _RENEW_RETRY_SECONDS)
+                    continue
+                self._retire(link)
+                link = newer
+                self._publish(link.channel, None)
+        finally:
+            link.channel.close()
+
+    def _retire(self, link: _Link) -> None:
+        """Let what is open on ``link`` finish; new requests go elsewhere."""
+        if not link.channel.lost.is_set():
+            reason = "requests" if link.channel.worn.is_set() else "age"
+            self._note_end("replaced", reason, link)
+        # Started now, so that even an immediate cancel closes the channel.
+        self._retired.append(
+            asyncio.create_task(self._async_drain(link), eager_start=True)
+        )
+        if len(self._retired) > _MAX_RETIRED:
+            # Only watches last this long. They reopen on the newest link.
+            self._retired[0].cancel()
+
+    async def _async_drain(self, link: _Link) -> None:
+        """Close ``link`` once nothing is open on it."""
+        channel = link.channel
+        try:
+            await _async_first(None, channel.lost, channel.idle)
+            if channel.lost.is_set():
+                self._note_lost(link)
+        finally:
+            channel.close()
+            self._retired.remove(cast(asyncio.Task[None], asyncio.current_task()))
+
+    def _note_lost(self, link: _Link) -> None:
+        self._note_end("lost", link.channel.end_reason, link)
+        if link.channel.too_many_pings:
+            self._keepalive_seconds *= 2
+            _LOGGER.debug(
+                "The robot refused keepalive pings; now one every %.0f s",
+                self._keepalive_seconds,
+            )
+
+    def _note_end(self, kind: LinkEnd, reason: str, link: _Link) -> None:
+        if self._on_link_end is not None:
+            self._on_link_end(
+                kind, reason, round(link.age * 1000), link.channel.requests
+            )

@@ -34,7 +34,7 @@ patches grpclib internals that have no public hook and refuses any grpclib but t
 [supervisor](../custom_components/matic_robot/client/supervisor.py) task dials,
 pins the certificate, completes the handshake, pings the open connection and
 redials a lost one after a jittered, growing pause; nothing else opens, closes
-or retries a connection. A failed request raises a transport, timeout,
+or retries a connection. The robot ends a connection at 1,000 requests or one hour, failing what is in flight, so the supervisor opens the next one at 900 requests or 3,500 seconds. New requests use it; the old one closes when its last stream ends. Watches keep an old connection open, at most two at a time. A failed request raises a transport, timeout,
 protocol, unsupported-endpoint or authentication error, and only the loss of
 the connection itself replaces it. Bounded telemetry decoders handle robot
 state and native cleaning summaries.

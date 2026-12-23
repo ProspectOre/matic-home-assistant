@@ -2,7 +2,7 @@
 
 ``Faults`` breaks the streams of one collection or channel while the rest of
 the connection stays healthy. ``Link`` breaks the connection itself.
-``PingPolicedServer`` ends a connection that pings too often.
+``LimitedServer`` ends a connection that pings too often or is used up.
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ from grpclib.exceptions import GRPCError
 from grpclib.protocol import H2Protocol
 from grpclib.server import Server
 from h2.errors import ErrorCodes
-from h2.events import PingReceived
+from h2.events import PingReceived, RequestReceived
 
 # An unterminated varint: no protobuf message starts this way.
 UNDECODABLE = b"\xff"
@@ -206,15 +206,25 @@ class Link:
                 await writer.drain()
 
 
-class _PingPolicedProtocol(H2Protocol):
-    def __init__(self, server: PingPolicedServer, *args: Any) -> None:
+class _LimitedProtocol(H2Protocol):
+    def __init__(self, server: LimitedServer, *args: Any) -> None:
         super().__init__(*args)
         self._server = server
 
     def connection_made(self, transport: asyncio.BaseTransport) -> None:
         super().connection_made(transport)
         self._pinged = monotonic()
-        self.processor.processors[PingReceived] = self._ping_received  # type: ignore[assignment]
+        self._requests = 0
+        processors: dict[type, Any] = self.processor.processors
+        processors[PingReceived] = self._ping_received
+        self._accept = processors[RequestReceived]
+        processors[RequestReceived] = self._request_received
+
+    def _request_received(self, event: RequestReceived) -> None:
+        self._accept(event)
+        self._requests += 1
+        if self._requests >= self._server.max_requests:
+            self.connection._connection.close_connection(ErrorCodes.NO_ERROR)
 
     def _ping_received(self, _event: PingReceived) -> None:
         since, self._pinged = monotonic() - self._pinged, monotonic()
@@ -225,8 +235,11 @@ class _PingPolicedProtocol(H2Protocol):
             )
 
 
-class PingPolicedServer(Server):
-    """A gRPC server that refuses HTTP/2 pings sent too often.
+class LimitedServer(Server):
+    """A gRPC server that limits the pings and requests of a connection.
+
+    The robot was seen to end a connection with a clean GOAWAY at exactly
+    1,000 requests, so the last request goes unanswered here too.
 
     A ping that follows the previous one, or the start of its connection,
     by less than ``min_ping_interval`` seconds is answered with GOAWAY
@@ -235,7 +248,8 @@ class PingPolicedServer(Server):
     """
 
     min_ping_interval = 0.0
+    max_requests = 1000
 
     def _protocol_factory(self) -> H2Protocol:
         plain = super()._protocol_factory()
-        return _PingPolicedProtocol(self, plain.handler, plain.config, plain.h2_config)
+        return _LimitedProtocol(self, plain.handler, plain.config, plain.h2_config)
