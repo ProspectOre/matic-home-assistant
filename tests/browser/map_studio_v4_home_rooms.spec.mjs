@@ -775,7 +775,8 @@ test.describe("the plan card", () => {
     const gallery = await loadGallery(page, { scenario: "ready" });
     await planCard(gallery).locator(".saved-row__open").click();
     await gallery.locator("[data-plan-preview]").click();
-    await expect(gallery.getByRole("heading", { level: 2, name: "Daily clean" })).toBeVisible();
+    // Escape reaches the shell once focus is inside it.
+    await expect(gallery.getByRole("button", { name: "Edit Daily clean", exact: true })).toBeFocused();
     await gallery.evaluate((element) => {
       const state = element.getWorkspaceSnapshot();
       const plans = state.resources.plans;
