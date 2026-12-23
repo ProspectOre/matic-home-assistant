@@ -77,6 +77,27 @@ then says `room`, `spot`, `viewpoint` or `sink`, and Matic Map says **Going to
 the room** or **Going to the spot**. A trip sent from the Matic app has no
 `going_to`, and neither has one that a Home Assistant restart interrupts.
 
+## Clean a stain
+
+To clean one spot, tap it in Matic Map, press **Clean a stain**, set the size
+and choose **Dry stain** or **Wet spill**. A dry stain is vacuumed and mopped; a
+wet spill is only mopped. Both ask for three mop passes. **Stop** ends it early.
+
+It is a clean like any other, with these differences:
+
+- It never replaces a clean or a plan that is running or paused. A running photo
+  check gives way to it, as to any clean.
+- The middle of the circle has to be inside its room, and the circle may not
+  reach a no-go zone or stairs. A circle that crosses a wall covers the floor on
+  both sides of it.
+- It doesn't count as a clean of the room. A room that already reached its daily
+  clean limit refuses it.
+
+The action behind it, `matic_robot.clean_stain`, takes `room`, `x`, `y`,
+`radius` (0.15 to 1 m), `stain` (`dry` or `wet`) and `map_session_key`. Like
+`go_to_spot`, its coordinates change when the home is mapped again, so
+automations should clean a saved [custom area](cleaning.md) instead.
+
 ## Stay put and emotes
 
 `vacuum.send_command` with `command: stay_put` tells the robot to stay where it

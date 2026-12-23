@@ -30,7 +30,7 @@ checks are still open:
 | Smaller, streamed storage for large photographic maps (PRO-71) | Memory measured on a real host |
 | Named robot alerts as Repairs (PRO-82) | Each code needs a recording or the Matic app's own text |
 | Changing the room order of a cleaning schedule, or cleaning its rooms in different ways (PRO-111) | A recording of such a schedule from the Matic app; everything else about a schedule changes from Matic Map |
-| Editing the robot's rooms and zones (PRO-86, PRO-111) | A feasibility study; today these stay in the Matic app |
+| Editing the robot's rooms (PRO-86) | A feasibility study; today these stay in the Matic app |
 | Follow-me and point-to-go from Home Assistant (PRO-123) | New commands need the app's exact bytes and a try on a real robot |
 
 Also planned: the robot's position streamed to Matic Map with smooth motion

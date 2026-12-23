@@ -106,6 +106,24 @@ a floor and factory reset stay in the app.
   are, and Matic Map says so. A schedule whose state or key this version doesn't
   know is listed but not changed.
 
+Home Assistant writes to the robot's map only from a direct user action, not
+from an automation. An administrator can add and remove no-go, pass-through,
+carpet and hard-floor zones in Matic Map. None of the app's write commands carries a revision or
+confirmation, so after each write Home Assistant reads the collection back. It
+never repeats a write by itself, and a write the map does not show in time is
+reported as unconfirmed. A write that can be undone says how.
+
+A zone edit reads the robot's zones, checks the map, the robot's state and that
+no command is under way, sends once, and then waits until two reads in a row
+show the edit with every other zone as it was. A zone that changed in the app
+since Matic Map showed it is not removed. Adding a
+no-go or pass-through zone needs the robot on its dock and keeps half a metre
+around it free. Stair zones are left to the robot and
+the app.
+
+Deleting a map, deleting a floor and factory reset stay
+in the app.
+
 ## Native schedules and plans don't collide
 
 The schedules calendar shows the robot's own runs. Home Assistant never edits or

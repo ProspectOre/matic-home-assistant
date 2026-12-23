@@ -213,6 +213,7 @@ def _runtime(
             value=SimpleNamespace(operational=SimpleNamespace(cleaning=False)),
             subscribe=add_listener,
         ),
+        telemetry=SimpleNamespace(value=SimpleNamespace(floor_zones=())),
     )
     runtime._listeners = listeners
     runtime._floor = floor
@@ -381,6 +382,24 @@ async def test_view_rechecks_the_floor_after_waiting_for_the_read() -> None:
     release.set()
     assert (await waiter).status == 409
     assert view._cache == {}
+
+
+async def test_view_reads_again_once_a_floor_zone_changed() -> None:
+    marked = _blank()
+    marked[0:8, 0:8] = SemanticKind.CARPET
+    base, override = _semantic_entry(_blank()), _semantic_entry(marked)
+    # The robot drops the page of a removed zone, and replays no base page.
+    reads = iter(((base,), (override,), (), ()))
+    runtime = _runtime(
+        read=AsyncMock(side_effect=lambda name, limit, **kwargs: next(reads))
+    )
+    view = MaticFloorLayersView()
+    body = json.loads((await view.get(_request(runtime), "entry")).body)
+    assert len(body["layers"]["carpet"]) == 1
+
+    runtime.session.telemetry.value.floor_zones = ("changed",)
+    body = json.loads((await view.get(_request(runtime), "entry")).body)
+    assert (body["page_count"], body["layers"]["carpet"]) == (1, [])
 
 
 async def test_view_keeps_pages_a_later_read_did_not_replay() -> None:

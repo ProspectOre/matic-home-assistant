@@ -732,7 +732,9 @@ def test_session_invalidates_areas_when_zones_change() -> None:
     _notify_unchanged(session)
     assert connection.send_event.call_count == 0
 
-    session.telemetry.set(SimpleNamespace(zones=("kitchen-no-go", "stairs")))
+    session.telemetry.set(
+        SimpleNamespace(zones=("kitchen-no-go", "stairs"), floor_zones=())
+    )
     event = connection.send_event.call_args.args[1]["invalidation"]
     assert event["resources"] == ["areas"]
     assert event["revisions"]["areas"] == 1

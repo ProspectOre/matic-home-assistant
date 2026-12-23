@@ -72,8 +72,8 @@ The card's actions match what the robot is doing:
 - **Robot**: its status and **Ride along**. Pause, Resume and Stop are
   in the Now bar.
 - **Room**: its size, whether the robot is in it, carpet or vent under your tap
-  while **Carpet** is on. Choose **Clean**, or **Go to this spot** for the ringed
-  point you tapped. A card opened from a link offers **Go to room** instead.
+  while **Carpet** is on. Choose **Clean**, or, at the ringed point, **Go to this
+  spot** or [**Clean a stain**](robot-command-actions.md#clean-a-stain). Links offer **Go to room**.
 - **Zone**: its kind, what the robot does there, size and rooms.
 - **Trail point**: when the robot was there, by the robot's own clock, how far
   into the clean that was, and **Earlier point** and **Later point** to step
@@ -107,8 +107,8 @@ The card's actions match what the robot is doing:
 - **Carpet** outlines rugs and carpet in brown. If the robot also finds floor vents,
   the layer becomes **Carpet and vents** and shows vents in blue.
 
-No-go, stair and pass-through zones from the Matic app show read only, in its
-colours. A room or area that overlaps one says what the robot skips there.
+No-go, stair and pass-through zones show in the Matic app's colours. To add or
+remove one, see [Zones](zones.md).
 
 ## Activity
 

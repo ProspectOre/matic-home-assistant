@@ -1,6 +1,6 @@
 import type { AreaOutline } from "./area-outline";
 import type * as wire from "./backend-schema";
-import type { AreaCircle, CleaningMode, CoverageSetting } from "./backend-schema";
+import type { AreaCircle, CleaningMode, CoverageSetting, ZoneKind } from "./backend-schema";
 
 export type { AreaCircle, CleaningMode, CoverageSetting };
 export const CLEANING_MODES = ["vacuum", "mop", "vacuum_and_mop"] as const satisfies readonly CleaningMode[];
@@ -299,11 +299,13 @@ export interface SavedArea {
 
 /** A zone the robot keeps, in map metres, and what it overlaps. */
 export interface MapZoneOverlay {
-  readonly kind: "no_go" | "stairs" | "pass_through" | "unknown";
+  readonly kind: ZoneKind;
   readonly outline: readonly (readonly [number, number])[];
   readonly holes: readonly (readonly (readonly [number, number])[])[];
   readonly roomIds: readonly string[];
   readonly areaIds: readonly string[];
+  /** Names a zone Matic Map can remove; null for the kinds only the robot or the Matic app changes. */
+  readonly region?: string | null;
 }
 
 export interface AreasCatalog {

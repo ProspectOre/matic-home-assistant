@@ -90,9 +90,12 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   **Cleaning Kitchen**, and lists the clean: what a plan run has finished, the
   robot's own queue, then the run's later rooms and custom areas. Open a room
   or area to skip it, clean it next or clean it again, or add another room.
-- **Zones.** No-go, stair and pass-through zones set in the Matic app show on
-  the map, read only, in the app's colours; stairs carry a stairs sign. A room
-  or custom area that overlaps one says what the robot skips there.
+- **Zones.** No-go, stair and pass-through zones show on the map in the Matic
+  app's colours; stairs carry a stairs sign. A room or custom area that overlaps
+  one says what the robot skips there. Tap a spot in a room to add a round no-go
+  or pass-through zone, or to tell the robot the floor there is carpet or hard
+  floor. Each can be removed again from the map. Matic Map confirms each change
+  from the robot's own map.
 - **Wi-Fi signal.** Turn on the robot's **Wi-Fi survey** switch, and the robot
   scans Wi-Fi again 5 seconds after each scan ends while it's away from the dock. In **Map
   options**, turn on **Wi-Fi signal** to see surveyed cells in four bands,
@@ -154,6 +157,9 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   `go_to_room` command send the robot to one room, by name or ID, without
   marking it cleaned. In Matic Map, pick one room and press **Go to room**,
   or tap the floor and press **Go to this spot**.
+- **Clean a stain.** Tap the floor in Matic Map, set the size of the spot and
+  choose **Dry stain** or **Wet spill**, like Target stain in the Matic app. See
+  [Clean a stain](robot-command-actions.md#clean-a-stain).
 - **Stay put and emotes.** The `stay_put` command keeps the robot where it is
   instead of returning to the dock. `emote` with `kind: snap` takes a photo
   with the robot's camera.

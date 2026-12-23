@@ -37,6 +37,7 @@ Hermes is Matic's local gRPC protocol. The registry in
 | `dock_detections`, `sink_summon_locations` | Location counts |
 | `coverage_time` | Accumulated coverage seconds |
 | `map_semantics`, `map_semantics_override` | Carpet and vent outlines for Matic Map |
+| `semantics_override` | Carpet and hard-floor zones: UUID, outline and floor type |
 | `child_lock_enabled_state`, `petwaste_enabled_state` | Child lock and pet-waste avoidance |
 | `voice_enabled_state` | Matic Cues setting |
 | `deep_mop_override_setting_state`, `water_flow_override_state` | Double-pass mopping and water flow |
@@ -55,7 +56,7 @@ entities or browser overlays.
 The registry includes `approximate_trajectory`, `planned_path`,
 `coverage_corridor`, `coverage_marker`,
 `displayed_mission`, `labeled_missions`, `jukebox_state`,
-`map_combined_coverage`, `map_compressed_rgb_higher`, `semantics_override`,
+`map_combined_coverage`, `map_compressed_rgb_higher`,
 `zones`, `schedule_event_previews`, and `map_vents`. Inspection returns
 fingerprints and value-free wire shapes; it does not decode these into entities.
 
@@ -65,6 +66,9 @@ fingerprints and value-free wire shapes; it does not decode these into entities.
 | --- | --- |
 | `user_data` | Local client session setup |
 | `user_command` | Stop, pause, resume, dock, and floor/room/custom-area cleaning |
+| `nogo_command` | Add a circular no-go zone, or remove one by its ID |
+| `no_clean_command` | The same for pass-through zones, with the same payload |
+| `semantics_override` | Add a circular carpet or hard-floor zone, or remove one by its UUID |
 | `child_lock_enabled_command` | Child lock |
 | `petwaste_enabled_command` | Pet-waste avoidance |
 | `voice_enabled_command` | Matic Cues |

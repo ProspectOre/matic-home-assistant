@@ -14,6 +14,7 @@ from .client import (
     HERMES_ENDPOINT_NAMES,
     CleaningMode,
     CoverageSetting,
+    StainKind,
     is_sha256_hex,
 )
 from .const import MAX_LEGACY_PLAN_ROOM_SEQUENCE_SIZE, MAX_ROOM_SEQUENCE_SIZE
@@ -66,6 +67,22 @@ GO_TO_SPOT_SERVICE_SCHEMA = cv.make_entity_service_schema(
         probatio.Required("room"): _NAME,
         probatio.Required("x"): _finite,
         probatio.Required("y"): _finite,
+        probatio.Required("map_session_key"): _DIGEST,
+    }
+)
+
+# A stain's circle, in metres. The action takes the sizes Matic Map offers.
+STAIN_RADIUS_MIN = 0.15
+STAIN_RADIUS_MAX = 1.0
+CLEAN_STAIN_SERVICE_SCHEMA = cv.make_entity_service_schema(
+    {
+        probatio.Required("room"): _NAME,
+        probatio.Required("x"): _finite,
+        probatio.Required("y"): _finite,
+        probatio.Required("radius"): probatio.All(
+            _finite, probatio.Range(min=STAIN_RADIUS_MIN, max=STAIN_RADIUS_MAX)
+        ),
+        probatio.Required("stain"): probatio.In([kind.value for kind in StainKind]),
         probatio.Required("map_session_key"): _DIGEST,
     }
 )
