@@ -7,12 +7,11 @@ sent, only a person looking at the map can say whether to send another.
 
 from __future__ import annotations
 
-import asyncio
 import hashlib
 import math
 import struct
 from collections import Counter
-from collections.abc import AsyncIterator, Awaitable, Callable, Coroutine
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING
 
@@ -49,7 +48,6 @@ DOCK_CLEARANCE_METERS = 0.5
 # Two reads of an empty list take three seconds each.
 READBACK_TIMEOUT_SECONDS = 12.0
 READBACK_INTERVAL_SECONDS = 0.5
-STOP_CHECK_SECONDS = 0.1
 
 # Tells a carpet or hard-floor zone's token from the other zones'.
 _FLOOR_TOKEN = "floor-"
@@ -221,13 +219,12 @@ async def _async_read(runtime: MaticRuntimeData, floor: bool) -> _Zones:
         raise ZoneEditError("zone_unreadable") from err
 
 
-async def _async_read_again(
-    runtime: MaticRuntimeData, floor: bool, earlier: _Zones
-) -> _Zones:
+async def _async_read_twice(runtime: MaticRuntimeData, floor: bool) -> _Zones:
     """Read the zones until two reads in a row agree.
 
     One read can end early and miss a zone, which an edit would then not guard.
     """
+    earlier = await _async_read(runtime, floor)
     for _ in range(3):
         zones = await _async_read(runtime, floor)
         if set(zones) == set(earlier):
@@ -236,48 +233,28 @@ async def _async_read_again(
     raise ZoneEditError("zone_unreadable")
 
 
-async def _async_unless[T](
-    stopped: Callable[[], bool], work: Coroutine[object, object, T]
-) -> T:
-    """Finish ``work``, or drop it as soon as Stop is asked for."""
-    task = asyncio.create_task(work)
-    try:
-        while not task.done():
-            if stopped():
-                raise ZoneEditError("zone_busy")
-            await asyncio.wait({task}, timeout=STOP_CHECK_SECONDS)
-        return await task
-    finally:
-        task.cancel()
-
-
 @asynccontextmanager
 async def _async_resting_robot(
     runtime: MaticRuntimeData, *, floor: bool, docked: bool
 ) -> AsyncIterator[_Zones]:
     """Hold the command lock on a resting robot, and give its zones.
 
-    What an edit depends on is read inside, right before it is sent. Those reads
-    can take seconds, so they end when Stop is pressed. The lock is let go
-    before the readback, so Stop never waits for that.
+    Reading the zones can take seconds, so that is done before the lock is
+    taken, and the readback after it is let go: Stop waits for neither. An edit
+    never waits for the lock, since the zones could change meanwhile.
     """
     serial_number = runtime.session.info.serial_number
     plans = runtime.cleaning_plans
-    generation = plans.control.stop_request_generation(serial_number)
-
-    def stopped() -> bool:
-        return plans.control.stop_request_generation(serial_number) != generation
-
-    earlier = await _async_read(runtime, floor)
+    zones = await _async_read_twice(runtime, floor)
+    if plans.control.command_lock(serial_number).locked():
+        raise ZoneEditError("zone_busy")
     async with plans.control.external_command(serial_number):
-        zones = await _async_unless(stopped, _async_read_again(runtime, floor, earlier))
         try:
             state = await runtime.client.async_get_state()
         except MaticError as err:
             raise ZoneEditError("zone_unreadable") from err
         if (
-            stopped()
-            or plans.control.lock(serial_number).locked()
+            plans.control.lock(serial_number).locked()
             or plans.control.stop_pending(serial_number)
             or plans.history.running_run(serial_number) is not None
             or runtime.photo_tours.running
