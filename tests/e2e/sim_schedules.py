@@ -19,6 +19,10 @@ EDIT_CHANNELS = {
 }
 
 
+# A robot keeps the setting of a Heavy duty vacuum goal, sent as 0, as 3.
+_HEAVY_DUTY = b"\x1a\x08\x08\x00", b"\x1a\x08\x08\x03"
+
+
 def refill_key(event_id: UUID, *, mission_id: int = 42) -> bytes:
     """Encode the key a real robot stores a refill schedule under."""
     return bytes_field(1, bytes_field(1, uuid_wire(event_id))) + bytes_field(
@@ -27,7 +31,7 @@ def refill_key(event_id: UUID, *, mission_id: int = 42) -> bytes:
 
 
 def edit_schedule(robot: SimulatedRobot, channel: str, payload: bytes) -> None:
-    """Save, remove or flip one schedule, storing a saved one as it was sent."""
+    """Save, remove or flip one schedule, storing a saved one as a robot does."""
     if robot.ignore_schedule_edits:
         return
     collection, requests = EDIT_CHANNELS[channel]
@@ -37,7 +41,7 @@ def edit_schedule(robot: SimulatedRobot, channel: str, payload: bytes) -> None:
     match requests[number]:
         case "save":
             (_, _, key), (_, _, event) = read_fields(body)
-            stored[key] = event
+            stored[key] = event.replace(*_HEAVY_DUTY)
         case "remove":
             stored.pop(body, None)
         case "toggle":

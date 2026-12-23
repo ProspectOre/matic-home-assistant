@@ -29,6 +29,7 @@ from custom_components.matic_robot.client.commands import (
 from custom_components.matic_robot.client.exceptions import (
     EndpointUnsupportedError,
     RequestTimeoutError,
+    TransportError,
 )
 
 PARTITION = str(UUID(int=1))
@@ -106,8 +107,17 @@ async def test_a_robot_name_waits_until_the_robot_answers_with_it() -> None:
     sent.assert_awaited_once_with("new_bot_name", encode_robot_name("New"))
 
 
+async def test_a_name_missing_from_the_identity_is_read_from_the_status() -> None:
+    client, sent = _client(
+        async_get_info=[_info("Old", answered=False)],
+        async_get_status_name=["Old", "New"],
+    )
+    await client.async_rename_robot("New")
+    sent.assert_awaited_once_with("new_bot_name", encode_robot_name("New"))
+
+
 async def test_a_robot_that_does_not_report_its_name_is_not_renamed() -> None:
-    client, sent = _client(async_get_info=[_info("Old", answered=False)])
+    client, sent = _client(async_get_info=[_info("", answered=False)])
     with pytest.raises(EndpointUnsupportedError):
         await client.async_rename_robot("New")
     sent.assert_not_awaited()
@@ -201,14 +211,48 @@ async def test_a_deletion_that_took_another_photo_is_unconfirmed() -> None:
         await client.async_delete_photo(PHOTO)
 
 
-async def test_an_empty_list_does_not_prove_the_only_photo_is_gone() -> None:
-    client, sent = _photo_client(_photos(PHOTO), _photos())
+async def test_the_only_photo_is_gone_after_two_empty_lists() -> None:
+    client, sent = _photo_client(
+        _photos(PHOTO), _photos(PHOTO), _photos(), _photos(PHOTO), _photos()
+    )
+    client.async_get_state = AsyncMock()
+    await client.async_delete_photo(PHOTO)
+    sent.assert_awaited_once()
+    # One before the photo came back does not count.
+    assert client.async_get_state.await_count == 3
+
+
+async def test_a_photo_the_robot_no_longer_has_counts_as_deleted() -> None:
+    client, sent = _photo_client(_photos())
+    client.async_get_state = AsyncMock()
+    await client.async_delete_photo(PHOTO)
+    sent.assert_awaited_once()
+
+
+async def test_one_empty_list_does_not_prove_the_only_photo_is_gone() -> None:
+    client, sent = _photo_client(_photos(PHOTO), _photos(), _photos(PHOTO))
+    client.async_get_state = AsyncMock()
     with pytest.raises(RequestTimeoutError, match="deletion"):
         await client.async_delete_photo(PHOTO)
     sent.assert_awaited_once()
-    # Nor does it prove the photo was gone before, so nothing is sent.
-    client, sent = _photo_client(_photos())
-    with pytest.raises(RequestTimeoutError, match="deletion"):
+
+
+async def test_an_empty_list_from_a_lost_link_proves_nothing() -> None:
+    client, _sent = _photo_client(_photos(PHOTO), _photos())
+    client.async_get_state = AsyncMock(side_effect=TransportError("gone"))
+    with pytest.raises(TransportError):
+        await client.async_delete_photo(PHOTO)
+
+
+async def test_a_list_the_robot_ends_early_is_not_an_empty_one() -> None:
+    client, sent = _client()
+
+    async def ended(_name: str) -> AsyncGenerator[HermesCollectionEntry]:
+        for entry in _photos(OTHER):
+            yield entry
+
+    client.async_subscribe_collection_entries = ended
+    with pytest.raises(TransportError, match="deletion"):
         await client.async_delete_photo(PHOTO)
     sent.assert_not_awaited()
 

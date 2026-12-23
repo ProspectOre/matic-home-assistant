@@ -336,6 +336,7 @@ changes for an automation, script or dashboard:
 | `sensor.matic_update_state`, `sensor.matic_update_channel` | The `update_state` and `update_channel` attributes of `update.matic_firmware` |
 | `sensor.matic_scheduled_cleanings` | `calendar.matic_native_schedules` (Robot schedules) |
 | `sensor.matic_protocol_version`, `sensor.matic_dock_detections`, `sensor.matic_sink_summon_locations` | The device page's Download diagnostics file. Automations cannot read it |
+| Mopping water flow above 1.5× on `number.matic_water_flow` | 1.5×, the most the robot and its app allow. The robot kept 1.5× for anything higher |
 | Attributes `charging` and `problem` of `vacuum.matic` | `binary_sensor.matic_charging` and `binary_sensor.matic_problem` |
 | Attributes `current_area` and `low_charge` of `vacuum.matic` | `sensor.matic_current_area` (Current room) and `binary_sensor.matic_low_charge` |
 
@@ -366,17 +367,19 @@ These pass on the simulated robot only. If one goes wrong for you, please
   room next, skipping a waiting room and skipping the custom area being cleaned
   worked on a robot.
 - **Charging in the middle of a plan.** The room and its clock should wait.
-- **Adding, changing, switching or removing a Matic app schedule**, for cleaning
-  or water refills. Check the result in the Matic app.
+- **A Matic app schedule starting at a time set from Home Assistant.** Adding,
+  changing, switching and removing cleaning and refill schedules worked on a
+  robot.
 - **The Tiptoe switch and its start and end times.** Tiptoe for one room of a
   plan worked on a robot.
 - **Photos taken around a full turn.** A photo check of saved viewpoints, with one
   stop the robot couldn't reach, worked on a robot.
-- **Renaming the robot, a floor or a room, and deleting a photo.** Try the
-  deletion on a photo you don't need.
-- **Adding or removing a zone, and cleaning a stain.** Check a new zone in the
-  Matic app before you rely on it.
-- **Water flow and pet waste avoidance in Matic Map's Robot settings.**
+- **Renaming the robot, and deleting its only photo.** Renaming a floor or a
+  room, and deleting one of several photos, worked on a robot.
+- **Adding or removing a zone on a map that already has zones.** Each kind of
+  zone was added and removed on a map without any. Check in the Matic app that
+  your other zones are still there.
+- **Cleaning a stain.**
 - **Going back to 0.5.** The steps under [Before you update](#before-you-update)
   were run on test copies, not on a home in use.
 

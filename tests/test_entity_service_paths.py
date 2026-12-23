@@ -269,7 +269,7 @@ async def test_number_service_rejects_out_of_range_before_transport(
     client.async_set_water_flow.reset_mock()
     with pytest.raises(ServiceValidationError):
         await hass.services.async_call(
-            "number", "set_value", {**target, "value": 3}, blocking=True
+            "number", "set_value", {**target, "value": 1.6}, blocking=True
         )
     client.async_set_water_flow.assert_not_awaited()
 

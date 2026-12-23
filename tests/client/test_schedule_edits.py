@@ -236,6 +236,21 @@ def test_changing_rooms_keeps_the_goals_of_those_that_stay() -> None:
     assert with_name(event, "Later") == event.replace(b"\x04Test", b"\x05Later")
 
 
+@pytest.mark.parametrize("mode", CleaningMode)
+def test_a_setting_the_robot_stores_as_3_is_read_and_sent_as_it_was(
+    mode: CleaningMode,
+) -> None:
+    """Heavy duty vacuuming, and Standard mopping with double-pass on."""
+    sent = _cleaning_event([KITCHEN, HALL], mode, CoverageSetting.HEAVY_DUTY)
+    stored = sent.replace(b"\x1a\x08\x08\x00", b"\x1a\x08\x08\x03")
+    stored = stored.replace(b"\x1a\x08\x08\x01", b"\x1a\x08\x08\x03")
+    assert stored != sent
+    goals, before = decode_cleaning_goals(stored), decode_cleaning_goals(sent)
+    assert goals is not None and before is not None
+    assert goals == before
+    assert goals.stored == before.stored
+
+
 def test_an_ordered_schedule_stays_ordered() -> None:
     first = commands.encode_coverage_goals(
         partition_id=PLAN,

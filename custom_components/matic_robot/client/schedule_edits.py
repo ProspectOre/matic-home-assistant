@@ -49,6 +49,10 @@ class ScheduleChangedError(MaticError):
     """The schedule is gone or no longer the one the person was shown."""
 
 
+class ScheduleAppOnlyError(MaticError):
+    """The schedule holds something this version doesn't know, so it stays."""
+
+
 class ScheduleArrivedError(MaticError):
     """An earlier add the robot had not shown is there now, and is another one."""
 
@@ -205,7 +209,7 @@ class ScheduleEditor:
             try:
                 event = change(entries[key])
             except DecodeError as err:
-                raise MaticError("This schedule can't be changed from here") from err
+                raise ScheduleAppOnlyError("Change it in the Matic app") from err
             if event != entries[key]:
                 await self._async_save(
                     kind, key, event, lambda now: unchanged.require(kind, now)

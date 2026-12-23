@@ -14,7 +14,6 @@ from custom_components.matic_robot.client import (
     MaticHermesClient,
 )
 from custom_components.matic_robot.client.exceptions import ProtocolError
-from custom_components.matic_robot.config_flow_discovery import fallback_robot_name
 from custom_components.matic_robot.const import (
     CONF_CERTIFICATE_FINGERPRINT,
     CONF_HERMES_CREDENTIAL,
@@ -46,8 +45,8 @@ async def test_the_code_pairs_a_robot_that_refuses_its_identity(
     created = await _answer(hass, flow_id, {"passkey": CODE})
 
     assert created["type"] is FlowResultType.CREATE_ENTRY
-    # Its own name comes only with the refused answer.
-    assert created["title"] == fallback_robot_name(robot.hostname)
+    # Its status still says its name.
+    assert created["title"] == robot.name
     (entry,) = hass.config_entries.async_entries(DOMAIN)
     credential = HermesCredential.from_storage(entry.data[CONF_HERMES_CREDENTIAL])
     assert robot.credentials == {credential.bearer_header()}

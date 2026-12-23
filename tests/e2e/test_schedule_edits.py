@@ -426,7 +426,15 @@ async def test_a_cleaning_schedule_changes_its_name_rooms_and_mode(
     assert await api("PUT", heavy) == unconfirmed
     robot.ignore_schedule_edits = False
     assert await api("PUT", heavy) == (204, None)
-    assert (await _named(api, "Supper"))["coverage_setting"] == "heavy_duty"
+    supper = await _named(api, "Supper")
+    assert supper["coverage_setting"] == "heavy_duty"
+    # Its rooms can still change.
+    assert await api("PUT", change(supper, rooms=[first, second])) == (204, None)
+    supper = await _named(api, "Supper")
+    assert (supper["room_ids"], supper["coverage_setting"]) == (
+        [second, first],
+        "heavy_duty",
+    )
     assert robot.received() == []
 
 
@@ -440,21 +448,21 @@ async def test_a_new_schedule_stored_in_another_form_is_not_added_twice(
     apply = robot.apply_command
 
     def transformed(channel: str, payload: bytes) -> None:
-        # The goals of a running clean can hold setting 3 this way.
-        apply(channel, payload.replace(b"\x1a\x08\x08\x00", b"\x1a\x08\x08\x03"))
+        # A setting this version doesn't know.
+        apply(channel, payload.replace(b"\x1a\x08\x08\x02", b"\x1a\x08\x08\x05"))
 
     monkeypatch.setattr(robot, "apply_command", transformed)
     new = {
         "kind": "cleaning",
-        "name": "Deep",
+        "name": "Odd",
         "weekdays": WEEKDAYS,
         "minute": 1200,
         "rooms": rooms,
         "cleaning_mode": "vacuum",
-        "coverage_setting": "heavy_duty",
+        "coverage_setting": "quick",
     }
     assert await api("POST", new) == (204, None)
-    assert "room_ids" not in await _named(api, "Deep")
+    assert "room_ids" not in await _named(api, "Odd")
 
 
 async def test_rooms_this_version_cannot_read_stay_as_they_are(
@@ -467,7 +475,7 @@ async def test_rooms_this_version_cannot_read_stay_as_they_are(
     how = {"cleaning_mode": "mop", "coverage_setting": "quick"}
     room = (await api("GET"))[1]["rooms"][0]["id"]
     refused = await api("PUT", {**renamed, **how, "rooms": [room]})
-    assert refused == (503, {"error": "robot_unavailable"})
+    assert refused == (409, {"error": "schedule_app_only"})
     assert robot.received("edit_schedule") == []
     assert await api("PUT", renamed) == (204, None)
     after = dict(robot.entries("schedule_events"))[bytes.fromhex(row["id"])]

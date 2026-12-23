@@ -91,6 +91,16 @@ def decode_pose_observation_time(payload: bytes) -> float:
     return seconds + nanos / 1_000_000_000
 
 
+def decode_robot_name(payload: bytes) -> str:
+    """Return the name in the robot's status, or an empty string without one."""
+    fields = bounded_fields(
+        payload,
+        max_bytes=_OPERATIONAL_STATE_MAX_BYTES,
+        max_fields=OPERATIONAL_STATE_MAX_FIELDS,
+    )
+    return decode_text_from_fields(fields, 3) or ""
+
+
 def decode_operational_state(payload: bytes) -> RobotOperationalState:
     """Decode the verified subset of Matic's internal Kabuki output."""
     fields = bounded_fields(

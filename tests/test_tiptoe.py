@@ -503,7 +503,7 @@ async def test_unchanged_and_conflicting_settings_do_not_send():
     client._connection._async_send_channel_payload.assert_not_awaited()
 
 
-async def test_schedule_controls_refresh_only_after_confirmation(hass):
+async def test_schedule_controls_read_the_robot_again_after_each_change(hass):
     from unittest.mock import call
 
     from homeassistant.exceptions import HomeAssistantError
@@ -526,7 +526,7 @@ async def test_schedule_controls_refresh_only_after_confirmation(hass):
         await switch.async_turn_on()
     with pytest.raises(HomeAssistantError):
         await TiptoeTime(entry, "start").async_set_value(time(22))
-    assert session.heartbeat.async_request_full_refresh.await_count == 2
+    assert session.heartbeat.async_request_full_refresh.await_count == 4
 
 
 async def test_in_window_and_unsupported_room_preparation(hass):

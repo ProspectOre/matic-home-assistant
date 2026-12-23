@@ -12,7 +12,7 @@ from .commands import (
     encode_robot_name,
     encode_room_name,
 )
-from .exceptions import EndpointUnsupportedError, RequestTimeoutError
+from .exceptions import EndpointUnsupportedError, RequestTimeoutError, TransportError
 from .hermes_commands import HermesCommands
 from .models import FloorPlan, Room
 from .readback import async_confirm_readback
@@ -22,10 +22,11 @@ from .wire import uuid_string
 _EDIT_READBACK_TIMEOUT_SECONDS = 10.0
 _EDIT_READBACK_INTERVAL_SECONDS = 0.5
 # Each photo arrives with its image, so a full list takes longer to read.
-_PHOTO_READBACK_TIMEOUT_SECONDS = 30.0
+_PHOTO_READBACK_TIMEOUT_SECONDS = 45.0
 _PHOTO_SCAN_TIMEOUT_SECONDS = 30.0
 _PHOTO_QUIET_SECONDS = 3.0
 _PHOTO_MISSING_SECONDS = 10.0
+_PHOTO_EMPTY_READS = 2
 _PHOTO_UNCONFIRMED = "The robot did not confirm the deletion"
 
 
@@ -34,15 +35,17 @@ class HermesEdits(HermesCommands):
 
     async def async_rename_robot(self, name: str) -> None:
         """Give the robot a new name and wait until it answers with it."""
-        if not (await self.async_get_info()).answered:
+        before = await self.async_get_info()
+        if not before.name:
             raise EndpointUnsupportedError("The robot does not report its name")
         await self._connection._async_send_channel_payload(
             "new_bot_name", encode_robot_name(name)
         )
 
         async def shown() -> bool:
-            info = await self.async_get_info()
-            return info.answered and info.name == name
+            if before.answered:
+                return (await self.async_get_info()).name == name
+            return await self.async_get_status_name() == name
 
         await async_confirm_readback(
             shown,
@@ -111,21 +114,30 @@ class HermesEdits(HermesCommands):
         A quiet or cut-off read looks the same as a robot without photos, or
         without this one. So the robot is told even when it did not list the
         photo, and the photo counts as gone only when the robot withdraws it,
-        or lists every other photo it listed before and not this one.
+        lists every other photo it listed before and not this one or, when it
+        listed no other, stays quiet twice in a row while it still answers.
         """
         listed, _withdrawn = await self._async_scan_photos({photo_id})
-        if not listed:
-            raise RequestTimeoutError(_PHOTO_UNCONFIRMED)
         await self._connection._async_send_channel_payload(
             "delete_instamatic_snap", encode_photo_deletion(photo_id)
         )
         others = listed - {photo_id}
+        empty_reads = 0
 
         async def shown() -> bool:
-            held, withdrawn = await self._async_scan_photos(others)
-            return photo_id in withdrawn or (
-                bool(others) and others <= held and photo_id not in held
-            )
+            nonlocal empty_reads
+            held, withdrawn = await self._async_scan_photos(others or {photo_id})
+            if photo_id in withdrawn:
+                return True
+            if others:
+                return others <= held and photo_id not in held
+            if held:
+                empty_reads = 0
+                return False
+            # Raises on a link that dropped, which would also look quiet.
+            await self.async_get_state()
+            empty_reads += 1
+            return empty_reads == _PHOTO_EMPTY_READS
 
         await async_confirm_readback(
             shown,
@@ -139,7 +151,7 @@ class HermesEdits(HermesCommands):
 
         The read goes on until the robot has been quiet for a while, longer
         while an ``expected`` photo is missing. One still busy at the time
-        limit is incomplete and raises.
+        limit, or ended by the robot before that, is incomplete and raises.
         """
         held: set[str] = set()
         withdrawn: set[str] = set()
@@ -155,8 +167,12 @@ class HermesEdits(HermesCommands):
                     try:
                         async with asyncio.timeout(quiet):
                             entry = await anext(entries)
-                    except StopAsyncIteration, TimeoutError:
+                    except TimeoutError:
                         break
+                    except StopAsyncIteration:
+                        if expected <= held:
+                            break
+                        raise TransportError(_PHOTO_UNCONFIRMED) from None
                     try:
                         photo_id = uuid_string(entry.key)
                     except DecodeError:

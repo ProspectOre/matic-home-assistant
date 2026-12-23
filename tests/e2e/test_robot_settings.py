@@ -60,7 +60,7 @@ async def test_water_flow_changes_the_robot_and_follows_it(
     await plan.call("number", "set_value", entity_id=WATER_FLOW, value=1.5)
     await state_becomes(hass, WATER_FLOW, "1.5")
     with pytest.raises(ServiceValidationError):
-        await plan.call("number", "set_value", entity_id=WATER_FLOW, value=2.1)
+        await plan.call("number", "set_value", entity_id=WATER_FLOW, value=1.6)
     assert robot.received("water_flow_override_command") == [FLOW_OF_1_5]
 
     # Someone changes it in the Matic app.
@@ -86,3 +86,15 @@ async def test_a_setting_the_robot_does_not_take_is_not_shown_as_changed(
     await plan.poll()
     state = hass.states.get(WATER_FLOW)
     assert state is not None and state.state == "1.0"
+
+    # One the robot keeps at another value shows that value at once.
+    monkeypatch.setattr(
+        robot,
+        "apply_command",
+        lambda channel, payload: robot.set_property(
+            "water_flow_override_state", FLOW_OF_0_7
+        ),
+    )
+    with pytest.raises(HomeAssistantError):
+        await plan.call("number", "set_value", entity_id=WATER_FLOW, value=1.5)
+    await state_becomes(hass, WATER_FLOW, "0.7")

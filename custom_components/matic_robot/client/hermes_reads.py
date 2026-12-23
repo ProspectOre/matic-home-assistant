@@ -56,7 +56,11 @@ from .models import (
     RobotTelemetry,
     RunProgress,
 )
-from .operational_state import decode_operational_state, decode_pose_observation_time
+from .operational_state import (
+    decode_operational_state,
+    decode_pose_observation_time,
+    decode_robot_name,
+)
 from .proto.hermes_bot_info_grpc import HermesDiscoveryRPCStub
 from .proto.hermes_bot_info_pb2 import Unit as DiscoveryUnit
 from .queue_progress import QueueProgress
@@ -133,7 +137,8 @@ class HermesReads(HermesCollections):
 
         A robot can refuse this discovery call while it serves everything
         else. On a channel that pinned the certificate and signed in, the
-        identity is already proven, so the refusal does not end the setup.
+        identity is already proven, so the refusal does not end the setup. The
+        name then comes from the robot's status, which carries it too.
         Any other channel raises ``IdentityRefusedError``.
         """
         channel = await self._connection.async_channel()
@@ -157,7 +162,10 @@ class HermesReads(HermesCollections):
                 err.__cause__.status.name,
                 err.__cause__.message,
             )
-            return pinned
+            try:
+                return replace(pinned, name=await self.async_get_status_name())
+            except MaticError:
+                return pinned
         return RobotInfo(
             serial_number=response.serial_number,
             name=response.name,
@@ -170,6 +178,13 @@ class HermesReads(HermesCollections):
             network_auth=response.network_auth,
             hardware_revision=response.hardware_revision,
         )
+
+    async def async_get_status_name(self) -> str:
+        """Read the robot's name from its status; empty when it has none."""
+        try:
+            return decode_robot_name(await self.async_get_property("kabuki_state"))
+        except DecodeError as err:
+            raise ProtocolError("Hermes returned malformed robot state") from err
 
     async def async_get_state(self) -> RobotOperationalState:
         """Read one authenticated snapshot from the ``kabuki_state`` property."""

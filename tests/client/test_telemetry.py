@@ -324,7 +324,7 @@ async def test_verified_setting_payloads_and_bounds() -> None:
     with pytest.raises(ValueError, match="Unsupported"):
         await client.async_set_binary_setting("unknown", True)
     with pytest.raises(ValueError, match="between"):
-        await client.async_set_water_flow(2.1)
+        await client.async_set_water_flow(1.6)
     with pytest.raises(ValueError, match="increments"):
         await client.async_set_water_flow(1.45)
 

@@ -57,6 +57,7 @@ def apply_edit(robot: SimulatedRobot, channel: str, payload: bytes) -> None:
         robot.set_property(_SETTINGS[channel], payload)
     elif channel == "new_bot_name":
         robot.name = _text(payload, 1)
+        robot.set_property("kabuki_state", robot.kabuki_state())
     elif channel == "floor_command":
         edit = _part(payload, 3)
         mission_id = _mission_id(_part(edit, 1))
