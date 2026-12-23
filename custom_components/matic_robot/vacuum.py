@@ -124,7 +124,11 @@ class MaticVacuum(MaticEntity, StateVacuumEntity):
         await super().async_will_remove_from_hass()
 
     def _stores(self) -> Iterable[Store[Any]]:
-        return (self.session.state, self.session.floor)
+        return (
+            self.session.state,
+            self.session.floor,
+            self.session.visit.destination,
+        )
 
     @callback
     def _handle_store_update(self) -> None:
@@ -156,6 +160,7 @@ class MaticVacuum(MaticEntity, StateVacuumEntity):
             "matic_entry_id": self._config_entry.entry_id,
             "recharge_and_resume": state.recharge_and_resume,
             "water_refill": state.activity.value if state.refill_trip else None,
+            "going_to": self.session.visit.going_to,
             "previous_area": state.previous_area,
             "rooms": (
                 {room.id: room.name for room in floor_plan.rooms}
@@ -279,6 +284,7 @@ class MaticVacuum(MaticEntity, StateVacuumEntity):
                 stopped = True
             else:
                 await self.session.client.async_send_user_command(UserCommand.DOCK)
+                self.session.visit.end()
                 await self.session.heartbeat.async_request_refresh()
                 stopped = False
         if stopped:

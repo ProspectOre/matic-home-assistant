@@ -1,6 +1,7 @@
 import type { RouteMarks } from "./photo-route-marks";
 import type { AreaOutline } from "./area-outline";
 import type { ManualRoomSequencePreview, QueueSnapshot } from "./backend-contracts";
+import type { Destination, RobotAlert } from "./robot-report";
 import type { RunHistory, RunTrail } from "./run-history-data";
 import type { Space } from "./spaces";
 export const MAP_ZOOM_MIN = 100;
@@ -49,9 +50,6 @@ export interface CameraPreference {
   readonly targetX: number;
   readonly targetZ: number;
 }
-
-/** The alert the robot alert sensor names; any other state names nothing. */
-export type RobotAlert = "bag_full" | "bag_missing";
 
 export type RobotActivity =
   | "idle"
@@ -508,6 +506,7 @@ export interface ReportedState {
   readonly batteryPercent: number | null;
   /** The Current room sensor: the room phrase the robot reports, if any. */
   readonly currentArea: string | null;
+  readonly goingTo: Destination | null;
   readonly robotRun: RobotRunStatus | null;
   /** What the robot alert sensor names while the robot reports a problem. */
   readonly robotAlert: RobotAlert | null;
@@ -836,6 +835,7 @@ export interface HassProjection {
   readonly batteryPercent: number | null;
   /** The Current room sensor: the room phrase the robot reports, if any. */
   readonly currentArea: string | null;
+  readonly goingTo: Destination | null;
   readonly robotRun: RobotRunStatus | null;
   readonly robotAlert: RobotAlert | null;
   readonly language: string;

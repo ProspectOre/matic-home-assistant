@@ -367,6 +367,7 @@ async def async_send_stop(
     """
     session = entry.runtime_data.session
     await session.client.async_send_user_command(UserCommand.STOP)
+    session.visit.end()
     await manager.control.async_mark_stop_pending(serial_number, run_id=run_id)
     await session.heartbeat.async_request_refresh()
 
