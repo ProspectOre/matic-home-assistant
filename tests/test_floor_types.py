@@ -425,6 +425,19 @@ async def test_view_reads_again_when_a_floor_zone_changed_during_the_read() -> N
     assert (body["page_count"], body["layers"]["carpet"]) == (1, [])
 
 
+async def test_view_gives_up_when_floor_zones_change_during_each_read() -> None:
+    runtime = _runtime()
+    changes = iter(range(100))
+
+    async def read(name, limit, **kwargs):
+        runtime.session.telemetry.value.floor_zones = (next(changes),)
+        return (_semantic_entry(_blank()),)
+
+    runtime.client.async_get_tracked_collection_entries = AsyncMock(side_effect=read)
+    response = await MaticFloorLayersView().get(_request(runtime), "entry")
+    assert response.status == 503
+
+
 async def test_view_keeps_pages_a_later_read_did_not_replay() -> None:
     first = _blank()
     first[0:8, 0:8] = SemanticKind.CARPET
