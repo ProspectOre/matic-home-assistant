@@ -297,20 +297,22 @@ class MaticFloorLayersView(HomeAssistantView):
         task = self._start_refresh(hass, entry, runtime, map_key)
         if cached is not None:
             return self._response(cached, entry_id)
-        if task is None:
-            return web.Response(
-                status=HTTPStatus.SERVICE_UNAVAILABLE,
-                headers=PRIVATE_NO_STORE_HEADERS,
-            )
-        try:
-            await asyncio.shield(task)
-        except asyncio.CancelledError:
+        # A refresh under way may have begun before a zone edit; the next has not.
+        for _ in range(2):
+            if task is None:
+                break
+            try:
+                await asyncio.shield(task)
+            except asyncio.CancelledError:
+                if not _still_current(hass, entry_id, runtime, map_key):
+                    return _conflict()
+                raise
             if not _still_current(hass, entry_id, runtime, map_key):
                 return _conflict()
-            raise
-        if not _still_current(hass, entry_id, runtime, map_key):
-            return _conflict()
-        cached = self._cache.get(entry_id)
+            cached = self._cached(entry_id, runtime)
+            if cached is not None:
+                break
+            task = self._start_refresh(hass, entry, runtime, map_key)
         if cached is None or cached.map_key != map_key:
             return web.Response(
                 status=HTTPStatus.SERVICE_UNAVAILABLE,
