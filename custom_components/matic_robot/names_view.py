@@ -59,13 +59,7 @@ class MaticNamesView(HomeAssistantView):
             return self._refuse("robot_unavailable", HTTPStatus.NOT_FOUND)
         try:
             if change.room is not None:
-                # Held so that no clean starts between the check and the new name.
-                async with runtime.cleaning_plans.control.external_command(
-                    runtime.session.info.serial_number
-                ):
-                    refusal = await _async_rename_room(
-                        runtime, change.room, change.name
-                    )
+                refusal = await _async_rename_room(runtime, change.room, change.name)
             elif change.floor is not None:
                 refusal = await _async_rename_floor(runtime, change.floor, change.name)
             else:
@@ -182,15 +176,6 @@ async def _async_rename_room(
     clean that just ended still waits for its result from the robot.
     """
     client = runtime.client
-    ledger = runtime.cleaning_plans.ledger
-    serial_number = runtime.session.info.serial_number
-    if (
-        runtime.photo_tours.running
-        or ledger.active_run_id(serial_number) is not None
-        or ledger.pending_native_reconciliation(serial_number) is not None
-        or await client.async_get_active_cleaning_session_state() is not False
-    ):
-        return "robot_busy"
     plan = await client.async_get_floor_plan()
     room = next((room for room in plan.rooms if room.id == room_id), None)
     if room is None:
@@ -199,7 +184,20 @@ async def _async_rename_room(
     others = [item.name for item in plan.rooms if item is not room]
     if _taken(name, [*others, *(spot.name for spot in runtime.viewpoints.all)]):
         return "name_taken"
-    await client.async_rename_room(plan, room, name)
+    ledger = runtime.cleaning_plans.ledger
+    serial_number = runtime.session.info.serial_number
+    # Held so that no clean starts between the check and the new name, and let
+    # go before the readback, so that Stop never waits for that.
+    async with runtime.cleaning_plans.control.external_command(serial_number):
+        if (
+            runtime.photo_tours.running
+            or ledger.active_run_id(serial_number) is not None
+            or ledger.pending_native_reconciliation(serial_number) is not None
+            or await client.async_get_active_cleaning_session_state() is not False
+        ):
+            return "robot_busy"
+        await client.async_send_room_name(plan, room, name)
+    await client.async_confirm_room_name(plan, room, name)
     return None
 
 

@@ -151,13 +151,14 @@ async def test_a_room_name_is_confirmed_on_the_same_room_and_floor() -> None:
 
     client, sent = _client(async_get_floor_plan=[plan("Old"), plan("Test")])
     before = plan("Old")
-    await client.async_rename_room(before, before.rooms[0], "Test")
+    await client.async_send_room_name(before, before.rooms[0], "Test")
+    await client.async_confirm_room_name(before, before.rooms[0], "Test")
     sent.assert_awaited_once_with(
         "rename_area_command", encode_room_name(42, PARTITION, ROOM, "Test")
     )
     client, _sent = _client(async_get_floor_plan=[plan("Test", mission_id=43)])
     with pytest.raises(RequestTimeoutError, match="room"):
-        await client.async_rename_room(before, before.rooms[0], "Test")
+        await client.async_confirm_room_name(before, before.rooms[0], "Test")
 
 
 def _photo_client(*reads: tuple[Any, ...]) -> tuple[MaticHermesClient, AsyncMock]:

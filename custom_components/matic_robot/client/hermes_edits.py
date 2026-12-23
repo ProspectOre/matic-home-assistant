@@ -71,17 +71,25 @@ class HermesEdits(HermesCommands):
             failure="The robot did not confirm the floor's new name",
         )
 
-    async def async_rename_room(
+    async def async_send_room_name(
         self, floor_plan: FloorPlan, room: Room, name: str
     ) -> None:
-        """Rename one room of ``floor_plan`` and wait until the map shows it."""
-        mission_id = floor_plan.mission_id
+        """Send a new name for one room of ``floor_plan``."""
         await self._connection._async_send_channel_payload(
             "rename_area_command",
             encode_room_name(
-                mission_id, floor_plan.partition_protocol_id, room.protocol_id, name
+                floor_plan.mission_id,
+                floor_plan.partition_protocol_id,
+                room.protocol_id,
+                name,
             ),
         )
+
+    async def async_confirm_room_name(
+        self, floor_plan: FloorPlan, room: Room, name: str
+    ) -> None:
+        """Wait until the map shows the name sent for a room."""
+        mission_id = floor_plan.mission_id
 
         async def shown() -> bool:
             current = await self.async_get_floor_plan(expected_mission_id=mission_id)
