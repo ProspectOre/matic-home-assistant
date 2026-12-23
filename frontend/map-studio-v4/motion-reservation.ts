@@ -7,7 +7,8 @@ import { quietCovers, readQuietMotion, renewQuiet, type ReadMotionStatus } from 
 // serializes read/write transactions even for HA served over plain HTTP.
 type Claim = { at: number; activity: string };
 // A numeric fence still blocks Start unless the explicit recheck can renew it.
-type Decision = boolean | number | { readonly staleIdleThrough: number };
+// Null gave up with no verdict: too slow, no storage, or the panel moved on.
+type Decision = boolean | number | null | { readonly staleIdleThrough: number };
 /** Admission won: when its claim was written, which other tabs may already remember as a start. */
 export type Admission = { readonly claimed: number };
 const SETTLEMENT_MS = 20_000;
@@ -15,7 +16,7 @@ const fresh = (reported: number, now: number) => reported <= now && now - report
 const identity = (state: WorkspaceState) => state.resources.entry && entryCoherenceIdentity(state.resources.entry);
 
 export async function reserveMotion(store: WorkspaceStore, projection: HassProjection, kind: string,
-  at: number, initial: WorkspaceState, revision: number, current: () => boolean, read: ReadMotionStatus): Promise<false | number | Admission> {
+  at: number, initial: WorkspaceState, revision: number, current: () => boolean, read: ReadMotionStatus): Promise<false | null | number | Admission> {
   const robot = projection.entryKey;
   if (!robot) return false;
   const reported = projection.vacuumReportedAt ?? 0;
@@ -35,7 +36,7 @@ export async function reserveMotion(store: WorkspaceStore, projection: HassProje
       || state.activity !== initial.activity || identity(initial) !== identity(state)
       || state.lastRun?.runId !== initial.lastRun?.runId
       || (state.resources.queue.value?.runId ?? null) !== (initial.resources.queue.value?.runId ?? null)
-      || (!shortcut && store.navigationRevision !== revision)) return false;
+      || (!shortcut && store.navigationRevision !== revision)) return null;
     const ready = { ...state, command: "idle" as const, unconfirmedStart: !!state.unconfirmedStart && !ownMark(written) };
     if (!(kind === "pause" ? canPauseMotion(ready)
       : kind === "send_command" ? canResumeMotion(ready)
@@ -77,11 +78,11 @@ export async function reserveMotion(store: WorkspaceStore, projection: HassProje
       resolve(decision);
     };
     const timer = setTimeout(() => {
-      finish(false);
+      finish(null);
       try { transaction?.abort(); } catch { /* Already completed. */ }
     }, 3000);
     open.onupgradeneeded = () => open.result.createObjectStore("claims");
-    open.onerror = open.onblocked = () => finish(false);
+    open.onerror = open.onblocked = () => finish(null);
     open.onsuccess = () => {
       const db = open.result;
       if (done) { db.close(); return; }
@@ -101,7 +102,7 @@ export async function reserveMotion(store: WorkspaceStore, projection: HassProje
             claims.put({ at: written, activity: initial.activity }, robot);
           }
         };
-        transaction.onabort = () => { db.close(); finish(false); };
+        transaction.onabort = () => { db.close(); finish(null); };
         transaction.oncomplete = () => {
           try {
             if (decision === true && !done) {
@@ -111,7 +112,7 @@ export async function reserveMotion(store: WorkspaceStore, projection: HassProje
                 // fails, roll back only our own unsent claim below.
                 if (decision === true && kind !== "start")
                   localStorage.setItem("matic.toggle." + robot, String(written));
-              } catch { decision = false; }
+              } catch { decision = null; }
             }
             if (written && (done || decision !== true)) {
               // A superseding Stop or context switch during commit must not
@@ -126,29 +127,29 @@ export async function reserveMotion(store: WorkspaceStore, projection: HassProje
             }
             if (decision === true) claimed = written;
             finish(decision);
-          } catch { finish(false); }
+          } catch { finish(null); }
           finally { db.close(); }
         };
-      } catch { db.close(); finish(false); }
+      } catch { db.close(); finish(null); }
     };
   });
+  const outcome = (decision: Decision) => decision === true ? { claimed }
+    : decision && typeof decision === "object" ? false : decision;
   // The fresh-report path needs only one storage transaction.
   const decision = await reserve();
-  if (typeof decision === "object") {
+  if (decision && typeof decision === "object") {
     // A docked robot's HA entity can legitimately stop changing. Read the
     // robot, not its cache, then repeat admission under the same deadline.
     const remaining = 2250 - (Date.now() - at);
-    if (remaining <= 0 || !current()) return false;
+    if (remaining <= 0 || !current()) return null;
+    const limit = AbortSignal.timeout(remaining);
     try {
-      if (!await readQuietMotion(robot, read, AbortSignal.timeout(remaining)) || !current()) return false;
-    } catch { return false; }
+      if (!await readQuietMotion(robot, read, limit) || !current()) return false;
+    } catch { return limit.aborted ? null : false; }
     verifiedIdleThrough = decision.staleIdleThrough;
-    return await reserve() === true && { claimed };
+    return outcome(await reserve());
   }
   if (kind === "start" && typeof decision === "number"
-    && await renewQuiet(store, projection, decision, at, current, read)) {
-    const checked = await reserve();
-    return checked === true ? { claimed } : typeof checked === "number" && checked;
-  }
-  return decision === true ? { claimed } : decision;
+    && await renewQuiet(store, projection, decision, at, current, read)) return outcome(await reserve());
+  return outcome(decision);
 }
