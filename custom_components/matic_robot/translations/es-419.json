@@ -3056,7 +3056,7 @@
           "description": "Mancha seca aspira y trapea el punto. Derrame solo lo trapea."
         },
         "map_session_key": {
-          "name": "Leyenda del mapa",
+          "name": "Clave del mapa",
           "description": "El mapa en el que se eligió la mancha. El robot no empieza si su mapa ha cambiado desde entonces."
         }
       }

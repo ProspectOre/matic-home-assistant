@@ -291,7 +291,8 @@
   "No carpet detected on this floor.": "Aucun tapis détecté à cet étage.",
   "Map key": {
     "*": "Légende de la carte",
-    "services.go_to_spot.fields.map_session_key.name": "Clé de la carte"
+    "services.go_to_spot.fields.map_session_key.name": "Clé de la carte",
+    "services.clean_stain.fields.map_session_key.name": "Clé de la carte"
   },
   "Carpet": "Tapis",
   "Floor vent": "Grille d’aération",
