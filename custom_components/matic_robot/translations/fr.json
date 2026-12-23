@@ -757,7 +757,7 @@
     "v4_cadence_shared": "Partagée entre les plans",
     "v4_cadence_mop_interval": "Laver tous les {count} nettoyages",
     "v4_cadence_mop_interval_one": "Laver à chaque nettoyage",
-    "v4_interval_every": "Tous les",
+    "v4_interval_every": "Intervalle",
     "v4_interval_clean": "nettoyage",
     "v4_interval_cleans": "nettoyages",
     "v4_cadence_mop_off": "Laver de temps en temps",
