@@ -135,6 +135,58 @@ test("a map replaced since the tap leaves only the room to go to", async ({ page
   expect(actions).toEqual(["Clean", "Go to room"]);
 });
 
+test("Go to this spot is confirmed by the drive, however long, and leaves the panel free @safety", async ({ page }) => {
+  await page.clock.install();
+  const panel = await mount(page);
+  const report = (state) => panel.evaluate((element, state) => {
+    const h = element.hass, now = new Date().toISOString();
+    element.hass = { ...h, states: { ...h.states,
+      "vacuum.synthetic": { ...h.states["vacuum.synthetic"], state, last_reported: now } } };
+  }, state);
+  const outcome = () => panel.evaluate((element) => {
+    const { command, activity, unconfirmedStart, notice } = element.getWorkspaceSnapshot();
+    return { command, activity, unconfirmedStart, notice: notice?.key ?? null };
+  });
+  await tap(page, panel, 0.5, 0.9);
+  const go = card(panel).getByRole("button", { name: "Go to this spot", exact: true });
+  // The first drive is reported before Home Assistant answers, the second after.
+  for (const early of [true, false]) {
+    await page.evaluate(() => window.__panelFixture.deferNextServiceResponse());
+    await go.click();
+    await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls.at(-1)?.service)).toBe("go_to_spot");
+    const sent = await page.evaluate(() => window.__panelFixture.serviceCalls.length);
+    expect(sent).toBe(early ? 1 : 2);
+    await page.clock.fastForward(1_000);
+    if (early) {
+      // Only an accepted command makes the trip this one.
+      await report("returning");
+      await expect.poll(outcome).toMatchObject({ activity: "returning", unconfirmedStart: true });
+    }
+    await page.evaluate(() => window.__panelFixture.releaseService());
+    if (!early) await report("returning");
+    await expect.poll(outcome).toEqual({ command: "idle", activity: "returning", unconfirmedStart: false, notice: null });
+    await expect(go).toBeDisabled();
+    await expect(go).toHaveAccessibleDescription("Waiting for the robot to finish what it's doing.");
+    await page.clock.fastForward(40_000);
+    await report("idle");
+    await expect.poll(outcome).toEqual({ command: "idle", activity: "idle", unconfirmedStart: false, notice: null });
+    await expect(go).toBeEnabled();
+  }
+});
+
+test("a Go to this spot nobody confirmed asks for a check, not for a clean to stop", async ({ page }) => {
+  await page.clock.install();
+  const panel = await mount(page);
+  await tap(page, panel, 0.5, 0.9);
+  const go = card(panel).getByRole("button", { name: "Go to this spot", exact: true });
+  await go.click();
+  await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls.length)).toBe(1);
+  await page.clock.fastForward(16_000);
+  await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().command)).toBe("failed");
+  await expect(go).toBeDisabled();
+  await expect(go).toHaveAccessibleDescription("Check the robot before sending another command.");
+});
+
 test("a room card shows its verified completion day and its own mop schedule", async ({ page }) => {
   const attributes = { matic_entry_id: "synthetic-entry", run: null,
     last_completed_by_room: { "room-a": { at: "2026-12-01T12:00:00Z" }, "room-b": { at: "invalid" } } };

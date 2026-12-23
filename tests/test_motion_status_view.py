@@ -13,7 +13,7 @@ from custom_components.matic_robot.motion_status_view import MaticMotionStatusVi
 from tests.test_slam_scene import _entry, _hass, _request, _runtime
 
 
-def _endpoint(activity=RobotActivity.DOCKED, active=False):
+def _endpoint(activity=RobotActivity.DOCKED, active=False, codes=()):
     runtime = _runtime()
     control = runtime.cleaning_plans.control
     control.command_lock = MagicMock(
@@ -24,7 +24,9 @@ def _endpoint(activity=RobotActivity.DOCKED, active=False):
     runtime.session.error = SimpleNamespace(value=None)
     runtime.client.async_get_state = AsyncMock(
         return_value=SimpleNamespace(
-            activity=activity, native_session_activity=lambda: active
+            activity=activity,
+            state_codes=codes,
+            native_session_activity=lambda: active,
         )
     )
     hass = _hass(_entry(runtime))
@@ -42,18 +44,23 @@ async def test_motion_status_requires_admin_and_loaded_entry():
 
 
 @pytest.mark.parametrize(
-    ("activity", "active", "quiet"),
+    ("activity", "active", "codes", "quiet"),
     [
-        (RobotActivity.DOCKED, False, True),
-        (RobotActivity.CHARGING, True, False),
-        (RobotActivity.READY, None, False),
-        (RobotActivity.RETURNING, False, False),
+        (RobotActivity.DOCKED, False, (), True),
+        (RobotActivity.CHARGING, True, (), False),
+        (RobotActivity.READY, None, (212,), False),
+        (RobotActivity.RETURNING, False, (), False),
+        # Parked after a visit, as the robot reports it; driving there; and a
+        # clean paused where it stands.
+        (RobotActivity.READY, None, (109, 212), True),
+        (RobotActivity.RETURNING, None, (104, 109), False),
+        (RobotActivity.PAUSED, True, (109, 200, 119), False),
     ],
 )
 async def test_only_fresh_idle_robot_with_no_native_task_is_quiet(
-    activity, active, quiet
+    activity, active, codes, quiet
 ):
-    runtime, hass, view = _endpoint(activity, active)
+    runtime, hass, view = _endpoint(activity, active, codes)
     response = await view.get(_request(hass), "entry")
     assert json.loads(response.body) == {"quiet": quiet}
     assert "no-store" in response.headers["Cache-Control"]

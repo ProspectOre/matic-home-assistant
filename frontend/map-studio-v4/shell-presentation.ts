@@ -4,7 +4,7 @@ import { smartStopEnding, stopInFlight } from "./stop-phase";
 import type { DateFormat, Localize, NoticePlaceholders, WorkspaceNotice, WorkspaceState } from "./contracts";
 import { translate } from "./localize";
 import { liveMapFailed } from "./home-map-status";
-import { canShowLiveMap, canStartMotion, hasStoppableWork, heldReasonKey, isReadOnlyWorkspace, isSelectedRobotUnavailable, pausedRunEnded, savedMapPosition } from "./state";
+import { canShowLiveMap, canStartMotion, hasStoppableWork, heldReasonKey, isReadOnlyWorkspace, isSelectedRobotUnavailable, pausedRunEnded, roomKey, savedMapPosition } from "./state";
 
 export interface StatusPresentation {
   readonly batteryPercent?: number | null;
@@ -37,10 +37,6 @@ export const mapOffsets = (fullMap: boolean, narrow: boolean, draw: boolean, she
     ? `calc(var(--ms-control-lg) + 3 * var(--ms-space-3) + max(var(--ms-space-3), var(--ms-safe-bottom)) + ${narrow ? "52px" : draw ? "5.25rem" : "0px"})`
     : narrow ? `calc(${sheet}px + var(--ms-space-2))` : "calc(5.25rem + var(--ms-safe-bottom))"}`,
 ];
-
-// How managed_executor.py matches a firmware room phrase to a room's ID or
-// name: case, spacing and a leading "the" aside.
-export const roomKey = (name: string | null): string => name?.toLowerCase().replace(/\s+/gu, " ").trim().replace(/^the /u, "") ?? "";
 
 // A live map that failed to load with no saved map to stand in reads as
 // unavailable, like a map Home Assistant holds back.

@@ -1069,6 +1069,10 @@ export const canCleanFloor = (state: WorkspaceState): boolean => canStartMotion(
     && state.resources.entry?.entryId === state.selection.entryId
     && state.resources.entry?.mapFloorCoherent === true);
 
+// How managed_executor.py matches a firmware room phrase to a room's ID or
+// name: case, spacing and a leading "the" aside.
+export const roomKey = (name: string | null): string => name?.toLowerCase().replace(/\s+/gu, " ").trim().replace(/^the /u, "") ?? "";
+
 type Reason = { readonly reason: string; readonly reasonKey: string };
 
 // While a command runs, the edits that would race it are held and say why;
