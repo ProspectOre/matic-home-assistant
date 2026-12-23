@@ -282,10 +282,10 @@ const roomDetails = (context: InspectContext, inspected: Extract<Inspected, { ki
   const blocked = canAct && roomId && !enabled ? heldReasonKey(state) ?? motionBlockReason(state) : null;
   const actionReason = blocked ? t(blocked.reasonKey, blocked.reason) : undefined;
   if (stain && stains && roomId) {
-    const current = canGoToSpot(state, inspected);
+    const replaced = spot !== state.resources.entry?.mapSessionKey;
     return { title: t("v4_stain_title", "Clean a stain"), rows: [], actions: [], edit: stains.stainForm(state, t, stain,
-      !current ? t("v4_zone_map_changed", "The map changed, so nothing was sent. Close this and tap the spot again.")
-        : enabled ? null : actionReason ?? t("v4_stain_not_ready", "The robot can’t start a clean right now."), {
+      replaced ? t("v4_zone_map_changed", "The map changed, so nothing was sent. Close this and tap the spot again.")
+        : canAct && enabled ? null : actionReason ?? t("v4_stain_not_ready", "The robot can’t start a clean right now."), {
         change: (next) => inspect({ ...inspected, stain: next }),
         cancel: () => inspect(unedited),
         add: () => {

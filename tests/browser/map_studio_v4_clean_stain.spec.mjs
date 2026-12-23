@@ -95,3 +95,23 @@ test("a refused stain says why", async ({ page }) => {
   await button(panel, "Clean this spot").click();
   await expect.poll(() => notice(panel)).toBe("v4_notice_stain_near_no_go");
 });
+
+test("an open form tells a robot that stopped answering from a map that changed", async ({ page }) => {
+  const panel = await mount(page);
+  await openForm(page, panel);
+  const reason = (patch) => panel.locator("matic-map-canvas-v4").evaluate(async (canvas, patch) => {
+    const { host, resources } = canvas.state;
+    canvas.state = { ...canvas.state, host: { ...host, ...patch.host },
+      resources: { ...resources, entry: { ...resources.entry, ...patch.entry } } };
+    await canvas.updateComplete;
+    const form = canvas.renderRoot.querySelector(".inspect");
+    const confirm = [...form.querySelectorAll("button")].find((button) => button.textContent.trim() === "Clean this spot");
+    return { text: form.textContent, disabled: confirm.disabled };
+  }, patch);
+  const offline = await reason({ host: { robotConnected: false } });
+  expect(offline.disabled).toBe(true);
+  expect(offline.text).not.toContain("The map changed");
+  const replaced = await reason({ host: { robotConnected: true }, entry: { mapSessionKey: "c".repeat(64) } });
+  expect(replaced.disabled).toBe(true);
+  expect(replaced.text).toContain("The map changed");
+});
