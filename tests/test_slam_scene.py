@@ -1152,6 +1152,7 @@ async def test_area_workspace_lists_current_and_stale_private_areas() -> None:
         "zones": [
             {
                 "kind": "no_go",
+                "region": "1-1-0-b6c6944dee2200e7",
                 "outline": [[0.2, 0.2], [0.6, 0.2], [0.6, 0.6], [0.2, 0.6]],
                 "holes": [],
                 "room_ids": ["room-1"],

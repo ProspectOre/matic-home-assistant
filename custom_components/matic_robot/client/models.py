@@ -307,6 +307,8 @@ class MapZone:
     holes: tuple[tuple[tuple[float, float], ...], ...] = ()
     # The entry's field numbers and wire types, for diagnostics; no geometry.
     field_paths: tuple[str, ...] = field(default=(), compare=False)
+    # Numbered per mission and class; the key leaves it off for region 0.
+    region_id: int = 0
 
 
 @dataclass(frozen=True, slots=True)

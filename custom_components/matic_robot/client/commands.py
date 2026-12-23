@@ -424,15 +424,7 @@ def _drawn_coverage_command(
         normalized.append((x, y, radius))
 
     custom_partition_id = str(command_id_factory())
-    circles_message = b"".join(
-        _field(
-            1,
-            _field(1, _float_field(1, x) + _float_field(2, y))
-            + _float_field(2, radius),
-        )
-        for x, y, radius in normalized
-    )
-    drawn_area = _field(2, circles_message)
+    drawn_area = _field(2, b"".join(_drawn_circle(*circle) for circle in normalized))
     target = (
         _field(1, _field(1, _wrapped_uuid(custom_partition_id)))
         + _field(2, _field(3, drawn_area))
@@ -745,6 +737,37 @@ def encode_tiptoe(field: str, value: int | bool) -> bytes:
     return _field(
         2 if field == "start" else 3, _varint_field(1, value) if value else b""
     )
+
+
+def _drawn_circle(x: float, y: float, radius: float) -> bytes:
+    """Encode one drawn circle, in the map coordinates of room boundaries."""
+    centre = _field(1, _float_field(1, x) + _float_field(2, y))
+    return _field(1, centre + _float_field(2, radius))
+
+
+def encode_zone_addition(
+    *, mission_id: int, x: float, y: float, radius: float
+) -> bytes:
+    """Encode the command that makes one circle a zone; its channel sets the kind.
+
+    The layout matches a sample from the app's encoder; no robot has received
+    one built here yet.
+    """
+    if not all(math.isfinite(value) for value in (x, y, radius)) or radius <= 0:
+        raise ValueError("a zone needs a finite centre and a positive radius")
+    return _field(1, encode_mission_id(mission_id)) + _field(
+        4, _field(2, _drawn_circle(x, y, radius))
+    )
+
+
+def encode_zone_removal(*, mission_id: int, region_id: int) -> bytes:
+    """Encode the command that removes one region; its channel sets the kind.
+
+    ``region_id`` is field 2 of the region's ``zones`` key, 0 when left off.
+    """
+    if not 0 <= region_id <= 0xFFFFFFFF:
+        raise ValueError("region_id must fit in an unsigned 32-bit integer")
+    return _field(1, encode_mission_id(mission_id)) + _field(3, _varint(region_id))
 
 
 def _field(number: int, value: bytes) -> bytes:

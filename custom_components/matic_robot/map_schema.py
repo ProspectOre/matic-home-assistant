@@ -304,6 +304,8 @@ class SavedArea(TypedDict):
 
 class MapZoneOverlay(TypedDict):
     kind: ZoneKind
+    # Names an area to remove; None for a kind that can't be removed here.
+    region: str | None
     outline: list[list[float]]
     holes: list[list[list[float]]]
     room_ids: list[str]
@@ -316,6 +318,16 @@ class AreasCatalog(TypedDict):
     rooms: list[MapRoom]
     areas: list[SavedArea]
     zones: list[MapZoneOverlay]
+
+
+class MapZoneSave(TypedDict):
+    """The body that adds an area on the map `map_session_key` names."""
+
+    kind: Literal["no_go", "pass_through"]
+    x: float
+    y: float
+    radius: float
+    map_session_key: str
 
 
 class AreaSave(TypedDict):

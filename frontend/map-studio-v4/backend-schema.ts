@@ -279,6 +279,7 @@ export type AreaBindingStatus = "current" | "legacy" | "invalid" | "mission_chan
 
 export interface MapZoneOverlay {
   readonly kind: ZoneKind;
+  readonly region: string | null;
   readonly outline: readonly (readonly number[])[];
   readonly holes: readonly (readonly (readonly number[])[])[];
   readonly room_ids: readonly string[];
@@ -293,6 +294,15 @@ export interface AreasCatalog {
   readonly rooms: readonly MapRoom[];
   readonly areas: readonly SavedArea[];
   readonly zones: readonly MapZoneOverlay[];
+}
+
+/** The body that adds an area on the map `map_session_key` names. */
+export interface MapZoneSave {
+  readonly kind: "no_go" | "pass_through";
+  readonly x: number;
+  readonly y: number;
+  readonly radius: number;
+  readonly map_session_key: string;
 }
 
 /** The body that creates (no `area_id`) or replaces an area. */

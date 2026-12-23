@@ -88,6 +88,7 @@ from .queue_snapshot import (
     decode_queue_snapshot,
     queue_session_tag,
 )
+from .readback import async_confirm_readback
 from .slam_tiles import (
     MAX_SLAM_TILES,
     MAX_TILE_ENTRY_BYTES,
@@ -107,7 +108,14 @@ from .supervisor import WatchStatus
 from .tiptoe_codec import Tiptoe, TiptoeField, decode_tiptoe
 from .tls import PeerIdentity, async_fetch_peer_certificate, validate_certificate
 from .wire import uuid_string, wire_shape
-from .zones import room_at, zone_overlaps_circle, zone_overlaps_polygon
+from .zone_edits import EditableZoneKind
+from .zones import (
+    MAX_ZONES,
+    room_at,
+    zone_overlaps_circle,
+    zone_overlaps_polygon,
+    zones_cover_circle,
+)
 
 __all__ = [
     "HERMES_ENDPOINTS",
@@ -118,6 +126,7 @@ __all__ = [
     "MAX_OBSERVATIONS",
     "MAX_SLAM_TILES",
     "MAX_TILE_ENTRY_BYTES",
+    "MAX_ZONES",
     "ROBOT_ALERTS",
     "ROBOT_ALERT_OPTIONS",
     "TILE_HEIGHT",
@@ -139,6 +148,7 @@ __all__ = [
     "CoverageVerifier",
     "CuesGestureStatus",
     "CuesVoiceStatus",
+    "EditableZoneKind",
     "FloorPlan",
     "HermesCollectionEntry",
     "HermesCredential",
@@ -176,6 +186,7 @@ __all__ = [
     "WatchStatus",
     "ZoneKind",
     "apply_coverage_tile",
+    "async_confirm_readback",
     "async_fetch_peer_certificate",
     "coverage_floor_hash",
     "coverage_region_hash",
@@ -208,4 +219,5 @@ __all__ = [
     "wire_shape",
     "zone_overlaps_circle",
     "zone_overlaps_polygon",
+    "zones_cover_circle",
 ]

@@ -239,7 +239,7 @@ export class RendererOverlay {
 
   /** Rings the map point the user is inspecting (map-inspect.ts). */
   setMarker(point: MapPoint | null): void {
-    if (point?.x === this.#marker?.x && point?.y === this.#marker?.y) return;
+    if (point === this.#marker) return;
     this.#marker = point;
     this.#host.requestRender(false);
   }
