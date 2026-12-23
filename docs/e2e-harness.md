@@ -100,8 +100,7 @@ replaced before it is committed.
   malformed call sends nothing. Go to room during a plan keeps the run's task.
 - A sink trip waits for the refill and docks; with no saved sink, it's refused.
 - An occupancy-aware saved plan holds a room whose sensor is on.
-- A full bag raises a Repair after a confirming sample and clears it when
-  the error goes.
+- A full bag raises a Repair after a confirming sample; it clears with the error.
 - Custom-area geometry reaches the native command. Saved area plans and a
   room → area → room plan preserve mission order, dock handoffs and separate
   room and area history; unknown areas are refused before dispatch.
@@ -119,9 +118,8 @@ replaced before it is committed.
   photos kept on disk across a reload.
 - Entities go unavailable while the robot is off the network or silent, then
   recover. A reset or undecodable message makes the state stream resubscribe.
-- A three-room plan runs from the dock and back to it while the connection
-  passes the robot's 1,000 requests in every room and on the way home: one
-  command, no lost link and no unavailable state.
+- A three-room plan runs dock to dock past the robot's 1,000-request limit in every
+  room and on the way home: one command, no lost link, no unavailable state.
 - A keepalive ping finds a silent link with no request waiting; refused pings
   double its interval; one stream's fault leaves the others open.
 - A lost or unacknowledged plan start fails the run and is not sent again.
@@ -132,8 +130,8 @@ replaced before it is committed.
 - In a browser against Home Assistant: choosing Kitchen and Study sends one
   coverage command, the panel follows the robot and returns to ready at the
   dock. Open history reflects delayed completion without a page reload.
-  Go to this spot parks the robot where the map was tapped, twice in a row, and
-  the panel is free after each arrival. Go to room and Map-started Skip preserve their command and queue contracts.
+  Go to this spot parks where the map was tapped, twice in a row, with the panel
+  free each time. Go to room and Map-started Skip keep their command and queue.
   Drawing, saving and cleaning a custom area reaches the native area mission;
   history shows the next native schedule; the Wi-Fi layer reads a survey cell
   and responds to the survey switch.
@@ -148,6 +146,5 @@ such as aimed views or image analysis need their own implementation and tests.
 
 Passing here is simulated evidence. It shows the integration and client agree
 with the simulator, and the simulator encodes what was observed from real
-robots. It does not replace installing the candidate on a Home Assistant host
-or physical acceptance on a robot, and release notes must not present it as
-either.
+robots. It does not replace installing the candidate on a Home Assistant host or
+accepting it on a robot, and release notes must not present it as either.
