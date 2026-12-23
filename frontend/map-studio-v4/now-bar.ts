@@ -3,8 +3,8 @@ import { html, nothing, type TemplateResult } from "lit";
 import type { Localize, WorkspaceState } from "./contracts";
 import { iconRobot } from "./icons";
 import { translate } from "./localize";
-import { roomKey, type StatusPresentation } from "./shell-presentation";
-import { canDockRobot, canPauseMotion, canResumeMotion, canStopMotion, hasStoppableWork, hostCanMove, pausedRunEnded } from "./state";
+import type { StatusPresentation } from "./shell-presentation";
+import { canDockRobot, canPauseMotion, canResumeMotion, canStopMotion, hasStoppableWork, hostCanMove, pausedRunEnded, roomKey } from "./state";
 
 /** What the Now bar can offer. */
 export type NowActionId = "dock" | "pause" | "resume" | "stop" | "stop-now";

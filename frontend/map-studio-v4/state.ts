@@ -115,6 +115,7 @@ export const initialWorkspaceState = (): WorkspaceState => ({
   currentArea: null,
   robotRun: null,
   robotAlert: null,
+  goingTo: null,
   floor: {
     classifiedCount: 1,
     displayName: "Current floor",
@@ -463,10 +464,8 @@ const reduceIntent = (
         ...(intent.workflow === "draw" && state.workflow === "none"
           ? {
             areaOrigin: "home" as const,
-            areaDraft: initialWorkspaceState().areaDraft,
-            areaDraftFloorToken: null,
-            draw: initialWorkspaceState().draw,
-            selection: { ...state.selection, areaId: null },
+            // Starts with the same tool as New area.
+            ...areaSelection({ ...state, draw: initialWorkspaceState().draw }, null),
           }
           : intent.workflow === "draw" && state.areaDraft.id === null && state.workflow !== "draw"
             ? {
@@ -1070,6 +1069,10 @@ export const canCleanFloor = (state: WorkspaceState): boolean => canStartMotion(
   || (!state.planWriteBlock && hostCanMove(state) && state.dataMode === "live" && freeToStart(state)
     && state.resources.entry?.entryId === state.selection.entryId
     && state.resources.entry?.mapFloorCoherent === true);
+
+// How managed_executor.py matches a firmware room phrase to a room's ID or
+// name: case, spacing and a leading "the" aside.
+export const roomKey = (name: string | null): string => name?.toLowerCase().replace(/\s+/gu, " ").trim().replace(/^the /u, "") ?? "";
 
 type Reason = { readonly reason: string; readonly reasonKey: string };
 

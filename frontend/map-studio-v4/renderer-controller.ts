@@ -152,18 +152,9 @@ export class RendererController {
     this.#sceneCanvas.addEventListener("webglcontextrestored", this.#contextRestored);
     this.#initWebGl();
     this.#resizeObserver = new ResizeObserver(() => {
-      // Layout is clean here, so frames use this size instead of measuring.
-      this.#view.measureViewport();
-      const previousThree = this.#view.homeThree;
-      const previousTop = this.#view.homeTop;
-      this.#view.updateHomeDistances();
       const untouched = this.#reviewCamera === this.#view.current;
-      if (this.#view.fitActive
-        && (previousThree !== this.#view.homeThree || previousTop !== this.#view.homeTop)) {
-        this.#view.fit(false);
-      } else {
-        this.requestRender();
-      }
+      // Ride along sets its own distance from the robot, whatever the map's size.
+      this.#view.resize(this.#pendingFollow?.mode !== "ride");
       // A phone's sheet takes its height after the review opens, and may cover the area.
       if (untouched && this.#state?.workflow === "areaReview") this.#reviewArea();
     });

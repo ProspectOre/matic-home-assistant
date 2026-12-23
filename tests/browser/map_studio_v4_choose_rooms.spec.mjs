@@ -436,8 +436,9 @@ test("Saved order on a phone keeps room settings attached after a move @mobile",
   // At full height every row is in view, so the drag needs no scrolling.
   await gallery.getByRole("button", { name: "Expand panel", exact: true }).press("Enter");
   await expect(gallery.locator(".mobile-sheet")).toHaveAttribute("data-detent", "full");
-  // A trial click waits for the panel to stop moving.
+  // A trial click waits for the panel to stop moving, but can scroll the first row away.
   await handles.last().click({ trial: true });
+  await order.evaluate(element => element.scrollIntoView({ block: "center" }));
   await expect(handles.first()).toBeInViewport();
   const from = await handles.last().boundingBox();
   const to = await handles.first().boundingBox();
@@ -450,6 +451,8 @@ test("Saved order on a phone keeps room settings attached after a move @mobile",
     if (cancel) await page.keyboard.press("Escape");
     await page.mouse.up();
     await expect(bedroom).toHaveValue(cancel ? "4" : "1");
+    // The rows slide back after Escape; until then another row is under the pointer.
+    if (cancel) await handles.last().click({ trial: true });
   }
   expect((await snapshot(page)).planDraft.rooms).toEqual([before[3], ...before.slice(0, 3)]);
 });

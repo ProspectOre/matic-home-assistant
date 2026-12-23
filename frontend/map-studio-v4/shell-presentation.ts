@@ -4,7 +4,7 @@ import { smartStopEnding, stopInFlight } from "./stop-phase";
 import type { DateFormat, Localize, NoticePlaceholders, WorkspaceNotice, WorkspaceState } from "./contracts";
 import { translate } from "./localize";
 import { liveMapFailed } from "./home-map-status";
-import { canShowLiveMap, canStartMotion, hasStoppableWork, heldReasonKey, isReadOnlyWorkspace, isSelectedRobotUnavailable, pausedRunEnded, savedMapPosition } from "./state";
+import { canShowLiveMap, canStartMotion, hasStoppableWork, heldReasonKey, isReadOnlyWorkspace, isSelectedRobotUnavailable, pausedRunEnded, roomKey, savedMapPosition } from "./state";
 
 export interface StatusPresentation {
   readonly batteryPercent?: number | null;
@@ -38,10 +38,6 @@ export const mapOffsets = (fullMap: boolean, narrow: boolean, draw: boolean, she
     : narrow ? `calc(${sheet}px + var(--ms-space-2))` : "calc(5.25rem + var(--ms-safe-bottom))"}`,
 ];
 
-// How managed_executor.py matches a firmware room phrase to a room's ID or
-// name: case, spacing and a leading "the" aside.
-export const roomKey = (name: string | null): string => name?.toLowerCase().replace(/\s+/gu, " ").trim().replace(/^the /u, "") ?? "";
-
 // A live map that failed to load with no saved map to stand in reads as
 // unavailable, like a map Home Assistant holds back.
 const noMapToShow = (state: WorkspaceState): boolean =>
@@ -67,7 +63,11 @@ export const showsOnRow = (state: WorkspaceState): boolean =>
   !!(state.notice?.target && state.workflow === "none" && state.activity === "cleaning" && !state.smartStop && !state.fullMap
     && state.map.available && state.resources.queue.value?.steps.length && readyPlans(state));
 
-export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: DateFormat): StatusPresentation => {
+/** `runUnderway`: whether a run goes on while the robot stands still, which the household view reads from Home Assistant instead of the catalog. */
+export const statusCopy = (
+  state: WorkspaceState, localize?: Localize, dates?: DateFormat,
+  runUnderway = !!(state.resources.entry?.planRunning || state.resources.entry?.runnerLocked || state.resources.entry?.nativeSessionActive),
+): StatusPresentation => {
   const t = (key: string, fallback: string, placeholders?: NoticePlaceholders): string =>
     translate(localize, key, fallback, placeholders, dates);
   const confirmedRooms = (run: { completedRoomCount: number; roomCount: number }): string =>
@@ -136,8 +136,7 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
   if (state.command === "failed" && (state.unconfirmedStart || state.notice?.key === unconfirmed.key))
     return { title: t("v4_start_unconfirmed", "Command unconfirmed"), detail: "" };
   const idle = state.activity === "idle" || state.activity === "docked" || state.activity === "unknown";
-  if ((state.resources.entry?.planRunning || state.resources.entry?.runnerLocked || state.resources.entry?.nativeSessionActive)
-    && idle) {
+  if (runUnderway && idle) {
     return {
       title: t("v4_task_in_progress", "Run in progress"),
       detail: noMapToShow(state)
@@ -198,7 +197,14 @@ export const statusCopy = (state: WorkspaceState, localize?: Localize, dates?: D
     title: pausedTitle(room),
     detail: t("v4_can_resume", "Cleaning can resume"),
   };
-  if (state.activity === "returning") return { title: t("v4_stop_return", "Returning to the dock"), detail: battery, quiet: true };
+  // The robot reports returning on every drive without a clean, wherever it goes.
+  if (state.activity === "returning") return {
+    title: !state.goingTo ? t("v4_stop_return", "Returning to the dock")
+      : state.goingTo === "sink" ? t("v4_heading_to_sink", "Heading to the sink")
+      : state.goingTo === "room" ? t("v4_going_to_room", "Going to the room")
+      : t("v4_going_to_spot", "Going to the spot"),
+    detail: battery, quiet: true,
+  };
   if (loadingMap(state)) return { title: t("v4_loading_verified_map", "Loading the current map"), detail: "" };
   if (mapUnavailable) return {
     title: t("v4_map_unavailable", "Map unavailable"),

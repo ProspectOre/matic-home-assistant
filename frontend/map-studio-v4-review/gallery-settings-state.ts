@@ -18,6 +18,8 @@ const entity = (state: string, attributes: Readonly<Record<string, unknown>>) =>
  * unavailable, so they carry no attributes and Matic Map does not see them.
  */
 export const gallerySettings = ({ childLock = false, enabled = true, active = false, restoring = false }: TiptoeFixture = {}): RobotSettings => ({
+  cleaning_mode: ["select.synthetic_cleaning_mode", entity("vacuum", { matic_setting: "cleaning_mode", options: ["vacuum", "mop", "vacuum_and_mop"] })],
+  coverage_setting: ["select.synthetic_coverage", entity("standard", { matic_setting: "coverage_setting", options: ["quick", "standard", "heavy_duty"] })],
   deep_mop: ["switch.synthetic_deep_mop", entity("off", { matic_setting: "deep_mop" })],
   child_lock: ["switch.synthetic_child_lock", entity(childLock ? "on" : "off", { matic_setting: "child_lock" })],
   ...restoring ? {
@@ -70,6 +72,6 @@ export const gallerySettingsState = (scenario: GalleryScenario, state: Workspace
 export const setGallerySetting = (state: WorkspaceState, action: RobotSettingAction): WorkspaceState => {
   const item = state.robotSettings[action.setting];
   if (!item) return state;
-  const value = typeof action.value === "boolean" ? action.value ? "on" : "off" : `${action.value}:00`;
+  const value = typeof action.value === "boolean" ? action.value ? "on" : "off" : action.setting.startsWith("tiptoe_") ? `${action.value}:00` : action.value;
   return { ...state, robotSettings: { ...state.robotSettings, [action.setting]: [item[0], { ...item[1], state: value }] } };
 };

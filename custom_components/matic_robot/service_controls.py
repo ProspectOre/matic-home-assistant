@@ -28,6 +28,7 @@ from .service_names import (
     SERVICE_CLEAN_ROOM_AGAIN,
     SERVICE_CLEAN_ROOM_NEXT,
     SERVICE_GO_TO_ROOM,
+    SERVICE_GO_TO_SPOT,
     SERVICE_SKIP_ROOM,
 )
 from .service_plans import (
@@ -38,6 +39,7 @@ from .service_schemas import (
     CLEAN_ROOM_AGAIN_SERVICE_SCHEMA,
     CLEAN_SERVICE_SCHEMA,
     GO_TO_ROOM_SERVICE_SCHEMA,
+    GO_TO_SPOT_SERVICE_SCHEMA,
     QUEUE_SERVICE_SCHEMA,
 )
 
@@ -57,6 +59,12 @@ def register_controls_services(runtime: ServiceRuntime) -> None:
         SERVICE_GO_TO_ROOM,
         partial(_async_go_to_room, hass),
         GO_TO_ROOM_SERVICE_SCHEMA,
+    )
+    register_robot_action(
+        hass,
+        SERVICE_GO_TO_SPOT,
+        partial(_async_go_to_spot, hass),
+        GO_TO_SPOT_SERVICE_SCHEMA,
     )
     for service, schema in (
         (SERVICE_SKIP_ROOM, QUEUE_SERVICE_SCHEMA),
@@ -103,6 +111,25 @@ async def _async_go_to_room(
         hass,
         entity_ids,
         lambda robot: robot.async_go_to_room(call.data["room"]),
+    )
+
+
+async def _async_go_to_spot(
+    hass: HomeAssistant, call: ServiceCall, entity_ids: list[str]
+) -> None:
+    """Send one vacuum to a spot on its map without cleaning it."""
+    if len(entity_ids) != 1:
+        raise validation_error(
+            "Choose exactly one Matic vacuum", "single_robot_required"
+        )
+    await _async_each_robot(
+        hass,
+        entity_ids,
+        lambda robot: robot.async_go_to_spot(
+            call.data["room"],
+            (call.data["x"], call.data["y"]),
+            call.data["map_session_key"],
+        ),
     )
 
 

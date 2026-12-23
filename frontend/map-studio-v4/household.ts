@@ -44,6 +44,12 @@ interface Sent {
 const matic = (entity: HassEntityLike | undefined, entryId: string | null): boolean =>
   !!entryId && entity?.attributes?.matic_entry_id === entryId;
 
+/** Whether a saved plan or a clean from here is under way, as the history sensor and `plan_running` report it. */
+const underway = (state: WorkspaceState, hass: HassLike | undefined): boolean =>
+  state.lastRun?.outcome === "running"
+  || Object.entries(hass?.states ?? {}).some(([id, entity]) =>
+    id.startsWith("sensor.") && matic(entity, state.selection.entryId) && entity.attributes?.plan_running === true);
+
 /**
  * The state the administrator view's Now bar reads, so Pause, Resume and Stop
  * follow the same rules for this user: a call in flight is a command
@@ -53,6 +59,8 @@ const matic = (entity: HassEntityLike | undefined, entryId: string | null): bool
  * A saved plan that runs while the robot sits docked between legs shows in
  * the history sensor's run or, for a plan of custom areas only, which has no
  * rooms to count, in its `plan_running`; it counts as a start under way.
+ * While the robot reports cleaning or paused, that is the run itself, so
+ * Pause or Resume stays on offer.
  */
 const nowState = (state: WorkspaceState, hass: HassLike | undefined, sent = false): WorkspaceState => ({
   ...state,
@@ -60,10 +68,7 @@ const nowState = (state: WorkspaceState, hass: HassLike | undefined, sent = fals
   dataMode: "live",
   unconfirmedStart: false,
   host: { ...state.host, administrator: true },
-  command: sent || state.lastRun?.outcome === "running"
-    || Object.entries(hass?.states ?? {}).some(([id, entity]) =>
-      id.startsWith("sensor.") && matic(entity, state.selection.entryId) && entity.attributes?.plan_running === true)
-    ? "starting" : "idle",
+  command: sent || (state.activity !== "cleaning" && state.activity !== "paused" && underway(state, hass)) ? "starting" : "idle",
 });
 
 /** Whether the robot has work this user can stop. */
@@ -163,7 +168,7 @@ class MaticHousehold extends LitElement {
     // An accepted start settles once the robot reports the work.
     if (entryId && this._sent.get(entryId)?.answered && working) this.#settled(entryId);
     this.#feed.follow(this.#mapOffered(entryId) ? entryId : null, working || state.activity === "problem");
-    this.#shown = householdMapState(state, this.#feed, this.#view, this.#shown);
+    this.#shown = householdMapState(state, this.#feed, this.#view, this.#shown, underway(state, this.hass));
     // Following can end on its own, when the robot changes floors.
     if (this.#view) this.#view = viewOf(this.#shown);
   }
@@ -286,7 +291,13 @@ class MaticHousehold extends LitElement {
     const run = state.lastRun;
     const ended = run && run.outcome !== "running" && (state.activity === "idle" || state.activity === "docked" || pausedRunEnded(state));
     const status = {
-      ...statusCopy({ ...state, coherence: "current", dataMode: "live", comparisonActive: false }, this.hass?.localize),
+      ...statusCopy({
+        ...state,
+        coherence: "current",
+        dataMode: "live",
+        comparisonActive: false,
+        // Between the parts of a plan the robot reports docked; the status says the run goes on.
+      }, this.hass?.localize, undefined, underway(state, this.hass)),
       // The cleaning history is an administrator's, so this names only a clean from here that ended badly.
       ...(ended ? { lastClean: html`<span class="last-clean ms-meta ms-num">${endedCleanLine(recordedCleanLine(run, t), false, t)}</span>` } : {}),
     };

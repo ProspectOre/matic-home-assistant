@@ -596,6 +596,7 @@ export class EffectController {
       currentArea: projection.currentArea,
       robotRun: projection.robotRun,
       robotAlert: projection.robotAlert,
+      goingTo: projection.goingTo,
       robotSettings: projection.robotSettings ?? {},
       robotDetails: projection.robotDetails ?? {},
       roomsLastCleaned: projection.roomsLastCleaned ?? {},
@@ -617,10 +618,10 @@ export class EffectController {
         appearance: loadedPreferences.appearance,
         labelsVisible: loadedPreferences.labels,
         quality: loadedPreferences.quality,
-        cameras: loadedPreferences.cameras,
-        cameraKey: loadedPreferences.cameraKey,
         layerChoices: loadedPreferences.layers,
       } : {}),
+      // Home Assistant can detach the page and put it back; the same user finds the map as they left it.
+      ...(owner && owner.userKey !== projection.userKey ? { cameras: {}, cameraKey: null } : {}),
     });
     // A new user or robot owns its own Home shortcuts from this moment: the
     // last owner's are cleared and its queued writes cut off.
@@ -811,7 +812,7 @@ export class EffectController {
     this.#pins?.invalidate();
     this.#clearPrivate("access-required", this.#store.value.selection.entryId);
     // Stop returns only after a fresh authenticated read or identity change.
-    this.#store.dispatch({ type: "result", activity: "idle", smartStop: null, robotRun: null, robotAlert: null,
+    this.#store.dispatch({ type: "result", activity: "idle", smartStop: null, robotRun: null, robotAlert: null, goingTo: null,
       lastRun: null, roomsLastCleaned: {}, heldRunId: null, homePins: initialWorkspaceState().homePins });
   }
 
@@ -978,7 +979,9 @@ export class EffectController {
     if (this.#accessDenied || state.workflow !== "none" || !canStartMotion(state)
       || !state.resources.plans.value?.rooms.some((room) => room.roomId === intent.roomId)) return;
     if (intent.type === "go-to-inspected-room") {
-      await this.#motion.dispatch("matic_robot", "go_to_room", { room: intent.roomId });
+      const room = intent.roomId;
+      await this.#motion.dispatch("matic_robot", intent.at ? "go_to_spot" : "go_to_room",
+        intent.at ? { room, ...intent.at } : { room });
       return;
     }
     return cleanFromHome(this.#store, {

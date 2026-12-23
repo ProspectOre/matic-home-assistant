@@ -1651,6 +1651,10 @@ async def test_selects_update_next_clean_preferences(hass) -> None:
     await mode.async_select_option(CleaningMode.VACUUM.value)
     await coverage.async_select_option(CoverageSetting.HEAVY_DUTY.value)
 
+    names = [
+        select_.extra_state_attributes["matic_setting"] for select_ in (mode, coverage)
+    ]
+    assert names == ["cleaning_mode", "coverage_setting"]
     assert mode.current_option == CleaningMode.VACUUM.value
     assert coverage.current_option == CoverageSetting.HEAVY_DUTY.value
     assert entry.options == {
@@ -2144,6 +2148,7 @@ async def test_vacuum_attributes_and_segments_survive_a_missing_floor_plan() -> 
         "matic_entry_id": "entry",
         "recharge_and_resume": False,
         "water_refill": None,
+        "going_to": None,
         "previous_area": None,
         "rooms": {"room-1": "Kitchen", "room-2": "Study"},
     }
@@ -2161,6 +2166,7 @@ async def test_vacuum_attributes_and_segments_survive_a_missing_floor_plan() -> 
         "matic_entry_id": "entry",
         "recharge_and_resume": False,
         "water_refill": None,
+        "going_to": None,
         "previous_area": None,
         "rooms": {},
     }

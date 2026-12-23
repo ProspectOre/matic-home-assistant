@@ -71,7 +71,7 @@ test("a tap on Kitchen and a tap on Clean start the one-room clean", async ({ pa
   await expect.poll(() => page.evaluate(() => window.cleanedRooms)).toEqual(["room-a"]);
 });
 
-test("the walkthrough opens the same Kitchen card as a map tap", async ({ page }) => {
+test("the walkthrough opens Kitchen's card", async ({ page }) => {
   const panel = await home(page, "home-room-card");
   const card = panel.locator(".inspect");
   await expect(card.getByRole("heading", { name: "Kitchen" })).toBeVisible();

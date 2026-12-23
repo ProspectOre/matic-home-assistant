@@ -65,7 +65,7 @@ from custom_components.matic_robot.client.proto.hermes_pb2 import (
     Value,
 )
 
-from .sim_faults import UNDECODABLE, Fault, Faults, Link, PingPolicedServer
+from .sim_faults import UNDECODABLE, Fault, Faults, LimitedServer, Link
 from .sim_mission import (
     IDLE_SESSION_KEY,
     CoverageSession,
@@ -706,8 +706,8 @@ class SimulatedRobot:
             self._refresh_pose()
 
     def _navigate(self, navigation: Navigation) -> None:
-        # The robot's state codes while it drives somewhere are not recorded,
-        # so it arrives at once. Without a task it stands ready there; a task
+        # It arrives at once, unless sim_drive.DrivingRobot holds the
+        # drive. Without a task it stands ready there; a task
         # it holds stays held, paused until Resume.
         assert self.floor is not None
         if navigation.mission_wire != fixed32_int(2, self.floor.mission_id):
@@ -964,7 +964,7 @@ class RunningSimulator:
     host: str
     port: int
     link: Link
-    _server: PingPolicedServer = field(repr=False)
+    _server: LimitedServer = field(repr=False)
 
     def refuse_pings(self, faster_than: float) -> None:
         """End a connection whose pings come less than this many seconds apart."""
@@ -989,7 +989,7 @@ async def start_simulator(robot: SimulatedRobot, directory: Path) -> RunningSimu
     context.load_cert_chain(chain_path)
     context.set_alpn_protocols(["h2"])
     discovery = _Discovery(robot, 0)
-    server = PingPolicedServer([_Hermes(robot), discovery])
+    server = LimitedServer([_Hermes(robot), discovery])
     await server.start("127.0.0.1", 0, ssl=context)
     sockets = server._server.sockets if server._server is not None else ()
     link = Link()

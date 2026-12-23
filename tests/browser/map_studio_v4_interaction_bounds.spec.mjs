@@ -16,14 +16,14 @@ async function bundledModule(page, name, contents) {
   return `/${name}`;
 }
 
-test("persists camera preferences once after camera input settles", async ({ page }) => {
+test("persists map choices once after input settles, and camera moves never", async ({ page }) => {
   await page.clock.install();
   await page.addInitScript(() => {
     window.__preferenceSerializations = 0;
     window.__preferenceWrites = 0;
     const stringify = JSON.stringify;
     JSON.stringify = function (value, replacer, space) {
-      if (value && typeof value === "object" && value.version === 4 && "cameras" in value) {
+      if (value && typeof value === "object" && value.version === 4 && "quality" in value) {
         window.__preferenceSerializations += 1;
       }
       return stringify.call(this, value, replacer, space);
@@ -62,30 +62,19 @@ test("persists camera preferences once after camera input settles", async ({ pag
     writes: window.__preferenceWrites,
   }))).toEqual({ serializations: 0, writes: 0 });
 
-  const camera = await page.evaluate((tag) => {
+  // Camera moves are never saved; a burst of saved choices is written once.
+  const quality = await page.evaluate((tag) => {
     const panel = document.querySelector(tag);
     const shell = panel.shadowRoot.querySelector("matic-map-shell-v4");
     const canvas = shell.shadowRoot.querySelector("matic-map-canvas-v4");
+    const send = (detail) => canvas.dispatchEvent(new CustomEvent("matic-workspace-intent", { bubbles: true, composed: true, detail }));
     for (let index = 0; index < 12; index += 1) {
-      canvas.dispatchEvent(new CustomEvent("matic-workspace-intent", {
-        bubbles: true,
-        composed: true,
-        detail: {
-          type: "set-camera",
-          view: "top",
-          camera: {
-            yaw: index * 0.01,
-            pitch: 1.2,
-            zoom: 1 + index * 0.01,
-            targetX: index * 0.02,
-            targetZ: 0,
-          },
-        },
-      }));
+      send({ type: "set-camera", view: "top", camera: { yaw: index * 0.01, pitch: 1.2, zoom: 1 + index * 0.01, targetX: index * 0.02, targetZ: 0 } });
+      send({ type: "set-quality", quality: index % 2 ? "maximum" : "efficient" });
     }
-    return panel.getWorkspaceSnapshot().cameras.top;
+    return panel.getWorkspaceSnapshot().quality;
   }, fixture.panelTag);
-  expect(camera).toBeTruthy();
+  expect(quality).toBe("maximum");
   expect(await page.evaluate(() => ({
     serializations: window.__preferenceSerializations,
     writes: window.__preferenceWrites,
@@ -98,7 +87,7 @@ test("persists camera preferences once after camera input settles", async ({ pag
   }))).toEqual({ serializations: 1, writes: 1 });
 });
 
-test("flushes the latest camera snapshot once on teardown", async ({ page }) => {
+test("flushes the latest saved choice once on teardown, without the camera", async ({ page }) => {
   await page.clock.install();
   await page.addInitScript(() => {
     window.__preferenceWrites = 0;
@@ -120,22 +109,21 @@ test("flushes the latest camera snapshot once on teardown", async ({ page }) => 
     canvas.dispatchEvent(new CustomEvent("matic-workspace-intent", {
       bubbles: true,
       composed: true,
-      detail: { type: "set-camera", view: "top", camera: { yaw: 0.23, pitch: 1.2, zoom: 1.4, targetX: 0.3, targetZ: -0.2 } },
+      detail: { type: "set-quality", quality: "maximum" },
     }));
     panel.remove();
   }, fixture.panelTag);
   expect(await page.evaluate(() => window.__preferenceWrites)).toBe(1);
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("matic-map-studio:v4:synthetic-admin")).cameras.top))
-    .toMatchObject({ yaw: 0.23, targetX: 0.3, targetZ: -0.2 });
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("matic-map-studio:v4:synthetic-admin")));
+  expect(saved.quality).toBe("maximum");
+  expect(saved).not.toHaveProperty("cameras");
 });
 
-test("flushes a previous user's pending camera before loading the next user", async ({ page }) => {
+test("flushes a previous user's pending choice before loading the next user", async ({ page }) => {
   await page.clock.install();
   await page.addInitScript(() => {
     localStorage.setItem("matic-map-studio:v4:synthetic-next", JSON.stringify({
-      version: 4, view: "top", appearance: "photo", labels: true, quality: "auto",
-      cameraKey: JSON.stringify(["synthetic-next", "synthetic-entry", 1, 1, "a".repeat(64)]),
-      cameras: { top: { yaw: -0.44, pitch: 1.1, zoom: 1.7, targetX: -0.8, targetZ: 0.6 } },
+      version: 4, view: "top", appearance: "photo", labels: true, quality: "efficient",
     }));
   });
   const fixture = await installPanelFixture(page);
@@ -149,7 +137,7 @@ test("flushes a previous user's pending camera before loading the next user", as
     canvas.dispatchEvent(new CustomEvent("matic-workspace-intent", {
       bubbles: true,
       composed: true,
-      detail: { type: "set-camera", view: "top", camera: { yaw: 0.36, pitch: 1.2, zoom: 1.2, targetX: 0.5, targetZ: -0.1 } },
+      detail: { type: "set-quality", quality: "maximum" },
     }));
     panel.hass = { ...panel.hass, user: { id: "synthetic-next", is_admin: true } };
     panel.requestUpdate();
@@ -157,10 +145,9 @@ test("flushes a previous user's pending camera before loading the next user", as
   await expect.poll(() => page.evaluate((tag) =>
     document.querySelector(tag)?.getWorkspaceSnapshot().owner?.userKey, fixture.panelTag)).toBe("synthetic-next");
   await page.clock.runFor(300);
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("matic-map-studio:v4:synthetic-admin")).cameras.top))
-    .toMatchObject({ yaw: 0.36, targetX: 0.5, targetZ: -0.1 });
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("matic-map-studio:v4:synthetic-next")).cameras.top))
-    .toMatchObject({ yaw: -0.44, targetX: -0.8, targetZ: 0.6 });
+  const quality = (user) => page.evaluate((key) => JSON.parse(localStorage.getItem(key)).quality, `matic-map-studio:v4:${user}`);
+  expect(await quality("synthetic-admin")).toBe("maximum");
+  expect(await quality("synthetic-next")).toBe("efficient");
 });
 
 test("history slider previews on input and loads only on settled change, including keyboard", async ({ page }) => {

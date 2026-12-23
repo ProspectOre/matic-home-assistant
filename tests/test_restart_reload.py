@@ -12,6 +12,7 @@ from custom_components.matic_robot.const import CONF_SERIAL_NUMBER
 from custom_components.matic_robot.managed_run import PlanCancelledError
 from custom_components.matic_robot.photo_tours import PhotoTours
 from custom_components.matic_robot.restart import async_recover_managed_run
+from tests.event_capture import record_events
 from tests.plans.fakes import memory_manager, recovery_record
 
 # Reuse the synthetic, real CleaningPlanManager state used by restart tests.
@@ -40,8 +41,7 @@ async def test_enabled_reload_preserves_one_managed_run_for_recovery(
     hass.config_entries.async_unload_platforms = unload_platforms
 
     entered = asyncio.Event()
-    terminal = []
-    hass.bus.async_listen("matic_robot_plan_finished", terminal.append)
+    terminal = record_events(hass, "matic_robot_plan_finished")
 
     async def hold_native_wait(*args, **kwargs):
         entered.set()

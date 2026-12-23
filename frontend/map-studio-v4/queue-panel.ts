@@ -11,10 +11,10 @@ import type {
   WorkspaceState,
 } from "./contracts";
 import type { CleaningMode, CoverageSetting, QueuePast, QueueSnapshot, QueueStep } from "./backend-contracts";
-import { canReadFloorResources } from "./state";
+import { canReadFloorResources, roomKey } from "./state";
 import { canChangeQueue, queueMotionHeld, queueTargetName } from "./queue-policy";
 import { translate } from "./localize";
-import { roomKey, showsOnRow } from "./shell-presentation";
+import { showsOnRow } from "./shell-presentation";
 import { icon, iconChevronDown, iconChevronUp, iconDone, iconNewArea, iconNoticeWarning } from "./icons";
 
 type TargetKind = QueueChangeAction["kind"];

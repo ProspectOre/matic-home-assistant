@@ -81,6 +81,7 @@ test("same-frame catalog revisions preserve drafts while stale scene stamps and 
     const s = window.__contentRevision;
     const store = s.store;
     store.dispatch({ type: "open-workflow", workflow: "draw" });
+    store.dispatch({ type: "set-draw-tool", tool: "paint" });
     store.dispatch({
       type: "set-camera",
       view: "top",

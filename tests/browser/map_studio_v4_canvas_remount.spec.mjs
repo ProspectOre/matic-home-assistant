@@ -44,6 +44,10 @@ test("reattaching one panel restores its same canvas renderer and gesture contro
         || camera.yaw !== previousCamera.yaw));
     }, before)).toBe(true);
 
+    const left = await panel.evaluate((element) => {
+      const state = element.getWorkspaceSnapshot();
+      return state.cameras[state.view];
+    });
     await panel.evaluate((element) => {
       window.__panelFixture.holdWorkspaceSnapshots();
       window.__panelFixture.deferNextCatalog();
@@ -78,6 +82,7 @@ test("reattaching one panel restores its same canvas renderer and gesture contro
       const state = element.getWorkspaceSnapshot();
       return state.cameras[state.view] ?? null;
     });
+    expect(restored, "the map returns as it was left").toEqual(left);
     await mapRoot.press("ArrowRight");
     await expect.poll(() => panel.evaluate((element, previousCamera) => {
       const state = element.getWorkspaceSnapshot();

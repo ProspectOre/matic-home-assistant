@@ -1,6 +1,7 @@
 import type { RouteMarks } from "./photo-route-marks";
 import type { AreaOutline } from "./area-outline";
 import type { ManualRoomSequencePreview, QueueSnapshot } from "./backend-contracts";
+import type { Destination, RobotAlert } from "./robot-report";
 import type { RunHistory, RunTrail } from "./run-history-data";
 import type { Space } from "./spaces";
 export const MAP_ZOOM_MIN = 100;
@@ -49,9 +50,6 @@ export interface CameraPreference {
   readonly targetX: number;
   readonly targetZ: number;
 }
-
-/** The alert the robot alert sensor names; any other state names nothing. */
-export type RobotAlert = "bag_full" | "bag_missing";
 
 export type RobotActivity =
   | "idle"
@@ -155,9 +153,9 @@ export interface AcknowledgeQueueUncertainAction {
 }
 
 /** A robot setting Home Assistant exposes as an entity, named by its `matic_setting` attribute. */
-export type RobotSettingKey = "deep_mop" | "child_lock" | "tiptoe" | "tiptoe_start" | "tiptoe_end";
+export type RobotSettingKey = "cleaning_mode" | "coverage_setting" | "deep_mop" | "child_lock" | "tiptoe" | "tiptoe_start" | "tiptoe_end";
 
-/** Set one robot setting through its entity: on or off, or a "HH:MM" time. */
+/** Set one robot setting through its entity: on or off, a "HH:MM" time, or a select's option. */
 export interface RobotSettingAction {
   readonly id: "set-robot-setting";
   readonly setting: RobotSettingKey;
@@ -508,6 +506,7 @@ export interface ReportedState {
   readonly batteryPercent: number | null;
   /** The Current room sensor: the room phrase the robot reports, if any. */
   readonly currentArea: string | null;
+  readonly goingTo: Destination | null;
   readonly robotRun: RobotRunStatus | null;
   /** What the robot alert sensor names while the robot reports a problem. */
   readonly robotAlert: RobotAlert | null;
@@ -590,7 +589,7 @@ export interface WorkspaceState extends ReportedState, ViewState {}
 
 export type WorkspaceIntent =
   | { readonly type: "clean-inspected-room"; readonly roomId: string }
-  | { readonly type: "go-to-inspected-room"; readonly roomId: string }
+  | { readonly type: "go-to-inspected-room"; readonly roomId: string; readonly at?: { readonly x: number; readonly y: number; readonly map_session_key: string } }
   | { readonly type: "set-host"; readonly host: HostState }
   | {
       readonly type: "set-operational-state";
@@ -836,6 +835,7 @@ export interface HassProjection {
   readonly batteryPercent: number | null;
   /** The Current room sensor: the room phrase the robot reports, if any. */
   readonly currentArea: string | null;
+  readonly goingTo: Destination | null;
   readonly robotRun: RobotRunStatus | null;
   readonly robotAlert: RobotAlert | null;
   readonly language: string;

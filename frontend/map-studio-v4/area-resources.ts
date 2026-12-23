@@ -121,8 +121,11 @@ export class AreaResources {
           },
           notice: areaRemovedNotice,
         });
-      } else if (reconcileDraft && !current.draw.dirty && !current.areaDraft.dirty) {
-        this.#store.dispatch({ type: "transition", ...areaSelection(this.#store.value, selectedExists ? selectedId : null) });
+      } else if (reconcileDraft && selectedId !== null && !current.draw.dirty && !current.areaDraft.dirty) {
+        const next = areaSelection(current, selectedExists ? selectedId : null);
+        // The same Area read again keeps the tool picked for it.
+        this.#store.dispatch({ type: "transition", ...next,
+          draw: next.areaDraft.id === current.areaDraft.id ? { ...next.draw, tool: current.draw.tool } : next.draw });
       }
       return areas;
     } catch (error) {

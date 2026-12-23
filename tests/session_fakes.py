@@ -33,6 +33,7 @@ from custom_components.matic_robot.run_machine import (
 )
 from custom_components.matic_robot.session import RobotSession
 from custom_components.matic_robot.stores import CleaningHistory, LiveState, Store
+from custom_components.matic_robot.visit import Visit
 from tests.client.test_coverage_receipts import history_key
 from tests.wire_builders import _session_identity
 
@@ -172,6 +173,7 @@ def fake_session(
         ),
         async_flush_state=MagicMock(),
     )
+    session.visit = Visit(lambda: session.state.value.operational)
     session.pose_on = lambda floor: (
         session.poses.value.get(floor.mission_id) if floor is not None else None
     )

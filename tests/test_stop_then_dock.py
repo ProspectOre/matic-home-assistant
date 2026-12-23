@@ -25,7 +25,9 @@ def _entry() -> SimpleNamespace:
     client = MagicMock()
     client.async_send_user_command = AsyncMock()
     session = SimpleNamespace(
-        client=client, heartbeat=SimpleNamespace(async_request_refresh=AsyncMock())
+        client=client,
+        heartbeat=SimpleNamespace(async_request_refresh=AsyncMock()),
+        visit=MagicMock(),
     )
     return SimpleNamespace(runtime_data=SimpleNamespace(session=session))
 

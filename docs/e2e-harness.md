@@ -38,7 +38,7 @@ with `curl -X POST http://127.0.0.1:8124/step/<name>` for a name in `STEPS`;
 | `user_command` | STOP, PAUSE, RESUME and DOCK are matched against the captured official-app bytes, which the simulator holds separately from the integration's encoders, and move the robot between phases. A coverage START starts a native task; an UPDATE with the task's session ID keeps finished rooms and replaces the rest. A NavigateTo with a room goal, a sink posture or a map-tap posture moves the robot (see below). |
 | Robot state | `kabuki_state` for docked, charging, cleaning, paused, returning, stopped, low-charge recharge and a blocking fault, using state-code sets seen on real robots, with battery, errors, software version and current area. |
 | Floor and task | `coverage_plan` serves the floor and retains the commanded goals as room visits, so a room cleaned again appears twice; `active_session_key` carries the task's session, and sixteen zero bytes when idle where a robot reports a v4 UUID, so a test that needs the idle revision a handoff saves sets one; `coverage_session_history` gets a record with per-room, per-mode results when the task ends, in the older shape without a mission or floor; a test can add an app-started record in the current shape, which names its mission and floor. One live photographic and one structural map page confirm the floor. `sink_summon_locations` holds a sink posture once a test saves one. |
-| Navigation | The robot's state codes while driving somewhere are not recorded, so it arrives at once: ready in the room without a task, paused with one. A sink trip waits until the `refilled` step, then returns. A map-tap posture parks at its point: `latest_pose` reports that point and the posture's heading as a quaternion, and the current area is the room containing it. `block_next_goal` makes the next posture unreachable; the robot then reports nothing, because how a real robot reports one is not recorded. |
+| Navigation | The robot arrives at once: ready in the room without a task, paused with one. `DrivingRobot` in `sim_drive.py`, the live server's robot, reports the drive from `hold_drive` until `finish_drive`, then names the room with an article, as a robot did. A sink trip waits until the `refilled` step, then returns. A map-tap posture parks at its point: `latest_pose` reports that point and the posture's heading as a quaternion, and the current area is the room containing it. `block_next_goal` makes the next posture unreachable; the robot then reports nothing, because how a real robot reports one is not recorded. |
 
 Tests move the robot with scripted steps such as `start_cleaning`, `finish_room`,
 `finish_session`, `arrive_at_dock`, `low_charge_recharge`, `fault`,
@@ -64,7 +64,7 @@ messages, so the retry succeeds; an open subscription takes it at once.
 | `link.drop()` | Every open connection is reset; the next dial succeeds. |
 | `link.cut()` | Connections and new dials are reset until `link.restore()`. |
 | `link.stall()` | Connections stay open and nothing is delivered until `link.restore()`. |
-| `simulator.refuse_pings(seconds)` | A connection whose HTTP/2 pings come closer together gets GOAWAY `ENHANCE_YOUR_CALM`, as gRPC servers send. How the robot itself treats pings is not known. |
+| `simulator.refuse_pings(seconds)` | A connection whose HTTP/2 pings come closer together gets GOAWAY `ENHANCE_YOUR_CALM`, as gRPC servers send. How the robot itself treats pings is not known. Every connection also gets a clean GOAWAY at its 1,000th request, as seen from the robot; here that request goes unanswered. |
 
 ## Recorded responses
 
@@ -100,8 +100,7 @@ replaced before it is committed.
   malformed call sends nothing. Go to room during a plan keeps the run's task.
 - A sink trip waits for the refill and docks; with no saved sink, it's refused.
 - An occupancy-aware saved plan holds a room whose sensor is on.
-- A full bag raises a Repair after a confirming sample and clears it when
-  the error goes.
+- A full bag raises a Repair after a confirming sample; it clears with the error.
 - Custom-area geometry reaches the native command. Saved area plans and a
   room → area → room plan preserve mission order, dock handoffs and separate
   room and area history; unknown areas are refused before dispatch.
@@ -119,6 +118,8 @@ replaced before it is committed.
   photos kept on disk across a reload.
 - Entities go unavailable while the robot is off the network or silent, then
   recover. A reset or undecodable message makes the state stream resubscribe.
+- A three-room plan runs dock to dock past the robot's 1,000-request limit in every
+  room and on the way home: one command, no lost link, no unavailable state.
 - A keepalive ping finds a silent link with no request waiting; refused pings
   double its interval; one stream's fault leaves the others open.
 - A lost or unacknowledged plan start fails the run and is not sent again.
@@ -127,12 +128,12 @@ replaced before it is committed.
 - Client level: unknown credentials, fingerprint and serial pinning, snapshot,
   tracked and pushed collections, unsupported endpoints, map-tap postures and held photos.
 - In a browser against Home Assistant: choosing Kitchen and Study sends one
-  coverage command, the panel follows the robot and returns to ready at the
-  dock. Open history reflects delayed completion without a page reload.
-  Go to room and Map-started Skip preserve their command and queue contracts.
-  Drawing, saving and cleaning a custom area reaches the native area mission;
-  history shows the next native schedule; the Wi-Fi layer reads a survey cell
-  and responds to the survey switch.
+  coverage command, the panel follows the robot and returns to ready at the dock.
+  Open history reflects delayed completion without a page reload. Go to this spot
+  parks where the map was tapped, twice in a row, with the panel free each time.
+  Go to room and Map-started Skip keep their command and queue. Drawing, saving
+  and cleaning a custom area reaches the native area mission; history shows the
+  next native schedule; the Wi-Fi layer reads a survey cell and follows its switch.
 
 ## Not covered yet
 
@@ -144,6 +145,5 @@ such as aimed views or image analysis need their own implementation and tests.
 
 Passing here is simulated evidence. It shows the integration and client agree
 with the simulator, and the simulator encodes what was observed from real
-robots. It does not replace installing the candidate on a Home Assistant host
-or physical acceptance on a robot, and release notes must not present it as
-either.
+robots. It does not replace installing the candidate on a Home Assistant host or
+accepting it on a robot, and release notes must not present it as either.

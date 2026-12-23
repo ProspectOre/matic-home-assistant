@@ -6,7 +6,7 @@ import { icon, iconChevronRight, iconNoticeWarning } from "./icons";
 import { settingLabel } from "./plan-cadence";
 import { dailyLimitSummary, planSummary, type Translate } from "./plan-copy";
 import { areaSelection, draftForPlan } from "./state";
-import { actionReason, selectPrimaryAction } from "./workflow-actions";
+import { actionReason, motionBlockReason, selectPrimaryAction } from "./workflow-actions";
 
 /**
  * A saved plan or custom area as one row, the same on Home and in Plans: the
@@ -25,6 +25,12 @@ export interface SavedRowHost {
   readonly open: (pin: HomePin) => void;
   readonly emit: (intent: WorkspaceIntent) => void;
 }
+
+/** The one line over a list of saved plans while a clean holds every Run, as Home says it; null otherwise. */
+export const cleanUnderWay = (state: WorkspaceState, t: Translate): string | null =>
+  motionBlockReason(state).reasonKey !== "v4_reason_stop_clean_first" ? null
+    : state.activity === "paused" ? t("v4_home_paused_detail", "Resume or stop this clean before starting a new one.")
+      : t("v4_home_busy_detail", "You can start a new clean when it's done.");
 
 /** What the plan's Run view would offer now (a list being reread or that failed holds it there too). */
 export const savedPlanAction = (state: WorkspaceState, plan: SavedPlan) => selectPrimaryAction({

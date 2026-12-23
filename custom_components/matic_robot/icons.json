@@ -76,6 +76,7 @@
   "services": {
     "clean": { "service": "mdi:robot-vacuum" },
     "go_to_room": { "service": "mdi:map-marker-outline" },
+    "go_to_spot": { "service": "mdi:crosshairs-gps" },
     "run_photo_tour": { "service": "mdi:camera-marker-outline" },
     "save_photo_viewpoint": { "service": "mdi:map-marker-plus-outline" },
     "delete_photo_viewpoint": { "service": "mdi:map-marker-remove-outline" },

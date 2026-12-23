@@ -28,6 +28,7 @@
     "v4_action_clean_rooms": "Clean rooms",
     "v4_action_dock": "Send to dock",
     "v4_action_go_to_room": "Go to room",
+    "v4_action_go_to_spot": "Go to this spot",
     "v4_action_clean_rooms_count": "Clean {count} rooms",
     "v4_action_resume": "Resume",
     "v4_action_pause": "Pause",
@@ -264,6 +265,8 @@
     "v4_reconnecting": "Reconnecting to Home Assistant",
     "v4_recharging": "Charging to resume",
     "v4_recharging_detail": "Will resume automatically when ready",
+    "v4_going_to_room": "Going to the room",
+    "v4_going_to_spot": "Going to the spot",
     "v4_heading_to_sink": "Heading to the sink",
     "v4_heading_to_sink_detail": "Out of water. Cleaning carries on after a refill.",
     "v4_waiting_for_refill": "Waiting for a water refill",
@@ -857,7 +860,14 @@
     "v4_tiptoe_restore_notice": "Home Assistant couldn’t restore Tiptoe after a plan room and keeps trying. If this stays, check Tiptoe in the Matic app.",
     "v4_deep_mop": "Double-pass mopping",
     "v4_deep_mop_scope": "Mop each area twice on every run.",
-    "v4_setting_unavailable": "Unavailable",
+    "v4_setting_needs_home_assistant": "Can't change this until Home Assistant reconnects.",
+    "v4_setting_needs_robot": "Can't change this until the robot is online.",
+    "v4_setting_waiting": "Waiting for the robot to report this setting.",
+    "v4_option_unread": "Couldn’t load this setting. Check the connection, then reopen Robot settings.",
+    "v4_cleaning_defaults": "Cleaning defaults",
+    "v4_cleaning_defaults_detail": "New plan rooms and one-time cleans start with these.",
+    "v4_default_cleaning_mode": "Default cleaning mode",
+    "v4_default_coverage": "Default vacuum coverage",
     "v4_setting_failed": "Home Assistant can't confirm the setting change. Check the setting, then try again.",
     "v4_child_lock": "Child lock",
     "v4_bag": "Bag",
@@ -1348,7 +1358,7 @@
     "v4_archive_compare_now": "Compare with now",
     "v4_archive_current_unchanged": "This saved map already matches the current map. Saved {date}.",
     "v4_archive_choose_date": "Compare with date",
-    "v4_archive_compare_date": "Compare with…",
+    "v4_archive_compare_date": "Compare dates",
     "v4_archive_no_compare_date": "Save another map before comparing two dates.",
     "v4_archive_detail_missing": "This saved map is no longer available. Refresh saved maps to check again.",
     "v4_archive_current_save_failed": "Couldn’t confirm the current map was saved. Try again when the map is ready.",
@@ -2710,6 +2720,15 @@
     "viewpoint_other_floor": {
       "message": "{viewpoint} is on another floor. Carry the robot to that floor first."
     },
+    "spot_map_changed": {
+      "message": "The robot's map changed since you chose that spot. Tap it again."
+    },
+    "spot_outside_room": {
+      "message": "That spot is no longer in {room}. Tap the map again."
+    },
+    "spot_task_changed": {
+      "message": "The clean ended before the robot could be sent to that spot. Try again."
+    },
     "viewpoint_task_changed": {
       "message": "The clean ended before the robot could be sent to the viewpoint. Try again."
     },
@@ -2836,6 +2855,28 @@
         "room": {
           "name": "Room",
           "description": "Room name or room ID. A name shared by two rooms is refused; use the room ID instead."
+        }
+      }
+    },
+    "go_to_spot": {
+      "name": "Go to a spot",
+      "description": "Sends the robot to one spot on its current map without cleaning. Matic Map uses this when you tap the floor. In automations, use Go to room.",
+      "fields": {
+        "room": {
+          "name": "Room",
+          "description": "Name or ID of the room the spot is in."
+        },
+        "x": {
+          "name": "X",
+          "description": "Metres along the map's x axis."
+        },
+        "y": {
+          "name": "Y",
+          "description": "Metres along the map's y axis."
+        },
+        "map_session_key": {
+          "name": "Map key",
+          "description": "The map the spot was chosen on. The robot isn't sent when its map has changed since."
         }
       }
     },

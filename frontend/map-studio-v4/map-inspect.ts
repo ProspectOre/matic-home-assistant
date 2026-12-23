@@ -11,8 +11,9 @@ import type { TrailPoint } from "./run-history-data";
 import { backingLinks } from "./trail-path";
 import { resolveSceneRoom } from "./spatial-identity";
 import { statusCopy } from "./shell-presentation";
-import { canFollowRobot, canSelectRooms, canShowExactPose, canStartMotion, heldReasonKey } from "./state";
+import { canFollowRobot, canSelectRooms, canShowExactPose, canStartMotion, heldReasonKey, roomKey } from "./state";
 import { rgba, type CanvasPalette } from "./theme-probe";
+import { motionBlockReason } from "./workflow-actions";
 import { zoneLabel, zoneNote } from "./zone-style";
 
 type Translate = (key: string, fallback: string, placeholders?: NoticePlaceholders) => string;
@@ -21,7 +22,8 @@ type Polygon = readonly (readonly [number, number])[];
 /** What a tap on the live map picked; the panel reads its details from the state each render. */
 export type Inspected =
   | { readonly kind: "robot" }
-  | { readonly kind: "room"; readonly roomId: string; readonly at: MapPoint }
+  /** `spot` is the map key a tapped point belongs to; a room opened by a link has none. */
+  | { readonly kind: "room"; readonly roomId: string; readonly at: MapPoint; readonly spot?: string }
   | { readonly kind: "zone"; readonly zone: MapZoneOverlay; readonly at: MapPoint }
   | { readonly kind: "trail"; readonly point: TrailPoint; readonly scrub?: boolean };
 
@@ -71,7 +73,11 @@ export const inspectAt = (
   const cellX = at.x / metersPerCell - origin[0];
   const cellY = at.y / metersPerCell - origin[1];
   const rooms = scene.metadata.rooms.filter((room) => pointInPolygon(cellX, cellY, room.boundary));
-  return rooms.length === 1 ? { kind: "room", roomId: rooms[0]!.id, at } : null;
+  if (rooms.length !== 1) return null;
+  const roomId = rooms[0]!.id;
+  // Only a current map is known to be the one the key names.
+  const spot = state.coherence === "current" && state.resources.entry?.mapSessionKey;
+  return spot ? { kind: "room", roomId, at, spot } : { kind: "room", roomId, at };
 };
 
 /** A room as a tap at its centre picks it (a link, space-link.ts); null when it isn't on this map or the map can't be inspected. */
@@ -95,8 +101,18 @@ const trailPlace = (state: WorkspaceState, inspected: Inspected) => {
   return position < 0 ? null : { points, position, trail };
 };
 
-/** The map point the inspect marker rings: a trail point only, since the rest name themselves. */
+/** Whether the room card offers its actions here; the live robot's state decides if they are enabled. */
+const canActOnRoom = (state: WorkspaceState): boolean => state.workflow === "none" && state.dataMode === "live"
+  && !state.floor.readOnly && state.host.connected && state.host.administrator && state.host.robotConnected
+  && state.map.available && state.coherence === "current" && state.activity !== "problem";
+
+/** Whether the robot can be sent to the tapped point: its coordinates mean nothing on a map that replaced the one tapped. */
+const canGoToSpot = (state: WorkspaceState, { spot }: Extract<Inspected, { kind: "room" }>): boolean =>
+  !!spot && spot === state.resources.entry?.mapSessionKey && canActOnRoom(state);
+
+/** The map point the inspect marker rings: a trail point, or the spot the robot can be sent to. */
 export const inspectMarker = (state: WorkspaceState, inspected: Inspected | null): MapPoint | null => {
+  if (inspected?.kind === "room") return canGoToSpot(state, inspected) ? inspected.at : null;
   return inspected?.kind === "trail" && trailPlace(state, inspected)
     ? { x: inspected.point[0], y: inspected.point[1] } : null;
 };
@@ -163,8 +179,6 @@ interface Details {
 const button = (label: string, onClick: () => void, disabled = false, describedBy?: string, kind = "ms-btn--sm") =>
   html`<button class="ms-btn ${kind}" type="button" ?disabled=${disabled} aria-describedby=${describedBy ?? nothing} @click=${onClick}>${label}</button>`;
 
-const roomKey = (name: string | null | undefined): string => name?.toLocaleLowerCase().trim() ?? "";
-
 const size = ({ state, t }: InspectContext, squareMetres: number): readonly [string, string] =>
   [t("v4_inspect_size", "Size"), t("v4_inspect_square_metres", "{area} m²", {
     area: new Intl.NumberFormat(state.locale, { maximumFractionDigits: squareMetres < 10 ? 1 : 0 }).format(squareMetres),
@@ -191,13 +205,10 @@ const roomDetails = (context: InspectContext, inspected: Extract<Inspected, { ki
   if (state.currentArea && roomKey(state.currentArea) === roomKey(room.name)) {
     rows.push([t("v4_inspect_robot", "Robot"), t("v4_inspect_robot_here", "In this room")]);
   }
-  const canAct = state.workflow === "none" && state.dataMode === "live" && !state.floor.readOnly
-    && state.host.connected && state.host.administrator && state.host.robotConnected
-    && state.map.available && state.coherence === "current" && state.activity !== "problem";
+  const canAct = canActOnRoom(state);
   const enabled = canStartMotion(state) && canSelectRooms(state);
-  const held = heldReasonKey(state);
-  const actionReason = canAct && roomId && !enabled
-    ? held ? t(held.reasonKey, held.reason) : t("v4_reason_stop_clean_first", "Stop the current clean first.") : undefined;
+  const blocked = canAct && roomId && !enabled ? heldReasonKey(state) ?? motionBlockReason(state) : null;
+  const actionReason = blocked ? t(blocked.reasonKey, blocked.reason) : undefined;
   const reasonId = actionReason ? "inspect-action-reason" : undefined;
   return {
     title: room.name,
@@ -206,7 +217,10 @@ const roomDetails = (context: InspectContext, inspected: Extract<Inspected, { ki
     ...(actionReason ? { actionReason } : {}),
     actions: canAct && roomId ? [
       button(t("v4_inspect_clean_room", "Clean"), () => intent({ type: "clean-inspected-room", roomId }), !enabled, reasonId, "ms-btn--primary"),
-      button(t("v4_action_go_to_room", "Go to room"), () => intent({ type: "go-to-inspected-room", roomId }), !enabled, reasonId, "ms-btn--secondary"),
+      // A link, or a map replaced since the tap, leaves only the room to go to.
+      canGoToSpot(state, inspected)
+        ? button(t("v4_action_go_to_spot", "Go to this spot"), () => intent({ type: "go-to-inspected-room", roomId, at: { ...inspected.at, map_session_key: inspected.spot! } }), !enabled, reasonId, "ms-btn--secondary")
+        : button(t("v4_action_go_to_room", "Go to room"), () => intent({ type: "go-to-inspected-room", roomId }), !enabled, reasonId, "ms-btn--secondary"),
     ] : [],
   };
 };
@@ -298,7 +312,7 @@ export const inspectPanel = (context: InspectContext) => {
       .inspect p { margin: var(--ms-space-1) 0 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
       .inspect-actions { display: flex; flex-wrap: wrap; gap: var(--ms-space-1); margin-block-start: var(--ms-space-2); }
       .inspect-actions:empty { display: none; }
-      .inspect-actions > :is(.ms-btn--primary, .ms-btn--secondary) { flex: 1 1 0; }
+      .inspect-actions > :is(.ms-btn--primary, .ms-btn--secondary) { flex: 1 1 auto; }
     </style>
     <section class="inspect ms-surface ms-surface--floating" data-inspect=${inspected.kind} aria-labelledby="inspect-title">
       <header>

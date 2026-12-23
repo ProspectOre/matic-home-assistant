@@ -13,6 +13,7 @@ from custom_components.matic_robot.managed_executor import async_execute_rooms
 from custom_components.matic_robot.managed_observation import LegOutcomeObserver
 from custom_components.matic_robot.plan_model import CleaningRoom
 from custom_components.matic_robot.plans import CleaningPlanManager
+from tests.event_capture import record_events
 from tests.plans.fakes import (
     credit_rooms,
     memory_manager,
@@ -29,8 +30,7 @@ async def test_managed_run_identity_outcome_and_activity_scope(hass) -> None:
     """A managed run emits one bounded terminal record without user identity."""
     manager = memory_manager(hass)
     room = plan_room("Kitchen", "room-kitchen")
-    events = []
-    hass.bus.async_listen(EVENT_PLAN_FINISHED, events.append)
+    events = record_events(hass, EVENT_PLAN_FINISHED)
     set_run_id = MagicMock()
     confirmed = MagicMock()
 

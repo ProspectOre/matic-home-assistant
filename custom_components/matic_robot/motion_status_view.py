@@ -10,8 +10,9 @@ from aiohttp import web
 from homeassistant.components.http.decorators import require_admin
 from homeassistant.helpers.http import KEY_HASS, HomeAssistantView
 
-from .client import MaticError, RobotActivity
+from .client import MaticError, RobotActivity, RobotOperationalState
 from .http import PRIVATE_NO_STORE_HEADERS, runtime_for_entry
+from .photo_tour_state import parked
 
 if TYPE_CHECKING:
     from . import MaticRuntimeData
@@ -27,6 +28,17 @@ def _locally_quiet(runtime: MaticRuntimeData) -> bool:
         and not plans.control.stop_pending(serial)
         and plans.history.running_run(serial) is None
         and plans.ledger.pending_native_reconciliation(serial) is None
+    )
+
+
+def _at_rest(state: RobotOperationalState) -> bool:
+    """Return whether the robot has no task: on its dock, or parked after a visit.
+
+    A parked robot keeps state codes, so its task activity reads as unknown. A
+    clean it holds would report cleaning or paused instead of ready.
+    """
+    return state.native_session_activity() is False or (
+        state.activity is RobotActivity.READY and parked(state)
     )
 
 
@@ -61,7 +73,7 @@ class MaticMotionStatusView(HomeAssistantView):
                         RobotActivity.DOCKED,
                         RobotActivity.CHARGING,
                     )
-                    and state.native_session_activity() is False
+                    and _at_rest(state)
                     and runtime_for_entry(hass, entry_id) is runtime
                     and _locally_quiet(runtime)
                     and control.motion_generation(serial) == generation

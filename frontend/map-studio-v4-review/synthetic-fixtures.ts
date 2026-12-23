@@ -10,21 +10,31 @@ import type { RunHistory, RunTrail } from "../map-studio-v4/run-history-data";
 
 const SYNTHETIC_MAP_SESSION_KEY = "a".repeat(64);
 
-const rooms = [
+export interface SyntheticRoom {
+  readonly roomId: string;
+  readonly name: string;
+  readonly boundary: readonly (readonly [number, number])[];
+}
+
+const rooms: readonly SyntheticRoom[] = [
   { roomId: "room-a", name: "Kitchen", boundary: [[0.5, 0.5], [4, 0.5], [4, 3], [0.5, 3]] as const },
   { roomId: "room-b", name: "Living room", boundary: [[4.2, 0.5], [8.5, 0.5], [8.5, 3.4], [4.2, 3.4]] as const },
   { roomId: "room-c", name: "Office", boundary: [[0.5, 3.2], [3.8, 3.2], [3.8, 6.5], [0.5, 6.5]] as const },
   { roomId: "room-d", name: "Bedroom", boundary: [[4, 3.6], [8.5, 3.6], [8.5, 6.5], [4, 6.5]] as const },
-] as const;
+];
 
-export const syntheticScene = (): SceneModel => {
+/** The map of `plan`'s rooms; `floorBand` picks the floor colour of a map cell. */
+export const syntheticScene = (
+  plan: readonly SyntheticRoom[] = rooms,
+  floorBand: (x: number, y: number) => number = (x, y) => (x < 80 ? (y < 65 ? 0 : 2) : (y < 72 ? 1 : 3)),
+): SceneModel => {
   const span = [180, 140] as const;
   const metadata = {
     meters_per_cell: 0.05,
     origin_cells: [0, 0],
     span_cells: span,
     sample_step: 1,
-    rooms: rooms.map((room) => {
+    rooms: plan.map((room) => {
       const boundary = room.boundary.map(([x, y]) => [x / 0.05, y / 0.05] as const);
       const center = [
         boundary.reduce((sum, [x]) => sum + x, 0) / boundary.length,
@@ -37,7 +47,7 @@ export const syntheticScene = (): SceneModel => {
   const points: number[][] = [];
   for (let y = 10; y < 130; y += 2) {
     for (let x = 10; x < 170; x += 2) {
-      const roomBand = x < 80 ? (y < 65 ? 0 : 2) : (y < 72 ? 1 : 3);
+      const roomBand = floorBand(x, y);
       // Floors as the robot photographs them: tile, wood, wood and carpet. They must not look like Room colors.
       const colors = [[176, 172, 163], [112, 82, 59], [104, 76, 56], [152, 146, 138]][roomBand] ?? [150, 146, 140];
       points.push([x, y, 0, ...colors]);
@@ -86,8 +96,8 @@ export const syntheticScene = (): SceneModel => {
       span,
       sampleStep: 1,
       rooms: metadata.rooms.map((room, index) => ({
-        id: rooms[index]?.roomId || `room-${index}`,
-        identityVerified: Boolean(rooms[index]?.roomId),
+        id: plan[index]?.roomId || `room-${index}`,
+        identityVerified: Boolean(plan[index]?.roomId),
         name: room.name,
         boundary: room.boundary,
         center: room.center,

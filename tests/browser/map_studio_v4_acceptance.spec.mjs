@@ -942,12 +942,12 @@ for (const delayed of [false, true]) test(`packaged Go to room requires fresh ar
   const snapshot = () => panel.evaluate(element => element.getWorkspaceSnapshot());
   if (delayed) await page.clock.fastForward(120_000);
   // In the timeout case the room reading is newer than dispatch but stale.
-  await report("Kitchen", delayed ? 95_000 : 60_000);
-  await expect.poll(snapshot).toMatchObject({ currentArea: "Kitchen", unconfirmedStart: true });
+  await report("the Kitchen", delayed ? 95_000 : 60_000);
+  await expect.poll(snapshot).toMatchObject({ currentArea: "the Kitchen", unconfirmedStart: true });
   await report("Office");
   await expect.poll(snapshot).toMatchObject({ currentArea: "Office", unconfirmedStart: true });
-  await report("Kitchen");
-  await expect.poll(snapshot).toMatchObject({ currentArea: "Kitchen", command: "idle", unconfirmedStart: false });
+  await report("the Kitchen");
+  await expect.poll(snapshot).toMatchObject({ currentArea: "the Kitchen", command: "idle", unconfirmedStart: false });
   await page.evaluate(() => window.__panelFixture.rejectService());
   await page.clock.fastForward(22_000);
   await expect.poll(snapshot).toMatchObject({ command: "idle", unconfirmedStart: false });

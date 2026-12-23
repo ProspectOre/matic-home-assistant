@@ -36,11 +36,12 @@ test("area review keeps Map options, and its gesture help returns focus there", 
   await expect(launcher).toBeFocused();
 });
 
-test("the one-time area Smart Stop checkbox updates the draft", async ({ page }) => {
+test("the one-time area Smart Stop switch updates the draft", async ({ page }) => {
   const gallery = await loadGallery(page, "area-review-new");
-  const smartStop = gallery.getByRole("checkbox", { name: /^Smart Stop for/u });
-  await smartStop.check();
+  const smartStop = gallery.getByRole("switch", { name: /^Smart Stop for/u });
+  await smartStop.click();
+  await expect(smartStop).toHaveAttribute("aria-checked", "true");
   await expect.poll(() => gallery.evaluate((element) => element.getWorkspaceSnapshot().areaDraft.smartStop)).toBe(true);
-  await smartStop.uncheck();
+  await smartStop.click();
   await expect.poll(() => gallery.evaluate((element) => element.getWorkspaceSnapshot().areaDraft.smartStop)).toBe(false);
 });

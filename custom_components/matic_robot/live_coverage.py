@@ -27,7 +27,7 @@ if TYPE_CHECKING:
 type Layers = dict[str, list[list[tuple[float, float]]]]
 type Evidence = dict[str, int | str]
 
-# The 500 ms tile batching tick is not a robot read schedule. A quiet
+# The tile batching tick is not a robot read schedule. A quiet
 # interval still needs bounded ownership checks: two native cleans can
 # replace each other on the same verified floor without new coverage.
 _QUIET_IDENTITY_CHECK_SECONDS = 2.0

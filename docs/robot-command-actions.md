@@ -45,7 +45,8 @@ actions:
 **Go to room** (`matic_robot.go_to_room`) sends the robot to one `room`, by name
 or room ID, without cleaning it. A name shared by two rooms is refused; use the
 room ID. The same `vacuum.send_command` command is `go_to_room` with
-`params: {room: Kitchen}`. In Matic Map, pick one room and press **Go to room**.
+`params: {room: Kitchen}`. In Matic Map, use **Choose rooms** to
+pick one room and press **Go to room**.
 
 Go to room follows the sink refill's rules: sent during a clean, the robot keeps
 its task and the plan driving it, and from the dock or while idle it ends a plan
@@ -53,6 +54,13 @@ docked between rooms. It never marks a room as cleaned. Sent from the dock, the
 robot reaches the room and waits there for 10 minutes before heading back on
 its own; `stay_put` keeps it there, and **Send to dock** in Matic Map or
 `vacuum.return_to_base` sends it back at once.
+
+To send the robot to an exact spot, tap the floor in Matic Map and press **Go to
+this spot**. The robot parks there facing the way it came, under the same rules.
+Home Assistant refuses a spot outside its room, within 25 cm of a no-go zone or
+stairs, or chosen on a map the robot has since replaced. The action behind it,
+`matic_robot.go_to_spot`, takes map coordinates that change when the home is
+mapped again, so use **Go to room** in automations.
 
 ```yaml
 actions:
@@ -62,6 +70,12 @@ actions:
     data:
       room: Kitchen
 ```
+
+While the robot drives there, the vacuum shows returning, because the robot
+reports the same state as on its way home. The vacuum's `going_to` attribute
+then says `room`, `spot`, `viewpoint` or `sink`, and Matic Map says **Going to
+the room** or **Going to the spot**. A trip sent from the Matic app has no
+`going_to`, and neither has one that a Home Assistant restart interrupts.
 
 ## Stay put and emotes
 

@@ -7,6 +7,7 @@ under the same leases and checks.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING, Any
 
@@ -26,6 +27,7 @@ from .client import (
     encode_posture,
     queue_session_tag,
     resolve_current_queue_room,
+    room_at,
 )
 from .const import CONF_PHOTO_NO_PHOTO_ROOMS, DOMAIN
 from .managed_run import validation_error
@@ -38,6 +40,8 @@ from .plan_model import (
 from .queue_edit import QueueTarget, resolve_queue_target, saved_area_names
 from .queue_revision import queue_revision
 from .robot_commands import RobotCommands, enum_option
+from .slam_view_data import map_session_key
+from .viewpoints import near_no_go_zone, readable_zones
 
 if TYPE_CHECKING:
     from . import MaticConfigEntry
@@ -122,6 +126,48 @@ class RobotControls(RobotCommands):
 
         await self._async_navigate(
             resolve, destination="room", task_changed=_room_task_changed
+        )
+
+    async def async_go_to_spot(
+        self, room: str, spot: tuple[float, float], map_key: str
+    ) -> None:
+        """Send the robot to a spot tapped on the map, facing the way it came."""
+
+        async def resolve(floor_plan: FloorPlan) -> _Navigation:
+            if map_session_key(self._runtime) != map_key:
+                raise validation_error(
+                    "The robot's map changed since the spot was chosen",
+                    "spot_map_changed",
+                )
+            target = _resolve_one_room(room, floor_plan)
+            place = room_at(floor_plan, spot)
+            if place is None or place.id != target.id:
+                raise validation_error(
+                    f"The spot is no longer in {target.name}",
+                    "spot_outside_room",
+                    {"room": target.name},
+                )
+            zones = readable_zones(self._entry)
+            if zones is None:
+                raise validation_error(
+                    "The robot's no-go zones can't be read",
+                    "viewpoint_zones_unavailable",
+                )
+            if near_no_go_zone(zones, floor_plan.mission_id, spot):
+                raise validation_error(
+                    "The spot is in or next to a no-go zone or stairs",
+                    "viewpoint_in_no_go_zone",
+                )
+            pose = self._session.poses.value.get(floor_plan.mission_id)
+            x, y = spot
+            heading = math.atan2(y - pose.y, x - pose.x) if pose else 0.0
+            posture = encode_posture(x=x, y=y, heading=heading)
+            return lambda current: self._session.client.async_go_to_posture(
+                current, posture
+            )
+
+        await self._async_navigate(
+            resolve, destination="spot", task_changed=_spot_task_changed
         )
 
     async def async_go_to_viewpoint(
@@ -337,6 +383,7 @@ class RobotControls(RobotCommands):
                 await send(floor_plan)
             except (MaticError, ValueError) as err:
                 raise _navigation_failed(destination) from err
+            self._session.visit.begin(destination)
             await self._session.heartbeat.async_request_refresh()
 
 
@@ -364,6 +411,15 @@ def _room_task_changed() -> HomeAssistantError:
         "The robot's task ended before it was sent to the room",
         translation_domain=DOMAIN,
         translation_key="go_to_room_task_changed",
+    )
+
+
+def _spot_task_changed() -> HomeAssistantError:
+    """Create the error for a task that ended while go to spot waited."""
+    return HomeAssistantError(
+        "The robot's task ended before it was sent to the spot",
+        translation_domain=DOMAIN,
+        translation_key="spot_task_changed",
     )
 
 

@@ -7,6 +7,7 @@ import {
   canCleanFloor,
   canStartMotion,
   canStopMotion,
+  roomKey,
   type WorkspaceStore,
 } from "./state";
 
@@ -37,7 +38,7 @@ export class RobotMotionController {
   #revision = 0;
   #scope = "";
   #sent = 0;
-  #visit: { at: number; name: string } | undefined;
+  #visit: { at: number; room: string | null; accepted: boolean } | undefined;
 
   // Only a timestamp is retained. Never store a command that could be replayed.
   #remember(at: number): void {
@@ -80,13 +81,16 @@ export class RobotMotionController {
       this.#store.dispatch({ type: "result", unconfirmedStart: !!this.#sent });
     if (!this.#sent) return;
     const command = this.#store.value.command;
-    // A room visit parks without starting a clean. An idle report alone
-    // cannot confirm arrival, nor can a room name cached before dispatch.
-    const arrived = this.#visit?.at === this.#sent && p.activity === "idle"
-      && p.currentArea === this.#visit.name && this.#fresh(p.areaReportedAt, 1);
-    if ((arrived || p.activity === "cleaning" || p.activity === "paused") && this.#fresh(p.vacuumReportedAt, 1)) {
+    // A room visit parks without starting a clean. The robot reports returning
+    // while it drives there, which confirms a visit Home Assistant accepted.
+    // An idle report alone cannot confirm arrival, nor can a room name cached
+    // before dispatch.
+    const visit = this.#visit?.at === this.#sent ? this.#visit : undefined;
+    const visited = !!visit && (p.activity === "returning" ? visit.accepted
+      : p.activity === "idle" && !!visit.room && roomKey(p.currentArea) === visit.room && this.#fresh(p.areaReportedAt, 1));
+    if ((visited || p.activity === "cleaning" || p.activity === "paused") && this.#fresh(p.vacuumReportedAt, 1)) {
       this.#remember(0);
-      if (command === "failed" || (arrived && command === "starting")) this.#store.dispatch({ type: "result", command: "idle", notice: null });
+      if (command === "failed" || (visited && command === "starting")) this.#store.dispatch({ type: "result", command: "idle", notice: null });
     } else if (command === "idle") {
       this.#store.dispatch({ type: "result", command: "failed", notice: unconfirmed });
     }
@@ -149,6 +153,7 @@ export class RobotMotionController {
       && revision === this.#revision && projection.entryKey === this.#callbacks.projection()?.entryKey;
     const toggle = pausing || resuming;
     const startingClean = !stopping && !toggle;
+    const visiting = service.startsWith("go_to_");
     const settlingCommand = stopping ? "settling" : "starting";
     this.#clearSettleTimer();
     this.#store.dispatch({ type: "result", command: settlingCommand, notice: null });
@@ -170,21 +175,26 @@ export class RobotMotionController {
       }
       const sent = Date.now();
       this.#remember(sent);
-      const rooms = service === "go_to_room" ? state.resources.plans.value?.rooms : undefined;
-      const name = rooms?.find(room => room.roomId === data.room)?.name;
-      this.#visit = name && rooms?.filter(room => room.name === name).length === 1 ? { at: sent, name } : undefined;
+      const rooms = visiting ? state.resources.plans.value?.rooms : undefined;
+      const room = roomKey(rooms?.find(({ roomId }) => roomId === data.room)?.name ?? null);
+      this.#visit = visiting ? { at: sent, accepted: false,
+        room: rooms?.filter(({ name }) => roomKey(name) === room).length === 1 ? room : null } : undefined;
       const reply = this.#backend.service(domain, service, data, entityId, { acknowledgementTimeout: "mutation" });
       // The robot's report, or a Smart Stop's phase, settles these. Without
       // the chunk the hold stays for Check robot status.
-      if (!startingClean) void import("./motion-status").then(({ settleAccepted }) =>
+      if (!startingClean || visiting) void import("./motion-status").then(({ settleAccepted }) =>
         settleAccepted(this.#store, this, this.#callbacks, projection, service, data, sent, reply)).catch(() => undefined);
       await reply;
       if (!current()) return false;
+      if (this.#visit?.at === sent) {
+        this.#visit.accepted = true;
+        this.observe();
+      }
       if (startingClean) {
         // Service acceptance can precede the first robot update. Keep Start
         // locked through that gap, including when the response arrives last.
         void this.#callbacks.refreshCatalog();
-        if ((service === "go_to_room" && !this.#sent) || this.#store.value.activity === "cleaning" || this.#store.value.activity === "paused") {
+        if ((visiting && !this.#sent) || this.#store.value.activity === "cleaning" || this.#store.value.activity === "paused") {
           this.#store.dispatch({ type: "result", command: "idle" });
           return true;
         }
@@ -208,7 +218,7 @@ export class RobotMotionController {
       return true;
     } catch (error) {
       if (!current()) return false;
-      if (service === "go_to_room" && !this.#sent) return true;
+      if (visiting && !this.#sent) return true;
       const failureNotice = stopping && !docking ? STOP_UNCONFIRMED
         : await this.#callbacks.failureNotice(error, { domain, service, data });
       if (!current() || (!startingClean && this.#store.value.command !== settlingCommand)) return false;
