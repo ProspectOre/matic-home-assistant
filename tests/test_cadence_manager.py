@@ -1179,7 +1179,6 @@ async def test_mop_only_vacuum_cadence_is_preserved_until_explicitly_repaired(
             "policy": {key: value for key, value in policy.items() if key != "scope"},
             "progress": {"mop": 0, "coverage": 2},
         }
-    robot["selected_plan"] = "home"
     original = deepcopy(robot)
     state = manager.cadence.cadence_editor_state("serial", "home", room)
     assert state["cadence"]["coverage_every_n"] == 3
@@ -2073,7 +2072,7 @@ async def test_rejected_active_scope_edit_does_not_erase_private_progress(hass) 
     current["rooms"][0]["cadence"]["scope"] = "shared"
 
     with pytest.raises(ValueError, match="cannot change while"):
-        await manager.catalog.async_save_plan("serial", "home", current, select=False)
+        await manager.catalog.async_save_plan("serial", "home", current)
 
     assert manager.cadence.cadence_progress("serial", "home", room.room_id) == {
         "mop": 2,

@@ -246,7 +246,6 @@ class PlansCatalog(TypedDict):
     cleaning_defaults: CleaningDefaults
     rooms: list[PlanCatalogRoom]
     plans: list[SavedPlan]
-    selected_plan: str | None
 
 
 type SmartStopPhase = Literal[

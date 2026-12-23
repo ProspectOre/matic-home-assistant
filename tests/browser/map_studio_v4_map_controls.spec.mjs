@@ -164,7 +164,7 @@ test("a view chosen during a forced 2D task returns after it", async ({ page }) 
 
 test("Layers lists independent live layers and hides zones when switched off", async ({ page }) => {
   const zone = [[0.8, 0.8], [1.6, 0.8], [1.6, 1.6], [0.8, 1.6]];
-  const areas = { scene_url: "/api/matic_robot/slam_scene/synthetic", rooms: [], areas: [], selected_area: null,
+  const areas = { scene_url: "/api/matic_robot/slam_scene/synthetic", rooms: [], areas: [],
     zones: [{ kind: "no_go", outline: zone, holes: [], room_ids: [], area_ids: [] },
       { kind: "unknown", outline: zone, holes: [], room_ids: [], area_ids: [] }] };
   const panel = await mount(page, { initialAreasCatalog: areas });

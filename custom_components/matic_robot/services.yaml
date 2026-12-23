@@ -628,10 +628,6 @@ save_plan:
     occupancy_sensors:
       selector:
         object:
-    select:
-      default: true
-      selector:
-        boolean:
     create_only:
       advanced: true
       default: false

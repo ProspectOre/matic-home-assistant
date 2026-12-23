@@ -513,7 +513,7 @@ test("Clean everything that the preview refuses cleans nothing and says why once
 
 test("Clean everything from the packaged panel with nothing pinned", async ({ page }) => {
   const fixture = await installPanelFixture(page, { moduleSource: "packaged",
-    initialPlanCatalog: { ...WIRE.plans, plans: [], selected_plan: null } });
+    initialPlanCatalog: { ...WIRE.plans, plans: [] } });
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
   const panel = page.locator(fixture.panelTag);

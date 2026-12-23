@@ -73,6 +73,14 @@ export interface HouseholdControlsView {
   readonly planRows: (names: readonly string[]) => TemplateResult;
 }
 
+/** The enabled plans the plan buttons name: one robot's, or every robot's. */
+export const savedPlans = (hass: HassLike | undefined, device?: string): readonly string[] =>
+  Object.entries(hass?.entities ?? {}).flatMap(([id, entry]) => {
+    const { plan_name: name, plan_enabled: enabled } = hass?.states?.[id]?.attributes ?? {};
+    return id.startsWith("button.") && (!device || entry.device_id === device) && entry.platform === "matic_robot"
+      && entry.translation_key === "run_plan" && enabled === true && typeof name === "string" && name ? [name] : [];
+  });
+
 /**
  * The controls for everyone in the home, which the household view and the
  * dashboard card show: the robot's status, Stop, Pause and Resume, Clean
@@ -141,14 +149,10 @@ export class HouseholdControls implements ReactiveController {
     return Object.entries(this.#hass()?.states ?? {}).find(([id, entity]) => id.startsWith(prefix) && test(entity));
   }
 
-  /** The enabled saved plans, as the robot's Default cleaning plan select lists them. */
+  /** The enabled saved plans, as the robot's plan buttons name them. */
   plans(vacuum: string): readonly string[] {
     const device = this.#hass()?.entities?.[vacuum]?.device_id;
-    const select = device ? Object.entries(this.#hass()?.entities ?? {}).find(([id, entry]) =>
-      id.startsWith("select.") && entry.device_id === device && entry.platform === "matic_robot"
-      && entry.translation_key === "saved_cleaning_plan")?.[0] : undefined;
-    const options = select ? this.#hass()?.states?.[select]?.attributes?.options : undefined;
-    return Array.isArray(options) ? options.filter((name): name is string => typeof name === "string" && name.length > 0) : [];
+    return device ? savedPlans(this.#hass(), device) : [];
   }
 
   /** This robot's call in flight, if any. */

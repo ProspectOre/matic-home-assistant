@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 from homeassistant.helpers import entity_registry as er
 
-from custom_components.matic_robot import binary_sensor, button, camera, select, sensor
+from custom_components.matic_robot import binary_sensor, button, camera, sensor
 from custom_components.matic_robot.const import DOMAIN, MATIC_MAP_URL_PATH
 from custom_components.matic_robot.entity import MaticEntity
 from custom_components.matic_robot.repair_placeholders import map_deep_link
@@ -44,7 +44,6 @@ def test_new_install_sensor_defaults_match_the_device_page_scope() -> None:
         sensor.HISTORY_DESCRIPTION,
         sensor.ACTIVE_PLAN_DESCRIPTION,
         *sensor.CURRENT_ROOM_TIMING_DESCRIPTIONS,
-        sensor.NEXT_ROOM_DESCRIPTION,
         sensor.FIRMWARE_COMPATIBILITY_DESCRIPTION,
         sensor.ROOM_DURATION_DESCRIPTION,
         sensor.ROOM_LAST_CLEANED_DESCRIPTION,
@@ -64,7 +63,6 @@ def test_new_install_sensor_defaults_match_the_device_page_scope() -> None:
         "current_room_active_time",
         "current_room_expected_duration",
         "current_room_estimated_progress",
-        "next_cleaning_room",
         "firmware_compatibility",
         "room_clean_duration",
         "room_last_cleaned",
@@ -89,7 +87,7 @@ def test_day_one_binary_controls_and_camera_defaults() -> None:
         if description.entity_registry_enabled_default
     } == {"charging", "problem"}
     assert button.MaticPlanButton.entity_registry_enabled_default
-    assert select.SAVED_PLAN_DESCRIPTION.entity_registry_enabled_default
+    assert button.MaticAreaButton.entity_registry_enabled_default
     assert camera.MaticMapCamera(_entry()).entity_registry_enabled_default
     assert not camera.MaticPhotorealisticMapCamera(
         _entry()

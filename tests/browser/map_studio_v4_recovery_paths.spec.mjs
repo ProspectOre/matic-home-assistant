@@ -86,7 +86,7 @@ test("a missing Stop reply releases Stop without replaying the command", async (
 
 for (const setting of [false,true]) for (const outcome of ["confirmed","rejected","timeout"]) {
   test(`packaged ${setting ? "double pass" : "clean everything"} — ${outcome}`, async ({page}) => {
-    const panel = await mount(page,{initialPlanCatalog:{rooms:[{room_id:"room-a", name:"Kitchen"}],plans:[],selected_plan:null},
+    const panel = await mount(page,{initialPlanCatalog:{rooms:[{room_id:"room-a", name:"Kitchen"}],plans:[]},
       initialRobotStates:{
         "vacuum.synthetic":{state:"docked",attributes:{matic_entry_id:"synthetic-entry"}},
         "switch.deep":{state:"off",attributes:{matic_entry_id:"synthetic-entry",matic_setting:"deep_mop"}},

@@ -381,8 +381,6 @@
       "started_at": "2026-07-03T17:03:00+00:00"
      }
     ],
-    "selected_area": null,
-    "selected_plan": "upstairs",
     "shared_room_cadence": {
      "kitchen": {
       "accounting": {
@@ -540,10 +538,6 @@
      }
     },
     "robot_reported_completed_by_room": {},
-    "selected_area": null,
-    "selected_area_name": null,
-    "selected_plan": "upstairs",
-    "selected_plan_name": "Upstairs",
     "skipped_runs": 0,
     "suspended_runs": 0,
     "unverified_runs": 0
@@ -1089,10 +1083,6 @@
      }
     },
     "robot_reported_completed_by_room": {},
-    "selected_area": null,
-    "selected_area_name": null,
-    "selected_plan": "upstairs",
-    "selected_plan_name": "Upstairs",
     "skipped_runs": 0,
     "suspended_runs": 0,
     "unverified_runs": 0
@@ -1807,10 +1797,6 @@
      }
     },
     "robot_reported_completed_by_room": {},
-    "selected_area": null,
-    "selected_area_name": null,
-    "selected_plan": "upstairs",
-    "selected_plan_name": "Upstairs",
     "skipped_runs": 0,
     "suspended_runs": 0,
     "unverified_runs": 0
@@ -2529,10 +2515,6 @@
      }
     },
     "robot_reported_completed_by_room": {},
-    "selected_area": null,
-    "selected_area_name": null,
-    "selected_plan": "upstairs",
-    "selected_plan_name": "Upstairs",
     "skipped_runs": 0,
     "suspended_runs": 0,
     "unverified_runs": 0

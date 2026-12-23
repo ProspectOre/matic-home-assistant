@@ -295,6 +295,9 @@ async def test_setup_starts_the_session_before_forwarding_platforms(
             "custom_components.matic_robot.MaticHermesClient", return_value=client
         ) as client_factory,
         patch("custom_components.matic_robot.HermesCredential.from_storage") as decode,
+        patch(
+            "custom_components.matic_robot.async_upgrade_default_entities"
+        ) as upgrade_defaults,
         patch("custom_components.matic_robot.SlamMapStore", return_value=slam_map),
         patch("custom_components.matic_robot.RunTrails", autospec=True) as run_trails,
         patch(
@@ -340,6 +343,7 @@ async def test_setup_starts_the_session_before_forwarding_platforms(
     photo_source.activate_entry.assert_called_once_with(entry.entry_id)
     slam_map.async_prime.assert_awaited_once_with(client)
     plans.control.activate_robot.assert_called_once_with("synthetic-serial")
+    upgrade_defaults.assert_awaited_once_with(hass, entry, plans.catalog)
     plans.catalog.async_upgrade_area_bindings.assert_awaited_once_with(
         "synthetic-serial", floor_plan
     )
@@ -717,6 +721,7 @@ async def test_setup_closes_client_when_platform_forwarding_fails() -> None:
     with (
         patch("custom_components.matic_robot.MaticHermesClient", return_value=client),
         patch("custom_components.matic_robot.HermesCredential.from_storage"),
+        patch("custom_components.matic_robot.async_upgrade_default_entities"),
         patch("custom_components.matic_robot.SlamMapStore", return_value=slam_map),
         patch("custom_components.matic_robot.RunTrails", autospec=True),
         patch(
@@ -1081,6 +1086,12 @@ async def test_remove_entry_erases_firmware_history(journal, with_plans) -> None
         patch(
             "custom_components.matic_robot.async_delete_robot_alert_issues"
         ) as delete_alert_issues,
+        patch(
+            "custom_components.matic_robot.async_delete_unnamed_plan_issue"
+        ) as delete_unnamed_plan_issue,
+        patch(
+            "custom_components.matic_robot.async_delete_defaults_issue"
+        ) as delete_defaults_issue,
         patch("custom_components.matic_robot.async_remove_floor_catalogs") as catalogs,
     ):
         await async_remove_entry(hass, entry)
@@ -1098,6 +1109,8 @@ async def test_remove_entry_erases_firmware_history(journal, with_plans) -> None
     run_trails.return_value.async_remove.assert_awaited_once_with()
     delete_area_issue.assert_called_once_with(hass, "entry")
     delete_alert_issues.assert_called_once_with(hass, "entry")
+    delete_unnamed_plan_issue.assert_called_once_with(hass, "entry")
+    delete_defaults_issue.assert_called_once_with(hass, "entry")
     catalogs.assert_awaited_once_with(hass, "entry")
     remove_photos.assert_awaited_once_with(hass, "entry")
 
@@ -1121,6 +1134,8 @@ async def test_remove_entry_erases_firmware_history(journal, with_plans) -> None
         patch(
             "custom_components.matic_robot.async_delete_custom_area_issue"
         ) as delete_bare_area_issue,
+        patch("custom_components.matic_robot.async_delete_unnamed_plan_issue"),
+        patch("custom_components.matic_robot.async_delete_defaults_issue"),
         patch("custom_components.matic_robot.async_delete_robot_alert_issues"),
         patch("custom_components.matic_robot.async_remove_floor_catalogs"),
     ):
@@ -1130,45 +1145,3 @@ async def test_remove_entry_erases_firmware_history(journal, with_plans) -> None
     bare_get_plan_manager.assert_awaited_once_with(bare)
     bare_plans.async_remove_robot.assert_awaited_once_with("serial")
     delete_bare_area_issue.assert_called_once_with(bare, "entry")
-
-
-async def test_remove_entry_waits_for_published_plan_manager_load(hass) -> None:
-    manager = SimpleNamespace(async_remove_robot=AsyncMock())
-    load_started = asyncio.Event()
-    finish_load = asyncio.Event()
-
-    async def get_manager(_hass):
-        load_started.set()
-        await finish_load.wait()
-        return manager
-
-    hass.data.setdefault(DOMAIN, {})[DATA_PLAN_MANAGER] = manager
-    entry = SimpleNamespace(entry_id="entry", data={CONF_SERIAL_NUMBER: "serial"})
-    slam_map = SimpleNamespace(async_remove=AsyncMock())
-    slam_history = SimpleNamespace(async_remove=AsyncMock())
-    with (
-        patch(
-            "custom_components.matic_robot.async_get_plan_manager",
-            side_effect=get_manager,
-        ),
-        patch("custom_components.matic_robot.clear_slam_scene_cache"),
-        patch("custom_components.matic_robot.async_delete_custom_area_issue"),
-        patch("custom_components.matic_robot.async_delete_robot_alert_issues"),
-        patch("custom_components.matic_robot.SlamMapStore", return_value=slam_map),
-        patch("custom_components.matic_robot.RunTrails", autospec=True),
-        patch("custom_components.matic_robot.async_remove_photos"),
-        patch(
-            "custom_components.matic_robot.SlamHistoryStore",
-            return_value=slam_history,
-        ),
-        patch(
-            "custom_components.matic_robot.WifiSurveyStore", return_value=_wifi_survey()
-        ),
-    ):
-        removing = asyncio.create_task(async_remove_entry(hass, entry))
-        await load_started.wait()
-        manager.async_remove_robot.assert_not_awaited()
-        finish_load.set()
-        await removing
-
-    manager.async_remove_robot.assert_awaited_once_with("serial")

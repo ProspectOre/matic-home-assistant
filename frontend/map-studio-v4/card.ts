@@ -7,7 +7,7 @@ import { controls } from "./controls";
 import { MAP_CANVAS_TAG, PANEL_TAG } from "./element-tags";
 import { HassAdapter } from "./hass-adapter";
 import { hostTransition } from "./host-transition";
-import { householdControlStyles, HouseholdControls, householdWork, underway } from "./household-controls";
+import { householdControlStyles, HouseholdControls, householdWork, savedPlans, underway } from "./household-controls";
 import { HouseholdMapFeed, householdMapState } from "./household-map";
 import { translate } from "./localize";
 import { describeMap } from "./map-canvas";
@@ -173,14 +173,6 @@ if (!customElements.get(CARD_TAG)) customElements.define(CARD_TAG, MaticMapCardB
 
 export const createCard = (): HTMLElement => document.createElement(CARD_TAG);
 
-/** Every robot's saved plans, for the editor to offer. */
-const savedPlans = (hass: HassLike | undefined): readonly string[] => {
-  const options = Object.keys(hass?.entities ?? {})
-    .filter((id) => isMatic(hass, id) && hass?.entities?.[id]?.translation_key === "saved_cleaning_plan")
-    .flatMap((id) => hass?.states?.[id]?.attributes?.options ?? []);
-  return [...new Set(options.filter((name): name is string => typeof name === "string" && name.length > 0))];
-};
-
 const LABELS: Readonly<Record<string, (localize: Localize | undefined) => string>> = {
   entity: (localize) => translate(localize, "v4_robot", "Robot"),
   show_map: (localize) => translate(localize, "card_show_map", "Show the map"),
@@ -194,7 +186,7 @@ export const cardForm = (hass: HassLike | undefined) => ({
   schema: [
     { name: "entity", required: true, selector: { entity: { filter: { integration: "matic_robot", domain: "vacuum" } } } },
     ...["show_map", "show_clean_everything", "show_plans"].map((name) => ({ name, default: true, selector: { boolean: {} } })),
-    { name: "plans", selector: { select: { multiple: true, reorder: true, custom_value: true, mode: "dropdown", options: savedPlans(hass) } } },
+    { name: "plans", selector: { select: { multiple: true, reorder: true, custom_value: true, mode: "dropdown", options: [...new Set(savedPlans(hass))] } } },
   ],
   computeLabel: ({ name }: { readonly name: string }, localize?: Localize) => LABELS[name]?.(localize) ?? name,
   computeHelper: ({ name }: { readonly name: string }, localize?: Localize) => name === "plans"
