@@ -440,11 +440,13 @@ def test_the_walk_scans_every_module_a_shipped_entry_imports(
     (tmp_path / "ha-icons.ts").write_text(
         'import { x } from "./synthetic-fixtures";\nimport "./nested/copy";\n'
     )
+    (tmp_path / "card-loader.ts").write_text('void import("./card.js");\n')
     for name in (
         "gallery-state.ts",
         "review.ts",
         "synthetic-fixtures.ts",
         "nested/copy.ts",
+        "card.ts",
     ):
         (tmp_path / name).write_text("")
     monkeypatch.setattr(frontend_sources, "STUDIO_SOURCE", tmp_path)
@@ -454,6 +456,8 @@ def test_the_walk_scans_every_module_a_shipped_entry_imports(
     finally:
         frontend_sources._modules.cache_clear()
     assert walked == [
+        "card-loader.ts",
+        "card.ts",
         "gallery-state.ts",
         "ha-icons.ts",
         "index.ts",
