@@ -66,7 +66,8 @@ Assistant's entity permissions apply.
 The live map follows the permission of the robot's `Map` camera. To keep it to
 administrators, disable that camera under the device's entities; this also
 removes the camera from dashboards. A user whose permissions leave out the
-camera does not get the map either.
+camera does not get the map either. The
+[dashboard card](dashboard-card.md) shows the same map under the same rule.
 
 The saved-map, area, plan, queue, photo gallery, Wi-Fi, floor layer and history
 endpoints, and the workspace updates, require an administrator. The separate

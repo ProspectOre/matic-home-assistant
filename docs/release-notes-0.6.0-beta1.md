@@ -14,6 +14,8 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   clean one again while the robot is cleaning, from Matic Map or an action.
 - **Robot photos.** Take a photo, browse photos in Matic Map and send the robot
   on photo checks.
+- **A dashboard card.** Put the live map, the robot's status, **Clean everything**
+  and your saved plans on any dashboard. [Add the card](dashboard-card.md).
 - **More of the Matic app.** Robot schedules on a calendar, no-go, stair
   and pass-through zones on the map, bag alerts, maintenance reminders and an opt-in Wi-Fi signal map.
 
