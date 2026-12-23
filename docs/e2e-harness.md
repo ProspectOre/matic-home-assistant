@@ -128,13 +128,12 @@ replaced before it is committed.
 - Client level: unknown credentials, fingerprint and serial pinning, snapshot,
   tracked and pushed collections, unsupported endpoints, map-tap postures and held photos.
 - In a browser against Home Assistant: choosing Kitchen and Study sends one
-  coverage command, the panel follows the robot and returns to ready at the
-  dock. Open history reflects delayed completion without a page reload.
-  Go to this spot parks where the map was tapped, twice in a row, with the panel
-  free each time. Go to room and Map-started Skip keep their command and queue.
-  Drawing, saving and cleaning a custom area reaches the native area mission;
-  history shows the next native schedule; the Wi-Fi layer reads a survey cell
-  and responds to the survey switch.
+  coverage command, the panel follows the robot and returns to ready at the dock.
+  Open history reflects delayed completion without a page reload. Go to this spot
+  parks where the map was tapped, twice in a row, with the panel free each time.
+  Go to room and Map-started Skip keep their command and queue. Drawing, saving
+  and cleaning a custom area reaches the native area mission; history shows the
+  next native schedule; the Wi-Fi layer reads a survey cell and follows its switch.
 
 ## Not covered yet
 
