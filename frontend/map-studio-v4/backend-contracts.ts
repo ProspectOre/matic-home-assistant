@@ -304,6 +304,8 @@ export interface MapZoneOverlay {
   readonly holes: readonly (readonly (readonly [number, number])[])[];
   readonly roomIds: readonly string[];
   readonly areaIds: readonly string[];
+  /** Names a zone Matic Map can remove; null for the kinds only the robot or the Matic app changes. */
+  readonly region?: string | null;
 }
 
 export interface AreasCatalog {
