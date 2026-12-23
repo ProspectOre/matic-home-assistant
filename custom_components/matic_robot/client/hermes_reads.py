@@ -8,6 +8,7 @@ import logging
 import struct
 from collections.abc import (
     AsyncGenerator,
+    Callable,
 )
 from dataclasses import replace
 from uuid import UUID
@@ -78,7 +79,7 @@ from .wifi_status import WIFI_STATUS_MAX_BYTES, decode_wifi_status
 from .wire import (
     decode_fields,
 )
-from .zones import MAX_ZONES, decode_zone, decode_zones
+from .zones import MAX_ZONES, decode_floor_zone, decode_zone, decode_zones
 
 _LOGGER = logging.getLogger(__name__)
 _LATEST_POSE_VALUE_MAX_BYTES = 16 * 1024
@@ -495,11 +496,25 @@ class HermesReads(HermesCollections):
         Telemetry skips a zone it can't decode. An edit compares the robot's
         whole list before and after, so here that is an error.
         """
-        entries = await self.async_get_collection_entries("zones", limit=MAX_ZONES + 1)
+        return await self._async_get_every_zone("zones", decode_zone)
+
+    async def async_get_floor_zones(self) -> tuple[MapZone, ...]:
+        """Read every carpet and hard-floor zone, as strictly."""
+        return await self._async_get_every_zone("semantics_override", decode_floor_zone)
+
+    async def _async_get_every_zone(
+        self, collection: str, decode: Callable[[HermesCollectionEntry], MapZone]
+    ) -> tuple[MapZone, ...]:
+        # The robot sends the next zone only once the last one is acknowledged. A
+        # zone that changes meanwhile comes again, and its latest version counts.
+        updates = await self.async_get_tracked_collection_entries(
+            collection, limit=2 * MAX_ZONES
+        )
+        entries = {entry.key: entry for entry in updates}
         if len(entries) > MAX_ZONES:
             raise ProtocolError("The robot has more zones than can be read")
         try:
-            return tuple(decode_zone(entry) for entry in entries)
+            return tuple(decode(entry) for entry in entries.values())
         except DecodeError as err:
             raise ProtocolError("One of the robot's zones can't be read") from err
 
@@ -514,6 +529,7 @@ class HermesReads(HermesCollections):
             self._async_optional_collection("recap_history", limit=120),
             self._async_optional_collection("bag_pass_status", limit=4),
             self._async_optional_collection("zones", limit=MAX_ZONES),
+            self._async_optional_collection("semantics_override", limit=MAX_ZONES),
         )
         property_count = len(TELEMETRY_PROPERTIES)
         values = dict(zip(TELEMETRY_PROPERTIES, results[:property_count], strict=True))
@@ -524,6 +540,7 @@ class HermesReads(HermesCollections):
         recap_entries = results[property_count + 4]
         bag_pass_entries = results[property_count + 5]
         zone_entries = results[property_count + 6]
+        floor_zone_entries = results[property_count + 7]
         maintenance = decode_latest_maintenance(
             recap_entries if isinstance(recap_entries, tuple) else ()
         )
@@ -612,6 +629,10 @@ class HermesReads(HermesCollections):
             ),
             zones=(
                 decode_zones(zone_entries) if isinstance(zone_entries, tuple) else ()
+            ),
+            floor_zones=decode_zones(
+                floor_zone_entries if isinstance(floor_zone_entries, tuple) else (),
+                decode_floor_zone,
             ),
         )
 

@@ -222,6 +222,29 @@ test("a card closed while the form loads stays closed", async ({ page }) => {
   await openForm(page, panel);
 });
 
+test("a carpet zone is added off the dock, and its room's card leads to its removal @safety", async ({ page }) => {
+  const carpet = { ...zone("carpet", 0.2, "floor-7-2-9-abc"), outline: [[0.2, 0.2], [1, 0.2], [1, 1.3], [0.2, 1.3]] };
+  const panel = await mount(page, undefined, { initialRobotStates: robot("idle"), initialAreasCatalog: { ...AREAS, zones: [...AREAS.zones, carpet] } });
+  await openForm(page, panel);
+  await expect(card(panel).getByRole("alert")).toContainText("on its dock");
+  await card(panel).getByRole("radio", { name: /Hard-floor zone/ }).check();
+  await expect(card(panel).getByRole("alert")).toHaveCount(0);
+  await button(panel, "Add zone").click();
+  await expect.poll(() => notice(panel)).toEqual({ tone: "success", key: "v4_zone_hard_floor_added" });
+  expect((await requests(page))[0].body.kind).toBe("hard_floor");
+
+  // The room can still be cleaned from its card, though the zone fills the spot.
+  await tap(page, panel, 0.5, 0.9);
+  await expect(button(panel, "Clean")).toBeVisible();
+  await button(panel, "Carpet zone").click();
+  await expect(card(panel).getByText("The robot treats this floor as carpet.")).toBeVisible();
+  await button(panel, "Remove").click();
+  await expect(card(panel).getByText("The robot will decide for itself what the floor is here.")).toBeVisible();
+  await button(panel, "Remove zone").click();
+  await expect.poll(() => notice(panel)).toEqual({ tone: "success", key: "v4_zone_removed" });
+  expect((await requests(page))[1]).toMatchObject({ method: "DELETE", path: "/api/matic_robot/zones/synthetic-entry/floor-7-2-9-abc" });
+});
+
 test("a robot off its dock can't be given a zone", async ({ page }) => {
   const panel = await mount(page, undefined, { initialRobotStates: robot("idle") });
   await openForm(page, panel);

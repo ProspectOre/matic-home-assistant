@@ -25,6 +25,7 @@ from homeassistant.helpers.http import KEY_HASS, HomeAssistantView
 from .client import (
     MAX_SLAM_TILES,
     HermesCollectionEntry,
+    MapZone,
     MaticError,
     SlamSemanticTile,
     decode_slam_semantic_tile,
@@ -66,6 +67,9 @@ class _CachedLayers:
     layer: FloorTypeLayer
     pages: _Pages
     overrides: _Pages
+    # The carpet and hard-floor zones when the read began. An edit of them
+    # changes override pages, so a read from before one doesn't count.
+    floor_zones: tuple[MapZone, ...] = ()
 
     @property
     def missing_base_pages(self) -> bool:
@@ -200,7 +204,10 @@ class MaticFloorLayersView(HomeAssistantView):
             identity = runtime.slam_map.mission_identity
             if identity is None or identity.mission_id is None:
                 return None
+            floor_zones = runtime.session.telemetry.value.floor_zones
             previous = self._cache.get(entry_id)
+            if previous is not None and previous.floor_zones != floor_zones:
+                previous = replace(previous, overrides={})
             mission_id = identity.mission_id
 
             async def snapshot(prior: _CachedLayers | None) -> _CachedLayers:
@@ -240,6 +247,7 @@ class MaticFloorLayersView(HomeAssistantView):
                             merged,
                             expires_at=monotonic() + FLOOR_LAYERS_EMPTY_RETRY_SECONDS,
                         )
+            merged = replace(merged, floor_zones=floor_zones)
             self._cache[entry_id] = merged
             result = merged
             return result
@@ -253,6 +261,16 @@ class MaticFloorLayersView(HomeAssistantView):
                     if result is not None
                     else monotonic() + FLOOR_LAYERS_RETRY_SECONDS
                 )
+
+    def _cached(self, entry_id: str, runtime: MaticRuntimeData) -> _CachedLayers | None:
+        """Return the last read unless carpet or hard-floor zones changed since."""
+        cached = self._cache.get(entry_id)
+        if (
+            cached is not None
+            and cached.floor_zones != runtime.session.telemetry.value.floor_zones
+        ):
+            return None
+        return cached
 
     @require_admin
     async def get(self, request: web.Request, entry_id: str) -> web.Response:
@@ -271,7 +289,7 @@ class MaticFloorLayersView(HomeAssistantView):
         if entry is None or entry.runtime_data is not runtime:
             return _conflict()
         self._async_selected_map_changed(hass, entry, schedule_warm=False)
-        cached = self._cache.get(entry_id)
+        cached = self._cached(entry_id, runtime)
         if cached is not None and cached.map_key != map_key:
             return _conflict()
         if cached is not None and monotonic() < cached.expires_at:

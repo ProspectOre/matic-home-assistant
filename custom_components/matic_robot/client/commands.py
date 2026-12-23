@@ -770,6 +770,32 @@ def encode_zone_removal(*, mission_id: int, region_id: int) -> bytes:
     return _field(1, encode_mission_id(mission_id)) + _field(3, _varint(region_id))
 
 
+def encode_floor_zone_addition(
+    *, mission_id: int, floor_type: int, x: float, y: float, radius: float
+) -> bytes:
+    """Encode the command that tells the robot what floor one circle has.
+
+    ``floor_type`` is 1 for hard floor or 2 for carpet. Like the zone commands,
+    this matches a sample and awaits a check on a robot.
+    """
+    if floor_type not in (1, 2):
+        raise ValueError("floor_type must be hard floor or carpet")
+    return _field(1, encode_mission_id(mission_id)) + _field(
+        2,
+        _varint_field(2, floor_type)
+        + _field(3, _field(2, _drawn_circle(x, y, radius))),
+    )
+
+
+def encode_floor_zone_removal(*, mission_id: int, region_id: int) -> bytes:
+    """Encode the command that removes one floor zone by its UUID's integer."""
+    if not 0 < region_id < 1 << 128:
+        raise ValueError("region_id must be a UUID's integer")
+    words = enumerate((region_id >> 64, region_id & ((1 << 64) - 1)), start=1)
+    uuid = b"".join(_fixed64(number, word) for number, word in words if word)
+    return _field(1, encode_mission_id(mission_id)) + _field(3, _field(2, uuid))
+
+
 def _field(number: int, value: bytes) -> bytes:
     return _varint((number << 3) | 2) + _varint(len(value)) + value
 

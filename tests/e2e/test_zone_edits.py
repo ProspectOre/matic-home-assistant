@@ -6,7 +6,7 @@ import asyncio
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
 from typing import Any
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, PropertyMock, patch
 
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -19,6 +19,7 @@ from custom_components.matic_robot.client import (
 )
 from custom_components.matic_robot.client import zone_edits as client_zone_edits
 from custom_components.matic_robot.http import areas_api_url
+from custom_components.matic_robot.photo_tours import PhotoTours
 from custom_components.matic_robot.slam_view_data import map_session_key
 from custom_components.matic_robot.zone_edits import region_token
 
@@ -30,6 +31,7 @@ from .sim_mission import SimFloor
 pytestmark = pytest.mark.usefixtures("frontend", "fast_empty_reads")
 
 STUDY = (3.0, 0.75)
+GONE = CannotConnectError("gone")
 type Answer = tuple[int, str | None]
 
 
@@ -170,15 +172,20 @@ async def test_an_edit_that_would_not_fit_the_map_sends_nothing(
 ) -> None:
     assert await ask(radius=1.5) == (400, "invalid_request")
     assert await ask(radius=0.05) == (400, "invalid_request")
+    assert await ask(x=10**400) == (400, "invalid_request")
+    assert await ask(y=float("nan")) == (400, "invalid_request")
     assert await ask(map_session_key="b" * 64) == (409, "map_changed")
     assert await ask(x=90.0) == (409, "zone_outside_rooms")
 
     poses = plan.entry.runtime_data.session.poses
     (pose,) = poses.value.values()
-    assert await ask(x=pose.x, y=pose.y) == (409, "zone_near_dock")
+    # What Home Assistant last heard can be old, so the robot is asked again.
     poses.set({})
-    assert await ask() == (409, "zone_dock_unknown")
-    poses.set({pose.mission_id: pose})
+    assert await ask(x=pose.x, y=pose.y) == (409, "zone_near_dock")
+    client = type(plan.entry.runtime_data.client)
+    for answer in (AsyncMock(return_value=None), AsyncMock(side_effect=GONE)):
+        with patch.object(client, "async_get_latest_pose", answer):
+            assert await ask() == (409, "zone_dock_unknown")
 
     robot.add_zone(square(*STUDY, 0.5), 0)
     assert await ask() == (409, "zone_already_there")
@@ -197,21 +204,25 @@ async def test_a_map_replaced_before_the_command_sends_nothing(
     key = map_session_key(runtime)
     robot.add_zone(square(*STUDY, 0.2), 0)
     (zone,) = await runtime.client.async_get_zones()
+    control = runtime.cleaning_plans.control
+    serial_number = runtime.session.info.serial_number
     floor = runtime.session.floor.value
     assert floor is not None
-    read_state = type(runtime.client).async_get_state
+    read_zones = type(runtime.client).async_get_zones
 
     async def replace_the_map(client: Any) -> Any:
-        runtime.session.floor.set(replace(floor, mission_id=floor.mission_id + 1))
-        return await read_state(client)
+        if control.command_lock(serial_number).locked():
+            runtime.session.floor.set(replace(floor, mission_id=floor.mission_id + 1))
+        return await read_zones(client)
 
     monkeypatch.setattr(zone_edits, "map_session_key", lambda _: key)
     monkeypatch.setattr(runtime.slam_map, "floor_plan_is_current", lambda _: True)
-    monkeypatch.setattr(type(runtime.client), "async_get_state", replace_the_map)
+    monkeypatch.setattr(type(runtime.client), "async_get_zones", replace_the_map)
     assert await ask(x=2.4, radius=0.2, map_session_key=key) == (409, "map_changed")
     runtime.session.floor.set(floor)
-    assert await ask(remove=region_token(zone)) == (409, "map_changed")
-    runtime.session.floor.set(None)
+    assert await ask(remove=region_token(zone)) == (409, "zone_changed")
+    monkeypatch.setattr(type(runtime.client), "async_get_zones", read_zones)
+    monkeypatch.setattr(runtime.slam_map, "floor_plan_is_current", lambda _: False)
     assert await ask(remove=region_token(zone)) == (409, "map_changed")
     assert robot.received("nogo_command") == []
 
@@ -229,7 +240,28 @@ async def test_a_busy_robot_is_left_alone(
     assert await ask(remove=region_token(zone)) == (409, "zone_busy")
     assert robot.received("nogo_command") == []
     robot._set_phase(Phase.PARKED)
+    # A photo check stands still at each of its stops.
+    with patch.object(PhotoTours, "running", PropertyMock(return_value=True)):
+        assert await ask(remove=region_token(zone)) == (409, "zone_busy")
     assert await ask(remove=region_token(zone)) == (204, None)
+
+
+async def test_a_zone_that_took_the_id_of_the_one_shown_is_kept(
+    plan: PlanRun, robot: EditableRobot, ask: Callable[..., Awaitable[Answer]]
+) -> None:
+    robot.add_zone(square(*STUDY, 0.2), 1)
+    runtime = plan.entry.runtime_data
+    (shown,) = await runtime.client.async_get_zones()
+    serial_number = runtime.session.info.serial_number
+    async with runtime.cleaning_plans.control.command_lock(serial_number):
+        removal = asyncio.create_task(ask(remove=region_token(shown)))
+        # Time enough for a removal that reads the zones too soon.
+        await asyncio.sleep(0.5)
+        robot.set_collection("zones", [])
+        other = robot.add_zone(square(0.3, 1.2, 0.1), 1)
+    assert await removal == (409, "zone_changed")
+    assert robot.received("nogo_command") == []
+    assert [key for key, _ in robot.entries("zones") or []] == [other]
 
 
 async def test_an_area_changed_in_the_matic_app_is_not_removed(
@@ -245,6 +277,35 @@ async def test_an_area_changed_in_the_matic_app_is_not_removed(
     assert robot.received("nogo_command") == []
     # Matic Map shows the new shape at once.
     assert _zones(plan.entry) == await client.async_get_zones()
+
+
+async def test_one_of_two_alike_is_gone_only_once_one_is_left(
+    plan: PlanRun, robot: EditableRobot, ask: Callable[..., Awaitable[Answer]]
+) -> None:
+    robot.add_zone(square(*STUDY, 0.2), 0)
+    kept = robot.add_zone(square(*STUDY, 0.2), 1)
+    (first, _) = await plan.entry.runtime_data.client.async_get_zones()
+    robot.ignore_edits = True
+    assert await ask(remove=region_token(first)) == (409, "zone_unconfirmed")
+    robot.ignore_edits = False
+    assert await ask(remove=region_token(first)) == (204, None)
+    assert [key for key, _ in robot.entries("zones") or []] == [kept]
+
+
+async def test_a_read_that_misses_a_zone_is_not_built_on(
+    plan: PlanRun,
+    robot: EditableRobot,
+    ask: Callable[..., Awaitable[Answer]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for region_id, x in enumerate((0.3, 0.9)):
+        robot.add_zone(square(x, 1.2, 0.1), region_id)
+    client = type(plan.entry.runtime_data.client)
+    first, second = zones = await plan.entry.runtime_data.client.async_get_zones()
+    reads = AsyncMock(side_effect=[(first,), zones, (second,), ()])
+    with patch.object(client, "async_get_zones", reads):
+        assert await ask() == (409, "zone_unreadable")
+    assert robot.received("nogo_command") == []
 
 
 async def test_an_edit_the_map_does_not_show_is_not_called_done(
@@ -281,6 +342,52 @@ async def test_a_zone_the_new_one_touches_keeps_all_it_held(
     assert await ask() == (409, "zone_other_areas_changed")
 
 
+@pytest.mark.parametrize(("kind", "raw"), [("carpet", 2), ("hard_floor", 1)])
+async def test_a_floor_zone_is_added_and_removed_by_its_own_id(
+    plan: PlanRun,
+    robot: EditableRobot,
+    ask: Callable[..., Awaitable[Answer]],
+    hass_client: ClientSessionGenerator,
+    kind: str,
+    raw: int,
+) -> None:
+    # One drawn in the Matic app, with the type that expects no wires there.
+    kept = robot.add_floor_zone(
+        square(0.3, 1.2, 0.1), b"\x11" + (9).to_bytes(8, "little"), 4
+    )
+    robot.add_zone(square(*STUDY, 0.5), 0)
+    await plan.entry.runtime_data.session.heartbeat.async_request_full_refresh()
+    # It can't shut the robot in, so it may go where the robot stands.
+    robot._set_phase(Phase.PARKED)
+    pose = next(iter(plan.entry.runtime_data.session.poses.value.values()))
+    assert await ask(kind=kind, x=pose.x, y=pose.y, radius=0.15) == (204, None)
+    assert robot.received("nogo_command") == robot.received("no_clean_command") == []
+
+    telemetry = plan.entry.runtime_data.session.telemetry.value
+    assert [zone.class_value for zone in telemetry.floor_zones] == [4, raw]
+    # The other zones, and what reads them, are as they were.
+    assert [zone.kind for zone in telemetry.zones] == ["no_go"]
+    added = telemetry.floor_zones[-1]
+    http = await hass_client()
+    areas = await (await http.get(areas_api_url(plan.entry.entry_id))).json()
+    assert [(zone["kind"], zone["region"]) for zone in areas["zones"][1:]] == [
+        ("carpet", region_token(telemetry.floor_zones[0])),
+        (kind, region_token(added)),
+    ]
+
+    assert await ask(kind=kind, x=pose.x, y=pose.y, radius=0.15) == (
+        409,
+        "zone_already_there",
+    )
+    assert await ask(remove=region_token(added)) == (204, None)
+    assert [key for key, _ in robot.entries("semantics_override") or []] == [kept]
+    assert len(robot.received("semantics_override")) == 2
+    # Once gone, its token names nothing.
+    assert await ask(remove=region_token(added)) == (409, "zone_changed")
+    robot.ignore_edits = True
+    assert await ask(kind=kind) == (409, "zone_unconfirmed")
+
+
 async def test_the_reply_can_be_lost_but_not_the_command(
     plan: PlanRun, robot: EditableRobot, ask: Callable[..., Awaitable[Answer]]
 ) -> None:
@@ -304,9 +411,10 @@ async def test_a_refused_command_or_unread_map_changes_nothing(
     assert await ask() == (409, "zone_unreadable")
     robot.set_collection("zones", [])
     monkeypatch.setattr(
-        "custom_components.matic_robot.client.hermes_reads.MAX_ZONES", 0
+        "custom_components.matic_robot.client.hermes_reads.MAX_ZONES", 1
     )
     robot.add_zone(square(*STUDY, 0.2), 0)
+    robot.add_zone(square(0.3, 1.2, 0.1), 1)
     assert await ask() == (409, "zone_unreadable")
     assert robot.received("nogo_command") == []
 

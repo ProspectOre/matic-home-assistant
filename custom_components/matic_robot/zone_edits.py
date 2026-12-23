@@ -1,7 +1,7 @@
-"""Add and remove the robot's no-go and pass-through areas.
+"""Add and remove the robot's no-go, pass-through, carpet and hard-floor zones.
 
-The robot answers an edit without saying what it did, so the robot's ``zones``
-are read before and after each one. Nothing here retries an edit: once it was
+The robot answers an edit without saying what it did, so the robot's zones of
+that sort are read before and after each one. Nothing here retries an edit: once it was
 sent, only a person looking at the map can say whether to send another.
 """
 
@@ -10,10 +10,13 @@ from __future__ import annotations
 import hashlib
 import math
 import struct
-from collections.abc import Awaitable, Callable
+from collections import Counter
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING
 
 from .client import (
+    MAX_MAP_COORDINATE,
     MAX_ZONES,
     EditableZoneKind,
     FloorPlan,
@@ -36,7 +39,8 @@ if TYPE_CHECKING:
     from . import MaticConfigEntry, MaticRuntimeData
 
 # The others, such as stairs, are the robot's own finds.
-EDITABLE_ZONE_KINDS = ("no_go", "pass_through")
+FLOOR_ZONE_KINDS = ("carpet", "hard_floor")
+EDITABLE_ZONE_KINDS = ("no_go", "pass_through", *FLOOR_ZONE_KINDS)
 MIN_RADIUS_METERS = 0.15
 MAX_RADIUS_METERS = 1.0
 # Kept free around the docked robot, so it can leave and come back.
@@ -44,6 +48,9 @@ DOCK_CLEARANCE_METERS = 0.5
 # Two reads of an empty list take three seconds each.
 READBACK_TIMEOUT_SECONDS = 12.0
 READBACK_INTERVAL_SECONDS = 0.5
+
+# Tells a carpet or hard-floor zone's token from the other zones'.
+_FLOOR_TOKEN = "floor-"
 
 type _Zones = tuple[MapZone, ...]
 
@@ -68,7 +75,8 @@ def region_token(zone: MapZone) -> str:
         for x, y in ring:
             digest.update(struct.pack("<dd", x, y))
     key = f"{zone.mission_id}-{zone.class_value}-{zone.region_id}"
-    return f"{key}-{digest.hexdigest()[:16]}"
+    prefix = _FLOOR_TOKEN if zone.kind in FLOOR_ZONE_KINDS else ""
+    return f"{prefix}{key}-{digest.hexdigest()[:16]}"
 
 
 async def async_add_zone(
@@ -82,39 +90,35 @@ async def async_add_zone(
     """Make a circle an area of ``kind`` on the map ``map_key`` names."""
     runtime = entry.runtime_data
     if (
-        not all(math.isfinite(value) for value in (*center, radius))
+        not all(abs(value) <= MAX_MAP_COORDINATE for value in center)
         or not MIN_RADIUS_METERS <= radius <= MAX_RADIUS_METERS
     ):
         raise ZoneEditError("invalid_request")
 
+    # What the robot takes the floor for can't shut it in, so only the other
+    # kinds need it on its dock with room to leave.
+    floor = kind in FLOOR_ZONE_KINDS
     async with runtime.map_edits:
-        floor_plan = _shown_floor(runtime, map_key)
-        if room_at(floor_plan, center) is None:
-            raise ZoneEditError("zone_outside_rooms")
-        before = await _async_read(runtime)
-        # Matic Map and the readback both stop at this many.
-        if len(before) >= MAX_ZONES:
-            raise ZoneEditError("zone_limit")
-        if zones_cover_circle(_of_kind(before, kind), floor_plan, center, radius):
-            raise ZoneEditError("zone_already_there")
-
-        def check() -> None:
+        earlier = await _async_read(runtime, floor)
+        async with _async_resting_robot(runtime, docked=not floor):
+            floor_plan = _shown_floor(runtime, map_key)
+            if room_at(floor_plan, center) is None:
+                raise ZoneEditError("zone_outside_rooms")
+            if not floor:
+                await _async_check_dock(runtime, floor_plan.mission_id, center, radius)
+            before = await _async_read_again(runtime, floor, earlier)
+            # Matic Map and the readback both stop at this many.
+            if len(before) >= MAX_ZONES:
+                raise ZoneEditError("zone_limit")
+            if zones_cover_circle(_of_kind(before, kind), floor_plan, center, radius):
+                raise ZoneEditError("zone_already_there")
             if _shown_floor(runtime, map_key) != floor_plan:
                 raise ZoneEditError("map_changed")
-            pose = runtime.session.poses.value.get(floor_plan.mission_id)
-            if pose is None:
-                raise ZoneEditError("zone_dock_unknown")
-            if math.dist((pose.x, pose.y), center) < radius + DOCK_CLEARANCE_METERS:
-                raise ZoneEditError("zone_near_dock")
-
-        await _async_send(
-            runtime,
-            lambda sent: runtime.client.async_add_zone_circle(
-                kind, floor_plan.mission_id, center, radius, on_transmitted=sent
-            ),
-            check,
-            docked=True,
-        )
+            await _async_send(
+                lambda sent: runtime.client.async_add_zone_circle(
+                    kind, floor_plan.mission_id, center, radius, on_transmitted=sent
+                )
+            )
         # The robot may join the circle to a region of its kind that it touches.
         # That region may change shape, but has to keep all it held.
         touched = tuple(
@@ -133,6 +137,7 @@ async def async_add_zone(
                 _of_kind(zones, kind), floor_plan, center, radius
             ),
             touched,
+            floor=floor,
         )
 
 
@@ -141,40 +146,37 @@ async def async_remove_zone(
 ) -> None:
     """Remove the area ``token`` names, if it is still as it was shown."""
     runtime = entry.runtime_data
+    floor = token.startswith(_FLOOR_TOKEN)
     async with runtime.map_edits:
-        before = await _async_read(runtime)
-        floor_plan = _current_floor(runtime)
-        target = next(
-            (
-                zone
-                for zone in before
-                if zone.kind in EDITABLE_ZONE_KINDS
-                and zone.mission_id == floor_plan.mission_id
-                and region_token(zone) == token
-            ),
-            None,
-        )
-        if target is None:
-            _publish(hass, entry, before)
-            raise ZoneEditError("zone_changed")
-
-        def check() -> None:
-            if _current_floor(runtime).mission_id != target.mission_id:
-                raise ZoneEditError("map_changed")
-
-        await _async_send(
-            runtime,
-            lambda sent: runtime.client.async_remove_zone_region(
-                target, on_transmitted=sent
-            ),
-            check,
-            docked=False,
-        )
+        earlier = await _async_read(runtime, floor)
+        async with _async_resting_robot(runtime, docked=False):
+            # Read last, so the ID can't have passed to another zone meanwhile.
+            before = await _async_read_again(runtime, floor, earlier)
+            floor_plan = _current_floor(runtime)
+            target = next(
+                (
+                    zone
+                    for zone in before
+                    if zone.kind in EDITABLE_ZONE_KINDS
+                    and zone.mission_id == floor_plan.mission_id
+                    and region_token(zone) == token
+                ),
+                None,
+            )
+            if target is None:
+                _publish(hass, entry, before, floor=floor)
+                raise ZoneEditError("zone_changed")
+            await _async_send(
+                lambda sent: runtime.client.async_remove_zone_region(
+                    target, on_transmitted=sent
+                )
+            )
         kept = tuple(zone for zone in before if zone is not target)
 
         def gone(zones: _Zones) -> bool:
-            shapes = {_shape(zone) for zone in kept}
-            return not any(
+            shapes = Counter(_shape(zone) for zone in kept)
+            left = Counter(_shape(zone) for zone in zones)
+            return left[_shape(target)] <= shapes[_shape(target)] and not any(
                 zone.kind == target.kind
                 and zone.mission_id == target.mission_id
                 and _shape(zone) not in shapes
@@ -182,7 +184,7 @@ async def async_remove_zone(
                 for zone in zones
             )
 
-        await _async_confirm(hass, entry, kept, gone)
+        await _async_confirm(hass, entry, kept, gone, floor=floor)
 
 
 def _current_floor(runtime: MaticRuntimeData) -> FloorPlan:
@@ -207,54 +209,94 @@ def _shape(zone: MapZone) -> tuple[object, ...]:
     return zone.mission_id, zone.class_value, zone.outline, zone.holes
 
 
-async def _async_read(runtime: MaticRuntimeData) -> _Zones:
+async def _async_get(runtime: MaticRuntimeData, floor: bool) -> _Zones:
+    client = runtime.client
+    return await (client.async_get_floor_zones() if floor else client.async_get_zones())
+
+
+async def _async_read(runtime: MaticRuntimeData, floor: bool) -> _Zones:
     try:
-        return await runtime.client.async_get_zones()
+        return await _async_get(runtime, floor)
     except MaticError as err:
         raise ZoneEditError("zone_unreadable") from err
 
 
-async def _async_send(
-    runtime: MaticRuntimeData,
-    send: Callable[[Callable[[], None]], Awaitable[None]],
-    check: Callable[[], None],
-    *,
-    docked: bool,
-) -> None:
-    """Send one edit while the robot rests and no command is on its way.
+async def _async_read_again(
+    runtime: MaticRuntimeData, floor: bool, earlier: _Zones
+) -> _Zones:
+    """Read the zones until two reads in a row agree.
 
-    The command lock is let go before the readback, so Stop never waits for it.
+    One read can end early and miss a zone, which an edit would then not guard.
+    """
+    for _ in range(3):
+        zones = await _async_read(runtime, floor)
+        if set(zones) == set(earlier):
+            return zones
+        earlier = zones
+    raise ZoneEditError("zone_unreadable")
+
+
+@asynccontextmanager
+async def _async_resting_robot(
+    runtime: MaticRuntimeData, *, docked: bool
+) -> AsyncIterator[None]:
+    """Hold the command lock while the robot rests and nothing else uses it.
+
+    What an edit depends on is read inside, right before it is sent. The lock is
+    let go before the readback, so Stop never waits for that.
     """
     serial_number = runtime.session.info.serial_number
     plans = runtime.cleaning_plans
+    async with plans.control.external_command(serial_number):
+        try:
+            state = await runtime.client.async_get_state()
+        except MaticError as err:
+            raise ZoneEditError("zone_unreadable") from err
+        if (
+            plans.control.lock(serial_number).locked()
+            or plans.control.stop_pending(serial_number)
+            or plans.history.running_run(serial_number) is not None
+            or runtime.photo_tours.running
+            or not at_rest(state)
+        ):
+            raise ZoneEditError("zone_busy")
+        resting = (RobotActivity.DOCKED, RobotActivity.CHARGING)
+        if docked and state.activity not in resting:
+            raise ZoneEditError("zone_not_docked")
+        yield
+
+
+async def _async_check_dock(
+    runtime: MaticRuntimeData,
+    mission_id: int,
+    center: tuple[float, float],
+    radius: float,
+) -> None:
+    """Keep a zone off the docked robot, by where it says it is now."""
+    try:
+        pose = await runtime.client.async_get_latest_pose(mission_id)
+    except MaticError as err:
+        raise ZoneEditError("zone_dock_unknown") from err
+    if pose is None:
+        raise ZoneEditError("zone_dock_unknown")
+    if math.dist((pose.x, pose.y), center) < radius + DOCK_CLEARANCE_METERS:
+        raise ZoneEditError("zone_near_dock")
+
+
+async def _async_send(send: Callable[[Callable[[], None]], Awaitable[None]]) -> None:
+    """Send one edit, and say so if it never left."""
     transmitted = False
 
     def sent() -> None:
         nonlocal transmitted
         transmitted = True
 
-    async with plans.control.external_command(serial_number):
-        try:
-            state = await runtime.client.async_get_state()
-        except MaticError as err:
-            raise ZoneEditError("zone_unreadable") from err
-        resting = (RobotActivity.DOCKED, RobotActivity.CHARGING)
-        if (
-            plans.control.lock(serial_number).locked()
-            or plans.control.stop_pending(serial_number)
-            or plans.history.running_run(serial_number) is not None
-            or not at_rest(state)
-        ):
-            raise ZoneEditError("zone_busy")
-        if docked and state.activity not in resting:
-            raise ZoneEditError("zone_not_docked")
-        check()
-        try:
-            await send(sent)
-        except MaticError as err:
-            if not transmitted:
-                raise ZoneEditError("zone_not_sent") from err
-            # The robot may have taken it; the readback decides.
+    try:
+        await send(sent)
+    except MaticError as err:
+        if not transmitted:
+            raise ZoneEditError("zone_not_sent") from err
+        # The robot may have taken it; the readback decides.
 
 
 async def _async_confirm(
@@ -263,6 +305,8 @@ async def _async_confirm(
     kept: _Zones,
     done: Callable[[_Zones], bool],
     joined: _Zones = (),
+    *,
+    floor: bool,
 ) -> None:
     """Wait until the robot's zones show the edit, and nothing else changed.
 
@@ -272,17 +316,18 @@ async def _async_confirm(
     twice before it counts.
     """
     runtime = entry.runtime_data
-    expected = {_shape(zone) for zone in kept}
+    # Counted, since two regions can have the same shape.
+    expected = Counter(_shape(zone) for zone in kept)
     latest: _Zones | None = None
 
     def intact(zones: _Zones) -> bool:
-        return expected <= {_shape(zone) for zone in zones} and all(
+        return expected <= Counter(_shape(zone) for zone in zones) and all(
             zones_cover_zone(zones, zone) for zone in joined
         )
 
     async def shown() -> bool:
         nonlocal latest
-        previous, latest = latest, await runtime.client.async_get_zones()
+        previous, latest = latest, await _async_get(runtime, floor)
         return (
             previous is not None
             and set(previous) == set(latest)
@@ -302,7 +347,7 @@ async def _async_confirm(
     except MaticError:
         pass
     if latest is not None:
-        _publish(hass, entry, latest)
+        _publish(hass, entry, latest, floor=floor)
     if agreed:
         return
     if latest is not None and done(latest) and not intact(latest):
@@ -310,13 +355,15 @@ async def _async_confirm(
     raise ZoneEditError("zone_unconfirmed")
 
 
-def _publish(hass: HomeAssistant, entry: MaticConfigEntry, zones: _Zones) -> None:
+def _publish(
+    hass: HomeAssistant, entry: MaticConfigEntry, zones: _Zones, *, floor: bool
+) -> None:
     """Show the zones just read, then read everything again.
 
     A slow read already under way may still hold the zones from before.
     """
     heartbeat = entry.runtime_data.session.heartbeat
-    heartbeat.async_publish_zones(zones)
+    heartbeat.async_publish_zones(zones, floor=floor)
     entry.async_create_background_task(
         hass,
         heartbeat.async_request_full_refresh(),

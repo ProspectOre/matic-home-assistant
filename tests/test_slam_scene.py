@@ -136,7 +136,7 @@ def _pose_session(
                 session_active=False,
             )
         ),
-        telemetry=Store(SimpleNamespace(zones=())),
+        telemetry=Store(SimpleNamespace(zones=(), floor_zones=())),
         poses=Store({} if pose is None else {1: pose}),
     )
     session.pose_on = partial(RobotSession.pose_on, session)

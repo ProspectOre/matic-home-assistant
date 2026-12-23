@@ -14,7 +14,7 @@ import { statusCopy } from "./shell-presentation";
 import { canFollowRobot, canSelectRooms, canShowExactPose, canStartMotion, heldReasonKey, roomKey } from "./state";
 import { rgba, type CanvasPalette } from "./theme-probe";
 import { motionBlockReason } from "./workflow-actions";
-import { zoneLabel, zoneNote, zoneStyle, ZONE_FILL_ALPHA } from "./zone-style";
+import { isFloorZone, zoneLabel, zoneNote, zoneStyle, ZONE_FILL_ALPHA } from "./zone-style";
 import type { MaticBackend } from "./backend";
 import type { CircleDraft } from "./circle-form";
 import type { StainDraft } from "./stain-form";
@@ -71,13 +71,15 @@ export const inspectAt = (
     }
     if (nearest) return { kind: "trail", point: nearest };
   }
-  const zone = visibleZones(state)?.find((candidate) => insideZone(candidate, at));
+  // A carpet or hard-floor zone can fill a room, whose card then leads to it.
+  const zones = visibleZones(state)?.filter((candidate) => insideZone(candidate, at)) ?? [];
+  const zone = zones.find(({ kind }) => !isFloorZone(kind));
   if (zone) return { kind: "zone", zone, at };
   const { metersPerCell, origin } = scene.metadata;
   const cellX = at.x / metersPerCell - origin[0];
   const cellY = at.y / metersPerCell - origin[1];
   const rooms = scene.metadata.rooms.filter((room) => pointInPolygon(cellX, cellY, room.boundary));
-  if (rooms.length !== 1) return null;
+  if (rooms.length !== 1) return zones[0] ? { kind: "zone", zone: zones[0], at } : null;
   const roomId = rooms[0]!.id;
   // Only a current map is known to be the one the key names.
   const spot = state.coherence === "current" && state.resources.entry?.mapSessionKey;
@@ -271,6 +273,7 @@ const roomDetails = (context: InspectContext, inspected: Extract<Inspected, { ki
   if (state.currentArea && roomKey(state.currentArea) === roomKey(room.name)) {
     rows.push([t("v4_inspect_robot", "Robot"), t("v4_inspect_robot_here", "In this room")]);
   }
+  const floorZones = visibleZones(state)?.filter((zone) => isFloorZone(zone.kind) && insideZone(zone, inspected.at)) ?? [];
   const canAct = canActOnRoom(state);
   const { draft, stain, spot } = inspected;
   const unedited: Inspected = { kind: "room", roomId: inspected.roomId, at: inspected.at, ...spot ? { spot } : {} };
@@ -316,6 +319,7 @@ const roomDetails = (context: InspectContext, inspected: Extract<Inspected, { ki
         () => void openForm(context, async () => ({ ...unedited, stain: (stains = await import("./stain-form")).newStain(inspected.at) })), !enabled, reasonId, "ms-btn--secondary"),
       button(t("v4_zone_add", "Add a zone"),
         () => void openEditor(context, ({ newDraft }) => ({ ...inspected, draft: newDraft(inspected.at) })), !enabled, reasonId, "ms-btn--secondary")] : [],
+      ...floorZones.map((zone) => button(zoneLabel(zone.kind, t), () => inspect({ kind: "zone", zone, at: inspected.at }), false, undefined, "ms-btn--secondary")),
     ] : [],
   };
 };

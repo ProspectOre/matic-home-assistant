@@ -77,8 +77,8 @@ physical-test limits.
 ## Writes are explicit, checked and reversible
 
 Home Assistant writes to the robot's map only from a direct user action, not
-from an automation. An administrator can add and remove no-go and pass-through
-zones in Matic Map. None of the app's write commands carries a revision or
+from an automation. An administrator can add and remove no-go, pass-through,
+carpet and hard-floor zones in Matic Map. None of the app's write commands carries a revision or
 confirmation, so after each write Home Assistant reads the collection back. It
 never repeats a write by itself, and a write the map does not show in time is
 reported as unconfirmed. A write that can be undone says how.

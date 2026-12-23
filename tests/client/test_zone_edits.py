@@ -64,6 +64,6 @@ async def test_each_kind_has_its_own_channel(
 async def test_a_zone_the_robot_made_is_not_removed() -> None:
     client = MaticHermesClient("robot.local", 1, hostname="robot.local")
     send = client._connection._async_send_channel_payload = AsyncMock()
-    with pytest.raises(ValueError, match="only a no-go or pass-through"):
+    with pytest.raises(ValueError, match="can't be removed"):
         await client.async_remove_zone_region(MapZone(42, "stairs", 2, SQUARE))
     send.assert_not_awaited()
