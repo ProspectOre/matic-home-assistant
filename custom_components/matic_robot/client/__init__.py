@@ -83,6 +83,7 @@ from .models import (
     ZoneKind,
 )
 from .observations import MAX_OBSERVATIONS
+from .queue_progress import QueueChange
 from .queue_snapshot import (
     QueueRoom,
     QueueSnapshot,
@@ -184,6 +185,7 @@ __all__ = [
     "PairingModeRequiredError",
     "PeerIdentity",
     "QueueAction",
+    "QueueChange",
     "QueueChangeError",
     "QueueRoom",
     "QueueSnapshot",

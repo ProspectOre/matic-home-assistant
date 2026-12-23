@@ -652,7 +652,7 @@
     "v4_notice_queue_next": "{room} is next.",
     "v4_notice_queue_again": "{room} will be cleaned again.",
     "v4_notice_queue_not_cleaning": "Rooms and areas can only be changed while the robot is cleaning.",
-    "v4_notice_queue_between_rooms": "The robot isn't in a room on this map right now. Try again once it's cleaning a room.",
+    "v4_notice_queue_between_rooms": "The robot is between rooms. Try again once it's cleaning.",
     "v4_notice_queue_unreadable": "This clean includes a custom area, so its rooms can't be changed here. Use the Matic app.",
     "v4_notice_queue_not_queued": "That room isn't waiting in this clean.",
     "v4_notice_queue_room_already_queued": "That room is already waiting in this clean.",
@@ -2516,7 +2516,7 @@
       "message": "{room} can only be skipped, moved or cleaned again while the robot is cleaning."
     },
     "queue_current_room_unknown": {
-      "message": "The robot isn't in a room on this map right now, so {room} can't be changed yet. Try again once it's cleaning a room."
+      "message": "The robot is between rooms, so {room} can't be changed yet. Try again once it has been cleaning for a moment."
     },
     "queue_plan_unreadable": {
       "message": "This clean includes a custom area or a plan the integration can't read, so {room} can't be changed. Use the Matic app."

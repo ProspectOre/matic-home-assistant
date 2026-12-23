@@ -538,7 +538,7 @@ _QUEUE_ERRORS: dict[str, Callable[[dict[str, str]], ServiceValidationError]] = {
         room,
     ),
     "current_room_unknown": lambda room: validation_error(
-        "The robot isn't in a room on this map", "queue_current_room_unknown", room
+        "The robot is between rooms", "queue_current_room_unknown", room
     ),
     "plan_unreadable": lambda room: validation_error(
         "The running clean's plan can't be read", "queue_plan_unreadable", room

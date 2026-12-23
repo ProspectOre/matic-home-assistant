@@ -104,14 +104,15 @@ class MaticQueueView(HomeAssistantView):
             or (current_run is None and run_id is not None)
         ):
             return _response(entry_id, run_id, "unavailable", None, [], None)
+        rooms = {room.protocol_id: room for room in floor.rooms}
+        # The robot's area can be a room it only drives through.
+        if snapshot is not None:
+            current = rooms.get(snapshot.current_region_id)
         # What the run is past stays known while what the robot is on does not.
         if current is None or (steps is not None and steps.on_area):
             return _response(entry_id, run_id, "unavailable", None, [], steps)
         later = list(steps.later) if steps is not None else []
         if snapshot is not None:
-            if snapshot.current_region_id != current.protocol_id:
-                return _response(entry_id, run_id, "unavailable", None, [], steps)
-            rooms = {room.protocol_id: room for room in floor.rooms}
             rows = _robot_rows(snapshot.rooms, rooms, current.id)
             if rows and rows[0]["id"] == current.id:
                 return _response(

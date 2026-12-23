@@ -31,12 +31,18 @@ from .client import (
     CleaningSessionRecord,
     CoverageGuardError,
     MaticError,
+    QueueChange,
     RobotActivity,
     UserCommand,
     native_session_hash,
 )
 from .grouped_native_reconciliation import build_grouped_native_reconciliation
-from .leg_finish import async_end_after_current_room
+from .leg_finish import (
+    async_end_after_current_room,
+    async_request_settled,
+    async_still_cleaning,
+    back_in_room,
+)
 from .leg_settlement import LegSettlement, RoomResult, fire_room_event
 from .managed_run import (
     NativeTaskEndedError,
@@ -249,8 +255,8 @@ class _LegRun:
     dispatch_attempted: bool = False
     room_started: bool = False
     stop_sent: bool = False
-    # The room the robot finishes before ending the mission on a Smart Stop.
-    last_room: CleaningRoom | None = None
+    # The rooms a Smart Stop took out of the robot's queue, once none waits there.
+    dropped_ids: frozenset[str] | None = None
     room_observer: observation.LegOutcomeObserver | None = None
     finish_task: asyncio.Task[None] | None = None
     observed_ids: set[str] = field(default_factory=set)
@@ -295,8 +301,13 @@ class _LegRun:
         self.dispatch_attempted = True
         self.bind_native_identity(None)
 
-    def end_after(self, room: CleaningRoom) -> None:
-        self.last_room = room
+    def end_after(self, change: QueueChange | None) -> None:
+        """Note that the robot holds no waiting room and ends the mission itself."""
+        self.dropped_ids = frozenset(
+            () if change is None else (room.id for room in change.dropped)
+        )
+        # The robot may have crossed a dropped room, but didn't clean it.
+        self.observed_ids -= self.dropped_ids
 
     def skipped_room_ids(self) -> Collection[str]:
         if self.run_id is None:
@@ -427,7 +438,6 @@ class _LegRun:
                         self.floor_token,
                     ),
                     lambda: self.native_identity,
-                    lambda: self.active_room,
                     self.end_after,
                 )
             )
@@ -562,28 +572,33 @@ class _LegRun:
 
     async def async_enter_room(self, room: CleaningRoom) -> None:
         """Make ``room`` the active room once the run still owns the task."""
-
-        async def confirm_ownership() -> None:
-            return None
-
         await observation.async_wait_with_native_identity(
-            confirm_ownership,
+            lambda: async_request_settled(self.finish_task, self.finish_room_event),
             self.robot.session_identity,
             self.native_identity,
             cancel_event=self.cancel_event,
         )
-        if (
+        if self.dropped_ids is not None:
+            if room.room_id in self.dropped_ids:
+                return
+        elif (
             self.finish_room_event is not None
             and self.finish_room_event.is_set()
             and not self.stop_sent
-            and (self.last_room is None or room.room_id != self.last_room.room_id)
         ):
-            # The robot kept the next room: the queue change failed or came
-            # too late. Honor the finish request at this boundary.
-            await dispatch_control.async_cleanup_managed_motion(
-                self.managed_user_command, self.motion_token, dispatch_attempted=True
-            )
-            self.stop_sent = True
+            if room.room_id == self.active_room.room_id or back_in_room(
+                self.robot.observed(), self.active_room
+            ):
+                return
+            # The robot kept the next room: the queue change failed. Honor the
+            # finish request here, unless the mission has ended.
+            if await async_still_cleaning(self.robot):
+                await dispatch_control.async_cleanup_managed_motion(
+                    self.managed_user_command,
+                    self.motion_token,
+                    dispatch_attempted=True,
+                )
+                self.stop_sent = True
         first_observation = room.room_id not in self.observed_ids
         self.observed_ids.add(room.room_id)
         # A robot can revisit a room within the same native mission. Keep the
