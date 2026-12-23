@@ -674,7 +674,9 @@ async def test_zeroconf_uses_advertised_serial_for_duplicate_protection(
     result = await flow.async_step_zeroconf(info)
 
     assert result["step_id"] == "pair"
-    flow.async_set_unique_id.assert_awaited_once_with("synthetic-serial")
+    flow.async_set_unique_id.assert_awaited_once_with(
+        "synthetic-serial", raise_on_progress=True
+    )
     flow._abort_if_unique_id_configured.assert_called_once()
 
 

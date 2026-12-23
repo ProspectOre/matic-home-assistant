@@ -253,7 +253,7 @@ test("verified status retires an old claim but never a newer Stop @safety", asyn
   await expect.poll(() => calls(page)).toEqual(["clean_room_sequence"]);
 });
 
-for (const outcome of ["quiet", "settled claim", "recent claim", "busy", "unavailable", "newer Stop", "competing claim", "room changed"]) {
+for (const outcome of ["quiet", "settled claim", "recent claim", "busy", "unavailable", "too slow", "newer Stop", "competing claim", "left Rooms"]) {
   test("packaged room Start checks a long-docked robot before dispatch: " + outcome + " @safety", async ({page}) => {
     const panel = await mount(page);
     await panel.evaluate(el => {
@@ -268,8 +268,7 @@ for (const outcome of ["quiet", "settled claim", "recent claim", "busy", "unavai
       }};
     });
     await button(panel, "Choose rooms").click();
-    const room = panel.getByRole("checkbox", {name:"Kitchen",exact:true});
-    await room.check();
+    await panel.getByRole("checkbox", {name:"Kitchen",exact:true}).check();
     const setClaim = age => page.evaluate(age => new Promise((resolve, reject) => {
       const open = indexedDB.open("matic.motion", 1);
       open.onupgradeneeded = () => open.result.createObjectStore("claims");
@@ -292,16 +291,24 @@ for (const outcome of ["quiet", "settled claim", "recent claim", "busy", "unavai
     }
     await expect.poll(() => page.evaluate(() => window.statusReads), {timeout:2000}).toBe(1);
     expect(await calls(page)).toEqual([]);
-    if (outcome === "room changed") await room.uncheck();
+    if (outcome === "left Rooms") {
+      await page.keyboard.press("Escape");
+      await expect.poll(() => panel.evaluate(el => el.getWorkspaceSnapshot().workflow)).toBe("none");
+    }
     if (outcome === "competing claim") await setClaim(0);
-    await page.evaluate(outcome => {
+    if (outcome !== "too slow") await page.evaluate(outcome => {
       if (outcome === "newer Stop") localStorage.setItem("matic.stop.synthetic-entry", String(Date.now() + 1));
       window.statusReply(outcome !== "busy", outcome === "unavailable" ? 503 : 200);
     }, outcome);
     if (outcome === "quiet" || outcome === "settled claim") {
       await expect.poll(() => calls(page)).toEqual(["clean_room_sequence"]);
     } else {
-      await expect.poll(() => command(panel)).toBe("failed");
+      // Leaving the page or a late answer only ends this tap; the others say the robot may be busy.
+      await expect.poll(() => command(panel)).toBe(["left Rooms", "too slow"].includes(outcome) ? "idle" : "failed");
+      if (["busy", "unavailable"].includes(outcome)) {
+        await expect(panel.locator("[data-notice-toast]")).toContainText("Command not sent. Check the robot before sending another.");
+        await expect(button(panel, "Check robot status")).toBeEnabled();
+      }
       expect(await calls(page)).toEqual([]);
     }
     expect(await page.evaluate(() => window.statusReads)).toBe(1);
@@ -538,7 +545,7 @@ test("packaged Stop in another tab cancels a Start waiting for admission @safety
   expect(await calls(page)).toEqual([]);
 });
 
-test("packaged admission timeout never sends a queued start when storage recovers @safety", async ({page, context}) => {
+test("packaged admission timeout says nothing was sent and sends only the next tap @safety", async ({page, context}) => {
   const panel = await mount(page);
   const release = await barrier(context);
   await page.bringToFront();
@@ -546,20 +553,36 @@ test("packaged admission timeout never sends a queued start when storage recover
   await expect.poll(active).toBe(true);
   await button(panel,"Clean everything").click();
   await expect.poll(() => command(panel)).toBe("starting");
-  await expect.poll(() => command(panel), {timeout:7000}).toBe("failed");
-  await expect(panel.locator(".now-bar").first()).toContainText("Command unconfirmed");
-  await expect(panel.locator(".clean-bar")).toHaveCount(0);
+  await expect.poll(() => command(panel), {timeout:7000}).toBe("idle");
+  await expect(panel.locator("[data-notice-toast]")).toContainText("Command not sent. Try again.");
+  await expect(panel.locator(".now-bar").first()).not.toContainText("Command unconfirmed");
+  await expect(button(panel,"Check robot status")).toHaveCount(0);
+  expect(await panel.evaluate(el => el.getWorkspaceSnapshot().unconfirmedStart)).toBeFalsy();
   expect(await calls(page)).toEqual([]);
   await release();
   // The separate IndexedDB tab may have changed the panel’s visibility.
-  // Check status only after normal foreground reads are admitted again.
+  // Tap again only after normal foreground reads are admitted again.
   await page.bringToFront();
   await expect.poll(active).toBe(true);
-  await button(panel,"Check robot status").click();
-  await expect.poll(() => command(panel)).toBe("idle");
-  await expect(button(panel, "Clean everything")).toBeEnabled();
-  await expect(panel.locator('[role="alert"].ms-sr-only').first()).toBeEmpty();
+  await button(panel, "Clean everything").click();
+  await expect.poll(() => calls(page)).toEqual(["clean_room_sequence"]);
+});
+
+test("a tap whose admission code loads too slowly is not sent, then or later @safety", async ({page}) => {
+  let load;
+  const held = new Promise(resolve => { load = resolve; });
+  await page.route("**/map_studio_v4/chunks/motion-reservation-*.js", async route => { await held; await route.continue(); });
+  const panel = await mount(page);
+  await button(panel,"Clean everything").click();
+  await expect.poll(() => command(panel)).toBe("starting");
+  await expect.poll(() => command(panel), {timeout:7000}).toBe("idle");
+  await expect(panel.locator("[data-notice-toast]")).toContainText("Command not sent. Try again.");
+  const loaded = page.waitForResponse(/motion-reservation-/);
+  load();
+  await (await loaded).finished();
   expect(await calls(page)).toEqual([]);
+  await button(panel,"Clean everything").click();
+  await expect.poll(() => calls(page)).toEqual(["clean_room_sequence"]);
 });
 
 test("packaged a floor change cancels a Start during admission @safety", async ({page, context}) => {
@@ -707,9 +730,8 @@ test("packaged changed run cancels a waiting Pause without consuming a claim @sa
   await page.clock.fastForward(2100);
   await expect.poll(run).toBe("next-run");
   await release();
-  await expect.poll(() => command(panel)).toBe("failed");
+  await expect.poll(() => command(panel)).toBe("idle");
   expect(await calls(page)).toEqual([]);
-  await button(panel,"Check robot status").click();
   await button(panel,"Pause").click();
   await expect.poll(() => calls(page)).toEqual(["pause"]);
 });
@@ -742,9 +764,8 @@ for (const [action, activity, service] of [["Pause", true, "pause"], ["Resume", 
       };
     });
     await button(panel, action).click();
-    await expect.poll(() => command(panel)).toBe("failed");
+    await expect.poll(() => command(panel)).toBe("idle");
     expect(await calls(page)).toEqual([]);
-    await button(panel, "Check robot status").click();
     await button(panel, action).click();
     await expect.poll(() => calls(page)).toEqual([service]);
   });

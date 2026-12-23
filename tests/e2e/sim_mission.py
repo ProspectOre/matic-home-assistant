@@ -378,6 +378,7 @@ class CoverageSession:
     visits: list[Visit]
     started_at: int  # nanoseconds since the epoch
     ordered: bool = False  # goals came in the ordered list (field 1)
+    stopped: bool = False  # the user ends it; its results can still read completed
 
     @property
     def active_key(self) -> bytes:
@@ -431,7 +432,9 @@ class CoverageSession:
     ) -> bytes:
         """The ``coverage_session_history`` value written when the task ends.
 
-        Each finished visit adds 300 s to the room's time in its modes.
+        Each finished visit adds 300 s to the room's time in its modes. The stop
+        reason is finished or cancelled by the user; a task that ended with
+        rooms left gives none.
         """
         snapshot = bytes_field(1, b"".join(bytes_field(2, goal) for goal in self.goals))
         request = bytes_field(1, bytes_field(1, b"")) + bytes_field(2, snapshot)
@@ -440,7 +443,9 @@ class CoverageSession:
             + bytes_field(4, _timestamp(ended_at))
             + varint_field(5, 0 if completed else 1)
         )
-        if unreachable:
+        if self.stopped or not completed:
+            summary += bytes_field(10, bytes_field(8, bytes_field(1, b"")))
+        elif unreachable or all(visit.finished_at for visit in self.visits):
             summary += bytes_field(10, bytes_field(5, b""))
         for group, mode in ((6, 0), (7, 1)):
             entries = b""

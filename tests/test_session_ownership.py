@@ -58,18 +58,15 @@ REPLACEMENT = b"synthetic-oem-session"
 
 @pytest.fixture(autouse=True)
 def fast_identity_polls(monkeypatch):
-    monkeypatch.setattr(
-        "custom_components.matic_robot.managed_observation.ACTIVE_SESSION_UNKNOWN_RETRY_SECONDS",
-        0.001,
-    )
-    monkeypatch.setattr(
-        "custom_components.matic_robot.managed_dispatch.DISPATCH_IDENTITY_RECOVERY_TIMEOUT_SECONDS",
-        0.02,
-    )
-    # Give up on a robot that stops answering after 50 ms, not two minutes.
-    monkeypatch.setattr(
-        "custom_components.matic_robot.managed_run.RECONNECT_SECONDS", 0.05
-    )
+    integration = "custom_components.matic_robot"
+    for name, seconds in (
+        ("managed_observation.ACTIVE_SESSION_UNKNOWN_RETRY_SECONDS", 0.001),
+        ("managed_observation.SESSION_HISTORY_RETRY_SECONDS", 0),
+        ("managed_dispatch.DISPATCH_IDENTITY_RECOVERY_TIMEOUT_SECONDS", 0.02),
+        # Give up on a robot that stops answering after 50 ms, not two minutes.
+        ("managed_run.RECONNECT_SECONDS", 0.05),
+    ):
+        monkeypatch.setattr(f"{integration}.{name}", seconds)
 
 
 @pytest.mark.parametrize("multi_room", [False, True])
@@ -183,8 +180,8 @@ async def test_lost_session_releases_plan_without_stop_credit_or_next_leg(
     with pytest.raises(ServiceValidationError) as error:
         await asyncio.wait_for(runner, 1)
     # A suspended task that ends is still the owned task, so it is interrupted
-    # without credit. Only another task is a takeover; a robot that stops
-    # answering is lost contact.
+    # without credit; history has no record of it. Only another task is a
+    # takeover; a robot that stops answering is lost contact.
     assert error.value.translation_key == (
         "room_interrupted"
         if replacement == b""
@@ -194,8 +191,14 @@ async def test_lost_session_releases_plan_without_stop_credit_or_next_leg(
     )
     assert len(dispatched) == 1
     sender.assert_not_awaited()
-    presence.assert_not_awaited()
-    history.assert_not_awaited()  # A tracked start reads no baseline; none credited.
+    # A task that ended while low on charge may have finished, so history is
+    # read for it. Every other loss reads nothing: a tracked start has no
+    # baseline, and none is credited.
+    if (suspension, replacement) == ("low_charge", b""):
+        history.assert_awaited()
+    else:
+        presence.assert_not_awaited()
+        history.assert_not_awaited()
     manager.ledger.async_mark_resumed.assert_awaited_once()
     snapshot = manager.history.snapshot("serial")
     assert snapshot["active_plan"] is None

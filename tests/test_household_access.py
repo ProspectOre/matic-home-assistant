@@ -23,7 +23,7 @@ from custom_components.matic_robot.slam_scene import (
     MaticSlamSceneView,
 )
 
-# Photo links in notifications open for any signed-in user; the household view
+# Saved photos follow the Latest photo image's permission; the household view
 # never requests them. The live map follows the Map camera's permission
 # (tests/e2e/test_household_access.py).
 SIGNED_IN_VIEWS = (
