@@ -11,10 +11,14 @@ discuss an item, open a
 
 ## Before 0.6 beta 1
 
-Beta 1 waits for a Matic Map card for dashboards and translations (PRO-89),
-renaming the robot (PRO-108), deleting photos from the robot (PRO-122), and the
-last fixes and robot checks. The [draft notes](release-notes-0.6.0-beta1.md)
-list what is already in it.
+Beta 1 waits for these, and for the last fixes and robot checks. The
+[draft notes](release-notes-0.6.0-beta1.md) list what is already in it.
+
+- A Matic Map card for dashboards, and translations (PRO-89).
+- Renaming the robot (PRO-108), its floors and its rooms (PRO-111).
+- Deleting photos from the robot (PRO-122).
+- No-go and carpet areas (PRO-111).
+- Editing the robot's own schedules (PRO-111).
 
 ## Before 0.6 is stable
 
@@ -34,7 +38,7 @@ list what is already in it.
 | More named robot alerts, beyond a full or missing bag (PRO-82) | Each code needs a recording or the Matic app's own text |
 | Before and after photos for each room of a plan (PRO-119) | Whether the robot can take a photo during a clean |
 | Target stain (PRO-108), follow-me and point-to-go (PRO-123) | The exact commands. A recording of the Matic app doesn't show them, and this project doesn't guess what to send a robot |
-| Editing the robot's rooms, zones, schedules and floors (PRO-111) | The same. Until then, edit them in the Matic app |
+| Pass-through areas, and splitting or merging rooms (PRO-111) | The same. Until then, edit them in the Matic app |
 | Sink refill schedules in the calendar (PRO-110) | The same |
 | Pairing through a Bluetooth proxy (PRO-44) | Proxy software that passes the pairing code along |
 | The protocol client published as its own library | A decision to publish; the integration already uses only its public names |
