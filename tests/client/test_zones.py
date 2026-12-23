@@ -133,7 +133,7 @@ def test_decode_zone_rejects_malformed_entries(entry: HermesCollectionEntry) -> 
 
 def test_decode_zones_skips_bad_entries_and_bounds_the_count() -> None:
     good = HermesCollectionEntry(_key(1), _value())
-    bad = HermesCollectionEntry(_key(1), b"")
+    bad = HermesCollectionEntry(_key(2), b"\xff")
 
     assert decode_zones((bad, good)) == (decode_zone(good),)
     many = tuple(
