@@ -64,7 +64,7 @@ messages, so the retry succeeds; an open subscription takes it at once.
 | `link.drop()` | Every open connection is reset; the next dial succeeds. |
 | `link.cut()` | Connections and new dials are reset until `link.restore()`. |
 | `link.stall()` | Connections stay open and nothing is delivered until `link.restore()`. |
-| `simulator.refuse_pings(seconds)` | A connection whose HTTP/2 pings come closer together gets GOAWAY `ENHANCE_YOUR_CALM`, as gRPC servers send. How the robot itself treats pings is not known. |
+| `simulator.refuse_pings(seconds)` | A connection whose HTTP/2 pings come closer together gets GOAWAY `ENHANCE_YOUR_CALM`, as gRPC servers send. How the robot itself treats pings is not known. Every connection also gets a clean GOAWAY at its 1,000th request, as seen from the robot; here that request goes unanswered. |
 
 ## Recorded responses
 

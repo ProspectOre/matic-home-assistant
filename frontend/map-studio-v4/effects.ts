@@ -617,10 +617,10 @@ export class EffectController {
         appearance: loadedPreferences.appearance,
         labelsVisible: loadedPreferences.labels,
         quality: loadedPreferences.quality,
-        cameras: loadedPreferences.cameras,
-        cameraKey: loadedPreferences.cameraKey,
         layerChoices: loadedPreferences.layers,
       } : {}),
+      // Home Assistant can detach the page and put it back; the same user finds the map as they left it.
+      ...(owner && owner.userKey !== projection.userKey ? { cameras: {}, cameraKey: null } : {}),
     });
     // A new user or robot owns its own Home shortcuts from this moment: the
     // last owner's are cleared and its queued writes cut off.

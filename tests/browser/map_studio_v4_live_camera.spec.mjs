@@ -4,7 +4,7 @@ import { build } from "esbuild";
 async function loadCamera(page) {
   const bundle = await build({
     stdin: {
-      contents: 'export { RendererController, topView } from "./frontend/map-studio-v4/renderer-controller"; export { EffectController } from "./frontend/map-studio-v4/effects"; export { WorkspaceStore } from "./frontend/map-studio-v4/state"; export { liveCameraKey, cameraPreferences } from "./frontend/map-studio-v4/camera-preferences"; export { createGalleryState } from "./frontend/map-studio-v4-review/gallery-state"; export { sceneGeometryBounds, perspectiveBoundsFitDistance } from "./frontend/map-studio-v4/renderer-math"; export { PreferenceStore, parsePreferences } from "./frontend/map-studio-v4/preferences";',
+      contents: 'export { RendererController, topView } from "./frontend/map-studio-v4/renderer-controller"; export { EffectController } from "./frontend/map-studio-v4/effects"; export { WorkspaceStore } from "./frontend/map-studio-v4/state"; export { liveCameraKey, cameraPreferences } from "./frontend/map-studio-v4/camera-preferences"; export { createGalleryState } from "./frontend/map-studio-v4-review/gallery-state"; export { sceneGeometryBounds, perspectiveBoundsFitDistance } from "./frontend/map-studio-v4/renderer-math";',
       resolveDir: process.cwd(),
     },
     bundle: true, format: "esm", write: false,
@@ -104,27 +104,21 @@ for (const [view, boundary, mobile] of [
   });
 }
 
-test("@safety camera preferences reload only for their verified map and ignore held-scene gestures", async ({ page }) => {
+test("@safety camera preferences apply only to their verified map and ignore held-scene gestures", async ({ page }) => {
   await loadCamera(page);
   const result = await page.evaluate(async () => {
-    const { WorkspaceStore, liveCameraKey, cameraPreferences, createGalleryState, PreferenceStore, parsePreferences } = await import("/live-camera.js");
+    const { WorkspaceStore, liveCameraKey, cameraPreferences, createGalleryState } = await import("/live-camera.js");
     const base = createGalleryState("ready");
     const owner = { userKey: "reload-user", entryKey: base.selection.entryId };
     const store = new WorkspaceStore({ ...base, owner });
     const preference = { yaw: .3, pitch: 1.2, zoom: 2, targetX: .2, targetZ: -.3 };
     store.dispatch({ type: "set-camera", view: "top", camera: preference });
-    const preferences = new PreferenceStore();
-    preferences.load(owner.userKey);
-    preferences.schedule({ version: 4, view: "top", appearance: "photo", labels: true, quality: "auto",
-      cameras: store.value.cameras, cameraKey: store.value.cameraKey });
-    preferences.flush();
-    const loaded = preferences.load(owner.userKey);
-    const reload = { ...base, owner, cameras: loaded.cameras, cameraKey: loaded.cameraKey };
+    const { cameras, cameraKey } = store.value;
+    const reload = { ...base, owner, cameras, cameraKey };
     const same = cameraPreferences(reload);
     const changed = cameraPreferences({ ...reload, resources: { ...reload.resources,
       entry: { ...reload.resources.entry, mapSessionKey: "c".repeat(64) } } });
-    const legacy = parsePreferences({ cameras: { top: preference } });
-    const unbound = cameraPreferences({ ...reload, ...legacy });
+    const unbound = cameraPreferences({ ...reload, cameraKey: null });
     const before = store.value.cameras;
     store.replace({ ...store.value, coherence: "verifying", floor: { ...store.value.floor, readOnly: true } });
     store.dispatch({ type: "set-camera", view: "top", camera: { ...preference, zoom: 3 } });
@@ -134,7 +128,7 @@ test("@safety camera preferences reload only for their verified map and ignore h
       resources: { ...store.value.resources, scene: { ...store.value.resources.scene, status: "loading" } } });
     store.dispatch({ type: "set-camera", view: "top", camera: { ...preference, zoom: 4 } });
     return { same, changed, unbound, heldUntouched, refreshedZoom: store.value.cameras.top.zoom,
-      keyMatches: loaded.cameraKey === liveCameraKey(reload), invalidKey: parsePreferences({ cameraKey: "x".repeat(1025) }).cameraKey };
+      keyMatches: cameraKey === liveCameraKey(reload) };
   });
   expect(result.same.top).toEqual({ yaw: .3, pitch: 1.2, zoom: 2, targetX: .2, targetZ: -.3 });
   expect(result.changed).toEqual({});
@@ -142,7 +136,6 @@ test("@safety camera preferences reload only for their verified map and ignore h
   expect(result.keyMatches).toBe(true);
   expect(result.heldUntouched).toBe(true);
   expect(result.refreshedZoom).toBe(4);
-  expect(result.invalidKey).toBeNull();
 });
 
 test("history camera resets on a new selection and owner while live preferences remain separate", async ({ page }) => {
@@ -186,10 +179,8 @@ test("history camera resets on a new selection and owner while live preferences 
       const liveUntouched = live === store.value.cameras;
       saveCamera();
       effects.sync(projection("replacement-user"));
-      const previousOwner = JSON.parse(localStorage.getItem("matic-map-studio:v4:selection-user"));
       return { saved, sameSelection, changedSelection, changedSnapshot, liveUntouched,
-        ownerHistory: store.value.historyCameras, ownerCameras: store.value.cameras, ownerKey: store.value.cameraKey,
-        previousOwner: previousOwner.cameras };
+        ownerHistory: store.value.historyCameras, ownerCameras: store.value.cameras, ownerKey: store.value.cameraKey };
     } finally { effects.dispose(); }
   });
   expect(result.saved.top).toEqual({ yaw: .3, pitch: 1.2, zoom: 2, targetX: .2, targetZ: -.3 });
@@ -200,7 +191,6 @@ test("history camera resets on a new selection and owner while live preferences 
   expect(result.ownerHistory).toEqual({});
   expect(result.ownerCameras).toEqual({});
   expect(result.ownerKey).toBeNull();
-  expect(result.previousOwner.top).toEqual(result.saved.top);
 });
 
 test("@safety a held saved scene honors explicit view changes and keeps automatic updates still", async ({ page }) => {
@@ -333,6 +323,43 @@ test("pan that starts above the floor horizon resumes with finite movement below
   expect(Number.isFinite(result.moved.targetX)).toBe(true);
   expect(Number.isFinite(result.moved.targetZ)).toBe(true);
   expect(Math.hypot(result.moved.targetX, result.moved.targetZ)).toBeLessThan(100);
+});
+
+test("a moved view keeps its zoom when the map grows from its first layout @safety", async ({ page }) => {
+  await loadCamera(page);
+  const result = await page.evaluate(async () => {
+    const { RendererController, createGalleryState, liveCameraKey } = await import("/live-camera.js");
+    const base = createGalleryState("ready");
+    const outputs = [];
+    for (const view of ["three", "top"]) {
+      const camera = { yaw: -0.25, pitch: 0.6, zoom: 1.5, targetX: 0.2, targetZ: -0.1 };
+      const canvases = [document.createElement("canvas"), document.createElement("canvas")];
+      const size = (width) => canvases.forEach((canvas) => Object.assign(canvas.style, { width: `${width}px`, height: "830px" }));
+      document.body.append(...canvases);
+      // Matic Map's column is a sliver until the page around it has its layout.
+      size(0);
+      const renderer = new RendererController(...canvases);
+      const frame = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const zoom = () => renderer.diagnostics().fitDistance / renderer.diagnostics().cameraDistance;
+      try {
+        renderer.setState({ ...base, view, cameraKey: liveCameraKey(base), cameras: { [view]: camera } });
+        await frame();
+        size(750);
+        await frame();
+        const grown = zoom();
+        size(420);
+        await frame();
+        outputs.push({ grown, shrunk: zoom(), yaw: renderer.camera.yaw, targetX: renderer.camera.targetX });
+      } finally { renderer.dispose(); canvases.forEach((canvas) => canvas.remove()); }
+    }
+    return outputs;
+  });
+  for (const { grown, shrunk, yaw, targetX } of result) {
+    expect(grown).toBeCloseTo(1.5, 4);
+    expect(shrunk).toBeCloseTo(1.5, 4);
+    expect(yaw).toBeCloseTo(-0.25, 6);
+    expect(targetX).toBeCloseTo(0.2, 6);
+  }
 });
 
 test("source camera fit frames admitted floor geometry across desktop and tablet aspects", async ({ page }) => {

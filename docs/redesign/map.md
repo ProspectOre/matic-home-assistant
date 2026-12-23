@@ -21,8 +21,11 @@ It is one map. Every view faces the same way, square to the map's own axes, so
 a home never turns between screens. The photo keeps its own colors. **2D rooms**
 gives each room one soft color; none of them is blue, because blue means chosen.
 
-The panel remembers the household’s preferred view. When a task needs 2D,
-the view choices explain when the preferred view will return.
+The panel remembers whether the household prefers 3D or 2D. When a task needs
+2D, the view choices explain when the preferred view will return. It doesn't
+remember the angle or zoom: every launch frames the whole home, so a map turned
+by accident is straight again the next time. While it is open, a moved map
+keeps its zoom when the window or panel changes size.
 
 ## Map options
 

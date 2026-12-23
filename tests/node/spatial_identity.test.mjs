@@ -46,12 +46,9 @@ test("duplicate names and overlapping polygons return candidates instead of sele
 test("new preference records default to the restrained 3D launch while saved view choices survive", () => {
   assert.equal(parsePreferences(null).view, "three");
   assert.equal(parsePreferences({ version: 4, view: "top" }).view, "top");
-});
-
-test("a camera saved while the 3D view opened turned by 45 degrees squares up; one turned by hand stays", () => {
-  const camera = { yaw: -Math.PI / 4, pitch: 1.12, zoom: 1.5, targetX: 1, targetZ: 2 };
-  assert.deepEqual(parsePreferences({ cameras: { three: camera } }).cameras.three, { ...camera, yaw: 0 });
-  assert.equal(parsePreferences({ cameras: { three: { ...camera, yaw: -0.8 } } }).cameras.three.yaw, -0.8);
+  // Matic Map opens on the framed home, so a camera an earlier version saved is dropped.
+  const camera = { yaw: -0.8, pitch: 0.6, zoom: 1.5, targetX: 1, targetZ: 2 };
+  assert.deepEqual(parsePreferences({ cameras: { three: camera }, cameraKey: "key" }), parsePreferences({}));
 });
 
 test("scene fit bounds include disconnected surface samples and separate floor bounds", () => {
@@ -69,14 +66,4 @@ test("scene fit bounds include disconnected surface samples and separate floor b
     floor: { minX: 0, maxX: 99, minY: 0, maxY: 49, minHeight: 0, maxHeight: 0 },
     all: { minX: 0, maxX: 99, minY: 0, maxY: 49, minHeight: 0, maxHeight: 0 },
   });
-});
-
-test("reopening drops a distant camera and its pan without losing the other view", () => {
-  const camera = { yaw: 0, pitch: 1.12, zoom: 0.8, targetX: 3, targetZ: -1 };
-  for (const view of ["top", "three"]) {
-    const other = view === "top" ? "three" : "top";
-    const saved = parsePreferences({ view, cameras: { [view]: { ...camera, zoom: 0.125 }, [other]: camera } });
-    assert.equal(saved.view, view);
-    assert.deepEqual(saved.cameras, { [other]: camera });
-  }
 });
