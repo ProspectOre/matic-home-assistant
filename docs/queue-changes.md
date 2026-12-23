@@ -131,8 +131,8 @@ This has been checked on the simulator only, not yet on a robot.
 ## Limits
 
 - The robot must be cleaning a room on the current map. Between rooms, and
-  for about 30 seconds in each new room or after a restart, a change is refused.
-  Smart Stop waits up to two minutes instead.
+  for about 30 seconds after it names another room or after a restart,
+  a change is refused. Smart Stop waits up to two minutes instead.
 - The custom area the robot is cleaning can't be moved. It can't be skipped
   while its part is still starting; try again once the robot is cleaning it. Rooms in the robot's queue can't be changed while it is in a
   custom area.

@@ -82,7 +82,7 @@ def test_a_passing_neighbor_is_not_a_new_room(clean: Clean):
     clean.says("Study", phase=True)
     clean.says("Study", phase=True, after=20)
     assert clean.on() == (KITCHEN, False)
-    clean.says("Kitchen")
+    clean.cleans("Kitchen")
     assert clean.on() == (KITCHEN, True)
 
 
@@ -102,6 +102,18 @@ def test_a_room_is_reached_after_a_stay_with_a_phase(clean: Clean):
     # Neither does crossing the finished room on the way to the next.
     clean.says("Kitchen")
     assert clean.on() == (STUDY, False)
+
+
+@pytest.mark.parametrize("settled", [False, True])
+def test_a_room_named_again_counts_once_the_robot_stayed(clean: Clean, settled: bool):
+    clean.begins()
+    clean.cleans("Kitchen", 40 if settled else 10)
+    # The Study is a neighbor, or the next room, which names the Kitchen now.
+    clean.says("Study", phase=True, after=5)
+    clean.says("Kitchen", phase=True, after=15)
+    assert clean.on() == (KITCHEN, False)
+    clean.now += 31
+    assert clean.on() == (KITCHEN, True)
 
 
 def test_a_stay_is_judged_when_asked_without_another_report(clean: Clean):

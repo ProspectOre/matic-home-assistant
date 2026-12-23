@@ -91,6 +91,10 @@ async def test_a_neighbor_named_while_cleaning_does_not_move_the_queue(
         await plan.call(DOMAIN, "clean_room_next", room="Hall")
     robot.set_current_area("Kitchen")
     await plan.poll()
+    # The robot may have finished the Kitchen, until it stays there again.
+    with pytest.raises(ServiceValidationError):
+        await plan.call(DOMAIN, "clean_room_next", room="Hall")
+    monkeypatch.setattr(queue_progress, "SETTLED_SECONDS", 0)
     await plan.call(DOMAIN, "clean_room_next", room="Hall")
 
     assert _room_names(robot) == ["Kitchen", "Hall", "Study"]
@@ -216,6 +220,8 @@ async def test_smart_stop_while_a_neighbor_is_named_lets_the_room_finish(
             await plan.poll()
     else:
         robot.reach("Kitchen")
+        await plan.poll()
+        monkeypatch.setattr(queue_progress, "SETTLED_SECONDS", 0)
         async with asyncio.timeout(10):
             while not kept:
                 await plan.poll()

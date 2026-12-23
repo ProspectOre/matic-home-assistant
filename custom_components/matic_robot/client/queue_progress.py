@@ -70,6 +70,9 @@ class QueueProgress:
         self._fresh = False
         self._reached: str | None = None
         self._phase = False
+        # Since a phase, the robot named another area and hasn't settled again.
+        self._moved = False
+        self._area: str | None = None
         self._areas: set[str | None] = set()
         self._stay: _Stay | None = None
         self._lost_at: float | None = None
@@ -98,6 +101,8 @@ class QueueProgress:
         else:
             if self._stay is None or self._stay.area != state.current_area:
                 self._stay = _Stay(state.current_area, now)
+            self._moved |= self._phase and state.current_area != self._area
+            self._area = state.current_area
             self._areas.add(state.current_area)
             if state.cleaning_phase is not None:
                 self._stay.phase = self._phase = True
@@ -118,6 +123,7 @@ class QueueProgress:
                 stay = self._stay = _Stay(stay.area, monotonic())
             self._reached = None
             self._phase = stay is not None and stay.phase
+            self._moved = False
             self._areas = set() if stay is None else {stay.area}
             self._identity = identity
         else:
@@ -134,7 +140,7 @@ class QueueProgress:
             and stay.area is not None
             and monotonic() - stay.since >= SETTLED_SECONDS
         ):
-            self._reached, self._fresh = stay.area, False
+            self._reached, self._fresh, self._moved = stay.area, False, False
 
     def _forget_after_gap(self) -> None:
         """Start over once states were missed for long enough to clean elsewhere."""
@@ -175,19 +181,20 @@ class QueueProgress:
 
         ``regions`` is the plan's rooms in order. The room is uncertain while
         the robot is between rooms or names another room than the last one it
-        is known to have cleaned.
+        is known to have cleaned. A room it names again counts once it stayed:
+        it may have finished that room and now clean its neighbor.
         """
         self._forget_after_gap()
         self.identify(identity)
         here = resolve_current_queue_room(floor.rooms, area)
         if self._reached is not None:
             room = resolve_current_queue_room(floor.rooms, self._reached)
-            return room, room is not None and room == here
+            return room, room is not None and room == here and not self._moved
         first = next((r for r in floor.rooms if r.protocol_id == regions[0]), None)
         if not self._fresh or first is None or regions.count(regions[0]) > 1:
             return None, False
         if here == first:
-            return first, True
+            return first, not self._moved
         if self._phase:
             return first, False
         # Nothing was cleaned yet, unless the robot already left the first room

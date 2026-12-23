@@ -190,7 +190,9 @@ class LegOutcomeObserver:
                 tuple[RoomRunOutcome, CleaningRoom | None] | BaseException,
                 asyncio.Event | None,
             ]
-        ] = asyncio.Queue(maxsize=max(4, len(self._rooms) * 2 + 2))
+            # A Smart Stop can hold the reader for two minutes, while the robot
+            # names a neighbor every few seconds.
+        ] = asyncio.Queue(maxsize=len(self._rooms) * 2 + 64)
         self._active_room = initial_room
         self._observed_any = initial_observed
         self._terminal_pending = False
