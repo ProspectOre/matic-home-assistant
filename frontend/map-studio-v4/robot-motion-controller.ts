@@ -1,5 +1,6 @@
 import { type MaticBackend } from "./backend";
 import { notice, type HassProjection, type WorkspaceNotice } from "./contracts";
+import type { Admission, Refusal } from "./motion-reservation";
 import {
   canDockRobot,
   canPauseMotion,
@@ -163,11 +164,11 @@ export class RobotMotionController {
         this.observe();
         if (typeof reserved === "number" && !this.#sent) this.#remember(reserved);
         // A tab that lost to this claim may have remembered it as a start already.
-        const claimed = (reserved as { claimed?: number } | null)?.claimed;
+        const { claimed, held }: Partial<Admission & Refusal> = Object(reserved);
         if (!claimed || (!toggle && this.#sent && this.#sent !== claimed) || this.#store.value.activity !== state.activity) {
           // Without a verdict no command is known to be under way, so nothing holds the panel.
           if (this.#store.value.command === "starting") this.#store.dispatch({ type: "result",
-            command: this.#sent || reserved !== null ? "failed" : "idle", notice: this.#sent ? unconfirmed : notSent });
+            command: this.#sent || held ? "failed" : "idle", notice: this.#sent ? unconfirmed : held ?? notSent });
           return false;
         }
       }

@@ -303,6 +303,10 @@ for (const outcome of ["quiet", "settled claim", "recent claim", "busy", "unavai
     } else {
       // A changed choice or a late answer only ends this tap; the others say the robot may be busy.
       await expect.poll(() => command(panel)).toBe(["room changed", "too slow"].includes(outcome) ? "idle" : "failed");
+      if (["busy", "unavailable"].includes(outcome)) {
+        await expect(panel.locator("[data-notice-toast]")).toContainText("Command not sent. Check the robot before sending another.");
+        await expect(button(panel, "Check robot status")).toBeEnabled();
+      }
       expect(await calls(page)).toEqual([]);
     }
     expect(await page.evaluate(() => window.statusReads)).toBe(1);

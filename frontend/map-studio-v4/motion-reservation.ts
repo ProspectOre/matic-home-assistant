@@ -1,4 +1,4 @@
-import type { HassProjection, WorkspaceState } from "./contracts";
+import { notice, type HassProjection, type WorkspaceNotice, type WorkspaceState } from "./contracts";
 import { canCleanFloor, canPauseMotion, canResumeMotion, canStartMotion, type WorkspaceStore } from "./state";
 import { entryCoherenceIdentity } from "./backend-contracts";
 import { quietCovers, readQuietMotion, renewQuiet, type ReadMotionStatus } from "./motion-recovery-evidence";
@@ -11,14 +11,17 @@ type Claim = { at: number; activity: string };
 type Decision = boolean | number | null | { readonly staleIdleThrough: number };
 /** Admission won: when its claim was written, which other tabs may already remember as a start. */
 export type Admission = { readonly claimed: number };
+/** Nothing was sent, but the robot or another tab may be busy: the notice that asks for a check. */
+export type Refusal = { readonly held: WorkspaceNotice };
+const refused: Refusal = { held: notice("error", "v4_notice_not_sent_held", "Command not sent. Check the robot before sending another.") };
 const SETTLEMENT_MS = 20_000;
 const fresh = (reported: number, now: number) => reported <= now && now - reported < 90_000;
 const identity = (state: WorkspaceState) => state.resources.entry && entryCoherenceIdentity(state.resources.entry);
 
 export async function reserveMotion(store: WorkspaceStore, projection: HassProjection, kind: string,
-  at: number, initial: WorkspaceState, revision: number, current: () => boolean, read: ReadMotionStatus): Promise<false | null | number | Admission> {
+  at: number, initial: WorkspaceState, revision: number, current: () => boolean, read: ReadMotionStatus): Promise<null | number | Admission | Refusal> {
   const robot = projection.entryKey;
-  if (!robot) return false;
+  if (!robot) return refused;
   const reported = projection.vacuumReportedAt ?? 0;
   let verifiedIdleThrough: number | null = null;
   let claimed = 0;
@@ -134,7 +137,7 @@ export async function reserveMotion(store: WorkspaceStore, projection: HassProje
     };
   });
   const outcome = (decision: Decision) => decision === true ? { claimed }
-    : decision && typeof decision === "object" ? false : decision;
+    : decision === false || (decision && typeof decision === "object") ? refused : decision;
   // The fresh-report path needs only one storage transaction.
   const decision = await reserve();
   if (decision && typeof decision === "object") {
@@ -144,8 +147,8 @@ export async function reserveMotion(store: WorkspaceStore, projection: HassProje
     if (remaining <= 0 || !current()) return null;
     const limit = AbortSignal.timeout(remaining);
     try {
-      if (!await readQuietMotion(robot, read, limit) || !current()) return false;
-    } catch { return limit.aborted ? null : false; }
+      if (!await readQuietMotion(robot, read, limit) || !current()) return refused;
+    } catch { return limit.aborted ? null : refused; }
     verifiedIdleThrough = decision.staleIdleThrough;
     return outcome(await reserve());
   }

@@ -596,7 +596,7 @@ export class MaticBackend {
     return this.#request("areaDelete", url, init, REQUEST_TIMEOUTS.mutation, signal, read);
   }
 
-  async reserveMotion(store: import("./state").WorkspaceStore, projection: import("./contracts").HassProjection, kind: string, current: () => boolean): Promise<false | null | number | import("./motion-reservation").Admission> {
+  async reserveMotion(store: import("./state").WorkspaceStore, projection: import("./contracts").HassProjection, kind: string, current: () => boolean): Promise<null | number | import("./motion-reservation").Admission | import("./motion-reservation").Refusal> {
     const at = Date.now(), initial = store.value, revision = store.navigationRevision;
     const guard = await Promise.race([
       import("./motion-reservation"),
@@ -621,7 +621,7 @@ export class MaticBackend {
       denialReported = true;
       requestFailed(error);
     };
-    let timeout: number | null = null;
+    let timeout: number | undefined;
     let cancelWait: (() => void) | null = null;
     try {
       const request = options.returnResponse
@@ -635,8 +635,7 @@ export class MaticBackend {
         request,
         new Promise<never>((_resolve, reject) => {
           cancelWait = () => {
-            if (timeout !== null) window.clearTimeout(timeout);
-            timeout = null;
+            window.clearTimeout(timeout);
             reject(Object.assign(new DOMException("Aborted", "AbortError"), { completion: request }));
           };
           this.#serviceWaits.add(cancelWait);
@@ -647,7 +646,7 @@ export class MaticBackend {
       reportDenial(error);
       throw error;
     } finally {
-      if (timeout !== null) window.clearTimeout(timeout);
+      window.clearTimeout(timeout);
       if (cancelWait) this.#serviceWaits.delete(cancelWait);
     }
   }
