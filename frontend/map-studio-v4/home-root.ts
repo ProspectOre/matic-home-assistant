@@ -55,7 +55,8 @@ export const renderHomeRoot = (host: HomeRootHost): TemplateResult | typeof noth
     ? html`${host.extras(host, true, true)}${host.queue()}${host.extras(host, false, true)}` : html`${host.queue()}`;
   const held = kind !== "ready";
   const showRooms = held || readyPlans(state)?.rooms.length !== 0;
-  // Clean everything starts motion here, so it also waits for what Rooms' Clean does.
+  // Clean everything, Repeat and Run start motion here, so they also wait for
+  // what Rooms' Clean does, and Home's one line says it for all of them.
   const everything = held || !canStartMotion(state);
   const button = (label: string, disabled: boolean, onClick: () => void, launcher?: string) => html`<button
     class=${launcher ? "ms-btn ms-btn--secondary" : "ms-btn ms-btn--primary"} type="button" data-launcher=${launcher ?? nothing}
@@ -68,8 +69,8 @@ export const renderHomeRoot = (host: HomeRootHost): TemplateResult | typeof noth
         () => { if (!everything) host.dispatchAction("clean-everything"); }) : nothing}
       ${showRooms ? button(t("v4_choose_rooms", "Choose rooms"), held, host.launch("rooms", held), "rooms") : nothing}
       ${button(t("v4_home_clean_area", "Clean an area"), areaHeld, host.launch("draw", areaHeld), "draw")}
-      ${state.optionalUiReady ? host.extras(host, true, held) : nothing}
+      ${state.optionalUiReady ? host.extras(host, true, everything) : nothing}
     </div>` : nothing}
-    ${state.optionalUiReady ? host.extras(host, false, held) : nothing}
+    ${state.optionalUiReady ? host.extras(host, false, everything) : nothing}
   `;
 };

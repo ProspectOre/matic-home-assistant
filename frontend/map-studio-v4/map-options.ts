@@ -57,7 +57,7 @@ export class MapOptions {
     .overflow-menu [role="menuitem"] { border-block-start:1px solid var(--ms-line); margin-block-start:var(--ms-space-2); }
       </style>
       <button class="map-details-button ms-row" type="button" aria-haspopup=${this.popupRole} aria-expanded=${String(this.menu.open)} aria-controls="map-details" aria-labelledby="display-title" aria-describedby="display-quality" @click=${() => this.toggle()}>
-        <span class="ms-row__body"><strong id="display-title">${t("v4_map_display", "Map display")}</strong>
+        <span class="ms-row__body"><span id="display-title">${t("v4_map_display", "Map display")}</span>
           <small id="display-quality">${current}</small></span>
         <span class="ms-row__trail">${icon(this.menu.open ? iconChevronUp : iconChevronDown)}</span>
       </button>

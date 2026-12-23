@@ -40,7 +40,8 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   browser and floor within 24 hours to [restore a local draft](privacy.md#recover-an-interrupted-edit).
   You choose whether to restore or discard it.
 - **Choose rooms.** **Cancel** and **Clean** sit together at the bottom, and
-  **Save as plan** is a button in words above the rooms.
+  **Save as plan** is a button in words above the rooms. A room's settings open
+  on the same screen as in a plan.
 - **Robot settings.** The gear opens settings as their own page. **Photo privacy**
   and **Count app-started cleans** are there too, so you no longer need the
   integration's own settings for them. So are **Cleaning defaults**, the mode and
@@ -60,6 +61,8 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
 - **Plans.** Preview the next clean before you start it. **Edit** opens on
   the plan's rooms; its name, cleaning order and other rules are in one row
   under them. A plan looks and works the same on **Home** and in **Plans**.
+  **More actions** > **Duplicate** starts a new plan from this one. **Save**
+  always stays in view and says what it is waiting for.
 - **Activity.** Browse cleans, photo checks and saved maps by day. Filter by
   type, room or day, then choose **Clear filters** to see everything again.
   Open a clean to see the result for each room and custom area. This includes
@@ -296,6 +299,7 @@ changes for an automation, script or dashboard:
 | `run_selected_plan`, `preview_plan` or another action without `plan`, on a robot with several plans | The same action with `plan` |
 | `select` in `save_plan` | Nothing; saving a plan no longer chooses it |
 | `selected_plan` in the `list_plans` response | Nothing; name the plan in each action |
+| `selected_plan`, `selected_plan_name`, `selected_area` and `selected_area_name` attributes of `sensor.matic_cleaning_history` | Nothing; each plan and area has its own button |
 | **Default plan** in the integration's settings | The plan's own button |
 
 ### Other entities, actions and attributes

@@ -303,14 +303,15 @@ test("Escape closes Map options before open room settings", async ({ page }) => 
   const gallery = await loadGallery(page, { scenario: "rooms-ready" });
   const room = gallery.locator('[data-room-disclosure="room-a"]');
   await room.click();
-  await expect(room).toHaveAttribute("aria-expanded", "true");
+  const heading = gallery.getByRole("heading", { level: 2, name: "Kitchen", exact: true });
+  await expect(heading).toBeFocused();
   const options = gallery.getByRole("button", { name: "Map options", exact: true });
   await options.click();
   await gallery.getByRole("button", { name: "Zoom in", exact: true }).press("Escape");
   await expect(options).toHaveAttribute("aria-expanded", "false");
-  await expect(room).toHaveAttribute("aria-expanded", "true");
+  await expect(heading).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(room).toHaveAttribute("aria-expanded", "false");
+  await expect(room).toBeFocused();
 });
 
 test("Plans keeps the selected camera and applies every view immediately", async ({ page }) => {
@@ -335,3 +336,32 @@ test("Plans keeps the selected camera and applies every view immediately", async
   await expect.poll(camera).toBe(false);
   expect((await state(panel)).homeView).toBeNull();
 });
+
+test("an open room keeps a failed settings check and its Try again in view", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "rooms-failed" });
+  await gallery.locator('[data-room-disclosure="room-a"]').click();
+  await expect(gallery.getByRole("heading", { level: 2, name: "Kitchen", exact: true })).toBeFocused();
+  const line = gallery.locator(".check-lines");
+  await expect(line).toContainText("Home Assistant couldn't confirm the cleaning settings for these rooms.");
+  const retries = () => gallery.evaluate((element) => element.getWorkspaceSnapshot().manualRoomPreviewRetry);
+  const before = await retries();
+  await line.getByRole("button", { name: "Try again" }).click();
+  await expect.poll(retries).toBe(before + 1);
+});
+
+for (const narrow of [false, true]) {
+  test(`map loading notes sit below a saved map's date (narrow: ${narrow})`, async ({ page }) => {
+    const gallery = await loadGallery(page, { scenario: "history-detail", narrow });
+    const date = canvas(gallery).locator(".map-rail > .ms-chip");
+    await expect(date).toBeVisible();
+    // The note shows only while a renderer module loads, so this places one where the canvas does.
+    await canvas(gallery).evaluate((element) => {
+      const note = document.createElement("div");
+      note.className = "renderer-status placed";
+      note.innerHTML = '<p class="loading">Loading map details and room names…</p>';
+      element.renderRoot.querySelector(".map-root").append(note);
+    });
+    const [above, below] = [await date.boundingBox(), await canvas(gallery).locator(".renderer-status.placed .loading").boundingBox()];
+    expect(below.y).toBeGreaterThanOrEqual(above.y + above.height);
+  });
+}

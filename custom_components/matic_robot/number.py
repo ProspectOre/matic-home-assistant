@@ -57,6 +57,14 @@ class MaticWaterFlowNumber(MaticEntity, NumberEntity):
         return self.session.telemetry.value.water_flow_factor
 
     @property
+    def extra_state_attributes(self) -> dict[str, str]:
+        """Name the robot and the setting for Matic Map."""
+        return {
+            "matic_entry_id": self._config_entry.entry_id,
+            "matic_setting": self.entity_description.key,
+        }
+
+    @property
     def available(self) -> bool:
         """Disable writes if the robot has not reported this setting."""
         return super().available and self.native_value is not None
