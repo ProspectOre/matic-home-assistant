@@ -253,6 +253,8 @@ test("Stop replaces a Pause or Resume that Home Assistant has not answered", asy
 for (const scenario of ["household-plan-running", "household-areas-running"]) {
   test(`a saved plan running while the robot is docked offers Stop and holds new starts (${scenario})`, async ({ page }) => {
     const gallery = await loadGallery(page, { scenario });
+    // The robot reports docked between legs; the status says the run goes on, as the administrator's does.
+    await expect(gallery.locator(".now-title")).toHaveText("Run in progress");
     for (const name of ["Clean everything", "Run Weekday"]) {
       const button = gallery.getByRole("button", { name, exact: true });
       await expect(button).toHaveAttribute("aria-disabled", "true");
@@ -264,6 +266,23 @@ for (const scenario of ["household-plan-running", "household-areas-running"]) {
     ]);
   });
 }
+
+test("the robot's card on the map says a run goes on, as the Now bar does", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "household-plan-running" });
+  await expect(liveMap(gallery)).toBeVisible();
+  const canvas = gallery.locator(".map-canvas");
+  await expect.poll(async () => {
+    const at = await canvas.evaluate((element) => {
+      const position = element.state.resources.pose.value?.pose?.position ?? element.state.resources.pose.value?.position;
+      const point = position && element.rendererController?.mapToScreen({ x: position[0], y: position[1] });
+      if (!point) return null;
+      const box = element.renderRoot.querySelector(".scene-canvas").getBoundingClientRect();
+      return { x: box.left + point.x, y: box.top + point.y };
+    });
+    if (at) await page.mouse.click(at.x, at.y);
+    return canvas.locator(".inspect").allInnerTexts();
+  }).toEqual([expect.stringMatching(/Robot[\s\S]*Run in progress/u)]);
+});
 
 test("a Smart Stop run says it finishes the room or area first", async ({ page }) => {
   const gallery = await loadGallery(page, { scenario: "household-cleaning" });

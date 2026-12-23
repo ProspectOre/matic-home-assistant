@@ -261,9 +261,10 @@ export const viewOf = ({ view, appearance, cameras, cameraKey, labelsVisible, fo
 /**
  * The state the shared map canvas draws for this user. It keeps them out of
  * the administrator role, so the canvas offers to look and never to act.
+ * `planRunning` is the run Home Assistant reports, which the map's answer leaves out.
  */
 export const householdMapState = (
-  state: WorkspaceState, feed: HouseholdMapFeed, view: HouseholdView | null, before: WorkspaceState | null,
+  state: WorkspaceState, feed: HouseholdMapFeed, view: HouseholdView | null, before: WorkspaceState | null, planRunning: boolean,
 ): WorkspaceState => {
   const { entry, scene, pose, settled } = feed;
   const loading = !feed.failed && !feed.closed;
@@ -290,7 +291,7 @@ export const householdMapState = (
     },
     resources: {
       ...state.resources,
-      entry,
+      entry: entry && { ...entry, planRunning },
       scene: scene ? resource("ready", scene) : resource(loading ? "loading" : "error", null),
       pose: pose ? resource("ready", pose) : resource("idle", null),
     },
