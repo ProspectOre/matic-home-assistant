@@ -115,6 +115,7 @@ export const initialWorkspaceState = (): WorkspaceState => ({
   currentArea: null,
   robotRun: null,
   robotAlert: null,
+  goingTo: null,
   floor: {
     classifiedCount: 1,
     displayName: "Current floor",
