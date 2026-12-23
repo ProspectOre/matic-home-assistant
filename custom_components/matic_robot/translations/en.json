@@ -315,7 +315,7 @@
     "v4_zone_remove_confirm": "Remove zone",
     "v4_zone_remove_no_go": "Remove this no-go zone? The robot will be able to drive and clean here.",
     "v4_zone_remove_pass_through": "Remove this pass-through zone? The robot will clean here.",
-    "v4_zone_form_failed": "The zone form couldn’t load. Check your connection and try again.",
+    "v4_zone_form_failed": "The form couldn’t load. Check your connection and try again.",
     "v4_map_edit_elsewhere": "Edit rooms and floors in the Matic app. Tap a room to add a zone.",
     "v4_key_robot_zone": "Zone set in the Matic app",
     "v4_key_stairs": "Stairs",

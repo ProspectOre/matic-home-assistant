@@ -218,7 +218,7 @@ const openEditor = async ({ inspect, intent }: InspectContext, next: (module: ty
     editor = await import("./zone-editor");
     inspect(next(editor));
   } catch {
-    intent({ type: "set-notice", notice: { tone: "error", key: "v4_zone_form_failed", fallback: "The zone form couldn’t load. Check your connection and try again." } });
+    intent({ type: "set-notice", notice: { tone: "error", key: "v4_zone_form_failed", fallback: "The form couldn’t load. Check your connection and try again." } });
   }
 };
 
@@ -290,7 +290,7 @@ const roomDetails = (context: InspectContext, inspected: Extract<Inspected, { ki
         ? button(t("v4_action_go_to_spot", "Go to this spot"), () => intent({ type: "go-to-inspected-room", roomId, at: { ...inspected.at, map_session_key: inspected.spot! } }), !enabled, reasonId, "ms-btn--secondary")
         : button(t("v4_action_go_to_room", "Go to room"), () => intent({ type: "go-to-inspected-room", roomId }), !enabled, reasonId, "ms-btn--secondary"),
       ...canGoToSpot(state, inspected) ? [button(t("v4_zone_add", "Add a zone"),
-        () => void openEditor(context, ({ newDraft }) => ({ ...inspected, draft: newDraft(inspected.at) })), false, undefined, "ms-btn--secondary")] : [],
+        () => void openEditor(context, ({ newDraft }) => ({ ...inspected, draft: newDraft(inspected.at) })), !enabled, reasonId, "ms-btn--secondary")] : [],
     ] : [],
   };
 };
