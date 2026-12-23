@@ -298,6 +298,7 @@
     "v4_zone_dock_unknown": "The robot hasn’t said where it is, so nothing was sent. Try again in a minute.",
     "v4_zone_changed": "This zone changed since you opened it, so nothing was sent. Check the map and tap it again.",
     "v4_zone_unreadable": "The robot’s zones couldn’t be read, so nothing was sent. Try again in a minute.",
+    "v4_zone_refused": "Your last zone edit didn’t go through. {reason}",
     "v4_zone_not_docked": "The robot has to be on its dock to add a zone.",
     "v4_zone_busy": "The robot is busy. Try again when it has stopped.",
     "v4_zone_not_sent": "The robot couldn’t be reached, so nothing was sent. Try again in a minute.",

@@ -185,6 +185,43 @@ test("an edit that ends after another card opened leaves that card alone", async
   await expect(card(panel).getByRole("heading", { name: "Stairs" })).toBeVisible();
 });
 
+for (const [name, leave, left] of [
+  ["replaced", (page, panel) => tap(page, panel, 1.5, 0.45), 1],
+  ["closed", (page, panel) => button(panel, "Close details").click(), 0],
+]) {
+  test(`a refusal after its card was ${name} is a notice and leaves the view alone @safety`, async ({ page }) => {
+    const panel = await mount(page, [{ status: 409, error: "zone_near_dock" }]);
+    await openForm(page, panel);
+    await page.evaluate(() => { window.__zoneGate = new Promise((resolve) => { window.__openZoneGate = resolve; }); });
+    await button(panel, "Add zone").click();
+    await expect(card(panel).getByRole("status")).not.toBeEmpty();
+    await leave(page, panel);
+    await expect(card(panel).getByRole("heading", { name: "Add a zone" })).toHaveCount(0);
+    await page.evaluate(() => window.__openZoneGate());
+    await expect.poll(() => notice(panel)).toEqual({ tone: "error", key: "v4_zone_refused" });
+    await expect(panel.getByLabel("Notifications")).toContainText("Your last zone edit didn’t go through. This is too close to the dock.");
+    await expect(card(panel)).toHaveCount(left);
+    await expect(card(panel).getByRole("heading", { name: "Add a zone" })).toHaveCount(0);
+  });
+}
+
+test("a card closed while the form loads stays closed", async ({ page }) => {
+  const panel = await mount(page);
+  let load;
+  const asked = new Promise((resolve) => page.route("**/map_studio_v4/chunks/zone-editor-*.js", (route) => { load = () => route.continue(); resolve(); }));
+  await tap(page, panel, 0.5, 0.9);
+  await button(panel, "Add a zone").click();
+  await asked;
+  await button(panel, "Close details").click();
+  await expect(card(panel)).toHaveCount(0);
+  const loaded = page.waitForEvent("requestfinished", (request) => request.url().includes("zone-editor"));
+  await load();
+  await loaded;
+  await panel.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 100))));
+  await expect(card(panel)).toHaveCount(0);
+  await openForm(page, panel);
+});
+
 test("a robot off its dock can't be given a zone", async ({ page }) => {
   const panel = await mount(page, undefined, { initialRobotStates: robot("idle") });
   await openForm(page, panel);

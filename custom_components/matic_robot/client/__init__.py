@@ -115,6 +115,7 @@ from .zones import (
     zone_overlaps_circle,
     zone_overlaps_polygon,
     zones_cover_circle,
+    zones_cover_zone,
 )
 
 __all__ = [
@@ -220,4 +221,5 @@ __all__ = [
     "zone_overlaps_circle",
     "zone_overlaps_polygon",
     "zones_cover_circle",
+    "zones_cover_zone",
 ]

@@ -25,6 +25,7 @@ from .client import (
     zone_overlaps_circle,
     zone_overlaps_polygon,
     zones_cover_circle,
+    zones_cover_zone,
 )
 from .motion_status_view import at_rest
 from .slam_view_data import map_session_key
@@ -115,15 +116,15 @@ async def async_add_zone(
             docked=True,
         )
         # The robot may join the circle to a region of its kind that it touches.
-        kept = tuple(
+        # That region may change shape, but has to keep all it held.
+        touched = tuple(
             zone
             for zone in before
-            if not (
-                zone.kind == kind
-                and zone.mission_id == floor_plan.mission_id
-                and zone_overlaps_circle(zone, center, radius)
-            )
+            if zone.kind == kind
+            and zone.mission_id == floor_plan.mission_id
+            and zone_overlaps_circle(zone, center, radius)
         )
+        kept = tuple(zone for zone in before if zone not in touched)
         await _async_confirm(
             hass,
             entry,
@@ -131,6 +132,7 @@ async def async_add_zone(
             lambda zones: zones_cover_circle(
                 _of_kind(zones, kind), floor_plan, center, radius
             ),
+            touched,
         )
 
 
@@ -242,9 +244,10 @@ async def _async_send(
             or plans.control.stop_pending(serial_number)
             or plans.history.running_run(serial_number) is not None
             or not at_rest(state)
-            or (docked and state.activity not in resting)
         ):
-            raise ZoneEditError("zone_not_docked" if docked else "zone_busy")
+            raise ZoneEditError("zone_busy")
+        if docked and state.activity not in resting:
+            raise ZoneEditError("zone_not_docked")
         check()
         try:
             await send(sent)
@@ -259,8 +262,11 @@ async def _async_confirm(
     entry: MaticConfigEntry,
     kept: _Zones,
     done: Callable[[_Zones], bool],
+    joined: _Zones = (),
 ) -> None:
     """Wait until the robot's zones show the edit, and nothing else changed.
+
+    ``kept`` zones have to stay as they were; ``joined`` ones may only grow.
 
     A read can end early and miss a region, so the same answer has to come
     twice before it counts.
@@ -269,6 +275,11 @@ async def _async_confirm(
     expected = {_shape(zone) for zone in kept}
     latest: _Zones | None = None
 
+    def intact(zones: _Zones) -> bool:
+        return expected <= {_shape(zone) for zone in zones} and all(
+            zones_cover_zone(zones, zone) for zone in joined
+        )
+
     async def shown() -> bool:
         nonlocal latest
         previous, latest = latest, await runtime.client.async_get_zones()
@@ -276,7 +287,7 @@ async def _async_confirm(
             previous is not None
             and set(previous) == set(latest)
             and done(latest)
-            and expected <= {_shape(zone) for zone in latest}
+            and intact(latest)
         )
 
     agreed = False
@@ -294,11 +305,7 @@ async def _async_confirm(
         _publish(hass, entry, latest)
     if agreed:
         return
-    if (
-        latest is not None
-        and done(latest)
-        and not expected <= {_shape(zone) for zone in latest}
-    ):
+    if latest is not None and done(latest) and not intact(latest):
         raise ZoneEditError("zone_other_areas_changed")
     raise ZoneEditError("zone_unconfirmed")
 
