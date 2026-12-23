@@ -20,6 +20,7 @@ from .client import (
     EndpointUnsupportedError,
     FloorPlan,
     MaticError,
+    ScheduleArrivedError,
     ScheduleChangedError,
     ScheduleKind,
     ScheduleUnconfirmedError,
@@ -131,6 +132,8 @@ class MaticSchedulesView(HomeAssistantView):
             return self._refuse(HTTPStatus.NOT_FOUND, "robot_not_found")
         try:
             await send(hass, runtime, body)
+        except ScheduleArrivedError:
+            return self._refuse(HTTPStatus.CONFLICT, "schedule_arrived")
         except ScheduleChangedError:
             return self._refuse(HTTPStatus.CONFLICT, "schedule_changed")
         except ScheduleUnconfirmedError:

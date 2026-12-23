@@ -144,6 +144,7 @@ test("a cleaning schedule changes its name, rooms and mode, unless those can't b
   const section = await openSchedules(page, [
     row({ id: "0e", name: "Dinner", rooms: ["Kitchen"], room_count: 1, room_ids: ["r1"], coverage_setting: "heavy_duty" }),
     row({ id: "0f", name: "Stains" }),
+    row({ id: "10", name: "N".repeat(80) }),
   ]);
   await section.getByRole("button", { name: "Change Dinner" }).click();
   const form = section.getByRole("form");
@@ -163,9 +164,16 @@ test("a cleaning schedule changes its name, rooms and mode, unless those can't b
   await form.getByLabel("Name").fill("Spots");
   await form.getByRole("button", { name: "Save" }).click();
   await expect(section.getByRole("switch", { name: "Spots" })).toBeVisible();
+
+  // A name longer than the form allows is not sent back.
+  await section.getByRole("button", { name: /^Change N{80}$/ }).click();
+  await form.getByLabel("Time").fill("09:00");
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(section.getByRole("switch", { name: /^N{80}$/ })).toHaveAccessibleDescription(/9:00/);
   expect(await edits(page)).toEqual([
     ["PUT", { id: "0e", revision: "1", weekdays: EVERY_DAY, minute: 480, name: "Supper", rooms: ["r2"], cleaning_mode: "vacuum_and_mop", coverage_setting: "heavy_duty" }],
     ["PUT", { id: "0f", revision: "1", weekdays: EVERY_DAY, minute: 480, name: "Spots" }],
+    ["PUT", { id: "10", revision: "1", weekdays: EVERY_DAY, minute: 540 }],
   ]);
 });
 
@@ -193,6 +201,25 @@ test("a refill schedule is added, and moved without losing what was entered @mob
   await section.getByRole("form").getByRole("button", { name: "Cancel" }).click();
   await expect(section.getByRole("button", { name: "Add refill schedule" })).toBeFocused();
   expect(await edits(page)).toHaveLength(2);
+});
+
+test("another form starts empty, and an add that arrived late keeps what was entered", async ({ page }) => {
+  const section = await openSchedules(page);
+  await section.getByRole("button", { name: "Add cleaning schedule" }).click();
+  await section.getByRole("form").getByRole("button", { name: "Friday" }).click();
+  await section.getByRole("form").getByRole("button", { name: "Save" }).click();
+  await section.getByRole("button", { name: "Add refill schedule" }).click();
+  const form = section.getByRole("form", { name: "Add refill schedule" });
+  await expect(form.getByRole("button", { name: "Friday" })).toHaveAttribute("aria-pressed", "false");
+  await expect(form.getByRole("alert")).toHaveCount(0);
+  await expect(form.getByRole("button", { name: "Monday" })).toBeFocused();
+
+  await form.getByRole("button", { name: "Monday" }).click();
+  await form.getByLabel("Time").fill("07:00");
+  await page.evaluate(() => { window.__scheduleRefusal = [409, "schedule_arrived"]; });
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(section.getByRole("status")).toContainText("is there after all, so nothing was sent");
+  await expect(form.getByLabel("Time")).toHaveValue("07:00");
 });
 
 test("a floor without a sink location says why no refill can be added", async ({ page }) => {

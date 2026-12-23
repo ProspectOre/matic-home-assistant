@@ -898,6 +898,7 @@
     "v4_schedule_keep": "Keep schedule",
     "v4_schedule_removed": "{name} was removed.",
     "v4_schedule_changed": "This schedule changed since you opened it. Nothing was sent. Check it below, then try again.",
+    "v4_schedule_arrived": "The schedule you added before is there after all, so nothing was sent. Check it below. Save again to add this one too.",
     "v4_schedule_not_sent": "This change wasn't sent. Check that the robot is online, then try again.",
     "v4_schedule_unconfirmed": "The robot hasn't confirmed this change. Check the schedule in the Matic app before you try again.",
     "v4_schedule_added": "The schedule was added.",

@@ -206,6 +206,15 @@ async def test_an_unconfirmed_switch_is_not_sent_again(
     assert await api("PUT", _edit(row, enabled=False)) == unconfirmed
     # The first may still take effect, and a second would undo it.
     assert await api("PUT", _edit(row, enabled=False)) == unconfirmed
+    # A rename doesn't get around that, and neither does one made in the app.
+    renamed = _edit(row, weekdays=row["weekdays"], minute=480, name="Early")
+    assert await api("PUT", renamed) == unconfirmed
+    entries = dict(robot.entries("schedule_events"))
+    key = bytes.fromhex(row["id"])
+    entries[key] = entries[key].replace(b"\x07Morning", b"\x07Mornink")
+    robot.set_collection("schedule_events", entries.items())
+    row = await _named(api, "Mornink")
+    assert await api("PUT", _edit(row, enabled=False)) == unconfirmed
     assert len(robot.received("edit_schedule")) == 1
 
     # Long after, the robot plainly didn't act on it.
@@ -214,6 +223,19 @@ async def test_an_unconfirmed_switch_is_not_sent_again(
     monkeypatch.setattr(schedule_edits, "monotonic", lambda: real() + 121)
     assert await api("PUT", _edit(row, enabled=False)) == (204, None)
     assert len(robot.received("edit_schedule")) == 2
+
+
+async def test_a_switch_that_lands_late_can_be_switched_back(
+    api, robot: SimulatedRobot, quick_readback: None
+) -> None:
+    row = await _named(api, "Morning")
+    robot.ignore_schedule_edits = True
+    assert (await api("PUT", _edit(row, enabled=False)))[0] == 504
+    robot.ignore_schedule_edits = False
+    robot.apply_command("edit_schedule", robot.received("edit_schedule")[0])
+    row = await _named(api, "Morning")
+    assert row["enabled"] is False
+    assert await api("PUT", _edit(row, enabled=True)) == (204, None)
 
 
 async def test_an_unreadable_robot_gets_no_edit(api, robot: SimulatedRobot) -> None:
@@ -300,6 +322,39 @@ async def test_adding_again_after_no_answer_does_not_make_two(
     # The next one is its own schedule.
     assert await api("POST", NEW_REFILL) == (204, None)
     assert len(await _listed(api, "refill")) == 2
+
+
+async def test_an_add_that_arrives_late_is_not_replaced_by_the_next(
+    api, robot: SimulatedRobot, quick_readback: None
+) -> None:
+    channel = "edit_sink_summon_schedule"
+    robot.save_sink(b"\x0a\x00")
+    robot.ignore_schedule_edits = True
+    unconfirmed = (504, {"error": "schedule_unconfirmed"})
+    assert await api("POST", NEW_REFILL) == unconfirmed
+    robot.ignore_schedule_edits = False
+    robot.apply_command(channel, robot.received(channel)[0])
+
+    # No list was read in between, so the person hasn't seen that it arrived.
+    other = {**NEW_REFILL, "minute": 500}
+    assert await api("POST", other) == (409, {"error": "schedule_arrived"})
+    assert len(robot.received(channel)) == 1
+    assert await api("POST", other) == (204, None)
+    assert [row["minute"] for row in await _listed(api, "refill")] == [450, 500]
+
+
+async def test_trying_again_after_a_late_add_sends_nothing(
+    api, robot: SimulatedRobot, quick_readback: None
+) -> None:
+    channel = "edit_sink_summon_schedule"
+    robot.save_sink(b"\x0a\x00")
+    robot.ignore_schedule_edits = True
+    assert (await api("POST", NEW_REFILL))[0] == 504
+    robot.ignore_schedule_edits = False
+    robot.apply_command(channel, robot.received(channel)[0])
+    assert await api("POST", NEW_REFILL) == (204, None)
+    assert len(robot.received(channel)) == 1
+    assert len(await _listed(api, "refill")) == 1
 
 
 async def test_a_cleaning_schedule_is_added_and_moved(

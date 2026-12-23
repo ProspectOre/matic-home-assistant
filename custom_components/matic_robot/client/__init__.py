@@ -89,6 +89,7 @@ from .queue_snapshot import (
     queue_session_tag,
 )
 from .schedule_edits import (
+    ScheduleArrivedError,
     ScheduleChangedError,
     ScheduleUnconfirmedError,
     StoredSchedule,
@@ -181,6 +182,7 @@ __all__ = [
     "RobotTelemetry",
     "Room",
     "RunProgress",
+    "ScheduleArrivedError",
     "ScheduleChangedError",
     "ScheduleKind",
     "ScheduleUnconfirmedError",

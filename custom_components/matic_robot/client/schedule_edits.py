@@ -49,6 +49,10 @@ class ScheduleChangedError(MaticError):
     """The schedule is gone or no longer the one the person was shown."""
 
 
+class ScheduleArrivedError(MaticError):
+    """An earlier add the robot had not shown is there now, and is another one."""
+
+
 class ScheduleUnconfirmedError(MaticError):
     """An edit was sent, but the robot has not shown its result."""
 
@@ -84,7 +88,8 @@ class ScheduleEditor:
     def __init__(self, client: HermesCommands) -> None:
         self._client = client
         self._lock = asyncio.Lock()
-        self._unconfirmed: dict[bytes, tuple[str, float]] = {}
+        # The state each unconfirmed flip asked for, and until when it may still land.
+        self._unconfirmed: dict[bytes, tuple[bool, float]] = {}
         self._new_keys: dict[ScheduleKind, tuple[int, bytes]] = {}
 
     async def _async_entries(self, kind: ScheduleKind) -> dict[bytes, bytes]:
@@ -130,10 +135,26 @@ class ScheduleEditor:
     async def async_add(
         self, kind: ScheduleKind, mission_id: int, event: bytes
     ) -> None:
-        """Add a schedule under the key ``new_key`` gives."""
+        """Add a schedule, unless an earlier try to add it did arrive."""
         async with self._lock:
+            retried = kind in self._new_keys
             key = self.new_key(kind, mission_id)
-            await self._async_save(kind, key, event, lambda _entries: None, new=True)
+            wanted = _stored(kind, key, event)
+            assert wanted is not None
+
+            def arrived(entries: dict[bytes, bytes]) -> bool:
+                stored = _stored(kind, key, entries.get(key, b""))
+                if stored is None:
+                    return False
+                if stored.schedule != wanted.schedule or (
+                    stored.cleaning not in (None, wanted.cleaning)
+                ):
+                    raise ScheduleArrivedError("An earlier schedule was added")
+                return True
+
+            if retried and arrived(await self._async_entries(kind)):
+                return
+            await self._async_save(kind, key, event, arrived, new=True)
 
     async def async_set_enabled(self, key: bytes, revision: str, enabled: bool) -> None:
         """Turn the schedule on or off if it is still the one at ``revision``."""
@@ -177,7 +198,9 @@ class ScheduleEditor:
         unchanged = _Unchanged(key, revision)
         async with self._lock:
             entries = await self._async_entries(kind)
-            if not unchanged.require(kind, entries).editable:
+            current = unchanged.require(kind, entries)
+            self._require_settled(current)
+            if not current.editable:
                 raise ScheduleChangedError("The schedule can't be read in full")
             try:
                 event = change(entries[key])
@@ -210,6 +233,18 @@ class ScheduleEditor:
 
         await self._async_edit(kind, kind.encode_save(key, event), shown, check)
 
+    def _require_settled(self, current: StoredSchedule) -> None:
+        """Refuse an edit while an earlier flip of this schedule may still land."""
+        held = self._unconfirmed.get(current.key)
+        if held is None:
+            return
+        wanted, until = held
+        if current.enabled is not wanted and monotonic() < until:
+            raise ScheduleUnconfirmedError(
+                "An earlier change to this schedule is not confirmed yet"
+            )
+        del self._unconfirmed[current.key]
+
     async def _async_toggle(self, key: bytes, revision: str, enabled: bool) -> None:
         kind = ScheduleKind.CLEANING
         assert kind.toggle is not None
@@ -222,18 +257,11 @@ class ScheduleEditor:
         def check(entries: dict[bytes, bytes]) -> None:
             unchanged.require(kind, entries)
             # Held from before the send, so a cancelled request holds it too.
-            self._unconfirmed[key] = (
-                revision,
-                monotonic() + _UNCONFIRMED_HOLD_SECONDS,
-            )
+            self._unconfirmed[key] = (enabled, monotonic() + _UNCONFIRMED_HOLD_SECONDS)
 
         async with self._lock:
-            held = self._unconfirmed.get(key)
-            if held is not None and held[0] == revision and monotonic() < held[1]:
-                raise ScheduleUnconfirmedError(
-                    "An earlier change to this schedule is not confirmed yet"
-                )
             current = unchanged.require(kind, await self._async_entries(kind))
+            self._require_settled(current)
             if current.enabled is enabled:
                 return
             if not current.editable:

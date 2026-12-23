@@ -1,5 +1,6 @@
 import { mdiPencilOutline, mdiTrashCanOutline } from "@mdi/js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
+import { keyed } from "lit/directives/keyed.js";
 import { BackendError, type MaticBackend } from "./backend";
 import type { CleaningMode, CoverageSetting } from "./backend-contracts";
 import { modeLabel } from "./cleaning-labels";
@@ -44,7 +45,7 @@ interface Listed {
 
 // Answers that prove nothing reached the robot. Any other failure, a lost
 // reply included, leaves the outcome open.
-const NOT_SENT = new Set(["robot_unavailable", "robot_not_found", "invalid_request"]);
+const NOT_SENT = new Set(["robot_unavailable", "robot_not_found", "invalid_request", "schedule_arrived"]);
 
 /**
  * The cleaning and refill schedules the robot keeps itself: read when the row
@@ -153,6 +154,8 @@ li { border-block-start: 1px solid var(--ms-line); }
       settled = !NOT_SENT.has(code);
       message = code === "schedule_changed"
         ? this.#t("v4_schedule_changed", "This schedule changed since you opened it. Nothing was sent. Check it below, then try again.")
+        : code === "schedule_arrived"
+          ? this.#t("v4_schedule_arrived", "The schedule you added before is there after all, so nothing was sent. Check it below. Save again to add this one too.")
         : settled
           ? this.#t("v4_schedule_unconfirmed", "The robot hasn't confirmed this change. Check the schedule in the Matic app before you try again.")
           : this.#t("v4_schedule_not_sent", "This change wasn't sent. Check that the robot is online, then try again.");
@@ -243,9 +246,9 @@ li { border-block-start: 1px solid var(--ms-line); }
       : { kind: editing.kind, name: this.#name(editing), named: Boolean(editing.name), stored: true, weekdays: editing.weekdays, minute: editing.minute, zone: this.#zone(editing.timezone),
         cleaning: editing.room_ids && editing.cleaning_mode && editing.coverage_setting
           ? { rooms: editing.room_ids, mode: editing.cleaning_mode, coverage: editing.coverage_setting } : null };
-    return html`<matic-schedule-form-v4 .draft=${draft} .rooms=${this.#listed?.rooms ?? []} .held=${this.#held()}
+    return keyed(editing, html`<matic-schedule-form-v4 .draft=${draft} .rooms=${this.#listed?.rooms ?? []} .held=${this.#held()}
       .localize=${this.localize} .dates=${this.dates} @cancel=${() => this.#edit(null)}
-      @save=${(event: CustomEvent<object>) => void this.#save(event.detail)}></matic-schedule-form-v4>`;
+      @save=${(event: CustomEvent<object>) => void this.#save(event.detail)}></matic-schedule-form-v4>`);
   }
 
   #row(schedule: Schedule, index: number) {

@@ -98,7 +98,7 @@ legend { margin-block-end: var(--ms-space-1); padding: 0; color: var(--ms-text-q
     const weekdays = WEEKDAYS.filter((day) => this.#selected().has(day));
     const name = String(data.get("name") ?? "").trim();
     const rooms = data.getAll("room");
-    const { named, cleaning } = this.draft;
+    const { named, stored, cleaning } = this.draft;
     this.#error = named && !name ? this.#t("v4_schedule_needs_name", "Enter a name.")
       : !weekdays.length ? this.#t("v4_schedule_needs_day", "Choose at least one day.")
         : minutes === undefined ? this.#t("v4_schedule_needs_time", "Enter a time.")
@@ -107,7 +107,8 @@ legend { margin-block-end: var(--ms-space-1); padding: 0; color: var(--ms-text-q
     if (this.#error) return;
     this.dispatchEvent(new CustomEvent("save", { detail: {
       weekdays, minute: hours! * 60 + minutes!,
-      ...named ? { name } : {},
+      // A stored name can be longer than this form allows.
+      ...named && !(stored && name === this.draft.name) ? { name } : {},
       ...cleaning ? { rooms, cleaning_mode: this.#mode ?? cleaning.mode, coverage_setting: this.#coverage ?? cleaning.coverage } : {},
     } }));
   }
