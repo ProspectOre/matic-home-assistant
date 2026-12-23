@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import math
 import struct
+from collections import Counter
 from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING
 
@@ -173,8 +174,9 @@ async def async_remove_zone(
         kept = tuple(zone for zone in before if zone is not target)
 
         def gone(zones: _Zones) -> bool:
-            shapes = {_shape(zone) for zone in kept}
-            return not any(
+            shapes = Counter(_shape(zone) for zone in kept)
+            left = Counter(_shape(zone) for zone in zones)
+            return left[_shape(target)] <= shapes[_shape(target)] and not any(
                 zone.kind == target.kind
                 and zone.mission_id == target.mission_id
                 and _shape(zone) not in shapes
@@ -272,11 +274,12 @@ async def _async_confirm(
     twice before it counts.
     """
     runtime = entry.runtime_data
-    expected = {_shape(zone) for zone in kept}
+    # Counted, since two regions can have the same shape.
+    expected = Counter(_shape(zone) for zone in kept)
     latest: _Zones | None = None
 
     def intact(zones: _Zones) -> bool:
-        return expected <= {_shape(zone) for zone in zones} and all(
+        return expected <= Counter(_shape(zone) for zone in zones) and all(
             zones_cover_zone(zones, zone) for zone in joined
         )
 
