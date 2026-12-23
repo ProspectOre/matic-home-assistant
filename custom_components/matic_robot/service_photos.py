@@ -6,6 +6,7 @@ import math
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any, cast
 
+from homeassistant.auth.permissions.const import POLICY_READ
 from homeassistant.components.http.auth import async_sign_path
 from homeassistant.core import (
     HomeAssistant,
@@ -13,7 +14,11 @@ from homeassistant.core import (
     ServiceResponse,
     SupportsResponse,
 )
-from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.exceptions import (
+    HomeAssistantError,
+    ServiceValidationError,
+    Unauthorized,
+)
 from homeassistant.util.json import JsonValueType
 
 from . import service_context as context
@@ -86,10 +91,10 @@ def robot_json(
 async def _async_may_share(
     hass: HomeAssistant, call: ServiceCall, entry: MaticConfigEntry
 ) -> bool:
-    """Return whether the caller may hand out links that need no sign-in.
+    """Return whether the caller may have what a photo check's photos show.
 
-    A person who can't see Latest photo gets plain links, which the photo views
-    refuse them. An automation with no user behind it gets signed ones.
+    A person who can't see Latest photo gets no AI answer, and plain links that
+    the photo views refuse them. An automation with no user behind it gets both.
     """
     if (user_id := call.context.user_id) is None:
         return True
@@ -118,6 +123,15 @@ def _register_check(hass: HomeAssistant) -> None:
         entries = [
             context.entry_for_entity(hass, entity_id) for entity_id in entity_ids
         ]
+        if call.data.get("question") is not None:
+            # An answer describes the photo, so it is refused before one is taken.
+            for entity_id, entry in zip(entity_ids, entries, strict=True):
+                if not await _async_may_share(hass, call, entry):
+                    raise Unauthorized(
+                        context=call.context,
+                        entity_id=entity_id,
+                        permission=POLICY_READ,
+                    )
         report = call.data["report_failures"]
         checks: list[
             tuple[str, MaticConfigEntry, list[TourStop], PhotoRoute | None]

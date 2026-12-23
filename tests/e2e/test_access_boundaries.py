@@ -9,7 +9,7 @@ from uuid import uuid4
 import pytest
 from homeassistant.auth.models import Group, User
 from homeassistant.core import Context, HomeAssistant
-from homeassistant.exceptions import Unauthorized
+from homeassistant.exceptions import HomeAssistantError, Unauthorized
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import (
     CLIENT_ID,
@@ -129,6 +129,41 @@ async def test_a_photo_check_signs_links_only_for_who_may_see_photos(
     assert (await anonymous.get(refused)).status == HTTPStatus.UNAUTHORIZED
     # The photo is there, for someone who may see it.
     assert (await (await hass_client()).get(refused)).status == HTTPStatus.OK
+
+
+async def test_a_photo_question_needs_sight_of_the_photos(
+    hass: HomeAssistant, loaded_entry: MockConfigEntry, robot: SimulatedRobot
+) -> None:
+    robot.set_native_schedules([])
+    await _configure_tour(hass, loaded_entry)
+    limited = MockUser().add_to_hass(hass)
+    limited.mock_policy({"entities": {"domains": {"vacuum": True}}})
+    household = MockUser().add_to_hass(hass)
+    household.mock_policy({"entities": True})
+    sent = len(robot.commands)
+
+    async def ask(context: Context | None) -> None:
+        await hass.services.async_call(
+            DOMAIN,
+            "run_photo_tour",
+            {
+                "entity_id": VACUUM,
+                "stops": [{"room": "Study"}],
+                "question": "What is on the floor?",
+                "ai_task_entity_id": "ai_task.missing",
+                "report_failures": False,
+            },
+            blocking=True,
+            context=context,
+        )
+
+    with pytest.raises(Unauthorized):
+        await ask(Context(user_id=limited.id))
+    # Anyone else gets as far as the AI task, which this home does not have.
+    for context in (Context(user_id=household.id), None):
+        with pytest.raises(HomeAssistantError, match="photo_tour_ai_unavailable"):
+            await ask(context)
+    assert len(robot.commands) == sent
 
 
 async def test_a_run_button_needs_control_of_the_vacuum(
