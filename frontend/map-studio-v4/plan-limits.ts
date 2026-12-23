@@ -1,4 +1,4 @@
-import type { DailyLimitHeldRoom } from "./backend-contracts";
+import type { DailyLimitHeldRoom, DailyRoomLimit } from "./backend-contracts";
 import { dailyLimitValue } from "./daily-limit-value";
 import { css, html, nothing, type LitElement } from "lit";
 import { repeat } from "lit/directives/repeat.js";
@@ -65,12 +65,12 @@ export class PlanLimits {
   }
 
   row(state: WorkspaceState, t: Translate, id: string, {
-    inline = false, held, capped = false, unknown = false,
-  }: { inline?: boolean; held?: DailyLimitHeldRoom; capped?: boolean; unknown?: boolean } = {}) {
+    inline = false, held, latest, capped = false, unknown = false,
+  }: { inline?: boolean; held?: DailyLimitHeldRoom; latest?: DailyRoomLimit | undefined; capped?: boolean; unknown?: boolean } = {}) {
     const room = state.resources.plans.value?.rooms.find(candidate => candidate.roomId === id);
     if (!room) return held ? html`<bdi>${held.name}</bdi>
       <span class="ms-meta">${dailyLimitStatusCopy(held, t, value => formatNumber(state.locale, value))}</span>` : nothing;
-    const daily = held ?? room.dailyLimit;
+    const daily = held ?? latest ?? room.dailyLimit;
     const count = (value: number) => formatNumber(state.locale, value);
     const offline = !state.host.connected || !state.host.robotConnected;
     const value = unknown && held?.limit ? t("v4_daily_limit_per_day", "{count} per day", { count: count(held.limit) })

@@ -49,6 +49,13 @@ const catalogNames = (state: WorkspaceState, roomIds: readonly string[]): string
     return name === null ? [] : [name];
   });
 
+/** A room's daily limit as the check of this clean last read it, else as the catalog did. */
+const latestDailyLimit = (state: WorkspaceState, { roomId, dailyLimit }: CatalogRoom) => {
+  const run = admittedManualRoomPreview(state)?.preview;
+  const own = (room: { readonly roomId: string }) => room.roomId === roomId;
+  return run?.dailyLimitHeldRooms?.find(own) ?? run?.rooms.find(own)?.dailyLimit ?? dailyLimit;
+};
+
 /** Beside Clean, the one button that leaves without cleaning, as Escape and the browser's Back do. */
 export const roomsCancel = (t: Translate, intent: (intent: WorkspaceIntent) => void): TemplateResult => html`<button
   class="ms-btn ms-btn--block ms-btn--lg ms-btn--secondary" type="button"
@@ -447,9 +454,7 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
     const reasons = previewRoom?.cadenceReasons ?? room.sharedCadenceReasons ?? room.sharedCadenceProgress?.reasons ?? [];
     const problem = checked ? cadenceProblem(t, reasons) : null;
     const run = admittedManualRoomPreview(state)?.preview;
-    const dailyLimit = run?.dailyLimitHeldRooms
-      ?.find((candidate) => candidate.roomId === room.roomId)
-      ?? previewRoom?.dailyLimit ?? room.dailyLimit;
+    const dailyLimit = latestDailyLimit(state, room);
     // The row says what wins: mopping a room schedule adds, else a setting
     // that is not the whole clean's (the room's own or a due pass).
     const effective = previewRoom ?? settings;
@@ -514,7 +519,7 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
         ...(smartStopThreshold === undefined ? {} : { smartStopThreshold }),
       }),
       tiptoeDefault: null,
-      limit: this.#limits.row(state, t, room.roomId, { inline: true }),
+      limit: this.#limits.row(state, t, room.roomId, { inline: true, latest: latestDailyLimit(state, room) }),
       routine: routine ? html`<h3 class="ms-group-title" id="sheet-routine">${t("v4_room_schedule", "Cleaning routine")}</h3>
         <div class="ms-group sheet-routine__note" role="group" aria-labelledby="sheet-routine" data-room-frequency>
           <span>${routine}</span>
