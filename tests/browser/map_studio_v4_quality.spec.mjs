@@ -762,8 +762,8 @@ for (const kind of ["plan", "area"]) {
         ...failedView,
       };
       catalog = plan
-        ? { ...catalog, plans: catalog.plans.filter((candidate) => candidate.id !== "daily"), selectedPlan: "weekend" }
-        : { ...catalog, areas: [], selectedArea: null };
+        ? { ...catalog, plans: catalog.plans.filter((candidate) => candidate.id !== "daily") }
+        : { ...catalog, areas: [] };
       await load();
       const removed = { dialog: store.value.dialog };
       effects.dispose();
@@ -771,8 +771,8 @@ for (const kind of ["plan", "area"]) {
       return { opened, loading, reloaded, failed, removed };
     }, kind);
     const detail = kind === "plan"
-      ? "Automations will no longer be able to run \"Daily clean\". Weekend refresh becomes your default plan."
-      : "Automations will no longer clean \"Entryway\". Home Assistant's custom cleaning area setting will be empty until you choose another area.";
+      ? "Automations will no longer be able to run \"Daily clean\"."
+      : "Automations will no longer clean \"Entryway\".";
     const dialog = kind === "plan" ? "confirmDeletePlan" : "confirmDeleteArea";
     expect(result.opened, "the dialog opens over its Delete button").toEqual({ dialog, detail, sameButton: true });
     expect(result.loading, "while the catalog reloads, the dialog and its Delete button stay").toEqual({ status: "loading", dialog, detail, sameButton: true });

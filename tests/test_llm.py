@@ -138,6 +138,15 @@ def _state(*, name: str = "Synthetic Robot", floor_plan: FloorPlan | None = None
     )
 
 
+def _name_plans(manager: MagicMock) -> None:
+    """Name the mocked catalog's plans as the real one does."""
+    catalog = manager.catalog
+    catalog.plan_names.side_effect = lambda _serial: {
+        plan_id: str(plan.get("name", plan_id))
+        for plan_id, plan in catalog.plans.return_value.items()
+    }
+
+
 def _entry(
     *,
     name: str = "Synthetic Robot",
@@ -153,13 +162,12 @@ def _entry(
             "room": "Study",
             "status": "running",
         },
-        "selected_plan": "whole-home",
-        "selected_plan_name": "Whole home",
     }
     manager.catalog.plans.return_value = {
         "whole-home": {"name": "Whole home"},
         "saved": {"name": "Saved"},
     }
+    _name_plans(manager)
     manager.control.lock.return_value.locked.return_value = True
     manager.control.stop_pending.return_value = False
     manager.ledger.pending_native_reconciliation.return_value = {
@@ -678,6 +686,8 @@ async def test_operations_and_robot_resolution() -> None:
         "bag_observation": {},
     }
     assert robot["managed_runner"]["lock_held"] is True
+    assert robot["saved_plans"] == ["Whole home", "Saved"]
+    assert "selected_plan" not in robot
     assert robot["native_reconciliation"]["room"] == "Study"
     assert entry_name(fallback) == "Fallback"
 
@@ -1347,34 +1357,6 @@ async def test_plan_readiness_reuses_one_geometry_index_for_reviewable_areas() -
     ]
 
 
-async def test_plan_readiness_fails_closed_when_no_saved_plan_is_selected() -> None:
-    entry = _entry(
-        floor_plan=FloorPlan(
-            1,
-            "partition",
-            b"partition",
-            (Room("kitchen", "Kitchen", "k", b"k", ((0, 0), (1, 0), (0, 1))),),
-        )
-    )
-    manager = entry.runtime_data.cleaning_plans
-    manager.history.snapshot.return_value = {"selected_plan": "missing"}
-    manager.catalog.plans.return_value = {}
-
-    result = await MaticGetPlanReadinessTool().async_call(
-        _hass(entry), llm.ToolInput("MaticGetPlanReadiness", {}), _context()
-    )
-
-    assert result.data == {
-        "read_only": True,
-        "status": "unavailable",
-        "map_status": "ready",
-        "can_preview": False,
-        "plan": {"id": "missing", "name": None},
-        "areas": [],
-        "message": "No saved plan is selected or available.",
-    }
-
-
 async def test_plan_readiness_fails_closed_for_invalid_plan_entries() -> None:
     entry = _entry(
         floor_plan=FloorPlan(
@@ -1612,7 +1594,6 @@ async def test_plan_tool_previews_custom_areas_in_run_order(hass) -> None:
             "rooms": [],
             "entries": [_area_entry("mat"), _area_entry("rug")],
         },
-        select=False,
     )
     await manager.catalog.async_save_plan(
         serial,
@@ -1627,7 +1608,6 @@ async def test_plan_tool_previews_custom_areas_in_run_order(hass) -> None:
                 }
             ],
         },
-        select=False,
     )
     await manager.catalog.async_save_plan(
         serial,
@@ -1648,7 +1628,6 @@ async def test_plan_tool_previews_custom_areas_in_run_order(hass) -> None:
                 },
             ],
         },
-        select=False,
     )
     entry = _entry(floor_plan=floor_plan)
     entry.runtime_data.cleaning_plans = manager

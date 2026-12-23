@@ -4,7 +4,7 @@ import { spaceTab } from "./map_studio_v4_space_nav.mjs";
 
 const openLimit = async (page, active = false) => {
   const catalog = {
-    entry_id: "synthetic-entry", floor_token: "f".repeat(64), plans: [], selected_plan: null,
+    entry_id: "synthetic-entry", floor_token: "f".repeat(64), plans: [],
     rooms: [{ room_id: "room-a", name: "Kitchen", daily_limit: { limit: 6, completed_today: 2, reached: false } }],
   };
   if (active) {

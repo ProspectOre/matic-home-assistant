@@ -9,7 +9,6 @@ const ROOM_CATALOG = {
     boundary: [[0, 0], [6, 0], [6, 5], [0, 5]],
   }],
   plans: [],
-  selected_plan: null,
 };
 
 async function mountPanel(page, { width = 1180, height = 760, initialPlanCatalog = ROOM_CATALOG } = {}) {

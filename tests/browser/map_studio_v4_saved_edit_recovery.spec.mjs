@@ -9,7 +9,7 @@ for (const redraw of [false, true]) {
         moduleSource: "packaged",
         scenePoint: { x: 50, y: 40, color: [185, 219, 224] },
         sceneRooms: [{ id: "kitchen", name: "Kitchen", center: [50, 40], boundary: [[0,0],[100,0],[100,80],[0,80]] }],
-        initialAreasCatalog: { rooms: [], selected_area: null,
+        initialAreasCatalog: { rooms: [],
           scene_url: "/api/matic_robot/slam_scene/synthetic", floor_token: "a".repeat(64),
           areas: [{ id: "rug", name: "Rug", circles: [{ x: 0, y: 0, radius: 0.2 }], cleaning_mode: "vacuum",
             coverage_setting: "standard", status: "current", can_rebind: false }] },

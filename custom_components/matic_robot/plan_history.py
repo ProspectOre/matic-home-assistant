@@ -250,14 +250,6 @@ class PlanHistory:
             ),
             "plans": plans,
             "plan_history": deepcopy(robot["rotations"]),
-            "selected_plan": robot.get("selected_plan"),
-            "selected_plan_name": self.catalog.plan_name(
-                serial_number, robot.get("selected_plan")
-            ),
-            "selected_area": robot.get("selected_area"),
-            "selected_area_name": self.catalog.area_name(
-                serial_number, robot.get("selected_area")
-            ),
             "active_plan": active_plan,
             "last_interrupted_plan": deepcopy(robot.get("last_interrupted_plan")),
             "last_run": last_run.published() if last_run is not None else None,

@@ -62,7 +62,7 @@ class MaticRobotOptionsFlow(config_entries.OptionsFlow):
         options: list[str] = ["native_cleanings", "photo_settings"]
         plans = self._manager.catalog.plans(self._serial_number)
         if plans:
-            options.extend(("default_plan", "reset"))
+            options.append("reset")
         options.append("finish")
         return self.async_show_menu(
             step_id="init",
@@ -195,52 +195,6 @@ class MaticRobotOptionsFlow(config_entries.OptionsFlow):
             ),
         )
 
-    async def async_step_default_plan(
-        self, user_input: dict[str, Any] | None = None
-    ) -> config_entries.ConfigFlowResult:
-        """Select an existing saved plan as the durable default."""
-        if not self._is_loaded():
-            return self._entry_unavailable()
-        plans = self._manager.catalog.plans(self._serial_number)
-        if not plans:
-            return await self.async_step_init()
-        errors: dict[str, str] = {}
-        if user_input is not None:
-            plan_id = user_input.get("plan")
-            if not isinstance(plan_id, str) or plan_id not in plans:
-                errors["base"] = "plan_unavailable"
-            else:
-                try:
-                    await self._manager.catalog.async_select_plan(
-                        self._serial_number, plan_id
-                    )
-                except MetadataAdmissionClosedError:
-                    return self._entry_unavailable()
-                except KeyError:
-                    # The manager rechecks the ID after admission. If another
-                    # client removed it, offer only the manager's fresh choices.
-                    if not self._is_loaded():
-                        return self._entry_unavailable()
-                    errors["base"] = "plan_unavailable"
-                else:
-                    if not self._is_loaded():
-                        return self._entry_unavailable()
-                    return self._done(
-                        "default_plan_set",
-                        plan_name=str(plans[plan_id].get("name", plan_id)),
-                    )
-        plans = self._manager.catalog.plans(self._serial_number)
-        if not plans:
-            return await self.async_step_init()
-        selected = self._manager.history.snapshot(self._serial_number).get(
-            "selected_plan"
-        )
-        return self.async_show_form(
-            step_id="default_plan",
-            data_schema=self._plan_selection_schema(plans, selected),
-            errors=errors,
-        )
-
     async def async_step_reset_history(
         self, user_input: dict[str, Any] | None = None
     ) -> config_entries.ConfigFlowResult:
@@ -260,18 +214,13 @@ class MaticRobotOptionsFlow(config_entries.OptionsFlow):
                 return await self.async_step_confirm_reset_history()
         return self._show_reset_plan_form(plans, errors=errors)
 
-    def _plan_selection_schema(
-        self, plans: dict[str, Any], selected: Any
-    ) -> probatio.Schema:
+    def _plan_selection_schema(self, plans: dict[str, Any]) -> probatio.Schema:
         """Build a current plan chooser after re-reading manager state."""
-        default = (
-            selected
-            if isinstance(selected, str) and selected in plans
-            else next(iter(plans))
-        )
         return probatio.Schema(
             {
-                probatio.Required("plan", default=default): selector.SelectSelector(
+                probatio.Required(
+                    "plan", default=next(iter(plans))
+                ): selector.SelectSelector(
                     selector.SelectSelectorConfig(
                         options=[
                             selector.SelectOptionDict(
@@ -293,12 +242,9 @@ class MaticRobotOptionsFlow(config_entries.OptionsFlow):
         errors: dict[str, str] | None = None,
     ) -> config_entries.ConfigFlowResult:
         """Return to the reset chooser using fresh manager options."""
-        selected = self._manager.history.snapshot(self._serial_number).get(
-            "selected_plan"
-        )
         return self.async_show_form(
             step_id="reset_history",
-            data_schema=self._plan_selection_schema(plans, selected),
+            data_schema=self._plan_selection_schema(plans),
             errors=errors or {},
         )
 

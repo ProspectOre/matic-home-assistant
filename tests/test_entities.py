@@ -17,6 +17,7 @@ import pytest
 from homeassistant.components.camera import async_get_image
 from homeassistant.components.vacuum.const import VacuumActivity
 from homeassistant.const import STATE_OFF, STATE_ON
+from homeassistant.core import Context
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import translation
 from homeassistant.util import dt as dt_util
@@ -67,6 +68,7 @@ from custom_components.matic_robot.entity import MaticEntity
 from custom_components.matic_robot.photo_tours import PhotoTours
 from custom_components.matic_robot.plan_model import (
     CleaningRoom,
+    PlanDisabledError,
     PlanStopDecision,
 )
 from custom_components.matic_robot.plans import CleaningPlanManager
@@ -258,8 +260,8 @@ def _entry(*, paused: bool = False, idle: bool = False, with_floor_plan: bool = 
             plan=MagicMock(return_value={"id": "whole_home", "name": "Whole home"}),
             areas=MagicMock(return_value={"litter_box": {"name": "Litter box"}}),
             area=MagicMock(return_value={"id": "litter_box", "name": "Litter box"}),
-            async_select_plan=AsyncMock(),
-            async_select_area=AsyncMock(),
+            plan_names=MagicMock(return_value={"whole_home": "Whole home"}),
+            area_names=MagicMock(return_value={"litter_box": "Litter box"}),
         ),
         control=SimpleNamespace(
             cancel=MagicMock(return_value=True),
@@ -299,10 +301,6 @@ def _entry(*, paused: bool = False, idle: bool = False, with_floor_plan: bool = 
                             "room_count": 2,
                         }
                     },
-                    "selected_plan": "whole_home",
-                    "selected_plan_name": "Whole home",
-                    "selected_area": "litter_box",
-                    "selected_area_name": "Litter box",
                     "active_plan": None,
                     "last_interrupted_plan": None,
                 }
@@ -365,6 +363,14 @@ def _entry(*, paused: bool = False, idle: bool = False, with_floor_plan: bool = 
     )
 
 
+def _plan_button(entry) -> button.MaticPlanButton:
+    return button.MaticPlanButton(entry, "whole_home", "Whole home")
+
+
+def _area_button(entry) -> button.MaticAreaButton:
+    return button.MaticAreaButton(entry, "litter_box", "Litter box")
+
+
 def _assert_current_coverage_call(call, expected_kwargs: dict[str, object]) -> None:
     """Keep exact option assertions and exercise the post-preflight guard."""
     assert set(call.kwargs) == {*expected_kwargs, "require_current", "session_id"}
@@ -405,7 +411,8 @@ async def test_platform_setups_create_the_full_entity_surface(hass) -> None:
     await add_platform("update", update.async_setup_entry)
     await add_platform("vacuum", vacuum.async_setup_entry)
 
-    # 57 fixed entities plus two statistics and one Wi-Fi sensor per mapped room.
+    # 54 fixed entities, a button for the one plan and the one area, and two
+    # statistics and one Wi-Fi sensor per mapped room.
     assert platform_counts == {
         "binary_sensor": 11,
         "button": 4,
@@ -414,15 +421,15 @@ async def test_platform_setups_create_the_full_entity_surface(hass) -> None:
         "event": 2,
         "image": 1,
         "number": 1,
-        "select": 4,
-        "sensor": 27,
+        "select": 2,
+        "sensor": 26,
         "switch": 6,
         "time": 2,
         "update": 1,
         "vacuum": 1,
     }
-    assert len(entities) == 63
-    assert len({entity.unique_id for entity in entities}) == 63
+    assert len(entities) == 60
+    assert len({entity.unique_id for entity in entities}) == 60
     assert all(
         entity.device_info["manufacturer"] == "Matic"
         and entity.device_info["model"] == "Robot"
@@ -441,7 +448,7 @@ async def test_renamed_entities_keep_their_entity_ids(hass) -> None:
         e.unique_id.split("_", 1)[1]: e for e in entities
     }  # unique_id is "<serial>_<key>"
     for key in (
-        "run_selected_plan",
+        "take_photo",
         "current_area",
         "cleaning_history",
         "last_run_duration",
@@ -450,6 +457,9 @@ async def test_renamed_entities_keep_their_entity_ids(hass) -> None:
     ):
         # entity.py slugifies the key, never the translated name
         assert by_key[key].suggested_object_id == key
+    # A plan's or area's button is named after it, not its ID.
+    assert by_key["run_plan_whole_home"].suggested_object_id == "run_whole_home"
+    assert by_key["clean_area_litter_box"].suggested_object_id == "clean_litter_box"
 
 
 async def test_room_statistics_sensors_follow_floor_plan_growth(hass) -> None:
@@ -1037,13 +1047,8 @@ def test_sensor_and_binary_sensor_values() -> None:
     assert "plans" in sensor.MaticCleaningHistorySensor._unrecorded_attributes
     assert "last_run" in sensor.MaticCleaningHistorySensor._unrecorded_attributes
     active_plan = sensor.MaticActiveCleaningPlanSensor(entry)
-    next_room = sensor.MaticNextCleaningRoomSensor(entry)
     assert active_plan.native_value is None
     assert active_plan.extra_state_attributes is None
-    assert next_room.native_value == "Kitchen"
-    next_preview = next_room.extra_state_attributes
-    assert next_preview is not None
-    assert next_preview["preview"]["rooms"][0]["name"] == "Kitchen"
     assert [
         binary_sensor.MaticBinarySensor(entry, description).is_on
         for description in binary_sensor.DESCRIPTIONS
@@ -1078,9 +1083,6 @@ def test_sensor_and_binary_sensor_values() -> None:
         "bag_pass_expires",
     }
     assert vacuum.MaticVacuum(entry).suggested_object_id is None
-
-    no_map_next = sensor.MaticNextCleaningRoomSensor(_entry(with_floor_plan=False))
-    assert no_map_next.native_value is None
 
     compatibility = sensor.MaticFirmwareCompatibilitySensor(entry)
     assert compatibility.native_value == "baseline"
@@ -1154,53 +1156,47 @@ def test_session_attributes_require_a_recorded_session() -> None:
     assert sensor.MaticStateSensor(entry, description).extra_state_attributes is None
 
 
-def test_next_room_preview_hides_stale_plan_errors() -> None:
-    for error in (KeyError("room-1"), ValueError("plan references retired rooms")):
-        entry = _entry()
-        entry.runtime_data.cleaning_plans.planning.preview = MagicMock(
-            side_effect=error
-        )
-        next_room = sensor.MaticNextCleaningRoomSensor(entry)
-
-        assert next_room.native_value is None
-        assert next_room.extra_state_attributes is None
-
+@pytest.mark.parametrize(
+    ("preview", "next_room"),
+    [
+        # A plan can start with a custom area, or hold areas alone.
+        (
+            {
+                "rooms": [{"name": "Kitchen", "room_id": "room-1"}],
+                "entries": [
+                    {"kind": "area", "area_id": "rug", "name": "Rug"},
+                    {"kind": "room", "room_id": "room-1", "name": "Kitchen"},
+                ],
+            },
+            "Rug",
+        ),
+        (
+            {
+                "rooms": [],
+                "entries": [{"kind": "area", "area_id": "mat", "name": "Mat"}],
+            },
+            "Mat",
+        ),
+        # Previews without entries keep their room order.
+        ({"rooms": [{"name": "Study", "room_id": "room-2"}]}, "Study"),
+        ({"rooms": [], "entries": []}, None),
+    ],
+)
+def test_plan_button_names_where_the_next_run_starts(preview, next_room) -> None:
     entry = _entry()
-    entry.runtime_data.slam_map.floor_plan_is_current.return_value = False
-    entry.runtime_data.cleaning_plans.planning.preview = MagicMock()
-    next_room = sensor.MaticNextCleaningRoomSensor(entry)
-    assert next_room.native_value is None
-    entry.runtime_data.cleaning_plans.planning.preview.assert_not_called()
+    mock = entry.runtime_data.cleaning_plans.planning.preview
+    mock.return_value = preview
 
+    plan_button = _plan_button(entry)
 
-def test_plan_entities_preview_custom_areas_on_the_current_map() -> None:
-    entry = _entry()
-    floor = entry.runtime_data.session.floor.value
-    preview = entry.runtime_data.cleaning_plans.planning.preview
-    next_room = sensor.MaticNextCleaningRoomSensor(entry)
-    plan_button = button.MaticPlanButton(entry)
-
-    # A plan can start with a custom area, or hold areas alone.
-    preview.return_value = {
-        "rooms": [{"name": "Kitchen", "room_id": "room-1"}],
-        "entries": [
-            {"kind": "area", "area_id": "rug", "name": "Rug"},
-            {"kind": "room", "room_id": "room-1", "name": "Kitchen"},
-        ],
-    }
-    assert next_room.native_value == "Rug"
     assert plan_button.available is True
-    assert all(call.kwargs["floor_plan"] is floor for call in preview.call_args_list)
-    preview.return_value = {
-        "rooms": [],
-        "entries": [{"kind": "area", "area_id": "mat", "name": "Mat"}],
-    }
-    assert next_room.native_value == "Mat"
-    # Previews without entries keep their room order.
-    preview.return_value = {"rooms": [{"name": "Study", "room_id": "room-2"}]}
-    assert next_room.native_value == "Study"
-    preview.return_value = {"rooms": [], "entries": []}
-    assert next_room.native_value is None
+    assert plan_button.extra_state_attributes == {"next_room": next_room}
+    mock.assert_called_once()
+    assert mock.call_args.args[2] == "whole_home"
+    assert mock.call_args.kwargs["floor_plan"] is entry.runtime_data.session.floor.value
+    # The state is read from that preview, however often it is written.
+    assert plan_button.extra_state_attributes == {"next_room": next_room}
+    mock.assert_called_once()
 
 
 async def test_storage_backed_sensors_track_history_and_stay_available() -> None:
@@ -1450,21 +1446,19 @@ async def test_setting_confirmation_failure_uses_safe_translation(
     session.heartbeat.async_request_full_refresh.assert_not_awaited()
 
 
-async def test_saved_plan_select_and_native_button() -> None:
+async def test_plan_button_runs_its_plan_for_the_person_who_pressed_it() -> None:
     entry = _entry()
-    plan_select = select.MaticSavedPlanSelect(entry)
-
-    assert plan_select.options == ["Whole home"]
-    assert plan_select.current_option == "Whole home"
-    await plan_select.async_select_option("Whole home")
-    entry.runtime_data.cleaning_plans.catalog.async_select_plan.assert_awaited_once_with(
-        "synthetic-serial", "whole_home"
-    )
-
-    plan_button = button.MaticPlanButton(entry)
+    plan_button = _plan_button(entry)
     assert plan_button.available is True
+    assert plan_button.capability_attributes == {
+        "plan_id": "whole_home",
+        "plan_name": "Whole home",
+        "plan_enabled": True,
+    }
     local_hass = SimpleNamespace(services=SimpleNamespace(async_call=AsyncMock()))
     plan_button.hass = local_hass
+    context = Context(user_id="synthetic-user")
+    plan_button.async_set_context(context)
     with patch.object(
         plan_button, "_vacuum_entity_id", return_value="vacuum.test_robot"
     ):
@@ -1472,8 +1466,9 @@ async def test_saved_plan_select_and_native_button() -> None:
     local_hass.services.async_call.assert_awaited_once_with(
         "matic_robot",
         "run_selected_plan",
-        {"entity_id": "vacuum.test_robot"},
+        {"entity_id": "vacuum.test_robot", "plan": "whole_home"},
         blocking=True,
+        context=context,
     )
 
     registry_entry = SimpleNamespace(
@@ -1499,29 +1494,15 @@ async def test_saved_plan_select_and_native_button() -> None:
         plan_button._vacuum_entity_id()
 
 
-async def test_custom_area_select_and_native_button() -> None:
+async def test_area_button_cleans_its_area_on_the_current_map() -> None:
     entry = _entry()
     history = entry.runtime_data.cleaning_plans
-    area_select = select.MaticCustomAreaSelect(entry)
-
-    assert area_select.options == ["Litter box"]
-    assert area_select.current_option == "Litter box"
-    await area_select.async_select_option("Litter box")
-    history.catalog.async_select_area.assert_awaited_once_with(
-        "synthetic-serial", "litter_box"
-    )
-    area_select.async_write_ha_state = MagicMock()
-    with patch.object(MaticEntity, "async_added_to_hass", AsyncMock()):
-        await area_select.async_added_to_hass()
-    serial, listener = history.repository.async_add_listener.call_args.args
-    assert serial == "synthetic-serial"
-    listener()
-    area_select.async_write_ha_state.assert_called_once()
-
-    area_button = button.MaticAreaButton(entry)
+    area_button = _area_button(entry)
     assert area_button.available is True
     local_hass = SimpleNamespace(services=SimpleNamespace(async_call=AsyncMock()))
     area_button.hass = local_hass
+    context = Context(user_id="synthetic-user")
+    area_button.async_set_context(context)
     with patch.object(
         area_button, "_vacuum_entity_id", return_value="vacuum.test_robot"
     ):
@@ -1531,15 +1512,12 @@ async def test_custom_area_select_and_native_button() -> None:
         "clean_area",
         {"entity_id": "vacuum.test_robot", "area": "litter_box"},
         blocking=True,
+        context=context,
     )
 
-    history.catalog.area.side_effect = KeyError(None)
-    assert area_button.available is False
-    assert button.MaticAreaButton(_entry(with_floor_plan=False)).available is False
-
-    history.catalog.area.side_effect = None
+    assert _area_button(_entry(with_floor_plan=False)).available is False
     entry.runtime_data.slam_map.floor_plan_is_current.return_value = False
-    assert area_button.available is False
+    assert _area_button(entry).available is False
     entry.runtime_data.slam_map.floor_plan_is_current.return_value = True
     area_button.async_write_ha_state = MagicMock()
     with patch.object(MaticEntity, "async_added_to_hass", AsyncMock()):
@@ -1585,25 +1563,34 @@ async def test_custom_area_select_and_native_button() -> None:
 async def test_plan_button_disables_an_impossible_run_and_refreshes() -> None:
     entry = _entry()
     history = entry.runtime_data.cleaning_plans
-    start_button = button.MaticPlanButton(entry)
+    start_button = _plan_button(entry)
 
     entry.runtime_data.session.error.set(CannotConnectError("offline"))
     assert start_button.available is False
     entry.runtime_data.session.error.set(None)
 
-    history.planning.preview.side_effect = KeyError("missing")
-    assert start_button.available is False
+    for error in (KeyError("missing"), PlanDisabledError("plan is disabled")):
+        history.planning.preview.side_effect = error
+        assert _plan_button(entry).available is False
+        assert _plan_button(entry).extra_state_attributes == {"next_room": None}
     history.planning.preview.side_effect = None
+    history.planning.preview.reset_mock()
     entry.runtime_data.slam_map.floor_plan_is_current.return_value = False
-    assert start_button.available is False
+    assert _plan_button(entry).available is False
+    history.planning.preview.assert_not_called()
     entry.runtime_data.slam_map.floor_plan_is_current.return_value = True
-    assert button.MaticPlanButton(_entry(with_floor_plan=False)).available is False
+    assert _plan_button(_entry(with_floor_plan=False)).available is False
 
     start_button.async_write_ha_state = MagicMock()
     with patch.object(MaticEntity, "async_added_to_hass", AsyncMock()):
         await start_button.async_added_to_hass()
     serial, listener = history.repository.async_add_listener.call_args.args
     assert serial == "synthetic-serial"
+    listener()
+    start_button.async_write_ha_state.assert_called_once()
+    # Its plan was deleted, so the registry is removing the button.
+    history.catalog.plan_names.return_value = {}
+    history.catalog.plan.side_effect = KeyError("whole_home")
     listener()
     start_button.async_write_ha_state.assert_called_once()
     floor_listener = entry.runtime_data.slam_map.async_add_listener.call_args.args[0]
@@ -1617,21 +1604,6 @@ async def test_plan_button_disables_an_impossible_run_and_refreshes() -> None:
     with patch.object(MaticEntity, "_handle_store_update") as parent_update:
         start_button._handle_store_update()
     parent_update.assert_called_once_with()
-
-
-async def test_saved_plan_select_rerenders_when_plans_change() -> None:
-    entry = _entry()
-    history = entry.runtime_data.cleaning_plans
-    plan_select = select.MaticSavedPlanSelect(entry)
-    plan_select.async_write_ha_state = MagicMock()
-
-    with patch.object(MaticEntity, "async_added_to_hass", AsyncMock()):
-        await plan_select.async_added_to_hass()
-
-    serial, listener = history.repository.async_add_listener.call_args.args
-    assert serial == "synthetic-serial"
-    listener()
-    plan_select.async_write_ha_state.assert_called_once()
 
 
 async def test_selects_update_next_clean_preferences(hass) -> None:
@@ -2319,7 +2291,7 @@ async def test_idle_map_pages_do_not_toggle_floor_bound_buttons(
     entry.runtime_data.slam_map = store
     await store.async_add(synthetic_slam_entry(mission_id=7))
     await store.async_add_structure(synthetic_structure_entry(mission_id=7))
-    buttons = [button.MaticAreaButton(entry), button.MaticPlanButton(entry)]
+    buttons = [_area_button(entry), _plan_button(entry)]
     writes: list[tuple[int, bool]] = []
     with patch.object(MaticEntity, "async_added_to_hass", AsyncMock()):
         for index, entity in enumerate(buttons):
@@ -2428,10 +2400,8 @@ def test_rarely_useful_entities_are_off_by_default() -> None:
         == "\N{MULTIPLICATION SIGN}"
     )
     entry = _entry()
-    assert button.MaticPlanButton(entry).entity_registry_enabled_default is True
-    assert button.MaticAreaButton(entry).entity_registry_enabled_default is False
-    assert select.MaticSavedPlanSelect(entry).entity_registry_enabled_default is True
-    assert select.MaticCustomAreaSelect(entry).entity_registry_enabled_default is False
+    assert _plan_button(entry).entity_registry_enabled_default is True
+    assert _area_button(entry).entity_registry_enabled_default is True
     for entity in (
         select.MaticCleaningModeSelect(entry),
         select.MaticCoverageSettingSelect(entry),

@@ -12,10 +12,9 @@ are disabled by default; enable them from the device's entity list.
 | Name | Entity ID | Default |
 | --- | --- | --- |
 | (the robot) | `vacuum.matic` | on |
-| Run plan | `button.matic_run_selected_plan` | off |
-| Clean custom area | `button.matic_clean_selected_area` | off |
+| Run {plan}, one per saved [plan](entities.md#plan-and-area-buttons) | `button.matic_run_…` | on |
+| Clean {area}, one per saved custom area | `button.matic_clean_…` | on |
 | Default cleaning mode · Default vacuum coverage | `select.matic_cleaning_mode` · `select.matic_coverage` | on |
-| Default cleaning plan · Custom cleaning area | `select.matic_saved_cleaning_plan` · `select.matic_custom_cleaning_area` | off |
 | Child lock · Pet-waste avoidance | `switch.matic_child_lock` · `switch.matic_pet_waste_avoidance` | on |
 | Cues voice assistant · Double-pass mopping | `switch.matic_voice_assistant` · `switch.matic_deep_mop` | on |
 | Tiptoe · Tiptoe start · Tiptoe end | `switch.matic_tiptoe` · `time.matic_tiptoe_start` · `time.matic_tiptoe_end` | on |
@@ -30,7 +29,7 @@ are disabled by default; enable them from the device's entity list.
 | Battery | `sensor.matic_battery` | on |
 | Current room | `sensor.matic_current_area` | on |
 | Rooms cleaned by plans | `sensor.matic_cleaning_history` | on |
-| Active cleaning plan · Next room to clean | `sensor.matic_active_cleaning_plan` · `sensor.matic_next_cleaning_room` | on |
+| Active cleaning plan | `sensor.matic_active_cleaning_plan` | on |
 | Current room active cleaning time | `sensor.matic_current_room_active_time` | on |
 | Current room expected duration | `sensor.matic_current_room_expected_duration` | on |
 | Current room estimated progress | `sensor.matic_current_room_estimated_progress` | on |

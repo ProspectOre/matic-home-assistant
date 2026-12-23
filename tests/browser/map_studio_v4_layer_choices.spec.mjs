@@ -13,7 +13,7 @@ const FLOOR_TYPES = { entry_id: "synthetic", page_count: 1, truncated: false, la
 const SURVEY = { enabled: true, cell_size: 0.3048, cells: [] };
 const ZONE = [[0.8, 0.8], [1.6, 0.8], [1.6, 1.6], [0.8, 1.6]];
 const AREAS = {
-  scene_url: "/api/matic_robot/slam_scene/synthetic", rooms: [], areas: [], selected_area: null,
+  scene_url: "/api/matic_robot/slam_scene/synthetic", rooms: [], areas: [],
   zones: ["no_go", "stairs", "pass_through", "unknown"]
     .map((kind) => ({ kind, outline: ZONE, holes: [], room_ids: [], area_ids: [] })),
 };
@@ -448,7 +448,7 @@ test("packaged enlarged Plans rows wrap the full name and summary beside Run",as
     next_run_preview:{preview_token:"e".repeat(64),blocker:null,mission_boundaries:[],entries:[
       {kind:"room",room_id:"room-a",name:"Kitchen",cleaning_mode:"vacuum",coverage_setting:"standard",cadence_reasons:[]}]}});
   const panel = await mount(page,{initialPlanCatalog:{rooms:[{room_id:"room-a",name:"Kitchen"}],
-    plans:[makePlan("a","Daily clean"),makePlan("b","Daily clean · Upstairs 家庭")],selected_plan:"a"}});
+    plans:[makePlan("a","Daily clean"),makePlan("b","Daily clean · Upstairs 家庭")]}});
   await page.evaluate(() => {document.documentElement.style.fontSize="24px";});
   await panel.getByRole("navigation",{name:"Spaces"}).getByRole("button",{name:"Plans",exact:true}).click();
   await expect(panel.locator("[data-plan-run]")).toHaveCount(2);

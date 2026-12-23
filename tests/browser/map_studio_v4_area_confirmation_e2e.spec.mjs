@@ -27,7 +27,6 @@ const area = (status, canRebind, geometry = "outline") => ({
 
 const PLAN_CATALOG = {
   rooms: [{ room_id: "room-a", name: "Office" }],
-  selected_plan: "office-plan",
   plans: [{
     id: "office-plan",
     name: "Office plan",
@@ -47,7 +46,6 @@ const AREAS_CATALOG = (entryId, areaStatus, canRebind, geometry = "outline") => 
   scene_url: `/api/matic_robot/slam_scene/${entryId === "synthetic-entry" ? "synthetic" : entryId}`,
   rooms: [],
   areas: [area(areaStatus, canRebind, geometry)],
-  selected_area: null,
 });
 
 const clickPanelButton = async (panel, label) => {
