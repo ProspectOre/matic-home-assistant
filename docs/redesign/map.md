@@ -57,8 +57,8 @@ reachable. Close the controls with the same button, Escape or a tap outside.
 - A tap in the room picker toggles a room. The open phone sheet provides Back. The collapsed sheet and wide map keep **Done** on the map. On dense floors, zoom in to reveal names that do not fit. Selected rooms and the robot’s room get priority.
 - While placing a viewpoint or drawing, the tool's own chip says so.
 
-Inspect cards gain actions: a room offers Clean, Go to room, Go to
-this spot (ringed on the map), Photos and Activity; a trail point keeps Earlier and Later; the robot offers Ride along.
+Inspect cards gain actions: a room offers Clean, Go to this spot
+(ringed on the map; Go to room when a link opened the card), Photos and Activity; a trail point keeps Earlier and Later; the robot offers Ride along.
 
 ## Legends
 

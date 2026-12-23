@@ -101,6 +101,14 @@ test.describe("deep links open the right place and fall back to the root", () =>
     expect(await snapshot(panel)).toMatchObject({ workflow: "none", notice: null });
   });
 
+  test("a linked room's card has no tapped point, so it goes to the room", async ({ page }) => {
+    const panel = await mount(page, `#room/${KITCHEN}`);
+    await expect(card(panel).locator(".inspect-actions button")).toHaveText(["Clean", "Go to room"]);
+    await card(panel).getByRole("button", { name: "Go to room", exact: true }).click();
+    await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls.map(({ service, data }) => [service, data.room])))
+      .toEqual([["go_to_room", KITCHEN]]);
+  });
+
   test("a removed room on a fresh page stays on Home with no card", async ({ page }) => {
     const panel = await mount(page, "#room/room_ffffffffffffffff");
     await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "none", scene: "ready" });

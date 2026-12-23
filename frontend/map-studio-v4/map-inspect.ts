@@ -219,9 +219,10 @@ const roomDetails = (context: InspectContext, inspected: Extract<Inspected, { ki
     ...(actionReason ? { actionReason } : {}),
     actions: canAct && roomId ? [
       button(t("v4_inspect_clean_room", "Clean"), () => intent({ type: "clean-inspected-room", roomId }), !enabled, reasonId, "ms-btn--primary"),
-      button(t("v4_action_go_to_room", "Go to room"), () => intent({ type: "go-to-inspected-room", roomId }), !enabled, reasonId, "ms-btn--secondary"),
-      ...canGoToSpot(state, inspected)
-        ? [button(t("v4_action_go_to_spot", "Go to this spot"), () => intent({ type: "go-to-inspected-room", roomId, at: { ...inspected.at, map_session_key: inspected.spot! } }), !enabled, reasonId, "ms-btn--secondary")] : [],
+      // A link, or a map replaced since the tap, leaves only the room to go to.
+      canGoToSpot(state, inspected)
+        ? button(t("v4_action_go_to_spot", "Go to this spot"), () => intent({ type: "go-to-inspected-room", roomId, at: { ...inspected.at, map_session_key: inspected.spot! } }), !enabled, reasonId, "ms-btn--secondary")
+        : button(t("v4_action_go_to_room", "Go to room"), () => intent({ type: "go-to-inspected-room", roomId }), !enabled, reasonId, "ms-btn--secondary"),
     ] : [],
   };
 };

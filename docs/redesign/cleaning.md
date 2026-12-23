@@ -58,10 +58,10 @@ Tapping a room on the 3D overview opens its card (in every view, outside choosin
 ```
 Kitchen                                   ×
 Cleaned yesterday · Mop due
-[ Clean ]  [ Go to room ]  [ Photos ]  [ Activity ]
+[ Clean ]  [ Go to this spot ]  [ Photos ]  [ Activity ]
 ```
 
-Clean uses the robot's default cleaning mode and coverage. Go to room drives there without cleaning.
+Clean uses the robot's default cleaning mode and coverage. Go to this spot drives to the tapped point without cleaning; a card opened from a link offers Go to room.
 Slice 6 adds Photos and Activity, each opening Activity filtered to that room. Last cleaned and due
 come from run history and the plan preview (**panel**; the per-room "last
 cleaned" field is already computed for the disabled per-room sensors, so a

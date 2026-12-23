@@ -45,7 +45,8 @@ actions:
 **Go to room** (`matic_robot.go_to_room`) sends the robot to one `room`, by name
 or room ID, without cleaning it. A name shared by two rooms is refused; use the
 room ID. The same `vacuum.send_command` command is `go_to_room` with
-`params: {room: Kitchen}`. In Matic Map, pick one room and press **Go to room**.
+`params: {room: Kitchen}`. In Matic Map, use **Choose rooms** to
+pick one room and press **Go to room**.
 
 Go to room follows the sink refill's rules: sent during a clean, the robot keeps
 its task and the plan driving it, and from the dock or while idle it ends a plan
