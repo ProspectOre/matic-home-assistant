@@ -26,7 +26,7 @@ export const householdState = (
     host: { ...state.host, administrator: false },
     coherence: "blocked",
     map: { ...state.map, available: false, exactPose: false },
-    resources: { ...state.resources, scene: { status: "idle", value: null, problem: null } },
+    resources: { ...state.resources, entry: null, scene: { status: "idle", value: null, problem: null } },
     ...(scenario === "household-cleaning" ? { batteryPercent: 64, robotRun: { percent: 40, remainingSeconds: 1500, phase: null } } : {}),
     // A saved plan between legs: the robot reports docked, the history sensor a running run.
     ...(scenario === "household-plan-running"
