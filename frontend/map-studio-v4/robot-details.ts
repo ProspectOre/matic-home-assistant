@@ -24,7 +24,7 @@ export const moreInfo = (target: EventTarget | null, entityId: string): void => 
 
 const row = (title: unknown, detail: string, entityId: string) => html`<button class="ms-row" type="button"
   @click=${(event: Event) => moreInfo(event.currentTarget, entityId)}>
-  <span class="ms-row__body"><strong>${title}</strong><small class="ms-meta">${detail}</small></span>
+  <span class="ms-row__body"><span>${title}</span><small class="ms-meta">${detail}</small></span>
   <span class="ms-row__trail">${icon(iconChevronRight, { directional: true })}</span>
 </button>`;
 
@@ -45,7 +45,7 @@ export const robotDetails = (t: Translate, state: WorkspaceState) => {
   return html`<div class="ms-group settings-group">
     ${state.robotSettings.child_lock ? settingSwitch(t, state, { key: "child_lock", label: t("v4_child_lock", "Child lock") }) : nothing}
     ${alert ? html`<div class="ms-row" role="group" aria-labelledby="bag">
-      <span class="ms-row__body"><strong id="bag">${t("v4_bag", "Bag")}</strong>
+      <span class="ms-row__body"><span id="bag">${t("v4_bag", "Bag")}</span>
         ${alert === "bag_full"
           ? html`<small class="ms-meta">${t("v4_bag_full", "Bag is full")}</small><small class="ms-meta">${t("v4_bag_replace", "Replace the bag and close the lid.")}</small>`
           : html`<small class="ms-meta">${t("v4_bag_missing", "Bag not detected")}</small><small class="ms-meta">${t("v4_bag_insert", "Insert the bag fully and close the lid.")}</small>`}

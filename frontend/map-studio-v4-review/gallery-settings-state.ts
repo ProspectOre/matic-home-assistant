@@ -21,6 +21,8 @@ export const gallerySettings = ({ childLock = false, enabled = true, active = fa
   cleaning_mode: ["select.synthetic_cleaning_mode", entity("vacuum", { matic_setting: "cleaning_mode", options: ["vacuum", "mop", "vacuum_and_mop"] })],
   coverage_setting: ["select.synthetic_coverage", entity("standard", { matic_setting: "coverage_setting", options: ["quick", "standard", "heavy_duty"] })],
   deep_mop: ["switch.synthetic_deep_mop", entity("off", { matic_setting: "deep_mop" })],
+  water_flow: ["number.synthetic_water_flow", entity("1.0", { matic_setting: "water_flow", min: 0.5, max: 2, step: 0.1, unit_of_measurement: "×" })],
+  pet_waste_avoidance: ["switch.synthetic_pet_waste_avoidance", entity("on", { matic_setting: "pet_waste_avoidance" })],
   child_lock: ["switch.synthetic_child_lock", entity(childLock ? "on" : "off", { matic_setting: "child_lock" })],
   ...restoring ? {
     tiptoe: ["switch.synthetic_tiptoe", entity("unknown", { matic_setting: "tiptoe", active: null, restoration_pending: true })],

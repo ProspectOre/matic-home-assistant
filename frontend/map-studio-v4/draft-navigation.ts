@@ -8,18 +8,17 @@ export const leavePlanEditor = (state: WorkspaceState): WorkspaceIntent =>
     : { type: "open-workflow", workflow: parentOf(state) ?? "plans" };
 
 /**
- * A room's or custom area's settings sheet is open over plan Edit: the open
- * key is an area in the draft, or a room in both the draft and the map. A
- * room the map no longer has keeps its row instead.
+ * A room's or custom area's settings sheet is open over plan Edit or Choose
+ * rooms: the open key is an area in the plan, or a room that is both chosen
+ * and on the map. A plan room the map no longer has keeps its row instead.
  */
 export const roomSheetOpen = (state: WorkspaceState): boolean => {
-  const key = state.workflow === "plan" && state.planView === "edit" ? state.expandedRoom : null;
-  const catalog = state.resources.plans.value;
-  if (!key || !catalog) return false;
+  const key = state.expandedRoom;
   const draft = state.planDraft;
-  return key.startsWith("area:")
-    ? draft.areas.some((area) => `area:${area.areaId}` === key)
-    : draft.rooms.some((room) => room.roomId === key) && catalog.rooms.some((room) => room.roomId === key);
+  const held = state.workflow === "rooms" ? state.selection.roomIds.some((roomId) => roomId === key)
+    : state.workflow === "plan" && state.planView === "edit" && (draft.areas.some((area) => `area:${area.areaId}` === key)
+      || draft.rooms.some((room) => room.roomId === key));
+  return held && Boolean(key!.startsWith("area:") || state.resources.plans.value?.rooms.some((room) => room.roomId === key));
 };
 
 // Keep navigation protection shared by toolbar actions, nested workflows and

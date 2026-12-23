@@ -828,7 +828,7 @@ for (const way of ["Escape", "Cancel", "outside"]) {
       launcher().click();
       const tools = launcher().getRootNode().host;
       await tools.updateComplete;
-      tools.shadowRoot.querySelector('[role="menuitem"]').click();
+      [...tools.shadowRoot.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent === "Delete").click();
       await shell.updateComplete;
       gate.fail = true;
       await effects.loadPlans({ force: true });

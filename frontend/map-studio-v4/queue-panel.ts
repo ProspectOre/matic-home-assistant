@@ -1,4 +1,5 @@
 import { html, nothing } from "lit";
+import { COVERAGES, MODES, coverageLabel, modeLabel } from "./cleaning-labels";
 import { keyed } from "lit/directives/keyed.js";
 import { repeat } from "lit/directives/repeat.js";
 import { coverageHint } from "./coverage-hint";
@@ -321,26 +322,19 @@ export class LiveQueuePanel {
 
 type Text = (key: string, fallback: string, placeholders?: NoticePlaceholders) => string;
 
-const modeLabel = (t: Text, mode: CleaningMode): string =>
-  mode === "vacuum" ? t("v4_mode_vacuum", "Vacuum") : mode === "mop" ? t("v4_mode_mop", "Mop") : t("v4_mode_vacuum_mop", "Vacuum and mop");
-
-const coverageLabel = (t: Text, setting: CoverageSetting): string =>
-  setting === "quick" ? t("v4_coverage_quick", "Quick") : setting === "standard" ? t("v4_coverage_standard", "Optimal")
-    : t("v4_coverage_heavy_duty", "Heavy duty");
-
 const settingFields = (t: Text, { mode, coverage }: Draft, empty: string, change: (patch: Partial<Draft>) => void) => html`<div class="ms-split">
   <label class="ms-field">${t("v4_queue_cleaning_mode", "Cleaning mode")}
     <select class="ms-select" name="queue-cleaning-mode" .value=${mode ?? ""}
       @change=${(event: Event) => change({ mode: ((event.currentTarget as HTMLSelectElement).value || null) as CleaningMode | null })}>
       ${mode ? nothing : html`<option value="" selected>${empty}</option>`}
-      ${(["vacuum", "mop", "vacuum_and_mop"] as const).map((value) => html`<option value=${value} ?selected=${value === mode}>${modeLabel(t, value)}</option>`)}
+      ${MODES.map((value) => html`<option value=${value} ?selected=${value === mode}>${modeLabel(t, value)}</option>`)}
     </select>
   </label>
   ${mode === "mop" ? nothing : html`<label class="ms-field">${t("v4_queue_coverage", "Coverage")}
     <select class="ms-select" name="queue-coverage-setting" .value=${coverage ?? ""}
       @change=${(event: Event) => change({ coverage: ((event.currentTarget as HTMLSelectElement).value || null) as CoverageSetting | null })}>
       ${coverage ? nothing : html`<option value="" selected>${empty}</option>`}
-      ${(["quick", "standard", "heavy_duty"] as const).map((value) => html`<option value=${value} ?selected=${value === coverage}>${coverageLabel(t, value)}</option>`)}
+      ${COVERAGES.map((value) => html`<option value=${value} ?selected=${value === coverage}>${coverageLabel(t, value)}</option>`)}
     </select>
   </label>`}
 </div>${coverageHint(t, mode, coverage)}`;

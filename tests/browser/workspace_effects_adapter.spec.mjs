@@ -31,7 +31,7 @@ const setup = async (page, deferInitialSnapshot = false) => {
       native_session_active: entry.nativeSessionActive, map_complete: entry.mapComplete,
       map_truncated: entry.mapTruncated, selected_floor_ordinal: entry.selectedFloorOrdinal,
       map_floor_ordinal: entry.mapFloorOrdinal, history_count: entry.historyCount,
-      history_floor_count: entry.historyFloorCount, map_health: entry.health,
+      history_floor_count: entry.historyFloorCount, map_health: entry.health === "limited" ? "truncated" : entry.health,
       stream_failures: entry.streamFailures, bootstrap_state: entry.bootstrapState,
       bootstrap_photo_seen: entry.bootstrapPhotoSeen, bootstrap_structure_seen: entry.bootstrapStructureSeen,
       bootstrap_failures: entry.bootstrapFailures });

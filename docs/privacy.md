@@ -91,7 +91,9 @@ accordingly. Removing the robot erases its saved photos, viewpoints and photo ro
 [Photo checks](photo-tours.md) need explicit opt-in and defaults to pixelated
 notification previews. Configured no-photo rooms block photo checks, viewpoints and manual
 snapshots requested through Home Assistant. They do not control the Matic app
-or remove existing photos from the robot.
+or remove existing photos from the robot. An administrator can delete one photo
+at a time from the robot and Home Assistant in Matic Map; a Home Assistant
+backup can still hold it.
 
 ## Assistant tools
 

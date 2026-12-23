@@ -7,6 +7,7 @@ import type { PropertyValues } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { RovingFocusController } from "./roving-focus";
 import { roomStopSummary, tiptoeRoomDefault } from "./room-smart-stop";
+import { focusPanelTitle } from "./panel-heading";
 import { areaSummary, roomSheet, roomSummary, sheetStyles } from "./plan-room-sheet";
 import { icon, iconChevronDown, iconChevronRight, iconNewArea, iconNoticeWarning } from "./icons";
 import { iconDue, iconPlus } from "./workflow-icons";
@@ -22,7 +23,7 @@ import { planBlockReason, roomBlocker, selectPrimaryAction } from "./workflow-ac
 import { translate } from "./localize";
 import { formatDuration } from "./time-formats";
 import {
-  allRoomsOccupied, planLimitState, draftSteps, dueLines, formatNumber, fromSteps, planAreas, roomsAndAreas, shortRoomList, withPlanAreas,
+  allRoomsOccupied, reducedRun, planLimitState, draftSteps, dueLines, formatNumber, fromSteps, planAreas, roomsAndAreas, shortRoomList, withPlanAreas,
 } from "./plan-copy";
 import { scheduleLine, settingLabel } from "./plan-cadence";
 import { homePinSwitch } from "./home-shortcuts";
@@ -356,13 +357,14 @@ export class MaticPlanViewsV4 extends LitElement {
     const drafted = (draft: WorkspaceState["planDraft"], key: string) => key.startsWith("area:")
       ? draft.areas.some((area) => `area:${area.areaId}` === key) : draft.rooms.some((room) => room.roomId === key);
     if (open && open === before && drafted(previous!.planDraft, open) && !drafted(this.state.planDraft, open)) {
-      this.#intent({ type: "set-plan-view", view: "edit", roomId: null });
+      this.#intent({ type: "open-room", roomId: null });
     }
     if (open !== before) {
       const sheet = open ? this.renderRoot.querySelector<HTMLElement>("[data-room-sheet]") : null;
       if (sheet) {
-        // The page opens at its top; the panel's heading takes focus (plan-heading.ts).
+        // The page opens at its top; the panel's heading takes focus.
         sheet.scrollIntoView({ block: "start" });
+        focusPanelTitle(this);
       } else if (open) {
         this.renderRoot.querySelector(`[data-room-missing-row="${CSS.escape(open)}"]`)?.closest(".ms-row")?.scrollIntoView({ block: "nearest" });
       } else if (before && previous?.workflow === "plan" && !this.#refocus) {
@@ -536,7 +538,7 @@ export class MaticPlanViewsV4 extends LitElement {
       aria-label=${label}
       aria-disabled=${held ? "true" : nothing}
       aria-describedby=${[described, held].filter(Boolean).join(" ")}
-      @click=${() => { if (!this.#held()) this.#intent({ type: "set-plan-view", view: "edit", roomId: key }); }}
+      @click=${() => { if (!this.#held()) this.#intent({ type: "open-room", roomId: key }); }}
     >
       <span class="ms-row__body">${body}</span>
       ${icon(iconChevronRight, { directional: true })}
@@ -551,7 +553,7 @@ export class MaticPlanViewsV4 extends LitElement {
     if (!key || !catalog || !roomSheetOpen(this.state)) return null;
     const context = {
       t: this.#t, locale: this.state.locale, held,
-      close: () => this.#intent({ type: "set-plan-view", view: "edit", roomId: null }),
+      close: () => this.#intent({ type: "open-room", roomId: null }),
     };
     if (key.startsWith("area:")) {
       const area = draft.areas.find((candidate) => `area:${candidate.areaId}` === key);
@@ -762,10 +764,17 @@ export class MaticPlanViewsV4 extends LitElement {
         .map((room) => ({ key: room.roomId, room: null, area: undefined, position: -1 })),
     ];
     const areas = draft.areas.length;
+    // The same count as the plan's row in Plans: what its next run cleans, and
+    // what is left out because the map no longer has it or it is held today.
+    const saved = draft.dirty ? null : catalog.plans.find((plan) => plan.id === draft.id);
+    const missing = draft.rooms.filter(({ roomId }) => !catalog.rooms.some((room) => room.roomId === roomId)).length;
     const roomSummary = state.planOrigin === "rooms" && !draft.id && !areas && draft.rooms.length
       ? shortRoomList(this.#t, state.locale, draft.rooms.map((room) => nameOf(room.roomId)))
       : draft.rooms.length || areas
-      ? roomsAndAreas(this.#t, state.locale, draft.rooms.length, areas)
+      ? (saved && reducedRun(this.#t, state.locale, saved)) ?? [
+        roomsAndAreas(this.#t, state.locale, draft.rooms.length - missing, areas),
+        missing ? this.#t("v4_plan_skipped_count", "{count} skipped", { count: this.#count(missing) }) : null,
+      ].filter(Boolean).join(" · ")
       : this.#t("v4_plan_rooms_empty_summary", "No rooms or custom areas selected");
     const needsAttention = draft.areas.some((area) => state.resources.areas.value?.areas
       .some((candidate) => candidate.id === area.areaId && candidate.status !== "current"));

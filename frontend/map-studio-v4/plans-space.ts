@@ -11,8 +11,7 @@ import { iconPlus } from "./workflow-icons";
 import { formatNumber, plansWithArea, type Translate } from "./plan-copy";
 import { circleUnionArea, roomsTouchedByCircles } from "./area-review-metrics";
 import { needsDraftConfirmation } from "./draft-navigation";
-import { recovery, trackDraft as trackSavedDraft } from "./draft-recovery";
-import { followRoomPage } from "./plan-heading";
+import { recovery } from "./draft-recovery";
 import { SpaceView } from "./space-view";
 // Plans' views, and Draw's precision controls, which the shell renders only
 // in the draw workflow.
@@ -23,14 +22,11 @@ import { zoneOverlapNotes } from "./zone-style";
 // Plans' chunk: its views, and the shell's plan-only pieces: the plan
 // heading's tools, Cancel and focus return, and Draw's recipes and hint.
 export * from "./space-shell";
-export { drawCancel, focusPlanTarget, planBack, planCancel, planTitle, planTools } from "./plan-heading";
+export { drawCancel, focusPlanTarget, planCancel, planTools } from "./plan-heading";
 export { drawRecipes } from "./draw-recipes";
+/** What the shell's every render keeps in step: the draft kept on this device. */
+export { trackDraft } from "./draft-recovery";
 
-/** What the shell's every render keeps in step: the draft kept on this device, and an open room's page. */
-export const trackDraft = (shell: { state: WorkspaceState; readonly renderRoot: ParentNode }): void => {
-  trackSavedDraft(shell);
-  followRoomPage(shell);
-};
 
 // One hint for the tool in hand, chosen by the pointer that will use it;
 // Move map needs none. The keyboard recipes are

@@ -110,7 +110,12 @@ const cleansWithoutMap = (state: HomeRootHost["state"]): boolean =>
  */
 export const homeStatus = (state: HomeRootHost["state"], status: StatusPresentation, t: HomeRootHost["t"], dates: HomeRootHost["dates"], open: OpenLastClean): StatusPresentation => {
   const home = state.workflow === "none" && !state.fullMap && (homeState(state) === "ready" || pausedRunEnded(state));
-  const live = withLiveProgress(state, status, t);
+  // Nothing on this page brings back a map version the integration can't read.
+  const live = state.resources.entry?.health === "unsupported" && homeState(state) === "map-unavailable" ? {
+    ...status,
+    title: t("v4_map_unsupported", "Map version not supported"),
+    detail: t("v4_map_unsupported_status", "Start cleans in the Matic app, and check for a Matic (Unofficial) update."),
+  } : withLiveProgress(state, status, t);
   const shown = home ? { ...live, lastClean: renderLastClean(state, t, dates, open) }
     : state.workflow === "none" && !state.rechecking && cleansWithoutMap(state)
       ? { ...live, detail: t("v4_map_missing_clean", "You can still clean everything. Choosing rooms needs the map.") } : live;

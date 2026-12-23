@@ -41,6 +41,16 @@ const PLAN_SAVING: Reason = { reason: "Waiting for Home Assistant to save the pl
 
 const ROBOT_BUSY: Reason = { reason: "Waiting for the robot to finish what it's doing.", reasonKey: "v4_reason_robot_operation_waiting" };
 
+/** What an open plan's Save waits for before the plan itself is checked, or null. */
+const saveWaits = (state: WorkspaceState): Reason | null => {
+  if (!state.host.connected) return { reason: "Can't save until Home Assistant reconnects.", reasonKey: "v4_reason_save_plan_offline" };
+  const { status } = state.resources.plans;
+  if (status !== "ready") return status === "error" || status === "empty"
+    ? { reason: "Can't save because your plans didn't load. Choose Try again.", reasonKey: "v4_reason_save_plan_unavailable" }
+    : { reason: "Can't save until your plans finish loading.", reasonKey: "v4_reason_save_plan_loading" };
+  return state.command === "starting" || state.command === "settling" || state.activity === "stopping" ? ROBOT_BUSY : null;
+};
+
 const stoppable = (state: WorkspaceState): boolean =>
   hasStoppableWork(state) && state.command !== "settling" && state.resources.entry?.stopSettlePending !== true;
 
@@ -132,6 +142,8 @@ export const roomBlocker = (state: WorkspaceState, plan: SavedPlan) => {
 };
 
 const runWorkflowAction = (state: WorkspaceState): PrimaryAction | NoButtonAction => {
+  const waiting = state.workflow === "plan" && state.planView === "edit" ? saveWaits(state) : null;
+  if (waiting) return { id: "save-plan", label: "Save", labelKey: "v4_action_save_plan", kind: "primary", enabled: false, ...waiting };
   if ((state.workflow === "plan" || state.workflow === "rooms") && state.resources.plans.status !== "ready") {
     const unavailable = state.resources.plans.status === "error" || state.resources.plans.status === "empty";
     return unavailable
@@ -327,5 +339,5 @@ export const actionReason = (t: Translate, action: PrimaryAction, link: boolean,
     class="ms-btn action-jump"
     type="button"
     @click=${() => emit({ type: "set-plan-view", view: "edit", roomId: jump.roomId })}
-  >${named(t, jump.labelKey, jump.label, jump.labelPlaceholders)}</button>` : nothing}`;
+  ><span>${named(t, jump.labelKey, jump.label, jump.labelPlaceholders)}</span></button>` : nothing}`;
 };
