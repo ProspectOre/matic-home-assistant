@@ -81,13 +81,15 @@ export const removeZone = (context: ZoneEditContext, { region }: MapZoneOverlay)
     { tone: "success", key: "v4_zone_removed", fallback: "Zone removed." });
 
 /** The form that adds a zone: which kind, how wide, and what stops it. */
-export const zoneForm = ({ state, t }: Pick<ZoneEditContext, "state" | "t">, draft: ZoneDraft, current: boolean, actions: CircleFormActions<ZoneKind>) =>
+export const zoneForm = ({ state, t }: Pick<ZoneEditContext, "state" | "t">, draft: ZoneDraft, at: { readonly spot?: string | undefined; readonly ready: boolean }, actions: CircleFormActions<ZoneKind>) =>
   circleForm({
     state, t, draft, limits: RADIUS,
     legend: t("v4_zone_kind", "Kind of zone"),
     choices: KINDS.map((kind) => ({ value: kind, label: zoneLabel(kind, t), note: zoneNote(kind, t) })),
     confirm: t("v4_zone_add_confirm", "Add zone"),
-    blocked: !current ? refusal("map_changed", t) : state.activity !== "docked" && !isFloorZone(draft.kind) ? refusal("zone_not_docked", t) : null,
+    blocked: at.spot !== state.resources.entry?.mapSessionKey ? refusal("map_changed", t)
+      : !at.ready ? t("v4_check_matic", "Check the robot before sending another command.")
+      : state.activity !== "docked" && !isFloorZone(draft.kind) ? refusal("zone_not_docked", t) : null,
     ...actions,
   });
 

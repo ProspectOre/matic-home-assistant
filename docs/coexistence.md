@@ -86,8 +86,9 @@ reported as unconfirmed. A write that can be undone says how.
 A zone edit reads the robot's zones, checks the map, the robot's state and that
 no command is under way, sends once, and then waits until two reads in a row
 show the edit with every other zone as it was. A zone that changed in the app
-since Matic Map showed it is not removed. Adding needs the robot on its dock
-and keeps half a metre around it free. Stair zones are left to the robot and
+since Matic Map showed it is not removed. Adding a
+no-go or pass-through zone needs the robot on its dock and keeps half a metre
+around it free. Stair zones are left to the robot and
 the app.
 
 Deleting a map, deleting a floor and factory reset stay

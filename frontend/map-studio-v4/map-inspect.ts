@@ -279,7 +279,7 @@ const roomDetails = (context: InspectContext, inspected: Extract<Inspected, { ki
   const unedited: Inspected = { kind: "room", roomId: inspected.roomId, at: inspected.at, ...spot ? { spot } : {} };
   if (draft && editor) {
     const { addZone, zoneForm } = editor;
-    return { title: t("v4_zone_add", "Add a zone"), rows: [], actions: [], edit: zoneForm(context, draft, canGoToSpot(state, inspected), {
+    return { title: t("v4_zone_add", "Add a zone"), rows: [], actions: [], edit: zoneForm(context, draft, { spot, ready: canAct }, {
       change: (next) => inspect({ ...inspected, draft: next }),
       cancel: () => inspect(unedited),
       add: () => void whileBusy(context, { ...inspected, draft: { ...draft, busy: true } },
@@ -309,7 +309,7 @@ const roomDetails = (context: InspectContext, inspected: Extract<Inspected, { ki
     rows,
     note,
     ...(actionReason ? { actionReason } : {}),
-    actions: canAct && roomId ? [
+    actions: [...canAct && roomId ? [
       button(t("v4_inspect_clean_room", "Clean"), () => intent({ type: "clean-inspected-room", roomId }), !enabled, reasonId, "ms-btn--primary"),
       // A link, or a map replaced since the tap, leaves only the room to go to.
       canGoToSpot(state, inspected)
@@ -319,8 +319,7 @@ const roomDetails = (context: InspectContext, inspected: Extract<Inspected, { ki
         () => void openForm(context, async () => ({ ...unedited, stain: (stains = await import("./stain-form")).newStain(inspected.at) })), !enabled, reasonId, "ms-btn--secondary"),
       button(t("v4_zone_add", "Add a zone"),
         () => void openEditor(context, ({ newDraft }) => ({ ...inspected, draft: newDraft(inspected.at) })), !enabled, reasonId, "ms-btn--secondary")] : [],
-      ...floorZones.map((zone) => button(zoneLabel(zone.kind, t), () => inspect({ kind: "zone", zone, at: inspected.at }), false, undefined, "ms-btn--secondary")),
-    ] : [],
+    ] : [], ...floorZones.map((zone) => button(zoneLabel(zone.kind, t), () => inspect({ kind: "zone", zone, at: inspected.at }), false, undefined, "ms-btn--secondary"))],
   };
 };
 
