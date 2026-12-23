@@ -17,7 +17,7 @@ from custom_components.matic_robot.service_schemas import GO_TO_SPOT_SERVICE_SCH
 from custom_components.matic_robot.slam_view_data import map_session_key
 
 from .hermes_sim import RESUME_PAYLOAD, Phase, SimulatedRobot
-from .plan_run import VACUUM, PlanRun
+from .plan_run import VACUUM, PlanRun, poll
 
 
 @pytest.fixture(autouse=True)
@@ -56,6 +56,30 @@ async def test_the_robot_parks_on_the_spot_facing_the_way_it_came(
     assert robot.position.heading == pytest.approx(
         math.atan2(0.5 - pose.y, 3.0 - pose.x), abs=1e-6
     )
+
+
+async def test_the_vacuum_says_where_it_is_going_until_it_arrives(
+    hass: HomeAssistant, plan: PlanRun, robot: SimulatedRobot
+) -> None:
+    async def reported(phase: Phase) -> tuple[str, str | None]:
+        robot._set_phase(phase)
+        await poll(hass, plan.entry, robot)
+        state = hass.states.get(VACUUM)
+        assert state is not None
+        return state.state, state.attributes["going_to"]
+
+    await plan.call(DOMAIN, "go_to_spot", **_spot(plan.entry))
+    # The simulator arrives at once; a robot reports returning on the way.
+    assert await reported(Phase.RETURNING) == ("returning", "spot")
+    assert await reported(Phase.PARKED) == ("idle", None)
+    # Its own trip home after the wait is not the visit.
+    assert await reported(Phase.RETURNING) == ("returning", None)
+
+    await reported(Phase.PARKED)
+    await plan.call(DOMAIN, "go_to_room", room="Study")
+    assert await reported(Phase.RETURNING) == ("returning", "room")
+    await plan.call("vacuum", "return_to_base")
+    assert await reported(Phase.RETURNING) == ("returning", None)
 
 
 async def test_a_robot_without_a_position_still_goes(

@@ -71,6 +71,12 @@ actions:
       room: Kitchen
 ```
 
+While the robot drives there, the vacuum shows returning, because the robot
+reports the same state as on its way home. The vacuum's `going_to` attribute
+then says `room`, `spot`, `viewpoint` or `sink`, and Matic Map says **Going to
+the room** or **Going to the spot**. A trip sent from the Matic app has no
+`going_to`, and neither has one that a Home Assistant restart interrupts.
+
 ## Stay put and emotes
 
 `vacuum.send_command` with `command: stay_put` tells the robot to stay where it

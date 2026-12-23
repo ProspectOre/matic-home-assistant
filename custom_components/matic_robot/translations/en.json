@@ -265,6 +265,8 @@
     "v4_reconnecting": "Reconnecting to Home Assistant",
     "v4_recharging": "Charging to resume",
     "v4_recharging_detail": "Will resume automatically when ready",
+    "v4_going_to_room": "Going to the room",
+    "v4_going_to_spot": "Going to the spot",
     "v4_heading_to_sink": "Heading to the sink",
     "v4_heading_to_sink_detail": "Out of water. Cleaning carries on after a refill.",
     "v4_waiting_for_refill": "Waiting for a water refill",
