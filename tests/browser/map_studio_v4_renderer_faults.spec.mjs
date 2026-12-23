@@ -8,7 +8,6 @@ const malformedManifest = () => [...Buffer.from("MATICMX\0\x01\x00\x1c\x00")];
 const ROOM_CATALOG = {
   rooms: [{ room_id: "kitchen", name: "Kitchen", boundary: [[0, 0], [6, 0], [6, 5], [0, 5]] }],
   plans: [],
-  selected_plan: null,
 };
 
 async function readRendererState(page) {

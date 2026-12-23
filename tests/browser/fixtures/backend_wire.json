@@ -200,7 +200,6 @@
         "can_rebind": false
       }
     ],
-    "selected_area": "rug",
     "zones": []
   },
   "plans": {
@@ -286,7 +285,6 @@
         "next_run_estimate_seconds": null
       }
     ],
-    "selected_plan": "daily",
     "occupancy_choices": []
   },
   "saved_plan": {

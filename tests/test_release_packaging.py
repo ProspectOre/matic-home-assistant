@@ -50,6 +50,7 @@ def test_release_versions_and_links_are_consistent() -> None:
         "panel_custom",
         "recorder",
         "repairs",
+        "script",
         "websocket_api",
     ]
 

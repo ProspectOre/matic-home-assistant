@@ -475,7 +475,7 @@ test("@safety the household view follows plan and camera changes that leave the 
   });
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
   const panel = page.locator(fixture.panelTag);
-  const change = (options, camera) => panel.evaluate((element, [names, mapCamera]) => {
+  const change = (options, camera, pausedPlans = []) => panel.evaluate((element, [names, mapCamera, paused]) => {
     const { states, entities } = element.hass;
     element.hass = {
       ...element.hass,
@@ -485,15 +485,17 @@ test("@safety the household view follows plan and camera changes that leave the 
         return Promise.reject(new Error("synthetic outage"));
       },
       entities: { ...entities,
-        "select.synthetic_plan": { device_id: "synthetic-device", platform: "matic_robot", translation_key: "saved_cleaning_plan" },
+        ...Object.fromEntries(names.map((_name, index) => [`button.synthetic_plan_${index}`,
+          { device_id: "synthetic-device", platform: "matic_robot", translation_key: "run_plan" }])),
         "vacuum.synthetic": { device_id: "synthetic-device", platform: "matic_robot" } },
       states: { ...states,
-        "select.synthetic_plan": { state: names[0] ?? "", attributes: { options: names } },
+        ...Object.fromEntries(names.map((name, index) => [`button.synthetic_plan_${index}`,
+          { state: "unknown", attributes: { plan_name: name, plan_enabled: !paused.includes(name) } }])),
         "camera.synthetic_map": { state: "idle", attributes: {
           matic_entry_id: "synthetic-entry", source: "local_room_map" } } },
     };
     if (!mapCamera) delete element.hass.states["camera.synthetic_map"];
-  }, [options, camera]);
+  }, [options, camera, pausedPlans]);
   const mapReads = () => page.evaluate(() => window.__mapReads ?? []);
   await change(["Weekday"], false);
   await expect(panel.getByRole("button", { name: "Run Weekday", exact: true })).toBeVisible();
@@ -504,6 +506,10 @@ test("@safety the household view follows plan and camera changes that leave the 
   await expect(panel.getByText(/check the robot's Map camera/u)).toHaveCount(0);
   // The map is all this view ever asks the integration for.
   await expect.poll(mapReads).toEqual(["/api/matic_robot/household_map/synthetic-entry"]);
+  // A paused plan can't run, so it isn't offered.
+  await change(["Weekday", "Kitchen after dinner"], true, ["Weekday"]);
+  await expect(panel.getByRole("button", { name: "Run Weekday", exact: true })).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: "Run Kitchen after dinner", exact: true })).toBeVisible();
 });
 
 test("a household view that cannot load says so and offers Try again", async ({ page }) => {

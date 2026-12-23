@@ -542,7 +542,6 @@ test.describe("Map Studio v0.4 foundation", () => {
     const planRooms = rooms.map((room) => ({ room_id: room.room_id, cleaning_mode: "vacuum", coverage_setting: "standard" }));
     return {
       rooms,
-      selected_plan: "daily",
       plans: [{
         id: "daily", name: "Daily", enabled: true, run_behavior: "ordered", rooms: planRooms,
         room_order: planRooms.map((room) => room.room_id), return_to_base: true,
@@ -981,7 +980,6 @@ test.describe("Map Studio v0.4 foundation", () => {
       moduleSource: "packaged",
       initialPlanCatalog: {
         rooms: roomCatalog,
-        selected_plan: "legacy-plan",
         plans: [{
           id: "legacy-plan",
           name: "Legacy plan",
@@ -1238,20 +1236,12 @@ test.describe("Map Studio v0.4 foundation", () => {
 
   test("the picker says what a run cleans and offers Run only for ready plans", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plans" });
-    await gallery.evaluate((element) => {
-      const state = element.getWorkspaceSnapshot();
-      const value = state.resources.plans.value;
-      element.replaceWorkspaceState({ ...state, resources: { ...state.resources, plans: { ...state.resources.plans,
-        value: { ...value, plans: [value.plans[1], value.plans[2], value.plans[0]] } } } });
-    });
     const rows = gallery.locator("[data-plan-row]");
     await expect(rows).toHaveCount(3);
     expect(await rows.evaluateAll((items) => items.map((item) => item.dataset.planRow))).toEqual(["daily", "weekend", "guest"]);
     const daily = gallery.getByRole("button", { name: /^Daily clean/ });
     await expect(daily.getByText("Daily clean", { exact: true })).toBeVisible();
-    await expect(daily.getByText("Default", { exact: true })).toBeVisible();
-    await expect(daily.getByText("Default", { exact: true })).toHaveAttribute("title", "Home Assistant uses this plan when Run plan doesn't specify one.");
-    await expect(daily).toHaveAccessibleDescription("Home Assistant uses this plan when Run plan doesn't specify one.");
+    await expect(daily.locator(".ms-chip")).toHaveCount(0);
     await expect(daily.getByText("3 rooms · Vacuum and mop", { exact: true })).toBeVisible();
     await expect(daily.locator(".line")).toHaveCount(0);
     await expect(gallery.locator("[data-plan-run]")).toHaveText(["Run"]);
@@ -1271,7 +1261,7 @@ test.describe("Map Studio v0.4 foundation", () => {
   });
 
   for (const [width, narrow] of [[390, true], [1024, false]]) {
-    test(`a long plan name wraps in full and keeps its chips inside the row at ${width}px`, async ({ page }) => {
+    test(`a long plan name wraps in full inside its row at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 844 });
       const gallery = await loadGallery(page, { scenario: "plans", narrow });
       await settleWorkspace(gallery);
@@ -1283,21 +1273,18 @@ test.describe("Map Studio v0.4 foundation", () => {
       });
       const row = gallery.locator('[data-plan-row="daily"]');
       await expect(row.getByText(/^A very long plan name/)).toBeVisible();
-      // Geometry of the row's text column and its chip: neither has a role, so these stay on the structure.
+      // Geometry of the row's text column, which has no role, so this stays on the structure.
       const layout = await row.evaluate((button) => {
         const bdi = button.querySelector("bdi");
-        const chip = button.querySelector(".ms-chip");
         const body = button.querySelector(".ms-row__body").getBoundingClientRect();
         const name = bdi.getBoundingClientRect();
-        const chipBox = chip.getBoundingClientRect();
         return {
           ellipsis: getComputedStyle(bdi).textOverflow,
           truncated: bdi.scrollWidth > bdi.clientWidth,
-          inside: name.right <= body.right + 0.5 && chipBox.right <= body.right + 0.5,
-          separate: chipBox.top >= name.bottom - 1 || chipBox.left >= name.right - 1,
+          inside: name.right <= body.right + 0.5,
         };
       });
-      expect(layout).toEqual({ ellipsis: "clip", truncated: false, inside: true, separate: true });
+      expect(layout).toEqual({ ellipsis: "clip", truncated: false, inside: true });
     });
   }
 
@@ -1326,7 +1313,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await gallery.evaluate((element) => {
       const state = element.getWorkspaceSnapshot();
       element.replaceWorkspaceState({ ...state, resources: { ...state.resources, plans: { ...state.resources.plans,
-        value: { ...state.resources.plans.value, plans: [], selectedPlan: null } } } });
+        value: { ...state.resources.plans.value, plans: [] } } } });
     });
     await expect(gallery.getByText("Create a plan to reuse your rooms, areas, and cleaning settings.", { exact: true })).toBeVisible();
     // The card stands alone: no "Tap a plan" description above it.
@@ -1565,7 +1552,6 @@ test.describe("Map Studio v0.4 foundation", () => {
       moduleSource: "packaged",
       initialPlanCatalog: {
         rooms,
-        selected_plan: "daily",
         plans: [{
           id: "daily", name: "Daily clean", enabled: true, run_behavior: "intelligent",
           rooms: planRooms, room_order: planRooms.map((room) => room.room_id),
@@ -1717,60 +1703,6 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(areaDialog).toContainText(`Automations will no longer clean "${savedArea}".`);
     await expect(areaDialog).not.toContainText("Unsaved area name");
     await expect(areaDialog.getByRole("button", { name: "Delete", exact: true })).toBeVisible();
-  });
-
-  // The backend promotes the first remaining item in saved order, paused or
-  // not, or none (plans.py:2623-2624, 2159-2160); the dialog says which.
-  const openDelete = (gallery, { kind, id, selected, order }) => gallery.evaluate((element, request) => {
-    const state = element.getWorkspaceSnapshot();
-    const plan = request.kind === "plan";
-    const resource = plan ? state.resources.plans : state.resources.areas;
-    const scenario = window.__galleryModule.createGalleryState(plan ? "plans" : "area-review-rebind").resources;
-    const pool = plan ? scenario.plans.value.plans : scenario.areas.value.areas;
-    const extra = (itemId) => ({ ...pool[0], id: itemId, name: itemId[0].toUpperCase() + itemId.slice(1) });
-    const items = request.order.map((itemId) => pool.find((item) => item.id === itemId) ?? extra(itemId));
-    const name = items.find((item) => item.id === request.id).name;
-    const value = { ...resource.value, [plan ? "plans" : "areas"]: items, [plan ? "selectedPlan" : "selectedArea"]: request.selected };
-    element.replaceWorkspaceState({
-      ...state,
-      resources: { ...state.resources, [plan ? "plans" : "areas"]: { ...resource, value } },
-      ...(plan
-        ? { planDraft: { ...state.planDraft, id: request.id, name }, selection: { ...state.selection, planId: request.id } }
-        : { areaDraft: { ...state.areaDraft, id: request.id, name }, selection: { ...state.selection, areaId: request.id } }),
-      dialog: plan ? "confirmDeletePlan" : "confirmDeleteArea",
-    });
-  }, { kind, id, selected, order });
-
-  test("deleting the default plan says which plan becomes the default", async ({ page }) => {
-    const gallery = await loadGallery(page, { scenario: "plans" });
-    const dialog = gallery.getByRole("dialog", { name: "Delete plan?" });
-    for (const [id, order, expected] of [
-      ["weekend", ["daily", "weekend", "guest"], "Daily clean becomes your default plan."],
-      ["daily", ["daily", "guest", "weekend"], "Guest prep becomes your default plan."],
-      ["daily", ["daily"], "You'll have no default plan."],
-    ]) {
-      await openDelete(gallery, { kind: "plan", id, selected: id, order });
-      await expect(dialog, `deleting default ${id} of ${order}`).toContainText(expected);
-    }
-    await openDelete(gallery, { kind: "plan", id: "weekend", selected: "daily", order: ["daily", "weekend"] });
-    await expect(dialog).toContainText("Automations will no longer be able to run \"Weekend refresh\".");
-    await expect(dialog, "a plan that is not the default changes no default").not.toContainText("default plan");
-  });
-
-  test("deleting the selected custom area says which area becomes selected", async ({ page }) => {
-    const gallery = await loadGallery(page, { scenario: "area-review-rebind" });
-    const dialog = gallery.getByRole("dialog", { name: "Delete area?" });
-    for (const [id, order, expected] of [
-      ["entryway", ["porch", "entryway", "desk"], "Home Assistant's custom cleaning area setting will switch to “Porch”."],
-      ["porch", ["entryway", "desk", "porch"], "Home Assistant's custom cleaning area setting will switch to “Entryway”."],
-      ["entryway", ["entryway"], "Home Assistant's custom cleaning area setting will be empty until you choose another area."],
-    ]) {
-      await openDelete(gallery, { kind: "area", id, selected: id, order });
-      await expect(dialog, `deleting selected ${id} of ${order}`).toContainText(expected);
-    }
-    await openDelete(gallery, { kind: "area", id: "entryway", selected: "porch", order: ["porch", "entryway"] });
-    await expect(dialog).toContainText("Automations will no longer clean \"Entryway\".");
-    await expect(dialog, "an area that is not selected changes no selection").not.toContainText("custom area");
   });
 
   test("area review holds its controls while a command runs, so Delete can't seem to run", async ({ page }) => {
@@ -2311,7 +2243,7 @@ test.describe("Map Studio v0.4 foundation", () => {
         history: async () => initial.resources.history.value,
         scene: async () => { throw new DOMException("Aborted", "AbortError"); },
         pose: async () => { throw new DOMException("Aborted", "AbortError"); },
-        plans: async () => deleted ? { ...initial.resources.plans.value, selectedPlan: null, plans: [] } : initial.resources.plans.value,
+        plans: async () => deleted ? { ...initial.resources.plans.value, plans: [] } : initial.resources.plans.value,
         service: async () => { if (reject) throw new Error("Offline"); deleted = true; },
         dispose() {},
       });
@@ -3107,37 +3039,6 @@ test.describe("Map Studio v0.4 foundation", () => {
     expect(result.failure).toEqual({ draft: result.draft, command: "idle", reloads: 0 });
     expect(result.blocked).toEqual({ draft: result.draft, writes: 1, reloads: 0 });
     expect(result.retry).toEqual({ command: "idle", writes: 2, reloads: 1 });
-  });
-
-  test("saving keeps the default plan unless it is the plan being saved", async ({ page }) => {
-    await loadEffectHarness(page);
-    const select = await page.evaluate(async () => {
-      const { EffectController, WorkspaceStore, createGalleryState } = await import("/plan-recovery-test.js");
-      const initial = createGalleryState("ready");
-      const store = new WorkspaceStore(initial);
-      const sent = [];
-      const effects = new EffectController(store, {
-        service: async (_domain, _service, data) => {
-          sent.push(data.select);
-          return { response: { plan: { id: data.plan_id ?? "new-plan" } } };
-        },
-        dispose() {},
-      });
-      effects.sync({
-        host: initial.host, activity: initial.activity, batteryPercent: 92,
-        robotLabel: "Synthetic", robots: initial.robots, language: "en",
-        userKey: "test", entryKey: initial.selection.entryId, vacuumEntityId: "vacuum.synthetic",
-      });
-      effects.loadPlans = async () => {};
-      try {
-        for (const id of [null, "weekend", "daily"]) {
-          store.replace({ ...store.value, planDraft: { ...initial.planDraft, id, name: "Saved plan", dirty: true } });
-          await effects.savePlan();
-        }
-        return sent;
-      } finally { effects.dispose(); }
-    });
-    expect(select).toEqual([false, false, true]);
   });
 
   test("history exposes keyboard navigation buttons and meaningful timeline values", async ({ page, browserName }) => {
@@ -6112,7 +6013,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       .toHaveText(["House", "Shed", "Annex · No saved map for this floor yet"]);
     await expect(gallery.getByLabel("Choose floor", { exact: true }).locator('option[value="saved-2"]'))
       .toBeDisabled();
-    // The Clean bar, then the default plan pinned as a one-tap shortcut
+    // The Clean bar, then the first plan pinned as a one-tap shortcut
     // under Shortcuts. The entry never offers a phantom "Run plan" before a
     // plan has been chosen.
     const quick = gallery.getByRole("group", { name: "Ways to clean" }).getByRole("button");
@@ -6256,7 +6157,6 @@ test.describe("Map Studio v0.4 foundation", () => {
         body: JSON.stringify({
           rooms: [{ room_id: "room-1", name: "Current room" }],
           plans: [],
-          selected_plan: null,
         }),
       });
     });
@@ -7202,7 +7102,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       return route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify({ rooms: [{ room_id: "room-1", name: "Room" }], plans: [], selected_plan: null }),
+        body: JSON.stringify({ rooms: [{ room_id: "room-1", name: "Room" }], plans: [] }),
       });
     });
     await page.goto("/");
@@ -9043,7 +8943,7 @@ test("plan catalog refresh preserves explicit selection and reconciles a saved n
       plans: async () => catalog,
       service: async () => {
         writes += 1;
-        catalog = { ...catalog, selectedPlan: "new", plans: [...catalog.plans, { ...second, id: "new", name: "New routine", enabled: true }] };
+        catalog = { ...catalog, plans: [...catalog.plans, { ...second, id: "new", name: "New routine", enabled: true }] };
         return { response: { plan: { id: "new" } } };
       },
       dispose() {},
@@ -10005,7 +9905,6 @@ test.describe("plan shell", () => {
   const scenario = (gallery, name) => gallery.evaluate((element, name) => element.setScenario(name), name);
   const catalog = () => ({
     rooms: [{ room_id: "kitchen", name: "Kitchen", boundary: [[0, 0], [6, 0], [6, 5], [0, 5]] }],
-    selected_plan: "daily",
     plans: [{ id: "daily", name: "Daily", enabled: true, run_behavior: "ordered",
       rooms: [{ room_id: "kitchen", cleaning_mode: "vacuum", coverage_setting: "standard" }],
       room_order: ["kitchen"], return_to_base: true, finish_current_room: false, finish_current_room_threshold: 50 }],
@@ -10307,7 +10206,7 @@ async function openEmptyPicker(gallery) {
   await gallery.evaluate((element) => {
     const state = element.getWorkspaceSnapshot();
     element.replaceWorkspaceState({ ...state, resources: { ...state.resources, plans: { ...state.resources.plans,
-      value: { ...state.resources.plans.value, plans: [], selectedPlan: null } } } });
+      value: { ...state.resources.plans.value, plans: [] } } } });
   });
   await settleWorkspace(gallery);
 }

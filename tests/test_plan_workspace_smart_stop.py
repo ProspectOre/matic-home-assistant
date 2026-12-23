@@ -45,7 +45,6 @@ async def test_plan_workspace_lists_saved_plans_and_current_rooms(quiet) -> None
             "return_to_base": False,
         }
     }
-    runtime.cleaning_plans.history.snapshot.return_value = {"selected_plan": "weekday"}
     kitchen = {
         "room_id": "room-1",
         "name": "Kitchen",
@@ -128,7 +127,6 @@ async def test_plan_workspace_lists_saved_plans_and_current_rooms(quiet) -> None
                 "next_run_estimate_seconds": None,
             }
         ],
-        "selected_plan": "weekday",
     }
     assert plans_api_url("entry") == PLANS_API_URL.format(entry_id="entry")
     with pytest.raises(Unauthorized):

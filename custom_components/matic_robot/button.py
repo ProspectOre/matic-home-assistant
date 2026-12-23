@@ -1,8 +1,11 @@
-"""Saved cleaning-plan controls for Matic robots."""
+"""Buttons for Matic robots, with one per saved plan, area and photo route."""
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from abc import abstractmethod
+from collections.abc import Callable, Iterable, Mapping
+from contextlib import suppress
+from functools import partial
 from typing import Any
 
 from homeassistant.components.button import ButtonEntity
@@ -14,13 +17,16 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import slugify
 
 from . import MaticConfigEntry
-from .const import DOMAIN
+from .const import AREA_BUTTON_KEY, DOMAIN, PLAN_BUTTON_KEY
 from .entity import MaticEntity, MaticPlanDataEntity
 from .occupancy import entry_vacuum_entity_id
-from .photo_routes import PhotoRoute
-from .plan_model import plan_floor_token, room_cadence_identity
+from .plan_model import plan_floor_token, plan_setting, room_cadence_identity
 from .robot_controls import RobotControls
-from .service_names import SERVICE_RUN_PHOTO_TOUR
+from .service_names import (
+    SERVICE_CLEAN_AREA,
+    SERVICE_RUN_PHOTO_TOUR,
+    SERVICE_RUN_SELECTED_PLAN,
+)
 from .stores import Store
 
 PARALLEL_UPDATES = 0
@@ -34,29 +40,65 @@ async def async_setup_entry(
     """Set up verified Matic command buttons."""
     async_add_entities(
         [
-            MaticPlanButton(entry),
-            MaticAreaButton(entry),
             MaticWifiSurveyClearButton(entry),
             MaticTakePhotoButton(entry),
         ]
     )
-    _track_photo_routes(hass, entry, async_add_entities)
+    runtime = entry.runtime_data
+    serial_number = runtime.session.info.serial_number
+    catalog = runtime.cleaning_plans.catalog
+    listen_to_plans = partial(
+        runtime.cleaning_plans.repository.async_add_listener, serial_number
+    )
+    _track_saved_items(
+        hass,
+        entry,
+        async_add_entities,
+        f"{serial_number}_{PLAN_BUTTON_KEY}_",
+        partial(catalog.plan_names, serial_number),
+        partial(MaticPlanButton, entry),
+        listen_to_plans,
+    )
+    _track_saved_items(
+        hass,
+        entry,
+        async_add_entities,
+        f"{serial_number}_{AREA_BUTTON_KEY}_",
+        partial(catalog.area_names, serial_number),
+        partial(MaticAreaButton, entry),
+        listen_to_plans,
+    )
+    routes = runtime.photo_routes
+    _track_saved_items(
+        hass,
+        entry,
+        async_add_entities,
+        f"{serial_number}_photo_route_",
+        lambda: {route.route_id: route.name for route in routes.all},
+        partial(MaticPhotoRouteButton, entry),
+        routes.async_add_listener,
+    )
 
 
-def _track_photo_routes(
+def _track_saved_items(
     hass: HomeAssistant,
     entry: MaticConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
+    prefix: str,
+    names: Callable[[], Mapping[str, str]],
+    create: Callable[[str, str], ButtonEntity],
+    listen: Callable[[Callable[[], None]], Callable[[], None]],
 ) -> None:
-    """Keep one button per saved photo route."""
-    routes = entry.runtime_data.photo_routes
-    serial_number = entry.runtime_data.session.info.serial_number
-    prefix = f"{serial_number}_photo_route_"
+    """Keep one button per saved item, whose unique ID is prefix and item ID.
+
+    ``names`` returns each saved item's name by ID, and ``create`` makes the
+    button for one ID and name.
+    """
     added: set[str] = set()
 
     @callback
     def async_sync() -> None:
-        saved = {route.route_id: route for route in routes.all}
+        saved = names()
         registry = er.async_get(hass)
         for item in er.async_entries_for_config_entry(registry, entry.entry_id):
             if item.unique_id.startswith(prefix) and (
@@ -64,14 +106,12 @@ def _track_photo_routes(
             ):
                 registry.async_remove(item.entity_id)
         added.intersection_update(saved)
-        new = [route for route_id, route in saved.items() if route_id not in added]
-        added.update(route.route_id for route in new)
+        new = [item_id for item_id in saved if item_id not in added]
+        added.update(new)
         if new:
-            async_add_entities(
-                MaticPhotoRouteButton(entry, route, prefix) for route in new
-            )
+            async_add_entities(create(item_id, saved[item_id]) for item_id in new)
 
-    entry.async_on_unload(routes.async_add_listener(async_sync))
+    entry.async_on_unload(listen(async_sync))
     async_sync()
 
 
@@ -90,11 +130,32 @@ class _MaticRobotButton(MaticEntity, ButtonEntity):
         return entity_id
 
 
-class _MaticFloorBoundButton(_MaticRobotButton):
-    """Refresh a button only when live floor coherence crosses an edge."""
+class _MaticSavedItemButton(MaticPlanDataEntity, _MaticRobotButton):
+    """Clean one saved plan or custom area, named after it.
 
-    def __init__(self, entry: MaticConfigEntry) -> None:
+    It needs the robot on its current map, and reads what it shows again only
+    when the plans, the floor or that condition changes.
+    """
+
+    # The placeholder of the translated name.
+    _placeholder: str
+
+    def __init__(self, entry: MaticConfigEntry, item_id: str, name: str) -> None:
         super().__init__(entry)
+        self._serial_number = self.session.info.serial_number
+        self._plans = entry.runtime_data.cleaning_plans
+        self._item_id = item_id
+        self._item_name = name
+        self._attr_translation_placeholders = {self._placeholder: name}
+        self._published_floor_coherent = self._floor_coherent()
+
+    @abstractmethod
+    def _names(self) -> Mapping[str, str]:
+        """Return the names of the saved items this kind of button runs."""
+
+    @callback
+    def _refresh(self) -> None:
+        """Read what the state shows again, before it is written."""
         self._published_floor_coherent = self._floor_coherent()
 
     def _floor_coherent(self) -> bool:
@@ -121,44 +182,71 @@ class _MaticFloorBoundButton(_MaticRobotButton):
 
     @callback
     def _handle_store_update(self) -> None:
-        """Remember the coherence this write publishes."""
-        self._published_floor_coherent = self._floor_coherent()
+        self._refresh()
         super()._handle_store_update()
 
     @callback
     def _async_floor_coherence_updated(self) -> None:
         """Suppress ordinary tile and stream notifications."""
-        floor_coherent = self._floor_coherent()
-        if floor_coherent == self._published_floor_coherent:
+        if self._floor_coherent() != self._published_floor_coherent:
+            self._refresh()
+            self.async_write_ha_state()
+
+    @callback
+    def _handle_plan_data_update(self) -> None:
+        """Follow the item's name; a deleted item's button is being removed."""
+        name = self._names().get(self._item_id)
+        if name is None:
             return
-        self._published_floor_coherent = floor_coherent
-        self.async_write_ha_state()
+        if name != self._item_name:
+            self._item_name = name
+            self._attr_translation_placeholders = {self._placeholder: name}
+            # Core keeps the name it built from the old placeholders.
+            self.__dict__.pop("name", None)
+        self._refresh()
+        super()._handle_plan_data_update()
 
 
-class MaticPlanButton(MaticPlanDataEntity, _MaticFloorBoundButton):
-    """Run the default saved plan for this robot."""
+class MaticPlanButton(_MaticSavedItemButton):
+    """Run one saved plan."""
 
-    _attr_translation_key = "run_selected_plan"
+    _attr_translation_key = "run_plan"
+    _placeholder = "plan"
+    _unrecorded_attributes = frozenset(
+        {"plan_id", "plan_name", "plan_enabled", "next_room"}
+    )
 
-    def __init__(self, entry: MaticConfigEntry) -> None:
-        super().__init__(entry)
-        self._serial_number = self.session.info.serial_number
-        self._plans = entry.runtime_data.cleaning_plans
-        self._attr_unique_id = f"{self._serial_number}_run_selected_plan"
+    def __init__(self, entry: MaticConfigEntry, plan_id: str, name: str) -> None:
+        super().__init__(entry, plan_id, name)
+        self._attr_unique_id = f"{self._serial_number}_{PLAN_BUTTON_KEY}_{plan_id}"
+        self._enabled = False
+        self._refresh()
 
     @property
-    def available(self) -> bool:
-        """Offer the button only while the default plan can run."""
-        if not super().available:
-            return False
+    def suggested_object_id(self) -> str:
+        """Name the entity ID after the plan rather than its random ID."""
+        return slugify(f"run {self._item_name}")
+
+    def _names(self) -> Mapping[str, str]:
+        return self._plans.catalog.plan_names(self._serial_number)
+
+    @callback
+    def _refresh(self) -> None:
+        """Preview the plan's next run, or nothing while it can't run."""
+        super()._refresh()
+        self._preview: dict[str, Any] | None = None
+        # A deleted plan's button can still see the map change before it goes.
+        with suppress(KeyError):
+            plan = self._plans.catalog.plan(self._serial_number, self._item_id)
+            self._enabled = bool(plan_setting(plan, "enabled"))
         floor_plan = self.session.floor.value
-        if not self._floor_coherent() or floor_plan is None:
-            return False
-        room_map = {room.id: room.name for room in floor_plan.rooms}
-        try:
-            self._plans.planning.preview(
+        if not self._published_floor_coherent or floor_plan is None:
+            return
+        with suppress(KeyError, ValueError):
+            self._preview = self._plans.planning.preview(
                 self._serial_number,
-                room_map,
+                {room.id: room.name for room in floor_plan.rooms},
+                self._item_id,
                 floor_token=plan_floor_token(floor_plan),
                 room_identities={
                     room.id: room_cadence_identity(floor_plan, room.id)
@@ -166,54 +254,68 @@ class MaticPlanButton(MaticPlanDataEntity, _MaticFloorBoundButton):
                 },
                 floor_plan=floor_plan,
             )
-        except KeyError, ValueError:
-            return False
-        return True
+
+    @property
+    def available(self) -> bool:
+        """Offer the button only while the plan can run."""
+        return super().available and self._preview is not None
+
+    @property
+    def capability_attributes(self) -> dict[str, Any]:
+        """Name the plan for Matic Map, also while the button is unavailable."""
+        return {
+            "plan_id": self._item_id,
+            "plan_name": self._item_name,
+            "plan_enabled": self._enabled,
+        }
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Name the room or custom area the next run starts with."""
+        preview = self._preview or {}
+        steps = preview.get("entries") or preview.get("rooms")
+        return {"next_room": steps[0]["name"] if steps else None}
 
     async def async_press(self) -> None:
-        """Run the default plan the way it is saved."""
+        """Run the plan the way it is saved."""
         await self.hass.services.async_call(
             DOMAIN,
-            "run_selected_plan",
-            {ATTR_ENTITY_ID: self._vacuum_entity_id()},
+            SERVICE_RUN_SELECTED_PLAN,
+            {ATTR_ENTITY_ID: self._vacuum_entity_id(), "plan": self._item_id},
             blocking=True,
             context=self._context,
         )
 
 
-class MaticAreaButton(MaticPlanDataEntity, _MaticFloorBoundButton):
-    """Run the custom area selected on the Matic device page."""
+class MaticAreaButton(_MaticSavedItemButton):
+    """Clean one saved custom area."""
 
-    _attr_translation_key = "clean_selected_area"
-    _attr_entity_registry_enabled_default = False
+    _attr_translation_key = "clean_area"
+    _placeholder = "area"
 
-    def __init__(self, entry: MaticConfigEntry) -> None:
-        super().__init__(entry)
-        self._serial_number = self.session.info.serial_number
-        self._areas = entry.runtime_data.cleaning_plans
-        self._attr_unique_id = f"{self._serial_number}_clean_selected_area"
+    def __init__(self, entry: MaticConfigEntry, area_id: str, name: str) -> None:
+        super().__init__(entry, area_id, name)
+        self._attr_unique_id = f"{self._serial_number}_{AREA_BUTTON_KEY}_{area_id}"
+
+    @property
+    def suggested_object_id(self) -> str:
+        """Name the entity ID after the area rather than its random ID."""
+        return slugify(f"clean {self._item_name}")
+
+    def _names(self) -> Mapping[str, str]:
+        return self._plans.catalog.area_names(self._serial_number)
 
     @property
     def available(self) -> bool:
-        """Expose the action only while a current custom area can be resolved."""
-        if not super().available or not self._floor_coherent():
-            return False
-        try:
-            self._areas.catalog.area(self._serial_number)
-        except KeyError:
-            return False
-        return True
+        """Offer the button only while the robot is on its current map."""
+        return super().available and self._published_floor_coherent
 
     async def async_press(self) -> None:
-        """Run the selected private custom area through the validated action."""
-        area = self._areas.catalog.area(self._serial_number)
+        """Clean the area with its saved settings."""
         await self.hass.services.async_call(
             DOMAIN,
-            "clean_area",
-            {
-                ATTR_ENTITY_ID: self._vacuum_entity_id(),
-                "area": area["id"],
-            },
+            SERVICE_CLEAN_AREA,
+            {ATTR_ENTITY_ID: self._vacuum_entity_id(), "area": self._item_id},
             blocking=True,
             context=self._context,
         )
@@ -268,12 +370,13 @@ class MaticPhotoRouteButton(_MaticRobotButton):
 
     _attr_translation_key = "photo_route"
 
-    def __init__(self, entry: MaticConfigEntry, route: PhotoRoute, prefix: str) -> None:
+    def __init__(self, entry: MaticConfigEntry, route_id: str, name: str) -> None:
         super().__init__(entry)
         self._routes = entry.runtime_data.photo_routes
-        self._route_id = route.route_id
-        self._attr_name = route.name
-        self._attr_unique_id = f"{prefix}{route.route_id}"
+        self._route_id = route_id
+        self._attr_name = name
+        serial_number = self.session.info.serial_number
+        self._attr_unique_id = f"{serial_number}_photo_route_{route_id}"
 
     @property
     def suggested_object_id(self) -> str:

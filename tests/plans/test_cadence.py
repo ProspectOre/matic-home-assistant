@@ -185,9 +185,8 @@ async def test_failed_plan_save_preserves_overlapping_mutation(hass) -> None:
         "serial", "home", {"name": "Home", "rooms": []}
     )
     await manager.catalog.async_save_plan(
-        "serial", "away", {"name": "Away", "rooms": []}, select=False
+        "serial", "away", {"name": "Away", "rooms": []}
     )
-    await manager.catalog.async_select_plan("serial", "away")
 
     first_write_started = asyncio.Event()
     release_first_write = asyncio.Event()
@@ -210,13 +209,15 @@ async def test_failed_plan_save_preserves_overlapping_mutation(hass) -> None:
 
     second_started = asyncio.Event()
 
-    async def select_home():
+    async def rename_away():
         second_started.set()
-        await manager.catalog.async_select_plan("serial", "home")
+        await manager.catalog.async_save_plan(
+            "serial", "away", {"name": "Changed Away", "rooms": []}
+        )
 
-    second = asyncio.create_task(select_home())
+    second = asyncio.create_task(rename_away())
     await asyncio.wait_for(second_started.wait(), timeout=1)
-    assert manager.repository.robot("serial")["selected_plan"] == "away"
+    assert manager.catalog.plan_names("serial")["away"] == "Away"
     assert not second.done()
 
     release_first_write.set()
@@ -227,9 +228,9 @@ async def test_failed_plan_save_preserves_overlapping_mutation(hass) -> None:
     assert isinstance(first_result, OSError)
     assert second_result is None
     assert manager.catalog.plan("serial", "home")["name"] == "Home"
-    assert manager.repository.robot("serial")["selected_plan"] == "home"
+    assert manager.catalog.plan_names("serial")["away"] == "Changed Away"
     assert persisted[-1]["plans"]["home"]["name"] == "Home"
-    assert persisted[-1]["selected_plan"] == "home"
+    assert persisted[-1]["plans"]["away"]["name"] == "Changed Away"
 
 
 async def test_failed_reordered_plan_save_serializes_completion_cadence_credit(

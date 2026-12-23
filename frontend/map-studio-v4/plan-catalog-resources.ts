@@ -104,7 +104,7 @@ export class PlanCatalogResources {
       const initialDefaults = !state.resources.plans.value && !state.selection.roomIds.length
         ? plans.cleaningDefaults : undefined;
       const planId = state.workflow === "plan"
-        ? state.selection.planId : plans.selectedPlan || plans.plans[0]?.id || null;
+        ? state.selection.planId : plans.plans[0]?.id ?? null;
       const plan = plans.plans.find((candidate) => candidate.id === planId);
       this.#store.dispatch({
         type: "transition",

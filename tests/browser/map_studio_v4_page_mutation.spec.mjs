@@ -140,11 +140,10 @@ async function createPendingMutation(page, kind, { planId = "daily", planName = 
       };
       run.planCatalog = {
         ...run.planCatalog,
-        selectedPlan: "other",
         plans: [stalePlan, {
           ...stalePlan,
           id: "other",
-          name: "Globally selected other plan",
+          name: "Other plan",
           rooms: [staleRoom],
         }],
       };
@@ -443,7 +442,6 @@ test.describe("page suspension preserves transmitted map mutations", () => {
         command: run.store.value.command,
         readAborted: run.planRead.signal.aborted,
         catalogName: run.store.value.resources.plans.value?.plans[0]?.name,
-        catalogSelection: run.store.value.resources.plans.value?.selectedPlan,
         draftName: run.store.value.planDraft.name,
         draftMopNext: run.store.value.planDraft.rooms[0]?.cadence?.doMopNext,
         draftMopProgress: run.store.value.planDraft.rooms[0]?.cadenceProgress?.mopProgress,
@@ -454,7 +452,6 @@ test.describe("page suspension preserves transmitted map mutations", () => {
       command: "pending",
       readAborted: true,
       catalogName: "Stale cached plan name",
-      catalogSelection: "other",
       draftName: "Retained clean editor",
       draftMopNext: true,
       draftMopProgress: 3,
@@ -478,7 +475,6 @@ test.describe("page suspension preserves transmitted map mutations", () => {
         draftDirty: state.planDraft.dirty,
         draftRoomMode: state.planDraft.rooms[0]?.cleaningMode,
         catalogName: state.resources.plans.value?.plans[0]?.name,
-        catalogSelection: state.resources.plans.value?.selectedPlan,
         draftMopNext: state.planDraft.rooms[0]?.cadence?.doMopNext,
         draftMopProgress: state.planDraft.rooms[0]?.cadenceProgress?.mopProgress,
         plansCallCount: run.plansCallCount,
@@ -500,7 +496,6 @@ test.describe("page suspension preserves transmitted map mutations", () => {
       draftDirty: false,
       draftRoomMode: "vacuum",
       catalogName: "Stale cached plan name",
-      catalogSelection: "other",
       draftMopNext: true,
       draftMopProgress: 3,
       plansCallCount: suspended.plansCallCount,
@@ -523,7 +518,6 @@ test.describe("page suspension preserves transmitted map mutations", () => {
       };
       run.planCatalog = {
         ...run.planCatalog,
-        selectedPlan: "other",
         plans: run.planCatalog.plans.map((plan) => plan.id === "daily"
           ? { ...plan, name: "Refreshed daily plan", rooms: [updatedRoom] }
           : plan),
@@ -537,7 +531,6 @@ test.describe("page suspension preserves transmitted map mutations", () => {
         pageActive: state.pageActive,
         planStatus: state.resources.plans.status,
         selection: state.selection.planId,
-        catalogSelection: state.resources.plans.value?.selectedPlan,
         draftName: state.planDraft.name,
         doMopNext: room?.cadence?.doMopNext,
         mopProgress: room?.cadenceProgress?.mopProgress,
@@ -547,7 +540,6 @@ test.describe("page suspension preserves transmitted map mutations", () => {
       pageActive: true,
       planStatus: "ready",
       selection: "daily",
-      catalogSelection: "other",
       draftName: "Refreshed daily plan",
       doMopNext: false,
       mopProgress: 0,

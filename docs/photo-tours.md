@@ -72,7 +72,7 @@ the robot's preview, or of the full image when there is no preview. Set
 `full_resolution: true` only when a full photo is wanted; `preview_url` always
 refers to the preview. `map_url` opens the photo in Matic Map's Photos, for
 a notification to open on a tap. Each photo also fires `matic_robot_photo_taken` with the
-same fields, with links that need a signed-in user.
+same fields; its links open for a signed-in user who can see Latest photo.
 
 In Matic Map, Photos and Activity show sharp thumbnails from the original photos. Notification previews stay unchanged.
 

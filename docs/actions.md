@@ -24,7 +24,7 @@ Assistant user settings. The full schema is in [services.yaml](../custom_compone
 | Clean room sequence (`clean_room_sequence`) | `rooms` (up to 100, in order), each a `room` with optional `cleaning_mode` and `coverage_setting`; omitted values use the robot defaults. Or `all_rooms: true` for every room on the current floor, with the robot defaults. Optional `return_to_base` (default `true`). Matic Map's **Clean everything** and **Choose rooms** use this action. |
 | Preview room sequence (`preview_room_sequence`) | Takes the same fields and returns each room's effective settings and due work, and a `preview_token`, without starting cleaning. Administrators only. |
 | Clean custom area (`clean_area`) | Required `area` (name or ID); optional `cleaning_mode` and `coverage_setting`; omitted values use the robot defaults. |
-| Run plan (`run_selected_plan`) | Runs `plan`, or the default plan, the way it is saved. Optional `run_behavior` picks the order for this run instead: `intelligent` (Smart Order) starts with the rooms and custom areas that have waited longest, and `ordered` (Saved order) goes top to bottom. Optional `preview_token` from Preview next plan run refuses the run if the plan changed since, or if `run_behavior` asks for a different order than the preview showed. |
+| Run plan (`run_selected_plan`) | Runs `plan` the way it is saved. Optional `run_behavior` picks the order for this run instead: `intelligent` (Smart Order) starts with the rooms and custom areas that have waited longest, and `ordered` (Saved order) goes top to bottom. Optional `preview_token` from Preview next plan run refuses the run if the plan changed since, or if `run_behavior` asks for a different order than the preview showed. |
 | Stop cleaning (`stop_intelligent_cleaning`) | Stops the running plan and docks, following its Smart Stop setting. See [stopping a plan](#stopping-a-plan). |
 
 0.6 replaced Run Smart Order and Run saved order with Run plan's `run_behavior`.
@@ -56,12 +56,12 @@ actions:
 Sequence actions support `use_room_schedule` (add due shared work) and
 `override_room_schedule` (keep settings); matching cleans count. Clean room sequence accepts `preview_token` and refuses stale runs.
 
-Leave `plan` empty to use the default plan; List cleaning plans returns every
-plan's name and ID. Cleaning modes: `vacuum`, `mop`, `vacuum_and_mop`. Vacuum
-coverage: `quick`, `standard` (Optimal), `heavy_duty`; it does not change
-mopping, so use Double-pass mopping for an extra mop pass. Use Home Assistant's
-vacuum actions to pause, resume and dock; `vacuum.clean_area` cleans the rooms
-linked to the Home Assistant Areas you pick, with the default mode and coverage.
+Leave `plan` empty only while the robot has one plan. With several, the action fails, and a Repair
+names the automation or script that called it. List cleaning plans returns every plan's name and ID.
+Cleaning modes: `vacuum`, `mop`, `vacuum_and_mop`. Vacuum coverage: `quick`, `standard` (Optimal),
+`heavy_duty`; it does not change mopping, so use Double-pass mopping for an extra mop pass. Use Home
+Assistant's vacuum actions to pause, resume and dock; `vacuum.clean_area` cleans the rooms linked to
+the Home Assistant Areas you pick, with the default mode and coverage.
 
 Omitted fields use **Default cleaning mode** and **Default vacuum coverage**.
 This changes automations relying on vacuum+mop and standard. Set both fields

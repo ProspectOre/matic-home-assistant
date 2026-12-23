@@ -156,7 +156,7 @@ test("a switch has Home Assistant's look: a thin track under a thumb that takes 
 });
 
 const disabledCatalog = {
-  rooms: [{ room_id: "kitchen", name: "Kitchen" }], selected_plan: "daily",
+  rooms: [{ room_id: "kitchen", name: "Kitchen" }],
   plans: [{ id: "daily", name: "Daily", enabled: false, run_behavior: "ordered",
     rooms: [{ room_id: "kitchen", cleaning_mode: "vacuum", coverage_setting: "standard" }],
     room_order: ["kitchen"], return_to_base: true, finish_current_room: false,
@@ -180,7 +180,7 @@ test("a turned-off plan turns on from Run with one save", async ({ page }) => {
   await expect(panel.getByRole("button", { name: "Edit Daily", exact: true })).toBeVisible();
 });
 
-const areaCatalog = (status, canRebind = false) => ({ rooms: [], selected_area: null,
+const areaCatalog = (status, canRebind = false) => ({ rooms: [],
   scene_url: "/api/matic_robot/slam_scene/synthetic", floor_token: "a".repeat(64),
   areas: [{ id: "rug", name: "Rug", circles: [{ x: 0, y: 0, radius: 0.2 }], cleaning_mode: "vacuum",
     coverage_setting: "standard", status, can_rebind: canRebind }] });

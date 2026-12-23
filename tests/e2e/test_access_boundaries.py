@@ -98,6 +98,8 @@ async def test_a_run_button_needs_control_of_the_vacuum(
         blocking=True,
     )
     await hass.async_block_till_done()
+    button = "button.simulated_matic_run_daily"
+    assert hass.states.get(button) is not None
     user = MockUser().add_to_hass(hass)
     user.mock_policy({"entities": {"domains": {"button": True}}})
 
@@ -105,7 +107,7 @@ async def test_a_run_button_needs_control_of_the_vacuum(
         await hass.services.async_call(
             "button",
             "press",
-            {"entity_id": "button.simulated_matic_run_selected_plan"},
+            {"entity_id": button},
             blocking=True,
             context=Context(user_id=user.id),
         )

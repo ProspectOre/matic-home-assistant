@@ -8,7 +8,7 @@ type AreaCatalogGeometry = Pick<typeof import("./area-outline"), "validOutline">
 
 export const parseAreasCatalog = (value: unknown, helpers: AreaCatalogHelpers, geometry: AreaCatalogGeometry): AreasCatalog => {
   const { ContractError, objectValue, boundedString, boundedNumber, booleanValue,
-    privatePath, parseRooms, parseCleaningMode, parseCoverage, selectedId } = helpers;
+    privatePath, parseRooms, parseCleaningMode, parseCoverage } = helpers;
   const { validOutline } = geometry;
   const parseOutline = (value: unknown): AreaOutline | null => {
     if (value === undefined || value === null) return null;
@@ -91,7 +91,6 @@ export const parseAreasCatalog = (value: unknown, helpers: AreaCatalogHelpers, g
         canRebind: booleanValue(area.can_rebind, "invalid-area-rebind"),
       } satisfies SavedArea;
     }),
-    selectedArea: selectedId(payload.selected_area, "invalid-selected-area"),
     zones: payload.zones === undefined ? []
       : Array.isArray(payload.zones) && payload.zones.length <= 64 ? payload.zones.map(parseZone)
         : (() => { throw new ContractError("invalid-zone"); })(),

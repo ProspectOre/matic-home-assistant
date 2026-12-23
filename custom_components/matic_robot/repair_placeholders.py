@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import Literal
 from urllib.parse import quote
 
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 
 from .const import DOMAIN, MATIC_MAP_URL_PATH
 
@@ -36,3 +38,21 @@ def repair_placeholders(hass: HomeAssistant, entry_id: str) -> dict[str, str]:
         "name": entry.title if entry is not None else FALLBACK_ROBOT_NAME,
         "device_url": f"/config/integrations/integration/{DOMAIN}",
     }
+
+
+@callback
+def automation_links(hass: HomeAssistant, entity_ids: Iterable[str]) -> str:
+    """List automations and scripts by name, linked to their editors."""
+    registry = er.async_get(hass)
+    lines = []
+    for entity_id in entity_ids:
+        state = hass.states.get(entity_id)
+        name = state.name if state is not None else entity_id
+        entry = registry.async_get(entity_id)
+        # One written in YAML without an ID has no editor to open.
+        lines.append(
+            f"- {name} (`{entity_id}`)"
+            if entry is None
+            else f"- [{name}](/config/{entry.domain}/edit/{entry.unique_id})"
+        )
+    return "\n".join(lines)

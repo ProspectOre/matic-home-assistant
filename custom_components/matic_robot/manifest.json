@@ -11,6 +11,7 @@
     "panel_custom",
     "recorder",
     "repairs",
+    "script",
     "websocket_api"
   ],
   "categories": [

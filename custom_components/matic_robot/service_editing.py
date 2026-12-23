@@ -114,7 +114,7 @@ async def _async_reset_plan_history(
     call: ServiceCall,
     entity_ids: list[str],
 ) -> None:
-    """Reset selected or explicitly named durable cleaning history."""
+    """Reset one plan's durable cleaning history, or every plan's."""
     _entity_id, _entry, serial_number, _room_map = context.saved_plan_context(
         hass, entity_ids
     )
@@ -216,14 +216,12 @@ async def _async_list_plans(
     call: ServiceCall,
     entity_ids: list[str],
 ) -> dict[str, Any]:
-    """Return every canonical plan definition and current selection."""
+    """Return every canonical plan definition."""
     entity_id, _entry, serial_number, room_map = context.saved_plan_context(
         hass, entity_ids, require_rooms=False
     )
-    snapshot = manager.history.snapshot(serial_number)
     return {
         "entity_id": entity_id,
-        "selected_plan": snapshot.get("selected_plan"),
         "room_count": len(room_map),
         "plans": [
             {"id": plan_id, **plan}
@@ -317,7 +315,6 @@ async def _async_save_plan(
             serial_number,
             plan_id,
             plan,
-            select=call.data["select"],
             create_only=call.data.get("create_only", False),
             floor_token=cadence_floor_token,
             room_identities=room_identities,
