@@ -19,6 +19,7 @@ from custom_components.matic_robot.managed_run import (
 )
 from custom_components.matic_robot.plan_model import CleaningRoom
 from custom_components.matic_robot.restart import async_recover_managed_run
+from tests.event_capture import record_events
 from tests.plans.fakes import recovery_record
 from tests.session_fakes import FakeRobot, direct_state
 from tests.wire_builders import _session_identity
@@ -95,8 +96,7 @@ async def test_recovered_stop_uses_native_settlement_and_correlated_dock(
             client.async_get_state.return_value = direct_state(charging_idle=True)
 
     client.async_send_user_command.side_effect = command
-    docked = []
-    hass.bus.async_listen("matic_robot_plan_docked", docked.append)
+    docked = record_events(hass, "matic_robot_plan_docked")
     with (
         patch(
             "custom_components.matic_robot.managed_observation.async_wait_with_native_identity",

@@ -2,6 +2,7 @@
 
 from custom_components.matic_robot.firmware import MAX_HISTORY
 from tests import test_firmware as firmware_tests
+from tests.event_capture import record_events
 
 
 async def test_tracker_persists_snapshots_caps_history_and_summarizes(
@@ -74,8 +75,7 @@ async def test_tracker_persists_snapshots_caps_history_and_summarizes(
     )
     delete_issue.assert_called_once()
 
-    analysis_events = []
-    hass.bus.async_listen("matic_robot_firmware_analyzed", analysis_events.append)
+    analysis_events = record_events(hass, "matic_robot_firmware_analyzed")
     with firmware_tests.patch(
         "custom_components.matic_robot.firmware.ir.async_create_issue"
     ) as create_issue:

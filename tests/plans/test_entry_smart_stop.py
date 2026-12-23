@@ -9,6 +9,7 @@ from custom_components.matic_robot.const import DOMAIN
 from custom_components.matic_robot.managed_executor import async_finish_plan_run
 from custom_components.matic_robot.plan_records import RecoveryCheckpoint
 from custom_components.matic_robot.run_stop_policy import ManagedStopPolicy
+from tests.event_capture import record_events
 from tests.plans.fakes import memory_manager
 
 
@@ -149,8 +150,7 @@ async def test_recovered_graceful_stop_without_a_valid_target_reports_only_a_sto
     )
     robot = manager.repository.robot("serial")
     robot["last_run"].update(stop_intent="after_room", smart_stop_target=target)
-    finished = []
-    hass.bus.async_listen(f"{DOMAIN}_plan_finished", finished.append)
+    finished = record_events(hass, f"{DOMAIN}_plan_finished")
     await async_finish_plan_run(
         hass,
         manager,

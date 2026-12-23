@@ -9,6 +9,7 @@ from custom_components.matic_robot.client.commands import UserCommand
 from custom_components.matic_robot.client.exceptions import MaticError
 from custom_components.matic_robot.const import DOMAIN
 from custom_components.matic_robot.managed_executor import async_execute_rooms
+from tests.event_capture import record_events
 from tests.plans.fakes import (
     OWNED_SESSION,
     heavy_room,
@@ -181,8 +182,7 @@ async def test_a_takeover_during_the_end_of_run_read_sends_no_dock(hass) -> None
     reported = FakeRobot()
     reported.show("idle")
     manager = memory_manager(hass)
-    finished = []
-    hass.bus.async_listen(f"{DOMAIN}_plan_finished", finished.append)
+    finished = record_events(hass, f"{DOMAIN}_plan_finished")
 
     async def read_then_replace():
         manager.control.replace_managed_motion("serial")

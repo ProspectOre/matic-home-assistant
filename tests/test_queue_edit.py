@@ -34,6 +34,7 @@ from custom_components.matic_robot.run_machine import (
     RunProgress,
     transition,
 )
+from tests.event_capture import record_events
 from tests.plans.fakes import memory_manager, run_plan_call
 from tests.test_entities import _entry
 
@@ -113,10 +114,7 @@ async def _running_plan(hass, *, run: Run | None = None, **fields: Any):
 
 
 def _events(hass, *names: str) -> list[Any]:
-    events: list[Any] = []
-    for name in names:
-        hass.bus.async_listen(f"matic_robot_{name}", events.append)
-    return events
+    return record_events(hass, *(f"matic_robot_{name}" for name in names))
 
 
 async def test_skipping_a_room_in_a_later_leg_settles_it(hass) -> None:
