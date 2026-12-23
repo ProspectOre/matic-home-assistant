@@ -59,6 +59,8 @@ const underway = (state: WorkspaceState, hass: HassLike | undefined): boolean =>
  * A saved plan that runs while the robot sits docked between legs shows in
  * the history sensor's run or, for a plan of custom areas only, which has no
  * rooms to count, in its `plan_running`; it counts as a start under way.
+ * While the robot reports cleaning or paused, that is the run itself, so
+ * Pause or Resume stays on offer.
  */
 const nowState = (state: WorkspaceState, hass: HassLike | undefined, sent = false): WorkspaceState => ({
   ...state,
@@ -66,7 +68,7 @@ const nowState = (state: WorkspaceState, hass: HassLike | undefined, sent = fals
   dataMode: "live",
   unconfirmedStart: false,
   host: { ...state.host, administrator: true },
-  command: sent || underway(state, hass) ? "starting" : "idle",
+  command: sent || (state.activity !== "cleaning" && state.activity !== "paused" && underway(state, hass)) ? "starting" : "idle",
 });
 
 /** Whether the robot has work this user can stop. */
