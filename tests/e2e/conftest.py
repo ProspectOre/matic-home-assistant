@@ -5,6 +5,7 @@ from __future__ import annotations
 import socket
 from collections.abc import AsyncIterator
 from functools import partialmethod
+from importlib.util import find_spec
 from pathlib import Path
 from uuid import uuid4
 
@@ -20,7 +21,7 @@ from pytest_homeassistant_custom_component.common import (
     mock_integration,
 )
 
-from custom_components.matic_robot.client import queue_progress, tls
+from custom_components.matic_robot.client import tls
 from custom_components.matic_robot.client.api import MaticHermesClient
 from custom_components.matic_robot.client.auth import HermesCredential
 from custom_components.matic_robot.const import DOMAIN
@@ -33,6 +34,8 @@ from .hermes_sim import (
 from .plan_run import PlanRun
 from .sim_config_entry import entry_data
 from .sim_mission import SimFloor, two_room_floor
+
+_QUEUE_PROGRESS = "custom_components.matic_robot.client.queue_progress"
 
 
 @pytest.fixture
@@ -60,7 +63,9 @@ async def simulator(
     running = await start_simulator(robot, tmp_path)
     monkeypatch.setattr(tls, "MATIC_INTERMEDIATE_CA", running.ca_path)
     # The simulator never names a neighboring room while it cleans.
-    monkeypatch.setattr(queue_progress, "SETTLED_SECONDS", 0)
+    # The upgrade drill also runs this with 0.5, which has no such wait.
+    if find_spec(_QUEUE_PROGRESS):
+        monkeypatch.setattr(f"{_QUEUE_PROGRESS}.SETTLED_SECONDS", 0)
     # The client dials the robot's mDNS name first; answer it with loopback.
     resolve = socket.getaddrinfo
 
