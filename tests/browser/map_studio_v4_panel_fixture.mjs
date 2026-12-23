@@ -371,6 +371,27 @@ export async function installPanelFixture(page, {
         if (options.method === "PUT") Object.assign(saved, JSON.parse(options.body));
         return json(saved);
       }
+      // names_view.py: the robot's names, or window.__namesReply ({ status, body }) in their place.
+      if (path === "/api/matic_robot/names/synthetic-entry") {
+        const names = window.__names ??= { robot: "Dusty", home_assistant: null,
+          floors: [{ id: 7, name: "Ground", active: true }], rooms: [{ id: "r1", name: "Kitchen" }, { id: "r2", name: "Hall" }] };
+        if (options.method === "PUT") (window.__nameWrites ??= []).push(JSON.parse(options.body));
+        const reply = window.__namesReply;
+        if (reply) return new Response(JSON.stringify(reply.body ?? null), { status: reply.status, headers: { "Content-Type": "application/json" } });
+        if (options.method === "PUT") {
+          const { name, floor, room } = JSON.parse(options.body);
+          if (floor === undefined && room === undefined) names.robot = name;
+          else [...names.floors, ...names.rooms].find(({ id }) => id === (floor ?? room)).name = name;
+        }
+        return json(names);
+      }
+      // photo_delete_view.py: recorded, then answered with window.__photoDeleteStatus or 204.
+      if (photoGallery && options.method === "DELETE" && /^\/api\/matic_robot\/photo_gallery\/synthetic-entry\/photos\/[^/]+$/.test(path)) {
+        (window.__photoDeletes ??= []).push(path.split("/").at(-1));
+        await window.__photoDeleteHold;
+        const status = window.__photoDeleteStatus ?? 204;
+        return new Response(status === 409 ? '{"error":"unconfirmed"}' : null, { status });
+      }
       // schedule_edit_view.py: the robot's own list; an edit names one row and its revision.
       if (path === "/api/matic_robot/schedules/synthetic-entry") {
         const rows = window.__schedules ??= [];

@@ -42,6 +42,8 @@ VIEWPOINT_API_URL = (
 PHOTO_ROUTES_API_URL = "/api/matic_robot/photo_gallery/{entry_id}/routes"
 PHOTO_ROUTE_API_URL = "/api/matic_robot/photo_gallery/{entry_id}/routes/{route_id}"
 PHOTO_STAR_API_URL = "/api/matic_robot/photo_gallery/{entry_id}/photos/{photo_id}/star"
+PHOTO_API_URL = "/api/matic_robot/photo_gallery/{entry_id}/photos/{photo_id}"
+NAMES_API_URL = "/api/matic_robot/names/{entry_id}"
 
 PRIVATE_NO_STORE_HEADERS = {
     "Cache-Control": "private, no-store, max-age=0",

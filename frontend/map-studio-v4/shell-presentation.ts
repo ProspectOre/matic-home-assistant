@@ -271,7 +271,7 @@ export const showsLiveClean = (state: WorkspaceState): boolean => {
 
 // Keep a specific refusal beside its originating shortcut.
 export const motionOnly = (state: WorkspaceState): boolean =>
-  state.command === "starting" || state.command === "settling" ||
+  state.activity === "starting" || state.command === "starting" || state.command === "settling" ||
   (state.command === "failed" && (state.notice?.key === unconfirmed.key || state.notice?.key === "v4_no_new_report")) ||
   (!!state.unconfirmedStart && (state.notice?.tone !== "error" || state.notice.key === unconfirmed.key || state.notice.key === STOP_UNCONFIRMED.key));
 

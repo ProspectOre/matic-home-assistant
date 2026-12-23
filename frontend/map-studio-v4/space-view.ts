@@ -46,13 +46,12 @@ font: var(--ms-t-meta);
 .problem, .notice[data-tone="warning"] { --ms-local: color-mix(in srgb, var(--notice-tone) 12%, var(--ms-surface-card)); color: var(--ms-text); }
 .problem { --notice-tone: var(--ms-danger); }
 .notice[data-tone="warning"] { --notice-tone: var(--ms-warning); }
-.list { display: grid; gap: var(--ms-space-2); }
 .group { display: grid; gap: var(--ms-space-2); }
 
 .problem p { margin: 0; }
 @media (forced-colors: active) { .problem, .notice { border: 1px solid CanvasText; } .floor[aria-current="true"] { forced-color-adjust: none; color: HighlightText; background: Highlight; border-color: Highlight; } }
 .toolbar { display: flex; flex-wrap: wrap; gap: var(--ms-space-2); }
-.floor small, .snapshot small, .list-button small { margin-inline-start: auto; color: color-mix(in srgb, var(--ms-text) 78%, var(--ms-local)); font-weight: var(--ms-w-regular); }
+.floor small, .snapshot small { margin-inline-start: auto; color: color-mix(in srgb, var(--ms-text) 78%, var(--ms-local)); font-weight: var(--ms-w-regular); }
 .timeline { display: grid; gap: var(--ms-space-2); }
 .timeline-ends { display: flex; justify-content: space-between; margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 .lines { display: grid; gap: 0.125rem; color: var(--ms-text); font: var(--ms-t-meta); }

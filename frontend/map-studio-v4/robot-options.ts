@@ -205,7 +205,7 @@ class RobotOptions extends LitElement {
       <div class="photo">
         <button class="ms-row" type="button" aria-expanded=${String(this.#open)} ?disabled=${!connected && !this.#open}
           @click=${(event: Event) => this.#toggle(event)}>
-          <span class="ms-row__body"><strong>${this.#t("v4_photo_privacy", "Photo privacy")}</strong>
+          <span class="ms-row__body"><span>${this.#t("v4_photo_privacy", "Photo privacy")}</span>
             ${this.#open ? nothing : html`<small>${this.#t("v4_photo_privacy_detail", "Photo checks and no-photo rooms")}</small>`}</span>
           <span class="ms-row__trail">${icon(this.#open ? iconChevronUp : iconChevronDown)}</span>
         </button>

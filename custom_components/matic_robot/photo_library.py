@@ -33,6 +33,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .client import (
+    PHOTO_COLLECTION,
     HermesCollectionEntry,
     MaticError,
     RobotPhoto,
@@ -47,7 +48,6 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 STORAGE_VERSION = 1
-PHOTO_COLLECTION = "instamatic_snaps"
 MAX_PHOTO_ENTRIES = 64
 # The robot counts down for about 9 s and stores the photo about 6 s after
 # the command, so the first read waits past both and a second read covers a
@@ -160,6 +160,10 @@ class PhotoLibrary:
         self._expected: deque[_Expectation] = deque()
         self._listeners: set[Callable[[], None]] = set()
         self._lock = asyncio.Lock()
+        # One deletion at a time: each is confirmed by the other photos staying.
+        self._deleting = asyncio.Lock()
+        # A read that began before a deletion can still deliver the photo.
+        self._deleted: set[str] = set()
         self._unsaved = False
         self._closed = False
         # Photos up to this capture time were removed to stay under the size
@@ -270,6 +274,39 @@ class PhotoLibrary:
             self._async_changed()
             return record
 
+    async def async_delete(self, photo_id: str) -> bool:
+        """Delete a photo from the robot and then from Home Assistant.
+
+        The robot is asked even about a photo Home Assistant no longer keeps.
+        Raises MaticError, and keeps the photo here, when the robot does not
+        confirm the deletion. Return False when the library closed meanwhile,
+        so its copy is still on disk.
+
+        A caller that gives up, such as a closed browser tab, does not stop a
+        deletion the robot may already have received.
+        """
+        return await asyncio.shield(
+            self._hass.async_create_task(
+                self._async_delete(photo_id), "Matic photo deletion"
+            )
+        )
+
+    async def _async_delete(self, photo_id: str) -> bool:
+        async with self._deleting:
+            if photo_id in self._deleted:
+                return True
+            await self._client.async_delete_photo(photo_id)
+            async with self._lock:
+                if self._closed:
+                    return False
+                self._deleted.add(photo_id)
+                if self._records.pop(photo_id, None) is not None:
+                    await self._hass.async_add_executor_job(
+                        self._delete_files, [photo_id]
+                    )
+                    self._async_changed()
+            return True
+
     async def async_file_check(self, photo_id: str, check: CheckShot) -> None:
         """Note which stop of a check a saved photo shows."""
         async with self._lock:
@@ -330,7 +367,11 @@ class PhotoLibrary:
             saved = failed = False
             for entry in entries:
                 photo = _decode(entry)
-                if photo is None or photo.photo_id in self._records:
+                if (
+                    photo is None
+                    or photo.photo_id in self._records
+                    or photo.photo_id in self._deleted
+                ):
                     continue
                 if dt_util.utcnow() - photo.captured_at > MAX_PHOTO_AGE or (
                     self._evicted_through is not None
