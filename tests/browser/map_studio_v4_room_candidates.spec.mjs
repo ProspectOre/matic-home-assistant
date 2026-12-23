@@ -295,7 +295,7 @@ test("Rooms source UI labels the daily cap, reports progress and emits its setti
     const plans = state.resources.plans.value;
     state.resources.plans.value = { ...plans, rooms: plans.rooms.map((room) => room.roomId === "room-a"
       ? { ...room, dailyLimit: { limit: 3, completedToday: 1, reached: false } }
-      : room.roomId === "room-b" ? { ...room, dailyLimit: { limit: 2, completedToday: 2, reached: true } }
+      : room.roomId === "room-b" ? { ...room, dailyLimit: { limit: 2, completedToday: 1, reached: false } }
         : room.roomId === "room-c" ? { ...room, dailyLimit: { limit: 2, completedToday: 0, reached: true, reason: "completion_history_unverified" } }
           : room) };
     const admitted = state.manualRoomPreview.value;
@@ -327,6 +327,10 @@ test("Rooms source UI labels the daily cap, reports progress and emits its setti
   await expect(view.getByText("Daily limit reached · 0 of 2")).toHaveCount(0);
   await expect(view.locator(".check-lines")).toContainText("Skipping Living room and Office this time.");
   await expect(view.locator(".check-lines")).not.toContainText("when the limit resets");
+  // The room list was read before Living room's second clean, the check of this clean after it: the room's page says what its row says.
+  await view.getByRole("button", { name: "Settings for Living room" }).click();
+  await expect(view.getByRole("region", { name: "Limits", exact: true })).toContainText("2 of 2 completed today");
+  await view.evaluate(el => { el.state = { ...el.state, expandedRoom: null }; });
   await view.getByRole("button", { name: "Settings for Kitchen" }).click();
   await view.getByText("Daily clean limit", { exact: true }).click();
   const cap = view.getByRole("group", { name: "Daily clean limit for Kitchen" });
