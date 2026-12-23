@@ -107,6 +107,8 @@ export class HouseholdControls implements ReactiveController {
     for (const wait of this.#waits.values()) clearTimeout(wait);
     this.#waits.clear();
     this.#sent.clear();
+    // The buttons drawn as held are free again.
+    this.#host.requestUpdate();
   }
 
   readonly #t = (key: string, fallback: string, placeholders?: Readonly<Record<string, string | number>>): string =>

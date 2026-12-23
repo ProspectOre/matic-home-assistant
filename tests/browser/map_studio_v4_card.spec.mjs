@@ -188,6 +188,15 @@ test("a card taken off the page stops reading the map, and returns with it", asy
   await drawn(card);
 });
 
+test("a card taken off the page before an answer has its buttons back when it returns", async ({ page }) => {
+  const card = await loadCard(page, { config: { show_map: false } });
+  await page.evaluate(() => { window.__card.hangs = true; });
+  await button(card, "Clean everything").click();
+  await expect(button(card, "Clean everything")).toHaveAttribute("aria-disabled", "true");
+  await page.evaluate(() => { const { card } = window.__card; card.remove(); document.getElementById("cell").append(card); });
+  await expect(button(card, "Clean everything")).not.toHaveAttribute("aria-disabled", "true");
+});
+
 test("a card whose module fails to load says what to do", async ({ page }) => {
   await page.route("**/map_studio_v4/card.js", (route) => route.abort());
   const card = await loadCard(page);
