@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+from unittest.mock import AsyncMock
+
 import pytest
 from homeassistant.core import HomeAssistant
+
+from custom_components.matic_robot import managed_dispatch
 
 from . import hermes_sim
 from .hermes_sim import Phase, SimulatedRobot
@@ -75,11 +79,42 @@ async def test_a_clean_that_ends_low_on_charge_keeps_its_credit(
     assert len(plan.coverage_commands()) == 1
 
 
+async def test_a_recharge_that_began_during_a_pause_keeps_its_credit(
+    plan: PlanRun, robot: SimulatedRobot
+) -> None:
+    await plan.start()
+    robot.finish_room()
+    await plan.poll()
+    robot.finish_room()
+    robot._set_phase(Phase.PAUSED)
+    await plan.held_for("paused")
+    robot.low_charge_recharge()
+    await plan.poll()
+    robot.finish_session()
+    robot.arrive_at_dock()
+
+    finished = await plan.outcome()
+    expect_finished(
+        finished, "completed", "all_rooms_verified", 2, "docked", "charging"
+    )
+    assert len(plan.coverage_commands()) == 1
+
+
 @pytest.mark.parametrize("rooms", [("Kitchen",), ("Kitchen", "Study")])
+@pytest.mark.parametrize("link_drops", [False, True])
 async def test_a_stop_while_charging_earns_no_credit(
-    plan: PlanRun, robot: SimulatedRobot, rooms: tuple[str, ...]
+    plan: PlanRun,
+    robot: SimulatedRobot,
+    monkeypatch: pytest.MonkeyPatch,
+    rooms: tuple[str, ...],
+    link_drops: bool,
 ) -> None:
     """The robot can list a stopped room as completed."""
+    if link_drops:
+        # The cleanup then cannot read that the task is gone.
+        monkeypatch.setattr(
+            managed_dispatch, "async_cleanup_managed_motion", AsyncMock()
+        )
     await plan.start(*rooms)
     for _room in rooms:
         robot.finish_room()
@@ -102,6 +137,9 @@ async def test_a_stop_while_charging_earns_no_credit(
         rooms=len(rooms),
     )
     assert len(plan.coverage_commands()) == 1
+    # An older record can list the room, so nothing may read it again later.
+    ledger = plan.entry.runtime_data.cleaning_plans.ledger
+    assert ledger.pending_native_reconciliation(robot.serial_number) is None
     history = plan.entry.runtime_data.cleaning_plans.history
     for _wait in range(5):
         await plan.poll()

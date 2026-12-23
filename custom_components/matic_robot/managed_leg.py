@@ -40,6 +40,7 @@ from .leg_finish import async_end_after_current_room
 from .leg_settlement import LegSettlement, RoomResult, fire_room_event
 from .managed_run import (
     NativeTaskEndedError,
+    NativeTaskStoppedError,
     PlanCancelledError,
     PreparedRoomDispatch,
     RoomInterruptedError,
@@ -522,12 +523,14 @@ class _LegRun:
         """Hold the leg; return False once history settles a mission that ended.
 
         A mission that finished low on charge can look held until the robot
-        clears its identity, so its history decides.
+        clears its identity, so its history decides. The charge can also begin
+        during another hold.
         """
+        assert self.room_observer is not None
         try:
             await self.async_hold(reason, seconds)
         except NativeTaskEndedError:
-            if reason != "low_charge":
+            if reason != "low_charge" and not self.room_observer.recharging:
                 raise
             if mission_timeout is not None:
                 mission_timeout.reschedule(None)
@@ -607,7 +610,7 @@ class _LegRun:
         records = await self.robot.session_history(session_hash=session_hash)
         owned = native_session_hash(self.native_identity or b"", active=True)
         if owned is not None and stopped_session(records, owned):
-            raise NativeTaskEndedError(
+            raise NativeTaskStoppedError(
                 f"{self.active_room.name} was stopped while the robot charged"
             )
         return tuple(
@@ -716,7 +719,7 @@ class _LegRun:
                 self.manager.ledger.async_mark_interrupted,
                 str(err),
                 None
-                if isinstance(err, RoomStoppedInPlaceError)
+                if isinstance(err, (NativeTaskStoppedError, RoomStoppedInPlaceError))
                 else self.late_marker(),
             )
             self.announce(
