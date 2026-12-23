@@ -502,7 +502,6 @@ SAVE_PLAN_SCHEMA = cv.make_entity_service_schema(
         probatio.Optional(
             "completion_timeout", default=PLAN_SETTING_DEFAULTS["completion_timeout"]
         ): probatio.All(probatio.Coerce(int), probatio.Range(min=60, max=43200)),
-        probatio.Optional("select", default=True): cv.boolean,
     }
 )
 

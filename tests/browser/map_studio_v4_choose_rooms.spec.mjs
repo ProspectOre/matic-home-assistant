@@ -135,7 +135,7 @@ test("Cancel does what the browser's Back does (Review Focus 5)", async ({ page 
     { id: "room-b", name: "Office", center: [70, 40], boundary: [[50, 0], [100, 0], [100, 80], [50, 80]] },
   ];
   const fixture = await installPanelFixture(page, {
-    initialPlanCatalog: { rooms: rooms.map((room) => ({ room_id: room.id, name: room.name })), plans: [], selected_plan: null },
+    initialPlanCatalog: { rooms: rooms.map((room) => ({ room_id: room.id, name: room.name })), plans: [] },
     scenePoint: { x: 50, y: 40, color: [185, 219, 224] },
     sceneRooms: rooms,
   });

@@ -14,6 +14,7 @@ from .client import CleaningMode, CoverageSetting, FloorPlan
 from .const import MAX_ROOM_SEQUENCE_SIZE
 from .managed_run import validation_error
 from .occupancy import occupancy_holds
+from .plan_catalog import PlanNotNamedError
 from .plan_model import (
     AmbiguousRoomError,
     CadenceBindingError,
@@ -207,7 +208,12 @@ def preview_has_area(preview: Mapping[str, Any]) -> bool:
 
 
 def unknown_plan_error(err: KeyError) -> ServiceValidationError:
-    """Name the plan a catalog lookup did not find."""
+    """Name the plan a catalog lookup did not find, or the plans to pick from."""
+    if isinstance(err, PlanNotNamedError):
+        plans = ", ".join(err.names)
+        return validation_error(
+            f"Name the plan to use: {plans}", "plan_not_named", {"plans": plans}
+        )
     return validation_error(
         f"Unknown cleaning plan: {err.args[0]}",
         "unknown_plan",

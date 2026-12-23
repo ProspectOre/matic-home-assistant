@@ -10,7 +10,6 @@ const MAP_CHANGED = {
 
 const PLAN_CATALOG = {
   rooms: [{ room_id: "room-a", name: "Kitchen" }],
-  selected_plan: "daily",
   plans: [{
     id: "daily",
     name: "Daily clean",

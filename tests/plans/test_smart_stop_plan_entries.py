@@ -206,7 +206,6 @@ async def test_entry_settings_are_plan_local_and_survive_partial_replacement(has
             "rooms": [_room()],
             "entries": [{"kind": "room", "room_id": "room-kitchen"}, _area()],
         },
-        select=False,
     )
 
     before_edit = deepcopy(manager.catalog.plan("serial", "morning"))
@@ -326,7 +325,6 @@ async def test_legacy_plan_defaults_and_partial_legacy_pair(hass):
             "finish_current_room_threshold": 0,
             "rooms": [_room()],
         },
-        select=False,
     )
 
     default = manager.catalog.plan("serial", "legacy-off")["rooms"][0]

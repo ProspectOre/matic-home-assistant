@@ -720,14 +720,12 @@ def test_options_flow_directs_editing_to_the_single_map_workspace() -> None:
             "init",
             "native_cleanings",
             "photo_settings",
-            "default_plan",
             "reset",
             "reset_history",
             "confirm_reset_history",
             "confirm_reset_all_history",
         }
         assert "[Matic Map](/matic-map)" in steps["init"]["description"]
-        assert "actions that do not name a plan" in steps["default_plan"]["description"]
         assert "{plan_name}" in steps["confirm_reset_history"]["description"]
         assert "can't be undone" in steps["reset"]["description"]
         for step in ("confirm_reset_history", "confirm_reset_all_history"):
@@ -780,7 +778,7 @@ def test_user_copy_matches_pairing_and_plan_behavior() -> None:
         assert "pairing_mode_confirmation_required" not in errors
 
         options = translations["options"]
-        assert "Choosing a default plan" in options["step"]["init"]["description"]
+        assert "default plan" not in options["step"]["init"]["description"]
         assert "data" not in options["step"]["confirm_reset_history"]
 
         entities = translations["entity"]["binary_sensor"]
@@ -799,16 +797,15 @@ def test_user_copy_matches_pairing_and_plan_behavior() -> None:
             key: value["name"]
             for key, value in translations["entity"]["button"].items()
         } == {
-            "run_selected_plan": "Run plan",
-            "clean_selected_area": "Clean custom area",
+            "run_plan": "Run {plan}",
+            "clean_area": "Clean {area}",
             "clear_wifi_survey": "Clear Wi-Fi survey",
             "take_photo": "Take photo",
         }
         selects = translations["entity"]["select"]
         assert selects["cleaning_mode"]["name"] == "Default cleaning mode"
         assert selects["coverage_setting"]["name"] == "Default vacuum coverage"
-        assert selects["saved_cleaning_plan"]["name"] == "Default cleaning plan"
-        assert selects["custom_cleaning_area"]["name"] == "Custom cleaning area"
+        assert set(selects) == {"cleaning_mode", "coverage_setting"}
         assert translations["selector"]["coverage_setting"]["options"] == {
             "heavy_duty": "Heavy duty",
             "quick": "Quick",
@@ -819,10 +816,6 @@ def test_user_copy_matches_pairing_and_plan_behavior() -> None:
             "quick": "Quick",
             "standard": "Optimal",
         }
-        assert (
-            translations["entity"]["button"]["clean_selected_area"]["name"]
-            == "Clean custom area"
-        )
 
         services = translations["services"]
         run_plan = services["run_selected_plan"]

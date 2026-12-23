@@ -292,7 +292,6 @@ export interface AreasCatalog {
   readonly floor_token: string;
   readonly rooms: readonly MapRoom[];
   readonly areas: readonly SavedArea[];
-  readonly selected_area: string | null;
   readonly zones: readonly MapZoneOverlay[];
 }
 
@@ -659,7 +658,6 @@ export interface PlansCatalog {
   readonly cleaning_defaults: CleaningDefaults;
   readonly rooms: readonly PlanCatalogRoom[];
   readonly plans: readonly SavedPlan[];
-  readonly selected_plan: string | null;
 }
 
 /** The stored room or area the running run is on. */

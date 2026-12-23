@@ -47,11 +47,6 @@ export const dialogCopy = (
       return subject && {
         title: t("v4_delete_plan", "Delete plan?"),
         detail: t("v4_delete_plan_detail", "Automations will no longer be able to run \"{name}\".", { name: subject.name }),
-        ...(subject.successor === undefined ? {} : {
-          consequence: subject.successor === null
-            ? t("v4_delete_plan_none", "You'll have no default plan.")
-            : t("v4_delete_plan_default", "{new_default} becomes your default plan.", { new_default: subject.successor }),
-        }),
         cancelLabel: t("v4_cancel", "Cancel"),
         confirmLabel: t("plan_delete", "Delete"),
         action: "delete-plan",
@@ -79,11 +74,6 @@ export const dialogCopy = (
             plans: formatList(state.locale, inPlans),
           })
           : t("v4_delete_area_detail", "Automations will no longer clean \"{name}\".", { name: subject.name }),
-        ...(subject.successor === undefined ? {} : {
-          consequence: subject.successor === null
-            ? t("v4_delete_area_none", "Home Assistant's custom cleaning area setting will be empty until you choose another area.")
-            : t("v4_delete_area_selected", "Home Assistant's custom cleaning area setting will switch to “{area}”.", { area: subject.successor }),
-        }),
         cancelLabel: t("v4_cancel", "Cancel"),
         confirmLabel: t("area_delete", "Delete"),
         action: "delete-area",

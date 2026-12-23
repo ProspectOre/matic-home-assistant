@@ -167,24 +167,6 @@ test("a placed pose keeps the robot's own time of it", async ({ page }) => {
   expect(result).toEqual([1_800_000_000.25, null, null, null, null, null, null, null, null]);
 });
 
-test("the area catalog names the selected custom area, or none", async ({ page }) => {
-  await load(page);
-  const result = await page.evaluate(async () => {
-    const { parseAreasCatalog } = await import("/backend-contracts.js");
-    const payload = (selected) => ({ scene_url: "/api/matic_robot/scene", rooms: [], areas: [], selected_area: selected });
-    const selected = (value) => {
-      try {
-        return parseAreasCatalog(payload(value)).selectedArea;
-      } catch (error) {
-        return error.code;
-      }
-    };
-    return [selected("porch"), selected(null), selected("")];
-  });
-  expect(result, `selected_area "porch", null and "" parsed as ${JSON.stringify(result)}`)
-    .toEqual(["porch", null, "invalid-selected-area"]);
-});
-
 test("the area catalog keeps outline geometry validation in the deferred parser", async ({ page }) => {
   await load(page);
   const result = await page.evaluate(async () => {
@@ -194,7 +176,7 @@ test("the area catalog keeps outline geometry validation in the deferred parser"
       cleaning_mode: "vacuum", coverage_setting: "standard", status: "current", can_rebind: false,
     });
     const payload = (outline) => ({
-      scene_url: "/api/matic_robot/scene", rooms: [], areas: [area(outline)], selected_area: "rug",
+      scene_url: "/api/matic_robot/scene", rooms: [], areas: [area(outline)],
     });
     const square = [{ x: 0, y: 0 }, { x: 3, y: 0 }, { x: 3, y: 3 }, { x: 0, y: 3 }];
     const crossed = [{ x: 0, y: 0 }, { x: 3, y: 3 }, { x: 0, y: 3 }, { x: 3, y: 0 }];
@@ -337,7 +319,6 @@ async function load(page) {
 
 function plansPayload() {
   return {
-    selected_plan: "plan-a",
     rooms: [],
     plans: [{
       id: "plan-a",
@@ -455,13 +436,12 @@ test("plan catalog validates robot cleaning defaults and supports older servers"
   const result = await page.evaluate(async () => {
     const { parsePlansCatalog } = await import("/backend-contracts.js");
     const payload = {
-      selected_plan: null,
       rooms: [],
       plans: [],
       cleaning_defaults: { cleaning_mode: "mop", coverage_setting: "heavy_duty" },
     };
     const configured = parsePlansCatalog(payload).cleaningDefaults;
-    const olderPayload = { selected_plan: null, rooms: [], plans: [] };
+    const olderPayload = { rooms: [], plans: [] };
     const older = parsePlansCatalog(olderPayload).cleaningDefaults;
     const rejects = (cleaningDefaults) => {
       try {

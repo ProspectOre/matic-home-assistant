@@ -313,11 +313,6 @@ export interface AreasCatalog {
   readonly areas: readonly SavedArea[];
   /** Robot zones on this map; empty when the catalog omits them. */
   readonly zones: readonly MapZoneOverlay[];
-  /**
-   * The area the "Custom cleaning area" select and Clean custom area button
-   * use (`selected_area`); null when none is selected or the catalog omits it.
-   */
-  readonly selectedArea: string | null;
 }
 
 export interface PlanRoom {
@@ -514,7 +509,6 @@ export interface PlansCatalog {
     readonly dailyLimit?: DailyRoomLimit;
   })[];
   readonly plans: readonly SavedPlan[];
-  readonly selectedPlan: string | null;
 }
 
 export class ContractError extends Error {

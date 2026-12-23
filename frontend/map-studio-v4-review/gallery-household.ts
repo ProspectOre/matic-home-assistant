@@ -109,7 +109,8 @@ export const householdHass = (
     states: {
       [VACUUM]: { state: state.activity === "paused" ? "paused" : state.activity === "cleaning" ? "cleaning" : "docked",
         attributes: { matic_entry_id: entry, battery_level: state.batteryPercent } },
-      "select.synthetic_robot_default_cleaning_plan": { state: "Weekday", attributes: { options: ["Weekday", "Kitchen after dinner"] } },
+      "button.synthetic_robot_run_weekday": { state: "unknown", attributes: { plan_name: "Weekday", plan_enabled: true } },
+      "button.synthetic_robot_run_kitchen": { state: "unknown", attributes: { plan_name: "Kitchen after dinner", plan_enabled: true } },
       // A plan of custom areas only has no rooms to count, so only `plan_running` shows it.
       "sensor.synthetic_robot_rooms_cleaned_by_plans": { state: "3", attributes: {
         matic_entry_id: entry, plan_running: scenario === "household-areas-running" } },
@@ -117,7 +118,8 @@ export const householdHass = (
     },
     entities: {
       [VACUUM]: { device_id: DEVICE, platform: "matic_robot" },
-      "select.synthetic_robot_default_cleaning_plan": { device_id: DEVICE, platform: "matic_robot", translation_key: "saved_cleaning_plan" },
+      "button.synthetic_robot_run_weekday": { device_id: DEVICE, platform: "matic_robot", translation_key: "run_plan" },
+      "button.synthetic_robot_run_kitchen": { device_id: DEVICE, platform: "matic_robot", translation_key: "run_plan" },
     },
     fetchWithAuth: (path) => readHouseholdMap(server, path),
     callService: (domain, service, data = {}, target = {}) => callService({ domain, service, data, target }),
