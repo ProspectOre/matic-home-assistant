@@ -21,8 +21,9 @@ BEARER_PREFIX = "Bearer: "
 class HermesCredential:
     """A robot-issued credential scoped to one Hermes user."""
 
-    hashed_token: bytes
-    user: bytes
+    # Left out of the repr, so no log line or traceback can print the login.
+    hashed_token: bytes = field(repr=False)
+    user: bytes = field(repr=False)
     # The requested UUID inside the issued user ID, sent on ``user_data``.
     app_id: str = field(init=False, repr=False, compare=False)
 

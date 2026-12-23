@@ -72,7 +72,7 @@ the robot's preview, or of the full image when there is no preview. Set
 `full_resolution: true` only when a full photo is wanted; `preview_url` always
 refers to the preview. `map_url` opens the photo in Matic Map's Photos, for
 a notification to open on a tap. Each photo also fires `matic_robot_photo_taken` with the
-same fields, with links that need a signed-in user.
+same fields; its links open for a signed-in user who can see Latest photo.
 
 In Matic Map, Photos and Activity show sharp thumbnails from the original photos. Notification previews stay unchanged.
 
@@ -80,8 +80,8 @@ In Matic Map, Photos and Activity show sharp thumbnails from the original photos
 comes back when a check can't do everything.
 
 The action's links are signed: each opens that one photo, without signing in,
-for 24 hours, so a phone or other notify target can fetch it. Browsers never
-cache them.
+for 24 hours, so a phone or other notify target can fetch it. They are not signed
+for a person who can't see Latest photo. Browsers never cache them.
 Home Assistant saves every photo it reads from the robot to
 `matic_robot/photos/<entry id>` in its configuration folder, so links survive a
 restart. Each check files its photos in an album of its own; other snaps go
@@ -113,7 +113,7 @@ Pass `question` and `ai_task_entity_id` together to have a Home Assistant AI
 Task entity look at each photo. The entity must be able to generate data from
 image attachments; the integration never picks an entity or provider for you.
 It receives the full photo and your question, and its provider may send them
-outside your home. Each photo then carries `analysis`, with `problem` and
+outside your home. A person can ask only if they can see Latest photo. Each photo then carries `analysis`, with `problem` and
 `unclear` (the photo doesn't show enough to tell), each true or false, and a short
 `summary`. The answer is returned to the caller only: it is not added to an event,
 an entity or the log. If the AI task fails, the photo is still returned, with

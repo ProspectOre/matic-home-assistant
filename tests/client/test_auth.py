@@ -40,6 +40,12 @@ def test_credential_uses_official_bearer_wire_format() -> None:
     assert credential.app_id == USER_ID
 
 
+def test_credential_repr_leaves_out_the_login() -> None:
+    credential = HermesCredential(b"synthetic-token", _user_wire())
+
+    assert repr(credential) == "HermesCredential()"
+
+
 def test_credential_storage_round_trip() -> None:
     original = HermesCredential(b"synthetic-token", _user_wire())
 

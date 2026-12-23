@@ -4,7 +4,8 @@
 [Privacy](privacy.md#diagnostics)
 
 The **Robot schedules** calendar shows the schedules the robot reports. It is
-read only: nothing here changes a schedule in the Matic app.
+read only. An administrator can turn a schedule on or off, or remove it, under
+**Matic app schedules** in Matic Map's Robot settings.
 
 - Weekdays run Monday to Sunday.
 - A schedule the app only suggests, or one whose enabled marker is missing or
