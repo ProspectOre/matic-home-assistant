@@ -116,6 +116,7 @@ from custom_components.matic_robot.stop_return import (
     ensure_stop_settled,
 )
 from custom_components.matic_robot.stores import LiveState, Store
+from tests.event_capture import record_events
 from tests.plans.fakes import memory_manager, recovery_record
 from tests.session_fakes import FakeRobot, robot_client, robot_port, verifying_write
 
@@ -5121,8 +5122,7 @@ async def test_oem_stop_reconciliation_credits_late_native_session(
     manager = memory_manager(hass)
     room = CleaningRoom("room-study", "Study", "vacuum", "quick")
     now = dt_util.utcnow()
-    events = []
-    hass.bus.async_listen("matic_robot_room_reconciled", events.append)
+    events = record_events(hass, "matic_robot_room_reconciled")
     await manager.ledger.async_mark_started("serial", "away", room)
     await manager.ledger.async_mark_failed(
         "serial",

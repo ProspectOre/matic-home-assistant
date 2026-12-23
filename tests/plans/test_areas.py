@@ -41,6 +41,7 @@ from custom_components.matic_robot.plan_model import (
 from custom_components.matic_robot.plans import CleaningPlanManager
 from custom_components.matic_robot.run_stop_policy import ManagedStopPolicy
 from tests import legacy_bindings
+from tests.event_capture import record_events
 from tests.plans.fakes import memory_manager
 from tests.session_fakes import FakeRobot
 
@@ -711,8 +712,7 @@ async def test_failed_area_stops_only_without_its_runs_own_stop(
     finish_room = asyncio.Event()
     finish_room.set()
     stop = AsyncMock()
-    events = []
-    hass.bus.async_listen("matic_robot_area_failed", events.append)
+    events = record_events(hass, "matic_robot_area_failed")
     call = ServiceCall(
         hass,
         "matic_robot",

@@ -26,6 +26,7 @@ from custom_components.matic_robot.plan_model import CleaningRoom
 from custom_components.matic_robot.plans import CleaningPlanManager
 from custom_components.matic_robot.restart import async_recover_managed_run
 from custom_components.matic_robot.run_control import ManagedMotionReplacedError
+from tests.event_capture import record_events
 from tests.plans.fakes import memory_manager, recovery_record
 from tests.session_fakes import FakeRobot, robot_port, run_step
 
@@ -54,9 +55,13 @@ async def test_shutdown_non_cancellation_errors_preserve_real_executor(
         await manager.recovery.async_set_recovery_checkpoint(
             "serial", "run", checkpoint
         )
-    terminal_events = []
-    for kind in ("room_failed", "room_cancelled", "room_interrupted", "plan_finished"):
-        hass.bus.async_listen("matic_robot_" + kind, terminal_events.append)
+    terminal_events = record_events(
+        hass,
+        "matic_robot_room_failed",
+        "matic_robot_room_cancelled",
+        "matic_robot_room_interrupted",
+        "matic_robot_plan_finished",
+    )
 
     async def shutdown_error(*args, **kwargs):
         hass.set_state(CoreState.stopping)
@@ -187,8 +192,7 @@ async def test_real_home_assistant_stop_preserves_managed_run(hass) -> None:
         context=None,
     )
     stop = AsyncMock()
-    events = []
-    hass.bus.async_listen("matic_robot_plan_finished", events.append)
+    events = record_events(hass, "matic_robot_plan_finished")
 
     async def held_leg(*args, **kwargs):
         await manager.ledger.async_mark_started(

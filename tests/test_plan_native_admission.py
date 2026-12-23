@@ -22,6 +22,7 @@ from custom_components.matic_robot.plan_model import (
     room_cadence_identity,
 )
 from custom_components.matic_robot.plans import CleaningPlanManager
+from tests.event_capture import record_events
 
 SERIAL = "synthetic-native-import-robot"
 
@@ -99,8 +100,7 @@ async def test_stale_native_import_releases_command_and_skips_after_replacement(
 
     notifications: list[None] = []
     manager.repository.async_add_listener(SERIAL, lambda: notifications.append(None))
-    reconciled_events = []
-    hass.bus.async_listen("matic_robot_room_reconciled", reconciled_events.append)
+    reconciled_events = record_events(hass, "matic_robot_room_reconciled")
     before_durable = deepcopy(persisted[-1])
     before_save_count = len(persisted)
     before_progress = deepcopy(

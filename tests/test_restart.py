@@ -39,6 +39,7 @@ from custom_components.matic_robot.restart import (
     async_recover_managed_run,
 )
 from custom_components.matic_robot.robot_commands import CleanPlanArea
+from tests.event_capture import record_events
 from tests.plans.fakes import recovery_record, save_run_checkpoint
 from tests.session_fakes import FakeRobot, robot_port
 from tests.wire_builders import _session_identity
@@ -933,8 +934,7 @@ async def test_restart_after_final_credit_preserves_verified_completion(
     hass, recovery_state
 ):
     manager, entry, _, room = recovery_state
-    events = []
-    hass.bus.async_listen("matic_robot_plan_finished", events.append)
+    events = record_events(hass, "matic_robot_plan_finished")
     await manager.ledger.async_mark_completed(
         "serial", "plan", room, duration_seconds=30
     )
@@ -1003,10 +1003,8 @@ async def test_startup_rejoins_real_executor_to_completion_without_clean_command
     hass, recovery_state, multi, provenance
 ):
     manager, entry, checkpoint, room = recovery_state
-    starts = []
-    hass.bus.async_listen("matic_robot_room_started", starts.append)
-    completions = []
-    hass.bus.async_listen("matic_robot_room_completed", completions.append)
+    starts = record_events(hass, "matic_robot_room_started")
+    completions = record_events(hass, "matic_robot_room_completed")
     rooms = (
         [room, CleaningRoom("office", "Office", "vacuum", "standard")]
         if multi
@@ -1191,8 +1189,7 @@ async def test_restart_does_not_confirm_native_history_after_ownership_changes(
     await manager.recovery.async_set_recovery_checkpoint("serial", "run", checkpoint)
     manager.ledger.async_mark_completed = AsyncMock(return_value=False)
     entry.runtime_data.client.async_get_cleaning_session_identity.return_value = b""
-    completed_events = []
-    hass.bus.async_listen("matic_robot_room_completed", completed_events.append)
+    completed_events = record_events(hass, "matic_robot_room_completed")
 
     evidence = {value.room_id: (dt_util.utcnow().isoformat(), 30) for value in rooms}
     with (

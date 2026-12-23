@@ -38,6 +38,7 @@ from custom_components.matic_robot.native_history import (
     validated_native_reconciliation,
 )
 from custom_components.matic_robot.plans import CleaningPlanManager
+from tests.event_capture import record_events
 from tests.plans.fakes import (
     LEG_OUTCOME,
     memory_manager,
@@ -81,8 +82,7 @@ async def test_pending_native_stop_completion_is_reconciled_on_history_import(
 ) -> None:
     """A native session that finishes after STOP still credits the managed room."""
     manager = memory_manager(hass)
-    events = []
-    hass.bus.async_listen(f"{DOMAIN}_room_reconciled", events.append)
+    events = record_events(hass, f"{DOMAIN}_room_reconciled")
     entity = entity_registry.async_get_or_create(
         "vacuum", DOMAIN, "serial_vacuum", suggested_object_id="recovered_matic"
     )
