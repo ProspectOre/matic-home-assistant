@@ -257,7 +257,7 @@ class LegOutcomeObserver:
             # Raw activity is not evidence that this leg resumed. Keep the
             # current pause episode open until a target-room state arrives.
             return
-        if activity in HOLD_OUTCOMES:
+        if activity in HOLD_OUTCOMES and not state.charging_to_resume:
             self._terminal_pending = False
             if not self._pause_open:
                 self._pause_open = True

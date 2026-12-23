@@ -48,7 +48,7 @@ from .managed_run import (
     RoomStartTimeoutError,
     RoomStoppedInPlaceError,
 )
-from .native_completion import RobotEnded, cancelled_session
+from .native_completion import RobotEnded, stopped_session
 from .plan_model import CleaningRoom
 from .plans import CleaningPlanManager
 from .robot_port import RobotPort, SessionHistory
@@ -433,8 +433,11 @@ class _LegRun:
         self.dispatch = replace(dispatch, native_identity=self.native_identity)
         await self.checkpoint_dispatch(self.dispatch)
         if start_state is RobotActivity.PAUSED or recovered_suspended:
+            state = self.robot.observed()
+            charging = state is not None and state.charging_to_resume
             goes_on = await self.async_resumed(
-                self.recovered_suspend_reason or "paused",
+                self.recovered_suspend_reason
+                or ("low_charge" if charging else "paused"),
                 managed_run.remaining_completion_time(
                     self.dispatch, self.call.data["completion_timeout"]
                 ),
@@ -598,11 +601,12 @@ class _LegRun:
         """Read history, keeping only missions that ended on their own.
 
         The robot can list the rooms of a stopped mission as completed, and a
-        stop at the dock looks like a finish. A cancelled mission ends the leg.
+        stop at the dock looks like a finish. A mission that gives
+        any other reason ends the leg.
         """
         records = await self.robot.session_history(session_hash=session_hash)
         owned = native_session_hash(self.native_identity or b"", active=True)
-        if owned is not None and cancelled_session(records, owned):
+        if owned is not None and stopped_session(records, owned):
             raise NativeTaskEndedError(
                 f"{self.active_room.name} was stopped while the robot charged"
             )
