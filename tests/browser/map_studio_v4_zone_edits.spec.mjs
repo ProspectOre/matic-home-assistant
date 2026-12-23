@@ -263,7 +263,9 @@ test("a robot with a problem stops an open form, and its room's card still leads
   await expect(button(panel, "Clean")).toHaveCount(0);
   await button(panel, "Carpet zone").click();
   await expect(card(panel).getByText("The robot treats this floor as carpet.")).toBeVisible();
+  // It can be removed here once the robot is well again, so nothing points to the app.
   await expect(button(panel, "Remove")).toHaveCount(0);
+  await expect(card(panel).getByText("Edit this zone in the Matic app.")).toHaveCount(0);
 });
 
 test("the form fits a phone without hiding its buttons @mobile", async ({ page }) => {

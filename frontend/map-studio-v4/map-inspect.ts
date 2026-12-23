@@ -335,8 +335,8 @@ const zoneDetails = (context: InspectContext, inspected: Extract<Inspected, { ki
     title: zoneLabel(zone.kind, t),
     rows: [[t("v4_inspect_zone_effect", "What it does"), zoneNote(zone.kind, t)] as const, size(context, area), ...rooms.length
       ? [[t("v4_inspect_rooms", "Rooms"), formatList(state.locale, rooms)] as const] : []],
-    // A zone Matic Map can remove needs no pointer to the app.
-    ...removable ? {} : { note: t("v4_zone_edit_elsewhere", "Edit this zone in the Matic app.") },
+    // A zone Matic Map can remove, now or later, needs no pointer to the app.
+    ...zone.region ? {} : { note: t("v4_zone_edit_elsewhere", "Edit this zone in the Matic app.") },
     actions: removable && !removal ? [button(t("v4_zone_remove", "Remove"),
       () => void openEditor(context, () => ({ kind: "zone", zone, at, removal: {} })), false, undefined, "ms-btn--secondary")] : [],
     ...removable && removal && editor ? { edit: editor.removalQuestion(t, zone.kind, removal, {
