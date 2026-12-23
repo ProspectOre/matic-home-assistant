@@ -10,8 +10,10 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const production = resolve(root, "custom_components/matic_robot/map_studio_v4");
 const review = resolve(root, "tests/browser/.generated/map-studio-v4-review");
 const panel = "frontend/map-studio-v4/index.ts";
+const card = "frontend/map-studio-v4/card.ts";
 // The import() targets outside the startup graph, found by the first pass.
-const lazyEntries = new Set();
+// The dashboard card loads like one: after a dashboard shows it.
+const lazyEntries = new Set([resolve(root, card)]);
 // Developer notes stay beside their rules as CSS comments in the sources.
 // esbuild keeps template text verbatim, so the build drops each comment that
 // fills its own lines in a css`` template instead of shipping it. A comment
@@ -44,6 +46,7 @@ const options = {
   absWorkingDir: root,
   entryPoints: {
     index: panel,
+    card,
     review: "frontend/map-studio-v4-review/review.ts",
     stage: "frontend/map-studio-v4-review/stage.ts",
   },
@@ -74,6 +77,11 @@ for (const { imports } of Object.values(modules)) {
   }
 }
 const result = await build(options);
+// Home Assistant loads the card's loader on every page, so it is built on its
+// own and shares no chunk: a shared one would bring the whole startup graph.
+const loader = await build({
+  ...options, entryPoints: { "card-loader": "frontend/map-studio-v4/card-loader.ts" }, splitting: false, external: ["./card.js"],
+});
 const graph = new Map(Object.entries(result.metafile.outputs).map(([path, metadata]) => [resolve(root, path), metadata]));
 const shipped = new Set();
 function visit(path) {
@@ -86,9 +94,11 @@ function visit(path) {
   }
 }
 visit(resolve(production, "index.js"));
+visit(resolve(production, "card.js"));
+for (const path of Object.keys(loader.metafile.outputs)) shipped.add(resolve(root, path));
 await rm(production, { recursive: true, force: true });
 await rm(review, { recursive: true, force: true });
-for (const output of result.outputFiles) {
+for (const output of [...result.outputFiles, ...loader.outputFiles]) {
   const name = relative(production, output.path);
   if (name.startsWith("..")) throw new Error("Compiled asset escaped its output directory");
   // esbuild's linked legal notices belong beside their owning JavaScript,
@@ -118,6 +128,7 @@ await writeMaterialIconLicense(production);
 // Records which sources this review bundle was compiled from, so the audit
 // harness can refuse a bundle that no longer matches the working tree.
 const inputs = [...new Set([...Object.keys(result.metafile.inputs).filter((path) => !isMaterialIconInput(path)),
+  ...Object.keys(loader.metafile.inputs),
   "scripts/build_map_studio_bundle.mjs", "scripts/compact_html_templates.mjs",
   "scripts/compact_javascript.mjs", "scripts/material_icon_modules.mjs",
   ...MATERIAL_ICON_INPUTS.map((path) => relative(root, path)),

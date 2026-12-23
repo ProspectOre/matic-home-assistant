@@ -8,28 +8,30 @@ import type { WorkspaceStore } from "./state";
 
 /**
  * A link into the panel (docs/redesign/structure.md): `#home`, `#plans`,
- * `#plans/{id}`, `#photos`, `#activity`, `#activity/{run id}` or `#room/{id}`. Repairs
- * and the device page open them. The review stage's `#w=…&h=…&step=N` is none.
+ * `#plans/{id}`, `#photos`, `#activity`, `#activity/{run id}`, `#room/{id}` or
+ * `#robot/{entry id}`. Repairs, the device page and the dashboard card open them. The review stage's `#w=…&h=…&step=N` is none.
  */
 export type SpaceLink =
   | { readonly kind: "home" }
   | { readonly kind: "photos" }
   | { readonly kind: "plans"; readonly planId: string | null }
   | { readonly kind: "activity"; readonly runId: string | null }
-  | { readonly kind: "room"; readonly roomId: string };
+  | { readonly kind: "room"; readonly roomId: string }
+  | { readonly kind: "robot"; readonly entryId: string };
 
-type LinkIntent = Extract<WorkspaceIntent, { type: "open-space" | "select-plan" | "open-run" }>;
+type LinkIntent = Extract<WorkspaceIntent, { type: "open-space" | "select-plan" | "open-run" | "select-entry" }>;
 /** One step of following a link: an intent, or the room whose card the map opens. */
 type Step = LinkIntent | Extract<WorkspaceIntent, { type: "open-workflow" }> | { readonly room: string };
 
-const LINK = /^#(?:(home)|(plans|activity)(?:\/(.+))?|room\/(.+))$/u;
+const LINK = /^#(?:(home)|(plans|activity)(?:\/(.+))?|room\/(.+)|robot\/(.+))$/u;
 
 export const parseSpaceLink = (hash: string): SpaceLink | null => {
-  const [, home, space, id, room] = LINK.exec(hash) ?? [];
+  const [, home, space, id, room, robot] = LINK.exec(hash) ?? [];
   try {
     if (hash === "#photos") return { kind: "photos" };
     if (home) return { kind: "home" };
     if (room) return { kind: "room", roomId: decodeURIComponent(room) };
+    if (robot) return { kind: "robot", entryId: decodeURIComponent(robot) };
     const decoded = id === undefined ? null : decodeURIComponent(id);
     if (space === "plans") return { kind: "plans", planId: decoded };
     if (space === "activity") return { kind: "activity", runId: decoded };
@@ -41,8 +43,9 @@ export const parseSpaceLink = (hash: string): SpaceLink | null => {
 
 /** What a link asks the shell for, in order. A room's card follows Home's opening (inspectRoom). */
 export const linkIntents = (link: SpaceLink): readonly LinkIntent[] => {
-  const space = link.kind === "room" ? "home" : link.kind;
+  const space = link.kind === "room" || link.kind === "robot" ? "home" : link.kind;
   const open: LinkIntent = { type: "open-space", space };
+  if (link.kind === "robot") return [{ type: "select-entry", entryId: link.entryId }, open];
   if (link.kind === "plans" && link.planId !== null) return [open, { type: "select-plan", planId: link.planId }];
   if (link.kind === "activity" && link.runId !== null) return [open, { type: "open-run", runId: link.runId }];
   return [open];
@@ -57,7 +60,8 @@ const forgetSpaceLink = (): void => {
 
 /** Whether the store shows the step done: its space or workflow open, its plan chosen or Cleaning history open. */
 const landed = (state: WorkspaceState, step: Exclude<Step, { readonly room: string }>): boolean =>
-  step.type === "open-space" ? activeSpace(state) === step.space
+  step.type === "select-entry" ? state.selection.entryId === step.entryId
+    : step.type === "open-space" ? activeSpace(state) === step.space
     : step.type === "open-workflow" ? state.workflow === step.workflow
       : step.type === "select-plan" ? state.workflow === "plan" && state.selection.planId === step.planId
         : state.workflow === "runs";
@@ -111,6 +115,10 @@ export class SpaceLinkOpener {
     if ("room" in step ? state.workflow !== "none" : step.type === "open-workflow" && landed(state, step)) {
       return "room" in step ? this.#done() : this.#advance();
     }
+    if ("type" in step && step.type === "select-entry" && !state.robots.some((robot) => robot.entryId === step.entryId)) {
+      // Home Assistant's states name the robots; one that is gone leaves the robot shown.
+      return state.robots.length ? this.#advance() : undefined;
+    }
     if ("type" in step && step.type === "select-plan") {
       const plans = state.resources.plans;
       if (plans.status === "loading" || plans.status === "idle") return;
@@ -135,7 +143,10 @@ export class SpaceLinkOpener {
     await this.#panel.updateComplete;
     const shell = this.#panel.renderRoot.querySelector<MaticMapShellV4>(SHELL_TAG);
     await shell?.updateComplete;
-    return shell?.followLink(step) ?? true;
+    if (shell) return shell.followLink(step);
+    // The household view has one space, and only its robot to choose.
+    if ("type" in step && step.type === "select-entry") this.#store.dispatch(step);
+    return true;
   }
 
   #advance(): void {

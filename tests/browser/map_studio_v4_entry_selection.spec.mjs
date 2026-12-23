@@ -32,7 +32,7 @@ const secondEntry = () => ({
   native_session_active: false,
 });
 
-async function mountTwoRobotPanel(page) {
+async function mountTwoRobotPanel(page, { hash = "", administrator = true, shown = "synthetic-entry" } = {}) {
   const entryB = secondEntry();
   const entryA = {
     ...entryB,
@@ -52,12 +52,34 @@ async function mountTwoRobotPanel(page) {
     initialCatalogEntries: [entryA, entryB],
     initialRobotStates: robotStates,
   });
-  await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
-  const selector = () => robotPicker(page);
+  await page.evaluate(({ hash, administrator }) => {
+    if (hash) history.replaceState(null, "", `/${hash}`);
+    const panel = window.__panelFixture.createPanel();
+    panel.hass = { ...panel.hass, user: { ...panel.hass.user, is_admin: administrator } };
+    document.body.append(panel);
+  }, { hash, administrator });
+  const selector = () => administrator ? robotPicker(page) : page.locator(fixture.panelTag).getByRole("combobox", { name: "Robot", exact: true });
   await expect((await selector()).locator("option")).toHaveCount(2);
   await expect.poll(() => page.locator(fixture.panelTag).evaluate((panel) =>
-    panel.getWorkspaceSnapshot().selection.entryId)).toBe("synthetic-entry");
+    panel.getWorkspaceSnapshot().selection.entryId)).toBe(shown);
   return { fixture, selector, entryA };
+}
+
+for (const administrator of [true, false]) {
+  const who = administrator ? "an administrator" : "a user who is not an administrator";
+  test(`@safety a card's link opens Matic Map on its own robot for ${who}`, async ({ page }) => {
+    const { fixture, selector } = await mountTwoRobotPanel(page, { hash: "#robot/synthetic-entry-b", administrator, shown: "synthetic-entry-b" });
+    await expect(await selector()).toHaveValue("synthetic-entry-b");
+    expect(await page.evaluate(() => location.hash)).toBe("");
+    const shown = () => page.locator(fixture.panelTag).evaluate((panel) => panel.getWorkspaceSnapshot().selection.entryId);
+    // The panel already open follows the other card's link, and a robot that is gone changes nothing.
+    await page.evaluate(() => { location.hash = "#robot/synthetic-entry"; });
+    await expect.poll(shown).toBe("synthetic-entry");
+    await page.evaluate(() => { location.hash = "#robot/gone"; });
+    await expect.poll(() => page.evaluate(() => location.hash)).toBe("");
+    await expect(await selector()).toHaveValue("synthetic-entry");
+    expect(await shown()).toBe("synthetic-entry");
+  });
 }
 
 test("@safety robot selector follows the requested entry while its catalog is pending @household", async ({ page }) => {

@@ -99,8 +99,8 @@ Keep one state machine (`selectGlobalPrimaryAction`); change what it governs:
   plan shows **Done**. New or edited plans show **Cancel** and **Save**.
 - A saved map is a detail of Activity. Leaving it always returns the map to
   live; there's no separate global "saved map mode".
-- Deep links: `#home`, `#plans/{id}`, `#activity/{run id}`, `#room/{id}`.
-  Repairs and the device page use them.
+- Deep links: `#home`, `#plans/{id}`, `#activity/{run id}`, `#room/{id}`, `#robot/{entry id}`.
+  Repairs, the device page and the dashboard card use them.
 
 ## Empty, offline and access states
 
