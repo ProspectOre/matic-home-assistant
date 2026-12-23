@@ -39,11 +39,18 @@ const isDefault = (key: RobotSettingKey): key is CleaningDefaultKey => key === "
 const defaultValue = ({ state, attributes }: HassEntityLike): string | null =>
   Array.isArray(attributes?.options) && attributes.options.includes(state) ? state ?? null : null;
 
+/** The water-flow multiplier in the robot's 0.1 steps, such as "1.2"; null while the entity has none. */
+const waterFlow = ({ state }: HassEntityLike): string | null => {
+  const value = Number.parseFloat(state ?? "");
+  return Number.isFinite(value) ? String(Math.round(value * 10) / 10) : null;
+};
+
 /** A setting's entity and value, read the same way from the store and the projection. */
 export const settingValue = (state: SettingSource | null, key: RobotSettingKey): { entityId: string; value: boolean | string | null } | null => {
   const item = state?.robotSettings[key];
   if (!state || !item) return null;
   if (isDefault(key)) return { entityId: item[0], value: defaultValue(item[1]) };
+  if (key === "water_flow") return { entityId: item[0], value: waterFlow(item[1]) };
   return key === "tiptoe_start" || key === "tiptoe_end" ? timeSetting(state, key) : { entityId: item[0], value: toggleValue(item[1]) };
 };
 

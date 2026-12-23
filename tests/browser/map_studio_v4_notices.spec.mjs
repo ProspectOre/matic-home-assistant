@@ -638,7 +638,7 @@ test("Check map again on a limited map rereads the catalog once and is disabled 
     map_floor_ordinal: 1,
     history_count: 1,
     history_floor_count: 2,
-    map_health: "limited",
+    map_health: "truncated",
     stream_failures: 0,
     bootstrap_state: "complete",
     bootstrap_photo_seen: true,

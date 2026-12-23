@@ -2480,9 +2480,10 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(gallery.locator(".action-bar button")).toHaveCount(0);
     await page.evaluate((tag) => document.querySelector(tag).setScenario("unsupported"), GALLERY_TAG);
     await expect(gallery.locator(".action-bar button")).toHaveCount(0);
-    await expect(gallery.locator(".now-title")).toHaveText("Map unavailable");
-    await expect(gallery.locator(".now-detail")).toContainText("Cleaning needs a live map.");
+    await expect(gallery.locator(".now-title")).toHaveText("Map version not supported");
+    await expect(gallery.locator(".now-detail")).toHaveText("Start cleans in the Matic app, and check for a Matic (Unofficial) update.");
 
+    await page.evaluate((tag) => document.querySelector(tag).setScenario("map-unavailable"), GALLERY_TAG);
     await gallery.evaluate((element) => {
       const state = element.getWorkspaceSnapshot();
       element.replaceWorkspaceState({ ...state, coherence: "unavailable", map: { ...state.map, available: false } });

@@ -41,7 +41,7 @@ export interface CatalogEntry {
 
 export type MapBlockReason = "bootstrap_empty" | "map_session_unverified" | "floor_plan_unavailable" | "floor_plan_mismatch";
 
-export type MapHealthState = "empty" | "collecting" | "incomplete" | "ready" | "truncated" | "degraded";
+export type MapHealthState = "empty" | "collecting" | "incomplete" | "ready" | "truncated" | "degraded" | "unsupported";
 
 export type MapBootstrapState = "not_started" | "running" | "complete" | "partial" | "failed";
 

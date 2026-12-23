@@ -37,7 +37,6 @@ from .slam_map_health import (
     SlamMapHealth,
     combined_stream_state,
     layer_overlap,
-    map_health_state,
 )
 from .slam_page_store import Page, SlamPageStore
 from .slam_snapshot import (
@@ -827,20 +826,11 @@ class SlamMapStore:
     @property
     def health(self) -> SlamMapHealth:
         """Return bounded operational health without exposing map content."""
-        complete = self.map_complete
-        stream_state = combined_stream_state(self._stream_states.values())
         overlapping_tiles, coverage = layer_overlap(
             self._entries.keys(), self._structure_entries.keys()
         )
         return SlamMapHealth(
-            state=map_health_state(
-                self._truncated,
-                stream_state,
-                self._invalid_tiles,
-                complete,
-                empty=not self._entries and not self._structure_entries,
-            ),
-            complete=complete,
+            complete=self.map_complete,
             truncated=self._truncated,
             photo_tiles=len(self._entries),
             structure_tiles=len(self._structure_entries),
@@ -849,12 +839,13 @@ class SlamMapStore:
             dropped_photo_tiles=self._dropped_photo_tiles,
             dropped_structure_tiles=self._dropped_structure_tiles,
             invalid_tiles=self._invalid_tiles,
-            stream_state=stream_state,
+            stream_state=combined_stream_state(self._stream_states.values()),
             stream_failures=self._stream_failures,
             bootstrap_state=self._bootstrap_state,
             bootstrap_photo_seen=self._bootstrap_photo_seen,
             bootstrap_structure_seen=self._bootstrap_structure_seen,
             bootstrap_failures=self._bootstrap_failures,
+            live_verified=self.live_session_verified,
         )
 
     def _has_balanced_layers(self) -> bool:

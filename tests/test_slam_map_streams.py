@@ -116,6 +116,32 @@ async def test_slam_map_store_prime_reports_one_layer_failure(hass) -> None:
     assert store.health.bootstrap_failures == 1
 
 
+@pytest.mark.parametrize("readable_photo", [False, True])
+async def test_slam_map_store_reports_a_map_version_it_cannot_read(
+    hass, readable_photo
+) -> None:
+    """A layer whose pages all fail to decode is a format, not a bad page."""
+    store = SlamMapStore(hass, "unsupported-entry")
+    await store.async_load()
+    unreadable = HermesCollectionEntry(b"newer", b"newer")
+
+    async def snapshot(name, *, limit):
+        if name == "map_compressed_rgb" and readable_photo:
+            return (synthetic_slam_entry(),)
+        return (unreadable,)
+
+    await store.async_prime(
+        SimpleNamespace(async_get_tracked_collection_entries=snapshot)
+    )
+
+    assert store.health.state == "unsupported"
+
+    # An update that reads the pages, or a robot that sends the old ones again.
+    await store.async_add(synthetic_slam_entry())
+    await store.async_add_structure(synthetic_structure_entry())
+    assert store.health.state == "degraded"
+
+
 async def test_slam_map_store_prime_is_noop_after_shutdown(hass) -> None:
     store = SlamMapStore(hass, "prime-closed-entry")
     await store.async_load()

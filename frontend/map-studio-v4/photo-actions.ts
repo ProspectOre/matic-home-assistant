@@ -18,14 +18,10 @@ import { formatDateTime, translate } from "./localize";
 import { base, tokens } from "./tokens";
 import { lastCheckKey, readLastCheck, writeLastCheck } from "./tour-library";
 import { MAX_CHECK_PHOTOS, type GalleryRoute, type PhotoGallery } from "./photo-gallery-data";
-import { drafts, offlineDraftOwners } from "./photo-draft";
+import { draftRoute, drafts, offlineDraftOwners, type CheckDraft } from "./photo-draft";
 import { settings, type Settings } from "./photo-controls-data";
 import { confirmDelete, lastOfRoute, routeList, routeListStyles, type RouteRow } from "./photo-route-list";
-import { liveStyles, tourLive, tourResult, type TourDone } from "./tour-live";
-
-type Place = { room: string; viewpoint?: string };
-type Result = { entity_id: string; error?: { reason: string }; missed?: (Place & { reason: string })[];
-  photos: (Place & { photo_id?: string; analysis?: { summary: string }; analysis_error?: string })[] };
+import { checkRows, liveStyles, tourLive, tourResult, type CheckResult, type TourDone } from "./tour-live";
 
 type StartKind = "photo" | "check" | GalleryRoute;
 type Mode = "home" | "tour" | "privacy";
@@ -33,11 +29,9 @@ type Mode = "home" | "tour" | "privacy";
 export class PhotoActions extends LitElement {
   static override properties = {
     draftOwner: {attribute:false}, haConnected: {attribute:false}, hasPhotos: {attribute:false},
-    userKey: {attribute:false}, mapKey: {attribute:false},
-    mapData: { attribute: false },
+    userKey: {attribute:false}, mapKey: {attribute:false}, mapData: { attribute: false },
     backend: { attribute: false }, entryId: { attribute: false }, gallery: { attribute: false },
-    previews: { attribute: false }, dates: { attribute: false },
-    tap: { attribute: false }, localize: { attribute: false }, refresh: { attribute: false },
+    previews: { attribute: false }, dates: { attribute: false }, tap: { attribute: false }, localize: { attribute: false }, refresh: { attribute: false },
   };
   draftOwner: object | null = null;
   haConnected = true;
@@ -64,6 +58,8 @@ export class PhotoActions extends LitElement {
   #returnTo: Mode = "home";
   #draft: Settings | null = null;
   #stops: Stop[] = [];
+  /** A closed check's picked stops, for New photo check. Another robot, map or floor drops them, as does leaving Photos. */
+  #closed: CheckDraft | null = null;
   #selected: Stop | null = null;
   #savingName = "";
   #naming = false;
@@ -170,6 +166,7 @@ export class PhotoActions extends LitElement {
     this.#done = null;
     this.#editing = route;
     this.#stops = structuredClone(stops);
+    this.#closed = null;
     if (this.draftOwner) drafts.delete(this.draftOwner);
     this.#open("tour");
   }
@@ -302,7 +299,7 @@ export class PhotoActions extends LitElement {
       this.#life = new AbortController();
       this.#state = null;
       this.#mode = "home";
-      this.#done = null;
+      this.#done = this.#closed = null;
       this.#clear();
       this.#busy = this.#tour = this.#stopping = false;
       void this.#load();
@@ -317,11 +314,9 @@ export class PhotoActions extends LitElement {
   override disconnectedCallback() {
     super.disconnectedCallback();
     window.clearTimeout(this.#roomTimer);
-    if (this.draftOwner && !offlineDraftOwners.has(this.draftOwner) && this.#libraryKey && this.#state && !this.#failed && !this.#busy && !this.#tour
-      && (this.#mode === "tour" || (this.#mode === "privacy" && this.#returnTo === "tour"))
-      && this.#validRoute(this.#state, this.#stops)) {
-      drafts.set(this.draftOwner, {key:this.#libraryKey, revision:this.#state.revision, stops:structuredClone(this.#stops), editing:this.#editing});
-    }
+    const open = !this.#failed && !this.#busy && !this.#tour && (this.#mode === "tour" || (this.#mode === "privacy" && this.#returnTo === "tour"));
+    const draft = open && this.draftOwner && !offlineDraftOwners.has(this.draftOwner) ? this.#picked() : null;
+    if (draft) drafts.set(this.draftOwner!, draft);
     this.#life.abort();
     this.#clear();
     this.#done = null;
@@ -428,24 +423,34 @@ export class PhotoActions extends LitElement {
     }
   }
 
+  #picked(): CheckDraft | null {
+    return this.#libraryKey && this.#state && this.#validRoute(this.#state, this.#stops)
+      ? {key:this.#libraryKey, revision:this.#state.revision, stops:structuredClone(this.#stops), editing:this.#editing} : null;
+  }
+
+  // A saved route or the last check left as it was opens again from its own row, so New photo check starts empty.
+  #close() {
+    const draft = this.#unchanged() || JSON.stringify(this.#stops) === JSON.stringify(this.#last) ? null : this.#picked();
+    this.#clear();
+    this.#open("home");
+    this.#closed = draft;
+  }
+
   #resumeCheck() {
-    const draft = this.draftOwner ? drafts.get(this.draftOwner) : null;
+    const draft = this.#closed ?? (this.draftOwner ? drafts.get(this.draftOwner) : null);
+    this.#closed = null;
     if (this.draftOwner) drafts.delete(this.draftOwner);
     if (draft && this.#state?.allowed && draft.key === this.#libraryKey && draft.revision === this.#state.revision
       && this.#validRoute(this.#state, draft.stops)) {
       this.#stops = draft.stops;
-      // Do not overwrite a route someone removed or changed meanwhile.
-      this.#editing = draft.editing
-        ? this.gallery.routes.find(route => JSON.stringify(route) === JSON.stringify(draft.editing)) ?? null : null;
+      this.#editing = draftRoute(draft, this.gallery.routes);
     }
     this.#open("tour");
   }
 
   #open(mode: Mode) {
     this.#message = "";
-    if (mode === "tour") {
-      this.#done = null;
-    }
+    if (mode === "tour") this.#done = null;
     if (mode === "privacy") {
       this.#returnTo = this.#mode;
       this.#consent = false;
@@ -615,7 +620,7 @@ export class PhotoActions extends LitElement {
         ? { question: this.#question.trim(), ai_task_entity_id: this.#task } : {}) };
       this.#consent = false;
       const reply = await this.backend.service("matic_robot", "run_photo_tour", data, current.vacuum!,
-        { returnResponse: true, timeoutMs: 16 * 60_000 }) as { response?: { robots: Result[] }; robots?: Result[] };
+        { returnResponse: true, timeoutMs: 16 * 60_000 }) as { response?: { robots: CheckResult[] }; robots?: CheckResult[] };
       if (signal.aborted) return;
       // The tour is over, so the views below render the outcome, not the live card.
       this.#tour = false;
@@ -628,14 +633,9 @@ export class PhotoActions extends LitElement {
         } else this.#fail(robot?.error?.reason, true);
       } else {
         const last = route ? null : structuredClone(this.#stops);
-        const place = (stop: Place) => stop.viewpoint || stop.room;
-        const rows = [...robot.photos.map(photo => ({place:place(photo), photo:photo.photo_id ?? null, note:photo.analysis?.summary
-          || (photo.analysis_error ? this.#t("v4_photo_no_answer", "No answer from the AI task.") : null)})),
-          ...(robot.missed ?? []).map(stop => ({place:place(stop), photo:null, note:stop.reason === "photo_tour_no_arrival"
-            ? this.#t("v4_photo_missed_arrival", "The robot couldn’t get there.") : this.#t("v4_photo_missed_photo", "No photo arrived.")}))];
         const ended = robot.error ? photoReason((k, f) => this.#t(k, f), robot.error.reason, true) : null;
         this.#clear();
-        this.#done = {route:route?.name ?? null, rows, ended};
+        this.#done = {route:route?.name ?? null, rows:checkRows((k, f) => this.#t(k, f), robot), ended};
         this.#focusResult = true;
         this.#open("home");
         if (last && !this.#remember(last)) {
@@ -911,7 +911,7 @@ export class PhotoActions extends LitElement {
     return html`<div class="stack tour">
       <div class="row"><h3 class="grow" tabindex="-1">${this.#editing?.name || this.#t("v4_photo_tour", "Photo check")}</h3>
         <button class="ms-btn compact tool" aria-label=${this.#t("v4_photo_privacy", "Photo privacy")} title=${this.#t("v4_photo_privacy", "Photo privacy")} ?disabled=${this.#busy} @click=${() => this.#open("privacy")}>${icon(mdiLockOutline)}</button>
-        <button class="ms-btn compact tool" aria-label=${this.#t("v4_photo_cancel", "Cancel")} ?disabled=${this.#busy} @click=${() => { this.#clear(); this.#open("home"); }}>${icon(iconClose)}</button></div>
+        <button class="ms-btn compact tool" aria-label=${this.#t("v4_close", "Close")} ?disabled=${this.#busy} @click=${() => this.#close()}>${icon(iconClose)}</button></div>
       ${!s.allowed ? html`<p>${this.#t("v4_photo_off", "Checks are off. Allow unattended checks in Photo privacy to continue.")}</p>`
         : !s.vacuum || !rooms.length ? html`<p>${this.#t("v4_photo_no_stops", "No stops available. Check the robot, current map and no-photo rooms.")}</p>`
         : html`<p class="ms-meta" ?hidden=${!!this.#selected}>${!onMap ? this.#t("v4_photo_route_list", "Add stops in the order to visit. The robot docks after the last photo.")

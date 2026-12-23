@@ -25,6 +25,12 @@ export interface LiveStop {
 }
 
 /** What a check this browser started brought back: a row for each photo, then each stop it missed. */
+type Place = { room: string; viewpoint?: string };
+
+/** One robot's answer to a photo check. */
+export type CheckResult = { entity_id: string; error?: { reason: string }; missed?: (Place & { reason: string })[];
+  photos: (Place & { photo_id?: string; analysis?: { summary: string }; analysis_error?: string })[] };
+
 export interface TourDone {
   route: string | null;
   rows: readonly { place: string; photo: string | null; note: string | null }[];
@@ -32,6 +38,15 @@ export interface TourDone {
 }
 
 type Translate = (key: string, fallback: string, values?: Record<string, string | number>) => string;
+
+/** A finished check's stops: each photo with the AI task's answer, then what each missed stop lacked. */
+export const checkRows = (t: Translate, { photos, missed = [] }: CheckResult): TourDone["rows"] => {
+  const place = (stop: Place) => stop.viewpoint || stop.room;
+  return [...photos.map((photo) => ({ place: place(photo), photo: photo.photo_id ?? null, note: photo.analysis?.summary
+    || (photo.analysis_error ? t("v4_photo_no_answer", "No answer from the AI task.") : null) })),
+  ...missed.map((stop) => ({ place: place(stop), photo: null, note: stop.reason === "photo_tour_no_arrival"
+    ? t("v4_photo_missed_arrival", "The robot couldn’t get there.") : t("v4_photo_missed_photo", "No photo arrived.") }))];
+};
 
 /** How a card shows and opens a photo: its preview, once read, and the viewer. */
 export interface PhotoOpener {

@@ -752,7 +752,10 @@
       'unit_of_measurement': None,
     }),
     'number.simulated_matic_water_flow': dict({
-      'attributes': None,
+      'attributes': dict({
+        'matic_entry_id': str,
+        'matic_setting': 'water_flow',
+      }),
       'device_class': None,
       'disabled_by': None,
       'entity_category': 'config',

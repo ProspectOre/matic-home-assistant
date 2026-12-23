@@ -9,6 +9,8 @@ table names more than one place, each shows and changes that same value.
 | --- | --- | --- |
 | Cleaning mode, vacuum coverage | Robot default; a plan's room; a one-time clean's sheet | The robot default seeds every new plan room, one-time clean, Clean everything and room card Clean, and every action that omits them |
 | Double-pass mopping | Robot settings | Every mop run on the selected robot |
+| Mopping water flow | Robot settings | Every mop run on the selected robot |
+| Pet-waste avoidance | Robot settings | Every run on the selected robot |
 | Smart Stop | Each room in a plan or one-time clean, or a custom area switch | Each run keeps the rule in effect when it starts |
 | Daily clean limit | Plans → Daily clean limits, a plan’s room settings or Choose rooms | Every plan and one-time clean started from Home Assistant |
 | Cleaning routine | Plans > Rooms > Cleaning routine | Shared across plans or This plan only |

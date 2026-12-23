@@ -416,8 +416,15 @@ export const createGalleryState = (scenario: GalleryScenario): WorkspaceState =>
       return {
         ...state,
         coherence: "blocked",
-        map: { ...state.map, available: false, exactPose: false },
-        resources: { ...state.resources, entry: null },
+        map: { available: false, complete: false, floorCoherent: false, sessionVerified: false, exactPose: false },
+        resources: {
+          ...state.resources,
+          entry: state.resources.entry
+            ? { ...state.resources.entry, health: "unsupported", mapFloorCoherent: false, mapSessionVerified: false,
+              mapSessionKey: null, mapBlockReason: "bootstrap_empty", mapComplete: false }
+            : null,
+          scene: { status: "idle", value: null, problem: null },
+        },
       };
     case "multi-robot":
       return {
