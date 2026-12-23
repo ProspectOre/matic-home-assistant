@@ -297,8 +297,11 @@ These pass on the simulated robot only. If one goes wrong for you, please
 - **A long plan from start to finish.** Two-room plans finished on a robot; a
   plan of eight rooms was started and then stopped.
 - **Starting and stopping a clean as a user who isn't an administrator.**
-- **Photo checks.** Going on after a stop the robot can't reach, turning the
-  camera to the saved direction, and photos before and after a clean.
+- **Two changes to a running clean.** Clean room next, and skipping the custom
+  area the robot is cleaning. Skipping a waiting room worked on a robot.
+- **Changing Tiptoe's hours.**
+- **Photo checks.** Going on after a stop the robot can't reach, and turning the
+  camera to the saved direction.
 - **Going back to 0.5.** The steps under [Before you update](#before-you-update)
   were run on test copies, not on a home in use.
 
