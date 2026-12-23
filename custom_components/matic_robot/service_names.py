@@ -3,6 +3,7 @@
 SERVICE_CLEAN = "clean"
 SERVICE_CLEAN_ROOM_SEQUENCE = "clean_room_sequence"
 SERVICE_CLEAN_AREA = "clean_area"
+SERVICE_CLEAN_STAIN = "clean_stain"
 SERVICE_GO_TO_ROOM = "go_to_room"
 SERVICE_GO_TO_SPOT = "go_to_spot"
 SERVICE_RUN_PHOTO_TOUR = "run_photo_tour"

@@ -11,6 +11,7 @@ from .commands import (
     CoverageSetting,
     QueueAction,
     QueueChangeError,
+    StainKind,
     UserCommand,
     encode_posture,
 )
@@ -179,6 +180,7 @@ __all__ = [
     "SlamSemanticTile",
     "SlamStructureTile",
     "SlamTile",
+    "StainKind",
     "Tiptoe",
     "TiptoeField",
     "UserCommand",

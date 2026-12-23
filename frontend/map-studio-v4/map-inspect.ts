@@ -17,6 +17,7 @@ import { motionBlockReason } from "./workflow-actions";
 import { isFloorZone, zoneLabel, zoneNote, zoneStyle, ZONE_FILL_ALPHA } from "./zone-style";
 import type { MaticBackend } from "./backend";
 import type { CircleDraft } from "./circle-form";
+import type { StainDraft } from "./stain-form";
 import type { ZoneDraft } from "./zone-editor";
 
 type Translate = (key: string, fallback: string, placeholders?: NoticePlaceholders) => string;
@@ -26,7 +27,7 @@ type Polygon = readonly (readonly [number, number])[];
 export type Inspected =
   | { readonly kind: "robot" }
   /** `spot` is the map key a tapped point belongs to; a room opened by a link has none. */
-  | { readonly kind: "room"; readonly roomId: string; readonly at: MapPoint; readonly spot?: string; readonly draft?: ZoneDraft }
+  | { readonly kind: "room"; readonly roomId: string; readonly at: MapPoint; readonly spot?: string; readonly draft?: ZoneDraft; readonly stain?: StainDraft }
   | { readonly kind: "zone"; readonly zone: MapZoneOverlay; readonly at: MapPoint; readonly removal?: { readonly busy?: boolean; readonly problem?: string } }
   | { readonly kind: "trail"; readonly point: TrailPoint; readonly scrub?: boolean };
 
@@ -118,9 +119,9 @@ const canGoToSpot = (state: WorkspaceState, { spot }: Extract<Inspected, { kind:
 // The overlay repaints when its marker is another object, so a trail point keeps one.
 const trailMarks = new WeakMap<TrailPoint, MapPoint>();
 
-/** The map point the inspect marker rings: a trail point, or the spot the robot can be sent to or a zone put on. */
+/** The map point the inspect marker rings: a trail point, or the spot the robot can be sent to, clean or put a zone on. */
 export const inspectMarker = (state: WorkspaceState, inspected: Inspected | null): MapPoint | CircleDraft | null => {
-  if (inspected?.kind === "room") return canGoToSpot(state, inspected) ? inspected.draft ?? inspected.at : null;
+  if (inspected?.kind === "room") return canGoToSpot(state, inspected) ? inspected.stain ?? inspected.draft ?? inspected.at : null;
   if (inspected?.kind !== "trail" || !trailPlace(state, inspected)) return null;
   const { point } = inspected;
   if (!trailMarks.has(point)) trailMarks.set(point, { x: point[0], y: point[1] });
@@ -215,17 +216,20 @@ interface Details {
   readonly edit?: TemplateResult;
 }
 
-// The zone form loads with the first zone someone adds or removes.
+// Each form loads the first time someone opens it.
 let editor: typeof import("./zone-editor") | undefined;
-const openEditor = async ({ inspected, inspect, current, intent }: InspectContext, next: (module: typeof import("./zone-editor")) => Inspected): Promise<void> => {
+let stains: typeof import("./stain-form") | undefined;
+const openForm = async ({ inspected, inspect, current, intent }: InspectContext, load: () => Promise<Inspected>): Promise<void> => {
   try {
-    editor = await import("./zone-editor");
+    const next = await load();
     // The card may have closed or changed while the form loaded.
-    if (current() === inspected) inspect(next(editor));
+    if (current() === inspected) inspect(next);
   } catch {
     intent({ type: "set-notice", notice: { tone: "error", key: "v4_zone_form_failed", fallback: "The form couldn’t load. Check your connection and try again." } });
   }
 };
+const openEditor = (context: InspectContext, next: (module: typeof import("./zone-editor")) => Inspected): Promise<void> =>
+  openForm(context, async () => next(editor = await import("./zone-editor")));
 
 // An edit can end after its card was closed or replaced. It then leaves the view
 // alone, and a refusal becomes a notice.
@@ -271,12 +275,13 @@ const roomDetails = (context: InspectContext, inspected: Extract<Inspected, { ki
   }
   const floorZones = visibleZones(state)?.filter((zone) => isFloorZone(zone.kind) && insideZone(zone, inspected.at)) ?? [];
   const canAct = canActOnRoom(state);
-  const { draft, spot } = inspected;
+  const { draft, stain, spot } = inspected;
+  const unedited: Inspected = { kind: "room", roomId: inspected.roomId, at: inspected.at, ...spot ? { spot } : {} };
   if (draft && editor) {
     const { addZone, zoneForm } = editor;
     return { title: t("v4_zone_add", "Add a zone"), rows: [], actions: [], edit: zoneForm(context, draft, { spot, ready: canAct }, {
       change: (next) => inspect({ ...inspected, draft: next }),
-      cancel: () => inspect({ kind: "room", roomId: inspected.roomId, at: inspected.at, ...spot ? { spot } : {} }),
+      cancel: () => inspect(unedited),
       add: () => void whileBusy(context, { ...inspected, draft: { ...draft, busy: true } },
         addZone(context, draft, spot!), (problem) => ({ ...inspected, draft: { ...draft, problem } })),
     }) };
@@ -284,6 +289,20 @@ const roomDetails = (context: InspectContext, inspected: Extract<Inspected, { ki
   const enabled = canStartMotion(state) && canSelectRooms(state);
   const blocked = canAct && roomId && !enabled ? heldReasonKey(state) ?? motionBlockReason(state) : null;
   const actionReason = blocked ? t(blocked.reasonKey, blocked.reason) : undefined;
+  if (stain && stains && roomId) {
+    const replaced = spot !== state.resources.entry?.mapSessionKey;
+    return { title: t("v4_stain_title", "Clean a stain"), rows: [], actions: [], edit: stains.stainForm(state, t, stain,
+      replaced ? t("v4_zone_map_changed", "The map changed, so nothing was sent. Close this and tap the spot again.")
+        : canAct && enabled ? null : actionReason ?? t("v4_stain_not_ready", "The robot can’t start a clean right now."), {
+        change: (next) => inspect({ ...inspected, stain: next }),
+        cancel: () => inspect(unedited),
+        add: () => {
+          const { x, y, radius } = stain;
+          intent({ type: "send-to-inspected-room", service: "clean_stain", roomId, data: { x, y, radius, stain: stain.kind, map_session_key: spot! } });
+          inspect(unedited);
+        },
+      }) };
+  }
   const reasonId = actionReason ? "inspect-action-reason" : undefined;
   return {
     title: room.name,
@@ -294,9 +313,11 @@ const roomDetails = (context: InspectContext, inspected: Extract<Inspected, { ki
       button(t("v4_inspect_clean_room", "Clean"), () => intent({ type: "clean-inspected-room", roomId }), !enabled, reasonId, "ms-btn--primary"),
       // A link, or a map replaced since the tap, leaves only the room to go to.
       canGoToSpot(state, inspected)
-        ? button(t("v4_action_go_to_spot", "Go to this spot"), () => intent({ type: "go-to-inspected-room", roomId, at: { ...inspected.at, map_session_key: inspected.spot! } }), !enabled, reasonId, "ms-btn--secondary")
-        : button(t("v4_action_go_to_room", "Go to room"), () => intent({ type: "go-to-inspected-room", roomId }), !enabled, reasonId, "ms-btn--secondary"),
-      ...canGoToSpot(state, inspected) ? [button(t("v4_zone_add", "Add a zone"),
+        ? button(t("v4_action_go_to_spot", "Go to this spot"), () => intent({ type: "send-to-inspected-room", service: "go_to_spot", roomId, data: { ...inspected.at, map_session_key: spot! } }), !enabled, reasonId, "ms-btn--secondary")
+        : button(t("v4_action_go_to_room", "Go to room"), () => intent({ type: "send-to-inspected-room", service: "go_to_room", roomId }), !enabled, reasonId, "ms-btn--secondary"),
+      ...canGoToSpot(state, inspected) ? [button(t("v4_stain_title", "Clean a stain"),
+        () => void openForm(context, async () => ({ ...unedited, stain: (stains = await import("./stain-form")).newStain(inspected.at) })), !enabled, reasonId, "ms-btn--secondary"),
+      button(t("v4_zone_add", "Add a zone"),
         () => void openEditor(context, ({ newDraft }) => ({ ...inspected, draft: newDraft(inspected.at) })), !enabled, reasonId, "ms-btn--secondary")] : [],
     ] : [], ...floorZones.map((zone) => button(zoneLabel(zone.kind, t), () => inspect({ kind: "zone", zone, at: inspected.at }), false, undefined, "ms-btn--secondary"))],
   };

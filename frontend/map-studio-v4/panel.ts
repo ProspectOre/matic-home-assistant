@@ -390,7 +390,7 @@ class MaticMapPanelV4 extends LitElement {
       });
       return;
     }
-    if (intent.type === "clean-inspected-room" || intent.type === "go-to-inspected-room") {
+    if (intent.type === "clean-inspected-room" || intent.type === "send-to-inspected-room") {
       void this.#effects?.actOnInspectedRoom(intent);
       return;
     }
