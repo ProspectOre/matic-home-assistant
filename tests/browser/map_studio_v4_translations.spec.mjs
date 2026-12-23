@@ -8,7 +8,6 @@ const PLAN_CATALOG = {
     { room_id: "room-a", name: "Kitchen" },
     { room_id: "room-b", name: "Hall" },
   ],
-  selected_plan: null,
   plans: [],
 };
 

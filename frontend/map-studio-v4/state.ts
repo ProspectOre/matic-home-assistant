@@ -797,34 +797,16 @@ const reduceIntent = (
   }
 };
 
-/**
- * What a delete dialog names and changes: the saved item, and,
- * when it is the default plan or the selected custom area, the one the backend
- * promotes in its place: the first remaining in saved order, or null for none
- * (plans.py:2623-2624, 2159-2160). Undefined while the catalog does not hold it.
- */
-export interface DeleteSubject {
-  readonly name: string;
-  readonly successor?: string | null;
-}
-
+/** The saved item a delete dialog names; undefined while the catalog does not hold it. */
 export const deleteSubject = (
   state: WorkspaceState,
   dialog: WorkspaceState["dialog"] = state.dialog,
-): DeleteSubject | undefined => {
-  const plans = state.resources.plans.value;
-  const areas = state.resources.areas.value;
-  const catalog = dialog === "confirmDeletePlan"
-    ? { items: plans?.plans, id: state.planDraft.id, selected: plans?.selectedPlan }
+): { readonly id: string; readonly name: string } | undefined =>
+  dialog === "confirmDeletePlan"
+    ? state.resources.plans.value?.plans.find(({ id }) => id === state.planDraft.id)
     : dialog === "confirmDeleteArea"
-      ? { items: areas?.areas, id: state.areaDraft.id, selected: areas?.selectedArea }
-      : null;
-  const items: readonly { readonly id: string; readonly name: string }[] = catalog?.items ?? [];
-  const item = items.find((candidate) => candidate.id === catalog?.id);
-  return item && (item.id === catalog?.selected
-    ? { name: item.name, successor: items.find((candidate) => candidate !== item)?.name ?? null }
-    : { name: item.name });
-};
+      ? state.resources.areas.value?.areas.find(({ id }) => id === state.areaDraft.id)
+      : undefined;
 
 /** The server token binds the policy and complete consumer plans, including names. */
 export const sharedCadenceDeleteRequestIsCurrent = (

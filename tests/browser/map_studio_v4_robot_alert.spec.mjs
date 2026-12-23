@@ -98,7 +98,7 @@ for (const [alert, heading, instruction, image] of [
     await page.setViewportSize({ width: 390, height: 844 });
     const fixture = await installPanelFixture(page, {
       initialRobotStates: states(alert ?? "unknown"),
-      initialPlanCatalog: { rooms: [{ room_id: "room-a", name: "Kitchen" }], plans: [], selected_plan: null },
+      initialPlanCatalog: { rooms: [{ room_id: "room-a", name: "Kitchen" }], plans: [] },
     });
     await page.evaluate(() => {
       document.documentElement.style.fontSize = "24px";

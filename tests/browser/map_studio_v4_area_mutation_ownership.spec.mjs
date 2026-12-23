@@ -194,7 +194,7 @@ test.describe("area save ownership across map transitions", () => {
     await page.evaluate(() => {
       const run = window.__areaMutationOwnership;
       run.pendingPlans.resolve({
-        rooms: [], plans: [], selectedPlan: null,
+        rooms: [], plans: [],
       });
     });
     await expect.poll(() => page.evaluate(() => window.__areaMutationOwnership.store.value.resources.plans.status)).toBe("ready");

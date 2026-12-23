@@ -315,7 +315,6 @@ class AreasCatalog(TypedDict):
     floor_token: str
     rooms: list[MapRoom]
     areas: list[SavedArea]
-    selected_area: str | None
     zones: list[MapZoneOverlay]
 
 

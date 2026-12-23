@@ -240,7 +240,6 @@ test("a save while the robot cleans leaves Stop one tap away", async ({ page }) 
       { room_id: "room-kitchen", name: "Kitchen", boundary: [[0, 0], [6, 0], [6, 5], [0, 5]] },
       { room_id: "room-hall", name: "Hall", boundary: [[6, 0], [9, 0], [9, 5], [6, 5]] },
     ],
-    selected_plan: "daily",
     plans: [{
       id: "daily", name: "Daily", enabled: true, run_behavior: "ordered",
       rooms: [

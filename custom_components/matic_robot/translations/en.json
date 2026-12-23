@@ -502,8 +502,6 @@
     "v4_plan_row_rotation_one": "1 room · Smart Order",
     "v4_plan_row_ordered": "{count} rooms · Saved order",
     "v4_plan_row_ordered_one": "1 room · Saved order",
-    "v4_plan_default": "Default",
-    "v4_plan_default_hint": "Home Assistant uses this plan when Run plan doesn't specify one.",
     "v4_due_mop": "Mop due in {rooms}",
     "v4_due_quick": "Quick vacuum due in {rooms}",
     "v4_due_optimal": "Optimal vacuum due in {rooms}",
@@ -799,10 +797,6 @@
     "pending_firmware_version": "Newer than {installed}",
     "pending_firmware_version_unknown": "Newer firmware",
     "firmware_release_summary": "The robot installs firmware updates itself; Home Assistant only reports that one is waiting.",
-    "v4_delete_plan_default": "{new_default} becomes your default plan.",
-    "v4_delete_plan_none": "You'll have no default plan.",
-    "v4_delete_area_selected": "Home Assistant's custom cleaning area setting will switch to “{area}”.",
-    "v4_delete_area_none": "Home Assistant's custom cleaning area setting will be empty until you choose another area.",
     "v4_notifications": "Notifications",
     "v4_map_scale": "Scale {distance}",
     "v4_no_areas_hint": "Draw an area on the map to clean just that spot.",
@@ -1661,7 +1655,6 @@
   "options": {
     "abort": {
       "entry_not_loaded": "The robot is not connected, so settings can't open. Check that it is on and on the same network, then reload Matic (Unofficial) under Settings > Devices & services.",
-      "default_plan_set": "Default plan: {plan_name}",
       "history_reset": "Smart Order reset for {plan_name}",
       "all_history_reset": "Smart Order reset for all plans",
       "photo_tour_rooms_unavailable": "The current map no longer matches a saved no-photo room. Review the room list before saving."
@@ -1673,11 +1666,10 @@
     "step": {
       "init": {
         "title": "Matic (Unofficial) settings",
-        "description": "Edit plans and custom areas on the [Matic Map](/matic-map) page in the sidebar. Choosing a default plan or resetting Smart Order needs a saved plan (saved plans: {plan_count}).",
+        "description": "Edit plans and custom areas on the [Matic Map](/matic-map) page in the sidebar. Resetting Smart Order needs a saved plan (saved plans: {plan_count}).",
         "menu_options": {
           "native_cleanings": "Count app-started cleans",
           "photo_settings": "Photo privacy",
-          "default_plan": "Choose the default plan",
           "reset": "Reset Smart Order",
           "finish": "Done"
         }
@@ -1688,16 +1680,6 @@
         "menu_options": {
           "reset_history": "Reset one plan",
           "confirm_reset_all_history": "Reset every plan"
-        }
-      },
-      "default_plan": {
-        "title": "Choose the default plan",
-        "description": "Choose an existing plan. It becomes the saved default for actions that do not name a plan.",
-        "data": {
-          "plan": "Default plan"
-        },
-        "data_description": {
-          "plan": "Used by actions and entities when they do not name a plan."
         }
       },
       "reset_history": {
@@ -1960,11 +1942,11 @@
       }
     },
     "button": {
-      "run_selected_plan": {
-        "name": "Run plan"
+      "run_plan": {
+        "name": "Run {plan}"
       },
-      "clean_selected_area": {
-        "name": "Clean custom area"
+      "clean_area": {
+        "name": "Clean {area}"
       },
       "clear_wifi_survey": {
         "name": "Clear Wi-Fi survey"
@@ -2017,12 +1999,6 @@
           "quick": "Quick",
           "standard": "Optimal"
         }
-      },
-      "saved_cleaning_plan": {
-        "name": "Default cleaning plan"
-      },
-      "custom_cleaning_area": {
-        "name": "Custom cleaning area"
       }
     },
     "sensor": {
@@ -2109,9 +2085,6 @@
           "disconnecting": "Disconnecting",
           "roaming": "Roaming"
         }
-      },
-      "next_cleaning_room": {
-        "name": "Next room to clean"
       },
       "room_clean_duration": {
         "name": "{room} last clean duration"
@@ -2287,6 +2260,9 @@
     },
     "llm_plan_ambiguous": {
       "message": "More than one plan is named {plan}. Use the plan's ID instead."
+    },
+    "llm_plan_required": {
+      "message": "The robot has several plans. Name one of them, then try again: {plans}"
     },
     "llm_plan_unknown": {
       "message": "No plan is named {plan}. Check the name, then try again."
@@ -2509,6 +2485,9 @@
     },
     "unknown_plan": {
       "message": "No saved plan matches {plan}. Check the name, or choose from your saved plans."
+    },
+    "plan_not_named": {
+      "message": "The robot has several plans. Name the one to use: {plans}"
     },
     "unknown_area": {
       "message": "No custom area matches {area}. Check the name, or choose from your custom areas."
@@ -2851,6 +2830,50 @@
           "schedule_unconfirmed": "A shared routine isn't confirmed on the current map, so nothing was moved. Open the plan in Matic Map, check the room's cleaning routine, then open the Repair again."
         }
       }
+    },
+    "plan_not_named": {
+      "title": "{name}: an automation didn't name the plan to run",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Name the plan to use",
+            "description": "The robot did nothing, because `{action}` didn't say which plan to use. It was called by:\n\n{callers}\n\nIn Matic (Unofficial) 0.6 there is no default plan, so an action must name its plan when the robot has more than one. Open the action and choose the plan in **Cleaning plan**. The robot's plans are: {plans}.\n\nSelect Submit once you have fixed it. This Repair comes back if it happens again."
+          }
+        }
+      }
+    },
+    "plan_not_named_unknown_caller": {
+      "title": "{name}: an automation didn't name the plan to run",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Name the plan to use",
+            "description": "The robot did nothing, because `{action}` didn't say which plan to use. Home Assistant can't tell what called it. Check automations, scripts and apps that start a clean.\n\nIn Matic (Unofficial) 0.6 there is no default plan, so an action must name its plan when the robot has more than one. Open the action and choose the plan in **Cleaning plan**. The robot's plans are: {plans}.\n\nSelect Submit once you have fixed it. This Repair comes back if it happens again."
+          }
+        }
+      }
+    },
+    "default_plan_removed": {
+      "title": "{name}: update what used the default plan",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Use the plan's own button",
+            "description": "Matic (Unofficial) 0.6 has no default plan or default custom area. Each plan and custom area has its own button instead, such as **Run Weekday**. These entities are gone:\n\n{entities}\n\nThese automations and scripts still use them:\n\n{callers}\n\nOpen each one. Press the button of the plan or custom area it should clean instead. For the next room, use the `next_room` attribute of the plan's button. Check your dashboards and templates too. Select Submit once you have checked."
+          }
+        }
+      }
+    },
+    "default_plan_removed_unused": {
+      "title": "{name}: check dashboards that used the default plan",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Use the plan's own button",
+            "description": "Matic (Unofficial) 0.6 has no default plan or default custom area. Each plan and custom area has its own button instead, such as **Run Weekday**. These entities are gone:\n\n{entities}\n\nNo automation or script uses them. If a dashboard or template does, replace them with the button of the plan or custom area. Select Submit once you have checked."
+          }
+        }
+      }
     }
   },
   "services": {
@@ -3116,11 +3139,11 @@
     },
     "run_selected_plan": {
       "name": "Run plan",
-      "description": "Runs the default or named plan the way it is saved: in Saved order, or in Smart Order, starting with the rooms that have waited longest.",
+      "description": "Runs a plan the way it is saved: in Saved order, or in Smart Order, starting with the rooms that have waited longest.",
       "fields": {
         "plan": {
           "name": "Cleaning plan",
-          "description": "Plan name or ID. Leave empty to use the default plan. Find IDs with List cleaning plans."
+          "description": "Plan name or ID. Leave empty if the robot has only one plan. Find IDs with List cleaning plans."
         },
         "run_behavior": {
           "name": "Cleaning order",
@@ -3142,7 +3165,7 @@
       "fields": {
         "plan": {
           "name": "Cleaning plan",
-          "description": "Plan name or ID. Leave empty to use the default plan. Find IDs with List cleaning plans."
+          "description": "Plan name or ID. Leave empty if the robot has only one plan. Find IDs with List cleaning plans."
         }
       }
     },
@@ -3170,7 +3193,7 @@
       "fields": {
         "plan": {
           "name": "Cleaning plan",
-          "description": "Plan name or ID. Leave empty to use the default plan. Find IDs with List cleaning plans."
+          "description": "Plan name or ID. Leave empty if the robot has only one plan. Find IDs with List cleaning plans."
         },
         "all_plans": {
           "name": "Reset every plan",
@@ -3198,7 +3221,7 @@
     },
     "list_plans": {
       "name": "List cleaning plans",
-      "description": "Returns saved plans, rooms, room settings, IDs, and the default plan.",
+      "description": "Returns saved plans with their rooms, room settings and IDs.",
       "fields": {}
     },
     "save_plan": {
@@ -3248,10 +3271,6 @@
         "occupancy_sensors": {
           "name": "Occupancy sensors",
           "description": "Room ID to binary sensor. A room listed here uses this sensor instead of the occupancy and presence sensors in its Home Assistant area."
-        },
-        "select": {
-          "name": "Use as default plan",
-          "description": "Use this plan when an action does not name one."
         },
         "start_timeout": {
           "name": "Start timeout",

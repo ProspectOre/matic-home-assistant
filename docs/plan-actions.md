@@ -30,7 +30,7 @@ Assistant reconnects; if the Repair stays, set Tiptoe back in the Matic app.
 
 | Action | Fields and behavior |
 | --- | --- |
-| List cleaning plans (`list_plans`) | Returns saved plans with their rooms, custom areas, settings and IDs, and the default plan. |
+| List cleaning plans (`list_plans`) | Returns saved plans with their rooms, custom areas, settings and IDs. |
 | Preview next plan run (`preview_plan`) | Returns `plan`'s next order and settings, its `entries` (rooms and custom areas in run order) and a `preview_token` for Run plan, without running it. |
 | Create or replace cleaning plan (`save_plan`) | Saves `name` and `rooms` (rooms and custom areas, in order). The ID comes from the name unless you pass `plan_id`. Saving an existing ID replaces that plan by default. |
 | Delete cleaning plan (`delete_plan`) | Deletes `plan`; refused while it runs. |
@@ -46,8 +46,7 @@ uses this protection for new plans. Editing a saved plan keeps its ID.
 `return_to_base` (default `true`, preserved when you edit a plan in Matic Map),
 `occupancy_aware`
 (**Skip occupied rooms**, default `false`), `occupancy_sensors` (room ID to
-`binary_sensor` overrides; see [occupied rooms](cleaning.md#occupied-rooms))
-and `select` (make it the default plan, default `true`). Room items use the
+`binary_sensor` overrides; see [occupied rooms](cleaning.md#occupied-rooms)). Room items use the
 robot's configured cleaning mode and coverage when omitted. Each saved room or
 area entry may set
 `smart_stop` (default `false`). Room entries may also set
@@ -94,8 +93,8 @@ while crediting compatible work. Only include each room once. See
 
 Matic (Unofficial) 0.6 removed `select_plan`, `save_plan_room`, `move_plan_room` and
 `delete_plan_room`. To change a plan's rooms, save the plan again with its whole
-list or edit it in Matic Map. To change the default plan, use
-`select.select_option` on **Default cleaning plan**. See
+list or edit it in Matic Map. It also removed the default plan and `save_plan`'s
+`select` field: name the plan to run instead. See
 [Removed in 0.6](release-notes-0.6.0-beta1.md#removed-in-06).
 
 ### Custom areas in plans

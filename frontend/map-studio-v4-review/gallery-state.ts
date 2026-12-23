@@ -133,7 +133,6 @@ const catalogWith = (
 ): PlansCatalog => ({
   ...syntheticPlans(),
   plans,
-  selectedPlan: plans[0]?.id ?? null,
   ...overrides,
 });
 
@@ -824,7 +823,7 @@ export const createGalleryState = (scenario: GalleryScenario): WorkspaceState =>
       // The pointer on Under the dining table's row: its area is highlighted on the map.
       return { ...createGalleryState("areas-list"), areaFocus: "dining" };
     case "areas-empty":
-      return { ...state, workflow: "areas", resources: { ...state.resources, areas: { status: "ready", value: { ...syntheticAreas(), areas: [], selectedArea: null }, problem: null } } };
+      return { ...state, workflow: "areas", resources: { ...state.resources, areas: { status: "ready", value: { ...syntheticAreas(), areas: [] }, problem: null } } };
     case "areas-stale": {
       // One area the map changed under, one Home Assistant can't place.
       const areas = galleryAreas();
@@ -881,7 +880,7 @@ export const createGalleryState = (scenario: GalleryScenario): WorkspaceState =>
     case "rooms-room-sheet":
       return { ...createGalleryState("rooms-ready"), expandedRoom: "room-a" };
     case "rooms-empty":
-      return { ...withPlans(state, { ...syntheticPlans(), rooms: [], plans: [], selectedPlan: null }), workflow: "rooms" };
+      return { ...withPlans(state, { ...syntheticPlans(), rooms: [], plans: [] }), workflow: "rooms" };
     // Custom areas in plans. Run lists the areas in their places and parts.
     case "plan-run-areas": {
       // Mop is due in Kitchen, so the run mops it and the Run view says so.

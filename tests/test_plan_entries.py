@@ -290,9 +290,7 @@ async def test_deleting_an_area_removes_it_from_every_plan_atomically(hass) -> N
             "rooms": [],
             "entries": [_area_entry("mat"), _area_entry("rug")],
         },
-        select=False,
     )
-    await manager.catalog.async_select_area(SERIAL, "rug")
     listener = MagicMock()
     manager.repository.async_add_listener(SERIAL, listener)
 
@@ -304,7 +302,6 @@ async def test_deleting_an_area_removes_it_from_every_plan_atomically(hass) -> N
     ]
     assert manager.catalog.plan(SERIAL, "spots")["entries"] == [_area_entry("mat")]
     assert manager.catalog.plans_using_area(SERIAL, "rug") == []
-    assert manager.history.snapshot(SERIAL)["selected_area"] == "mat"
     listener.assert_called()
 
 
@@ -749,7 +746,6 @@ async def test_running_a_plan_with_areas_hands_its_run_order_to_the_executor(
             "rooms": [],
             "entries": [_area_entry("rug"), _area_entry("mat")],
         },
-        select=False,
     )
     services = await _registered_services(hass, manager)
     entry = SimpleNamespace(

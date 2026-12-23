@@ -266,7 +266,7 @@ test.describe("home by state", () => {
       await expect(home(gallery)).toHaveClass(/ms-sr-only/);
       await expect(panelOf(gallery).locator(".panel-description")).toHaveCount(0);
       const group = gallery.getByRole("group", { name: "Ways to clean" });
-      // The Clean bar first, then the default plan pinned as a one-tap
+      // The Clean bar first, then the first plan pinned as a one-tap
       // shortcut in its own section.
       await expect(cleanBar(gallery)).toHaveCount(4);
       await expect(cleanBar(gallery).nth(0)).toHaveText("Clean everything");
@@ -307,7 +307,7 @@ test.describe("home by state", () => {
       const plans = state.resources.plans.value;
       element.replaceWorkspaceState({
         ...state,
-        resources: { ...state.resources, plans: { ...state.resources.plans, value: { ...plans, rooms: [], plans: [], selectedPlan: null } } },
+        resources: { ...state.resources, plans: { ...state.resources.plans, value: { ...plans, rooms: [], plans: [] } } },
       });
     });
     const reason = "Name rooms in the Matic app to clean by room.";
@@ -596,7 +596,7 @@ const planCard = (gallery) => shortcutsGroup(gallery).locator(".saved-row").firs
 const planRun = (gallery) => planCard(gallery).getByRole("button", { name: "Run Daily clean" });
 
 test.describe("the plan card", () => {
-  test("names the default plan with the picker's lines", async ({ page }) => {
+  test("names the plan with the picker's lines", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "ready" });
     await expect(planCard(gallery).locator(".saved-row__open")).toHaveAccessibleName("Daily clean 3 rooms · Smart Order");
     await expect(planCard(gallery).locator(".saved-row__open .ms-row__title bdi")).toHaveText("Daily clean");
@@ -659,7 +659,7 @@ test.describe("the plan card", () => {
     }));
     const planRooms = rooms.map((room) => ({ room_id: room.room_id, cleaning_mode: "vacuum", coverage_setting: "standard" }));
     const fixture = await installPanelFixture(page, { moduleSource: "packaged", initialPlanCatalog: {
-      rooms, selected_plan: "daily",
+      rooms,
       plans: [{
         id: "daily", name: "Daily", enabled: true, run_behavior: "ordered", rooms: planRooms,
         room_order: planRooms.map((room) => room.room_id), return_to_base: true,
@@ -778,7 +778,7 @@ test.describe("the plan card", () => {
     await gallery.evaluate((element) => {
       const state = element.getWorkspaceSnapshot();
       const plans = state.resources.plans;
-      element.replaceWorkspaceState({ ...state, resources: { ...state.resources, plans: { ...plans, value: { ...plans.value, plans: [], selectedPlan: null } } } });
+      element.replaceWorkspaceState({ ...state, resources: { ...state.resources, plans: { ...plans, value: { ...plans.value, plans: [] } } } });
     });
     await page.keyboard.press("Escape");
     await expect.poll(async () => (await snapshot(page)).workflow).toBe("none");

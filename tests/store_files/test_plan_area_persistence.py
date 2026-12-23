@@ -41,11 +41,10 @@ async def _manager_with_areas(hass) -> CleaningPlanManager:
     await manager.async_load()
     await manager.catalog.async_save_area(SERIAL, "existing", EXISTING_AREA)
     await manager.catalog.async_save_area(SERIAL, "other", OTHER_AREA)
-    await manager.catalog.async_select_area(SERIAL, "existing")
     return manager
 
 
-@pytest.mark.parametrize("operation", ("create", "update", "delete", "select"))
+@pytest.mark.parametrize("operation", ("create", "update", "delete"))
 async def test_cancelled_area_waiter_keeps_durable_commit_and_notifies(
     hass, monkeypatch, operation
 ):
@@ -83,10 +82,8 @@ async def test_cancelled_area_waiter_keeps_durable_commit_and_notifies(
         mutation = manager.catalog.async_save_area(SERIAL, "created", CREATED_AREA)
     elif operation == "update":
         mutation = manager.catalog.async_save_area(SERIAL, "existing", UPDATED_AREA)
-    elif operation == "delete":
-        mutation = manager.catalog.async_delete_area(SERIAL, "existing")
     else:
-        mutation = manager.catalog.async_select_area(SERIAL, "other")
+        mutation = manager.catalog.async_delete_area(SERIAL, "existing")
     waiter = asyncio.create_task(mutation)
 
     try:
@@ -104,23 +101,15 @@ async def test_cancelled_area_waiter_keeps_durable_commit_and_notifies(
     reloaded = CleaningPlanManager(hass)
     await reloaded.async_load()
     expected_areas = {"existing": EXISTING_AREA, "other": OTHER_AREA}
-    expected_selected = "existing"
     if operation == "create":
         expected_areas["created"] = CREATED_AREA
-        expected_selected = "created"
     elif operation == "update":
         expected_areas["existing"] = UPDATED_AREA
-    elif operation == "delete":
+    else:
         expected_areas.pop("existing")
-        expected_selected = "other"
-    elif operation == "select":
-        expected_selected = "other"
 
     assert manager.catalog.areas(SERIAL) == expected_areas
-    assert manager.history.snapshot(SERIAL)["selected_area"] == expected_selected
-    assert manager.catalog.selected_area(SERIAL) == expected_selected
     assert reloaded.catalog.areas(SERIAL) == expected_areas
-    assert reloaded.history.snapshot(SERIAL)["selected_area"] == expected_selected
     assert notifications == 1
 
 
@@ -128,7 +117,6 @@ async def test_cancel_before_state_lock_does_not_accept_area_mutation(hass):
     """Cancellation before mutation admission leaves memory and disk unchanged."""
     manager = await _manager_with_areas(hass)
     before = manager.catalog.areas(SERIAL)
-    before_selected = manager.history.snapshot(SERIAL)["selected_area"]
     notifications = 0
 
     def notified() -> None:
@@ -150,7 +138,6 @@ async def test_cancel_before_state_lock_does_not_accept_area_mutation(hass):
         lock.release()
 
     assert manager.catalog.areas(SERIAL) == before
-    assert manager.history.snapshot(SERIAL)["selected_area"] == before_selected
     assert not manager.repository.metadata_persistence_tasks.get(SERIAL)
     reloaded = CleaningPlanManager(hass)
     await reloaded.async_load()
@@ -164,7 +151,6 @@ async def test_failed_store_commit_rolls_back_area_and_suppresses_notification(
     """A real Store write rejection restores memory and leaves disk unchanged."""
     manager = await _manager_with_areas(hass)
     before = manager.catalog.areas(SERIAL)
-    before_selected = manager.history.snapshot(SERIAL)["selected_area"]
     notifications = 0
 
     def notified() -> None:
@@ -205,7 +191,6 @@ async def test_failed_store_commit_rolls_back_area_and_suppresses_notification(
 
     assert str(err.value) == "Cleaning plan state could not be saved"
     assert manager.catalog.areas(SERIAL) == before
-    assert manager.history.snapshot(SERIAL)["selected_area"] == before_selected
     assert manager.repository.data["robots"][SERIAL]["plans"]["concurrent-write"] == {
         "name": "Concurrent"
     }
@@ -219,7 +204,6 @@ async def test_failed_store_commit_rolls_back_area_and_suppresses_notification(
     reloaded = CleaningPlanManager(hass)
     await reloaded.async_load()
     assert reloaded.catalog.areas(SERIAL) == before
-    assert reloaded.history.snapshot(SERIAL)["selected_area"] == before_selected
 
 
 @pytest.mark.parametrize("lifecycle", ("unload", "remove"))
@@ -229,7 +213,6 @@ async def test_failed_accepted_area_write_does_not_abort_lifecycle_drain(
     """A failed owned write rolls back, but does not strand lifecycle cleanup."""
     manager = await _manager_with_areas(hass)
     before = manager.catalog.areas(SERIAL)
-    before_selected = manager.history.snapshot(SERIAL)["selected_area"]
     loop = asyncio.get_running_loop()
     write_started = asyncio.Event()
     release_write = threading.Event()
@@ -281,7 +264,6 @@ async def test_failed_accepted_area_write_does_not_abort_lifecycle_drain(
         assert write_count == 2  # failed area write, then successful removal write
     else:
         assert reloaded.catalog.areas(SERIAL) == before
-        assert reloaded.history.snapshot(SERIAL)["selected_area"] == before_selected
 
 
 async def test_failed_fresh_robot_commit_leaves_no_record(hass, monkeypatch):
@@ -337,7 +319,6 @@ async def test_removed_robot_rejects_area_mutation(hass):
     """A robot already being removed does not accept new Area mutations."""
     manager = await _manager_with_areas(hass)
     before = manager.catalog.areas(SERIAL)
-    selected = manager.history.snapshot(SERIAL)["selected_area"]
     manager.repository.removed_robots.add(SERIAL)
     notifications = 0
 
@@ -350,27 +331,9 @@ async def test_removed_robot_rejects_area_mutation(hass):
         await manager.catalog.async_save_area(SERIAL, "created", CREATED_AREA)
 
     assert manager.catalog.areas(SERIAL) == before
-    assert manager.history.snapshot(SERIAL)["selected_area"] == selected
     assert not manager.repository.metadata_persistence_tasks.get(SERIAL)
     assert not manager.repository.state_lock(SERIAL).locked()
     assert notifications == 0
-
-
-async def test_missing_area_selection_restores_fresh_robot(hass):
-    """A rejected select does not leave a newly created robot record behind."""
-    manager = CleaningPlanManager(hass)
-    await manager.async_load()
-    assert SERIAL not in manager.repository.data["robots"]
-
-    with pytest.raises(KeyError, match="missing-area"):
-        await manager.catalog.async_select_area(SERIAL, "missing-area")
-
-    assert SERIAL not in manager.repository.data["robots"]
-    assert not manager.repository.metadata_persistence_tasks.get(SERIAL)
-    assert not manager.repository.state_lock(SERIAL).locked()
-    reloaded = CleaningPlanManager(hass)
-    await reloaded.async_load()
-    assert SERIAL not in reloaded.repository.data["robots"]
 
 
 async def test_area_task_creation_failure_closes_worker_and_restores_state(
@@ -379,7 +342,6 @@ async def test_area_task_creation_failure_closes_worker_and_restores_state(
     """Failure before task ownership leaves Area state unchanged."""
     manager = await _manager_with_areas(hass)
     before = manager.catalog.areas(SERIAL)
-    selected = manager.history.snapshot(SERIAL)["selected_area"]
     original_create_task = asyncio.create_task
 
     def reject_area_worker(coroutine, *args, **kwargs):
@@ -392,13 +354,11 @@ async def test_area_task_creation_failure_closes_worker_and_restores_state(
         await manager.catalog.async_save_area(SERIAL, "existing", UPDATED_AREA)
 
     assert manager.catalog.areas(SERIAL) == before
-    assert manager.history.snapshot(SERIAL)["selected_area"] == selected
     assert not manager.repository.metadata_persistence_tasks.get(SERIAL)
     assert not manager.repository.state_lock(SERIAL).locked()
     reloaded = CleaningPlanManager(hass)
     await reloaded.async_load()
     assert reloaded.catalog.areas(SERIAL) == before
-    assert reloaded.history.snapshot(SERIAL)["selected_area"] == selected
 
 
 async def test_area_worker_cancelled_before_start_releases_state_lock(
@@ -407,7 +367,6 @@ async def test_area_worker_cancelled_before_start_releases_state_lock(
     """Pre-start owner cancellation changes no Area data and releases its fence."""
     manager = await _manager_with_areas(hass)
     before = manager.catalog.areas(SERIAL)
-    selected = manager.history.snapshot(SERIAL)["selected_area"]
     original_create_task = asyncio.create_task
 
     def cancel_area_worker(coroutine, *args, **kwargs):
@@ -423,13 +382,11 @@ async def test_area_worker_cancelled_before_start_releases_state_lock(
     await asyncio.sleep(0)
 
     assert manager.catalog.areas(SERIAL) == before
-    assert manager.history.snapshot(SERIAL)["selected_area"] == selected
     assert not manager.repository.state_lock(SERIAL).locked()
     assert not manager.repository.metadata_persistence_tasks.get(SERIAL)
     reloaded = CleaningPlanManager(hass)
     await reloaded.async_load()
     assert reloaded.catalog.areas(SERIAL) == before
-    assert reloaded.history.snapshot(SERIAL)["selected_area"] == selected
 
 
 async def test_area_commit_serializes_concurrent_mutation(hass, monkeypatch):
@@ -860,7 +817,6 @@ async def test_removal_before_area_worker_mutation_rejects_accepted_task(
     """A queued owned worker observes removal before applying its mutation."""
     manager = await _manager_with_areas(hass)
     before = manager.catalog.areas(SERIAL)
-    selected = manager.history.snapshot(SERIAL)["selected_area"]
     notifications = 0
 
     def notified() -> None:
@@ -885,7 +841,6 @@ async def test_removal_before_area_worker_mutation_rejects_accepted_task(
     )
     await asyncio.wait_for(worker_started.wait(), timeout=3)
     assert manager.catalog.areas(SERIAL) == before
-    assert manager.history.snapshot(SERIAL)["selected_area"] == selected
 
     removal = asyncio.create_task(manager.async_remove_robot(SERIAL))
     try:

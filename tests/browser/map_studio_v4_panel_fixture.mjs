@@ -79,7 +79,7 @@ const backend = {
       comparison_group: null, frame: null,
     })] }),
   ] }),
-  areas: recorded(wire.areas, { rooms: [], areas: [], selected_area: null }),
+  areas: recorded(wire.areas, { rooms: [], areas: [] }),
   area: wire.areas.areas[0],
   plan: wire.plans.plans[0],
   savedPlan: wire.saved_plan,
@@ -89,11 +89,11 @@ const backend = {
 };
 /** The fixture's catalog row, as Home Assistant sends it. */
 export const catalogEntry = () => structuredClone(backend.catalogEntry);
-const emptyPlans = recorded(wire.plans, { rooms: [], plans: [], selected_plan: null });
+const emptyPlans = recorded(wire.plans, { rooms: [], plans: [] });
 
 // Opens the plan picker through the public intent. The home plan card opens
-// the default plan's Run view, so tests that need the
-// picker ask for it directly. `root` is the gallery or panel locator.
+// the plan's Run view, so tests that need the picker
+// ask for it directly. `root` is the gallery or panel locator.
 export const openPlanPicker = (root) => root.locator("matic-map-shell-v4").first().evaluate((shell) => shell.dispatchEvent(
   new CustomEvent("matic-workspace-intent", { detail: { type: "open-workflow", workflow: "plans" }, bubbles: true, composed: true }),
 ));
@@ -304,7 +304,6 @@ export async function installPanelFixture(page, {
           do_coverage_next: room.cadence.do_coverage_next,
         },
       }));
-      if (data.select || !planCatalog.selected_plan) planCatalog.selected_plan = plan.id;
       // save_plan returns the stored plan: its fields as the list shows them, area
       // steps without the name the list adds, and the stored timeouts.
       const saved = Object.fromEntries(Object.entries(backend.savedPlan)
@@ -698,7 +697,6 @@ export async function installPanelFixture(page, {
             if (domain === "matic_robot" && service === "save_plan") return applySavedPlan(data);
             if (domain === "matic_robot" && service === "delete_plan") {
               planCatalog.plans = planCatalog.plans.filter((plan) => plan.id !== data.plan);
-              if (planCatalog.selected_plan === data.plan) planCatalog.selected_plan = planCatalog.plans[0]?.id ?? null;
             }
             if (domain === "matic_robot" && service === "delete_room_schedule") {
               const roomId = data.room_id;

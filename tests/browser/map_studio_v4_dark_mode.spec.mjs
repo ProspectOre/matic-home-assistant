@@ -65,7 +65,7 @@ test("switching Home Assistant's theme switches the panel", async ({ page }) => 
   });
   const room = { id: "room-a", name: "Kitchen", center: [50, 40], boundary: [[0, 0], [100, 0], [100, 80], [0, 80]] };
   const app = await mount(page, "light", { darkMode: false }, {
-    initialPlanCatalog: { rooms: [{ room_id: room.id, name: room.name }], plans: [], selected_plan: null },
+    initialPlanCatalog: { rooms: [{ room_id: room.id, name: room.name }], plans: [] },
     scenePoint: { x: 50, y: 40, color: [185, 219, 224] },
     sceneRooms: [room],
   });

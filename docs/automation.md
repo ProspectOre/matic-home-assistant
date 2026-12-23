@@ -20,7 +20,9 @@ shown on your robot's device page.
 
 - Every cleaning blueprint starts only when the robot is docked or idle, and
   runs the plan in Smart Order, so the longest-waiting rooms and custom areas go
-  first whatever the plan's saved order. Leave Plan empty to run the default plan.
+  first whatever the plan's saved order. Fill in Plan
+  if the robot has more than one; with several plans and none named, nothing is
+  cleaned and a Repair names the automation.
 - A cleaning blueprint imported before Matic (Unofficial) 0.5.4 calls Run Smart Order
   (`intelligent_clean`), which 0.6 removed, so its automations can't start a
   clean. Open Settings > Repairs and press Submit on **Robot blueprints need an
@@ -68,8 +70,9 @@ command returns `redo_session_changed`, check the rooms again before retrying.
 ## Saved plans
 
 Create a plan in [Matic Map](cleaning.md#saved-plans), then call Run plan
-(`matic_robot.run_selected_plan`) with a `plan` name or ID, or none for the
-default plan. Preview next plan run (`matic_robot.preview_plan`) returns the
+(`matic_robot.run_selected_plan`) with a `plan` name or ID, or press the
+plan's own **Run** [button](entities.md#plan-and-area-buttons). `plan` can be left out only while the
+robot has one plan. Preview next plan run (`matic_robot.preview_plan`) returns the
 next order and settings without starting. `run_behavior: intelligent` starts
 with what has waited longest and `run_behavior: ordered` keeps the saved order,
 whatever the plan's own setting. They replace Run Smart Order

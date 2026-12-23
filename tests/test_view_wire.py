@@ -116,7 +116,6 @@ def _plans_runtime() -> Any:
         "broken": {"rooms": [{"room_id": "room-1"}], "entries": "invalid"},
     }
     runtime.cleaning_plans.catalog.areas.return_value = {"rug": {"name": "Rug"}}
-    runtime.cleaning_plans.history.snapshot.return_value = {"selected_plan": "weekday"}
     runtime.cleaning_plans.history.next_run_estimate_seconds = MagicMock(
         return_value=1200
     )
@@ -780,7 +779,6 @@ PLANS: dict[str, Any] = {
             "next_run_estimate_seconds": None,
         },
     ],
-    "selected_plan": "weekday",
 }
 
 DAILY_STATES: list[dict[str, Any]] = [

@@ -94,7 +94,7 @@ test("an overlapping map tap opens the room candidate picker", async ({ page }) 
   const fixture = await installPanelFixture(page, {
     initialPlanCatalog: {
       rooms: [{ room_id: "room-a", name: "Kitchen" }, { room_id: "room-b", name: "Hall" }],
-      plans: [], selected_plan: null,
+      plans: [],
     },
     sceneRooms: [
       { id: "scene-kitchen", name: "Kitchen", center: [50, 40], boundary },
