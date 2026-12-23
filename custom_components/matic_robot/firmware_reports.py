@@ -127,6 +127,11 @@ def digest(value: Any) -> str:
     return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()[:24]
 
 
+def follows_use(endpoint: str, path: str) -> bool:
+    """Whether a field's presence follows how a clean went, not the firmware."""
+    return endpoint == "coverage_session_history" and "/" in path
+
+
 def shapes(snapshot: dict[str, Any]) -> dict[str, list[str]]:
     """Project only allowlisted endpoint names and bounded numeric paths."""
     result: dict[str, list[str]] = {}
@@ -140,8 +145,7 @@ def shapes(snapshot: dict[str, Any]) -> dict[str, list[str]]:
             for path in (entry.get("wire_shape") or [])
             if isinstance(path, str)
             and _SHAPE.fullmatch(path)
-            # A clean's nested fields follow how it went, not the firmware.
-            and not (name == "coverage_session_history" and "/" in path)
+            and not follows_use(name, path)
         }
         if endpoint.get("status") == "populated":
             result[name] = sorted(paths)[:512]

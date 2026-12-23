@@ -81,9 +81,7 @@ WIRE_SHAPE_NESTED_PATHS: dict[str, tuple[tuple[int, ...], ...]] = {
 # robot's localization state, so a one-value firmware sweep cannot treat added
 # pose paths as durable release capabilities. Transport availability still
 # participates in compatibility drift below.
-WIRE_SHAPE_CANDIDATE_EXCLUDED_ENDPOINTS = frozenset(
-    {"latest_pose", "schedule_events", "coverage_session_history"}
-)
+WIRE_SHAPE_CANDIDATE_EXCLUDED_ENDPOINTS = frozenset({"latest_pose", "schedule_events"})
 
 
 class FirmwareTracker:
@@ -762,7 +760,11 @@ def _compare_snapshots(
         # structural baseline. Never turn a checker upgrade into a candidate.
         if previous_shapes is None or current_shapes is None:
             continue
-        added = sorted(current_shapes - previous_shapes)
+        added = sorted(
+            path
+            for path in current_shapes - previous_shapes
+            if not reports.follows_use(name, path)
+        )
         if added:
             new_wire_shapes[name] = added
     return {
