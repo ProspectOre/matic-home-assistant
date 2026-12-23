@@ -222,6 +222,13 @@ async def test_the_only_photo_is_gone_after_two_empty_lists() -> None:
     assert client.async_get_state.await_count == 3
 
 
+async def test_a_photo_taken_meanwhile_does_not_hide_the_deletion() -> None:
+    client, _sent = _photo_client(_photos(PHOTO), _photos(OTHER))
+    client.async_get_state = AsyncMock()
+    await client.async_delete_photo(PHOTO)
+    assert client.async_get_state.await_count == 2
+
+
 async def test_a_photo_the_robot_no_longer_has_counts_as_deleted() -> None:
     client, sent = _photo_client(_photos())
     client.async_get_state = AsyncMock()
