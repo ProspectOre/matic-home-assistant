@@ -13,6 +13,7 @@ from homeassistant.core import ServiceCall
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.util import dt as dt_util
 
+from custom_components.matic_robot import leg_finish
 from custom_components.matic_robot.client.commands import (
     QueueAction,
     QueueChangeError,
@@ -63,6 +64,7 @@ def fast_polls(monkeypatch):
         monkeypatch.setattr(
             f"custom_components.matic_robot.managed_observation.{name}", value
         )
+    monkeypatch.setattr(leg_finish, "ROOM_WAIT_SECONDS", 0)
 
 
 def test_ending_after_the_current_room_keeps_only_its_goals():
@@ -222,6 +224,27 @@ def test_a_leg_record_credits_finished_rooms_and_names_unfinished_ones():
         hall.room_id: RobotEnded("partly_cleaned", "vacuum"),
     }
     assert leg_room_results(record.session, [KITCHEN, STUDY], set()) == ({}, {})
+
+
+async def test_a_finish_request_waits_while_the_robot_is_between_rooms(monkeypatch):
+    monkeypatch.setattr(leg_finish, "ROOM_RETRY_SECONDS", 0.001)
+    monkeypatch.setattr(leg_finish, "ROOM_WAIT_SECONDS", 1)
+    event = asyncio.Event()
+    event.set()
+    between = QueueChangeError("current_room_unknown")
+    end = AsyncMock(side_effect=[between, between, SimpleNamespace(id="kept")])
+    finished: list = []
+
+    await async_end_after_current_room(
+        event,
+        end,
+        lambda: b"ours",
+        lambda: KITCHEN,
+        lambda *ended: finished.append(ended),
+    )
+
+    assert end.await_count == 3
+    assert finished == [(KITCHEN, "kept")]
 
 
 class _Robot:

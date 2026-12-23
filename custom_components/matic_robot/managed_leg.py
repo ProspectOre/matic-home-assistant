@@ -536,6 +536,23 @@ class _LegRun:
             self.serial_number, self.plan_id, self.active_room
         )
 
+    def left_active_room(self, room: CleaningRoom) -> bool:
+        """Return whether the robot still cleans past the active room.
+
+        The report that named ``room`` can be old by now: the mission may have
+        ended, or the robot named a neighbor and is back.
+        """
+        state = self.robot.observed()
+        return room.room_id != self.active_room.room_id and (
+            state is None
+            or (
+                state.activity in {RobotActivity.CLEANING, RobotActivity.PAUSED}
+                and not observation.area_matches_room(
+                    state.current_area, self.active_room
+                )
+            )
+        )
+
     async def async_enter_room(self, room: CleaningRoom) -> None:
         """Make ``room`` the active room once the run still owns the task."""
 
@@ -566,6 +583,8 @@ class _LegRun:
             and not self.stop_sent
             and (self.last_room is None or room.room_id != self.last_room.room_id)
         ):
+            if not self.left_active_room(room):
+                return
             # The robot kept the next room: the queue change failed or came
             # too late. Honor the finish request at this boundary.
             await dispatch_control.async_cleanup_managed_motion(

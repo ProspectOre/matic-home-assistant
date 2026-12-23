@@ -238,11 +238,7 @@ class LegOutcomeObserver:
         if activity in {RobotActivity.CLEANING, RobotActivity.PAUSED}:
             current_area = state.current_area
             matched = next(
-                (
-                    room
-                    for room in self._rooms
-                    if _area_matches_room(current_area, room)
-                ),
+                (room for room in self._rooms if area_matches_room(current_area, room)),
                 None,
             )
             if matched is not None:
@@ -570,7 +566,7 @@ async def async_wait_for_active_session_resolution(
                 state.activity is RobotActivity.CLEANING
                 and identity
                 and state is observed_state
-                and any(_area_matches_room(state.current_area, room) for room in rooms)
+                and any(area_matches_room(state.current_area, room) for room in rooms)
             ):
                 return True
         contact.read(identity)
@@ -673,7 +669,7 @@ async def async_wait_for_settled_leg_handoff(
             await asyncio.gather(*waiters, return_exceptions=True)
 
 
-def _area_matches_room(value: object, room: CleaningRoom) -> bool:
+def area_matches_room(value: object, room: CleaningRoom) -> bool:
     """Match decoded current/previous area text to the commanded room."""
     if not isinstance(value, str):
         return False
@@ -985,7 +981,7 @@ async def _async_wait_for_robot_activity(
             and (
                 room_list is None
                 or any(
-                    _area_matches_room(state.current_area, target)
+                    area_matches_room(state.current_area, target)
                     for target in room_list
                 )
             )

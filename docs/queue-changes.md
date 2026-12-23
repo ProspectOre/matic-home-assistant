@@ -130,12 +130,9 @@ This has been checked on the simulator only, not yet on a robot.
 
 ## Limits
 
-- The robot must be cleaning a room on the current map. On the way to the
-  first room, a change keeps every room. After that, a change waits until the
-  robot has cleaned in its room for about 30 seconds, because it can name a
-  room it only drives through or a neighbor of the one it cleans. Until then,
-  or for a moment while it names a neighbor, the change is refused and nothing
-  is sent. The same applies after Home Assistant restarts.
+- The robot must be cleaning a room on the current map. Between rooms, and
+  for about 30 seconds in each new room or after a restart, a change is refused.
+  Smart Stop waits up to two minutes instead.
 - The custom area the robot is cleaning can't be moved. It can't be skipped
   while its part is still starting; try again once the robot is cleaning it. Rooms in the robot's queue can't be changed while it is in a
   custom area.

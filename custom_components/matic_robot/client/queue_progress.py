@@ -50,8 +50,9 @@ class QueueProgress:
         self._lost_at: float | None = None
 
     def observe(self, state: RobotOperationalState) -> bool:
-        """Record one pushed state; return whether ``identify`` should follow."""
+        """Record one pushed state; return whether the session must be read."""
         now = monotonic()
+        self._settle()
         if self._lost_at is not None:
             if now - self._lost_at > SETTLED_SECONDS:
                 self._identity, self._bound = None, False
@@ -72,7 +73,7 @@ class QueueProgress:
             self._areas.add(state.current_area)
             if state.cleaning_phase is not None:
                 self._stay.phase = self._phase = True
-        return not self._bound or self._settled() is not None
+        return not self._bound
 
     def identify(self, identity: bytes | None) -> None:
         """Tie what was observed to the robot's session."""
@@ -91,22 +92,21 @@ class QueueProgress:
             self._phase = stay is not None and stay.phase
             self._areas = set() if stay is None else {stay.area}
             self._identity = identity
-        elif (area := self._settled()) is not None:
-            self._reached, self._fresh = area, False
+        else:
+            self._settle()
         self._bound = True
         self._idle = not self._active
 
-    def _settled(self) -> str | None:
-        """Return the area of a stay long enough to show a newly reached room."""
+    def _settle(self) -> None:
+        """Count the room reached once the stay, up to now, is long enough."""
         stay = self._stay
         if (
-            stay is None
-            or not stay.phase
-            or stay.area == self._reached
-            or monotonic() - stay.since < SETTLED_SECONDS
+            stay is not None
+            and stay.phase
+            and stay.area is not None
+            and monotonic() - stay.since >= SETTLED_SECONDS
         ):
-            return None
-        return stay.area
+            self._reached, self._fresh = stay.area, False
 
     def room_left(self) -> None:
         """Forget the reached room, which a queue change dropped."""
@@ -114,6 +114,8 @@ class QueueProgress:
 
     def stream_ended(self) -> None:
         """Note that states are missed from here on."""
+        self._settle()
+        self._stay = None
         self._lost_at = monotonic()
 
     def require_room(

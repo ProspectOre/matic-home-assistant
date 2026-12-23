@@ -112,10 +112,26 @@ def test_a_stay_is_judged_when_asked_without_another_report(clean: Clean):
     assert clean.on() == (STUDY, True)
 
 
+@pytest.mark.parametrize("ends", ["area", "pause", "stream"])
+def test_a_stay_counts_when_it_ends_without_another_report(clean: Clean, ends: str):
+    clean.begins()
+    clean.cleans("Kitchen")
+    clean.says("Study", phase=True)
+    clean.now += 300
+    if ends == "pause":
+        clean.says("Study", paused=True)
+    elif ends == "stream":
+        clean.progress.stream_ended()
+    # Back through the finished Kitchen on the way to the Hall.
+    clean.says("Kitchen")
+    assert clean.on() == (STUDY, False)
+
+
 def test_pausing_ends_a_stay_and_keeps_the_room(clean: Clean):
     clean.begins()
     clean.cleans("Kitchen")
     clean.says("Study", phase=True)
+    clean.says("Study", paused=True, after=5)
     clean.says("Study", paused=True, after=60)
     assert clean.on() == (KITCHEN, False)
     clean.says("Study", phase=True, after=5)

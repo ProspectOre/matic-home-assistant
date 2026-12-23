@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import asyncio
+from typing import Any
 
 import pytest
 from homeassistant.exceptions import ServiceValidationError
 from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
 
+from custom_components.matic_robot import leg_finish
 from custom_components.matic_robot.client import queue_progress
+from custom_components.matic_robot.client.models import Room
 from custom_components.matic_robot.const import DOMAIN
 from custom_components.matic_robot.http import queue_api_url
 
@@ -112,9 +115,7 @@ async def test_the_list_keeps_the_first_room_on_the_way_there(
     ]
 
 
-async def test_smart_stop_on_the_way_to_the_first_room_keeps_that_room(
-    plan: PlanRun, robot: CrossingRobot, monkeypatch: pytest.MonkeyPatch
-) -> None:
+async def _save_smart_stop_plan(plan: PlanRun) -> None:
     await plan.call(
         DOMAIN,
         "save_plan",
@@ -125,21 +126,37 @@ async def test_smart_stop_on_the_way_to_the_first_room_keeps_that_room(
         finish_current_room=True,
         finish_current_room_threshold=0,
     )
+
+
+def _kept_rooms(plan: PlanRun, monkeypatch: pytest.MonkeyPatch) -> list[Room]:
+    """Collect the room the robot keeps, once it confirms a Smart Stop."""
     client = plan.entry.runtime_data.session.client
     change = client.async_end_after_current_room
-    kept = []
+    kept: list[Room] = []
 
-    async def confirmed(*args):
+    async def confirmed(*args: Any) -> Room:
         kept.append(await change(*args))
         return kept[0]
 
     monkeypatch.setattr(client, "async_end_after_current_room", confirmed)
-    await plan.start_service("run_selected_plan", plan="evening")
-    await plan.poll()
+    return kept
 
+
+async def _stop(plan: PlanRun) -> None:
     await plan.hass.services.async_call(
         DOMAIN, "stop_intelligent_cleaning", {"entity_id": VACUUM}, blocking=True
     )
+
+
+async def test_smart_stop_on_the_way_to_the_first_room_keeps_that_room(
+    plan: PlanRun, robot: CrossingRobot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _save_smart_stop_plan(plan)
+    kept = _kept_rooms(plan, monkeypatch)
+    await plan.start_service("run_selected_plan", plan="evening")
+    await plan.poll()
+
+    await _stop(plan)
     async with asyncio.timeout(10):
         while len(plan.coverage_commands()) < 2:
             await plan.poll()
@@ -168,4 +185,45 @@ async def test_smart_stop_on_the_way_to_the_first_room_keeps_that_room(
         "docked",
         rooms=3,
     )
+    assert STOP_PAYLOAD not in robot.received()
+
+
+@pytest.mark.parametrize("ends", [False, True], ids=["back", "mission_ended"])
+async def test_smart_stop_while_a_neighbor_is_named_lets_the_room_finish(
+    plan: PlanRun, robot: CrossingRobot, monkeypatch: pytest.MonkeyPatch, ends: bool
+) -> None:
+    monkeypatch.setattr(leg_finish, "ROOM_RETRY_SECONDS", 0.05)
+    robot.crosses = None
+    kept = _kept_rooms(plan, monkeypatch)
+    await _save_smart_stop_plan(plan)
+    await plan.start_service("run_selected_plan", plan="evening")
+    await plan.poll()
+    monkeypatch.setattr(queue_progress, "SETTLED_SECONDS", 30)
+    robot.drive_through("Landing")
+    await plan.poll()
+
+    await _stop(plan)
+    robot.drive_through("Study")
+    for _ in range(3):
+        await plan.poll()
+    assert len(plan.coverage_commands()) == 1
+    if ends:
+        # Every room was done before the request could be taken.
+        robot.finish_room()
+        robot.finish_room()
+    else:
+        robot.reach("Kitchen")
+        async with asyncio.timeout(10):
+            while not kept:
+                await plan.poll()
+        assert _room_names(robot) == ["Kitchen"]
+    robot.finish_room()
+    robot.finish_session()
+    await plan.poll()
+    robot.arrive_at_dock()
+
+    finished = await plan.outcome()
+    assert finished["reason_code"] == "managed_stop"
+    if not ends:
+        assert finished["completed_room_count"] == 1
     assert STOP_PAYLOAD not in robot.received()
