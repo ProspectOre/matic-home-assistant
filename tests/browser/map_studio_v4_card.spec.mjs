@@ -81,7 +81,13 @@ test("a drag or a wheel over the map scrolls the dashboard and leaves the map al
   await drawn(card);
   await page.evaluate(() => { document.body.style.blockSize = "3000px"; });
   const camera = () => canvas(card).evaluate(({ rendererController }) => ({ ...rendererController.camera }));
-  const before = await camera();
+  // The map is fitted to the card once its size is known.
+  let before;
+  await expect.poll(async () => {
+    const last = before;
+    before = await camera();
+    return last?.distance === before.distance;
+  }, { intervals: [500] }).toBe(true);
   const box = await canvas(card).boundingBox();
   await page.mouse.move(box.x + 100, box.y + 100);
   await page.mouse.wheel(0, 300);
