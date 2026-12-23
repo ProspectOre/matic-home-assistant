@@ -10,12 +10,14 @@ from __future__ import annotations
 import math
 from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING, Any
+from uuid import uuid4
 
 from homeassistant.const import ATTR_ENTITY_ID
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
 from .client import (
     CleaningMode,
+    CoverageGuardError,
     CoverageSetting,
     FloorPlan,
     MaticError,
@@ -23,6 +25,7 @@ from .client import (
     QueueChangeError,
     Room,
     SinkLocationUnavailableError,
+    StainKind,
     UserCommand,
     encode_posture,
     queue_session_tag,
@@ -30,7 +33,7 @@ from .client import (
     room_at,
 )
 from .const import CONF_PHOTO_NO_PHOTO_ROOMS, DOMAIN
-from .managed_run import validation_error
+from .managed_run import coverage_guard_message, validation_error
 from .photo_library import MANUAL_ALBUM
 from .plan_model import (
     AmbiguousRoomError,
@@ -41,7 +44,7 @@ from .queue_edit import QueueTarget, resolve_queue_target, saved_area_names
 from .queue_revision import queue_revision
 from .robot_commands import RobotCommands, enum_option
 from .slam_view_data import map_session_key
-from .viewpoints import near_no_go_zone, readable_zones
+from .viewpoints import NO_GO_MARGIN_METERS, near_no_go_zone, readable_zones
 
 if TYPE_CHECKING:
     from . import MaticConfigEntry
@@ -134,26 +137,7 @@ class RobotControls(RobotCommands):
         """Send the robot to a spot tapped on the map, facing the way it came."""
 
         async def resolve(floor_plan: FloorPlan) -> _Navigation:
-            if map_session_key(self._runtime) != map_key:
-                raise validation_error(
-                    "The robot's map changed since the spot was chosen",
-                    "spot_map_changed",
-                )
-            target = _resolve_one_room(room, floor_plan)
-            place = room_at(floor_plan, spot)
-            if place is None or place.id != target.id:
-                raise validation_error(
-                    f"The spot is no longer in {target.name}",
-                    "spot_outside_room",
-                    {"room": target.name},
-                )
-            zones = readable_zones(self._entry)
-            if zones is None:
-                raise validation_error(
-                    "The robot's no-go zones can't be read",
-                    "viewpoint_zones_unavailable",
-                )
-            if near_no_go_zone(zones, floor_plan.mission_id, spot):
+            if self._require_spot(floor_plan, room, spot, map_key)[1]:
                 raise validation_error(
                     "The spot is in or next to a no-go zone or stairs",
                     "viewpoint_in_no_go_zone",
@@ -169,6 +153,109 @@ class RobotControls(RobotCommands):
         await self._async_navigate(
             resolve, destination="spot", task_changed=_spot_task_changed
         )
+
+    def _require_spot(
+        self,
+        floor_plan: FloorPlan,
+        room: str,
+        spot: tuple[float, float],
+        map_key: str,
+        reach: float = NO_GO_MARGIN_METERS,
+    ) -> tuple[Room, bool]:
+        """Return a tapped spot's room, and whether a no-go zone is in reach.
+
+        Refuses a spot from a replaced map or outside its room, and any spot
+        while the robot's zones can't be read.
+        """
+        if map_session_key(self._runtime) != map_key:
+            raise validation_error(
+                "The robot's map changed since the spot was chosen",
+                "spot_map_changed",
+            )
+        target = _resolve_one_room(room, floor_plan)
+        place = room_at(floor_plan, spot)
+        if place is None or place.id != target.id:
+            raise validation_error(
+                f"The spot is no longer in {target.name}",
+                "spot_outside_room",
+                {"room": target.name},
+            )
+        zones = readable_zones(self._entry)
+        if zones is None:
+            raise validation_error(
+                "The robot's no-go zones can't be read",
+                "viewpoint_zones_unavailable",
+            )
+        return target, near_no_go_zone(zones, floor_plan.mission_id, spot, reach)
+
+    async def async_clean_stain(
+        self,
+        room: str,
+        circle: tuple[float, float, float],
+        kind: StainKind,
+        map_key: str,
+    ) -> None:
+        """Clean one circle tapped on the map as a dry or wet stain.
+
+        Unlike a room clean, this never replaces a running clean or plan.
+        """
+        serial_number = self._session.info.serial_number
+        x, y, radius = circle
+
+        def require_clear(floor_plan: FloorPlan) -> None:
+            target, blocked = self._require_spot(
+                floor_plan, room, (x, y), map_key, max(radius, NO_GO_MARGIN_METERS)
+            )
+            if blocked:
+                raise validation_error(
+                    "The stain's circle reaches a no-go zone or stairs",
+                    "stain_in_no_go_zone",
+                )
+            # Spot cleans are not counted, so a limit only blocks once reached.
+            self.require_daily_room_dispatch(floor_plan, [target], tracked=True)
+
+        fence = await self.async_admit_motion()
+        floor_plan = self.current_floor_plan()
+        floor_token = plan_floor_token(floor_plan)
+        require_clear(floor_plan)
+        operational = self._session.state.value.operational
+        if (
+            operational.cleaning
+            or operational.paused
+            or self._plans.ledger.active_run_id(serial_number) is not None
+        ):
+            raise validation_error(
+                "The robot is already cleaning", "coverage_native_session_active"
+            )
+        async with self.motion_lease(fence) as fence:
+
+            def require_current() -> None:
+                self.require_fence(fence)
+                require_clear(self.current_floor_plan(floor_token))
+
+            session_id = uuid4()
+            await self._plans.ledger.async_claim_native_session(
+                serial_number, str(session_id)
+            )
+            try:
+                await self._session.client.async_start_stain_clean(
+                    self.current_floor_plan(floor_token),
+                    circle,
+                    kind,
+                    session_id=session_id,
+                    require_current=require_current,
+                )
+            except CoverageGuardError as err:
+                raise validation_error(
+                    coverage_guard_message(err), err.reason_code
+                ) from err
+            except (MaticError, ValueError) as err:
+                raise HomeAssistantError(
+                    "The robot could not start the stain clean",
+                    translation_domain=DOMAIN,
+                    translation_key="robot_command_failed",
+                ) from err
+            await self._session.heartbeat.async_request_refresh()
 
     async def async_go_to_viewpoint(
         self, viewpoint: Viewpoint, *, heading: float | None = None

@@ -24,6 +24,7 @@ Assistant user settings. The full schema is in
 | Clean room sequence (`clean_room_sequence`) | `rooms` (up to 100, in order), each a `room` with optional `cleaning_mode` and `coverage_setting`; omitted values use the robot defaults. Or `all_rooms: true` for every room on the current floor, with the robot defaults. Optional `return_to_base` (default `true`). Matic Map's **Clean everything** and **Choose rooms** use this action. |
 | Preview room sequence (`preview_room_sequence`) | Takes the same fields and returns each room's effective settings and due work, and a `preview_token`, without starting cleaning. Administrators only. |
 | Clean custom area (`clean_area`) | Required `area` (name or ID); optional `cleaning_mode` and `coverage_setting`; omitted values use the robot defaults. |
+| Clean a stain (`clean_stain`) | One circle on the current map, as a dry or wet stain. Matic Map uses it; see [Clean a stain](robot-command-actions.md#clean-a-stain). |
 | Run plan (`run_selected_plan`) | Runs `plan` the way it is saved. Optional `run_behavior` picks the order for this run instead: `intelligent` (Smart Order) starts with the rooms and custom areas that have waited longest, and `ordered` (Saved order) goes top to bottom. Optional `preview_token` from Preview next plan run refuses the run if the plan changed since, or if `run_behavior` asks for a different order than the preview showed. |
 | Stop cleaning (`stop_intelligent_cleaning`) | Stops the running plan and docks, following its Smart Stop setting. See [stopping a plan](#stopping-a-plan). |
 

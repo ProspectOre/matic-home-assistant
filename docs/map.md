@@ -73,7 +73,9 @@ The card's actions match what the robot is doing:
   in the Now bar.
 - **Room**: its size, whether the robot is in it, carpet or vent under your tap
   while **Carpet** is on. Choose **Clean**, or **Go to this spot** for the ringed
-  point you tapped. A card opened from a link offers **Go to room** instead.
+  point you tapped. **Clean a stain** cleans [a circle around that
+  point](robot-command-actions.md#clean-a-stain). A card opened from a link
+  offers **Go to room** instead.
 - **Zone**: its kind, what the robot does there, size and rooms.
 - **Trail point**: when the robot was there, by the robot's own clock, how far
   into the clean that was, and **Earlier point** and **Later point** to step
