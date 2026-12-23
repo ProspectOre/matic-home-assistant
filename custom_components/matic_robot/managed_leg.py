@@ -484,9 +484,20 @@ class _LegRun:
                             f"{self.active_room.name} stopped without verified "
                             "completion"
                         )
-                    await self.async_hold(
-                        _HOLD_REASONS[outcome], self.call.data["completion_timeout"]
-                    )
+                    try:
+                        await self.async_hold(
+                            _HOLD_REASONS[outcome],
+                            self.call.data["completion_timeout"],
+                        )
+                    except NativeTaskEndedError:
+                        # A mission that finished low on charge can look held
+                        # until the robot clears its identity. History decides.
+                        if outcome is not RoomRunOutcome.SUSPENDED:
+                            raise
+                        mission_timeout.reschedule(None)
+                        if not await self.async_verify_end():
+                            raise
+                        return
         finally:
             refresh_task.cancel()
             await asyncio.gather(refresh_task, return_exceptions=True)

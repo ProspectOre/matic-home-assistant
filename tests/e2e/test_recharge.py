@@ -1,0 +1,54 @@
+"""A managed clean through the recharge a robot low on battery makes."""
+
+from __future__ import annotations
+
+import pytest
+
+from .hermes_sim import Phase, SimulatedRobot
+from .plan_run import PlanRun, expect_finished
+
+
+@pytest.mark.parametrize("drive_seen", [False, True])
+async def test_a_recharge_holds_the_room_and_the_clean_carries_on(
+    plan: PlanRun, robot: SimulatedRobot, drive_seen: bool
+) -> None:
+    await plan.start()
+    if drive_seen:
+        # The drive home alone looks like the end of the mission.
+        robot._set_phase(Phase.RETURNING)
+        await plan.poll()
+        assert plan.held() is None
+    robot.low_charge_recharge()
+    await plan.held_for("low_charge")
+    robot.recharged()
+    await plan.held_for(None)
+    robot.finish_room()
+    await plan.poll()
+    robot.finish_room()
+    robot.finish_session()
+    await plan.poll()
+    robot.arrive_at_dock()
+
+    finished = await plan.outcome()
+    expect_finished(finished, "completed", "all_rooms_verified", 2, "docked")
+    assert len(plan.coverage_commands()) == 1
+
+
+async def test_a_clean_that_ends_low_on_charge_keeps_its_credit(
+    plan: PlanRun, robot: SimulatedRobot
+) -> None:
+    """A robot can keep an ended task's identity for a while after it docks."""
+    await plan.start()
+    robot.finish_room()
+    await plan.poll()
+    robot.finish_room()
+    robot.low_charge_recharge()
+    await plan.held_for("low_charge")
+    robot.finish_session()
+    robot.arrive_at_dock()
+
+    finished = await plan.outcome()
+    expect_finished(
+        finished, "completed", "all_rooms_verified", 2, "docked", "charging"
+    )
+    assert len(plan.coverage_commands()) == 1
