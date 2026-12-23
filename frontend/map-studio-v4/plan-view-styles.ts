@@ -9,6 +9,7 @@ import { stepperStyles } from "./stepper";
 
 export const planViewStyles = [tokens, base, controls, selectControls, formControls, listStyles, savedRowStyles, stepperStyles, css`
 :host { display: block; }
+.picker-reason { margin: 0 0 var(--ms-space-2); }
 .ms-chip--attention { gap: var(--ms-space-1); background: color-mix(in srgb, var(--ms-warning) 14%, var(--ms-surface-sunken)); }
 .ms-chip--attention .ms-icon { inline-size: 1rem; block-size: 1rem; color: var(--ms-warning); }
 .lines { display: grid; gap: 0.125rem; margin: 0; color: var(--ms-text); font: var(--ms-t-meta); }
@@ -64,7 +65,7 @@ export const planViewStyles = [tokens, base, controls, selectControls, formContr
 /* Saved order: the number is a picker, and the grip drags the row. */
 .order-number { position: relative; display: grid; place-items: center; flex: none; inline-size: var(--ms-control); block-size: var(--ms-control); margin-inline: calc(var(--ms-space-3) * -1) calc(var(--ms-space-2) * -1); }
 /* The number sits between the checkbox and the text, so the separator starts after it. */
-.ms-group > .order-step:has(> .ms-check) { --ms-row-inset: calc(1.25rem + var(--ms-space-3) * 3 + var(--ms-space-1) + var(--ms-control) - var(--ms-space-2) + 1px); }
+.ms-group > .order-step:has(> .ms-check) { --ms-row-inset: calc(var(--ms-check-end) + var(--ms-space-1) + var(--ms-control) - var(--ms-space-2) + 1px); }
 .order-number select.ms-select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .order-number:focus-within { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: -4px; border-radius: var(--ms-radius-sm); }
 .order-grip { display: grid; place-items: center; flex: none; width: 44px; min-height: 48px; touch-action: none; cursor: grab; user-select: none; }
@@ -93,10 +94,6 @@ export const planViewStyles = [tokens, base, controls, selectControls, formContr
 /* One room's or custom area's settings, opened from its row. */
 .room-sheet { display: grid; gap: var(--ms-space-2); min-inline-size: 0; }
 .room-sheet > p { margin: 0; }
-.sheet-group { min-inline-size: 0; }
-.sheet-group > .ms-group-title { margin-inline: 0; margin-block-start: var(--ms-space-2); }
-.sheet-group > .ms-group > :is(.ms-switch-row, .sheet-fields, .room-stop) { padding: var(--ms-space-2) var(--ms-space-4); }
-.sheet-fields { display: grid; gap: var(--ms-space-2); }
 .sheet-routine { margin-block-start: var(--ms-space-2); }
 .sheet-routine > .schedule { border-block-start: 0; }
 .plan-room-search input { font-size: calc(16rem/14); min-inline-size: 0; }
@@ -105,8 +102,6 @@ export const planViewStyles = [tokens, base, controls, selectControls, formContr
 .ms-row:has([data-room-missing-row]) { align-items: flex-start; }
 .run-end { display: grid; gap: var(--ms-space-2); }
 .run-end > summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--ms-space-2); align-items: center; min-block-size: var(--ms-control); font-weight: var(--ms-w-medium); cursor: pointer; }
-.ms-split.room-mode { grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr)); }
-.room-mode .ms-field { min-inline-size: 0; align-content: end; }
 .schedule { display: grid; gap: var(--ms-space-2); min-inline-size: 0; border-block-start: 1px solid var(--ms-line); }
 .schedule-head { position: relative; padding-block-start: var(--ms-space-1); }
 .schedule-head h3 small { display: block; font: var(--ms-t-meta); color: var(--ms-text-quiet); }

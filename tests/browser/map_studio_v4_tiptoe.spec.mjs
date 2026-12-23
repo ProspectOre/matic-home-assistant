@@ -311,12 +311,16 @@ async function setupWrite(page, restoring = false) {
       tiptoe_start: ["time.from", { state: "22:00:00", attributes: { matic_setting: "tiptoe_start" } }],
       tiptoe_end: ["time.until", { state: end, attributes: { matic_setting: "tiptoe_end" } }],
     });
+    const defaults = (mode = "vacuum", coverage = "standard") => ({
+      cleaning_mode: ["select.mode", { state: mode, attributes: { matic_setting: "cleaning_mode", options: ["vacuum", "mop", "vacuum_and_mop"] } }],
+      coverage_setting: ["select.coverage", { state: coverage, attributes: { matic_setting: "coverage_setting", options: ["quick", "standard", "heavy_duty"] } }],
+    });
     const projection = { host: initial.host, activity: initial.activity, batteryPercent: 92,
       robotLabel: "Synthetic", robots: initial.robots, language: "en", userKey: "test",
-      entryKey: initial.selection.entryId, vacuumEntityId: "vacuum.synthetic", robotSettings: settings("07:00:00") };
+      entryKey: initial.selection.entryId, vacuumEntityId: "vacuum.synthetic", robotSettings: { ...settings("07:00:00"), ...defaults() } };
     effects.sync(projection);
     await effects.refreshCatalog(true);
-    window.__tiptoe = { store, effects, projection, calls, settings, release: (fail = false) => release(fail) };
+    window.__tiptoe = { store, effects, projection, calls, settings, defaults, release: (fail = false) => release(fail) };
   }, { url: HARNESS, restoring });
 }
 
@@ -339,6 +343,26 @@ test("a Tiptoe time goes to its time entity and settles only when the entity rep
   });
   expect(await state(page)).toMatchObject({ command: "idle", pending: null, notice: null });
 });
+
+for (const [setting, value, entity, reported] of [
+  ["cleaning_mode", "mop", "select.mode", ["mop"]],
+  ["coverage_setting", "heavy_duty", "select.coverage", ["vacuum", "heavy_duty"]],
+]) {
+  test(`a new default for ${setting} goes to its select and settles only when the select reports it`, async ({ page }) => {
+    await setupWrite(page);
+    await page.evaluate(([setting, value]) => { const run = window.__tiptoe; run.operation = run.effects.executeAction({ id: "set-robot-setting", setting, value }); }, [setting, value]);
+    await expect.poll(() => state(page)).toMatchObject({ command: "pending", pending: `setting:${setting}` });
+    expect((await state(page)).calls).toEqual([["select", "select_option", { option: value }, entity, { acknowledgementTimeout: "mutation" }]]);
+    await page.evaluate(() => window.__tiptoe.release());
+    expect(await state(page)).toMatchObject({ command: "pending" });
+    await page.evaluate(async (reported) => {
+      const run = window.__tiptoe;
+      run.effects.sync({ ...run.projection, robotSettings: run.defaults(...reported) });
+      await run.operation;
+    }, reported);
+    expect(await state(page)).toMatchObject({ command: "idle", pending: null, notice: null });
+  });
+}
 
 test("a refused Tiptoe change is reported as unconfirmed", async ({ page }) => {
   await setupWrite(page);

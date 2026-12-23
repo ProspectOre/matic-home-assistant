@@ -1651,6 +1651,10 @@ async def test_selects_update_next_clean_preferences(hass) -> None:
     await mode.async_select_option(CleaningMode.VACUUM.value)
     await coverage.async_select_option(CoverageSetting.HEAVY_DUTY.value)
 
+    names = [
+        select_.extra_state_attributes["matic_setting"] for select_ in (mode, coverage)
+    ]
+    assert names == ["cleaning_mode", "coverage_setting"]
     assert mode.current_option == CleaningMode.VACUUM.value
     assert coverage.current_option == CoverageSetting.HEAVY_DUTY.value
     assert entry.options == {

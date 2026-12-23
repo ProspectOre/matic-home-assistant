@@ -24,7 +24,8 @@ import { isNativeSelectControl } from "./gesture-controller";
 import { WORKSPACE_INTENT_EVENT } from "./map-canvas";
 import { translate } from "./localize";
 import { coverageHint } from "./coverage-hint";
-import { COVERAGES, MODES, cadenceProblem, coverageLabel, modeLabel, scheduleLine, settingLabel } from "./plan-cadence";
+import { COVERAGES, MODES, coverageLabel, modeLabel } from "./cleaning-labels";
+import { cadenceProblem, scheduleLine, settingLabel } from "./plan-cadence";
 import { dueLines, formatNumber, roomsAndAreas, shortRoomList, type Translate } from "./plan-copy";
 import { canSelectRooms, hasStoppableWork, initialWorkspaceState } from "./state";
 import {

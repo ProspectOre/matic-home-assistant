@@ -1,7 +1,7 @@
 import type { PlanDraft, WorkspaceIntent, WorkspaceState } from "./contracts";
 import { MAX_ROOM_SEQUENCE_SIZE } from "./contracts";
 import { validOutline } from "./area-outline";
-import { MODES, COVERAGES } from "./plan-cadence";
+import { COVERAGES, MODES } from "./cleaning-labels";
 import { captureCoordinateEdit, heldReasonKey, reduceWorkspace } from "./state";
 
 const prefix = "matic:draft:1:";

@@ -6,6 +6,7 @@ import { LazyChunk, chunkStatus } from "./lazy-chunk";
 import { SpaceView } from "./space-view";
 import { isSelectedRobotUnavailable } from "./state";
 import { robotDetails } from "./robot-details";
+import { cleaningDefaults } from "./cleaning-defaults";
 import { settingSwitch } from "./setting-switch";
 import { tiptoeControl } from "./tiptoe-control";
 import { MapOptions } from "./map-options";
@@ -37,6 +38,8 @@ export class MaticRobotSettingsV4 extends SpaceView {
 
   static override styles = [...SpaceView.styles, css`
 .ms-row__trail.warning { color: var(--ms-warning); }
+.defaults { display: grid; gap: var(--ms-space-2); padding: var(--ms-space-3) var(--ms-space-4); }
+.defaults-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--ms-space-2) var(--ms-space-3); }
 .tiptoe-times { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--ms-space-2) var(--ms-space-3); padding: var(--ms-space-2) var(--ms-space-4) var(--ms-space-3); }
 .tiptoe-times > small { grid-column: 1 / -1; }
 .tiptoe > .notice { margin: 0 var(--ms-space-4) var(--ms-space-3); }
@@ -134,7 +137,8 @@ export class MaticRobotSettingsV4 extends SpaceView {
     return html`<div class="stack">
       ${this.#robots()}
       ${this.state.host.administrator && this.state.host.robotCount && !isSelectedRobotUnavailable(this.state)
-        ? html`<div class="ms-group settings-group">${settingSwitch(this.tr, this.state, {
+        ? html`${cleaningDefaults(this.tr, this.state)}
+          <div class="ms-group settings-group">${settingSwitch(this.tr, this.state, {
             key: "deep_mop", label: this.t("v4_deep_mop", "Double-pass mopping"), scope: this.t("v4_deep_mop_scope", "Mop each area twice on every run."),
           })}</div>
           ${tiptoeControl(this.tr, this.state, this.state.locale)}

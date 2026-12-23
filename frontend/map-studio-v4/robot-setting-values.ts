@@ -30,10 +30,20 @@ export const tiptoeState = (state: SettingSource) => {
   };
 };
 
+/** The robot's default cleaning mode and vacuum coverage, as select entities. */
+export type CleaningDefaultKey = Extract<RobotSettingKey, "cleaning_mode" | "coverage_setting">;
+
+const isDefault = (key: RobotSettingKey): key is CleaningDefaultKey => key === "cleaning_mode" || key === "coverage_setting";
+
+/** A default as its select entity reports it; null while the entity has none. */
+const defaultValue = ({ state, attributes }: HassEntityLike): string | null =>
+  Array.isArray(attributes?.options) && attributes.options.includes(state) ? state ?? null : null;
+
 /** A setting's entity and value, read the same way from the store and the projection. */
 export const settingValue = (state: SettingSource | null, key: RobotSettingKey): { entityId: string; value: boolean | string | null } | null => {
   const item = state?.robotSettings[key];
   if (!state || !item) return null;
+  if (isDefault(key)) return { entityId: item[0], value: defaultValue(item[1]) };
   return key === "tiptoe_start" || key === "tiptoe_end" ? timeSetting(state, key) : { entityId: item[0], value: toggleValue(item[1]) };
 };
 

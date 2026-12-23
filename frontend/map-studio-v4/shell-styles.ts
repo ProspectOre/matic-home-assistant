@@ -253,6 +253,7 @@ export const shellStyles = [tokens, base, controls, css`
     .narrow .ms-select[slot="floor"] { max-inline-size: 8rem; }
     .narrow .robot-name { max-inline-size: min(8rem, 36%); }
     .narrow .now-pill { inset-inline-start: var(--ms-space-3); inline-size: auto; max-inline-size: none; }
+    .narrow .now-pill .now-copy { flex: 1 1 auto; }
     .narrow .now-exit { min-inline-size: var(--ms-control); padding-inline: var(--ms-space-2); }
     .narrow .sheet-scrim {
       position: absolute;
