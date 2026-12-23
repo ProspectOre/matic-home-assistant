@@ -10,7 +10,7 @@ import type { Localize, NoButtonAction, PrimaryAction, WorkspaceIntent, Workspac
 import { PLAN_TOOLS_TAG, PLAN_VIEWS_TAG, PLANS_SPACE_TAG } from "./element-tags";
 import { WORKSPACE_INTENT_EVENT } from "./map-canvas";
 import { MenuController } from "./menu-controller";
-import { duplicateDraft } from "./plan-duplicate";
+import { duplicateDraft, tooLargeToDuplicate } from "./plan-duplicate";
 import { deleteSubject, heldReasonKey, initialWorkspaceState } from "./state";
 import { translate } from "./localize";
 import type { Translate } from "./plan-copy";
@@ -85,9 +85,14 @@ class MaticPlanToolsV4 extends LitElement {
     this.#intent({ type: "open-dialog", dialog: this.#dialog }, launcher ?? this);
   }
 
+  #duplicateReason(): string | null {
+    return this.#heldReason() ?? (tooLargeToDuplicate(this.state)
+      ? this.#t("v4_plan_duplicate_limit", "Can't duplicate this plan until it has 100 rooms or fewer.") : null);
+  }
+
   /** Opens a new, unsaved plan with this one's rooms, custom areas and rules. */
   #duplicate(): void {
-    const copy = this.#heldReason() ? null : duplicateDraft(this.state, (key, fallback, placeholders) => this.#t(key, fallback, placeholders));
+    const copy = this.#duplicateReason() ? null : duplicateDraft(this.state, (key, fallback, placeholders) => this.#t(key, fallback, placeholders));
     if (!copy) return;
     this.#menu.close(false);
     this.#intent({ type: "select-plan", planId: null });
@@ -130,6 +135,7 @@ class MaticPlanToolsV4 extends LitElement {
     if (!deleteSubject(this.state, this.#dialog) || roomSheetOpen(this.state)) return nothing;
     const held = this.#heldReason();
     const area = this.state.workflow === "areaReview";
+    const uncopied = area ? held : this.#duplicateReason();
     return html`
       <div class="more" @keydown=${this.#menu.keydown} @focusout=${this.#menu.focusout}>
         <button
@@ -144,10 +150,10 @@ class MaticPlanToolsV4 extends LitElement {
         ${this.#menu.open ? html`
           <div class="menu ms-surface ms-surface--overlay" @mousedown=${(event: Event) => event.preventDefault()}>
             <div role="menu" aria-label=${this.#t("v4_more_actions", "More actions")}>
-              ${area ? nothing : this.#item(this.#t("v4_plan_duplicate", "Duplicate"), held, () => this.#duplicate())}
+              ${area ? nothing : this.#item(this.#t("v4_plan_duplicate", "Duplicate"), uncopied, () => this.#duplicate())}
               ${this.#item(area ? this.#t("v4_delete_area_action", "Delete area") : this.#t("plan_delete", "Delete"), held, (event) => this.#delete(event))}
             </div>
-            ${held ? html`<p class="reason ms-meta" id="held-reason">${held}</p>` : nothing}
+            ${uncopied ? html`<p class="reason ms-meta" id="held-reason">${uncopied}</p>` : nothing}
           </div>
         ` : nothing}
       </div>

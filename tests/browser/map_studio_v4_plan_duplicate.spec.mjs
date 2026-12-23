@@ -65,6 +65,24 @@ test("Duplicate waits for an unsaved change", async ({ page }) => {
   expect((await snapshot(page)).planDraft).toMatchObject({ name: "Changed", dirty: true });
 });
 
+test("a plan over the room limit can be deleted but not duplicated", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "plan-edit-areas" });
+  await gallery.evaluate((element) => {
+    const state = element.getWorkspaceSnapshot();
+    const { plans } = state.resources;
+    const extra = Array.from({ length: 101 }, (_, index) => ({ ...plans.value.rooms[0], roomId: `extra-${index}`, name: `Room ${index}` }));
+    const rooms = extra.map(({ roomId }) => ({ ...state.planDraft.rooms[0], roomId }));
+    element.replaceWorkspaceState({ ...state, planDraft: { ...state.planDraft, rooms },
+      resources: { ...state.resources, plans: { ...plans, value: { ...plans.value, rooms: [...plans.value.rooms, ...extra] } } } });
+  });
+  await gallery.getByRole("button", { name: "More actions", exact: true }).click();
+  const item = gallery.getByRole("menuitem", { name: "Duplicate", exact: true });
+  await expect(item).toHaveAccessibleDescription("Can't duplicate this plan until it has 100 rooms or fewer.");
+  await expect(gallery.getByRole("menuitem", { name: "Delete", exact: true })).not.toHaveAttribute("aria-disabled", "true");
+  await item.dispatchEvent("click");
+  expect((await snapshot(page)).planDraft.id).not.toBeNull();
+});
+
 test("Edit counts a plan's rooms as the plan list does", async ({ page }) => {
   const gallery = await loadGallery(page, { scenario: "plan-run-room-missing" });
   await patch(gallery, { state: { planView: "edit", directPlanEdit: true } });

@@ -570,6 +570,7 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
     const openRoom = rooms.find((room) => room.roomId === openId);
     if (openRoom) return html`<div class="stack">
       ${held ? html`<p class="ms-meta" id=${held}>${busy ? description : t("v4_reason_clean_rooms_verification", "Waiting for the map to be ready.")}</p>` : nothing}
+      ${this.#checkLines(state, preview, admitted?.blocker ?? null)}
       ${this.#sheet(state, openRoom, held)}
     </div>`;
     return html`

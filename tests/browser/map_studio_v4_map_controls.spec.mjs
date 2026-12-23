@@ -337,6 +337,18 @@ test("Plans keeps the selected camera and applies every view immediately", async
   expect((await state(panel)).homeView).toBeNull();
 });
 
+test("an open room keeps a failed settings check and its Try again in view", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "rooms-failed" });
+  await gallery.locator('[data-room-disclosure="room-a"]').click();
+  await expect(gallery.getByRole("heading", { level: 2, name: "Kitchen", exact: true })).toBeFocused();
+  const line = gallery.locator(".check-lines");
+  await expect(line).toContainText("Home Assistant couldn't confirm the cleaning settings for these rooms.");
+  const retries = () => gallery.evaluate((element) => element.getWorkspaceSnapshot().manualRoomPreviewRetry);
+  const before = await retries();
+  await line.getByRole("button", { name: "Try again" }).click();
+  await expect.poll(retries).toBe(before + 1);
+});
+
 for (const narrow of [false, true]) {
   test(`map loading notes sit below a saved map's date (narrow: ${narrow})`, async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "history-detail", narrow });

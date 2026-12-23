@@ -477,6 +477,7 @@
     "v4_plan_name_example": "e.g. Morning clean",
     "v4_new_plan": "New plan",
     "v4_plan_duplicate": "Duplicate",
+    "v4_plan_duplicate_limit": "Can't duplicate this plan until it has 100 rooms or fewer.",
     "v4_plan_copy_name": "Copy of {name}",
     "v4_plan_copy_name_numbered": "Copy of {name} ({number})",
     "v4_reason_save_plan_offline": "Can't save until Home Assistant reconnects.",

@@ -1,4 +1,4 @@
-import type { PlanDraft, WorkspaceState } from "./contracts";
+import { MAX_ROOM_SEQUENCE_SIZE, type PlanDraft, type WorkspaceState } from "./contracts";
 import type { Translate } from "./plan-copy";
 import { draftForPlan } from "./state";
 
@@ -12,6 +12,12 @@ const copyName = (state: WorkspaceState, name: string, t: Translate): string => 
     const result = copy(over > 0 ? name.slice(0, -over).trimEnd() : name);
     if (!taken.has(result.toLocaleLowerCase(state.locale))) return result;
   }
+};
+
+/** A plan saved before the room limit can hold more than a new plan may. */
+export const tooLargeToDuplicate = ({ planDraft, resources }: WorkspaceState): boolean => {
+  const rooms = new Set(resources.plans.value?.rooms.map((room) => room.roomId));
+  return planDraft.rooms.filter((room) => rooms.has(room.roomId)).length > MAX_ROOM_SEQUENCE_SIZE;
 };
 
 /**
