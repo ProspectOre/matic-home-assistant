@@ -21,6 +21,12 @@ interface SwitchRow {
   readonly held?: string | null;
 }
 
+/** Why a robot setting can't be changed: what is missing and what brings it back. */
+export const settingUnavailable = (t: Translate, state: WorkspaceState): string => !state.host.connected
+  ? t("v4_setting_needs_home_assistant", "Can't change this until Home Assistant reconnects.")
+  : !state.host.robotConnected ? t("v4_setting_needs_robot", "Can't change this until the robot is online.")
+    : t("v4_setting_waiting", "Waiting for the robot to report this setting.");
+
 /** A robot-wide switch: it applies to every run of the selected robot, whatever the map shows. */
 export const settingSwitch = (t: Translate, state: WorkspaceState, { key, label, scope, held = null }: SwitchRow) => {
   const setting = settingValue(state, key);
@@ -31,7 +37,7 @@ export const settingSwitch = (t: Translate, state: WorkspaceState, { key, label,
   const id = key.replaceAll("_", "-");
   // A held state explains an unknown value too: a restore under way leaves the switch unknown.
   const detail = pending ? t("v4_saving", "Saving…")
-    : held ?? (offline ? t("v4_setting_unavailable", "Unavailable")
+    : held ?? (offline ? settingUnavailable(t, state)
       : state.managedLock || hasStoppableWork(state) ? t("v4_setting_busy", "Available when cleaning stops") : scope);
   return html`<label class="ms-row ms-switch-row">
     <span class="ms-row__body">

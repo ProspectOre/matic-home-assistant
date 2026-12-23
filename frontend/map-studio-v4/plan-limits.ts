@@ -11,7 +11,8 @@ import { canEditCoordinates } from "./state";
 import { iconDue } from "./workflow-icons";
 
 export const planLimitStyles = [dailyLimitStyles, css`
-  .limits summary.ms-row { background: transparent; border-radius: 0; font: var(--ms-t-body); cursor: pointer; list-style: none; }
+  .limits summary.ms-row { --ms-local: inherit; background: transparent; border-radius: 0; font: var(--ms-t-body); cursor: pointer; list-style: none; }
+  .ms-group > .limits > summary.ms-row { padding-inline: var(--ms-space-4); }
   .limits summary::-webkit-details-marker { display: none; }
   .limits[open] > summary .ms-row__trail svg { transform: rotate(180deg); }
   .limits .room-limit { padding: var(--ms-space-3); border: 0; }
@@ -56,7 +57,7 @@ export class PlanLimits {
     }}>
       <summary class="ms-row">
         <span class="ms-row__lead">${icon(iconDue)}</span>
-        <strong class="ms-row__body">${t("v4_daily_limits", "Daily clean limits")}</strong>
+        <span class="ms-row__body"><span class="ms-row__title">${t("v4_daily_limits", "Daily clean limits")}</span></span>
         <span class="ms-row__trail">${icon(iconChevronDown)}</span>
       </summary>
       ${repeat(rooms, room => room.roomId, room => this.row(state, t, room.roomId))}

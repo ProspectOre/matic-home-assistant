@@ -33,6 +33,11 @@ COVERAGE_DESCRIPTION = SelectEntityDescription(
 )
 
 
+def _setting_attributes(entry: MaticConfigEntry, setting: str) -> dict[str, str]:
+    """Name the robot and the default a select holds, for Matic Map."""
+    return {"matic_entry_id": entry.entry_id, "matic_setting": setting}
+
+
 def _notify_cleaning_defaults_changed(hass: HomeAssistant, entry_id: str) -> None:
     """Refresh the panel's plans resource when robot defaults change."""
     manager = hass.data.get(DOMAIN, {}).get(DATA_WORKSPACE_SOCKET)
@@ -87,6 +92,11 @@ class MaticCleaningModeSelect(MaticEntity, SelectEntity):
         """Return the mode for the next clean."""
         return self._config_entry.runtime_data.cleaning_mode.value
 
+    @property
+    def extra_state_attributes(self) -> dict[str, str]:
+        """Identify the setting and its robot without relying on entity names."""
+        return _setting_attributes(self._config_entry, CONF_CLEANING_MODE)
+
     async def async_select_option(self, option: str) -> None:
         """Set the mode for the next clean."""
         self._config_entry.runtime_data.cleaning_mode = CleaningMode(option)
@@ -114,6 +124,11 @@ class MaticCoverageSettingSelect(MaticEntity, SelectEntity):
     def current_option(self) -> str:
         """Return the coverage pass for the next clean."""
         return self._config_entry.runtime_data.coverage_setting.value
+
+    @property
+    def extra_state_attributes(self) -> dict[str, str]:
+        """Identify the setting and its robot without relying on entity names."""
+        return _setting_attributes(self._config_entry, CONF_COVERAGE_SETTING)
 
     async def async_select_option(self, option: str) -> None:
         """Set the coverage pass for the next clean."""

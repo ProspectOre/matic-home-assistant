@@ -99,7 +99,7 @@ class RobotOptions extends LitElement {
       await this.#sendCount({ method: "GET" });
       if (!signal.aborted) this.#countMessage = "";
     } catch {
-      if (!signal.aborted) this.#countMessage = this.#t("v4_setting_unavailable", "Unavailable");
+      if (!signal.aborted) this.#countMessage = this.#t("v4_option_unread", "Couldn’t load this setting. Check the connection, then reopen Robot settings.");
     }
     if (!signal.aborted) this.requestUpdate();
   }

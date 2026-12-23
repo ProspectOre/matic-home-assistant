@@ -244,7 +244,7 @@ for (const mobile of [false, true]) {
     await mopState("unknown");
     await expect(toggle).toHaveCount(0);
     await expect(ui.getByText("Double-pass mopping", { exact: true })).toBeVisible();
-    await expect(ui.locator("#deep-mop-scope")).toHaveText("Unavailable");
+    await expect(ui.locator("#deep-mop-scope")).toHaveText("Waiting for the robot to report this setting.");
     await mopState("on");
     await expect(toggle).toHaveAttribute("aria-checked", "true");
     await ui.evaluate(element => {
@@ -266,8 +266,8 @@ for (const scenario of ["area-review-saved", "plan-edit-areas"]) {
       await openPlanRooms(ui);
       await ui.getByRole("button", { name: "Settings for Kitchen", exact: true }).click();
     }
-    const mode = ui.getByRole("combobox", { name: plan ? "Cleaning mode for Kitchen" : "Cleaning mode", exact: true });
-    const coverage = ui.getByRole("combobox", { name: plan ? "Vacuum coverage for Kitchen" : "Vacuum coverage", exact: true });
+    const mode = ui.getByRole("combobox", { name: plan ? "Cleaning mode for Kitchen" : /^Cleaning mode for /u, exact: true });
+    const coverage = ui.getByRole("combobox", { name: plan ? "Vacuum coverage for Kitchen" : /^Vacuum coverage for /u, exact: true });
     await coverage.selectOption("heavy_duty");
     await mode.selectOption("mop");
     await expect(coverage).toHaveCount(0);

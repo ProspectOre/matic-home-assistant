@@ -1,11 +1,10 @@
-import { html, nothing } from "lit";
+import { css, html, nothing } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
-import type { CleaningMode, CoverageSetting } from "./backend-contracts";
 import type { WorkspaceIntent, WorkspaceState } from "./contracts";
 import { PLAN_VIEWS_TAG, PLANS_SPACE_TAG, PRECISION_CONTROLS_TAG } from "./element-tags";
 import { formatList } from "./localize";
-import { coverageHint } from "./coverage-hint";
-import { COVERAGES, MODES, coverageLabel, modeLabel, settingLabel } from "./plan-cadence";
+import { areaGroups, sheetStyles } from "./plan-room-sheet";
+import { settingLabel } from "./plan-cadence";
 import { homePinSwitch } from "./home-shortcuts";
 import { icon, iconChevronRight, iconNoticeWarning } from "./icons";
 import { iconPlus } from "./workflow-icons";
@@ -93,6 +92,11 @@ export function recover(
 
 /** The Plans space: the plan picker, a plan's Run and Edit, Your areas, Draw and an area's review. */
 export class MaticPlansSpaceV4 extends SpaceView {
+  static override styles = [...SpaceView.styles, sheetStyles, css`
+.fact { flex: 0 1 auto; min-inline-size: 0; text-align: end; overflow-wrap: anywhere; }
+.pin > .ms-group:not(:has(*)) { display: none; }
+`];
+
   // The shell tracks edits across editor remounts and owns the storage baseline.
   declare draftOwner: object;
   readonly #beforeUnload = (event: BeforeUnloadEvent) => {
@@ -113,14 +117,6 @@ export class MaticPlansSpaceV4 extends SpaceView {
     super.disconnectedCallback();
   }
 
-  #modeLabel(mode: CleaningMode): string {
-    return modeLabel(this.tr, mode);
-  }
-
-  #coverageLabel(value: CoverageSetting): string {
-    return coverageLabel(this.tr, value);
-  }
-
   #areaReviewSummary() {
     const circles = this.state.draw.circles;
     if (!circles.length) return nothing;
@@ -130,16 +126,17 @@ export class MaticPlansSpaceV4 extends SpaceView {
     const names = covered?.length
       ? new Intl.ListFormat(this.state.locale, { type: "conjunction" }).formatToParts(covered.map((room) => room.name))
       : [];
-    return html`<section class="stack" data-area-review-summary aria-label=${this.t("v4_area_review_summary", "Area summary")}>
-      <p class="ms-meta"><strong>${this.t("v4_area_review_size", "Approximate size")}</strong>
-        <span>${this.t("v4_inspect_square_metres", "{area} m²", { area })}</span></p>
-      <div class="ms-meta">
-        <strong>${this.t("v4_area_review_rooms", "Rooms covered")}</strong>
-        ${covered === null
-          ? html`<span>${this.t("v4_area_review_rooms_unavailable", "Room coverage is unavailable.")}</span>`
+    const fact = (title: string, value: unknown) => html`<div class="ms-row"><span class="ms-row__body">${title}</span>
+      <span class="ms-meta fact">${value}</span></div>`;
+    return html`<section class="sheet-group" data-area-review-summary aria-labelledby="area-summary">
+      <h3 class="ms-group-title" id="area-summary">${this.t("v4_area_review_summary", "Area summary")}</h3>
+      <div class="ms-group">
+        ${fact(this.t("v4_area_review_size", "Approximate size"), this.t("v4_inspect_square_metres", "{area} m²", { area }))}
+        ${fact(this.t("v4_area_review_rooms", "Rooms covered"), covered === null
+          ? this.t("v4_area_review_rooms_unavailable", "Room coverage is unavailable.")
           : covered.length
-            ? html`<p>${names.map((part) => part.type === "element" ? html`<bdi dir="auto">${part.value}</bdi>` : part.value)}</p>`
-            : html`<span>${this.t("v4_area_review_no_rooms", "No rooms covered")}</span>`}
+            ? names.map((part) => part.type === "element" ? html`<bdi dir="auto">${part.value}</bdi>` : part.value)
+            : this.t("v4_area_review_no_rooms", "No rooms covered"))}
       </div>
     </section>`;
   }
@@ -287,7 +284,6 @@ export class MaticPlansSpaceV4 extends SpaceView {
             ? this.t("area_review_circles_required", "The map changed since this area was saved. Check its circles on the current map, then confirm them or redraw the area.")
             : this.t("area_review_geometry_unavailable", "The map changed since this area was saved, and its saved shape can't be shown. Redraw the area.")}</div>` : nothing}
         ${stale ? html`<div class="problem" role="alert">${this.t("area_redraw_required", "Home Assistant can't use this area as it was saved, so redraw it.")}</div>` : nothing}
-        ${this.#areaReviewSummary()}
         ${areas.status === "error" ? html`
           <div class="stack">
             <div class="problem" role="alert">${this.resourceCopy("areaReview").unavailable}</div>
@@ -300,38 +296,14 @@ export class MaticPlansSpaceV4 extends SpaceView {
         ${draft.id === null && this.state.areaOrigin === "home" ? nothing : html`<label class="field ms-field">${this.t("area_name", "Area name")}
           <input maxlength="128" autocomplete="off" .value=${draft.name} ?readonly=${Boolean(held)} aria-disabled=${disabled} aria-describedby=${heldBy} @input=${(event: Event) => { if (!held) this.emit({ type: "patch-area-draft", patch: { name: eventValue(event) } }); }}>
         </label>`}
-        <div class="ms-split">
-          <label class="field ms-field">${this.t("v4_cleaning_system", "Cleaning mode")}
-            <select class="ms-select" .value=${draft.cleaningMode} aria-disabled=${disabled} aria-describedby=${heldBy} @change=${(event: Event) => {
-              if (held) { (event.currentTarget as HTMLSelectElement).value = draft.cleaningMode; return; }
-              this.emit({ type: "patch-area-draft", patch: { cleaningMode: eventValue(event) as CleaningMode } });
-            }}>${MODES.map((mode) => html`<option value=${mode} ?selected=${mode === draft.cleaningMode}>${this.#modeLabel(mode)}</option>`)}</select>
-          </label>
-          ${draft.cleaningMode === "mop" ? nothing : html`<label class="field ms-field">${this.t("vacuum_coverage", "Vacuum coverage")}
-            <select class="ms-select" .value=${draft.coverageSetting} aria-disabled=${disabled} aria-describedby=${heldBy} @change=${(event: Event) => {
-              if (held) { (event.currentTarget as HTMLSelectElement).value = draft.coverageSetting; return; }
-              this.emit({ type: "patch-area-draft", patch: { coverageSetting: eventValue(event) as CoverageSetting } });
-            }}>${COVERAGES.map((option) => html`<option value=${option} ?selected=${option === draft.coverageSetting}>${this.#coverageLabel(option)}</option>`)}</select>
-          </label>`}
-        </div>
-        ${coverageHint(this.tr, draft.cleaningMode, draft.coverageSetting)}
-        ${draft.id === null ? html`<label class="ms-check">
-          <input
-            type="checkbox"
-            aria-label=${this.t("v4_smart_stop_for_area", "Smart Stop for {area}", { area: draft.name || this.t("v4_smart_stop_area_fallback", "this area") })}
-            aria-disabled=${disabled}
-            .checked=${draft.smartStop}
-            @change=${(event: Event) => {
-              const control = event.currentTarget as HTMLInputElement;
-              if (held) { control.checked = draft.smartStop; return; }
-              this.emit({ type: "patch-area-draft", patch: { smartStop: control.checked } });
-            }}
-          >
-          <span>${this.t("v4_smart_stop_area_hint", "Finish this area before docking.")}</span>
-        </label>` : nothing}
+        ${areaGroups({ t: this.tr, held: held ? "review-held-reason" : null }, {
+          kind: "area", area: draft, name: draft.name || this.t("v4_smart_stop_area_fallback", "this area"),
+          change: (patch) => this.emit({ type: "patch-area-draft", patch }),
+        }, draft.id === null)}
+        ${this.#areaReviewSummary()}
         ${this.#line(draft.id === null ? null : this.#inPlans(draft.id), "p")}
         ${held ? html`<p class="ms-sr-only" id="review-held-reason">${held}</p>` : nothing}
-        ${draft.id === null ? nothing : homePinSwitch(this.tr, this.state, { kind: "area", id: draft.id }, (intent) => this.emit(intent))}
+        ${draft.id === null ? nothing : html`<div class="sheet-group pin"><div class="ms-group">${homePinSwitch(this.tr, this.state, { kind: "area", id: draft.id }, (intent) => this.emit(intent))}</div></div>`}
       </div>
     `;
   }

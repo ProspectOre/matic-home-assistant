@@ -73,7 +73,8 @@ export const shellWorkflowStyles = css`
     }
 
     .panel-back { flex: none; }
-    .panel-heading bdi { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    /* A long plan or room name wraps to a second line before it is cut. */
+    .panel-heading bdi { display: -webkit-box; overflow: hidden; overflow-wrap: anywhere; text-overflow: ellipsis; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
     .panel-description { margin: var(--ms-space-1) 0 var(--ms-space-4); color: var(--ms-text-quiet); font: var(--ms-t-meta); }
     .panel-heading { margin-block-end: var(--ms-space-2); }
     .mobile-sheet[data-workflow="none"] .panel-heading:has(> .ms-sr-only:only-child) { margin-block-end: 0; }

@@ -41,7 +41,8 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   **Save as plan** is a button in words above the rooms.
 - **Robot settings.** The gear opens settings as their own page. **Photo privacy**
   and **Count app-started cleans** are there too, so you no longer need the
-  integration's own settings for them.
+  integration's own settings for them. So are **Cleaning defaults**, the mode and
+  coverage new plan rooms and one-time cleans start with.
 - **Vacuum coverage.** One line says what Quick, Optimal or Heavy duty does.
 - **Clean everything for the whole household.** Users who are not administrators
   can start it when a room has a daily limit. It follows the shared routines and
@@ -286,6 +287,25 @@ and the first use of each logs a warning. Matic (Unofficial) 0.7 removes them.
 | `clean_rooms`, `clean_segments` | `matic_robot.clean` with `rooms` |
 | `pause`, `stop` | `vacuum.pause`, `vacuum.stop` |
 | `dock`, `return_home` | `vacuum.return_to_base` |
+
+## Not yet tried on a real robot
+
+These pass on the simulated robot only. If one goes wrong for you, please
+[open an issue](https://github.com/ProspectOre/matic-home-assistant/issues/new/choose).
+
+- **Refilling at the sink in the middle of a mop.** A refill with no clean
+  running worked on a robot.
+- **A long plan from start to finish.** Two-room plans finished on a robot; a
+  plan of eight rooms was started and then stopped.
+- **Starting and stopping a clean as a user who isn't an administrator.**
+- **Two changes to a running clean.** Clean room next, and skipping the custom
+  area the robot is cleaning. Skipping a waiting room worked on a robot.
+- **The Tiptoe switch and its start and end times.** Tiptoe for one room of a
+  plan worked on a robot.
+- **Photo checks at an exact spot.** Saved viewpoints, photos taken around a full
+  turn, and going on after a stop the robot can't reach.
+- **Going back to 0.5.** The steps under [Before you update](#before-you-update)
+  were run on test copies, not on a home in use.
 
 ## Before you update
 
