@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import json
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager, nullcontext
 from dataclasses import replace
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
-from homeassistant.exceptions import Unauthorized
+from homeassistant.exceptions import HomeAssistantError, Unauthorized
 from homeassistant.helpers.http import KEY_HASS
 
 from custom_components.matic_robot import names_view
@@ -60,7 +62,10 @@ def _runtime() -> Any:
             ledger=SimpleNamespace(
                 active_run_id=Mock(return_value=None),
                 pending_native_reconciliation=Mock(return_value=None),
-            )
+            ),
+            control=SimpleNamespace(
+                external_command=Mock(side_effect=lambda _serial: nullcontext())
+            ),
         ),
         viewpoints=SimpleNamespace(all=(SimpleNamespace(name="Back door"),)),
     )
@@ -179,6 +184,38 @@ async def test_a_room_keeps_its_name_while_the_robot_works(busy: str) -> None:
     request = _Request({"name": "New", "room": "study"})
     assert await _send(runtime, "put", request) == (409, {"error": "robot_busy"})
     runtime.client.async_rename_room.assert_not_awaited()
+
+
+async def test_no_command_can_start_a_clean_during_a_room_rename() -> None:
+    runtime = _runtime()
+    held = False
+
+    @asynccontextmanager
+    async def hold(serial_number: str) -> AsyncGenerator[None]:
+        nonlocal held
+        assert serial_number == "serial"
+        held = True
+        yield
+        held = False
+
+    def check(*_args: Any) -> bool:
+        assert held
+        return False
+
+    runtime.cleaning_plans.control.external_command = hold
+    client = runtime.client
+    client.async_get_active_cleaning_session_state.side_effect = check
+    client.async_rename_room.side_effect = check
+    request = _Request({"name": "Den", "room": "study"})
+    assert (await _send(runtime, "put", request))[0] == 200
+    client.async_rename_room.assert_awaited_once()
+
+    runtime.cleaning_plans.control.external_command = Mock(
+        side_effect=HomeAssistantError()
+    )
+    refused = (409, {"error": "robot_unavailable"})
+    assert await _send(runtime, "put", request) == refused
+    client.async_rename_room.assert_awaited_once()
 
 
 async def test_a_room_can_change_only_the_case_of_its_name() -> None:

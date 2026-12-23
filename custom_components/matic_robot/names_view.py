@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any, cast
 from aiohttp import web
 from homeassistant.components.http.decorators import require_admin
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.http import KEY_HASS, HomeAssistantView
 
@@ -58,7 +59,13 @@ class MaticNamesView(HomeAssistantView):
             return self._refuse("robot_unavailable", HTTPStatus.NOT_FOUND)
         try:
             if change.room is not None:
-                refusal = await _async_rename_room(runtime, change.room, change.name)
+                # Held so that no clean starts between the check and the new name.
+                async with runtime.cleaning_plans.control.external_command(
+                    runtime.session.info.serial_number
+                ):
+                    refusal = await _async_rename_room(
+                        runtime, change.room, change.name
+                    )
             elif change.floor is not None:
                 refusal = await _async_rename_floor(runtime, change.floor, change.name)
             else:
@@ -67,6 +74,9 @@ class MaticNamesView(HomeAssistantView):
                 _show_robot_name(hass, entry_id, runtime, change.name)
         except MaticError:
             return self._refuse("unconfirmed", HTTPStatus.CONFLICT)
+        except HomeAssistantError:
+            # The robot is being unloaded, so it takes no commands.
+            return self._refuse("robot_unavailable", HTTPStatus.CONFLICT)
         if refusal is not None:
             return self._refuse(refusal, HTTPStatus.CONFLICT)
         if change.floor is not None or change.room is not None:

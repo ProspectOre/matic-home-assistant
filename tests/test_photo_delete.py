@@ -46,7 +46,7 @@ async def test_the_route_reports_what_happened_to_the_photo() -> None:
     assert await _delete(runtime) == (404, None)
     assert await _delete(runtime) == (409, {"error": "unconfirmed"})
     assert await _delete(None) == (404, None)
-    for unknown in ("p1", f"{{{_id(1)}}}"):
+    for unknown in ("p1", f"{{{_id(1)}}}", _id(0)):
         assert await _delete(runtime, unknown) == (404, None)
     assert delete.await_count == 3
 

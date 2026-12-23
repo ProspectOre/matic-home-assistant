@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from http import HTTPStatus
-from uuid import UUID
+from uuid import NIL, UUID
 
 from aiohttp import web
 from homeassistant.components.http.decorators import require_admin
@@ -48,8 +48,12 @@ class MaticPhotoDeleteView(HomeAssistantView):
 
 
 def _is_photo_id(text: str) -> bool:
-    """Whether ``text`` is a photo ID as the library writes it."""
+    """Whether ``text`` is a photo ID as the library writes it.
+
+    The all-zero ID would be sent to the robot as an empty one.
+    """
     try:
-        return str(UUID(text)) == text
+        photo_id = UUID(text)
     except ValueError:
         return False
+    return str(photo_id) == text and photo_id != NIL
