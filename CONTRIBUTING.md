@@ -113,9 +113,9 @@ so no real home appears.
 Before a pull request merges:
 
 - CI passes: Test's `ci` check, which covers every lane, the HACS and
-  hassfest validators and the agent-text check. That check fails a commit or
-  pull request title with an AI or tool `Co-authored-by` trailer or a
-  "Generated with" line.
+  hassfest validators and the agent-text check. That check fails a pull request
+  title with an AI or tool `Co-authored-by` trailer or a "Generated with" line,
+  and warns about one in a commit.
 - Every pull request gets an automated code review of its whole diff. You need
   no account with an AI service. Wait for a successful `review` status on the
   current head and answer each finding with a fix or a reason.

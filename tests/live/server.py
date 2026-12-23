@@ -12,7 +12,7 @@ A small control server lets a browser test move the robot:
 ``POST /step/<name>`` runs a scripted step (``finish_room``, ``finish_session``,
 ``arrive_at_dock`` and others without arguments), and ``GET /state`` returns
 the robot's phase, current area, the rooms in its task, the last go-to-room
-destination and the commands it received.
+destination, the spot it stands on and the commands it received.
 
 Everything here is synthetic and bound to 127.0.0.1. Results are simulated
 evidence, not installed or physical qualification.
@@ -53,6 +53,7 @@ from tests.e2e.hermes_sim import (  # noqa: E402
     start_simulator,
 )
 from tests.e2e.sim_config_entry import entry_data  # noqa: E402
+from tests.e2e.sim_drive import DrivingRobot  # noqa: E402
 from tests.e2e.sim_mission import schedule_event, two_room_floor, wifi_status  # noqa: E402
 
 OWNER_ID = "0" * 31 + "1"
@@ -70,6 +71,8 @@ STEPS = frozenset(
         "app_takes_over",
         "queue_wifi_sample",
         "move_reported_area",
+        "hold_drive",
+        "finish_drive",
     }
 )
 
@@ -400,6 +403,11 @@ async def _control_app(
                     if robot.floor is not None and robot.destination is not None
                     else None
                 ),
+                "position": (
+                    [robot.position.x, robot.position.y]
+                    if robot.position is not None
+                    else None
+                ),
                 "commands": [
                     {"channel": command.channel, "payload": command.payload.hex()}
                     for command in robot.commands
@@ -432,9 +440,10 @@ def start_robot_thread(
         asyncio.set_event_loop(loop)
 
         async def serve() -> None:
-            robot = SimulatedRobot()
+            robot = DrivingRobot()
             _install_robot_state_trace(robot, robot_trace, trace_lock, started_at)
             robot.set_floor(two_room_floor())
+            robot.set_collection("zones", [])
             robot.set_native_schedules(
                 [
                     schedule_event(
