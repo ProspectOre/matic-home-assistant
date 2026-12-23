@@ -1369,6 +1369,7 @@ export class MaticMapShellV4 extends LitElement {
                 .scheme=${this.scheme}
                 .localize=${this.localize}
                 .dates=${this.dates}
+                .backend=${this.backend}
                 .outlineEditor=${this.#outline.value}
                 .renderDrawTools=${this.#drawTools.value && this.#renderDrawTools}
                 .drawReady=${drawReady}

@@ -59,6 +59,7 @@ export const parseAreasCatalog = (value: unknown, helpers: AreaCatalogHelpers, g
       holes: zone.holes.map(parseRing),
       roomIds: parseIds(zone.room_ids),
       areaIds: parseIds(zone.area_ids),
+      region: typeof zone.region === "string" ? boundedString(zone.region, 128, "invalid-zone") : null,
     };
   };
 
