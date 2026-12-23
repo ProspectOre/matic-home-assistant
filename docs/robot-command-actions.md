@@ -85,7 +85,8 @@ wet spill is only mopped. Both ask for three mop passes. **Stop** ends it early.
 
 It is a clean like any other, with these differences:
 
-- It never replaces a clean or a plan that is running or paused.
+- It never replaces a clean or a plan that is running or paused. A running photo
+  check gives way to it, as to any clean.
 - The middle of the circle has to be inside its room, and the circle may not
   reach a no-go zone or stairs. A circle that crosses a wall covers the floor on
   both sides of it.
