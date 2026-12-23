@@ -536,11 +536,13 @@ class HermesReads(HermesCollections):
         updates = await self.async_get_tracked_collection_entries(
             collection, limit=2 * MAX_ZONES
         )
-        entries = {entry.key: entry for entry in updates}
+        latest = {entry.key: entry for entry in updates}
+        # One removed meanwhile comes again without a value.
+        entries = [entry for entry in latest.values() if entry.value]
         if len(entries) > MAX_ZONES:
             raise ProtocolError("The robot has more zones than can be read")
         try:
-            return tuple(decode(entry) for entry in entries.values())
+            return tuple(decode(entry) for entry in entries)
         except DecodeError as err:
             raise ProtocolError("One of the robot's zones can't be read") from err
 
