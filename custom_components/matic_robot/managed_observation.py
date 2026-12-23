@@ -190,10 +190,13 @@ class LegOutcomeObserver:
                 tuple[RoomRunOutcome, CleaningRoom | None] | BaseException,
                 asyncio.Event | None,
             ]
-        ] = asyncio.Queue(maxsize=max(4, len(self._rooms) * 2 + 2))
+            # A Smart Stop can hold the reader for two minutes, while the robot
+            # names a neighbor every few seconds.
+        ] = asyncio.Queue(maxsize=len(self._rooms) * 2 + 64)
         self._active_room = initial_room
         self._observed_any = initial_observed
         self._terminal_pending = False
+        self.recharging = False
         self._suppress_pause = suppress_pause or initial_suspended
         self._pause_open = self._suppress_pause
         # One suspension write owns a native pause episode: a low-charge
@@ -238,11 +241,7 @@ class LegOutcomeObserver:
         if activity in {RobotActivity.CLEANING, RobotActivity.PAUSED}:
             current_area = state.current_area
             matched = next(
-                (
-                    room
-                    for room in self._rooms
-                    if _area_matches_room(current_area, room)
-                ),
+                (room for room in self._rooms if area_matches_room(current_area, room)),
                 None,
             )
             if matched is not None:
@@ -257,7 +256,7 @@ class LegOutcomeObserver:
             # Raw activity is not evidence that this leg resumed. Keep the
             # current pause episode open until a target-room state arrives.
             return
-        if activity in HOLD_OUTCOMES:
+        if activity in HOLD_OUTCOMES and not state.charging_to_resume:
             self._terminal_pending = False
             if not self._pause_open:
                 self._pause_open = True
@@ -271,6 +270,7 @@ class LegOutcomeObserver:
             return
         if activity is RobotActivity.CLEANING:
             self._terminal_pending = False
+            self.recharging = False
             if self._pause_open:
                 if self._active_pause_resume_event is not None:
                     self._active_pause_resume_event.set()
@@ -290,42 +290,36 @@ class LegOutcomeObserver:
                 self._queue.get_nowait()
             self._overflowed = False
             self._queue.put_nowait((self._fault, None))
-        elif activity is RobotActivity.RETURNING:
-            if not self._terminal_pending:
-                self._terminal_pending = True
-                low_charge = state.low_charge
-                if self._suppress_initial_suspend_state:
-                    self._suppress_initial_suspend_state = False
-                    if low_charge:
-                        return
-                if low_charge:
-                    if not self._pause_open:
-                        self._pause_open = True
-                        self._active_pause_resume_event = asyncio.Event()
-                if not low_charge or not self._pause_episode_handled:
-                    if low_charge:
-                        self._pause_episode_handled = True
-                    self._enqueue(
-                        (
-                            RoomRunOutcome.SUSPENDED
-                            if low_charge
-                            else (
-                                RoomRunOutcome.HANDOFF_CANDIDATE
-                                if self._observed_any
-                                else RoomRunOutcome.INTERRUPTED
-                            ),
-                            None,
-                        ),
-                        self._active_pause_resume_event if low_charge else None,
-                    )
+        elif state.recharge_and_resume or (
+            activity is RobotActivity.RETURNING
+            and state.low_charge
+            and not self._terminal_pending
+        ):
+            # Charging with its task kept is a hold even when the drive home
+            # looked like the end of the mission.
+            self._terminal_pending = True
+            self.recharging = True
+            self._suppress_initial_suspend_state = False
+            if not self._pause_open:
+                self._pause_open = True
+                self._active_pause_resume_event = asyncio.Event()
+            if not self._pause_episode_handled:
+                self._pause_episode_handled = True
+                self._enqueue(
+                    (RoomRunOutcome.SUSPENDED, None),
+                    self._active_pause_resume_event,
+                )
         elif activity is RobotActivity.READY:
             if not self._terminal_pending:
                 self._terminal_pending = True
                 self._enqueue((RoomRunOutcome.STOPPED_IN_PLACE, None))
-        elif activity in HOME and not self._terminal_pending:
+        elif (
+            activity is RobotActivity.RETURNING or activity in HOME
+        ) and not self._terminal_pending:
             self._terminal_pending = True
-            if self._suppress_initial_suspend_state:
-                self._suppress_initial_suspend_state = False
+            recovered = self._suppress_initial_suspend_state
+            self._suppress_initial_suspend_state = False
+            if recovered and activity in HOME:
                 return
             self._enqueue(
                 (
@@ -546,8 +540,9 @@ async def async_wait_for_active_session_resolution(
     rooms: Sequence[CleaningRoom],
     expected_identity: bytes | None = None,
 ) -> bool:
-    """Wait for an ended identity or owned cleaning in one of the leg's rooms.
+    """Return whether the owned task carries on, once it ends or shows that it does.
 
+    It carries on when it cleans one of the leg's rooms or charges to resume.
     History verifies completion. The enclosing room timeout bounds the return.
     """
     contact = ReconnectWindow()
@@ -566,11 +561,13 @@ async def async_wait_for_active_session_resolution(
                 raise validation_error(
                     "The selected robot reported an error", "robot_error"
                 )
+            in_leg = state.activity is RobotActivity.CLEANING and any(
+                area_matches_room(state.current_area, room) for room in rooms
+            )
             if (
-                state.activity is RobotActivity.CLEANING
-                and identity
+                identity
                 and state is observed_state
-                and any(_area_matches_room(state.current_area, room) for room in rooms)
+                and (in_leg or state.recharge_and_resume)
             ):
                 return True
         contact.read(identity)
@@ -673,7 +670,7 @@ async def async_wait_for_settled_leg_handoff(
             await asyncio.gather(*waiters, return_exceptions=True)
 
 
-def _area_matches_room(value: object, room: CleaningRoom) -> bool:
+def area_matches_room(value: object, room: CleaningRoom) -> bool:
     """Match decoded current/previous area text to the commanded room."""
     if not isinstance(value, str):
         return False
@@ -985,7 +982,7 @@ async def _async_wait_for_robot_activity(
             and (
                 room_list is None
                 or any(
-                    _area_matches_room(state.current_area, target)
+                    area_matches_room(state.current_area, target)
                     for target in room_list
                 )
             )

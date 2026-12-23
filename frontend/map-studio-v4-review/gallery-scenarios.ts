@@ -87,6 +87,7 @@ export type GalleryScenario =
   | "room-limit"
   | "rooms-ready"
   | "rooms-busy"
+  | "rooms-room-sheet"
   | "rooms-failed"
   | "rooms-empty"
   | "home-room-card"
@@ -111,6 +112,7 @@ export type GalleryScenario =
   | "plan-edit-area-stale"
   | "plan-edit-smart-stop"
   | "plan-edit-room-sheet"
+  | "plan-edit-loading"
   | "plan-edit-area-sheet"
   | "plan-run-smart-stop"
   | "areas-in-plans"
@@ -218,6 +220,7 @@ export const GALLERY_SCENARIOS: readonly GalleryScenario[] = [
   "room-limit",
   "rooms-ready",
   "rooms-busy",
+  "rooms-room-sheet",
   "rooms-failed",
   "rooms-empty",
   "home-room-card",
@@ -242,6 +245,7 @@ export const GALLERY_SCENARIOS: readonly GalleryScenario[] = [
   "plan-edit-area-stale",
   "plan-edit-smart-stop",
   "plan-edit-room-sheet",
+  "plan-edit-loading",
   "plan-edit-area-sheet",
   "plan-run-smart-stop",
   "areas-in-plans",

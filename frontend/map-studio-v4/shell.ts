@@ -289,6 +289,7 @@ export class MaticMapShellV4 extends LitElement {
     this.#sheet.connect();
     if (this.hasUpdated) this.#sheet.measure(this.getBoundingClientRect());
     document.addEventListener("fullscreenchange", this.#fullscreenChange);
+    document.addEventListener("keydown", this.#unfocusedKeyboard);
   }
 
   override disconnectedCallback(): void {
@@ -298,6 +299,7 @@ export class MaticMapShellV4 extends LitElement {
     this.#hideToast();
     this.#sheet.disconnect();
     document.removeEventListener("fullscreenchange", this.#fullscreenChange);
+    document.removeEventListener("keydown", this.#unfocusedKeyboard);
     super.disconnectedCallback();
   }
 
@@ -925,6 +927,15 @@ export class MaticMapShellV4 extends LitElement {
     ) ?? null;
   }
 
+  // A click on empty space leaves nothing focused, so the page's body gets the
+  // key and Escape still goes back. Behind an open modal the panel can't take
+  // focus, and the key is the modal's; at Home it belongs to an open menu.
+  readonly #unfocusedKeyboard = (event: KeyboardEvent): void => {
+    if (event.key !== "Escape" || event.target !== document.body || (this.state.workflow === "none" && !this.state.fullMap)) return;
+    this.#focusPanel();
+    if (this.shadowRoot?.activeElement) this.#keyboard(event);
+  };
+
   #keyboard(event: KeyboardEvent): void {
     if (isNativeSelectControl(event)) return;
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
@@ -1187,11 +1198,11 @@ export class MaticMapShellV4 extends LitElement {
   // The heading and notice slot sit outside the scroller, so they stay put
   // and never cover a control the body scrolls into view.
   // Back: a chevron with the parent's name, to where Escape and browser Back
-  // go (spaces.ts parentOf). A space's root has none. Edit and Choose rooms have Cancel; only a plan's rooms go back.
+  // go (spaces.ts parentOf). A space's root has none. Edit and Choose rooms have Cancel; only an open room's settings go back.
   #back(state: WorkspaceState) {
     const parent = parentOf(state);
-    if (state.workflow === "plan" && state.planView === "edit") return this.#plans.value?.planBack(state, this.#intent, this.#t);
-    if (parent === null || (state.workflow === "rooms" && this.#home.value)) return nothing;
+    const back = this.#shared(state)?.panelBack(state, this.#intent, this.#t);
+    if (parent === null || back || state.planView === "edit") return back;
     // A redraw goes back to its area by the area's own name.
     const name = parent === "areaReview" ? state.areaDraft.name : this.#workflowCopy({ ...state, workflow: parent }).title;
     return html`<button
@@ -1216,7 +1227,7 @@ export class MaticMapShellV4 extends LitElement {
       <div class="panel-top">
         <div class="panel-heading">
           ${drawHint !== undefined && this.#sheet.detent === "peek" ? nothing : this.#back(state)}
-          <h2 id="workspace-title" class=${state.workflow === "none" ? "ms-sr-only" : nothing} tabindex="-1">${(plan && this.#plans.value?.planTitle(state, title, this.#t)) || (state.workflow === "areaReview" && state.areaDraft.id !== null ? html`<bdi>${title}</bdi>` : title)}</h2>
+          <h2 id="workspace-title" class=${state.workflow === "none" ? "ms-sr-only" : nothing} tabindex="-1">${this.#shared(state)?.panelTitle(state, title, this.#t) ?? title}</h2>
           ${plan || state.workflow === "areaReview" ? this.#plans.value?.planTools(state, this.localize, this.#captureDialogLauncher) : nothing}
           ${drawHint ? html`<p class="ms-meta draw-hint">${drawHint}</p>` : nothing}
         </div>
@@ -1369,6 +1380,7 @@ export class MaticMapShellV4 extends LitElement {
                 .scheme=${this.scheme}
                 .localize=${this.localize}
                 .dates=${this.dates}
+                .backend=${this.backend}
                 .outlineEditor=${this.#outline.value}
                 .renderDrawTools=${this.#drawTools.value && this.#renderDrawTools}
                 .drawReady=${drawReady}

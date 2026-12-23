@@ -13,6 +13,7 @@ import type { PoseMotion } from "./pose-motion";
 import { GestureController, isNativeSelectControl } from "./gesture-controller";
 import { RendererController, topView, type CameraState, type RendererDiagnostics, type RendererModuleName, type RendererModuleStatus, type RendererSurfaceDetail } from "./renderer-controller";
 import { type MapPoint } from "./renderer-camera";
+import type { MaticBackend } from "./backend";
 import type { Inspected } from "./map-inspect";
 import { layersNeeded, trailVisible } from "./renderer-overlays";
 import {
@@ -173,6 +174,8 @@ export class MaticMapCanvasV4 extends LitElement {
     }
 
     .renderer-status { position: absolute; z-index: 5; inset-inline: 0.75rem; inset-block-start: calc(0.75rem + 44px + var(--ms-space-2) + var(--ms-space-2)); display: grid; gap: var(--ms-space-2); max-inline-size: min(25rem, calc(100% - 1.5rem)); margin-inline: auto; }
+    /* Under a saved map's date, which takes the row below the tools. */
+    .map-rail:has(> .ms-chip) ~ .renderer-status { margin-block-start: calc(var(--ms-control) + var(--ms-space-2)); }
     .renderer-status :is(.loading, .problem, .detail-notice) { margin: 0; padding: var(--ms-space-3); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); background: var(--ms-surface-card); box-shadow: 0 4px 16px rgb(0 0 0 / 16%); color: var(--ms-text); }
     .renderer-status .problem { display: grid; gap: var(--ms-space-2); }
     .renderer-status .problem p, .renderer-status .loading, .renderer-status .detail-notice { font: var(--ms-t-meta); }
@@ -208,6 +211,7 @@ export class MaticMapCanvasV4 extends LitElement {
   state: WorkspaceState = initialWorkspaceState();
   localize?: Localize;
   dates?: DateFormat;
+  backend?: MaticBackend | null;
   outlineEditor?: OutlineEditor;
   renderDrawTools?: (layout: "row") => TemplateResult | undefined;
   drawReady = false;
@@ -572,9 +576,9 @@ export class MaticMapCanvasV4 extends LitElement {
     const inspected = this.#inspected;
     return layers?.mapLegends({ state, scene, spot: this.#wifiSpot, t,
       marked: layers.inspectMarker(state, inspected) !== null,
-      inspect: inspected && scene ? layers.inspectPanel({ state, scene, inspected, t, localize: this.localize, dates: this.dates,
+      inspect: inspected && scene ? layers.inspectPanel({ state, scene, inspected, t, localize: this.localize, dates: this.dates, backend: this.backend,
         intent: (intent) => this.#intent(intent),
-        inspect: (next) => this.#inspect(next), close: () => this.#closeInspect() }) : nothing }) ?? nothing;
+        inspect: (next) => this.#inspect(next), current: () => this.#inspected, close: () => this.#closeInspect() }) : nothing }) ?? nothing;
   }
 
   // Focus goes back to the map, since the card's buttons leave with it.

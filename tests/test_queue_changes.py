@@ -38,6 +38,7 @@ from custom_components.matic_robot.client.wire import (
     first_bytes,
     uuid_string,
 )
+from tests.queue_reports import room_reached
 from tests.test_mixed_coverage import _session_identity
 from tests.wire_builders import _varint
 
@@ -360,6 +361,8 @@ def _client(monkeypatch, *plans, area="the current", identity=None):
     client.async_get_state = AsyncMock(return_value=Mock(current_area=area))
     client.async_get_property = AsyncMock(side_effect=list(plans))
     client._connection._async_send_user_payload = AsyncMock()
+    # The robot has settled in its room, so the rooms before it are finished.
+    room_reached(client.queue_progress, identity, area)
 
     async def no_wait(_seconds):
         return None

@@ -68,3 +68,58 @@ test("Go to this spot parks the robot where the map was tapped and leaves the pa
   await robot.step("arrive_at_dock");
   await expect.poll(() => command(page)).toMatchObject({ activity: "docked", command: "idle", unconfirmedStart: false });
 });
+
+test("a page too slow to send a tap says so, stays free and sends the next one once", async ({ page, robot }) => {
+  test.setTimeout(120_000);
+  await page.goto("/matic-map");
+  await expect(page.getByRole("heading", { name: "Matic Map", exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect.poll(async () => {
+    const state = await workspaceState(page);
+    return { activity: state?.activity, scene: state?.resources.scene.status };
+  }, { timeout: 30_000 }).toEqual({ activity: "docked", scene: "ready" });
+  await selectMapView(page, "2D photo");
+  await fitMap(page);
+  const sent = await userCommands(robot);
+  await tapMap(page, 3.4, 1.1);
+  const go = page.getByRole("button", { name: "Go to this spot", exact: true });
+  await expect(go).toBeEnabled({ timeout: 60_000 });
+
+  // Hold the browser's record of commands, as a page too busy to reach it does.
+  await page.evaluate(() => new Promise((resolve, reject) => {
+    const open = indexedDB.open("matic.motion", 1);
+    open.onupgradeneeded = () => open.result.createObjectStore("claims");
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const claims = open.result.transaction("claims", "readwrite").objectStore("claims");
+      const hold = () => {
+        if (window.releaseClaims) open.result.close();
+        else claims.get("hold").onsuccess = hold;
+      };
+      hold();
+      resolve();
+    };
+  }));
+  await go.click();
+  await expect.poll(() => command(page), { timeout: 10_000 }).toMatchObject({
+    activity: "docked", command: "idle", notice: { key: "v4_notice_not_sent" },
+  });
+  await expect(page.locator("[data-notice-toast]")).toContainText("Command not sent. Try again.");
+  expect((await command(page)).unconfirmedStart).toBeFalsy();
+  await expect(go).toBeEnabled();
+  expect(await userCommands(robot)).toBe(sent);
+
+  await page.evaluate(() => { window.releaseClaims = true; });
+  await robot.step("hold_drive");
+  await go.click();
+  await expect.poll(() => command(page)).toMatchObject({ activity: "returning", command: "idle", unconfirmedStart: false, notice: null });
+  // Only the second tap reached the robot.
+  expect(await userCommands(robot)).toBe(sent + 1);
+
+  await robot.step("finish_drive");
+  await expect.poll(() => command(page)).toMatchObject({ activity: "idle", command: "idle" });
+  await page.getByRole("region", { name: "Robot status and action" })
+    .getByRole("button", { name: "Send to dock", exact: true }).click();
+  await expect.poll(async () => (await robot.state()).phase).toBe("returning");
+  await robot.step("arrive_at_dock");
+  await expect.poll(() => command(page)).toMatchObject({ activity: "docked", command: "idle" });
+});

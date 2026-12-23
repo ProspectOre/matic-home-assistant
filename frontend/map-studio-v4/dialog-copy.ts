@@ -10,7 +10,7 @@ import { plansWithArea } from "./plan-copy";
 export interface DialogPresentation {
   readonly title: string;
   readonly detail: string;
-  /** What else the delete changes: the default plan or the selected custom area. */
+  /** What else changes: the plans that share the routine being deleted or reset. */
   readonly consequence?: string;
   readonly cancelLabel: string;
   readonly confirmLabel: string;

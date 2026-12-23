@@ -15,6 +15,7 @@ from .client import (
     CoverageVerifier,
     MaticError,
     NativeHistoryIncompleteError,
+    QueueChange,
     RobotOperationalState,
 )
 from .robot_commands import PlanStart, RobotCommands
@@ -49,8 +50,8 @@ class RobotPort:
 
     start: Callable[[PlanStart], Awaitable[None]]
     # Skips the rooms still waiting in the run's mission:
-    # (motion token, floor token, mission identity).
-    end_after_current_room: Callable[[int, str, bytes], Awaitable[None]]
+    # (motion token, floor token, mission identity). Returns the room kept.
+    end_after_current_room: Callable[[int, str, bytes], Awaitable[QueueChange]]
     # Ends the run's own mission with STOP, keeping the run:
     # (motion token, mission identity); False when it wasn't sent.
     stop_mission: Callable[[int, bytes], Awaitable[bool]]

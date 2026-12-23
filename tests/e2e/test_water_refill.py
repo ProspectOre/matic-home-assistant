@@ -16,13 +16,6 @@ def _vacuum(plan: PlanRun) -> tuple[str, object]:
     return state.state, state.attributes.get("water_refill")
 
 
-def _suspend_reason(plan: PlanRun, robot: SimulatedRobot) -> str | None:
-    ledger = plan.entry.runtime_data.cleaning_plans.ledger
-    active = ledger.active_target(robot.serial_number)
-    assert active is not None
-    return active.suspend_reason if active.status == "suspended" else None
-
-
 async def test_a_refill_holds_the_room_and_the_clean_carries_on(
     plan: PlanRun, robot: SimulatedRobot
 ) -> None:
@@ -34,7 +27,7 @@ async def test_a_refill_holds_the_room_and_the_clean_carries_on(
     run_dry(robot, "Study")
     await plan.poll()
     assert _vacuum(plan) == ("paused", "heading_to_sink")
-    assert _suspend_reason(plan, robot) == "water_refill"
+    assert plan.held() == "water_refill"
 
     wait_at_sink(robot, "Study")
     await plan.poll()
@@ -47,7 +40,7 @@ async def test_a_refill_holds_the_room_and_the_clean_carries_on(
     refill(robot, "Kitchen")
     await plan.poll()
     assert _vacuum(plan) == ("cleaning", None)
-    assert _suspend_reason(plan, robot) is None
+    assert plan.held() is None
 
     robot.finish_room()
     await plan.poll()

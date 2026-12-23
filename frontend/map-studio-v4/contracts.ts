@@ -153,7 +153,7 @@ export interface AcknowledgeQueueUncertainAction {
 }
 
 /** A robot setting Home Assistant exposes as an entity, named by its `matic_setting` attribute. */
-export type RobotSettingKey = "cleaning_mode" | "coverage_setting" | "deep_mop" | "child_lock" | "tiptoe" | "tiptoe_start" | "tiptoe_end";
+export type RobotSettingKey = "cleaning_mode" | "coverage_setting" | "deep_mop" | "water_flow" | "pet_waste_avoidance" | "child_lock" | "tiptoe" | "tiptoe_start" | "tiptoe_end";
 
 /** Set one robot setting through its entity: on or off, a "HH:MM" time, or a select's option. */
 export interface RobotSettingAction {
@@ -589,7 +589,7 @@ export interface WorkspaceState extends ReportedState, ViewState {}
 
 export type WorkspaceIntent =
   | { readonly type: "clean-inspected-room"; readonly roomId: string }
-  | { readonly type: "go-to-inspected-room"; readonly roomId: string; readonly at?: { readonly x: number; readonly y: number; readonly map_session_key: string } }
+  | { readonly type: "send-to-inspected-room"; readonly service: "go_to_room" | "go_to_spot" | "clean_stain"; readonly roomId: string; readonly data?: Readonly<Record<string, unknown>> }
   | { readonly type: "set-host"; readonly host: HostState }
   | {
       readonly type: "set-operational-state";
@@ -621,12 +621,7 @@ export type WorkspaceIntent =
   | { readonly type: "enter-full-map" }
   | { readonly type: "exit-full-map" }
   | { readonly type: "set-precision-open"; readonly value: boolean }
-  | {
-      readonly type: "set-zoom";
-      readonly value: number;
-      readonly originX?: number;
-      readonly originY?: number;
-    }
+  | { readonly type: "set-zoom"; readonly value: number; readonly originX?: number; readonly originY?: number }
   | { readonly type: "step-zoom"; readonly factor: number }
   | { readonly type: "fit-map" }
   | { readonly type: "set-brush"; readonly value: number }
@@ -681,6 +676,8 @@ export type WorkspaceIntent =
   | { readonly type: "select-area"; readonly areaId: string | null; readonly workflow?: "areaReview" }
   | { readonly type: "focus-area"; readonly areaId: string | null }
   | { readonly type: "set-plan-view"; readonly view: PlanView; readonly roomId?: string | null }
+  /** Opens one room's or custom area's settings over plan Edit or Choose rooms; null closes them. */
+  | { readonly type: "open-room"; readonly roomId: string | null }
   | { readonly type: "set-plan-enabled"; readonly enabled: boolean }
   | { readonly type: "patch-plan-draft"; readonly patch: Partial<PlanDraft> }
   | { readonly type: "patch-area-draft"; readonly patch: Partial<AreaDraft> }
@@ -907,7 +904,7 @@ export interface RouteLike {
 
 const workspaceIntentTypes: Readonly<Record<WorkspaceIntent["type"], true>> = {
   "clean-inspected-room": true,
-  "go-to-inspected-room": true,
+  "send-to-inspected-room": true,
   "set-host": true,
   "set-operational-state": true,
   "set-narrow-hint": true,
@@ -962,6 +959,7 @@ const workspaceIntentTypes: Readonly<Record<WorkspaceIntent["type"], true>> = {
   "select-area": true,
   "focus-area": true,
   "set-plan-view": true,
+  "open-room": true,
   "set-plan-enabled": true,
   "patch-plan-draft": true,
   "patch-area-draft": true,

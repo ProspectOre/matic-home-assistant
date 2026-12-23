@@ -76,13 +76,41 @@ physical-test limits.
 
 ## Writes are explicit, checked and reversible
 
-Home Assistant does not yet write the robot's names, rooms, zones or schedules.
-When it does, it writes only from a direct user action, not from an automation
-by default. None of the app's write commands carries a revision or
-confirmation, so after each write Home Assistant reads the collection back and
-reports a write that does not show up within a timeout as failed. A write that
-can be undone says how. Deleting a map, deleting a floor and factory reset stay
-in the app.
+An administrator can rename the robot, a floor or a room, delete a photo, add
+and remove no-go, pass-through, carpet and hard-floor zones, and add, change,
+turn on or off or remove a cleaning or refill schedule, from Matic Map. Home
+Assistant writes these only from that direct action, never from an automation.
+None of the app's write commands carries a revision or confirmation, so after
+each write Home Assistant reads the data back, for up to 30 seconds with photos,
+and reports a write that does not show up as not confirmed. It never sends one
+twice. Deleting a map, deleting a floor and factory reset stay in the app.
+
+- **Names.** To undo a new name, rename it back. A floor that used one of the
+  Matic app's preset names gets the same words as a custom name instead; pick
+  the preset again in the app. Rooms keep their ID, so saved plans, cleaning
+  routines, history and Home Assistant areas follow. Automations and scripts
+  that name the room in text need the new name. A room can't be renamed while
+  the robot is cleaning or a plan or photo check runs, or for up to 12 minutes
+  after a clean whose result has not arrived, because the robot reports by room
+  name. The app can still rename it then.
+- **Photos.** Deleting one can't be undone, so Matic Map asks first. It counts
+  as deleted only when the robot no longer lists that photo and still lists
+  every other one, which takes up to a minute with many photos. Until then Home
+  Assistant keeps its copy. If it was the robot's only photo, an empty list
+  can't prove that, so Home Assistant may keep a copy the robot has deleted.
+  Closing the viewer or the page does not stop a deletion under way.
+- **Schedules.** One that changed after the person saw it is left alone, and
+  removing one asks first, because it can't be undone. A change keeps everything
+  else the app stored in the schedule. Its rooms and cleaning mode can change only
+  when encoding them again gives the stored bytes; otherwise they stay as they
+  are, and Matic Map says so. A schedule whose state or key this version doesn't
+  know is listed but not changed.
+- **Zones.** An edit checks the map, the robot's state and that no command is
+  under way, sends once, and waits until two reads in a row show it with every
+  other zone as it was. A zone that changed in the app since Matic Map showed it
+  is not removed. Adding a no-go or pass-through zone needs the robot on its dock
+  and keeps half a metre around it free. Stair zones are left to the robot and
+  the app.
 
 ## Native schedules and plans don't collide
 

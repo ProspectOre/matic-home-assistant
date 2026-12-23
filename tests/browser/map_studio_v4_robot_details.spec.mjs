@@ -37,6 +37,7 @@ test("Child lock writes through its switch and firmware and schedules open their
   const firmware = ui.getByRole("button", { name: /Robot Firmware 1\.2\.3 · Compatible/ });
   await firmware.click();
   await ui.getByRole("button", { name: /^Matic app schedules/ }).click();
+  await ui.getByRole("button", { name: "Open calendar" }).click();
   expect(await events(ui)).toEqual([
     { setting: "child_lock", value: true },
     { moreInfo: "update.synthetic_firmware" },

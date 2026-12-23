@@ -66,7 +66,7 @@ test("a room card cleans or visits that room, while zones and the robot show wha
   await tap(page, panel, 1.35, 0.45);
   await expect(card(panel).getByRole("heading", { name: "No-go zone" })).toBeVisible();
   expect(await rows(panel)).toEqual(["What it does", "The robot never goes in.", "Size", "0.1 m²", "Rooms", "Office"]);
-  await expect(card(panel).getByText("Edit zones in the Matic app.")).toBeVisible();
+  await expect(card(panel).getByText("Edit this zone in the Matic app.")).toBeVisible();
   await expect(card(panel).getByRole("button")).toHaveCount(1);
 
   await tap(page, panel, 1.35, 1.1);
@@ -75,7 +75,7 @@ test("a room card cleans or visits that room, while zones and the robot show wha
   await expect.poll(async () => (await snapshot(panel)).followMode).toBe("follow");
 
   await tap(page, panel, 0.5, 0.9);
-  await expect(card(panel).locator(".inspect-actions button")).toHaveText(["Clean", "Go to this spot"]);
+  await expect(card(panel).locator(".inspect-actions button")).toHaveText(["Clean", "Go to this spot", "Clean a stain", "Add a zone"]);
   await card(panel).getByRole("button", { name: "Close details" }).click();
 });
 
@@ -118,13 +118,13 @@ test("a room card opened with Enter goes to the ringed middle of the view", asyn
   const panel = await mount(page);
   await panel.locator("matic-map-canvas-v4 .map-root").focus();
   await page.keyboard.press("Enter");
-  await expect(card(panel).locator(".inspect-actions button")).toHaveText(["Clean", "Go to this spot"]);
+  await expect(card(panel).locator(".inspect-actions button")).toHaveText(["Clean", "Go to this spot", "Clean a stain", "Add a zone"]);
 });
 
 test("a map replaced since the tap leaves only the room to go to", async ({ page }) => {
   const panel = await mount(page);
   await tap(page, panel, 0.5, 0.9);
-  await expect(card(panel).locator(".inspect-actions button")).toHaveText(["Clean", "Go to this spot"]);
+  await expect(card(panel).locator(".inspect-actions button")).toHaveText(["Clean", "Go to this spot", "Clean a stain", "Add a zone"]);
   // Read before the panel hands its own state back to the canvas.
   const actions = await panel.locator("matic-map-canvas-v4").evaluate(async (canvas) => {
     const { resources } = canvas.state;
@@ -356,7 +356,7 @@ test("while the robot cleans, Stop stays in the Now bar, not on its card", async
   // Room actions stay visible with a shared explanation during a clean.
   await tap(page, panel, 0.5, 0.9);
   await expect(card(panel).getByRole("heading", { name: "Kitchen" })).toBeVisible();
-  for (const name of ["Clean", "Go to this spot"]) {
+  for (const name of ["Clean", "Go to this spot", "Clean a stain", "Add a zone"]) {
     const action = card(panel).getByRole("button", { name, exact: true });
     await expect(action).toBeDisabled();
     await expect(action).toHaveAccessibleDescription(/stop.*clean/i);

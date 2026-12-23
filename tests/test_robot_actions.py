@@ -26,6 +26,7 @@ from tests.test_services import _registered_services
 ROBOT_ACTIONS = {
     "clean",
     "clean_area",
+    "clean_stain",
     "clean_room_again",
     "clean_room_next",
     "clean_room_sequence",

@@ -91,6 +91,7 @@ def register_firmware_services(runtime: ServiceRuntime) -> None:
         partial(_async_inspect_endpoint, hass),
         INSPECT_ENDPOINT_SERVICE_SCHEMA,
         supports_response=SupportsResponse.ONLY,
+        users_need_admin=True,
     )
     register_robot_action(
         hass,
@@ -98,6 +99,7 @@ def register_firmware_services(runtime: ServiceRuntime) -> None:
         partial(_async_firmware_snapshot, hass, firmware_tracker),
         FIRMWARE_SNAPSHOT_SCHEMA,
         supports_response=SupportsResponse.ONLY,
+        users_need_admin=True,
     )
 
 

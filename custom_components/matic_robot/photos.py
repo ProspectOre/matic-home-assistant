@@ -1,4 +1,4 @@
-"""Serve saved robot photos to signed-in users."""
+"""Serve saved robot photos to users who may see them."""
 
 from __future__ import annotations
 
@@ -11,12 +11,13 @@ from PIL import Image, UnidentifiedImageError
 
 from .const import DOMAIN
 from .http import PRIVATE_NO_STORE_HEADERS, runtime_for_entry
+from .map_access import may_read_photos
 
 PREVIEW_BLOCKS = 24
 
 
 class MaticRobotPhotoView(HomeAssistantView):
-    """Serve one recent robot photo to a signed-in user."""
+    """Serve one saved robot photo to a user who may see the Latest photo."""
 
     url = f"/api/{DOMAIN}/photo/{{entry_id}}/{{photo_id}}"
     name = f"api:{DOMAIN}:photo"
@@ -26,6 +27,10 @@ class MaticRobotPhotoView(HomeAssistantView):
     ) -> web.Response:
         """Return the WebP, or 404 once it has left the library."""
         runtime = runtime_for_entry(request.app[KEY_HASS], entry_id)
+        if runtime is not None and not may_read_photos(request, runtime):
+            return web.Response(
+                status=HTTPStatus.FORBIDDEN, headers=PRIVATE_NO_STORE_HEADERS
+            )
         image = (
             await runtime.photos.async_image(photo_id) if runtime is not None else None
         )
@@ -71,6 +76,10 @@ class MaticRobotPhotoPreviewView(HomeAssistantView):
         """Return the pixelated WebP; never fall back to the original image."""
         hass = request.app[KEY_HASS]
         runtime = runtime_for_entry(hass, entry_id)
+        if runtime is not None and not may_read_photos(request, runtime):
+            return web.Response(
+                status=HTTPStatus.FORBIDDEN, headers=PRIVATE_NO_STORE_HEADERS
+            )
         source = (
             await runtime.photos.async_image(photo_id, preview=True)
             if runtime is not None

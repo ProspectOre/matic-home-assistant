@@ -88,6 +88,7 @@
         'petwaste_enabled_state': 'EndpointUnsupportedError',
         'recap_history': 'EndpointUnsupportedError',
         'schedule_events': 'EndpointUnsupportedError',
+        'semantics_override': 'EndpointUnsupportedError',
         'sink_summon_locations': 'EndpointUnsupportedError',
         'time_zone': 'EndpointUnsupportedError',
         'update_config': 'EndpointUnsupportedError',
@@ -99,7 +100,7 @@
         'zones': 'EndpointUnsupportedError',
       }),
       'healthy': 3,
-      'observed': 24,
+      'observed': 25,
     }),
     'entry': dict({
       'credential_configured': True,
@@ -434,6 +435,8 @@
       'coverage_time_seconds': None,
       'deep_mop_enabled': None,
       'dock_detections': None,
+      'floor_zone_class_values': list([
+      ]),
       'known_network_count': 1,
       'local_cleaning_sessions': None,
       'matter_pairing_enabled': None,
@@ -726,7 +729,10 @@
       'unit_of_measurement': None,
     }),
     'number.simulated_matic_water_flow': dict({
-      'attributes': None,
+      'attributes': dict({
+        'matic_entry_id': str,
+        'matic_setting': 'water_flow',
+      }),
       'device_class': None,
       'disabled_by': None,
       'entity_category': 'config',

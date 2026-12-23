@@ -121,7 +121,8 @@ export const planLimitState = (plan: SavedPlan): "reached" | "unknown" | null =>
 export const dailyLimitSummary = (t: Translate, plan: SavedPlan): string | null =>
   planLimitState(plan) === "reached" ? t("v4_plan_all_limited", "Daily limit reached · Resets at midnight") : null;
 
-const reducedRun = (t: Translate, locale: string, plan: SavedPlan): string | null => {
+/** What a ready run leaves out: "7 rooms · 1 skipped", or null when it cleans everything. */
+export const reducedRun = (t: Translate, locale: string, plan: SavedPlan): string | null => {
   const preview = plan.nextRunPreview;
   if (!plan.enabled || !preview || preview.blocker || !preview.steps.length || !/^[0-9a-f]{64}$/u.test(preview.previewToken ?? "")) return null;
   const limited = preview.dailyLimitHeldRooms ?? [];

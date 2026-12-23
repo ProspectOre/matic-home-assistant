@@ -140,7 +140,7 @@ def session(
         error=Store(None),
         state=Store(LiveState(SimpleNamespace(cleaning=cleaning), False)),
         floor=Store(floor_plan),
-        telemetry=Store(SimpleNamespace(zones=zones)),
+        telemetry=Store(SimpleNamespace(zones=zones, floor_zones=())),
         poses=Store({None: SimpleNamespace(x=123.0, y=456.0)}),
     )
 

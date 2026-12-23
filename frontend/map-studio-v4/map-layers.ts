@@ -23,7 +23,8 @@ interface MapKeyContext extends MapLayersContext {
 }
 
 const rgb = (colour: readonly number[], alpha = 1): string => `rgb(${colour.join(" ")} / ${alpha})`;
-const ZONE_KEYS = [["no_go", "no-go"], ["stairs", "stairs"], ["pass_through", "pass-through"], ["unknown", "zone"]] as const;
+const ZONE_KEYS = [["no_go", "no-go"], ["stairs", "stairs"], ["pass_through", "pass-through"],
+  ["carpet", "carpet-zone"], ["hard_floor", "hard-floor-zone"], ["unknown", "zone"]] as const;
 // As overlay-shapes.ts draws the zone: its fill, edged in its own colour or,
 // dashed, in the text colour.
 const zoneSwatch = (kind: MapZoneOverlay["kind"]): string => {
