@@ -100,15 +100,13 @@ class HermesEdits(HermesCommands):
     async def async_delete_photo(self, photo_id: str) -> None:
         """Delete one photo from the robot, for good.
 
-        A photo the robot does not list is already gone. A quiet or cut-off
-        read looks the same as a robot without photos, so the photo counts as
-        gone only when the robot withdraws it, or lists every other photo it
-        listed before and not this one.
+        A quiet or cut-off read looks the same as a robot without photos, or
+        without this one. So the robot is told even when it did not list the
+        photo, and the photo counts as gone only when the robot withdraws it,
+        or lists every other photo it listed before and not this one.
         """
         listed, _withdrawn = await self._async_scan_photos({photo_id})
-        if photo_id not in listed:
-            if listed:
-                return
+        if not listed:
             raise RequestTimeoutError(_PHOTO_UNCONFIRMED)
         await self._connection._async_send_channel_payload(
             "delete_instamatic_snap", encode_photo_deletion(photo_id)

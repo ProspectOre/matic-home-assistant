@@ -68,7 +68,7 @@ test("a refused name says why and keeps what was typed", async ({ page }) => {
   await input.fill("Den");
   for (const [status, error, text] of [
     [409, "name_taken", "This name is already in use. Choose another."],
-    [409, "robot_busy", "Can't rename a room until the robot finishes what it is doing."],
+    [409, "robot_busy", "Can't rename a room until the robot is done and Home Assistant has recorded its clean."],
     [409, "unknown", "This is no longer on the robot's map. Close Names, then open it again."],
     [409, "unconfirmed", "Home Assistant can't confirm the new name. Check that the robot is online, then try again."],
     [503, "offline", "Home Assistant can't confirm the new name. Check that the robot is online, then try again."],

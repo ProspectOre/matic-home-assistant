@@ -235,11 +235,14 @@ async def test_a_list_that_never_ends_is_not_trusted() -> None:
     sent.assert_not_awaited()
 
 
-async def test_a_photo_the_robot_no_longer_has_needs_no_message() -> None:
+async def test_a_photo_missing_from_the_first_read_is_still_deleted() -> None:
     odd = HermesCollectionEntry(b"\xff", b"not a photo ID")
-    client, sent = _photo_client((odd, *_photos(OTHER)))
+    # The first read is cut off before the photo.
+    client, sent = _photo_client(
+        (odd, *_photos(OTHER)), _photos(OTHER, PHOTO), _photos(OTHER)
+    )
     await client.async_delete_photo(PHOTO)
-    sent.assert_not_awaited()
+    sent.assert_awaited_once()
 
 
 async def test_a_large_photo_library_is_not_too_big_to_read() -> None:

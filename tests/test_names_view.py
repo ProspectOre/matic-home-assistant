@@ -57,7 +57,10 @@ def _runtime() -> Any:
         ),
         photo_tours=SimpleNamespace(running=False),
         cleaning_plans=SimpleNamespace(
-            ledger=SimpleNamespace(active_run_id=Mock(return_value=None))
+            ledger=SimpleNamespace(
+                active_run_id=Mock(return_value=None),
+                pending_native_reconciliation=Mock(return_value=None),
+            )
         ),
         viewpoints=SimpleNamespace(all=(SimpleNamespace(name="Back door"),)),
     )
@@ -160,13 +163,16 @@ async def test_the_route_refuses_a_name_that_would_confuse(
     runtime.client.async_rename_room.assert_not_awaited()
 
 
-@pytest.mark.parametrize("busy", ["tour", "plan", "clean", "unclear"])
+@pytest.mark.parametrize("busy", ["tour", "plan", "result", "clean", "unclear"])
 async def test_a_room_keeps_its_name_while_the_robot_works(busy: str) -> None:
     runtime = _runtime()
     if busy == "tour":
         runtime.photo_tours.running = True
     elif busy == "plan":
         runtime.cleaning_plans.ledger.active_run_id.return_value = "run"
+    elif busy == "result":
+        ledger = runtime.cleaning_plans.ledger
+        ledger.pending_native_reconciliation.return_value = {"room": "Kitchen"}
     else:
         state = True if busy == "clean" else None
         runtime.client.async_get_active_cleaning_session_state.return_value = state

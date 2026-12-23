@@ -43,7 +43,7 @@ const same = (a: Target, b: Target | null): boolean => !!b && a.floor === b.floo
 const REFUSALS: Readonly<Record<string, readonly [string, string]>> = {
   invalid_name: ["v4_name_invalid", "Use 1 to 64 letters, numbers or symbols."],
   name_taken: ["v4_name_taken", "This name is already in use. Choose another."],
-  robot_busy: ["v4_name_busy", "Can't rename a room until the robot finishes what it is doing."],
+  robot_busy: ["v4_name_busy", "Can't rename a room until the robot is done and Home Assistant has recorded its clean."],
   unknown: ["v4_name_unknown", "This is no longer on the robot's map. Close Names, then open it again."],
 };
 

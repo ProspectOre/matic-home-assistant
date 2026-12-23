@@ -89,8 +89,9 @@ deleting a floor and factory reset stay in the app.
   the preset again in the app. Rooms keep their ID, so saved plans, cleaning
   routines, history and Home Assistant areas follow. Automations and scripts
   that name the room in text need the new name. A room can't be renamed while
-  the robot is cleaning or a plan or photo check runs, because the robot
-  reports progress by room name. The app can still rename it then.
+  the robot is cleaning or a plan or photo check runs, or for up to 12 minutes
+  after a clean whose result has not arrived, because the robot reports by room
+  name. The app can still rename it then.
 - **Photos.** Deleting one can't be undone, so Matic Map asks first. It counts
   as deleted only when the robot no longer lists that photo and still lists
   every other one, which takes up to a minute with many photos. Until then Home

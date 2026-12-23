@@ -168,15 +168,16 @@ async def _async_rename_room(
     """Rename a room of the active floor, or return why it can't be renamed.
 
     The robot reports a clean's progress by room name, so a name that changes
-    during one would lose the room's result.
+    during one would lose the room's result. So would one that changes while a
+    clean that just ended still waits for its result from the robot.
     """
     client = runtime.client
+    ledger = runtime.cleaning_plans.ledger
+    serial_number = runtime.session.info.serial_number
     if (
         runtime.photo_tours.running
-        or runtime.cleaning_plans.ledger.active_run_id(
-            runtime.session.info.serial_number
-        )
-        is not None
+        or ledger.active_run_id(serial_number) is not None
+        or ledger.pending_native_reconciliation(serial_number) is not None
         or await client.async_get_active_cleaning_session_state() is not False
     ):
         return "robot_busy"
