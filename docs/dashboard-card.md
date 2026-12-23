@@ -39,7 +39,7 @@ how to close it. The card then keeps its buttons.
 | Show the map | `show_map` | Turn it off for a small card with only the controls. |
 | Show Clean everything | `show_clean_everything` | |
 | Show saved plans | `show_plans` | |
-| Plans to show | `plans` | Plan names, in the order to show them. Leave it empty for every enabled plan. If you rename a plan, choose it again here. |
+| Plans to show | `plans` | Plan names, in the order to show them. Leave it empty for every enabled plan. With several robots the editor lists all their plans, and the card shows only its own robot's. If you rename a plan, choose it again here. |
 
 The three switches are on unless you turn them off.
 
