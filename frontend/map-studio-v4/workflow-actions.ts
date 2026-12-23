@@ -82,7 +82,7 @@ const PLAN_IDENTITY: Reason = {
 };
 /** Run plan's reason for a preview blocker that names no room; others retry the preview. */
 export const PLAN_BLOCKERS: Partial<Record<NextRunPreviewBlocker, Reason>> = {
-  cadence_progress_unverified: { reason: "Reset schedule progress to run this plan.", reasonKey: "v4_plan_progress_reset_needed" },
+  cadence_progress_unverified: { reason: "Reset progress to run this plan.", reasonKey: "v4_plan_progress_reset_needed" },
   area_map_changed: { reason: "Can't run this plan until you review its custom areas on the current map.", reasonKey: "v4_preview_area_changed" },
   cadence_identity_unavailable: PLAN_IDENTITY,
   cadence_identity_changed: PLAN_IDENTITY,
@@ -107,13 +107,13 @@ export const planBlockReason = (plan: SavedPlan) => {
 export const roomBlockReason = (reasons: readonly CadenceReason[], room: string) => {
   const has = (...blocking: CadenceReason[]): boolean => blocking.some((reason) => reasons.includes(reason));
   return has("mop_progress_unverified", "coverage_progress_unverified", "cadence_progress_unverified")
-    ? { reason: "Reset {room}’s schedule progress to run this plan.", reasonKey: "v4_reason_plan_room_progress", reasonPlaceholders: { room } }
+    ? { reason: "Reset {room}’s progress to run this plan.", reasonKey: "v4_reason_plan_room_progress", reasonPlaceholders: { room } }
     : has("identity_changed")
-      ? { reason: "Can't run this plan until you review {room}'s schedule on this map.", reasonKey: "v4_reason_plan_room_map", reasonPlaceholders: { room } }
+      ? { reason: "Can't run this plan until you review {room}'s cleaning routine on this map.", reasonKey: "v4_reason_plan_room_map", reasonPlaceholders: { room } }
       : has("room_not_on_current_map")
         ? { reason: "Can't run this plan until {room} is on the current map or removed from the plan.", reasonKey: "v4_reason_plan_room_off_map", reasonPlaceholders: { room } }
         : has("shared_schedule_unavailable", "invalid_cadence_policy")
-          ? { reason: "Can't run this plan until you fix {room}'s schedule.", reasonKey: "v4_reason_plan_room_schedule", reasonPlaceholders: { room } }
+          ? { reason: "Can't run this plan until you fix {room}'s cleaning routine.", reasonKey: "v4_reason_plan_room_schedule", reasonPlaceholders: { room } }
           : has("coverage_requires_vacuum")
             ? { reason: "Can't run this plan until {room} uses a vacuum mode or its vacuum rotation is off.", reasonKey: "v4_reason_plan_room_mode", reasonPlaceholders: { room } }
             : null;
