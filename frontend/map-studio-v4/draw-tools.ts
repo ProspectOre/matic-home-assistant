@@ -25,6 +25,8 @@ export const renderDrawTools = (
   handlers: DrawToolsHandlers,
 ): TemplateResult => {
   const { draw } = state;
+  // Brush settings left open as the page widened would take the next Escape or Back.
+  if (!handlers.openBrush && state.precisionOpen) queueMicrotask(() => handlers.intent({ type: "set-precision-open", value: false }));
   const brush = new Intl.NumberFormat(state.locale, { style: "unit", unit: "centimeter", unitDisplay: "short" }).format(Math.round(draw.brushMeters * 100));
   const key = heldReasonKey(state);
   const held = key ? handlers.t(key.reasonKey, key.reason) : null;

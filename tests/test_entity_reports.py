@@ -1,8 +1,7 @@
 """What the entities report about the robot to Matic Map and its device page."""
 
-from types import SimpleNamespace
-
 from custom_components.matic_robot import binary_sensor, sensor, vacuum
+from custom_components.matic_robot.photo_tours import PhotoTours
 from tests.session_fakes import set_operational
 from tests.test_entities import _entry
 
@@ -35,6 +34,11 @@ def test_a_code_the_robot_carries_on_its_dock_is_no_problem() -> None:
 
 def test_a_photo_check_says_where_the_robot_is_going() -> None:
     entry = _entry()
-    entry.runtime_data.photo_tours = SimpleNamespace(running=True)
+    entry.runtime_data.photo_tours = PhotoTours()
+    robot = vacuum.MaticVacuum(entry)
 
-    assert vacuum.MaticVacuum(entry).extra_state_attributes["going_to"] == "photo"
+    entry.runtime_data.photo_tours.active.set(True)
+
+    assert robot.extra_state_attributes["going_to"] == "photo"
+    # The end of the check writes the state itself; the robot may report nothing.
+    assert entry.runtime_data.photo_tours.active in robot._stores()

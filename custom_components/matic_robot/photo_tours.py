@@ -46,6 +46,7 @@ from .photo_tour_state import arrived_at, free, left_parked, never_left, parked
 from .plan_model import resolve_room_reference
 from .robot_controls import RobotControls
 from .slam_view_data import map_session_key
+from .stores import Store
 from .viewpoints import Viewpoint, near_no_go_zone, readable_zones
 
 if TYPE_CHECKING:
@@ -125,11 +126,12 @@ class PhotoTours:
         self._finishing = False
         self._stop_requested = False
         self._cancelled = False
+        # Whether a tour owns this runner, including its return trip.
+        self.active = Store(False)
 
     @property
     def running(self) -> bool:
-        """Whether a tour owns this runner, including its return trip."""
-        return self._task is not None
+        return self.active.value
 
     @property
     def progress(self) -> dict[str, Any] | None:
@@ -210,6 +212,7 @@ class PhotoTours:
         task = asyncio.current_task()
         assert task is not None
         self._task = task
+        self.active.set(True)
         try:
             tour = _Tour(
                 hass,
@@ -243,6 +246,7 @@ class PhotoTours:
             self._active_tour = None
             self._task = None
             self._finishing = self._stop_requested = self._cancelled = False
+            self.active.set(False)
 
     def begin_finishing(self) -> None:
         """Keep the tour running from here on when another command stops it."""

@@ -128,6 +128,7 @@ class MaticVacuum(MaticEntity, StateVacuumEntity):
             self.session.state,
             self.session.floor,
             self.session.visit.destination,
+            self._config_entry.runtime_data.photo_tours.active,
         )
 
     @callback

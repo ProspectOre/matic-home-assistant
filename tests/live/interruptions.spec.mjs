@@ -31,13 +31,16 @@ async function reachDock(page, robot) {
 
 // A failed test must not leave the robot out for the next one.
 test.afterEach(async ({ page, robot }) => {
-  if ((await robot.state()).phase === "docked") return;
+  const { phase } = await robot.state();
+  if (phase === "docked") return;
   link.down = false;
   await page.context().setOffline(false);
-  await page.goto("/matic-map");
-  await pageShows(page, "cleaning");
-  await callWS(page, { type: "call_service", domain: "vacuum", service: "return_to_base", target: { entity_id: (await entity(page, "^vacuum\\.")).id } });
-  await robotIs(robot, "returning");
+  if (phase !== "returning") {
+    await page.goto("/matic-map");
+    await pageShows(page, "cleaning");
+    await callWS(page, { type: "call_service", domain: "vacuum", service: "return_to_base", target: { entity_id: (await entity(page, "^vacuum\\.")).id } });
+    await robotIs(robot, "returning");
+  }
   await robot.step("arrive_at_dock");
 });
 

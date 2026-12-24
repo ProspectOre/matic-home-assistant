@@ -5926,6 +5926,16 @@ test.describe("Map Studio v0.4 foundation", () => {
     });
   }
 
+  test("closes the brush settings when the page widens, so Escape is never swallowed", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 740 });
+    const gallery = await loadGallery(page, { scenario: "draw", narrow: true });
+    await gallery.locator(".draw-brush").click();
+    expect((await snapshot(page)).precisionOpen).toBe(true);
+    await page.setViewportSize({ width: 1180, height: 760 });
+    await gallery.evaluate((element) => { element.narrow = false; });
+    await expect.poll(async () => (await snapshot(page)).precisionOpen).toBe(false);
+  });
+
   test("keeps the Draw tools in the panel, off the map, at desktop width", async ({ page }) => {
     await page.setViewportSize({ width: 1180, height: 760 });
     const gallery = await loadGallery(page, { scenario: "draw" });
