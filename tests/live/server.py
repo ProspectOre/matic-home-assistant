@@ -358,9 +358,12 @@ def _record_robot_state_trace(
 
 
 def _half_a_day_away() -> int:
-    """A schedule time far from now: photo checks refuse to run near a schedule."""
-    now = datetime.now(ZoneInfo("America/Los_Angeles"))
-    return (now.hour * 60 + now.minute + 12 * 60) % (24 * 60)
+    """A schedule time far from now: photo checks refuse to run near a schedule.
+
+    Seven past the hour, a time no journey gives a schedule of its own.
+    """
+    hour = datetime.now(ZoneInfo("America/Los_Angeles")).hour
+    return (hour + 12) % 24 * 60 + 7
 
 
 def _install_robot_state_trace(
