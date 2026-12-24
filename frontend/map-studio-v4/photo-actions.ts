@@ -5,7 +5,7 @@ import type { DateFormat, Localize, PhotoMarks } from "./contracts";
 import type { RouteMarks } from "./photo-route-marks";
 import { actionStyles } from "./photo-actions-styles";
 import { alertStyles, messageStyles } from "./message-styles";
-import { messageText } from "./message-text";
+import { inMessage, messageText } from "./message-text";
 import { NUDGE, cameraStyles, type Stop, type Pose } from "./tour-camera";
 import { mapRooms, nearestOrder, roomAt, roomCenter, routeMarks, routeStops, tapped } from "./photo-route-map";
 import { privacyForm, privacyStyles } from "./photo-privacy";
@@ -159,7 +159,7 @@ export class PhotoActions extends LitElement {
       this.#forget(route);
       this.#clear();
       this.#open("home");
-      this.#message = this.#t("v4_route_deleted", "{name} was deleted.", {name:route.name});
+      this.#message = this.#t("v4_route_deleted", "{name} was deleted.", {name:inMessage(route.name)});
     }, this.#t("v4_route_delete_failed", "Couldn't delete the route. Check the connection and try again."));
   }
 
@@ -725,7 +725,7 @@ export class PhotoActions extends LitElement {
     const existing = this.#stops.find(stop => view ? "viewpoint" in stop && stop.viewpoint === hit.id : "room" in stop && stop.room === hit.id);
     if (existing) { this.#choose(existing); return; }
     if (!view && s.blocked.includes(hit.id)) {
-      this.#message = this.#t("v4_photo_blocked_named", "Photos are off in {room}. Choose another room.", {room:hit.name});
+      this.#message = this.#t("v4_photo_blocked_named", "Photos are off in {room}. Choose another room.", {room:inMessage(hit.name)});
     } else if (view || Object.hasOwn(s.rooms, hit.id)) this.#add(view ? {viewpoint:hit.id, look_around:1} : {room:hit.id});
     this.requestUpdate();
   }

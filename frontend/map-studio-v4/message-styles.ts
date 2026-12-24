@@ -30,6 +30,8 @@ ${card}::before { ${mark} inset-inline-start: var(--ms-space-4); inset-block-sta
 .problem::before, ${card}[data-tone="error"]::before { ${error} }
 ${card}[data-tone="warning"]::before { ${glyph(iconNoticeWarning, "var(--ms-warning)")} }
 ${card}[data-tone="success"]::before { ${glyph(iconNoticeSuccess, "var(--ms-success)")} }
+/* The icon a failed module draws for itself, for the shell before these rules load. */
+.problem > .ms-icon { display: none; }
 .problem { display: grid; gap: var(--ms-space-3); justify-items: start; }
 .problem p { margin: 0; font-weight: inherit; }
 .problem p:not(:has(strong)) { color: var(--ms-text); font: var(--ms-t-body); font-weight: var(--ms-w-medium); }

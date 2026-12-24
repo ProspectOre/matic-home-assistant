@@ -1,5 +1,6 @@
 import { html, nothing, type ReactiveController, type ReactiveControllerHost } from "lit";
 import type { Localize, Workflow } from "./contracts";
+import { icon, iconNoticeError } from "./icons";
 import { translate } from "./localize";
 import { CHUNK_TIMEOUT_MS } from "./shared-primitives";
 
@@ -128,6 +129,6 @@ export const chunkStatus = (
   return status === "ready"
   ? nothing
   : status === "failed"
-    ? html`<div class="problem notice" role="alert"><p>${translate(localize, failed.key, failed.fallback)}</p><button class="ms-btn ms-btn--secondary" type="button" data-dialog-launcher="discardDraft" @click=${retry}>${translate(localize, "v4_retry", "Try again")}</button></div>`
+    ? html`<div class="problem notice" data-tone="error" role="alert">${icon(iconNoticeError)}<p>${translate(localize, failed.key, failed.fallback)}</p><button class="ms-btn ms-btn--secondary" type="button" data-dialog-launcher="discardDraft" @click=${retry}>${translate(localize, "v4_retry", "Try again")}</button></div>`
     : html`<p class="loading" role="status">${translate(localize, loading.key, loading.fallback)}</p>`;
 };

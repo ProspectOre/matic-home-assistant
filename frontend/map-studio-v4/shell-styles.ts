@@ -171,7 +171,6 @@ export const shellStyles = [tokens, base, controls, statusStyles, css`
 
     .loading { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 
-
     .now-pill {
       --ms-local: var(--ms-surface-card);
       position: absolute;
@@ -186,8 +185,6 @@ export const shellStyles = [tokens, base, controls, statusStyles, css`
       padding: var(--ms-space-3);
       background: var(--ms-local);
     }
-    .now-pill .now-copy { flex: 0 1 auto; }
-    .now-exit { flex: none; gap: var(--ms-space-1); }
 
     .sheet-scrim, .sheet-tools { display: none; }
 
@@ -253,20 +250,6 @@ export const shellStyles = [tokens, base, controls, statusStyles, css`
     .narrow .sheet-body { flex: auto; min-block-size: 0; padding-block-end: var(--ms-space-1); overflow: auto; overscroll-behavior: contain; }
     .narrow .ms-select[slot="floor"] { max-inline-size: 8rem; }
     .narrow .robot-name { max-inline-size: min(8rem, 36%); }
-    .narrow .now-pill { inset-inline-start: var(--ms-space-3); inline-size: auto; max-inline-size: none; }
-    .narrow .now-pill .now-copy { flex: 1 1 auto; }
-    .narrow .now-exit { min-inline-size: var(--ms-control); padding-inline: var(--ms-space-2); }
-    .narrow .sheet-scrim {
-      position: absolute;
-      z-index: 3;
-      inset: 0;
-      inset-block-end: var(--map-sheet-offset, 0px);
-      display: block;
-      border: 0;
-      background: color-mix(in srgb, #000 18%, transparent);
-      cursor: pointer;
-    }
-    .narrow .sheet-scrim:focus-visible { outline: 3px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: -3px; }
 
     @media (forced-colors: active) {
       .ms-tabbar > [aria-current="page"] .ms-icon { forced-color-adjust: none; color: HighlightText; background: Highlight; }

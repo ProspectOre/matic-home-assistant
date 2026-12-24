@@ -10,6 +10,7 @@ import { rowContentStyles } from "./list-styles";
 import { reloadInto } from "./lazy-chunk";
 import { homeRetry } from "./home-retry";
 import { liveCleanReason, withLiveProgress } from "./live-clean";
+import { lateShellStyles } from "./late-shell-styles";
 import { icon, iconChevronRight, iconHistory, iconHome } from "./icons";
 import { formatDateTime } from "./localize";
 import { formatRelativeDate } from "./time-formats";
@@ -132,6 +133,7 @@ export const homeStatus = (state: HomeRootHost["state"], status: StatusPresentat
 // module loads, so they stay while optional actions reload. It wraps, never
 // truncates, at 320 px and 400% zoom.
 export const cleanBarStyles = css`
+  ${lateShellStyles}
   /* The last clean's line is one tap across the whole status card; the grabber above still moves the sheet.
      Beside a short map the bar is already sticky, which holds that tap too. */
   :where(.now-bar:has(> .now-copy > button.last-clean)) { position: relative; }

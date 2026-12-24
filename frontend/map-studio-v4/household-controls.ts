@@ -5,7 +5,6 @@ import { cleanBarStyles } from "./home-clean-history";
 import { endedCleanLine, recordedCleanLine } from "./last-clean";
 import { listStyles } from "./list-styles";
 import { translate } from "./localize";
-import { messageStyles } from "./message-styles";
 import { messageText } from "./message-text";
 import { nowBar, selectNowActions, type NowAction, type NowActionId } from "./now-bar";
 import { savedRowStyles } from "./saved-row-styles";
@@ -268,7 +267,7 @@ export class HouseholdControls implements ReactiveController {
 }
 
 /** The styles those templates need beside the shell's and the controls'. */
-export const householdControlStyles = [selectControls, listStyles, savedRowStyles, cleanBarStyles, messageStyles, css`
+export const householdControlStyles = [selectControls, listStyles, savedRowStyles, cleanBarStyles, css`
 .notice { margin-block: 0 var(--ms-space-3); }
 #household-reason { margin: 0 0 var(--ms-space-2); }
 `];
