@@ -192,7 +192,7 @@ export class MaticPlanViewsV4 extends LitElement {
           ${setting ? html`<span class="ms-row__detail">${setting}</span>` : nothing}
         </span>
         ${options.smartStop ? html`<small data-smart-stop>${options.smartStop}</small>` : nothing}
-        ${options.problem ? html`<small class="problem">${options.problem}</small>` : nothing}
+        ${options.problem ? html`<span class="line" data-tone="warning">${icon(iconNoticeWarning)}<small>${options.problem}</small></span>` : nothing}
         ${options.blocked ? this.#attention() : nothing}
       </span>
     </li>`;

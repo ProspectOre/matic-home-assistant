@@ -50,6 +50,15 @@ class PairingImportFlow:
             ),
         )
 
+    def _show_local_form(self: Any, step_id: str) -> config_entries.ConfigFlowResult:
+        """Show the form that pairs over this host's own adapter."""
+        return cast(
+            config_entries.ConfigFlowResult,
+            self._show_recovery_form()
+            if step_id == "recover_identity"
+            else self._show_pairing_form(step_id),
+        )
+
     def _import_available(self: Any) -> bool:
         """Return whether this host must import a pairing made elsewhere."""
         # Keep the adapter capability check on the flow itself so existing HA
@@ -78,11 +87,7 @@ class PairingImportFlow:
     ) -> config_entries.ConfigFlowResult:
         """Recheck availability before opening credential import."""
         if not self._import_available():
-            if step_id == "recover_identity":
-                return cast(config_entries.ConfigFlowResult, self._show_recovery_form())
-            return cast(
-                config_entries.ConfigFlowResult, self._show_pairing_form(step_id)
-            )
+            return cast(config_entries.ConfigFlowResult, self._show_local_form(step_id))
         self._import_mode = mode
         return cast(
             config_entries.ConfigFlowResult, await self.async_step_import_credential()

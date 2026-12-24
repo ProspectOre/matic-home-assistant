@@ -14,10 +14,10 @@ export const statusStyles = css`
     .now-bar > .ms-btn { flex: none; }
     .now-actions { display: flex; flex-wrap: wrap; gap: var(--ms-space-2); min-inline-size: 0; }
     /* Notice slot and toast: the
-       text stays --ms-text on the tone's tint; the glyph carries the tone. */
+       text and card stay plain; the glyph alone carries the tone. */
     .notice {
       --notice-tone: var(--ms-accent);
-      --ms-local: color-mix(in srgb, var(--notice-tone) 12%, var(--ms-surface-card));
+      --ms-local: var(--ms-surface-card);
       display: flex;
       gap: var(--ms-space-2);
       align-items: center;

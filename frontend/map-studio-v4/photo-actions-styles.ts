@@ -52,8 +52,7 @@ export const actionStyles = css`
   .tour:has(.adjust) > .adjust ~ * { display:none }
   .tour .footer { padding-block:var(--ms-space-2) }
   .why { font:var(--ms-t-meta); color:var(--ms-text-quiet) }
-  .notice { margin:0; padding:.75rem 1rem; border-radius:var(--ms-radius-md); background:var(--ms-surface-card) }
-  .notice.error { border-inline-start:.25rem solid var(--ms-danger) }
+  .notice { margin:0 }
   @media (forced-colors: active) { .stop .number { background:Highlight; color:HighlightText } }
   p,h3 { margin:0; overflow-wrap:anywhere }
   h3 { font:var(--ms-t-body); font-weight:var(--ms-w-medium) }

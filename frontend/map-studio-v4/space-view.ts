@@ -3,6 +3,7 @@ import { controls } from "./controls";
 import { selectControls } from "./select-controls";
 import { formControls } from "./form-controls";
 import { listStyles } from "./list-styles";
+import { messageStyles } from "./message-styles";
 import { base, tokens } from "./tokens";
 import type { MaticBackend } from "./backend";
 import type { DateFormat, Localize, ResourceState, Workflow, WorkspaceIntent, WorkspaceState } from "./contracts";
@@ -27,28 +28,24 @@ export class SpaceView extends LitElement {
     narrow: { type: Boolean },
   };
 
-  static override styles = [tokens, base, controls, selectControls, formControls, listStyles, css`
+  static override styles = [tokens, base, controls, selectControls, formControls, listStyles, messageStyles, css`
 :host { display: block; min-inline-size: 0; container-type: inline-size; }
 .ms-row--danger { color: var(--ms-resolved-danger-text, var(--ms-danger)); }
 button, select, input[type="checkbox"] { cursor: pointer; }
 .settings-group:not(:has(*)) { display: none; }
 .settings-group > div > button.ms-row { --ms-local: inherit; padding-inline: var(--ms-space-4); border-radius: inherit; }
 .stack { display: grid; gap: var(--ms-space-3); }
-.loading, .empty, .problem, .notice {
+.loading, .empty {
 --ms-local: var(--ms-surface-sunken);
 padding: var(--ms-space-3);
 border-radius: var(--ms-radius-md);
 background: var(--ms-local);
 font: var(--ms-t-meta);
 }
-/* As the shell's notices: the text keeps the primary colour on the tone tint. */
-.problem, .notice[data-tone="warning"] { --ms-local: color-mix(in srgb, var(--notice-tone) 12%, var(--ms-surface-card)); color: var(--ms-text); }
-.problem { --notice-tone: var(--ms-danger); }
-.notice[data-tone="warning"] { --notice-tone: var(--ms-warning); }
 .group { display: grid; gap: var(--ms-space-2); }
 
 .problem p { margin: 0; }
-@media (forced-colors: active) { .problem, .notice { border: 1px solid CanvasText; } .floor[aria-current="true"] { forced-color-adjust: none; color: HighlightText; background: Highlight; border-color: Highlight; } }
+@media (forced-colors: active) { .floor[aria-current="true"] { forced-color-adjust: none; color: HighlightText; background: Highlight; border-color: Highlight; } }
 .toolbar { display: flex; flex-wrap: wrap; gap: var(--ms-space-2); }
 .floor small, .snapshot small { margin-inline-start: auto; color: color-mix(in srgb, var(--ms-text) 78%, var(--ms-local)); font-weight: var(--ms-w-regular); }
 .timeline { display: grid; gap: var(--ms-space-2); }

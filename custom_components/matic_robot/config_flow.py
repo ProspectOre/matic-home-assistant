@@ -598,11 +598,15 @@ class MaticRobotConfigFlow(PairingImportFlow, config_entries.ConfigFlow, domain=
     async def async_step_no_adapter(
         self, user_input: dict[str, Any] | None = None
     ) -> config_entries.ConfigFlowResult:
-        """Show the page again; Home Assistant needs a handler for every step."""
+        """Look for an adapter again when the dialog is reopened."""
         del user_input
         if self._advanced_import_route is None:
             return self.async_abort(reason="pairing_session_expired")
-        return self._show_no_adapter(*self._advanced_import_route)
+        step_id, mode = self._advanced_import_route
+        if self._import_available():
+            return self._show_no_adapter(step_id, mode)
+        self._advanced_import_route = None
+        return self._show_local_form(step_id)
 
     async def async_step_pair(
         self, user_input: dict[str, Any] | None = None

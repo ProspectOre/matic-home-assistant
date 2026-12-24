@@ -392,7 +392,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     });
     const failure = gallery.getByRole("alert").filter({ hasText: "The cleaning tools didn't load. Reload the page to try again." });
     await expect(failure).toHaveCount(1);
-    // The workflow panel keeps the primary colour on its danger tint, so the line inherits it.
+    // The workflow panel keeps the primary colour on its problem card, so the line inherits it.
     const colours = await failure.evaluate((alert) => [getComputedStyle(alert).color, getComputedStyle(alert.querySelector("p")).color]);
     expect(colours[1]).toBe(colours[0]);
   });

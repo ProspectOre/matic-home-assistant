@@ -864,8 +864,8 @@ test("rows the spec marks No button render no footer button and carry no copy", 
   }
 });
 
-// Text keeps its primary colour on a tone tint, without an edge bar.
-test("workflow problems and warnings use primary text without a coloured edge bar", async ({ page }) => {
+// A message is a plain card: the icon alone carries the colour, never a tint or an edge bar.
+test("workflow problems and warnings use plain cards without a tint or a coloured edge bar", async ({ page }) => {
   for (const [scenario, selector] of [["plan-legacy-oversized", ".problem"], ["area-review-rebind", '.notice[data-tone="warning"]']]) {
     const gallery = await loadGallery(page, { scenario });
     // Run's problem line; the scenario opens in Edit.
@@ -879,12 +879,15 @@ test("workflow problems and warnings use primary text without a coloured edge ba
       probe.style.color = "var(--ms-text)";
       element.after(probe);
       const style = getComputedStyle(element);
-      const result = { text: style.color, primary: getComputedStyle(probe).color, rule: style.borderInlineStartWidth };
+      probe.style.background = "var(--ms-surface-card)";
+      const result = { text: style.color, primary: getComputedStyle(probe).color, fill: style.backgroundColor, card: getComputedStyle(probe).backgroundColor,
+        edges: new Set([style.borderInlineStartWidth, style.borderInlineEndWidth]).size + new Set([style.borderInlineStartColor, style.borderInlineEndColor]).size };
       probe.remove();
       return result;
     });
     expect(colours.text, scenario).toBe(colours.primary);
-    expect(colours.rule, scenario).toBe("0px");
+    expect(colours.fill, scenario).toBe(colours.card);
+    expect(colours.edges, scenario).toBe(2);
     await page.emulateMedia({ forcedColors: "active" });
     const forcedBorder = await box.evaluate((element) => {
       const style = getComputedStyle(element);
