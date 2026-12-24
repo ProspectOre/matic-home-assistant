@@ -16,6 +16,7 @@ from custom_components.matic_robot.client.commands import CleaningMode, Coverage
 from custom_components.matic_robot.slam_decoded_map import DecodedMap
 from custom_components.matic_robot.slam_history_format import SlamHistorySnapshot
 from custom_components.matic_robot.stores import LiveState, Store
+from custom_components.matic_robot.vacuum_catalog import FloorSegmentCatalog
 
 
 class Publisher:
@@ -211,3 +212,10 @@ def mock_cadence() -> SimpleNamespace:
         shared_cadence_delete_token=MagicMock(return_value=None),
         cadence_editor_state=MagicMock(return_value={"cadence": None}),
     )
+
+
+def entity_room_catalog() -> FloorSegmentCatalog:
+    """Return a room catalog that writes nothing to disk."""
+    catalog = FloorSegmentCatalog()
+    catalog._store = MagicMock()
+    return catalog

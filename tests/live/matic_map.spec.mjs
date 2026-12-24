@@ -708,6 +708,8 @@ test("the Wi-Fi signal layer reads a real survey cell and follows its switch", a
   await expect.poll(async () => (await workspaceState(page)).wifiSignal.cells.length).toBeGreaterThan(0);
   await page.keyboard.press("Escape");
   const coverage = page.locator("[data-wifi-coverage]");
+  // Small screens open the key folded.
+  if (!await coverage.isVisible()) await page.locator(".wifi-legend summary").first().click();
   await expect(coverage).toBeVisible();
   await expect(coverage).toContainText("Color shows the signal where it has been.");
 

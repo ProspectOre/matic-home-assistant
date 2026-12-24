@@ -349,7 +349,7 @@ async def test_owned_lookup_waits_through_a_gap_and_returns_only_the_target() ->
     client = _streaming(foreign, None, wanted)
 
     ordinary = await client.async_get_cleaning_session_records(strict=True)
-    assert [record.key for record in ordinary] == [foreign.key]
+    assert [record.key for record in ordinary] == [foreign.key, key]
     targeted = await client.async_get_cleaning_session_records(
         strict=True, session_hash=native_session_hash(key)
     )

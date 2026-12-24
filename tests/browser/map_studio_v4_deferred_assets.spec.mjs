@@ -886,12 +886,10 @@ test("area catalogs stay deferred when their workflow closes during module loadi
 });
 
 test("a failed area module waits for explicit retry", async ({ page }) => {
-  let areaModuleAttempts = 0;
-  let failing = true;
+  let areaModuleAttempts = 0, failing = true;
   await page.route("**/map_studio_v4/chunks/area-resources-*.js", async (route) => {
     areaModuleAttempts += 1;
-    if (failing) await route.abort();
-    else await route.continue();
+    await (failing ? route.abort() : route.continue());
   });
   await page.goto("/");
   const fixture = await installPanelFixture(page, { moduleSource: "packaged" });
@@ -901,7 +899,6 @@ test("a failed area module waits for explicit retry", async ({ page }) => {
   await openCustomAreas(panel);
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.areas.status)).toBe("error");
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.areas.problem)).toBe("area-module-unavailable");
-  // Home asks for the zones it draws, then this space asks again.
   const attempts = areaModuleAttempts;
   await page.waitForTimeout(100);
   expect(areaModuleAttempts).toBe(attempts);
