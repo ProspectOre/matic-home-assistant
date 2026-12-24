@@ -267,6 +267,31 @@ test("browser Back takes the arrow's step through Photos, and leaves no dead ent
   expect(await workflow()).toBe("plans");
 });
 
+test("the Photos tab leaves every page of Photos at once", async ({ page }) => {
+  const controls = await photoActions(page);
+  const panel = page.locator("matic-map-panel-v0-4-0");
+  const start = controls.getByRole("button", { name: "New photo check" });
+  await start.click();
+  await controls.getByRole("button", { name: "Photo privacy" }).click();
+  await expect(controls.getByRole("heading", { name: "Photo privacy", exact: true })).toBeVisible();
+  await spaceTab(panel, "Photos").click();
+  await expect(start).toBeVisible();
+  await expect.poll(() => page.evaluate(() => history.state?.maticPage ?? 0)).toBe(0);
+});
+
+test("browser Back leaves Photos while a check from the builder runs", async ({ page }) => {
+  const controls = await photoActions(page);
+  await controls.getByRole("button", { name: "New photo check" }).click();
+  await controls.getByLabel("Add a stop").selectOption("r:r1");
+  await page.evaluate(() => { window.__tourResponse = new Promise(() => {}); });
+  await controls.getByRole("button", { name: "Start check" }).click();
+  await expect(controls).toHaveAttribute("live", "");
+  await expect.poll(() => page.evaluate(() => history.state?.maticPage ?? 0)).toBe(0);
+  // As from Photos' first page: the entry before Matic Map.
+  await page.goBack();
+  await expect(page).toHaveURL("about:blank");
+});
+
 test("Start still says why it is off after the open save form loses its last stop", async ({ page }) => {
   const controls = await photoActions(page);
   await controls.getByRole("button", { name: "New photo check" }).click();

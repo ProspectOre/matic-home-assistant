@@ -530,14 +530,26 @@ test("the Home tab reaches Home after Plans opened the area pages Home was left 
   store.dispatch({ type: "open-workflow", workflow: "areas" });
   assert.deepEqual(where(), ["areas", "plans"]);
   store.dispatch({ type: "open-space", space: "home" });
-  assert.deepEqual(where(), ["areas", "home"]);
-  store.dispatch({ type: "open-space", space: "home" });
   assert.equal(store.value.workflow, "none");
   // Plans is still where it was left, and still its own.
   store.dispatch({ type: "open-space", space: "plans" });
   assert.deepEqual(where(), ["areas", "plans"]);
   store.dispatch({ type: "dismiss-top-layer" });
   assert.equal(store.value.workflow, "plans");
+});
+
+test("the Home tab asks before it leaves an area drawn in Plans, also after Home was left at a drawing", () => {
+  for (const page of ["draw", "areaReview"]) {
+    const store = new WorkspaceStore(createGalleryState("ready"));
+    store.dispatch({ type: "open-workflow", workflow: "draw" });
+    store.dispatch({ type: "open-space", space: "plans" });
+    store.dispatch({ type: "open-workflow", workflow: "areas" });
+    store.dispatch({ type: "open-workflow", workflow: "draw" });
+    store.dispatch({ type: "transition", draw: { ...store.value.draw, dirty: true } });
+    if (page === "areaReview") store.dispatch({ type: "open-workflow", workflow: page });
+    store.dispatch({ type: "open-space", space: "home" });
+    assert.deepEqual([store.value.workflow, store.value.areaOrigin, store.value.dialog], [page, "plans", "discardDraft"]);
+  }
 });
 
 test("Back from a new area's review drops a drawing made on a floor that changed, as the arrow does", () => {

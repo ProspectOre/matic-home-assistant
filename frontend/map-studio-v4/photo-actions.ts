@@ -310,7 +310,7 @@ export class PhotoActions extends LitElement {
     } else if (changed.has("haConnected") && this.haConnected) void this.#load();
   }
 
-  readonly pages = new PageHistory(this, () => this.#mode === "home" ? 0 : this.#mode === "privacy" && this.#returnTo === "tour" ? 2 : 1, () => this.#back());
+  readonly pages = new PageHistory(this, () => this.#mode === "home" || this.#tour || this.#state?.running ? 0 : this.#mode === "privacy" && this.#returnTo === "tour" ? 2 : 1, (all) => this.#back(all));
 
   override connectedCallback() {
     super.connectedCallback();
@@ -658,8 +658,8 @@ export class PhotoActions extends LitElement {
 
   #leave = () => { if (this.#mode === "privacy") this.#open(this.#returnTo); else this.#close(); };
 
-  /** Escape and browser Back go where the arrow goes. */
-  #back = () => { if (this.#busy || this.#tour) this.requestUpdate(); else this.#leave(); };
+  /** Escape and browser Back go where the arrow goes; the Photos tab goes all the way (page-history.ts). */
+  #back = (all = false) => { if (this.#busy || this.#tour) this.requestUpdate(); else do this.#leave(); while (all && this.#mode !== "home"); };
   #escape = (event: KeyboardEvent) => {
     if (event.key === "Escape" && this.#mode !== "home") { event.stopPropagation(); this.#back(); }
   };

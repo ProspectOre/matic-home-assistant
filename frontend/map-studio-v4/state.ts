@@ -5,7 +5,7 @@ import { clamp } from "./shared-primitives";
 import { normalizeCamera, liveCameraKey, cameraPreferences } from "./camera-preferences";
 import { isMapTask, taskPresentation } from "./task-presentation";
 import { needsDraftConfirmation, roomSheetOpen } from "./draft-navigation";
-import { SPACE_ROOT, activeSpace, clearRoomSelectionOnHomeExit, parentOf, settleSpaces, spaceTarget, type Space } from "./spaces";
+import { SPACE_ROOT, activeSpace, clearRoomSelectionOnHomeExit, parentOf, settleSpaces, spaceTarget } from "./spaces";
 import { PLAN_SETTING_DEFAULTS as planDefaults } from "./backend-schema";
 import {
   DRAW_BRUSH_MAX_METERS,
@@ -445,14 +445,14 @@ const reduceIntent = (
     case "open-run":
       if (needsDraftConfirmation(state, intent)) return { ...state, dialog: "discardDraft" };
       // Asking for the place already open still leaves Full map, which hides it.
-      if ((intent.type === "open-space" ? activeSpace(state) === intent.space : intent.type !== "open-run") && spaceTarget(state, intent) === state.workflow) {
+      if (intent.type !== "open-run" && spaceTarget(state, intent) === state.workflow) {
         return state.fullMap ? { ...state, fullMap: false, precisionOpen: false } : state;
       }
       return {
         ...state,
         workflow: spaceTarget(state, intent),
         ...(intent.type === "open-run" ? { selection: { ...state.selection, runId: intent.runId } }
-          : intent.type === "open-space" ? { photoFromActivity: false, areaOrigin: areaOriginIn(intent.space, state) } : {}),
+          : intent.type === "open-space" ? { photoFromActivity: false } : {}),
         notice: state.notice?.tone === "success" ? null : state.notice,
         // The place opens in the panel, which Full map hides. One transition
         // leaves both, so layer history steps back once (layer-history.ts).
@@ -822,11 +822,12 @@ export const sharedCadenceDeleteRequestIsCurrent = (
   );
 };
 
-// Home and Plans share the area pages; the space left or opened says whose they are.
-const areaOriginIn = (space: Space, state: WorkspaceState): WorkspaceState["areaOrigin"] => space === "home" || space === "plans" ? space : state.areaOrigin;
-// Opening an area page from Home or Plans sets where Back leads; a step between area pages keeps it.
-const areaEntry = (state: WorkspaceState): Partial<WorkspaceState> =>
-  ({ areaOrigin: areaOriginIn(activeSpace(state), state), areaFromList: state.workflow !== "none" && state.areaFromList });
+// Opening an area page from Home or Plans makes it that space's; a step between area pages keeps it.
+const areaEntry = (state: WorkspaceState): Partial<WorkspaceState> => {
+  const space = activeSpace(state);
+  return { ...(space === "home" || space === "plans" ? { areaOrigin: space } : {}),
+    areaFromList: state.workflow !== "none" && state.areaFromList };
+};
 
 // Selecting a saved area loads its draft and saved geometry; null starts a
 // fresh one. Pure, so the review gallery can play it without the effects.

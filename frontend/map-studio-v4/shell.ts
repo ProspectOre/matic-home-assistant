@@ -834,6 +834,8 @@ export class MaticMapShellV4 extends LitElement {
     const intent: WorkspaceIntent = { type: "open-space", space };
     this.#tabbed = launcher instanceof HTMLElement && spaceTarget(this.state, intent) !== this.state.workflow
       && !needsDraftConfirmation(this.state, intent) ? launcher : null;
+    // Photos holds its own pages (page-history.ts): its tab leaves them.
+    if (space === this.state.workflow) window.dispatchEvent(new Event("matic-space-root"));
     this.#leave(intent, launcher);
   };
 
