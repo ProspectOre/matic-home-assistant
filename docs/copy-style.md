@@ -7,7 +7,7 @@ Rules for every string a household member can read: Matic Map and its TypeScript
 These decisions are fixed and not open to rewording:
 
 - Stop never asks for confirmation. Its consequence is stated in the status line once Stop is accepted.
-- Use “cleaning routine”, “shared routine” or “this routine” for room rules. A saved clean is a plan.
+- Use "cleaning routine", "shared routine" or "this routine" for room rules. A saved clean is a plan.
 - Developer actions are named with an "Advanced:" prefix.
 - A robot that no longer matches the one Home Assistant was set up with is recovered by a fresh Bluetooth pairing. Copy never offers to skip, accept or relax that check.
 

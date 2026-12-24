@@ -122,6 +122,8 @@ for (const [alert, heading, instruction, image] of [
       element.hass = { ...element.hass, states: next };
     });
     await expect(title).toHaveText("Docked");
+    // Docked, the robot reports no problem, so the bag is named beside the battery.
+    await expect(detail).toHaveText(alert ? /^Bag not detected · \d+% battery$/ : /^\d+% battery$/);
     await expect(shell.getByText(instruction)).toHaveCount(0);
     await expect(shell.getByRole("button", { name: "Choose rooms", exact: true })).toBeEnabled();
     expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);

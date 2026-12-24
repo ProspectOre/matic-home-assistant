@@ -41,9 +41,9 @@ import {
   iconBack,
   iconChevronDown,
   iconClose,
-  iconDiagnostics,
   iconSettings,
   iconNoticeError,
+  iconNoticeInfo,
   iconNoticeSuccess,
   iconNoticeWarning,
   iconExitFullMap,
@@ -75,6 +75,7 @@ import type { DialogViewHost } from "./dialog-view";
 import { unconfirmed } from "./robot-motion-controller";
 import { queueHasAreas, homeState, homeWorkflowCopy, mapOffsets, readyPlans, robotName, shouldToast, showsOnRow, spacesClosed, statusCopy } from "./shell-presentation";
 import { nowBar, selectNowActions, type NowActionId } from "./now-bar";
+import { messageText } from "./message-text";
 
 type SpaceModule = typeof import("./space-shell");
 
@@ -85,7 +86,7 @@ const chunkOf = (state: WorkspaceState): Space | "robot" => state.workflow === "
 
 // The notice rule: glyph per tone, and how long each toast stays.
 const NOTICE_ICONS: Readonly<Record<NoticeTone, string>> = {
-  info: iconDiagnostics,
+  info: iconNoticeInfo,
   success: iconNoticeSuccess,
   warning: iconNoticeWarning,
   error: iconNoticeError,
@@ -428,7 +429,7 @@ export class MaticMapShellV4 extends LitElement {
   // The slot's Close clears the notice; the toast's control only hides the
   // toast, so it is named for that.
   #noticeBody(notice: WorkspaceNotice, close: () => void, label: string) {
-    return html`${icon(NOTICE_ICONS[notice.tone])}<span class="notice-text">${this.#t(notice.key, notice.fallback, notice.placeholders)}</span><button
+    return html`${icon(NOTICE_ICONS[notice.tone])}<span class="notice-text">${messageText(this.#t(notice.key, notice.fallback, notice.placeholders), notice.placeholders)}</span><button
       class="ms-btn ms-btn--icon"
       type="button"
       aria-label=${label}
@@ -1216,9 +1217,9 @@ export class MaticMapShellV4 extends LitElement {
     >${icon(iconBack, { directional: true })}<span class="ms-btn__label"><bdi>${name}</bdi></span></button>`;
   }
 
-  // An error shows in one place: the slot leaves one the toast is showing,
-  // and takes it when the toast closes. A comparison hides the map and its
-  // toast, so the slot keeps it then.
+  // A notice shows in one place: the slot leaves one the toast is showing and
+  // takes it when the toast closes, except a success, which is then over. A
+  // comparison hides the map and its toast, so the slot keeps every notice.
   #panelTop(state: WorkspaceState, toast: WorkspaceNotice | null, drawHint?: string) {
     const plan = state.workflow === "plan";
     const title = this.#workflowCopy(state).title;
@@ -1233,7 +1234,7 @@ export class MaticMapShellV4 extends LitElement {
         </div>
         ${state.command === "failed" && (state.notice?.key === unconfirmed.key || (state.unconfirmedStart && !state.notice))
           ? html`<p class="ms-meta" data-notice-slot>${this.#t("v4_check_matic", "Check the robot before sending another command.")}</p>`
-          : notice && !(notice === toast && toast.tone === "error" && !state.comparisonActive) ? html`<div class="notice" data-notice-slot data-tone=${notice.tone}>${this.#noticeBody(notice, this.#closeNotice, this.#t("v4_close", "Close"))}</div>` : nothing}
+          : notice && (state.comparisonActive || (notice !== toast && notice.tone !== "success")) ? html`<div class="notice" data-notice-slot data-tone=${notice.tone}>${this.#noticeBody(notice, this.#closeNotice, this.#t("v4_close", "Close"))}</div>` : nothing}
       </div>
     `;
   }

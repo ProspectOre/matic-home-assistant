@@ -97,7 +97,7 @@ matic-photo-actions-v4[editing] ~ :not(dialog) { display: none; }
 matic-photo-actions-v4[live] { position: sticky; inset-block-start: 0; z-index: 2; padding-block-end: var(--ms-space-2); background: color-mix(in srgb, var(--ms-surface-card) 95%, var(--ms-text)); }
 .album-heading .album-title { font:var(--ms-t-body); font-weight:var(--ms-w-medium); color:var(--ms-text); }
 h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
-.link-notice { display:flex; align-items:center; gap:.625rem; padding:.375rem .5rem .375rem 1rem; border-radius:1rem; background:var(--ms-surface-card); }
+.link-notice { display:flex; align-items:center; gap:.625rem; padding:.375rem .5rem .375rem 1rem; border-radius:var(--ms-radius-md); background:var(--ms-surface-card); }
 .link-notice p { margin:0; flex:1; font:var(--ms-t-body); }
 .link-notice button { flex:none; inline-size:var(--ms-control); min-block-size:var(--ms-control); padding:0; border:none; background:transparent; }
 .empty-library { display:grid; justify-items:center; text-align:center; gap:.5rem; padding:2rem 1rem; }
@@ -105,7 +105,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
 .empty-library button { min-block-size:var(--ms-control); }
 .filters { display: flex; flex-wrap: wrap; align-items: end; gap: var(--ms-space-2); }
 .filters label { min-inline-size:0; display: grid; flex: 1 1 9rem; gap: var(--ms-space-1); }
-.filters select, .filters button { min-block-size:var(--ms-control); border-radius:.875rem; }
+.filters select, .filters button { min-block-size:var(--ms-control); }
 .filters button { gap:.375rem; }
 .filters .ms-icon { inline-size:1.125rem; block-size:1.125rem; }
 .album-heading { display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:.25rem; }
@@ -116,7 +116,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
 .shot .preview img { block-size:100%; }
 
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(46%, 13rem), 1fr)); gap: var(--ms-space-2); margin: 0; padding: 0; list-style: none; }
-.shot { position: relative; display: grid; align-content: start; inline-size: 100%; min-block-size:var(--ms-control); padding: 0; border:0; border-radius:.875rem; background:var(--ms-surface-card); overflow: hidden; color: inherit; text-align: start; cursor: pointer; }
+.shot { position: relative; display: grid; align-content: start; inline-size: 100%; min-block-size:var(--ms-control); padding: 0; border:0; border-radius:var(--ms-radius-md); background:var(--ms-surface-card); overflow: hidden; color: inherit; text-align: start; cursor: pointer; }
 .shot:focus-visible { outline: 2px solid var(--ms-accent); outline-offset: 2px; }
 .shot img { display: block; inline-size: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
 .caption { display:flex; flex-wrap:wrap; gap:.125rem .375rem; align-items:baseline; justify-content:space-between; padding:.625rem; font:var(--ms-t-meta); overflow-wrap:anywhere; }
@@ -133,9 +133,9 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
 .viewer .ms-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .viewer .ms-btn[aria-disabled="true"] { opacity: 0.45; cursor: default; }
 .viewer:has(.ask) { grid-template-rows:auto minmax(8rem,1fr) auto; }
-.ask { display:grid; gap:.75rem; inline-size:min(100%, 34rem); margin-inline:auto; padding:1rem; border-radius:1.25rem; background:#202326; color:#f6f7f8; color-scheme:dark; }
+.ask { display:grid; gap:.75rem; inline-size:min(100%, 34rem); margin-inline:auto; padding:1rem; border-radius:var(--ms-radius-lg); background:#202326; color:#f6f7f8; color-scheme:dark; }
 .ask h3 { font:var(--ms-t-title); margin:0 }
-.ask textarea,.ask select { inline-size:100%; min-inline-size:0; font:inherit; font-size:calc(16rem/14); background:#101214; color:white; border:1px solid #75797e; border-radius:.75rem; padding:.75rem; }
+.ask textarea,.ask select { inline-size:100%; min-inline-size:0; font:inherit; font-size:calc(16rem/14); background:#101214; color:white; border:1px solid #75797e; border-radius:var(--ms-radius-sm); padding:.75rem; }
 .ask textarea { resize:vertical; min-block-size:3.75rem; }
 .ask .suggestions { display:flex; flex-wrap:wrap; gap:.5rem; }
 .viewer .ask .suggestions button { font:var(--ms-t-meta); padding-inline:.75rem; color:#a9eafa; }
@@ -149,7 +149,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
 .viewer .ask .delete { background:#ffb4ab; color:#3b0907; }
 .viewer .ask header .ms-btn { background:transparent; border:none; padding-inline:.25rem; }
 .viewer .tools { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--ms-space-2); }
-.viewer .ms-btn { min-block-size:max(44px,var(--ms-control)); border-radius:999px; border:none; gap:.375rem; }
+.viewer .ms-btn { min-block-size:max(44px,var(--ms-control)); border:none; gap:.375rem; }
 .viewer .glyph { padding:0; inline-size:max(44px,var(--ms-control)); flex:none; }
 .viewer .ms-icon { inline-size:1.375rem; block-size:1.375rem; flex:none; }
 .viewer .tools [aria-pressed="true"] { color:#ffcf51; }
@@ -162,7 +162,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
 .viewer .pair figcaption { font:var(--ms-t-meta); grid-row:1; display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; color:#bec4cb; text-align:start; }
 .viewer .pair figcaption span { color:#fff; font-weight:var(--ms-w-medium); }
 .viewer .pair figure:last-child figcaption span { color:#93e3f3; }
-.viewer .pair img { border-radius:.625rem; }
+.viewer .pair img { border-radius:var(--ms-radius-sm); }
 @media (max-height: 430px) {
   .viewer[open]:not(:has(.ask)) { grid-template-rows:auto minmax(var(--ms-control),1fr) auto; grid-template-columns:minmax(0,1fr) auto; gap:.25rem; padding:.375rem; }
   .viewer > header, .viewer .media { grid-column:1/-1; }
@@ -811,7 +811,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
         <button class="ms-btn" @click=${() => { this.#answer = this.#question = ""; this.requestUpdate(); this.#focusQuestion(); }}>
           ${this.#t("v4_ask_more", "Ask another question")}</button>`
         : html`${!this.#question.trim() ? html`<div class="suggestions">
-            ${[this.#t("v4_ask_describe", "What’s in view?"), this.#t("v4_ask_obstacles", "Any obstacles?")].map(prompt => html`
+            ${[this.#t("v4_ask_describe", "What's in view?"), this.#t("v4_ask_obstacles", "Any obstacles?")].map(prompt => html`
               <button class="ms-btn" type="button" @click=${() => {
                 this.#question = prompt;
                 this.requestUpdate();

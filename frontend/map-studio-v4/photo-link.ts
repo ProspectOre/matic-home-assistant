@@ -53,7 +53,7 @@ export class PhotoLinkOpener {
         forgetPhotoLink();
         if (!state.notice || state.notice.tone === "success") {
           this.#route({ type: "set-notice", notice: {
-            tone: "info", key: "v4_photo_robot_missing", fallback: "Can’t open this photo. Its robot is no longer connected to Home Assistant.",
+            tone: "info", key: "v4_photo_robot_missing", fallback: "Can't open this photo. Its robot is no longer connected to Home Assistant.",
           } });
         }
       }

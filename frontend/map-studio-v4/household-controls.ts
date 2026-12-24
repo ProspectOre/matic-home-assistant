@@ -5,6 +5,7 @@ import { cleanBarStyles } from "./home-clean-history";
 import { endedCleanLine, recordedCleanLine } from "./last-clean";
 import { listStyles } from "./list-styles";
 import { translate } from "./localize";
+import { messageText } from "./message-text";
 import { nowBar, selectNowActions, type NowAction, type NowActionId } from "./now-bar";
 import { savedRowStyles } from "./saved-row-styles";
 import { selectControls } from "./select-controls";
@@ -247,10 +248,10 @@ export class HouseholdControls implements ReactiveController {
     const describedBy = held && reason ? "household-reason" : nothing;
     return {
       vacuum, ready, reason, now,
-      notice: unanswered === "limited" ? html`<p class="notice" data-tone="info" role="status">${t("v4_plan_all_limited", "Daily limit reached · Resets at midnight")}</p>`
-        : unanswered ? html`<p class="notice" data-tone="error" role="alert">${unanswered === "stop"
+      notice: unanswered === "limited" ? html`<p class="notice" data-tone="info" role="status">${messageText(t("v4_plan_all_limited", "Daily limit reached · Resets at midnight"))}</p>`
+        : unanswered ? html`<p class="notice" data-tone="error" role="alert">${messageText(unanswered === "stop"
           ? t("v4_notice_stop_unconfirmed", "Check whether the robot stopped.")
-          : t("v4_notice_action_unconfirmed", "Command unconfirmed. Check the robot before sending another.")}</p>` : nothing,
+          : t("v4_notice_action_unconfirmed", "Command unconfirmed. Check the robot before sending another."))}</p>` : nothing,
       cleanEverything: html`<div class="clean-bar" role="group" aria-label=${t("v4_ways_to_clean", "Ways to clean")}>
         <button class="ms-btn ms-btn--primary" type="button" aria-disabled=${held ? "true" : nothing} aria-describedby=${describedBy}
           @click=${start(["matic_robot", "clean_room_sequence", { all_rooms: true, use_room_schedule: true }])}>${icon(iconHome)}<span>${t("v4_clean_everything", "Clean everything")}</span></button>
@@ -267,6 +268,6 @@ export class HouseholdControls implements ReactiveController {
 
 /** The styles those templates need beside the shell's and the controls'. */
 export const householdControlStyles = [selectControls, listStyles, savedRowStyles, cleanBarStyles, css`
-.notice { margin-block-end: var(--ms-space-3); padding: var(--ms-space-2) var(--ms-space-3); }
+.notice { margin-block: 0 var(--ms-space-3); }
 #household-reason { margin: 0 0 var(--ms-space-2); }
 `];

@@ -3,22 +3,24 @@ import { controls } from "./controls";
 import { selectControls } from "./select-controls";
 import { formControls } from "./form-controls";
 import { listStyles } from "./list-styles";
+import { messageStyles } from "./message-styles";
 import { base, tokens } from "./tokens";
 import { savedRowStyles } from "./saved-row-styles";
 import { stepperStyles } from "./stepper";
 
-export const planViewStyles = [tokens, base, controls, selectControls, formControls, listStyles, savedRowStyles, stepperStyles, css`
+export const planViewStyles = [tokens, base, controls, selectControls, formControls, listStyles, messageStyles, savedRowStyles, stepperStyles, css`
 :host { display: block; }
 .picker-reason { margin: 0 0 var(--ms-space-2); }
-.ms-chip--attention { gap: var(--ms-space-1); background: color-mix(in srgb, var(--ms-warning) 14%, var(--ms-surface-sunken)); }
+.ms-chip--attention { gap: var(--ms-space-1); }
 .ms-chip--attention .ms-icon { inline-size: 1rem; block-size: 1rem; color: var(--ms-warning); }
 .lines { display: grid; gap: 0.125rem; margin: 0; color: var(--ms-text); font: var(--ms-t-meta); }
 .line { display: flex; gap: var(--ms-space-1); align-items: flex-start; margin: 0; color: var(--ms-text); }
 .line .ms-icon { inline-size: 1rem; block-size: 1rem; color: var(--ms-resolved-indicator, var(--ms-accent)); }
+.line[data-tone="warning"] .ms-icon { color: var(--ms-warning); }
 .run-heading { display: flex; align-items: baseline; justify-content: space-between; gap: var(--ms-space-2); flex-wrap: wrap; margin: var(--ms-space-3) 0 var(--ms-space-2); }
 .run-heading h3 { margin: 0; font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
 .summary { margin: 0 0 var(--ms-space-2); color: var(--ms-text-quiet); font: var(--ms-t-body); }
-.problem { margin: 0 0 var(--ms-space-2); padding: var(--ms-space-3); border-radius: var(--ms-radius-md); background: color-mix(in srgb, var(--ms-danger) 12%, var(--ms-surface-card)); font: var(--ms-t-meta); }
+.problem { margin: 0 0 var(--ms-space-2); }
 .areas-row { margin-block-start: var(--ms-space-3); }
 /* Edit. */
 .edit { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ms-space-2); }
@@ -120,6 +122,8 @@ export const planViewStyles = [tokens, base, controls, selectControls, formContr
 .sched-work .ms-row__title { cursor: pointer; flex: 1 1 auto; min-block-size: var(--ms-control); display: inline-flex; align-items: center; }
 /* Reasons keep the text colour; the glyph carries the tone. */
 .sched-reason { display: flex; gap: var(--ms-space-1); align-items: flex-start; color: var(--ms-text); }
+.sched-work > .sched-reason { display: flex; margin: 0; }
+.sched-body > .ms-btn { justify-self: start; margin-block-start: var(--ms-space-2); }
 .sched-reason .ms-icon { flex: none; inline-size: 1rem; block-size: 1rem; color: var(--ms-warning); }
 
 /* "More for {room}": the plan tools' menu, anchored to the heading's end. */
@@ -151,5 +155,4 @@ export const planViewStyles = [tokens, base, controls, selectControls, formContr
 .schedule-note { overflow-wrap: anywhere; margin: 0; color: var(--ms-text); font: var(--ms-t-meta); }
 /* A selected row is Highlight in forced colors; its open settings return to
    the system's own colours so their text stays readable. */
-@media (forced-colors: active) { .problem { border: 1px solid CanvasText; } }
 `];

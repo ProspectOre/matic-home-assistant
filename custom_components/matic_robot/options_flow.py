@@ -60,14 +60,12 @@ class MaticRobotOptionsFlow(config_entries.OptionsFlow):
         if not self._is_loaded():
             return self._entry_unavailable()
         options: list[str] = ["native_cleanings", "photo_settings"]
-        plans = self._manager.catalog.plans(self._serial_number)
-        if plans:
+        if self._manager.catalog.plans(self._serial_number):
             options.append("reset")
         options.append("finish")
         return self.async_show_menu(
             step_id="init",
             menu_options=options,
-            description_placeholders={"plan_count": str(len(plans))},
         )
 
     async def async_step_reset(

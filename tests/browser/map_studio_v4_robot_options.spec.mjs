@@ -73,7 +73,7 @@ test("a privacy change made elsewhere is shown before it can be saved over", asy
   await panel.getByRole("checkbox", { name: "Kitchen" }).check();
   await page.evaluate(() => { window.__rejectPrivacy = true; });
   await panel.getByRole("button", { name: "Save settings" }).click();
-  await expect(panel.getByText("Couldn’t save these settings. Check the connection and try again.")).toBeVisible();
+  await expect(panel.getByText("Couldn't save these settings. Check the connection and try again.")).toBeVisible();
   await expect(panel.getByRole("checkbox", { name: "Kitchen" })).toBeChecked();
 });
 
@@ -98,7 +98,7 @@ test("a failed read offers Try again", async ({ page }) => {
   await panel.getByRole("button", { name: /^Photo privacy/ }).click();
   await expect(panel.getByText("Loading…")).toBeVisible();
   await page.evaluate(() => window.__releasePhotoControls(true));
-  await expect(panel.getByText("Couldn’t load photo controls.")).toBeVisible();
+  await expect(panel.getByText("Couldn't load photo controls.")).toBeVisible();
   await panel.getByRole("button", { name: "Try again" }).click();
   await expect(panel.getByRole("checkbox", { name: "Office" })).toBeChecked();
 });

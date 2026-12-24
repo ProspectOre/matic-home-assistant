@@ -29,7 +29,7 @@ const READY: Readonly<Record<PhotoTourScenario, string>> = {
   "photos-tour-adjust": ".adjust input[type=range]",
   "photos-tour-running": ".live li.saved",
   "photos-tour-done": ".result",
-  "photos-tour-error": ".notice.error",
+  "photos-tour-error": '.notice[data-tone="error"]',
 };
 
 const pause = () => new Promise((resolve) => setTimeout(resolve, 50));

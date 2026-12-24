@@ -145,7 +145,7 @@ test.describe("room schedule model", () => {
     expect(result).toEqual({
       hint: true, scope: "shared", joined: shared,
       joinPending: true, statuses: ["Due in 2 cleans", "Due next clean"],
-      explanation: "Save to keep this room’s progress. Reopen the plan to edit the shared routine.",
+      explanation: "Save to keep this room's progress. Reopen the plan to edit the shared routine.",
       hintWhileJoining: false,
       duringJoin: null, level: null, next: null,
       leave: { ...shared, scope: "plan" }, rejoin: shared,
@@ -783,7 +783,7 @@ test.describe("next clean, Advanced and joining", () => {
     await expect(schedule.getByText("Due next clean", { exact: true })).toBeVisible();
     await expect(schedule.getByRole("spinbutton")).toHaveCount(0);
     await expect(schedule.getByRole("switch")).toHaveCount(0);
-    await expect(schedule.getByText("Save to keep this room’s progress. Reopen the plan to edit the shared routine.", { exact: true })).toBeVisible();
+    await expect(schedule.getByText("Save to keep this room's progress. Reopen the plan to edit the shared routine.", { exact: true })).toBeVisible();
     await expect(schedule.getByText(/has a shared schedule/)).toHaveCount(0);
     expect(await officeCadence(page)).toEqual(shared);
     await chooseFrequency(schedule, "This plan only");
@@ -897,7 +897,7 @@ test.describe("next clean, Advanced and joining", () => {
     await expect(scheduleControls(schedule)).toHaveCount(0);
     await chooseFrequency(schedule, "Shared across plans");
     await schedule.getByText("Which cleans count?").click();
-    await expect(schedule.getByText(/Completed rooms count if “Count app-started cleans” is on/)).toBeVisible();
+    await expect(schedule.getByText(/Completed rooms count if "Count app-started cleans\" is on/)).toBeVisible();
     await chooseFrequency(schedule, "This plan only");
     await expect(schedule.getByText(/Only this plan counts/)).toBeVisible();
   });
@@ -1129,7 +1129,7 @@ test.describe("Reset through Home Assistant", () => {
       await panel.getByRole("dialog", { name: "Reset mop count?" }).getByRole("button", { name: "Reset", exact: true }).click();
       await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls.map(({ service, data }) => [service, data])))
         .toEqual([["reset_room_cadence", { plan: "daily", room_id: "room-a", modes: ["mop"] }]]);
-      await expect(panel.getByText(failing ? "Couldn’t reset the mop count. Try again." : "Mop count reset", { exact: true }).first()).toBeVisible();
+      await expect(panel.getByText(failing ? "Couldn't reset the mop count. Try again." : "Mop count reset", { exact: true }).first()).toBeVisible();
       await expect(schedule).toBeVisible();
       await expect(panel.getByRole("button", { name: "Done", exact: true })).toBeVisible();
     });
@@ -1211,7 +1211,7 @@ test("turn off one room interval in one tap without changing the other @mobile",
   await schedule.getByText("Which cleans count?").click();
   const help = schedule.locator("details.advanced");
   await expect(help.getByText("No other plans use this routine yet.")).toBeVisible();
-  await expect(help).toContainText("Open Kitchen in another plan. Under Cleaning routine, choose “Shared across plans” and save.");
+  await expect(help).toContainText("Open Kitchen in another plan. Under Cleaning routine, choose \"Shared across plans\" and save.");
   // The help is about as tall as the half-height sheet, so check that both ends can be read.
   for (const line of ["No other plans use this routine yet.", "Skipped work stays due until the robot confirms it."]) {
     await help.getByText(line).scrollIntoViewIfNeeded();

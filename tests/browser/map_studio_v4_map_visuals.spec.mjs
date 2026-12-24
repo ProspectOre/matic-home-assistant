@@ -147,7 +147,7 @@ test("a camera tools chunk that fails to load says so and offers Try again", asy
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
   const panel = page.locator(fixture.panelTag);
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().map.available)).toBe(true);
-  const problem = panel.getByRole("alert").filter({ hasText: "Map camera controls didn’t load" });
+  const problem = panel.getByRole("alert").filter({ hasText: "Map camera controls didn't load" });
   await expect(problem).toBeVisible();
   await expect(problem.getByRole("button", { name: "Try again", exact: true })).toBeVisible();
 });

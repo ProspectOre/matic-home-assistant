@@ -768,7 +768,7 @@ export class WorkspaceTransport {
   #quietPoseNeedsRead(): boolean {
     const state = this.#options.poseFallback?.store.value;
     // SpatialPose owns the expiry. A quiet push does not break an otherwise
-    // healthy subscription; read HA’s cached position, not the robot.
+    // healthy subscription; read HA's cached position, not the robot.
     return Boolean(state && canShowPoseFrame(state) && state.resources.scene.value?.source === "live"
       && !state.comparisonActive && !state.map.exactPose
       && (state.activity === "cleaning" || state.activity === "returning"));

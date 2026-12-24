@@ -6,7 +6,7 @@
     "area_name": "Nom de la zone",
     "area_new": "Nouvelle zone",
     "area_paint": "Peindre",
-    "area_redraw_required": "Home Assistant ne peut pas utiliser cette zone telle qu’elle a été enregistrée. Redessinez-la.",
+    "area_redraw_required": "Redessinez cette zone. Home Assistant ne peut pas l’utiliser telle qu’elle a été enregistrée.",
     "area_review_outline_required": "La carte a changé depuis l’enregistrement de cette zone. Vérifiez son contour sur la carte actuelle, puis confirmez-le ou redessinez-le.",
     "area_review_circles_required": "La carte a changé depuis l’enregistrement de cette zone. Vérifiez ses cercles sur la carte actuelle, puis confirmez-les ou redessinez la zone.",
     "area_review_geometry_unavailable": "La carte a changé depuis l’enregistrement de cette zone et sa forme enregistrée ne peut pas être affichée. Redessinez la zone.",
@@ -15,6 +15,7 @@
     "card_open_map": "Ouvrir Matic Map",
     "card_plans": "Plans à afficher",
     "card_plans_help": "Laissez vide pour afficher tous les plans enregistrés.",
+    "card_robot_missing": "Modifiez cette carte pour choisir un autre robot.",
     "card_show_clean_everything": "Afficher Tout nettoyer",
     "card_show_map": "Afficher la carte",
     "card_show_plans": "Afficher les plans enregistrés",
@@ -196,7 +197,7 @@
     "v4_name_this_area": "Nommer cette zone",
     "v4_smart_stop_area_fallback": "cette zone",
     "v4_review_area": "Vérifier la zone",
-    "v4_review_area_detail": "Vérifiez sa surface et ses réglages de nettoyage. Donnez-lui un nom seulement si vous voulez l’enregistrer.",
+    "v4_review_area_detail": "Vérifiez sa surface et ses réglages de nettoyage.",
     "v4_review_area_once_detail": "Vérifiez la zone en surbrillance avant de lancer ce nettoyage ponctuel.",
     "v4_check_area": "Vérifier {name}",
     "v4_needs_attention": "Attention requise",
@@ -235,7 +236,7 @@
     "v4_paused_in_room": "En pause : {room}",
     "v4_task_in_progress": "Exécution en cours",
     "v4_task_map_unavailable": "La carte en direct n’est pas disponible ; le nettoyage en cours continue.",
-    "v4_task_docked": "Le robot est sur sa base ; le nettoyage n’est pas terminé.",
+    "v4_task_docked": "Le robot est sur sa base, mais le nettoyage n’est pas terminé.",
     "v4_task_waiting": "En attente de la suite ou de la fin du nettoyage.",
     "v4_preview_room_limit": "Impossible de lancer ce plan tant qu’il compte plus de 100 pièces.",
     "v4_cadence_mop_progress_unverified": "Réinitialisez le décompte de lavage pour reprendre cette routine.",
@@ -312,8 +313,8 @@
     "v4_zone_carpet_note": "Le robot traite ce sol comme un tapis.",
     "v4_key_hard_floor_zone": "Zone de sol dur",
     "v4_zone_hard_floor_note": "Le robot traite ce sol comme un sol dur.",
-    "v4_zone_carpet_added": "Zone de tapis ajoutée. Touchez-la pour la retirer.",
-    "v4_zone_hard_floor_added": "Zone de sol dur ajoutée. Touchez-la pour la retirer.",
+    "v4_zone_carpet_added": "Zone de tapis ajoutée. Pour la retirer, touchez-la et choisissez Zone de tapis.",
+    "v4_zone_hard_floor_added": "Zone de sol dur ajoutée. Pour la retirer, touchez-la et choisissez Zone de sol dur.",
     "v4_zone_remove_floor": "Retirer cette zone ? Le robot déterminera lui-même le type de sol ici.",
     "v4_zone_refused": "Votre dernière modification de zone n’a pas été appliquée. {reason}",
     "v4_zone_not_docked": "Le robot doit être sur sa base pour ajouter une zone.",
@@ -421,7 +422,7 @@
     "v4_plan_order_ordered_hint": "Faites glisser une ligne par sa poignée, ou touchez son numéro pour choisir une position.",
     "v4_plan_position_named": "Position de {name}",
     "v4_plan_order_short_hint": "Ajoutez au moins deux pièces ou zones pour changer l’ordre.",
-    "v4_plan_room_limit": "Impossible d’ajouter une pièce tant que vous n’en retirez pas une ; un plan en accepte jusqu’à {limit}.",
+    "v4_plan_room_limit": "Un plan accepte jusqu’à {limit} pièces. Retirez-en une pour en ajouter une autre.",
     "v4_room_include_named": "Inclure {room}",
     "v4_room_settings_named": "Réglages de {room}",
     "v4_room_moved": "{room} est passée à la position {position}",
@@ -812,7 +813,7 @@
     "v4_plan_area_missing": "Introuvable · Retirez-la de ce plan",
     "v4_plan_room_missing": "Cette pièce n’est pas sur la carte actuelle.",
     "v4_plan_limit_reached_named": "{room} a atteint sa limite quotidienne",
-    "v4_plan_skipped_count": "{count} ignorées",
+    "v4_plan_skipped_count": "Ignorées : {count}",
     "v4_plan_limits_reached": "Limites quotidiennes atteintes",
     "v4_plan_limits_reset": "Réinitialisées à minuit",
     "v4_plan_all_limited": "Limite quotidienne atteinte · Réinitialisée à minuit",
@@ -834,7 +835,7 @@
     "v4_plan_areas_heading": "Zones personnalisées",
     "v4_plan_areas_add_hint": "Choisissez une zone personnalisée pour la nettoyer à chaque exécution de ce plan.",
     "v4_plan_areas_none": "Aucune autre zone personnalisée n’est prête à être ajoutée. Dessinez-en ou redessinez-en une dans Zones personnalisées.",
-    "v4_plan_area_limit": "Impossible d’ajouter une zone personnalisée tant que vous n’en retirez pas une ; un plan en accepte jusqu’à {limit}.",
+    "v4_plan_area_limit": "Un plan accepte jusqu’à {limit} zones personnalisées. Retirez-en une pour en ajouter une autre.",
     "v4_reason_save_plan_areas": "Impossible d’enregistrer tant que vous n’avez pas retiré les zones personnalisées qui demandent votre attention.",
     "v4_area_in_plans_one": "Dans 1 plan : {plans}",
     "v4_area_in_plans": "Dans {count} plans : {plans}",
@@ -1217,7 +1218,7 @@
     "v4_privacy_clear": "Retirer les restrictions des pièces absentes à l’enregistrement",
     "v4_photo_save": "Enregistrer les réglages",
     "v4_photo_tour": "Vérification photo",
-    "v4_photo_off": "Les vérifications sont désactivées. Autorisez les vérifications sans surveillance dans Confidentialité des photos pour continuer.",
+    "v4_photo_off": "Les vérifications photo sont désactivées. Autorisez-les dans Confidentialité des photos pour continuer.",
     "v4_photo_no_stops": "Aucun arrêt disponible. Vérifiez le robot, la carte actuelle et les pièces sans photo.",
     "v4_photo_route": "Touchez les pièces sur la carte dans l’ordre de visite. Le robot rentre à la base après la dernière photo.",
     "v4_photos_album_meta": "{day}, {time} · {count}",
@@ -1668,11 +1669,15 @@
       },
       "pair": {
         "title": "Connectez votre robot",
-        "description": "{adapter_note}Pairing mode est une option de l’app Matic qui permet, pendant un court moment, à Home Assistant de se connecter au robot en Bluetooth. Placez l’adaptateur Bluetooth de Home Assistant à un ou deux mètres du robot, puis :\n\n1. Dans l’app Matic, allez dans Settings > Connectivity > Add another user.\n2. Activez Pairing mode.\n3. Revenez ici et choisissez Démarrer le jumelage.",
+        "description": "Pairing mode est une option de l’app Matic qui permet, pendant un court moment, à Home Assistant de se connecter au robot en Bluetooth. Placez l’adaptateur Bluetooth de Home Assistant à un ou deux mètres du robot, puis :\n\n1. Dans l’app Matic, allez dans Settings > Connectivity > Add another user.\n2. Activez Pairing mode.\n3. Revenez ici et choisissez Démarrer le jumelage.",
+        "submit": "Démarrer le jumelage"
+      },
+      "no_adapter": {
+        "title": "Aucun adaptateur Bluetooth",
+        "description": "Le jumelage nécessite un adaptateur Bluetooth branché directement à Home Assistant ; un proxy Bluetooth ne peut pas jumeler le robot. Branchez-en un, puis ouvrez de nouveau cette boîte de dialogue. [Exigences Bluetooth]({help_url})\n\nPour utiliser plutôt un jumelage fait sur un autre appareil, choisissez Options avancées.",
         "menu_options": {
           "advanced_options": "Options avancées"
-        },
-        "submit": "Démarrer le jumelage"
+        }
       },
       "reset_bond": {
         "title": "Réinitialiser ce jumelage Bluetooth ?",
@@ -1706,10 +1711,7 @@
       },
       "reauth_confirm": {
         "title": "Jumeler de nouveau Home Assistant",
-        "description": "{adapter_note}Home Assistant ne peut plus se connecter au robot ; il lui faut donc un nouveau jumelage pour remplacer celui enregistré. Placez l’adaptateur à un ou deux mètres du robot, puis :\n\n1. Dans l’app Matic, allez dans Settings > Connectivity > Add another user.\n2. Activez Pairing mode.\n3. Revenez ici et choisissez Démarrer le jumelage.",
-        "menu_options": {
-          "advanced_options": "Options avancées"
-        },
+        "description": "Ceci remplace le jumelage enregistré de Home Assistant par un nouveau. Placez l’adaptateur Bluetooth de Home Assistant à un ou deux mètres du robot, puis :\n\n1. Dans l’app Matic, allez dans Settings > Connectivity > Add another user.\n2. Activez Pairing mode.\n3. Revenez ici et choisissez Démarrer le jumelage.",
         "submit": "Démarrer le jumelage"
       },
       "reconfigure": {
@@ -1731,10 +1733,7 @@
       },
       "recover_identity": {
         "title": "Jumeler de nouveau {name}",
-        "description": "{adapter_note}Utilisez ceci seulement si {name} a été réinitialisé : un robot de remplacement s’ajoute comme nouveau robot, et les plans ne lui sont pas transférés. Quand vous jumelez de nouveau ce même robot, ses plans enregistrés, ses zones personnalisées et son historique restent dans cette entrée Home Assistant. Placez l’adaptateur à un ou deux mètres du robot, puis :\n\n1. Dans l’app Matic, allez dans Settings > Connectivity > Add another user.\n2. Activez Pairing mode.\n3. Revenez ici et choisissez Continuer.",
-        "menu_options": {
-          "advanced_options": "Options avancées"
-        },
+        "description": "Utilisez ceci seulement si {name} a été réinitialisé : un robot de remplacement s’ajoute comme nouveau robot, et les plans ne lui sont pas transférés. Quand vous jumelez de nouveau ce même robot, ses plans enregistrés, ses zones personnalisées et son historique restent dans cette entrée Home Assistant. Placez l’adaptateur à un ou deux mètres du robot, puis :\n\n1. Dans l’app Matic, allez dans Settings > Connectivity > Add another user.\n2. Activez Pairing mode.\n3. Revenez ici et choisissez Continuer.",
         "sections": {
           "robot_address": {
             "name": "Adresse du robot (seulement si elle a changé)",
@@ -1782,7 +1781,7 @@
     "step": {
       "init": {
         "title": "Réglages de Matic (Unofficial)",
-        "description": "Modifiez les plans et les zones personnalisées sur la page [Matic Map](/matic-map) de la barre latérale. Il faut un plan enregistré pour réinitialiser l’Ordre intelligent (plans enregistrés : {plan_count}).",
+        "description": "Modifiez les plans et les zones personnalisées sur la page [Matic Map](/matic-map) de la barre latérale. Réinitialiser l’Ordre intelligent apparaît ici dès que vous avez un plan enregistré.",
         "menu_options": {
           "native_cleanings": "Compter les nettoyages lancés dans l’app",
           "photo_settings": "Confidentialité des photos",
@@ -1828,7 +1827,7 @@
         },
         "data_description": {
           "photo_allow_unattended": "Laissez le robot visiter les arrêts et prendre des photos automatiquement. Vous pouvez toujours prendre des photos isolées quand les vérifications sont désactivées.",
-          "photo_no_photo_rooms": "Les photos prises avec Home Assistant, vérifications comprises, sont refusées tant que le robot est dans ces pièces. La caméra peut quand même y voir par une porte ouverte. Les noms sont enregistrés comme identifiants de pièce de la carte actuelle. Une pièce indisponible reste sélectionnée et bloque les photos jusqu’à ce que vous la vérifiiez.",
+          "photo_no_photo_rooms": "Les photos prises avec Home Assistant, vérifications comprises, sont refusées tant que le robot est dans ces pièces. La caméra peut quand même y voir par une porte ouverte. Si une modification de la carte retire une de ces pièces, aucune photo n’est prise tant que vous n’avez pas vérifié cette liste.",
           "photo_cooldown_minutes": "Délai minimal entre les vérifications photo, y compris celles lancées par une automatisation."
         }
       },
@@ -1951,7 +1950,7 @@
     "cadence_scope": {
       "options": {
         "plan": "Ce plan seulement",
-        "shared": "Sur tous les plans"
+        "shared": "Partagée entre les plans"
       }
     },
     "robot_data_item": {
@@ -2714,7 +2713,7 @@
       "message": "Une vérification photo est déjà en cours sur ce robot."
     },
     "photo_tour_not_opted_in": {
-      "message": "Les vérifications photo sans surveillance sont désactivées. Vérifiez les réglages de confidentialité du robot avant de les activer."
+      "message": "Les vérifications photo sont désactivées. Activez-les sous Confidentialité des photos dans les réglages de Matic (Unofficial), puis réessayez."
     },
     "photo_tour_rooms_unavailable": {
       "message": "La carte actuelle ou la pièce n’est pas disponible ; la vérification photo s’est donc arrêtée sans prendre de photo."
@@ -2759,10 +2758,10 @@
       "message": "Le robot a cessé de répondre pendant la vérification photo."
     },
     "daily_room_limit_reached": {
-      "message": "La pièce a atteint sa limite quotidienne de nettoyages terminés."
+      "message": "Cette pièce a atteint sa limite quotidienne de nettoyages. Augmentez la limite dans Matic Map ou nettoyez la pièce demain."
     },
     "daily_room_limit_requires_managed": {
-      "message": "Cette pièce a une limite quotidienne de nettoyages. Lancez-la depuis Pièces ou un plan enregistré pour que les nettoyages terminés soient comptés."
+      "message": "Cette pièce a une limite quotidienne de nettoyages. Lancez-la depuis Matic Map ou avec un plan enregistré pour que le nettoyage soit compté."
     },
     "photo_tour_ai_question_required": {
       "message": "Pour analyser une photo, indiquez une question et une entité de tâche d’IA."
@@ -3186,7 +3185,7 @@
     },
     "clean_room_sequence": {
       "name": "Nettoyer une séquence de pièces",
-      "description": "Effectue un nettoyage ponctuel dans l’ordre. Utilisez l’ancienne liste de pièces, des entrées avec options ou toutes les pièces ; les entrées acceptent des pièces, des zones personnalisées et un arrêt intelligent par entrée sans enregistrer de plan.",
+      "description": "Nettoie une seule fois des pièces et des zones personnalisées, dans l’ordre indiqué et sans enregistrer de plan. Indiquez des entrées de pièces et de zones, une liste de pièces ou toutes les pièces.",
       "fields": {
         "rooms": {
           "name": "Pièces",

@@ -84,7 +84,7 @@ test.describe("the plan shortcut opens the full due list", () => {
   test("a blocked plan's reason shows whole too", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "home-plan-blocked", viewport: { width: 1440, height: 900 } });
     const card = shortcutTile(gallery, "Daily clean");
-    await expect(card.locator(".saved-row__open")).toHaveAccessibleDescription("Reset Kitchen’s progress to run this plan.");
+    await expect(card.locator(".saved-row__open")).toHaveAccessibleDescription("Reset Kitchen's progress to run this plan.");
     await expect(card.getByRole("button", { name: "Review" })).toBeVisible();
     await expect(runButton(gallery, "Daily clean")).toHaveCount(0);
     expect(await card.evaluate((element) => element.scrollHeight > element.clientHeight + 1)).toBe(false);
@@ -349,7 +349,7 @@ test.describe("home shortcuts", () => {
     const pin = gallery.getByRole("switch", { name: "Show on Home" });
     for (const [status, reason] of [
       ["loading", "Loading shortcuts…"],
-      ["error", "Couldn’t load shortcuts."],
+      ["error", "Couldn't load shortcuts."],
     ]) {
       await patchState(gallery, { homePins: { status, pins: [] } });
       await expect(pin).toHaveAttribute("aria-disabled", "true");
@@ -432,7 +432,7 @@ test.describe("home shortcuts: review fixes", () => {
     for (const status of ["loading", "error"]) {
       await patchState(gallery, { resources: { ...(await snapshot(page)).resources, plans: { ...plans, status } } });
       await expect(runButton(gallery, "Daily clean")).toHaveCount(0);
-      await expect(card.getByRole("status")).toHaveText(status === "loading" ? "Loading plan…" : "Couldn’t load plan details");
+      await expect(card.getByRole("status")).toHaveText(status === "loading" ? "Loading plan…" : "Couldn't load plan details");
       await expect(card.getByRole("button", { name: "Try again" })).toHaveCount(status === "loading" ? 0 : 1);
     }
   });

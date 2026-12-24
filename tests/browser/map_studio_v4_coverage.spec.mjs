@@ -207,7 +207,7 @@ test("saved map explains missing live coverage and returns to the current floor"
     const state = el.getWorkspaceSnapshot();
     el.replaceWorkspaceState({ ...state, activity: "cleaning", command: "pending" });
   });
-  await expect(gallery.getByText("This saved map doesn’t show the current clean’s coverage.")).toBeVisible();
+  await expect(gallery.getByText("This saved map doesn't show the current clean's coverage.")).toBeVisible();
   await expect(liveMap).toBeVisible();
   await liveMap.focus();
   await expect(liveMap).toBeFocused();

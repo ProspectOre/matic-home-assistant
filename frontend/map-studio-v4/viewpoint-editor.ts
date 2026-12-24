@@ -6,6 +6,7 @@ import type { DateFormat, Localize, NoticePlaceholders, PhotoMarks, WorkspaceInt
 import { translate } from "./localize";
 import type { GalleryViewpoint } from "./photo-gallery-data";
 import { base, tokens } from "./tokens";
+import { alertStyles } from "./message-styles";
 
 export const VIEWPOINT_EDITOR_TAG = "matic-viewpoint-editor-v4";
 
@@ -47,7 +48,7 @@ export class MaticViewpointEditorV4 extends LitElement {
     _confirm: { state: true },
   };
 
-  static override styles = [tokens, base, controls, formControls, css`
+  static override styles = [tokens, base, controls, formControls, alertStyles, css`
 :host { display: block; }
 section { display: grid; gap: var(--ms-space-2); }
 h3 button { display:flex; align-items:center; justify-content:space-between; min-block-size:var(--ms-control); inline-size:100%;
@@ -68,7 +69,6 @@ li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space
 section .ms-btn { min-block-size:var(--ms-control); }
 section .add { inline-size:100%; }
 li span { overflow-wrap:anywhere; }
-[role="alert"] { color: color-mix(in srgb, var(--ms-danger) 82%, var(--ms-text)); }
 `];
 
   backend: MaticBackend | null = null;

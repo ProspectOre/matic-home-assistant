@@ -22,10 +22,10 @@ export interface RouteRow {
 }
 
 export const routeListStyles = css`
-  .library { display:grid; background:var(--ms-surface-card); border-radius:1rem; overflow:hidden }
+  .library { display:grid; background:var(--ms-surface-card); border-radius:var(--ms-radius-md); overflow:hidden }
   .library > * + * { border-block-start:1px solid var(--ms-line) }
   .library .saved-route { display:flex; align-items:center; gap:.75rem; padding:.625rem .75rem; min-inline-size:0 }
-  .library .no-photo { display:grid; place-items:center; flex:none; inline-size:4rem; aspect-ratio:4/3; border-radius:.625rem; background:var(--ms-surface-sunken); color:var(--ms-text-quiet) }
+  .library .no-photo { display:grid; place-items:center; flex:none; inline-size:4rem; aspect-ratio:4/3; border-radius:var(--ms-radius-sm); background:var(--ms-surface-sunken); color:var(--ms-text-quiet) }
   .library .no-photo .ms-icon { inline-size:1.25rem }
   .library .review { flex:1; min-inline-size:0; display:grid; gap:.125rem; justify-content:stretch; justify-items:start; text-align:start; padding:.125rem 0; border:0; background:transparent }
   .library .review bdi { font-weight:var(--ms-w-medium); overflow-wrap:anywhere }

@@ -89,7 +89,7 @@ test("a zone is added where the room was tapped, at the size and kind chosen @sa
 
   await page.evaluate(() => { window.__zoneGate = new Promise((resolve) => { window.__openZoneGate = resolve; }); });
   await button(panel, "Add zone").click();
-  await expect(card(panel).getByRole("status")).toHaveText("Waiting for the robot’s map to show it…");
+  await expect(card(panel).getByRole("status")).toHaveText("Waiting for the robot's map to show it…");
   await expect(button(panel, "Add zone")).toBeDisabled();
   await page.evaluate(() => window.__openZoneGate());
   await expect.poll(() => notice(panel)).toEqual({ tone: "success", key: "v4_zone_pass_through_added" });
@@ -211,7 +211,7 @@ for (const [name, leave, left] of [
     await expect(card(panel).getByRole("heading", { name: "Add a zone" })).toHaveCount(0);
     await page.evaluate(() => window.__openZoneGate());
     await expect.poll(() => notice(panel)).toEqual({ tone: "error", key: "v4_zone_refused" });
-    await expect(panel.getByLabel("Notifications")).toContainText("Your last zone edit didn’t go through. This is too close to the dock.");
+    await expect(panel.getByLabel("Notifications")).toContainText("Your last zone edit didn't go through. This is too close to the dock.");
     await expect(card(panel)).toHaveCount(left);
     await expect(card(panel).getByRole("heading", { name: "Add a zone" })).toHaveCount(0);
   });

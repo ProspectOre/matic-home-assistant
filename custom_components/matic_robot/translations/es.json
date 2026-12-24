@@ -6,7 +6,7 @@
     "area_name": "Nombre del área",
     "area_new": "Nueva área",
     "area_paint": "Pintar",
-    "area_redraw_required": "Home Assistant no puede usar esta área tal como se guardó. Vuelve a dibujarla.",
+    "area_redraw_required": "Vuelve a dibujar esta área. Home Assistant no puede usarla tal como se guardó.",
     "area_review_outline_required": "El mapa cambió desde que se guardó esta área. Revisa su contorno en el mapa actual y luego confírmalo o vuelve a dibujarlo.",
     "area_review_circles_required": "El mapa cambió desde que se guardó esta área. Revisa sus círculos en el mapa actual y luego confírmalos o vuelve a dibujar el área.",
     "area_review_geometry_unavailable": "El mapa cambió desde que se guardó esta área y su forma guardada no se puede mostrar. Vuelve a dibujar el área.",
@@ -15,6 +15,7 @@
     "card_open_map": "Abrir Matic Map",
     "card_plans": "Planes que se muestran",
     "card_plans_help": "Déjalo vacío para mostrar todos los planes guardados.",
+    "card_robot_missing": "Edita esta tarjeta para elegir otro robot.",
     "card_show_clean_everything": "Mostrar Limpiar todo",
     "card_show_map": "Mostrar el mapa",
     "card_show_plans": "Mostrar los planes guardados",
@@ -196,7 +197,7 @@
     "v4_name_this_area": "Ponle nombre a esta área",
     "v4_smart_stop_area_fallback": "esta área",
     "v4_review_area": "Revisar área",
-    "v4_review_area_detail": "Revisa qué cubre y sus ajustes de limpieza. Ponle nombre solo si quieres guardarla.",
+    "v4_review_area_detail": "Revisa qué cubre y sus ajustes de limpieza.",
     "v4_review_area_once_detail": "Revisa el área resaltada antes de iniciar esta limpieza única.",
     "v4_check_area": "Revisar {name}",
     "v4_needs_attention": "Necesita atención",
@@ -235,7 +236,7 @@
     "v4_paused_in_room": "En pausa en {room}",
     "v4_task_in_progress": "Ejecución en curso",
     "v4_task_map_unavailable": "El mapa en vivo no está disponible; la limpieza actual continúa.",
-    "v4_task_docked": "El robot está en la base; la limpieza no ha terminado.",
+    "v4_task_docked": "El robot está en la base, pero la limpieza no ha terminado.",
     "v4_task_waiting": "Esperando a que la limpieza continúe o termine.",
     "v4_preview_room_limit": "Este plan no se puede ejecutar hasta que tenga 100 habitaciones o menos.",
     "v4_cadence_mop_progress_unverified": "Reinicia el conteo de trapeado para reanudar esta rutina.",
@@ -312,8 +313,8 @@
     "v4_zone_carpet_note": "El robot trata este suelo como alfombra.",
     "v4_key_hard_floor_zone": "Zona de suelo duro",
     "v4_zone_hard_floor_note": "El robot trata este suelo como suelo duro.",
-    "v4_zone_carpet_added": "Zona de alfombra añadida. Tócala para quitarla.",
-    "v4_zone_hard_floor_added": "Zona de suelo duro añadida. Tócala para quitarla.",
+    "v4_zone_carpet_added": "Zona de alfombra añadida. Para quitarla, tócala y elige Zona de alfombra.",
+    "v4_zone_hard_floor_added": "Zona de suelo duro añadida. Para quitarla, tócala y elige Zona de suelo duro.",
     "v4_zone_remove_floor": "¿Quitar esta zona? El robot decidirá por sí mismo qué tipo de suelo hay aquí.",
     "v4_zone_refused": "Tu último cambio de zona no se aplicó. {reason}",
     "v4_zone_not_docked": "El robot tiene que estar en su base para añadir una zona.",
@@ -421,7 +422,7 @@
     "v4_plan_order_ordered_hint": "Arrastra una fila por su asa, o toca su número para elegir una posición.",
     "v4_plan_position_named": "Posición de {name}",
     "v4_plan_order_short_hint": "Añade al menos dos habitaciones o áreas para cambiar el orden.",
-    "v4_plan_room_limit": "No se pueden añadir más habitaciones hasta que quites una; un plan admite hasta {limit}.",
+    "v4_plan_room_limit": "Un plan admite hasta {limit} habitaciones. Quita una para añadir otra.",
     "v4_room_include_named": "Incluir {room}",
     "v4_room_settings_named": "Ajustes de {room}",
     "v4_room_moved": "{room} pasó a la posición {position}",
@@ -812,7 +813,7 @@
     "v4_plan_area_missing": "No encontrada · Quítala de este plan",
     "v4_plan_room_missing": "Esta habitación no está en el mapa actual.",
     "v4_plan_limit_reached_named": "{room} alcanzó su límite diario",
-    "v4_plan_skipped_count": "{count} omitidas",
+    "v4_plan_skipped_count": "Omitidas: {count}",
     "v4_plan_limits_reached": "Límites diarios alcanzados",
     "v4_plan_limits_reset": "Se reinician a medianoche",
     "v4_plan_all_limited": "Límite diario alcanzado · Se reinicia a medianoche",
@@ -834,7 +835,7 @@
     "v4_plan_areas_heading": "Áreas personalizadas",
     "v4_plan_areas_add_hint": "Elige un área personalizada para limpiarla cada vez que se ejecute este plan.",
     "v4_plan_areas_none": "No hay otras áreas personalizadas listas para añadir. Dibuja una o vuelve a dibujarla en Áreas personalizadas.",
-    "v4_plan_area_limit": "No se pueden añadir más áreas personalizadas hasta que quites una; un plan admite hasta {limit}.",
+    "v4_plan_area_limit": "Un plan admite hasta {limit} áreas personalizadas. Quita una para añadir otra.",
     "v4_reason_save_plan_areas": "No se puede guardar hasta que quites las áreas personalizadas que necesitan atención.",
     "v4_area_in_plans_one": "En 1 plan: {plans}",
     "v4_area_in_plans": "En {count} planes: {plans}",
@@ -1217,7 +1218,7 @@
     "v4_privacy_clear": "Quitar las restricciones de habitaciones que faltan al guardar",
     "v4_photo_save": "Guardar ajustes",
     "v4_photo_tour": "Revisión con fotos",
-    "v4_photo_off": "Las revisiones están desactivadas. Permite las revisiones sin supervisión en Privacidad de las fotos para continuar.",
+    "v4_photo_off": "Las revisiones con fotos están desactivadas. Permítelas en Privacidad de las fotos para continuar.",
     "v4_photo_no_stops": "No hay paradas disponibles. Comprueba el robot, el mapa actual y las habitaciones sin fotos.",
     "v4_photo_route": "Toca las habitaciones en el mapa en el orden de la visita. El robot vuelve a la base después de la última foto.",
     "v4_photos_album_meta": "{day}, {time} · {count}",
@@ -1668,11 +1669,15 @@
       },
       "pair": {
         "title": "Conecta tu robot",
-        "description": "{adapter_note}Pairing mode es una opción de la app de Matic que, durante un tiempo breve, permite a Home Assistant conectarse al robot por Bluetooth. Pon el adaptador Bluetooth de Home Assistant a uno o dos metros del robot y luego:\n\n1. En la app de Matic, ve a Settings > Connectivity > Add another user.\n2. Activa Pairing mode.\n3. Vuelve aquí y elige Iniciar vinculación.",
+        "description": "Pairing mode es una opción de la app de Matic que, durante un tiempo breve, permite a Home Assistant conectarse al robot por Bluetooth. Pon el adaptador Bluetooth de Home Assistant a uno o dos metros del robot y luego:\n\n1. En la app de Matic, ve a Settings > Connectivity > Add another user.\n2. Activa Pairing mode.\n3. Vuelve aquí y elige Iniciar vinculación.",
+        "submit": "Iniciar vinculación"
+      },
+      "no_adapter": {
+        "title": "Sin adaptador Bluetooth",
+        "description": "La vinculación necesita un adaptador Bluetooth conectado directamente a Home Assistant; un proxy Bluetooth no puede vincular el robot. Conecta uno y vuelve a abrir este diálogo. [Requisitos de Bluetooth]({help_url})\n\nPara usar en su lugar una vinculación hecha en otro dispositivo, elige Opciones avanzadas.",
         "menu_options": {
           "advanced_options": "Opciones avanzadas"
-        },
-        "submit": "Iniciar vinculación"
+        }
       },
       "reset_bond": {
         "title": "¿Restablecer esta vinculación Bluetooth?",
@@ -1706,10 +1711,7 @@
       },
       "reauth_confirm": {
         "title": "Volver a vincular Home Assistant",
-        "description": "{adapter_note}Home Assistant ya no puede conectarse al robot, así que necesita una vinculación nueva que reemplace la guardada. Pon el adaptador a uno o dos metros del robot y luego:\n\n1. En la app de Matic, ve a Settings > Connectivity > Add another user.\n2. Activa Pairing mode.\n3. Vuelve aquí y elige Iniciar vinculación.",
-        "menu_options": {
-          "advanced_options": "Opciones avanzadas"
-        },
+        "description": "Esto reemplaza la vinculación guardada de Home Assistant por una nueva. Pon el adaptador Bluetooth de Home Assistant a uno o dos metros del robot y luego:\n\n1. En la app de Matic, ve a Settings > Connectivity > Add another user.\n2. Activa Pairing mode.\n3. Vuelve aquí y elige Iniciar vinculación.",
         "submit": "Iniciar vinculación"
       },
       "reconfigure": {
@@ -1731,10 +1733,7 @@
       },
       "recover_identity": {
         "title": "Volver a vincular {name}",
-        "description": "{adapter_note}Usa esto solo si {name} se restableció: un robot de reemplazo se añade como robot nuevo, y los planes no pasan a él. Al volver a vincular este mismo robot, sus planes guardados, áreas personalizadas e historial permanecen en esta entrada de Home Assistant. Pon el adaptador a uno o dos metros del robot y luego:\n\n1. En la app de Matic, ve a Settings > Connectivity > Add another user.\n2. Activa Pairing mode.\n3. Vuelve aquí y elige Continuar.",
-        "menu_options": {
-          "advanced_options": "Opciones avanzadas"
-        },
+        "description": "Usa esto solo si {name} se restableció: un robot de reemplazo se añade como robot nuevo, y los planes no pasan a él. Al volver a vincular este mismo robot, sus planes guardados, áreas personalizadas e historial permanecen en esta entrada de Home Assistant. Pon el adaptador a uno o dos metros del robot y luego:\n\n1. En la app de Matic, ve a Settings > Connectivity > Add another user.\n2. Activa Pairing mode.\n3. Vuelve aquí y elige Continuar.",
         "sections": {
           "robot_address": {
             "name": "Dirección del robot (solo si cambió)",
@@ -1782,7 +1781,7 @@
     "step": {
       "init": {
         "title": "Ajustes de Matic (Unofficial)",
-        "description": "Edita los planes y las áreas personalizadas en la página [Matic Map](/matic-map) de la barra lateral. Para restablecer el Orden inteligente hace falta un plan guardado (planes guardados: {plan_count}).",
+        "description": "Edita los planes y las áreas personalizadas en la página [Matic Map](/matic-map) de la barra lateral. Reiniciar el Orden inteligente aparece aquí cuando tienes un plan guardado.",
         "menu_options": {
           "native_cleanings": "Contar las limpiezas iniciadas en la app",
           "photo_settings": "Privacidad de las fotos",
@@ -1828,7 +1827,7 @@
         },
         "data_description": {
           "photo_allow_unattended": "Permite que el robot visite las paradas y tome fotos automáticamente. Puedes tomar fotos sueltas aunque las revisiones estén desactivadas.",
-          "photo_no_photo_rooms": "Las fotos tomadas desde Home Assistant, incluidas las revisiones, se rechazan mientras el robot esté en estas habitaciones. La cámara aún puede ver su interior por una puerta abierta. Los nombres se guardan como ID de habitación del mapa actual. Una habitación no disponible sigue seleccionada y bloquea las fotos hasta que la revises.",
+          "photo_no_photo_rooms": "Las fotos tomadas desde Home Assistant, incluidas las revisiones, se rechazan mientras el robot esté en estas habitaciones. La cámara aún puede ver su interior por una puerta abierta. Si una edición del mapa quita una de estas habitaciones, no se toman fotos hasta que revises esta lista.",
           "photo_cooldown_minutes": "Espera mínima entre revisiones con fotos, incluidas las que inicia una automatización."
         }
       },
@@ -1951,7 +1950,7 @@
     "cadence_scope": {
       "options": {
         "plan": "Solo este plan",
-        "shared": "En todos los planes"
+        "shared": "Compartida entre planes"
       }
     },
     "robot_data_item": {
@@ -2714,7 +2713,7 @@
       "message": "Ya hay una revisión con fotos en curso en este robot."
     },
     "photo_tour_not_opted_in": {
-      "message": "Las revisiones con fotos sin supervisión están desactivadas. Revisa los ajustes de privacidad del robot antes de activarlas."
+      "message": "Las revisiones con fotos están desactivadas. Actívalas en Privacidad de las fotos, en los ajustes de Matic (Unofficial), e inténtalo de nuevo."
     },
     "photo_tour_rooms_unavailable": {
       "message": "El mapa actual o la habitación no están disponibles, así que la revisión con fotos se detuvo sin tomar ninguna foto."
@@ -2759,10 +2758,10 @@
       "message": "El robot dejó de responder durante la revisión con fotos."
     },
     "daily_room_limit_reached": {
-      "message": "La habitación llegó a su límite diario de limpiezas completadas."
+      "message": "Esta habitación llegó a su límite diario de limpiezas. Sube el límite en Matic Map o límpiala mañana."
     },
     "daily_room_limit_requires_managed": {
-      "message": "Esta habitación tiene un límite diario de limpiezas. Iníciala desde Habitaciones o desde un plan guardado para que las limpiezas completadas se cuenten."
+      "message": "Esta habitación tiene un límite diario de limpiezas. Iníciala desde Matic Map o con un plan guardado para que la limpieza se cuente."
     },
     "photo_tour_ai_question_required": {
       "message": "Para analizar una foto, indica una pregunta y una entidad de tarea de IA."
@@ -3186,7 +3185,7 @@
     },
     "clean_room_sequence": {
       "name": "Limpiar secuencia de habitaciones",
-      "description": "Hace una limpieza única en orden. Usa la lista antigua de habitaciones, entradas con opciones o todas las habitaciones; las entradas admiten habitaciones, áreas personalizadas y una parada inteligente por entrada sin guardar un plan.",
+      "description": "Limpia habitaciones y áreas personalizadas una sola vez, en el orden que indiques y sin guardar un plan. Indica entradas de habitaciones y áreas, una lista de habitaciones o todas las habitaciones.",
       "fields": {
         "rooms": {
           "name": "Habitaciones",

@@ -148,7 +148,7 @@ export class HomeShortcutList {
 }
 
 const pinStatus = (t: Translate, status: WorkspaceState["homePins"]["status"]) => status === "error"
-  ? t("v4_reason_shortcuts_unavailable", "Couldn’t load shortcuts.")
+  ? t("v4_reason_shortcuts_unavailable", "Couldn't load shortcuts.")
   : t("v4_reason_shortcuts_loading", "Loading shortcuts…");
 
 /** Personal shortcuts save independently of edits to the plan or area. */

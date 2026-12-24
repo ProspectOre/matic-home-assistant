@@ -70,7 +70,7 @@ test("custom daily limit survives a failed save and retries without retyping @mo
   await expect(field).toHaveValue("8");
   await expect(row).toContainText("2 of 6 completed today");
   await page.evaluate(() => window.__respond("refused"));
-  await expect(panel.getByText("Couldn’t confirm the daily limit. Try again.", { exact: true }).first()).toBeVisible();
+  await expect(panel.getByText("Couldn't confirm the daily limit. Try again.", { exact: true }).first()).toBeVisible();
   await expect(field).toHaveValue("8");
   await expect(save).toBeEnabled();
   await panel.locator(".mobile-sheet").screenshot({ path: info.outputPath("limit-retry.png"), scale: "css", animations: "disabled" });
@@ -80,7 +80,7 @@ test("custom daily limit survives a failed save and retries without retyping @mo
   await expect(row).toContainText("2 of 8 completed today");
   await expect(field).toHaveCount(0);
   await expect(row.locator("[data-custom-limit]")).toBeFocused();
-  await expect(panel.locator(".mobile-sheet").getByText("Couldn’t confirm the daily limit. Try again.")).toHaveCount(0);
+  await expect(panel.locator(".mobile-sheet").getByText("Couldn't confirm the daily limit. Try again.")).toHaveCount(0);
   await expect(panel.locator('.ms-sr-only[aria-live="polite"]').filter({ hasText: "Daily limit saved" })).toHaveCount(1);
 });
 
@@ -91,7 +91,7 @@ test("daily limit checks a lost response without a second write @mobile", async 
   await page.evaluate(() => window.__respond("lost"));
   await expect(row).toContainText("2 of 3 completed today");
   await expect(row.getByRole("button", { name: "3", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await expect(panel.locator(".mobile-sheet").getByText("Couldn’t confirm the daily limit. Try again.")).toHaveCount(0);
+  await expect(panel.locator(".mobile-sheet").getByText("Couldn't confirm the daily limit. Try again.")).toHaveCount(0);
   await expect(panel.locator('.ms-sr-only[aria-live="polite"]').filter({ hasText: "Daily limit saved" })).toHaveCount(1);
   expect(await page.evaluate(() => window.__limits)).toEqual([3]);
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
@@ -109,7 +109,7 @@ test("daily limit keeps the draft if verification fails @mobile", async ({ page 
     window.__respond("saved");
   });
   // The toast says it first; the panel slot takes it once the toast hides.
-  await expect(panel.locator("[data-notice-toast]").getByText("Couldn’t confirm the daily limit. Try again.")).toBeVisible();
+  await expect(panel.locator("[data-notice-toast]").getByText("Couldn't confirm the daily limit. Try again.")).toBeVisible();
   await expect(field).toHaveValue("9");
   await expect(row.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
   expect(await page.evaluate(() => window.__limits)).toEqual([9]);

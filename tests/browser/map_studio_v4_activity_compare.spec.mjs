@@ -179,7 +179,7 @@ test("offline Home never promises a missing map @mobile", async ({ page }) => {
     const state = element.getWorkspaceSnapshot();
     element.replaceWorkspaceState({ ...state, map: { ...state.map, available: false } });
   });
-  await expect(gallery.locator(".now-detail")).toHaveText("Check the robot’s power and Wi-Fi.");
+  await expect(gallery.locator(".now-detail")).toHaveText("Check the robot's power and Wi-Fi.");
   await expect(gallery.getByText("Map unavailable", { exact: true })).toBeVisible();
   await expect(gallery.locator(".now-title")).toHaveText("Robot offline");
 });

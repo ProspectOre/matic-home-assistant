@@ -3,6 +3,7 @@
 import { expect, test } from "@playwright/test";
 
 import { GALLERY_TAG, loadGallery as mountGallery } from "./map_studio_v4_gallery.mjs";
+import { mark, tokenColor } from "./message_mark.mjs";
 
 // Mounted as the notices spec mounts it: in the project's own viewport, once
 // the panel heading is in place.
@@ -49,4 +50,53 @@ test("@mobile the full-map toast clears the pill above a bottom safe-area inset"
   await expect(toast).toBeVisible();
   const [hudBox, toastBox] = [await hud.boundingBox(), await toast.boundingBox()];
   expect(toastBox.y + toastBox.height).toBeLessThanOrEqual(hudBox.y);
+});
+
+test("each tone has its own color and shape, whatever Home Assistant's theme sets", async ({ page }) => {
+  const seen = { light: [], dark: [] };
+  for (const scheme of ["light", "dark"]) {
+    await page.emulateMedia({ colorScheme: scheme });
+    const gallery = await loadGallery(page);
+    await page.evaluate((colors) => {
+      for (const [name, value] of Object.entries(colors)) document.documentElement.style.setProperty(name, value);
+    }, { "--error-color": "#db4437", "--warning-color": "#ffa600", "--success-color": "#43a047" });
+    for (const tone of ["info", "success", "warning", "error"]) {
+      await setGalleryNotice(page, sampleNotice(tone));
+      const glyph = gallery.locator(".notice > .ms-icon").filter({ visible: true });
+      await expect(glyph, `${scheme} ${tone} shows once`).toHaveCount(1);
+      seen[scheme].push(await glyph.evaluate((icon) => [getComputedStyle(icon).color, icon.querySelector("path").getAttribute("d")]));
+    }
+    expect(new Set(seen[scheme].map(([color]) => color)).size, scheme).toBe(4);
+    expect(new Set(seen[scheme].map(([, shape]) => shape)).size, scheme).toBe(4);
+  }
+  expect(seen.light.slice(1).map(([color]) => color)).toEqual(["rgb(23, 132, 90)", "rgb(204, 122, 0)", "rgb(208, 65, 52)"]);
+  expect(seen.dark.slice(1).map(([color]) => color)).toEqual(["rgb(79, 209, 156)", "rgb(255, 191, 71)", "rgb(232, 89, 76)"]);
+});
+
+test("a period in a name doesn't end the bold first sentence", async ({ page }) => {
+  const gallery = await loadGallery(page);
+  await setGalleryNotice(page, { ...sampleNotice("success", "{name} was deleted. Choose another route."), placeholders: { name: "St. Clair" } });
+  const message = gallery.locator("[data-notice-toast] .notice-text");
+  await expect(message.locator("strong")).toHaveText("St. Clair was deleted.");
+  await expect(message.locator("strong + span")).toHaveText("Choose another route.");
+});
+
+test("an unconfirmed queue change shows the warning mark", async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "cleaning-progress" });
+  await gallery.evaluate((element) => {
+    element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), queueUncertainToken: "sample" });
+  });
+  const card = gallery.locator('.problem[data-tone="warning"]');
+  await expect(card.locator("strong")).toHaveText("The earlier change may still take effect after you check.");
+  expect(await mark(card)).toEqual({ color: await tokenColor(card, "--ms-warning"), drawn: true });
+});
+
+test("a tab that fails before any other has loaded still shows an error mark", async ({ page }) => {
+  await page.route(/\/chunks\/(?:home-space|home-clean-history|plans-space)-[^/]+\.js$/u, (route) => route.abort());
+  const gallery = await mountGallery(page, { scenario: "plans", viewport: null });
+  const failure = gallery.getByRole("alert").filter({ hasText: "The cleaning tools didn't load." });
+  await expect(failure).toBeVisible();
+  expect(await failure.locator(".ms-icon").evaluate((icon) => getComputedStyle(icon).color)).toBe(await tokenColor(failure, "--ms-danger"));
+  await expect(failure.locator(".ms-icon")).toBeVisible();
+  await expect(failure.getByRole("button", { name: "Try again", exact: true })).toBeVisible();
 });

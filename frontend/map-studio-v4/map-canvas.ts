@@ -177,9 +177,9 @@ export class MaticMapCanvasV4 extends LitElement {
     /* Under a saved map's date, which takes the row below the tools. */
     .map-rail:has(> .ms-chip) ~ .renderer-status { margin-block-start: calc(var(--ms-control) + var(--ms-space-2)); }
     .renderer-status :is(.loading, .problem, .detail-notice) { margin: 0; padding: var(--ms-space-3); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); background: var(--ms-surface-card); box-shadow: 0 4px 16px rgb(0 0 0 / 16%); color: var(--ms-text); }
-    .renderer-status .problem { display: grid; gap: var(--ms-space-2); }
+    .renderer-status .problem { display: grid; grid-template-columns: auto 1fr; gap: var(--ms-space-2); }
     .renderer-status .problem p, .renderer-status .loading, .renderer-status .detail-notice { font: var(--ms-t-meta); }
-    .renderer-status .problem .ms-btn { justify-self: start; }
+    .renderer-status .problem .ms-btn { grid-column: 2; justify-self: start; }
 
 
 /* The rail shows icons with tooltips; the labels stay for screen readers (.ms-sr-only). */
@@ -541,12 +541,12 @@ export class MaticMapCanvasV4 extends LitElement {
     const following = state.followMode !== "off"
       ? status(this.#cameraFollowStatus, {
         loading: { key: "v4_camera_follow_loading", fallback: "Starting robot tracking…" },
-        failed: { key: "v4_camera_follow_failed", fallback: "Tracking couldn’t start. Reload, then turn tracking on again." },
+        failed: { key: "v4_camera_follow_failed", fallback: "Tracking couldn't start. Reload, then turn tracking on again." },
       }) : nothing;
     // Failed only: a brief load needs no notice, a lost chunk needs a way out.
     const tools = this.#cameraTools.status === "failed"
       ? status("failed", {
-        failed: { key: "v4_camera_tools_failed", fallback: "Map camera controls didn’t load. Reload the page to try again." },
+        failed: { key: "v4_camera_tools_failed", fallback: "Map camera controls didn't load. Reload the page to try again." },
       }) : nothing;
     const detail = (message: string) => html`<p class="detail-notice" role="status">${message}</p>`;
     // The store keeps following on through a pose gap; say why the camera holds still.

@@ -44,6 +44,8 @@ export class MaticRobotSettingsV4 extends SpaceView {
 .ms-row__trail.warning { color: var(--ms-warning); }
 .water-flow { flex: none; inline-size: 6.5rem; }
 .defaults { display: grid; gap: var(--ms-space-2); padding: var(--ms-space-3) var(--ms-space-4); }
+/* While a change saves, a second one would be dropped, so the lists don't open. */
+select[aria-disabled] { opacity: .55; pointer-events: none; }
 .defaults-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--ms-space-2) var(--ms-space-3); }
 .tiptoe-times { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--ms-space-2) var(--ms-space-3); padding: var(--ms-space-2) var(--ms-space-4) var(--ms-space-3); }
 .tiptoe-times > small { grid-column: 1 / -1; }

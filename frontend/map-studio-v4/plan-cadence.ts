@@ -128,7 +128,7 @@ interface ScheduleModel {
    * shared schedule's unverified counting, reset under the room's reason.
    */
   readonly resettable: { readonly mop: boolean; readonly coverage: boolean; readonly both: boolean };
-  /** Why "Across all plans" can't be chosen: a shared schedule this room's mode can't use. */
+  /** Why "Shared across plans" can't be chosen: a shared schedule this room's mode can't use. */
   readonly sharedReason: string | null;
 }
 
@@ -291,7 +291,7 @@ const explanation = (t: Translate, f: Facts): string | null => {
   const { policy, participating } = f;
   const scheduled = hasSchedule(policy);
   if (f.joinPending) {
-    return t("v4_cadence_shared_join_effect", "Save to keep this room’s progress. Reopen the plan to edit the shared routine.");
+    return t("v4_cadence_shared_join_effect", "Save to keep this room's progress. Reopen the plan to edit the shared routine.");
   }
   if (participating && policy.scope === "plan") {
     return t("v4_cadence_shared_leave_effect", "This plan starts counting from zero. Other plans keep their progress.");
@@ -752,23 +752,23 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
     <div class="ms-group" ?data-idle-routine=${fixed}>
       ${row("mop", model.mop, nothing)}
       ${row("coverage", model.coverage, level)}
+      ${next && !model.joinPending ? html`<label class="ms-row ms-switch-row">
+        <span class="ms-row__body">
+          <span id="sched-next-label">${next.label}</span>
+          <small class="ms-meta" id="sched-next-hint">${t("v4_cadence_next_hint", "Your cleaning routine resumes afterward.")}</small>
+        </span>
+        <button
+          class="ms-switch"
+          type="button"
+          role="switch"
+          aria-checked=${String(next.on)}
+          aria-labelledby="sched-next-label"
+          aria-describedby=${ids("sched-next-hint", held ?? (next.blocked ? `sched-${next.blocked}-status` : null)) ?? nothing}
+          aria-disabled=${held || next.blocked ? "true" : nothing}
+          @click=${() => { if (!next.blocked) patch(withNextClean(input, !next.on)); }}
+        ></button>
+      </label>` : nothing}
     </div>
-    ${next && !model.joinPending ? html`<label class="ms-switch-row">
-      <span class="ms-row__body">
-        <span id="sched-next-label">${next.label}</span>
-        <small class="ms-meta" id="sched-next-hint">${t("v4_cadence_next_hint", "Your cleaning routine resumes afterward.")}</small>
-      </span>
-      <button
-        class="ms-switch"
-        type="button"
-        role="switch"
-        aria-checked=${String(next.on)}
-        aria-labelledby="sched-next-label"
-        aria-describedby=${ids("sched-next-hint", held ?? (next.blocked ? `sched-${next.blocked}-status` : null)) ?? nothing}
-        aria-disabled=${held || next.blocked ? "true" : nothing}
-        @click=${() => { if (!next.blocked) patch(withNextClean(input, !next.on)); }}
-      ></button>
-    </label>` : nothing}
     ${choice === "shared" && model.participating && otherPlans.length ? html`<p class="schedule-note" data-shared-impact>
       ${withRoom(t("v4_cadence_shared_edit_effect", "Changes also apply to {plans}.", { plans: ROOM_MARK }), shortRoomList(t, state.locale, otherPlans))}
     </p>` : nothing}
@@ -782,10 +782,10 @@ export const scheduleBlock = (context: ScheduleContext, room: PlanRoom, index: n
         <p class="schedule-note"><strong>${otherPlans.length
           ? withRoom(t("v4_count_other_plans", "Also used by {plans}", { plans: ROOM_MARK }), formatList(state.locale, otherPlans))
           : t("v4_count_no_other_plans", "No other plans use this routine yet.")}</strong>
-          ${withRoom(t("v4_count_join_plan", "Open {room} in another plan. Under Cleaning routine, choose “Shared across plans” and save.", { room: ROOM_MARK }), name)}</p>
+          ${withRoom(t("v4_count_join_plan", "Open {room} in another plan. Under Cleaning routine, choose \"Shared across plans\" and save.", { room: ROOM_MARK }), name)}</p>
         <p class="schedule-note"><strong>${t("v4_source_map", "Matic Map")}</strong> ${t("v4_count_map", "Shared plans and one-time room cleans count together.")}</p>
-        <p class="schedule-note"><strong>${t("v4_source_app", "Matic app and robot")}</strong> ${t("v4_count_app", "Completed rooms count if “Count app-started cleans” is on.")}</p>
-        <p class="schedule-note"><strong>${t("v4_source_actions", "Home Assistant")}</strong> ${t("v4_count_actions", "Room sequences count if “Use shared routines” is on. Custom areas never count.")}</p>`
+        <p class="schedule-note"><strong>${t("v4_source_app", "Matic app and robot")}</strong> ${t("v4_count_app", "Completed rooms count if \"Count app-started cleans\" is on.")}</p>
+        <p class="schedule-note"><strong>${t("v4_source_actions", "Home Assistant")}</strong> ${t("v4_count_actions", "Room sequences count if \"Use shared routines\" is on. Custom areas never count.")}</p>`
         : html`<p class="schedule-note">${t("v4_count_private", "Only this plan counts. Cleaning this room any other way leaves its progress unchanged.")}</p>`}
       <p class="schedule-note">${room.smartStop
         ? html`<strong>${t("v4_smart_stop", "Smart Stop")}</strong> ${t("v4_frequency_stop_count", "Confirmed rooms count. Skipped rooms keep their progress.")}`

@@ -43,7 +43,7 @@ test.describe("Schedule block appearance", () => {
       // colours themselves are compared).
       if (forced) expect(await schedule.evaluate((element) =>
         getComputedStyle(element.querySelector(".ms-stepper")).borderTopColor === getComputedStyle(element.closest(".room-sheet")).color)).toBe(true);
-      // Forced colours hide the picker’s SVG chevron, so there the
+      // Forced colours hide the picker's SVG chevron, so there the
       // browser draws its own arrow.
       expect(await schedule.getByRole("combobox", { name: "Vacuum level for Kitchen", exact: true })
         .evaluate((select) => [getComputedStyle(select).appearance, getComputedStyle(select.nextElementSibling).display !== "none"]))

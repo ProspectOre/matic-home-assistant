@@ -14,24 +14,24 @@ export const statusStyles = css`
     .now-bar > .ms-btn { flex: none; }
     .now-actions { display: flex; flex-wrap: wrap; gap: var(--ms-space-2); min-inline-size: 0; }
     /* Notice slot and toast: the
-       text stays --ms-text on the tone's tint; the glyph carries the tone. */
+       text and card stay plain; the glyph alone carries the tone. */
     .notice {
-      --notice-tone: var(--ms-accent);
-      --ms-local: color-mix(in srgb, var(--notice-tone) 12%, var(--ms-surface-card));
+      --ms-local: var(--ms-surface-card);
       display: flex;
       gap: var(--ms-space-2);
       align-items: center;
       padding-inline-start: var(--ms-space-3);
       border-radius: var(--ms-radius-md);
       background: var(--ms-local);
-      color: var(--ms-text);
+      color: var(--ms-text-quiet);
       font: var(--ms-t-meta);
     }
-    .notice[data-tone="success"] { --notice-tone: var(--ms-success); }
-    .notice[data-tone="warning"] { --notice-tone: var(--ms-warning); }
-    .notice[data-tone="error"] { --notice-tone: var(--ms-danger); }
-    .notice > .ms-icon { color: var(--notice-tone); }
+    .notice strong { display: block; color: var(--ms-text); font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
+    .notice > .ms-icon { --ms-icon: 1.5rem; color: var(--ms-accent); }
     .notice > .ms-btn { flex: none; }
+    .notice[data-tone="warning"] > .ms-icon { color: var(--ms-warning); }
+    .notice[data-tone="error"] > .ms-icon { color: var(--ms-danger); }
+    .notice[data-tone="success"] > .ms-icon { color: var(--ms-success); }
     .notice-text { flex: 1; min-inline-size: 0; padding-block: var(--ms-space-2); }
 `;
 
@@ -156,7 +156,6 @@ export const shellStyles = [tokens, base, controls, statusStyles, css`
     .compact .workflow-body { flex-basis: 5rem; }
     :is(.panel-top, .sheet-body, .workflow-body):focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: -2px; }
 
-    [data-notice-slot] { margin-block-start: var(--ms-space-3); }
     /* One placement: centred in the map canvas, --ms-toast-offset up. */
     .notice-toast {
       position: absolute;
@@ -170,10 +169,7 @@ export const shellStyles = [tokens, base, controls, statusStyles, css`
     }
     .notice-toast[hidden] { display: none; }
 
-    .problem { display: grid; gap: var(--ms-space-2); padding: var(--ms-space-4); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); }
-    .problem p, .loading { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
-    .problem .ms-btn { justify-self: start; }
-
+    .loading { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 
     .now-pill {
       --ms-local: var(--ms-surface-card);
@@ -189,8 +185,6 @@ export const shellStyles = [tokens, base, controls, statusStyles, css`
       padding: var(--ms-space-3);
       background: var(--ms-local);
     }
-    .now-pill .now-copy { flex: 0 1 auto; }
-    .now-exit { flex: none; gap: var(--ms-space-1); }
 
     .sheet-scrim, .sheet-tools { display: none; }
 
@@ -256,24 +250,10 @@ export const shellStyles = [tokens, base, controls, statusStyles, css`
     .narrow .sheet-body { flex: auto; min-block-size: 0; padding-block-end: var(--ms-space-1); overflow: auto; overscroll-behavior: contain; }
     .narrow .ms-select[slot="floor"] { max-inline-size: 8rem; }
     .narrow .robot-name { max-inline-size: min(8rem, 36%); }
-    .narrow .now-pill { inset-inline-start: var(--ms-space-3); inline-size: auto; max-inline-size: none; }
-    .narrow .now-pill .now-copy { flex: 1 1 auto; }
-    .narrow .now-exit { min-inline-size: var(--ms-control); padding-inline: var(--ms-space-2); }
-    .narrow .sheet-scrim {
-      position: absolute;
-      z-index: 3;
-      inset: 0;
-      inset-block-end: var(--map-sheet-offset, 0px);
-      display: block;
-      border: 0;
-      background: color-mix(in srgb, #000 18%, transparent);
-      cursor: pointer;
-    }
-    .narrow .sheet-scrim:focus-visible { outline: 3px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: -3px; }
 
     @media (forced-colors: active) {
       .ms-tabbar > [aria-current="page"] .ms-icon { forced-color-adjust: none; color: HighlightText; background: Highlight; }
-      .now-pill, .mobile-sheet, .problem, .notice { border: 1px solid CanvasText; }
+      .now-pill, .mobile-sheet, .notice { border: 1px solid CanvasText; }
       .sheet-handle { background: CanvasText; }
     }
 

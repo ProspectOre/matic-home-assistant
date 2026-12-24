@@ -92,10 +92,10 @@ export function sensorRows(
           ${outside && selected ? option(selected, names.get(selected)?.full ?? t("v4_sensor_saved", "Saved sensor"),
             chosen?.available ? t("v4_sensor_skip_target", "Skip {room} if this sensor detects someone.", { room }) : undefined) : nothing}
         </div>` : nothing}
-        ${missing ? html`<p class="ms-meta">${t("v4_sensor_unlisted", "This saved sensor isn’t listed. Check it in Home Assistant.")}</p>`
-          : inactive ? html`<p class="ms-meta" role="status">${t("v4_sensor_inactive", "The robot may clean this room even if someone’s here.")}</p>`
+        ${missing ? html`<p class="ms-meta">${t("v4_sensor_unlisted", "This saved sensor isn't listed. Check it in Home Assistant.")}</p>`
+          : inactive ? html`<p class="ms-meta" role="status">${t("v4_sensor_inactive", "The robot may clean this room even if someone's here.")}</p>`
           : selected || local.length ? nothing
-          : html`<p class="ms-meta" id=${noteId}>${t("v4_sensor_unassigned", "The robot won’t check for people in this room.")}</p>`}
+          : html`<p class="ms-meta" id=${noteId}>${t("v4_sensor_unassigned", "The robot won't check for people in this room.")}</p>`}
         ${others.length ? html`<label class="sensor-other">
           <span>${pickerLabel}</span>${icon(iconChevronDown)}
           <select class="ms-select" aria-label=${label}

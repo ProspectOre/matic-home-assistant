@@ -23,7 +23,7 @@ test("backend-shaped content IDs render storage management, while malformed cata
   });
   await page.getByRole("button", { name: "Refresh", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("Saved-map information could not be read. Refresh to try again.");
-  await expect(page.getByRole("alert")).not.toContainText("can’t read this archive");
+  await expect(page.getByRole("alert")).not.toContainText("can't read this archive");
 });
 
 test("@safety revoked archive authorization clears catalog and main-scene resources", async ({ page }) => {

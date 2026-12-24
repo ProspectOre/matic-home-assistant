@@ -1101,7 +1101,7 @@ async def test_options_flow_keeps_only_native_settings_and_maintenance(hass) -> 
         "reset",
         "finish",
     ]
-    assert result["description_placeholders"] == {"plan_count": "1"}
+    assert not result["description_placeholders"]
 
 
 async def test_options_flow_finish_preserves_existing_preferences(hass) -> None:
@@ -1233,7 +1233,6 @@ async def test_options_flow_returns_to_settings_when_no_plans_exist(hass, step) 
         "photo_settings",
         "finish",
     ]
-    assert result["description_placeholders"]["plan_count"] == "0"
     assert dict(entry.options) == {"keep": "value"}
 
 
@@ -1332,7 +1331,6 @@ async def test_options_flow_returns_to_settings_if_raced_plan_was_last(
         "photo_settings",
         "finish",
     ]
-    assert result["description_placeholders"]["plan_count"] == "0"
     assert flow._reset_plan_id is None
     assert dict(entry.options) == {"keep": "value"}
 

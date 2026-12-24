@@ -20,7 +20,7 @@ test("room reset only mentions a next-clean request for the affected count @mobi
     await more.click();
     await gallery.getByRole("menuitem", { name: `Reset ${kind} count for Kitchen` }).click();
     const dialog = gallery.getByRole("dialog", { name: `Reset ${kind} count?` });
-    await expect(dialog).toContainText("Kitchen’s shared count returns to zero for “Daily clean” and “Weekend”.");
+    await expect(dialog).toContainText("Kitchen's shared count returns to zero for \"Daily clean\" and \"Weekend\".");
     await expect(dialog).not.toContainText("Private");
     await expect(dialog).toContainText(`The ${kind === "mop" ? "vacuum" : "mop"} count and cleaning history stay the same.`);
     if (kind === "mop") {
@@ -36,7 +36,7 @@ test("room reset only mentions a next-clean request for the affected count @mobi
   await more.click();
   await gallery.getByRole("menuitem", { name: "Reset mop count for Kitchen" }).click();
   const privateReset = gallery.getByRole("dialog", { name: "Reset mop count?" });
-  await expect(privateReset).toContainText("Kitchen’s count returns to zero in this plan only.");
+  await expect(privateReset).toContainText("Kitchen's count returns to zero in this plan only.");
   await expect(privateReset).not.toContainText("Weekend");
   await privateReset.getByRole("button", { name: "Cancel" }).click();
   expect(await gallery.evaluate(el => el.resetActions)).toEqual([]);
