@@ -2,8 +2,9 @@
 
 The required review is the configured `prospectore-review` GitHub App's
 `review` status for the current pull request head. Passing CI, that review
-status, resolved review conversations and the designated-owner manual merge
-are separate requirements. The canonical
+status, resolved review conversations and the manual merge are separate
+requirements. The owner merges, or a maintainer's agent does for a routine pull
+request; [AGENTS.md](../AGENTS.md#working) lists what needs the owner first. The canonical
 [review policy](https://github.com/ProspectOre/dev-workspace/blob/main/scripts/review/REVIEW.md)
 defines its exact-head behavior; the shared
 [workspace delivery contract](https://github.com/ProspectOre/wiki/blob/main/workflows/delivery-contract.md)
@@ -32,7 +33,7 @@ the configured public GitHub-hosted route.
 Retain all required contexts and native branch protections, including the
 configured `review` status. Never enable automatic merge or force pushes.
 
-Immediately before manual merge, the designated owner rechecks head, base, review,
+Immediately before a manual merge, whoever merges rechecks head, base, review,
 findings, required checks and native protections. Changed inputs invalidate the
 comparison; failed or incomplete reads cannot authorize merge. Record the full
 head/base, review provenance, findings, CI links and actual merge result on the PR.
@@ -55,7 +56,7 @@ backfill acknowledgements, invent green statuses, or claim a new clean review su
 
 The full-visibility outage remains explicit: if current-head and association reads
 fail while a comment names an older commit, current-head revocation is unproven.
-Fresh successful reads at the owner merge decision are required.
+Fresh successful reads at the merge decision are required.
 
 RC installation, configuration preservation, runtime fingerprints, physical
 acceptance and stable-release approval remain separate from source qualification.

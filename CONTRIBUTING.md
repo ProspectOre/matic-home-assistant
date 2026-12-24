@@ -34,7 +34,7 @@ Recheck the route if repository visibility or runner configuration changes.
 
 Hosted CI does not replace exact-head review, manual merge, approved RC
 installation, runtime verification, physical acceptance, or release permission.
-For complete comparison review, preserved historical evidence and the owner merge
+For complete comparison review, preserved historical evidence and the merge
 checklist, see [Review and manual merge](docs/maintenance-reviews.md).
 
 ## Changes and pull requests
