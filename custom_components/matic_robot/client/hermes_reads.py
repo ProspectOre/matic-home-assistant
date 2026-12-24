@@ -543,7 +543,8 @@ class HermesReads(HermesCollections):
         The robot sends each record once the last one is acknowledged, in no
         order of time, so a read that ends in a gap can miss any of them, the
         last clean included. It drops its oldest record only for a new one, so
-        a whole read holds at least as many as the one before.
+        a whole read holds at least as many as the one before. A gap can still
+        hide a record added since then, until the next read.
         """
         known = len(self._records)
         keys: set[bytes] = set()

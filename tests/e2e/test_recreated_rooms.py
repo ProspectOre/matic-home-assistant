@@ -218,6 +218,18 @@ async def test_room_sensors_keep_their_entity_and_history(
     # Its siblings, still disabled, follow too.
     assert sensor(rooms["Study"], "wifi_signal") is not None
 
+    # The new ID can come first on a map too incomplete to show the move.
+    unclear = SimRoom(hall.id, hall.name, hall.outline[:2])
+    study_again = _renumbered(sim_study, "5")
+    for last_room in (unclear, hall):
+        edited = SimFloor(
+            floor.mission_id, floor.partition_id, (kitchen, study_again, last_room)
+        )
+        rooms = await _show(hass, plan, robot, edited)
+        assert sensor(rooms["Study"]) is not None
+    assert sensor(rooms["Study"]) == entity_id
+    assert hass.states.get(entity_id).state == last_cleaned
+
     # A release that did not follow left the sensor behind a disabled twin.
     registry.async_update_entity(
         entity_id, new_unique_id=f"{serial}_room_{study.id}_last_cleaned"

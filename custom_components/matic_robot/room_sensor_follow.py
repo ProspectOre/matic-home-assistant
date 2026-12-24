@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
@@ -57,3 +57,20 @@ def async_follow_room_sensors(
                     continue
                 registry.async_remove(taken)
             registry.async_update_entity(entity_id, new_unique_id=unique_id)
+
+
+@callback
+def async_merge_room_sensors(
+    room_id: str, followers: Sequence[RoomSensor], newer: Sequence[RoomSensor]
+) -> list[RoomSensor]:
+    """Return a re-created room's sensors, moving the old ones to its new ID.
+
+    The map can show the new ID before the move is known. A sensor made for it
+    then stays only when it is loaded, as the user enabled it.
+    """
+    kept = {sensor.room_suffix: sensor for sensor in newer if sensor.hass is not None}
+    for sensor in followers:
+        if sensor.room_suffix not in kept:
+            sensor.follow_room(room_id)
+            kept[sensor.room_suffix] = sensor
+    return list(kept.values())

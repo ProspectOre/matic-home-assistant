@@ -139,12 +139,16 @@ class MaticSchedulesView(HomeAssistantView):
         entry = cast("MaticConfigEntry", hass.config_entries.async_get_entry(entry_id))
         return await async_finish(
             hass,
-            self._finish(hass, entry, send(hass, runtime, body)),
+            self._finish(hass, entry, runtime, send(hass, runtime, body)),
             "Matic schedule edit",
         )
 
     async def _finish(
-        self, hass: HomeAssistant, entry: MaticConfigEntry, edit: Awaitable[None]
+        self,
+        hass: HomeAssistant,
+        entry: MaticConfigEntry,
+        runtime: MaticRuntimeData,
+        edit: Awaitable[None],
     ) -> web.Response:
         try:
             await edit
@@ -164,7 +168,7 @@ class MaticSchedulesView(HomeAssistantView):
         # Matic Map doesn't wait for.
         entry.async_create_background_task(
             hass,
-            entry.runtime_data.session.heartbeat.async_request_full_refresh(),
+            runtime.session.heartbeat.async_request_full_refresh(),
             "matic_robot schedules refresh",
         )
         return web.Response(

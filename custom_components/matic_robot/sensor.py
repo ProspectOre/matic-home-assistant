@@ -42,7 +42,11 @@ from .room_results import (
     room_statistics_result,
     room_statistics_source,
 )
-from .room_sensor_follow import RoomSensor, async_follow_room_sensors
+from .room_sensor_follow import (
+    RoomSensor,
+    async_follow_room_sensors,
+    async_merge_room_sensors,
+)
 from .session import RobotSession
 from .stores import Store
 from .wifi_room_sensor import MaticRoomWifiSignalSensor
@@ -291,10 +295,10 @@ async def async_setup_entry(
         moves = entry.runtime_data.room_catalog.follow(floor_plan)
         async_follow_room_sensors(hass, session.info.serial_number, moves)
         for old, new in moves.items():
-            if old in room_sensors and new not in room_sensors:
-                room_sensors[new] = room_sensors.pop(old)
-                for sensor in room_sensors[new]:
-                    sensor.follow_room(new)
+            if old in room_sensors:
+                room_sensors[new] = async_merge_room_sensors(
+                    new, room_sensors.pop(old), room_sensors.get(new, [])
+                )
         kinds = (
             MaticRoomDurationSensor,
             MaticRoomLastCleanedSensor,
