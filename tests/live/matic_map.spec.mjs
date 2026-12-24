@@ -310,9 +310,10 @@ test.beforeEach(async ({ page, robot }) => {
     });
   }
   // Open a fresh Matic Map through Home Assistant for each scenario.
-  await page.goto("/");
-  if (page.viewportSize().width <= 870) await page.getByRole("button", { name: "Sidebar toggle", exact: true }).click();
-  await page.getByRole("link", { name: "Matic Map", exact: true }).click();
+  if (page.viewportSize().width > 870) {
+    await page.goto("/");
+    await page.getByRole("link", { name: "Matic Map", exact: true }).click();
+  } else await page.goto("/matic-map");
   await expectWorkspaceStream(page, robot);
   await returnToTasksHome(page);
 });
@@ -678,6 +679,8 @@ test("the Wi-Fi signal layer reads a real survey cell and follows its switch", a
   const enabled = await callWifiSurveyService(page, "turn_on");
   expect(enabled.status).toBe(200);
   expect(enabled.entityId).toBeTruthy();
+  // On a phone Map options covers the panel.
+  await page.getByRole("button", { name: "Map options", exact: true }).click();
   await panel.getByRole("button", { name: "Choose rooms", exact: true }).click();
   await clearRoomSelection(page);
   await panel.getByRole("checkbox", { name: "Kitchen" }).check();

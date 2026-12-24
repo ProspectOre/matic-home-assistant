@@ -94,7 +94,9 @@ test("the last clean runs again, and Activity shows its rooms and its trail", as
   await run.getByRole("button", { name: /Finished$/u }).click();
   for (const room of ["Kitchen", "Study"]) await expect(run.getByRole("term").filter({ hasText: room })).toBeVisible();
   await run.getByRole("button", { name: "Show trail on map", exact: true }).click();
-  await expect(run.getByRole("button", { name: "Hide trail", exact: true })).toBeVisible();
+  // A phone shows the trail's player over the map, closed with Done.
+  await expect(run.getByRole("button", { name: "Hide trail", exact: true })
+    .or(page.getByRole("button", { name: "Done", exact: true }))).toBeVisible();
 });
 
 test("a link opens a plan, a clean, a room or a space", async ({ page }) => {
