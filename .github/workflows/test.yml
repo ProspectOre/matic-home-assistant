@@ -241,6 +241,36 @@ jobs:
           name: browser-traces-${{ matrix.shard }}
           path: test-results/
 
+  # Each 0.5 release 0.6 updates from, upgraded to this checkout and rolled back
+  # on the simulated robot, and 0.5.0, whose data 0.6 must refuse and leave as it
+  # was. A new 0.5 release joins by its tag. An edit run skips it like the browser.
+  upgrade:
+    needs: build
+    if: ${{ !(github.event.action == 'edited' && !github.event.changes.base) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: matic-map
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+          cache: pip
+      - run: |
+          python -m pip install uv
+          uv sync --locked
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+      - run: |
+          git fetch --depth 1 origin 'refs/tags/v0.5.*:refs/tags/v0.5.*'
+          git rev-parse --verify --quiet v0.5.4
+          for tag in $(git tag --list 'v0.5.[04-9]' 'v0.5.[1-9][0-9]'); do
+            echo "::group::$tag"
+            python scripts/upgrade_drill.py "$tag"
+            echo "::endgroup::"
+          done
+
   # Commit messages and the PR title, so it reruns in full on every event,
   # edits included: an edit run must not inherit a failure from an old title.
   agent-text:
@@ -275,7 +305,7 @@ jobs:
 
   ci:
     name: ci
-    needs: [build, test, live, browser, agent-text, hacs, hassfest]
+    needs: [build, test, live, browser, upgrade, agent-text, hacs, hassfest]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: ${{ github.event.action == 'edited' && !github.event.changes.base && 60 || 5 }}
@@ -284,8 +314,8 @@ jobs:
       checks: read
       contents: read
     steps:
-      # An edit run skips the build and the browser shards, so it replays
-      # their last code runs. Replays pass over skipped runs, so the build
+      # An edit run skips the build, the browser shards and the upgrades, so it
+      # replays their last code runs. Replays pass over skipped runs, so the build
       # goes first: a newer build failure skipped every lane after it, and
       # those lanes would otherwise replay an older success. test and live
       # replay their own; agent-text and the validators run fresh, so a title
@@ -301,10 +331,11 @@ jobs:
           for shard in 1 2 3 4 5 6 7 8; do
             .github/scripts/last-code-run.sh "browser ($shard)"
           done
+          .github/scripts/last-code-run.sh upgrade
       - name: Require every lane to succeed
         env:
           RESULTS: ${{ toJSON(needs) }}
-          SKIPPED: ${{ fromJSON(env.RECHECK) && 'build browser' || '' }}
+          SKIPPED: ${{ fromJSON(env.RECHECK) && 'build browser upgrade' || '' }}
         run: |
           echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
           echo "$RESULTS" | jq -e --arg skipped "$SKIPPED" '
