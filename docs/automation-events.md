@@ -30,9 +30,10 @@ Each event's type is `matic_robot_` plus the name in the second column.
 | Robot activity recorded | `activity_observed` | `entry_id`, `kind`, `source`, `run_id`, `command`, `outcome`, `activity` |
 
 `stop_reason` is the robot's own record of how a clean ended: `finished` when
-it ended on its own, `stopped` when someone pressed Stop (confirmed for the
-Matic app), `unknown` for any other reason the robot records, and empty
-when the robot recorded none. Who pressed Stop is not reported yet.
+it ended on its own, `stopped` when someone pressed Stop or the robot gave up
+on a spot, which it records alike, `unknown` for any other reason the robot
+records, and empty when the robot recorded none. Who pressed Stop is not
+reported yet.
 `started_by` is `home_assistant` for a clean Home Assistant sent. For any
 other it is the robot's record of what started it: `app`, `schedule`, `button`,
 `voice`, `gesture`, `matter` or `atrium`, and empty when the record names none.

@@ -386,15 +386,9 @@ def roomless_completion_kind(results: bytes) -> str | None:
                 summary = _fields(
                     _required_message(_fields(mode_entry, budget), 2), budget
                 )
+                # The robot can note a few seconds on a pass it never attempted.
+                # Like the Matic app, go by the status it gave.
                 status = _optional_varint(summary, 5) or 0
-                duration = _optional_message(summary, 4)
-                if (
-                    status == 0
-                    and duration is not None
-                    and room_duration_seconds(_fields(duration, budget))
-                ):
-                    # Time spent contradicts a pass never attempted.
-                    return None
                 statuses.append(MODE_STATUSES.get(status))
     except DecodeError, ValueError, TypeError:
         return None

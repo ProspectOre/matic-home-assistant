@@ -75,17 +75,19 @@ def test_a_plan_that_cleaned_nothing_never_reads_as_finished(results, ending) ->
     assert (entry["ending"], entry["outcome"]) == (ending, outcome)
 
 
-def test_native_entry_says_the_robot_could_not_clean_there() -> None:
+def test_native_entry_says_a_clean_did_nothing() -> None:
     def shown(**changes) -> tuple[str, str]:
         session = _session(rooms=(), **changes)
         entry = native_entry(CleaningSessionRecord(b"key", session))
         return entry["outcome"], entry["ending"]
 
     given_up = {"completed": False, "completion_kind": "not_started"}
-    # The robot calls its own ending finished, whether or not it cleaned.
+    # The robot records giving up as it records a Stop.
     assert shown(stop_reason="finished", **given_up) == ("not_finished", "not_cleaned")
-    assert shown(stop_reason="stopped", **given_up) == ("not_finished", "stopped")
+    assert shown(stop_reason="stopped", **given_up) == ("not_finished", "not_cleaned")
     assert shown(stop_reason="finished") == ("unknown", "finished")
+    part = {"completed": False, "completion_kind": "incomplete"}
+    assert shown(stop_reason="stopped", **part) == ("not_finished", "stopped")
 
 
 def test_native_entry_names_what_the_robot_recorded_as_starting_it() -> None:
