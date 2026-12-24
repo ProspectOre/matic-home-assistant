@@ -9,7 +9,9 @@ files, so the stores carry over between phases and code versions the same way th
 test Home Assistant starts with empty registries, so each phase recreates the mapped Area and the
 vacuum's entity options from the previous phase's registry files.
 
-0.5.4 is the oldest release 0.6 updates from, and the one to drill, with 0.5.5:
+0.5.4 is the oldest release 0.6 updates from. The `upgrade` job in Test drills it, every later 0.5
+release and the 0.5.0 refusal on every pull request and merge. To run one yourself, build Matic Map
+first (`npm ci && npm run build:map-studio-v4`), then:
 
 ```sh
 git fetch origin tag v0.5.4
@@ -95,10 +97,7 @@ without a plan file, is covered on written store files by
 - Restoring the pre-upgrade backup brings back the 0.5.4 state exactly,
   including the interrupted run, which 0.5.4 settles the same way.
 
-The current Smart Stop drill passed v0.5.4 and v0.5.5 through all four phases and
-v0.5.0 through refusal and restored room-plan execution. The v0.5.0 restore skips the
-custom-area plans, which predate its plan-store support. Run the drill again before a
-0.6 release.
+The v0.5.0 restore skips the custom-area plans, which predate its plan-store support.
 
 ## Not covered
 

@@ -128,13 +128,13 @@ or publication and do not replace physical acceptance.
   to `main` or a release branch. A test rejects any other runner. Its `ci`
   check, required along with `review`, needs the build, the tests, the live lane
   on the locked and the newest Home Assistant, every browser shard, the
-  agent-text check and the HACS and hassfest validators. The agent-text checker is vendored byte-identical; change it at
-  its shared source.
+  upgrades from 0.5, the agent-text check and the HACS and hassfest validators.
+  The agent-text checker is vendored; change it only at its shared source.
 - Nightly runs `check.py --all` and the live lane on the oldest supported,
   newest stable and beta Home Assistant. GitHub starts it from the default
   branch only.
-- Test's `build` job builds Matic Map once; the tests, the live lane and the
-  browser shards download it, and `check.py --built` tests it without
+- Test's `build` job builds Matic Map once; the tests, the live lane, the
+  browser shards and the upgrades download it, and `check.py --built` tests it without
   rebuilding. Test keeps `matic_robot.zip`, the file HACS installs, for every
   head it runs on. Release publishes the zip Test kept for its commit, never a
   rebuild, and deletes superseded candidates. Only a maintainer with the owner's approval
