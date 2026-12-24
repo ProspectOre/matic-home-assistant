@@ -1219,7 +1219,7 @@ test.describe("Map Studio v0.4 foundation", () => {
         });
       }, { tag: GALLERY_TAG, reviewable: canRebind });
       const review = gallery.getByText("The map changed since this area was saved. Check its circles on the current map, then confirm them or redraw the area.", { exact: true });
-      const redraw = gallery.getByText("Home Assistant can't use this area as it was saved, so redraw it.", { exact: true });
+      const redraw = gallery.getByText("Redraw this area. Home Assistant can't use it as it was saved.", { exact: true });
       await expect(canRebind ? review : redraw).toBeVisible();
       await expect(canRebind ? redraw : review).toHaveCount(0);
     });

@@ -1075,7 +1075,7 @@ test.describe("Area review", () => {
     await expect(panel.getByRole("heading", { level: 2 })).toHaveText("Entryway");
     const staleReview = panel.getByRole("region", { name: "Entryway", exact: true });
     const redrawNotice = staleReview.getByRole("alert");
-    await expect(redrawNotice).toHaveText("Home Assistant can't use this area as it was saved, so redraw it.");
+    await expect(redrawNotice).toHaveText("Redraw this area. Home Assistant can't use it as it was saved.");
     await expect(gallery.locator(".action-bar").getByRole("button", { name: "Clean this area", exact: true })).toHaveAccessibleDescription("Can't clean this area until you redraw it.");
   });
 
