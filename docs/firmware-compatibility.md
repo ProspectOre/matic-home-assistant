@@ -14,6 +14,7 @@ version that isn't listed has not been tried, which is not the same as broken.
 
 | Firmware | Checked | With | What was checked |
 | --- | --- | --- | --- |
+| v189.8 | 2026-12-23 | 0.6 development | A two-room plan; a custom area and a stain; Clean next and Smart Stop on the way to a room; Go to spot; names, zones, schedules, photos, water flow and pet waste |
 | v181.10 | 2026-11-01 | 0.5.1 | The robot's cleaning history: floors, rooms and vacuum and mop results |
 | v178.8 | 2026-10 | Development | Every combination of cleaning mode, vacuum coverage and double-pass mopping started, stopped and docked |
 | v173.10 | 2026-09-08 | 0.4.0 | Map and state after a restart; vacuum and mop results in the robot's history |
@@ -49,7 +50,7 @@ changed, see [firmware alerts](firmware-intelligence.md).
   and relies on a community tool this project has not tested.
 - Removing the integration does not remove Home Assistant's access on the
   robot itself ([removal](../README.md#remove)).
-- Matic Map and its messages are in English only.
+- The guides and blueprints are in English only.
 - Assist can run a plan or stop only with a conversation agent that can use
   tools. Home Assistant's built-in sentence agent can't.
 - Not tried yet on real hardware: pairing a second robot to the same Home
