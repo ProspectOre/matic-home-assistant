@@ -47,7 +47,8 @@ export const statusBar = (page) => page.getByRole("region", { name: "Robot statu
 
 /** Opens Matic Map, at `hash`, and waits until the docked robot can be sent out. */
 export async function openMaticMap(page, hash = "") {
-  await page.goto(`/matic-map${hash}`);
+  // An editor closes by going back in history, which can cancel this load.
+  await expect(async () => { await page.goto(`/matic-map${hash}`); }).toPass({ timeout: 30_000 });
   await expect(page.getByRole("heading", { name: "Matic Map", exact: true })).toBeVisible({ timeout: 30_000 });
   // Home Assistant takes half a minute after it starts to call the map complete.
   await expect.poll(async () => {

@@ -39,6 +39,7 @@ const { outputFiles } = await build({
   format: "esm",
   target: "es2022",
 });
+globalThis.window = Object.assign(globalThis, { addEventListener() {} });
 const {
   CatalogResources, PlansEffects, SpatialScene, SpatialPose, SpatialHistory, SpatialResources,
   RoomPreviewController, HomePinResources, RunHistoryResources, previewHelpers,
@@ -46,7 +47,6 @@ const {
   entryFloorKey, entryMissionKey,
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`);
 
-globalThis.window = globalThis;
 const deferred = () => {
   let resolve;
   let reject;
