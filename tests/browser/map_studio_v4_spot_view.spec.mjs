@@ -30,6 +30,14 @@ const mount = async (page, size) => {
   await expect(panel.getByRole("button", { name: "Map options", exact: true })).toBeVisible();
   await selectMapView(panel, "2D photo");
   await page.keyboard.press("Escape");
+  // The sheet takes its height once Home's content is in, and the map gives up that room.
+  await canvas.evaluate(async (element) => {
+    const map = element.renderRoot.querySelector(".scene-canvas");
+    for (let height = 0, still = 0; still < 15; still += 1) {
+      await new Promise(requestAnimationFrame);
+      if (map.getBoundingClientRect().height !== height) [height, still] = [map.getBoundingClientRect().height, 0];
+    }
+  });
   // Close enough that a card at the bottom of the map lies over the spot.
   await canvas.evaluate((element) => {
     const { rendererController: renderer } = element;
@@ -74,14 +82,14 @@ for (const [device, size] of [["phone", { width: 390, height: 844 }], ["desktop"
     await expect(button("Add zone")).toBeVisible();
     await expect.poll(() => covered(canvas, card, SPOT)).toBe(false);
     if (device === "phone") {
-      expect(await sheet()).toBe("peek");
-      expect(await camera(canvas)).not.toEqual(before);
+      await expect.poll(sheet).toBe("peek");
+      await expect.poll(() => camera(canvas)).not.toEqual(before);
     }
     await button("Cancel").click();
     await button("Close details").click();
     await expect(card).toHaveCount(0);
     await expect.poll(() => camera(canvas)).toEqual(before);
-    expect(await sheet()).toBe(open);
+    await expect.poll(sheet).toBe(open);
   });
 }
 
