@@ -8,7 +8,7 @@
 - For one check, an admin can send one robot a room ID and `pose` with `x` and `y` in metres, `heading` in radians and the current `map_session_key`.
 - `viewpoint: Front door` uses a saved position and direction. For either precise option, `look_around` takes 2 to 4 photos evenly spaced around a full turn.
 
-Precise stops have been tested in simulation. Testing on a robot is still pending.
+Saved viewpoints worked on a real robot, which faced within 1 degree of the saved direction. `look_around` has run on the simulated robot only.
 In **Photos**, choose **Take photo** where the robot stands, or **New photo check** and
 [build it on the map](photo-routes.md#build-a-route-on-the-map).
 If you switch tabs while drafting a check, choose **New photo check** to pick up the stops on the same
