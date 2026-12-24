@@ -86,6 +86,12 @@ test("the last clean's ending never replaces the robot's status", async ({ page 
     await expect(status).toContainText("92% battery");
     await expect(status.locator(".battery-ring")).toBeVisible();
   }
+  // Offline, nothing was read yet, so nothing failed; a read that did fail says so.
+  await patch(gallery, "host", { robotConnected: false });
+  await show(null, null, "idle");
+  await expect(lastClean).toHaveCount(0);
+  await show(null, null, "error");
+  await expect(lastClean).toHaveText(/Couldn't load/);
 });
 
 test("beside a short map the status stays in view while the panel scrolls past the last clean", async ({ page }) => {

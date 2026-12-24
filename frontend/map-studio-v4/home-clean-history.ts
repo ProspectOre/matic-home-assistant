@@ -89,9 +89,10 @@ const renderLastClean = (state: HomeRootHost["state"], t: HomeRootHost["t"], dat
   if (recorded && (listed ? listed.outcome === "running" : (history?.runs.length ?? 0) < LISTED_RUNS)) {
     return ended(recordedCleanLine(recorded, t), recorded.runId);
   }
-  // Home reads the history by itself once the map is current; until then only a tap does.
+  // Home reads the history by itself once the map is current; until then only a tap does. Offline, nothing was tried.
+  if (!history && homeState(state) === "offline" && read.status !== "error") return undefined;
   if (read.status === "error" || (!history && read.status === "idle" && !canReadFloorResources(state))) return retry();
-  if (!history) return homeState(state) === "offline" ? undefined : loading();
+  if (!history) return loading();
   const run = history.runs[0];
   if (!run) return history.robotHistory ? row(last(t("v4_last_clean_none", "None yet"))) : retry();
   // Never reach past a newer clean that has no result yet. One still listed as running is read again.

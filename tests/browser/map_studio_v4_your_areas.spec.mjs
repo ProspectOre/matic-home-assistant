@@ -847,6 +847,20 @@ test.describe("home shortcuts in Home Assistant's user data", () => {
     await page.evaluate(() => window.__panelFixture.releaseService());
   });
 
+  for (const renamed of [false, true]) test(`an area's start goes Home${renamed ? ", but not over an unsaved name" : ""}`, async ({ page }) => {
+    const panel = await mountPanel(page, { initialAreasCatalog: AREA_CATALOG, userData: { [KEY]: { version: 2, pins: [{ kind: "area", id: "entryway" }], excluded: [] } } });
+    const workflow = () => page.evaluate(() => window.__pinPanel.getWorkspaceSnapshot().workflow);
+    await panel.locator(".saved-row .saved-row__open").click();
+    await page.evaluate(() => window.__panelFixture.deferNextService());
+    await panel.locator(".action-bar").getByRole("button", { name: "Clean this area", exact: true }).click();
+    await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls.length)).toBe(1);
+    const name = panel.getByRole("textbox", { name: "Area name" });
+    if (renamed) await name.fill("Front door");
+    await page.evaluate(() => window.__panelFixture.releaseService());
+    await page.waitForTimeout(300);
+    expect(await workflow()).toBe(renamed ? "areaReview" : "none");
+    if (renamed) await expect(name).toHaveValue("Front door");
+  });
 
   test("a failed write puts an unpinned shortcut back in its place", async ({ page }) => {
     const pins = [{ kind: "plan", id: "x" }, { kind: "plan", id: "daily" }, { kind: "plan", id: "y" }];
