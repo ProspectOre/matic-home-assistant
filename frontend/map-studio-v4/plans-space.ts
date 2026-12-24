@@ -39,7 +39,7 @@ export const drawHint = (t: Translate, state: WorkspaceState): string | null => 
   }
   if (!floorToken) return t("v4_area_map_loading", "Checking the current map…");
   if (state.areaDraftFloorToken !== null && state.areaDraftFloorToken !== floorToken) {
-    return t("v4_area_map_changed", "The map changed. Redraw this area on the current map before cleaning.");
+    return t("v4_area_map_changed", "The map changed. Redraw this area on the current map.");
   }
   const { tool } = state.draw;
   if (tool === "pan") return null;

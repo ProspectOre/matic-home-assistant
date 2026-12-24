@@ -40,7 +40,7 @@
   "Pause": "Pause",
   "Name and save": "Nommer et enregistrer",
   "Review": "Vérifier",
-  "The map changed. Redraw this area on the current map before cleaning.": "La carte a changé. Redessinez cette zone sur la carte actuelle avant de nettoyer.",
+  "The map changed. Redraw this area on the current map.": "La carte a changé. Redessinez cette zone sur la carte actuelle.",
   "Checking the current map…": "Vérification de la carte actuelle…",
   "Home Assistant couldn't confirm the current floor. Try again before drawing.": "Home Assistant n’a pas pu confirmer l’étage actuel. Réessayez avant de dessiner.",
   "Wait for Home Assistant to confirm the current map before cleaning.": "Attendez que Home Assistant confirme la carte actuelle avant de nettoyer.",

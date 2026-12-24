@@ -661,7 +661,7 @@ export class PhotoActions extends LitElement {
   /** Escape and browser Back go where the arrow goes; the Photos tab goes all the way (page-history.ts). */
   #back = (all = false) => { if (this.#busy || this.#tour) this.requestUpdate(); else do this.#leave(); while (all && this.#mode !== "home"); };
   #escape = (event: KeyboardEvent) => {
-    if (event.key === "Escape" && this.#mode !== "home") { event.stopPropagation(); this.#back(); }
+    if (event.key === "Escape" && this.pages.depth()) { event.stopPropagation(); this.#back(); }
   };
 
   #backTo = (check = false) => this.#t("v4_back_to", "Back to {name}", { name: check ? this.#t("v4_photo_tour", "Photo check") : this.#t("v4_photos", "Photos") });

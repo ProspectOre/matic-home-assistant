@@ -70,8 +70,6 @@ export const statusCopy = (
 ): StatusPresentation => {
   const t = (key: string, fallback: string, placeholders?: NoticePlaceholders): string =>
     translate(localize, key, fallback, placeholders, dates);
-  const confirmedRooms = (run: { completedRoomCount: number; roomCount: number }): string =>
-    t("v4_rooms_confirmed", "{completed} of {total} rooms done", { completed: run.completedRoomCount, total: run.roomCount });
   const roomProgressEstimate = (): string | undefined => {
     const timing = state.lastRun?.outcome === "running" ? state.lastRun.estimate : undefined;
     const area = roomKey(state.currentArea);
@@ -97,6 +95,8 @@ export const statusCopy = (
     return { title: state.activity === "idle" ? t("v4_stop_return", "Returning to the dock") : t("v4_stopping", "Stopping"),
       detail: t("v4_waiting_robot", "Waiting for the robot") };
   }
+  // A photo check drives, stops and drives home like any trip.
+  if (state.goingTo === "photo") return { title: t("v4_photo_check_running", "Taking photos"), detail: "" };
   const pausedTitle = (room?: string | false | null) => room ? t("v4_paused_in_room", "Paused in {room}", { room }) : t("v4_paused", "Paused");
   const stop = state.smartStop;
   if (stop) {
@@ -161,7 +161,7 @@ export const statusCopy = (
     // A queue is a changing route, not a completion record. Only the run
     // ledger confirms rooms, sometimes in a batch at the end of a mission.
     const rooms = progress?.completedRoomCount && progress.completedRoomCount < progress.roomCount
-      ? confirmedRooms(progress) : "";
+      ? t("v4_rooms_confirmed", "{completed} of {total} rooms done", { completed: progress.completedRoomCount, total: progress.roomCount }) : "";
     // The title names the place, and stays put while the robot works through its passes there.
     // A room it only crosses is not its queue's current stop, and is not being cleaned.
     const queue = state.resources.queue.value;

@@ -19,7 +19,7 @@ the plan, which opens on its rooms. Choose **Next run** to preview the run. **Re
 Under **Name and rules**, **Plan enabled** controls whether the plan can start here,
 in automations or through Home Assistant actions. Use **Pause** in the Now bar to pause a clean in progress.
 **Show on Home** updates your [shortcuts](#home-shortcuts) immediately. Tap **Done** to leave an unchanged plan.
-After edits, tap **Save** or **Cancel**. Cancel asks before discarding changes. **More actions** > **Duplicate** opens a copy to change and save as a new plan; **More actions** > **Delete** removes the plan.
+After edits, tap **Save**. The back arrow asks before discarding changes. **More actions** > **Duplicate** opens a copy to change and save as a new plan; **More actions** > **Delete** removes the plan.
 
 **Matic (Unofficial) settings** (Settings > Devices & services > Matic (Unofficial) >
 Configure) resets Smart Order. Each plan also has a
@@ -122,8 +122,8 @@ In **Plans**, **Custom areas** opens the areas saved on this floor. Choose **New
 
 1. Pick a tool: **Points** places corners, **Paint** and **Erase** brush the
    map (**Brush** sets the width), and **Move map** pans without drawing.
-   **Undo**, **Redo** and **Clear** sit in the same row; **Cancel** leaves the
-   map as it was.
+   **Undo**, **Redo** and **Clear** sit in the same row. The back arrow
+   asks before discarding what you drew.
 2. Choose **Name and save**, give the area a name, cleaning mode and coverage,
    and choose **Save area**.
 3. Open a saved area to clean it, change its settings or redraw it. **Show on Home** adds a shortcut.

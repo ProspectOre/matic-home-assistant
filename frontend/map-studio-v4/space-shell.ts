@@ -66,25 +66,26 @@ export const areaActions = (
   selectedPrimary: PrimaryAction | NoButtonAction,
   drawOverlayReady: boolean,
 ): { primary: PrimaryAction | NoButtonAction; redraw: PrimaryAction | null; tertiary: PrimaryAction | null } => {
-  const primary = !drawOverlayReady && ["review-area", "save-area", "clean-area-once"].includes(selectedPrimary.id)
-    ? { ...selectedPrimary, enabled: false,
-      reason: "Wait for map drawing to load before reviewing or saving this area.",
-      reasonKey: "v4_draw_overlay_action_unavailable" } as PrimaryAction
-    : selectedPrimary;
+  const drawn = <Action extends PrimaryAction | NoButtonAction>(action: Action): Action | PrimaryAction =>
+    !drawOverlayReady && ["review-area", "save-area", "clean-area-once"].includes(action.id)
+      ? { ...action, enabled: false,
+        reason: "Wait for map drawing to load before reviewing or saving this area.",
+        reasonKey: "v4_draw_overlay_action_unavailable" } as PrimaryAction
+      : action;
   const held = heldReasonKey(state);
   const redraw: PrimaryAction | null = state.workflow === "areaReview"
     ? { id: "redraw", label: "Redraw", labelKey: "v4_edit_outline", kind: "neutral", enabled: !held, ...(held ?? {}) }
     : null;
   const tertiary: PrimaryAction | null = state.workflow === "areaReview" && state.areaDraft.id === null
-    ? state.areaOrigin === "home" ? { ...saveAreaAction(state), kind: "neutral" } : {
+    ? drawn(state.areaOrigin === "home" ? { ...saveAreaAction(state), kind: "neutral" } : {
         id: "clean-area-once", label: "Clean once", labelKey: "v4_clean_area_once", kind: "neutral",
         enabled: state.draw.circles.length > 0 && canStartMotion(state) && canEditCoordinates(state),
         ...(!state.draw.circles.length ? { reason: "Draw an area to clean it.", reasonKey: "v4_reason_run_area_draw" }
           : canStartMotion(state) && canEditCoordinates(state) ? {}
             : { reason: "Can't clean this area until the map and robot are ready.", reasonKey: "v4_reason_run_area_unavailable" }),
-      }
+      })
     : null;
-  return { primary, redraw, tertiary };
+  return { primary: drawn(selectedPrimary), redraw, tertiary };
 };
 
 const DRAW_OVERLAY_STATUS_COPY: ChunkStatusCopy = {

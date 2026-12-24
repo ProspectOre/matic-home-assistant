@@ -57,6 +57,14 @@ test("comparison keeps current robot work visible", () => {
   }
 });
 
+test("a photo check reads the same on every drive, and gives way to trouble and to a Stop", () => {
+  const checking = { ...createGalleryState("ready"), goingTo: "photo" };
+  for (const activity of ["returning", "idle", "docked"]) assert.equal(statusCopy({ ...checking, activity }).title, "Taking photos", activity);
+  assert.equal(statusCopy({ ...checking, activity: "problem" }).title, "Robot needs help");
+  assert.equal(statusCopy({ ...checking, host: { ...checking.host, robotConnected: false } }).title, "Robot offline");
+  assert.equal(statusCopy({ ...checking, command: "settling" }).title, "Stopping");
+});
+
 test("shouldToast skips a notice that repeats the status line", () => {
   const status = { title: "Robot offline", detail: "Reconnect it to clean." };
   const notice = (tone, fallback) => ({ tone, key: "v4_notice_sample", fallback });

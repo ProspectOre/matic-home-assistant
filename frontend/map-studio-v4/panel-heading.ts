@@ -2,6 +2,7 @@ import { html, nothing } from "lit";
 import type { WorkspaceIntent, WorkspaceState } from "./contracts";
 import { leavePlanEditor, roomSheetOpen } from "./draft-navigation";
 import type { Translate } from "./plan-copy";
+import { parentOf } from "./spaces";
 
 /** The room or custom area whose settings are open, by name. */
 const openRoomName = (state: WorkspaceState): string | null => {
@@ -29,13 +30,16 @@ export const panelTitle = (state: WorkspaceState, title: string, t: Translate) =
 
 /**
  * Where Back goes from a page inside its workflow: a room's settings to the
- * plan or the room list, and a saved plan's editor to the plan. Anywhere else
- * it goes to the workflow's parent.
+ * plan or the room list, a saved plan's editor to the plan, and a redraw to its
+ * area by the area's own name. Anywhere else it goes to the workflow's parent.
  */
 export const panelBack = (state: WorkspaceState, t: Translate): { readonly name: string; readonly intent: WorkspaceIntent } | null => {
   const plan = state.planDraft.name.trim() || (state.planDraft.id ? t("v4_edit_plan", "Edit plan") : t("v4_new_plan", "New plan"));
   if (roomSheetOpen(state)) {
     return { name: state.workflow === "rooms" ? t("v4_choose_rooms", "Choose rooms") : plan, intent: { type: "open-room", roomId: null } };
+  }
+  if (parentOf(state) === "areaReview") {
+    return { name: state.areaDraft.name, intent: { type: "select-area", areaId: state.areaDraft.id, workflow: "areaReview" } };
   }
   if (state.workflow !== "plan" || state.planView !== "edit") return null;
   const intent = leavePlanEditor(state);

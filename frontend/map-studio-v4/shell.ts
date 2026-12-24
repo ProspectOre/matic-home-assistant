@@ -1199,21 +1199,17 @@ export class MaticMapShellV4 extends LitElement {
     const parent = parentOf(state);
     const inner = this.#shared(state)?.panelBack(state, this.#t);
     if (!inner && parent === null) return nothing;
-    // A redraw goes back to its area by the area's own name.
-    const label = this.#t("v4_back_to", "Back to {name}", { name: inner?.name
-      ?? (parent === "areaReview" ? state.areaDraft.name : this.#workflowCopy({ ...state, workflow: parent! }).title) });
+    const saving = state.pendingAction === "save-plan";
+    const label = this.#t("v4_back_to", "Back to {name}", { name: inner?.name ?? this.#workflowCopy({ ...state, workflow: parent! }).title });
     return html`<button
       class="panel-back ms-btn ms-btn--icon"
       type="button"
       aria-label=${label}
       title=${label}
-      aria-disabled=${state.pendingAction === "save-plan" ? "true" : nothing}
+      aria-disabled=${saving || nothing}
       data-dialog-launcher="discardDraft"
       @click=${(event: Event) => {
-        if (state.pendingAction === "save-plan") return;
-        this.#leave(inner?.intent ?? (parent === "areaReview"
-          ? { type: "select-area", areaId: state.areaDraft.id, workflow: "areaReview" } : { type: "open-workflow", workflow: parent! }),
-        event.currentTarget);
+        if (!saving) this.#leave(inner?.intent ?? { type: "open-workflow", workflow: parent! }, event.currentTarget);
       }}
     >${icon(iconBack, { directional: true })}</button>`;
   }

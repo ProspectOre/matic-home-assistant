@@ -230,6 +230,7 @@ for (const [label, viewport] of [
     expect(staleState.workflow).toBe("areaReview");
     expect(staleState.token).not.toBe(changedFloor);
     await expect(shell.getByRole("button", { name: "Clean once", exact: true })).toBeDisabled();
+    await expect(shell.getByRole("button", { name: "Save area", exact: true })).toBeDisabled();
     expect(await page.evaluate(() => ({
       reviews: window.__panelFixture.areaRequests.filter(({ method }) => method === "REVIEW").length,
       saves: window.__panelFixture.areaRequests.filter(({ method }) => method === "POST").length,

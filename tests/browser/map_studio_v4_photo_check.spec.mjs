@@ -287,6 +287,10 @@ test("browser Back leaves Photos while a check from the builder runs", async ({ 
   await controls.getByRole("button", { name: "Start check" }).click();
   await expect(controls).toHaveAttribute("live", "");
   await expect.poll(() => page.evaluate(() => history.state?.maticPage ?? 0)).toBe(0);
+  // Escape isn't kept from the rest of the page either.
+  await page.evaluate(() => window.addEventListener("keydown", (event) => { window.__escaped = event.key; }, { once: true }));
+  await controls.getByRole("button", { name: "Stop check" }).press("Escape");
+  expect(await page.evaluate(() => window.__escaped)).toBe("Escape");
   // As from Photos' first page: the entry before Matic Map.
   await page.goBack();
   await expect(page).toHaveURL("about:blank");

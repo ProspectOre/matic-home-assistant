@@ -42,7 +42,7 @@
     "v4_action_pause": "Pausar",
     "v4_action_review_area": "Nombrar y guardar",
     "v4_action_review_area_once": "Revisar",
-    "v4_area_map_changed": "El mapa cambió. Vuelve a dibujar esta área en el mapa actual antes de limpiar.",
+    "v4_area_map_changed": "El mapa cambió. Vuelve a dibujar esta área en el mapa actual.",
     "v4_area_map_loading": "Comprobando el mapa actual…",
     "v4_area_map_unavailable": "Home Assistant no pudo confirmar el piso actual. Inténtalo de nuevo antes de dibujar.",
     "v4_area_review_wait_map": "Espera a que Home Assistant confirme el mapa actual antes de limpiar.",

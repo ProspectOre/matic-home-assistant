@@ -42,7 +42,7 @@
     "v4_action_pause": "Pause",
     "v4_action_review_area": "Nommer et enregistrer",
     "v4_action_review_area_once": "Vérifier",
-    "v4_area_map_changed": "La carte a changé. Redessinez cette zone sur la carte actuelle avant de nettoyer.",
+    "v4_area_map_changed": "La carte a changé. Redessinez cette zone sur la carte actuelle.",
     "v4_area_map_loading": "Vérification de la carte actuelle…",
     "v4_area_map_unavailable": "Home Assistant n’a pas pu confirmer l’étage actuel. Réessayez avant de dessiner.",
     "v4_area_review_wait_map": "Attendez que Home Assistant confirme la carte actuelle avant de nettoyer.",

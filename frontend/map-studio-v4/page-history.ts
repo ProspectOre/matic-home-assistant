@@ -14,7 +14,7 @@ export class PageHistory implements ReactiveController {
   #layer: number | undefined;
   #settle: number | undefined;
 
-  constructor(private readonly host: ReactiveControllerHost, private readonly depth: () => number, private readonly back: (all?: boolean) => void) {
+  constructor(private readonly host: ReactiveControllerHost, readonly depth: () => number, private readonly back: (all?: boolean) => void) {
     host.addController(this);
   }
 
