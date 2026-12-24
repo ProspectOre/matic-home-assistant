@@ -126,7 +126,8 @@ a restart only when the robot's history shows nothing but the area since it
 started; an area that was the run's first part has no such history, so that
 run ends.
 
-This has been checked on the simulator only, not yet on a robot.
+Tried on a real robot, it set off for the next room about 12 seconds after the
+skip, without a trip to the dock.
 
 ## Limits
 
@@ -144,5 +145,5 @@ This has been checked on the simulator only, not yet on a robot.
 - Skipping the only room left is refused; stop the clean instead. So is
   skipping the area being cleaned when no part of the run follows it.
 - Skip and Clean room again match recordings of the Matic app's own changes on
-  a live robot. Clean room next matches the app's encoder but has not yet been
-  seen reordering rooms on a robot.
+  a live robot. Clean room next matches the app's encoder and reordered the
+  rooms in a real robot's queue.
