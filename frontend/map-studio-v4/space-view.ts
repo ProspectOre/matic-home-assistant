@@ -10,6 +10,7 @@ import type { DateFormat, Localize, ResourceState, Workflow, WorkspaceIntent, Wo
 import { WORKSPACE_INTENT_EVENT } from "./map-canvas";
 import { heldReasonKey, initialWorkspaceState } from "./state";
 import { translate } from "./localize";
+import { messageText } from "./message-text";
 
 type ResourceWorkflow = Extract<Workflow, "rooms" | "plans" | "plan" | "areas" | "draw" | "areaReview" | "history">;
 
@@ -44,7 +45,6 @@ font: var(--ms-t-meta);
 }
 .group { display: grid; gap: var(--ms-space-2); }
 
-.problem p { margin: 0; }
 @media (forced-colors: active) { .floor[aria-current="true"] { forced-color-adjust: none; color: HighlightText; background: Highlight; border-color: Highlight; } }
 .toolbar { display: flex; flex-wrap: wrap; gap: var(--ms-space-2); }
 .floor small, .snapshot small { margin-inline-start: auto; color: color-mix(in srgb, var(--ms-text) 78%, var(--ms-local)); font-weight: var(--ms-w-regular); }
@@ -119,14 +119,12 @@ font: var(--ms-t-meta);
     if (value === null && (status === "idle" || status === "loading")) return html`<div class="loading" role="status">${copy.loading}</div>`;
     if (status === "error") {
       return html`
-        <div class="stack">
-          <div class="problem" role="alert">${copy.unavailable}</div>
-          <div class="toolbar">
-            <button class="ms-btn ms-btn--secondary" type="button" @click=${(event: Event) => {
-              if (problem === "plan-module-unavailable" || problem === "history-module-unavailable") this.retry(event);
-              else this.emit({ type: "open-workflow", workflow });
-            }}>${this.t("v4_retry", "Try again")}</button>
-          </div>
+        <div class="problem">
+          <p role="alert">${messageText(copy.unavailable)}</p>
+          <button class="ms-btn ms-btn--secondary" type="button" @click=${(event: Event) => {
+            if (problem === "plan-module-unavailable" || problem === "history-module-unavailable") this.retry(event);
+            else this.emit({ type: "open-workflow", workflow });
+          }}>${this.t("v4_retry", "Try again")}</button>
         </div>
       `;
     }

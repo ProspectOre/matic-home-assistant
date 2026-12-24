@@ -4,7 +4,8 @@ import { BackendError, type MaticBackend } from "./backend";
 import type { DateFormat, Localize, PhotoMarks } from "./contracts";
 import type { RouteMarks } from "./photo-route-marks";
 import { actionStyles } from "./photo-actions-styles";
-import { messageStyles } from "./message-styles";
+import { alertStyles, messageStyles } from "./message-styles";
+import { messageText } from "./message-text";
 import { NUDGE, cameraStyles, type Stop, type Pose } from "./tour-camera";
 import { mapRooms, nearestOrder, roomAt, roomCenter, routeMarks, routeStops, tapped } from "./photo-route-map";
 import { privacyForm, privacyStyles } from "./photo-privacy";
@@ -48,7 +49,7 @@ export class PhotoActions extends LitElement {
   /** Where the map was last tapped, to start or build a check. */
   tap: PhotoMarks["tap"] = null;
 
-  static override styles = [tokens, base, controls, selectControls, formControls, cameraStyles, privacyStyles, liveStyles, routeListStyles, messageStyles, actionStyles];
+  static override styles = [tokens, base, controls, selectControls, formControls, cameraStyles, privacyStyles, liveStyles, routeListStyles, messageStyles, alertStyles, actionStyles];
 
   backend!: MaticBackend;
   entryId!: string;
@@ -991,8 +992,7 @@ export class PhotoActions extends LitElement {
           ? this.#t("v4_photo_robot_wait", "Photo checks need a connected robot.")
           : this.#t("v4_photo_rooms_wait", "Photo checks need the room map.")}
           <button class="ms-btn" @click=${() => void this.#load()}>${this.#t("v4_photo_retry_controls", "Reload photo controls")}</button></p>` : nothing}
-      ${this.#message ? this.#message === this.#alertText ? html`<p class="feedback notice" data-tone="error" role="alert">${this.#message}</p>`
-        : html`<p class="feedback notice" role="status">${this.#message}</p>` : nothing}
+      ${!this.#message ? nothing : this.#message === this.#alertText ? html`<p class="feedback notice" data-tone="error" role="alert">${messageText(this.#message)}</p>` : html`<p class="feedback notice" role="status">${messageText(this.#message)}</p>`}
       ${(this.#tour || s.running) && this.#failed ? html`<button class="ms-btn" @click=${() => void this.#load()}>${this.#t("v4_retry", "Try again")}</button>` : nothing}
     </div>`;
   }

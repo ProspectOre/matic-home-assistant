@@ -1509,7 +1509,7 @@ test.describe("Map Studio v0.4 foundation", () => {
   test("a next run that can't be checked says why and offers Try again", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plan-legacy-oversized" });
     await gallery.evaluate((element) => element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), planView: "run" }));
-    await expect(gallery.locator(".problem")).toHaveText("Can't run this plan until it has 100 rooms or fewer.");
+    await expect(gallery.locator(".problem p")).toHaveText("Can't run this plan until it has 100 rooms or fewer.");
     const intents = await page.evaluateHandle(() => {
       const seen = [];
       document.addEventListener("matic-workspace-intent", (event) => seen.push(event.detail), true);
@@ -1616,7 +1616,7 @@ test.describe("Map Studio v0.4 foundation", () => {
         const plans = catalog.plans.map((plan) => ({ ...plan, nextRunPreview: preview && { ...plan.nextRunPreview, ...preview } }));
         element.replaceWorkspaceState({ ...state, resources: { ...state.resources, plans: { ...state.resources.plans, value: { ...catalog, plans } } } });
       }, preview);
-      await expect(gallery.locator(".problem")).toHaveText("Home Assistant couldn't check this plan's next run.");
+      await expect(gallery.locator(".problem p")).toHaveText("Home Assistant couldn't check this plan's next run.");
       await expect(gallery.getByRole("button", { name: "Try again", exact: true })).toBeVisible();
     }
   });
@@ -1671,7 +1671,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(gallery.getByText("Can't run this plan until you turn it on.")).toHaveCount(0);
     // The save is done but the preview still says paused: it is stale, so it is retried.
     await gallery.evaluate((element, base) => element.replaceWorkspaceState({ ...base, planDraft: { ...base.planDraft, enabled: true } }), base);
-    await expect(gallery.locator(".problem")).toHaveText("Home Assistant couldn't check this plan's next run.");
+    await expect(gallery.locator(".problem p")).toHaveText("Home Assistant couldn't check this plan's next run.");
   });
 
   test("delete dialogs use a generic title, the bare verb and the saved name", async ({ page }) => {
@@ -10179,7 +10179,7 @@ test.describe("plan shell", () => {
     await expect(panel.getByRole("dialog")).toHaveCount(0);
     await expect(panel.getByRole("heading", { level: 2 })).toHaveText("Plans");
     await expect(panel.locator('[data-plan-row="daily"]')).toContainText("Daily tidy");
-    await expect(panel.locator("[data-notice-slot]")).toHaveText("Plan saved");
+    await expect(panel.locator("[data-notice-toast]")).toHaveText("Plan saved");
     expect(await page.evaluate(() => window.__panelFixture.serviceCalls.map(({ service, data }) => [service, data.name])))
       .toEqual([["save_plan", "Daily tidy"]]);
   });
@@ -10190,7 +10190,7 @@ test.describe("plan shell", () => {
     await panel.getByRole("menuitem", { name: "Delete", exact: true }).click();
     await panel.getByRole("dialog", { name: "Delete plan?" }).getByRole("button", { name: "Delete", exact: true }).click();
     await expect(panel.getByRole("heading", { level: 2, name: "Plans" })).toBeFocused();
-    await expect(panel.locator("[data-notice-slot]")).toHaveText("Plan deleted");
+    await expect(panel.locator("[data-notice-slot]")).toHaveCount(0);
     await expect(panel.locator("[data-notice-toast]")).toHaveText("Plan deleted");
     expect(await page.evaluate(() => window.__panelFixture.serviceCalls.map(({ service, data }) => [service, data])))
       .toEqual([["delete_plan", { plan: "daily" }]]);

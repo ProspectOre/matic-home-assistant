@@ -3,6 +3,7 @@
 import { html, nothing } from "lit";
 import type { WorkspaceNotice, WorkspaceState } from "./contracts";
 import type { MapPoint } from "./renderer-camera";
+import { alertStyles } from "./message-styles";
 
 export type Translate = (key: string, fallback: string, placeholders?: WorkspaceNotice["placeholders"]) => string;
 
@@ -41,7 +42,7 @@ interface CircleForm<Kind extends string> extends CircleFormActions<Kind> {
 export const editStyles = html`<style>
   .zone-edit { display: grid; gap: var(--ms-space-2); margin-block-start: var(--ms-space-2); }
   .zone-edit p { margin: 0; }
-  .zone-edit [role="alert"] { color: color-mix(in srgb, var(--ms-danger) 82%, var(--ms-text)); }
+  ${alertStyles}
   .zone-edit [role="status"]:empty { position: absolute; }
   .zone-edit .inspect-actions { margin: 0; }
   .zone-edit fieldset { display: grid; gap: var(--ms-space-1); margin: 0; padding: 0; border: 0; }

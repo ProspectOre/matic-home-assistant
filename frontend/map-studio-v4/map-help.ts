@@ -114,7 +114,6 @@ export const renderMapHelp = ({ state, coarse, t, close }: MapHelpContext) => {
   return html`
     <style>
       .map-rail { --help-top: var(--row); --help-bottom: 116px; }
-      .map-root:has(.ms-chip--selected) .map-rail { --help-bottom: calc(116px + 4rem); }
       :host([narrow]) .map-rail { --help-bottom: calc(var(--map-sheet-offset, 0px) + 44px + var(--ms-space-2)); }
       .map-rail:has(> .ms-chip) { --help-top: calc(2 * var(--row)); }
       .map-rail .map-tools { --tools-top: calc(44px + var(--ms-space-2)); }

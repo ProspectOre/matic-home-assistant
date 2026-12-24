@@ -5,7 +5,7 @@
   "Area name": "Nombre del área",
   "New area": "Nueva área",
   "Paint": "Pintar",
-  "Home Assistant can't use this area as it was saved, so redraw it.": "Home Assistant no puede usar esta área tal como se guardó. Vuelve a dibujarla.",
+  "Redraw this area. Home Assistant can't use it as it was saved.": "Vuelve a dibujar esta área. Home Assistant no puede usarla tal como se guardó.",
   "The map changed since this area was saved. Check its outline on the current map, then confirm it or redraw it.": "El mapa cambió desde que se guardó esta área. Revisa su contorno en el mapa actual y luego confírmalo o vuelve a dibujarlo.",
   "The map changed since this area was saved. Check its circles on the current map, then confirm them or redraw the area.": "El mapa cambió desde que se guardó esta área. Revisa sus círculos en el mapa actual y luego confírmalos o vuelve a dibujar el área.",
   "The map changed since this area was saved, and its saved shape can't be shown. Redraw the area.": "El mapa cambió desde que se guardó esta área y su forma guardada no se puede mostrar. Vuelve a dibujar el área.",

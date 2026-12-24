@@ -8,6 +8,7 @@ import { translate } from "./localize";
 import type { Translate } from "./plan-copy";
 import { selectControls } from "./select-controls";
 import { base, tokens } from "./tokens";
+import { alertStyles } from "./message-styles";
 
 export const WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"] as const;
 export type ScheduleKind = "cleaning" | "refill";
@@ -47,7 +48,7 @@ class ScheduleForm extends LitElement {
     dates: { attribute: false },
   };
 
-  static override styles = [tokens, base, controls, selectControls, formControls, css`
+  static override styles = [tokens, base, controls, selectControls, formControls, alertStyles, css`
 :host { display: block; }
 form { display: grid; gap: var(--ms-space-3); padding: var(--ms-space-3) var(--ms-space-4); }
 p { margin: 0; overflow-wrap: anywhere; }
@@ -60,7 +61,6 @@ legend { margin-block-end: var(--ms-space-1); padding: 0; color: var(--ms-text-q
 .days .ms-btn[aria-pressed="true"] { border-color: var(--ms-resolved-indicator, var(--ms-accent)); }
 .actions .ms-btn { flex: 1 1 auto; }
 .rooms { max-block-size: 16rem; overflow-y: auto; border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); }
-.error { color: color-mix(in srgb, var(--ms-danger) 82%, var(--ms-text)); font: var(--ms-t-meta); }
 `];
 
   draft!: ScheduleDraft;

@@ -329,7 +329,7 @@ test("info notices toast in Full map", async ({ page }) => {
   expect(gap).toBeLessThanOrEqual(24);
 });
 
-test("the toast hides on its timer but the slot keeps the notice", async ({ page }) => {
+test("a toast hides on its timer; the slot then keeps an error, and a success is over", async ({ page }) => {
   await page.clock.install();
   const gallery = await loadGallery(page);
   await freezeClock(page);
@@ -341,7 +341,7 @@ test("the toast hides on its timer but the slot keeps the notice", async ({ page
   await expect(toast).toBeVisible();
   await page.clock.runFor(100);
   await expect(toast).toBeHidden();
-  await expect(gallery.locator("[data-notice-slot]")).toContainText("Timed sample");
+  await expect(gallery.locator("[data-notice-slot]")).toHaveCount(0);
   expect(await galleryNotice(page)).toMatchObject({ tone: "success", fallback: "Timed sample" });
 
   // Errors stay for ten seconds.
@@ -352,6 +352,7 @@ test("the toast hides on its timer but the slot keeps the notice", async ({ page
   await page.clock.runFor(100);
   await expect(toast).toBeHidden();
   expect(await galleryNotice(page)).toMatchObject({ tone: "error", fallback: "Timed error" });
+  await expect(gallery.locator("[data-notice-slot]")).toContainText("Timed error");
 });
 
 test("a success toast finishes its timer after Back clears the slot", async ({ page }) => {
@@ -407,22 +408,24 @@ test("slot Close clears the notice and the toast's Hide notification hides only 
   const gallery = await loadGallery(page);
   const toast = gallery.locator("[data-notice-toast]");
   const slot = gallery.locator("[data-notice-slot]");
-  await setGalleryNotice(page, sampleNotice("success", "Closable sample"));
+  await setGalleryNotice(page, sampleNotice("error", "Closable sample"));
   await expect(toast).toBeVisible();
-  await expect(slot).toBeVisible();
+  await expect(slot).toHaveCount(0);
 
   const toastClose = toast.getByRole("button", { name: "Hide notification", exact: true });
   const slotClose = slot.getByRole("button", { name: "Close", exact: true });
-  for (const close of [toastClose, slotClose]) {
+  const isTouchSized = async (close) => {
     const box = await close.boundingBox();
     expect(box.width).toBeGreaterThanOrEqual(44);
     expect(box.height).toBeGreaterThanOrEqual(44);
-  }
+  };
+  await isTouchSized(toastClose);
 
   await toastClose.click();
   await expect(toast).toBeHidden();
   await expect(slot).toContainText("Closable sample");
-  expect(await galleryNotice(page)).toMatchObject({ tone: "success", fallback: "Closable sample" });
+  await isTouchSized(slotClose);
+  expect(await galleryNotice(page)).toMatchObject({ tone: "error", fallback: "Closable sample" });
 
   await slotClose.click();
   await expect(slot).toHaveCount(0);
@@ -468,7 +471,7 @@ test("a detached and reattached shell does not keep a stale toast", async ({ pag
   const gallery = await loadGallery(page);
   await freezeClock(page);
   const toast = gallery.locator("[data-notice-toast]");
-  await setGalleryNotice(page, sampleNotice("success", "Detached sample"));
+  await setGalleryNotice(page, sampleNotice("error", "Detached sample"));
   await expect(toast).toBeVisible();
 
   await page.evaluate(async (tag) => {
@@ -480,7 +483,7 @@ test("a detached and reattached shell does not keep a stale toast", async ({ pag
   }, GALLERY_TAG);
   await expect(toast).toBeHidden();
   await expect(gallery.locator("[data-notice-slot]")).toContainText("Detached sample");
-  expect(await galleryNotice(page)).toMatchObject({ tone: "success", fallback: "Detached sample" });
+  expect(await galleryNotice(page)).toMatchObject({ tone: "error", fallback: "Detached sample" });
 });
 
 test("a toast replaced under the pointer keeps its timer paused", async ({ page }) => {
@@ -876,16 +879,14 @@ test("workflow problems and warnings use plain cards without a tint or a coloure
     await expect(box, scenario).toBeVisible();
     const colours = await box.evaluate((element) => {
       const probe = document.createElement("span");
-      probe.style.color = "var(--ms-text)";
       element.after(probe);
       const style = getComputedStyle(element);
       probe.style.background = "var(--ms-surface-card)";
-      const result = { text: style.color, primary: getComputedStyle(probe).color, fill: style.backgroundColor, card: getComputedStyle(probe).backgroundColor,
+      const result = { fill: style.backgroundColor, card: getComputedStyle(probe).backgroundColor,
         edges: new Set([style.borderInlineStartWidth, style.borderInlineEndWidth]).size + new Set([style.borderInlineStartColor, style.borderInlineEndColor]).size };
       probe.remove();
       return result;
     });
-    expect(colours.text, scenario).toBe(colours.primary);
     expect(colours.fill, scenario).toBe(colours.card);
     expect(colours.edges, scenario).toBe(2);
     await page.emulateMedia({ forcedColors: "active" });
@@ -920,8 +921,8 @@ test("a wide toast is centred over the canvas", async ({ page }) => {
 
 test("slot, toast and canvas chip carry no live role", async ({ page }) => {
   const gallery = await loadGallery(page);
-  await setGalleryNotice(page, sampleNotice("success", "Silent surfaces sample"));
-  for (const surface of [gallery.locator("[data-notice-slot]"), gallery.locator("[data-notice-toast]")]) {
+  await setGalleryNotice(page, sampleNotice("error", "Silent surfaces sample"));
+  for (const surface of [gallery.locator("[data-notice-toast]"), gallery.locator("[data-notice-slot]")]) {
     await expect(surface).toBeVisible();
     expect(await surface.evaluate((element) => {
       // The toast's region role names a landmark; it is not a live role.
@@ -935,6 +936,8 @@ test("slot, toast and canvas chip carry no live role", async ({ page }) => {
       }
       return found.filter(Boolean);
     })).toEqual([]);
+    // Hiding the toast hands the notice to the slot.
+    if (await surface.getAttribute("data-notice-toast") !== null) await surface.getByRole("button").click();
   }
 
   const offline = await loadGallery(page, { scenario: "ha-offline" });

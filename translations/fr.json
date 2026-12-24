@@ -5,7 +5,7 @@
   "Area name": "Nom de la zone",
   "New area": "Nouvelle zone",
   "Paint": "Peindre",
-  "Home Assistant can't use this area as it was saved, so redraw it.": "Home Assistant ne peut pas utiliser cette zone telle qu’elle a été enregistrée. Redessinez-la.",
+  "Redraw this area. Home Assistant can't use it as it was saved.": "Redessinez cette zone. Home Assistant ne peut pas l’utiliser telle qu’elle a été enregistrée.",
   "The map changed since this area was saved. Check its outline on the current map, then confirm it or redraw it.": "La carte a changé depuis l’enregistrement de cette zone. Vérifiez son contour sur la carte actuelle, puis confirmez-le ou redessinez-le.",
   "The map changed since this area was saved. Check its circles on the current map, then confirm them or redraw the area.": "La carte a changé depuis l’enregistrement de cette zone. Vérifiez ses cercles sur la carte actuelle, puis confirmez-les ou redessinez la zone.",
   "The map changed since this area was saved, and its saved shape can't be shown. Redraw the area.": "La carte a changé depuis l’enregistrement de cette zone et sa forme enregistrée ne peut pas être affichée. Redessinez la zone.",

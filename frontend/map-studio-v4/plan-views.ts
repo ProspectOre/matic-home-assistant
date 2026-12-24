@@ -31,6 +31,7 @@ import { cleanUnderWay, savedPlanRow } from "./saved-row";
 import { planViewStyles } from "./plan-view-styles";
 import { zoneOverlapNotes } from "./zone-style";
 import { roomSheetOpen } from "./draft-navigation";
+import { messageText } from "./message-text";
 
 // The Run view says what failed and puts Try again right below it; Run plan's
 // own reason, shown here and on Home and Plans, says what it waits for.
@@ -317,12 +318,12 @@ export class MaticPlanViewsV4 extends LitElement {
       ${boundaries.length ? html`<p class="ms-meta">${this.#t("v4_room_parts", "{count} parts · The robot may dock between parts", {
         count: this.#count(boundaries.length + 1),
       })}</p>` : nothing}
-      ${problem ? html`<p class="problem">${this.#t(problem.reasonKey, problem.reason)}</p>
+      ${problem ? html`<div class="problem"><p>${messageText(this.#t(problem.reasonKey, problem.reason))}</p>
         ${blocker === "area_map_changed"
           ? html`<button class="ms-btn ms-btn--secondary" type="button" @click=${() => this.#intent({ type: "open-workflow", workflow: "areas" })}>${this.#t("v4_custom_areas", "Custom areas")}</button>`
           : blocker === "room_missing"
             ? html`<button class="ms-btn ms-btn--secondary" type="button" @click=${() => this.#intent({ type: "set-plan-view", view: "edit", roomId: null })}>${this.#t("v4_edit", "Edit")}</button>`
-            : html`<button class="ms-btn ms-btn--secondary" type="button" @click=${() => this.#intent({ type: "open-workflow", workflow: "plan" })}>${this.#t("v4_retry", "Try again")}</button>`}` : nothing}
+            : html`<button class="ms-btn ms-btn--secondary" type="button" @click=${() => this.#intent({ type: "open-workflow", workflow: "plan" })}>${this.#t("v4_retry", "Try again")}</button>`}</div>` : nothing}
       ${common ? html`<p class="run-setting" id="run-setting">${common}</p>` : nothing}
       ${ready && ordered ? html`<ol class="ms-group" role="list" aria-labelledby="run-heading" aria-describedby=${common ? "run-setting" : nothing}>${rows}</ol>` : html`<ul class="ms-group" role="list" aria-labelledby="run-heading" aria-describedby=${common ? "run-setting" : nothing}>${rows}</ul>`}
       ${skipped}

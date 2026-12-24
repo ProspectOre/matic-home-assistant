@@ -758,7 +758,7 @@ for (const kind of ["plan", "area"]) {
       const failedView = await observe();
       const failed = {
         status: (plan ? store.value.resources.plans : store.value.resources.areas).status,
-        problem: shell.shadowRoot.querySelector(PLANS_SPACE_TAG)?.shadowRoot?.querySelector(".problem")?.textContent.replace(/\s+/gu, " ").trim() ?? null,
+        problem: shell.shadowRoot.querySelector(PLANS_SPACE_TAG)?.shadowRoot?.querySelector(".problem p")?.textContent.replace(/\s+/gu, " ").trim() ?? null,
         ...failedView,
       };
       catalog = plan

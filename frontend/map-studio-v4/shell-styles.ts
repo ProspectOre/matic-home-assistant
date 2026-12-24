@@ -16,7 +16,6 @@ export const statusStyles = css`
     /* Notice slot and toast: the
        text and card stay plain; the glyph alone carries the tone. */
     .notice {
-      --notice-tone: var(--ms-accent);
       --ms-local: var(--ms-surface-card);
       display: flex;
       gap: var(--ms-space-2);
@@ -24,14 +23,15 @@ export const statusStyles = css`
       padding-inline-start: var(--ms-space-3);
       border-radius: var(--ms-radius-md);
       background: var(--ms-local);
-      color: var(--ms-text);
+      color: var(--ms-text-quiet);
       font: var(--ms-t-meta);
     }
-    .notice[data-tone="success"] { --notice-tone: var(--ms-success); }
-    .notice[data-tone="warning"] { --notice-tone: var(--ms-warning); }
-    .notice[data-tone="error"] { --notice-tone: var(--ms-danger); }
-    .notice > .ms-icon { color: var(--notice-tone); }
+    .notice strong { display: block; color: var(--ms-text); font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
+    .notice > .ms-icon { --ms-icon: 1.5rem; color: var(--ms-accent); }
     .notice > .ms-btn { flex: none; }
+    .notice[data-tone="warning"] > .ms-icon { color: var(--ms-warning); }
+    .notice[data-tone="error"] > .ms-icon { color: var(--ms-danger); }
+    .notice[data-tone="success"] > .ms-icon { color: var(--ms-success); }
     .notice-text { flex: 1; min-inline-size: 0; padding-block: var(--ms-space-2); }
 `;
 
@@ -157,6 +157,7 @@ export const shellStyles = [tokens, base, controls, statusStyles, css`
     :is(.panel-top, .sheet-body, .workflow-body):focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: -2px; }
 
     [data-notice-slot] { margin-block-start: var(--ms-space-3); }
+    .narrow [data-notice-slot] { margin-block-end: var(--ms-space-2); }
     /* One placement: centred in the map canvas, --ms-toast-offset up. */
     .notice-toast {
       position: absolute;
@@ -170,9 +171,9 @@ export const shellStyles = [tokens, base, controls, statusStyles, css`
     }
     .notice-toast[hidden] { display: none; }
 
-    .problem { display: grid; gap: var(--ms-space-2); padding: var(--ms-space-4); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); }
-    .problem p, .loading { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
-    .problem .ms-btn { justify-self: start; }
+    .problem { display: grid; gap: var(--ms-space-3); justify-items: start; padding: var(--ms-space-4); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); }
+    .problem p { margin: 0; font-weight: var(--ms-w-medium); }
+    .loading { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 
 
     .now-pill {

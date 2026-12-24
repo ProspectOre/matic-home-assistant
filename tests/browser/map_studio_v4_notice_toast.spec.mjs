@@ -50,3 +50,24 @@ test("@mobile the full-map toast clears the pill above a bottom safe-area inset"
   const [hudBox, toastBox] = [await hud.boundingBox(), await toast.boundingBox()];
   expect(toastBox.y + toastBox.height).toBeLessThanOrEqual(hudBox.y);
 });
+
+test("each tone has its own color and shape, whatever Home Assistant's theme sets", async ({ page }) => {
+  const seen = { light: [], dark: [] };
+  for (const scheme of ["light", "dark"]) {
+    await page.emulateMedia({ colorScheme: scheme });
+    const gallery = await loadGallery(page);
+    await page.evaluate((colors) => {
+      for (const [name, value] of Object.entries(colors)) document.documentElement.style.setProperty(name, value);
+    }, { "--error-color": "#db4437", "--warning-color": "#ffa600", "--success-color": "#43a047" });
+    for (const tone of ["info", "success", "warning", "error"]) {
+      await setGalleryNotice(page, sampleNotice(tone));
+      const mark = gallery.locator(".notice > .ms-icon").filter({ visible: true });
+      await expect(mark, `${scheme} ${tone} shows once`).toHaveCount(1);
+      seen[scheme].push(await mark.evaluate((icon) => [getComputedStyle(icon).color, icon.querySelector("path").getAttribute("d")]));
+    }
+    expect(new Set(seen[scheme].map(([color]) => color)).size, scheme).toBe(4);
+    expect(new Set(seen[scheme].map(([, shape]) => shape)).size, scheme).toBe(4);
+  }
+  expect(seen.light.slice(1).map(([color]) => color)).toEqual(["rgb(23, 132, 90)", "rgb(204, 122, 0)", "rgb(208, 65, 52)"]);
+  expect(seen.dark.slice(1).map(([color]) => color)).toEqual(["rgb(79, 209, 156)", "rgb(255, 191, 71)", "rgb(232, 89, 76)"]);
+});

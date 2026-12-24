@@ -2,13 +2,14 @@
 
 [Redesign](README.md) · [Structure](structure.md) · [Build plan](build-plan.md)
 
-Keep the token architecture: Home Assistant theme variables first, one
+Keep the token architecture: Home Assistant theme variables first
+(except the status colors below), one
 `--ms-local` surface rule, forced colors and reduced motion at the token
 level, logical properties for RTL. Change what the tokens express.
 
 ## Type
 
-Five sizes with a real range, each with one weight:
+Four sizes with a real range, each with one weight:
 
 | Token | Size / line | Weight | Use |
 | --- | --- | --- | --- |
@@ -16,9 +17,8 @@ Five sizes with a real range, each with one weight:
 | `--ms-t-head` | 17 / 22 | 600 | Now bar status |
 | `--ms-t-body` | 15 / 20 | 400 | Rows, buttons |
 | `--ms-t-meta` | 13 / 18 | 400 | Row details, captions, group titles |
-| `--ms-t-mono` | 13 / 18 tabular | 500 | Times, durations, percentages |
 
-Bold is for titles and the Now bar only. Numbers use tabular figures so the
+Bold is for titles, the Now bar and the first sentence of a message. Numbers use tabular figures so the
 queue and timers don't jitter.
 
 ## Grouping instead of boxes
@@ -43,15 +43,26 @@ One of each; delete the rest:
 | Segmented control | Two segmented styles |
 | Sheet / dialog | The shell dialog and the photo viewer's `<dialog>` become one modal primitive on native `<dialog>` |
 | Toast | Notices that repeat the status line |
+| Message (the tone's icon, what happened in bold, what to do, its button) | Error and warning boxes |
+
+A message is a plain card whose icon carries the color. The card is never
+tinted and never has a colored edge. A form's own error is one line with the
+error icon. Each tone has one color and one shape everywhere:
+
+| Tone | Light | Dark | Shape |
+| --- | --- | --- | --- |
+| Error | `#d04134` | `#e8594c` | Circle with an exclamation mark |
+| Warning | `#cc7a00` | `#ffbf47` | Triangle |
+| Success | `#17845a` | `#4fd19c` | Circle with a check mark |
+| Information | the accent | the accent | Circle with an i |
 
 Room colors, trail colors and Wi-Fi bands keep their current validated
 palettes.
 
 ## Motion
 
-Three durations: 120 ms (press, toggle), 220 ms (sheet detents, pushes,
-cards), 320 ms (map camera moves for task changes). One ease-out curve for
-entering, one ease-in for leaving. Under reduced motion everything is 0 ms
+Two durations: 120 ms (press, toggle) and 220 ms (sheet detents, pushes,
+cards), both on one ease-out curve. Under reduced motion everything is 0 ms
 and the camera cuts. Sheets follow the finger and settle on release; queue
 rows animate when the robot confirms a change.
 

@@ -17,6 +17,7 @@ import { canChangeQueue, queueMotionHeld, queueTargetName } from "./queue-policy
 import { translate } from "./localize";
 import { showsOnRow } from "./shell-presentation";
 import { icon, iconChevronDown, iconChevronUp, iconDone, iconNewArea, iconNoticeWarning } from "./icons";
+import { messageText } from "./message-text";
 
 type TargetKind = QueueChangeAction["kind"];
 type Draft = { readonly mode: CleaningMode | null; readonly coverage: CoverageSetting | null };
@@ -130,7 +131,7 @@ export class LiveQueuePanel {
         : t("v4_queue_active_area_unknown", "Cleaning a custom area")}</p>`);
     }
     if (!catalog) return section(state.resources.plans.status === "error"
-      ? html`<div class="problem" role="alert"><p>${t("v4_queue_catalog_failed", "Couldn't load rooms for this clean.")}</p><button class="ms-btn ms-btn--secondary" type="button" data-dialog-launcher="discardDraft" @click=${retry}>${t("v4_retry", "Try again")}</button></div>`
+      ? html`<div class="problem" role="alert"><p>${messageText(t("v4_queue_catalog_failed", "Couldn't load rooms for this clean."))}</p><button class="ms-btn ms-btn--secondary" type="button" data-dialog-launcher="discardDraft" @click=${retry}>${t("v4_retry", "Try again")}</button></div>`
       : html`<p class="loading" role="status">${canReadFloorResources(state) ? t("v4_workflow_loading", "Loading…")
         : t("v4_queue_catalog_held", "Queue changes are unavailable until the current map and room list are ready.")}</p>`);
     const rows = queueRows(queue);
@@ -162,8 +163,8 @@ export class LiveQueuePanel {
       ${refused?.target && !refusedRow ? reason : nothing}
       ${state.queuePending ? html`<p class="ms-meta" role="status">${state.pendingChange ? html`<strong><bdi>${state.pendingChange.name}</bdi> · ${state.pendingChange.change === "skip_room"
         ? t("v4_queue_skip", "Skip") : state.pendingChange.change === "clean_room_next" ? t("v4_queue_next", "Clean next") : t("v4_queue_updating", "Updating settings")}</strong><br>` : nothing}${t("v4_queue_pending", "Waiting for the robot to confirm…")}</p>` : nothing}
-      ${state.queueUncertainToken ? html`<div class="problem" role="alert">
-        <p>${t("v4_queue_unconfirmed", "The earlier change may still take effect after you check. Another change could repeat it. Check the queue in the Matic app before continuing.")}</p>
+      ${state.queueUncertainToken ? html`<div class="problem" data-tone="warning" role="alert">
+        <p>${messageText(t("v4_queue_unconfirmed", "The earlier change may still take effect after you check. Another change could repeat it. Check the queue in the Matic app before continuing."))}</p>
         <button class="ms-btn ms-btn--secondary" type="button" @click=${() => dispatch({
           id: "acknowledge-queue-uncertain", token: state.queueUncertainToken!, scope: this.#scope(state),
         })}>${t("v4_queue_checked", "I checked the queue")}</button>

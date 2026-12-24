@@ -6,7 +6,7 @@
     "area_name": "Nombre del área",
     "area_new": "Nueva área",
     "area_paint": "Pintar",
-    "area_redraw_required": "Home Assistant no puede usar esta área tal como se guardó. Vuelve a dibujarla.",
+    "area_redraw_required": "Vuelve a dibujar esta área. Home Assistant no puede usarla tal como se guardó.",
     "area_review_outline_required": "El mapa cambió desde que se guardó esta área. Revisa su contorno en el mapa actual y luego confírmalo o vuelve a dibujarlo.",
     "area_review_circles_required": "El mapa cambió desde que se guardó esta área. Revisa sus círculos en el mapa actual y luego confírmalos o vuelve a dibujar el área.",
     "area_review_geometry_unavailable": "El mapa cambió desde que se guardó esta área y su forma guardada no se puede mostrar. Vuelve a dibujar el área.",

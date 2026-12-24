@@ -6,6 +6,7 @@ import { tiptoeHours } from "./room-smart-stop";
 import { formatClock, tiptoeState } from "./robot-setting-values";
 import { sendSetting, settingSwitch } from "./setting-switch";
 import { canChangeRobotSetting } from "./state";
+import { messageText } from "./message-text";
 
 /**
  * Tiptoe as the Matic app shows it: on or off, and the daily quiet hours in
@@ -22,8 +23,8 @@ const focused = new WeakMap<HTMLInputElement, string>();
 export const tiptoeControl = (t: Translate, state: WorkspaceState, language?: string) => {
   const tiptoe = tiptoeState(state);
   if (!tiptoe) return nothing;
-  const restoreNotice = tiptoe.restoring ? html`<p class="notice" data-tone="warning" role="status">${t("v4_tiptoe_restore_notice",
-    "Home Assistant couldn't restore Tiptoe after a plan room and keeps trying. If this stays, check Tiptoe in the Matic app.")}</p>` : nothing;
+  const restoreNotice = tiptoe.restoring ? html`<p class="notice" data-tone="warning" role="status">${messageText(t("v4_tiptoe_restore_notice",
+    "Home Assistant couldn't restore Tiptoe after a plan room and keeps trying. If this stays, check Tiptoe in the Matic app."))}</p>` : nothing;
   // The switch and times belong to the active room until its override clears.
   if (tiptoe.borrowed) return html`<div class="ms-group settings-group tiptoe">
     <div class="ms-row"><span class="ms-row__body">

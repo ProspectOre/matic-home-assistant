@@ -6,7 +6,7 @@
     "area_name": "Nom de la zone",
     "area_new": "Nouvelle zone",
     "area_paint": "Peindre",
-    "area_redraw_required": "Home Assistant ne peut pas utiliser cette zone telle qu’elle a été enregistrée. Redessinez-la.",
+    "area_redraw_required": "Redessinez cette zone. Home Assistant ne peut pas l’utiliser telle qu’elle a été enregistrée.",
     "area_review_outline_required": "La carte a changé depuis l’enregistrement de cette zone. Vérifiez son contour sur la carte actuelle, puis confirmez-le ou redessinez-le.",
     "area_review_circles_required": "La carte a changé depuis l’enregistrement de cette zone. Vérifiez ses cercles sur la carte actuelle, puis confirmez-les ou redessinez la zone.",
     "area_review_geometry_unavailable": "La carte a changé depuis l’enregistrement de cette zone et sa forme enregistrée ne peut pas être affichée. Redessinez la zone.",
