@@ -10083,6 +10083,7 @@ test.describe("plan shell", () => {
     await expect(dialog).toHaveAccessibleDescription("Discarding removes this new plan.");
     await expect(dialog.getByRole("button"), "a plan with no rooms can't be saved").toHaveText(["Keep editing", "Discard"]);
     await scenario(gallery, "area-review-new");
+    await gallery.getByRole("button", { name: "Back to Draw an area", exact: true }).click();
     await gallery.getByRole("button", { name: "Back to Custom areas", exact: true }).click();
     await expect(dialog).toHaveAccessibleDescription("Discarding removes this new area.");
     await scenario(gallery, "area-review-rebind");

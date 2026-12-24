@@ -1133,6 +1133,7 @@ test.describe("Area review", () => {
       await gallery.locator(".action-bar").getByRole("button", { name: "Name and save", exact: true }).click();
       await expect.poll(async () => (await snapshot(page)).workflow).toBe("areaReview");
       await expect.poll(cameraZoom).toBeGreaterThan(before + 0.25);
+      await gallery.getByRole("button", { name: "Back to Draw an area", exact: true }).click();
       await gallery.getByRole("button", { name: "Back to Custom areas", exact: true }).click();
       await gallery.getByRole("dialog", { name: "Unsaved changes" })
         .getByRole("button", { name: "Discard", exact: true }).click();

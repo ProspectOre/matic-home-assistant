@@ -142,6 +142,13 @@ for (const [label, viewport] of [
     await drawPaintedArea(page, panel);
     await shell.locator(".action-bar").getByRole("button", { name: "Review", exact: true }).click();
     await expect(shell.getByRole("heading", { level: 2, name: "Review area", exact: true })).toBeVisible();
+    // Back is one step: to the drawing, which is kept.
+    await shell.getByRole("button", { name: "Back to Draw an area", exact: true }).click();
+    await expect.poll(() => panel.evaluate((element) => {
+      const { workflow, draw } = element.getWorkspaceSnapshot();
+      return { workflow, kept: draw.circles.length > 0 };
+    })).toEqual({ workflow: "draw", kept: true });
+    await shell.locator(".action-bar").getByRole("button", { name: "Review", exact: true }).click();
     await expect(shell.getByRole("button", { name: "Clean once", exact: true })).toBeVisible();
     // Saving is offered too, as the quiet second choice.
     await expect(shell.getByRole("button", { name: "Save area", exact: true })).not.toHaveClass(/ms-btn--primary/);
