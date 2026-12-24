@@ -17,7 +17,12 @@ from homeassistant.helpers.http import KEY_HASS, HomeAssistantView
 
 from .client import EndpointUnsupportedError, MaticError, room_name_key
 from .const import DOMAIN
-from .http import NAMES_API_URL, PRIVATE_NO_STORE_HEADERS, runtime_for_entry
+from .http import (
+    NAMES_API_URL,
+    PRIVATE_NO_STORE_HEADERS,
+    async_finish,
+    runtime_for_entry,
+)
 
 if TYPE_CHECKING:
     from . import MaticConfigEntry, MaticRuntimeData
@@ -62,6 +67,17 @@ class MaticNamesView(HomeAssistantView):
         runtime = runtime_for_entry(hass, entry_id)
         if runtime is None:
             return self._refuse("robot_unavailable", HTTPStatus.NOT_FOUND)
+        return await async_finish(
+            hass, self._rename(hass, entry_id, runtime, change), "Matic rename"
+        )
+
+    async def _rename(
+        self,
+        hass: HomeAssistant,
+        entry_id: str,
+        runtime: MaticRuntimeData,
+        change: _Rename,
+    ) -> web.Response:
         try:
             async with self._changing:
                 if change.room is not None:

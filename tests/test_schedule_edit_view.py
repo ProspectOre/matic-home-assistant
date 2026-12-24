@@ -9,6 +9,7 @@ from homeassistant.exceptions import Unauthorized
 from homeassistant.helpers.http import KEY_HASS
 
 from custom_components.matic_robot import schedule_edit_view as module
+from tests.session_fakes import hass_running_tasks
 
 EDIT = {"id": "0a", "revision": "r"}
 
@@ -27,7 +28,7 @@ class Request(dict):
 @pytest.fixture
 def schedules():
     request = Request(hass_user=SimpleNamespace(is_admin=True))
-    request.app = {KEY_HASS: Mock()}
+    request.app = {KEY_HASS: hass_running_tasks()}
     runtime = Mock()
     runtime.client.async_get_sink_posture = AsyncMock()
     runtime.client.schedules = Mock(

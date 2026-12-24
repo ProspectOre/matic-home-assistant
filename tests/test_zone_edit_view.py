@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
+import asyncio
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from aiohttp import web
 from homeassistant.config_entries import ConfigEntryState
+from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import Unauthorized
 from homeassistant.helpers.http import KEY_HASS
 
 from custom_components.matic_robot.const import DOMAIN
+from custom_components.matic_robot.http import async_finish
 from custom_components.matic_robot.zone_edit_view import (
     MaticZonesView,
     MaticZoneView,
@@ -69,3 +73,22 @@ async def test_only_an_administrator_edits_the_map() -> None:
         await MaticZonesView().post(request, "e")
     with pytest.raises(Unauthorized):
         await MaticZoneView().delete(request, "e", "7-0-0-a")
+
+
+async def test_an_edit_outlives_the_page_that_asked_for_it(hass: HomeAssistant) -> None:
+    sent, confirmed, shown = asyncio.Event(), asyncio.Event(), []
+
+    async def edit() -> web.Response:
+        sent.set()
+        await confirmed.wait()
+        shown.append("zone")
+        return web.Response()
+
+    request = hass.async_create_task(async_finish(hass, edit(), "edit"))
+    await sent.wait()
+    request.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await request
+    confirmed.set()
+    await hass.async_block_till_done()
+    assert shown == ["zone"]

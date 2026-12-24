@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Awaitable, Callable, Iterator
 from dataclasses import replace
 from datetime import datetime
 from types import SimpleNamespace
 from typing import Any
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, Mock, patch
 from uuid import UUID
 
 import pytest
@@ -492,3 +493,10 @@ def take_robot_after_room_completed(
 
     hass.bus.async_listen("matic_robot_room_completed", arm)
     repository.async_mutate_and_save = mutate_and_save
+
+
+def hass_running_tasks() -> Mock:
+    """A stand-in for Home Assistant that runs the tasks it is given."""
+    hass = Mock()
+    hass.async_create_task = lambda coro, name=None: asyncio.create_task(coro)
+    return hass

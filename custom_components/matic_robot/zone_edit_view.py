@@ -11,7 +11,7 @@ from homeassistant.components.http.decorators import require_admin
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.http import KEY_HASS, HomeAssistantView
 
-from .http import PRIVATE_NO_STORE_HEADERS, ZONE_API_URL, ZONES_API_URL
+from .http import PRIVATE_NO_STORE_HEADERS, ZONE_API_URL, ZONES_API_URL, async_finish
 from .map_schema import MapZoneSave
 from .viewpoint_view import async_json_body, loaded_entry, refused
 from .zone_edits import (
@@ -49,16 +49,15 @@ class MaticZonesView(HomeAssistantView):
         ):
             return refused("invalid_request")
         area = cast(MapZoneSave, body)
-        return await _answer(
-            async_add_zone(
-                hass,
-                entry,
-                area["kind"],
-                (area["x"], area["y"]),
-                area["radius"],
-                area["map_session_key"],
-            )
+        edit = async_add_zone(
+            hass,
+            entry,
+            area["kind"],
+            (area["x"], area["y"]),
+            area["radius"],
+            area["map_session_key"],
         )
+        return await async_finish(hass, _answer(edit), "Matic zone added")
 
 
 class MaticZoneView(HomeAssistantView):
@@ -75,7 +74,8 @@ class MaticZoneView(HomeAssistantView):
         entry = loaded_entry(hass, entry_id)
         if entry is None:
             return _not_found()
-        return await _answer(async_remove_zone(hass, entry, region))
+        edit = async_remove_zone(hass, entry, region)
+        return await async_finish(hass, _answer(edit), "Matic zone removed")
 
 
 def _not_found() -> web.Response:

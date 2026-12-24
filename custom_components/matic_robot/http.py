@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, cast
+import asyncio
+from collections.abc import Coroutine
+from typing import TYPE_CHECKING, Any, cast
 
+from aiohttp import web
 from homeassistant.config_entries import ConfigEntryState
 
 from .const import DOMAIN
@@ -93,3 +96,14 @@ def runtime_for_entry(hass: HomeAssistant, entry_id: str) -> MaticRuntimeData | 
     ):
         return None
     return cast("MaticConfigEntry", entry).runtime_data
+
+
+async def async_finish(
+    hass: HomeAssistant, edit: Coroutine[Any, Any, web.Response], name: str
+) -> web.Response:
+    """Answer an edit of the robot, and finish it for a page that has gone.
+
+    Home Assistant cancels a request when its page closes or reloads. The robot
+    may have the edit by then, so its result still has to be read and shown.
+    """
+    return await asyncio.shield(hass.async_create_task(edit, name))
