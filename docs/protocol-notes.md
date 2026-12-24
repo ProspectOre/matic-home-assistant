@@ -94,8 +94,7 @@ needs a recording or the app's own text.
   a whole event (`2`) to add or replace. Its rooms carry the same goals as a
   start command. A flip doesn't say which way, so it is sent only right after a
   read shows the other state, and never again until a read settles the first.
-  The layout matches encoder samples, and each kind of edit worked on a robot
-  (v189.8).
+  The layout matches encoder samples, and each kind of edit worked on a robot.
 - Weekdays run Monday to Sunday.
 - The app acknowledges every schedule record on the stream before the robot
   sends the next. A reader that closes its side without acknowledging sees
