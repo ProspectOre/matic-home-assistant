@@ -603,7 +603,7 @@ const reduceIntent = (
         areaDraftFloorToken: null,
         selection: { ...state.selection, areaId: null },
         dialog: null,
-        workflow: parentOf({ ...state, areaDraft: { ...state.areaDraft, id: null } }) ?? "areas",
+        workflow: state.areaFromList ? "areas" : "none",
         precisionOpen: false,
       };
     case "relink-room":

@@ -148,6 +148,14 @@ for (const [label, viewport] of [
       const { workflow, draw } = element.getWorkspaceSnapshot();
       return { workflow, kept: draw.circles.length > 0 };
     })).toEqual({ workflow: "draw", kept: true });
+    // Escape and browser Back take the same step, without asking.
+    for (const back of [() => page.keyboard.press("Escape"), () => page.goBack()]) {
+      await shell.locator(".action-bar").getByRole("button", { name: "Review", exact: true }).click();
+      await expect(shell.getByRole("heading", { level: 2, name: "Review area", exact: true })).toBeVisible();
+      await back();
+      await expect(shell.getByRole("heading", { level: 2, name: "Draw an area", exact: true })).toBeVisible();
+      await expect(shell.getByRole("dialog")).toHaveCount(0);
+    }
     await shell.locator(".action-bar").getByRole("button", { name: "Review", exact: true }).click();
     await expect(shell.getByRole("button", { name: "Clean once", exact: true })).toBeVisible();
     // Saving is offered too, as the quiet second choice.

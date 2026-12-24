@@ -123,7 +123,8 @@
   "Tap the map or choose from the list.": "Toca el mapa o elige en la lista.",
   "Cleaning": {
     "*": "Limpiando",
-    "common.v4_room_sheet_cleaning": "Limpieza"
+    "common.v4_room_sheet_cleaning": "Limpieza",
+    "common.v4_settings_cleaning": "Limpieza"
   },
   "Cleaning {place}": "Limpiando {place}",
   "Interior": "Interior",

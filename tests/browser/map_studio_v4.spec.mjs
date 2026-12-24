@@ -355,6 +355,9 @@ test.describe("Map Studio v0.4 foundation", () => {
       // A phone's draw sheet rests at peek, with the workflow body below it.
       await expect(views[workflow](gallery)).toBeAttached();
       if (!narrow) await expect(views[workflow](gallery)).toBeVisible();
+      if (workflow === "areas" || workflow === "draw") {
+        expect(await gallery.evaluate((element) => element.getWorkspaceSnapshot().areaOrigin)).toBe("plans");
+      }
       if (chunk === "plans-space" && workflow === "draw") {
         await expect(gallery.getByRole("toolbar", { name: "Draw area tools" }).getByRole("button", { name: "Points" })).toBeEnabled();
       }
@@ -453,7 +456,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await page.evaluate(() => history.back());
     await expect.poll(snapshot).toEqual({ workflow: "areas", ready: true });
     await page.evaluate(() => history.back());
-    await expect.poll(snapshot).toEqual({ workflow: "none", ready: true });
+    await expect.poll(snapshot).toEqual({ workflow: "plans", ready: true });
     expect(await page.evaluate(() => history.state?.maticMapLayer?.depth), "the page's own entry is the root").toBe(0);
   });
 
@@ -9819,6 +9822,8 @@ test("failed area write keeps the draft and leave confirmation", async ({ page }
     const effects = new EffectController(store, { saveArea: async () => { throw new Error("Write failed"); }, dispose() {} });
     try {
       await effects.saveArea();
+      // One step back is the drawing, which keeps the draft; the next leaves it.
+      store.dispatch({ type: "dismiss-top-layer" });
       store.dispatch({ type: "dismiss-top-layer" });
       return { name: store.value.areaDraft.name, areaDirty: store.value.areaDraft.dirty, drawDirty: store.value.draw.dirty, dialog: store.value.dialog, notice: store.value.notice.key };
     } finally { effects.dispose(); }
@@ -9842,6 +9847,7 @@ test("area save clears an obsolete discard prompt opened while the write was pen
       // The write is pending once the lazily loaded save reaches the backend.
       for (let i = 0; i < 20 && !finish; i++) await new Promise((resolve) => setTimeout(resolve, 0));
       store.dispatch({ type: "dismiss-top-layer" });
+      store.dispatch({ type: "dismiss-top-layer" });
       const pendingDialog = store.value.dialog;
       finish("saved-zone");
       await saving;
@@ -9850,7 +9856,7 @@ test("area save clears an obsolete discard prompt opened while the write was pen
       return { pendingDialog, savedDialog, workflow: store.value.workflow, notice: store.value.notice.key };
     } finally { effects.dispose(); }
   });
-  expect(result).toEqual({ pendingDialog: "discardDraft", savedDialog: null, workflow: "areas", notice: "v4_notice_area_saved" });
+  expect(result).toEqual({ pendingDialog: "discardDraft", savedDialog: null, workflow: "areaReview", notice: "v4_notice_area_saved" });
 });
 
 // The shell's heading, bar, dialogs, focus and detents for Run and Edit.

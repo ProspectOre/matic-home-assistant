@@ -553,7 +553,12 @@ for (const draft of ["plan","area"]) {
     } else {
       await panel.getByRole("button",{name:"Clean an area",exact:true}).click();
       await expect.poll(() => panel.evaluate(el => el.getWorkspaceSnapshot().resources.areas.status)).toBe("ready");
-      await panel.getByRole("button",{name:"Paint",exact:true}).click();
+      // Areas not read yet when it was tapped open as an empty list.
+      const draw = panel.getByRole("button",{name:"Draw an area",exact:true});
+      const paint = panel.getByRole("button",{name:"Paint",exact:true});
+      await expect(draw.or(paint)).toBeVisible();
+      if (await draw.isVisible()) await draw.click();
+      await paint.click();
       const map = panel.getByRole("region",{name:"Interactive map"});
       await map.focus();
       await expect(map).toBeFocused();

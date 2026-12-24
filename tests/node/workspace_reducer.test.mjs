@@ -489,6 +489,21 @@ test("parentOf gives one Back rule", () => {
   assert.deepEqual(rows.map(([actual]) => actual), rows.map(([, expected]) => expected));
 });
 
+test("a new area's review steps back to its drawing without asking; a discard leaves for the list or Home", () => {
+  const ready = createGalleryState("ready");
+  const drawn = { ...ready.draw, dirty: true, circles: [{ x: 1, y: 1, radius: 0.3 }] };
+  const review = (patch = {}) => ({ ...ready, workflow: "areaReview", areaFromList: true, draw: drawn, ...patch });
+  const back = reduceWorkspace(review(), { type: "dismiss-top-layer" });
+  assert.deepEqual([back.workflow, back.dialog, back.draw.circles], ["draw", null, drawn.circles]);
+  assert.equal(reduceWorkspace(back, { type: "dismiss-top-layer" }).dialog, "discardDraft");
+  const saved = { areaDraft: { ...ready.areaDraft, id: "entryway", dirty: true } };
+  assert.equal(reduceWorkspace(review(saved), { type: "dismiss-top-layer" }).dialog, "discardDraft");
+  for (const patch of [{}, saved]) {
+    assert.equal(reduceWorkspace(review(patch), { type: "discard-draft" }).workflow, "areas");
+    assert.equal(reduceWorkspace(review({ ...patch, areaFromList: false }), { type: "discard-draft" }).workflow, "none");
+  }
+});
+
 test("open-space keeps each space's place", () => {
   const store = new WorkspaceStore(createGalleryState("ready"));
   store.dispatch({ type: "open-workflow", workflow: "plans" });

@@ -682,15 +682,11 @@ export class MaticMapShellV4 extends LitElement {
       return;
     }
     if (workflow === "rooms" ? !this.#roomsOffered : spacesClosed(this.state) || (workflow === "photos" && !this.backend)) return;
-    if (/^(rooms|plans|areas|runs|photos|history|robot)$/u.test(workflow)) {
-      this.#resume = null;
-      this.#workflow(workflow as Workflow);
-    } else if (workflow === "draw") {
-      this.#resume = null;
-      // A new drawing opens from Your areas' New area, so it resumes
-      // the same road: Your areas, then Draw, with Back stepping through both.
-      this.#workflow("areas");
-      this.#intent({ type: "open-workflow", workflow: "draw" });
+    // Areas and a new drawing resume by the road that has both: Plans, Custom
+    // areas, then Draw, with Back stepping through them.
+    const road = workflow === "draw" || workflow === "areas" ? ["plans", "areas", workflow] : [workflow];
+    if (/^(rooms|plans|areas|draw|runs|photos|history|robot)$/u.test(workflow)) {
+      for (const step of road) this.#workflow(step as Workflow);
     }
   }
 
