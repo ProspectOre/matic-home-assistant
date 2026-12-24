@@ -354,6 +354,30 @@ test("a tap stays with its button when a saved area loads under the finger @mobi
   await expect(shell.getByRole("heading", { level: 2, name: "Clean an area", exact: true })).toBeVisible();
 });
 
+test("a quick second tap after that lands on nothing that opened @mobile", async ({ page }) => {
+  const panel = await mountPanel(page, { width: 390, height: 844 });
+  const shell = panel.locator("matic-map-shell-v4");
+  await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.areas.status)).toBe("ready");
+  await expect(shell.getByRole("button", { name: "Clean an area", exact: true })).toBeVisible();
+  const taps = await shell.evaluate(async (element) => {
+    const area = [...element.shadowRoot.querySelectorAll("button")].find((button) => button.textContent.trim() === "Clean an area");
+    const at = { clientX: 100, clientY: 500, bubbles: true, composed: true, cancelable: true };
+    const tap = (down, up) => {
+      down.dispatchEvent(new PointerEvent("pointerdown", { ...at, pointerType: "touch", isPrimary: true }));
+      up.dispatchEvent(new MouseEvent("click", { ...at, detail: 1 }));
+    };
+    // The first tap ends over another button, so it goes back to its own.
+    tap(area, element.shadowRoot.querySelector(".workspace-toggle"));
+    let opened;
+    while (!(opened = element.shadowRoot.querySelector(".panel-back"))) await new Promise(requestAnimationFrame);
+    let pressed = false;
+    opened.addEventListener("click", () => { pressed = true; });
+    tap(opened, opened);
+    return { opened: !!opened, pressed };
+  });
+  expect(taps).toEqual({ opened: true, pressed: false });
+});
+
 test("a second finger on another button does not take over the tap @mobile", async ({ page }) => {
   const panel = await mountPanel(page, { width: 390, height: 844 });
   const shell = panel.locator("matic-map-shell-v4");
@@ -364,5 +388,5 @@ test("a second finger on another button does not take over the tap @mobile", asy
   await press(area, true);
   await press(other, false);
   await area.dispatchEvent("click", { detail: 1, bubbles: true, composed: true, cancelable: true });
-  await expect(shell.getByRole("button", { name: "Paint", exact: true })).toBeVisible();
+  await expect(shell.getByRole("heading", { level: 2, name: "Clean an area", exact: true })).toBeVisible();
 });

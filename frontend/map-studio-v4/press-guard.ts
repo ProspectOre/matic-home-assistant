@@ -41,6 +41,8 @@ window.addEventListener("click", (event) => {
     event.preventDefault();
     event.stopImmediatePropagation();
     if (from.control instanceof HTMLElement && from.control.isConnected) from.control.click();
+    // That click has no place of its own; a quick second tap lands where the finger was.
+    last = { ...from, at: event.timeStamp, x: event.clientX, y: event.clientY };
     return;
   }
   if (!control) return;
