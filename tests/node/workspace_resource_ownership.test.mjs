@@ -974,11 +974,11 @@ test("loaded room actions still coalesce duplicates and retire a click on naviga
   f.service.resolve();
   await warmup;
   assert.equal(f.store.value.command, "starting");
-  t.mock.timers.tick(1);
-  f.effects.sync({ ...f.projection, activity: "cleaning", vacuumReportedAt: Date.now() });
-  assert.equal(f.store.value.command, "idle");
-  // A start goes Home, so choose the room again.
+  // A start that settles goes Home, so choose the room again.
   const again = async () => {
+    t.mock.timers.tick(1);
+    f.effects.sync({ ...f.projection, activity: "cleaning", vacuumReportedAt: Date.now() });
+    assert.equal(f.store.value.command, "idle");
     f.effects.sync(f.projection);
     f.store.dispatch({ type: "transition", workflow: "rooms", selection });
     await waitFor(() => f.store.value.manualRoomPreview.status === "ready");
@@ -990,9 +990,6 @@ test("loaded room actions still coalesce duplicates and retire a click on naviga
   await Promise.all([first, duplicate]);
   assert.equal(f.calls.length, 1);
   assert.equal(f.store.value.command, "starting");
-  t.mock.timers.tick(1);
-  f.effects.sync({ ...f.projection, activity: "cleaning", vacuumReportedAt: Date.now() });
-  assert.equal(f.store.value.command, "idle");
   await again();
   const retired = f.effects.executeAction("clean-rooms");
   f.store.dispatch({ type: "open-workflow", workflow: "plan" });

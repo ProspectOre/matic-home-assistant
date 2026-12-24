@@ -74,9 +74,19 @@ test("a reload just after starting or stopping sends the robot nothing more", as
   await expect(action(page, STOP)).toBeEnabled({ timeout: 30_000 });
 
   await action(page, STOP).click();
-  await page.waitForTimeout(150);
+  await expect.poll(() => received(robot)).toBeGreaterThan(sent + 1);
   await page.reload();
-  await reachDock(page, robot);
+  await robotIs(robot, "returning");
+  const stopped = await received(robot);
+  await robot.step("arrive_at_dock");
+  await pageShows(page, "docked");
+  // A reload before the reply leaves the Stop unconfirmed; Home then offers the check that clears it.
+  const check = cleaningPanel(page).getByRole("button", { name: "Check robot status", exact: true });
+  await expect(async () => {
+    if (await check.isVisible()) await check.click({ timeout: 1_000 });
+    await expect(everything(page)).toBeEnabled({ timeout: 2_000 });
+  }).toPass({ timeout: 60_000 });
+  expect(await received(robot)).toBe(stopped);
 });
 
 test("a double click starts one clean and stops it once", async ({ page, robot }) => {
