@@ -133,8 +133,8 @@ or publication and do not replace physical acceptance.
 - Nightly runs `check.py --all` and the live lane on the oldest supported,
   newest stable and beta Home Assistant. GitHub starts it from the default
   branch only.
-- Test's `build` job builds Matic Map once; the tests, the live lane and the
-  browser shards download it, and `check.py --built` tests it without
+- Test's `build` job builds Matic Map once; the tests, the live lane, the
+  browser shards and the upgrades download it, and `check.py --built` tests it without
   rebuilding. Test keeps `matic_robot.zip`, the file HACS installs, for every
   head it runs on. Release publishes the zip Test kept for its commit, never a
   rebuild, and deletes superseded candidates. Only a maintainer with the owner's approval

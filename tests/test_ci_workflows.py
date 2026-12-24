@@ -300,6 +300,18 @@ def test_every_lane_downloads_the_build_before_reading_it(
     assert download < next(i for i, run in enumerate(commands) if reader in run)
 
 
+def test_the_upgrade_job_drills_every_supported_release_and_the_refusal() -> None:
+    """The tags decide the list, and an empty one must fail instead of passing."""
+    upgrade = _workflow("test.yml")["jobs"]["upgrade"]
+    drill = upgrade["steps"][-1]["run"].splitlines()
+
+    assert drill[:3] == [
+        "git fetch --depth 1 origin 'refs/tags/v0.5.*:refs/tags/v0.5.*'",
+        "git rev-parse --verify --quiet v0.5.4",
+        "for tag in $(git tag --list 'v0.5.[04-9]' 'v0.5.[1-9][0-9]'); do",
+    ]
+
+
 def test_the_live_lane_also_runs_on_the_newest_home_assistant() -> None:
     """The pytest helper trails Home Assistant, so only this lane loads the newest."""
     live = _workflow("test.yml")["jobs"]["live"]
