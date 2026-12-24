@@ -372,11 +372,10 @@ These pass on the simulated robot only. If one goes wrong for you, please
   plan worked on a robot.
 - **Photos taken around a full turn.** A photo check of saved viewpoints, with one
   stop the robot couldn't reach, worked on a robot.
-- **Renaming the robot, and deleting its only photo.** Renaming a floor or a
-  room, and deleting one of several photos, worked on a robot.
-- **Adding or removing a zone on a map that already has zones.** Each kind of
-  zone was added and removed on a map without any. Check in the Matic app that
-  your other zones are still there.
+- **Adding or removing a zone beside one drawn in the Matic app.** Each kind of
+  zone, and a second zone beside a first, was added and removed on a map where
+  Home Assistant had drawn them all. Check in the Matic app that your other
+  zones are still there.
 - **What Cleaning history says when the robot gives up on a stain.** One robot
   drove to two dry stains and left without cleaning them. Later that day it
   cleaned a dry stain on the same spot, and a wet spill, and the cause isn't

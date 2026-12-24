@@ -82,8 +82,8 @@ fingerprints and value-free wire shapes; it does not decode these into entities.
 | `edit_sink_summon_schedule` | Add, replace or remove a refill schedule by its `sink_summons` key; confirmed by reading `sink_summons` |
 | `wifi_scan_command` | One Wi-Fi scan for the opt-in signal survey; empty payload, result read from `wifi_status` |
 
-The names and photo deletion messages match the app's own encoder and pass on
-the simulated robot. They have not been tried on a robot.
+The names and photo deletion messages match the app's own encoder and worked on
+a robot (v189.8).
 
 New commands follow [Contributing](../CONTRIBUTING.md#changes-and-pull-requests).
 
