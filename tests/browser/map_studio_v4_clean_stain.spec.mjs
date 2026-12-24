@@ -84,7 +84,8 @@ test("Cancel sends nothing and gives the room's card back", async ({ page }) => 
 test("a stain can't be started while the robot is cleaning", async ({ page }) => {
   const panel = await mount(page, { initialRobotStates: robot("cleaning") });
   await tap(page, panel);
-  await expect(button(panel, "Clean a stain")).toBeDisabled();
+  await expect(panel.locator(".inspect")).toBeVisible();
+  await expect(button(panel, "Clean a stain")).toHaveCount(0);
 });
 
 test("a refused stain says why", async ({ page }) => {

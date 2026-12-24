@@ -13,7 +13,8 @@ export const shellWorkflowStyles = css`
     [data-notice-slot] { margin-block-start: var(--ms-space-3); }
     .narrow [data-notice-slot] { margin-block-end: var(--ms-space-2); }
     .ms-btn--primary[aria-disabled="true"]:not(.clean-bar > *) { --ms-local: color-mix(in srgb, var(--ms-text) 12%, var(--ms-surface-card)); color: var(--ms-text); background: var(--ms-local); border-color: transparent; }
-    .narrow .panel-top { max-block-size: 50%; padding-block-start: var(--ms-space-1); overflow: auto; overscroll-behavior: contain; }
+    /* Its own side gutters keep the arrow, which hangs into the panel's, whole. */
+    .narrow .panel-top { max-block-size: 50%; margin-inline: calc(-1 * var(--ms-space-3)); padding: var(--ms-space-1) var(--ms-space-3) 0; overflow: auto; overscroll-behavior: contain; }
     /* The open More menu holds focus and hangs below the heading: a scroller there would cut off all but its first line. */
     .narrow .panel-top:has(${unsafeCSS(PLAN_TOOLS_TAG)}:focus-within) { overflow: visible; }
     /* Editing a plan leaves the grip only its handle; the heading below it still swipes the sheet. */
@@ -26,10 +27,9 @@ export const shellWorkflowStyles = css`
     .narrow .mobile-sheet .action-bar { flex: none; margin-block-start: 0; padding-block-start: var(--ms-space-2); }
 
     .panel-heading { display: flex; flex-wrap: wrap; gap: var(--ms-space-2); align-items: center; min-inline-size: 0; }
-    /* The end margin leaves room for the focus ring. */
-    .panel-heading h2 { flex: 1; margin: 0; margin-inline-end: 0.5rem; min-inline-size: 0; font: var(--ms-t-title); }
+    .panel-heading h2 { flex: 1; margin: 0; min-inline-size: 0; font: var(--ms-t-title); }
+    /* Focus lands here only for screen readers; a ring would make the title look like a text field. */
     .panel-heading h2:focus { outline: none; }
-    .panel-heading h2:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: 4px; border-radius: var(--ms-radius-xs); }
 
     /* Keep room and plan headings intact. */
     .mobile-sheet .sheet-panel > .panel-top,
@@ -41,7 +41,6 @@ export const shellWorkflowStyles = css`
     .inspector[data-workflow="rooms"] .action-bar > .ms-btn { flex: 1 1 0; inline-size: auto; min-inline-size: max-content; }
     .inspector[data-workflow="rooms"] .action-bar > .ms-btn--primary { flex-grow: 3; }
     .inspector[data-workflow="rooms"] .action-bar .ms-btn--primary ~ .ms-btn--secondary { background: transparent; border-color: transparent; padding-inline: var(--ms-space-1); font: var(--ms-t-meta); }
-    .inspector[data-workflow="rooms"] .panel-heading .ms-btn--icon { background: transparent; border-color: transparent; }
     .inspector[data-workflow="rooms"] [data-notice-slot]:has(.notice) { margin-block-end: var(--ms-space-2); }
     .inspector[data-workflow="rooms"] .action-bar > :is(.action-summary, .action-reason) { flex: 1 0 100%; }
     .mobile-sheet:is([data-workflow="rooms"], [data-workflow="plan"]) .panel-heading { margin-block-end: var(--ms-space-1); }
@@ -80,10 +79,11 @@ export const shellWorkflowStyles = css`
       block-size: 100%; max-block-size: 100%; border-inline-start: 0;
     }
 
-    .panel-back { flex: none; }
+    /* The arrow lines up with the page, not its larger press area. */
+    .panel-back { flex: none; margin-inline: max((1.25rem - var(--ms-control)) / 2, -1 * var(--ms-space-3)) calc(-1 * var(--ms-space-2)); }
+    .panel-back:focus-visible { outline-offset: -2px; }
     /* A long plan or room name wraps to a second line before it is cut. */
     .panel-heading bdi { display: -webkit-box; overflow: hidden; overflow-wrap: anywhere; text-overflow: ellipsis; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-    /* A custom area's name has the heading to itself: its Back is the arrow alone, as on a phone. */
     [data-workflow="areaReview"] .panel-heading h2 bdi { -webkit-line-clamp: 3; }
     .panel-description { margin: var(--ms-space-1) 0 var(--ms-space-4); color: var(--ms-text-quiet); font: var(--ms-t-meta); }
     .panel-heading { margin-block-end: var(--ms-space-2); }
@@ -141,46 +141,33 @@ export const shellWorkflowStyles = css`
     .action-jump { text-decoration: underline; }
 
 
-    :is(.narrow, [data-workflow="areaReview"]) .panel-back { inline-size: var(--ms-control); padding-inline: 0; }
-    :is(.narrow, [data-workflow="areaReview"]) .panel-back .ms-btn__label {
-      position: absolute;
-      overflow: hidden;
-      inline-size: 1px;
-      block-size: 1px;
-      margin: -1px;
-      clip-path: inset(50%);
-      white-space: nowrap;
-    }
-
-    /* A landscape phone's side panel has room for the arrow or the page's name, not both names. */
-    @media (max-height: 479px) {
-      .panel-back { inline-size: var(--ms-control); padding-inline: 0; }
-      .panel-back .ms-btn__label { display: none; }
-    }
-
     /* Draw controls arrive with the workflow and draw-tool chunks. */
-    .narrow .draw-tools--grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: var(--ms-space-1); padding: 0; }
-    .narrow .draw-tools--grid[data-zone="true"] { grid-template-columns: repeat(12, minmax(0, 1fr)); }
-    .narrow .draw-tools--grid .ms-btn {
+    .draw-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: var(--ms-space-1); padding: 0; }
+    .draw-tools[data-zone="true"] { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+    .draw-tools .ms-btn:not([aria-pressed="true"]) { border-color: var(--ms-line); }
+    .draw-tools .ms-btn {
       flex-direction: column;
       gap: var(--ms-space-1);
       min-inline-size: var(--ms-control);
       min-block-size: var(--ms-control);
       padding: var(--ms-space-1);
-      border-color: var(--ms-line);
       font: var(--ms-t-meta);
     }
-    .narrow .draw-tools--grid[data-zone="true"] .ms-btn { grid-column: span 4; }
-    .narrow .draw-tools--grid[data-zone="true"] .ms-btn[data-tool] { grid-column: span 3; }
+    .draw-tools[data-zone="true"] .ms-btn { grid-column: span 4; }
+    .draw-tools[data-zone="true"] .ms-btn[data-tool] { grid-column: span 3; }
     @media (max-width: 359px), (max-height: 479px) {
-      .narrow .draw-tools--grid .ms-btn__label { position: absolute; overflow: hidden; inline-size: 1px; block-size: 1px; clip-path: inset(50%); }
+      .narrow .draw-tools .ms-btn__label { position: absolute; overflow: hidden; inline-size: 1px; block-size: 1px; clip-path: inset(50%); }
     }
     @media (max-height: 479px) {
-      .narrow .draw-tools--grid, .narrow .draw-tools--grid[data-zone="true"] { display: flex; overflow-x: auto; }
-      .narrow .draw-tools--grid .ms-btn { flex: none; inline-size: var(--ms-control); padding-inline: 0; }
+      .narrow .draw-tools, .narrow .draw-tools[data-zone="true"] { display: flex; overflow-x: auto; }
+      .narrow .draw-tools .ms-btn { flex: none; inline-size: var(--ms-control); padding-inline: 0; }
     }
-    .compact [data-detent="peek"] .sheet-tools .panel-top { padding: 0; }
-    .compact [data-detent="peek"] .sheet-tools .panel-heading {
+    /* A landscape peek has one row: the back arrow, then the tools. */
+    .compact [data-detent="peek"] .sheet-tools { display: flex; align-items: center; gap: var(--ms-space-3); }
+    .compact [data-detent="peek"] .sheet-tools .panel-top { flex: none; padding: 0; overflow: visible; }
+    .compact [data-detent="peek"] .sheet-tools .draw-tools { min-inline-size: 0; }
+    .compact [data-detent="peek"] .sheet-tools .panel-heading { margin: 0; }
+    .compact [data-detent="peek"] .sheet-tools .panel-heading > :is(h2, .draw-hint) {
       position: absolute;
       inline-size: 1px;
       block-size: 1px;
@@ -188,11 +175,14 @@ export const shellWorkflowStyles = css`
       clip-path: inset(50%);
     }
 
+    .wide .sheet-tools { display: grid; gap: var(--ms-space-2); padding-block-end: var(--ms-space-3); }
     .narrow .sheet-precision { display: block; margin-block-end: var(--ms-space-2); }
     .narrow .sheet-tools { display: block; padding-block: var(--ms-space-1) var(--ms-space-2); }
     .sheet-tools > :is(.loading, .problem) { margin-block-end: var(--ms-space-2); }
     .compact .sheet-tools { padding-block: var(--ms-space-1) 0; }
     .sheet-tools .panel-top { max-block-size: none; padding-block: 0 var(--ms-space-2); }
-    .sheet-tools .panel-heading h2 { flex: 0 1 auto; font: var(--ms-t-head); overflow-wrap: anywhere; }
+    .sheet-tools .panel-heading h2 { flex: 1; }
+    .sheet-tools .draw-hint { flex-basis: 100%; margin: 0; }
+    .narrow .sheet-tools .panel-heading h2 { font: var(--ms-t-head); overflow-wrap: anywhere; }
 
 `;

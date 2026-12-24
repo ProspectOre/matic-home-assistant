@@ -56,12 +56,6 @@ const latestDailyLimit = (state: WorkspaceState, { roomId, dailyLimit }: Catalog
   return run?.dailyLimitHeldRooms?.find(own) ?? run?.rooms.find(own)?.dailyLimit ?? dailyLimit;
 };
 
-/** Beside Clean, the one button that leaves without cleaning, as Escape and the browser's Back do. */
-export const roomsCancel = (t: Translate, intent: (intent: WorkspaceIntent) => void): TemplateResult => html`<button
-  class="ms-btn ms-btn--block ms-btn--lg ms-btn--secondary" type="button"
-  @click=${() => intent({ type: "open-workflow", workflow: "none" })}
->${t("v4_cancel", "Cancel")}</button>`;
-
 /**
  * The action bar's line: the rooms in preview order once a preview is
  * admitted, else selection order, as one list of up to three entries, then
@@ -134,11 +128,11 @@ export class MaticRoomsViewV4 extends LitElement {
   static override styles = [tokens, base, controls, selectControls, dialogStyles, formControls, listStyles, ...planLimitStyles, sheetStyles, css`
 :host { display: block; min-inline-size: 0; }
 .stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ms-space-2); }
-.list-header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ms-space-2); min-block-size: var(--ms-control-sm); }
-.room-defaults { flex: 1 1 8rem; min-inline-size: 0; }
-.list-header .ms-row { padding-inline: var(--ms-space-2); gap: var(--ms-space-1); }
-.list-header .ms-row__title { font: var(--ms-t-meta); overflow-wrap: anywhere; }
-.selection-action { border: 0; padding-inline: var(--ms-space-1); background: transparent; }
+.list-header { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--ms-space-2); min-block-size: var(--ms-control); }
+.list-header > :first-child { flex: 1 1 8rem; margin: 0; font: var(--ms-t-meta); color: var(--ms-text-quiet); }
+.list-header .ms-btn { border: 0; padding-inline: var(--ms-space-2); background: transparent; font: var(--ms-t-meta); color: color-mix(in srgb, var(--ms-accent) 75%, var(--ms-text)); }
+.room-defaults .ms-row__body { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--ms-space-3); }
+.room-defaults small { font: var(--ms-t-meta); color: var(--ms-text-quiet); }
 .room-filter { display: flex; align-items: center; gap: var(--ms-space-2); flex-wrap: wrap; }
 .room-filter .ms-field { flex: 1 1 8rem; min-inline-size: 0; }
 .room-filter input { min-inline-size: 0; font-size: calc(16rem/14); }
@@ -152,7 +146,6 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
   ul.ms-group > li { scroll-margin-block-start: 4rem; }
 }
 @media (any-pointer: coarse) { .selection-action { min-block-size: var(--ms-control); min-inline-size: var(--ms-control); } }
-.save-plan { padding-inline: var(--ms-space-1); border: 0; background: transparent; font: var(--ms-t-meta); }
 .ms-modal[open] { display: grid; gap: var(--ms-space-3); }
 .ms-modal__actions .ms-btn { flex: 1; white-space: normal; overflow-wrap: anywhere; }
 
@@ -324,9 +317,9 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
         data-settings
         aria-haspopup="dialog"
         @click=${() => { this._settings = true; }}
-      ><span class="ms-row__body"><span class="ms-row__title"><span class="ms-sr-only">${t("v4_clean_settings", "Cleaning settings")} </span>${settingLabel(t, {
+      ><span class="ms-row__body"><span class="ms-row__title">${t("v4_clean_settings", "Cleaning settings")}</span> <small>${settingLabel(t, {
         cleaningMode: state.selection.cleaningMode, coverageSetting: state.selection.coverageSetting,
-      })}</span></span>${icon(iconChevronRight, { directional: true })}</button></div>
+      })}</small></span>${icon(iconChevronRight, { directional: true })}</button></div>
     `;
   }
 
@@ -583,15 +576,13 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
         ${busy || empty ? html`<p class=${state.unconfirmedStart || state.command === "starting" ? "ms-sr-only" : "ms-meta"} id="rooms-description">${description}</p>` : nothing}
         ${locked && !busy ? html`<span class="ms-sr-only" id="rooms-held">${t("v4_reason_clean_rooms_verification", "Waiting for the map to be ready.")}</span>` : nothing}
         ${empty ? nothing : html`
+          ${this.#settingsRow(state)}
           <div class="list-header">
-            ${!busy ? html`<p class="ms-sr-only" id="rooms-description">${description}</p>` : nothing}
-            <h3 class="ms-sr-only">${count
-              ? html`<bdi dir="auto">${roomsAndAreas(t, state.locale, count, 0)}</bdi>`
-              : t("v4_rooms_to_clean", "Rooms to clean")}</h3>
-            ${this.#settingsRow(state)}
+            ${count ? html`<h3><bdi dir="auto">${roomsAndAreas(t, state.locale, count, 0)}</bdi></h3>`
+              : html`<p id=${busy ? nothing : "rooms-description"}>${busy ? nothing : description}</p>`}
             ${!query && !this._selectedOnly && canAddAll ? this.#selectionAction("select-all-rooms", locked, held) : nothing}
             ${!query && count ? this.#selectionAction("clear-selection", locked, held) : nothing}
-            ${count ? html`<button type="button" class="ms-btn save-plan"
+            ${count ? html`<button type="button" class="ms-btn ms-btn--sm save-plan"
               @click=${() => this.#saveAsPlan()}>${t("v4_save_as_plan", "Save as plan")}</button>` : nothing}
           </div>
           ${atLimit ? html`<p class="ms-meta" id="rooms-limit">${t("v4_room_limit_reached", "Up to {limit} rooms fit in one clean, so remove one to add another.", { limit: MAX_ROOM_SEQUENCE_SIZE })}</p>` : nothing}

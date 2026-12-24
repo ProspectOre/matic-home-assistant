@@ -124,7 +124,7 @@ export const chunkStatus = (
   retry: (event: Event) => void,
   copy: ChunkStatusCopy = {},
 ) => {
-  const failed = copy.failed ?? { key: "v4_workflow_load_failed", fallback: "The cleaning tools didn't load. Reload the page to try again." };
+  const failed = copy.failed ?? { key: "v4_workflow_load_failed", fallback: "This part of Matic Map didn't load." };
   const loading = copy.loading ?? { key: "v4_workflow_loading", fallback: "Loading…" };
   return status === "ready"
   ? nothing

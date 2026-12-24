@@ -98,8 +98,7 @@ for (const operation of ["save", "delete", "reset", "switch"]) {
     const editExit = panel.locator(".action-bar").getByRole("button", { name: /^(Cancel|Done)$/ });
     if (await editExit.isVisible()) await editExit.click();
     if (await backToPlans.isVisible()) {
-      await expect(backToPlans).toContainText("Plans");
-      await backToPlans.click();
+        await backToPlans.click();
     } else {
       await expect(panel.getByRole("heading", { level: 2, name: "Plans" })).toBeVisible();
       await spaceTab(panel, "Home").click();

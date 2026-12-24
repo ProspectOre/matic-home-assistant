@@ -31,7 +31,6 @@ export const actionStyles = css`
   .name-tour { flex:1 1 100%; padding:.75rem; background:var(--ms-surface-card); border-radius:var(--ms-radius-md) }
   .name-tour input { inline-size:100%; min-block-size:var(--ms-control); border:1px solid var(--ms-line); border-radius:var(--ms-radius-sm); padding:.625rem; background:var(--ms-surface-sunken) }
   .tour { gap:var(--ms-space-3) }
-  .tour h3 { font:var(--ms-t-title) }
   h3[tabindex="-1"]:focus { outline:none }
   .tour .tool { padding:0; inline-size:var(--ms-control); background:transparent }
   .route { display:grid; gap:.25rem; margin:0; padding:0; list-style:none }

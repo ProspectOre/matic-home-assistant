@@ -327,6 +327,7 @@ export class MaticPlanViewsV4 extends LitElement {
       ${common ? html`<p class="run-setting" id="run-setting">${common}</p>` : nothing}
       ${ready && ordered ? html`<ol class="ms-group" role="list" aria-labelledby="run-heading" aria-describedby=${common ? "run-setting" : nothing}>${rows}</ol>` : html`<ul class="ms-group" role="list" aria-labelledby="run-heading" aria-describedby=${common ? "run-setting" : nothing}>${rows}</ul>`}
       ${skipped}
+      ${ready ? html`<p class="ms-meta">${this.#t("v4_plan_schedule_hint", "To run it on a schedule, press its Run {plan} button from a Home Assistant automation.", { plan: plan.name })}</p>` : nothing}
     `;
   }
 

@@ -44,11 +44,9 @@ export const renderHomeRoot = (host: HomeRootHost): TemplateResult | typeof noth
   if (kind === "map-unavailable" || kind === "map-limited" || kind === "locating") {
     return state.optionalUiReady ? html`${host.extras(host, false, true)}` : nothing;
   }
-  if (["reconnecting", "offline", "setup"].includes(kind)
-    || (kind === "problem" && hasStoppableWork(state))
-    || (kind === "read-only" && state.dataMode !== "history" && !canShowLiveMap(state))) return nothing;
-  // During recovery keep the live queue, but offer no competing starts.
-  if (motionOnly(state)) return html`${host.queue()}`;
+  if (kind === "setup" || (kind === "read-only" && state.dataMode !== "history" && !canShowLiveMap(state))) return nothing;
+  // During recovery or a problem keep the queue, but offer no competing starts.
+  if (motionOnly(state) || (kind === "problem" && hasStoppableWork(state))) return html`${host.queue()}`;
   // The clean under way, from the optional chunk, then its queue, which never
   // waits on that chunk, then the rest.
   if (showsLiveClean(state)) return state.optionalUiReady
@@ -62,13 +60,15 @@ export const renderHomeRoot = (host: HomeRootHost): TemplateResult | typeof noth
     class=${launcher ? "ms-btn ms-btn--secondary" : "ms-btn ms-btn--primary"} type="button" data-launcher=${launcher ?? nothing}
     aria-disabled=${disabled ? "true" : nothing} aria-describedby=${disabled ? "home-reason" : nothing}
     @click=${onClick}>${icon(launcher === "rooms" ? iconRooms : launcher ? iconNewArea : iconHome)}<span>${label}</span></button>`;
+  // Saved areas come first; without any, straight to drawing.
+  const areas = state.resources.areas.value?.areas.length === 0 ? "draw" : "areas";
   const areaHeld = !canStartMotion(state) || !canEditCoordinates(state);
   return html`
     ${host.styled() ? html`<div class="clean-bar" role="group" aria-label=${t("v4_ways_to_clean", "Ways to clean")}>
       ${showRooms ? button(t("v4_clean_everything", "Clean everything"), everything,
         () => { if (!everything) host.dispatchAction("clean-everything"); }) : nothing}
       ${showRooms ? button(t("v4_choose_rooms", "Choose rooms"), held, host.launch("rooms", held), "rooms") : nothing}
-      ${button(t("v4_home_clean_area", "Clean an area"), areaHeld, host.launch("draw", areaHeld), "draw")}
+      ${button(t("v4_home_clean_area", "Clean an area"), areaHeld, host.launch(areas, areaHeld), areas)}
       ${state.optionalUiReady ? host.extras(host, true, everything) : nothing}
     </div>` : nothing}
     ${state.optionalUiReady ? host.extras(host, false, everything) : nothing}

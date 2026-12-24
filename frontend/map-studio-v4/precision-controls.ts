@@ -130,7 +130,6 @@ class MaticPrecisionControlsV4 extends LitElement {
           aria-label=${this.#t("v4_brush_width_slider", "Brush width slider")}
           aria-valuetext=${size(cm)}
         />
-        <p class="ms-meta">${this.#t("v4_precision_hint", "Strokes follow the map's resolution. Zooming changes the view, not the area.")}</p>
       </div>
     `;
   }

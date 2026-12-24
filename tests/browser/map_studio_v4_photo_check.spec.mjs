@@ -234,7 +234,8 @@ test("check caps a twelve-photo route and unlocking a stop restores the picker",
   await controls.getByRole("button", { name: "Remove stop 2" }).click();
   await expect(controls.getByText("8 of 12 photos")).toBeVisible();
   await expect(add).toBeVisible();
-  await controls.getByRole("button", { name: "Close" }).click();
+  await controls.getByRole("button", { name: "Back to Photos" }).click();
+  await expect(controls.getByRole("button", { name: "New photo check" })).toBeVisible();
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 });
 
@@ -308,7 +309,7 @@ test("a route is saved in Home Assistant without the AI question, then renamed, 
   await button("Save").click();
   await expect(controls.getByText("Route updated.")).toBeVisible();
   await expect(controls.getByRole("heading", { name: "Front rooms" })).toBeVisible();
-  await button("Close").click();
+  await button("Back to Photos").click();
   await expect(controls.locator(".saved-route")).toHaveText(/Front rooms\s*Kitchen, Back door\s*Start/);
 
   await button("Edit Front rooms").click();
@@ -336,7 +337,7 @@ test("Start on a saved route runs it by its ID and leaves no last check behind",
   await button("New photo check").click();
   await controls.getByLabel("Add a stop").selectOption("r:r1");
   await save(controls, "Morning check");
-  await button("Close").click();
+  await button("Back to Photos").click();
   await page.evaluate(() => { window.__tourResponse = {robots:[{entity_id:"vacuum.synthetic",photos:[{room:"Kitchen"}]}]}; });
   await button("Start Morning check").click();
   await expect(controls.getByRole("heading", { name: "Check finished" })).toBeFocused();
@@ -370,7 +371,7 @@ test("Run again reopens the last unsaved check and never repeats AI consent", as
   await controls.locator("summary").click();
   await expect(controls.getByLabel("AI task")).toHaveValue("");
   await expect(controls.getByRole("textbox", {name:"Question",exact:true})).toHaveCount(0);
-  await button("Close").click();
+  await button("Back to Photos").click();
   // Another person, or another map, has no last check here.
   const owner = await controls.evaluate(el => el.userKey);
   await controls.evaluate(el => {el.userKey="another-user";});

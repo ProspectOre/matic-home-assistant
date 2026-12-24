@@ -1,5 +1,5 @@
 import { css, html, nothing } from "lit";
-import { icon } from "./icons";
+import { icon, iconBack } from "./icons";
 import { mdiLockOutline, mdiLockOpenVariantOutline } from "@mdi/js";
 
 export type Privacy = {
@@ -11,8 +11,10 @@ export type Privacy = {
 };
 
 export const privacyStyles = css`
+  .page-title { flex-wrap:nowrap }
+  .page-title h3 { font:var(--ms-t-title) }
+  .page-title .back { padding:0; inline-size:var(--ms-control); margin-inline:calc((1.25rem - var(--ms-control)) / 2) calc(-1 * var(--ms-space-2)); background:transparent; border-color:transparent }
   .privacy { gap:1rem }
-  .privacy > h3 { font:var(--ms-t-title) }
   .privacy .card { border-radius:var(--ms-radius-md); background:var(--ms-surface-card); padding-inline:1rem }
   .privacy .setting { display:flex; gap:.875rem; justify-content:space-between; align-items:center; min-block-size:3.5rem; padding-block:.625rem; cursor:pointer }
   .privacy .setting + .setting { border-block-start:1px solid var(--ms-line) }
@@ -40,9 +42,18 @@ export const privacyStyles = css`
   }
 `;
 
+/** A page of Photos: the way back, its name and its own buttons. */
+export const pageTitle = (title: unknown, back: string, busy: boolean, leave: () => void, more: unknown = nothing) => html`<div class="row page-title">
+  <button class="ms-btn compact back" type="button" aria-label=${back} title=${back} ?disabled=${busy} @click=${leave}>${icon(iconBack, { directional: true })}</button>
+  <h3 class="grow" tabindex="-1">${title}</h3>${more}</div>`;
+
+export const privacyButton = (name: string, busy: boolean, open: () => void, kind = "") => html`<button class="ms-btn compact ${kind}"
+  type="button" aria-label=${name} title=${name} ?disabled=${busy} @click=${open}>${icon(mdiLockOutline)}</button>`;
+
 export function privacyForm(
   s: Privacy, d: Privacy, busy: boolean, t: (key:string, fallback:string) => string,
-  change: () => void, cancel: () => void, save: (event:SubmitEvent) => void, retry: () => void,
+  change: () => void, cancel: (() => void) | null, save: (event:SubmitEvent) => void, retry: () => void,
+  title: unknown = nothing,
 ) {
   const rooms = Object.keys(s.rooms);
   const missing = s.blocked.filter(id => !Object.hasOwn(s.rooms,id));
@@ -54,7 +65,7 @@ export function privacyForm(
     if (busy || !(ready || disableOnly)) { event.preventDefault(); return; }
     save(event);
   }}>
-    <h3 tabindex="-1">${t("v4_photo_privacy", "Photo privacy")}</h3>
+    ${title}
     <div class="card">
       <label class="setting"><span class="copy">${t("v4_photo_allow", "Allow photo checks")}
         <span class="ms-meta" id="tour-help">${t("v4_photo_permission", "Let the robot visit stops and take photos automatically.")}</span></span>
@@ -76,7 +87,7 @@ export function privacyForm(
       <p class="ms-meta">${t("v4_photo_door", "Home Assistant checks where the robot stands. The camera can still see through open doors. The Matic app has separate settings.")}</p>
       ${rooms.length ? html`<div class="card">${rooms.map((id,index) => {
         const blocked = d.blocked.includes(id);
-        const state = blocked ? t("v4_privacy_blocked", "Blocked") : t("v4_privacy_allowed", "Allowed");
+        const state = blocked ? t("v4_privacy_blocked", "No photos") : t("v4_privacy_allowed", "Photos allowed");
         return html`<label class="setting room">
           <input type="checkbox" aria-label=${s.rooms[id]} aria-describedby=${"privacy-room-"+index}
             .checked=${blocked} ?disabled=${busy} @change=${(e:Event) => {
@@ -94,7 +105,7 @@ export function privacyForm(
             change();
           }}>${t("v4_privacy_clear", "Remove restrictions for missing rooms when I save")}</label>` : nothing}
     </section>
-    <div class="row footer"><button class="ms-btn" type="button" ?disabled=${busy} @click=${cancel}>${t("v4_photo_cancel", "Cancel")}</button>
+    <div class="row footer">${cancel ? html`<button class="ms-btn" type="button" ?disabled=${busy} @click=${cancel}>${t("v4_photo_cancel", "Cancel")}</button>` : nothing}
       <button class="ms-btn ms-btn--primary" ?disabled=${busy || !(ready || disableOnly)}>
         ${t("v4_photo_save", "Save settings")}</button></div>
   </form>`;

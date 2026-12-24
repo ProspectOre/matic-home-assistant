@@ -326,7 +326,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       await expect.poll(() => gallery.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe(workflow);
       // The diagnostics load as robot settings' row opens.
       if (chunk === "diagnostics-panel") await gallery.getByRole("button", { name: /^Map details/ }).click();
-      const failure = gallery.getByRole("alert").filter({ hasText: "The cleaning tools didn't load. Reload the page to try again." });
+      const failure = gallery.getByRole("alert").filter({ hasText: "This part of Matic Map didn't load." });
       // In this order a failure says whether the chunk was never requested, is
       // still loading, or failed without a message.
       await expect.poll(() => intercepted, `blocked ${chunk} requests`).toBe(1);
@@ -378,7 +378,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       }));
       const gallery = await loadGallery(page, { scenario: "ready", narrow });
       await gallery.evaluate((element) => element.setScenario("draw"));
-      const failure = gallery.getByRole("alert").filter({ hasText: "The cleaning tools didn't load. Reload the page to try again." });
+      const failure = gallery.getByRole("alert").filter({ hasText: "This part of Matic Map didn't load." });
       await expect(failure).toHaveCount(1);
       await expect(failure.getByRole("button", { name: "Try again" })).toBeInViewport();
     });
@@ -391,7 +391,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await gallery.evaluate((element) => {
       element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), workflow: "runs" });
     });
-    const failure = gallery.getByRole("alert").filter({ hasText: "The cleaning tools didn't load. Reload the page to try again." });
+    const failure = gallery.getByRole("alert").filter({ hasText: "This part of Matic Map didn't load." });
     await expect(failure).toHaveCount(1);
     const line = failure.locator("p");
     expect(await line.evaluate((element) => getComputedStyle(element).color)).toBe(await tokenColor(line, "--ms-text"));
@@ -404,7 +404,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     });
     await page.route("**/chunks/outline-editor-*.js", (route) => route.abort());
     const gallery = await loadGallery(page, { scenario: "ready" });
-    const failure = gallery.getByRole("alert").filter({ hasText: "The cleaning tools didn't load. Reload the page to try again." });
+    const failure = gallery.getByRole("alert").filter({ hasText: "This part of Matic Map didn't load." });
     await gallery.evaluate((element) => {
       element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), workflow: "plans" });
     });
@@ -434,7 +434,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     // Clean custom area opens Your areas, whose New area opens Draw.
     await openCustomAreas(panel);
     await panel.getByRole("button", { name: "New area", exact: true }).click();
-    const failure = panel.getByRole("alert").filter({ hasText: "The cleaning tools didn't load. Reload the page to try again." });
+    const failure = panel.getByRole("alert").filter({ hasText: "This part of Matic Map didn't load." });
     await expect(failure).toHaveCount(1);
     expect(await page.evaluate(() => history.length)).toBe(entryLength + 2);
 
@@ -453,7 +453,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await page.evaluate(() => history.back());
     await expect.poll(snapshot).toEqual({ workflow: "areas", ready: true });
     await page.evaluate(() => history.back());
-    await expect.poll(snapshot).toEqual({ workflow: "plans", ready: true });
+    await expect.poll(snapshot).toEqual({ workflow: "none", ready: true });
     expect(await page.evaluate(() => history.state?.maticMapLayer?.depth), "the page's own entry is the root").toBe(0);
   });
 
@@ -470,7 +470,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       const state = element.getWorkspaceSnapshot();
       element.replaceWorkspaceState({ ...state, workflow: "draw", draw: { ...state.draw, dirty: true } });
     });
-    const failure = gallery.getByRole("alert").filter({ hasText: "The cleaning tools didn't load. Reload the page to try again." });
+    const failure = gallery.getByRole("alert").filter({ hasText: "This part of Matic Map didn't load." });
     const retry = failure.getByRole("button", { name: "Try again" });
     const dialog = gallery.getByRole("dialog", { name: "Unsaved changes" });
     await page.evaluate(() => { window.__samePage = true; });
@@ -508,7 +508,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await page.route("**/chunks/plans-space-*.js", (route) => route.abort());
     await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
     await spaceTab(panel, "Plans").click();
-    await expect(panel.getByRole("alert").filter({ hasText: "The cleaning tools didn't load. Reload the page to try again." })).toHaveCount(1);
+    await expect(panel.getByRole("alert").filter({ hasText: "This part of Matic Map didn't load." })).toHaveCount(1);
     // Plans failed, so its Custom areas row and Your areas' New area are
     // opened as they would open their places.
     for (const detail of [{ type: "open-workflow", workflow: "areas" }, { type: "open-workflow", workflow: "draw" }, { type: "mark-draft", strokeDelta: 1 }]) {
@@ -638,7 +638,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await gallery.evaluate((element) => {
       element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), workflow: "rooms" });
     });
-    const failure = gallery.getByRole("alert").filter({ hasText: "The cleaning tools didn't load. Reload the page to try again." });
+    const failure = gallery.getByRole("alert").filter({ hasText: "This part of Matic Map didn't load." });
     await Promise.all([
       page.waitForEvent("load"),
       failure.getByRole("button", { name: "Try again" }).click(),
@@ -663,7 +663,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await gallery.evaluate((element) => {
       element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), workflow: "rooms" });
     });
-    const failure = gallery.getByRole("alert").filter({ hasText: "The cleaning tools didn't load. Reload the page to try again." });
+    const failure = gallery.getByRole("alert").filter({ hasText: "This part of Matic Map didn't load." });
     await Promise.all([
       page.waitForEvent("load"),
       failure.getByRole("button", { name: "Try again" }).click(),
@@ -701,7 +701,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await page.clock.runFor(19_000);
     await expect(loading).toHaveCount(1);
     await page.clock.runFor(1_000);
-    await expect(gallery.getByRole("alert").filter({ hasText: "The cleaning tools didn't load. Reload the page to try again." })).toHaveCount(1);
+    await expect(gallery.getByRole("alert").filter({ hasText: "This part of Matic Map didn't load." })).toHaveCount(1);
   });
 
   test("a chunk still loading after 20 seconds counts as failed", async ({ page }) => {
@@ -716,7 +716,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await page.clock.runFor(19_000);
     await expect(loading).toHaveCount(1);
     await page.clock.runFor(1_000);
-    await expect(gallery.getByRole("alert").filter({ hasText: "The cleaning tools didn't load. Reload the page to try again." })).toHaveCount(1);
+    await expect(gallery.getByRole("alert").filter({ hasText: "This part of Matic Map didn't load." })).toHaveCount(1);
     await expect(loading).toHaveCount(0);
   });
 
@@ -1897,7 +1897,7 @@ test.describe("Map Studio v0.4 foundation", () => {
             const element = document.querySelector(tag);
             element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), activity, command, fullMap });
           }, { tag: GALLERY_TAG, activity, fullMap, command });
-          const stop = gallery.getByRole("button", { name: "Stop cleaning", exact: true });
+          const stop = gallery.getByRole("button", { name: activity === "returning" ? "Stop" : "Stop cleaning", exact: true });
           await expect(stop).toBeVisible();
           await expect(stop).not.toHaveAttribute("aria-disabled", "true");
         }
@@ -2177,8 +2177,9 @@ test.describe("Map Studio v0.4 foundation", () => {
         await effects.executeAction("clean-rooms");
         await new Promise(resolve => setTimeout(resolve, 10)); // Report after the dispatch timestamp.
         effects.sync({ ...projection, activity: "cleaning", vacuumReportedAt: Date.now() });
+        // The start went back to Home, so choose the room again.
+        store.replace({ ...store.value, workflow: "rooms", selection: { ...initial.selection, useRoomSchedule: false } });
         effects.sync(projection);
-        store.replace({ ...store.value, selection: { ...store.value.selection, useRoomSchedule: false } });
         for (let i = 0; i < 20 && store.value.manualRoomPreview.status !== "ready"; i++) await new Promise(resolve => setTimeout(resolve, 0));
         await effects.executeAction("clean-rooms");
         return calls;
@@ -2514,7 +2515,7 @@ test.describe("Map Studio v0.4 foundation", () => {
         // The shell's polite live region has no role or name, so the class is the only handle.
         await expect(visibleGallery.locator(".root > .ms-sr-only[aria-live=polite]")).toContainText("Locating");
       }
-      await expect(visibleGallery.locator("matic-map-canvas-v4 .scene-window")).toHaveAttribute("aria-label", /Saved read-only map/);
+      await expect(visibleGallery.locator("matic-map-canvas-v4 .scene-window")).toHaveAttribute("aria-label", /^Saved map for .*, read only/);
 
     });
   }
@@ -4894,7 +4895,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     const scene = gallery.locator("matic-map-canvas-v4 .scene-window");
     await expect(scene).toHaveAttribute(
       "aria-label",
-      "Saved read-only map for Shed. Live robot position is hidden.",
+      "Saved map for Shed, read only. The robot isn't shown.",
     );
     await expect(gallery.getByRole("combobox", { name: "Choose floor" })).toHaveValue("saved-1");
     await expect(gallery.getByRole("combobox", { name: "Choose floor" }).locator("option:checked")).toContainText("Shed");
@@ -5047,7 +5048,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await gallery.getByRole("button", { name: "More actions" }).click();
     const deleteArea = gallery.getByRole("menuitem", { name: "Delete area", exact: true });
     await deleteArea.click();
-    await gallery.getByRole("button", { name: "Cancel" }).click();
+    await gallery.getByRole("dialog").getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(gallery.getByRole("button", { name: "More actions" })).toBeFocused();
   });
 
@@ -5073,18 +5074,10 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(more).toBeFocused();
   });
 
-  test("preserves Draw state through the workspace toggle and restores focus in Escape order", async ({ page }) => {
+  test("preserves Draw state through the workspace toggle and Escape", async ({ page }) => {
     await page.setViewportSize({ width: 1180, height: 760 });
     const gallery = await loadGallery(page, { scenario: "draw" });
-    // Precision is a brush popover opened from the dock's Brush button; the
-    // zoom stepper and the "400% · 0.20 m" chip no longer exist. Zoom is a
-    // view concern handled by the map itself.
-    const brushButton = gallery.getByRole("button", { name: /^Brush width, 60 cm/ });
-    await expect(brushButton).toHaveAttribute("aria-haspopup", "dialog");
-    await expect(brushButton).toHaveAttribute("aria-expanded", "false");
-    await expect(gallery.getByLabel("Map zoom percent")).toHaveCount(0);
-    await brushButton.click();
-    await expect(brushButton).toHaveAttribute("aria-expanded", "true");
+    // On a wide screen the brush settings stay in the panel.
     const brush = gallery.getByLabel("Brush width in centimeters");
     await expect(brush).toBeVisible();
     await expect(gallery.getByRole("slider", { name: "Brush width slider" })).toBeVisible();
@@ -5092,9 +5085,6 @@ test.describe("Map Studio v0.4 foundation", () => {
     await brush.fill("20");
     await brush.press("Tab");
     await expect.poll(async () => (await snapshot(page)).draw.brushMeters).toBe(0.2);
-    await brush.press("Escape");
-    await expect.poll(async () => (await snapshot(page)).precisionOpen).toBe(false);
-    await expect(gallery.getByRole("button", { name: /^Brush width, 20 cm/ })).toBeFocused();
 
     const workspaceToggle = gallery.locator(".workspace-toggle");
     await expect(workspaceToggle).toHaveAccessibleName("Full map");
@@ -5105,18 +5095,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect.poll(async () => (await snapshot(page)).fullMap).toBe(true);
     await expect(gallery.locator(".inspector")).toBeHidden();
     await expect(workspaceToggle).toHaveAccessibleName("Exit full map");
-    const precision = gallery.getByRole("button", { name: /^Brush width, 20 cm/ });
-    await expect(precision).toBeVisible();
-    await precision.click();
-    await expect.poll(async () => (await snapshot(page)).precisionOpen).toBe(true);
-
-    // Escape order: brush field -> Brush button -> expanded map.
-    await gallery.getByLabel("Brush width in centimeters").press("Escape");
-    await expect.poll(async () => (await snapshot(page)).precisionOpen).toBe(false);
-    await expect.poll(async () => (await snapshot(page)).fullMap).toBe(true);
-    await expect(precision).toBeFocused();
-
-    await precision.press("Escape");
+    await page.keyboard.press("Escape");
     await expect.poll(async () => (await snapshot(page)).fullMap).toBe(false);
     await expect.poll(async () => (await snapshot(page)).draw).toMatchObject({
       brushMeters: 0.2,
@@ -5304,7 +5283,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     // opened directly: the view a clean that started from it is left in.
     await gallery.evaluate((element) => element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), workflow: "rooms" }));
     const inspector = gallery.locator(".inspector");
-    await expect(inspector.locator(".action-bar").getByRole("button", { name: "Cancel", exact: true })).toBeVisible();
+    await expect(inspector.getByRole("button", { name: /^Back to / })).toBeVisible();
     const stop = inspector.locator(".now-bar").getByRole("button", { name: "Stop cleaning" });
     await expect(stop).toBeVisible();
     await expect(stop).toHaveText("Stop");
@@ -5907,8 +5886,8 @@ test.describe("Map Studio v0.4 foundation", () => {
   const DRAW_TOOL_NAMES = ["Points", "Paint", "Erase", "Move map", "Undo", "Redo", "Clear", /^Brush width, 60 cm/];
 
   async function expectDrawTools(gallery, tools, names = DRAW_TOOL_NAMES) {
-    await expect(tools).toHaveCount(8);
-    for (let index = 0; index < 8; index += 1) {
+    await expect(tools).toHaveCount(names.length);
+    for (let index = 0; index < names.length; index += 1) {
       const tool = tools.nth(index);
       await expect(tool).toHaveAccessibleName(names[index]);
       const bounds = await tool.boundingBox();
@@ -5931,7 +5910,6 @@ test.describe("Map Studio v0.4 foundation", () => {
       await expect(toolbar).toHaveCount(1);
       await expect(toolbar).toHaveRole("toolbar");
       await expect(toolbar).toHaveAccessibleName("Draw area tools");
-      await expect(toolbar).toHaveClass(/draw-tools--grid/);
       await expectDrawTools(gallery, toolbar.locator("button"));
       expect(await page.evaluate((limit) => document.documentElement.scrollWidth <= limit, width)).toBe(true);
       // On a phone the sheet owns the tools: they live inside .mobile-sheet
@@ -5945,24 +5923,15 @@ test.describe("Map Studio v0.4 foundation", () => {
     });
   }
 
-  test("docks the eight Draw tools on the map without overlapping the inspector at desktop width", async ({ page }) => {
+  test("keeps the Draw tools in the panel, off the map, at desktop width", async ({ page }) => {
     await page.setViewportSize({ width: 1180, height: 760 });
     const gallery = await loadGallery(page, { scenario: "draw" });
-    const dock = gallery.locator("matic-map-canvas-v4 .map-dock");
-    await expect(dock).toHaveCount(1);
-    const toolbar = dock.locator(".draw-tools");
+    const toolbar = gallery.locator(".inspector .sheet-tools .draw-tools");
     await expect(toolbar).toHaveRole("toolbar");
-    await expect(toolbar).toHaveClass(/draw-tools--row/);
-    // The brush sits beside the tools that use it, so a short row scrolls Clear away and not the brush.
-    await expectDrawTools(gallery, toolbar.locator("button"), [...DRAW_TOOL_NAMES.slice(0, 4), DRAW_TOOL_NAMES[7], ...DRAW_TOOL_NAMES.slice(4, 7)]);
-    await expect(gallery.locator(".sheet-tools")).toHaveCount(0);
-    const dockBounds = await dock.boundingBox();
-    const inspector = await gallery.locator(".inspector").boundingBox();
-    const overlaps = dockBounds.x < inspector.x + inspector.width
-      && dockBounds.x + dockBounds.width > inspector.x
-      && dockBounds.y < inspector.y + inspector.height
-      && dockBounds.y + dockBounds.height > inspector.y;
-    expect(overlaps, `dock ${JSON.stringify(dockBounds)} vs inspector ${JSON.stringify(inspector)}`).toBe(false);
+    // The brush width has its own control below them, so it needs no button.
+    await expectDrawTools(gallery, toolbar.locator("button"), DRAW_TOOL_NAMES.slice(0, 7));
+    await expect(gallery.getByRole("spinbutton", { name: "Brush width in centimeters" })).toBeVisible();
+    await expect(gallery.locator("matic-map-canvas-v4 .draw-tools")).toHaveCount(0);
   });
 
   test("uses modern map display controls without compromising the map-first shell", async ({ page }) => {
@@ -6287,7 +6256,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(gallery.locator(".root > .ms-sr-only[aria-live=polite]")).toHaveText("Locating");
     await expect(gallery.locator(".now-detail")).toHaveText("Confirming the current floor");
     await expect(gallery.locator("#home-reason, .clean-bar")).toHaveCount(0);
-    await expect(mapLive).toContainText("not available");
+    await expect(mapLive).toContainText("Can't choose rooms yet.");
   });
 
   test("gives the map status overlay a readable surface", async ({ page }) => {
@@ -6531,7 +6500,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     });
     expect(result).toEqual({
       activity: "recharging",
-      now: [{ id: "stop", enabled: true }],
+      now: [{ id: "stop", enabled: true, mild: false }],
       canStart: false,
     });
 
@@ -8079,7 +8048,7 @@ for (const dirty of [false, true]) {
     const sheet = gallery.locator(".mobile-sheet");
     await expect(sheet).toHaveAttribute("data-detent", "peek");
     // Peek shows the Now bar and Draw's own Cancel, which goes to Your areas.
-    const back = sheet.locator(".action-bar").getByRole("button", { name: "Cancel", exact: true });
+    const back = sheet.getByRole("button", { name: /^Back to / });
     await expect(back).toBeVisible();
     await back.click();
     if (dirty) {
@@ -8194,7 +8163,7 @@ for (const width of [1024, 1100]) {
           const help = gallery.getByRole("dialog", { name: "How to move the map", exact: true });
           await expect(help).toBeVisible();
           const helpBox = await help.boundingBox();
-          for (const selector of [".map-context", ".map-tools", ".camera-steps", ".map-dock"]) {
+          for (const selector of [".map-context", ".map-tools", ".camera-steps"]) {
             const controls = gallery.locator(selector);
             if (!await controls.count()) continue;
             const box = await controls.boundingBox();
@@ -9367,7 +9336,9 @@ test.describe("plan effects", () => {
       run.finish(); await running;
       const sent = { calls: run.calls.map(([service]) => service), pendingAction: store.value.pendingAction, command: store.value.command };
       // A new, idle run context for the independent failed preflight.
-      store.replace({ ...store.value, command: "idle", unconfirmedStart: false, notice: null });
+      // The start went back to Home, so open the plan again.
+      const { workflow, planView, planDraft, selection } = run.initial;
+      store.replace({ ...store.value, workflow, planView, planDraft, selection, command: "idle", unconfirmedStart: false, notice: null });
       const before = store.value.resources.plans;
       run.plans = async () => { throw new Error("Unavailable"); };
       await effects.executeAction("run-plan");
@@ -9940,12 +9911,12 @@ test.describe("plan shell", () => {
     await expect(gallery.locator(".panel-description")).toHaveCount(0);
   });
 
-  test("Run goes back to the picker; Edit has no back button", async ({ page }) => {
+  test("Run goes back to the picker, and Edit to Run", async ({ page }) => {
     const gallery = await wide(page, "plan-saved-intelligent");
     await intent(page, { type: "set-plan-view", view: "edit" });
     await expect(gallery.getByRole("heading", { level: 2 })).toHaveText("Daily clean");
-    await expect(gallery.getByRole("button", { name: /^Back to/ })).toHaveCount(0);
-    await intent(page, { type: "set-plan-view", view: "run" });
+    await gallery.getByRole("button", { name: "Back to Daily clean", exact: true }).click();
+    expect((await snapshot(page)).planView).toBe("run");
     await gallery.getByRole("button", { name: "Back to Plans", exact: true }).click();
     expect((await snapshot(page)).workflow).toBe("plans");
     // Plans is a space root: no Back.
@@ -10018,11 +9989,11 @@ test.describe("plan shell", () => {
     await expect(more).toHaveCount(0);
   });
 
-  test("Edit's bar puts Cancel before the primary; Cancel leaves for Run or the picker and asks first when edited", async ({ page }) => {
+  test("Edit's bar holds only Save; the arrow leaves for Run or the picker and asks first when edited", async ({ page }) => {
     const gallery = await wide(page, "plan-saved-intelligent");
     await intent(page, { type: "set-plan-view", view: "edit" });
     const bar = gallery.locator(".workflow > .action-bar");
-    const cancel = bar.getByRole("button", { name: "Cancel", exact: true });
+    const cancel = gallery.getByRole("button", { name: /^Back to / });
     await expect(bar.getByRole("button")).toHaveText(["Done"]);
     await bar.getByRole("button", { name: "Done" }).click();
     expect((await snapshot(page)).planView).toBe("run");
@@ -10030,7 +10001,7 @@ test.describe("plan shell", () => {
     await cancel.click();
     expect((await snapshot(page)).workflow).toBe("plans");
     await scenario(gallery, "plan-dirty");
-    await expect(bar.getByRole("button")).toHaveText(["Cancel", "Save"]);
+    await expect(bar.getByRole("button")).toHaveText(["Save"]);
     await cancel.click();
     const dialog = gallery.getByRole("dialog", { name: "Unsaved changes" });
     await expect(dialog).toBeVisible();
@@ -10038,19 +10009,18 @@ test.describe("plan shell", () => {
     await expect(cancel).toBeFocused();
     await patch(page, { command: "pending", pendingAction: "save-plan" });
     await expect(cancel).toHaveAttribute("aria-disabled", "true");
-    await expect(cancel).toHaveAccessibleDescription("Waiting for Home Assistant to save the plan.");
     await cancel.click({ force: true });
     await expect(dialog).toHaveCount(0);
     expect((await snapshot(page)).planView).toBe("edit");
   });
 
   // Saving a plan moves no robot, so the robot's work does not hold it.
-  test("while the robot works, Edit keeps Cancel and Save, and Stop stays in the Now bar", async ({ page }) => {
+  test("while the robot works, Edit keeps Save, and Stop stays in the Now bar", async ({ page }) => {
     for (const [open, selector] of [[narrow, ".mobile-sheet > .action-bar"], [wide, ".workflow > .action-bar"]]) {
       const gallery = await open(page, "plan-dirty");
       await patch(page, { activity: "cleaning" });
       const bar = gallery.locator(selector);
-      await expect(bar.getByRole("button")).toHaveText(["Cancel", "Save"]);
+      await expect(bar.getByRole("button")).toHaveText(["Save"]);
       await expect(bar.getByRole("button", { name: "Save", exact: true })).not.toHaveAttribute("aria-disabled", "true");
       await expect(gallery.locator(".now-bar").getByRole("button", { name: "Stop cleaning" })).toBeVisible();
     }
@@ -10103,13 +10073,13 @@ test.describe("plan shell", () => {
   test("Unsaved changes names the saved plan or area, or says the new one is lost", async ({ page }) => {
     const gallery = await wide(page, "plan-dirty");
     const dialog = gallery.getByRole("dialog", { name: "Unsaved changes" });
-    await gallery.getByRole("button", { name: "Cancel", exact: true }).click();
+    await gallery.getByRole("button", { name: /^Back to / }).click();
     await expect(dialog).toHaveAccessibleDescription("Discarding leaves \"Daily clean\" unchanged.");
     await expect(dialog.getByRole("button")).toHaveText(["Keep editing", "Save", "Discard"]);
     await expect(dialog.getByRole("button", { name: "Keep editing", exact: true })).toBeFocused();
     await scenario(gallery, "plan-new");
     await patch(page, { planDraft: { name: "Evening", dirty: true } });
-    await gallery.getByRole("button", { name: "Cancel", exact: true }).click();
+    await gallery.getByRole("button", { name: /^Back to / }).click();
     await expect(dialog).toHaveAccessibleDescription("Discarding removes this new plan.");
     await expect(dialog.getByRole("button"), "a plan with no rooms can't be saved").toHaveText(["Keep editing", "Discard"]);
     await scenario(gallery, "area-review-new");
@@ -10134,7 +10104,7 @@ test.describe("plan shell", () => {
       });
     }, GALLERY_TAG);
     const settle = (saved) => page.evaluate((value) => window.__settled.shift()(value), saved);
-    const cancel = gallery.getByRole("button", { name: "Cancel", exact: true });
+    const cancel = gallery.getByRole("button", { name: /^Back to / });
     const dialog = gallery.getByRole("dialog", { name: "Unsaved changes" });
     const pending = { command: "pending", pendingAction: "save-plan" };
     await cancel.click();
@@ -10174,7 +10144,7 @@ test.describe("plan shell", () => {
   test("Save in Unsaved changes returns to Plans with the updated name", async ({ page }) => {
     const { panel } = await openPanelPlan(page);
     await panel.getByRole("textbox", { name: "Plan name" }).fill("Daily tidy");
-    await panel.getByRole("button", { name: "Cancel", exact: true }).click();
+    await panel.getByRole("button", { name: /^Back to / }).click();
     await panel.getByRole("dialog", { name: "Unsaved changes" }).getByRole("button", { name: "Save", exact: true }).click();
     await expect(panel.getByRole("dialog")).toHaveCount(0);
     await expect(panel.getByRole("heading", { level: 2 })).toHaveText("Plans");
@@ -10704,7 +10674,6 @@ test.describe("Map Studio resolved theme colours", () => {
     await paint.click();
     await expect(paint).toHaveAttribute("aria-pressed", "true");
     await expect.poll(() => style(paint, "borderTopColor"), "pressed tool").toBe(indicator);
-    await gallery.getByRole("button", { name: /^Brush width, / }).click();
     await expect.poll(() => style(gallery.getByRole("slider", { name: "Brush width slider" }), "accentColor"), "brush slider").toBe(indicator);
 
     // Edit's "Plan enabled" switch, on for an enabled plan.
@@ -10756,6 +10725,6 @@ test.describe("Map Studio resolved theme colours", () => {
     };
     await gallery.getByRole("button", { name: "Map options", exact: true }).click();
     expect(await states(gallery.getByRole("group", { name: "View", exact: true }).getByRole("button", { name: "Fit map", exact: true })), "plain").toEqual({ differ: true });
-    expect(await states(gallery.locator(".action-bar").getByRole("button", { name: "Cancel", exact: true })), "secondary").toEqual({ differ: true });
+    expect(await states(gallery.getByRole("button", { name: /^Back to / })), "secondary").toEqual({ differ: true });
   });
 });

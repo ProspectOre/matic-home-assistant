@@ -94,7 +94,7 @@ test("an unconfirmed queue change shows the warning mark", async ({ page }) => {
 test("a tab that fails before any other has loaded still shows an error mark", async ({ page }) => {
   await page.route(/\/chunks\/(?:home-space|home-clean-history|plans-space)-[^/]+\.js$/u, (route) => route.abort());
   const gallery = await mountGallery(page, { scenario: "plans", viewport: null });
-  const failure = gallery.getByRole("alert").filter({ hasText: "The cleaning tools didn't load." });
+  const failure = gallery.getByRole("alert").filter({ hasText: "This part of Matic Map didn't load." });
   await expect(failure).toBeVisible();
   expect(await failure.locator(".ms-icon").evaluate((icon) => getComputedStyle(icon).color)).toBe(await tokenColor(failure, "--ms-danger"));
   await expect(failure.locator(".ms-icon")).toBeVisible();

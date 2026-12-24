@@ -1,3 +1,4 @@
+import { defaultValue } from "./cleaning-default-value";
 import { canManageSharedRules, sharedRulePlans } from "./shared-room-rules";
 import { smartStopEnding } from "./stop-phase";
 import { clamp } from "./shared-primitives";
@@ -25,7 +26,7 @@ import {
   type WorkspaceIntent,
   type WorkspaceState,
 } from "./contracts";
-import type { AreaCircle, SavedPlan } from "./backend-contracts";
+import type { AreaCircle, CleaningMode, CoverageSetting, SavedPlan } from "./backend-contracts";
 import { canFollowRobot, canShowPoseFrame, followView, workspaceOwnerChanged } from "./map-follow-state";
 export { canFollowRobot, canShowExactPose, canShowLiveMap } from "./map-follow-state";
 import { readWorkspaceNotice } from "./contracts";
@@ -201,6 +202,7 @@ export const initialWorkspaceState = (): WorkspaceState => ({
     dirty: false,
   },
   areaOrigin: "plans",
+  areaFromList: true,
   areaDraftFloorToken: null,
   homePins: { status: "idle", pins: [] },
   notice: null,
@@ -459,17 +461,19 @@ const reduceIntent = (
     case "open-workflow":
       return {
         ...state,
-        areaOrigin: intent.workflow === "areaReview" ? areaEntryOrigin(state) : state.areaOrigin,
+        ...(intent.workflow === "areaReview" ? areaEntry(state) : {}),
+        ...(intent.workflow === "areas" ? { areaFromList: true,
+          areaOrigin: state.workflow === "none" ? "home" as const : state.workflow === "plans" ? "plans" as const : state.areaOrigin } : {}),
         workflow: intent.workflow, photoFromActivity: intent.workflow === "photos" && state.workflow === "runs",
         ...(intent.workflow === "draw" && state.workflow === "none"
           ? {
-            areaOrigin: "home" as const,
+            areaOrigin: "home" as const, areaFromList: false,
             // Starts with the same tool as New area.
             ...areaSelection({ ...state, draw: initialWorkspaceState().draw }, null),
           }
           : intent.workflow === "draw" && state.areaDraft.id === null && state.workflow !== "draw"
             ? {
-              areaOrigin: state.workflow === "areaReview" ? state.areaOrigin : "plans" as const,
+              areaOrigin: state.workflow === "areaReview" || state.workflow === "areas" ? state.areaOrigin : "plans" as const,
               ...(state.workflow === "areaReview" && state.resources.areas.status === "ready"
                 && state.areaDraftFloorToken !== null
                 && state.areaDraftFloorToken !== state.resources.areas.value?.floorToken
@@ -596,11 +600,10 @@ const reduceIntent = (
           redo: [],
         }),
         areaDraft: initialWorkspaceState().areaDraft,
-        areaOrigin: "plans",
         areaDraftFloorToken: null,
         selection: { ...state.selection, areaId: null },
         dialog: null,
-        workflow: state.areaOrigin === "home" ? "none" : "areas",
+        workflow: parentOf({ ...state, areaDraft: { ...state.areaDraft, id: null } }) ?? "areas",
         precisionOpen: false,
       };
     case "relink-room":
@@ -733,7 +736,7 @@ const reduceIntent = (
       return {
         ...state,
         selection: { ...state.selection, areaId: intent.areaId },
-        areaOrigin: intent.workflow === "areaReview" ? areaEntryOrigin(state) : state.areaOrigin,
+        ...(intent.workflow === "areaReview" ? areaEntry(state) : {}),
         areaDraftFloorToken: null,
         workflow: intent.workflow === "areaReview" ? "areaReview" : state.workflow,
         // The review opens in the panel, which Full map hides (as open-space).
@@ -829,19 +832,22 @@ export const sharedCadenceDeleteRequestIsCurrent = (
 };
 
 // Opening settings establishes the return path. Redraw and retry retain it.
-const areaEntryOrigin = (state: WorkspaceState) =>
-  state.workflow === "none" ? "home" : state.workflow === "areas" ? "plans" : state.areaOrigin;
+const areaEntry = (state: WorkspaceState): Partial<WorkspaceState> =>
+  state.workflow === "none" ? { areaOrigin: "home", areaFromList: false } : {};
 
 // Selecting a saved area loads its draft and saved geometry; null starts a
 // fresh one. Pure, so the review gallery can play it without the effects.
 export const areaSelection = (state: WorkspaceState, areaId: string | null): Pick<WorkspaceState, "selection" | "areaDraft" | "areaDraftFloorToken" | "draw"> => {
   const area = state.resources.areas.value?.areas.find((candidate) => candidate.id === areaId);
+  const { cleaning_mode: mode, coverage_setting: coverage } = state.robotSettings;
   return {
     selection: { ...state.selection, areaId },
     areaDraftFloorToken: null,
     areaDraft: area
       ? { id: area.id, name: area.name, cleaningMode: area.cleaningMode, coverageSetting: area.coverageSetting, smartStop: false, status: area.status, canRebind: area.canRebind, dirty: false }
-      : initialWorkspaceState().areaDraft,
+      : { ...initialWorkspaceState().areaDraft,
+        cleaningMode: (mode && defaultValue(mode[1]) || "vacuum") as CleaningMode,
+        coverageSetting: (coverage && defaultValue(coverage[1]) || "standard") as CoverageSetting },
     draw: {
       ...state.draw,
       circles: area?.circles || [],
@@ -1139,7 +1145,7 @@ export const selectGlobalPrimaryAction = (state: WorkspaceState): PrimaryAction 
       kind: "primary",
       enabled: !state.rechecking && state.host.connected && state.host.administrator && state.host.robotConnected,
       ...(state.rechecking ? {} : {
-        reason: "Refresh the robot state before trying the action again.", reasonKey: "v4_recheck_robot_reason",
+        reason: "Check the robot, then try again.", reasonKey: "v4_recheck_robot_reason",
       }),
     };
   }

@@ -164,7 +164,11 @@ class MaticVacuum(MaticEntity, StateVacuumEntity):
         return {
             "recharge_and_resume": state.recharge_and_resume,
             "water_refill": state.activity.value if state.refill_trip else None,
-            "going_to": self.session.visit.going_to,
+            "going_to": (
+                "photo"
+                if self._config_entry.runtime_data.photo_tours.running
+                else self.session.visit.going_to
+            ),
             "previous_area": state.previous_area,
             "rooms": (
                 {room.id: room.name for room in floor_plan.rooms}

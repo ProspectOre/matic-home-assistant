@@ -154,7 +154,7 @@ test.describe("map parity and announcements", () => {
 
   test("Cancel stays while the robot holds the selection (R17)", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "rooms-busy", viewport: { width: 1024, height: 768 } });
-    const cancel = gallery.locator(".action-bar").getByRole("button", { name: "Cancel", exact: true });
+    const cancel = gallery.getByRole("button", { name: /^Back to / });
     await expect(cancel).toBeEnabled();
     await patchState(gallery, { activity: "docked" });
     await expect(cancel).toBeEnabled();

@@ -46,8 +46,15 @@ test("Home requests the selected native map on demand and Escape returns to Map 
     panel.hass = { ...panel.hass, fetchWithAuth: async (path, options) => {
       if (!path.includes("/run_thumbnail/")) return fetchWithAuth(path, options);
       window.coverageReads.push(path);
-      const data = atob("UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAwA0JaQAA3AA/vuUAAA=");
-      return new Response(Uint8Array.from(data, c => c.charCodeAt(0)), { headers: { "Content-Type": "image/webp" } });
+      // Three wide and two tall, white in the top left corner.
+      const canvas = document.createElement("canvas");
+      canvas.width = 3;
+      canvas.height = 2;
+      const context = canvas.getContext("2d");
+      context.fillRect(0, 0, 3, 2);
+      context.fillStyle = "#fff";
+      context.fillRect(0, 0, 1, 1);
+      return new Response(await new Promise(done => { canvas.toBlob(done); }), { headers: { "Content-Type": "image/webp" } });
     } };
     document.body.append(panel);
   }, id);
@@ -59,7 +66,17 @@ test("Home requests the selected native map on demand and Escape returns to Map 
   await open.click();
   const dialog = panel.getByRole("dialog", { name: "Cleaning coverage" });
   await expect(dialog.locator("option")).toHaveCount(1);
-  await expect.poll(() => dialog.getByRole("img").evaluate(image => image.naturalWidth)).toBe(1);
+  await expect.poll(() => dialog.getByRole("img").evaluate(image => [image.naturalWidth, image.naturalHeight])).toEqual([2, 3]);
+  // The robot's picture turns a quarter counterclockwise to match the map, so its top left lands bottom left.
+  expect(await dialog.getByRole("img").evaluate(image => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 2;
+    canvas.height = 3;
+    const context = canvas.getContext("2d");
+    context.drawImage(image, 0, 0);
+    const pixels = context.getImageData(0, 0, 2, 3).data;
+    return Array.from({ length: 6 }, (_, index) => pixels[index * 4]);
+  })).toEqual([0, 0, 0, 0, 255, 0]);
   expect(await page.evaluate(() => window.coverageReads)).toEqual([`/api/matic_robot/run_thumbnail/synthetic-entry/${id}`]);
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();

@@ -8,10 +8,10 @@ import { alertStyles, messageStyles } from "./message-styles";
 import { inMessage, messageText } from "./message-text";
 import { NUDGE, cameraStyles, type Stop, type Pose } from "./tour-camera";
 import { mapRooms, nearestOrder, roomAt, roomCenter, routeMarks, routeStops, tapped } from "./photo-route-map";
-import { privacyForm, privacyStyles } from "./photo-privacy";
+import { pageTitle, privacyButton, privacyForm, privacyStyles } from "./photo-privacy";
 import { REFUSALS } from "./viewpoint-editor";
 import { photoReason, routeRefusal } from "./photo-reasons";
-import { mdiArrowDown, mdiArrowUp, mdiCameraOutline, mdiLockOutline, mdiTrashCanOutline } from "@mdi/js";
+import { mdiArrowDown, mdiArrowUp, mdiCameraOutline, mdiTrashCanOutline } from "@mdi/js";
 import { icon, iconClose, iconChevronDown } from "./icons";
 import { controls } from "./controls";
 import { selectControls } from "./select-controls";
@@ -21,7 +21,7 @@ import { base, tokens } from "./tokens";
 import { lastCheckKey, readLastCheck, writeLastCheck } from "./tour-library";
 import { MAX_CHECK_PHOTOS, type GalleryRoute, type PhotoGallery } from "./photo-gallery-data";
 import { draftRoute, drafts, offlineDraftOwners, type CheckDraft } from "./photo-draft";
-import { settings, type Settings } from "./photo-controls-data";
+import { settings, startHeld, type Settings } from "./photo-controls-data";
 import { confirmDelete, lastOfRoute, routeList, routeListStyles, type RouteRow } from "./photo-route-list";
 import { onPhotoDeleted } from "./photo-deletions";
 import { checkRows, liveStyles, tourLive, tourResult, withoutDeleted, type CheckResult, type TourDone } from "./tour-live";
@@ -656,11 +656,22 @@ export class PhotoActions extends LitElement {
     }
   }
 
+  #leave = () => { if (this.#mode === "privacy") this.#open(this.#returnTo); else this.#close(); };
+
+  /** Escape goes where the arrow goes. */
+  #escape = (event: KeyboardEvent) => {
+    if (event.key !== "Escape" || this.#mode === "home" || this.#busy || this.#tour) return;
+    event.stopPropagation(); this.#leave();
+  };
+
+  #backTo = (check = false) => this.#t("v4_back_to", "Back to {name}", { name: check ? this.#t("v4_photo_tour", "Photo check") : this.#t("v4_photos", "Photos") });
+
   #privacy(s: Settings) {
-    return privacyForm(s, this.#draft!, this.#busy || !this.haConnected, this.#t,
-      () => { this.#message = ""; this.requestUpdate(); },
-      () => this.#open(this.#returnTo), event => void this.#save(event), () => void this.#reloadPrivacy());
+    return privacyForm(s, this.#draft!, this.#busy || !this.haConnected, this.#t, () => { this.#message = ""; this.requestUpdate(); }, null, event => void this.#save(event), () => void this.#reloadPrivacy(),
+      pageTitle(this.#t("v4_photo_privacy", "Photo privacy"), this.#backTo(this.#returnTo === "tour"), this.#busy, () => this.#leave()));
   }
+
+  #lock = (kind = "") => privacyButton(this.#t("v4_photo_privacy", "Photo privacy"), this.#busy, () => this.#open("privacy"), kind);
 
   async #reloadPrivacy() {
     if (this.#busy) return;
@@ -867,16 +878,6 @@ export class PhotoActions extends LitElement {
     return "room" in stop ? s.rooms[stop.room]! : this.#views(s).find(v => v.id === stop.viewpoint)?.name ?? "";
   }
 
-  /** Why Start is off, when the screen doesn't already say so. */
-  #whyNot(s: Settings, wait: number) {
-    if (!this.haConnected) return this.#t("v4_live_reconnect", "Reconnecting to the robot…");
-    if (!this.#stops.length) return this.#t("v4_photo_why_empty", "Can't start until you add a stop.");
-    if (!this.#validRoute(s,this.#stops) || wait > 0 || !this.#task) return null;
-    if (!this.#question.trim()) return this.#t("v4_photo_why_question", "Can't start until you write a question for the AI task.");
-    if (!this.#consent) return this.#t("v4_photo_why_consent", "Can't start until you allow sharing photos with the AI task.");
-    return null;
-  }
-
   #route(s: Settings, edit: () => void) {
     return html`<ol class="route" aria-label=${this.#t("v4_live_stops", "Stops")}>${this.#stops.map((stop, index) => html`
       <li class="row stop" data-stop=${index}>
@@ -909,12 +910,11 @@ export class PhotoActions extends LitElement {
     const onMap = !!this.mapData && mapRooms(this.mapData).some(room => Object.hasOwn(s.rooms, room.id));
     const left = rooms.filter(id => !this.#stops.some(stop => "room" in stop && stop.room === id));
     const valid = this.#validRoute(s,this.#stops);
-    const why = this.#whyNot(s, wait);
+    const why = startHeld(this.#t, { connected: this.haConnected, stops: this.#stops.length, valid, waiting: wait > 0,
+      asks: !!this.#task, question: this.#question, consent: this.#consent });
     return html`<div class="stack tour">
-      <div class="row"><h3 class="grow" tabindex="-1">${this.#editing?.name || this.#t("v4_photo_tour", "Photo check")}</h3>
-        <button class="ms-btn compact tool" aria-label=${this.#t("v4_photo_privacy", "Photo privacy")} title=${this.#t("v4_photo_privacy", "Photo privacy")} ?disabled=${this.#busy} @click=${() => this.#open("privacy")}>${icon(mdiLockOutline)}</button>
-        <button class="ms-btn compact tool" aria-label=${this.#t("v4_close", "Close")} ?disabled=${this.#busy} @click=${() => this.#close()}>${icon(iconClose)}</button></div>
-      ${!s.allowed ? html`<p>${this.#t("v4_photo_off", "Photo checks are off. Allow them in Photo privacy to continue.")}</p>`
+      ${pageTitle(this.#editing?.name || this.#t("v4_photo_tour", "Photo check"), this.#backTo(), this.#busy, () => this.#leave(), this.#lock("tool"))}
+      ${!s.allowed ? html`<p>${this.#t("v4_photo_off", "Photo checks are off. Turn them on, and choose any rooms to leave out.")}</p><button class="ms-btn ms-btn--primary" ?disabled=${this.#busy} @click=${() => this.#open("privacy")}>${this.#t("v4_photo_set_up", "Set up photo checks")}</button>`
         : !s.vacuum || !rooms.length ? html`<p>${this.#t("v4_photo_no_stops", "No stops available. Check the robot, current map and no-photo rooms.")}</p>`
         : html`<p class="ms-meta" ?hidden=${!!this.#selected}>${!onMap ? this.#t("v4_photo_route_list", "Add stops in the order to visit. The robot docks after the last photo.")
           : this.#stops.length ? this.#t("v4_camera_tap", "Tap more rooms to add them, or tap a stop to aim its camera.")
@@ -978,13 +978,13 @@ export class PhotoActions extends LitElement {
     if (this.#failed && !this.#tour && !s?.running) return html`<p class="ms-meta">${this.#t("v4_photo_controls_failed", "Couldn't load photo controls.")}
       <button class="ms-btn" @click=${() => void this.#load()}>${this.#t("v4_retry", "Try again")}</button></p>`;
     if (!s) return nothing;
-    return html`<div class="stack">
+    return html`<div class="stack" @keydown=${this.#escape}>
       ${this.#tour || s.running ? this.#live(s)
         : this.#mode === "privacy" ? this.#privacy(s) : this.#mode === "tour" ? this.#builder(s)
         : html`${this.#result()}<div class="row">
           <button class="ms-btn ms-btn--primary" ?disabled=${this.#busy} @click=${() => this.#resumeCheck()}>${this.#t("v4_photo_new", "New photo check")}</button>
           <div class="pair"><button class="ms-btn ms-btn--secondary take" ?disabled=${this.#busy || !this.haConnected || !s.button} @click=${() => void this.#start("photo")}>${icon(mdiCameraOutline)}${this.#t("v4_photo_take", "Take photo")}</button>
-          <button class="ms-btn compact" aria-label=${this.#t("v4_photo_privacy", "Photo privacy")} title=${this.#t("v4_photo_privacy", "Photo privacy")} ?disabled=${this.#busy} @click=${() => this.#open("privacy")}>${icon(mdiLockOutline)}</button></div>
+          ${this.#lock()}</div>
           ${this.hasPhotos ? html`<button class="ms-btn compact browse" type="button" @click=${() => this.dispatchEvent(new Event("photo-browse"))}>${this.#t("v4_photos_browse", "Browse")}</button>` : nothing}
         </div>${s.allowed && s.vacuum && this.mapData && !this.gallery.routes.length ? html`<p class="ms-meta">${this.#t("v4_photo_tap", "Or tap a room on the map to look there.")}</p>` : nothing}${this.#library(s)}${!s.button ? html`<p class="ms-meta">${this.#t("v4_photo_enable", "Check that the robot is online and its Take photo button is enabled in Home Assistant.")}</p>` : nothing}`}
       ${!this.#busy && !s.running && !this.#tour && this.#mode === "home" && (!s.button || !s.vacuum || !Object.keys(s.rooms).length)

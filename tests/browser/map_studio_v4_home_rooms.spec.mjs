@@ -54,14 +54,12 @@ test.describe("plan origin", () => {
     await patchState(gallery, { planOrigin: "home" });
     const toHome = gallery.getByRole("button", { name: "Back to Home" });
     await expect(toHome).toBeVisible();
-    await expect(toHome).toContainText("Home");
     await toHome.click();
     expect((await snapshot(page)).workflow).toBe("none");
 
     await patchState(gallery, { workflow: "plan", planView: "run", planOrigin: "plans" });
     const toPlans = gallery.getByRole("button", { name: "Back to Plans" });
     await expect(toPlans).toBeVisible();
-    await expect(toPlans).toContainText("Plans");
     await toPlans.click();
     expect((await snapshot(page)).workflow).toBe("plans");
   });
@@ -337,14 +335,16 @@ test.describe("home by state", () => {
       const gallery = await loadGallery(page, { scenario });
       await expect(home(gallery)).toBeAttached();
       await expect(gallery.getByRole("region", { name: "Robot status and action", exact: true })).toBeVisible();
-      await expect(gallery.getByRole("group", { name: "Ways to clean" })).toHaveCount(0);
-      await expect(panelOf(gallery).locator(".panel-description")).toHaveCount(0);
-      await expect(homeReason(gallery)).toHaveText(BUSY);
+      // A trip home after a clean has ended leaves the choices in view, held.
+      const choices = gallery.getByRole("group", { name: "Ways to clean" }).getByRole("button");
+      if (scenario === "returning") for (const choice of await choices.all()) await expect(choice).toHaveAttribute("aria-disabled", "true");
+      else await expect(choices).toHaveCount(0);
+      await expect(homeReason(gallery)).toHaveText(scenario === "returning" ? "Waiting for the robot to finish what it's doing." : BUSY);
       // Only the pinned shortcut is left to start a clean, and it waits.
-      await expect(homeCards(gallery)).toHaveCount(1);
+      await expect(homeCards(gallery)).toHaveCount(scenario === "returning" ? 5 : 1);
       for (const card of await homeCards(gallery).all()) {
         await expect(card).toHaveAttribute("aria-disabled", "true");
-        await expect(card).toHaveAccessibleDescription(new RegExp(BUSY));
+        await expect(card).toHaveAccessibleDescription(new RegExp(scenario === "returning" ? "Waiting for the robot to finish" : BUSY));
       }
       await expect(spaceTab(gallery, "Activity")).not.toHaveAttribute("aria-disabled", "true");
     });
@@ -417,16 +417,16 @@ test.describe("home by state", () => {
     await expect(homeCards(gallery)).toHaveText(["Clean everything"]);
   });
 
-  test("robot offline hides the Clean bar and keeps the tabs", async ({ page }) => {
+  test("robot offline holds the Clean bar, says why and keeps the tabs", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "robot-offline" });
-    await expect(panelOf(gallery).locator(".panel-description")).toHaveCount(0);
+    await expect(homeReason(gallery)).toHaveText("Waiting for the robot");
     await expect(gallery.locator(".now-detail")).toHaveText("Showing the last map. Check power and Wi-Fi.");
-    await expect(gallery.getByRole("group", { name: "Ways to clean" })).toHaveCount(0);
+    for (const choice of await cleanBar(gallery).all()) await expect(choice).toHaveAttribute("aria-disabled", "true");
     await expect(spaceTab(gallery, "Plans")).toBeVisible();
   });
 
   for (const kind of ["reconnecting", "offline", "read-only"]) {
-    test(`${kind} retains the map and view controls, holds or hides cleaning, then recovers`, async ({ page }) => {
+    test(`${kind} retains the map and view controls, holds cleaning, then recovers`, async ({ page }) => {
       const gallery = await loadGallery(page);
       await recordActions(page);
       await gallery.evaluate((element, kind) => {
@@ -441,8 +441,7 @@ test.describe("home by state", () => {
         });
       }, kind);
       const choices = cleanBar(gallery);
-      // No connection or no robot hides the Clean bar; a read-only map holds it.
-      await expect(choices).toHaveCount(kind === "read-only" ? 4 : 0);
+      await expect(choices).toHaveCount(4);
       for (const choice of await choices.all()) {
         await expect(choice).toHaveAttribute("aria-disabled", "true");
         await choice.click({ force: true });
@@ -471,10 +470,9 @@ test.describe("home by state", () => {
     const gallery = await loadGallery(page, { scenario: "ha-offline" });
     const state = await snapshot(page);
     await patchState(gallery, { map: { ...state.map, available: false } });
-    await expect(panelOf(gallery).locator(".panel-description")).toHaveCount(0);
     await expect(gallery.locator(".now-title")).toHaveText("Reconnecting to Home Assistant");
     await expect(gallery.getByText("Last known map · read only")).toHaveCount(0);
-    await expect(gallery.getByRole("group", { name: "Ways to clean" })).toHaveCount(0);
+    for (const choice of await cleanBar(gallery).all()) await expect(choice).toHaveAttribute("aria-disabled", "true");
     await expect(gallery.locator(".map-message")).toHaveText("Map unavailable");
   });
 
@@ -516,7 +514,7 @@ test.describe("home by state", () => {
         smartStop: { runId: "run-123", target: "Master Bedroom", kind: "room", phase: "finishing_room" } });
     });
     await expect(panelOf(gallery).locator(".panel-description")).toHaveCount(0);
-    await expect(gallery.locator('[data-launcher="rooms"]')).toHaveAccessibleDescription("Cleaning is unavailable while the map is read only.");
+    await expect(gallery.locator('[data-launcher="rooms"]')).toHaveAccessibleDescription("Can't clean while the map is read only.");
     await expect(gallery.locator(".now-title")).toHaveText("Finishing Master Bedroom");
     await expect(gallery.getByRole("button", { name: "Stop now and dock", exact: true })).toBeEnabled();
     await gallery.evaluate((element) => {
@@ -810,8 +808,8 @@ test.describe("the plan card", () => {
 
   test("every launcher takes focus back when its place closes (MS-KEY-01)", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "ready" });
-    const back = async (name = "Back to Home") => {
-      await gallery.getByRole("button", { name, exact: true }).click();
+    const back = async () => {
+      await gallery.getByRole("button", { name: "Back to Home", exact: true }).click();
       expect((await snapshot(page)).workflow).toBe("none");
     };
     await chooseRooms(gallery).focus();
@@ -822,7 +820,7 @@ test.describe("the plan card", () => {
 
     await chooseRooms(gallery).click();
     await expect(gallery.getByRole("heading", { level: 2, name: "Choose rooms" })).toBeVisible();
-    await back("Cancel");
+    await back();
     await expect.poll(() => focusedText(page)).toMatch(/^button Choose rooms/);
 
     // Robot settings hand focus back to the robot's name.
@@ -849,7 +847,7 @@ test.describe("the plan card", () => {
     // Robot settings go back to the place they were opened from.
     await gallery.getByRole("button", { name: "Back to Choose rooms", exact: true }).click();
     await expect(gallery.locator(".robot-name")).toBeFocused();
-    await back("Cancel");
+    await back();
     await expect.poll(() => focusedText(page)).toMatch(/^h2 Home/);
   });
 
@@ -985,8 +983,6 @@ for (const narrow of [true, false]) {
     test(`starts with no selection: header, collapsed settings, plain rows and a disabled Clean (R1)${narrow ? " @mobile" : ""}`, async ({ page }) => {
       const gallery = await loadGallery(page, { scenario: "rooms", narrow });
       await expect(description(gallery)).toHaveText("Tap the map or choose from the list.");
-      await expect(gallery.getByRole("heading", { level: 3, name: "Rooms to clean" })).toBeVisible();
-      await expect(listHeader(gallery).getByText(/\d+ selected/)).toHaveCount(0);
       await expect(listHeader(gallery).getByRole("button", { name: "Clear", exact: true })).toHaveCount(0);
       await expect(settingsRow(gallery)).toHaveAccessibleName("Cleaning settings Vacuum · Optimal");
       await expect(settingsRow(gallery)).toHaveAttribute("aria-haspopup", "dialog");
@@ -1282,7 +1278,6 @@ for (const narrow of [true, false]) {
       await patchState(gallery, { coherence: "verifying" });
       await expect(roomBox(gallery, "Kitchen")).toHaveAttribute("aria-disabled", "true");
       await expect(roomBox(gallery, "Kitchen")).toHaveAccessibleDescription("Waiting for the map to be ready.");
-      await expect(description(gallery)).toHaveText("Tap the map or choose from the list.");
     });
 
     test("empty, loading and failed catalogs take the description slot (R9)", async ({ page }) => {
@@ -1538,11 +1533,11 @@ test.describe("cleaning history", () => {
             ? { ...run, outcome: "not_finished", ending: "smart_stop", smartStopTarget } : run) },
         } } });
       }, target);
-      await expect(row.locator("small:not(.run-rooms)")).toHaveText(new RegExp(`${label} · 2 of 3 rooms$`));
+      await expect(row.locator("small:not(.run-rooms)")).toHaveText(new RegExp(`${label} · Office not finished$`));
     }
     await row.click();
     const entry = row.locator("xpath=ancestor::article");
-    await expect(entry.locator(".result")).toHaveText("Smart Stop · Finished Living room and docked · 2 of 3 rooms");
+    await expect(entry.locator(".result")).toHaveText("Smart Stop · Finished Living room and docked · Office not finished");
     await expect(entry.locator("dd")).toHaveCount(3);
     await expect(entry.locator(".guidance")).toHaveCount(0);
     await entry.screenshot({ path: test.info().outputPath("history-stop.png"), scale: "css", animations: "disabled" });
@@ -1613,12 +1608,11 @@ test.describe("cleaning history", () => {
 
   test("shows the next run of a schedule set in the Matic app, even while history loads", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "runs" });
-    const next = gallery.getByRole("region", { name: "Next scheduled clean" });
+    const next = gallery.getByRole("region", { name: "Next clean" });
     await expect(next).toHaveCount(0);
     await patchState(gallery, { nextSchedule: { name: "Weekday mornings", startsAt: new Date(Date.now() + 86_400_000).toISOString(), detail: "Vacuum\nRooms in this order: Kitchen, Office" } });
     await expect(next).toContainText("Weekday mornings");
-    await expect(next).toContainText("Set in the Matic app");
-    await expect(next.locator("p").nth(2)).toHaveText("Vacuum\nRooms in this order: Kitchen, Office");
+    await expect(next).toContainText("Rooms in this order: Kitchen, Office");
     await patchState(gallery, { resources: { ...(await snapshot(page)).resources, runs: { status: "error", value: null, problem: "runs-unavailable" } } });
     await expect(next).toContainText("Weekday mornings");
     await expect(gallery.getByText("Couldn't load cleaning history.")).toBeVisible();
@@ -1925,7 +1919,7 @@ test.describe("changing a running clean", () => {
 
     // Only a robot cleaning a room can take a change.
     await patchState(gallery, { queuePending: false, activity: "paused" });
-    await expect(queue).toHaveCount(0);
+    await expect(queue.getByRole("button", { name: /^(Skip|Clean next|Clean again)$/ })).toHaveCount(0);
   });
 
   test("keeps existing coverage when only the cleaning mode changes", async ({ page }) => {

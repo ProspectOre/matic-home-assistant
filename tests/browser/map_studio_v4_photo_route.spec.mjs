@@ -75,7 +75,7 @@ test("map taps add rooms and viewpoints in order, and private rooms refuse", asy
   await expect(panel.getByText("Photos are off in Bedroom. Choose another room.")).toBeVisible();
   await expect(names(panel)).toHaveCount(3);
   // Leaving the check gives taps back to the map.
-  await panel.getByRole("button", { name: "Close" }).click();
+  await panel.getByRole("button", { name: "Back to Photos" }).click();
   // Nothing is drawn, but the map still takes a tap to start a check.
   expect((await marks(panel)).route).toEqual({ stops: [], closed: [] });
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
@@ -151,11 +151,11 @@ test("Add every room visits the nearest one next, from the last stop", async ({ 
 test("a tap on a room starts a check there, and a no-photo room says why not", async ({ page }) => {
   const panel = await mount(page);
   const actions = panel.locator("matic-photo-actions-v4");
-  await actions.getByRole("button", { name: "Close" }).click();
+  await actions.getByRole("button", { name: "Back to Photos" }).click();
   await expect(actions.getByText("Or tap a room on the map to look there.")).toBeVisible();
   await tap(page, panel, 0.4, 1.2);
   await expect(names(panel)).toHaveText(["Kitchen"]);
-  await actions.getByRole("button", { name: "Close" }).click();
+  await actions.getByRole("button", { name: "Back to Photos" }).click();
   await tap(page, panel, 1.4, 1);
   await expect(actions.getByText("Photos are off in Bedroom. Choose another room.")).toBeVisible();
   // The closed check opened again with its stop.

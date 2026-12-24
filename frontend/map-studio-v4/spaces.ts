@@ -22,9 +22,9 @@ const SPACE: Readonly<Record<Exclude<Workflow, "robot">, Space>> = {
 export const spaceOf = (workflow: Workflow, state: Pick<WorkspaceState, "robotReturn">): Space =>
   workflow === "robot" ? state.robotReturn : SPACE[workflow];
 
-/** The tab that opened the current view. Both area entry points use the same editor. */
+/** The tab that opened the current view. Home and Plans open the same area pages. */
 export const activeSpace = (state: WorkspaceState): Space =>
-  (state.workflow === "draw" || state.workflow === "areaReview") && state.areaDraft.id === null
+  state.workflow === "areas" || state.workflow === "draw" || state.workflow === "areaReview"
     ? state.areaOrigin : spaceOf(state.workflow, state);
 
 /** The one Back rule for Back, Escape and browser Back: the workflow's parent, or null at a space's root. */
@@ -32,11 +32,11 @@ export const parentOf = (state: WorkspaceState): Workflow | null => {
   switch (state.workflow) {
     case "rooms": return "none";
     case "plan": return state.planOrigin === "home" ? "none" : state.planOrigin;
-    case "areas": return "plans";
+    case "areas": return state.areaOrigin === "home" ? "none" : "plans";
     case "draw":
     case "areaReview":
       if (state.workflow === "draw" && state.areaDraft.id !== null) return "areaReview";
-      return state.areaOrigin === "home" ? "none" : "areas";
+      return state.areaFromList ? "areas" : "none";
     case "photos": return state.photoFromActivity ? "runs" : null;
     case "history": return state.floorOrigin ?? "runs";
     case "robot": return spacePlace(state, state.robotReturn);
@@ -59,7 +59,9 @@ export const spacePlace = (state: WorkspaceState, space: Space): Workflow => {
 export const spaceTarget = (
   state: WorkspaceState,
   intent: Extract<WorkspaceIntent, { type: "open-space" | "open-robot-settings" | "open-run" }>,
-): Workflow => intent.type === "open-space" ? spacePlace(state, intent.space)
+): Workflow => intent.type === "open-space"
+  // Its own tab leaves a page for the space's root.
+  ? state.workflow !== "robot" && activeSpace(state) === intent.space ? SPACE_ROOT[intent.space] : spacePlace(state, intent.space)
   : intent.type === "open-run" ? "runs" : "robot";
 
 /** A room selection is a temporary draft; leaving it for Home discards it. */

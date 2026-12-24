@@ -62,6 +62,7 @@ class RobotSchedules extends LitElement {
     calendar: { attribute: false },
     localize: { attribute: false },
     dates: { attribute: false },
+    defaults: { attribute: false },
   };
 
   static override styles = [tokens, base, controls, listStyles, switchStyles, css`
@@ -86,6 +87,8 @@ li { border-block-start: 1px solid var(--ms-line); }
   calendar: string | null = null;
   localize?: Localize;
   dates?: DateFormat;
+  /** What a new cleaning schedule starts with. */
+  defaults: Pick<NonNullable<ScheduleDraft["cleaning"]>, "mode" | "coverage"> = { mode: "vacuum", coverage: "standard" };
 
   #life = new AbortController();
   #open = false;
@@ -244,7 +247,7 @@ li { border-block-start: 1px solid var(--ms-line); }
   #form(editing: Schedule | ScheduleKind) {
     const draft: ScheduleDraft = typeof editing === "string"
       ? { kind: editing, name: "", named: editing === "cleaning", stored: false, weekdays: [], minute: null, zone: null,
-        cleaning: editing === "cleaning" ? { rooms: [], mode: "vacuum", coverage: "standard" } : null }
+        cleaning: editing === "cleaning" ? { rooms: [], ...this.defaults } : null }
       : { kind: editing.kind, name: this.#name(editing), named: Boolean(editing.name), stored: true, weekdays: editing.weekdays, minute: editing.minute, zone: this.#zone(editing.timezone),
         cleaning: editing.room_ids && editing.cleaning_mode && editing.coverage_setting
           ? { rooms: editing.room_ids, mode: editing.cleaning_mode, coverage: editing.coverage_setting } : null };

@@ -49,7 +49,7 @@ test("source renderer explains simplified photographic fallback wherever the pho
   });
   await expect.poll(() => map.evaluate((element) => element.rendererDiagnostics()?.mode)).toBe("canvas2d");
   await expect(notice).toBeVisible();
-  await expect(notice).toContainText("simplified map");
+  await expect(notice).toContainText("Simplified map");
 
   // Choosing rooms keeps the same photo, so the notice stays with it. Room
   // colors draw no photo, so there it has nothing to explain.

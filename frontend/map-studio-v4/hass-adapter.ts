@@ -267,8 +267,9 @@ export class HassAdapter {
     const activity = selectedVacuum
       ? activityForVacuum(selectedVacuum.state, selectedVacuum.attributes)
       : "unknown";
-    const batteryPercent = boundedPercent(selectedVacuum?.attributes?.battery_level);
     const metrics = new Map([...entryEntities(entities, selectedEntryKey, "matic_metric")].map(([key, item]) => [key, item[1]]));
+    const battery = selectedVacuum && metrics.get("battery")?.state;
+    const batteryPercent = boundedPercent(battery ? Number(battery) : selectedVacuum?.attributes?.battery_level);
     const areaSensor = selectedVacuum && metrics.get("current_area");
     const area = areaSensor?.state;
     const currentArea = area && area.trim() && area !== "unknown" && area !== "unavailable" ? area : null;

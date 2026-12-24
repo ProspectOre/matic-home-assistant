@@ -5,7 +5,7 @@ import type { ChunkStatus, ChunkStatusCopy } from "./lazy-chunk";
 import { SPACE_TAGS } from "./element-tags";
 import { spaceOf } from "./spaces";
 import { planLimitState } from "./plan-copy";
-import { selectPrimaryAction as workflowAction } from "./workflow-actions";
+import { saveAreaAction, selectPrimaryAction as workflowAction } from "./workflow-actions";
 import "./press-guard";
 import { noButton, canEditCoordinates, canStartMotion, heldReasonKey } from "./state";
 
@@ -76,7 +76,7 @@ export const areaActions = (
     ? { id: "redraw", label: "Redraw", labelKey: "v4_edit_outline", kind: "neutral", enabled: !held, ...(held ?? {}) }
     : null;
   const tertiary: PrimaryAction | null = state.workflow === "areaReview" && state.areaDraft.id === null
-    ? state.areaOrigin === "home" ? null : {
+    ? state.areaOrigin === "home" ? { ...saveAreaAction(state), kind: "neutral" } : {
         id: "clean-area-once", label: "Clean once", labelKey: "v4_clean_area_once", kind: "neutral",
         enabled: state.draw.circles.length > 0 && canStartMotion(state) && canEditCoordinates(state),
         ...(!state.draw.circles.length ? { reason: "Draw an area to clean it.", reasonKey: "v4_reason_run_area_draw" }

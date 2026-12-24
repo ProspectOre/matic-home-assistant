@@ -115,7 +115,7 @@ test("room selection import failure is cached and Try again reloads into Rooms",
   const panel = page.locator(fixture.panelTag);
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().map.available)).toBe(true);
   await panel.getByRole("button", { name: "Choose rooms", exact: true }).click();
-  const failure = page.getByRole("alert").filter({ hasText: "The cleaning tools didn't load. Reload the page to try again." });
+  const failure = page.getByRole("alert").filter({ hasText: "This part of Matic Map didn't load." });
   await expect(failure).toBeVisible();
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("none");
 

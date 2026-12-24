@@ -297,7 +297,7 @@ test.describe("home shortcuts", () => {
   test("a failed read shows nothing pinned and one quiet line with Try again; home still works", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "home-pins-error" });
     await expect(gallery.getByRole("button", { name: "Reorder shortcuts" })).toHaveCount(0);
-    await expect(choices(gallery).locator(".pins-error")).toHaveText(/^Home Assistant couldn't load your home shortcuts\. Try again$/);
+    await expect(choices(gallery).locator(".pins-error")).toHaveText(/^Couldn't load your home shortcuts\. Try again$/);
     await expect(choices(gallery).locator(".saved-row")).toHaveCount(0);
     await expect(choices(gallery).locator("[role=alert], [role=status]")).toHaveCount(0);
     await cleanBar(gallery).getByRole("button", { name: "Choose rooms", exact: true }).click();
@@ -546,7 +546,7 @@ test.describe("Custom areas", () => {
     await areaRows(gallery).nth(0).click();
     await gallery.getByRole("button", { name: "Redraw" }).click();
     await expect(heading(gallery, "Draw an area")).toBeVisible();
-    await gallery.locator(".action-bar").getByRole("button", { name: "Cancel" }).click();
+    await gallery.getByRole("button", { name: /^Back to / }).click();
     await expect(heading(gallery, "Entryway")).toBeVisible();
     // Cancel hands focus to Redraw a frame later (WebKit does not focus a
     // clicked button), and Escape is the shell's key, so wait for it.
@@ -560,7 +560,7 @@ test.describe("Custom areas", () => {
     const newArea = gallery.getByRole("button", { name: "New area" });
     await newArea.click();
     expect(await snapshot(page)).toMatchObject({ workflow: "draw", areaDraft: { id: null } });
-    await gallery.locator(".action-bar").getByRole("button", { name: "Cancel" }).click();
+    await gallery.getByRole("button", { name: /^Back to / }).click();
     expect((await snapshot(page)).workflow).toBe("areas");
     await expect.poll(() => focusedText(page)).toBe("button New area");
     await page.keyboard.press("Enter");
@@ -573,7 +573,7 @@ test.describe("Custom areas", () => {
 
   test("a dirty new drawing asks before leaving and lands on Custom areas", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "draw" });
-    await gallery.locator(".action-bar").getByRole("button", { name: "Cancel" }).click();
+    await gallery.getByRole("button", { name: /^Back to / }).click();
     const dialog = gallery.getByRole("dialog");
     await expect(dialog).toBeVisible();
     await dialog.getByRole("button", { name: "Discard" }).click();
@@ -813,7 +813,7 @@ test.describe("home shortcuts in Home Assistant's user data", () => {
     });
     const panel = page.locator(await page.evaluate(() => window.__panelFixture.panelTag));
     await expect.poll(() => pins(page)).toEqual({ status: "error", pins: [] });
-    await expect(panel.getByText("Home Assistant couldn't load your home shortcuts.")).toBeVisible();
+    await expect(panel.getByText("Couldn't load your home shortcuts.")).toBeVisible();
     await expect(panel.getByRole("button", { name: "Choose rooms", exact: true })).toBeVisible();
     await panel.locator(".pins-error").getByRole("button", { name: "Try again" }).click();
     await expect.poll(() => pins(page)).toEqual({ status: "ready", pins: [{ kind: "plan", id: "daily" }] });

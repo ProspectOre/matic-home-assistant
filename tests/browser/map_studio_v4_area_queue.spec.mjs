@@ -184,13 +184,15 @@ test.describe("a plan run's areas in the running clean", () => {
     expect(await actions(page)).toHaveLength(1);
   });
 
-  test("shows only the status while Smart Stop finishes the area", async ({ page }) => {
+  test("keeps the list, with nothing to change, while Smart Stop finishes the area", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "cleaning-area-queue" });
     await patchState(gallery, {
       smartStop: { runId: "gallery-run", target: "Entryway", kind: "area", phase: "finishing_area" },
     });
     await expect(gallery.getByRole("region", { name: "Robot status and action" })).toContainText("Finishing Entryway");
-    await expect(gallery.getByRole("region", { name: "This clean", exact: true })).toHaveCount(0);
+    const queue = gallery.getByRole("region", { name: "This clean", exact: true });
+    await expect(queue.getByRole("listitem").first()).toBeVisible();
+    await expect(queue.getByRole("button", { name: /^(Skip|Clean next|Clean again)$/ })).toHaveCount(0);
   });
 
   test("offers a plan's areas on a floor with no named rooms", async ({ page }) => {
@@ -272,14 +274,7 @@ test.describe("a plan run's areas in the running clean", () => {
     await expect(gallery.locator("[data-notice-slot]")).toHaveCount(0);
     await expect(gallery.locator("[data-notice-toast]")).toBeHidden();
     await expect(gallery.locator('.ms-sr-only[role="alert"]')).toHaveText("That area isn't waiting in this clean.");
-    // A clean that is finishing has no list, so the notice says it.
-    const { smartStop } = await gallery.evaluate((element) => element.getWorkspaceSnapshot());
     const spoken = gallery.locator("[data-notice-slot], [data-notice-toast]").filter({ visible: true });
-    await patchState(gallery, { smartStop: { runId: "gallery-run", target: null, kind: "area", phase: "finishing_area" } });
-    await expect(queue).toHaveCount(0);
-    await expect(spoken).toContainText("That area isn't waiting in this clean.");
-    await patchState(gallery, { smartStop });
-    await expect(spoken).toHaveCount(0);
     // Without a live map the list is held back, so the notice says it.
     const { map } = await gallery.evaluate((element) => element.getWorkspaceSnapshot());
     await patchState(gallery, { map: { ...map, available: false } });

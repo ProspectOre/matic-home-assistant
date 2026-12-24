@@ -199,6 +199,11 @@ export class RobotMotionController {
         // Service acceptance can precede the first robot update. Keep Start
         // locked through that gap, including when the response arrives last.
         void this.#callbacks.refreshCatalog();
+        // The clean is on Home now, so its own page would only hold a spent form.
+        if (!visiting && /^(rooms|plan|areaReview)$/.test(state.workflow) && this.#store.value.workflow === state.workflow) {
+          if (this.#store.value.draw.dirty) this.#store.dispatch({ type: "discard-draft" });
+          this.#store.dispatch({ type: "open-workflow", workflow: "none" });
+        }
         if ((visiting && !this.#sent) || this.#store.value.activity === "cleaning" || this.#store.value.activity === "paused") {
           this.#store.dispatch({ type: "result", command: "idle" });
           return true;

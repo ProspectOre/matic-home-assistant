@@ -583,6 +583,8 @@ export interface ViewState {
   readonly areaDraftFloorToken: string | null;
   /** Where a new custom area was opened, so Cancel and Back return there. */
   readonly areaOrigin: "home" | "plans";
+  /** The custom area list opened the drawing or the area shown. */
+  readonly areaFromList: boolean;
 }
 
 export interface WorkspaceState extends ReportedState, ViewState {}

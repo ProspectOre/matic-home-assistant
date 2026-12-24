@@ -4,6 +4,7 @@ import { mdiClose, mdiFitToScreenOutline, mdiMapClockOutline, mdiMinus, mdiPlus 
 import type { DateFormat, WorkspaceIntent, WorkspaceState } from "./contracts";
 import { controls } from "./controls";
 import { icon } from "./icons";
+import { selectControls } from "./select-controls";
 import { formatDateTime } from "./localize";
 import { base, tokens } from "./tokens";
 
@@ -42,7 +43,7 @@ class CleaningCoverage extends LitElement {
   #broken: string | undefined;
   #timer?: number;
 
-  static override styles = [tokens, base, controls, css`
+  static override styles = [tokens, base, controls, selectControls, css`
     :host { display:block }
     .open { width:100%; gap:10px; justify-content:flex-start }
     .open.preview { display:grid; grid-template-columns:auto 1fr auto; height:auto; block-size:auto;
@@ -59,8 +60,9 @@ class CleaningCoverage extends LitElement {
     span::before { content:""; width:12px; height:12px; border-radius:4px; background:#409f9f }
     span:nth-child(2)::before { background:#a04789 }
     span:last-child::before { background:#283875; outline:1px solid var(--ms-line-strong) }
-    select { width:100%; min-height:44px; border:1px solid var(--ms-line-strong); border-radius:12px;
-      background:var(--ms-surface-card); color:inherit; padding:0 10px; font:inherit }
+    select { width:100% }
+    dialog.missing { height:auto }
+    .missing :is(.key, footer) { display:none }
     section { overflow:auto; overscroll-behavior:contain; border-radius:12px; background:var(--ms-surface-sunken); touch-action:pan-x pan-y pinch-zoom }
     img { display:block; object-fit:contain; max-width:none }
     p { text-align:center; padding:16px }
@@ -130,14 +132,14 @@ class CleaningCoverage extends LitElement {
         ${icon(mdiMapClockOutline)}${title}
         ${this.initial ? html`${icon(mdiFitToScreenOutline)}<slot></slot>` : nothing}
       </button>
-      <dialog aria-label=${title} @close=${this.#closed} @keydown=${stop}
+      <dialog class=${this.#missing && !src ? "missing" : ""} aria-label=${title} @close=${this.#closed} @keydown=${stop}
         @pointerdown=${stop} @wheel=${stop} @click=${stop}>
         <header><strong>${title}</strong>
           <button type="button" class="ms-btn ms-btn--icon" aria-label=${t("v4_close", "Close")}
             @click=${() => this.#dialog.close()}>${icon(mdiClose)}</button>
         </header>
         ${this.#id ? html`
-          <select aria-label=${t("v4_run_clean", "Clean")} @change=${(e: Event) => this.#select((e.target as HTMLSelectElement).value)}>
+          <select class="ms-select" aria-label=${t("v4_run_clean", "Clean")} @change=${(e: Event) => this.#select((e.target as HTMLSelectElement).value)}>
             ${this.maps.map(map => html`<option value=${map.id} .selected=${this.#id === map.id}>
               ${formatDateTime(map.startedAt, this.dates)}</option>`)}
           </select>

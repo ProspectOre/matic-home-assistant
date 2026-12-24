@@ -588,7 +588,7 @@ test.describe("Full map", () => {
     });
   }
 
-  test("the pill is content-sized at the bottom inline-end on wide and the Draw dock sits above it", async ({ page }) => {
+  test("the pill is content-sized at the bottom inline-end on wide", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "ready", viewport: { width: 1024, height: 768 } });
     await fullMapToggle(gallery).click();
     const hud = hudOf(gallery);
@@ -601,9 +601,7 @@ test.describe("Full map", () => {
     const draw = await loadGallery(page, { scenario: "draw", viewport: { width: 1024, height: 768 } });
     await fullMapToggle(draw).click();
     await expect(hudOf(draw)).toBeVisible();
-    const dock = await draw.getByRole("toolbar", { name: "Draw area tools" }).boundingBox();
     box = await hudOf(draw).boundingBox();
-    expect(dock.y + dock.height).toBeLessThanOrEqual(box.y);
     const help = await viewButton(draw).boundingBox();
     expect(help.y + help.height).toBeLessThanOrEqual(box.y);
   });
@@ -722,12 +720,13 @@ test.describe("Draw tools", () => {
     await expect(tools.nth(7)).toHaveAccessibleName(DRAW_TOOLS[7]);
   });
 
-  test("the desktop dock holds the eight labelled tools and Clear leaves the action bar", async ({ page }) => {
+  test("the desktop panel holds the seven labelled tools, with the brush width always in view", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "draw", viewport: { width: 1024, height: 768 } });
-    const toolbar = toolbarOf(canvasOf(gallery));
+    const toolbar = toolbarOf(panelOf(gallery));
     const tools = toolbar.locator("button");
-    await expect(tools).toHaveCount(8);
-    for (const [index, name] of [...DRAW_TOOLS.slice(0, 4), DRAW_TOOLS[7], ...DRAW_TOOLS.slice(4, 7)].entries()) await expect(tools.nth(index)).toHaveAccessibleName(name);
+    await expect(tools).toHaveCount(7);
+    await expect(precisionOf(panelOf(gallery))).toBeVisible();
+    for (const [index, name] of DRAW_TOOLS.slice(0, 7).entries()) await expect(tools.nth(index)).toHaveAccessibleName(name);
     await expect(gallery.locator(".action-bar").getByRole("button", { name: "Clear" })).toHaveCount(0);
     const clear = toolbar.getByRole("button", { name: "Clear", exact: true });
     const before = (await snapshot(page)).draw.circles.length;
@@ -741,9 +740,9 @@ test.describe("Draw tools", () => {
     await expect(clear).toBeEnabled();
   });
 
-  test("the brush reads in centimetres through Intl in the host locale", async ({ page }) => {
-    const gallery = await loadGallery(page, { scenario: "draw" });
-    const brush = toolbarOf(canvasOf(gallery)).locator(".draw-brush");
+  test("the brush reads in centimetres through Intl in the host locale @mobile", async ({ page }) => {
+    const gallery = await loadGallery(page, { scenario: "draw", narrow: true });
+    const brush = toolbarOf(gallery.locator(".sheet-tools")).locator(".draw-brush");
     await expect(brush).toHaveText("Brush · 60 cm");
     await expect(brush).toHaveAccessibleName("Brush width, 60 cm. Opens brush settings.");
     const state = await snapshot(page);
@@ -756,7 +755,7 @@ test.describe("Draw tools", () => {
   test("Undo and Redo mirror under RTL; Points does not", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "draw" });
     await page.evaluate(() => { document.documentElement.dir = "rtl"; });
-    const toolbar = toolbarOf(canvasOf(gallery));
+    const toolbar = toolbarOf(panelOf(gallery));
     const scaleOf = (name) => toolbar.getByRole("button", { name, exact: true }).locator(".ms-icon").evaluate((icon) => getComputedStyle(icon).scale);
     expect(await scaleOf("Undo")).toBe("-1 1");
     expect(await scaleOf("Redo")).toBe("-1 1");
@@ -797,16 +796,15 @@ test.describe("Draw tools", () => {
 });
 
 test.describe("Draw bar and Custom areas", () => {
-  test("Draw pairs Cancel with Name and save; a redraw reads Done and returns to Redraw", async ({ page }) => {
+  test("Draw offers Name and save; a redraw reads Done and returns to Redraw", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "draw" });
     const bar = gallery.locator(".action-bar");
-    await expect(bar).toHaveClass(/paired/);
-    await expect(bar.getByRole("button")).toHaveText(["Cancel", "Name and save"]);
+    await expect(bar.getByRole("button")).toHaveText(["Name and save"]);
     await gallery.evaluate((element) => element.setScenario("area-review-rebind"));
     const redraw = gallery.getByRole("button", { name: "Redraw", exact: true });
     await redraw.click();
     await expect.poll(async () => (await snapshot(page)).workflow).toBe("draw");
-    await expect(bar.getByRole("button")).toHaveText(["Cancel", "Done"]);
+    await expect(bar.getByRole("button")).toHaveText(["Done"]);
     const done = bar.getByRole("button", { name: "Done", exact: true });
     await expect(done).toBeEnabled();
     await done.click();
@@ -823,7 +821,7 @@ test.describe("Draw bar and Custom areas", () => {
     await expect.poll(async () => (await snapshot(page)).workflow).toBe("draw");
     const state = await snapshot(page);
     await patchState(gallery, { draw: { ...state.draw, dirty: true, strokeCount: 1, circles: [{ x: 1, z: 1, radius: 0.3 }] } });
-    const cancel = gallery.locator(".action-bar").getByRole("button", { name: "Cancel", exact: true });
+    const cancel = gallery.getByRole("button", { name: /^Back to / });
     await cancel.click();
     const dialog = gallery.getByRole("dialog", { name: "Unsaved changes" });
     await expect(dialog).toHaveAccessibleDescription("Discarding removes this new area.");
@@ -844,7 +842,7 @@ test.describe("Draw bar and Custom areas", () => {
     await expect.poll(async () => (await snapshot(page)).workflow).toBe("draw");
     const state = await snapshot(page);
     await patchState(gallery, { draw: { ...state.draw, circles: [], dirty: true, strokeCount: 1 } });
-    await gallery.locator(".action-bar").getByRole("button", { name: "Cancel", exact: true }).click();
+    await gallery.getByRole("button", { name: /^Back to / }).click();
     const dialog = gallery.getByRole("dialog", { name: "Unsaved changes" });
     await expect(dialog).toHaveAccessibleDescription("Discarding leaves \"Entryway\" unchanged.");
     await dialog.getByRole("button", { name: "Discard", exact: true }).click();
@@ -856,7 +854,6 @@ test.describe("Draw bar and Custom areas", () => {
     await gallery.getByRole("button", { name: "Redraw", exact: true }).click();
     await expect.poll(async () => (await snapshot(page)).workflow).toBe("draw");
     const back = gallery.getByRole("button", { name: "Back to Entryway", exact: true });
-    await expect(back).toHaveText("Entryway");
     await back.click();
     await expect.poll(async () => (await snapshot(page)).workflow).toBe("areaReview");
   });
@@ -865,7 +862,7 @@ test.describe("Draw bar and Custom areas", () => {
     test(`held Draw controls say why while a command runs${narrow ? " @mobile" : ""}`, async ({ page }) => {
       const gallery = await loadGallery(page, { scenario: "draw", narrow });
       if (narrow) await gallery.getByRole("button", { name: "Expand panel", exact: true }).press("Enter");
-      const toolbar = toolbarOf(narrow ? gallery.locator(".sheet-tools") : canvasOf(gallery));
+      const toolbar = toolbarOf(gallery.locator(".sheet-tools"));
       const panel = narrow ? gallery.locator(".mobile-sheet") : panelOf(gallery);
       const before = (await snapshot(page)).draw;
       await patchState(gallery, { command: "pending" });
@@ -910,31 +907,21 @@ const precisionOf = (scope) => scope.getByRole("group", { name: "Drawing precisi
 const brushField = (scope) => scope.getByRole("spinbutton", { name: "Brush width in centimeters" });
 
 test.describe("Precision", () => {
-  test("the Brush button docks the settings in the Draw body below the hint, and Escape returns to it", async ({ page }) => {
+  test("on a wide panel the brush settings stay in view beside the tools that use them", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "draw", viewport: { width: 1024, height: 768 } });
-    const brush = brushOf(canvasOf(gallery));
-    await expect(brush).toHaveAttribute("aria-expanded", "false");
-    await expect(precisionOf(gallery)).toHaveCount(0);
-    await brush.click();
-    await expect(brush).toHaveAttribute("aria-expanded", "true");
     const panel = panelOf(gallery);
     const group = precisionOf(panel);
     await expect(group).toBeVisible();
+    await expect(brushOf(gallery)).toHaveCount(0);
     await expect(precisionOf(canvasOf(gallery))).toHaveCount(0);
-    const groupBox = await group.boundingBox();
-    const hint = panel.locator(".draw-hint");
-    expect((await hint.boundingBox()).y).toBeLessThan(groupBox.y);
-    await expect(group).toContainText("Strokes follow the map's resolution. Zooming changes the view, not the area.");
-    // Docked settings are a section, not a layer: robot settings remain accessible.
+    expect((await panel.locator(".draw-hint").boundingBox()).y).toBeLessThan((await group.boundingBox()).y);
     await expect(gallery.getByRole("banner").getByRole("button", { name: /^Settings / })).toBeVisible();
-    await brushField(group).press("Escape");
-    await expect.poll(async () => (await snapshot(page)).precisionOpen).toBe(false);
+    // Points has no brush to set.
+    await panel.getByRole("button", { name: "Points", exact: true }).click();
     await expect(group).toHaveCount(0);
-    await expect(brush).toBeFocused();
-    await expect(brush).toHaveAttribute("aria-expanded", "false");
   });
 
-  test("on a phone the settings sit above the tool row while the sheet stays at peek @mobile", async ({ page }) => {
+  test("on a phone the settings sit under the tools while the sheet stays at peek @mobile", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "draw", narrow: true });
     const sheet = gallery.locator(".mobile-sheet");
     await expect(sheet).toHaveAttribute("data-detent", "peek");
@@ -946,7 +933,8 @@ test.describe("Precision", () => {
     await expect(sheet).toHaveAttribute("data-detent", "peek");
     const groupBox = await group.boundingBox();
     const toolbarBox = await toolbar.boundingBox();
-    expect(groupBox.y + groupBox.height).toBeLessThanOrEqual(toolbarBox.y + 1);
+    expect(groupBox.y).toBeGreaterThanOrEqual(toolbarBox.y + toolbarBox.height - 1);
+    await expect(group).toBeInViewport({ ratio: 1 });
     const slider = group.getByRole("slider");
     const sliderBox = await slider.boundingBox();
     expect(sliderBox.x + sliderBox.width).toBeLessThanOrEqual(groupBox.x + groupBox.width + 0.5);
@@ -958,7 +946,6 @@ test.describe("Precision", () => {
 
   test("the stepper works in centimetres: 5 cm steps, snapped ends with reasons, a 44 px range", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "draw", viewport: { width: 1024, height: 768 } });
-    await brushOf(canvasOf(gallery)).click();
     const group = precisionOf(panelOf(gallery));
     const field = brushField(group);
     const minus = group.getByRole("button", { name: "Decrease Brush width", exact: true });
@@ -971,7 +958,6 @@ test.describe("Precision", () => {
     await plus.click();
     await expect(field).toHaveValue("65");
     await expect.poll(async () => (await snapshot(page)).draw.brushMeters).toBeCloseTo(0.65, 6);
-    await expect(brushOf(canvasOf(gallery))).toHaveText("Brush · 65 cm");
     await minus.click();
     await expect(field).toHaveValue("60");
     // A brush off the 5 cm grid steps to the next multiple.
@@ -1236,7 +1222,7 @@ test.describe("History", () => {
     const gallery = await loadGallery(page, { scenario: "history-floors" });
     const panel = panelOf(gallery);
     await expect(gallery.locator("matic-map-canvas-v4 .scene-window")).toHaveAttribute(
-      "aria-label", "Saved read-only map for Saved floor 1. Live robot position is hidden.",
+      "aria-label", "Saved map for Saved floor 1, read only. The robot isn't shown.",
     );
     await expect(panel.getByText("Saved maps don't show the robot's current location.", { exact: true })).toHaveCount(1);
     await expect(panel.getByText(/Return to current floor/)).toHaveCount(0);
@@ -1283,11 +1269,12 @@ test.describe("History", () => {
     await expect(slider).toHaveAttribute("aria-valuetext", await formatted(page, snapshots[0].createdAt));
     const rows = panel.locator(".snapshot");
     await expect(rows).toHaveCount(4);
-    await expect(rows.nth(1)).toHaveAttribute("aria-current", "true");
+    // Newest first.
+    await expect(rows.nth(2)).toHaveAttribute("aria-current", "true");
     await expect(rows.nth(0)).toHaveAttribute("aria-current", "false");
-    await expect(rows.nth(1).locator("span").first()).toHaveText(await formatted(page, snapshots[1].createdAt));
-    await expect(rows.nth(1).locator("small")).toHaveText("2 of 4");
-    await rows.nth(3).click();
+    await expect(rows.nth(2).locator("span").first()).toHaveText(await formatted(page, snapshots[1].createdAt));
+    await expect(rows.nth(2).locator("small")).toHaveText("Selected");
+    await rows.nth(0).click();
     await expect.poll(async () => (await snapshot(page)).selection.historyId).toBe(snapshots[3].id);
     // A saved floor has no live map, so its scrubber ends at its newest map
     // and never changes floor under the thumb; leaving History is the way back.
@@ -1493,18 +1480,6 @@ const dispatchIntent = (page, detail) => page.evaluate(({ tag, detail }) => {
 }, { tag: GALLERY_TAG, detail });
 
 test.describe("Final review", () => {
-  test("entering Full map closes the brush settings, so Brush never says expanded over nothing", async ({ page }) => {
-    const gallery = await loadGallery(page, { scenario: "draw", viewport: { width: 1024, height: 768 } });
-    await brushOf(canvasOf(gallery)).click();
-    await expect(brushOf(canvasOf(gallery))).toHaveAttribute("aria-expanded", "true");
-    await fullMapToggle(gallery).click();
-    await expect.poll(async () => (await snapshot(page)).precisionOpen).toBe(false);
-    await expect(brushOf(canvasOf(gallery))).toHaveAttribute("aria-expanded", "false");
-    // The first Escape now leaves Full map, not an invisible layer.
-    await page.keyboard.press("Escape");
-    await expect.poll(async () => (await snapshot(page)).fullMap).toBe(false);
-  });
-
   test("the pill holds the Now bar's actions and Exit, never the screen's primary", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "area-review-saved", viewport: { width: 1024, height: 768 } });
     await fullMapToggle(gallery).click();
@@ -1619,21 +1594,13 @@ test.describe("Final review", () => {
     });
   }
 
-  test("a toast in Full map sits above the Draw dock and the dock stays centred under RTL", async ({ page }) => {
+  test("a toast in Full map clears the pill", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "draw", viewport: { width: 1024, height: 768 } });
     await fullMapToggle(gallery).click();
-    const dock = gallery.getByRole("toolbar", { name: "Draw area tools" });
     await dispatchIntent(page, { type: "set-notice", notice: { key: "v4_notice_area_saved", fallback: "Area saved", tone: "success" } });
     const toast = gallery.getByRole("region", { name: "Notifications" });
     await expect(toast).toBeVisible();
-    expect(intersects(await toast.boundingBox(), await dock.boundingBox()), "toast over the dock").toBe(false);
     expect(intersects(await toast.boundingBox(), await hudOf(gallery).boundingBox()), "toast over the pill").toBe(false);
-    await page.evaluate(() => { document.documentElement.dir = "rtl"; });
-    const canvas = await canvasOf(gallery).boundingBox();
-    const box = await dock.boundingBox();
-    expect(box.x).toBeGreaterThanOrEqual(canvas.x);
-    expect(box.x + box.width).toBeLessThanOrEqual(canvas.x + canvas.width);
-    expect(Math.abs(box.x + box.width / 2 - (canvas.x + canvas.width / 2))).toBeLessThanOrEqual(2);
   });
 
   test("the saved-map chip keeps its own row: centred under RTL and clear of View", async ({ page }) => {
@@ -1689,38 +1656,6 @@ test.describe("Final review", () => {
     await expect.poll(async () => (await snapshot(page)).selection.historyId).toBeNull();
     expect((await snapshot(page)).workflow).toBe("history");
     await expect(slider).toBeFocused();
-  });
-
-  test("the dock fits its canvas: icon-only with tooltips beside the 1024 inspector, labelled and whole in Full map", async ({ page }) => {
-    const gallery = await loadGallery(page, { scenario: "draw", viewport: { width: 1024, height: 768 } });
-    const toolbar = gallery.getByRole("toolbar", { name: "Draw area tools" });
-    const buttons = toolbar.getByRole("button");
-    await expect(buttons).toHaveCount(8);
-    const inside = async () => {
-      const canvas = await canvasOf(gallery).boundingBox();
-      const box = await toolbar.boundingBox();
-      expect(box.x).toBeGreaterThanOrEqual(canvas.x);
-      expect(box.x + box.width).toBeLessThanOrEqual(canvas.x + canvas.width);
-      expect(await toolbar.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
-    };
-    const labelWidth = () => toolbar.locator(".draw-brush .ms-btn__label").evaluate((label) => label.getBoundingClientRect().width);
-    // The 664 px inspector canvas cannot hold eight labelled 44 px tools (≈766 px): labels drop first.
-    await inside();
-    expect(await labelWidth()).toBeLessThanOrEqual(1);
-    for (const button of await buttons.all()) {
-      const box = await button.boundingBox();
-      expect(box.width).toBeGreaterThanOrEqual(44);
-      expect(await button.getAttribute("title")).toBeTruthy();
-    }
-    await expect(toolbar.getByRole("button", { name: "Undo", exact: true })).toHaveAttribute("title", "Undo");
-    await expect(toolbar.getByRole("button", { name: /^Brush width, / })).toHaveAccessibleDescription("");
-    await fullMapToggle(gallery).click();
-    await expect(hudOf(gallery)).toBeVisible();
-    await inside();
-    await expect.poll(labelWidth).toBeGreaterThan(40);
-    for (const button of await buttons.all()) {
-      expect(await button.evaluate((element) => element.scrollWidth <= element.clientWidth), await button.textContent()).toBe(true);
-    }
   });
 
   test("a toast in Full map on a phone stays clear of the rail's ? @mobile", async ({ page }) => {

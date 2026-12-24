@@ -16,7 +16,7 @@ export interface StatusPresentation {
   /** Home may add Tiptoe's quiet hours after this detail (homeStatus in home-clean-history.ts). */
   readonly quiet?: boolean;
   /** Home adds how the last clean ended under the status, never in its place. */
-  readonly lastClean?: TemplateResult;
+  readonly lastClean?: TemplateResult | undefined;
 }
 
 // Avoid announcing an uncertain command in two visible places. Other
@@ -137,7 +137,7 @@ export const statusCopy = (
     return {
       title: t("v4_task_in_progress", "Run in progress"),
       detail: mapUnavailable
-        ? t("v4_task_map_unavailable", "The live map is unavailable; the current clean continues.")
+        ? t("v4_task_map_unavailable", "The live map is unavailable. The clean goes on.")
         : state.activity === "docked"
         ? t("v4_task_docked", "The robot is docked, but the clean hasn't finished.")
         : t("v4_task_waiting", "Waiting for the clean to continue or finish."),
@@ -176,7 +176,7 @@ export const statusCopy = (
       title: place ? t("v4_cleaning_place", "Cleaning {place}", { place }) : t("v4_cleaning", "Cleaning"),
       estimate,
       detail: mapUnavailable ? t("v4_active_map_unavailable", "Live map unavailable")
-        : [rooms, !place && inRoom, phase].filter(Boolean).join(" · ") || (progress ? "" : battery),
+        : [rooms, !place && inRoom, phase].filter(Boolean).join(" · ") || battery,
       quiet: !mapUnavailable,
     };
   }
@@ -186,12 +186,12 @@ export const statusCopy = (
   };
   if (state.activity === "waiting_for_refill") return {
     title: t("v4_waiting_for_refill", "Waiting for a water refill"),
-    detail: t("v4_waiting_for_refill_detail", "Refill the water tank and close the lid. Cleaning carries on after that."),
+    detail: t("v4_waiting_for_refill_detail", "Refill the water tank and close the lid to carry on."),
   };
   if (state.activity === "recharging") return { title: t("v4_recharging", "Charging to resume"), detail: battery || t("v4_recharging_detail", "Will resume automatically when ready"), quiet: true };
   if (state.activity === "paused" && !pausedRunEnded(state)) return {
     title: pausedTitle(room),
-    detail: t("v4_can_resume", "Cleaning can resume"),
+    detail: battery || t("v4_can_resume", "Cleaning can resume"),
   };
   // The robot reports returning on every drive without a clean, wherever it goes.
   if (state.activity === "returning") return {
@@ -263,6 +263,8 @@ export const homeState = (state: WorkspaceState): HomeKind => {
 export const showsLiveClean = (state: WorkspaceState): boolean => {
   const kind = homeState(state);
   return (kind === "busy" || kind === "paused") && !pausedRunEnded(state)
+    // A trip home once the clean has ended is not a clean.
+    && (state.activity !== "returning" || state.lastRun?.outcome === "running")
     && hasStoppableWork({ ...state, command: "idle", unconfirmedStart: false });
 };
 
@@ -273,7 +275,7 @@ export const motionOnly = (state: WorkspaceState): boolean =>
   (!!state.unconfirmedStart && (state.notice?.tone !== "error" || state.notice.key === unconfirmed.key || state.notice.key === STOP_UNCONFIRMED.key));
 
 const heldLine = (state: WorkspaceState, t: (key: string, fallback: string) => string): string => {
-  if (state.command === "failed") return t("v4_recheck_robot_reason", "Refresh the robot state before trying the action again.");
+  if (state.command === "failed") return t("v4_recheck_robot_reason", "Check the robot, then try again.");
   const held = heldReasonKey(state);
   return held ? t(held.reasonKey, held.reason)
     : canEditCoordinates(state) ? t("v4_reason_robot_operation_waiting", "Waiting for the robot to finish what it's doing.")
@@ -293,6 +295,7 @@ const homeLine = (kind: HomeKind, state: WorkspaceState, t: (key: string, fallba
       if (readyPlans(state)?.rooms.length === 0) return t("v4_no_rooms_reason", "Name rooms in the Matic app to clean by room.");
       return canStartMotion(state) ? "" : heldLine(state, t);
     // With nothing under way to show, a held Clean bar gives the robot's reason.
+    case "reconnecting": case "offline": return t("v4_waiting_robot", "Waiting for the robot");
     case "busy": case "paused": return showsLiveClean(state) || motionOnly(state) ? "" : heldLine(state, t);
     case "robot-unavailable": return t("v4_choose_another_robot", "Choose another robot to open its map.");
     // A saved map or another floor is shown; else the live map is recovering.

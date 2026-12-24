@@ -99,7 +99,7 @@ See [Matic Map](map.md) for navigation, layers, past cleans and saved maps.
 
 ## One-time cleaning
 
-For a spill, choose **Home** > **Clean an area**, draw on the current floor, review the spot and tap **Clean once**. There is no need to name or save it.
+For a spill, choose **Home** > **Clean an area**. Pick a saved custom area, or draw one on the current floor, review it and tap **Clean once**. There is no need to name or save it.
 
 On **Home**, **Clean everything** uses the robot's defaults, shared frequency rules and daily limits for every room on its floor.
 Tap **Repeat last clean** to pick from the last five cleans. Tap outside to cancel.

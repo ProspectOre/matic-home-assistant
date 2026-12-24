@@ -810,9 +810,11 @@ test.describe("next clean, Advanced and joining", () => {
     await expect(schedule.getByText("Mop every clean", { exact: true })).toBeVisible();
   });
 
-  test("Cancel undoes a join", async ({ page }) => {
+  test("leaving without saving undoes a join", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "plan-schedule-joining" });
-    await gallery.getByRole("button", { name: "Cancel", exact: true }).click();
+    // From the room to the plan, then out of the plan.
+    await gallery.getByRole("button", { name: /^Back to / }).click();
+    await gallery.getByRole("button", { name: /^Back to / }).click();
     const discard = gallery.getByRole("dialog");
     await discard.getByRole("button", { name: /^Discard/ }).click();
     const daily = (await snapshot(page)).resources.plans.value.plans[0];

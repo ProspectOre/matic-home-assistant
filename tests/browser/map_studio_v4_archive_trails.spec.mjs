@@ -191,7 +191,7 @@ test("opening an interrupted clean keeps the room breakdown and timing readable 
   const row = gallery.locator('[data-run="run-3"]');
   await row.click();
   const detail = row.locator("xpath=ancestor::article");
-  await expect(row.locator(".result")).toHaveText("Stopped early · Low battery · 1 of 3 rooms");
+  await expect(row.locator(".result")).toHaveText("Stopped early · Low battery · Living room and Office not finished");
   await expect(row).not.toContainText("2026");
   await expect(detail.locator("dd")).toHaveText(["Done","Interrupted","Not started"]);
   await expect(detail.getByRole("button",{name:"Show trail on map"})).toBeInViewport();
@@ -324,7 +324,7 @@ test("packaged replay exits on Done and Enter with filters and focus intact", as
     const map_session_key = "a".repeat(64);
     window.__runHistory = { entry_id:"synthetic-entry",robot_history:true,map_session_key,runs:[{
       id:"run-3",source:"home_assistant",started_at:"2026-10-29T10:00:00Z",ended_at:"2026-10-29T10:30:00Z",
-      plan_name:"Daily clean",outcome:"finished",ending:"finished",rooms:[{name:"Office",result:"completed"}],
+      plan_name:"Daily clean",outcome:"finished",ending:"finished",rooms:[{name:"Office",result:"completed"},{name:"Kitchen",result:"completed"}],
       areas:[],trail:"trail-3",thumbnail:null }] };
     window.__testTrail = {trail:"trail-3",map_session_key,segments:[Array.from({length:9},(_,i)=>[i,1])]};
     document.body.append(window.__panelFixture.createPanel());

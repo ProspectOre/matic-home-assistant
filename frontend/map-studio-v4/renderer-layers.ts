@@ -239,7 +239,7 @@ const roomSpan = (room: SceneRoom, enough: number, project: ProjectCell): number
 const CELL = 16;
 // An open Map options panel stretches .map-tools across the strip, so the
 // buttons and the panel are measured, not their container.
-const FLOATING = ".map-context, .map-tools > *, .map-control-panel, .map-controls-pending, .map-dock, .camera-steps, .map-legends > *";
+const FLOATING = ".map-context, .map-tools > *, .map-control-panel, .map-controls-pending, .camera-steps, .map-legends > *";
 type Box = readonly [left: number, top: number, right: number, bottom: number];
 const lastControls = new WeakMap<HTMLCanvasElement | OffscreenCanvas, readonly Box[]>();
 const floatingControls = (canvas: HTMLCanvasElement | OffscreenCanvas): readonly Box[] => {

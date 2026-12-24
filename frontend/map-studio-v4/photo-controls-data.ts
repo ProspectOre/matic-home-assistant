@@ -38,3 +38,15 @@ export function settings(value: unknown): Settings {
   }
   return s;
 }
+
+/** Why Start is off, when the screen doesn't already say so. */
+export const startHeld = (t: (key: string, fallback: string) => string, check: {
+  readonly connected: boolean; readonly stops: number; readonly valid: boolean; readonly waiting: boolean;
+  readonly asks: boolean; readonly question: string; readonly consent: boolean;
+}): string | null => {
+  if (!check.connected) return t("v4_live_reconnect", "Reconnecting to the robot…");
+  if (!check.stops) return t("v4_photo_why_empty", "Can't start until you add a stop.");
+  if (!check.valid || check.waiting || !check.asks) return null;
+  if (!check.question.trim()) return t("v4_photo_why_question", "Can't start until you write a question for the AI task.");
+  return check.consent ? null : t("v4_photo_why_consent", "Can't start until you allow sharing photos with the AI task.");
+};

@@ -160,16 +160,18 @@ test("offline Home keeps the map and restores cleaning after reconnecting @mobil
   const gallery = await loadGallery(page, { scenario: "robot-offline", narrow: true });
   await settleWorkspace(gallery);
   await expect(gallery.locator(".now-title")).toHaveText("Robot offline");
-  await expect(gallery.getByRole("group", { name: "Ways to clean" })).toHaveCount(0);
+  // The ways to clean stay in place and say what they wait for.
+  await expect(gallery.getByRole("button", { name: "Clean everything", exact: true })).toHaveAttribute("aria-disabled", "true");
+  await expect(gallery.locator(".panel-description")).toHaveText("Waiting for the robot");
   await expect(gallery.getByText("Showing the last map. Check power and Wi-Fi.", { exact: true })).toBeVisible();
-  await expect.poll(() => gallery.locator(".mobile-sheet").evaluate((sheet) => sheet.offsetHeight / innerHeight)).toBeLessThan(0.35);
+  await expect.poll(() => gallery.locator(".mobile-sheet").evaluate((sheet) => sheet.offsetHeight / innerHeight)).toBeLessThan(0.45);
   await expect(gallery.getByRole("button", { name: "Activity" })).toBeInViewport();
   await page.screenshot({ path: test.info().outputPath("robot-offline.png"), scale: "css", animations: "disabled" });
   await gallery.evaluate((element) => {
     const state = element.getWorkspaceSnapshot();
     element.replaceWorkspaceState({ ...state, host: { ...state.host, robotConnected: true }, coherence: "current" });
   });
-  await expect(gallery.getByRole("group", { name: "Ways to clean" })).toBeVisible();
+  await expect(gallery.getByRole("button", { name: "Clean everything", exact: true })).not.toHaveAttribute("aria-disabled", "true");
 });
 
 test("offline Home never promises a missing map @mobile", async ({ page }) => {
@@ -188,12 +190,12 @@ test("Home reconnects to Home Assistant before the robot is ready @mobile", asyn
   const gallery = await loadGallery(page, { scenario: "ha-offline", narrow: true });
   await settleWorkspace(gallery);
   const title = gallery.locator(".now-title");
-  const clean = gallery.getByRole("group", { name: "Ways to clean" });
+  const clean = gallery.getByRole("button", { name: "Clean everything", exact: true });
   await expect(title).toHaveText("Reconnecting to Home Assistant");
   await expect(gallery.locator(".scene-window")).toBeVisible();
   await expect(gallery.getByText("Last known map · read only", { exact: true })).toBeVisible();
-  await expect(gallery.locator(".panel-description, .map-message")).toHaveCount(0);
-  await expect(clean).toHaveCount(0);
+  await expect(gallery.locator(".map-message")).toHaveCount(0);
+  await expect(clean).toHaveAttribute("aria-disabled", "true");
   await expect(gallery.getByRole("button", { name: "Activity" })).toBeInViewport();
   await page.screenshot({ path: test.info().outputPath("ha-reconnect.png"), scale: "css", animations: "disabled" });
   await gallery.evaluate((element) => {
@@ -202,13 +204,13 @@ test("Home reconnects to Home Assistant before the robot is ready @mobile", asyn
   });
   await expect(title).toHaveText("Robot offline");
   await expect(gallery.locator(".now-detail")).toHaveText("Showing the last map. Check power and Wi-Fi.");
-  await expect(gallery.locator(".panel-description")).toHaveCount(0);
-  await expect(clean).toHaveCount(0);
+  await expect(gallery.locator(".panel-description")).toHaveText("Waiting for the robot");
+  await expect(clean).toHaveAttribute("aria-disabled", "true");
   await gallery.evaluate((element) => {
     const state = element.getWorkspaceSnapshot();
     element.replaceWorkspaceState({ ...state, host: { ...state.host, robotConnected: true }, coherence: "current" });
   });
-  await expect(clean).toBeVisible();
+  await expect(clean).not.toHaveAttribute("aria-disabled", "true");
   await expect(gallery.getByText(/Check power and Wi-Fi/)).toHaveCount(0);
   await expect(gallery.getByText("Last known map · read only")).toHaveCount(0);
 });
@@ -355,7 +357,7 @@ test("unnamed rooms leave area cleaning available until names arrive @mobile", a
   await expect(area).toHaveCSS("flex-direction", "row");
   await page.screenshot({ path: test.info().outputPath("unnamed.png"), scale: "css", animations: "disabled" });
   await area.click();
-  await expect.poll(() => gallery.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("draw");
+  await expect.poll(() => gallery.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("areas");
   await gallery.evaluate((element) => {
     const state = element.getWorkspaceSnapshot();
     element.replaceWorkspaceState({ ...state, workflow: "none", resources: element.__namedResources });

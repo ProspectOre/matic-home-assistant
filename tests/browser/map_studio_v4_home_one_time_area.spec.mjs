@@ -63,6 +63,8 @@ test("the drawing tool picked while saved areas load stays picked", async ({ pag
   const tool = (name) => shell.getByRole("button", { name, exact: true });
   await shell.getByRole("button", { name: "Clean an area", exact: true }).click();
   await expect.poll(status).toBe("loading");
+  await shell.evaluate((element) => element.dispatchEvent(new CustomEvent("matic-workspace-intent",
+    { detail: { type: "open-workflow", workflow: "draw" }, bubbles: true, composed: true })));
   // The first tool is the one New area starts with, however fast the areas load.
   await expect(tool("Points")).toHaveAttribute("aria-pressed", "true");
   await tool("Paint").click();
@@ -102,6 +104,7 @@ for (const [label, viewport] of [
     const cleanArea = shell.getByRole("button", { name: "Clean an area", exact: true });
     await expect(cleanArea).toBeVisible();
     await cleanArea.click();
+    await shell.getByRole("button", { name: "New area", exact: true }).click();
     await expect(shell.getByRole("heading", { level: 2, name: "Draw an area", exact: true })).toBeVisible();
     await expect.poll(async () => panel.evaluate((element) => {
       const state = element.getWorkspaceSnapshot();
@@ -116,9 +119,12 @@ for (const [label, viewport] of [
     }));
     expect(requestsBeforeCancel).toEqual({ reviews: 0, saves: 0, services: 0 });
 
-    await shell.locator(".action-bar").getByRole("button", { name: "Cancel", exact: true }).click();
+    await shell.getByRole("button", { name: /^Back to / }).click();
     const discard = shell.getByRole("dialog").getByRole("button", { name: "Discard", exact: true });
     await discard.click();
+    // The drawing was opened from the saved areas, so it goes back to them, then Home.
+    await expect(shell.getByRole("heading", { level: 2, name: "Clean an area", exact: true })).toBeVisible();
+    await shell.getByRole("button", { name: /^Back to / }).click();
     await expect(cleanArea).toBeVisible();
     await expect.poll(async () => panel.evaluate((element) => {
       const state = element.getWorkspaceSnapshot();
@@ -132,11 +138,13 @@ for (const [label, viewport] of [
     const panel = await mountPanel(page, viewport);
     const shell = panel.locator("matic-map-shell-v4");
     await shell.getByRole("button", { name: "Clean an area", exact: true }).click();
+    await shell.getByRole("button", { name: "New area", exact: true }).click();
     await drawPaintedArea(page, panel);
     await shell.locator(".action-bar").getByRole("button", { name: "Review", exact: true }).click();
     await expect(shell.getByRole("heading", { level: 2, name: "Review area", exact: true })).toBeVisible();
     await expect(shell.getByRole("button", { name: "Clean once", exact: true })).toBeVisible();
-    await expect(shell.getByRole("button", { name: "Save area", exact: true })).toHaveCount(0);
+    // Saving is offered too, as the quiet second choice.
+    await expect(shell.getByRole("button", { name: "Save area", exact: true })).not.toHaveClass(/ms-btn--primary/);
     if (label === "phone") {
       await expect(homeTab(shell, true)).toHaveAttribute("aria-current", "page");
     } else {
@@ -188,6 +196,7 @@ for (const [label, viewport] of [
     const panel = await mountPanel(page, viewport);
     const shell = panel.locator("matic-map-shell-v4");
     await shell.getByRole("button", { name: "Clean an area", exact: true }).click();
+    await shell.getByRole("button", { name: "New area", exact: true }).click();
     await drawPaintedArea(page, panel);
     await shell.locator(".action-bar").getByRole("button", { name: "Review", exact: true }).click();
 
@@ -224,6 +233,7 @@ for (const [label, viewport] of [
     const panel = await mountPanel(page, viewport);
     const shell = panel.locator("matic-map-shell-v4");
     await shell.getByRole("button", { name: "Clean an area", exact: true }).click();
+    await shell.getByRole("button", { name: "New area", exact: true }).click();
     await drawPaintedArea(page, panel);
     await shell.locator(".action-bar").getByRole("button", { name: "Review", exact: true }).click();
     await page.evaluate(() => window.__panelFixture.failNextService("clean_room_sequence"));
@@ -252,6 +262,7 @@ for (const [label, viewport] of [
 test("narrow Review after Redraw keeps the heading above the scrolling area summary", async ({page}) => {
   const panel = await mountPanel(page, {width: 360, height: 640});
   await panel.getByRole("button", {name:"Clean an area",exact:true}).click();
+  await panel.getByRole("button", {name:"New area",exact:true}).click();
   await drawPaintedArea(page,panel);
   const review = panel.locator(".action-bar").getByRole("button",{name:"Review",exact:true});
   await review.click();
