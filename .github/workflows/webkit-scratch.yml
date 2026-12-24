@@ -20,6 +20,7 @@ jobs:
           - dashboard_card go_to_spot household languages map_edits
           - map_history photos plans robot_settings
           - recovery running_clean
+          - interruptions
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -37,7 +38,7 @@ jobs:
           npm ci
           npm run -s build:map-studio-v4
           npx playwright install --with-deps webkit > /dev/null
-      - run: npx playwright test --config playwright.webkit.scratch.mjs --project ${{ matrix.project }} $(printf 'tests/live/%s.spec.mjs ' ${{ matrix.specs }})
+      - run: npx playwright test --config playwright.webkit.scratch.mjs --project=${{ matrix.project }} $(printf 'tests/live/%s.spec.mjs ' ${{ matrix.specs }})
         env:
           WEBKIT_DISABLE_DMABUF_RENDERER: "1"
       - if: always()
