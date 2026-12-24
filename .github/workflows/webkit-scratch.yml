@@ -15,12 +15,16 @@ jobs:
       fail-fast: false
       matrix:
         project: [webkit, iphone]
+        include:
+          - project: ipad
+            specs: matic_map map_edits plans household
         specs:
           - matic_map
           - dashboard_card go_to_spot household languages map_edits
           - map_history photos plans robot_settings
           - recovery running_clean
           - interruptions
+          - screens_scratch
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
