@@ -23,7 +23,8 @@ export const test = baseTest.extend({
 
 /** Sends one Home Assistant websocket message as the page's user. */
 export const callWS = (page, message) =>
-  page.evaluate((message) => document.querySelector("home-assistant").hass.callWS(message), message);
+  page.evaluate((message) => document.querySelector("home-assistant").hass.callWS(message)
+    .catch((error) => { throw new Error(JSON.stringify(error)); }), message);
 
 /** The first state whose entity ID matches, as the page's user sees it. */
 export const entity = (page, pattern) => page.evaluate((source) => {
@@ -31,6 +32,9 @@ export const entity = (page, pattern) => page.evaluate((source) => {
   const id = Object.keys(states).find((id) => new RegExp(source, "u").test(id));
   return id ? { id, state: states[id].state, attributes: states[id].attributes } : null;
 }, pattern);
+
+export const robotIs = (robot, phase) =>
+  expect.poll(async () => (await robot.state()).phase, { timeout: 40_000 }).toBe(phase);
 
 /** Waits until the newest run in Home Assistant's history ended with `outcome`. */
 export const runEnds = (page, outcome) => expect.poll(() => page.evaluate(() =>

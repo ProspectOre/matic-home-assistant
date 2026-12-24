@@ -64,7 +64,12 @@ from tests.e2e.sim_config_entry import entry_data  # noqa: E402
 from tests.e2e.sim_drive import DrivingRobot  # noqa: E402
 from tests.e2e.sim_faults import Link  # noqa: E402
 from tests.e2e.sim_map_edits import EditableRobot  # noqa: E402
-from tests.e2e.sim_mission import schedule_event, two_room_floor, wifi_status  # noqa: E402
+from tests.e2e.sim_mission import (  # noqa: E402
+    schedule_event,
+    three_room_floor,
+    two_room_floor,
+    wifi_status,
+)
 
 OWNER_ID = "0" * 31 + "1"
 STEPS = frozenset(
@@ -95,6 +100,8 @@ STEPS = frozenset(
         "cut_link",
         "restore_link",
         "lose_next_reply",
+        "map_hall",
+        "unmap_hall",
     }
 )
 BAG_FULL = 206
@@ -155,6 +162,13 @@ class LiveRobot(DrivingRobot, EditableRobot):
         self.errors = ()
         self._end_session(completed=False)
         self._set_phase(Phase.STOPPED)
+
+    def map_hall(self) -> None:
+        """Map a third room, as after a new exploration in the Matic app."""
+        self.set_floor(three_room_floor())
+
+    def unmap_hall(self) -> None:
+        self.set_floor(two_room_floor())
 
     def cut_link(self) -> None:
         """Take the robot off the network until ``restore_link``."""

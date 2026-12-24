@@ -1,0 +1,116 @@
+// Changing a clean under way, and cleaning again.
+import { expect } from "@playwright/test";
+import { spaceTab } from "../browser/map_studio_v4_space_nav.mjs";
+import { callWS, cleaningPanel, entity, openMaticMap, robotIs, runEnds, statusBar, test } from "./live_robot.mjs";
+
+const plan = async (robot) => (await robot.state()).plan;
+const reload = (page, entry) => page.evaluate((entry) =>
+  document.querySelector("home-assistant").hass.callApi("POST", `config/config_entries/entry/${entry}/reload`), entry);
+
+test.beforeEach(() => test.setTimeout(180_000));
+
+test("a room mapped in the Matic app joins the clean and is brought forward", async ({ page, robot }) => {
+  await openMaticMap(page);
+  const { entry_id: entry } = await robot.state();
+  await robot.step("map_hall");
+  try {
+    // Reloading the integration reads the map again; the open page follows it.
+    await reload(page, entry);
+    await expect.poll(async () => Object.values((await entity(page, "^vacuum\\.")).attributes.rooms ?? {}), { timeout: 30_000 }).toContain("Hall");
+    const panel = cleaningPanel(page);
+    const cleanAll = panel.getByRole("button", { name: "Clean everything", exact: true });
+    await expect(cleanAll).toBeEnabled({ timeout: 60_000 });
+    await cleanAll.click();
+    await robotIs(robot, "cleaning");
+    expect(await plan(robot)).toEqual(["Kitchen", "Study", "Hall"]);
+
+    await panel.getByRole("button", { name: "Change Hall", exact: true }).click({ timeout: 30_000 });
+    await panel.getByRole("button", { name: "Clean next", exact: true }).click();
+    await expect.poll(() => plan(robot), { timeout: 30_000 }).toEqual(["Kitchen", "Hall", "Study"]);
+    await expect(panel.getByText("Hall is next.")).toBeVisible();
+    for (let room = 0; room < 3; room++) await robot.step("finish_room");
+    await robot.step("finish_session");
+    await robot.step("arrive_at_dock");
+    await runEnds(page, "completed");
+  } finally {
+    await robot.step("unmap_hall");
+    await reload(page, entry);
+  }
+});
+
+// One run each: Matic Map trusts the robot's state only 20 s after a start, longer than a simulated room takes.
+for (const now of [false, true]) {
+  test(`Smart Stop ${now ? "can be cut short with Stop now" : "finishes the room and docks"}`, async ({ page, robot }) => {
+    await openMaticMap(page);
+    const vacuum = (await entity(page, "^vacuum\\.")).id;
+    const action = (service, data) => callWS(page, {
+      type: "call_service", domain: "matic_robot", service, service_data: data, target: { entity_id: vacuum },
+    });
+    await action("save_plan", {
+      name: "Finish what you start",
+      rooms: ["Kitchen", "Study"].map((room) => ({ room, smart_stop: true, smart_stop_threshold: 0 })),
+    });
+    try {
+      const bar = statusBar(page);
+      await spaceTab(page, "Plans").click();
+      await cleaningPanel(page).getByRole("button", { name: "Run Finish what you start", exact: true }).click();
+      await robotIs(robot, "cleaning");
+      const { current_area: room } = await robot.state();
+      await expect(bar.getByText(`Cleaning ${room}`)).toBeVisible({ timeout: 30_000 });
+      await bar.getByRole("button", { name: "Finish after this room", exact: true }).click({ timeout: 30_000 });
+      await expect(bar.getByText(`Finishing ${room}`)).toBeVisible({ timeout: 30_000 });
+      expect((await robot.state()).phase).toBe("cleaning");
+      if (now) await bar.getByRole("button", { name: "Stop now and dock", exact: true }).click({ timeout: 30_000 });
+      else for (const step of ["finish_room", "finish_session"]) await robot.step(step);
+      await robotIs(robot, "returning");
+      await robot.step("arrive_at_dock");
+      await expect(bar.getByText("Docked", { exact: true })).toBeVisible({ timeout: 40_000 });
+    } finally {
+      await action("delete_plan", { plan: "Finish what you start" });
+    }
+  });
+}
+
+test("the last clean runs again, and Activity shows its rooms and its trail", async ({ page, robot }) => {
+  await openMaticMap(page);
+  const panel = cleaningPanel(page);
+  await panel.getByRole("button", { name: /^Repeat last clean/u }).click();
+  await panel.getByRole("button", { name: /Run$/u }).first().click();
+  await robotIs(robot, "cleaning");
+  await expect(statusBar(page).getByText("Cleaning Kitchen")).toBeVisible({ timeout: 30_000 });
+  expect(await plan(robot)).toEqual(["Kitchen", "Study"]);
+  // Long enough on the floor for a trail.
+  await page.waitForTimeout(5_000);
+  for (let room = 0; room < 2; room++) await robot.step("finish_room");
+  await robot.step("finish_session");
+  await robot.step("arrive_at_dock");
+  await expect(statusBar(page).getByText("Docked", { exact: true })).toBeVisible({ timeout: 40_000 });
+
+  await openMaticMap(page, "#activity");
+  const run = panel.getByRole("region", { name: "Today" }).getByRole("article").first();
+  await run.getByRole("button", { name: /Finished$/u }).click();
+  for (const room of ["Kitchen", "Study"]) await expect(run.getByRole("term").filter({ hasText: room })).toBeVisible();
+  await run.getByRole("button", { name: "Show trail on map", exact: true }).click();
+  await expect(run.getByRole("button", { name: "Hide trail", exact: true })).toBeVisible();
+});
+
+test("a link opens a plan, a clean, a room or a space", async ({ page }) => {
+  await openMaticMap(page);
+  const vacuum = await entity(page, "^vacuum\\.");
+  const panel = cleaningPanel(page);
+  const heading = (name) => panel.getByRole("heading", { name, exact: true });
+  for (const [hash, name] of [["#plans", "Plans"], ["#photos", "Photos"], ["#activity", "Activity"], ["#home", "Home"]]) {
+    await page.goto("about:blank");
+    await openMaticMap(page, hash);
+    await expect(heading(name)).toBeVisible();
+    // The address drops the link, so a reload does not follow it again.
+    await expect.poll(() => new URL(page.url()).hash).toBe("");
+  }
+  const [room] = Object.keys(vacuum.attributes.rooms);
+  await page.goto("about:blank");
+  await openMaticMap(page, `#room/${room}`);
+  await expect(page.getByRole("region", { name: "Kitchen", exact: true })).toBeVisible({ timeout: 20_000 });
+  await page.goto("about:blank");
+  await openMaticMap(page, "#plans/a-plan-that-is-gone");
+  await expect(heading("Plans")).toBeVisible();
+});

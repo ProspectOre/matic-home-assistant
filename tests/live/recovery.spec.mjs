@@ -1,9 +1,8 @@
 // What Matic Map does when the robot, the network or Home Assistant drops out
 // of a clean, and when somebody else changes it.
 import { expect } from "@playwright/test";
-import { cleaningPanel, entity, openMaticMap, received, runEnds, statusBar, test, workspaceState } from "./live_robot.mjs";
+import { cleaningPanel, entity, openMaticMap, received, robotIs, runEnds, statusBar, test, workspaceState } from "./live_robot.mjs";
 
-const robotIs = async (robot, phase) => expect.poll(async () => (await robot.state()).phase, { timeout: 40_000 }).toBe(phase);
 const pageShows = async (page, activity) =>
   expect.poll(async () => (await workspaceState(page))?.activity, { timeout: 60_000 }).toBe(activity);
 const action = (page, name) => statusBar(page).getByRole("button", { name, exact: true });

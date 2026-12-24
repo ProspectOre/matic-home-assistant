@@ -351,6 +351,10 @@ async def test_clean_again_repeats_the_newest_finished_clean(
     await plan.call("vacuum", "send_command", command="redo last clean")
     (redo,) = robot.received()[sent:]
     assert redo.endswith(newest) and redo not in plan.coverage_commands()
+    assert robot.phase is Phase.CLEANING
+    robot.finish_session()
+    robot.arrive_at_dock()
+    await plan.poll()
 
     # The robot starts a task while its history is being read. The firmware
     # snapshot reads the history too; only the command's read counts.
