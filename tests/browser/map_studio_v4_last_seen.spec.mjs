@@ -46,12 +46,13 @@ test("last-seen trail annotations require the latest finished run and a matching
     const canRideFromHistorical = canFollowRobot(state, "ride");
     const accessibleDescription = describeMap(state, (key) => key.endsWith("v4_robot_last_seen")
       ? "Last clean: last seen" : key);
-    const canvasLabels = [];
+    const canvasLabels = [], plates = [];
     const context = { canvas: { parentElement: null }, save() {}, restore() {}, beginPath() {}, moveTo() {}, lineTo() {},
-      closePath() {}, setLineDash() {}, stroke() {}, strokeText(text) { canvasLabels.push(text); },
+      closePath() {}, setLineDash() {}, stroke() {},
+      measureText: () => ({ width: 60 }), fillRect(x, _y, width) { plates.push([x, x + width]); },
       fillText(text) { canvasLabels.push(text); } };
-    drawLastSeenDuringRun(context, state,
-    { text: [0, 0, 0], onAccent: [255, 255, 255] }, () => ({ x: 100, y: 100 }), "Zuletzt gesehen");
+    for (const x of [100, 170, 230]) drawLastSeenDuringRun(context, state,
+      { text: [0, 0, 0], plate: [255, 255, 255] }, () => ({ x, y: 100 }), "Zuletzt gesehen", 200);
     const wrongSession = lastSeenDuringLatestRun(history, trail, "entry", "b".repeat(64));
     const wrongEntry = lastSeenDuringLatestRun(history, trail, "other-entry", session);
     const emptyTrail = parseRunTrail({ trail: "trail-1", map_session_key: session, segments: [[], []] });
@@ -89,6 +90,7 @@ test("last-seen trail annotations require the latest finished run and a matching
       accessibleDescription,
       liveAccessibleDescription,
       canvasLabels,
+      plates,
       wrongSession, wrongEntry, emptyMarker, staleAfterNewerRun,
       staleAfterUnknown, staleAfterAmbiguous,
       wrongFloorHidden: !canShowLastSeenDuringRun({ ...state,
@@ -102,7 +104,9 @@ test("last-seen trail annotations require the latest finished run and a matching
   expect(result.isDisplayable).toBe(true);
   expect(result.accessibleDescription).toContain("Last clean: last seen");
   expect(result.liveAccessibleDescription).not.toContain("Last seen during last clean");
+  // On the side with room for it, and not at all for a spot off the map.
   expect(result.canvasLabels).toEqual(["Zuletzt gesehen", "Zuletzt gesehen"]);
+  expect(result.plates).toEqual([[114, 186], [84, 156]]);
   expect(result.canFollowFromHistorical).toBe(false);
   expect(result.canRideFromHistorical).toBe(false);
   expect(result.wrongSession).toBeNull();

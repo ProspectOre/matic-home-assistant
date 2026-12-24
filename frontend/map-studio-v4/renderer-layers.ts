@@ -112,9 +112,12 @@ export function drawRoomNames(
     // Search nearby slots in both axes, keeping each complete plate on screen.
     // Never paint a colliding fallback when the viewport is full.
     const named = markSpace + context.measureText(room.name).width + 12;
+    // On a shallow map a name may pass its room's walls by a little, as long as
+    // it stays centred on the room.
+    const needed = compact ? named * .65 : named;
     if (inside && !priority(room) && (compact && selectedNames.size
-      || room.boundary.length && roomSpan(room, named, project) < named)) continue;
-    const maxDisplacement = compact ? (priority(room) ? 56 : 32) : Infinity;
+      || room.boundary.length && roomSpan(room, needed, project) < needed)) continue;
+    const maxDisplacement = compact ? (priority(room) ? 36 : 24) : Infinity;
     // A shallow map has too little room to move a chosen name off the robot.
     // `plates` false asks whether only the robot, controls or a drawn area block it.
     const place = (width: number, robotToo = !(compact && priority(room)), plates = true) => {
@@ -131,14 +134,14 @@ export function drawRoomNames(
         const y = clamp(center.y + previous[1] - 10, inset, bottom);
         // Cached plates may use their physical gap as hysteresis to avoid row swaps.
         const cachedFits = !compact ? fits(x, y, 0, 0) : fits(x, y);
-        if (Math.hypot(x + width / 2 - center.x, y + 10 - center.y) <= maxDisplacement + 24
+        if (Math.hypot(x + width / 2 - center.x, y + 10 - center.y) <= maxDisplacement + 8
           && cachedFits) return { at: [x, y] as const, previous };
         // At a viewport edge, a one-pixel adjustment can preserve spacing.
         if (compact) for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
           const nextX = x + dx;
           const nextY = y + dy;
           if (nextX < inset || nextY < inset || nextX > right || nextY > bottom) continue;
-          if (Math.hypot(nextX + width / 2 - center.x, nextY + 10 - center.y) > maxDisplacement + 24 || !fits(nextX, nextY)) continue;
+          if (Math.hypot(nextX + width / 2 - center.x, nextY + 10 - center.y) > maxDisplacement + 8 || !fits(nextX, nextY)) continue;
           return { at: [nextX, nextY] as const, previous: undefined };
         }
       }
@@ -154,10 +157,11 @@ export function drawRoomNames(
       }
       return placement && { at: placement, previous: undefined };
     };
-    // A shallow map with no room for an ordered room's name keeps its number.
+    // A chosen room whose name would sit on its neighbours keeps its number or
+    // check mark; the panel lists the names.
     let width = named;
     let found = place(width);
-    if (!found && compact && position) found = place(width = badgeWidth + 8);
+    if (!found && compact && (position || checked)) found = place(width = (position ? badgeWidth : 16) + 8);
     if (!found && priority(room)) found = place(width = named, false);
     if (!found) {
       // Repack a roomy viewport when retained offsets fragment it. A shallow
@@ -312,7 +316,7 @@ export function drawMapMarkers(
   drawStairMarks(context, state, project);
   drawViewpoints(context, state, palette, project);
   if (inspected) drawInspectMarker(context, inspected, palette, (x, y) => project(x, y, 0, false));
-  if (state.seen) drawLastSeenDuringRun(context, state, palette, project, lastSeenLabel);
+  if (state.seen) drawLastSeenDuringRun(context, state, palette, project, lastSeenLabel, camera.viewport.width);
 }
 
 /**
@@ -367,10 +371,11 @@ export function drawLastSeenDuringRun(
   palette: CanvasPalette,
   project: ProjectMeters,
   label: string,
+  viewportWidth: number,
 ): void {
   if (!canShowLastSeenDuringRun(state) || !state.seen) return;
   const marker = project(state.seen.position[0], state.seen.position[1], 3, false);
-  if (!marker) return;
+  if (!marker || marker.x < 0 || marker.x > viewportWidth) return;
   context.save();
   context.beginPath();
   context.moveTo(marker.x, marker.y - 10);
@@ -383,15 +388,17 @@ export function drawLastSeenDuringRun(
   context.lineWidth = 2;
   context.stroke();
   context.setLineDash([]);
-  context.font = "600 12px sans-serif";
+  // Its words sit on a plate like a room's name, on the side with room for them.
+  context.font = "600 12px system-ui, sans-serif";
   context.textAlign = "left";
   context.textBaseline = "middle";
-  context.lineJoin = "round";
-  context.lineWidth = 4;
-  context.strokeStyle = rgba(palette.onAccent, .95);
-  context.strokeText(label, marker.x + 14, marker.y);
+  const width = context.measureText(label).width + 12;
+  const right = marker.x + 14;
+  const left = right + width <= viewportWidth - 4 ? right : Math.max(4, marker.x - 14 - width);
+  context.fillStyle = rgba(palette.plate, .88);
+  context.fillRect(left, marker.y - 10, width, 20);
   context.fillStyle = rgba(palette.text, 1);
-  context.fillText(label, marker.x + 14, marker.y);
+  context.fillText(label, left + 6, marker.y);
   context.restore();
 }
 

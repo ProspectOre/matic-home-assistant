@@ -273,3 +273,19 @@ test("a delayed then missing saved floor clears the live renderer until Back", a
   await expect.poll(points).toBeGreaterThan(0);
   await expect.poll(() => snapshot(panel,"[state.workflow,state.selection.floorId]")).toEqual(["plans","current"]);
 });
+
+test("the floor picker names the floor whose saved map is open", async ({ page }) => {
+  const panel = await mount(page, 2, { beforeMount: () => {
+    const history = window.__panelFixture.getHistory();
+    history.floors[0].id = "floor-home";
+    history.floors[0].snapshots = history.floors[1].snapshots.map((saved) => ({ ...saved, id: "saved-home" }));
+    window.__panelFixture.setHistory(history);
+  } });
+  await listed(panel);
+  await panel.locator("matic-map-shell-v4").evaluate((shell) => shell.dispatchEvent(new CustomEvent("matic-workspace-intent",
+    { detail: { type: "set-history", historyId: "saved-home" }, bubbles: true, composed: true })));
+  await expect.poll(() => snapshot(panel, "state.selection.floorId")).toBe("floor-home");
+  await expect.poll(() => page.evaluate(() => window.__panelFixture.pendingHistoryScenes.length)).toBe(1);
+  await page.evaluate(() => window.__panelFixture.pendingHistoryScenes[0]());
+  await expect(floorPicker(panel).locator("option:checked")).toHaveText("Home");
+});
