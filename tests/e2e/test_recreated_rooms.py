@@ -244,6 +244,7 @@ async def test_room_sensors_keep_their_entity_and_history(
         f"{serial}_room_{rooms['Study']}_last_cleaned",
         config_entry=plan.entry,
     ).entity_id
+    registry.async_update_entity(kept, disabled_by=None)
     await reload()
     assert sensor(rooms["Study"]) == kept
     assert sensor(study.id) == entity_id
