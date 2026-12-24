@@ -528,7 +528,8 @@ class PlanRepository:
             _LOGGER.error("Metadata persistence task was cancelled")
         elif task.exception() is not None and not isinstance(
             # These refuse the edit and reach whoever asked.
-            task.exception(), (ValueError, KeyError, ServiceValidationError)
+            task.exception(),
+            (ValueError, KeyError, ServiceValidationError),
         ):
             _LOGGER.error("Metadata persistence task failed")
 

@@ -190,6 +190,7 @@
   "Map version not supported": "Version de la carte non prise en charge",
   "Start cleans in the Matic app, and check for a Matic (Unofficial) update.": "Lancez les nettoyages dans l’app Matic et vérifiez s’il existe une mise à jour de Matic (Unofficial).",
   "Home Assistant couldn't load the map.": "Home Assistant n’a pas pu charger la carte.",
+  "No map from the robot yet. With a new robot, map your home in the Matic app first.": "Le robot n’a pas encore envoyé de carte. S’il est neuf, cartographiez d’abord votre logement dans l’application Matic.",
   "Live map unavailable": "Carte en direct indisponible",
   "Mapped floors": "Étages cartographiés",
   "Mouse": "Souris",

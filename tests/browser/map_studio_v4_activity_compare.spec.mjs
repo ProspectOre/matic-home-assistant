@@ -261,6 +261,14 @@ test("locating offers a delayed check and clears it once the map is ready @mobil
   await expect(check).toHaveCount(0);
   await page.clock.fastForward(4000);
   await expect(check).toBeInViewport();
+  const mapFirst = gallery.getByText("map your home in the Matic app first");
+  await expect(mapFirst).toHaveCount(0);
+  await gallery.evaluate((element) => {
+    const state = element.getWorkspaceSnapshot();
+    const entry = { ...state.resources.entry, mapBlockReason: "floor_plan_unavailable" };
+    element.replaceWorkspaceState({ ...state, resources: { ...state.resources, entry } });
+  });
+  await expect(mapFirst).toBeVisible();
   await gallery.evaluate((element) => {
     element.__mapActions = [];
     element.addEventListener("matic-workspace-action", (event) => element.__mapActions.push(event.detail));

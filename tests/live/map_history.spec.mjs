@@ -18,3 +18,23 @@ test("a saved map is read-only, and leaving it returns to the live map", async (
   await expect(page.getByRole("img", { name: /^Live map for Current floor/u })).toBeVisible();
   await expect(statusBar(page).getByText("Docked", { exact: true })).toBeVisible();
 });
+
+test("a robot that lost its map can't be sent cleaning until it has one again", async ({ page, robot }) => {
+  await openMaticMap(page);
+  const everything = cleaningPanel(page).getByRole("button", { name: "Clean everything", exact: true });
+  await expect(everything).toBeEnabled();
+  const { entry_id: entry } = await robot.state();
+  const reload = () => page.evaluate((id) => document.querySelector("home-assistant").hass
+    .callApi("POST", `config/config_entries/entry/${id}/reload`), entry);
+  try {
+    await robot.step("forget_map");
+    await reload();
+    await expect(everything).toBeDisabled({ timeout: 60_000 });
+    await expect(statusBar(page).getByText("Locating", { exact: true })).toBeVisible();
+  } finally {
+    await robot.step("unmap_hall");
+    await reload();
+  }
+  await expect(everything).toBeEnabled({ timeout: 90_000 });
+  await expect(page.getByRole("img", { name: /^Live map for Current floor/u })).toBeVisible();
+});

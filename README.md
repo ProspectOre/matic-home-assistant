@@ -48,6 +48,8 @@ has no telemetry and no cloud service: maps and plans stay in Home Assistant
 
 ## Install
 
+Set the robot up and map your home in the Matic app first.
+
 1. In HACS, add [this repository](https://github.com/ProspectOre/matic-home-assistant)
    as a custom **Integration** repository.
 2. Download **Matic (Unofficial)** and restart Home Assistant.

@@ -136,14 +136,17 @@ test("a clean stopped in one tab leaves the other tab ready for the next", async
   }
 });
 
-test("a start whose answer is lost is not sent twice", async ({ page, robot }) => {
+test("a start whose answer is lost is stopped, not sent twice, and one check frees the panel", async ({ page, robot }) => {
+  const everything = cleaningPanel(page).getByRole("button", { name: "Clean everything", exact: true });
   const sent = await received(robot);
   await robot.step("lose_next_reply");
-  await cleaningPanel(page).getByRole("button", { name: "Clean everything", exact: true }).click();
-  await robotIs(robot, "cleaning");
-  await pageShows(page, "cleaning");
-  expect((await entity(page, "^vacuum\\.")).state).toBe("cleaning");
-  await expect(statusBar(page).getByRole("button", { name: /^Stop/u })).toBeEnabled({ timeout: 60_000 });
-  await expect.poll(() => received(robot)).toBeLessThanOrEqual(sent + 2);
-  if ((await robot.state()).phase === "cleaning") await finish(page, robot);
+  await everything.click();
+  // The start, then the stop and the way home, since the run can't be followed.
+  await robotIs(robot, "returning");
+  await expect.poll(() => received(robot)).toBe(sent + 3);
+  await robot.step("arrive_at_dock");
+  await pageShows(page, "docked");
+  await cleaningPanel(page).getByRole("button", { name: "Check robot status", exact: true }).click();
+  await expect(everything).toBeEnabled({ timeout: 40_000 });
+  expect(await received(robot)).toBe(sent + 3);
 });

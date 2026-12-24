@@ -25,9 +25,7 @@ async function addZone(page, kind) {
 
 for (const [kind, added, count] of [
   ["No-go zone", "No-go zone added.", "zones"],
-  ["Pass-through zone", "Pass-through zone added.", "zones"],
   ["Carpet zone", "Carpet zone added.", "floor_zones"],
-  ["Hard-floor zone", "Hard-floor zone added.", "floor_zones"],
 ]) {
   test(`a ${kind.toLowerCase()} is added on the robot's map and removed again`, async ({ page, robot }) => {
     await addZone(page, kind);

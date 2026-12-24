@@ -102,6 +102,7 @@ STEPS = frozenset(
         "lose_next_reply",
         "map_hall",
         "unmap_hall",
+        "forget_map",
     }
 )
 BAG_FULL = 206
@@ -169,6 +170,21 @@ class LiveRobot(DrivingRobot, EditableRobot):
 
     def unmap_hall(self) -> None:
         self.set_floor(two_room_floor())
+
+    def forget_map(self) -> None:
+        """Hold no map, as before the robot first explores, until one is mapped."""
+        self.floor = None
+        self._mapped_floors = ()
+        for name in (
+            "map_compressed_rgb",
+            "map_integrated",
+            "coverage_session_history",
+            "displayed_mission",
+            "coverage_plan",
+        ):
+            self._collections.pop(name, None)
+            self._properties.pop(name, None)
+            self._bump(name)
 
     def cut_link(self) -> None:
         """Take the robot off the network until ``restore_link``."""

@@ -58,7 +58,10 @@ export const homeRetry = (
       @click=${() => { if (!state.rechecking) recheck(); }}
     >${label}</button>`;
   if (mode) {
-    const view = html`<div class="home-actions map-recovery">${button}</div>`;
+    const unmapped = mode === "locating" && state.resources.entry?.mapBlockReason === "floor_plan_unavailable";
+    const view = html`<div class="home-actions map-recovery">
+      ${unmapped ? html`<p>${t("v4_map_none_yet", "No map from the robot yet. With a new robot, map your home in the Matic app first.")}</p>` : nothing}
+      ${button}</div>`;
     return mode === "locating" ? delayedCheck(JSON.stringify([state.owner?.userKey, state.selection.entryId]), view) : view;
   }
   return liveMapFailed(state)
