@@ -560,7 +560,7 @@ test("packaged admission timeout says nothing was sent and sends only the next t
   expect(await panel.evaluate(el => el.getWorkspaceSnapshot().unconfirmedStart)).toBeFalsy();
   expect(await calls(page)).toEqual([]);
   await release();
-  // The separate IndexedDB tab may have changed the panel's visibility.
+  // The separate IndexedDB tab may have changed the panel’s visibility.
   // Tap again only after normal foreground reads are admitted again.
   await page.bringToFront();
   await expect.poll(active).toBe(true);
