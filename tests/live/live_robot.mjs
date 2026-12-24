@@ -2,6 +2,12 @@
 import { expect, test as baseTest } from "@playwright/test";
 
 export const test = baseTest.extend({
+  pageErrors: [async ({ page }, use, testInfo) => {
+    const show = (kind, text) => console.log(`[${kind}] ${testInfo.title.slice(0, 50)}: ${text.slice(0, 300)}`);
+    page.on("pageerror", (error) => show("pageerror", `${error.message} ${error.stack ?? ""}`));
+    page.on("console", (message) => { if (message.type() === "error") show("console", `${message.text()} @${message.location().url}`); });
+    await use();
+  }, { auto: true }],
   robot: async ({ request }, use, testInfo) => {
     const controlURL = testInfo.project.metadata.liveSimulatorControlURL;
     if (typeof controlURL !== "string") {
