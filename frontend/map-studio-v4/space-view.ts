@@ -11,10 +11,7 @@ import { WORKSPACE_INTENT_EVENT } from "./map-canvas";
 import { heldReasonKey, initialWorkspaceState } from "./state";
 import { translate } from "./localize";
 import { messageText } from "./message-text";
-<<<<<<< HEAD
 import { delayedCheck, noMapYet, robotScope, unmapped } from "./home-retry";
-=======
->>>>>>> origin/release/0.6
 
 type ResourceWorkflow = Extract<Workflow, "rooms" | "plans" | "plan" | "areas" | "draw" | "areaReview" | "history">;
 
