@@ -282,6 +282,7 @@ def test_one_job_builds_matic_map_and_shares_it() -> None:
         ("test", 'python scripts/check.py --all --built ${BASE:+--base "$BASE"}'),
         ("live", "npx playwright test --config playwright.live.config.mjs"),
         ("browser", "npm run test:browser -- --shard="),
+        ("upgrade", "python scripts/upgrade_drill.py"),
     ],
 )
 def test_every_lane_downloads_the_build_before_reading_it(
@@ -293,7 +294,7 @@ def test_every_lane_downloads_the_build_before_reading_it(
 
     assert lane["needs"] == "build"
     assert lane["steps"][download]["with"] == {"name": "matic-map"}
-    if job != "browser":
+    if job not in {"browser", "upgrade"}:
         # An edit run skips the build, so the replaying lanes must skip this.
         assert lane["steps"][download]["if"] == "${{ !fromJSON(env.RECHECK) }}"
     assert download < next(i for i, run in enumerate(commands) if reader in run)
@@ -331,6 +332,7 @@ def test_a_failed_build_skips_every_lane_and_an_edit_run_still_replays() -> None
 
     assert jobs["build"]["if"] == edit_run
     assert jobs["browser"]["if"] == edit_run
+    assert jobs["upgrade"]["if"] == edit_run
     for lane in ("test", "live"):
         assert jobs[lane]["if"] == (
             "${{ !cancelled() && needs.build.result != 'failure' }}"
@@ -410,9 +412,15 @@ def test_ci_requires_every_lane_and_an_edit_run_reports_its_last_code_run() -> N
 
     assert ci["needs"] == [name for name in jobs if name != "ci"]
     assert ci["if"] == "always()"
-    assert {"test", "live", "browser", "agent-text", "hacs", "hassfest"} <= set(
-        ci["needs"]
-    )
+    assert {
+        "test",
+        "live",
+        "browser",
+        "upgrade",
+        "agent-text",
+        "hacs",
+        "hassfest",
+    } <= set(ci["needs"])
     assert gate["env"]["RESULTS"] == "${{ toJSON(needs) }}"
     # An edit run's replays wait for the whole code run, up to 55 minutes.
     edit_run = "${{ github.event.action == 'edited' && !github.event.changes.base"
@@ -423,7 +431,7 @@ def test_ci_requires_every_lane_and_an_edit_run_reports_its_last_code_run() -> N
     # out of it, and each browser shard's last code run is replayed instead.
     assert "if" not in gate
     assert gate["env"]["SKIPPED"] == (
-        "${{ fromJSON(env.RECHECK) && 'build browser' || '' }}"
+        "${{ fromJSON(env.RECHECK) && 'build browser upgrade' || '' }}"
     )
     assert replay["if"] == "${{ fromJSON(env.RECHECK) }}"
     # The build replays first: a newer build failure skips the lanes after
@@ -432,6 +440,7 @@ def test_ci_requires_every_lane_and_an_edit_run_reports_its_last_code_run() -> N
     shards = jobs["browser"]["strategy"]["matrix"]["shard"]
     assert f"for shard in {' '.join(map(str, shards))}; do" in replay["run"]
     assert '.github/scripts/last-code-run.sh "browser ($shard)"' in replay["run"]
+    assert ".github/scripts/last-code-run.sh upgrade\n" in replay["run"]
     assert "last-code-run.sh ci" not in replay["run"]
     for lane in ("agent-text", "hacs", "hassfest"):
         assert "if" not in jobs[lane]
@@ -479,7 +488,7 @@ def test_ci_gate_reads_fresh_lanes_on_an_edit_run(
     env = {
         "PATH": os.environ["PATH"],
         "RESULTS": json.dumps({lane: {"result": r} for lane, r in results.items()}),
-        "SKIPPED": "build browser" if edit_run else "",
+        "SKIPPED": "build browser upgrade" if edit_run else "",
     }
     run = subprocess.run(
         ["bash", "-eo", "pipefail", "-c", gate["run"]], env=env, check=False
