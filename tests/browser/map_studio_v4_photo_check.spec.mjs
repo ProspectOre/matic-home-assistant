@@ -239,6 +239,34 @@ test("check caps a twelve-photo route and unlocking a stop restores the picker",
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 });
 
+test("browser Back takes the arrow's step through Photos, and leaves no dead entry behind", async ({ page }) => {
+  const controls = await photoActions(page);
+  const panel = page.locator("matic-map-panel-v0-4-0");
+  const start = controls.getByRole("button", { name: "New photo check" });
+  const heading = (name) => controls.getByRole("heading", { name, exact: true });
+  const workflow = () => panel.evaluate((element) => element.getWorkspaceSnapshot().workflow);
+  const entry = () => page.evaluate(() => [history.length, history.state?.maticPage ?? 0]);
+  await start.click();
+  await expect(heading("Photo check")).toBeVisible();
+  await controls.getByRole("button", { name: "Photo privacy" }).click();
+  await expect(heading("Photo privacy")).toBeVisible();
+  await page.goBack();
+  await expect(heading("Photo check")).toBeVisible();
+  await page.goBack();
+  await expect(start).toBeVisible();
+  expect(await workflow()).toBe("photos");
+  // The arrow takes the entry with it.
+  await start.click();
+  await controls.getByRole("button", { name: "Back to Photos" }).click();
+  await expect.poll(async () => (await entry())[1]).toBe(0);
+  // So does another space.
+  await start.click();
+  await expect.poll(async () => (await entry())[1]).toBe(1);
+  await spaceTab(panel, "Plans").click();
+  await expect.poll(async () => (await entry())[1]).toBe(0);
+  expect(await workflow()).toBe("plans");
+});
+
 test("Start still says why it is off after the open save form loses its last stop", async ({ page }) => {
   const controls = await photoActions(page);
   await controls.getByRole("button", { name: "New photo check" }).click();

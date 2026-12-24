@@ -8,6 +8,7 @@ import { alertStyles, messageStyles } from "./message-styles";
 import { inMessage, messageText } from "./message-text";
 import { NUDGE, cameraStyles, type Stop, type Pose } from "./tour-camera";
 import { mapRooms, nearestOrder, roomAt, roomCenter, routeMarks, routeStops, tapped } from "./photo-route-map";
+import { PageHistory } from "./page-history";
 import { pageTitle, privacyButton, privacyForm, privacyStyles } from "./photo-privacy";
 import { REFUSALS } from "./viewpoint-editor";
 import { photoReason, routeRefusal } from "./photo-reasons";
@@ -309,6 +310,8 @@ export class PhotoActions extends LitElement {
     } else if (changed.has("haConnected") && this.haConnected) void this.#load();
   }
 
+  readonly pages = new PageHistory(this, () => this.#mode === "home" ? 0 : this.#mode === "privacy" && this.#returnTo === "tour" ? 2 : 1, () => this.#back());
+
   override connectedCallback() {
     super.connectedCallback();
     if (this.#life.signal.aborted) this.requestUpdate();
@@ -454,10 +457,7 @@ export class PhotoActions extends LitElement {
   #open(mode: Mode) {
     this.#message = "";
     if (mode === "tour") this.#done = null;
-    if (mode === "privacy") {
-      this.#returnTo = this.#mode;
-      this.#consent = false;
-    }
+    if (mode === "privacy") { this.#returnTo = this.#mode; this.#consent = false; }
     this.#choose(null);
     this.#showSave = false;
     this.#mode = mode;
@@ -658,10 +658,10 @@ export class PhotoActions extends LitElement {
 
   #leave = () => { if (this.#mode === "privacy") this.#open(this.#returnTo); else this.#close(); };
 
-  /** Escape goes where the arrow goes. */
+  /** Escape and browser Back go where the arrow goes. */
+  #back = () => { if (this.#busy || this.#tour) this.requestUpdate(); else this.#leave(); };
   #escape = (event: KeyboardEvent) => {
-    if (event.key !== "Escape" || this.#mode === "home" || this.#busy || this.#tour) return;
-    event.stopPropagation(); this.#leave();
+    if (event.key === "Escape" && this.#mode !== "home") { event.stopPropagation(); this.#back(); }
   };
 
   #backTo = (check = false) => this.#t("v4_back_to", "Back to {name}", { name: check ? this.#t("v4_photo_tour", "Photo check") : this.#t("v4_photos", "Photos") });

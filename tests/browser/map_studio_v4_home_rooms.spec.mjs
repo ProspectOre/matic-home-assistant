@@ -421,6 +421,7 @@ test.describe("home by state", () => {
     const gallery = await loadGallery(page, { scenario: "robot-offline" });
     await expect(homeReason(gallery)).toHaveText("Waiting for the robot");
     await expect(gallery.locator(".now-detail")).toHaveText("Showing the last map. Check power and Wi-Fi.");
+    await expect(cleanBar(gallery)).toHaveCount(4);
     for (const choice of await cleanBar(gallery).all()) await expect(choice).toHaveAttribute("aria-disabled", "true");
     await expect(spaceTab(gallery, "Plans")).toBeVisible();
   });
@@ -472,6 +473,7 @@ test.describe("home by state", () => {
     await patchState(gallery, { map: { ...state.map, available: false } });
     await expect(gallery.locator(".now-title")).toHaveText("Reconnecting to Home Assistant");
     await expect(gallery.getByText("Last known map · read only")).toHaveCount(0);
+    await expect(cleanBar(gallery)).toHaveCount(4);
     for (const choice of await cleanBar(gallery).all()) await expect(choice).toHaveAttribute("aria-disabled", "true");
     await expect(gallery.locator(".map-message")).toHaveText("Map unavailable");
   });
