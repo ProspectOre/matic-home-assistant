@@ -325,3 +325,16 @@ test("a tap stays with its button when a saved area loads under the finger @mobi
   await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await expect(shell.getByRole("button", { name: "Paint", exact: true })).toBeVisible();
 });
+
+test("a second finger on another button does not take over the tap @mobile", async ({ page }) => {
+  const panel = await mountPanel(page, { width: 390, height: 844 });
+  const shell = panel.locator("matic-map-shell-v4");
+  await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.areas.status)).toBe("ready");
+  const area = shell.getByRole("button", { name: "Clean an area", exact: true });
+  const other = shell.getByRole("button", { name: "Full map", exact: true });
+  const press = (button, isPrimary) => button.dispatchEvent("pointerdown", { pointerType: "touch", isPrimary, bubbles: true, composed: true });
+  await press(area, true);
+  await press(other, false);
+  await area.dispatchEvent("click", { detail: 1, bubbles: true, composed: true, cancelable: true });
+  await expect(shell.getByRole("button", { name: "Paint", exact: true })).toBeVisible();
+});

@@ -25,6 +25,8 @@ let held = false;
 let pressed: Pick<Press, "control" | "name"> | undefined;
 
 window.addEventListener("pointerdown", (event) => {
+  // Only the first finger of a touch clicks.
+  if (!event.isPrimary) return;
   touch = event.pointerType !== "mouse";
   held = false;
   const control = touch ? controlOf(event) : undefined;
