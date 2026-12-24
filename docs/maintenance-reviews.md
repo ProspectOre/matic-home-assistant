@@ -56,7 +56,7 @@ backfill acknowledgements, invent green statuses, or claim a new clean review su
 
 The full-visibility outage remains explicit: if current-head and association reads
 fail while a comment names an older commit, current-head revocation is unproven.
-Fresh successful reads at the owner merge decision are required.
+Fresh successful reads at the merge decision are required.
 
 RC installation, configuration preservation, runtime fingerprints, physical
 acceptance and stable-release approval remain separate from source qualification.

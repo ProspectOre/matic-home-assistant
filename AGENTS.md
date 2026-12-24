@@ -7,8 +7,8 @@
 
 - Run the tests for what you changed, once. Run the full suite once at the end.
 - Do what I asked. If you notice other work worth doing, list it at the end and leave it alone.
-- A maintainer's agent may merge a routine pull request once `ci` and `review`
-  pass on its head. Ask the owner first if it touches workflows, release or
+- A maintainer's agent may merge a routine pull request once `ci`, `browser` and
+  `review` pass on its head and its conversations are resolved. Ask the owner first if it touches workflows, release or
   signing code, `scripts/check_public_tree.py`, `.github/scripts/`, acceptance
   tests or `.claude/`. Never merge as an administrator, turn on automatic merge
   or force push. Details: [review and manual merge](docs/maintenance-reviews.md).
