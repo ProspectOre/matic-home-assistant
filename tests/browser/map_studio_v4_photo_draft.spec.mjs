@@ -227,7 +227,7 @@ for (const change of ["role", "connection", "robot connection", "robot selection
   await expect(actions.locator(".stop bdi")).toHaveCount(0);
 });
 
-for (const link of ["robotConnected", "connected"]) test(`a transient ${link} drop keeps the active photo editor’s stops`, async ({page}) => {
+for (const link of ["robotConnected", "connected"]) test(`a transient ${link} drop keeps the active photo editor's stops`, async ({page}) => {
   const panel = await mountPanel(page,GALLERY);
   await openPhotos(panel);
   const actions = panel.locator("matic-photo-actions-v4");
@@ -322,7 +322,7 @@ test("a sent Start with lost acknowledgment stays unconfirmed and is not replaye
   await haLink(panel,false);
   await haLink(panel,true);
   await page.evaluate(() => window.__loseTourReply());
-  await expect(actions.getByRole("alert")).toHaveText(/can’t confirm/i);
+  await expect(actions.getByRole("alert")).toHaveText(/can't confirm/i);
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls.map(call => call.service))).toEqual(["run_photo_tour"]);
 });
 
@@ -346,7 +346,7 @@ test("Stop is disabled offline and a disconnected Stop preflight does not send a
   await haLink(panel,false);
   await haLink(panel,true);
   await page.evaluate(() => window.__releasePhotoControls());
-  await expect(actions.getByRole("alert")).toHaveText(/Stop wasn’t confirmed/);
+  await expect(actions.getByRole("alert")).toHaveText(/Stop wasn't confirmed/);
   await expect(stop).toBeEnabled();
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 });

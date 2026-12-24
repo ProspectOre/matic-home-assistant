@@ -294,7 +294,7 @@ test("a failed room read recovers in place while Stop stays available", async ({
   await page.evaluate(() => window.__panelFixture.failNextPlansRead());
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
   const panel = page.locator(fixture.panelTag);
-  await expect(panel.getByRole("alert").filter({ hasText: "Couldn’t load rooms for this clean." })).toBeVisible();
+  await expect(panel.getByRole("alert").filter({ hasText: "Couldn't load rooms for this clean." })).toBeVisible();
   await expect(panel.getByRole("button", { name: "Try again", exact: true })).toBeVisible();
   const firstReadCount = await page.evaluate(() => window.__panelFixture.planReads);
   await page.waitForTimeout(100);
@@ -544,7 +544,7 @@ test("a failed room catalog keeps its retry visible when the map is unavailable"
   });
   await expect(panel.getByRole("button", { name: "Stop cleaning" })).toBeVisible();
   expect(await panel.evaluate((element) => element.getWorkspaceSnapshot().map.available)).toBe(false);
-  await expect(panel.getByRole("alert").filter({ hasText: "Couldn’t load rooms for this clean." })).toBeVisible();
+  await expect(panel.getByRole("alert").filter({ hasText: "Couldn't load rooms for this clean." })).toBeVisible();
   await expect(panel.getByRole("button", { name: "Try again", exact: true })).toBeVisible();
   await expect(panel.getByRole("button", { name: "Stop cleaning" })).toBeEnabled();
 });

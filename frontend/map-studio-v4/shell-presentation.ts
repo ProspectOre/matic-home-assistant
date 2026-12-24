@@ -84,7 +84,7 @@ export const statusCopy = (
   if (isSelectedRobotUnavailable(state)) return { title: t("v4_selected_robot_unavailable", "Selected robot unavailable"), detail: t("v4_choose_another_robot", "Choose another robot to open its map.") };
   if (!state.host.robotConnected) return { title: t("v4_robot_offline", "Robot offline"), detail: canShowLiveMap(state)
     ? t("v4_offline_map", "Showing the last map. Check power and Wi-Fi.")
-    : t("v4_robot_offline_body", "Check the robot’s power and Wi-Fi.") };
+    : t("v4_robot_offline_body", "Check the robot's power and Wi-Fi.") };
   if (state.activity === "problem" || (state.activity === "paused" && state.robotAlert)) {
     if (state.robotAlert === "bag_full") return {
       title: t("v4_bag_full", "Bag is full"), detail: t("v4_bag_replace", "Replace the bag and close the lid."),
@@ -142,7 +142,7 @@ export const statusCopy = (
       detail: noMapToShow(state)
         ? t("v4_task_map_unavailable", "The live map is unavailable; the current clean continues.")
         : state.activity === "docked"
-        ? t("v4_task_docked", "Robot docked; the clean has not finished.")
+        ? t("v4_task_docked", "The robot is docked, but the clean hasn't finished.")
         : t("v4_task_waiting", "Waiting for the clean to continue or finish."),
     };
   }

@@ -112,15 +112,15 @@ test("Start says why it is off until the stops and any AI question are ready", a
   await controls.getByRole("button", { name: "New photo check" }).click();
   const start = controls.getByRole("button", { name: "Start check" });
   await expect(start).toBeDisabled();
-  await expect(start).toHaveAccessibleDescription("Can’t start until you add a stop.");
+  await expect(start).toHaveAccessibleDescription("Can't start until you add a stop.");
   await controls.getByLabel("Add a stop").selectOption("r:r1");
   await expect(start).toBeEnabled();
   await expect(start).toHaveAccessibleDescription("");
   await controls.locator("summary").click();
   await controls.getByLabel("AI task").selectOption("ai_task.test");
-  await expect(start).toHaveAccessibleDescription("Can’t start until you write a question for the AI task.");
+  await expect(start).toHaveAccessibleDescription("Can't start until you write a question for the AI task.");
   await controls.getByRole("textbox", { name: "Question" }).fill("Is the door closed?");
-  await expect(start).toHaveAccessibleDescription("Can’t start until you allow sharing photos with the AI task.");
+  await expect(start).toHaveAccessibleDescription("Can't start until you allow sharing photos with the AI task.");
   await controls.getByRole("checkbox").check();
   await expect(start).toBeEnabled();
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
@@ -168,7 +168,7 @@ test("a check started here tracks each stop, puts each photo in its stop and kee
   });
   await expect(controls.getByRole("heading", { name: "Check finished" })).toBeFocused();
   await expect(controls.locator(".result li")).toHaveText(["Kitchen", "Hall No answer from the AI task.",
-    "Study The robot couldn’t get there.", "Den No photo arrived."]);
+    "Study The robot couldn't get there.", "Den No photo arrived."]);
   await expect(controls.locator(".result .label")).toHaveText("2 photos");
   await expect(gallery.locator(".shot")).toHaveCount(1);
   await expect(controls).not.toHaveAttribute("live", "");
@@ -245,7 +245,7 @@ test("Start still says why it is off after the open save form loses its last sto
   await controls.getByRole("button", { name: "Save route" }).click();
   await controls.getByRole("button", { name: "Remove stop 1" }).click();
   await expect(controls.getByRole("button", { name: "Start check" })).toBeDisabled();
-  await expect(controls.getByText("Can’t start until you add a stop.")).toBeVisible();
+  await expect(controls.getByText("Can't start until you add a stop.")).toBeVisible();
 });
 
 test("Photos resumes a check, updates saved shots and refuses to stop a replacement check", async ({ page }) => {
@@ -383,7 +383,7 @@ test("Run again reopens the last unsaved check and never repeats AI consent", as
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toHaveLength(1);
 });
 
-test("a browser that can’t remember the last check says so after the check", async ({ page }) => {
+test("a browser that can't remember the last check says so after the check", async ({ page }) => {
   const controls = await photoActions(page);
   await controls.getByRole("button", { name: "New photo check" }).click();
   await controls.getByLabel("Add a stop").selectOption("r:r1");
@@ -392,7 +392,7 @@ test("a browser that can’t remember the last check says so after the check", a
     window.__tourResponse = {robots:[{entity_id:"vacuum.synthetic",photos:[{room:"Kitchen"}]}]};
   });
   await controls.getByRole("button", { name: "Start check" }).click();
-  await expect(controls.getByText(/couldn’t remember the route/)).toBeVisible();
+  await expect(controls.getByText(/couldn't remember the route/)).toBeVisible();
 });
 
 test("a newly private stop blocks a saved route until it is removed", async ({page}) => {
@@ -429,11 +429,11 @@ test("a refused save keeps the stops and name, and a route deleted elsewhere can
   await expect(controls.getByLabel("Route name")).toHaveValue("Evening");
   await page.evaluate(() => { window.__routeReply = { status: 503 }; });
   await button("Save").click();
-  await expect(controls.getByRole("alert")).toHaveText("Couldn’t save the route. Check the connection and try again.");
+  await expect(controls.getByRole("alert")).toHaveText("Couldn't save the route. Check the connection and try again.");
   // Home Assistant is reloading the robot. The route was never saved, so it can't have been deleted.
   await page.evaluate(() => { window.__routeReply = { status: 404 }; });
   await button("Save").click();
-  await expect(controls.getByRole("alert")).toHaveText("Couldn’t save the route. Check the connection and try again.");
+  await expect(controls.getByRole("alert")).toHaveText("Couldn't save the route. Check the connection and try again.");
   await page.evaluate(() => { window.__routeReply = null; });
   await button("Save").click();
   await expect(controls.getByText(/^Route saved\./)).toBeVisible();
@@ -448,7 +448,7 @@ test("a refused save keeps the stops and name, and a route deleted elsewhere can
   expect((await page.evaluate(() => window.__routeWrites)).at(-1)).toMatchObject({ method: "POST", body: { stops: [{ room: "r1" }, { room: "r2" }] } });
 });
 
-test("a route saved on another floor can’t be opened or started, only deleted", async ({page}) => {
+test("a route saved on another floor can't be opened or started, only deleted", async ({page}) => {
   const other = { route_id: "up", name: "Upstairs", mission_id: 8,
     stops: [{ label: "Landing", room_id: "r9", viewpoint_id: "v2", spot: null, look_around: 1 }] };
   const panel = await mountPanel(page, { ...GALLERY, routes: [other] });
@@ -521,7 +521,7 @@ test("a route waits for the map without claiming to be on another floor", async 
     const panel = await mountPanel(page, { ...GALLERY, map, routes: [route] });
     await openPhotos(panel);
     const controls = panel.locator("matic-photo-actions-v4");
-    await expect(controls.locator(".saved-route")).toContainText("The robot’s map is unavailable.");
+    await expect(controls.locator(".saved-route")).toContainText("The robot's map is unavailable.");
     await expect(controls.getByRole("button", { name: "Start Evening" })).toBeDisabled();
     await expect(controls.getByRole("button", { name: "Delete Evening" })).toHaveCount(0);
   }
@@ -542,11 +542,11 @@ test("Start sends nothing when the route changed or was deleted in Home Assistan
   await expect(start).toBeEnabled();
   await page.evaluate(() => { Object.assign(window.__photoGalleryReply.routes[0].stops[0], { label: "Hall", room_id: "r2" }); });
   await start.click();
-  await expect(controls.getByRole("alert")).toContainText("This route changed in Home Assistant, so the check didn’t start.");
+  await expect(controls.getByRole("alert")).toContainText("This route changed in Home Assistant, so the check didn't start.");
   await expect(controls.locator(".saved-route .review")).toContainText("Hall");
   await page.evaluate(() => { window.__photoGalleryReply.routes = []; });
   await start.click();
-  await expect(controls.getByRole("alert")).toHaveText("This route was deleted, so the check didn’t start.");
+  await expect(controls.getByRole("alert")).toHaveText("This route was deleted, so the check didn't start.");
   await expect(controls.locator(".saved-route")).toHaveCount(0);
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 });

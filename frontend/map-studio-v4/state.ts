@@ -337,7 +337,7 @@ const closePlanEditor = (state: WorkspaceState): WorkspaceState => ({
   workflow: state.directPlanEdit ? (parentOf(state) ?? "plans") : "plan",
 });
 
-// Restore saved values before returning to the editor’s launcher.
+// Restore saved values before returning to the editor's launcher.
 const discardPlanDraft = (state: WorkspaceState): WorkspaceState => {
   const saved = state.resources.plans.value?.plans.find((plan) => plan.id === state.planDraft.id);
   return saved

@@ -130,7 +130,7 @@ export class LiveQueuePanel {
         : t("v4_queue_active_area_unknown", "Cleaning a custom area")}</p>`);
     }
     if (!catalog) return section(state.resources.plans.status === "error"
-      ? html`<div class="problem" role="alert"><p>${t("v4_queue_catalog_failed", "Couldn’t load rooms for this clean.")}</p><button class="ms-btn ms-btn--secondary" type="button" data-dialog-launcher="discardDraft" @click=${retry}>${t("v4_retry", "Try again")}</button></div>`
+      ? html`<div class="problem" role="alert"><p>${t("v4_queue_catalog_failed", "Couldn't load rooms for this clean.")}</p><button class="ms-btn ms-btn--secondary" type="button" data-dialog-launcher="discardDraft" @click=${retry}>${t("v4_retry", "Try again")}</button></div>`
       : html`<p class="loading" role="status">${canReadFloorResources(state) ? t("v4_workflow_loading", "Loading…")
         : t("v4_queue_catalog_held", "Queue changes are unavailable until the current map and room list are ready.")}</p>`);
     const rows = queueRows(queue);
@@ -150,7 +150,7 @@ export class LiveQueuePanel {
     const refusedRow = matching.find((row) => row.key === this.#open) ?? matching.at(-1);
     const reason = refused && html`<small class="problem-line">${icon(iconNoticeWarning)}<span>${t(refused.key, refused.fallback, refused.placeholders)}</span></small>`;
     return section(html`
-      ${shown.length ? html`<ol class="ms-group ms-surface" role="list" aria-labelledby="queue-heading">
+      ${shown.length ? html`<ol class="ms-group" role="list" aria-labelledby="queue-heading">
         ${repeat(shown, (row) => row.key, (row, index) => {
           const name = names.get(`${row.kind}:${row.id}`);
           return this.#row(options, t, row, index, name === undefined || !editable ? null : { ...row, name },

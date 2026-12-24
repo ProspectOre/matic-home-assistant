@@ -189,7 +189,7 @@ class MaticArchiveWorkspaceV4 extends LitElement {
       if (!captureId || status === 401 || status === 403) this.#failure(error, key);
       else if (this.state.workflow === "history" && this.detailId === captureId) {
         this._error = translate(this.localize, "v4_archive_current_save_failed",
-          "Couldn’t confirm the current map was saved. Try again when the map is ready.");
+          "Couldn't confirm the current map was saved. Try again when the map is ready.");
       }
     } finally {
       if (this.#controller === controller) {

@@ -6,6 +6,7 @@ import { PLAN_VIEWS_TAG, PLANS_SPACE_TAG } from "./element-tags";
 import { deleteSubject } from "./state";
 import { sharedRulePlans } from "./shared-room-rules";
 import { plansWithArea } from "./plan-copy";
+import { quoted } from "./quotes";
 
 export interface DialogPresentation {
   readonly title: string;
@@ -52,11 +53,11 @@ export const dialogCopy = (
         action: "delete-plan",
       };
     case "confirmDeleteArea": {
-      const blockers = plansWithArea(plans?.plans.filter((plan) => plan.entries?.length === 1), state.areaDraft.id ?? "");
+      const blockers = plansWithArea(plans?.plans.filter((plan) => plan.entries?.length === 1), state.areaDraft.id ?? "", state.locale);
       if (subject && blockers.length) {
         const names = formatList(state.locale, blockers);
         return {
-          title: t("v4_area_needed", "Can’t delete “{name}”", { name: subject.name }),
+          title: t("v4_area_needed", "Can't delete \"{name}\"", { name: subject.name }),
           detail: blockers.length === 1
             ? t("v4_notice_area_in_plans_one", "This is the only area in {plans}. Add a room or another area to that plan first.", { plans: names })
             : t("v4_notice_area_in_plans", "This is the only area in {plans}. Add a room or another area to each plan first.", { plans: names }),
@@ -65,7 +66,7 @@ export const dialogCopy = (
           action: "close",
         };
       }
-      const inPlans = plansWithArea(plans?.plans.filter((plan) => Array.isArray(plan.entries) && plan.entries.length > 1), state.areaDraft.id ?? "");
+      const inPlans = plansWithArea(plans?.plans.filter((plan) => Array.isArray(plan.entries) && plan.entries.length > 1), state.areaDraft.id ?? "", state.locale);
       return subject && {
         title: t("v4_delete_area", "Delete area?"),
         detail: inPlans.length
@@ -82,7 +83,7 @@ export const dialogCopy = (
     case "confirmDeleteSchedule": {
       const request = state.scheduleDeleteRequest;
       if (!request) return undefined;
-      const names = formatList(state.locale, request.planNames.map(name => `“${name}”`));
+      const names = formatList(state.locale, request.planNames.map(name => quoted(state.locale, name)));
       const shared = plans?.rooms.find(room => room.roomId === request.roomId)?.sharedCadence;
       return {
         title: t("v4_delete_shared_schedule_title", "Delete the shared routine for {room}?", { room: request.roomName }),
@@ -100,10 +101,10 @@ export const dialogCopy = (
     case "confirmResetCadence": {
       const shared = policy?.scope === "shared";
       const affected = shared && request ? sharedRulePlans(plans, request.roomId) : [];
-      const names = formatList(state.locale, affected.map(plan => `“${plan.name}”`));
+      const names = formatList(state.locale, affected.map(plan => quoted(state.locale, plan.name)));
       const scope = shared && names
-        ? t("v4_reset_shared_cadence_detail", "{room}’s shared count returns to zero for {plans}.", { room: resetRoomName, plans: names })
-        : t("v4_reset_private_cadence_detail", "{room}’s count returns to zero in this plan only.", { room: resetRoomName });
+        ? t("v4_reset_shared_cadence_detail", "{room}'s shared count returns to zero for {plans}.", { room: resetRoomName, plans: names })
+        : t("v4_reset_private_cadence_detail", "{room}'s count returns to zero in this plan only.", { room: resetRoomName });
       const preserved = resetMode === "mop"
         ? t("v4_reset_keep_vacuum", "The vacuum count and cleaning history stay the same.")
         : t("v4_reset_keep_mop", "The mop count and cleaning history stay the same.");

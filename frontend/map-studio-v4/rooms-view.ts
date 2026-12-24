@@ -375,7 +375,7 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
               <span class="ms-row__body">
                 <span id="due-label">${t("v4_include_due_schedule", "Use shared routines")}</span>
                 <small class="ms-meta" id="due-help">${state.selection.useRoomSchedule
-                  ? t("v4_count_once", "Follow each room’s cleaning routine.")
+                  ? t("v4_count_once", "Follow each room's cleaning routine.")
                   : t("v4_once_off", "Only your choices apply this time. Completed work still counts.")}</small>
               </span>
               <button

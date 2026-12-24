@@ -14,6 +14,7 @@ import { DEFAULT_LAYERS, shownLayers } from "./layer-choices";
 import type { MaticMapCanvasV4 } from "./map-canvas";
 import { panelStyles } from "./map-control-styles";
 import { viewPresets } from "./map-view-presets";
+import { yieldSheet } from "./sheet-yield";
 
 type Translate = (key: string, fallback: string, placeholders?: NoticePlaceholders) => string;
 
@@ -88,7 +89,7 @@ function floorTypesCopy(layer: WorkspaceState["floorTypes"], t: Translate) {
   const carpet = t("v4_key_carpet", "Carpet");
   if (!layer) return { label: carpet };
   if (layer.status === "loading") return { label: carpet, note: t("v4_floor_types_loading", "Loading floor details…") };
-  if (layer.status === "failed") return { label: carpet, note: t("v4_floor_types_failed", "Couldn’t load floor details.") };
+  if (layer.status === "failed") return { label: carpet, note: t("v4_floor_types_failed", "Couldn't load floor details.") };
   if (!layer.vent.length) return layer.carpet.length
     ? { label: carpet }
     : { label: carpet, note: t("v4_floor_types_empty", "No carpet detected on this floor.") };
@@ -169,8 +170,6 @@ function layersGroup({ state, t, intent, canvas }: Context) {
   </div>`;
 }
 
-// A phone temporarily gives the map the space above the Now bar. Only restore a
-// sheet we moved, and never overwrite navigation or a manual change of height.
 export function mapControls(canvas: MaticMapCanvasV4) {
   let release: (() => void) | undefined;
   const mounted = (element?: Element) => {
@@ -182,13 +181,7 @@ export function mapControls(canvas: MaticMapCanvasV4) {
   const attach = (element: Element) => {
     const details = element.closest("details");
     if (!details?.open) return;
-    const { optionsSheet: sheet, state } = canvas;
-    const previous = sheet?.detent;
-    const compact = sheet?.compact;
-    const moved = sheet?.narrow && previous !== "peek" && !state.fullMap;
-    // Animating the sheet would keep resizing the fit camera after a
-    // view choice. Keep the floor still for the next tap on the map.
-    if (moved) sheet.setDetent("peek", true);
+    const restore = yieldSheet(canvas);
     const outside = (event: Event) => {
       if (!event.composedPath().includes(details)) details.open = false;
     };
@@ -198,10 +191,7 @@ export function mapControls(canvas: MaticMapCanvasV4) {
     release = () => {
       doc.removeEventListener("click", outside, true);
       doc.removeEventListener("focusin", outside, true);
-      if (moved && previous && sheet.narrow && sheet.compact === compact && sheet.detent === "peek"
-        && state.workflow === canvas.state.workflow && state.selection.entryId === canvas.state.selection.entryId) {
-        sheet.setDetent(previous, true);
-      }
+      restore();
     };
   };
   return (actions: Pick<Context, "t" | "intent" | "fit" | "openHelp">) => {

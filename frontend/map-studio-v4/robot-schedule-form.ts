@@ -31,6 +31,8 @@ export interface ScheduleDraft {
   readonly cleaning: { readonly rooms: readonly string[]; readonly mode: CleaningMode; readonly coverage: CoverageSetting } | null;
 }
 
+type Field = "name" | "days" | "time" | "rooms";
+
 /**
  * Days and time of one schedule, and for a cleaning schedule its name, its rooms
  * and how to clean them. What can't be changed here stays as it is stored.
@@ -52,14 +54,13 @@ p { margin: 0; overflow-wrap: anywhere; }
 .title { font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
 fieldset { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
 legend { margin-block-end: var(--ms-space-1); padding: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); font-weight: var(--ms-w-medium); }
-.days { display: grid; grid-template-columns: repeat(auto-fill, minmax(4rem, 1fr)); gap: var(--ms-space-2); }
+.days { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(4rem, 22%), 1fr)); gap: var(--ms-space-2); }
 .actions { display: flex; flex-wrap: wrap; gap: var(--ms-space-2); }
 .days .ms-btn { border-color: var(--ms-line-strong); }
 .days .ms-btn[aria-pressed="true"] { border-color: var(--ms-resolved-indicator, var(--ms-accent)); }
 .actions .ms-btn { flex: 1 1 auto; }
 .rooms { max-block-size: 16rem; overflow-y: auto; border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); }
 .error { color: color-mix(in srgb, var(--ms-danger) 82%, var(--ms-text)); font: var(--ms-t-meta); }
-.error:empty { display: none; }
 `];
 
   draft!: ScheduleDraft;
@@ -71,7 +72,7 @@ legend { margin-block-end: var(--ms-space-1); padding: 0; color: var(--ms-text-q
   #days: ReadonlySet<string> | null = null;
   #mode?: CleaningMode;
   #coverage?: CoverageSetting;
-  #error = "";
+  #problem: { readonly field: Field; readonly text: string } | null = null;
 
   readonly #t: Translate = (key, fallback, placeholders) => translate(this.localize, key, fallback, placeholders);
 
@@ -99,12 +100,16 @@ legend { margin-block-end: var(--ms-space-1); padding: 0; color: var(--ms-text-q
     const name = String(data.get("name") ?? "").trim();
     const rooms = data.getAll("room");
     const { named, stored, cleaning } = this.draft;
-    this.#error = named && !name ? this.#t("v4_schedule_needs_name", "Enter a name.")
-      : !weekdays.length ? this.#t("v4_schedule_needs_day", "Choose at least one day.")
-        : minutes === undefined ? this.#t("v4_schedule_needs_time", "Enter a time.")
-          : cleaning && !rooms.length ? this.#t("v4_schedule_needs_room", "Choose at least one room.") : "";
+    this.#problem = named && !name ? { field: "name", text: this.#t("v4_schedule_needs_name", "Enter a name.") }
+      : !weekdays.length ? { field: "days", text: this.#t("v4_schedule_needs_day", "Choose at least one day.") }
+        : minutes === undefined ? { field: "time", text: this.#t("v4_schedule_needs_time", "Enter a time.") }
+          : cleaning && !rooms.length ? { field: "rooms", text: this.#t("v4_schedule_needs_room", "Choose at least one room.") } : null;
     this.requestUpdate();
-    if (this.#error) return;
+    if (this.#problem) {
+      const { field } = this.#problem;
+      void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>(`[data-field=${field}] :is(input, button)`)?.focus());
+      return;
+    }
     this.dispatchEvent(new CustomEvent("save", { detail: {
       weekdays, minute: hours! * 60 + minutes!,
       // A stored name can be longer than this form allows.
@@ -112,6 +117,14 @@ legend { margin-block-end: var(--ms-space-1); padding: 0; color: var(--ms-text-q
       ...cleaning ? { rooms, cleaning_mode: this.#mode ?? cleaning.mode, coverage_setting: this.#coverage ?? cleaning.coverage } : {},
     } }));
   }
+
+  /** What stops this field, right below it. */
+  #refused(field: Field) {
+    return this.#problem?.field === field ? html`<p class="error" id="refused" role="alert">${this.#problem.text}</p>` : nothing;
+  }
+
+  /** Names the refusal on the field it is about. */
+  readonly #described = (field: Field) => this.#problem?.field === field ? "refused" : nothing;
 
   #cleaning(stored: NonNullable<ScheduleDraft["cleaning"]>) {
     const t = this.#t;
@@ -123,9 +136,9 @@ legend { margin-block-end: var(--ms-space-1); padding: 0; color: var(--ms-text-q
       ${current === "mop" ? nothing : html`<label class="ms-field">${t("vacuum_coverage", "Vacuum coverage")}
         <select class="ms-select" @change=${(event: Event) => { this.#coverage = (event.currentTarget as HTMLSelectElement).value as CoverageSetting; }}>
           ${COVERAGES.map((value) => html`<option value=${value} ?selected=${value === coverage}>${coverageLabel(t, value)}</option>`)}</select></label>`}
-      <fieldset><legend>${t("v4_rooms_heading", "Rooms")}</legend><div class="rooms">
+      <fieldset data-field="rooms" aria-describedby=${this.#described("rooms")}><legend>${t("v4_rooms_heading", "Rooms")}</legend><div class="rooms">
         ${this.rooms.map(({ id, name }) => html`<label class="ms-check"><input type="checkbox" name="room" value=${id} .defaultChecked=${stored.rooms.includes(id)}><bdi>${name}</bdi></label>`)}
-      </div></fieldset>`;
+      </div></fieldset>${this.#refused("rooms")}`;
   }
 
   protected override render() {
@@ -137,17 +150,16 @@ legend { margin-block-end: var(--ms-space-1); padding: 0; color: var(--ms-text-q
     return html`<form novalidate aria-labelledby="title" @submit=${(event: SubmitEvent) => this.#submit(event)}>
       <p class="title" id="title">${title}</p>
       ${kind === "refill" ? html`<p class="ms-meta">${t("v4_schedule_refill_detail", "The robot goes to its sink location and waits for you to refill its water.")}</p>` : nothing}
-      ${named ? html`<label class="ms-field">${t("v4_viewpoint_name", "Name")}
-        <input type="text" name="name" maxlength="64" autocomplete="off" .defaultValue=${stored ? name : ""}></label>` : nothing}
-      <fieldset><legend>${t("v4_schedule_days", "Days")}</legend><div class="days">
+      ${named ? html`<label class="ms-field" data-field="name">${t("v4_viewpoint_name", "Name")}
+        <input type="text" name="name" aria-describedby=${this.#described("name")} maxlength="64" autocomplete="off" .defaultValue=${stored ? name : ""}></label>${this.#refused("name")}` : nothing}
+      <fieldset data-field="days" aria-describedby=${this.#described("days")}><legend>${t("v4_schedule_days", "Days")}</legend><div class="days">
         ${WEEKDAYS.map((day) => html`<button class="ms-btn" type="button" aria-pressed=${String(this.#selected().has(day))}
           aria-label=${weekdayName(this.dates?.language, day, "long")} @click=${() => this.#flip(day)}>${weekdayName(this.dates?.language, day, "short")}</button>`)}
-      </div></fieldset>
-      <label class="ms-field">${zone ? t("v4_schedule_time_zone", "Time ({zone})", { zone }) : t("v4_schedule_time", "Time")}
-        <input type="time" name="time" .defaultValue=${clock}></label>
+      </div></fieldset>${this.#refused("days")}
+      <label class="ms-field" data-field="time">${zone ? t("v4_schedule_time_zone", "Time ({zone})", { zone }) : t("v4_schedule_time", "Time")}
+        <input type="time" name="time" aria-describedby=${this.#described("time")} .defaultValue=${clock}></label>${this.#refused("time")}
       ${cleaning ? this.#cleaning(cleaning) : kind === "cleaning"
         ? html`<p class="ms-meta">${t("v4_schedule_rooms_app_only", "This schedule's rooms and cleaning mode can only be changed in the Matic app. They stay as they are.")}</p>` : nothing}
-      <p class="error" role="alert">${this.#error}</p>
       <div class="actions">
         <button class="ms-btn ms-btn--secondary" type="button" @click=${() => this.dispatchEvent(new CustomEvent("cancel"))}>${t("v4_cancel", "Cancel")}</button>
         <button class="ms-btn ms-btn--primary" type="submit" ?disabled=${this.held}>${t("v4_save", "Save")}</button>

@@ -9,6 +9,7 @@ import { BackendError, type MaticBackend } from "./backend";
 import { canEditCoordinates, initialWorkspaceState, draftForPlan, hasStoppableWork, sharedCadenceDeleteRequestIsCurrent, type WorkspaceStore } from "./state";
 import { isAbort } from "./shared-primitives";
 import { QueueActionController } from "./queue-action-controller";
+import { quoted } from "./quotes";
 import { settingValue, tiptoeState } from "./robot-setting-values";
 
 interface CatalogWorkflowActions {
@@ -58,7 +59,7 @@ const COVERAGE_GUARD_NOTICES: Readonly<Record<string, readonly [string, string]>
   spot_map_changed: ["v4_notice_start_map_changed", "The map changed, so nothing was sent. Tap the spot again."],
   spot_outside_room: ["v4_notice_start_map_changed", "The map changed, so nothing was sent. Tap the spot again."],
   stain_in_no_go_zone: ["v4_notice_stain_near_no_go", "The circle reaches a no-go zone or stairs, so nothing was sent. Make it smaller or move it."],
-  viewpoint_zones_unavailable: ["v4_notice_start_zones_unknown", "The robot’s no-go zones can’t be read right now, so nothing was sent. Try again in a minute."],
+  viewpoint_zones_unavailable: ["v4_notice_start_zones_unknown", "The robot's no-go zones can't be read right now, so nothing was sent. Try again in a minute."],
 };
 
 export const coverageGuardNotice = (
@@ -289,7 +290,7 @@ export const deleteArea = async (context: CatalogWriteContext): Promise<void> =>
       // Nothing was deleted: the area is all these plans clean, so they change first.
       const plans = conflictPlans(conflict);
       if (!plans) throw new context.helpers.BackendError("area-delete-failed", 409);
-      const names = new Intl.ListFormat(state.locale, { type: "conjunction" }).format(plans.map((name) => `"${name}"`));
+      const names = new Intl.ListFormat(state.locale, { type: "conjunction" }).format(plans.map((name) => quoted(state.locale, name)));
       store.dispatch({
         type: "result",
         ...writeDone(store),
@@ -462,7 +463,7 @@ export const deleteSharedCadence = async (context: CatalogWriteContext, action: 
     store.dispatch({ type: "result", notice: context.helpers.notice("warning", "v4_notice_shared_schedule_changed", "The shared routine changed. Review plans before trying again.") });
     return;
   }
-  const failure = context.helpers.notice("error", "v4_notice_shared_schedule_delete_failed", "Couldn’t delete the shared routine. Reload plans and try again.");
+  const failure = context.helpers.notice("error", "v4_notice_shared_schedule_delete_failed", "Couldn't delete the shared routine. Reload plans and try again.");
   let response: unknown;
   let acknowledged = false;
   let uncertain: { completion?: Promise<unknown> } | null = null;

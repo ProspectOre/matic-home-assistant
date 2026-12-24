@@ -144,7 +144,7 @@ export class PhotoActions extends LitElement {
       this.#setRoutes([...this.gallery.routes.filter(route => route.id !== saved.id), saved]);
       this.#message = editing ? this.#t("v4_route_updated", "Route updated.")
         : this.#t("v4_route_saved", "Route saved. It also has a button in Home Assistant, ready for dashboards and automations.");
-    }, this.#t("v4_route_save_failed", "Couldn’t save the route. Check the connection and try again."));
+    }, this.#t("v4_route_save_failed", "Couldn't save the route. Check the connection and try again."));
   }
 
   async #deleteRoute(route: GalleryRoute) {
@@ -158,7 +158,7 @@ export class PhotoActions extends LitElement {
       this.#clear();
       this.#open("home");
       this.#message = this.#t("v4_route_deleted", "{name} was deleted.", {name:route.name});
-    }, this.#t("v4_route_delete_failed", "Couldn’t delete the route. Check the connection and try again."));
+    }, this.#t("v4_route_delete_failed", "Couldn't delete the route. Check the connection and try again."));
   }
 
   #edit(stops: Stop[], route: GalleryRoute | null) {
@@ -197,7 +197,7 @@ export class PhotoActions extends LitElement {
       const photo = lastOfRoute(this.gallery, route.id);
       return {
         name:route.name, openable:here, ready:this.haConnected && wait <= 0 && this.#ready(s, route), forget:null,
-        detail:elsewhere ? this.#t("v4_route_other_floor", "On another floor") : !here ? this.#t("v4_route_map", "The robot’s map is unavailable. Try again shortly.")
+        detail:elsewhere ? this.#t("v4_route_other_floor", "On another floor") : !here ? this.#t("v4_route_map", "The robot's map is unavailable. Try again shortly.")
           : s.allowed && !this.#validRoute(s, routeStops(route, this.mapKey!)) ? review : route.stops.map(stop => stop.label).join(", "),
         last:photo && {photo:photo.id, when:formatDateTime(photo.capturedAt, this.dates, {dateStyle:"medium", timeStyle:"short"})},
         edit:() => this.#edit(routeStops(route, this.mapKey!), route), start:() => void this.#start(route),
@@ -227,7 +227,7 @@ export class PhotoActions extends LitElement {
       <input type="text" required maxlength="64" pattern=".*\\S.*" .value=${this.#routeName} ?disabled=${this.#busy}
         placeholder=${this.#t("v4_route_name", "Route name")} aria-label=${this.#t("v4_route_name", "Route name")}
         @input=${(e: Event) => { this.#routeName = (e.target as HTMLInputElement).value; }}>
-      <p class="ms-meta">${this.#t("v4_route_private", "Home Assistant keeps the stops and camera angles. AI questions aren’t saved.")}</p>
+      <p class="ms-meta">${this.#t("v4_route_private", "Home Assistant keeps the stops and camera angles. AI questions aren't saved.")}</p>
       <div class="row"><button type="button" class="ms-btn" ?disabled=${this.#busy} @click=${() => { this.#showSave = false; this.#message = ""; this.requestUpdate(); }}>
         ${this.#t("v4_photo_cancel", "Cancel")}</button>
         <button class="ms-btn ms-btn--primary" ?disabled=${this.#busy || !this.haConnected}>${this.#t("v4_camera_save", "Save")}</button></div>
@@ -491,7 +491,7 @@ export class PhotoActions extends LitElement {
         this.#busy = false;
         await this.#reloadPrivacy();
         if (!signal.aborted && !this.#message) this.#message = this.#t("v4_photo_stale", "The map or photo settings changed. Review privacy before continuing.");
-      } else this.#message = this.#t("v4_photo_unsaved", "Couldn’t save these settings. Check the connection and try again.");
+      } else this.#message = this.#t("v4_photo_unsaved", "Couldn't save these settings. Check the connection and try again.");
     } finally {
       if (!signal.aborted) { this.#busy = false; this.requestUpdate(); }
     }
@@ -520,7 +520,7 @@ export class PhotoActions extends LitElement {
         return;
       }
       if (this.#tour && !current.running) {
-        this.#message = this.#t("v4_photo_stop_check", "The robot hasn’t confirmed this check. Check its status and try Stop again if needed.");
+        this.#message = this.#t("v4_photo_stop_check", "The robot hasn't confirmed this check. Check its status and try Stop again if needed.");
         return;
       }
       if (current.running && (!current.vacuum || current.vacuum !== this.#state?.vacuum)) throw new Error("robot-changed");
@@ -529,7 +529,7 @@ export class PhotoActions extends LitElement {
       }
       if (!signal.aborted) await this.#load();
     } catch {
-      if (!signal.aborted) this.#message = this.#alertText = this.#t("v4_photo_stop_failed", "Stop wasn’t confirmed, so the check may still be running. Check the robot, then press Stop check again.");
+      if (!signal.aborted) this.#message = this.#alertText = this.#t("v4_photo_stop_failed", "Stop wasn't confirmed, so the check may still be running. Check the robot, then press Stop check again.");
     } finally {
       if (!signal.aborted) { this.#stopping = false; this.requestUpdate(); }
     }
@@ -561,7 +561,7 @@ export class PhotoActions extends LitElement {
     this.#setRoutes(routes);
     this.#clear();
     this.#open("home");
-    this.#message = this.#alertText = now ? this.#t("v4_route_changed", "This route changed in Home Assistant, so the check didn’t start. Look at its stops, then start it again.")
+    this.#message = this.#alertText = now ? this.#t("v4_route_changed", "This route changed in Home Assistant, so the check didn't start. Look at its stops, then start it again.")
       : routeRefusal(this.#t, "photo_route_unknown")!;
     return false;
   }
@@ -609,7 +609,7 @@ export class PhotoActions extends LitElement {
         this.requestUpdate();
         const added = await this.refresh(true);
         if (!signal.aborted) this.#message = added ? this.#t("v4_photo_added", "New photo saved.")
-          : this.#t("v4_photo_pending", "The photo hasn’t arrived yet. Check Photos again shortly.");
+          : this.#t("v4_photo_pending", "The photo hasn't arrived yet. Check Photos again shortly.");
         return;
       }
       this.#tour = true;
@@ -639,7 +639,7 @@ export class PhotoActions extends LitElement {
         this.#focusResult = !!(this.#done = withoutDeleted({route:route?.name ?? null, rows:checkRows(this.#t, robot), ended}));
         this.#open("home");
         if (last && !this.#remember(last)) {
-          this.#message = this.#t("v4_tours_last_failed", "This device couldn’t remember the route, so Run again won’t offer it. Check browser storage before the next check.");
+          this.#message = this.#t("v4_tours_last_failed", "This device couldn't remember the route, so Run again won't offer it. Check browser storage before the next check.");
         }
       }
       await this.refresh(false);
@@ -672,7 +672,7 @@ export class PhotoActions extends LitElement {
       this.#draft = structuredClone(current);
       this.#message = "";
     } catch {
-      if (!signal.aborted) this.#message = this.#t("v4_photo_controls_failed", "Couldn’t load photo controls.");
+      if (!signal.aborted) this.#message = this.#t("v4_photo_controls_failed", "Couldn't load photo controls.");
     } finally {
       if (!signal.aborted) { this.#busy = false; this.requestUpdate(); }
     }
@@ -782,7 +782,7 @@ export class PhotoActions extends LitElement {
     } catch (error) {
       if (signal.aborted) return;
       const reason = error instanceof BackendError ? REFUSALS[error.code] : undefined;
-      this.#saveError = reason ? this.#t(...reason) : this.#t("v4_camera_save_error", "Couldn’t save this viewpoint. Your stop is still in the check.");
+      this.#saveError = reason ? this.#t(...reason) : this.#t("v4_camera_save_error", "Couldn't save this viewpoint. Your stop is still in the check.");
     } finally {
       if (!signal.aborted) { this.#busy = false; this.requestUpdate(); }
     }
@@ -868,10 +868,10 @@ export class PhotoActions extends LitElement {
   /** Why Start is off, when the screen doesn't already say so. */
   #whyNot(s: Settings, wait: number) {
     if (!this.haConnected) return this.#t("v4_live_reconnect", "Reconnecting to the robot…");
-    if (!this.#stops.length) return this.#t("v4_photo_why_empty", "Can’t start until you add a stop.");
+    if (!this.#stops.length) return this.#t("v4_photo_why_empty", "Can't start until you add a stop.");
     if (!this.#validRoute(s,this.#stops) || wait > 0 || !this.#task) return null;
-    if (!this.#question.trim()) return this.#t("v4_photo_why_question", "Can’t start until you write a question for the AI task.");
-    if (!this.#consent) return this.#t("v4_photo_why_consent", "Can’t start until you allow sharing photos with the AI task.");
+    if (!this.#question.trim()) return this.#t("v4_photo_why_question", "Can't start until you write a question for the AI task.");
+    if (!this.#consent) return this.#t("v4_photo_why_consent", "Can't start until you allow sharing photos with the AI task.");
     return null;
   }
 
@@ -912,7 +912,7 @@ export class PhotoActions extends LitElement {
       <div class="row"><h3 class="grow" tabindex="-1">${this.#editing?.name || this.#t("v4_photo_tour", "Photo check")}</h3>
         <button class="ms-btn compact tool" aria-label=${this.#t("v4_photo_privacy", "Photo privacy")} title=${this.#t("v4_photo_privacy", "Photo privacy")} ?disabled=${this.#busy} @click=${() => this.#open("privacy")}>${icon(mdiLockOutline)}</button>
         <button class="ms-btn compact tool" aria-label=${this.#t("v4_close", "Close")} ?disabled=${this.#busy} @click=${() => this.#close()}>${icon(iconClose)}</button></div>
-      ${!s.allowed ? html`<p>${this.#t("v4_photo_off", "Checks are off. Allow unattended checks in Photo privacy to continue.")}</p>`
+      ${!s.allowed ? html`<p>${this.#t("v4_photo_off", "Photo checks are off. Allow them in Photo privacy to continue.")}</p>`
         : !s.vacuum || !rooms.length ? html`<p>${this.#t("v4_photo_no_stops", "No stops available. Check the robot, current map and no-photo rooms.")}</p>`
         : html`<p class="ms-meta" ?hidden=${!!this.#selected}>${!onMap ? this.#t("v4_photo_route_list", "Add stops in the order to visit. The robot docks after the last photo.")
           : this.#stops.length ? this.#t("v4_camera_tap", "Tap more rooms to add them, or tap a stop to aim its camera.")
@@ -935,7 +935,7 @@ export class PhotoActions extends LitElement {
           ${left.length > 1 ? html`<button class="ms-btn ms-btn--secondary compact" ?disabled=${this.#busy} @click=${() => this.#addRooms(s, rooms)}>${this.#stops.length ? this.#t("v4_photo_add_rest", "Add the other rooms") : this.#t("v4_photo_add_all", "Add every room")}</button>` : nothing}` : nothing}
           <p class="ms-meta compact" role="status">${this.#t("v4_photo_budget", "{count} of 12 photos", { count: this.#count })}</p>
         </div>
-        ${this.#stops.some(stop => (stop.look_around ?? 1) > 1) ? html`<p>${this.#t("v4_photo_turn_warn", "The robot turns between photos. Check that it can’t see into private rooms.")}</p>` : nothing}
+        ${this.#stops.some(stop => (stop.look_around ?? 1) > 1) ? html`<p>${this.#t("v4_photo_turn_warn", "The robot turns between photos. Check that it can't see into private rooms.")}</p>` : nothing}
         <details><summary>${this.#t("v4_photo_ask", "Ask AI about each photo")}${icon(iconChevronDown)}</summary>
         <div class="stack">
         ${Object.keys(s.tasks).length ? html`<label>${this.#t("v4_photo_task", "AI task")}
@@ -973,7 +973,7 @@ export class PhotoActions extends LitElement {
 
   protected override render() {
     const s = this.#state;
-    if (this.#failed && !this.#tour && !s?.running) return html`<p class="ms-meta">${this.#t("v4_photo_controls_failed", "Couldn’t load photo controls.")}
+    if (this.#failed && !this.#tour && !s?.running) return html`<p class="ms-meta">${this.#t("v4_photo_controls_failed", "Couldn't load photo controls.")}
       <button class="ms-btn" @click=${() => void this.#load()}>${this.#t("v4_retry", "Try again")}</button></p>`;
     if (!s) return nothing;
     return html`<div class="stack">

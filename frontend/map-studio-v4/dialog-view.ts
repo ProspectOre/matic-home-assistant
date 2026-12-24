@@ -28,8 +28,8 @@ export const draftConfirmation = (state: WorkspaceState, t: DialogViewHost["t"])
         ? t("v4_discard_new_plan_detail", "Discarding removes this new plan.")
         : t("v4_discard_new_area_detail", "Discarding removes this new area.")
       : plan
-        ? t("v4_discard_plan_detail", "Discarding leaves “{name}” unchanged.", { name: saved })
-        : t("v4_discard_area_detail", "Discarding leaves “{name}” unchanged.", { name: saved }),
+        ? t("v4_discard_plan_detail", "Discarding leaves \"{name}\" unchanged.", { name: saved })
+        : t("v4_discard_area_detail", "Discarding leaves \"{name}\" unchanged.", { name: saved }),
     cancelLabel: t("v4_keep_area_editing", "Keep editing"),
     confirmLabel: t("v4_discard", "Discard"),
     action: "discard",

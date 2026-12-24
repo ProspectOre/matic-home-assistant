@@ -383,7 +383,7 @@ test("Clean everything previews then cleans every room on the floor once", async
   for (const plansReady of [false, true]) {
     const { roomIds, previews, calls, notice } = await runCleanEverything(page, { plansReady });
     expect(roomIds.length).toBeGreaterThan(1);
-    // Older catalogs decode to the panel’s established vacuum and standard defaults.
+    // Older catalogs decode to the panel's established vacuum and standard defaults.
     const sent = roomIds.map((room) => ({ room, cleaning_mode: "vacuum", coverage_setting: "standard" }));
     expect(previews).toEqual([{ rooms: sent, override: false }]);
     expect(calls).toHaveLength(1);

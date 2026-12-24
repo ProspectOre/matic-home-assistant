@@ -8,7 +8,7 @@ import { savedRowStyles } from "./saved-row-styles";
 // a Draw draft can be dirty while this chunk failed. The shell adopts them with its
 // own styles when the chunk loads, so startup does not carry them.
 export const shellWorkflowStyles = css`
-    .ms-btn--primary[aria-disabled="true"]:not(.clean-bar > *) { --ms-local: var(--ms-surface-sunken); color: var(--ms-text); background: var(--ms-local); border-color: transparent; }
+    .ms-btn--primary[aria-disabled="true"]:not(.clean-bar > *) { --ms-local: color-mix(in srgb, var(--ms-text) 12%, var(--ms-surface-card)); color: var(--ms-text); background: var(--ms-local); border-color: transparent; }
     .narrow .panel-top { max-block-size: 50%; padding-block-start: var(--ms-space-1); overflow: auto; overscroll-behavior: contain; }
     /* The open More menu holds focus and hangs below the heading: a scroller there would cut off all but its first line. */
     .narrow .panel-top:has(${unsafeCSS(PLAN_TOOLS_TAG)}:focus-within) { overflow: visible; }
@@ -112,8 +112,7 @@ export const shellWorkflowStyles = css`
     .shortcut-edit[data-dragging] { z-index: 1; background: var(--ms-surface-card); box-shadow: 0 3px 12px rgb(0 0 0 / 15%); }
     .shortcut-edit[data-dragging] .shortcut-grip { cursor: grabbing; }
     .shortcut-order { display: flex; }
-    .pins-error { grid-column: 1 / -1; }
-    .pins-error { margin: 0; padding: var(--ms-space-3); color: var(--ms-text-quiet); font: var(--ms-t-meta); }
+    .pins-error { display: grid; grid-column: 1 / -1; justify-items: start; gap: var(--ms-space-2); margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 
     .paired { grid-template-columns: 1fr 1fr; align-items: center; }
     .action-reason { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); text-align: center; }

@@ -20,23 +20,11 @@ class PairingImportFlow:
         step_id: str,
         errors: dict[str, str] | None = None,
     ) -> config_entries.ConfigFlowResult:
-        """Show local pairing or offer import under Advanced options."""
+        """Show local pairing, or say what it needs when it can't run here."""
         if self._import_available():
             mode = "reauth" if step_id == "reauth_confirm" else "setup"
-            self._advanced_import_route = (step_id, mode)
             return cast(
-                config_entries.ConfigFlowResult,
-                self.async_show_menu(
-                    step_id=step_id,
-                    menu_options=["advanced_options"],
-                    description_placeholders={
-                        "adapter_note": (
-                            "This Home Assistant has no Bluetooth adapter it can use "
-                            "directly. Bluetooth proxies cannot pair the robot. "
-                        ),
-                        "help_url": BLUETOOTH_HELP_URL,
-                    },
-                ),
+                config_entries.ConfigFlowResult, self._show_no_adapter(step_id, mode)
             )
         return cast(
             config_entries.ConfigFlowResult,
@@ -44,10 +32,21 @@ class PairingImportFlow:
                 step_id=step_id,
                 errors=errors,
                 data_schema=None,
-                description_placeholders={
-                    "adapter_note": "",
-                    "help_url": BLUETOOTH_HELP_URL,
-                },
+                description_placeholders={"help_url": BLUETOOTH_HELP_URL},
+            ),
+        )
+
+    def _show_no_adapter(
+        self: Any, step_id: str, mode: str
+    ) -> config_entries.ConfigFlowResult:
+        """Say that pairing needs an adapter, and offer import instead."""
+        self._advanced_import_route = (step_id, mode)
+        return cast(
+            config_entries.ConfigFlowResult,
+            self.async_show_menu(
+                step_id="no_adapter",
+                menu_options=["advanced_options"],
+                description_placeholders={"help_url": BLUETOOTH_HELP_URL},
             ),
         )
 

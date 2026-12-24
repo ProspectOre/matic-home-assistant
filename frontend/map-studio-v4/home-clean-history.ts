@@ -162,6 +162,7 @@ export const cleanBarStyles = css`
   .clean-bar .ms-btn:only-child,
   :is(.narrow, .compact) .clean-bar:has([data-repeat-clean]) .ms-btn { min-block-size: var(--ms-control); flex-direction: row; align-items: center; gap: var(--ms-space-2); padding-block: var(--ms-space-1); }
   .clean-bar small { display: block; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
+  .clean-bar [aria-disabled="true"] small { color: inherit; }
   @media (forced-colors: active) {
     .clean-bar .ms-btn:is(.ms-btn--secondary, [aria-disabled]) { border-color: ButtonBorder; }
   }
@@ -266,8 +267,7 @@ export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: 
       #recent-cleans small { display: block; color: var(--ms-text-quiet); }
       #recent-cleans bdi { overflow-wrap: anywhere; }
       .repeat-run { font-weight: var(--ms-w-medium); color: var(--ms-resolved-indicator, var(--ms-accent)); }
-      .home-history { margin-block-start: var(--ms-space-4); }
-      .home-history > .ms-row { --ms-local: inherit; padding: var(--ms-space-3); border-radius: inherit; }
+      .home-history { margin-block-start: var(--ms-space-2); }
       .home-history .ms-icon { color: var(--ms-text-quiet); }
     </style>
     ${kind === "problem" ? html`<span class="ms-sr-only" id="home-reason">${statusCopy(state, (key) => t(key.slice(key.lastIndexOf(".") + 1), "")).detail}</span>` : nothing}
@@ -275,7 +275,7 @@ export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: 
     ${live && pins.length ? liveCleanReason(host) : nothing}
     ${pending ? html`<div class="home-actions" role="status"><p>${t("v4_shortcuts_loading_catalogs", "Loading your saved home choices…")}</p></div>`
       : host.shortcuts(held)}
-    ${schedule && Date.parse(schedule.startsAt) > Date.now() ? html`<div class="home-history ms-surface">
+    ${schedule && Date.parse(schedule.startsAt) > Date.now() ? html`<div class="home-history ms-group">
       <button class="ms-row home-schedule" type="button" data-launcher="runs"
         @click=${host.launch("runs", false)}>
         <span class="ms-row__body"><strong>${t("v4_home_robot_schedule", "Next clean")}</strong>

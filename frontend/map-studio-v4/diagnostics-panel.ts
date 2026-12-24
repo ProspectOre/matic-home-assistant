@@ -57,11 +57,11 @@ textarea { inline-size:100%; min-block-size:9rem; font:var(--ms-t-meta); }
     if (coherence === "booting" || coherence === "verifying") return this.#t("v4_check_pending", "Checking the live map…");
     const reason = resources.entry?.mapBlockReason;
     if (reason === "floor_plan_mismatch" || reason === "floor_plan_unavailable") {
-      return this.#t("v4_check_floor_plan", "The robot can’t match this map to the current floor.");
+      return this.#t("v4_check_floor_plan", "The robot can't match this map to the current floor.");
     }
-    if (reason === "map_session_unverified") return this.#t("v4_check_session", "The robot hasn’t confirmed the current map yet.");
+    if (reason === "map_session_unverified") return this.#t("v4_check_session", "The robot hasn't confirmed the current map yet.");
     if (!map.available || coherence === "unavailable") return this.#t("v4_check_no_map", "The robot is connected, but its live map is unavailable.");
-    if (!map.floorCoherent) return this.#t("v4_check_floor", "The robot hasn’t confirmed which floor it’s on.");
+    if (!map.floorCoherent) return this.#t("v4_check_floor", "The robot hasn't confirmed which floor it's on.");
     if (coherence !== "current" || !map.sessionVerified || !map.complete || reason || resources.entry?.health !== "ready") {
       return this.#t("v4_check_partial", "The map may be incomplete. If this continues, copy the summary for support.");
     }

@@ -41,11 +41,13 @@ interface CircleForm<Kind extends string> extends CircleFormActions<Kind> {
 export const editStyles = html`<style>
   .zone-edit { display: grid; gap: var(--ms-space-2); margin-block-start: var(--ms-space-2); }
   .zone-edit p { margin: 0; }
+  .zone-edit [role="alert"] { color: color-mix(in srgb, var(--ms-danger) 82%, var(--ms-text)); }
   .zone-edit [role="status"]:empty { position: absolute; }
   .zone-edit .inspect-actions { margin: 0; }
   .zone-edit fieldset { display: grid; gap: var(--ms-space-1); margin: 0; padding: 0; border: 0; }
   .zone-edit label { display: flex; gap: var(--ms-space-2); align-items: center; min-block-size: var(--ms-control); cursor: pointer; }
-  .zone-edit label small { display: block; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
+  .zone-edit .choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(7rem, 40%)), 1fr)); gap: 0 var(--ms-space-3); }
+  .zone-edit .note { color: var(--ms-text-quiet); }
   .zone-edit input { accent-color: var(--ms-resolved-indicator, var(--ms-accent)); }
   .zone-edit input[type="radio"] { flex: none; inline-size: 1.25rem; block-size: 1.25rem; margin: 0; }
   .zone-edit .zone-size { display: grid; grid-template-columns: 1fr auto; gap: 0; }
@@ -55,11 +57,12 @@ export const editStyles = html`<style>
 
 /** What an edit is waiting for, or why it was refused. */
 export const editProgress = ({ busy, problem }: EditProgress, t: Translate) => html`
-  <p role="status">${busy ? t("v4_zone_sending", "Waiting for the robot’s map to show it…") : nothing}</p>
+  <p role="status">${busy ? t("v4_zone_sending", "Waiting for the robot's map to show it…") : nothing}</p>
   ${problem ? html`<p role="alert">${problem}</p>` : nothing}`;
 
 export const circleForm = <Kind extends string>({ state, t, draft, limits, legend, choices, confirm, blocked, change, add, cancel }: CircleForm<Kind>) => {
   const { busy = false, kind, radius } = draft;
+  const note = choices.find(({ value }) => value === kind)?.note;
   const metres = radius * 2;
   const width = new Intl.NumberFormat(state.locale, { style: "unit", unit: state.imperial ? "foot" : "meter", maximumFractionDigits: 1 })
     .format(state.imperial ? metres / .3048 : metres);
@@ -68,8 +71,9 @@ export const circleForm = <Kind extends string>({ state, t, draft, limits, legen
   return html`${editStyles}<div class="zone-edit">
     <fieldset ?disabled=${busy}>
       <legend class="ms-sr-only">${legend}</legend>
-      ${choices.map(({ value, label, note }) => html`<label><input type="radio" name="circle-kind" value=${value} .checked=${value === kind}
-        @change=${() => edit({ kind: value })}><span>${label}<small>${note}</small></span></label>`)}
+      <div class="choices">${choices.map(({ value, label }) => html`<label><input type="radio" name="circle-kind" value=${value} .checked=${value === kind}
+        aria-describedby=${value === kind ? "circle-note" : nothing} @change=${() => edit({ kind: value })}><span>${label}</span></label>`)}</div>
+      <p class="note" id="circle-note">${note}</p>
     </fieldset>
     <label class="zone-size"><span>${t("v4_zone_width", "Width")}</span><span data-zone-width aria-hidden="true">${width}</span>
       <input type="range" min=${limits.min * 2} max=${limits.max * 2} step="0.1" .value=${String(metres)} aria-valuetext=${width}

@@ -331,7 +331,7 @@ test("shared schedule deletion confirms one token-bound write and preserves priv
   const panel = page.locator(fixture.panelTag);
 
   const first = await openSharedDeleteDialog(page, panel);
-  await expect(first.dialog).toContainText('“Daily clean” and “Weekend clean”');
+  await expect(first.dialog).toContainText('"Daily clean" and "Weekend clean"');
   await expect(first.dialog).toContainText("will use their usual settings. One-time cleans will stop using this routine.");
   await expect(first.dialog).toContainText("any requests for the next clean");
   await expect(first.dialog.getByRole("button", { name: "Cancel", exact: true })).toBeFocused();
@@ -388,7 +388,7 @@ test("a shared deletion whose write module fails to load keeps the schedule and 
     }).observe(shell.shadowRoot, { subtree: true, childList: true, characterData: true });
   });
   await dialog.getByRole("button", { name: "Delete shared routine", exact: true }).click();
-  const failed = "Couldn’t delete the shared routine. Reload plans and try again.";
+  const failed = "Couldn't delete the shared routine. Reload plans and try again.";
   await expect(panel.getByRole("region", { name: "Notifications" })).toContainText(failed);
   await expect.poll(() => page.evaluate(() => window.__spoken), "announced").toEqual([failed]);
   // Closing the dialog moves the region; it must not say the failure again.
@@ -428,7 +428,7 @@ test("paused shared schedule remains deletable without reset controls @safety", 
   const { schedule, dialog } = await openSharedDeleteDialog(page, panel);
   await expect(schedule.getByRole("button", { name: "Reset mop count for Kitchen", exact: true })).toHaveCount(0);
   await expect(schedule.getByRole("button", { name: "Reset vacuum count for Kitchen", exact: true })).toHaveCount(0);
-  await expect(dialog).toContainText('“Daily clean” and “Weekend clean” will use their usual settings. One-time cleans will stop using this routine.');
+  await expect(dialog).toContainText('"Daily clean" and "Weekend clean" will use their usual settings. One-time cleans will stop using this routine.');
   await expect(dialog).not.toContainText("next clean");
   await expect(dialog).toContainText("This clears shared counts. Cleaning history stays intact.");
   await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
@@ -505,7 +505,7 @@ test("a stored shared schedule remains deletable when its policy is unavailable 
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
   const panel = page.locator(fixture.panelTag);
   const { dialog } = await openSharedDeleteDialog(page, panel);
-  await expect(dialog).toContainText('“Daily clean” and “Weekend clean”');
+  await expect(dialog).toContainText('"Daily clean" and "Weekend clean"');
   await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 });
@@ -701,7 +701,7 @@ for (const scope of ["shared", "private", "private with progress", "unassigned"]
     } else {
       await action.click();
       const dialog = panel.getByRole("dialog", { name: "Delete the shared routine for Kitchen?" });
-      await expect(dialog).toContainText(scope === "shared" ? '“Daily clean” and “Weekend clean”' : "No saved plans use this routine. One-time cleans will stop using it.");
+      await expect(dialog).toContainText(scope === "shared" ? '"Daily clean" and "Weekend clean"' : "No saved plans use this routine. One-time cleans will stop using it.");
       await expect(dialog).not.toContainText("Private clean");
       if (scope === "shared") await dialog.screenshot({ path: info.outputPath("shared-rules.png"), scale: "css", animations: "disabled" });
       await dialog.getByRole("button", { name: "Cancel" }).click();

@@ -277,7 +277,7 @@ test("Photo check walkthrough stages setup, aim, running, finished and refused t
   await expect(gallery.locator(".result .thumb")).toHaveCount(2);
 
   gallery = await staged("photos-tour-error");
-  await expect(gallery.getByRole("alert")).toHaveText(/below 20%, so the check didn’t finish\. Charge the robot and check any photos below, then try again\./);
+  await expect(gallery.getByRole("alert")).toHaveText(/below 20%, so the check didn't finish\. Charge the robot and check any photos below, then try again\./);
   await expect(gallery.locator(".stop bdi")).toHaveText(["Kitchen"]);
 });
 

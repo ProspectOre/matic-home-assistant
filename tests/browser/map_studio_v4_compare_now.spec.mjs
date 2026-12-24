@@ -48,7 +48,7 @@ test("same-map capture reports the saved date without replacing the selected det
 test("capture failure preserves the selected detail and does not start a comparison", async ({ page }) => {
   await page.evaluate(() => { window.archiveRun.control.captureError = 503; });
   await page.getByRole("button", { name: "Compare with now", exact: true }).click();
-  await expect(page.getByRole("alert")).toHaveText("Couldn’t confirm the current map was saved. Try again when the map is ready.");
+  await expect(page.getByRole("alert")).toHaveText("Couldn't confirm the current map was saved. Try again when the map is ready.");
   await expect(page.getByRole("region", { name: "Saved map details" })).toBeVisible();
   expect(await page.evaluate(() => ({ pair: window.archiveRun.element._pair,
     selected: window.archiveRun.store.value.selection.historyId }))).toEqual({ pair: null, selected: id(1) });
@@ -65,7 +65,7 @@ test("comparison capture without its atomic catalog fails without a second read"
       deleted_until: null, imported: false, comparison_group: null, frame: null, compressed_bytes: 55 } };
   });
   await page.getByRole("button", { name: "Compare with now", exact: true }).click();
-  await expect(page.getByRole("alert")).toHaveText("Couldn’t confirm the current map was saved. Try again when the map is ready.");
+  await expect(page.getByRole("alert")).toHaveText("Couldn't confirm the current map was saved. Try again when the map is ready.");
   expect(await page.evaluate(() => window.archiveRun.control.calls
     .filter((call) => call.operation === "manage").length)).toBe(1);
 });

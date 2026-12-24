@@ -11,9 +11,10 @@ import { householdControlStyles, HouseholdControls, householdWork, savedPlans, u
 import { HouseholdMapFeed, householdMapState } from "./household-map";
 import { translate } from "./localize";
 import { describeMap } from "./map-canvas";
+import { nowBar } from "./now-bar";
 import { PreferenceStore } from "./preferences";
 import { statusStyles } from "./shell-styles";
-import { initialWorkspaceState, reduceWorkspace } from "./state";
+import { initialWorkspaceState, isSelectedRobotUnavailable, reduceWorkspace } from "./state";
 import { ResolvedTheme } from "./theme-probe";
 import { base, tokens } from "./tokens";
 
@@ -54,6 +55,7 @@ class MaticMapCardBody extends LitElement {
 .open-map:focus-visible { outline: 3px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: -3px; }
 .controls { flex: 0 1 auto; display: grid; gap: var(--ms-space-3); min-block-size: 0; padding: var(--ms-space-3); overflow: auto; }
 .controls > .notice, .controls > .clean-bar { margin: 0; }
+.controls:only-child { margin-block: auto; }
 .robot { margin: 0; font: var(--ms-t-meta); color: var(--ms-text-quiet); overflow-wrap: anywhere; }
 `];
 
@@ -159,7 +161,10 @@ class MaticMapCardBody extends LitElement {
       </div>` : nothing}
       <div class="controls">
         ${state.robots.length > 1 ? html`<p class="robot"><bdi>${state.robotLabel}</bdi></p>` : nothing}
-        ${view.now}
+        ${isSelectedRobotUnavailable(state) ? nowBar({
+          status: { title: t("v4_selected_robot_unavailable", "Selected robot unavailable"), detail: t("card_robot_missing", "Edit this card to choose another robot.") },
+          actions: [], onAction: () => {}, localize: hass?.localize,
+        }) : view.now}
         ${view.notice}
         ${starts && config?.show_clean_everything !== false ? view.cleanEverything : nothing}
         ${starts && plans.length ? view.planRows(plans) : nothing}

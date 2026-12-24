@@ -1,6 +1,7 @@
 import type { NextRunPreviewStep, PlanAreaEntry, PlanRoom, SavedPlan } from "./backend-contracts";
 import type { PlanDraft, PlanDraftArea } from "./contracts";
 import { formatList } from "./localize";
+import { quoted } from "./quotes";
 
 // Shared by the shell's home plan card and the plan views, so only what the
 // card needs lives here; the rest is in plan-cadence.ts.
@@ -61,8 +62,8 @@ export const fromSteps = (steps: readonly DraftStep[]): Pick<PlanDraft, "rooms" 
 };
 
 /** The names of the saved plans that clean a custom area, quoted, in the catalog's order. */
-export const plansWithArea = (plans: readonly SavedPlan[] | undefined, areaId: string): string[] =>
-  (plans ?? []).filter((plan) => planAreas(plan).some((area) => area.areaId === areaId)).map((plan) => `"${plan.name}"`);
+export const plansWithArea = (plans: readonly SavedPlan[] | undefined, areaId: string, locale: string): string[] =>
+  (plans ?? []).filter((plan) => planAreas(plan).some((area) => area.areaId === areaId)).map((plan) => quoted(locale, plan.name));
 
 /** "2 rooms · 1 custom area": a plan's rooms (none when it has only areas) and its custom areas. */
 export const roomsAndAreas = (t: Translate, locale: string, rooms: number, areas: number): string => [

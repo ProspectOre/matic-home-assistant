@@ -28,7 +28,6 @@ class RobotOptions extends LitElement {
 
   static override styles = [tokens, base, controls, listStyles, switchStyles, privacyStyles, css`
 :host { display: block; min-inline-size: 0; }
-.group { border: 1px solid var(--ms-line); }
 .photo > button.ms-row { --ms-local: inherit; padding-inline: var(--ms-space-4); border-radius: inherit; }
 .photo > :not(button) { padding: 0 var(--ms-space-4) var(--ms-space-3); }
 .message { margin: 0; padding: 0 var(--ms-space-4) var(--ms-space-3); color: var(--ms-text-quiet); font: var(--ms-t-meta); }
@@ -99,7 +98,7 @@ class RobotOptions extends LitElement {
       await this.#sendCount({ method: "GET" });
       if (!signal.aborted) this.#countMessage = "";
     } catch {
-      if (!signal.aborted) this.#countMessage = this.#t("v4_option_unread", "Couldn’t load this setting. Check the connection, then reopen Robot settings.");
+      if (!signal.aborted) this.#countMessage = this.#t("v4_option_unread", "Couldn't load this setting. Check the connection, then reopen Robot settings.");
     }
     if (!signal.aborted) this.requestUpdate();
   }
@@ -140,7 +139,7 @@ class RobotOptions extends LitElement {
       this.#photoMessage = message;
     } catch {
       if (signal.aborted) return;
-      this.#photoMessage = this.#t("v4_photo_controls_failed", "Couldn’t load photo controls.");
+      this.#photoMessage = this.#t("v4_photo_controls_failed", "Couldn't load photo controls.");
     }
     this.#photoBusy = false;
     this.requestUpdate();
@@ -167,7 +166,7 @@ class RobotOptions extends LitElement {
         return;
       }
       this.#photoBusy = false;
-      this.#photoMessage = this.#t("v4_photo_unsaved", "Couldn’t save these settings. Check the connection and try again.");
+      this.#photoMessage = this.#t("v4_photo_unsaved", "Couldn't save these settings. Check the connection and try again.");
       this.requestUpdate();
     }
   }
@@ -193,7 +192,7 @@ class RobotOptions extends LitElement {
     const count = this.#count;
     const detail = this.#countMessage
       || this.#t("v4_count_app_cleans_detail", "Rooms cleaned from the Matic app or its schedules move shared routines forward.");
-    return html`<div class="ms-group group">
+    return html`<div class="ms-group">
       <label class="ms-row ms-switch-row">
         <span class="ms-row__body"><span id="count">${this.#t("v4_count_app_cleans", "Count app-started cleans")}</span>
           <small class="ms-meta" id="count-detail" role="status">${detail}</small></span>

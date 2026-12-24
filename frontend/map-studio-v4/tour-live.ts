@@ -46,7 +46,7 @@ export const checkRows = (t: Translate, { photos, missed = [] }: CheckResult): T
   return [...photos.map((photo) => ({ place: place(photo), photo: photo.photo_id ?? null, note: photo.analysis?.summary
     || (photo.analysis_error ? t("v4_photo_no_answer", "No answer from the AI task.") : null) })),
   ...missed.map((stop) => ({ place: place(stop), photo: null, note: stop.reason === "photo_tour_no_arrival"
-    ? t("v4_photo_missed_arrival", "The robot couldn’t get there.") : t("v4_photo_missed_photo", "No photo arrived.") }))];
+    ? t("v4_photo_missed_arrival", "The robot couldn't get there.") : t("v4_photo_missed_photo", "No photo arrived.") }))];
 };
 
 /** A finished check without the deleted photos, or null when that leaves nothing to say. */
@@ -62,14 +62,14 @@ export interface PhotoOpener {
 }
 
 export const liveStyles = css`
-  .live, .result { display:grid; gap:.625rem; padding:1rem; background:var(--ms-surface-card); border-radius:1rem }
+  .live, .result { display:grid; gap:.625rem; padding:1rem; background:var(--ms-surface-card); border-radius:var(--ms-radius-md) }
   .live { box-shadow:0 1px 0 var(--ms-line) }
   .live .row, .result .row { justify-content:space-between }
   .live .destination, .result h3 { font:var(--ms-t-title); overflow-wrap:anywhere }
   .live .label, .result .label { font:var(--ms-t-meta); color:var(--ms-text-quiet) }
   .live .track { block-size:.375rem; border-radius:1rem; overflow:hidden; background:var(--ms-line) }
   .live .track span { display:block; block-size:100%; background:var(--ms-accent); border-radius:inherit; transition:inline-size .3s ease }
-  .live .stop-tour { flex:none; border-radius:1.5rem }
+  .live .row > .stop-tour { flex:none }
   .stops { display:grid; gap:.375rem; margin:0; padding:0; list-style:none }
   /* The card stays pinned while the photos below scroll, so a long route scrolls inside it instead of covering them. */
   .live .stops { max-block-size:min(16rem, 32dvh); overflow-y:auto; overscroll-behavior:contain }
@@ -79,7 +79,7 @@ export const liveStyles = css`
   .result .stops .text p { font:var(--ms-t-body); color:var(--ms-text) }
   .result .stops bdi { font:var(--ms-t-meta); color:var(--ms-text-quiet) }
   .result .stops .missed bdi { font:var(--ms-t-body); font-weight:var(--ms-w-medium); color:var(--ms-text) }
-  .stops .mark, .thumb { display:grid; place-items:center; flex:none; inline-size:4rem; aspect-ratio:4/3; border-radius:.625rem; overflow:hidden }
+  .stops .mark, .thumb { display:grid; place-items:center; flex:none; inline-size:4rem; aspect-ratio:4/3; border-radius:var(--ms-radius-sm); overflow:hidden }
   .stops .mark { border:1.5px dashed var(--ms-line); font:var(--ms-t-meta); font-variant-numeric:tabular-nums }
   .stops .mark .ms-icon, .thumb .ms-icon { inline-size:1.25rem; block-size:1.25rem }
   .thumb { min-block-size:44px; padding:0; border:0; background:var(--ms-surface-sunken); color:var(--ms-text-quiet); cursor:pointer }

@@ -11,9 +11,9 @@ export type Privacy = {
 };
 
 export const privacyStyles = css`
-  .privacy { inline-size:min(100%,38rem); margin-inline:auto; gap:1rem }
+  .privacy { gap:1rem }
   .privacy > h3 { font:var(--ms-t-title) }
-  .privacy .card { border-radius:1rem; background:var(--ms-surface-card); padding-inline:1rem }
+  .privacy .card { border-radius:var(--ms-radius-md); background:var(--ms-surface-card); padding-inline:1rem }
   .privacy .setting { display:flex; gap:.875rem; justify-content:space-between; align-items:center; min-block-size:3.5rem; padding-block:.625rem; cursor:pointer }
   .privacy .setting + .setting { border-block-start:1px solid var(--ms-line) }
   .privacy .setting .copy { display:grid; gap:.25rem; min-inline-size:0 }
@@ -32,8 +32,7 @@ export const privacyStyles = css`
   .privacy .room:has(:checked) .ms-icon { color:var(--ms-accent) }
   .privacy .room .state { margin-inline-start:auto; font:var(--ms-t-meta); color:var(--ms-text-quiet) }
   .privacy .room:has(:checked) .state { color:var(--ms-text); font-weight:var(--ms-w-medium) }
-  .privacy .footer { border-radius:1rem; background:var(--ms-surface-app); gap:.625rem }
-  .privacy .footer .ms-btn { min-block-size:max(var(--ms-control), 3rem); border-radius:1rem }
+  .privacy .footer { background:var(--ms-surface-app); gap:.625rem }
   .privacy .footer .ms-btn--primary { flex:2 1 auto }
   @media (forced-colors:active) {
     .privacy .switch { appearance:auto }

@@ -72,7 +72,7 @@ test("Layers explains empty and failed carpet and vent reads", async ({ page }) 
   await page.evaluate(() => { window.__floorTypesReply = { layers: { carpet: null, vent: [] } }; });
   await floorTypesRow(panel).click();
   await expect.poll(() => snapshot(panel)).toEqual({ status: "failed", carpet: [], vent: [] });
-  await expectFloorTypes(panel, true, "Carpet Couldn’t load floor details.");
+  await expectFloorTypes(panel, true, "Carpet Couldn't load floor details.");
   await page.evaluate((data) => { window.__floorTypesReply = data; }, LAYERS);
   await panel.getByRole("button", { name: "Try again with Carpet" }).click();
   await expect.poll(() => snapshot(panel)).toEqual({ status: "ready", carpet: [RUG, HOLE], vent: [VENT] });

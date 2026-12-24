@@ -142,7 +142,7 @@ export class MaticPlansSpaceV4 extends SpaceView {
    * …"); none when no plan does or the plans aren't loaded.
    */
   #inPlans(areaId: string): string | null {
-    const plans = plansWithArea(this.state.resources.plans.value?.plans, areaId);
+    const plans = plansWithArea(this.state.resources.plans.value?.plans, areaId, this.state.locale);
     if (!plans.length) return null;
     const names = formatList(this.state.locale, plans);
     return plans.length === 1

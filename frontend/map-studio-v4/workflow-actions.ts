@@ -83,7 +83,7 @@ const roomsBlockReason = (state: WorkspaceState): Reason =>
 const PLAN_PAUSED: Reason = { reason: "Can't run this plan until you turn it on.", reasonKey: "v4_reason_run_plan_paused" };
 
 const PLAN_PREVIEW: Reason = {
-  reason: "Couldn’t load plan details",
+  reason: "Couldn't load plan details",
   reasonKey: "v4_reason_run_plan_preview",
 };
 const PLAN_IDENTITY: Reason = {
@@ -99,7 +99,7 @@ export const PLAN_BLOCKERS: Partial<Record<NextRunPreviewBlocker, Reason>> = {
   plan_has_no_rooms: { reason: "Can't run this plan until it has at least one room.", reasonKey: "v4_preview_no_rooms" },
   plan_room_limit: { reason: "Can't run this plan until it has 100 rooms or fewer.", reasonKey: "v4_preview_room_limit" },
   invalid_plan: { reason: "Can't run this plan until you open Edit and save it again.", reasonKey: "v4_preview_invalid" },
-  room_missing: { reason: "None of this plan's rooms are on the map any more. Open Edit to move them to their new rooms or choose other rooms.", reasonKey: "v4_preview_room_missing" },
+  room_missing: { reason: "None of this plan's rooms are on the map anymore. Open Edit to move them to their new rooms or choose other rooms.", reasonKey: "v4_preview_room_missing" },
   daily_limit_reached: { reason: "Daily limits reset at midnight.", reasonKey: "v4_daily_limit_blocker" },
   plan_rooms_held: { reason: "Check again when a room is free.", reasonKey: "v4_preview_rooms_held" },
 };
@@ -108,7 +108,7 @@ export const planBlockReason = (plan: SavedPlan) => {
   if (allRoomsOccupied(plan)) return { reason: "All rooms are occupied", reasonKey: "v4_plan_all_occupied" };
   const preview = plan.nextRunPreview;
   if (preview?.blocker === "daily_limit_reached" && preview.dailyLimitHeldRooms?.some(room => room.reason)) {
-    return { reason: "Today’s clean count is unavailable", reasonKey: "v4_plan_count_unverified" };
+    return { reason: "Today's clean count is unavailable", reasonKey: "v4_plan_count_unverified" };
   }
   return preview?.blocker ? PLAN_BLOCKERS[preview.blocker] : undefined;
 };
@@ -117,7 +117,7 @@ export const planBlockReason = (plan: SavedPlan) => {
 export const roomBlockReason = (reasons: readonly CadenceReason[], room: string) => {
   const has = (...blocking: CadenceReason[]): boolean => blocking.some((reason) => reasons.includes(reason));
   return has("mop_progress_unverified", "coverage_progress_unverified", "cadence_progress_unverified")
-    ? { reason: "Reset {room}’s progress to run this plan.", reasonKey: "v4_reason_plan_room_progress", reasonPlaceholders: { room } }
+    ? { reason: "Reset {room}'s progress to run this plan.", reasonKey: "v4_reason_plan_room_progress", reasonPlaceholders: { room } }
     : has("identity_changed")
       ? { reason: "Can't run this plan until you review {room}'s cleaning routine on this map.", reasonKey: "v4_reason_plan_room_map", reasonPlaceholders: { room } }
       : has("room_not_on_current_map")
@@ -187,7 +187,7 @@ const runWorkflowAction = (state: WorkspaceState): PrimaryAction | NoButtonActio
         : !canStartMotion(state) ? roomsBlockReason(state)
           : state.manualRoomPreview.status === "error" ? { reason: "Can't start until Home Assistant checks the room settings.", reasonKey: "v4_reason_room_preview_unavailable" }
             : preview?.blocker === "daily_limit_reached" ? preview.dailyLimitHeldRooms?.some(room => room.reason)
-              ? { reason: "Couldn’t confirm today’s clean count.", reasonKey: "v4_daily_limit_unverified" }
+              ? { reason: "Couldn't confirm today's clean count.", reasonKey: "v4_daily_limit_unverified" }
               : { reason: "Daily limits reset at midnight.", reasonKey: "v4_daily_limit_blocker" }
             : preview?.blocker ? { reason: "Can't start until you change the settings noted above.", reasonKey: "v4_reason_room_preview_blocked" }
               : { reason: "Waiting for the room settings check.", reasonKey: "v4_reason_room_preview_loading" }),
@@ -293,12 +293,12 @@ export const workflowCopy = (state: WorkspaceState, localize?: Localize): {
       const draft = state.areaDraft;
       if (draft.id === null) return { title: t("v4_review_area", "Review area"), description: state.areaOrigin === "home"
         ? t("v4_review_area_once_detail", "Check the highlighted area before starting this one-time clean.")
-        : t("v4_review_area_detail", "Check its coverage and cleaning settings. Name it only if you want to save it.") };
+        : t("v4_review_area_detail", "Check its coverage and cleaning settings.") };
       return { title: draft.canRebind || draft.status === "review" ? t("v4_check_area", "Check {name}", { name: draft.name }) : draft.name, description: "" };
     }
     case "history": return { title: t("v4_map_history", "Map history"), description: state.dataMode === "history" && state.activity === "cleaning"
-      ? t("v4_saved_map_no_live_coverage", "This saved map doesn’t show the current clean’s coverage.")
-      : t("v4_map_history_detail", "Saved maps don’t show the robot’s current location.") };
+      ? t("v4_saved_map_no_live_coverage", "This saved map doesn't show the current clean's coverage.")
+      : t("v4_map_history_detail", "Saved maps don't show the robot's current location.") };
     case "robot": return { title: t("v4_robot_settings", "Robot settings"), description: "" };
     case "runs": return { title: t("v4_space_activity", "Activity"), description: "" };
     case "photos": return { title: t("v4_photos", "Photos"), description: "" };

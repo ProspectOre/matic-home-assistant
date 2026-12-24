@@ -619,7 +619,7 @@ test.describe("the plan card", () => {
     await expect(card.locator(".line")).toHaveCount(0);
     await expect(planRun(gallery)).toHaveCount(0);
     const review = card.getByRole("button", { name: "Review" });
-    await expect(review).toHaveAccessibleDescription("Reset Kitchen’s progress to run this plan.");
+    await expect(review).toHaveAccessibleDescription("Reset Kitchen's progress to run this plan.");
     await review.click();
     expect(await snapshot(page)).toMatchObject({ workflow: "plan", planView: "edit", expandedRoom: "room-a" });
     await expect(gallery.getByRole("button", { name: "Reset progress for Kitchen" })).toBeVisible();
@@ -1053,7 +1053,7 @@ for (const narrow of [true, false]) {
       await expect(body.getByRole("combobox", { name: "Vacuum coverage" })).toHaveValue("standard");
       const due = body.getByRole("switch", { name: "Use shared routines" });
       await expect(due).toHaveAttribute("aria-checked", "true");
-      await expect(due).toHaveAccessibleDescription(/Follow each room’s cleaning routine/);
+      await expect(due).toHaveAccessibleDescription(/Follow each room's cleaning routine/);
       await due.click();
       await expect.poll(async () => (await snapshot(page)).selection.useRoomSchedule).toBe(false);
       await expect(due).toHaveAttribute("aria-checked", "false");
@@ -1606,7 +1606,7 @@ test.describe("cleaning history", () => {
     await expect(gallery.getByText("Cleans started from the Matic app can't be read right now.")).toBeVisible();
 
     await patchState(gallery, { resources: { ...(await snapshot(page)).resources, runs: { status: "error", value: null, problem: "runs-unavailable" } } });
-    await expect(gallery.getByText("Couldn’t load cleaning history.")).toBeVisible();
+    await expect(gallery.getByText("Couldn't load cleaning history.")).toBeVisible();
     await expect(gallery.getByRole("button", { name: "Try again" })).toBeVisible();
     await expect(timeline.locator(".entry")).toHaveCount(0);
   });
@@ -1621,7 +1621,7 @@ test.describe("cleaning history", () => {
     await expect(next.locator("p").nth(2)).toHaveText("Vacuum\nRooms in this order: Kitchen, Office");
     await patchState(gallery, { resources: { ...(await snapshot(page)).resources, runs: { status: "error", value: null, problem: "runs-unavailable" } } });
     await expect(next).toContainText("Weekday mornings");
-    await expect(gallery.getByText("Couldn’t load cleaning history.")).toBeVisible();
+    await expect(gallery.getByText("Couldn't load cleaning history.")).toBeVisible();
     await patchState(gallery, { nextSchedule: { name: "Yesterday", startsAt: "2000-01-01T09:00:00Z", detail: null } });
     await expect(next).toHaveCount(0);
   });

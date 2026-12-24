@@ -81,7 +81,7 @@ export const tiptoeRoomDefault = (t: Translate, state: WorkspaceState, language?
   return !tiptoe?.borrowed && tiptoe?.enabled === false
     ? t("v4_tiptoe_default_off", "Tiptoe is off for the robot, so this room cleans at normal volume.")
     : hours ? t("v4_tiptoe_default", "Follows quiet hours, {hours}.", { hours })
-      : t("v4_tiptoe_default_unknown", "Follows the robot’s quiet hours.");
+      : t("v4_tiptoe_default_unknown", "Follows the robot's quiet hours.");
 };
 
 /** A plan room's own Tiptoe; `fallback` says what the room follows without it (tiptoeRoomDefault). */

@@ -116,7 +116,7 @@ test("daily limit with unconfirmed app history skips only the affected room @mob
   const next = gallery.getByRole("list", { name: "Next run" });
   await expect(next.getByRole("listitem")).toHaveCount(2);
   await expect(next).not.toContainText("Kitchen");
-  await expect(gallery.locator("[data-daily-limit-held]")).toHaveText("Kitchen Today’s clean count is unavailable");
+  await expect(gallery.locator("[data-daily-limit-held]")).toHaveText("Kitchen Today's clean count is unavailable");
   await expect(gallery.getByText(/Daily limit reached|Resets at midnight/)).toHaveCount(0);
   await expect(gallery.getByRole("button", { name: /^Run plan/ })).toBeEnabled();
   await expect(gallery.getByRole("button", { name: "Check again" })).toBeEnabled();
@@ -248,9 +248,9 @@ test("Skipped rooms stay separate from the next run and explain a blocked plan @
   await expect(gallery.getByText("Daily limits reset at midnight.", { exact: true }).first()).toBeVisible();
   await expect(gallery.getByRole("button", { name: /^Run plan/ })).toBeDisabled();
   await preview("daily_limit_reached", true);
-  await expect(skipped).toContainText("Today’s clean count is unavailable");
+  await expect(skipped).toContainText("Today's clean count is unavailable");
   await expect(gallery.getByText("Daily limits reset at midnight.", { exact: true })).toHaveCount(0);
-  await expect(gallery.getByText("Today’s clean count is unavailable", { exact: true }).first()).toBeVisible();
+  await expect(gallery.getByText("Today's clean count is unavailable", { exact: true }).first()).toBeVisible();
   await preview("plan_rooms_held");
   await expect(next).toHaveCount(0);
   await expect(gallery.getByRole("button", { name: "Check again", exact: true })).toBeVisible();
@@ -305,12 +305,12 @@ test("daily limit reached by every room in the plan @mobile", async ({ page }, i
       if (event.detail.type !== "set-camera") window.__checks.push(event.detail.type);
     }, { capture: true });
   });
-  const unknown = gallery.getByRole("list", { name: "Today’s clean count is unavailable" });
+  const unknown = gallery.getByRole("list", { name: "Today's clean count is unavailable" });
   await expect(unknown.locator(".limit-value")).toHaveText(["1 per day", "2 per day", "3 per day"]);
   await expect(gallery.getByText(/midnight|0 of|Daily limit reached/i)).toHaveCount(0);
   await expect(run).toHaveCount(0);
   const check = gallery.getByRole("button", { name: "Check again" });
-  await expect(check).toHaveAccessibleDescription("Today’s clean count is unavailable");
+  await expect(check).toHaveAccessibleDescription("Today's clean count is unavailable");
   await gallery.locator(".mobile-sheet").screenshot({ path: info.outputPath("unknown-count.png"), scale: "css", animations: "disabled" });
   await check.press("Enter");
   expect(await page.evaluate(() => window.__checks)).toEqual(["reload-plans"]);

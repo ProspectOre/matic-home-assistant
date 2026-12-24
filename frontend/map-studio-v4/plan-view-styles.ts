@@ -120,6 +120,8 @@ export const planViewStyles = [tokens, base, controls, selectControls, formContr
 .sched-work .ms-row__title { cursor: pointer; flex: 1 1 auto; min-block-size: var(--ms-control); display: inline-flex; align-items: center; }
 /* Reasons keep the text colour; the glyph carries the tone. */
 .sched-reason { display: flex; gap: var(--ms-space-1); align-items: flex-start; color: var(--ms-text); }
+.sched-work > .sched-reason { display: flex; margin: 0; }
+.sched-body > .ms-btn { justify-self: start; margin-block-start: var(--ms-space-2); }
 .sched-reason .ms-icon { flex: none; inline-size: 1rem; block-size: 1rem; color: var(--ms-warning); }
 
 /* "More for {room}": the plan tools' menu, anchored to the heading's end. */

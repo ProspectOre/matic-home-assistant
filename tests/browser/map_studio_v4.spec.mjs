@@ -797,7 +797,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     const reset = inspector.getByRole("menuitem", { name: "Reset mop count for Kitchen" });
     await reset.click();
     const dialog = gallery.getByRole("dialog", { name: "Reset mop count?" });
-    await expect(dialog).toContainText("Kitchen’s shared count returns to zero for “Daily clean”");
+    await expect(dialog).toContainText("Kitchen's shared count returns to zero for \"Daily clean\"");
     await expect(dialog).toContainText("The vacuum count and cleaning history stay the same.");
     await dialog.getByRole("button", { name: "Cancel" }).click();
     await expect(dialog).toHaveCount(0);
@@ -956,7 +956,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(planChoices.nth(99)).toBeChecked();
     // The room past the limit stays focusable, says why, and
     // doesn't change.
-    const limit = "Can't add more rooms until you remove one; a plan holds up to 100.";
+    const limit = "Up to 100 rooms fit in one plan, so remove one to add another.";
     await expect(gallery.getByText(limit, { exact: true })).toBeVisible();
     await expect(planChoices.nth(100)).toHaveAttribute("aria-disabled", "true");
     await expect(planChoices.nth(100)).toHaveAccessibleDescription(limit);
@@ -1493,7 +1493,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(gallery.getByText("Needs attention", { exact: true })).toHaveCount(1);
     await expect(gallery.locator(".problem")).toHaveCount(0);
     await expect(gallery.getByRole("button", { name: "Try again", exact: true })).toHaveCount(0);
-    await expect(gallery.getByText("Reset Living room’s progress to run this plan.").first()).toBeVisible();
+    await expect(gallery.getByText("Reset Living room's progress to run this plan.").first()).toBeVisible();
     await gallery.getByRole("button", { name: "Review Living room", exact: true }).click();
     expect(await gallery.evaluate((element) => element.getWorkspaceSnapshot().planView)).toBe("edit");
     // Edit opens that room's settings sheet with its heading focused; Back returns to the row.
@@ -8113,7 +8113,7 @@ for (const activity of ["docked", "idle"]) {
       }, { tag: GALLERY_TAG, activity, lockOnly });
       await expect(gallery.locator(".now-title")).toHaveText("Run in progress");
       await expect(gallery.locator(".now-detail")).toHaveText(activity === "docked"
-        ? "Robot docked; the clean has not finished." : "Waiting for the clean to continue or finish.");
+        ? "The robot is docked, but the clean hasn't finished." : "Waiting for the clean to continue or finish.");
       await expect(gallery.getByRole("button", { name: "Stop cleaning", exact: true }).first()).toBeEnabled();
     });
   }
@@ -9187,7 +9187,7 @@ test.describe("plan primary action", () => {
       reason: "Can't run this plan until you turn it on.", reasonKey: "v4_reason_run_plan_paused", jump: undefined,
     });
     expect(await primary(page, "plan-saved-intelligent", { preview: { previewToken: "not-a-token" } })).toMatchObject({
-      enabled: false, reason: "Couldn’t load plan details", reasonKey: "v4_reason_run_plan_preview",
+      enabled: false, reason: "Couldn't load plan details", reasonKey: "v4_reason_run_plan_preview",
     });
   });
 
@@ -9195,7 +9195,7 @@ test.describe("plan primary action", () => {
     // plan-cadence-blocked: Kitchen holds invalid_cadence_policy and mop_progress_unverified; progress wins.
     expect(await primary(page, "plan-cadence-blocked", { state: run })).toEqual({
       id: "run-plan", label: "Run plan", labelKey: "v4_action_run_plan", enabled: false,
-      reason: "Reset {room}’s progress to run this plan.",
+      reason: "Reset {room}'s progress to run this plan.",
       reasonKey: "v4_reason_plan_room_progress",
       reasonPlaceholders: { room: "Kitchen" },
       jump: { label: "Review {room}", labelKey: "v4_review_room", labelPlaceholders: { room: "Kitchen" }, roomId: "room-a" },
@@ -9257,7 +9257,7 @@ test.describe("plan primary action", () => {
     }, GALLERY_TAG);
     // The reason ends in the link that opens that room.
     await expect(gallery.locator(".action-reason")).toHaveText(
-      "Reset Kitchen’s progress to run this plan. Review Kitchen",
+      "Reset Kitchen's progress to run this plan. Review Kitchen",
     );
   });
 });
@@ -10066,7 +10066,7 @@ test.describe("plan shell", () => {
     const gallery = await wide(page, "plan-cadence-blocked");
     await intent(page, { type: "set-plan-view", view: "run" });
     const reason = gallery.locator(".workflow > .action-bar .action-reason");
-    await expect(reason).toContainText("Reset Kitchen’s progress to run this plan.");
+    await expect(reason).toContainText("Reset Kitchen's progress to run this plan.");
     await expect(reason.locator("bdi").first()).toHaveText("Kitchen");
     const review = reason.getByRole("button", { name: "Review Kitchen", exact: true });
     await expect(review.locator("bdi")).toHaveText("Kitchen");
@@ -10104,7 +10104,7 @@ test.describe("plan shell", () => {
     const gallery = await wide(page, "plan-dirty");
     const dialog = gallery.getByRole("dialog", { name: "Unsaved changes" });
     await gallery.getByRole("button", { name: "Cancel", exact: true }).click();
-    await expect(dialog).toHaveAccessibleDescription("Discarding leaves “Daily clean” unchanged.");
+    await expect(dialog).toHaveAccessibleDescription("Discarding leaves \"Daily clean\" unchanged.");
     await expect(dialog.getByRole("button")).toHaveText(["Keep editing", "Save", "Discard"]);
     await expect(dialog.getByRole("button", { name: "Keep editing", exact: true })).toBeFocused();
     await scenario(gallery, "plan-new");
@@ -10118,7 +10118,7 @@ test.describe("plan shell", () => {
     await scenario(gallery, "area-review-rebind");
     await patch(page, { areaDraft: { dirty: true } });
     await gallery.getByRole("button", { name: "Back to Custom areas", exact: true }).click();
-    await expect(dialog).toHaveAccessibleDescription("Discarding leaves “Entryway” unchanged.");
+    await expect(dialog).toHaveAccessibleDescription("Discarding leaves \"Entryway\" unchanged.");
   });
 
   test("Save in Unsaved changes waits while saving, then goes on, or keeps the draft after a failure", async ({ page }) => {
@@ -10707,7 +10707,7 @@ test.describe("Map Studio resolved theme colours", () => {
     await gallery.getByRole("button", { name: /^Brush width, / }).click();
     await expect.poll(() => style(gallery.getByRole("slider", { name: "Brush width slider" }), "accentColor"), "brush slider").toBe(indicator);
 
-    // Edit’s "Plan enabled" switch, on for an enabled plan.
+    // Edit's "Plan enabled" switch, on for an enabled plan.
     await gallery.evaluate((element) => element.setScenario("plan-saved-intelligent"));
     await settleWorkspace(gallery);
     await gallery.getByRole("button", { name: "Edit Daily clean", exact: true }).click();

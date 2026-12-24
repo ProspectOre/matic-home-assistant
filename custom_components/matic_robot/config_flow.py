@@ -595,6 +595,15 @@ class MaticRobotConfigFlow(PairingImportFlow, config_entries.ConfigFlow, domain=
             progress_task=progress_task,
         )
 
+    async def async_step_no_adapter(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """Show the page again; Home Assistant needs a handler for every step."""
+        del user_input
+        if self._advanced_import_route is None:
+            return self.async_abort(reason="pairing_session_expired")
+        return self._show_no_adapter(*self._advanced_import_route)
+
     async def async_step_pair(
         self, user_input: dict[str, Any] | None = None
     ) -> config_entries.ConfigFlowResult:
@@ -1207,14 +1216,6 @@ class MaticRobotConfigFlow(PairingImportFlow, config_entries.ConfigFlow, domain=
             description_placeholders={
                 "name": entry.title,
                 "help_url": BLUETOOTH_HELP_URL,
-                "adapter_note": (
-                    "This Home Assistant has no Bluetooth adapter it can use "
-                    "directly. Bluetooth proxies cannot pair the robot. "
-                    "After checking the robot address, choose Advanced options "
-                    "to import a pairing made on another device. "
-                    if self._import_available()
-                    else ""
-                ),
             },
         )
 
@@ -1256,19 +1257,7 @@ class MaticRobotConfigFlow(PairingImportFlow, config_entries.ConfigFlow, domain=
             error = _recovery_error(err)
         else:
             if not async_has_local_bluetooth_adapter(self.hass):
-                self._advanced_import_route = ("recover_identity", "recover")
-                return self.async_show_menu(
-                    step_id="recover_identity",
-                    menu_options=["advanced_options"],
-                    description_placeholders={
-                        "name": entry.title,
-                        "help_url": BLUETOOTH_HELP_URL,
-                        "adapter_note": (
-                            "Use Advanced options to import a pairing made on "
-                            "another device."
-                        ),
-                    },
-                )
+                return self._show_no_adapter("recover_identity", "recover")
             self._async_start_pairing("matic_robot_recover_identity")
             return self._async_pairing_progress("recover_identity")
         return self._show_recovery_form({"base": error})

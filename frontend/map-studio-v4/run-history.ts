@@ -67,9 +67,9 @@ export class MaticRunHistoryV4 extends LitElement {
 :host { display: block; min-inline-size: 0; }
 .stack { display: grid; gap: var(--ms-space-3); }
 .feed { display: grid; gap: var(--ms-space-4); }
-.scope-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(6rem, 100%), 1fr)); gap: var(--ms-space-2); }
-.scope-filters label { display: grid; }
-/* Three filters share a phone's width, so the text keeps the room the chevron leaves. Large text wraps them. */
+.scope-filters { display: flex; flex-wrap: wrap; gap: var(--ms-space-2); }
+.scope-filters > * { display: grid; flex: 1 1 min(100%, max(6rem, var(--longest) * .58em + 2rem)); min-inline-size: 0; }
+/* Three filters share a phone's width in English. A longer language or larger text wraps them instead of cutting them off. */
 .scope-filters .ms-select { padding-inline: var(--ms-space-2) 1.5rem; }
 .map-history { justify-self: start; }
 .day { display: grid; gap: var(--ms-space-2); }
@@ -88,7 +88,7 @@ export class MaticRunHistoryV4 extends LitElement {
 .photo-entry { display:flex; align-items:center; flex-wrap:wrap; }
 .photo-entry > .ms-row { flex:1 1 9rem; }
 .thumbs { display:flex; gap:.25rem; padding-inline:.625rem; flex-wrap:wrap; }
-.thumbs button { display:grid; place-items:center; padding:0; min-block-size:var(--ms-control); min-inline-size:var(--ms-control); cursor:pointer; border:none; background:transparent; border-radius:.5rem; }
+.thumbs button { display:grid; place-items:center; padding:0; min-block-size:var(--ms-control); min-inline-size:var(--ms-control); cursor:pointer; border:none; background:transparent; border-radius:var(--ms-radius-sm); }
 .thumbs button:focus-visible { outline:2px solid var(--ms-accent); }
 .thumbs:empty { display: none; }
 .thumbs img { inline-size: 3rem; block-size: 2.25rem; object-fit: cover; border-radius: var(--ms-radius-sm); background: var(--ms-surface-sunken); }
@@ -99,11 +99,11 @@ export class MaticRunHistoryV4 extends LitElement {
 .run-photo time { font:var(--ms-t-meta); }
 .run-photo .extra { position:absolute; inset-inline-end:4px; inset-block-start:4px; background:var(--ms-surface-card); padding:2px 6px; border-radius:var(--ms-radius-sm); font:var(--ms-t-meta); }
 .more { min-block-size:var(--ms-control); }
-.review { display:grid; gap:.5rem; background:var(--ms-surface-card); border-radius:1.25rem; padding:.75rem 1rem; }
+.review { display:grid; gap:.5rem; background:var(--ms-surface-card); border-radius:var(--ms-radius-md); padding:.75rem 1rem; }
 .review header { display:flex; align-items:center; gap:.75rem; justify-content:space-between; }
 .review header div { display:grid; gap:.125rem; min-inline-size:0; overflow-wrap:anywhere; }
 .review h3 { margin:0; font:var(--ms-t-title); }
-.review header button { min-block-size:var(--ms-control); border-radius:1rem; }
+.review header button { min-block-size:var(--ms-control); }
 .review .trail-scrubber { text-align:center; }
 .review .trail-scrubber input { accent-color:var(--ms-accent); margin:0; }
 .playback { display:flex; align-items:center; gap:.75rem; }
@@ -113,7 +113,7 @@ export class MaticRunHistoryV4 extends LitElement {
 .entry > .stack p { margin:0; }
 .entry .result { margin-block-start:.375rem; color:var(--ms-text); font-weight:var(--ms-w-medium); }
 .entry .guidance { font:var(--ms-t-meta); color:var(--ms-text-quiet); line-height:1.45; }
-.entry .ms-btn { min-block-size:var(--ms-control); border-radius:.875rem; }
+.entry .ms-btn { min-block-size:var(--ms-control); }
 .trail-scrubber input { inline-size: 100%; min-block-size:var(--ms-control); }
 /* 21dvh: on a phone the trail's button, preview and scrubber fit the half sheet under a full-height grip. */
 .trail-preview { display: block; inline-size:100%; block-size:clamp(9rem, 21dvh, 17rem); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-sm); background: var(--ms-surface-sunken); }
@@ -818,7 +818,7 @@ export class MaticRunHistoryV4 extends LitElement {
     const grouped = groupActivityDays(filtered.slice(0, this._shown));
     return html`
       <section class="feed" aria-label=${this.#t("v4_activity_timeline", "Activity timeline")}>
-        <div class="scope-filters">
+        <div class="scope-filters" style=${`--longest: ${Math.max(this.#t("v4_activity_all", "Overview").length, (this._room ?? this.#t("v4_activity_all_rooms", "All rooms")).length, this._day ? 12 : this.#t("v4_activity_all_days", "All days").length)}`}>
           <select class="ms-select" data-launcher="type" aria-label=${this.#t("v4_activity_filter_kind", "Filter by type")}
             @change=${(event: Event) => {
               this._kind = (event.currentTarget as HTMLSelectElement).value as ActivityKindFilter;
@@ -979,8 +979,8 @@ export class MaticRunHistoryV4 extends LitElement {
     }
     const cleans = this._kind === "all" || this._kind === "cleans";
     const failure = cleans && resource.status === "error" ? html`<div>
-      <p id="history-error" role="status">${history ? this.#t("v4_runs_stale", "Showing saved cleans. Couldn’t refresh history.")
-        : this.#t("v4_runs_unavailable", "Couldn’t load cleaning history.")}</p>
+      <p id="history-error" role="status">${history ? this.#t("v4_runs_stale", "Showing saved cleans. Couldn't refresh history.")
+        : this.#t("v4_runs_unavailable", "Couldn't load cleaning history.")}</p>
       <button class="ms-btn ms-btn--secondary" type="button" aria-describedby="history-error" @click=${() => this.emit({ type: "open-workflow", workflow: "runs" })}>${this.#t("v4_retry", "Try again")}</button></div>` : nothing;
     // Keep the timeline mounted while the independent clean history loads.
     const loading = cleans && !history && failure === nothing;

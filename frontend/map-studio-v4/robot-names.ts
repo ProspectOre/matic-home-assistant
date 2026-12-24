@@ -62,7 +62,6 @@ class RobotNames extends LitElement {
 
   static override styles = [tokens, base, controls, formControls, listStyles, css`
 :host { display: block; min-inline-size: 0; }
-.group { border: 1px solid var(--ms-line); }
 .open > button.ms-row { --ms-local: inherit; padding-inline: var(--ms-space-4); border-radius: inherit; }
 .message, .note { margin: 0; padding: 0 var(--ms-space-4) var(--ms-space-3); color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 .message .ms-btn { margin-block-start: var(--ms-space-2); }
@@ -221,7 +220,7 @@ form [role="alert"] { color: color-mix(in srgb, var(--ms-danger) 82%, var(--ms-t
 
   protected override render() {
     const open = this.#open;
-    return html`<div class="ms-group group"><div class="open">
+    return html`<div class="ms-group"><div class="open">
       <button class="ms-row" type="button" aria-expanded=${String(open)} ?disabled=${!this.connected && !open}
         @click=${(event: Event) => this.#toggle(event)}>
         <span class="ms-row__body"><strong>${this.#t("v4_names", "Names")}</strong>

@@ -100,7 +100,7 @@ test("an empty list and a failed read say what to do", async ({ page }) => {
   await toggle.click();
   await page.evaluate(() => { window.__schedulesUnread = true; });
   await toggle.click();
-  await expect(section.getByRole("status")).toHaveText("Couldn’t read the robot's schedules. Check that the robot is online, then try again.");
+  await expect(section.getByRole("status")).toHaveText("Couldn't read the robot's schedules. Check that the robot is online, then try again.");
   await page.evaluate((rows) => { window.__schedulesUnread = false; window.__schedules = rows; }, SCHEDULES);
   await section.getByRole("button", { name: "Try again" }).click();
   await expect(section.getByRole("switch", { name: "Morning" })).toBeVisible();
@@ -117,6 +117,9 @@ test("a new cleaning schedule says what is missing, then sends what was chosen @
   await expect(form.getByLabel("Name")).toBeFocused();
   await save.click();
   await expect(problem).toHaveText("Enter a name.");
+  // The refusal stands under the field it is about, and typing starts there.
+  await expect(form.getByLabel("Name")).toBeFocused();
+  await expect(form.getByLabel("Name")).toHaveAccessibleDescription("Enter a name.");
   await form.getByLabel("Name").fill(" After dinner ");
   await save.click();
   await expect(problem).toHaveText("Choose at least one day.");
@@ -124,6 +127,7 @@ test("a new cleaning schedule says what is missing, then sends what was chosen @
   await form.getByRole("button", { name: "Monday" }).click();
   await save.click();
   await expect(problem).toHaveText("Enter a time.");
+  await expect(form.getByLabel("Time")).toBeFocused();
   await form.getByLabel("Time").fill("20:05");
   await save.click();
   await expect(problem).toHaveText("Choose at least one room.");
@@ -224,7 +228,7 @@ test("another form starts empty, and an add that arrived late keeps what was ent
   // The robot went offline: neither the save nor the read after it works.
   await page.evaluate(() => { window.__scheduleRefusal = [503, "robot_unavailable"]; window.__schedulesUnread = true; });
   await form.getByRole("button", { name: "Save" }).click();
-  await expect(section.getByRole("status")).toContainText("Couldn’t read the robot's schedules");
+  await expect(section.getByRole("status")).toContainText("Couldn't read the robot's schedules");
   await expect(form.getByLabel("Time")).toHaveValue("07:00");
 });
 

@@ -320,6 +320,7 @@ test("room names wait for first-map admission, retain live/history comparison la
       const whileLoading = { loads, names: names.length, statuses: [...statuses], mode: renderer.diagnostics().mode };
       resolveLoad({
         OverlayGeometry,
+        drawMapMarkers() {},
         drawRoomNames(context, rooms, _palette, _bounds, _area, _selected, _positions, _previous) {
           for (const label of rooms) context.fillText(label.name, 80, 80);
           return { offsets: new Map(), retryWithoutHistory: false, unplaced: new Set() };
@@ -351,7 +352,7 @@ test("room names wait for first-map admission, retain live/history comparison la
         loadRendererLayers: async () => {
           lateLoads += 1;
           importAfterFirstFrame = lateFirstFrame;
-          return { OverlayGeometry, drawRoomNames: () => ({ offsets: new Map(), retryWithoutHistory: false, unplaced: new Set() }) };
+          return { OverlayGeometry, drawMapMarkers() {}, drawRoomNames: () => ({ offsets: new Map(), retryWithoutHistory: false, unplaced: new Set() }) };
         },
       });
       const noMap = stateFor({ optionalUiReady: true, labelsVisible: true, view: "top",
