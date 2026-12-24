@@ -429,7 +429,7 @@ export class MaticMapShellV4 extends LitElement {
   // The slot's Close clears the notice; the toast's control only hides the
   // toast, so it is named for that.
   #noticeBody(notice: WorkspaceNotice, close: () => void, label: string) {
-    return html`${icon(NOTICE_ICONS[notice.tone])}<span class="notice-text">${messageText(this.#t(notice.key, notice.fallback, notice.placeholders))}</span><button
+    return html`${icon(NOTICE_ICONS[notice.tone])}<span class="notice-text">${messageText(this.#t(notice.key, notice.fallback, notice.placeholders), notice.placeholders)}</span><button
       class="ms-btn ms-btn--icon"
       type="button"
       aria-label=${label}

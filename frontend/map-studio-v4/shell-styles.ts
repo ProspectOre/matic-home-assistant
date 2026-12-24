@@ -156,8 +156,6 @@ export const shellStyles = [tokens, base, controls, statusStyles, css`
     .compact .workflow-body { flex-basis: 5rem; }
     :is(.panel-top, .sheet-body, .workflow-body):focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: -2px; }
 
-    [data-notice-slot] { margin-block-start: var(--ms-space-3); }
-    .narrow [data-notice-slot] { margin-block-end: var(--ms-space-2); }
     /* One placement: centred in the map canvas, --ms-toast-offset up. */
     .notice-toast {
       position: absolute;
@@ -171,8 +169,6 @@ export const shellStyles = [tokens, base, controls, statusStyles, css`
     }
     .notice-toast[hidden] { display: none; }
 
-    .problem { display: grid; gap: var(--ms-space-3); justify-items: start; padding: var(--ms-space-4); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); }
-    .problem p { margin: 0; font-weight: var(--ms-w-medium); }
     .loading { margin: 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 
 
@@ -274,7 +270,7 @@ export const shellStyles = [tokens, base, controls, statusStyles, css`
 
     @media (forced-colors: active) {
       .ms-tabbar > [aria-current="page"] .ms-icon { forced-color-adjust: none; color: HighlightText; background: Highlight; }
-      .now-pill, .mobile-sheet, .problem, .notice { border: 1px solid CanvasText; }
+      .now-pill, .mobile-sheet, .notice { border: 1px solid CanvasText; }
       .sheet-handle { background: CanvasText; }
     }
 

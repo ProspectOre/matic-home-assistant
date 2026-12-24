@@ -6,6 +6,7 @@
 import { expect, test } from "@playwright/test";
 import { loadGallery } from "./map_studio_v4_gallery.mjs";
 import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
+import { mark, tokenColor } from "./message_mark.mjs";
 
 const VACUUM = { entity_id: "vacuum.synthetic_robot" };
 /** Home Assistant picks the rooms, so their routines and daily limits apply. */
@@ -110,6 +111,7 @@ test("a refused Stop says so where it was pressed and lets the user press it aga
   const stop = gallery.getByRole("button", { name: "Stop cleaning", exact: true });
   await stop.click();
   await expect(gallery.getByRole("alert")).toHaveText("Check whether the robot stopped.");
+  expect(await mark(gallery.getByRole("alert"))).toEqual({ color: await tokenColor(gallery.getByRole("alert"), "--ms-danger"), drawn: true });
   await expect(stop).not.toHaveAttribute("aria-disabled", "true");
 });
 
