@@ -12,12 +12,13 @@ test.beforeEach(() => test.setTimeout(180_000));
 test("a room mapped in the Matic app joins the clean and is brought forward", async ({ page, robot }) => {
   const { entry_id: entry } = await robot.state();
   await openMaticMap(page);
-  // Matic Map reads the map as it opens, at most every 10 seconds.
-  await page.waitForTimeout(10_000);
   await robot.step("map_hall");
   try {
-    await openMaticMap(page);
-    await expect.poll(async () => Object.values((await entity(page, "^vacuum\\.")).attributes.rooms ?? {}), { timeout: 30_000 }).toContain("Hall");
+    // A page that read the map less than 10 seconds ago leaves it for the next opening.
+    await expect(async () => {
+      await openMaticMap(page);
+      await expect.poll(async () => Object.values((await entity(page, "^vacuum\\.")).attributes.rooms ?? {}), { timeout: 12_000 }).toContain("Hall");
+    }).toPass({ timeout: 60_000 });
     const panel = cleaningPanel(page);
     const cleanAll = panel.getByRole("button", { name: "Clean everything", exact: true });
     await expect(cleanAll).toBeEnabled({ timeout: 60_000 });

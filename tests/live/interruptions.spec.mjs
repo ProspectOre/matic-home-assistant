@@ -2,7 +2,7 @@
 import { expect } from "@playwright/test";
 import { fitMap, selectMapView } from "../browser/map_studio_v4_gallery.mjs";
 import { spaceTab } from "../browser/map_studio_v4_space_nav.mjs";
-import { callWS, cleaningPanel, openMaticMap, received, robotIs, statusBar, tapMap, test, workspaceState } from "./live_robot.mjs";
+import { callWS, cleaningPanel, entity, openMaticMap, received, robotIs, statusBar, tapMap, test, workspaceState } from "./live_robot.mjs";
 
 const pageShows = (page, activity) =>
   expect.poll(async () => (await workspaceState(page))?.activity, { timeout: 60_000 }).toBe(activity);
@@ -30,8 +30,15 @@ async function reachDock(page, robot) {
 }
 
 // A failed test must not leave the robot out for the next one.
-test.afterEach(async ({ robot }) => {
-  if ((await robot.state()).phase !== "docked") await robot.step("dock").catch(() => null);
+test.afterEach(async ({ page, robot }) => {
+  if ((await robot.state()).phase === "docked") return;
+  link.down = false;
+  await page.context().setOffline(false);
+  await page.goto("/matic-map");
+  await pageShows(page, "cleaning");
+  await callWS(page, { type: "call_service", domain: "vacuum", service: "return_to_base", target: { entity_id: (await entity(page, "^vacuum\\.")).id } });
+  await robotIs(robot, "returning");
+  await robot.step("arrive_at_dock");
 });
 
 async function plans(page) {
@@ -156,9 +163,8 @@ test("a reload while a plan is saved leaves one plan", async ({ page }) => {
   await panel.getByRole("checkbox", { name: "Include Kitchen" }).check();
   await panel.getByRole("button", { name: "Save", exact: true }).click();
   await page.waitForTimeout(100);
-  await page.reload();
-  await expect.poll(() => plans(page), { timeout: 30_000 }).toEqual(["Reloaded"]);
   await openMaticMap(page);
+  await expect.poll(() => plans(page), { timeout: 30_000 }).toEqual(["Reloaded"]);
   await spaceTab(page, "Plans").click();
   await expect(panel.getByRole("button", { name: "Run Reloaded", exact: true })).toBeVisible();
   await panel.getByRole("button", { name: /^Reloaded/u }).first().click();
@@ -204,4 +210,22 @@ test("a page left in the background catches up when it is seen again", async ({ 
   await expect(action(page, STOP)).toBeEnabled({ timeout: 30_000 });
   await action(page, STOP).click();
   await reachDock(page, robot);
+});
+
+test("a double press on Done closes the plan editor and runs nothing", async ({ page, robot }) => {
+  const panel = cleaningPanel(page);
+  await callWS(page, { type: "call_service", domain: "matic_robot", service: "save_plan",
+    service_data: { name: "Pressed twice", rooms: [{ room: "Kitchen" }] }, target: { entity_id: (await entity(page, "^vacuum\\.")).id } });
+  try {
+    const sent = await received(robot);
+    await spaceTab(page, "Plans").click();
+    await panel.getByRole("button", { name: /^Pressed twice/u }).first().click();
+    await panel.getByRole("button", { name: "Done", exact: true }).dblclick({ delay: 40 });
+    await expect(panel.getByRole("button", { name: "Run Pressed twice", exact: true })).toBeEnabled({ timeout: 30_000 });
+    await page.waitForTimeout(2_000);
+    expect(await received(robot)).toBe(sent);
+  } finally {
+    await callWS(page, { type: "call_service", domain: "matic_robot", service: "delete_plan",
+      service_data: { plan: "Pressed twice" }, target: { entity_id: (await entity(page, "^vacuum\\.")).id } });
+  }
 });

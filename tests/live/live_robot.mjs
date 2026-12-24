@@ -6,7 +6,10 @@ export const test = baseTest.extend({
     const show = (kind, text) => console.log(`[${kind}] ${testInfo.title.slice(0, 50)}: ${text.slice(0, 300)}`);
     page.on("pageerror", (error) => show("pageerror", `${error.message} ${error.stack ?? ""}`));
     page.on("console", (message) => { if (message.type() === "error") show("console", `${message.text()} @${message.location().url}`); });
+    page.on("requestfailed", (request) => show("failed", `${request.url()} ${request.failure()?.errorText}`));
+    page.on("response", (response) => { if (response.status() >= 400) show("status", `${response.status()} ${response.url()}`); });
     await use();
+    if (testInfo.status !== testInfo.expectedStatus) for (const line of (await page.locator("body").ariaSnapshot().catch(() => "")).split("\n").slice(0, 90)) console.log(`[aria] ${line}`);
   }, { auto: true }],
   robot: async ({ request }, use, testInfo) => {
     const controlURL = testInfo.project.metadata.liveSimulatorControlURL;
