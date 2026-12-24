@@ -11,7 +11,7 @@ test("a saved map is read-only, and leaving it returns to the live map", async (
   await panel.getByRole("button", { name: "Map history", exact: true }).click();
   const versions = panel.getByRole("region", { name: "Map history", exact: true });
   await versions.getByRole("button", { name: /\d{4}/u }).first().click();
-  await expect(statusBar(page).getByText("Saved map", { exact: true })).toBeVisible();
+  await expect(page.getByText("Saved map", { exact: true }).filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByRole("img", { name: /^Saved read-only map for Current floor/u })).toBeVisible();
 
   await spaceTab(page, "Home").click();

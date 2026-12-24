@@ -76,7 +76,8 @@ for (const now of [false, true]) {
 test("the last clean runs again, and Activity shows its rooms and its trail", async ({ page, robot }) => {
   await openMaticMap(page);
   const panel = cleaningPanel(page);
-  await panel.getByRole("button", { name: /^Repeat last clean/u }).click();
+  // The clean before was stopped too early to run again, so the button may offer the ones before it.
+  await panel.getByRole("button", { name: /^(Repeat last clean|Recent cleans)/u }).click();
   await panel.getByRole("button", { name: /Run$/u }).first().click();
   await robotIs(robot, "cleaning");
   await expect(statusBar(page).getByText("Cleaning Kitchen")).toBeVisible({ timeout: 30_000 });

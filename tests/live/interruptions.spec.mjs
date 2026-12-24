@@ -187,8 +187,13 @@ test("a reload while a zone is added shows the zone once", async ({ page, robot 
   await page.reload();
   await openMap();
   expect((await robot.state()).zones).toBe(1);
-  await tapMap(page, ...SPOT);
-  await page.getByRole("button", { name: /^Remove/u }).click();
+  // The robot confirms the zone a few seconds after the reload.
+  const remove = page.getByRole("button", { name: /^Remove/u });
+  await expect(async () => {
+    await tapMap(page, ...SPOT);
+    await expect(remove).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 60_000 });
+  await remove.click();
   await page.getByRole("button", { name: "Remove zone", exact: true }).last().click();
   await expect.poll(async () => (await robot.state()).zones, { timeout: 30_000 }).toBe(0);
 });
