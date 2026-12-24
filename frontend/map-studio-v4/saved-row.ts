@@ -102,8 +102,8 @@ const savedRow = (host: SavedRowHost, row: SavedRow) => {
   const instead = capped ?? (review && action.reason ? actionReason(t, action, false, emit)
     : checking ? t("v4_checking_schedule", "Loading plan…")
     : occupied && check ? t("v4_plan_all_occupied", "All rooms are occupied")
-    : recheck && check ? t("v4_plan_count_unverified", "Today’s clean count is unavailable")
-    : check ? t("v4_reason_run_plan_preview", "Couldn’t load plan details") : null);
+    : recheck && check ? t("v4_plan_count_unverified", "Today's clean count is unavailable")
+    : check ? t("v4_reason_run_plan_preview", "Couldn't load plan details") : null);
   const warning = instead === null && !paused && !held && !enabled && action?.reason ? action : null;
   const described = instead !== null || warning ? reasonId : null;
   const body = html`<span class="ms-row__body">

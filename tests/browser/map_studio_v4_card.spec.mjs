@@ -128,7 +128,8 @@ test("without the Map camera the card keeps its controls and says why it has no 
 
 test("a robot that is gone or out of reach offers no button, and never another robot", async ({ page }) => {
   const card = await loadCard(page, { config: { entity: "vacuum.removed" } });
-  await expect(card.locator(".now-title")).toBeVisible();
+  await expect(card.locator(".now-title")).toHaveText("Selected robot unavailable");
+  await expect(card.locator(".now-detail")).toHaveText("Edit this card to choose another robot.");
   await expect(card.getByRole("button")).toHaveCount(0);
   await card.evaluate((element) => element.setConfig({ type: "custom:matic-map-card", entity: "vacuum.synthetic_robot" }));
   await expect(button(card, "Clean everything")).toBeVisible();
@@ -247,10 +248,11 @@ test("a card taken off the page asks for no translations until it returns", asyn
     }
     const away = count;
     document.getElementById("cell").append(card);
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    return [away, count];
+    window.__asked = () => count;
+    return away;
   });
-  expect(asked).toEqual([0, 1]);
+  expect(asked).toBe(0);
+  await expect.poll(() => page.evaluate(() => window.__asked())).toBe(1);
 });
 
 test("a card whose module fails to load says what to do", async ({ page }) => {

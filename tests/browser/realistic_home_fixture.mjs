@@ -15,7 +15,7 @@ const ROOMS = [
   ["hall", "Hallway", rect(0, 3.5, 12, 4.7)],
   ["primary", "Primary bedroom", rect(0, 4.7, 4.5, 9)],
   ["bath", "Primary bathroom", rect(4.5, 4.7, 6.5, 9)],
-  ["kids", "Kids’ bedroom", rect(6.5, 4.7, 9, 9)],
+  ["kids", "Kids' bedroom", rect(6.5, 4.7, 9, 9)],
   ["office", "Home office", rect(9, 4.7, 12, 7)],
   ["mud", "Laundry and mudroom", rect(9, 7, 12, 9)],
 ].map(([key, name, boundary]) => ({ room_id: `room_${key}`, name, boundary }));
@@ -30,7 +30,7 @@ const AREAS = [
   area("pet-bowls", "Pet bowls", 0.8, 0.8, { cleaning_mode: "vacuum_and_mop", coverage_setting: "heavy_duty" }),
   area("island", "Around the kitchen island and under the breakfast bar stools", 2.4, 2.2, { coverage_setting: "quick" }),
   area("sofa-rug", "Sofa rug 🛋️", 9.8, 1.6),
-  area("play-mat", "Kids’ play mat", 7.6, 6.8, { coverage_setting: "heavy_duty" }),
+  area("play-mat", "Kids' play mat", 7.6, 6.8, { coverage_setting: "heavy_duty" }),
   area("café", "Café corner", 11.2, 0.6),
   area("مدخل", "السجادة قرب الباب", 3.2, 4.2),
   area("porch", "Old porch mat", 11.4, 8.4, { status: "review", can_rebind: true }),
@@ -60,7 +60,7 @@ const plan = (id, name, run, steps, extra = {}) => {
 };
 const PLANS = [
   plan("daily", "Daily clean", "intelligent", [{ room: "kitchen" }, { room: "dining" }, { room: "living" }, { room: "hall" }, { area: "entry" }]),
-  plan("weekend", "Weekend deep clean with the kids’ rooms and the mudroom", "ordered",
+  plan("weekend", "Weekend deep clean with the kids' rooms and the mudroom", "ordered",
     ROOMS.map(({ room_id }) => ({ room: room_id.slice(5), mode: "vacuum_and_mop", coverage: "heavy_duty" }))),
   plan("bedrooms", "Bedrooms", "ordered", [{ room: "primary" }, { room: "bath" }, { room: "kids" }, { room: "gone" }]),
   plan("after-dinner", "After dinner", "ordered", [{ room: "kitchen" }, { area: "dining-table" }, { area: "island", coverage: "quick" }, { area: "pet-bowls" }]),

@@ -7,6 +7,7 @@ import { icon, iconChevronDown, iconChevronUp } from "./icons";
 import { listStyles } from "./list-styles";
 import { translate } from "./localize";
 import { base, tokens } from "./tokens";
+import { alertStyles } from "./message-styles";
 
 /** The longest name the server takes (names_view.py). */
 const MAX_NAME = 64;
@@ -60,9 +61,8 @@ class RobotNames extends LitElement {
     localize: { attribute: false },
   };
 
-  static override styles = [tokens, base, controls, formControls, listStyles, css`
+  static override styles = [tokens, base, controls, formControls, listStyles, alertStyles, css`
 :host { display: block; min-inline-size: 0; }
-.group { border: 1px solid var(--ms-line); }
 .open > button.ms-row { --ms-local: inherit; padding-inline: var(--ms-space-4); border-radius: inherit; }
 .message, .note { margin: 0; padding: 0 var(--ms-space-4) var(--ms-space-3); color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 .message .ms-btn { margin-block-start: var(--ms-space-2); }
@@ -71,7 +71,6 @@ li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ms-space-2)
 li > .ms-row__body { overflow-wrap: anywhere; }
 form { display: grid; flex: 1; gap: var(--ms-space-2); min-inline-size: 0; }
 form p { margin: 0; }
-form [role="alert"] { color: color-mix(in srgb, var(--ms-danger) 82%, var(--ms-text)); }
 .actions { display: flex; flex-wrap: wrap; gap: var(--ms-space-2); }
 .actions .ms-btn { flex: 1 1 auto; }
 `];
@@ -204,7 +203,7 @@ form [role="alert"] { color: color-mix(in srgb, var(--ms-danger) 82%, var(--ms-t
           aria-describedby="name-note" @input=${(event: Event) => { this.#draft = (event.currentTarget as HTMLInputElement).value; }}
           @keydown=${(event: KeyboardEvent) => { if (event.key === "Escape" && !this.#busy) { event.stopPropagation(); this.#done(target); } }}></label>
       ${note ? html`<p class="ms-meta" id="name-note">${note}</p>` : nothing}
-      ${this.#error ? html`<p class="ms-meta" role="alert">${this.#error}</p>` : nothing}
+      ${this.#error ? html`<p role="alert">${this.#error}</p>` : nothing}
       <div class="actions">
         <button class="ms-btn ms-btn--secondary" type="button" ?disabled=${this.#busy} @click=${() => this.#done(target)}>${this.#t("v4_cancel", "Cancel")}</button>
         <button class="ms-btn ms-btn--primary" type="submit" ?disabled=${this.#busy || !this.connected}>${this.#busy ? this.#t("v4_saving", "Saving…") : this.#t("v4_save", "Save")}</button>
@@ -221,7 +220,7 @@ form [role="alert"] { color: color-mix(in srgb, var(--ms-danger) 82%, var(--ms-t
 
   protected override render() {
     const open = this.#open;
-    return html`<div class="ms-group group"><div class="open">
+    return html`<div class="ms-group"><div class="open">
       <button class="ms-row" type="button" aria-expanded=${String(open)} ?disabled=${!this.connected && !open}
         @click=${(event: Event) => this.#toggle(event)}>
         <span class="ms-row__body"><strong>${this.#t("v4_names", "Names")}</strong>

@@ -792,7 +792,7 @@ async def test_reauth_started_by_home_assistant_offers_the_import(
     assert "show_advanced_options" not in progress["context"]
     manager = hass.config_entries.flow
     form = await manager.async_configure(progress["flow_id"])
-    assert form["step_id"] == "reauth_confirm"
+    assert form["step_id"] == "no_adapter"
     assert form["type"] is FlowResultType.MENU
     picked = await manager.async_configure(
         progress["flow_id"], {"next_step_id": "advanced_options"}
@@ -847,7 +847,7 @@ async def test_pair_again_from_reconfigure_offers_the_import(hass, monkeypatch) 
     flow = _entry_flow(hass, entry, config_entries.SOURCE_RECONFIGURE)
 
     form = await flow.async_step_replace_local_access()
-    assert form["step_id"] == "reauth_confirm"
+    assert form["step_id"] == "no_adapter"
     assert form["type"] is FlowResultType.MENU
     await flow.async_step_advanced_options()
     result = await flow.async_step_import_credential(

@@ -1057,7 +1057,7 @@ export class EffectController {
         await this.saveArea(settled);
         return;
       case "save-plan":
-        // A clean saved plan has nothing to write: Done returns to the editor’s launcher.
+        // A clean saved plan has nothing to write: Done returns to the editor's launcher.
         if (this.#store.value.planDraft.id && !this.#store.value.planDraft.dirty) {
           this.#store.dispatch(leavePlanEditor(this.#store.value));
           settled?.(true);

@@ -59,7 +59,7 @@ robot's bond on the host, reopen Pairing mode, and retry setup.
 When Home Assistant requests reauthentication, repeat the pairing steps; the
 saved credential changes only after the new connection succeeds. You can also
 replace it through **Reconfigure**. Use a local adapter, including a replacement;
-hosts without one offer **I already have a pairing** instead. See
+hosts without one offer **Advanced options** instead. See
 [Pair on another device](#pair-on-another-device).
 
 ### More than one robot
@@ -115,14 +115,14 @@ pairings made before the reset. See [Pair on another device](#pair-on-another-de
 ## Pair on another device
 
 Experimental. When Home Assistant has no Bluetooth adapter of its own, setup,
-reauthentication, **Pair Home Assistant again** and **Robot was reset** show **I
-already have a pairing**. It never appears on a host with a local adapter;
-pair there instead.
+reauthentication, **Pair Home Assistant again** and **Robot was reset** say so
+and offer **Advanced options**. That page never appears on a host with a local
+adapter; pair there instead.
 
 1. On a Bluetooth-capable computer near the robot, turn on Pairing mode in the
    Matic app and make a pairing with the
    [community pairing tool](#community-pairing-tool).
-2. In Home Assistant, turn on **I already have a pairing**, submit, and paste
+2. In Home Assistant, choose **Advanced options** and paste
    the pairing. A `Bearer: ` prefix or surrounding quotes are fine.
 3. Home Assistant opens a connection pinned to the robot's certificate and
    checks that the robot accepts the pairing. Nothing is saved until it does;

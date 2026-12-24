@@ -377,13 +377,13 @@ test("privacy saves exclusions and cooldown separately from motion or capture", 
   await expect(controls.getByText("Photo settings saved.")).toBeVisible();
   expect(await page.evaluate(() => window.__photoControls)).toMatchObject({ allowed: false, blocked: ["r3", "r1"], seconds: 1800 });
   await controls.getByRole("button", { name: "New photo check" }).click();
-  await expect(controls.getByText(/Checks are off/)).toBeVisible();
+  await expect(controls.getByText(/Photo checks are off/)).toBeVisible();
   await expect(controls.getByRole("button", { name: "Start check" })).toHaveCount(0);
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 });
 
 for (const [reason, notice] of [
-  ["photo_tour_low_battery", /so the check didn’t finish\. Charge the robot and check any photos below, then try again\./],
+  ["photo_tour_low_battery", /so the check didn't finish\. Charge the robot and check any photos below, then try again\./],
   ["photo_tour_running", /A photo check is already running on this robot/],
   ["photo_tour_timeout", /The check reached its time limit/],
   ["viewpoint_other_floor", /A stop is on another floor/],
@@ -409,7 +409,7 @@ test("a failed privacy update preserves the draft and stays independent of the g
   await controls.getByLabel("Hall").check();
   await page.evaluate(() => { window.__rejectPrivacy = true; });
   await controls.getByRole("button", { name: "Save settings" }).click();
-  await expect(controls.getByText(/Couldn’t save/)).toBeVisible();
+  await expect(controls.getByText(/Couldn't save/)).toBeVisible();
   await expect(controls.getByLabel("Hall")).toBeChecked();
   expect(await page.evaluate(() => window.__photoControls.blocked)).toEqual(["r3"]);
   await page.evaluate(() => { window.__rejectPrivacy = false; });

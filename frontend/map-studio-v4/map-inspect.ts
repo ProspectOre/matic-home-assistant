@@ -12,6 +12,7 @@ import { backingLinks } from "./trail-path";
 import { resolveSceneRoom } from "./spatial-identity";
 import { statusCopy } from "./shell-presentation";
 import { canFollowRobot, canSelectRooms, canShowExactPose, canStartMotion, heldReasonKey, roomKey } from "./state";
+import { keepInView } from "./spot-reveal";
 import { rgba, type CanvasPalette } from "./theme-probe";
 import { motionBlockReason } from "./workflow-actions";
 import { isFloorZone, zoneLabel, zoneNote, zoneStyle, ZONE_FILL_ALPHA } from "./zone-style";
@@ -147,7 +148,7 @@ const drawDraft = (
   context: CanvasRenderingContext2D, { x, y, radius, kind }: CircleDraft, palette: CanvasPalette,
   project: (x: number, y: number) => MapPoint | null,
 ): void => {
-  const colour = zoneStyle(kind as MapZoneOverlay["kind"])?.colour ?? palette.text;
+  const colour = zoneStyle(kind as MapZoneOverlay["kind"])?.colour ?? palette.accent;
   context.beginPath();
   for (let step = 0; step < 48; step += 1) {
     const at = project(x + radius * Math.cos(step * Math.PI / 24), y + radius * Math.sin(step * Math.PI / 24));
@@ -225,7 +226,7 @@ const openForm = async ({ inspected, inspect, current, intent }: InspectContext,
     // The card may have closed or changed while the form loaded.
     if (current() === inspected) inspect(next);
   } catch {
-    intent({ type: "set-notice", notice: { tone: "error", key: "v4_zone_form_failed", fallback: "The form couldn’t load. Check your connection and try again." } });
+    intent({ type: "set-notice", notice: { tone: "error", key: "v4_zone_form_failed", fallback: "The form couldn't load. Check your connection and try again." } });
   }
 };
 const openEditor = (context: InspectContext, next: (module: typeof import("./zone-editor")) => Inspected): Promise<void> =>
@@ -239,7 +240,7 @@ const whileBusy = async (
   inspect(busy);
   const problem = await edit;
   if (current() !== busy) {
-    if (problem) intent({ type: "set-notice", notice: { tone: "error", key: "v4_zone_refused", fallback: "Your last zone edit didn’t go through. {reason}", placeholders: { reason: problem } } });
+    if (problem) intent({ type: "set-notice", notice: { tone: "error", key: "v4_zone_refused", fallback: "Your last zone edit didn't go through. {reason}", placeholders: { reason: problem } } });
   } else if (problem) inspect(refused(problem));
   else close();
 };
@@ -293,7 +294,7 @@ const roomDetails = (context: InspectContext, inspected: Extract<Inspected, { ki
     const replaced = spot !== state.resources.entry?.mapSessionKey;
     return { title: t("v4_stain_title", "Clean a stain"), rows: [], actions: [], edit: stains.stainForm(state, t, stain,
       replaced ? t("v4_zone_map_changed", "The map changed, so nothing was sent. Close this and tap the spot again.")
-        : canAct && enabled ? null : actionReason ?? t("v4_stain_not_ready", "The robot can’t start a clean right now."), {
+        : canAct && enabled ? null : actionReason ?? t("v4_stain_not_ready", "The robot can't start a clean right now."), {
         change: (next) => inspect({ ...inspected, stain: next }),
         cancel: () => inspect(unedited),
         add: () => {
@@ -411,6 +412,7 @@ export const inspectPanel = (context: InspectContext) => {
   return html`
     <style>
       .inspect { padding: var(--ms-space-2) var(--ms-space-3); font: var(--ms-t-meta); }
+      .inspect:has(.zone-edit) { inline-size: 100%; }
       .inspect header { display: flex; align-items: center; justify-content: space-between; gap: var(--ms-space-2); }
       .inspect h2 { margin: 0; font: var(--ms-t-meta); font-weight: var(--ms-w-medium); overflow-wrap: anywhere; }
       .inspect dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.125rem var(--ms-space-2); margin: var(--ms-space-1) 0 0; }
@@ -421,7 +423,8 @@ export const inspectPanel = (context: InspectContext) => {
       .inspect-actions:empty { display: none; }
       .inspect-actions > :is(.ms-btn--primary, .ms-btn--secondary) { flex: 1 1 auto; }
     </style>
-    <section class="inspect ms-surface ms-surface--floating" data-inspect=${inspected.kind} aria-labelledby="inspect-title">
+    <section ${keepInView(inspected, inspected.kind === "robot" ? null : inspected.kind === "zone" ? inspected.at : inspectMarker(context.state, inspected), !!details.edit)}
+      class="inspect ms-surface ms-surface--floating" data-inspect=${inspected.kind} aria-labelledby="inspect-title">
       <header>
         <h2 id="inspect-title" aria-live="polite">${details.title}</h2>
         <button class="ms-btn ms-btn--icon" type="button" aria-label=${t("v4_inspect_close", "Close details")}

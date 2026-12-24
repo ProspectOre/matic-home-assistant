@@ -468,7 +468,7 @@ test.describe("plan Edit with custom areas", () => {
       const areas = Array.from({ length: 100 }, (_, index) => ({ areaId: `spot-${index}`, name: `Spot ${index}`, cleaningMode: "vacuum", coverageSetting: "standard", slot: 3 }));
       element.replaceWorkspaceState({ ...state, planDraft: { ...state.planDraft, areas } });
     });
-    const limit = "Can't add more custom areas until you remove one; a plan holds up to 100.";
+    const limit = "Up to 100 custom areas fit in one plan, so remove one to add another.";
     await expect(gallery.getByText(limit, { exact: true })).toBeVisible();
     const entryway = gallery.getByRole("list", { name: "Custom areas", exact: true }).getByRole("checkbox", { name: "Include Entryway", exact: true });
     await expect(entryway).toHaveAttribute("aria-disabled", "true");
@@ -589,7 +589,7 @@ test.describe("Custom areas with plans", () => {
       }
       element.replaceWorkspaceState(state);
     });
-    const blocked = gallery.getByRole("dialog", { name: "Can’t delete “Entryway”" });
+    const blocked = gallery.getByRole("dialog", { name: "Can't delete \"Entryway\"" });
     await expect(blocked).toContainText('This is the only area in "Daily clean" and "Spots".');
     await expect(blocked.getByRole("button", { name: "Delete" })).toHaveCount(0);
     await expect(blocked.getByRole("button", { name: "Close" })).toBeFocused();
@@ -601,7 +601,7 @@ test.describe("Custom areas with plans", () => {
     // The refused delete's notice names the plan to change first.
     await expect(gallery.getByText("This is the only area in \"Entryway only\". Add a room or another area to that plan first.").first()).toBeVisible();
     await gallery.evaluate((element) => element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), notice: null, dialog: "confirmDeleteArea" }));
-    const dialog = gallery.getByRole("dialog", { name: "Can’t delete “Entryway”" });
+    const dialog = gallery.getByRole("dialog", { name: "Can't delete \"Entryway\"" });
     await expect(dialog).toContainText('This is the only area in "Entryway only".');
     await expect(dialog.getByRole("button")).toHaveCount(1);
     await dialog.getByRole("button", { name: "Close" }).click();
@@ -967,7 +967,7 @@ test("@mobile daily limits replace Run only when every room is confirmed at its 
   await update(true);
   const shortcut = gallery.locator(".quick-actions .saved-row").filter({ hasText: "Daily clean" });
   await expect(shortcut.getByRole("button", { name: "Check again" })).toBeVisible();
-  await expect(shortcut).toContainText("Today’s clean count is unavailable");
+  await expect(shortcut).toContainText("Today's clean count is unavailable");
   await update(false);
   const reset = "Daily limit reached · Resets at midnight";
   await expect(gallery.locator(".quick-actions .saved-row").filter({ hasText: "Daily clean" })).toContainText(reset);
@@ -979,9 +979,9 @@ test("@mobile daily limits replace Run only when every room is confirmed at its 
   await gallery.locator(".mobile-sheet").screenshot({ path: info.outputPath("all-limited.png"), scale: "css", animations: "disabled" });
   await update(true);
   await expect(daily).not.toContainText("midnight");
-  await expect(gallery.getByText("Today’s clean count is unavailable", { exact: true })).toBeVisible();
+  await expect(gallery.getByText("Today's clean count is unavailable", { exact: true })).toBeVisible();
   const retry = gallery.getByRole("button", { name: "Check again", exact: true });
-  await expect(retry).toHaveAccessibleDescription("Today’s clean count is unavailable");
+  await expect(retry).toHaveAccessibleDescription("Today's clean count is unavailable");
   await gallery.locator(".mobile-sheet").screenshot({ path: info.outputPath("history-check.png"), scale: "css", animations: "disabled" });
   await gallery.evaluate(el => {
     el.shadowRoot.querySelector("matic-map-shell-v4").addEventListener("matic-workspace-intent", event => {

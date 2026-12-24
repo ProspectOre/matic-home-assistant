@@ -31,7 +31,7 @@ test("a shared schedule's unverified progress loads and resets both modes", asyn
   await openPlanPicker(panel);
   await panel.getByRole("button", { name: /^Daily clean/ }).click();
   await panel.locator("[data-plan-preview]").click();
-  const reason = "Reset Kitchen’s progress to run this plan.";
+  const reason = "Reset Kitchen's progress to run this plan.";
   await expect(panel.getByRole("button", { name: "Run plan Daily clean" })).toBeDisabled();
   await expect(panel.getByRole("paragraph").filter({ hasText: reason })).toBeVisible();
   await panel.getByRole("button", { name: "Edit Daily clean", exact: true }).click();
@@ -42,7 +42,7 @@ test("a shared schedule's unverified progress loads and resets both modes", asyn
   const reset = schedule.getByRole("button", { name: "Reset progress for Kitchen" });
   await expect(reset).toHaveText("Reset progress");
   await reset.click();
-  await expect(panel.getByRole("dialog", { name: "Reset progress?" })).toContainText("Both counts for Kitchen return to zero in “Daily clean”.");
+  await expect(panel.getByRole("dialog", { name: "Reset progress?" })).toContainText("Both counts for Kitchen return to zero in \"Daily clean\".");
   await panel.getByRole("dialog", { name: "Reset progress?" }).getByRole("button", { name: "Reset", exact: true }).click();
   await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls.map(({ service, data }) => [service, data])))
     .toEqual([["reset_room_cadence", { plan: "daily", room_id: "room-a", modes: ["mop", "coverage"] }]]);

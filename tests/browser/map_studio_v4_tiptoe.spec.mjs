@@ -64,7 +64,7 @@ for (const [scenario, expected] of Object.entries(states)) {
     await expect(toggle).toHaveAttribute("aria-checked", expected.checked);
     await expect(toggle).toHaveAccessibleDescription(expected.detail);
     await expect(toggle).toHaveAttribute("aria-disabled", "false");
-    await expect(ui.getByRole("status").filter({ hasText: "couldn’t restore Tiptoe" })).toHaveCount(0);
+    await expect(ui.getByRole("status").filter({ hasText: "couldn't restore Tiptoe" })).toHaveCount(0);
   });
 }
 
@@ -72,8 +72,8 @@ test("a failing restore keeps Tiptoe's row with what Home Assistant is doing and
   // Home Assistant's Tiptoe switch is unknown and its time entities unavailable.
   const ui = await gallery(page, "robot-tiptoe-restoring");
   await expect(ui.getByText("Waiting for Home Assistant to restore Tiptoe.", { exact: true })).toBeVisible();
-  await expect(ui.getByRole("status").filter({ hasText: "couldn’t restore Tiptoe" })).toHaveText(
-    "Home Assistant couldn’t restore Tiptoe after a plan room and keeps trying. If this stays, check Tiptoe in the Matic app.");
+  await expect(ui.getByRole("status").filter({ hasText: "couldn't restore Tiptoe" })).toHaveText(
+    "Home Assistant couldn't restore Tiptoe after a plan room and keeps trying. If this stays, check Tiptoe in the Matic app.");
   await expect(ui.getByRole("switch", { name: "Tiptoe", exact: true })).toHaveCount(0);
   await expect(ui.getByLabel("Quiet until")).toHaveCount(0);
 });
@@ -249,7 +249,7 @@ test("a room without a Tiptoe override does not show another room's temporary ho
   await setRoomHours(ui, false);
   await expect(sheet.getByText(/Follows quiet hours.*7:00 AM/)).toBeVisible();
   await setRoomHours(ui, true);
-  await expect(sheet.getByText("Follows the robot’s quiet hours.", { exact: true })).toBeVisible();
+  await expect(sheet.getByText("Follows the robot's quiet hours.", { exact: true })).toBeVisible();
   await expect(sheet.getByText(/6:08 PM/)).toHaveCount(0);
   await setRoomHours(ui, false);
   await expect(sheet.getByText(/Follows quiet hours.*7:00 AM/)).toBeVisible();

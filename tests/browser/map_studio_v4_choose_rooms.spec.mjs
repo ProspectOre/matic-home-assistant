@@ -340,7 +340,7 @@ test("Skip occupied rooms explains sensor limits when enabled @mobile", async ({
   const kitchen = rows.locator("details").first();
   await availability("offline");
   await expect(kitchen.locator("summary small")).toHaveText("Unavailable");
-  await expect(kitchen.getByText("The robot may clean this room even if someone’s here.")).toBeVisible();
+  await expect(kitchen.getByText("The robot may clean this room even if someone's here.")).toBeVisible();
   await expect(kitchen.getByRole("radio", { name: /Kitchen ceiling/ })).toBeChecked();
   await auto.click();
   await expect(kitchen.locator("summary small")).toHaveText("1 of 2 available");
@@ -363,7 +363,7 @@ test("Skip occupied rooms explains sensor limits when enabled @mobile", async ({
   expect((await snapshot(page)).planDraft.occupancySensors).toEqual({});
   await rows.locator("summary").nth(2).click();
   const office = rows.locator("details").nth(2);
-  await expect(office.getByRole("combobox", { name: "Sensor for Office" })).toHaveAccessibleDescription("The robot won’t check for people in this room.");
+  await expect(office.getByRole("combobox", { name: "Sensor for Office" })).toHaveAccessibleDescription("The robot won't check for people in this room.");
   await expect(office.getByText("Choose a sensor", { exact: true }).first()).toBeVisible();
   await gallery.locator(".plan-occupancy").evaluate(el => el.scrollIntoView({ block: "start" }));
   await panelOf(gallery).screenshot({ path: info.outputPath("office-sensor.png"), scale: "css", animations: "disabled" });
@@ -403,7 +403,7 @@ test("Skip occupied rooms explains sensor limits when enabled @mobile", async ({
   await expect(skip).toBeFocused();
   await expect(skip).toHaveAccessibleDescription("No sensors found. Rooms will still be cleaned. Add an occupancy or presence sensor to a room in Home Assistant.");
   await setChoices(null);
-  await expect(skip).toHaveAccessibleDescription("Sensor list unavailable. Only rooms reporting occupancy are skipped. Check each room’s sensors in Home Assistant.");
+  await expect(skip).toHaveAccessibleDescription("Sensor list unavailable. Only rooms reporting occupancy are skipped. Check each room's sensors in Home Assistant.");
   await expect(rows).toHaveCount(0);
   await setChoices([{ name: "Desk", entityId: "binary_sensor.desk", roomIds: ["room-c"], available: true }]);
   await expect(rows.locator("summary").nth(2)).toContainText("1 sensor");

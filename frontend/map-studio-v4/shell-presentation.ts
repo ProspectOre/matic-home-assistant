@@ -84,15 +84,11 @@ export const statusCopy = (
   if (isSelectedRobotUnavailable(state)) return { title: t("v4_selected_robot_unavailable", "Selected robot unavailable"), detail: t("v4_choose_another_robot", "Choose another robot to open its map.") };
   if (!state.host.robotConnected) return { title: t("v4_robot_offline", "Robot offline"), detail: canShowLiveMap(state)
     ? t("v4_offline_map", "Showing the last map. Check power and Wi-Fi.")
-    : t("v4_robot_offline_body", "Check the robot’s power and Wi-Fi.") };
-  if (state.activity === "problem" || (state.activity === "paused" && state.robotAlert)) {
-    if (state.robotAlert === "bag_full") return {
-      title: t("v4_bag_full", "Bag is full"), detail: t("v4_bag_replace", "Replace the bag and close the lid."),
-    };
-    if (state.robotAlert === "bag_missing") return {
-      title: t("v4_bag_missing", "Bag not detected"), detail: t("v4_bag_insert", "Insert the bag fully and close the lid."),
-    };
-    return { title: t("v4_robot_help", "Robot needs help"), detail: t("v4_attention_body", "Check for alerts in the Matic app.") };
+    : t("v4_robot_offline_body", "Check the robot's power and Wi-Fi.") };
+  const bag = state.robotAlert === "bag_full" ? { title: t("v4_bag_full", "Bag is full"), detail: t("v4_bag_replace", "Replace the bag and close the lid.") }
+    : state.robotAlert && { title: t("v4_bag_missing", "Bag not detected"), detail: t("v4_bag_insert", "Insert the bag fully and close the lid.") };
+  if (state.activity === "problem" || (state.activity === "paused" && bag)) {
+    return bag || { title: t("v4_robot_help", "Robot needs help"), detail: t("v4_attention_body", "Check for alerts in the Matic app.") };
   }
   // From the press until the robot turns for home. The backend's fence can hold
   // until just after it docks; the actions it holds say so themselves.
@@ -135,21 +131,21 @@ export const statusCopy = (
   }
   if (state.command === "failed" && (state.unconfirmedStart || state.notice?.key === unconfirmed.key))
     return { title: t("v4_start_unconfirmed", "Command unconfirmed"), detail: "" };
+  const mapUnavailable = noMapToShow(state);
   const idle = state.activity === "idle" || state.activity === "docked" || state.activity === "unknown";
   if (runUnderway && idle) {
     return {
       title: t("v4_task_in_progress", "Run in progress"),
-      detail: noMapToShow(state)
+      detail: mapUnavailable
         ? t("v4_task_map_unavailable", "The live map is unavailable; the current clean continues.")
         : state.activity === "docked"
-        ? t("v4_task_docked", "Robot docked; the clean has not finished.")
+        ? t("v4_task_docked", "The robot is docked, but the clean hasn't finished.")
         : t("v4_task_waiting", "Waiting for the clean to continue or finish."),
     };
   }
   if (state.activity === "starting" || (state.command === "starting" && idle)) {
     return { title: t("v4_action_starting", "Starting"), detail: t("v4_waiting_robot", "Waiting for the robot") };
   }
-  const mapUnavailable = noMapToShow(state);
   const battery = state.batteryPercent === null ? "" : t("v4_battery", "{percent}% battery", { percent: state.batteryPercent });
   const room = currentRoom(state);
   const inRoom = room ? t("v4_cleaning_room", "In {room}", { room }) : "";
@@ -220,7 +216,8 @@ export const statusCopy = (
   };
   return {
     title: state.activity === "docked" ? t("v4_docked", "Docked") : inRoom || t("v4_ready", "Ready"),
-    detail: battery,
+    // Docked, the robot reports no problem with a full bag, so it is named here.
+    detail: [bag?.title, battery].filter(Boolean).join(" · "),
     batteryPercent: state.batteryPercent,
     quiet: true,
   };
@@ -294,8 +291,7 @@ const homeLine = (kind: HomeKind, state: WorkspaceState, t: (key: string, fallba
     case "ready":
       if (motionOnly(state)) return "";
       if (readyPlans(state)?.rooms.length === 0) return t("v4_no_rooms_reason", "Name rooms in the Matic app to clean by room.");
-      if (canStartMotion(state)) return "";
-      return heldLine(state, t);
+      return canStartMotion(state) ? "" : heldLine(state, t);
     // With nothing under way to show, a held Clean bar gives the robot's reason.
     case "busy": case "paused": return showsLiveClean(state) || motionOnly(state) ? "" : heldLine(state, t);
     case "robot-unavailable": return t("v4_choose_another_robot", "Choose another robot to open its map.");

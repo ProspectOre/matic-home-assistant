@@ -62,7 +62,7 @@ test("a view saved by an earlier release does not move the opening camera", asyn
 test("a plan with a room the map no longer has opens in Edit and says so", async ({ page }) => {
   const panel = await mount(page, { width: 1440, height: 900 });
   await spaceTab(panel, "Plans").click();
-  await expect(panel.getByRole("button", { name: /^Weekend deep clean with the kids’ rooms and the mudroom/ })).toBeVisible();
+  await expect(panel.getByRole("button", { name: /^Weekend deep clean with the kids' rooms and the mudroom/ })).toBeVisible();
   await panel.getByRole("button", { name: /^Bedrooms/ }).click();
   await expect(panel.getByText("This room is missing from the map.")).toBeVisible();
 });

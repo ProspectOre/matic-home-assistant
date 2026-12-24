@@ -31,6 +31,7 @@ import { cleanUnderWay, savedPlanRow } from "./saved-row";
 import { planViewStyles } from "./plan-view-styles";
 import { zoneOverlapNotes } from "./zone-style";
 import { roomSheetOpen } from "./draft-navigation";
+import { messageText } from "./message-text";
 
 // The Run view says what failed and puts Try again right below it; Run plan's
 // own reason, shown here and on Home and Plans, says what it waits for.
@@ -192,7 +193,7 @@ export class MaticPlanViewsV4 extends LitElement {
           ${setting ? html`<span class="ms-row__detail">${setting}</span>` : nothing}
         </span>
         ${options.smartStop ? html`<small data-smart-stop>${options.smartStop}</small>` : nothing}
-        ${options.problem ? html`<small class="problem">${options.problem}</small>` : nothing}
+        ${options.problem ? html`<span class="line" data-tone="warning">${icon(iconNoticeWarning)}<small>${options.problem}</small></span>` : nothing}
         ${options.blocked ? this.#attention() : nothing}
       </span>
     </li>`;
@@ -211,7 +212,7 @@ export class MaticPlanViewsV4 extends LitElement {
     return html`
       <div class="run-heading">
         <h3 id="skipped-heading" tabindex="-1">${occupied ? this.#t("v4_plan_all_occupied", "All rooms are occupied")
-          : unknown ? this.#t("v4_plan_count_unverified", "Today’s clean count is unavailable")
+          : unknown ? this.#t("v4_plan_count_unverified", "Today's clean count is unavailable")
           : capped ? this.#t("v4_plan_limits_reached", "Daily limits reached") : this.#t("v4_plan_skipped", "Skipped for now")}</h3>
         ${capped ? html`<span class="ms-meta">${this.#t("v4_plan_limits_reset", "Reset at midnight")}</span>` : nothing}
       </div>
@@ -317,12 +318,12 @@ export class MaticPlanViewsV4 extends LitElement {
       ${boundaries.length ? html`<p class="ms-meta">${this.#t("v4_room_parts", "{count} parts · The robot may dock between parts", {
         count: this.#count(boundaries.length + 1),
       })}</p>` : nothing}
-      ${problem ? html`<p class="problem">${this.#t(problem.reasonKey, problem.reason)}</p>
+      ${problem ? html`<div class="problem"><p>${messageText(this.#t(problem.reasonKey, problem.reason))}</p>
         ${blocker === "area_map_changed"
           ? html`<button class="ms-btn ms-btn--secondary" type="button" @click=${() => this.#intent({ type: "open-workflow", workflow: "areas" })}>${this.#t("v4_custom_areas", "Custom areas")}</button>`
           : blocker === "room_missing"
             ? html`<button class="ms-btn ms-btn--secondary" type="button" @click=${() => this.#intent({ type: "set-plan-view", view: "edit", roomId: null })}>${this.#t("v4_edit", "Edit")}</button>`
-            : html`<button class="ms-btn ms-btn--secondary" type="button" @click=${() => this.#intent({ type: "open-workflow", workflow: "plan" })}>${this.#t("v4_retry", "Try again")}</button>`}` : nothing}
+            : html`<button class="ms-btn ms-btn--secondary" type="button" @click=${() => this.#intent({ type: "open-workflow", workflow: "plan" })}>${this.#t("v4_retry", "Try again")}</button>`}</div>` : nothing}
       ${common ? html`<p class="run-setting" id="run-setting">${common}</p>` : nothing}
       ${ready && ordered ? html`<ol class="ms-group" role="list" aria-labelledby="run-heading" aria-describedby=${common ? "run-setting" : nothing}>${rows}</ol>` : html`<ul class="ms-group" role="list" aria-labelledby="run-heading" aria-describedby=${common ? "run-setting" : nothing}>${rows}</ul>`}
       ${skipped}
@@ -701,7 +702,7 @@ export class MaticPlanViewsV4 extends LitElement {
       <p class="ms-meta">${choices.length
         ? this.#t("v4_plan_areas_add_hint", "Choose a custom area to clean it every time this plan runs.")
         : this.#t("v4_plan_areas_none", "No other custom areas are ready to add. Draw or redraw one in Custom areas.")}</p>
-      ${atLimit ? html`<p class="ms-meta" id="area-limit">${this.#t("v4_plan_area_limit", "Can't add more custom areas until you remove one; a plan holds up to {limit}.", {
+      ${atLimit ? html`<p class="ms-meta" id="area-limit">${this.#t("v4_plan_area_limit", "Up to {limit} custom areas fit in one plan, so remove one to add another.", {
         limit: this.#count(MAX_PLAN_AREAS),
       })}</p>` : nothing}
       ${choices.length ? html`<ul class="ms-group" role="list" aria-labelledby="edit-areas">
@@ -816,7 +817,7 @@ export class MaticPlanViewsV4 extends LitElement {
           : roomsSummary}</bdi></span>
       </div>
       ${draft.id === null ? html`<p class="ms-meta" id="edit-rooms-hint">${this.#t("v4_plan_rooms_pick_hint", "Tap rooms here or on the map. Open a room for its settings.")}</p>` : nothing}
-      ${atLimit ? html`<p class="ms-meta" id="room-limit">${this.#t("v4_plan_room_limit", "Can't add more rooms until you remove one; a plan holds up to {limit}.", {
+      ${atLimit ? html`<p class="ms-meta" id="room-limit">${this.#t("v4_plan_room_limit", "Up to {limit} rooms fit in one plan, so remove one to add another.", {
         limit: this.#count(MAX_ROOM_SEQUENCE_SIZE),
       })}</p>` : nothing}
       ${catalog.rooms.length < 8 ? nothing : html`<label class="ms-field plan-room-search">
@@ -852,7 +853,7 @@ export class MaticPlanViewsV4 extends LitElement {
     const occupancy = draft.rooms.length ? html`<div class="plan-occupancy">
       ${this.#endSwitch("hold-occupied", this.#t("v4_plan_hold_occupied", "Skip occupied rooms"),
         !draft.occupancyAware ? null
-          : !catalog.occupancyChoices ? this.#t("v4_sensor_unknown", "Sensor list unavailable. Only rooms reporting occupancy are skipped. Check each room’s sensors in Home Assistant.")
+          : !catalog.occupancyChoices ? this.#t("v4_sensor_unknown", "Sensor list unavailable. Only rooms reporting occupancy are skipped. Check each room's sensors in Home Assistant.")
           : !catalog.occupancyChoices.length ? this.#t("v4_sensor_setup", "No sensors found. Rooms will still be cleaned. Add an occupancy or presence sensor to a room in Home Assistant.")
           : this.#t("v4_plan_skip_sensor_hint", "Checks for people when the clean starts."),
         draft.occupancyAware, held, (on) => this.#patch({ occupancyAware: on }))}

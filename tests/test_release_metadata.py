@@ -773,7 +773,10 @@ def test_user_copy_matches_pairing_and_plan_behavior() -> None:
         assert "2. Turn on Pairing mode." in pairing
         assert "3. Come back here and choose Start pairing." in pairing
         assert pair_step["submit"] == "Start pairing"
-        assert pair_step["menu_options"] == {"advanced_options": "Advanced options"}
+        no_adapter = translations["config"]["step"]["no_adapter"]
+        assert no_adapter["menu_options"] == {"advanced_options": "Advanced options"}
+        # A page without its button must not name it.
+        assert pair_step["submit"] not in no_adapter["description"]
         assert "pairing_mode_off" not in errors
         assert "pairing_mode_confirmation_required" not in errors
 

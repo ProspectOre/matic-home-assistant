@@ -90,7 +90,7 @@ test("unsaved plan dialog keeps editing safe on a phone @mobile", async ({ page 
   const cancel = gallery.locator(".action-bar").getByRole("button", { name: "Cancel" });
   await cancel.click();
   const dialog = gallery.getByRole("dialog", { name: "Unsaved changes" });
-  await expect(dialog).toHaveAccessibleDescription("Discarding leaves “Daily clean” unchanged.");
+  await expect(dialog).toHaveAccessibleDescription("Discarding leaves \"Daily clean\" unchanged.");
   await expect(dialog.getByRole("button", { name: "Keep editing" })).toBeFocused();
   await expect(dialog.locator(".ms-btn--primary")).toHaveText("Save");
   await dialog.screenshot({ path: info.outputPath("unsaved-plan.png"), scale: "css", animations: "disabled" });

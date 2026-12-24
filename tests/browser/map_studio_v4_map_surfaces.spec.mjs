@@ -845,7 +845,7 @@ test.describe("Draw bar and Custom areas", () => {
     await patchState(gallery, { draw: { ...state.draw, circles: [], dirty: true, strokeCount: 1 } });
     await gallery.locator(".action-bar").getByRole("button", { name: "Cancel", exact: true }).click();
     const dialog = gallery.getByRole("dialog", { name: "Unsaved changes" });
-    await expect(dialog).toHaveAccessibleDescription("Discarding leaves “Entryway” unchanged.");
+    await expect(dialog).toHaveAccessibleDescription("Discarding leaves \"Entryway\" unchanged.");
     await dialog.getByRole("button", { name: "Discard", exact: true }).click();
     await expect.poll(async () => (await snapshot(page)).workflow).toBe("areaReview");
     const after = await snapshot(page);
@@ -1021,7 +1021,7 @@ test.describe("Area review", () => {
     const gallery = await loadGallery(page, { scenario: "area-review-new" });
     const panel = panelOf(gallery);
     await expect(panel.getByRole("heading", { level: 2 })).toHaveText("Review area");
-    await expect(panel).toContainText("Name it only if you want to save it.");
+    await expect(panel).toContainText("Check its coverage and cleaning settings.");
     await expect(panel.getByRole("textbox", { name: "Area name" })).toBeVisible();
     await expect(panel.getByRole("combobox", { name: "Cleaning mode" })).toBeVisible();
     await expect(panel.getByRole("combobox", { name: "Vacuum coverage" })).toBeVisible();
@@ -1075,7 +1075,7 @@ test.describe("Area review", () => {
     await expect(panel.getByRole("heading", { level: 2 })).toHaveText("Entryway");
     const staleReview = panel.getByRole("region", { name: "Entryway", exact: true });
     const redrawNotice = staleReview.getByRole("alert");
-    await expect(redrawNotice).toHaveText("Home Assistant can't use this area as it was saved, so redraw it.");
+    await expect(redrawNotice).toHaveText("Redraw this area. Home Assistant can't use it as it was saved.");
     await expect(gallery.locator(".action-bar").getByRole("button", { name: "Clean this area", exact: true })).toHaveAccessibleDescription("Can't clean this area until you redraw it.");
   });
 
@@ -1237,7 +1237,7 @@ test.describe("History", () => {
     await expect(gallery.locator("matic-map-canvas-v4 .scene-window")).toHaveAttribute(
       "aria-label", "Saved read-only map for Saved floor 1. Live robot position is hidden.",
     );
-    await expect(panel.getByText("Saved maps don’t show the robot’s current location.", { exact: true })).toHaveCount(1);
+    await expect(panel.getByText("Saved maps don't show the robot's current location.", { exact: true })).toHaveCount(1);
     await expect(panel.getByText(/Return to current floor/)).toHaveCount(0);
     await expect(panel.getByText("Current", { exact: true })).toHaveCount(0);
     await expect(panel.getByText("Read only", { exact: true })).toHaveCount(0);

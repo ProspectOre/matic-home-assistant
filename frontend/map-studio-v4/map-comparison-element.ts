@@ -33,9 +33,10 @@ export class MaticMapComparisonV4 extends LitElement {
   static override styles = [tokens, base, controls, selectControls, formControls, css`
     :host { display: block; min-block-size: 0; color: var(--ms-text); font: var(--ms-t-body); }
     .wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ms-space-3); min-block-size: 0; }
-    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ms-space-2); }
+    .toolbar { display: flex; align-items: center; gap: var(--ms-space-2); }
     .toolbar h2 { flex: 1 1 auto; min-inline-size: 0; margin: 0; font: var(--ms-t-head); }
-    .toolbar > .ms-btn--icon { margin-inline-start: auto; }
+    .toolbar > .ms-btn--icon { flex: none; margin-inline-start: auto; }
+    .toolbar .view { flex: none; }
     .toolbar .change-jump { display: none; }
     @media (max-width: 767px) {
       .toolbar .change-jump { display: inline-flex; min-block-size: 44px; white-space: normal; }

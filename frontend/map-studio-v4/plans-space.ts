@@ -18,6 +18,7 @@ import { SpaceView } from "./space-view";
 import "./plan-views";
 import "./precision-controls";
 import { zoneOverlapNotes } from "./zone-style";
+import { messageText } from "./message-text";
 
 // Plans' chunk: its views, and the shell's plan-only pieces: the plan
 // heading's tools, Cancel and focus return, and Draw's recipes and hint.
@@ -142,7 +143,7 @@ export class MaticPlansSpaceV4 extends SpaceView {
    * …"); none when no plan does or the plans aren't loaded.
    */
   #inPlans(areaId: string): string | null {
-    const plans = plansWithArea(this.state.resources.plans.value?.plans, areaId);
+    const plans = plansWithArea(this.state.resources.plans.value?.plans, areaId, this.state.locale);
     if (!plans.length) return null;
     const names = formatList(this.state.locale, plans);
     return plans.length === 1
@@ -204,8 +205,7 @@ export class MaticPlansSpaceV4 extends SpaceView {
     const go = (intent: WorkspaceIntent) => () => { if (!held) this.emit(intent); };
     const newArea = this.t("area_new", "New area");
     const problem = status === "error" ? html`
-      <div class="problem" role="alert">${copy.unavailable}</div>
-      <div class="toolbar"><button class="ms-btn ms-btn--secondary" type="button" @click=${(event: Event) => {
+      <div class="problem"><p role="alert">${messageText(copy.unavailable)}</p><button class="ms-btn ms-btn--secondary" type="button" @click=${(event: Event) => {
         if (this.state.resources.areas.problem === "area-module-unavailable") this.retry(event);
         else this.emit({ type: "open-workflow", workflow: "areas" });
       }}>${this.t("v4_retry", "Try again")}</button></div>
@@ -274,19 +274,19 @@ export class MaticPlansSpaceV4 extends SpaceView {
     const disabled = held ? "true" : nothing;
     return html`
       <div class="stack">
-        ${needsReview ? html`<div class="notice" data-tone="warning" role="status">${reviewHasOutline
+        ${needsReview ? html`<div class="notice" data-tone="warning" role="status">${messageText(reviewHasOutline
           ? this.t("area_review_outline_required", "The map changed since this area was saved. Check its outline on the current map, then confirm it or redraw it.")
           : reviewHasCircles
             ? this.t("area_review_circles_required", "The map changed since this area was saved. Check its circles on the current map, then confirm them or redraw the area.")
-            : this.t("area_review_geometry_unavailable", "The map changed since this area was saved, and its saved shape can't be shown. Redraw the area.")}</div>` : nothing}
-        ${stale ? html`<div class="problem" role="alert">${this.t("area_redraw_required", "Home Assistant can't use this area as it was saved, so redraw it.")}</div>` : nothing}
+            : this.t("area_review_geometry_unavailable", "The map changed since this area was saved, and its saved shape can't be shown. Redraw the area."))}</div>` : nothing}
+        ${stale ? html`<div class="problem" role="alert"><p>${messageText(this.t("area_redraw_required", "Redraw this area. Home Assistant can't use it as it was saved."))}</p></div>` : nothing}
         ${areas.status === "error" ? html`
-          <div class="stack">
-            <div class="problem" role="alert">${this.resourceCopy("areaReview").unavailable}</div>
-            <div class="toolbar"><button class="ms-btn ms-btn--secondary" type="button" @click=${(event: Event) => {
+          <div class="problem">
+            <p role="alert">${messageText(this.resourceCopy("areaReview").unavailable)}</p>
+            <button class="ms-btn ms-btn--secondary" type="button" @click=${(event: Event) => {
               if (areas.problem === "area-module-unavailable") this.retry(event);
               else this.emit({ type: "open-workflow", workflow: "areaReview" });
-            }}>${this.t("v4_retry", "Try again")}</button></div>
+            }}>${this.t("v4_retry", "Try again")}</button>
           </div>
         ` : nothing}
         ${draft.id === null && this.state.areaOrigin === "home" ? nothing : html`<label class="field ms-field">${this.t("area_name", "Area name")}

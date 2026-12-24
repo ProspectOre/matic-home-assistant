@@ -175,7 +175,7 @@ test("a turned-off plan turns on from Run with one save", async ({ page }) => {
   await reason.getByRole("button", { name: "Turn on", exact: true }).click();
   await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls
     .filter((call) => call.service === "save_plan").map((call) => call.data.enabled))).toEqual([true]);
-  await expect(panel.locator("[data-notice-slot]")).toContainText("Plan turned on");
+  await expect(panel.locator("[data-notice-toast]")).toContainText("Plan turned on");
   await expect(panel.getByText("Can't run this plan until you turn it on.")).toHaveCount(0);
   await expect(panel.getByRole("button", { name: "Edit Daily", exact: true })).toBeVisible();
 });
@@ -209,7 +209,7 @@ test("an area whose review asks for a redraw offers its unsaved draft in Draw, n
 
   const next = await context.newPage();
   const stale = await mountArea(next, "stale");
-  await expect(stale.getByText("Home Assistant can't use this area as it was saved, so redraw it.")).toBeVisible();
+  await expect(stale.getByText("Home Assistant can't use it as it was saved.")).toBeVisible();
   await expect(stale.getByRole("button", { name: "Restore draft", exact: true })).toHaveCount(0);
   await stale.getByRole("button", { name: "Redraw", exact: true }).click();
   await expect.poll(async () => (await stale.evaluate((element) => element.getWorkspaceSnapshot().workflow))).toBe("draw");

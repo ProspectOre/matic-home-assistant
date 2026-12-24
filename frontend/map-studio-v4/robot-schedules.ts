@@ -66,7 +66,6 @@ class RobotSchedules extends LitElement {
 
   static override styles = [tokens, base, controls, listStyles, switchStyles, css`
 :host { display: block; min-inline-size: 0; }
-.group { border: 1px solid var(--ms-line); }
 .group > div > button.ms-row { --ms-local: inherit; padding-inline: var(--ms-space-4); border-radius: inherit; }
 .message { margin: 0; padding: 0 var(--ms-space-4) var(--ms-space-3); color: var(--ms-text-quiet); font: var(--ms-t-meta); }
 ul { margin: 0; padding: 0; list-style: none; }
@@ -133,7 +132,7 @@ li { border-block-start: 1px solid var(--ms-line); }
     } catch {
       if (signal.aborted) return;
       if (!keep) this.#listed = null;
-      this.#message = [message, this.#t("v4_schedules_unread", "Couldn’t read the robot's schedules. Check that the robot is online, then try again.")].filter(Boolean).join(" ");
+      this.#message = [message, this.#t("v4_schedules_unread", "Couldn't read the robot's schedules. Check that the robot is online, then try again.")].filter(Boolean).join(" ");
     }
     this.#busy = false;
     this.requestUpdate();

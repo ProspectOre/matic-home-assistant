@@ -277,6 +277,9 @@ export class RendererOverlay {
       ? preview.circles
       : state.draw.circles;
     const projectMeters = (x: number, y: number, height?: number, clip?: boolean) => camera.projectMeters(x, y, height, clip);
+    // Names stay readable over the shapes and markers under them.
+    this.#modules.drawOverlays?.drawTaskOverlays(context, state, circles, this.#cursor, palette, projectMeters);
+    this.#modules.layers?.drawMapMarkers(context, state, palette, camera, this.#marker, this.#lastSeenLabel);
     if (state.labelsVisible && state.optionalUiReady && this.#modules.layers) {
       const result = this.#modules.layers.drawRoomNames(
         context,
@@ -300,8 +303,6 @@ export class RendererOverlay {
       }
     }
     if (!state.labelsVisible) this.#labelOffsets.clear();
-    this.#modules.drawOverlays?.drawTaskOverlays(context, state, circles, this.#cursor, palette, projectMeters);
-    this.#modules.layers?.drawMapMarkers(context, state, palette, camera, this.#marker, this.#lastSeenLabel);
     const pose = state.resources.pose.value;
     if (canShowExactPose(state) && pose?.position) {
       // Pose coordinates share the floor-plan's meter space. Scene geometry is

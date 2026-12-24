@@ -5,6 +5,7 @@ import {
   mdiAlertCircle,
   mdiArrowLeft,
   mdiCheck,
+  mdiCheckCircle,
   mdiChevronDown,
   mdiChevronRight,
   mdiChevronUp,
@@ -15,7 +16,7 @@ import {
   mdiHistory,
   mdiHomeOutline,
   mdiViewGridOutline,
-  mdiInformationOutline,
+  mdiInformation,
   mdiLayersOutline,
   mdiPlaylistCheck,
   mdiShapePolygonPlus,
@@ -44,11 +45,11 @@ export const iconHistory = mdiHistory;
 export const iconHome = mdiHomeOutline;
 export const iconRooms = mdiViewGridOutline;
 export const iconPlan = mdiPlaylistCheck;
-export const iconDiagnostics = mdiInformationOutline;
 export { iconRobot } from "./robot-icon";
 export const iconClose = mdiClose;
-// Notice tones: info reuses iconDiagnostics.
-export const iconNoticeSuccess = mdiCheck;
+// One filled shape per tone, so a tone never rests on its color alone.
+export const iconNoticeInfo = mdiInformation;
+export const iconNoticeSuccess = mdiCheckCircle;
 export const iconNoticeWarning = mdiAlert;
 export const iconNoticeError = mdiAlertCircle;
 

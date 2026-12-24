@@ -541,12 +541,12 @@ export class MaticMapCanvasV4 extends LitElement {
     const following = state.followMode !== "off"
       ? status(this.#cameraFollowStatus, {
         loading: { key: "v4_camera_follow_loading", fallback: "Starting robot tracking…" },
-        failed: { key: "v4_camera_follow_failed", fallback: "Tracking couldn’t start. Reload, then turn tracking on again." },
+        failed: { key: "v4_camera_follow_failed", fallback: "Tracking couldn't start. Reload, then turn tracking on again." },
       }) : nothing;
     // Failed only: a brief load needs no notice, a lost chunk needs a way out.
     const tools = this.#cameraTools.status === "failed"
       ? status("failed", {
-        failed: { key: "v4_camera_tools_failed", fallback: "Map camera controls didn’t load. Reload the page to try again." },
+        failed: { key: "v4_camera_tools_failed", fallback: "Map camera controls didn't load. Reload the page to try again." },
       }) : nothing;
     const detail = (message: string) => html`<p class="detail-notice" role="status">${message}</p>`;
     // The store keeps following on through a pose gap; say why the camera holds still.

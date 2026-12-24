@@ -130,7 +130,7 @@ const drawCanvasStyles = css`
     .zone-coordinates label { display: grid; gap: 4px; min-width: 0; font-size: 12px; }
     .zone-coordinates input { min-width: 0; min-height: 44px; padding: 6px 8px; border: 1px solid var(--ms-line); border-radius: 8px; color: var(--ms-text); background: var(--ms-surface-card); font: inherit; }
     .zone-coordinates input:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: 1px; }
-    .zone-feedback { max-width: 100%; padding: 8px 12px; border-radius: 12px; color: var(--ms-resolved-danger-text, var(--ms-danger)); pointer-events: auto; }
+    .zone-feedback { max-width: 100%; padding: 8px 12px; border-radius: 12px; color: var(--ms-text); font: var(--ms-t-meta); pointer-events: auto; }
     .zone-feedback[hidden] { display: none; }
     /* A phone's rail keeps "?" in its bottom row; the point actions sit above it. */
     .map-root[data-narrow="true"] .zone-help { bottom: calc(12px + 44px + 8px); }

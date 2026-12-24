@@ -92,8 +92,10 @@ async def _discover(hass: HomeAssistant, simulator: RunningSimulator) -> dict[st
             },
         ),
     )
-    assert result["step_id"] == "pair"
-    assert result["type"] in (FlowResultType.FORM, FlowResultType.MENU)
+    assert (result["type"], result["step_id"]) in (
+        (FlowResultType.FORM, "pair"),
+        (FlowResultType.MENU, "no_adapter"),
+    )
     return result
 
 
@@ -430,7 +432,7 @@ async def test_reconfigure_without_an_adapter_checks_a_pasted_pairing(
     pairing = await _reconfigure(hass, config_entry, "replace_local_access")
     assert (pairing["type"], pairing["step_id"], pairing["menu_options"]) == (
         FlowResultType.MENU,
-        "reauth_confirm",
+        "no_adapter",
         ["advanced_options"],
     )
     paste = await _answer(

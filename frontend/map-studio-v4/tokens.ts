@@ -35,9 +35,9 @@ export const tokens = css`
 --ms-safe-end: var(--ms-no-end, var(--ms-safe-right));
 --ms-accent: var(--primary-color, light-dark(#0678ce, #58a6e8));
 --ms-on-accent: var(--text-primary-color, light-dark(#fff, #102234));
---ms-danger: var(--error-color, light-dark(#b3261e, #f2837b));
---ms-warning: var(--warning-color, light-dark(#8a5b00, #e0a63a));
---ms-success: var(--success-color, light-dark(#2e7d4f, #74c69d));
+--ms-danger: light-dark(#d04134, #e8594c);
+--ms-warning: light-dark(#cc7a00, #ffbf47);
+--ms-success: light-dark(#17845a, #4fd19c);
 --ms-surface-app: var(--primary-background-color, light-dark(#f3f6f8, #101a20));
 --ms-surface-card: var(--card-background-color, light-dark(#fff, #1a262d));
 --ms-surface-sunken: var(--secondary-background-color, light-dark(#eef2f4, #141e23));
@@ -71,24 +71,19 @@ export const tokens = css`
 --ms-t-head: 600 calc(17rem/14)/calc(22rem/14) var(--ms-font);
 --ms-t-body: 400 calc(15rem/14)/calc(20rem/14) var(--ms-font);
 --ms-t-meta: 400 calc(13rem/14)/calc(18rem/14) var(--ms-font);
---ms-t-mono: 500 calc(13rem/14)/calc(18rem/14) var(--ms-font);
 --ms-shadow-1: 0 1px 2px light-dark(rgb(0 0 0 / 10%), rgb(0 0 0 / 40%));
 --ms-shadow-2: 0 4px 12px light-dark(rgb(0 0 0 / 14%), rgb(0 0 0 / 48%));
 --ms-shadow-3: 0 12px 32px light-dark(rgb(0 0 0 / 22%), rgb(0 0 0 / 60%));
 --ms-d1: 120ms;
 --ms-d2: 220ms;
---ms-d3: 320ms;
 --ms-ease-out: cubic-bezier(.2, 0, 0, 1);
---ms-ease-in: cubic-bezier(.4, 0, 1, 1);
 }
 :host(:dir(rtl)) { --ms-safe-start: var(--ms-safe-right); --ms-safe-end: var(--ms-no-end, var(--ms-safe-left)); }
 @media (prefers-reduced-motion: reduce) {
 :host {
 --ms-d1: 0s;
 --ms-d2: 0s;
---ms-d3: 0s;
 --ms-ease-out: linear;
---ms-ease-in: linear;
 }
 }
 @media (forced-colors: active) {

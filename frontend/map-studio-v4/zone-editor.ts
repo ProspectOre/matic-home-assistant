@@ -20,8 +20,8 @@ const KINDS: readonly ZoneKind[] = ["no_go", "pass_through", "carpet", "hard_flo
 const ADDED: Readonly<Record<ZoneKind, WorkspaceNotice>> = {
   no_go: { tone: "success", key: "v4_zone_no_go_added", fallback: "No-go zone added. Tap it to remove it." },
   pass_through: { tone: "success", key: "v4_zone_pass_through_added", fallback: "Pass-through zone added. Tap it to remove it." },
-  carpet: { tone: "success", key: "v4_zone_carpet_added", fallback: "Carpet zone added. Tap it to remove it." },
-  hard_floor: { tone: "success", key: "v4_zone_hard_floor_added", fallback: "Hard-floor zone added. Tap it to remove it." },
+  carpet: { tone: "success", key: "v4_zone_carpet_added", fallback: "Carpet zone added. To remove it, tap it and choose Carpet zone." },
+  hard_floor: { tone: "success", key: "v4_zone_hard_floor_added", fallback: "Hard-floor zone added. To remove it, tap it and choose Hard-floor zone." },
 };
 // The same limits as zone_edits.py, which has the last word.
 const RADIUS = { min: .15, max: 1 };
@@ -36,12 +36,12 @@ const refusal = (code: string, t: Translate): string | null => {
     case "zone_limit": return t("v4_zone_limit", "This map already has as many zones as Matic Map can show.");
     case "zone_already_there": return t("v4_zone_already_there", "This spot is already in a zone of this kind.");
     case "zone_near_dock": return t("v4_zone_near_dock", "This is too close to the dock. Move it away or make it smaller, so the robot can get out and back.");
-    case "zone_dock_unknown": return t("v4_zone_dock_unknown", "The robot hasn’t said where it is, so nothing was sent. Try again in a minute.");
+    case "zone_dock_unknown": return t("v4_zone_dock_unknown", "The robot hasn't said where it is, so nothing was sent. Try again in a minute.");
     case "zone_changed": return t("v4_zone_changed", "This zone changed since you opened it, so nothing was sent. Check the map and tap it again.");
-    case "zone_unreadable": return t("v4_zone_unreadable", "The robot’s zones couldn’t be read, so nothing was sent. Try again in a minute.");
+    case "zone_unreadable": return t("v4_zone_unreadable", "The robot's zones couldn't be read, so nothing was sent. Try again in a minute.");
     case "zone_not_docked": return t("v4_zone_not_docked", "The robot has to be on its dock to add a zone.");
     case "zone_busy": return t("v4_zone_busy", "The robot is busy. Try again when it has stopped.");
-    case "zone_not_sent": return t("v4_zone_not_sent", "The robot couldn’t be reached, so nothing was sent. Try again in a minute.");
+    case "zone_not_sent": return t("v4_zone_not_sent", "The robot couldn't be reached, so nothing was sent. Try again in a minute.");
     default: return null;
   }
 };
@@ -63,7 +63,7 @@ const send = async ({ backend, t, intent }: ZoneEditContext, path: string, init:
     if (refused) return refused;
     notice = code === "zone_other_areas_changed"
       ? { tone: "warning", key: "v4_zone_others_changed", fallback: "The change was made, but another zone changed too. Check every zone on the map." }
-      : { tone: "warning", key: "v4_zone_unconfirmed", fallback: "The robot’s map hasn’t confirmed this change. Check the zones on the map before trying again." };
+      : { tone: "warning", key: "v4_zone_unconfirmed", fallback: "The robot's map hasn't confirmed this change. Check the zones on the map before trying again." };
   }
   intent({ type: "set-notice", notice });
   return null;

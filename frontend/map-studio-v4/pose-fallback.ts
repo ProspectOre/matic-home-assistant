@@ -13,7 +13,7 @@ export async function requestPose(entryId: string, signal: AbortSignal | undefin
   return parsePose(value);
 }
 
-/** Reads HA’s latest position when push is unavailable or has fallen quiet. */
+/** Reads HA's latest position when push is unavailable or has fallen quiet. */
 export class PoseFallback {
   readonly #entryId: string;
   readonly #read: (entryId: string, signal: AbortSignal) => Promise<PoseModel>;
