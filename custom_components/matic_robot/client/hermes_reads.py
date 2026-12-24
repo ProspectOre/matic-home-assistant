@@ -565,7 +565,9 @@ class HermesReads(HermesCollections):
         if len(read) < len(self._records) and read != self._short_records:
             self._short_records = read
             raise CannotConnectError("Cleaning history arrived incomplete")
-        self._records, self._short_records = read, None
+        # Two stalled reads look like an emptied history, so keep what was known.
+        if read:
+            self._records, self._short_records = read, None
         return entries
 
     async def async_get_cleaning_session_images(

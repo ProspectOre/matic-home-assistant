@@ -25,9 +25,14 @@ class RoomSensor(MaticEntity):
 
     @callback
     def follow_room(self, room_id: str) -> None:
-        """Read the room under this ID from now on."""
+        """Read the room under this ID, unless another entity holds it."""
+        unique_id = _unique_id(self._matic_serial, room_id, self.room_suffix)
+        if self.hass is not None and self.entity_id != er.async_get(
+            self.hass
+        ).async_get_entity_id("sensor", DOMAIN, unique_id):
+            return
         self._room_id = room_id
-        self._attr_unique_id = _unique_id(self._matic_serial, room_id, self.room_suffix)
+        self._attr_unique_id = unique_id
         # A sensor the user has not enabled is never added.
         if self.hass is not None:
             self.async_write_ha_state()

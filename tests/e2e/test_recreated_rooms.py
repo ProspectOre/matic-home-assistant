@@ -260,3 +260,18 @@ async def test_room_sensors_keep_their_entity_and_history(
     await reload()
     assert sensor(rooms["Study"]) == kept
     assert sensor(study.id) == entity_id
+
+    # So is one the user turned off before the move was known.
+    held = rooms["Study"]
+    study_third = _renumbered(sim_study, "6")
+    for last_room in (unclear, hall):
+        edited = SimFloor(
+            floor.mission_id, floor.partition_id, (kitchen, study_third, last_room)
+        )
+        rooms = await _show(hass, plan, robot, edited)
+        off = sensor(rooms["Study"])
+        assert off is not None
+        registry.async_update_entity(off, disabled_by=er.RegistryEntryDisabler.USER)
+    assert off != kept
+    assert sensor(held) == kept
+    assert hass.states.get(kept).state == "unavailable"

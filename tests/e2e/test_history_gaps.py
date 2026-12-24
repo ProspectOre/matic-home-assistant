@@ -61,3 +61,21 @@ async def test_an_incomplete_history_is_no_history(
         await client.async_get_cleaning_session_records()
     # The robot really has fewer now, as after its history was cleared.
     assert await _last_clean(client) == entries[0][0]
+
+
+async def test_two_stalled_reads_do_not_forget_the_history(
+    client: MaticHermesClient, robot: SimulatedRobot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(hermes_reads, "HISTORY_READ_SECONDS", 0.5)
+    _add_clean(robot)
+    await _last_clean(client)
+    entries = robot.entries(HISTORY)
+    assert entries is not None
+    robot.set_collection(HISTORY, [])
+    with pytest.raises(CannotConnectError, match="incomplete"):
+        await client.async_get_cleaning_session_records()
+    assert await client.async_get_cleaning_session_records() == ()
+    # Part of the history is still known to be only a part.
+    robot.set_collection(HISTORY, entries[:-1])
+    with pytest.raises(CannotConnectError, match="incomplete"):
+        await client.async_get_cleaning_session_records()
