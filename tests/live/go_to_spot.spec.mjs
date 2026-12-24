@@ -1,28 +1,12 @@
 // A tapped spot, from the map through Home Assistant to the robot and back.
 import { expect } from "@playwright/test";
 import { fitMap, selectMapView } from "../browser/map_studio_v4_gallery.mjs";
-import { test, workspaceState } from "./live_robot.mjs";
-
-const userCommands = async (robot) =>
-  (await robot.state()).commands.filter(({ channel }) => channel === "user_command").length;
+import { received as userCommands, tapMap, test, workspaceState } from "./live_robot.mjs";
 
 const command = async (page) => {
   const { activity, currentArea, command, unconfirmedStart, notice } = await workspaceState(page);
   return { activity, currentArea, command, unconfirmedStart, notice };
 };
-
-async function tapMap(page, x, y) {
-  const map = page.getByRole("region", { name: "Interactive map", exact: true });
-  // The code that answers a tap loads after the map is drawn.
-  await expect.poll(() => map.evaluate((region) => Boolean(region.getRootNode().host.rendererController.layers))).toBe(true);
-  const at = await map.evaluate((region, point) => {
-    const canvas = region.getRootNode().host;
-    const { x, y } = canvas.rendererController.mapToScreen(point);
-    const box = canvas.renderRoot.querySelector(".scene-canvas").getBoundingClientRect();
-    return { x: box.left + x, y: box.top + y };
-  }, { x, y });
-  await page.mouse.click(at.x, at.y);
-}
 
 test("Go to this spot parks the robot where the map was tapped and leaves the panel free", async ({ page, robot }) => {
   test.setTimeout(120_000);

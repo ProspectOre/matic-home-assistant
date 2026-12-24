@@ -78,6 +78,7 @@ from .sim_mission import (
     map_pages,
     parse_coverage_command,
     parse_navigation,
+    parse_redo_command,
     read_posture,
     uuid_wire,
     varint_field,
@@ -193,6 +194,7 @@ class SimulatedRobot:
         self._sequence = 0
         self._history: list[tuple[bytes, bytes]] = []
         self._pending_history: list[tuple[bytes, bytes]] = []
+        self._ended: dict[bytes, CoverageSession] = {}
         self.hold_history_updates = False
         self._wifi_scan_results: deque[bytes | None] = deque()
         self._photos: deque[SimPhoto] = deque()
@@ -222,7 +224,15 @@ class SimulatedRobot:
         photo, structure = map_pages(floor)
         self.set_collection("map_compressed_rgb", photo)
         self.set_collection("map_integrated", structure)
-        self._history = [earlier_session(floor, _now() - 86_400_000_000_000)]
+        ended_at = _now() - 86_400_000_000_000
+        earlier = earlier_session(floor, ended_at)
+        self._ended = {earlier.session_wire: earlier}
+        self._history = [
+            (
+                earlier.session_wire,
+                earlier.history_value(floor, ended_at, completed=True),
+            )
+        ]
         self.set_collection("coverage_session_history", self._history)
         self.set_collection(
             "displayed_mission",
@@ -272,24 +282,22 @@ class SimulatedRobot:
     def app_takes_over(self) -> None:
         """Replace the running task with one started from the Matic app."""
         assert self.session is not None and self.floor is not None
-        session = self.session
-        self.session = CoverageSession(
-            session_wire=bytes_field(2, uuid_wire(uuid4())),
-            mission_wire=session.mission_wire,
-            visits=[
-                Visit(
-                    visit.room,
-                    [],
-                    list(visit.passes),
-                    custom_area=visit.custom_area,
-                    circles=visit.circles,
-                )
-                for visit in session.visits
-            ],
-            started_at=_now(),
-        )
+        self.session = self._again(self.session)
         self.set_property("active_session_key", self.session.active_key)
         self._refresh_plan()
+
+    @staticmethod
+    def _again(session: CoverageSession) -> CoverageSession:
+        """A new task over the same rooms and areas."""
+        return replace(
+            session,
+            session_wire=bytes_field(2, uuid_wire(uuid4())),
+            visits=[
+                replace(visit, goals=[], finished_at=None) for visit in session.visits
+            ],
+            started_at=_now(),
+            stopped=False,
+        )
 
     def save_sink(self, posture: bytes) -> None:
         """Save a sink location for the mapped floor, as the app does."""
@@ -542,6 +550,10 @@ class SimulatedRobot:
         if coverage is not None:
             self._start_coverage(coverage)
             return
+        redo = self._ended.get(parse_redo_command(payload) or b"")
+        if redo is not None:
+            self._start_coverage(self._again(redo))
+            return
         navigation = parse_navigation(payload)
         if navigation is not None:
             self._navigate(navigation)
@@ -660,6 +672,7 @@ class SimulatedRobot:
         if session is None:
             return
         self.session = None
+        self._ended[session.session_wire] = session
         if self.floor is not None:
             history = session.history_value(
                 self.floor, _now(), completed=completed, unreachable=unreachable

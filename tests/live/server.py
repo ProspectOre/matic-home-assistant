@@ -12,7 +12,8 @@ A small control server lets a browser test move the robot:
 ``POST /step/<name>`` runs a scripted step (``finish_room``, ``finish_session``,
 ``arrive_at_dock`` and others without arguments), and ``GET /state`` returns
 the robot's phase, current area, the rooms in its task, the last go-to-room
-destination, the spot it stands on and the commands it received.
+destination, the spot it stands on, its names, how many zones and photos it
+keeps, and the commands it received. Home Assistant's own restart action works.
 
 Everything here is synthetic and bound to 127.0.0.1. Results are simulated
 evidence, not installed or physical qualification.
@@ -23,6 +24,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import hashlib
+import io
 import json
 import socket
 import sys
@@ -36,6 +38,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from aiohttp import web
+from PIL import Image
 
 REPOSITORY = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPOSITORY))
@@ -49,15 +52,24 @@ from custom_components.matic_robot.client import (  # noqa: E402
 from custom_components.matic_robot.client.cleaning_session import (  # noqa: E402
     decode_cleaning_session,
 )
+from tests.e2e import sim_refill  # noqa: E402
 from tests.e2e.hermes_sim import (  # noqa: E402
     IDLE_SESSION_KEY,
+    Phase,
     RunningSimulator,
     SimulatedRobot,
     start_simulator,
 )
 from tests.e2e.sim_config_entry import entry_data  # noqa: E402
 from tests.e2e.sim_drive import DrivingRobot  # noqa: E402
-from tests.e2e.sim_mission import schedule_event, two_room_floor, wifi_status  # noqa: E402
+from tests.e2e.sim_faults import Link  # noqa: E402
+from tests.e2e.sim_map_edits import EditableRobot  # noqa: E402
+from tests.e2e.sim_mission import (  # noqa: E402
+    schedule_event,
+    three_room_floor,
+    two_room_floor,
+    wifi_status,
+)
 
 OWNER_ID = "0" * 31 + "1"
 STEPS = frozenset(
@@ -76,8 +88,114 @@ STEPS = frozenset(
         "move_reported_area",
         "hold_drive",
         "finish_drive",
+        "refuse_edits",
+        "take_edits",
+        "queue_photo",
+        "save_sink_location",
+        "run_dry",
+        "wait_at_sink",
+        "refill",
+        "bag_full",
+        "bag_replaced",
+        "cut_link",
+        "restore_link",
+        "lose_next_reply",
+        "map_hall",
+        "unmap_hall",
+        "forget_map",
     }
 )
+BAG_FULL = 206
+# Each setting as a robot reports it before anyone changes it.
+SETTINGS = {
+    "child_lock_enabled_state": b"\x08\x00",
+    "deep_mop_override_setting_state": b"\x0a\x00",
+    "petwaste_enabled_state": b"\x08\x00",
+    "voice_enabled_state": b"\x08\x00",
+    "water_flow_override_state": bytes.fromhex("0a050d0000803f"),
+}
+
+
+class LiveRobot(DrivingRobot, EditableRobot):
+    """A robot whose map can be edited and whose trips take time."""
+
+    link: Link
+    _photo_count = 0
+
+    def refuse_edits(self) -> None:
+        """Take map edits and change nothing, until ``take_edits``."""
+        self.ignore_edits = True
+
+    def take_edits(self) -> None:
+        self.ignore_edits = False
+
+    def queue_photo(self, *args: Any, **kwargs: Any) -> UUID:
+        """Queue a plain picture, a new colour each time, for the next snap."""
+        if args or kwargs:
+            return super().queue_photo(*args, **kwargs)
+        self._photo_count += 1
+        picture = io.BytesIO()
+        colour = (40 * self._photo_count % 256, 90, 160)
+        Image.new("RGB", (64, 48), colour).save(picture, format="WEBP", lossless=True)
+        return super().queue_photo(picture.getvalue())
+
+    def save_sink_location(self) -> None:
+        """Save where the sink is, as the Matic app does."""
+        self.save_sink(b"\x0a\x00")
+
+    def run_dry(self) -> None:
+        """Leave the clean for a refill in the Study."""
+        sim_refill.run_dry(self, "Study")
+
+    def wait_at_sink(self) -> None:
+        sim_refill.wait_at_sink(self, "Study")
+
+    def refill(self) -> None:
+        """Take the refill and go back to the Kitchen."""
+        sim_refill.refill(self, "Kitchen")
+
+    def bag_full(self) -> None:
+        """Stop the clean on a full bag."""
+        self.fault(BAG_FULL)
+
+    def bag_replaced(self) -> None:
+        """Clear the alert; the stop sent meanwhile takes effect."""
+        self.errors = ()
+        self._end_session(completed=False)
+        self._set_phase(Phase.STOPPED)
+
+    def map_hall(self) -> None:
+        """Map a third room, as after a new exploration in the Matic app."""
+        self.set_floor(three_room_floor())
+
+    def unmap_hall(self) -> None:
+        self.set_floor(two_room_floor())
+
+    def forget_map(self) -> None:
+        """Hold no map, as before the robot first explores, until one is mapped."""
+        self.floor = None
+        self._mapped_floors = ()
+        for name in (
+            "map_compressed_rgb",
+            "map_integrated",
+            "coverage_session_history",
+            "displayed_mission",
+            "coverage_plan",
+        ):
+            self._collections.pop(name, None)
+            self._properties.pop(name, None)
+            self._bump(name)
+
+    def cut_link(self) -> None:
+        """Take the robot off the network until ``restore_link``."""
+        self.link.cut()
+
+    def restore_link(self) -> None:
+        self.link.restore()
+
+    def lose_next_reply(self) -> None:
+        """Take the next user command and lose its acknowledgment."""
+        self.faults.reset("user_command", after=1)
 
 
 def _storage(key: str, version: int, data: dict[str, Any], minor: int = 1) -> str:
@@ -406,6 +524,13 @@ async def _control_app(
                     if robot.floor is not None and robot.destination is not None
                     else None
                 ),
+                "name": robot.name,
+                "rooms": (
+                    [room.name for room in robot.floor.rooms] if robot.floor else []
+                ),
+                "zones": len(robot.entries("zones") or []),
+                "floor_zones": len(robot.entries("semantics_override") or []),
+                "photos": len(robot.entries("instamatic_snaps") or []),
                 "position": (
                     [robot.position.x, robot.position.y]
                     if robot.position is not None
@@ -443,10 +568,12 @@ def start_robot_thread(
         asyncio.set_event_loop(loop)
 
         async def serve() -> None:
-            robot = DrivingRobot()
+            robot = LiveRobot()
+            for setting, value in SETTINGS.items():
+                robot.set_property(setting, value)
+            robot.set_collection("sink_summons", [])
             _install_robot_state_trace(robot, robot_trace, trace_lock, started_at)
             robot.set_floor(two_room_floor())
-            robot.set_collection("zones", [])
             robot.set_native_schedules(
                 [
                     schedule_event(
@@ -459,6 +586,7 @@ def start_robot_thread(
                 ]
             )
             simulator = await start_simulator(robot, directory)
+            robot.link = simulator.link
             runner = web.AppRunner(
                 await _control_app(
                     robot, robot_trace, session_trace, trace_lock, started_at
@@ -538,9 +666,14 @@ def run(
     _session_state_trace(session_trace, trace_lock, started_at)
 
     from homeassistant import __main__ as hass_main
+    from homeassistant import block_async_io
+    from homeassistant.const import RESTART_EXIT_CODE
 
     sys.argv = ["hass", "--config", str(config)]
-    return hass_main.main()
+    # The robot keeps its own thread, so it carries on while this restarts.
+    while (exit_code := hass_main.main()) == RESTART_EXIT_CODE:
+        block_async_io._BLOCKED_CALLS.calls.clear()  # It refuses a second start.
+    return exit_code
 
 
 if __name__ == "__main__":

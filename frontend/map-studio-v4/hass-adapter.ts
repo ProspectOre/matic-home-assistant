@@ -25,16 +25,8 @@ const activityForVacuum = (
     return attributes.water_refill;
   }
   switch (state) {
-    case "cleaning":
-      return "cleaning";
-    case "paused":
-      return "paused";
-    case "returning":
-      return "returning";
-    case "docked":
-      return "docked";
-    case "idle":
-      return "idle";
+    case "cleaning": case "paused": case "returning": case "docked": case "idle":
+      return state;
     case "error":
       return "problem";
     default:
@@ -97,7 +89,6 @@ const robotRunStatus = (metrics: ReadonlyMap<string, HassEntityLike>): RobotRunS
 const robotAlertFor = (state: string | undefined): RobotAlert | null =>
   state === "bag_full" || state === "bag_missing" ? state : null;
 
-// One sensor per `matic_metric` for the entry; a key two sensors share is dropped.
 /** The selected entry's entities, by the value of their `attribute`; a value two entities share counts as missing. */
 const entryEntities = (
   entities: readonly (readonly [string, HassEntityLike])[],
@@ -105,18 +96,16 @@ const entryEntities = (
   attribute: "matic_metric" | "matic_setting" | "matic_detail",
 ): ReadonlyMap<string, readonly [string, HassEntityLike]> => {
   const found = new Map<string, readonly [string, HassEntityLike] | null>();
-  if (entryKey === null) return new Map();
   for (const item of entities) {
     const key = item[1].attributes?.[attribute];
-    if (typeof key !== "string" || maticEntryKey(item[1]) !== entryKey) continue;
-    found.set(key, found.has(key) ? null : item);
+    if (entryKey && typeof key === "string" && maticEntryKey(item[1]) === entryKey) found.set(key, found.has(key) ? null : item);
   }
-  return new Map([...found].filter((item): item is [string, readonly [string, HassEntityLike]] => item[1] !== null));
+  return new Map([...found].filter((item): item is [string, readonly [string, HassEntityLike]] => !!item[1]));
 };
 
 const maticEntryKey = (entity: HassEntityLike): string | null => {
   const key = entity.attributes?.matic_entry_id;
-  return typeof key === "string" && key.length > 0 ? key : null;
+  return typeof key === "string" && key ? key : null;
 };
 
 const roomCompletionTimes = (value: unknown): Readonly<Record<string, string>> => {

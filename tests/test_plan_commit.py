@@ -151,3 +151,13 @@ async def test_fence_set_during_a_save_stands(hass) -> None:
     robot = manager.repository.robot(SERIAL)
     assert robot[plan_storage.STOP_FENCE_RUN_ID] == "run"
     assert robot["native_cleanings"]["enabled"] is True
+
+
+async def test_a_refused_reset_is_not_logged_as_a_failed_save(hass, caplog) -> None:
+    manager = await _manager(hass)
+
+    with pytest.raises(ValueError, match="not part of the selected plan"):
+        await manager.cadence.async_reset_cadence(SERIAL, "plan", ["room-b"])
+
+    await hass.async_block_till_done()
+    assert "Metadata persistence task failed" not in caplog.text

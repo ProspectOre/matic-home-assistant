@@ -98,3 +98,22 @@ async def test_a_setting_the_robot_does_not_take_is_not_shown_as_changed(
     with pytest.raises(HomeAssistantError):
         await plan.call("number", "set_value", entity_id=WATER_FLOW, value=1.5)
     await state_becomes(hass, WATER_FLOW, "0.7")
+
+
+async def test_the_default_mode_and_coverage_apply_to_the_next_start(
+    hass: HomeAssistant, plan: PlanRun, robot: SimulatedRobot
+) -> None:
+    for name, option in (
+        ("cleaning_mode", "vacuum"),
+        ("coverage", "quick"),
+    ):
+        entity_id = f"select.simulated_matic_{name}"
+        await plan.call("select", "select_option", entity_id=entity_id, option=option)
+        await state_becomes(hass, entity_id, option)
+    assert robot.received() == []
+
+    await plan.call("vacuum", "start")
+
+    assert robot.session is not None
+    # Vacuum only, at Quick (setting 2), in every room.
+    assert [set(visit.passes) for visit in robot.session.visits] == [{(0, 2)}] * 2

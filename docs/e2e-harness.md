@@ -127,13 +127,12 @@ replaced before it is committed.
 - Matic Map's plan list, previews, delete and progress reset, as it sends them.
 - Client level: unknown credentials, fingerprint and serial pinning, snapshot,
   tracked and pushed collections, unsupported endpoints, map-tap postures and held photos.
-- In a browser against Home Assistant: choosing Kitchen and Study sends one
-  coverage command, the panel follows the robot and returns to ready at the dock.
-  Open history reflects delayed completion without a page reload. Go to this spot
-  parks where the map was tapped, twice in a row, with the panel free each time.
-  Go to room and Map-started Skip keep their command and queue. Drawing, saving
-  and cleaning a custom area reaches the native area mission; history shows the
-  next native schedule; the Wi-Fi layer reads a survey cell and follows its switch.
+- The seven blueprints, Assist's tools, Reset Smart Order, and saved maps kept,
+  exported, deleted and imported.
+- In a browser against Home Assistant (`tests/live`): cleaning, changes to a running
+  clean, zones, names, settings, schedules, photos, saved maps, links, languages
+  and the dashboard card; also a lost network, restart, reply or map, a refill, a
+  full bag, a clean from the Matic app, two people or tabs, and limited access.
 
 ## Not covered yet
 

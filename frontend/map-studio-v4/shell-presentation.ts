@@ -4,7 +4,7 @@ import { smartStopEnding, stopInFlight } from "./stop-phase";
 import type { DateFormat, Localize, NoticePlaceholders, WorkspaceNotice, WorkspaceState } from "./contracts";
 import { translate } from "./localize";
 import { liveMapFailed } from "./home-map-status";
-import { canShowLiveMap, canStartMotion, hasStoppableWork, heldReasonKey, isReadOnlyWorkspace, isSelectedRobotUnavailable, pausedRunEnded, roomKey, savedMapPosition } from "./state";
+import { canEditCoordinates, canShowLiveMap, canStartMotion, hasStoppableWork, heldReasonKey, isReadOnlyWorkspace, isSelectedRobotUnavailable, pausedRunEnded, roomKey, savedMapPosition } from "./state";
 
 export interface StatusPresentation {
   readonly batteryPercent?: number | null;
@@ -276,10 +276,11 @@ export const motionOnly = (state: WorkspaceState): boolean =>
   (!!state.unconfirmedStart && (state.notice?.tone !== "error" || state.notice.key === unconfirmed.key || state.notice.key === STOP_UNCONFIRMED.key));
 
 const heldLine = (state: WorkspaceState, t: (key: string, fallback: string) => string): string => {
-  const held = state.command === "failed"
-    ? { reason: "Refresh the robot state before trying the action again.", reasonKey: "v4_recheck_robot_reason" }
-    : heldReasonKey(state) ?? { reason: "Waiting for the robot to finish what it's doing.", reasonKey: "v4_reason_robot_operation_waiting" };
-  return t(held.reasonKey, held.reason);
+  if (state.command === "failed") return t("v4_recheck_robot_reason", "Refresh the robot state before trying the action again.");
+  const held = heldReasonKey(state);
+  return held ? t(held.reasonKey, held.reason)
+    : canEditCoordinates(state) ? t("v4_reason_robot_operation_waiting", "Waiting for the robot to finish what it's doing.")
+      : t("v4_reason_clean_rooms_verification", "Waiting for the map to be ready.");
 };
 
 // Home's line under the Now bar, which names the state: why cleaning waits,
