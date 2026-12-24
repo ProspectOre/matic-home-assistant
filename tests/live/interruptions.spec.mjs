@@ -2,7 +2,7 @@
 import { expect } from "@playwright/test";
 import { fitMap, selectMapView } from "../browser/map_studio_v4_gallery.mjs";
 import { spaceTab } from "../browser/map_studio_v4_space_nav.mjs";
-import { callWS, cleaningPanel, entity, openMaticMap, received, robotIs, statusBar, tapMap, test, workspaceState } from "./live_robot.mjs";
+import { callWS, cleaningPanel, entity, openMaticMap, panelIsFree, received, robotIs, statusBar, tapMap, test, workspaceState } from "./live_robot.mjs";
 
 const pageShows = (page, activity) =>
   expect.poll(async () => (await workspaceState(page))?.activity, { timeout: 60_000 }).toBe(activity);
@@ -22,10 +22,14 @@ async function connection(page, up) {
   if (!up) await link.socket.close({ code: 3000, reason: "connection lost" });
 }
 
-async function reachDock(page, robot) {
+async function dock(page, robot) {
   await robotIs(robot, "returning");
   await robot.step("arrive_at_dock");
   await pageShows(page, "docked");
+}
+
+async function reachDock(page, robot) {
+  await dock(page, robot);
   await expect(everything(page)).toBeEnabled({ timeout: 40_000 });
 }
 
@@ -76,7 +80,9 @@ test("a reload just after starting or stopping sends the robot nothing more", as
   await action(page, STOP).click();
   await page.waitForTimeout(150);
   await page.reload();
-  await reachDock(page, robot);
+  await dock(page, robot);
+  // A reload before the Stop is answered leaves it unconfirmed.
+  await panelIsFree(page);
 });
 
 test("a double click starts one clean and stops it once", async ({ page, robot }) => {

@@ -1,7 +1,7 @@
 // What Matic Map does when the robot, the network or Home Assistant drops out
 // of a clean, and when somebody else changes it.
 import { expect } from "@playwright/test";
-import { cleaningPanel, entity, openMaticMap, received, robotIs, runEnds, statusBar, test, workspaceState } from "./live_robot.mjs";
+import { cleaningPanel, entity, openMaticMap, panelIsFree, received, robotIs, runEnds, statusBar, test, workspaceState } from "./live_robot.mjs";
 
 const pageShows = async (page, activity) =>
   expect.poll(async () => (await workspaceState(page))?.activity, { timeout: 60_000 }).toBe(activity);
@@ -147,12 +147,7 @@ test("a start whose answer is lost is stopped, not sent twice, and a check frees
   await expect.poll(() => received(robot)).toBe(sent + 3);
   await robot.step("arrive_at_dock");
   await pageShows(page, "docked");
-  const check = cleaningPanel(page).getByRole("button", { name: "Check robot status", exact: true });
-  await expect(check).toBeEnabled();
-  // A page that never saw the brief clean holds for 20 seconds after the start, and a check before then is refused.
-  await expect(async () => {
-    if (await check.isVisible()) await check.click({ timeout: 1_000 });
-    await expect(everything).toBeEnabled({ timeout: 3_000 });
-  }).toPass({ timeout: 40_000 });
+  await expect(cleaningPanel(page).getByRole("button", { name: "Check robot status", exact: true })).toBeEnabled();
+  await panelIsFree(page);
   expect(await received(robot)).toBe(sent + 3);
 });
