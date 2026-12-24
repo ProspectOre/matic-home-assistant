@@ -127,7 +127,6 @@ def _pose_session(
     pose: RobotPose | None, floor_plan: FloorPlan | None = None
 ) -> SimpleNamespace:
     session = SimpleNamespace(
-        heartbeat=SimpleNamespace(async_map_opened=lambda: None),
         info=SimpleNamespace(serial_number="synthetic-serial"),
         error=Store(None),
         floor=Store(floor_plan),

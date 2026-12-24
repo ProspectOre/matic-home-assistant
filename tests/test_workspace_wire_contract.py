@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers.json import json_bytes
@@ -137,6 +137,7 @@ def test_unavailable_snapshot_bytes() -> None:
 def test_subscription_message_bytes() -> None:
     entry = _LifecycleEntry("entry-a")
     entry.runtime_data = _scene_runtime(pose=False)
+    entry.runtime_data.session.heartbeat = MagicMock()
     entry.runtime_data.session.poses.set(
         {1: RobotPose(0.1, 0.2, 0.0, mission_id=1, observed_at=99.5, heading=0.5)}
     )
