@@ -499,6 +499,7 @@ class MaticStateSensor(MaticEntity, SensorEntity):
             latest = self.session.history.value.latest_session
             if latest is None:
                 return None
+            plans = self._config_entry.runtime_data.cleaning_plans
             attributes: dict[str, object] = {
                 "latest_started_at": latest.started_at,
                 "latest_ended_at": latest.ended_at,
@@ -507,7 +508,9 @@ class MaticStateSensor(MaticEntity, SensorEntity):
                 "latest_completed_rooms": list(latest.completed_rooms),
                 "latest_room_durations": dict(latest.room_durations),
                 "latest_completed": latest.completed,
-                "latest_started_by": latest.initiator,
+                "latest_started_by": plans.history.session_starter(
+                    self.session.info.serial_number, latest
+                ),
                 "latest_stop_reason": latest.stop_reason,
             }
             if latest.mode_results:

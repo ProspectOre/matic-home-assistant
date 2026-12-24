@@ -63,8 +63,12 @@ def session_entry() -> SimpleNamespace:
         while removals:
             removals.pop()()
 
+    # Home Assistant sent none of the cleans, so each keeps the robot's record.
+    history = SimpleNamespace(session_starter=lambda _serial, clean: clean.initiator)
+    plans = SimpleNamespace(history=history)
     return SimpleNamespace(
         entry_id="entry",
+        runtime_data=SimpleNamespace(cleaning_plans=plans),
         pref_disable_polling=False,
         async_on_unload=MagicMock(side_effect=removals.append),
         async_start_reauth=MagicMock(),

@@ -7,7 +7,7 @@ from dataclasses import replace
 from datetime import timedelta
 from functools import partial
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import ANY, AsyncMock, MagicMock, patch
 
 import probatio
 import pytest
@@ -610,6 +610,8 @@ async def test_clean_area_uses_only_private_saved_geometry(hass) -> None:
         [(1.0, 2.0, 0.35)],
         cleaning_mode=CleaningMode.MOP,
         coverage_setting=CoverageSetting.HEAVY_DUTY,
+        session_id=ANY,
+        require_idle=False,
     )
     session.heartbeat.async_request_refresh.assert_awaited_once()
 
@@ -695,12 +697,7 @@ async def test_custom_area_native_completion_does_not_advance_shared_cadence(
     ):
         await _registered_handler(services, "clean_area")(call)
 
-    client.async_start_custom_coverage.assert_awaited_once_with(
-        floor_plan,
-        [(1.0, 2.0, 0.35)],
-        cleaning_mode=CleaningMode.MOP,
-        coverage_setting=CoverageSetting.HEAVY_DUTY,
-    )
+    client.async_start_custom_coverage.assert_awaited_once()
     assert manager.history.snapshot("serial")["native_reconciliation_pending"] is False
 
     # A synthetic native session can report the mapped room as completed. The

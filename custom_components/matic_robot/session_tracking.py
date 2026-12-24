@@ -146,12 +146,12 @@ class CleaningSessionTracker:
             if native_session.mode_results or native_session.completed is False:
                 return native_session
             if tracked.completed is True:
-                if native_session.stop_reason_code is None:
-                    return tracked
                 return replace(
                     tracked,
                     stop_reason_code=native_session.stop_reason_code,
                     stop_reason=native_session.stop_reason,
+                    initiator=native_session.initiator,
+                    session_hash=native_session.session_hash,
                 )
             return replace(native_session, duration_seconds=tracked.duration_seconds)
         native_started = parse_timestamp(native_session.started_at)

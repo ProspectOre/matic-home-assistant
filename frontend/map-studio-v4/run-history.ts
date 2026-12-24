@@ -20,17 +20,17 @@ import { onPhotoDeleted, withoutPhoto } from "./photo-deletions";
 import { readPhotoPreview } from "./photo-preview-cache";
 import { initialWorkspaceState } from "./state";
 import type { RunHistory, RunItem, RunItemResult, RunRecord, TrailPoint } from "./run-history-data";
-import { runOutcomeLabel, runProgress, runStarterLabel, smartStopTargetName } from "./last-clean";
+import { runOutcomeLabel, runProgress, smartStopTargetName } from "./last-clean";
+import { runStarterLabel } from "./run-starter";
 import { trailFrameKey } from "./renderer-overlays";
 import "./run-picture";
 
 const RUN_HISTORY_TAG = "matic-run-history-v4";
 
 /**
- * Cleaning history (PRO-60): the last run explained first, then earlier runs
- * one tap away. It reads what Home Assistant and the robot recorded and says
- * "not reported" rather than guessing; nothing here starts a clean or marks a
- * room cleaned.
+ * Cleaning history: the last run explained first, then earlier runs one tap away. It reads
+ * what Home Assistant and the robot recorded and says "not reported" rather than guessing;
+ * nothing here starts a clean or marks a room cleaned.
  */
 export class MaticRunHistoryV4 extends LitElement {
   static #remembered = new WeakMap<MaticBackend, {

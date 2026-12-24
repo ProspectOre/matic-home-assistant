@@ -15,7 +15,7 @@ type RunEnding =
   | "robot_problem" | "taken_over" | "connection_lost" | "home_assistant" | "interrupted"
   | "not_cleaned" | "unknown";
 /** What the robot recorded as starting a clean; a source with no wording here reads as null. */
-export type RunStarter = "app" | "schedule" | "button" | "voice" | "gesture" | "matter";
+export type RunStarter = "home_assistant" | "app" | "schedule" | "button" | "voice" | "gesture" | "matter";
 export type RunItemResult =
   | "completed" | "partial" | "stopped" | "interrupted" | "problem"
   | "unconfirmed" | "skipped" | "unreachable" | "running" | "not_started" | "unknown";
@@ -117,7 +117,7 @@ const time = (value: unknown): string | null =>
 const member = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T =>
   allowed.includes(value as T) ? value as T : fallback;
 
-const STARTERS: readonly RunStarter[] = ["app", "schedule", "button", "voice", "gesture", "matter"];
+const STARTERS: readonly RunStarter[] = ["home_assistant", "app", "schedule", "button", "voice", "gesture", "matter"];
 
 const starter = (value: unknown): RunStarter | null =>
   STARTERS.includes(value as RunStarter) ? value as RunStarter : null;

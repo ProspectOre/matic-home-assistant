@@ -33,11 +33,11 @@ Each event's type is `matic_robot_` plus the name in the second column.
 it ended on its own, `stopped` when someone pressed Stop (confirmed for the
 Matic app), `unknown` for any other reason the robot records, and empty
 when the robot recorded none. Who pressed Stop is not reported yet.
-`started_by` is the robot's record of what started the clean: `app`,
-`schedule`, `button`, `voice`, `gesture`, `matter` or `atrium`, and empty when
-the record names none. A clean Home Assistant started reaches the robot the
-way the app's does; what the robot records for it has not been checked on a
-robot.
+`started_by` is `home_assistant` for a clean Home Assistant sent. For any
+other it is the robot's record of what started it: `app`, `schedule`, `button`,
+`voice`, `gesture`, `matter` or `atrium`, and empty when the record names none.
+**Clean again** also shows the robot's record, since the robot gives that
+clean an ID of its own.
 
 "Room fields" are those of Room started; "area fields" those of Plan area
 started. A plan of Kitchen, a custom area and Hall, in Saved order, sends Plan

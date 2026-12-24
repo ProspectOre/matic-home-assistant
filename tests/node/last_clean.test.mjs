@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 
 const { outputFiles } = await build({
-  stdin: { contents: 'export * from "./last-clean";', resolveDir: fileURLToPath(new URL("../../frontend/map-studio-v4", import.meta.url)), loader: "ts" },
+  stdin: { contents: 'export * from "./last-clean"; export * from "./run-starter";', resolveDir: fileURLToPath(new URL("../../frontend/map-studio-v4", import.meta.url)), loader: "ts" },
   bundle: true, write: false, platform: "node", format: "esm", target: "es2022",
 });
 const { roomsSummary, lastCleanLine, runOutcomeLabel, runStarterLabel } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`);
@@ -32,8 +32,9 @@ test("one custom area uses the translated singular progress message", () => {
   assert.match(lastCleanLine(area, localize), / · Alfombra \(1\/1\)/u);
 });
 
-test("a clean from the robot's history says what the robot recorded as starting it", () => {
-  assert.deepEqual(["app", "schedule", "button", "voice", "gesture", "matter"].map((startedBy) => runStarterLabel(run("x", { startedBy }), t)), [
+test("a clean from the robot's history says what started it", () => {
+  assert.deepEqual(["home_assistant", "app", "schedule", "button", "voice", "gesture", "matter"].map((startedBy) => runStarterLabel(run("x", { startedBy }), t)), [
+    "Started from Home Assistant",
     "Started from the Matic app",
     "Started by a schedule set in the Matic app",
     "Started with the robot's button",
@@ -50,7 +51,8 @@ test("a clean the robot gave up never reads as finished", () => {
 
 test("a taken-over run names what started the task that replaced it, once known", () => {
   const taken = (takenOverBy) => run("x", { source: "home_assistant", ending: "taken_over", outcome: "not_finished", takenOverBy });
-  assert.deepEqual(["app", "schedule", "button", "voice", "gesture", "matter"].map((source) => runOutcomeLabel(taken(source), t)), [
+  assert.deepEqual(["home_assistant", "app", "schedule", "button", "voice", "gesture", "matter"].map((source) => runOutcomeLabel(taken(source), t)), [
+    "Another clean took over",
     "A clean started from the Matic app took over",
     "A schedule set in the Matic app took over",
     "A clean started with the robot's button took over",

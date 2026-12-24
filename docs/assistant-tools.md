@@ -61,7 +61,8 @@ as Matic Map's history. Runs Home Assistant started say why they ended (finished
 stopped, low battery, a robot problem, taken over by another task or lost
 contact with the robot);
 runs started in the Matic app or by a robot schedule come from the robot's
-history, and `started_by` names what the robot recorded as starting each. A run
+history, and `started_by` names what the robot recorded as starting each, or
+`home_assistant` for a single clean sent from here. A run
 another task took over names what started that task in `taken_over_by` once the
 robot's history shows it. Captured stop reasons distinguish finished, stopped and
 unknown without identifying who stopped the run. The ending is separate from the outcome

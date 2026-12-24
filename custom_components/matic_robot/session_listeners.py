@@ -381,6 +381,7 @@ class _FinishedSessions:
             or sessions_overlap(previous, session)
         ):
             return
+        plans = self._entry.runtime_data.cleaning_plans
         self._hass.bus.async_fire(
             EVENT_CLEANING_FINISHED,
             {
@@ -411,7 +412,9 @@ class _FinishedSessions:
                     if session.mode_results
                 },
                 "room_durations": dict(session.room_durations),
-                "started_by": session.initiator,
+                "started_by": plans.history.session_starter(
+                    self._session.info.serial_number, session
+                ),
                 "stop_reason": session.stop_reason,
                 "firmware_version": _software_version(self._session),
             },
