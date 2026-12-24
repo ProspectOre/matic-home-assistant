@@ -320,6 +320,24 @@ test("the second half of a double press on Review never starts the clean", async
   await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls.length)).toBe(1);
 });
 
+test("Clean once keeps an unsaved area that was drawn from Plans", async ({ page }) => {
+  const panel = await mountPanel(page, { width: 1280, height: 800 });
+  const shell = panel.locator("matic-map-shell-v4");
+  await shell.getByRole("tab", { name: "Plans", exact: true }).click();
+  await shell.getByRole("button", { name: /^Custom areas/ }).click();
+  await shell.getByRole("button", { name: "New area", exact: true }).click();
+  await drawPaintedArea(page, panel);
+  const bar = shell.locator(".action-bar");
+  await bar.getByRole("button", { name: /^(Review|Name and save)/ }).click();
+  const name = shell.getByRole("textbox", { name: "Area name" });
+  await name.fill("Under the table");
+  await bar.getByRole("button", { name: "Clean once", exact: true }).click();
+  await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls.length)).toBe(1);
+  await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().command)).toBe("starting");
+  await expect(name).toHaveValue("Under the table");
+  expect(await panel.evaluate((element) => element.getWorkspaceSnapshot().draw.circles.length)).toBeGreaterThan(0);
+});
+
 test("a double tap on Review never starts the clean @mobile", async ({ page }) => {
   const panel = await mountPanel(page, { width: 390, height: 844 });
   const shell = panel.locator("matic-map-shell-v4");

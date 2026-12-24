@@ -200,8 +200,8 @@ export class RobotMotionController {
         // locked through that gap, including when the response arrives last.
         void this.#callbacks.refreshCatalog();
         // The clean is on Home now, so its own page would only hold a spent form.
-        if (!visiting && /^(rooms|plan|areaReview)$/.test(state.workflow) && this.#store.value.workflow === state.workflow) {
-          if (this.#store.value.draw.dirty) this.#store.dispatch({ type: "discard-draft" });
+        // An unsaved area stays: room-preview-controller.ts drops one drawn for this clean alone.
+        if (!visiting && /^(rooms|plan|areaReview)$/.test(state.workflow) && this.#store.value.workflow === state.workflow && !this.#store.value.draw.dirty) {
           this.#store.dispatch({ type: "open-workflow", workflow: "none" });
         }
         if ((visiting && !this.#sent) || this.#store.value.activity === "cleaning" || this.#store.value.activity === "paused") {
