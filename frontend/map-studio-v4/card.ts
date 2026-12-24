@@ -24,19 +24,6 @@ const mapCanvasTag = unsafeStatic(MAP_CANVAS_TAG);
 const isMatic = (hass: HassLike | undefined, id: string): boolean => hass?.entities?.[id]?.platform === "matic_robot";
 
 /**
- * Home Assistant drops an offline robot's attributes, and with them the entry
- * the card knows it by. Its device still names the entry, so the robot stays
- * itself: offline, rather than missing or replaced by another robot.
- */
-const withOfflineRobots = (hass: HassLike | undefined): HassLike | undefined => {
-  const offline = Object.entries(hass?.states ?? {}).filter(([id, { state, attributes }]) =>
-    id.startsWith("vacuum.") && state === "unavailable" && isMatic(hass, id) && !attributes?.matic_entry_id);
-  return offline.length ? { ...hass, states: { ...hass?.states, ...Object.fromEntries(offline.map(([id, entity]) => [id, {
-    ...entity, attributes: { ...entity.attributes,
-      matic_entry_id: hass?.devices?.[hass.entities?.[id]?.device_id ?? ""]?.primary_config_entry ?? id } }])) } } : hass;
-};
-
-/**
  * The dashboard card (PRO-89): the household view's live map and controls, for
  * everyone in the home. The map only shows: a finger on it scrolls the
  * dashboard and a tap opens Matic Map. While the robot works the start
@@ -59,8 +46,6 @@ class MaticMapCardBody extends LitElement {
 
   hass?: HassLike;
   config?: CardConfig;
-  /** `hass`, in which an offline robot still has its entry. */
-  #robots: HassLike | undefined;
   #state: WorkspaceState = initialWorkspaceState();
   #shown: WorkspaceState | null = null;
   #projection: HassProjection | null = null;
@@ -69,7 +54,7 @@ class MaticMapCardBody extends LitElement {
   readonly #preferences = new PreferenceStore();
   readonly #common = new CommonTranslations(this);
   readonly #theme = new ResolvedTheme(this);
-  readonly #controls = new HouseholdControls(this, () => this.#robots, () => this.#state);
+  readonly #controls = new HouseholdControls(this, () => this.hass, () => this.#state);
   readonly #feed = new HouseholdMapFeed(() => this.hass, () => this.requestUpdate());
 
   override connectedCallback(): void {
@@ -95,8 +80,7 @@ class MaticMapCardBody extends LitElement {
   }
 
   protected override willUpdate(): void {
-    const { config } = this;
-    const hass = this.#robots = withOfflineRobots(this.hass);
+    const { config, hass } = this;
     // A robot that is gone keeps its own entity as the key, so the card never shows another robot instead.
     const chosen = config?.entity
       ? hass?.states?.[config.entity]?.attributes?.matic_entry_id ?? config.entity : null;

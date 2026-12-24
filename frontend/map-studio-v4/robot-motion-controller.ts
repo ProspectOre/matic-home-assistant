@@ -58,9 +58,16 @@ export class RobotMotionController {
   }
 
   readonly #otherTab = (event: StorageEvent) => {
-    // A peer can add a fence. Only this panel's own report can release it.
-    if (event.key === this.#scope && event.newValue) this.observe();
+    if (event.key !== this.#scope) return;
+    if (event.newValue) this.observe();
+    // A tab lets go of a command only on the robot's report, which settles that same command here.
+    else if (Number(event.oldValue) === this.#sent) this.#release();
   };
+
+  #release(settled?: boolean): void {
+    this.#remember(0);
+    if (settled || this.#store.value.command === "failed") this.#store.dispatch({ type: "result", command: "idle", notice: null });
+  }
 
   observe(p = this.#callbacks.projection()): void {
     if (!p) return;
@@ -91,8 +98,7 @@ export class RobotMotionController {
     const visited = !!visit && (p.activity === "returning" ? visit.accepted
       : p.activity === "idle" && !!visit.room && roomKey(p.currentArea) === visit.room && this.#fresh(p.areaReportedAt, 1));
     if ((visited || p.activity === "cleaning" || p.activity === "paused") && this.#fresh(p.vacuumReportedAt, 1)) {
-      this.#remember(0);
-      if (command === "failed" || (visited && command === "starting")) this.#store.dispatch({ type: "result", command: "idle", notice: null });
+      this.#release(visited && command === "starting");
     } else if (command === "idle") {
       this.#store.dispatch({ type: "result", command: "failed", notice: unconfirmed });
     }

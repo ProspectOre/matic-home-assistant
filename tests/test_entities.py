@@ -2117,8 +2117,8 @@ def test_problem_sensor_names_the_current_errors() -> None:
 
 async def test_vacuum_attributes_and_segments_survive_a_missing_floor_plan() -> None:
     entity = vacuum.MaticVacuum(_entry())
+    assert entity.capability_attributes == {"matic_entry_id": "entry"}
     assert entity.extra_state_attributes == {
-        "matic_entry_id": "entry",
         "recharge_and_resume": False,
         "water_refill": None,
         "going_to": None,
