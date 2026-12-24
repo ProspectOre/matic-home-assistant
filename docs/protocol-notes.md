@@ -24,7 +24,7 @@ anything that names a home stay out of this repository.
 Android 1.188.3 (123) arm64 `libmegazord.so` SHA-256 `77675ee9e45a639ad6e3804e1c8986c623c73bdd789adae9dfbcfd758229f755`.
 On v188.10, `night_mode_state` matched both OEM time pickers and enabled and active states.
 Field 1 holds settings (1 enabled, 2 start, 3 end). Field 2 reports activity. Scalars use field 1 wrappers, empty for zero. Times count seconds from local midnight. A live extended report also includes an optional Boolean as settings field 4. Its meaning is unverified; decode only the three known settings and do not write field 4.
-Sender `0xcd6098` uses `night_mode_command`. Encoder `0xe82e20` calls `0xf058b8` for one setting and `0xe631c4` for times. Only simulated writes have been tested.
+`night_mode_command` writes one setting or the times. Tiptoe for one room of a plan worked on a robot; the switch and the times ran on the simulated robot only.
 
 [Plan overrides](plan-actions.md#tiptoe-for-one-room) borrow the global schedule for the configured start and completion timeouts, plus five minutes for setup, rounded to the next local minute. The window accounts for daylight-saving changes. It is prepared once per dispatch, so an extended interruption beyond the budget can outlast it.
 A private journal tracks late delivery for two minutes after an ambiguous write. There is no atomic ownership across clients. Identical edits or later writes may be indistinguishable.
@@ -42,7 +42,7 @@ holds the decoder.
 | Mission | Root `1`, nested `2` (`fixed32`) | |
 | Floor (partition) | Log `2`, repeated `1`, initial event `2`, start goals `1`, repeated goal `2` (or `1`), goal metadata `7`, envelope `1/1/2`, then `1` and `2` (`fixed64` high and low) | The path `2/1/10/2/1/1` holds related data, not the floor |
 | Result per mode | Root `5`, `11`, repeated `1`, map value `2`, repeated `2`, mode-map value `2`, status `5` | Mode key `1`: `0` vacuum, `1` mop. Status: `0` not started, `1` incomplete, `2` completed |
-| Why it stopped | Root `5`, `10`: `5/1` or `5/2` finished, `8/1` cancelled by the user | No stop reason reads as cancelled by the robot |
+| Why it stopped | Root `5`, `10`: `5/1` or `5/2` finished, `8/1` cancelled by the user, and also what a robot records when it gives up on a spot | No stop reason reads as cancelled by the robot |
 | Who started it | Log `2/1/2/3`: user variant `2/1/1` is the app; `2` to `6` are Atrium, Button, Matter, Voice and Gesture | A schedule's label is UTF-8 at `3/2` |
 
 - A completed vacuum with an unattempted or partial mop is incomplete overall.
@@ -94,7 +94,8 @@ needs a recording or the app's own text.
   a whole event (`2`) to add or replace. Its rooms carry the same goals as a
   start command. A flip doesn't say which way, so it is sent only right after a
   read shows the other state, and never again until a read settles the first.
-  The layout matches encoder samples; a real robot has not been sent one yet.
+  The layout matches encoder samples, and each kind of edit worked on a robot
+  (v189.8).
 - Weekdays run Monday to Sunday.
 - The app acknowledges every schedule record on the stream before the robot
   sends the next. A reader that closes its side without acknowledging sees
