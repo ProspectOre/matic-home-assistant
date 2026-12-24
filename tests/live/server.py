@@ -36,6 +36,7 @@ from pathlib import Path
 from time import monotonic
 from typing import Any
 from uuid import UUID, uuid4
+from zoneinfo import ZoneInfo
 
 from aiohttp import web
 from PIL import Image
@@ -356,6 +357,15 @@ def _record_robot_state_trace(
         trace.append(event)
 
 
+def _half_a_day_away() -> int:
+    """A schedule time far from now: photo checks refuse to run near a schedule.
+
+    Seven past the hour, a time no journey gives a schedule of its own.
+    """
+    hour = datetime.now(ZoneInfo("America/Los_Angeles")).hour
+    return (hour + 12) % 24 * 60 + 7
+
+
 def _install_robot_state_trace(
     robot: SimulatedRobot,
     trace: deque[dict[str, Any]],
@@ -579,7 +589,7 @@ def start_robot_thread(
                     schedule_event(
                         name="Live schedule sample",
                         weekdays=(1, 2, 3, 4, 5, 6, 7),
-                        minute_of_day=23 * 60 + 59,
+                        minute_of_day=_half_a_day_away(),
                         room_ids=(UUID("11111111-1111-4111-8111-111111111111"),),
                         cleaning_mode="vacuum",
                     )
