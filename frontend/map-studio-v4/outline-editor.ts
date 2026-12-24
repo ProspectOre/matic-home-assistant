@@ -2,6 +2,7 @@ import { css, html, nothing } from "lit";
 import type { AreaOutline, AreaPoint } from "./area-outline";
 import type { AreaCircle } from "./backend-contracts";
 import type { CoordinateEditCapture, WorkspaceIntent, WorkspaceState } from "./contracts";
+import { icon, iconNoticeError } from "./icons";
 import { translate } from "./localize";
 import type { MaticMapCanvasV4 } from "./map-canvas";
 import type { RendererController } from "./renderer-controller";
@@ -110,9 +111,9 @@ const drawCanvasStyles = css`
       .map-dock .draw-tools { gap: 0; padding-inline: 1px; }
     }
     .zone-overlay { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
-    .zone-overlay svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-    .zone-overlay path { stroke: var(--ms-resolved-indicator, var(--ms-accent)); stroke-width: 2; fill-opacity: .08; }
-    .zone-overlay path.invalid { stroke: var(--error-color, #b3261e); }
+    .zone-overlay > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+    .zone-overlay > svg path { stroke: var(--ms-resolved-indicator, var(--ms-accent)); stroke-width: 2; fill-opacity: .08; }
+    .zone-overlay > svg path.invalid { stroke: var(--error-color, #b3261e); }
     .zone-point { position: absolute; translate: -50% -50%; width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: var(--ms-accent); pointer-events: auto; touch-action: none; cursor: grab; font: 500 12px system-ui; isolation: isolate; }
     .zone-point::before { content: ""; position: absolute; inset: 10px; z-index: -1; border-radius: 50%; background: var(--ms-surface-card); border: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); box-shadow: 0 1px 4px #0008; }
     .zone-point[data-selected="true"] { color: var(--ms-on-accent); }
@@ -130,7 +131,8 @@ const drawCanvasStyles = css`
     .zone-coordinates label { display: grid; gap: 4px; min-width: 0; font-size: 12px; }
     .zone-coordinates input { min-width: 0; min-height: 44px; padding: 6px 8px; border: 1px solid var(--ms-line); border-radius: 8px; color: var(--ms-text); background: var(--ms-surface-card); font: inherit; }
     .zone-coordinates input:focus-visible { outline: 2px solid var(--ms-resolved-indicator, var(--ms-accent)); outline-offset: 1px; }
-    .zone-feedback { max-width: 100%; padding: 8px 12px; border-radius: 12px; color: var(--ms-text); font: var(--ms-t-meta); pointer-events: auto; }
+    .zone-feedback { display: flex; gap: 8px; max-width: 100%; padding: 8px 12px; border-radius: 12px; color: var(--ms-text); font: var(--ms-t-meta); pointer-events: auto; }
+    .zone-feedback .ms-icon { flex: none; inline-size: 1.125rem; block-size: 1.125rem; color: var(--ms-danger); }
     .zone-feedback[hidden] { display: none; }
     /* A phone's rail keeps "?" in its bottom row; the point actions sit above it. */
     .map-root[data-narrow="true"] .zone-help { bottom: calc(12px + 44px + 8px); }
@@ -392,7 +394,7 @@ export class OutlineEditor {
                   @change=${(event: Event) => this.#setCoordinate(selected, "y", (event.currentTarget as HTMLInputElement).valueAsNumber)}>
               </label>
             </div>` : nothing}
-          <span class="zone-feedback ms-surface" role="status" ?hidden=${!this.#message}>${this.#message}</span>
+          <span class="zone-feedback ms-surface" role="status" ?hidden=${!this.#message}>${icon(iconNoticeError)}${this.#message}</span>
         </div>
       </div>
     `;

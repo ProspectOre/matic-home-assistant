@@ -6,6 +6,7 @@ import json
 from dataclasses import replace
 from http import HTTPStatus
 from types import SimpleNamespace
+from unittest.mock import MagicMock
 
 import pytest
 from homeassistant.config_entries import ConfigEntryState
@@ -35,6 +36,7 @@ from tests.test_workspace_socket import _connection, _Hass, _LifecycleEntry
 def _workspace() -> tuple[WorkspaceSocket, _LifecycleEntry, SimpleNamespace]:
     entry = _LifecycleEntry("entry-a")
     entry.runtime_data = _runtime()
+    entry.runtime_data.session.heartbeat = MagicMock()
     hass = _Hass([entry])
     hass.data[DATA_SLAM_SCENE_VIEW] = MaticSlamSceneView()
     manager = WorkspaceSocket(hass)

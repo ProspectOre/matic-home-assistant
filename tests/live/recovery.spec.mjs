@@ -72,6 +72,7 @@ test("a full bag is named, ends the clean and clears once it is replaced", async
   await cleanBothRooms(page, robot);
   await robot.step("bag_full");
   await expect(statusBar(page).getByText("Bag is full")).toBeVisible({ timeout: 90_000 });
+  await expect(statusBar(page).getByText("Replace the bag and close the lid.")).toBeVisible();
   await runEnds(page, "failed");
   await robot.step("bag_replaced");
   await robotIs(robot, "returning");

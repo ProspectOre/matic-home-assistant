@@ -8,18 +8,20 @@ export { liveMapFailed } from "./home-map-status";
 
 // Do not restart the delay on every pose or catalog update. Only reveal a
 // manual check if automatic verification has not settled for this robot.
-const delayedCheck = directive(class extends AsyncDirective {
+export const delayedCheck = directive(class extends AsyncDirective {
   #timer: ReturnType<typeof setTimeout> | undefined;
   #scope = "";
   #ready = false;
   #latest!: TemplateResult;
+  #waiting: TemplateResult | typeof nothing = nothing;
 
-  render(scope: string, view: TemplateResult) {
+  render(scope: string, view: TemplateResult, waiting: TemplateResult | typeof nothing = nothing) {
     if (scope !== this.#scope) {
       this.#reset();
       this.#scope = scope;
     }
     this.#latest = view;
+    this.#waiting = waiting;
     if (this.#ready) return view;
     if (this.isConnected && this.#timer === undefined) {
       this.#timer = setTimeout(() => {
@@ -28,7 +30,7 @@ const delayedCheck = directive(class extends AsyncDirective {
         this.setValue(this.#latest);
       }, 8000);
     }
-    return nothing;
+    return waiting;
   }
 
   #reset() {
@@ -40,14 +42,24 @@ const delayedCheck = directive(class extends AsyncDirective {
   protected override disconnected() { this.#reset(); }
 
   protected override reconnected() {
-    this.setValue(this.render(this.#scope, this.#latest));
+    this.setValue(this.render(this.#scope, this.#latest, this.#waiting));
   }
 });
+
+type Text = (key: string, fallback: string) => string;
+
+export const robotScope = (state: WorkspaceState): string => JSON.stringify([state.owner?.userKey, state.selection.entryId]);
+
+/** The robot reports no map at all, as before it first explores. */
+export const unmapped = (state: WorkspaceState): boolean => state.resources.entry?.mapBlockReason === "floor_plan_unavailable";
+
+export const noMapYet = (t: Text): TemplateResult =>
+  html`<p class="notice">${icon(iconNoticeInfo)}<span class="notice-text">${messageText(t("v4_map_none_yet", "No map from the robot yet. With a new robot, map your home in the Matic app first."))}</span></p>`;
 
 /** Check the current map without issuing a cleaning command. */
 export const homeRetry = (
   state: WorkspaceState,
-  t: (key: string, fallback: string) => string,
+  t: Text,
   recheck: () => void,
   mode?: "map-unavailable" | "map-limited" | "locating",
 ) => {
@@ -60,11 +72,10 @@ export const homeRetry = (
       @click=${() => { if (!state.rechecking) recheck(); }}
     >${label}</button>`;
   if (mode) {
-    const unmapped = mode === "locating" && state.resources.entry?.mapBlockReason === "floor_plan_unavailable";
     const view = html`<div class="home-actions map-recovery">
-      ${unmapped ? html`<p class="notice">${icon(iconNoticeInfo)}<span class="notice-text">${messageText(t("v4_map_none_yet", "No map from the robot yet. With a new robot, map your home in the Matic app first."))}</span></p>` : nothing}
+      ${mode === "locating" && unmapped(state) ? noMapYet(t) : nothing}
       ${button}</div>`;
-    return mode === "locating" ? delayedCheck(JSON.stringify([state.owner?.userKey, state.selection.entryId]), view) : view;
+    return mode === "locating" ? delayedCheck(robotScope(state), view) : view;
   }
   return liveMapFailed(state)
     ? html`<div class="problem notice home-actions" role="alert"><p>${t("v4_map_load_failed", "Home Assistant couldn't load the map.")}</p>${button}</div>`

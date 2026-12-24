@@ -11,6 +11,7 @@ import { WORKSPACE_INTENT_EVENT } from "./map-canvas";
 import { heldReasonKey, initialWorkspaceState } from "./state";
 import { translate } from "./localize";
 import { messageText } from "./message-text";
+import { delayedCheck, noMapYet, robotScope, unmapped } from "./home-retry";
 
 type ResourceWorkflow = Extract<Workflow, "rooms" | "plans" | "plan" | "areas" | "draw" | "areaReview" | "history">;
 
@@ -116,7 +117,12 @@ font: var(--ms-t-meta);
   protected resource(resource: ResourceState<unknown>, body: unknown, workflow: Exclude<ResourceWorkflow, "areas">) {
     const { status, value, problem } = resource;
     const copy = this.resourceCopy(workflow);
-    if (value === null && (status === "idle" || status === "loading")) return html`<div class="loading" role="status">${copy.loading}</div>`;
+    if (value === null && (status === "idle" || status === "loading")) {
+      const loading = html`<div class="loading" role="status">${copy.loading}</div>`;
+      return workflow !== "history" && unmapped(this.state)
+        ? delayedCheck(robotScope(this.state), html`<div role="status">${noMapYet(this.tr)}</div>`, loading)
+        : loading;
+    }
     if (status === "error") {
       return html`
         <div class="problem">

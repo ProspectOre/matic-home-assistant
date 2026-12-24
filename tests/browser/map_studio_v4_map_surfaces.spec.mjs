@@ -1,4 +1,5 @@
 import { fitMap, openMapDisplay, selectMapView } from "./map_studio_v4_gallery.mjs";
+import { tokenColor } from "./message_mark.mjs";
 // Map surfaces: one input-aware help popover in every workflow, Full map,
 // the Draw tool row and precision, area review and history.
 import AxeBuilder from "@axe-core/playwright";
@@ -1547,7 +1548,14 @@ test.describe("Final review", () => {
     await x.fill("999");
     await x.press("Tab");
     await expect.poll(async () => (await snapshot(page)).draw.outline.points[0].x).toBe(1.25);
-    await expect(canvasOf(gallery).getByRole("status").filter({ hasText: "Keep the point on the mapped floor." })).toBeVisible();
+    const problem = canvasOf(gallery).getByRole("status").filter({ hasText: "Keep the point on the mapped floor." });
+    await expect(problem).toBeVisible();
+    // An error carries the error icon, in the error color, inside its own line.
+    const [icon, line] = [await problem.locator(".ms-icon").boundingBox(), await problem.boundingBox()];
+    expect(icon.height).toBeGreaterThan(0);
+    expect(icon.height).toBeLessThan(line.height);
+    expect(icon.y).toBeGreaterThan(line.y);
+    await expect(problem.locator(".ms-icon")).toHaveCSS("color", await tokenColor(problem, "--ms-danger"));
   });
 
   test("a draw overlay failure closes active coordinate edits and prevents review", async ({ page }) => {

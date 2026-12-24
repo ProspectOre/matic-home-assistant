@@ -841,6 +841,7 @@ def websocket_subscribe(
     replay = manager.subscribe(
         connection, entry_id, msg["id"], poses=request.get("poses", False)
     )
+    manager._entry(entry_id).runtime_data.session.heartbeat.async_map_opened()
     subscribed: WorkspaceSubscribed = {
         "version": PROTOCOL_VERSION,
         "epoch": manager._epoch,
