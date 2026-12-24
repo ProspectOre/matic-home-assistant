@@ -462,22 +462,17 @@ const reduceIntent = (
     case "open-workflow":
       return {
         ...state,
-        areaOrigin: areaOriginIn(activeSpace(state), state),
-        areaFromList: intent.workflow === "areas" || (state.workflow !== "none" && state.areaFromList),
+        ...areaEntry(state),
+        ...(intent.workflow === "areas" ? { areaFromList: true } : {}),
         workflow: intent.workflow, photoFromActivity: intent.workflow === "photos" && state.workflow === "runs",
-        ...(intent.workflow === "draw" && state.workflow === "none"
-          ? {
-            // Starts with the same tool as New area.
-            ...areaSelection({ ...state, draw: initialWorkspaceState().draw }, null),
-          }
-          : intent.workflow === "draw" && state.areaDraft.id === null && state.workflow !== "draw"
-            ? {
-              ...(state.workflow === "areaReview" && state.resources.areas.status === "ready"
-                && state.areaDraftFloorToken !== null
-                && state.areaDraftFloorToken !== state.resources.areas.value?.floorToken
-                ? { draw: initialWorkspaceState().draw, areaDraftFloorToken: null } : {}),
-              ...(state.workflow !== "areaReview" ? { areaDraftFloorToken: null } : {}),
-            } : {}),
+        // From Home, a new area starts with the same tool as New area.
+        ...(intent.workflow !== "draw" ? {}
+          : state.workflow === "none" ? areaSelection({ ...state, draw: initialWorkspaceState().draw }, null)
+            : state.areaDraft.id !== null || state.workflow === "draw" ? {}
+              : state.workflow !== "areaReview" ? { areaDraftFloorToken: null }
+                : state.resources.areas.status === "ready" && state.areaDraftFloorToken !== null
+                  && state.areaDraftFloorToken !== state.resources.areas.value?.floorToken
+                  ? { draw: initialWorkspaceState().draw, areaDraftFloorToken: null } : {}),
         ...(intent.workflow === "rooms" && state.workflow !== "rooms" && !state.selection.roomIds.length
           ? { selection: { ...state.selection, ...state.resources.plans.value?.cleaningDefaults } } : {}),
         notice: state.notice?.tone === "success"
@@ -829,9 +824,9 @@ export const sharedCadenceDeleteRequestIsCurrent = (
 
 // Home and Plans share the area pages; the space left or opened says whose they are.
 const areaOriginIn = (space: Space, state: WorkspaceState): WorkspaceState["areaOrigin"] => space === "home" || space === "plans" ? space : state.areaOrigin;
-// Opening settings establishes the return path. Redraw and retry retain it.
+// Opening an area page from Home or Plans sets where Back leads; a step between area pages keeps it.
 const areaEntry = (state: WorkspaceState): Partial<WorkspaceState> =>
-  state.workflow === "none" ? { areaOrigin: "home", areaFromList: false } : {};
+  ({ areaOrigin: areaOriginIn(activeSpace(state), state), areaFromList: state.workflow !== "none" && state.areaFromList });
 
 // Selecting a saved area loads its draft and saved geometry; null starts a
 // fresh one. Pure, so the review gallery can play it without the effects.
