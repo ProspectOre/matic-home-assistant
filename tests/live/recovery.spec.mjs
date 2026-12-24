@@ -137,7 +137,7 @@ test("a clean stopped in one tab leaves the other tab ready for the next", async
   }
 });
 
-test("a start whose answer is lost is stopped, not sent twice, and one check frees the panel", async ({ page, robot }) => {
+test("a start whose answer is lost is stopped, not sent twice, and a check frees the panel", async ({ page, robot }) => {
   const everything = cleaningPanel(page).getByRole("button", { name: "Clean everything", exact: true });
   const sent = await received(robot);
   await robot.step("lose_next_reply");
@@ -147,7 +147,12 @@ test("a start whose answer is lost is stopped, not sent twice, and one check fre
   await expect.poll(() => received(robot)).toBe(sent + 3);
   await robot.step("arrive_at_dock");
   await pageShows(page, "docked");
-  await cleaningPanel(page).getByRole("button", { name: "Check robot status", exact: true }).click();
-  await expect(everything).toBeEnabled({ timeout: 40_000 });
+  const check = cleaningPanel(page).getByRole("button", { name: "Check robot status", exact: true });
+  await expect(check).toBeEnabled();
+  // A page that never saw the brief clean holds for 20 seconds after the start, and a check before then is refused.
+  await expect(async () => {
+    if (await check.isVisible()) await check.click({ timeout: 1_000 });
+    await expect(everything).toBeEnabled({ timeout: 3_000 });
+  }).toPass({ timeout: 40_000 });
   expect(await received(robot)).toBe(sent + 3);
 });
