@@ -24,4 +24,10 @@ ${messageStyles}
 .narrow .now-pill { inset-inline-start: var(--ms-space-3); inline-size: auto; max-inline-size: none; }
 .narrow .now-pill .now-copy { flex: 1 1 auto; }
 .narrow .now-exit { min-inline-size: var(--ms-control); padding-inline: var(--ms-space-2); }
+/* At 400% zoom the heading and Back would shrink to a sliver, so a full sheet takes the height and its panel scrolls whole. */
+@media (max-height: 320px) {
+  .narrow .mobile-sheet[data-detent="full"] { block-size: 100%; padding-block-end: var(--ms-safe-bottom); }
+  .narrow [data-detent="full"] .sheet-panel { overflow: auto; }
+  .narrow [data-detent="full"] .sheet-panel > :is(.panel-top, .sheet-body) { flex: none; max-block-size: none; overflow: visible; }
+}
 `;

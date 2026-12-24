@@ -571,6 +571,7 @@ for (const [name, viewport, mobile] of [
     expect(await page.evaluate(() => document.scrollingElement.scrollWidth <= window.innerWidth)).toBe(true);
     await cancel(gallery).scrollIntoViewIfNeeded();
     await fits(cancel(gallery));
+    await expect(cancel(gallery), "nothing cuts the arrow off").toBeInViewport({ ratio: 1 });
     await cancel(gallery).click();
     expect((await snapshot(page)).workflow).toBe("none");
   });
