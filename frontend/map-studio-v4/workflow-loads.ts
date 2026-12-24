@@ -5,9 +5,9 @@ import type { WorkspaceStore } from "./state";
 /** These workflows' controls write, so entering one starts loading the writes. */
 const WRITING_WORKFLOWS: readonly Workflow[] = ["rooms", "plans", "plan", "areas", "draw", "areaReview"];
 
-/** Saved areas are read for an area's workflows, a plan's and an area shortcut on Home. */
+/** The areas read holds the map's zones too, so it is needed wherever those show. */
 export const areasNeeded = (state: WorkspaceState): boolean =>
-  state.workflow === "areas" || state.workflow === "draw" || state.workflow === "areaReview" || state.workflow === "plan"
+  (state.optionalUiReady && state.zonesVisible) || state.workflow === "areas" || state.workflow === "draw" || state.workflow === "areaReview" || state.workflow === "plan"
   || (state.homePins.status === "ready" && state.homePins.pins.some((pin) => pin.kind === "area"));
 
 /** The reads behind each workflow, named by the resource each fills. */

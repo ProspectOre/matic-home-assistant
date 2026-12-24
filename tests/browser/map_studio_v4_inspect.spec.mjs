@@ -93,6 +93,15 @@ test("the room card's Clean sends the catalog ID for the tapped room", async ({ 
   expect(data).toMatchObject({ rooms, use_room_schedule: true });
 });
 
+test("Home draws the robot's zones without a saved area among its shortcuts", async ({ page }) => {
+  const panel = await mount(page, { userData: {
+    "matic_robot_home_shortcuts.synthetic-entry": { version: 2, pins: [], excluded: [] },
+  } });
+  await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.areas.value?.zones.length)).toBe(1);
+  await tap(page, panel, 1.35, 0.45);
+  await expect(card(panel).getByRole("heading", { name: "No-go zone" })).toBeVisible();
+});
+
 test("a room card on a Home that shows no plan reads the rooms it needs, and again after a failure", async ({ page }) => {
   const panel = await mount(page, { userData: {
     "matic_robot_home_shortcuts.synthetic-entry": { version: 2, pins: [{ kind: "area", id: "none" }], excluded: [] },
@@ -405,4 +414,18 @@ test("the card fits a phone and opens from a tap @mobile", async ({ page }) => {
   const viewport = page.viewportSize();
   expect(box.x >= 0 && box.y >= 0 && box.x + box.width <= viewport.width && box.y + box.height <= viewport.height).toBe(true);
   await page.screenshot({ path: test.info().outputPath("inspect-mobile.png") });
+});
+
+test("a room card on a small phone keeps its actions in reach @mobile", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  const panel = await mount(page);
+  const at = await onPage(panel, 0.5, 0.9);
+  await page.touchscreen.tap(at.x, at.y);
+  for (const name of ["Clean", "Go to this spot", "Clean a stain", "Add a zone"]) {
+    const button = card(panel).getByRole("button", { name, exact: true });
+    await button.scrollIntoViewIfNeeded();
+    await expect(button).toBeInViewport({ ratio: 1 });
+  }
+  await card(panel).getByRole("button", { name: "Close details" }).click();
+  await expect(card(panel)).toHaveCount(0);
 });
