@@ -20,6 +20,7 @@ test("a saved map is read-only, and leaving it returns to the live map", async (
 });
 
 test("a robot that lost its map can't be sent cleaning until it has one again", async ({ page, robot }) => {
+  test.setTimeout(120_000);
   await openMaticMap(page);
   const everything = cleaningPanel(page).getByRole("button", { name: "Clean everything", exact: true });
   await expect(everything).toBeEnabled();
@@ -31,10 +32,15 @@ test("a robot that lost its map can't be sent cleaning until it has one again", 
     await reload();
     await expect(everything).toBeDisabled({ timeout: 60_000 });
     await expect(statusBar(page).getByText("Locating", { exact: true })).toBeVisible();
+    await page.reload();
+    await spaceTab(page, "Plans").click();
+    await expect(cleaningPanel(page).getByText(/^No map from the robot yet/u)).toBeVisible({ timeout: 20_000 });
   } finally {
     await robot.step("unmap_hall");
     await reload();
   }
+  await expect(cleaningPanel(page).getByRole("button", { name: "Create a plan", exact: true })).toBeVisible({ timeout: 60_000 });
+  await spaceTab(page, "Home").click();
   await expect(everything).toBeEnabled({ timeout: 90_000 });
   await expect(page.getByRole("img", { name: /^Live map for Current floor/u })).toBeVisible();
 });

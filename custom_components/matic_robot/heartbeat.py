@@ -32,6 +32,7 @@ from .client import (
 )
 from .const import (
     DOMAIN,
+    MAP_REOPEN_INTERVAL_SECONDS,
     MAP_UPDATE_INTERVAL_SECONDS,
     SLOW_UPDATE_INTERVAL_SECONDS,
     UPDATE_INTERVAL_SECONDS,
@@ -225,6 +226,18 @@ class Heartbeat:
                 self._floor_read_generation += 1
         self._map_refresh_due = 0.0
         await self.async_request_refresh()
+
+    @callback
+    def async_map_opened(self) -> None:
+        """Read the map as Matic Map opens or returns: the app may have changed it."""
+        age = MAP_UPDATE_INTERVAL_SECONDS - (self._map_refresh_due - monotonic())
+        if age < MAP_REOPEN_INTERVAL_SECONDS:
+            return
+        self._entry.async_create_background_task(
+            self.hass,
+            self.async_request_floor_plan_refresh(),
+            f"{DOMAIN} map refresh",
+        )
 
     @callback
     def async_show_room_name(self, mission_id: int, room_id: str, name: str) -> None:
