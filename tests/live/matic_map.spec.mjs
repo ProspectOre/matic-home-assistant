@@ -472,7 +472,7 @@ test("Skip in a room's menu drops a room from a clean started in Matic Map", asy
       const { phase, plan } = await robotState(robot);
       return { phase, plan };
     }, { timeout: 30_000 }).toEqual({ phase: "cleaning", plan: ["Kitchen"] });
-    await expect(panel.getByText("Study skipped.")).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator("[data-notice-toast]").getByText("Study skipped.")).toBeVisible({ timeout: 30_000 });
   } catch (error) {
     try {
       const { phase, plan } = await robotState(robot);
@@ -534,7 +534,7 @@ test("a custom area is drawn, saved and cleaned through Home Assistant", async (
   await expect(name).toBeVisible();
   await name.fill("E2E corner");
   await panel.getByRole("button", { name: "Save area", exact: true }).click();
-  await expect(panel.getByText("Area saved", { exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator("[data-notice-toast]").getByText("Area saved", { exact: true })).toBeVisible({ timeout: 30_000 });
 
   const stateAfterSave = await workspaceState(page);
   const savedId = stateAfterSave.areaDraft.id;
