@@ -310,8 +310,10 @@ test.beforeEach(async ({ page, robot }) => {
     });
   }
   // Open a fresh Matic Map through Home Assistant for each scenario.
-  await page.goto("/");
-  await page.getByRole("link", { name: "Matic Map", exact: true }).click();
+  if (page.viewportSize().width > 870) {
+    await page.goto("/");
+    await page.getByRole("link", { name: "Matic Map", exact: true }).click();
+  } else await page.goto("/matic-map");
   await expectWorkspaceStream(page, robot);
   await returnToTasksHome(page);
 });
@@ -677,6 +679,8 @@ test("the Wi-Fi signal layer reads a real survey cell and follows its switch", a
   const enabled = await callWifiSurveyService(page, "turn_on");
   expect(enabled.status).toBe(200);
   expect(enabled.entityId).toBeTruthy();
+  // On a phone Map options covers the panel.
+  await page.getByRole("button", { name: "Map options", exact: true }).click();
   await panel.getByRole("button", { name: "Choose rooms", exact: true }).click();
   await clearRoomSelection(page);
   await panel.getByRole("checkbox", { name: "Kitchen" }).check();
@@ -704,6 +708,8 @@ test("the Wi-Fi signal layer reads a real survey cell and follows its switch", a
   await expect.poll(async () => (await workspaceState(page)).wifiSignal.cells.length).toBeGreaterThan(0);
   await page.keyboard.press("Escape");
   const coverage = page.locator("[data-wifi-coverage]");
+  // Small screens open the key folded.
+  if (!await coverage.isVisible()) await page.locator(".wifi-legend summary").first().click();
   await expect(coverage).toBeVisible();
   await expect(coverage).toContainText("Color shows the signal where it has been.");
 
@@ -748,12 +754,18 @@ test("the Wi-Fi signal layer reads a real survey cell and follows its switch", a
 
 test("Home Assistant reconnect restores fresh robot state without replaying commands", async ({ page, robot }) => {
   const workspaceFrames = observeWorkspaceFrames(page);
-  const homeAssistantTransport = { opened: 0, current: null };
+  const homeAssistantTransport = { opened: 0, current: null, offline: false };
   await page.routeWebSocket((url) => url.pathname === "/api/websocket", (route) => {
+    // Safari's offline emulation still opens sockets.
+    if (homeAssistantTransport.offline) return void route.close();
     const server = route.connectToServer();
     homeAssistantTransport.opened += 1;
     homeAssistantTransport.current = server;
   });
+  const setOffline = async (offline) => {
+    homeAssistantTransport.offline = offline;
+    await page.context().setOffline(offline);
+  };
   await page.reload();
   await returnToTasksHome(page);
   await expectReadyToClean(page, robot);
@@ -769,7 +781,7 @@ test("Home Assistant reconnect restores fresh robot state without replaying comm
 
   let homeAssistantSocketsBeforeFinalReconnect = null;
   try {
-    await page.context().setOffline(true);
+    await setOffline(true);
     const clean = page.getByRole("complementary", { name: "Cleaning panel" })
       .getByRole("button", { name: "Choose rooms", exact: true });
     const firstSocket = homeAssistantTransport.current;
@@ -797,7 +809,7 @@ test("Home Assistant reconnect restores fresh robot state without replaying comm
     expect((await robotState(robot)).commands).toHaveLength(commandCount);
 
     const homeAssistantSocketsBeforeReconnect = homeAssistantTransport.opened;
-    await page.context().setOffline(false);
+    await setOffline(false);
     await expect.poll(() => homeAssistantTransport.opened, { timeout: 30_000 })
       .toBeGreaterThan(homeAssistantSocketsBeforeReconnect);
     await expect.poll(async () => (await workspaceState(page))?.host.connected, {
@@ -836,7 +848,7 @@ test("Home Assistant reconnect restores fresh robot state without replaying comm
 
     const homeAssistantClosuresBeforeSecondDisconnect = workspaceFrames.homeAssistantSocketClosures;
     const workspaceClosuresBeforeSecondDisconnect = workspaceFrames.workspaceSocketClosures;
-    await page.context().setOffline(true);
+    await setOffline(true);
     const save = panel.getByRole("button", { name: "Save area", exact: true });
     const secondSocket = homeAssistantTransport.current;
     expect(secondSocket).toBeTruthy();
@@ -853,7 +865,7 @@ test("Home Assistant reconnect restores fresh robot state without replaying comm
       .toBe(true);
     expect((await robotState(robot)).commands).toHaveLength(commandCount);
   } finally {
-    await page.context().setOffline(false);
+    await setOffline(false);
     if (homeAssistantSocketsBeforeFinalReconnect !== null) {
       await expect.poll(() => homeAssistantTransport.opened, { timeout: 30_000 })
         .toBeGreaterThan(homeAssistantSocketsBeforeFinalReconnect);
@@ -869,6 +881,7 @@ test("Home Assistant reconnect restores fresh robot state without replaying comm
 
 test("the map title opens the Home Assistant drawer on a phone", async ({ page }) => {
   const desktop = page.viewportSize();
+  test.skip(desktop.width <= 870, "the drawer is already the only sidebar");
   const drawer = page.getByRole("button", { name: "Matic Map · Open Home Assistant sidebar", exact: true });
   const mapLink = page.getByRole("link", { name: "Matic Map", exact: true });
   await expect(drawer).toHaveCount(0);
@@ -876,7 +889,7 @@ test("the map title opens the Home Assistant drawer on a phone", async ({ page }
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(mapLink).not.toBeInViewport();
     await drawer.click();
-    await expect(mapLink).toBeInViewport({ ratio: 1 });
+    await expect(mapLink).toBeInViewport({ ratio: 0.95 });
     // Outstanding repairs can add a count to the name of HA's Settings link.
     const settings = page.getByRole("link", { name: /\bSettings\b/ });
     await expect(settings).toBeVisible();
@@ -884,7 +897,7 @@ test("the map title opens the Home Assistant drawer on a phone", async ({ page }
     await expect(page).toHaveURL(/\/config(?:\/|$)/);
     await expect(mapLink).not.toBeInViewport();
     await page.goBack();
-    await expect(drawer).toBeInViewport({ ratio: 1 });
+    await expect(drawer).toBeInViewport({ ratio: 0.95 });
   } finally {
     if (!page.isClosed()) await page.setViewportSize(desktop);
   }

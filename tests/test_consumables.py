@@ -157,7 +157,7 @@ async def test_telemetry_reads_the_newest_recap_and_bag_pass() -> None:
         ),
     }
 
-    async def entries(name: str, *, limit: int):
+    async def entries(name: str, *, limit: int, **_gaps: object):
         return collections.get(name, ())
 
     client.async_get_property = AsyncMock(return_value=b"")

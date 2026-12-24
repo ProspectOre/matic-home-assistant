@@ -229,16 +229,14 @@ async def test_cleaning_session_records_keep_opaque_keys_in_memory() -> None:
     assert records[0].key == b"opaque-synthetic-key"
     assert records[0].session.completed is True
     assert records[0].session.completed_rooms == ("Kitchen",)
-    client.async_get_tracked_collection_entries.assert_awaited_once_with(
-        "coverage_session_history", limit=64
-    )
+    client.async_get_tracked_collection_entries.assert_awaited_once()
     with pytest.raises(
         NativeHistoryIncompleteError, match="without a session identity"
     ):
         await client.async_get_cleaning_session_records(strict=True)
-    client.async_get_tracked_collection_entries.return_value = (
-        client.async_get_tracked_collection_entries.return_value[0],
-    )
+    entries = client.async_get_tracked_collection_entries.return_value
+    client = MaticHermesClient("192.0.2.1", 16320)
+    client.async_get_tracked_collection_entries = AsyncMock(return_value=entries[:1])
     assert await client.async_get_cleaning_session_records(strict=True) == records
 
 

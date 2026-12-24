@@ -123,6 +123,11 @@ def decode_latest_pose(entry: HermesCollectionEntry) -> RobotPose:
     )
 
 
+HISTORY = "coverage_session_history"
+HISTORY_GAP_SECONDS = 1.5
+HISTORY_READ_SECONDS = 10.0
+
+
 class HermesReads(HermesCollections):
     """Decoded reads and endpoint health for one robot session."""
 
@@ -134,6 +139,8 @@ class HermesReads(HermesCollections):
         self.queue_progress = QueueProgress()
         self._identify_task: asyncio.Task[None] | None = None
         self._identity_refused = False
+        self._records: frozenset[bytes] = frozenset()
+        self._short_records: frozenset[bytes] | None = None
 
     async def async_get_info(self) -> RobotInfo:
         """Read identity and connection metadata from the robot.
@@ -476,7 +483,7 @@ class HermesReads(HermesCollections):
 
         limit = 64
         entries = await self.async_get_tracked_collection_entries(
-            "coverage_session_history",
+            HISTORY,
             limit=limit,
             wait_for_entry=ready if missing or not found_session else None,
             retain_values=False,
@@ -513,12 +520,10 @@ class HermesReads(HermesCollections):
         is returned.
         """
         if session_hash is None:
-            entries = await self.async_get_tracked_collection_entries(
-                "coverage_session_history", limit=64
-            )
+            entries = await self._async_history_entries()
         else:
             entries = await self.async_get_tracked_collection_entries(
-                "coverage_session_history",
+                HISTORY,
                 limit=64,
                 wait_for_entry=lambda entry: (
                     native_session_hash(entry.key) == session_hash
@@ -531,6 +536,39 @@ class HermesReads(HermesCollections):
             )
         records = decode_cleaning_session_records(entries, strict=strict)
         return records, native_history_collection_revision(entries)
+
+    async def _async_history_entries(self) -> tuple[HermesCollectionEntry, ...]:
+        """Read every retained cleaning record, or raise when some are missing.
+
+        The robot sends each record once the last one is acknowledged, in no
+        order of time, so a read that ends in a gap can miss any of them, the
+        last clean included. It drops its oldest record only for a new one, so
+        a whole read holds at least as many as the one before. A gap can still
+        hide a record added since then, until the next read.
+        """
+        known = len(self._records)
+        keys: set[bytes] = set()
+
+        def all_known(entry: HermesCollectionEntry) -> bool:
+            keys.add(entry.key)
+            return len(keys) >= known
+
+        entries = await self.async_get_tracked_collection_entries(
+            HISTORY,
+            limit=64,
+            idle_timeout=HISTORY_GAP_SECONDS,
+            read_timeout=HISTORY_READ_SECONDS,
+            wait_for_entry=all_known if known else None,
+        )
+        read = frozenset(entry.key for entry in entries)
+        # The same shorter history twice in a row is one the robot shortened.
+        if len(read) < len(self._records) and read != self._short_records:
+            self._short_records = read
+            raise CannotConnectError("Cleaning history arrived incomplete")
+        # Two stalled reads look like an emptied history, so keep what was known.
+        if read:
+            self._records, self._short_records = read, None
+        return entries
 
     async def async_get_cleaning_session_images(
         self,
@@ -580,7 +618,7 @@ class HermesReads(HermesCollections):
         results = await asyncio.gather(
             *(self._async_optional_property(name) for name in TELEMETRY_PROPERTIES),
             self._async_optional_collection("schedule_events", limit=64),
-            self._async_optional_collection("coverage_session_history", limit=64),
+            self._async_optional_collection(HISTORY, limit=64),
             self._async_optional_collection_count("dock_detections"),
             self._async_optional_collection_count("sink_summon_locations"),
             self._async_optional_collection("recap_history", limit=120),
@@ -734,7 +772,9 @@ class HermesReads(HermesCollections):
         """Return an optional local collection without hiding core state."""
         try:
             endpoint = HERMES_ENDPOINT_MAP.get(name)
-            if endpoint is not None and endpoint.tracked:
+            if name == HISTORY:
+                value = await self._async_history_entries()
+            elif endpoint is not None and endpoint.tracked:
                 value = await self.async_get_tracked_collection_entries(
                     name, limit=limit
                 )

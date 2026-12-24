@@ -320,7 +320,9 @@ const roomDetails = (context: InspectContext, inspected: Extract<Inspected, { ki
         () => void openForm(context, async () => ({ ...unedited, stain: (stains = await import("./stain-form")).newStain(inspected.at) })), !enabled, reasonId, "ms-btn--secondary"),
       button(t("v4_zone_add", "Add a zone"),
         () => void openEditor(context, ({ newDraft }) => ({ ...inspected, draft: newDraft(inspected.at) })), !enabled, reasonId, "ms-btn--secondary")] : [],
-    ] : [], ...floorZones.map((zone) => button(zoneLabel(zone.kind, t), () => inspect({ kind: "zone", zone, at: inspected.at }), false, undefined, "ms-btn--secondary"))],
+    ] : [], ...canAct && state.resources.plans.status === "error"
+      ? [button(t("v4_retry", "Try again"), () => intent({ type: "reload-plans" }), false, undefined, "ms-btn--secondary")] : [],
+    ...floorZones.map((zone) => button(zoneLabel(zone.kind, t), () => inspect({ kind: "zone", zone, at: inspected.at }), false, undefined, "ms-btn--secondary"))],
   };
 };
 

@@ -16,7 +16,7 @@ from homeassistant.util import slugify
 
 from . import MaticConfigEntry
 from .client import Room
-from .entity import MaticEntity
+from .room_sensor_follow import RoomSensor
 from .stores import Store
 from .wifi_survey import RoomSignal
 
@@ -31,16 +31,16 @@ ROOM_WIFI_SIGNAL_DESCRIPTION = SensorEntityDescription(
 )
 
 
-class MaticRoomWifiSignalSensor(MaticEntity, SensorEntity):
+class MaticRoomWifiSignalSensor(RoomSensor, SensorEntity):
     """The mean surveyed signal of one room; unknown until a reading lies in it."""
 
     entity_description = ROOM_WIFI_SIGNAL_DESCRIPTION
+    room_suffix = "wifi_signal"
 
     def __init__(self, entry: MaticConfigEntry, room: Room) -> None:
         super().__init__(entry)
-        self._room_id = room.id
+        self.follow_room(room.id)
         self._room_name = room.name
-        self._attr_unique_id = f"{self._matic_serial}_room_{room.id}_wifi_signal"
         self._attr_translation_placeholders = {"room": room.name}
 
     def _stores(self) -> Iterable[Store[Any]]:

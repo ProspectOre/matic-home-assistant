@@ -12,12 +12,13 @@ test.beforeEach(() => test.setTimeout(180_000));
 test("a room mapped in the Matic app joins the clean and is brought forward", async ({ page, robot }) => {
   const { entry_id: entry } = await robot.state();
   await openMaticMap(page);
-  // Matic Map reads the map as it opens, at most every 10 seconds.
-  await page.waitForTimeout(10_000);
   await robot.step("map_hall");
   try {
-    await openMaticMap(page);
-    await expect.poll(async () => Object.values((await entity(page, "^vacuum\\.")).attributes.rooms ?? {}), { timeout: 30_000 }).toContain("Hall");
+    // A page that read the map less than 10 seconds ago leaves it for the next opening.
+    await expect(async () => {
+      await openMaticMap(page);
+      await expect.poll(async () => Object.values((await entity(page, "^vacuum\\.")).attributes.rooms ?? {}), { timeout: 12_000 }).toContain("Hall");
+    }).toPass({ timeout: 60_000 });
     const panel = cleaningPanel(page);
     const cleanAll = panel.getByRole("button", { name: "Clean everything", exact: true });
     await expect(cleanAll).toBeEnabled({ timeout: 60_000 });
@@ -75,7 +76,8 @@ for (const now of [false, true]) {
 test("the last clean runs again, and Activity shows its rooms and its trail", async ({ page, robot }) => {
   await openMaticMap(page);
   const panel = cleaningPanel(page);
-  await panel.getByRole("button", { name: /^Repeat last clean/u }).click();
+  // The clean before was stopped too early to run again, so the button may offer the ones before it.
+  await panel.getByRole("button", { name: /^(Repeat last clean|Recent cleans)/u }).click();
   await panel.getByRole("button", { name: /Run$/u }).first().click();
   await robotIs(robot, "cleaning");
   await expect(statusBar(page).getByText("Cleaning Kitchen")).toBeVisible({ timeout: 30_000 });
@@ -92,7 +94,9 @@ test("the last clean runs again, and Activity shows its rooms and its trail", as
   await run.getByRole("button", { name: /Finished$/u }).click();
   for (const room of ["Kitchen", "Study"]) await expect(run.getByRole("term").filter({ hasText: room })).toBeVisible();
   await run.getByRole("button", { name: "Show trail on map", exact: true }).click();
-  await expect(run.getByRole("button", { name: "Hide trail", exact: true })).toBeVisible();
+  // A phone shows the trail's player over the map, closed with Done.
+  await expect(run.getByRole("button", { name: "Hide trail", exact: true })
+    .or(page.getByRole("button", { name: "Done", exact: true }))).toBeVisible();
 });
 
 test("a link opens a plan, a clean, a room or a space", async ({ page }) => {

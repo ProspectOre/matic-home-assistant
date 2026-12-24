@@ -167,3 +167,121 @@ async def test_plans_follow_with_the_vacuum_entity_disabled(
     serial = runtime.session.info.serial_number
     saved = runtime.cleaning_plans.catalog.plan(serial, "daily")
     assert [room["room_id"] for room in saved["rooms"]] == [rooms["Study"]]
+
+
+async def test_room_sensors_keep_their_entity_and_history(
+    hass: HomeAssistant, plan: PlanRun, robot: SimulatedRobot, floor: SimFloor
+) -> None:
+    """Enabled sensors follow a re-created room, live and at the next start."""
+    registry = er.async_get(hass)
+
+    async def reload() -> None:
+        assert await hass.config_entries.async_reload(plan.entry.entry_id)
+        async with asyncio.timeout(20):
+            while plan.entry.runtime_data.session.floor.value is None:
+                await plan.poll()
+        await hass.async_block_till_done(wait_background_tasks=False)
+
+    async with asyncio.timeout(20):
+        while plan.entry.runtime_data.session.floor.value is None:
+            await plan.poll()
+    serial = plan.entry.runtime_data.session.info.serial_number
+    study = next(
+        room
+        for room in plan.entry.runtime_data.session.floor.value.rooms
+        if room.name == "Study"
+    )
+
+    def sensor(room_id: str, suffix: str = "last_cleaned") -> str | None:
+        return registry.async_get_entity_id(
+            "sensor", DOMAIN, f"{serial}_room_{room_id}_{suffix}"
+        )
+
+    entity_id = sensor(study.id)
+    assert entity_id is not None
+    registry.async_update_entity(entity_id, disabled_by=None)
+    await reload()
+    last_cleaned = hass.states.get(entity_id).state
+    assert last_cleaned not in ("unknown", "unavailable")
+
+    # Live: the loaded sensor reads the new room, and gets no disabled twin.
+    kitchen, sim_study, hall = floor.rooms
+    first = SimFloor(
+        floor.mission_id,
+        floor.partition_id,
+        (kitchen, _renumbered(sim_study, "4"), hall),
+    )
+    rooms = await _show(hass, plan, robot, first)
+    assert sensor(rooms["Study"]) == entity_id
+    assert sensor(study.id) is None
+    assert hass.states.get(entity_id).state == last_cleaned
+    # Its siblings, still disabled, follow too.
+    assert sensor(rooms["Study"], "wifi_signal") is not None
+
+    # The new ID can come first on a map too incomplete to show the move.
+    unclear = SimRoom(hall.id, hall.name, hall.outline[:2])
+    study_again = _renumbered(sim_study, "5")
+    for last_room in (unclear, hall):
+        edited = SimFloor(
+            floor.mission_id, floor.partition_id, (kitchen, study_again, last_room)
+        )
+        rooms = await _show(hass, plan, robot, edited)
+        assert sensor(rooms["Study"]) is not None
+    assert sensor(rooms["Study"]) == entity_id
+    assert hass.states.get(entity_id).state == last_cleaned
+
+    # A release that did not follow left the sensor behind a disabled twin.
+    registry.async_update_entity(
+        entity_id, new_unique_id=f"{serial}_room_{study.id}_last_cleaned"
+    )
+    twin = registry.async_get_or_create(
+        "sensor",
+        DOMAIN,
+        f"{serial}_room_{rooms['Study']}_last_cleaned",
+        config_entry=plan.entry,
+        disabled_by=er.RegistryEntryDisabler.INTEGRATION,
+    ).entity_id
+    await reload()
+    assert sensor(rooms["Study"]) == entity_id
+    assert registry.async_get(twin) is None
+    assert hass.states.get(entity_id).state != "unavailable"
+
+    # A twin the user enabled is theirs to keep.
+    registry.async_update_entity(
+        entity_id, new_unique_id=f"{serial}_room_{study.id}_last_cleaned"
+    )
+    kept = registry.async_get_or_create(
+        "sensor",
+        DOMAIN,
+        f"{serial}_room_{rooms['Study']}_last_cleaned",
+        config_entry=plan.entry,
+    ).entity_id
+    registry.async_update_entity(kept, disabled_by=None)
+    await reload()
+    assert sensor(rooms["Study"]) == kept
+    assert sensor(study.id) == entity_id
+
+    # The next ID goes to that one, not to the sensor left behind.
+    edited = SimFloor(
+        floor.mission_id,
+        floor.partition_id,
+        (kitchen, _renumbered(sim_study, "7"), hall),
+    )
+    rooms = await _show(hass, plan, robot, edited)
+    assert sensor(rooms["Study"]) == kept
+    assert hass.states.get(kept).state != "unavailable"
+
+    # One the user turned off before the move was known stays off.
+    held = rooms["Study"]
+    study_third = _renumbered(sim_study, "6")
+    for last_room in (unclear, hall):
+        edited = SimFloor(
+            floor.mission_id, floor.partition_id, (kitchen, study_third, last_room)
+        )
+        rooms = await _show(hass, plan, robot, edited)
+        off = sensor(rooms["Study"])
+        assert off is not None
+        registry.async_update_entity(off, disabled_by=er.RegistryEntryDisabler.USER)
+    assert off != kept
+    assert sensor(held) == kept
+    assert hass.states.get(kept).state == "unavailable"

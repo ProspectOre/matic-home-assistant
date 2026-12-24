@@ -112,7 +112,7 @@ async def test_schedule_inspection_and_telemetry_ack_and_read_both_records(
     client.async_get_collection_count = AsyncMock(return_value=0)
     tracked_reader = client.async_get_tracked_collection_entries
 
-    async def tracked_dispatch(name: str, *, limit: int = 256):
+    async def tracked_dispatch(name: str, *, limit: int = 256, **_bounds):
         if name == "schedule_events":
             return await tracked_reader(name, limit=limit)
         return ()

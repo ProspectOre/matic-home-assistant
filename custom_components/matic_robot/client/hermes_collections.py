@@ -268,6 +268,7 @@ class HermesCollections:
         limit: int = 256,
         first_timeout: float = 3.0,
         idle_timeout: float = 0.25,
+        read_timeout: float = _COLLECTION_TIMEOUT,
         wait_for_entry: Callable[[HermesCollectionEntry], bool] | None = None,
         retain_values: bool = True,
     ) -> tuple[HermesCollectionEntry, ...]:
@@ -284,7 +285,7 @@ class HermesCollections:
         received = False
         waiting = wait_for_entry is not None
         collected_bytes = 0
-        deadline = monotonic() + _COLLECTION_TIMEOUT
+        deadline = monotonic() + read_timeout
         try:
             while len(entries) < limit:
                 remaining = deadline - monotonic()

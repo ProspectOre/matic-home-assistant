@@ -886,11 +886,10 @@ test("area catalogs stay deferred when their workflow closes during module loadi
 });
 
 test("a failed area module waits for explicit retry", async ({ page }) => {
-  let areaModuleAttempts = 0;
+  let areaModuleAttempts = 0, failing = true;
   await page.route("**/map_studio_v4/chunks/area-resources-*.js", async (route) => {
     areaModuleAttempts += 1;
-    if (areaModuleAttempts === 1) await route.abort();
-    else await route.continue();
+    await (failing ? route.abort() : route.continue());
   });
   await page.goto("/");
   const fixture = await installPanelFixture(page, { moduleSource: "packaged" });
@@ -900,14 +899,15 @@ test("a failed area module waits for explicit retry", async ({ page }) => {
   await openCustomAreas(panel);
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.areas.status)).toBe("error");
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.areas.problem)).toBe("area-module-unavailable");
-  await expect.poll(() => areaModuleAttempts).toBe(1);
+  const attempts = areaModuleAttempts;
   await page.waitForTimeout(100);
-  expect(areaModuleAttempts).toBe(1);
+  expect(areaModuleAttempts).toBe(attempts);
   expect(await page.evaluate(() => window.__panelFixture.areaRequests)).toEqual([]);
 
   const pageUrl = page.url();
   const reloadRequest = page.waitForRequest((request) => request.isNavigationRequest() && request.url() === pageUrl);
   const reloadResponse = reloadRequest.then((request) => page.waitForResponse((candidate) => candidate.request() === request));
+  failing = false;
   await panel.getByRole("button", { name: "Try again", exact: true }).click();
   const response = await reloadResponse;
   await response.finished();
@@ -916,7 +916,7 @@ test("a failed area module waits for explicit retry", async ({ page }) => {
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
   const resumedPanel = page.locator(fixture.panelTag);
   await expect.poll(() => resumedPanel.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("areas");
-  await expect.poll(() => areaModuleAttempts).toBe(2);
+  await expect.poll(() => areaModuleAttempts).toBeGreaterThan(attempts);
   await expect.poll(() => resumedPanel.evaluate((element) => element.getWorkspaceSnapshot().resources.areas.status)).toBe("ready");
   expect(new Set(await page.evaluate(() => window.__panelFixture.areaRequests.map(({ method }) => method)))).toEqual(new Set(["GET"]));
 });

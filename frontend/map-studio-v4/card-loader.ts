@@ -87,7 +87,11 @@ class MaticMapCard extends HTMLElement {
 
 const host = window as Window & { customCards?: CustomCard[] };
 if (!customElements.get(TAG)) {
-  customElements.define(TAG, MaticMapCard);
+  const define = (): void => { if (!customElements.get(TAG)) customElements.define(TAG, MaticMapCard); };
+  define();
+  // In older browsers, Safari before 18.1 among them, Home Assistant replaces
+  // the element registry as it starts, and the new one starts empty.
+  void customElements.whenDefined("home-assistant").then(define);
   // The picker lists cards before any translation loads.
   (host.customCards ??= []).push({
     type: TAG,

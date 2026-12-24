@@ -263,6 +263,22 @@ test("a card whose module fails to load says what to do", async ({ page }) => {
   await expect(card.getByRole("alert")).toHaveText("The Matic Map card didn't load. Reload the page to try again.");
 });
 
+test("the card outlives the element registry Home Assistant installs in older browsers", async ({ page }) => {
+  await loadCard(page);
+  const found = await page.evaluate(async () => {
+    const native = window.customElements;
+    const classes = new Map();
+    Object.defineProperty(window, "customElements", { configurable: true, value: {
+      get: (name) => classes.get(name), define: (name, element) => classes.set(name, element),
+    } });
+    const before = Boolean(window.customElements.get("matic-map-card"));
+    native.define("home-assistant", class extends HTMLElement {});
+    await new Promise((resolve) => setTimeout(resolve));
+    return [before, window.customElements.get("matic-map-card") === native.get("matic-map-card")];
+  });
+  expect(found).toEqual([false, true]);
+});
+
 test("Home Assistant's card picker and editor get the card, its robot and its form", async ({ page }) => {
   await loadCard(page);
   const seen = await page.evaluate(async () => {

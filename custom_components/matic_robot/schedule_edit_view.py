@@ -35,7 +35,12 @@ from .client import (
     with_name,
     with_weekly_time,
 )
-from .http import PRIVATE_NO_STORE_HEADERS, SCHEDULES_API_URL, runtime_for_entry
+from .http import (
+    PRIVATE_NO_STORE_HEADERS,
+    SCHEDULES_API_URL,
+    async_finish,
+    runtime_for_entry,
+)
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -131,8 +136,22 @@ class MaticSchedulesView(HomeAssistantView):
         runtime = runtime_for_entry(hass, entry_id)
         if runtime is None:
             return self._refuse(HTTPStatus.NOT_FOUND, "robot_not_found")
+        entry = cast("MaticConfigEntry", hass.config_entries.async_get_entry(entry_id))
+        return await async_finish(
+            hass,
+            self._finish(hass, entry, runtime, send(hass, runtime, body)),
+            "Matic schedule edit",
+        )
+
+    async def _finish(
+        self,
+        hass: HomeAssistant,
+        entry: MaticConfigEntry,
+        runtime: MaticRuntimeData,
+        edit: Awaitable[None],
+    ) -> web.Response:
         try:
-            await send(hass, runtime, body)
+            await edit
         except ScheduleArrivedError:
             return self._refuse(HTTPStatus.CONFLICT, "schedule_arrived")
         except ScheduleAppOnlyError:
@@ -147,7 +166,6 @@ class MaticSchedulesView(HomeAssistantView):
             return self._refuse(HTTPStatus.SERVICE_UNAVAILABLE, "robot_unavailable")
         # The schedules calendar shows the change after the next full read, which
         # Matic Map doesn't wait for.
-        entry = cast("MaticConfigEntry", hass.config_entries.async_get_entry(entry_id))
         entry.async_create_background_task(
             hass,
             runtime.session.heartbeat.async_request_full_refresh(),

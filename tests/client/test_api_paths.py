@@ -2656,7 +2656,7 @@ async def test_telemetry_reads_zones_through_the_tracked_stream() -> None:
         b"\x0a" + bytes([len(border)]) + border,
     )
 
-    async def tracked(name, *, limit):
+    async def tracked(name, **_bounds):
         return (zone,) if name == "zones" else ()
 
     client.async_get_property = AsyncMock(return_value=b"")

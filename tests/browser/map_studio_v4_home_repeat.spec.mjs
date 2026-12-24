@@ -29,7 +29,7 @@ const mount = async (page, history = RUNS) => {
   const panel = page.locator(fixture.panelTag);
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().map.available)).toBe(true);
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.runs.status)).toBe("ready");
-  await expect(panel.getByRole("button", { name: /^Repeat last clean/ })).toBeVisible();
+  await expect(panel.locator("[data-repeat-clean]")).toBeVisible();
   return panel;
 };
 
@@ -252,7 +252,7 @@ test("unrecognized Repeat failures retain the unconfirmed notice", async ({ page
 test("Repeat opens without motion, dismisses and starts only the chosen recent clean", async ({ page }) => {
   const recent = Array.from({ length: 6 }, (_, i) => ({ ...TARGET,
     id: "robot-" + String(i + 1).repeat(20), rooms: ["Room " + (i + 1)] }));
-  const panel = await mount(page, { ...RUNS, repeat_targets: recent });
+  const panel = await mount(page, { ...RUNS, repeat_target: recent[0], repeat_targets: recent });
   const repeat = panel.getByRole("button", { name: /^Repeat last clean/ });
   await expect(repeat.locator(".ms-icon")).toHaveCount(1);
   await repeat.click();
@@ -273,5 +273,15 @@ test("Repeat opens without motion, dismisses and starts only the chosen recent c
   await choices.nth(3).click();
   await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls.map(call => call.data))).toEqual([
     { command: "redo_recent_clean", params: { expected_session_id: recent[3].id } },
+  ]);
+});
+
+test("an older clean is never offered as the last one", async ({ page }) => {
+  const panel = await mount(page, { ...RUNS, repeat_target: null, repeat_targets: [TARGET] });
+  await expect(panel.getByRole("button", { name: /^Repeat last clean/ })).toHaveCount(0);
+  await panel.getByRole("button", { name: "Recent cleans", exact: true }).click();
+  await panel.getByRole("group", { name: "Recent cleans" }).getByRole("button").click();
+  await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls.map(call => call.data))).toEqual([
+    { command: "redo_recent_clean", params: { expected_session_id: TARGET.id } },
   ]);
 });

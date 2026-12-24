@@ -275,3 +275,66 @@ test("narrow Review after Redraw keeps the heading above the scrolling area summ
     expect(geometry[0]).toBeLessThanOrEqual(geometry[1]+1);
   }
 });
+
+test("the second half of a double press on Review never starts the clean", async ({ page }) => {
+  const panel = await mountPanel(page, { width: 1280, height: 800 });
+  const shell = panel.locator("matic-map-shell-v4");
+  await shell.getByRole("button", { name: "Clean an area", exact: true }).click();
+  await drawPaintedArea(page, panel);
+  const bar = shell.locator(".action-bar");
+  const once = bar.getByRole("button", { name: "Clean once", exact: true });
+  await bar.getByRole("button", { name: "Review", exact: true }).dblclick({ delay: 40 });
+  await expect(once).toBeVisible();
+  await page.waitForTimeout(300);
+  await expect(once).toBeVisible();
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+  // A press of its own still starts it.
+  await once.click();
+  await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls.length)).toBe(1);
+});
+
+test("a double tap on Review never starts the clean @mobile", async ({ page }) => {
+  const panel = await mountPanel(page, { width: 390, height: 844 });
+  const shell = panel.locator("matic-map-shell-v4");
+  await shell.getByRole("button", { name: "Clean an area", exact: true }).tap();
+  await drawPaintedArea(page, panel);
+  const bar = shell.locator(".action-bar");
+  const { x, y, width, height } = await bar.getByRole("button", { name: "Review", exact: true }).boundingBox();
+  const at = [x + width / 2, y + height / 2];
+  await page.touchscreen.tap(...at);
+  await page.waitForTimeout(100);
+  await page.touchscreen.tap(...at);
+  const once = bar.getByRole("button", { name: "Clean once", exact: true });
+  await expect(once).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+  await once.tap();
+  await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls.length)).toBe(1);
+});
+
+test("a tap stays with its button when a saved area loads under the finger @mobile", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "Only Chromium can hold a touch down.");
+  const panel = await mountPanel(page, { width: 390, height: 844 }, { holdAreas: true });
+  const shell = panel.locator("matic-map-shell-v4");
+  const clean = shell.getByRole("button", { name: "Clean an area", exact: true });
+  const { x, y, width, height } = await clean.boundingBox();
+  const touch = await page.context().newCDPSession(page);
+  await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: x + width / 2, y: y + height / 2 }] });
+  await page.evaluate(() => { while (window.__panelFixture.pendingAreasReadCount()) window.__panelFixture.releaseAreasRead(); });
+  await expect.poll(async () => (await clean.boundingBox()).y).not.toBe(y);
+  await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await expect(shell.getByRole("button", { name: "Paint", exact: true })).toBeVisible();
+});
+
+test("a second finger on another button does not take over the tap @mobile", async ({ page }) => {
+  const panel = await mountPanel(page, { width: 390, height: 844 });
+  const shell = panel.locator("matic-map-shell-v4");
+  await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.areas.status)).toBe("ready");
+  const area = shell.getByRole("button", { name: "Clean an area", exact: true });
+  const other = shell.getByRole("button", { name: "Full map", exact: true });
+  const press = (button, isPrimary) => button.dispatchEvent("pointerdown", { pointerType: "touch", isPrimary, bubbles: true, composed: true });
+  await press(area, true);
+  await press(other, false);
+  await area.dispatchEvent("click", { detail: 1, bubbles: true, composed: true, cancelable: true });
+  await expect(shell.getByRole("button", { name: "Paint", exact: true })).toBeVisible();
+});

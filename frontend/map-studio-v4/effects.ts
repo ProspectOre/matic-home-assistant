@@ -121,7 +121,7 @@ export class EffectController {
     return null;
   }
 
-  // Areas read only when something shows them, so this alone never loads Plans' effects.
+  // Areas read only when something shows them, so startup never loads Plans' effects.
   resumeAreas(): void {
     if (this.#plansLoaded) return this.#plansLoaded.resumeAreas();
     if (!this.#plans && !areasNeeded(this.#store.value)) return void this.#resumePins();

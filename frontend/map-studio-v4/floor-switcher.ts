@@ -18,6 +18,8 @@ export function floorSwitcher(
       disabled,
     };
   });
+  // A saved map of the floor the robot is on is that floor, by its own ID.
+  const chosen = floors.some((floor) => floor.active && floor.id === activeFloor) ? "current" : activeFloor;
   return html`
     <select
       class="ms-select"
@@ -25,10 +27,10 @@ export function floorSwitcher(
       data-map-control
       name="map-floor"
       aria-label=${t("v4_choose_floor", "Choose floor")}
-      .value=${activeFloor}
+      .value=${chosen}
       @change=${(event: Event) => onSelect((event.currentTarget as HTMLSelectElement).value)}
     >${floorChoices.map((floor) => html`
-      <option value=${floor.id} ?selected=${floor.id === activeFloor} ?disabled=${floor.disabled}>${floor.label}</option>
+      <option value=${floor.id} ?selected=${floor.id === chosen} ?disabled=${floor.disabled}>${floor.label}</option>
     `)}</select>
   `;
 }

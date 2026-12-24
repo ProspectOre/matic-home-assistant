@@ -6,6 +6,7 @@ import { SPACE_TAGS } from "./element-tags";
 import { spaceOf } from "./spaces";
 import { planLimitState } from "./plan-copy";
 import { selectPrimaryAction as workflowAction } from "./workflow-actions";
+import "./press-guard";
 import { noButton, canEditCoordinates, canStartMotion, heldReasonKey } from "./state";
 
 // What every space's chunk hands the shell (shell.ts #views): the open

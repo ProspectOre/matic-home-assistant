@@ -23,7 +23,7 @@ from custom_components.matic_robot.client.exceptions import (
     EndpointUnsupportedError,
 )
 from custom_components.matic_robot.names_view import MaticNamesView
-from tests.session_fakes import SYNTHETIC_INFO
+from tests.session_fakes import SYNTHETIC_INFO, hass_running_tasks
 
 
 class _Request(dict):
@@ -31,7 +31,7 @@ class _Request(dict):
         super().__init__(hass_user=SimpleNamespace(is_admin=admin))
         self.content_length = length
         self._body = body
-        self.app = {KEY_HASS: object()}
+        self.app = {KEY_HASS: hass_running_tasks()}
 
     async def json(self) -> Any:
         if isinstance(self._body, Exception):
@@ -315,7 +315,7 @@ async def test_a_robot_removed_from_the_device_list_is_still_renamed() -> None:
     runtime = _runtime()
     runtime.session.info = replace(SYNTHETIC_INFO, name="Robot")
     request = _Request({"name": "New"})
-    hass = request.app[KEY_HASS] = Mock()
+    hass = request.app[KEY_HASS]
     hass.config_entries.async_get_entry.return_value.title = "Someone's title"
     assert (await _send(runtime, "put", request))[0] == 200
     runtime.client.async_rename_robot.assert_awaited_once_with("New")
