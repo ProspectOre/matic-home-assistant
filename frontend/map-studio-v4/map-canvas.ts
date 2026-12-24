@@ -419,6 +419,8 @@ export class MaticMapCanvasV4 extends LitElement {
   protected override updated(changed: PropertyValues<this>): void {
     if (changed.has("scheme") && changed.get("scheme") !== undefined) this.#schedulePalette();
     if (changed.has("localize")) this.#setCanvasLabels();
+    // A room card's actions need the room's catalog ID, which Home may not have read.
+    if (this.#inspected?.kind === "room" && this.state.resources.plans.status === "idle") this.#intent({ type: "reload-plans" });
     if (!changed.has("state")) return;
     this.#gestures?.observeState(this.state);
     this.outlineEditor?.observeState(this.state);

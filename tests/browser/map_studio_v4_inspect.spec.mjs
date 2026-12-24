@@ -93,6 +93,20 @@ test("the room card's Clean sends the catalog ID for the tapped room", async ({ 
   expect(data).toMatchObject({ rooms, use_room_schedule: true });
 });
 
+test("a room card on a Home that shows no plan reads the rooms it needs, and again after a failure", async ({ page }) => {
+  const panel = await mount(page, { userData: {
+    "matic_robot_home_shortcuts.synthetic-entry": { version: 2, pins: [{ kind: "area", id: "none" }], excluded: [] },
+  } });
+  const plans = () => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.plans.status);
+  await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().homePins.status)).toBe("ready");
+  expect(await plans()).toBe("idle");
+  await page.evaluate(() => window.__panelFixture.failNextPlansRead());
+  await tap(page, panel, 0.5, 0.9);
+  await card(panel).getByRole("button", { name: "Try again" }).click();
+  await expect(card(panel).getByRole("button", { name: "Clean", exact: true })).toBeEnabled();
+  await expect(card(panel).getByRole("button", { name: "Try again" })).toHaveCount(0);
+});
+
 test("the room card sends the robot to the exact spot tapped, and rings it", async ({ page }) => {
   const panel = await mount(page);
   const canvas = panel.locator("matic-map-canvas-v4");
