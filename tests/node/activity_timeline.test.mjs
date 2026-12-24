@@ -111,12 +111,13 @@ test("run history keeps the start sources it has wording for", () => {
   };
   const parsed = parseRunHistory({ entry_id: "entry", map_session_key: null, robot_history: true, runs: [
     { ...base, started_by: "schedule" },
+    { ...base, id: "ours", started_by: "home_assistant" },
     { ...base, id: "atrium", started_by: "atrium" },
     { ...base, id: "legacy" },
     { ...base, id: "managed", source: "home_assistant", ending: "taken_over", taken_over_by: "voice" },
   ] });
   assert.deepEqual(parsed.runs.map(({ startedBy, takenOverBy }) => [startedBy, takenOverBy]), [
-    ["schedule", null], [null, null], [null, null], [null, "voice"],
+    ["schedule", null], ["home_assistant", null], [null, null], [null, null], [null, "voice"],
   ]);
 });
 

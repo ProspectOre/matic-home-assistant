@@ -608,7 +608,7 @@ class HermesReads(HermesCollections):
         )
         sessions = (
             tuple(
-                session
+                replace(session, session_hash=native_session_hash(entry.key))
                 for entry in session_entries
                 if (session := decode_cleaning_session(entry.value)) is not None
             )

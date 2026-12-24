@@ -20,7 +20,7 @@ tests/test_cadence_manager.py 2972
 tests/test_config_flow.py 1637
 tests/test_config_flow_paths.py 1153
 tests/test_daily_room_limit.py 1395
-tests/test_entities.py 2439
+tests/test_entities.py 2428
 tests/test_firmware.py 1246
 tests/test_firmware_reports.py 1387
 tests/test_init.py 1148
@@ -29,7 +29,7 @@ tests/test_mixed_coverage.py 2062
 tests/test_photo_tours.py 1427
 tests/test_plan_entries.py 1048
 tests/test_restart.py 1454
-tests/test_services.py 5987
+tests/test_services.py 5984
 tests/test_session_ownership.py 2281
 tests/test_slam_history_edges.py 1020
 tests/test_slam_scene.py 3015

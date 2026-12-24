@@ -287,6 +287,7 @@ def _entry(*, paused: bool = False, idle: bool = False, with_floor_plan: bool = 
         history=SimpleNamespace(
             run_summary=MagicMock(return_value=None),
             running_run=MagicMock(return_value=None),
+            session_starter=lambda _serial, clean: clean.initiator,
             snapshot=MagicMock(
                 return_value={
                     "completed_runs": 0,
@@ -2241,28 +2242,16 @@ def test_native_session_exposes_unrecorded_per_mode_outcomes():
     entry = _entry()
     session = entry.runtime_data.session
     latest = session.history.value.latest_session
-    session.history.set(
-        CleaningHistory(
-            replace(
-                latest,
-                rooms=("Study", "Store", "Unknown"),
-                mode_results=(
-                    CleaningModeResult("Study", "mop", "partial", 20),
-                    CleaningModeResult("Store", "mop", "unattempted", 0),
-                    CleaningModeResult("Unknown", "mop", None, None),
-                ),
-            ),
-            replace(
-                latest,
-                rooms=("Study", "Store", "Unknown"),
-                mode_results=(
-                    CleaningModeResult("Study", "mop", "partial", 20),
-                    CleaningModeResult("Store", "mop", "unattempted", 0),
-                    CleaningModeResult("Unknown", "mop", None, None),
-                ),
-            ),
-        )
+    clean = replace(
+        latest,
+        rooms=("Study", "Store", "Unknown"),
+        mode_results=(
+            CleaningModeResult("Study", "mop", "partial", 20),
+            CleaningModeResult("Store", "mop", "unattempted", 0),
+            CleaningModeResult("Unknown", "mop", None, None),
+        ),
     )
+    session.history.set(CleaningHistory(clean, clean))
     description = next(
         item
         for item in sensor.STATE_DESCRIPTIONS

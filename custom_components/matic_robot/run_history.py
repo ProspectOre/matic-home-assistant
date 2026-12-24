@@ -409,8 +409,23 @@ def recent_repeat_sessions(
     ]
 
 
-def native_entry(record: CleaningSessionRecord) -> RunEntry:
-    """Project one robot history record for a run started outside Home Assistant."""
+def session_starter(
+    robot: Mapping[str, Any], session_hash: str | None, initiator: str | None
+) -> str | None:
+    """Name what started a robot session.
+
+    The robot records every clean sent over the local network as the app's, so
+    the ones Home Assistant sent are told apart by the ID it gave them.
+    """
+    if session_hash in _mapping(robot.get("managed_native_sessions")):
+        return "home_assistant"
+    return initiator
+
+
+def native_entry(
+    record: CleaningSessionRecord, robot: Mapping[str, Any] | None = None
+) -> RunEntry:
+    """Project one robot history record of a clean that was no managed run."""
     session = record.session
     rooms: list[RunItem] = [
         {"name": _name(name, "Room"), "result": _native_room_result(session, name)}
@@ -442,8 +457,11 @@ def native_entry(record: CleaningSessionRecord) -> RunEntry:
         "areas": [],
         "thumbnail": native_run_id(record.key),
     }
-    if session.initiator is not None:
-        entry["started_by"] = session.initiator
+    starter = session_starter(
+        robot or {}, native_session_hash(record.key), session.initiator
+    )
+    if starter is not None:
+        entry["started_by"] = starter
     return entry
 
 
@@ -494,7 +512,7 @@ def history_entries(
     }
     takeovers: list[_Takeover] = []
     for record in native:
-        entry = native_entry(record)
+        entry = native_entry(record, robot)
         start = entry["started_at"]
         if start is None:
             continue

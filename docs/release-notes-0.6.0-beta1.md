@@ -241,7 +241,8 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
 - **How a clean ended.** The Cleaning finished event and the Recorded cleans
   sensor say whether a clean finished on its own or was stopped, and `unknown`
   for any other ending. Their `started_by` and `latest_started_by` name what
-  the robot recorded as starting it.
+  the robot recorded as starting it, or `home_assistant` for a clean Home
+  Assistant sent.
 - **Runs across a restart.** After a Home Assistant restart, rooms a run
   can't prove it cleaned end with `partial_native_result`, as in a run that
   never restarted. 0.5's `restart_remaining_queue_unverified` reason is gone;
@@ -363,9 +364,6 @@ These pass on the simulated robot only. If one goes wrong for you, please
 - **A long plan from start to finish.** Two-room plans finished on a robot; a
   plan of eight rooms was started and then stopped.
 - **Starting and stopping a clean as a user who isn't an administrator.**
-- **Clean next and Smart Stop while the robot drives through another room.** Clean
-  room next, skipping a waiting room and skipping the custom area being cleaned
-  worked on a robot.
 - **Charging in the middle of a plan.** The room and its clock should wait.
 - **A Matic app schedule starting at a time set from Home Assistant.** Adding,
   changing, switching and removing cleaning and refill schedules worked on a
@@ -379,9 +377,11 @@ These pass on the simulated robot only. If one goes wrong for you, please
 - **Adding or removing a zone on a map that already has zones.** Each kind of
   zone was added and removed on a map without any. Check in the Matic app that
   your other zones are still there.
-- **Cleaning a stain.** A robot drove to two dry stains and left without cleaning
-  them; why isn't known yet. **Cleaning history** then says **The robot couldn't
-  clean there**, which only the simulated robot has shown.
+- **What Cleaning history says when the robot gives up on a stain.** One robot
+  drove to two dry stains and left without cleaning them. Later that day it
+  cleaned a dry stain on the same spot, and a wet spill, and the cause isn't
+  known. If yours leaves a stain, start it again. **Cleaning history** should say
+  **The robot couldn't clean there**.
 - **Going back to 0.5.** The steps under [Before you update](#before-you-update)
   were run on test copies, not on a home in use.
 

@@ -19,7 +19,10 @@ reported, as custom areas already are.
 The robot records what started each clean (the app, a schedule, the button,
 voice, a gesture, Matter or Atrium) and why it ended. The Cleaning finished
 event (`started_by`), the cleaning sessions sensor (`latest_started_by`) and
-Matic Map's Activity show what started it. They show the stop reason as
+Matic Map's Activity show what started it. The robot records a clean Home
+Assistant sent as the app's, so those are recognized by the ID Home Assistant
+gave them and read `home_assistant`. The robot picks the ID of a **Clean
+again**, so that one shows the robot's record. They show the stop reason as
 `finished` or `stopped`, the two values matched to known runs; anything else
 reads `unknown`. Who stopped a clean, and the other reasons such as a schedule
 replacing the task, wait for their own captures. Field numbers come from the

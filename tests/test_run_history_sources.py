@@ -95,6 +95,15 @@ def test_native_entry_names_what_the_robot_recorded_as_starting_it() -> None:
     assert "started_by" not in native_entry(CleaningSessionRecord(b"key", _session()))
 
 
+def test_a_clean_home_assistant_sent_is_never_listed_as_the_apps() -> None:
+    claims = {native_session_hash(OWN): {"at": "2026-10-29T16:05:00+00:00"}}
+    robot = {**_robot(), "managed_native_sessions": claims}
+    # The robot records both as the app's; only the ID tells them apart.
+    other = _task(APP, "2026-10-29T18:00:00+00:00", None, "app")
+    entries = history_entries(robot, [_OWN, other], manual=lambda plan_id: False)
+    assert [entry["started_by"] for entry in entries] == ["app", "home_assistant"]
+
+
 OWN, APP, SCHEDULE, EARLIER = (history_key(UUID(int=n)) for n in (1, 2, 3, 4))
 
 

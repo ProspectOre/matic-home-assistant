@@ -1110,6 +1110,7 @@
     "v4_run_item_not_started": "Not started",
     "v4_run_item_unknown": "Not reported",
     "v4_run_from_robot": "Started from the Matic app or the robot",
+    "v4_run_started_ha": "Started from Home Assistant",
     "v4_run_started_app": "Started from the Matic app",
     "v4_run_started_schedule": "Started by a schedule set in the Matic app",
     "v4_run_started_button": "Started with the robot's button",

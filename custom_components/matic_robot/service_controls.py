@@ -7,6 +7,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import replace
 from functools import partial
 from typing import TYPE_CHECKING, Any
+from uuid import uuid4
 
 from homeassistant.core import (
     HomeAssistant,
@@ -228,6 +229,9 @@ async def _async_clean_area(
     # Check the area again before taking motion, so a missing or moved area
     # never replaces a plan's ownership.
     async with commands.motion_lease(fence, take_motion=False):
+        # Claimed first, so the robot's record of it reads as ours.
+        session_id = uuid4()
+        await manager.ledger.async_claim_native_session(serial_number, str(session_id))
         current_area = _saved_area(manager, serial_number, call.data["area"])
         area_command(current_area, _current_floor_plan(entry))
         generation = await manager.control.async_replace_managed_motion(serial_number)
@@ -241,6 +245,8 @@ async def _async_clean_area(
                 circles,
                 cleaning_mode=mode,
                 coverage_setting=coverage,
+                session_id=session_id,
+                require_idle=False,
             )
         except MaticError as err:
             raise validation_error(

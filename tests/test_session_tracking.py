@@ -202,7 +202,12 @@ def test_session_preference_uses_newest_and_richer_source() -> None:
 
     assert tracker.preferred_session(None) is tracked
     assert tracker.preferred_session(older) is tracked
-    assert tracker.preferred_session(richer_same_time) is tracked
+    assert tracker.preferred_session(richer_same_time) == tracked
+    # The local record wins, but only the robot's says what started the clean.
+    named = replace(richer_same_time, initiator="app", session_hash="a" * 64)
+    assert tracker.preferred_session(named) == replace(
+        tracked, initiator="app", session_hash="a" * 64
+    )
     preferred_newer = tracker.preferred_session(newer)
     assert preferred_newer is not None
     assert preferred_newer.started_at == newer.started_at
@@ -244,7 +249,7 @@ def test_session_preference_uses_newest_and_richer_source() -> None:
         True,
         completed_rooms=("Office",),
     )
-    assert tracker.preferred_session(overlapping_native) is tracked
+    assert tracker.preferred_session(overlapping_native) == tracked
     native_modes = replace(
         overlapping_native,
         completed=None,

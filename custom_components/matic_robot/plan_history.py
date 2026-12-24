@@ -9,7 +9,7 @@ from typing import Any
 from homeassistant.util import dt as dt_util
 
 from . import plan_timing
-from .client import CleaningSessionRecord
+from .client import CleaningSession, CleaningSessionRecord
 from .map_schema import RunEntry
 from .plan_catalog import PlanCatalog
 from .plan_model import (
@@ -25,7 +25,7 @@ from .plan_schema import RunSummary
 from .run_control import (
     RunControl,
 )
-from .run_history import history_entries
+from .run_history import history_entries, session_starter
 
 
 def _room_fields(active: ActivePlan) -> dict[str, Any]:
@@ -133,6 +133,16 @@ class PlanHistory:
             self.repository.robot(serial_number),
             native,
             manual=is_manual_room_sequence_plan_id,
+        )
+
+    def session_starter(
+        self, serial_number: str, session: CleaningSession
+    ) -> str | None:
+        """Name what started the session, Home Assistant included."""
+        return session_starter(
+            self.repository.robot(serial_number),
+            session.session_hash,
+            session.initiator,
         )
 
     def running_run(self, serial_number: str) -> LastRun | None:

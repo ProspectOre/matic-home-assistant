@@ -879,14 +879,16 @@ class HermesCommands(HermesReads):
         cleaning_mode: CleaningMode,
         coverage_setting: CoverageSetting,
         session_id: UUID | None = None,
+        require_idle: bool = True,
         require_current: Callable[[], None] | None = None,
         expected_idle_revision: str | None = None,
     ) -> None:
         """Start an official drawn-circle custom-area coverage command.
 
-        A managed plan passes the session ID it will recognise as its own
-        mission; that start also requires an idle native session first, as a
-        tracked room start does.
+        A caller passes the session ID it will recognise as its own mission.
+        That start also requires an idle native session first, as a tracked
+        room start does, unless ``require_idle`` is false: a direct clean may
+        replace what the robot is doing.
         """
         payload = encode_custom_coverage_command(
             mission_id=floor_plan.mission_id,
@@ -895,7 +897,7 @@ class HermesCommands(HermesReads):
             coverage_setting=coverage_setting,
             session_id=session_id,
         )
-        if session_id is not None:
+        if session_id is not None and require_idle:
             await self._async_require_idle_native_session()
         await self._async_check_idle_session_revision(expected_idle_revision)
         if require_current is not None:
