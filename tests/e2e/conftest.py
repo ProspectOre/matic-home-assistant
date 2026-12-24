@@ -36,6 +36,7 @@ from .sim_config_entry import entry_data
 from .sim_mission import SimFloor, two_room_floor
 
 _QUEUE_PROGRESS = "custom_components.matic_robot.client.queue_progress"
+_HISTORY_READS = "custom_components.matic_robot.client.hermes_reads"
 
 
 @pytest.fixture
@@ -66,6 +67,8 @@ async def simulator(
     # The upgrade drill also runs this with 0.5, which has no such wait.
     if find_spec(_QUEUE_PROGRESS):
         monkeypatch.setattr(f"{_QUEUE_PROGRESS}.SETTLED_SECONDS", 0)
+        # It answers on loopback, so its history never needs the robot's gaps.
+        monkeypatch.setattr(f"{_HISTORY_READS}.HISTORY_GAP_SECONDS", 0.25)
     # The client dials the robot's mDNS name first; answer it with loopback.
     resolve = socket.getaddrinfo
 
