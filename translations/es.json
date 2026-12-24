@@ -508,6 +508,7 @@
   "Home Assistant couldn't load rooms and plans.": "Home Assistant no pudo cargar las habitaciones ni los planes.",
   "Unknown": "Desconocido",
   "Waiting for the robot": "Esperando al robot",
+  "You can clean once it's connected again.": "Podrás limpiar cuando se recupere la conexión.",
   "Yes": "Sí",
   "Map camera controls": "Controles de cámara del mapa",
   "Adapts to your device": "Se adapta a tu dispositivo",

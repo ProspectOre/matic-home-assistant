@@ -419,7 +419,7 @@ test.describe("home by state", () => {
 
   test("robot offline holds the Clean bar, says why and keeps the tabs", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "robot-offline" });
-    await expect(homeReason(gallery)).toHaveText("Waiting for the robot");
+    await expect(homeReason(gallery)).toHaveText("You can clean once it's connected again.");
     await expect(gallery.locator(".now-detail")).toHaveText("Showing the last map. Check power and Wi-Fi.");
     await expect(cleanBar(gallery)).toHaveCount(4);
     for (const choice of await cleanBar(gallery).all()) await expect(choice).toHaveAttribute("aria-disabled", "true");
@@ -443,6 +443,7 @@ test.describe("home by state", () => {
       }, kind);
       const choices = cleanBar(gallery);
       await expect(choices).toHaveCount(4);
+      if (kind !== "read-only") await expect(homeReason(gallery)).toHaveText("You can clean once it's connected again.");
       for (const choice of await choices.all()) {
         await expect(choice).toHaveAttribute("aria-disabled", "true");
         await choice.click({ force: true });

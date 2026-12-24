@@ -496,6 +496,7 @@
     "v4_rooms_plans_unavailable": "Home Assistant n’a pas pu charger les pièces et les plans.",
     "v4_unknown": "Inconnu",
     "v4_waiting_robot": "En attente du robot",
+    "v4_home_reconnect": "Vous pourrez nettoyer une fois la connexion rétablie.",
     "v4_yes": "Oui",
     "map_camera_controls": "Commandes de caméra de la carte",
     "v4_detail_auto": "S’adapte à votre appareil",

@@ -496,6 +496,7 @@
     "v4_rooms_plans_unavailable": "Home Assistant couldn't load rooms and plans.",
     "v4_unknown": "Unknown",
     "v4_waiting_robot": "Waiting for the robot",
+    "v4_home_reconnect": "You can clean once it's connected again.",
     "v4_yes": "Yes",
     "map_camera_controls": "Map camera controls",
     "v4_detail_auto": "Adapts to your device",

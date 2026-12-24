@@ -73,7 +73,7 @@ import {
 import type { DialogPresentation } from "./dialog-copy";
 import type { DialogViewHost } from "./dialog-view";
 import { unconfirmed } from "./robot-motion-controller";
-import { queueHasAreas, homeState, homeWorkflowCopy, mapOffsets, readyPlans, robotName, shouldToast, showsOnRow, spacesClosed, statusCopy } from "./shell-presentation";
+import { queueHasAreas, homeState, mapOffsets, readyPlans, robotName, shouldToast, showsOnRow, spacesClosed, statusCopy } from "./shell-presentation";
 import { nowBar, selectNowActions, type NowActionId } from "./now-bar";
 import { messageText } from "./message-text";
 
@@ -1272,7 +1272,8 @@ export class MaticMapShellV4 extends LitElement {
   }
 
   #workflowCopy(state: WorkspaceState): { readonly title: string; readonly description: string } {
-    if (state.workflow === "none") return homeWorkflowCopy(state, this.localize);
+    // Home's heading is for assistive technology only; the Now bar leads. Its line comes with the cards it explains.
+    if (state.workflow === "none") return { title: this.#t("v4_space_home", "Home"), description: this.#homeExtras.value?.homeLine(state, this.#t) ?? "" };
     const copy = this.#shared(state)?.workflowCopy(state, this.localize);
     if (copy) return copy;
     // Until its chunk loads, a page inside a space carries its space's name.

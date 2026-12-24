@@ -504,6 +504,7 @@
   "Home Assistant couldn't load rooms and plans.": "Home Assistant n’a pas pu charger les pièces et les plans.",
   "Unknown": "Inconnu",
   "Waiting for the robot": "En attente du robot",
+  "You can clean once it's connected again.": "Vous pourrez nettoyer une fois la connexion rétablie.",
   "Yes": "Oui",
   "Map camera controls": "Commandes de caméra de la carte",
   "Adapts to your device": "S’adapte à votre appareil",
