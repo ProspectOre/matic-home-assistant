@@ -45,10 +45,11 @@ def async_follow_room_sensors(
     """Give a re-created room's registered sensors the room's new ID.
 
     A sensor registered under the new ID gives way only while it is still
-    disabled by default, so nobody has used it.
+    disabled by default, so nobody has used it. Of several old IDs the latest
+    goes first.
     """
     registry = er.async_get(hass)
-    for old, new in moves.items():
+    for old, new in reversed([*moves.items()]):
         for suffix in ROOM_SENSOR_SUFFIXES:
             entity_id = registry.async_get_entity_id(
                 "sensor", DOMAIN, _unique_id(serial, old, suffix)

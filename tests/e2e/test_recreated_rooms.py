@@ -261,7 +261,17 @@ async def test_room_sensors_keep_their_entity_and_history(
     assert sensor(rooms["Study"]) == kept
     assert sensor(study.id) == entity_id
 
-    # So is one the user turned off before the move was known.
+    # The next ID goes to that one, not to the sensor left behind.
+    edited = SimFloor(
+        floor.mission_id,
+        floor.partition_id,
+        (kitchen, _renumbered(sim_study, "7"), hall),
+    )
+    rooms = await _show(hass, plan, robot, edited)
+    assert sensor(rooms["Study"]) == kept
+    assert hass.states.get(kept).state != "unavailable"
+
+    # One the user turned off before the move was known stays off.
     held = rooms["Study"]
     study_third = _renumbered(sim_study, "6")
     for last_room in (unclear, hall):

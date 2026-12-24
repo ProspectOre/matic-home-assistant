@@ -294,7 +294,7 @@ async def async_setup_entry(
             return []
         moves = entry.runtime_data.room_catalog.follow(floor_plan)
         async_follow_room_sensors(hass, session.info.serial_number, moves)
-        for old, new in moves.items():
+        for old, new in reversed([*moves.items()]):
             if old in room_sensors:
                 room_sensors[new] = async_merge_room_sensors(
                     new, room_sensors.pop(old), room_sensors.get(new, [])
