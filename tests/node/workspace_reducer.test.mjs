@@ -470,7 +470,9 @@ test("parentOf gives one Back rule", () => {
     // A redraw goes back to its saved area; a new drawing to Your areas, whatever area was selected before.
     [at("draw", { areaDraft: { ...ready.areaDraft, id: "entryway" } }), "areaReview"],
     [at("draw", { selection: { ...ready.selection, areaId: "entryway" }, areaDraft: { ...ready.areaDraft, id: null } }), "areas"],
-    [at("areaReview"), "areas"],
+    // A new area's review goes back to its drawing, a saved one's to the list.
+    [at("areaReview"), "draw"],
+    [at("areaReview", { areaDraft: { ...ready.areaDraft, id: "entryway" } }), "areas"],
     [at("photos"), null], [at("photos", { photoFromActivity: true }), "runs"],
     [at("history"), "runs"],
     [at("robot", { robotReturn: "home" }), "none"],
@@ -510,8 +512,8 @@ test("open-space with a dirty plan draft asks to discard", () => {
   has(run("plan-dirty", [{ type: "open-robot-settings" }]), { workflow: "plan", dialog: "discardDraft" });
   has(run("plan-dirty", [{ type: "open-run", runId: "run-1" }]), { workflow: "plan", dialog: "discardDraft" });
   has(run("draw", [{ type: "open-space", space: "activity" }]), { workflow: "draw", dialog: "discardDraft" });
-  // The draft's own space is where it already is.
-  has(run("plan-dirty", [{ type: "open-space", space: "plans" }]), { unchanged: true, dialog: null });
+  // Its own tab goes to the space's first page, so it asks too.
+  has(run("plan-dirty", [{ type: "open-space", space: "plans" }]), { workflow: "plan", dialog: "discardDraft" });
 });
 
 test("leaving a saved map always returns live", () => {
@@ -572,6 +574,7 @@ test("opening a place leaves Full map, even the place already open", () => {
 
 test("a new robot or user starts every space at its root", () => {
   const store = new WorkspaceStore(createGalleryState("ready"));
+  store.dispatch({ type: "open-workflow", workflow: "plans" });
   store.dispatch({ type: "open-workflow", workflow: "areas" });
   store.dispatch({ type: "open-robot-settings" });
   store.dispatch({ type: "dismiss-top-layer" });
