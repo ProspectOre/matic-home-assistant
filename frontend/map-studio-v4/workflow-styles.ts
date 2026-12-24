@@ -1,6 +1,6 @@
 import { css, unsafeCSS } from "lit";
 import { PLAN_TOOLS_TAG } from "./element-tags";
-import { messageStyles } from "./message-styles";
+import { lateShellStyles } from "./late-shell-styles";
 import { savedRowStyles } from "./saved-row-styles";
 
 // Shell rules for markup that renders only once the workflow chunk is ready
@@ -9,7 +9,7 @@ import { savedRowStyles } from "./saved-row-styles";
 // a Draw draft can be dirty while this chunk failed. The shell adopts them with its
 // own styles when the chunk loads, so startup does not carry them.
 export const shellWorkflowStyles = css`
-    ${messageStyles}
+    ${lateShellStyles}
     [data-notice-slot] { margin-block-start: var(--ms-space-3); }
     .narrow [data-notice-slot] { margin-block-end: var(--ms-space-2); }
     .ms-btn--primary[aria-disabled="true"]:not(.clean-bar > *) { --ms-local: color-mix(in srgb, var(--ms-text) 12%, var(--ms-surface-card)); color: var(--ms-text); background: var(--ms-local); border-color: transparent; }
