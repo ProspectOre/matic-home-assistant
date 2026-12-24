@@ -75,7 +75,7 @@ test("each tone has its own color and shape, whatever Home Assistant's theme set
 
 test("a period in a name doesn't end the bold first sentence", async ({ page }) => {
   const gallery = await loadGallery(page);
-  await setGalleryNotice(page, { ...sampleNotice("info", "{name} was deleted. Choose another route."), placeholders: { name: "St. Clair" } });
+  await setGalleryNotice(page, { ...sampleNotice("success", "{name} was deleted. Choose another route."), placeholders: { name: "St. Clair" } });
   const message = gallery.locator("[data-notice-toast] .notice-text");
   await expect(message.locator("strong")).toHaveText("St. Clair was deleted.");
   await expect(message.locator("strong + span")).toHaveText("Choose another route.");

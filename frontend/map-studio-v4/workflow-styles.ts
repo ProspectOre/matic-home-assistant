@@ -51,7 +51,8 @@ export const shellWorkflowStyles = css`
     /* With no status to hold, the grip keeps only its handle. */
     .mobile-sheet[data-workflow="history"][data-detent="half"]:has([saved-status]) .sheet-grip:not(:has(.now-bar button)) { min-block-size: 24px; padding-block: 0; }
     .narrow .mobile-sheet[data-workflow="photos"][data-detent="half"] { block-size: min(68%, 36rem); }
-    .home-actions { display: flex; margin: 0 0 var(--ms-space-4); }
+    .home-actions:not(.problem) { display: flex; }
+    .home-actions { margin: 0 0 var(--ms-space-4); }
     .queue-actions { display: flex; gap: var(--ms-space-2); flex-wrap: wrap; }
     .queue-actions button { flex: 1 1 max-content; white-space: normal; }
     .queue { display: grid; gap: var(--ms-space-2); margin: 0 0 var(--ms-space-4); }

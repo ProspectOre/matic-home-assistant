@@ -2,6 +2,8 @@ import { html, nothing, type TemplateResult } from "lit";
 import { AsyncDirective, directive } from "lit/async-directive.js";
 import type { WorkspaceState } from "./contracts";
 import { liveMapFailed } from "./home-map-status";
+import { icon, iconNoticeInfo } from "./icons";
+import { messageText } from "./message-text";
 export { liveMapFailed } from "./home-map-status";
 
 // Do not restart the delay on every pose or catalog update. Only reveal a
@@ -60,11 +62,11 @@ export const homeRetry = (
   if (mode) {
     const unmapped = mode === "locating" && state.resources.entry?.mapBlockReason === "floor_plan_unavailable";
     const view = html`<div class="home-actions map-recovery">
-      ${unmapped ? html`<p>${t("v4_map_none_yet", "No map from the robot yet. With a new robot, map your home in the Matic app first.")}</p>` : nothing}
+      ${unmapped ? html`<p class="notice">${icon(iconNoticeInfo)}<span class="notice-text">${messageText(t("v4_map_none_yet", "No map from the robot yet. With a new robot, map your home in the Matic app first."))}</span></p>` : nothing}
       ${button}</div>`;
     return mode === "locating" ? delayedCheck(JSON.stringify([state.owner?.userKey, state.selection.entryId]), view) : view;
   }
   return liveMapFailed(state)
-    ? html`<div class="problem home-actions" role="alert"><p>${t("v4_map_load_failed", "Home Assistant couldn't load the map.")}</p>${button}</div>`
+    ? html`<div class="problem notice home-actions" role="alert"><p>${t("v4_map_load_failed", "Home Assistant couldn't load the map.")}</p>${button}</div>`
     : html`<div class="home-actions">${button}</div>`;
 };
