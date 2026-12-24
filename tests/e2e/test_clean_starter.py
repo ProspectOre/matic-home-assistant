@@ -72,3 +72,14 @@ async def test_a_direct_clean_reads_as_started_from_home_assistant(
         if description.key == "local_cleaning_sessions"
     )
     assert cleans is not None and cleans["latest_started_by"] == "home_assistant"
+
+
+async def test_a_custom_area_clean_still_replaces_a_running_clean(
+    plan: PlanRun, robot: SimulatedRobot
+) -> None:
+    await _send(plan, "room")
+    await plan.poll()
+    first = robot.session
+    await _send(plan, "custom area")
+    assert robot.session is not None and robot.session is not first
+    assert robot.session.visits[0].custom_area

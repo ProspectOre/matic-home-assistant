@@ -1031,7 +1031,7 @@
   "Home Assistant lost contact with the robot": "Home Assistant perdió el contacto con el robot",
   "Home Assistant disconnected during the clean": "Home Assistant se desconectó durante la limpieza",
   "Interrupted before it finished": "Se interrumpió antes de terminar",
-  "The robot couldn't clean there": "El robot no pudo limpiar ahí",
+  "Ended without cleaning anything": "Terminó sin limpiar nada",
   "Didn't finish; the reason wasn't reported": "No terminó; no se informó el motivo",
   "Result not reported": "Resultado no informado",
   "Check whether the robot docked before starting another clean.": "Comprueba si el robot está en la base antes de iniciar otra limpieza.",

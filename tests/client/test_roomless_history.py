@@ -52,8 +52,8 @@ def _session(results: bytes, stop: bytes = FINISHED) -> CleaningSession:
         ((_mode(0, 2, 40), _mode(1, 0)), "incomplete", False),
         # Nothing here proves an area was covered.
         ((_mode(0, 2, 40), _mode(1, 2, 20)), "completed", None),
-        # Time spent on a pass that was never attempted contradicts itself.
-        ((_mode(0, None, 40),), None, None),
+        # The robot tried for a moment, then gave up.
+        ((_mode(0, None, 2), _mode(1, None)), "not_started", False),
         ((_mode(0, 9),), None, None),
         ((_bfield(2, _vfield(1, 0)),), None, None),
         ((), None, None),

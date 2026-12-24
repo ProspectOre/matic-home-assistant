@@ -359,10 +359,7 @@ async def _async_confirm(
 def _publish(
     hass: HomeAssistant, entry: MaticConfigEntry, zones: _Zones, *, floor: bool
 ) -> None:
-    """Show the zones just read, then read everything again.
-
-    A slow read already under way may still hold the zones from before.
-    """
+    """Show the zones just read, then read everything again."""
     heartbeat = entry.runtime_data.session.heartbeat
     heartbeat.async_publish_zones(zones, floor=floor)
     entry.async_create_background_task(

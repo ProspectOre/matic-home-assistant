@@ -24,7 +24,8 @@ Assistant sent as the app's, so those are recognized by the ID Home Assistant
 gave them and read `home_assistant`. The robot picks the ID of a **Clean
 again**, so that one shows the robot's record. They show the stop reason as
 `finished` or `stopped`, the two values matched to known runs; anything else
-reads `unknown`. Who stopped a clean, and the other reasons such as a schedule
+reads `unknown`. Giving up on a spot is also recorded as `stopped`. Who stopped
+a clean, and the other reasons such as a schedule
 replacing the task, wait for their own captures. Field numbers come from the
 decompiled app and captures, never from guesses.
 

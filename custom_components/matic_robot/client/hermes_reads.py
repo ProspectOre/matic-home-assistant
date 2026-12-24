@@ -133,6 +133,7 @@ class HermesReads(HermesCollections):
         self._paused_returns = PausedReturns()
         self.queue_progress = QueueProgress()
         self._identify_task: asyncio.Task[None] | None = None
+        self._identity_refused = False
 
     async def async_get_info(self) -> RobotInfo:
         """Read identity and connection metadata from the robot.
@@ -158,16 +159,20 @@ class HermesReads(HermesCollections):
             pinned = self._connection.pinned_info
             if pinned is None:
                 raise IdentityRefusedError(str(err)) from err.__cause__
-            _LOGGER.warning(
+            # A robot that refuses once refuses every time.
+            _LOGGER.log(
+                logging.DEBUG if self._identity_refused else logging.WARNING,
                 "The robot refused its identity request (%s: %s); continuing with"
                 " the identity its pinned certificate proves",
                 err.__cause__.status.name,
                 err.__cause__.message,
             )
+            self._identity_refused = True
             try:
                 return replace(pinned, name=await self.async_get_status_name())
             except MaticError:
                 return pinned
+        self._identity_refused = False
         return RobotInfo(
             serial_number=response.serial_number,
             name=response.name,

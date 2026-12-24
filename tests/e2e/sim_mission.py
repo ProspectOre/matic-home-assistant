@@ -349,16 +349,21 @@ def app_history_value(
 
 
 def given_up_area() -> bytes:
-    """A summary's end for a drawn area whose vacuum and mop never ran."""
+    """A summary's end for a drawn area the robot tried for two seconds.
+
+    A real robot gives the stop reason of a pressed Stop here (2026-12-23).
+    """
+    tried = bytes_field(4, varint_field(1, 2))
     modes = b"".join(
-        bytes_field(2, varint_field(1, mode) + bytes_field(2, b"")) for mode in (0, 1)
+        bytes_field(2, varint_field(1, mode) + bytes_field(2, spent))
+        for mode, spent in ((0, tried), (1, b""))
     )
     entry = bytes_field(1, bytes_field(3, b"")) + bytes_field(
         2, bytes_field(1, b"Custom Area") + modes
     )
     return (
         bytes_field(9, b"")
-        + bytes_field(10, bytes_field(5, bytes_field(1, b"")))
+        + bytes_field(10, bytes_field(8, bytes_field(1, b"")))
         + bytes_field(11, bytes_field(1, entry))
     )
 

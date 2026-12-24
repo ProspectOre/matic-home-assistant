@@ -45,8 +45,8 @@ test("a clean from the robot's history says what started it", () => {
   assert.equal(runStarterLabel(run("x", { startedBy: null }), t), "Started from the Matic app or the robot");
 });
 
-test("a clean the robot gave up never reads as finished", () => {
-  assert.equal(runOutcomeLabel(run("x", { ending: "not_cleaned", outcome: "not_finished" }), t), "The robot couldn't clean there");
+test("a clean that cleaned nothing never reads as finished", () => {
+  assert.equal(runOutcomeLabel(run("x", { ending: "not_cleaned", outcome: "not_finished" }), t), "Ended without cleaning anything");
 });
 
 test("a taken-over run names what started the task that replaced it, once known", () => {

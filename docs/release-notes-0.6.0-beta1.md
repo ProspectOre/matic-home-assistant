@@ -380,8 +380,9 @@ These pass on the simulated robot only. If one goes wrong for you, please
 - **What Cleaning history says when the robot gives up on a stain.** One robot
   drove to two dry stains and left without cleaning them. Later that day it
   cleaned a dry stain on the same spot, and a wet spill, and the cause isn't
-  known. If yours leaves a stain, start it again. **Cleaning history** should say
-  **The robot couldn't clean there**.
+  known. If yours leaves a stain, start it again. The robot records giving up
+  the way it records a Stop, so the history may only say **Stopped before it
+  finished**.
 - **Going back to 0.5.** The steps under [Before you update](#before-you-update)
   were run on test copies, not on a home in use.
 

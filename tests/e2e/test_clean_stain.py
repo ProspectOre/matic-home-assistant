@@ -87,7 +87,7 @@ async def test_a_stain_the_robot_gave_up_is_reported_as_not_cleaned(
         while not events:
             await plan.poll()
     (data,) = events
-    assert (data["completed"], data["stop_reason"]) == (False, "finished")
+    assert (data["completed"], data["stop_reason"]) == (False, "stopped")
     assert data["duration_seconds"] is not None
     assert data["rooms"] == data["completed_rooms"] == []
 

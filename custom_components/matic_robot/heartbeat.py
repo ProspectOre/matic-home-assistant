@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections import Counter
 from dataclasses import replace
 from datetime import datetime, timedelta
 from functools import partial
@@ -125,7 +126,8 @@ class Heartbeat:
         self._cached_telemetry: RobotTelemetry | None = None
         self._map_refresh_due = 0.0
         self._slow_refresh_due = 0.0
-        self._tiptoe_generation = 0
+        # How often each telemetry field was published from its own readback.
+        self._readbacks: Counter[str] = Counter()
         self._force_full_refresh = False
         self._full_refresh_generation = 0
         self._session_tracker = CleaningSessionTracker()
@@ -174,29 +176,32 @@ class Heartbeat:
     @callback
     def async_publish_tiptoe(self, state: Tiptoe | None) -> None:
         """Publish a dedicated readback without waiting for slow telemetry."""
-        self._tiptoe_generation += 1
-        store = self._session.telemetry
-        self._cached_telemetry = replace(
-            self._cached_telemetry or store.value, tiptoe=state
-        )
         if state is None:
             self._slow_refresh_due = 0
-        store.set(replace(store.value, tiptoe=state))
+        self._publish_readback(tiptoe=state)
 
     @callback
     def async_publish_zones(
         self, zones: tuple[MapZone, ...], *, floor: bool = False
     ) -> None:
         """Publish the zones an edit read back, ahead of the next slow read."""
+        self._publish_readback(**{"floor_zones" if floor else "zones": zones})
+
+    def _publish_readback(self, **fields: Any) -> None:
         store = self._session.telemetry
+        self._readbacks.update(fields.keys())
+        self._cached_telemetry = replace(
+            self._cached_telemetry or store.value, **fields
+        )
+        store.set(replace(store.value, **fields))
 
-        def updated(telemetry: RobotTelemetry) -> RobotTelemetry:
-            if floor:
-                return replace(telemetry, floor_zones=zones)
-            return replace(telemetry, zones=zones)
-
-        self._cached_telemetry = updated(self._cached_telemetry or store.value)
-        store.set(updated(store.value))
+    def _with_readbacks_since(
+        self, telemetry: RobotTelemetry, before: Counter[str]
+    ) -> RobotTelemetry:
+        """Keep what was read back and published while ``telemetry`` was read."""
+        published = self._session.telemetry.value
+        newer = {name: getattr(published, name) for name in self._readbacks - before}
+        return replace(telemetry, **newer) if newer else telemetry
 
     async def async_request_full_refresh(self) -> None:
         """Read settings again at once after a local write."""
@@ -319,7 +324,7 @@ class Heartbeat:
         if session.error.value is not None:
             return
         session.async_flush_state()
-        tiptoe_generation = self._tiptoe_generation
+        readbacks = self._readbacks.copy()
         full_refresh_generation = self._full_refresh_generation
         floor_read_generation = self._floor_read_generation
         progress: RunProgress | None = None
@@ -349,9 +354,7 @@ class Heartbeat:
             return
         session.floor.set(self._with_sent_room_name(floor_plan))
         # A room may have started or ended during any of the awaits above.
-        if self._tiptoe_generation != tiptoe_generation:
-            telemetry = replace(telemetry, tiptoe=session.telemetry.value.tiptoe)
-        session.telemetry.set(telemetry)
+        session.telemetry.set(self._with_readbacks_since(telemetry, readbacks))
         session.progress.set(progress if session.state.value.session_active else None)
         session.history.set(history)
 
@@ -604,14 +607,11 @@ class Heartbeat:
             and now < self._slow_refresh_due
         ):
             return self._cached_telemetry
-        generation = self._tiptoe_generation
+        readbacks = self._readbacks.copy()
         try:
             telemetry = await self._session.client.async_get_telemetry()
-            if generation != self._tiptoe_generation:
-                telemetry = replace(
-                    telemetry, tiptoe=self._session.telemetry.value.tiptoe
-                )
-            else:
+            telemetry = self._with_readbacks_since(telemetry, readbacks)
+            if self._readbacks == readbacks:
                 self._slow_refresh_due = now + SLOW_UPDATE_INTERVAL_SECONDS
             self._cached_telemetry = telemetry
             return telemetry

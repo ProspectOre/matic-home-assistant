@@ -1045,7 +1045,7 @@
     "v4_run_connection_lost": "Home Assistant lost contact with the robot",
     "v4_run_home_assistant": "Home Assistant disconnected during the clean",
     "v4_run_interrupted": "Interrupted before it finished",
-    "v4_run_not_cleaned": "The robot couldn't clean there",
+    "v4_run_not_cleaned": "Ended without cleaning anything",
     "v4_run_not_finished": "Didn't finish; the reason wasn't reported",
     "v4_run_unknown": "Result not reported",
     "v4_run_check_dock": "Check whether the robot docked before starting another clean.",

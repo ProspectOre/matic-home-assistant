@@ -89,3 +89,24 @@ async def test_a_status_that_cannot_be_read_leaves_the_name_empty(
         assert (await client.async_get_info()).name == robot.name
         robot.set_property("kabuki_state", b"\x0a\xff")
         assert (await client.async_get_info()).name == ""
+
+
+async def test_a_standing_refusal_warns_once_until_the_robot_answers_again(
+    simulator: RunningSimulator,
+    credential: HermesCredential,
+    robot: SimulatedRobot,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    async with hermes_client(simulator, credential) as client:
+        for _ in range(2):
+            _refuse(robot)
+            for _ in range(3):
+                assert not (await client.async_get_info()).answered
+            robot.faults.clear()
+            assert (await client.async_get_info()).answered
+    refusals = [r for r in caplog.records if "refused its identity" in r.message]
+    assert [record.levelname for record in refusals] == [
+        "WARNING",
+        "DEBUG",
+        "DEBUG",
+    ] * 2
