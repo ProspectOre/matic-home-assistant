@@ -20,8 +20,8 @@ const KINDS: readonly ZoneKind[] = ["no_go", "pass_through", "carpet", "hard_flo
 const ADDED: Readonly<Record<ZoneKind, WorkspaceNotice>> = {
   no_go: { tone: "success", key: "v4_zone_no_go_added", fallback: "No-go zone added. Tap it to remove it." },
   pass_through: { tone: "success", key: "v4_zone_pass_through_added", fallback: "Pass-through zone added. Tap it to remove it." },
-  carpet: { tone: "success", key: "v4_zone_carpet_added", fallback: "Carpet zone added. Tap it to remove it." },
-  hard_floor: { tone: "success", key: "v4_zone_hard_floor_added", fallback: "Hard-floor zone added. Tap it to remove it." },
+  carpet: { tone: "success", key: "v4_zone_carpet_added", fallback: "Carpet zone added. To remove it, tap it and choose Carpet zone." },
+  hard_floor: { tone: "success", key: "v4_zone_hard_floor_added", fallback: "Hard-floor zone added. To remove it, tap it and choose Hard-floor zone." },
 };
 // The same limits as zone_edits.py, which has the last word.
 const RADIUS = { min: .15, max: 1 };
