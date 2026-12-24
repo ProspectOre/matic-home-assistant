@@ -42,6 +42,7 @@ from .room_results import (
     room_statistics_result,
     room_statistics_source,
 )
+from .room_sensor_follow import RoomSensor, async_follow_room_sensors
 from .session import RobotSession
 from .stores import Store
 from .wifi_room_sensor import MaticRoomWifiSignalSensor
@@ -280,21 +281,32 @@ async def async_setup_entry(
     """Set up Matic diagnostic sensors."""
     session = entry.runtime_data.session
     room_timing = _RoomTimingPublisher(hass, entry)
-    known_rooms: set[str] = set()
+    room_sensors: dict[str, list[RoomSensor]] = {}
 
     def _new_room_entities() -> list[SensorEntity]:
         """Build opt-in statistics and Wi-Fi sensors for rooms not yet seen."""
         floor_plan = session.floor.value
         if floor_plan is None:
             return []
-        new_rooms = [room for room in floor_plan.rooms if room.id not in known_rooms]
-        known_rooms.update(room.id for room in new_rooms)
+        moves = entry.runtime_data.room_catalog.follow(floor_plan)
+        async_follow_room_sensors(hass, session.info.serial_number, moves)
+        for old, new in moves.items():
+            if old in room_sensors and new not in room_sensors:
+                room_sensors[new] = room_sensors.pop(old)
+                for sensor in room_sensors[new]:
+                    sensor.follow_room(new)
         kinds = (
             MaticRoomDurationSensor,
             MaticRoomLastCleanedSensor,
             MaticRoomWifiSignalSensor,
         )
-        return [kind(entry, room) for room in new_rooms for kind in kinds]
+        added: list[SensorEntity] = []
+        for room in floor_plan.rooms:
+            if room.id not in room_sensors:
+                sensors = [kind(entry, room) for kind in kinds]
+                room_sensors[room.id] = [*sensors]
+                added.extend(sensors)
+        return added
 
     async_add_entities(
         [
@@ -728,7 +740,7 @@ class MaticActiveCleaningPlanSensor(_MaticPlanSensor):
         return {"active": dict(active)} if active else None
 
 
-class _MaticRoomStatisticsSensor(MaticPlanDataEntity, RestoreSensor):
+class _MaticRoomStatisticsSensor(RoomSensor, MaticPlanDataEntity, RestoreSensor):
     """Opt-in, restore-backed statistics for one named room.
 
     Values persist across restarts and robot outages so long-term
@@ -737,7 +749,7 @@ class _MaticRoomStatisticsSensor(MaticPlanDataEntity, RestoreSensor):
 
     def __init__(self, entry: MaticConfigEntry, room: Room) -> None:
         super().__init__(entry)
-        self._room_id = room.id
+        self.follow_room(room.id)
         self._history = entry.runtime_data.cleaning_plans.history
         self._serial_number = self.session.info.serial_number
         self._attr_translation_placeholders = {"room": room.name}
@@ -809,10 +821,7 @@ class MaticRoomDurationSensor(_MaticRoomStatisticsSensor):
     """How long the robot spent in one room during its latest visit."""
 
     entity_description = ROOM_DURATION_DESCRIPTION
-
-    def __init__(self, entry: MaticConfigEntry, room: Room) -> None:
-        super().__init__(entry, room)
-        self._attr_unique_id = f"{self._matic_serial}_room_{room.id}_clean_duration"
+    room_suffix = "clean_duration"
 
     async def async_added_to_hass(self) -> None:
         """Restore the last known duration, then apply any newer session."""
@@ -836,10 +845,7 @@ class MaticRoomLastCleanedSensor(_MaticRoomStatisticsSensor):
     """When the robot last finished a session that covered one room."""
 
     entity_description = ROOM_LAST_CLEANED_DESCRIPTION
-
-    def __init__(self, entry: MaticConfigEntry, room: Room) -> None:
-        super().__init__(entry, room)
-        self._attr_unique_id = f"{self._matic_serial}_room_{room.id}_last_cleaned"
+    room_suffix = "last_cleaned"
 
     async def async_added_to_hass(self) -> None:
         """Restore the last known timestamp, then apply any newer session."""

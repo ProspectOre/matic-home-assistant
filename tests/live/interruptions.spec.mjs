@@ -12,9 +12,14 @@ const everything = (page) => cleaningPanel(page).getByRole("button", { name: "Cl
 const action = (page, name) => statusBar(page).getByRole("button", { name });
 const STOP = /^Stop/u;
 
-async function dropConnection(page) {
-  await page.context().setOffline(true);
-  await page.evaluate(() => document.querySelector("home-assistant").hass.connection.socket.close());
+// WebKit's offline emulation leaves WebSockets alone, so these tests carry
+// Home Assistant's socket themselves and refuse it while the page is offline.
+const link = { down: false, socket: null };
+
+async function connection(page, up) {
+  link.down = !up;
+  await page.context().setOffline(!up);
+  if (!up) await link.socket.close({ code: 3000, reason: "connection lost" });
 }
 
 async function reachDock(page, robot) {
@@ -23,6 +28,11 @@ async function reachDock(page, robot) {
   await pageShows(page, "docked");
   await expect(everything(page)).toBeEnabled({ timeout: 40_000 });
 }
+
+// A failed test must not leave the robot out for the next one.
+test.afterEach(async ({ robot }) => {
+  if ((await robot.state()).phase !== "docked") await robot.step("dock").catch(() => null);
+});
 
 async function plans(page) {
   const { entry_id: entry } = await callWS(page, { type: "config_entries/get", domain: "matic_robot" }).then(([entry]) => entry);
@@ -37,6 +47,12 @@ async function plans(page) {
 
 test.beforeEach(async ({ page }) => {
   test.setTimeout(200_000);
+  link.down = false;
+  await page.routeWebSocket("**/api/websocket", (socket) => {
+    if (link.down) return void socket.close({ code: 3000, reason: "offline" });
+    link.socket = socket;
+    socket.connectToServer();
+  });
   await openMaticMap(page);
 });
 
@@ -87,12 +103,11 @@ test("a tap as the connection drops is not sent later", async ({ page, robot }) 
   const pause = action(page, "Pause");
   await expect(pause).toBeEnabled({ timeout: 30_000 });
   const sent = await received(robot);
-  await dropConnection(page);
+  await connection(page, false);
   await pause.click({ timeout: 1_000, noWaitAfter: true }).catch(() => null);
   await online(page, false);
   await page.waitForTimeout(3_000);
-  await page.screenshot({ path: test.info().outputPath("offline.png") });
-  await page.context().setOffline(false);
+  await connection(page, true);
   await online(page, true);
   await expect(pause).toBeEnabled({ timeout: 60_000 });
   expect(await received(robot)).toBe(sent);
@@ -110,12 +125,11 @@ test("a plan being written outlasts a lost connection and is saved once", async 
   await name.fill("Interrupted");
   await panel.getByRole("checkbox", { name: "Include Kitchen" }).check();
   await expect(save).toBeEnabled();
-  await dropConnection(page);
+  await connection(page, false);
   await save.click({ timeout: 1_000 }).catch(() => null);
   await online(page, false);
   await page.waitForTimeout(3_000);
-  await page.screenshot({ path: test.info().outputPath("offline.png") });
-  await page.context().setOffline(false);
+  await connection(page, true);
   await online(page, true);
   await expect(name).toHaveValue("Interrupted");
   await expect(save).toBeEnabled({ timeout: 60_000 });
@@ -163,7 +177,7 @@ test("a reload while a zone is added shows the zone once", async ({ page, robot 
   const form = page.getByRole("region", { name: "Add a zone", exact: true });
   await form.getByRole("radio", { name: "No-go zone" }).check();
   await form.getByRole("button", { name: "Add zone", exact: true }).click();
-  await expect.poll(async () => (await robot.state()).zones).toBe(1);
+  await expect.poll(async () => (await robot.state()).zones, { timeout: 30_000 }).toBe(1);
   await page.reload();
   await openMap();
   expect((await robot.state()).zones).toBe(1);

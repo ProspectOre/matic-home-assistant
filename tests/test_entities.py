@@ -334,6 +334,8 @@ def _entry(*, paused: bool = False, idle: bool = False, with_floor_plan: bool = 
         async_add_listener=MagicMock(return_value=MagicMock()),
     )
     slam_map = runtime_fakes.entity_slam_map()
+    room_catalog = FloorSegmentCatalog()
+    room_catalog._store = MagicMock()
     return SimpleNamespace(
         runtime_data=SimpleNamespace(
             session=session,
@@ -342,7 +344,7 @@ def _entry(*, paused: bool = False, idle: bool = False, with_floor_plan: bool = 
             cleaning_plans=history,
             firmware_tracker=firmware,
             slam_map=slam_map,
-            room_catalog=FloorSegmentCatalog(),
+            room_catalog=room_catalog,
             wifi_survey=SimpleNamespace(
                 enabled=False, set_enabled=MagicMock(), clear=MagicMock()
             ),

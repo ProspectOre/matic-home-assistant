@@ -88,7 +88,8 @@ def _photo(entry_id: str, record: PhotoRecord) -> dict[str, Any]:
         "captured_at": record.captured_at.isoformat(),
         "source": record.source.value,
         "starred": record.starred,
-        "area": place.area,
+        # The robot reports the room it is in as "the Kitchen".
+        "area": place.area and place.area.removeprefix("the "),
         "check": None if record.check is None else asdict(record.check),
         "pose": (
             None

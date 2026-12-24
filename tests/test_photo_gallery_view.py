@@ -55,7 +55,7 @@ def _record(number: int, album: str, place: PhotoPlace) -> PhotoRecord:
 
 
 RECORDS = (
-    _record(1, "manual", PhotoPlace("Kitchen", 1.5, 2.0, 0.5, 7)),
+    _record(1, "manual", PhotoPlace("the Kitchen", 1.5, 2.0, 0.5, 7)),
     _record(2, "tour-a", PhotoPlace(None)),
     _record(3, "manual", PhotoPlace("Study", 3.0, 1.0, None, 7)),
 )
