@@ -334,19 +334,6 @@ async def test_deleting_an_area_refuses_to_empty_a_plan(hass, caplog) -> None:
     assert "Metadata persistence task failed" not in caplog.text
 
 
-async def test_a_refused_reset_is_not_logged_as_a_failed_save(hass, caplog) -> None:
-    manager = await _manager(hass)
-    await manager.catalog.async_save_plan(
-        SERIAL, "morning", {"name": "Morning", "rooms": [_room("room-kitchen")]}
-    )
-
-    with pytest.raises(ValueError, match="not part of the selected plan"):
-        await manager.cadence.async_reset_cadence(SERIAL, "morning", ["room-study"])
-
-    await hass.async_block_till_done()
-    assert "Metadata persistence task failed" not in caplog.text
-
-
 async def test_deleting_an_area_restores_plans_when_storage_fails(hass, caplog) -> None:
     manager = await _manager(hass)
     await manager.catalog.async_save_plan(

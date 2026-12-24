@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import asyncio
-from typing import Any
 
 import pytest
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import llm
+
+from custom_components.matic_robot.const import EVENT_PLAN_FINISHED
 
 from .hermes_sim import Phase, SimulatedRobot
 from .plan_run import PlanRun, expect_finished, firmware_snapshot_saved
@@ -60,9 +61,9 @@ async def test_assist_runs_a_plan_then_explains_how_it_went(
     assert (ready["status"], ready["can_preview"]) == ("ready", True)
     assert [room["name"] for room in preview["legs"][0]["rooms"]] == ["Kitchen"]
 
-    finished: list[dict[str, Any]] = plan.finished
     plan.hass.bus.async_listen(
-        "matic_robot_plan_finished", lambda event: finished.append(dict(event.data))
+        EVENT_PLAN_FINISHED,
+        callback(lambda event: plan.finished.append(dict(event.data))),
     )
     started = await _call(assist, "MaticRunPlan", plan="Morning")
     assert started == {"started": True, "plan": "Morning"}
