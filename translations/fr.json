@@ -363,9 +363,9 @@
   "Mop due": "Lavage à faire",
   "Size": "Taille",
   "{area} m²": "{area} m²",
-  "Where you tapped": "Où vous avez touché",
+  "{floor} where you tapped": "{floor} où vous avez touché",
   "Robot": "Robot",
-  "In this room": "Dans cette pièce",
+  "Robot is here": "Le robot est ici",
   "Clean": {
     "*": "Nettoyer",
     "common.v4_run_clean": "Nettoyage"
@@ -1561,7 +1561,8 @@
   "Add 2 more points to make an area": "Ajoutez 2 points de plus pour former une zone",
   "Add 1 more point to make an area": "Ajoutez 1 point de plus pour former une zone",
   "Drag a point to move it, or “+” to add one between two": "Faites glisser un point pour le déplacer, ou « + » pour en ajouter un entre deux",
-  "Coming up": "À venir",
+  "Coming up in this clean": "À venir dans ce nettoyage",
+  "Done in this clean": "Terminée dans ce nettoyage",
   "Not in this clean": "Pas dans ce nettoyage",
   "Map": "Carte",
   "{name}": "{name}",

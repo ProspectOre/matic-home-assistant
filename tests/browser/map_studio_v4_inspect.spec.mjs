@@ -288,6 +288,7 @@ test("a room card shows its verified completion day and its own mop schedule", a
     initialRobotStates: {
       "vacuum.synthetic": { state: "idle", attributes: { matic_entry_id: "synthetic-entry" } },
       "sensor.room_history": { state: "ready", attributes },
+      "sensor.area": { state: "Kitchen", attributes: { matic_entry_id: "synthetic-entry", matic_metric: "current_area" } },
       "sensor.other_robot_history": { state: "ready", attributes: { ...attributes, matic_entry_id: "other",
         last_completed_by_room: { "room-a": { at: "2026-12-02T12:00:00Z" } } } },
     },
@@ -296,7 +297,13 @@ test("a room card shows its verified completion day and its own mop schedule", a
   });
   await tap(page, panel, 0.5, 0.9);
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().roomsLastCleaned)).toEqual({ "room-a": "2026-12-01T12:00:00Z" });
-  await expect(card(panel)).toContainText("Cleaned yesterday · Mop due");
+  await expect(card(panel)).toContainText("Robot is here · Cleaned yesterday · Mop due");
+  // One line of facts, and a shadow the card's scroller doesn't cut off.
+  expect(await rows(panel)).toEqual([]);
+  expect(await card(panel).evaluate((element) => {
+    const inner = element.getBoundingClientRect(), outer = element.parentElement.getBoundingClientRect();
+    return Math.min(inner.left - outer.left, outer.right - inner.right, inner.top - outer.top, outer.bottom - inner.bottom);
+  })).toBeGreaterThanOrEqual(10);
   await tap(page, panel, 1.35, 0.75);
   await expect(card(panel).getByRole("heading", { name: "Office" })).toBeVisible();
   await expect(card(panel)).not.toContainText(/Cleaned|Mop due/u);
