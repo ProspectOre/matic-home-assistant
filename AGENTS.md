@@ -1,8 +1,19 @@
 # AGENTS
 
-## Review
+`main` is the stable line and takes hotfixes. New features go to the open
+`release/X.Y` branch, which has its own `AGENTS.md`.
 
-Follow the [review and manual-merge checklist](docs/maintenance-reviews.md). Preserve historical review gaps and keep runtime, physical, release and human approval boundaries separate.
+## Working
+
+- Run the tests for what you changed, once. Run the full suite once at the end.
+- Do what I asked. If you notice other work worth doing, list it at the end and leave it alone.
+- A maintainer's agent may merge a routine pull request once `ci` and `review`
+  pass on its head. Ask the owner first if it touches workflows, release or
+  signing code, `scripts/check_public_tree.py`, `.github/scripts/`, acceptance
+  tests or `.claude/`. Never merge as an administrator, turn on automatic merge
+  or force push. Details: [review and manual merge](docs/maintenance-reviews.md).
+- Keep runtime, physical, release and human approval separate, and preserve
+  historical review gaps.
 
 ## Workspace and writing
 
@@ -29,5 +40,5 @@ or publication and do not replace physical acceptance.
 
 ## Build, test, release
 
-- Test: `pip install -e '.[test]' && pytest`. Map Studio: `npm ci && npm run build:map-studio-v4 && npm run test:browser`. CI gates: `.github/workflows/test.yml` and `.github/workflows/browser.yml`.
+- Test: `pip install -e '.[test]' && pytest`, then `ruff check .`, `ruff format --check .`, `mypy custom_components/matic_robot` and `python scripts/check_public_tree.py`. Map Studio: `npm ci && npm run build:map-studio-v4 && npm run test:browser`. CI gates: `.github/workflows/test.yml` and `.github/workflows/browser.yml`.
 - Releasing and RC cleanup: [Contributing](CONTRIBUTING.md#releasing).
