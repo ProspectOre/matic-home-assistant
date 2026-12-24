@@ -249,10 +249,11 @@ test("a card taken off the page asks for no translations until it returns", asyn
     }
     const away = count;
     document.getElementById("cell").append(card);
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    return [away, count];
+    window.__asked = () => count;
+    return away;
   });
-  expect(asked).toEqual([0, 1]);
+  expect(asked).toBe(0);
+  await expect.poll(() => page.evaluate(() => window.__asked())).toBe(1);
 });
 
 test("a card whose module fails to load says what to do", async ({ page }) => {
