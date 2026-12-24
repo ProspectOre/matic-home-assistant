@@ -59,7 +59,13 @@ export function drawRoomNames(
 ): RoomLabelResult {
   const labelOffsets = new Map<string, readonly [x: number, y: number]>();
   const unplaced = new Set<string>();
-  const blocked = keepClear(context, bounds, state, circles, projectMeters);
+  const controls = floatingControls(context.canvas);
+  const uncovered = (lastControls.get(context.canvas) ?? []).some(([left, top, right, bottom]) =>
+    !controls.some((box) => box[0] <= left && box[1] <= top && box[2] >= right && box[3] >= bottom));
+  lastControls.set(context.canvas, controls);
+  // A card or panel that closed gives its space back to the names it moved.
+  if (uncovered && previousOffsets.size) return { offsets: new Map(), retryWithoutHistory: true, unplaced };
+  const blocked = keepClear(context, bounds, state, circles, projectMeters, controls);
   context.lineWidth = 1.5;
   context.font = "600 12px system-ui, sans-serif";
   context.textAlign = "center";
@@ -230,10 +236,19 @@ const CELL = 16;
 // An open Map options panel stretches .map-tools across the strip, so the
 // buttons and the panel are measured, not their container.
 const FLOATING = ".map-context, .map-tools > *, .map-control-panel, .map-controls-pending, .map-dock, .camera-steps, .map-legends > *";
+type Box = readonly [left: number, top: number, right: number, bottom: number];
+const lastControls = new WeakMap<HTMLCanvasElement | OffscreenCanvas, readonly Box[]>();
+const floatingControls = (canvas: HTMLCanvasElement | OffscreenCanvas): readonly Box[] => {
+  const root = "getRootNode" in canvas ? canvas.getRootNode() : null;
+  const floating = root instanceof ShadowRoot ? [...root.querySelectorAll(FLOATING)] : [];
+  if (!floating.length) return [];
+  const origin = (canvas as HTMLCanvasElement).getBoundingClientRect();
+  return floating.map((element) => element.getBoundingClientRect()).filter(({ width }) => width)
+    .map(({ left, top, right, bottom }) => [left - origin.left, top - origin.top, right - origin.left, bottom - origin.top] as const);
+};
 const keepClear = (context: CanvasRenderingContext2D, bounds: RoomLabelBounds, state: WorkspaceState,
-  circles: readonly AreaCircle[], project: ProjectMeters) => {
-  const canvas: HTMLCanvasElement | OffscreenCanvas = context.canvas;
-  const boxes: (readonly [left: number, top: number, right: number, bottom: number])[] = [];
+  circles: readonly AreaCircle[], project: ProjectMeters, controls: readonly Box[]) => {
+  const boxes: Box[] = [];
   const pose = state.resources.pose.value;
   const robot = canShowExactPose(state) && pose?.position ? project(pose.position[0], pose.position[1], 3, false) : null;
   if (robot) boxes.push([robot.x - 9, robot.y - 9, robot.x + 9, robot.y + 9]);
@@ -243,15 +258,7 @@ const keepClear = (context: CanvasRenderingContext2D, bounds: RoomLabelBounds, s
     const at = project(stop.x, stop.y, 2, false);
     if (at) boxes.push([at.x - 13, at.y - 13, at.x + 13, at.y + 13]);
   }
-  const root = "getRootNode" in canvas ? canvas.getRootNode() : null;
-  const floating = root instanceof ShadowRoot ? root.querySelectorAll(FLOATING) : [];
-  if (floating.length) {
-    const origin = (canvas as HTMLCanvasElement).getBoundingClientRect();
-    for (const element of floating) {
-      const { left, top, right, bottom, width } = element.getBoundingClientRect();
-      if (width) boxes.push([left - origin.left, top - origin.top, right - origin.left, bottom - origin.top]);
-    }
-  }
+  boxes.push(...controls);
   const cells = new Set<number>();
   const columns = Math.floor(bounds.width / CELL), rows = Math.floor(bounds.height / CELL);
   if (state.workflow === "draw" || state.workflow === "areaReview") {

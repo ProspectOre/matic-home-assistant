@@ -182,11 +182,12 @@ export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: 
     const first = targets[0];
     if (!first) return nothing;
     const disabled = !canStartMotion(state);
-    const rooms = roomsSummary(first.rooms, t);
-    const allRooms = new Intl.ListFormat(state.locale).format(first.rooms);
-    const label = t("v4_repeat_last_clean", "Repeat last clean");
-    const date = formatRelativeDate(first.endedAt, dates, { dateStyle: "medium" });
     const title = t("v4_recent_cleans", "Recent cleans");
+    // The last clean itself can be one that can't run again; the first here is then older.
+    const last = history.repeatTarget?.id === first.id;
+    const label = last ? t("v4_repeat_last_clean", "Repeat last clean") : title;
+    const allRooms = new Intl.ListFormat(state.locale).format(first.rooms);
+    const date = last ? formatRelativeDate(first.endedAt, dates, { dateStyle: "medium" }) : "";
     const dismiss = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       const trigger = event.currentTarget as HTMLElement;
@@ -200,12 +201,12 @@ export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: 
     // Close the picker if the robot, available sessions or motion permission changes.
     return keyed(JSON.stringify([history.entryId, disabled, targets.map(item => item.id)]), html`
       <button class="ms-btn ms-btn--secondary" type="button" data-repeat-clean
-        aria-label=${`${label}, ${allRooms}`}
+        aria-label=${last ? `${label}, ${allRooms}` : label}
         aria-describedby=${disabled ? "home-repeat-description home-reason" : "home-repeat-description"}
         aria-disabled=${disabled ? "true" : nothing}
         @click=${(event: MouseEvent) => (event.currentTarget as HTMLElement).focus({ preventScroll: true })}
         @keydown=${dismiss} popovertarget=${disabled ? nothing : "recent-cleans"}>
-        ${icon(iconHistory)}<span>${label}<small><bdi>${rooms}</bdi></small></span><span class="ms-sr-only" id="home-repeat-description">${date}</span>
+        ${icon(iconHistory)}<span>${label}${last ? html`<small><bdi>${roomsSummary(first.rooms, t)}</bdi></small>` : nothing}</span><span class="ms-sr-only" id="home-repeat-description">${date}</span>
       </button>
       <div ${ref(trackRecentCleans())} id="recent-cleans" @keydown=${dismiss} popover="auto" role="group" aria-label=${title}
         @beforetoggle=${(event: ToggleEvent) => {

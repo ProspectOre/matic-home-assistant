@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { build } from "esbuild";
 import { writeFile } from "node:fs/promises";
 
+import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
 import { paintOverlayOnCanvas } from "./map_studio_v4_overlay_canvas.mjs";
 
 for (const [width, height, count, expected, mobile] of [
@@ -392,4 +393,37 @@ test("room names wait for first-map admission, retain live/history comparison la
   expect(outcome.failure.statuses).toEqual(["loading", "failed"]);
   expect(outcome.failure.mode).not.toBe("unavailable");
   expect(outcome.lateAdmission).toEqual({ fallbackReady: true, noMapLoads: 0, lateLoads: 1, importAfterFirstFrame: true });
+});
+
+const ROOM = { id: "room-den", name: "Den", center: [50, 40], boundary: [[0, 0], [100, 0], [100, 80], [0, 80]] };
+
+test("room names go back to their rooms when Map options closes", async ({ page }) => {
+  await paintOverlayOnCanvas(page);
+  await page.addInitScript(() => {
+    const { fillText, clearRect } = CanvasRenderingContext2D.prototype;
+    const names = window.__names = {};
+    CanvasRenderingContext2D.prototype.clearRect = function (...args) {
+      for (const name of Object.keys(names)) delete names[name];
+      return clearRect.apply(this, args);
+    };
+    CanvasRenderingContext2D.prototype.fillText = function (text, x, y, ...rest) {
+      names[text] = [Math.round(x), Math.round(y)];
+      return fillText.call(this, text, x, y, ...rest);
+    };
+  });
+  await page.setViewportSize({ width: 880, height: 700 });
+  await page.goto("/");
+  const { panelTag } = await installPanelFixture(page, { moduleSource: "packaged",
+    scenePoint: { x: 50, y: 40, color: [185, 219, 224] }, sceneRooms: [ROOM] });
+  await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
+  const panel = page.locator(panelTag);
+  const at = () => page.evaluate(() => window.__names.Den?.join());
+  await expect.poll(at).toBeTruthy();
+  await page.waitForTimeout(500);
+  const before = await at();
+  const options = panel.getByRole("button", { name: "Map options", exact: true });
+  await options.click();
+  await expect.poll(at).not.toBe(before);
+  await options.click();
+  await expect.poll(at).toBe(before);
 });

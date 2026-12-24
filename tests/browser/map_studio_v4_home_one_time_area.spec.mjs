@@ -275,3 +275,39 @@ test("narrow Review after Redraw keeps the heading above the scrolling area summ
     expect(geometry[0]).toBeLessThanOrEqual(geometry[1]+1);
   }
 });
+
+test("the second half of a double press on Review never starts the clean", async ({ page }) => {
+  const panel = await mountPanel(page, { width: 1280, height: 800 });
+  const shell = panel.locator("matic-map-shell-v4");
+  await shell.getByRole("button", { name: "Clean an area", exact: true }).click();
+  await drawPaintedArea(page, panel);
+  const bar = shell.locator(".action-bar");
+  const once = bar.getByRole("button", { name: "Clean once", exact: true });
+  await bar.getByRole("button", { name: "Review", exact: true }).dblclick({ delay: 40 });
+  await expect(once).toBeVisible();
+  await page.waitForTimeout(300);
+  await expect(once).toBeVisible();
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+  // A press of its own still starts it.
+  await once.click();
+  await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls.length)).toBe(1);
+});
+
+test("a double tap on Review never starts the clean @mobile", async ({ page }) => {
+  const panel = await mountPanel(page, { width: 390, height: 844 });
+  const shell = panel.locator("matic-map-shell-v4");
+  await shell.getByRole("button", { name: "Clean an area", exact: true }).tap();
+  await drawPaintedArea(page, panel);
+  const bar = shell.locator(".action-bar");
+  const { x, y, width, height } = await bar.getByRole("button", { name: "Review", exact: true }).boundingBox();
+  const at = [x + width / 2, y + height / 2];
+  await page.touchscreen.tap(...at);
+  await page.waitForTimeout(100);
+  await page.touchscreen.tap(...at);
+  const once = bar.getByRole("button", { name: "Clean once", exact: true });
+  await expect(once).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+  await once.tap();
+  await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls.length)).toBe(1);
+});

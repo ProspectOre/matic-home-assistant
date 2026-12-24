@@ -1,0 +1,42 @@
+// A press can put another button under the pointer: Review becomes Clean once,
+// Done becomes Run plan. The second half of a double press was meant for the
+// first button, so it must not start, save or delete what replaced it.
+
+import { PANEL_TAG } from "./element-tags";
+
+const TAP_REPEAT_MS = 400;
+const TAP_REPEAT_PX = 24;
+
+interface Press { readonly control: Element; readonly name: string; readonly at: number; readonly x: number; readonly y: number }
+
+const controlOf = (event: Event): Element | undefined => {
+  const path = event.composedPath();
+  if (!path.some((node) => node instanceof Element && node.localName === PANEL_TAG)) return undefined;
+  return path.find((node): node is Element => node instanceof Element && node.matches("button, a, [role=button]"));
+};
+
+const nameOf = (control: Element): string => `${control.getAttribute("aria-label") ?? ""}\n${control.textContent.trim()}`;
+
+let last: Press | undefined;
+let touch = false;
+let held = false;
+
+window.addEventListener("pointerdown", (event) => { touch = event.pointerType !== "mouse"; }, true);
+window.addEventListener("keydown", (event) => { held = event.repeat; }, true);
+window.addEventListener("click", (event) => {
+  const control = controlOf(event);
+  if (!control) return;
+  const { detail, timeStamp: at, clientX: x, clientY: y } = event;
+  const name = nameOf(control);
+  const tapped = touch && last && at - last.at < TAP_REPEAT_MS && Math.hypot(x - last.x, y - last.y) < TAP_REPEAT_PX;
+  // `detail` counts a mouse's quick clicks by the system's own interval, but
+  // not every browser counts taps. A key press has none; a held key repeats.
+  const repeated = detail === 0 ? held : detail > 1 || tapped;
+  if (repeated && last && (control !== last.control || name !== last.name)) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    last = { ...last, at };
+    return;
+  }
+  last = { control, name, at, x, y };
+}, true);
