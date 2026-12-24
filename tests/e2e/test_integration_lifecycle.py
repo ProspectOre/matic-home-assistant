@@ -161,6 +161,10 @@ async def test_unreachable_robot_marks_entities_unavailable_then_recovers(
     # the entities, and the next state the robot pushes brings them back.
     simulator.link.cut()
     await state_becomes(hass, VACUUM, STATE_UNAVAILABLE)
+    # Matic Map tells an offline robot from none by the entry it names.
+    offline = hass.states.get(VACUUM)
+    assert offline is not None
+    assert "matic_entry_id" in offline.attributes
 
     simulator.link.restore()
     await state_becomes(hass, VACUUM, VacuumActivity.DOCKED)

@@ -5,8 +5,8 @@ blueprint:
     longest are cleaned first, so short trips don't keep cleaning the first
     rooms in the plan. It starts only when the robot is docked or idle, so it
     never replaces a clean already underway. When anyone comes home, it stops
-    the plan and sends the robot to its dock; a room that was interrupted stays
-    due for next time. Needs Matic (Unofficial) 0.5.4 or later.
+    the plan and sends the robot to its dock; the next run starts with the rooms
+    it didn't reach. Needs Matic (Unofficial) 0.5.4 or later.
   domain: automation
   source_url: https://github.com/ProspectOre/matic-home-assistant/blob/main/blueprints/automation/matic_robot/clean_when_away.yaml
   input:

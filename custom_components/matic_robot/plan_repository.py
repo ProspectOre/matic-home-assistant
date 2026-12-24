@@ -16,13 +16,9 @@ from copy import deepcopy
 from typing import Any, TypeVar, cast
 
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
 from . import plan_state, plan_storage
-from .plan_model import (
-    AreaInUseError,
-    AreaSavePreconditionError,
-)
 from .plan_records import ActivePlan, LastRun, stored_active_plan, stored_last_run
 
 _LOGGER = logging.getLogger(__name__)
@@ -531,7 +527,9 @@ class PlanRepository:
         if task.cancelled():
             _LOGGER.error("Metadata persistence task was cancelled")
         elif task.exception() is not None and not isinstance(
-            task.exception(), (AreaSavePreconditionError, AreaInUseError)
+            # These refuse the edit and reach whoever asked.
+            task.exception(),
+            (ValueError, KeyError, ServiceValidationError),
         ):
             _LOGGER.error("Metadata persistence task failed")
 

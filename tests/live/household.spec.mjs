@@ -1,9 +1,7 @@
 // A Home Assistant user who is not an administrator cleans, pauses and stops
 // from the household view, through Home Assistant to the simulated robot.
 import { expect } from "@playwright/test";
-import { test } from "./live_robot.mjs";
-
-const admin = (page, message) => page.evaluate((message) => document.querySelector("home-assistant").hass.callWS(message), message);
+import { callWS, test } from "./live_robot.mjs";
 
 /** Signs `userId` in as the trusted-network login page does, and returns the tokens the frontend stores. */
 async function signIn(request, origin, userId) {
@@ -23,7 +21,7 @@ test("a user who is not an administrator pauses, resumes and stops the clean the
   test.setTimeout(120_000);
   await page.goto("/matic-map");
   await expect(page.getByRole("heading", { name: "Matic Map", exact: true })).toBeVisible({ timeout: 30_000 });
-  const { user } = await admin(page, { type: "config/auth/create", name: "Household", group_ids: ["system-users"], local_only: true });
+  const { user } = await callWS(page, { type: "config/auth/create", name: "Household", group_ids: ["system-users"], local_only: true });
   const context = await browser.newContext({ baseURL });
   try {
     const tokens = await signIn(request, baseURL, user.id);
@@ -54,6 +52,6 @@ test("a user who is not an administrator pauses, resumes and stops the clean the
   } finally {
     await context.close();
     // With one user again, the other live tests sign in without choosing.
-    await admin(page, { type: "config/auth/delete", user_id: user.id });
+    await callWS(page, { type: "config/auth/delete", user_id: user.id });
   }
 });

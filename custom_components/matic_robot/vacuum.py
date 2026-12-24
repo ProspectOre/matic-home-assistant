@@ -152,12 +152,16 @@ class MaticVacuum(MaticEntity, StateVacuumEntity):
         return ACTIVITY_MAP[state.activity]
 
     @property
+    def capability_attributes(self) -> dict[str, Any]:
+        """Name the entry here: Home Assistant drops other attributes offline."""
+        return {"matic_entry_id": self._config_entry.entry_id}
+
+    @property
     def extra_state_attributes(self) -> dict[str, object]:
         """Expose compact verified status for automations and templates."""
         state = self.session.state.value.operational
         floor_plan = self.session.floor.value
         return {
-            "matic_entry_id": self._config_entry.entry_id,
             "recharge_and_resume": state.recharge_and_resume,
             "water_refill": state.activity.value if state.refill_trip else None,
             "going_to": self.session.visit.going_to,

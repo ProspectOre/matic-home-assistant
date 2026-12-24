@@ -132,6 +132,19 @@ test("an accepted Stop never settles another tab's newer command @safety", async
   expect(await holds(page)).toContain("matic.stop.synthetic-entry");
 });
 
+test("a Stop that settles in the tab that sent it frees the other open tab @safety", async ({ page, context }) => {
+  const panel = await mount(page);
+  const other = await mount(await context.newPage());
+  await button(panel, "Stop cleaning").click();
+  await expect.poll(() => snapshot(other)).toMatchObject({ command: "failed", unconfirmedStart: true });
+  // The other tab hears that the robot is home, but not what the Stop's reply was.
+  await report(other, { activity: "returning" });
+  await expect.poll(() => snapshot(other)).toMatchObject({ command: "failed", activity: "returning", unconfirmedStart: true });
+  await report(panel, { activity: "returning" });
+  await expect.poll(() => snapshot(panel)).toEqual(settled("returning"));
+  await expect.poll(() => snapshot(other)).toEqual(settled("returning"));
+});
+
 test("a paused and resumed clean leaves nothing that blocks the next one @safety", async ({ page }) => {
   await page.clock.install();
   const panel = await mount(page);

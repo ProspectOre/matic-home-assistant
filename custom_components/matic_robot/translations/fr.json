@@ -187,6 +187,7 @@
     "v4_map_unsupported": "Version de la carte non prise en charge",
     "v4_map_unsupported_status": "Lancez les nettoyages dans l’app Matic et vérifiez s’il existe une mise à jour de Matic (Unofficial).",
     "v4_map_load_failed": "Home Assistant n’a pas pu charger la carte.",
+    "v4_map_none_yet": "Le robot n’a pas encore envoyé de carte. S’il est neuf, cartographiez d’abord votre logement dans l’application Matic.",
     "v4_active_map_unavailable": "Carte en direct indisponible",
     "v4_mapped_floors": "Étages cartographiés",
     "v4_mouse": "Souris",

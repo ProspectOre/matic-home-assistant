@@ -1,10 +1,10 @@
 blueprint:
   name: "Matic: Clean on a schedule"
   description: >-
-    Starts with the rooms that have waited longest since a successful clean,
-    then continues through the saved plan. Rooms that failed, were cancelled,
-    or were interrupted stay due. It starts only when the robot is docked or
-    idle. Needs Matic (Unofficial) 0.5.4 or later.
+    Starts with the rooms that have waited longest, then continues through the
+    saved plan. A room whose clean was cut short goes behind the rooms still
+    waiting and isn't counted as cleaned. It starts only when the robot is
+    docked or idle. Needs Matic (Unofficial) 0.5.4 or later.
   domain: automation
   source_url: https://github.com/ProspectOre/matic-home-assistant/blob/main/blueprints/automation/matic_robot/room_rotation.yaml
   input:

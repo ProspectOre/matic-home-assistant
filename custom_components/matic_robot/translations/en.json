@@ -187,6 +187,7 @@
     "v4_map_unsupported": "Map version not supported",
     "v4_map_unsupported_status": "Start cleans in the Matic app, and check for a Matic (Unofficial) update.",
     "v4_map_load_failed": "Home Assistant couldn't load the map.",
+    "v4_map_none_yet": "No map from the robot yet. With a new robot, map your home in the Matic app first.",
     "v4_active_map_unavailable": "Live map unavailable",
     "v4_mapped_floors": "Mapped floors",
     "v4_mouse": "Mouse",

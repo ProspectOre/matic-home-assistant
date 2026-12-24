@@ -717,12 +717,19 @@ def zigzag(value: int) -> int:
     return (value << 1) ^ (value >> 31)
 
 
-def earlier_session(floor: SimFloor, ended_at: int) -> tuple[bytes, bytes]:
+def earlier_session(floor: SimFloor, ended_at: int) -> CoverageSession:
     """A finished whole-floor vacuum session, so history has a baseline."""
-    session = CoverageSession(
+    return CoverageSession(
         session_wire=bytes_field(2, uuid_wire(UUID(int=floor.mission_id))),
         mission_wire=fixed32_int(2, floor.mission_id),
         visits=[Visit(room.id, [], [(0, 1)], ended_at) for room in floor.rooms],
         started_at=ended_at - 900_000_000_000,
     )
-    return session.session_wire, session.history_value(floor, ended_at, completed=True)
+
+
+def parse_redo_command(payload: bytes) -> bytes | None:
+    """The history key of the finished session to clean again, if it asks that."""
+    try:
+        return message(payload, 15, 3)
+    except IndexError, ValueError:
+        return None
