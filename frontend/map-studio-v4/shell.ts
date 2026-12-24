@@ -1284,12 +1284,10 @@ export class MaticMapShellV4 extends LitElement {
     // Until its chunk loads, a page inside a space carries its space's name.
     const title = state.workflow === "rooms" ? this.#t("v4_choose_rooms", "Choose rooms")
       : state.workflow === "draw" || state.workflow === "areaReview" ? this.#t("v4_draw_area", "Draw an area")
-        : state.workflow === "plans" || state.workflow === "plan" ? this.#t("v4_space_plans", "Plans")
-          : state.workflow === "areas" ? this.#t("v4_custom_areas", "Custom areas")
-            : state.workflow === "history" ? this.#t("v4_map_history", "Map history")
-              : state.workflow === "robot" ? this.#t("v4_robot_settings", "Robot settings")
-                : state.workflow === "photos" ? this.#t("v4_photos", "Photos")
-                  : this.#t("v4_space_activity", "Activity");
+        : state.workflow === "plans" || state.workflow === "plan" || state.workflow === "areas" ? this.#t("v4_space_plans", "Plans")
+          : state.workflow === "robot" ? this.#t("v4_robot_settings", "Robot settings")
+            : state.workflow === "photos" ? this.#t("v4_photos", "Photos")
+              : this.#t("v4_space_activity", "Activity");
     return { title, description: "" };
   }
 

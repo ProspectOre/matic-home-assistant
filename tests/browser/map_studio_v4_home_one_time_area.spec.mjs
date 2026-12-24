@@ -298,6 +298,7 @@ test("the second half of a double press on Review never starts the clean", async
   const panel = await mountPanel(page, { width: 1280, height: 800 });
   const shell = panel.locator("matic-map-shell-v4");
   await shell.getByRole("button", { name: "Clean an area", exact: true }).click();
+  await shell.getByRole("button", { name: "New area", exact: true }).click();
   await drawPaintedArea(page, panel);
   const bar = shell.locator(".action-bar");
   const once = bar.getByRole("button", { name: "Clean once", exact: true });
@@ -315,6 +316,7 @@ test("a double tap on Review never starts the clean @mobile", async ({ page }) =
   const panel = await mountPanel(page, { width: 390, height: 844 });
   const shell = panel.locator("matic-map-shell-v4");
   await shell.getByRole("button", { name: "Clean an area", exact: true }).tap();
+  await shell.getByRole("button", { name: "New area", exact: true }).click();
   await drawPaintedArea(page, panel);
   const bar = shell.locator(".action-bar");
   const { x, y, width, height } = await bar.getByRole("button", { name: "Review", exact: true }).boundingBox();
@@ -341,7 +343,7 @@ test("a tap stays with its button when a saved area loads under the finger @mobi
   await page.evaluate(() => { while (window.__panelFixture.pendingAreasReadCount()) window.__panelFixture.releaseAreasRead(); });
   await expect.poll(async () => (await clean.boundingBox()).y).not.toBe(y);
   await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  await expect(shell.getByRole("button", { name: "Paint", exact: true })).toBeVisible();
+  await expect(shell.getByRole("heading", { level: 2, name: "Clean an area", exact: true })).toBeVisible();
 });
 
 test("a second finger on another button does not take over the tap @mobile", async ({ page }) => {

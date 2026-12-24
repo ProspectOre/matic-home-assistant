@@ -33,11 +33,11 @@ export const parentOf = (state: WorkspaceState): Workflow | null => {
     case "rooms": return "none";
     case "plan": return state.planOrigin === "home" ? "none" : state.planOrigin;
     case "areas": return state.areaOrigin === "home" ? "none" : "plans";
+    // A new area is drawn, then reviewed; a saved one is redrawn from its review.
     case "draw":
     case "areaReview":
-      // A new area is drawn, then reviewed; a saved one is redrawn from its review.
-      if (state.workflow === "draw" ? state.areaDraft.id !== null : state.areaDraft.id === null)
-        return state.workflow === "draw" ? "areaReview" : "draw";
+      if (state.areaDraft.id !== null && state.workflow === "draw") return "areaReview";
+      if (state.areaDraft.id === null && state.workflow === "areaReview") return "draw";
       return state.areaFromList ? "areas" : "none";
     case "photos": return state.photoFromActivity ? "runs" : null;
     case "history": return state.floorOrigin ?? "runs";
