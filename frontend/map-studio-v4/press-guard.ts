@@ -1,6 +1,8 @@
 // A press can put another button under the pointer: Review becomes Clean once,
 // Done becomes Run plan. The second half of a double press was meant for the
 // first button, so it must not start, save or delete what replaced it.
+// A row that loads during a tap can also move the button away: browsers click
+// what is under the finger at the end, so the click goes back to the button.
 
 import { PANEL_TAG } from "./element-tags";
 
@@ -20,11 +22,25 @@ const nameOf = (control: Element): string => `${control.getAttribute("aria-label
 let last: Press | undefined;
 let touch = false;
 let held = false;
+let pressed: Pick<Press, "control" | "name"> | undefined;
 
-window.addEventListener("pointerdown", (event) => { touch = event.pointerType !== "mouse"; }, true);
+window.addEventListener("pointerdown", (event) => {
+  touch = event.pointerType !== "mouse";
+  held = false;
+  const control = touch ? controlOf(event) : undefined;
+  pressed = control && { control, name: nameOf(control) };
+}, true);
 window.addEventListener("keydown", (event) => { held = event.repeat; }, true);
 window.addEventListener("click", (event) => {
   const control = controlOf(event);
+  const from = event.detail ? pressed : undefined;
+  pressed = undefined;
+  if (from && control !== from.control && (!control || nameOf(control) !== from.name)) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (from.control instanceof HTMLElement && from.control.isConnected) from.control.click();
+    return;
+  }
   if (!control) return;
   const { detail, timeStamp: at, clientX: x, clientY: y } = event;
   const name = nameOf(control);

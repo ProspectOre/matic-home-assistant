@@ -1,6 +1,8 @@
 import type { HomePin } from "./contracts";
 import { canReadFloorResources, type WorkspaceStore } from "./state";
 import type { WorkspaceConnection } from "./workspace-transport";
+// Its shortcuts can arrive during a tap on Home.
+import "./press-guard";
 
 interface HomePinResourceCallbacks {
   readonly disposed: () => boolean;

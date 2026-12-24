@@ -311,3 +311,17 @@ test("a double tap on Review never starts the clean @mobile", async ({ page }) =
   await once.tap();
   await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls.length)).toBe(1);
 });
+
+test("a tap stays with its button when a saved area loads under the finger @mobile", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "Only Chromium can hold a touch down.");
+  const panel = await mountPanel(page, { width: 390, height: 844 }, { holdAreas: true });
+  const shell = panel.locator("matic-map-shell-v4");
+  const clean = shell.getByRole("button", { name: "Clean an area", exact: true });
+  const { x, y, width, height } = await clean.boundingBox();
+  const touch = await page.context().newCDPSession(page);
+  await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: x + width / 2, y: y + height / 2 }] });
+  await page.evaluate(() => { while (window.__panelFixture.pendingAreasReadCount()) window.__panelFixture.releaseAreasRead(); });
+  await expect.poll(async () => (await clean.boundingBox()).y).not.toBe(y);
+  await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await expect(shell.getByRole("button", { name: "Paint", exact: true })).toBeVisible();
+});
