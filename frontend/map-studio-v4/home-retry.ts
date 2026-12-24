@@ -73,7 +73,11 @@ export const homeRetry = (
     >${label}</button>`;
   if (mode) {
     const view = html`<div class="home-actions map-recovery">
+<<<<<<< HEAD
       ${mode === "locating" && unmapped(state) ? noMapYet(t) : nothing}
+=======
+      ${unmapped ? html`<p class="notice">${icon(iconNoticeInfo)}<span class="notice-text">${messageText(t("v4_map_none_yet", "No map from the robot yet. With a new robot, map your home in the Matic app first."))}</span></p>` : nothing}
+>>>>>>> origin/release/0.6
       ${button}</div>`;
     return mode === "locating" ? delayedCheck(robotScope(state), view) : view;
   }
