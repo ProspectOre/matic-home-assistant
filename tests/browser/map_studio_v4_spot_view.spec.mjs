@@ -44,9 +44,11 @@ const place = (canvas, [x, y]) => canvas.evaluate((element, at) => {
   return { x: map.left + point.x, y: map.top + point.y };
 }, { x, y });
 
+/** Where the map is centered and its zoom against the fit, which stays the same while the panel settles and the map changes size. */
 const camera = (canvas) => canvas.evaluate((element) => {
-  const { targetX, targetZ, distance } = element.rendererController.camera;
-  return [targetX, targetZ, distance].map((value) => Number(value.toFixed(3)));
+  const { rendererController: renderer } = element;
+  const { targetX, targetZ, distance } = renderer.camera;
+  return [targetX, targetZ, distance / renderer.diagnostics().fitDistance].map((value) => Number(value.toFixed(3)));
 });
 
 /** Whether the card covers a point of the map. */

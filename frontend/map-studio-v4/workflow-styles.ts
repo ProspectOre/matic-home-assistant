@@ -1,5 +1,6 @@
 import { css, unsafeCSS } from "lit";
 import { PLAN_TOOLS_TAG } from "./element-tags";
+import { messageStyles } from "./message-styles";
 import { savedRowStyles } from "./saved-row-styles";
 
 // Shell rules for markup that renders only once the workflow chunk is ready
@@ -8,6 +9,9 @@ import { savedRowStyles } from "./saved-row-styles";
 // a Draw draft can be dirty while this chunk failed. The shell adopts them with its
 // own styles when the chunk loads, so startup does not carry them.
 export const shellWorkflowStyles = css`
+    ${messageStyles}
+    [data-notice-slot] { margin-block-start: var(--ms-space-3); }
+    .narrow [data-notice-slot] { margin-block-end: var(--ms-space-2); }
     .ms-btn--primary[aria-disabled="true"]:not(.clean-bar > *) { --ms-local: color-mix(in srgb, var(--ms-text) 12%, var(--ms-surface-card)); color: var(--ms-text); background: var(--ms-local); border-color: transparent; }
     .narrow .panel-top { max-block-size: 50%; padding-block-start: var(--ms-space-1); overflow: auto; overscroll-behavior: contain; }
     /* The open More menu holds focus and hangs below the heading: a scroller there would cut off all but its first line. */
@@ -47,7 +51,8 @@ export const shellWorkflowStyles = css`
     /* With no status to hold, the grip keeps only its handle. */
     .mobile-sheet[data-workflow="history"][data-detent="half"]:has([saved-status]) .sheet-grip:not(:has(.now-bar button)) { min-block-size: 24px; padding-block: 0; }
     .narrow .mobile-sheet[data-workflow="photos"][data-detent="half"] { block-size: min(68%, 36rem); }
-    .home-actions { display: flex; margin: 0 0 var(--ms-space-4); }
+    .home-actions:not(.problem) { display: flex; }
+    .home-actions { margin: 0 0 var(--ms-space-4); }
     .queue-actions { display: flex; gap: var(--ms-space-2); flex-wrap: wrap; }
     .queue-actions button { flex: 1 1 max-content; white-space: normal; }
     .queue { display: grid; gap: var(--ms-space-2); margin: 0 0 var(--ms-space-4); }

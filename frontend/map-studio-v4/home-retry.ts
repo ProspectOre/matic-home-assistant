@@ -2,6 +2,8 @@ import { html, nothing, type TemplateResult } from "lit";
 import { AsyncDirective, directive } from "lit/async-directive.js";
 import type { WorkspaceState } from "./contracts";
 import { liveMapFailed } from "./home-map-status";
+import { icon, iconNoticeInfo } from "./icons";
+import { messageText } from "./message-text";
 export { liveMapFailed } from "./home-map-status";
 
 // Do not restart the delay on every pose or catalog update. Only reveal a
@@ -51,8 +53,8 @@ export const robotScope = (state: WorkspaceState): string => JSON.stringify([sta
 /** The robot reports no map at all, as before it first explores. */
 export const unmapped = (state: WorkspaceState): boolean => state.resources.entry?.mapBlockReason === "floor_plan_unavailable";
 
-export const noMapYet = (t: Text): string =>
-  t("v4_map_none_yet", "No map from the robot yet. With a new robot, map your home in the Matic app first.");
+export const noMapYet = (t: Text): TemplateResult =>
+  html`<p class="notice">${icon(iconNoticeInfo)}<span class="notice-text">${messageText(t("v4_map_none_yet", "No map from the robot yet. With a new robot, map your home in the Matic app first."))}</span></p>`;
 
 /** Check the current map without issuing a cleaning command. */
 export const homeRetry = (
@@ -71,11 +73,11 @@ export const homeRetry = (
     >${label}</button>`;
   if (mode) {
     const view = html`<div class="home-actions map-recovery">
-      ${mode === "locating" && unmapped(state) ? html`<p>${noMapYet(t)}</p>` : nothing}
+      ${mode === "locating" && unmapped(state) ? noMapYet(t) : nothing}
       ${button}</div>`;
     return mode === "locating" ? delayedCheck(robotScope(state), view) : view;
   }
   return liveMapFailed(state)
-    ? html`<div class="problem home-actions" role="alert"><p>${t("v4_map_load_failed", "Home Assistant couldn't load the map.")}</p>${button}</div>`
+    ? html`<div class="problem notice home-actions" role="alert"><p>${t("v4_map_load_failed", "Home Assistant couldn't load the map.")}</p>${button}</div>`
     : html`<div class="home-actions">${button}</div>`;
 };

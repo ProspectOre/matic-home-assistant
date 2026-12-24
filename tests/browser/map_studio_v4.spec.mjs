@@ -9,6 +9,7 @@ import { installPanelFixture, openPlanPicker, openPlanRooms, openPlanRules } fro
 import { manifestBytes, pageBytes, pageId } from "./scene_manifest_fixture.mjs";
 import { pointer, touchDrag, twoFingerPinch } from "./touch.mjs";
 import { openCustomAreas, spaceTab } from "./map_studio_v4_space_nav.mjs";
+import { tokenColor } from "./message_mark.mjs";
 
 const GALLERY_TAG = "matic-map-studio-gallery-v0-4-0";
 
@@ -383,7 +384,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     });
   }
 
-  test("a run history chunk that fails keeps the problem's own text colour", async ({ page }) => {
+  test("a run history chunk that fails says so in the primary text color", async ({ page }) => {
     await page.route("**/chunks/run-history-*.js", (route) => route.abort());
     await page.goto("/map-studio-v4-audit");
     const gallery = page.locator(GALLERY_TAG);
@@ -392,9 +393,8 @@ test.describe("Map Studio v0.4 foundation", () => {
     });
     const failure = gallery.getByRole("alert").filter({ hasText: "The cleaning tools didn't load. Reload the page to try again." });
     await expect(failure).toHaveCount(1);
-    // The workflow panel keeps the primary colour on its problem card, so the line inherits it.
-    const colours = await failure.evaluate((alert) => [getComputedStyle(alert).color, getComputedStyle(alert.querySelector("p")).color]);
-    expect(colours[1]).toBe(colours[0]);
+    const line = failure.locator("p");
+    expect(await line.evaluate((element) => getComputedStyle(element).color)).toBe(await tokenColor(line, "--ms-text"));
   });
 
   test("only Draw needs the outline editor", async ({ page }) => {

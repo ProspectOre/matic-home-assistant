@@ -28,7 +28,7 @@ test("a room mapped in the Matic app joins the clean and is brought forward", as
     await panel.getByRole("button", { name: "Change Hall", exact: true }).click({ timeout: 30_000 });
     await panel.getByRole("button", { name: "Clean next", exact: true }).click();
     await expect.poll(() => plan(robot), { timeout: 30_000 }).toEqual(["Kitchen", "Hall", "Study"]);
-    await expect(page.getByText("Hall is next.").first()).toBeVisible();
+    await expect(page.locator("[data-notice-toast]").getByText("Hall is next.")).toBeVisible();
     for (let room = 0; room < 3; room++) await robot.step("finish_room");
     await robot.step("finish_session");
     await robot.step("arrive_at_dock");

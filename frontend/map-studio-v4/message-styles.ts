@@ -4,6 +4,8 @@ import { iconNoticeError, iconNoticeInfo, iconNoticeSuccess, iconNoticeWarning }
 // A tone's shape and color, for a message that a stylesheet marks.
 const glyph = (path: string, color: string) => unsafeCSS(`background: ${color}; mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='${path}'/%3E%3C/svg%3E");`);
 const error = glyph(iconNoticeError, "var(--ms-danger)");
+// A notice the shell draws with its own icon keeps the shell's row layout.
+const card = css`:is(.problem, .notice:not(:where(:has(> .ms-icon))))`;
 const mark = css`content: ""; position: absolute; mask-size: contain; forced-color-adjust: none;`;
 
 /**
@@ -12,8 +14,9 @@ const mark = css`content: ""; position: absolute; mask-size: contain; forced-col
  * no tint and no colored edge.
  */
 export const messageStyles = css`
-.problem, .notice {
+${card} {
 --ms-local: var(--ms-surface-card);
+display: block;
 position: relative;
 padding: var(--ms-space-3) var(--ms-space-4) var(--ms-space-3) calc(var(--ms-space-4) + 1.5rem + var(--ms-space-3));
 border: 1px solid var(--ms-line);
@@ -22,16 +25,17 @@ background: var(--ms-local);
 color: var(--ms-text-quiet);
 font: var(--ms-t-meta);
 }
-:is(.problem, .notice):dir(rtl) { padding-inline: calc(var(--ms-space-4) + 1.5rem + var(--ms-space-3)) var(--ms-space-4); }
-:is(.problem, .notice)::before { ${mark} inset-inline-start: var(--ms-space-4); inset-block-start: var(--ms-space-3); inline-size: 1.5rem; block-size: 1.5rem; ${glyph(iconNoticeInfo, "var(--ms-accent)")} }
-:is(.problem, .notice[data-tone="error"])::before { ${error} }
-:is(.problem, .notice)[data-tone="warning"]::before { ${glyph(iconNoticeWarning, "var(--ms-warning)")} }
-.notice[data-tone="success"]::before { ${glyph(iconNoticeSuccess, "var(--ms-success)")} }
+${card}:dir(rtl) { padding-inline: calc(var(--ms-space-4) + 1.5rem + var(--ms-space-3)) var(--ms-space-4); }
+${card}::before { ${mark} inset-inline-start: var(--ms-space-4); inset-block-start: var(--ms-space-3); inline-size: 1.5rem; block-size: 1.5rem; ${glyph(iconNoticeInfo, "var(--ms-accent)")} }
+.problem::before, ${card}[data-tone="error"]::before { ${error} }
+${card}[data-tone="warning"]::before { ${glyph(iconNoticeWarning, "var(--ms-warning)")} }
+${card}[data-tone="success"]::before { ${glyph(iconNoticeSuccess, "var(--ms-success)")} }
 .problem { display: grid; gap: var(--ms-space-3); justify-items: start; }
-.problem p { margin: 0; }
-:is(.problem, .notice) strong { display: block; color: var(--ms-text); font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
-:is(.problem, .notice) strong + span { display: inline-block; margin-block-start: 0.125rem; }
-@media (forced-colors: active) { .problem, .notice { border-color: CanvasText; } }
+.problem p { margin: 0; font-weight: inherit; }
+.problem p:not(:has(strong)) { color: var(--ms-text); font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
+${card} strong { display: block; color: var(--ms-text); font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
+${card} strong + span { display: inline-block; margin-block-start: 0.125rem; }
+@media (forced-colors: active) { ${card} { border-color: CanvasText; } }
 `;
 
 /** Why a form can't go on: one line beside a small error mark. */

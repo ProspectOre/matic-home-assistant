@@ -3,6 +3,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { loadCard } from "./map_studio_v4_card_fixture.mjs";
+import { mark, tokenColor } from "./message_mark.mjs";
 
 const VACUUM = { entity_id: "vacuum.synthetic_robot" };
 const calls = (page) => page.evaluate(() => window.__card.calls);
@@ -61,6 +62,7 @@ test("a refused command says so on the card", async ({ page }) => {
   await page.evaluate(() => { window.__card.fails = true; });
   await button(card, "Stop cleaning").click();
   await expect(card.getByRole("alert")).toHaveText("Check whether the robot stopped.");
+  expect(await mark(card.getByRole("alert"))).toEqual({ color: await tokenColor(card.getByRole("alert"), "--ms-danger"), drawn: true });
 });
 
 test("a press on the map opens Matic Map on this robot, by pointer and by keyboard", async ({ page }) => {

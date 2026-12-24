@@ -120,7 +120,7 @@ font: var(--ms-t-meta);
     if (value === null && (status === "idle" || status === "loading")) {
       const loading = html`<div class="loading" role="status">${copy.loading}</div>`;
       return workflow !== "history" && unmapped(this.state)
-        ? delayedCheck(robotScope(this.state), html`<div class="empty" role="status">${noMapYet(this.tr)}</div>`, loading)
+        ? delayedCheck(robotScope(this.state), html`<div role="status">${noMapYet(this.tr)}</div>`, loading)
         : loading;
     }
     if (status === "error") {
