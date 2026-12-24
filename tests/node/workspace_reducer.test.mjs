@@ -522,6 +522,34 @@ test("open-space keeps each space's place", () => {
   assert.equal(store.value.workflow, "plans");
 });
 
+test("the Home tab reaches Home after Plans opened the area pages Home was left at", () => {
+  const store = new WorkspaceStore(createGalleryState("ready"));
+  const where = () => [store.value.workflow, store.value.areaOrigin];
+  store.dispatch({ type: "open-workflow", workflow: "areas" });
+  store.dispatch({ type: "open-space", space: "plans" });
+  store.dispatch({ type: "open-workflow", workflow: "areas" });
+  assert.deepEqual(where(), ["areas", "plans"]);
+  store.dispatch({ type: "open-space", space: "home" });
+  assert.deepEqual(where(), ["areas", "home"]);
+  store.dispatch({ type: "open-space", space: "home" });
+  assert.equal(store.value.workflow, "none");
+  // Plans is still where it was left, and still its own.
+  store.dispatch({ type: "open-space", space: "plans" });
+  assert.deepEqual(where(), ["areas", "plans"]);
+  store.dispatch({ type: "dismiss-top-layer" });
+  assert.equal(store.value.workflow, "plans");
+});
+
+test("Back from a new area's review drops a drawing made on a floor that changed, as the arrow does", () => {
+  const ready = createGalleryState("ready");
+  const review = { ...ready, workflow: "areaReview", areaDraftFloorToken: "old", draw: { ...ready.draw, dirty: true, circles: [{ x: 1, y: 1, radius: 0.3 }] } };
+  assert.equal(review.resources.areas.status, "ready");
+  for (const intent of [{ type: "dismiss-top-layer" }, { type: "open-workflow", workflow: "draw" }]) {
+    const { workflow, draw, areaDraftFloorToken } = reduceWorkspace(review, intent);
+    assert.deepEqual([workflow, draw.circles, areaDraftFloorToken], ["draw", [], null]);
+  }
+});
+
 test("open-space with a dirty plan draft asks to discard", () => {
   has(run("plan-dirty", [{ type: "open-space", space: "home" }]), { workflow: "plan", planView: "edit", dialog: "discardDraft" });
   has(run("plan-dirty", [{ type: "open-robot-settings" }]), { workflow: "plan", dialog: "discardDraft" });

@@ -5,7 +5,7 @@ import { clamp } from "./shared-primitives";
 import { normalizeCamera, liveCameraKey, cameraPreferences } from "./camera-preferences";
 import { isMapTask, taskPresentation } from "./task-presentation";
 import { needsDraftConfirmation, roomSheetOpen } from "./draft-navigation";
-import { SPACE_ROOT, clearRoomSelectionOnHomeExit, parentOf, settleSpaces, spaceTarget } from "./spaces";
+import { SPACE_ROOT, activeSpace, clearRoomSelectionOnHomeExit, parentOf, settleSpaces, spaceTarget, type Space } from "./spaces";
 import { PLAN_SETTING_DEFAULTS as planDefaults } from "./backend-schema";
 import {
   DRAW_BRUSH_MAX_METERS,
@@ -445,13 +445,14 @@ const reduceIntent = (
     case "open-run":
       if (needsDraftConfirmation(state, intent)) return { ...state, dialog: "discardDraft" };
       // Asking for the place already open still leaves Full map, which hides it.
-      if (intent.type !== "open-run" && spaceTarget(state, intent) === state.workflow) {
+      if ((intent.type === "open-space" ? activeSpace(state) === intent.space : intent.type !== "open-run") && spaceTarget(state, intent) === state.workflow) {
         return state.fullMap ? { ...state, fullMap: false, precisionOpen: false } : state;
       }
       return {
         ...state,
-        workflow: spaceTarget(state, intent), photoFromActivity: intent.type === "open-space" ? false : Boolean(state.photoFromActivity),
-        ...(intent.type === "open-run" ? { selection: { ...state.selection, runId: intent.runId } } : {}),
+        workflow: spaceTarget(state, intent),
+        ...(intent.type === "open-run" ? { selection: { ...state.selection, runId: intent.runId } }
+          : intent.type === "open-space" ? { photoFromActivity: false, areaOrigin: areaOriginIn(intent.space, state) } : {}),
         notice: state.notice?.tone === "success" ? null : state.notice,
         // The place opens in the panel, which Full map hides. One transition
         // leaves both, so layer history steps back once (layer-history.ts).
@@ -461,19 +462,16 @@ const reduceIntent = (
     case "open-workflow":
       return {
         ...state,
-        ...(intent.workflow === "areaReview" ? areaEntry(state) : {}),
-        ...(intent.workflow === "areas" ? { areaFromList: true,
-          areaOrigin: state.workflow === "none" ? "home" as const : state.workflow === "plans" ? "plans" as const : state.areaOrigin } : {}),
+        areaOrigin: areaOriginIn(activeSpace(state), state),
+        areaFromList: intent.workflow === "areas" || (state.workflow !== "none" && state.areaFromList),
         workflow: intent.workflow, photoFromActivity: intent.workflow === "photos" && state.workflow === "runs",
         ...(intent.workflow === "draw" && state.workflow === "none"
           ? {
-            areaOrigin: "home" as const, areaFromList: false,
             // Starts with the same tool as New area.
             ...areaSelection({ ...state, draw: initialWorkspaceState().draw }, null),
           }
           : intent.workflow === "draw" && state.areaDraft.id === null && state.workflow !== "draw"
             ? {
-              areaOrigin: state.workflow === "areaReview" || state.workflow === "areas" ? state.areaOrigin : "plans" as const,
               ...(state.workflow === "areaReview" && state.resources.areas.status === "ready"
                 && state.areaDraftFloorToken !== null
                 && state.areaDraftFloorToken !== state.resources.areas.value?.floorToken
@@ -486,7 +484,7 @@ const reduceIntent = (
           && !(state.notice.key === "v4_notice_plan_saved" && parentOf(state) === intent.workflow) ? null : state.notice,
         precisionOpen: false,
         // An area review opens in the panel, which Full map hides.
-        ...(intent.workflow === "areaReview" ? { fullMap: false } : {}),
+        fullMap: intent.workflow !== "areaReview" && state.fullMap,
       };
     case "enter-full-map":
       return state.host.administrator
@@ -736,11 +734,9 @@ const reduceIntent = (
       return {
         ...state,
         selection: { ...state.selection, areaId: intent.areaId },
-        ...(intent.workflow === "areaReview" ? areaEntry(state) : {}),
         areaDraftFloorToken: null,
-        workflow: intent.workflow === "areaReview" ? "areaReview" : state.workflow,
         // The review opens in the panel, which Full map hides (as open-space).
-        ...(intent.workflow === "areaReview" ? { fullMap: false, precisionOpen: false } : {}),
+        ...(intent.workflow === "areaReview" ? { ...areaEntry(state), workflow: intent.workflow, fullMap: false, precisionOpen: false } : {}),
       };
     case "focus-area":
       return { ...state, areaFocus: intent.areaId };
@@ -784,7 +780,7 @@ const reduceIntent = (
         return closePlanEditor(state);
       }
       const parent = parentOf(state);
-      return parent === null ? state : { ...state, workflow: parent, precisionOpen: false };
+      return parent === null ? state : { ...reduceIntent(state, { type: "open-workflow", workflow: parent }), notice: state.notice };
     }
     case "set-home-pin": {
       // Shown at once; the effects write it and put it back if the write fails.
@@ -831,6 +827,8 @@ export const sharedCadenceDeleteRequestIsCurrent = (
   );
 };
 
+// Home and Plans share the area pages; the space left or opened says whose they are.
+const areaOriginIn = (space: Space, state: WorkspaceState): WorkspaceState["areaOrigin"] => space === "home" || space === "plans" ? space : state.areaOrigin;
 // Opening settings establishes the return path. Redraw and retry retain it.
 const areaEntry = (state: WorkspaceState): Partial<WorkspaceState> =>
   state.workflow === "none" ? { areaOrigin: "home", areaFromList: false } : {};
