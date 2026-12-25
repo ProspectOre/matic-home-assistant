@@ -1,7 +1,7 @@
 import type { RouteMarks } from "./photo-route-marks";
 import type { AreaOutline } from "./area-outline";
 import type { ManualRoomSequencePreview, QueueSnapshot } from "./backend-contracts";
-import type { Destination, RobotAlert } from "./robot-report";
+import type { Destination, RobotAlerts } from "./robot-report";
 import type { RunHistory, RunTrail } from "./run-history-data";
 import type { Space } from "./spaces";
 export const MAP_ZOOM_MIN = 100;
@@ -453,7 +453,7 @@ export interface PhotoMarks {
   readonly tap: { readonly x: number; readonly y: number } | null;
 }
 
-export interface ReportedState {
+export interface ReportedState extends RobotAlerts {
   readonly robotSettings: RobotSettings;
   readonly robotDetails: RobotDetails;
   readonly roomsLastCleaned: Readonly<Record<string, string>>;
@@ -508,8 +508,6 @@ export interface ReportedState {
   readonly currentArea: string | null;
   readonly goingTo: Destination | null;
   readonly robotRun: RobotRunStatus | null;
-  /** What the robot alert sensor names while the robot reports a problem. */
-  readonly robotAlert: RobotAlert | null;
   readonly floor: FloorPresentation;
   readonly map: MapSafetyState;
   readonly host: HostState;
@@ -825,7 +823,7 @@ export interface RobotRunStatus {
   readonly remainingSeconds: number | null;
 }
 
-export interface HassProjection {
+export interface HassProjection extends RobotAlerts {
   readonly robotSettings: RobotSettings;
   readonly robotDetails: RobotDetails;
   readonly host: HostState;
@@ -835,7 +833,6 @@ export interface HassProjection {
   readonly currentArea: string | null;
   readonly goingTo: Destination | null;
   readonly robotRun: RobotRunStatus | null;
-  readonly robotAlert: RobotAlert | null;
   readonly language: string;
   readonly imperial: boolean;
   readonly dates: DateFormat;

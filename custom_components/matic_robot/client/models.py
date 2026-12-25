@@ -161,9 +161,14 @@ class RobotOperationalState:
 
     @property
     def blocking_error_codes(self) -> tuple[int, ...]:
-        """Return the error codes that can mean something stopped the robot."""
+        """Return the error codes that can mean something stopped the robot.
+
+        An open lid is no such error: the robot goes on once it is closed.
+        """
         return tuple(
-            code for code in self.error_codes if code not in self.standing_error_codes
+            code
+            for code in self.error_codes
+            if code not in self.standing_error_codes and code != LID_OPEN_ERROR
         )
 
     @property
@@ -178,11 +183,12 @@ class RobotOperationalState:
         The robot reports no pause for it. It keeps its task flag, drops its
         cleaning phase, and cleans on by itself once the lid is closed.
         """
-        return (
-            self.lid_open
-            and self.cleaning_phase is None
-            and self.activity is RobotActivity.CLEANING
-        )
+        return not self.paused and self.activity is RobotActivity.PAUSED
+
+    @property
+    def clean_under_way(self) -> bool:
+        """Return whether the robot cleans, or will once its lid is closed."""
+        return self.activity is RobotActivity.CLEANING or self.held_by_lid
 
     @property
     def stopped_by_lid(self) -> bool:
@@ -190,16 +196,7 @@ class RobotOperationalState:
 
         What became of its clean shows once the lid is closed.
         """
-        return (
-            self.lid_open
-            and self.activity in {RobotActivity.READY, RobotActivity.ERROR}
-            and not set(self.blocking_error_codes) - {LID_OPEN_ERROR}
-        )
-
-    @property
-    def shown_activity(self) -> RobotActivity:
-        """Return the activity to show people; runs follow ``activity``."""
-        return RobotActivity.PAUSED if self.held_by_lid else self.activity
+        return self.lid_open and self.activity is RobotActivity.READY
 
     @property
     def activity(self) -> RobotActivity:
@@ -240,6 +237,8 @@ class RobotOperationalState:
         # accepted cleaning mission.  The active task is the primary HA vacuum
         # activity; ``error_codes`` remains exposed separately as ``problem``.
         if self.cleaning:
+            if self.lid_open and self.cleaning_phase is None:
+                return RobotActivity.PAUSED
             return RobotActivity.CLEANING
         if self.blocking_error_codes:
             return RobotActivity.ERROR
@@ -273,6 +272,8 @@ class RobotOperationalState:
             return True
         if self.is_charging:
             return False if not self.blocking_error_codes or identity_cleared else None
+        if self.lid_open and not identity_cleared:
+            return None
         if not self.blocking_error_codes and (not self.state_codes or identity_cleared):
             return False
         return None
@@ -329,7 +330,7 @@ class RobotOperationalState:
         return next(
             (name for name in self.alerts if name != "unknown"),
             # One the robot carries on its dock asks nothing of anyone.
-            "unknown" if set(self.blocking_error_codes) - {LID_OPEN_ERROR} else "none",
+            "unknown" if self.blocking_error_codes else "none",
         )
 
 

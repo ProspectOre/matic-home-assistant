@@ -51,6 +51,7 @@ test("a robot problem names the alert and its fix, and keeps the map in view", a
 test("an open lid names itself and offers no Resume until it is closed", async ({ page }) => {
   const initial = states("lid_open");
   initial["vacuum.synthetic"].state = "paused";
+  initial["sensor.synthetic_robot_alert"].attributes.alerts = ["lid_open"];
   const fixture = await installPanelFixture(page, { initialRobotStates: initial });
   await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
   const panel = page.locator(fixture.panelTag);
@@ -60,11 +61,16 @@ test("an open lid names itself and offers no Resume until it is closed", async (
   await expect(status.locator(".now-detail")).toHaveText("Close the lid to carry on.");
   await expect(resume).toHaveAttribute("aria-disabled", "true");
   await expect(status.getByRole("button", { name: "Stop cleaning", exact: true })).toBeEnabled();
-  await panel.evaluate((element) => {
+  const setAlerts = (state, alerts) => panel.evaluate((element, { state, alerts }) => {
     const next = structuredClone(element.hass.states);
-    next["sensor.synthetic_robot_alert"].state = "none";
+    Object.assign(next["sensor.synthetic_robot_alert"], { state, attributes: { ...next["sensor.synthetic_robot_alert"].attributes, alerts } });
     element.hass = { ...element.hass, states: next };
-  });
+  }, { state, alerts });
+  // A bag taken out is named first; the lid still holds Resume.
+  await setAlerts("bag_missing", ["bag_missing", "lid_open"]);
+  await expect(status.locator(".now-title")).toHaveText("Bag not detected");
+  await expect(resume).toHaveAttribute("aria-disabled", "true");
+  await setAlerts("none", []);
   await expect(status.locator(".now-title")).toHaveText("Paused");
   await expect(resume).toBeEnabled();
 });

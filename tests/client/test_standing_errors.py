@@ -49,7 +49,7 @@ def test_a_docked_report_without_the_code_ends_it() -> None:
     assert _observe(tracker, STOPPED, [323]).activity is RobotActivity.ERROR
 
 
-@pytest.mark.parametrize("code", [205, 206, 207, 220])
+@pytest.mark.parametrize("code", [205, 206, 220])
 def test_a_code_with_a_known_meaning_never_stands(code: int) -> None:
     tracker = _docked_twice([code])
     assert _observe(tracker, STOPPED, [code]).activity is RobotActivity.ERROR

@@ -101,7 +101,7 @@ replaced before it is committed.
 - A sink trip waits for the refill and docks; with no saved sink, it's refused.
 - An occupancy-aware saved plan holds a room whose sensor is on.
 - A full bag raises a Repair after a confirming sample and holds a run until the robot carries on.
-- An open lid, replayed from a robot, shows at once and leaves the run going.
+- An open lid, replayed from a robot, shows at once and holds the run and its room clock until it is closed.
 - Custom-area geometry reaches the native command. Saved area plans and a
   room → area → room plan preserve mission order, dock handoffs and separate
   room and area history; unknown areas are refused before dispatch.

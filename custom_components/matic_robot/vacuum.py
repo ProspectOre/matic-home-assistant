@@ -150,7 +150,7 @@ class MaticVacuum(MaticEntity, StateVacuumEntity):
         state = self.session.state.value.operational
         if state.activity is RobotActivity.WAITING_FOR_REFILL and not state.cleaning:
             return VacuumActivity.IDLE
-        return ACTIVITY_MAP[state.shown_activity]
+        return ACTIVITY_MAP[state.activity]
 
     @property
     def capability_attributes(self) -> dict[str, Any]:

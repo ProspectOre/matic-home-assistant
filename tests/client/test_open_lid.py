@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from custom_components.matic_robot.client.models import (
@@ -22,25 +24,45 @@ def _report(states: tuple[int, ...], *errors: int) -> RobotOperationalState:
     )
 
 
-def test_a_clean_with_the_lid_open_shows_paused_and_keeps_its_task() -> None:
+def test_a_clean_with_the_lid_open_is_paused_and_keeps_its_task() -> None:
     state = _report(OPEN, 207)
-    assert state.shown_activity is RobotActivity.PAUSED
-    assert state.activity is RobotActivity.CLEANING
+    assert state.activity is RobotActivity.PAUSED
+    assert (state.held_by_lid, state.paused) == (True, False)
     assert state.native_session_activity() is True
     assert (state.alert, state.alerts) == ("lid_open", ("lid_open",))
 
 
+def test_a_clean_paused_before_the_lid_opened_is_not_held_by_it() -> None:
+    state = _report((*OPEN, 200), 207)
+    assert state.activity is RobotActivity.PAUSED
+    assert not state.held_by_lid
+
+
 @pytest.mark.parametrize(
-    ("states", "errors", "shown"),
+    ("states", "errors", "activity"),
     [
         (OPEN, (), RobotActivity.CLEANING),
         ((*OPEN, 131), (207,), RobotActivity.CLEANING),
         ((107, 119), (207,), RobotActivity.CHARGING),
-        ((), (207,), RobotActivity.ERROR),
+        ((), (207,), RobotActivity.READY),
+        ((), (207, 326), RobotActivity.ERROR),
     ],
 )
-def test_only_a_lid_that_stops_a_clean_shows_paused(states, errors, shown) -> None:
-    assert _report(states, *errors).shown_activity is shown
+def test_an_open_lid_pauses_only_a_clean_and_is_no_error(
+    states, errors, activity
+) -> None:
+    assert _report(states, *errors).activity is activity
+
+
+@pytest.mark.parametrize(
+    ("lid_open", "cleared", "active"),
+    [(True, False, None), (True, True, False), (False, False, False)],
+)
+def test_an_open_lid_does_not_say_that_the_task_ended(
+    lid_open, cleared, active
+) -> None:
+    state = replace(_report((), 207), lid_open=lid_open)
+    assert state.native_session_activity(identity_cleared=cleared) is active
 
 
 @pytest.mark.parametrize(
@@ -63,3 +85,11 @@ def test_a_bag_alert_comes_before_the_lid(errors: tuple[int, ...], alert: str) -
 )
 def test_only_the_lid_leaves_the_end_open(states, errors, stopped) -> None:
     assert _report(states, *errors).stopped_by_lid is stopped
+
+
+def test_a_closed_lid_leaves_no_error_behind() -> None:
+    """The confirmed codes keep 207 until the next sample."""
+    closed = replace(_report((101, 212), 207), lid_open=False)
+    assert closed.error_codes == (207,)
+    assert closed.activity is RobotActivity.READY
+    assert (closed.alert, closed.alerts) == ("none", ())

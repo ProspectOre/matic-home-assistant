@@ -1087,7 +1087,7 @@ const motionFree = (state: WorkspaceState): boolean => state.command === "idle" 
 
 export const canResumeMotion = (state: WorkspaceState): boolean =>
   hostCanMove(state) && !state.unconfirmedStart && motionFree(state)
-  && state.activity === "paused" && state.robotAlert !== "lid_open" && state.resources.entry?.stopSettlePending !== true
+  && state.activity === "paused" && !state.lidOpen && state.resources.entry?.stopSettlePending !== true
   && !pausedRunEnded(state) && !smartStopEnding(state);
 
 /** Pause holds the clean in place; a Smart Stop already ending it offers Stop now instead. */

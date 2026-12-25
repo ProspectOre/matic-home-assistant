@@ -456,7 +456,7 @@ class HermesCommands(HermesReads):
                     if (
                         identity
                         and identity != baseline_identity
-                        and state.activity.value == "cleaning"
+                        and state.clean_under_way
                         and room_name_key(state.current_area)
                         == room_name_key(first_room_name)
                     ):
@@ -479,7 +479,7 @@ class HermesCommands(HermesReads):
                 await bootstrap.async_observe(current, state)
                 if current != identity:
                     raise MaticError("Native mission changed before coverage update")
-                if state.activity.value != "cleaning" or room_name_key(
+                if not state.clean_under_way or room_name_key(
                     state.current_area
                 ) != room_name_key(first_room_name):
                     raise MaticError("First room changed before coverage update")

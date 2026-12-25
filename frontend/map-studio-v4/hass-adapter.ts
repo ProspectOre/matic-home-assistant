@@ -12,7 +12,7 @@ import type {
   RobotSettings,
   ScheduledRun,
 } from "./contracts";
-import type { Destination, RobotAlert } from "./robot-report";
+import type { Destination } from "./robot-report";
 
 const activityForVacuum = (
   state: string,
@@ -84,10 +84,6 @@ const robotRunStatus = (metrics: ReadonlyMap<string, HassEntityLike>): RobotRunS
   const remainingSeconds = durationSeconds(recent(metrics.get("time_remaining")));
   return phase || percent !== null || remainingSeconds !== null ? { phase, percent, remainingSeconds } : null;
 };
-
-// The Robot alert sensor names a bag alert or an open lid; `unknown`, `none` and an unavailable sensor name nothing.
-const robotAlertFor = (state: string | undefined): RobotAlert | null =>
-  state === "bag_full" || state === "bag_missing" || state === "lid_open" ? state : null;
 
 /** The selected entry's entities, by the value of their `attribute`; a value two entities share counts as missing. */
 const entryEntities = (
@@ -274,7 +270,7 @@ export class HassAdapter {
     const area = areaSensor?.state;
     const currentArea = area && area.trim() && area !== "unknown" && area !== "unavailable" ? area : null;
     const robotRun = selectedVacuum ? robotRunStatus(metrics) : null;
-    const robotAlert = selectedVacuum ? robotAlertFor(metrics.get("robot_alert")?.state) : null;
+    const alertSensor = selectedVacuum && metrics.get("robot_alert");
     const language = hass?.selectedLanguage || hass?.language || "en";
     const dateLanguage = hass?.locale?.language || language;
     const timeZone = hass?.locale?.time_zone === "server" ? hass.config?.time_zone : undefined;
@@ -296,7 +292,8 @@ export class HassAdapter {
       batteryPercent,
       currentArea,
       robotRun,
-      robotAlert,
+      robotAlert: alertSensor?.state ?? null,
+      lidOpen: (alertSensor?.attributes?.alerts as readonly string[] | undefined)?.includes("lid_open"),
       goingTo: (selectedVacuum?.attributes?.going_to ?? null) as Destination | null,
       language,
       imperial: hass?.config?.unit_system?.length === "mi",
