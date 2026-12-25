@@ -334,6 +334,31 @@ async def test_a_standing_code_dropped_between_samples_is_not_a_fault(hass) -> N
     assert shown.activity is RobotActivity.READY
 
 
+async def test_a_standing_code_that_ends_between_samples_is_not_a_fault(hass) -> None:
+    """The code shown from the last sample keeps its standing until the next one."""
+    standing = StandingErrors()
+    docked = replace(DOCKED, error_codes=(323,))
+    client = _client()
+    client.async_get_state.return_value = standing.observe(docked)
+    robot = await _started(hass, client)
+    session = robot.session
+    await robot.push(standing.observe(docked))
+    await robot.wait(HEALTH_SAMPLE_SECONDS)
+    await robot.wait(HEALTH_SAMPLE_SECONDS)
+
+    for _ in range(2):
+        cleared = standing.observe(DOCKED)
+        await robot.push(cleared)
+        session.async_flush_state()
+    assert cleared.standing_error_codes == frozenset()
+    assert session.state.value.operational.error_codes == (323,)
+    assert session.state.value.operational.blocking_error_codes == ()
+
+    await robot.wait(HEALTH_SAMPLE_SECONDS)
+    shown = session.state.value.operational
+    assert (shown.error_codes, shown.standing_error_codes) == ((), frozenset())
+
+
 async def test_a_watch_that_is_down_is_not_sampled(hass) -> None:
     client = _client()
     client.async_get_state.return_value = replace(DOCKED, error_codes=(207,))
