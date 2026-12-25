@@ -67,14 +67,15 @@ export const areaActions = (
   drawOverlayReady: boolean,
 ): { primary: PrimaryAction | NoButtonAction; redraw: PrimaryAction | null; tertiary: PrimaryAction | null } => {
   const drawn = <Action extends PrimaryAction | NoButtonAction>(action: Action): Action | PrimaryAction =>
-    !drawOverlayReady && ["review-area", "save-area", "clean-area-once"].includes(action.id)
+    !drawOverlayReady && ["review-area", "add-zone", "save-area", "clean-area-once"].includes(action.id)
       ? { ...action, enabled: false,
         reason: "Wait for map drawing to load before reviewing or saving this area.",
         reasonKey: "v4_draw_overlay_action_unavailable" } as PrimaryAction
       : action;
   const held = heldReasonKey(state);
   const redraw: PrimaryAction | null = state.workflow === "areaReview"
-    ? { id: "redraw", label: "Redraw", labelKey: "v4_edit_outline", kind: "neutral", enabled: !held, ...(held ?? {}) }
+    ? { id: "redraw", label: "Redraw", labelKey: "v4_edit_outline", kind: "neutral", enabled: !held, ...(held ?? {}),
+      run: (_, intent) => intent({ type: "open-workflow", workflow: "draw" }) }
     : null;
   const tertiary: PrimaryAction | null = state.workflow === "areaReview" && state.areaDraft.id === null
     ? drawn(state.areaOrigin === "home" ? { ...saveAreaAction(state), kind: "neutral" } : {

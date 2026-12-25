@@ -1,3 +1,4 @@
+import { zoneAction } from "./zone-draw";
 import { admittedManualRoomPreview } from "./manual-preview-key";
 import { html, nothing } from "lit";
 import type { CadenceReason, NextRunPreviewBlocker, SavedPlan } from "./backend-contracts";
@@ -177,6 +178,10 @@ const runWorkflowAction = (state: WorkspaceState): PrimaryAction | NoButtonActio
         "Load the room and plan list before choosing a cleaning action.",
         "v4_loading_rooms_plans", "v4_plans_required_reason");
   }
+  if (state.workflow === "draw" && state.areaDraft.zone) {
+    return zoneAction(state, state.areaDraft.zone, !canStartMotion(state) ? heldReasonKey(state) ?? motionBlockReason(state)
+      : canEditCoordinates(state) ? null : { reason: "Wait for Home Assistant to confirm the current map.", reasonKey: "v4_zone_wait_map" });
+  }
   if (state.workflow === "draw") {
     const oneTime = state.areaDraft.id === null && state.areaOrigin === "home";
     const hasCoverage = state.draw.circles.length > 0 && (!state.draw.outline || state.draw.outline.closed);
@@ -297,7 +302,7 @@ export const workflowCopy = (state: WorkspaceState, localize?: Localize): {
   const t = (key: string, fallback: string, placeholders?: NoticePlaceholders): string => translate(localize, key, fallback, placeholders);
   switch (state.workflow) {
     case "rooms": return { title: t("v4_choose_rooms", "Choose rooms"), description: "" };
-    case "draw": return { title: t("v4_draw_area", "Draw an area"), description: "" };
+    case "draw": return { title: state.areaDraft.zone ? t("v4_zone_add", "Add a zone") : t("v4_draw_area", "Draw an area"), description: "" };
     case "plans": return { title: t("v4_space_plans", "Plans"), description: "" };
     case "areas": return { title: state.areaOrigin === "home" ? t("v4_home_clean_area", "Clean an area") : t("v4_custom_areas", "Custom areas"), description: "" };
     case "plan": return { title: !state.planDraft.id ? t("v4_new_plan", "New plan") : state.planDraft.name.trim() || t("v4_edit_plan", "Edit plan"), description: "" };

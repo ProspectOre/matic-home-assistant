@@ -98,10 +98,10 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   or area to skip it, clean it next or clean it again, or add another room.
 - **Zones.** No-go, stair and pass-through zones show on the map in the Matic
   app's colours; stairs carry a stairs sign. A room or custom area that overlaps
-  one says what the robot skips there. Tap a spot in a room to add a round no-go
-  or pass-through zone, or to tell the robot the floor there is carpet or hard
-  floor. Each can be removed again from the map. Matic Map confirms each change
-  from the robot's own map.
+  one says what the robot skips there. Tap a room to draw a no-go or
+  pass-through zone in any shape, with the same tools as a custom area, or to tell
+  the robot the floor there is carpet or hard floor. Each can be removed again
+  from the map. Matic Map confirms each change from the robot's own map.
 - **Wi-Fi signal.** Turn on the robot's **Wi-Fi survey** switch, and the robot
   scans Wi-Fi again 5 seconds after each scan ends while it's away from the dock. In **Map
   options**, turn on **Wi-Fi signal** to see surveyed cells in four bands,
@@ -397,9 +397,12 @@ These pass on the simulated robot only. If one goes wrong for you, please
   plan worked on a robot.
 - **Photos taken around a full turn.** A photo check of saved viewpoints, with one
   stop the robot couldn't reach, worked on a robot.
+- **A zone in a shape other than a circle.** Round zones of each kind worked on a
+  robot. A drawn shape is sent as several circles that make one zone, and Matic Map
+  tells you if the robot saves a different shape.
 - **Adding or removing a zone beside one drawn in the Matic app.** Each kind of
-  zone, and a second zone beside a first, was added and removed on a map where
-  Home Assistant had drawn them all. Check in the Matic app that your other
+  round zone, and a second zone beside a first, was added and removed on a map
+  where Home Assistant had drawn them all. Check in the Matic app that your other
   zones are still there.
 - **What Cleaning history says when the robot gives up on a stain.** One robot
   drove to two dry stains and left without cleaning them. Later that day it

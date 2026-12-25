@@ -32,6 +32,8 @@ function prune() {
 function scope(s: WorkspaceState) {
   const plan = s.workflow === "plan" && s.planView === "edit";
   if (!plan && s.workflow !== "draw" && s.workflow !== "areaReview") return null;
+  // A zone's drawing isn't kept: it would come back as a custom area.
+  if (!plan && s.areaDraft.zone) return null;
   const { owner, resources: { entry, plans, areas } } = s;
   if (!owner?.entryKey || owner.userKey === "local-user" || !owner.userKey || !s.host.administrator
     || !entry?.mapSessionKey || !entry.mapSessionVerified || !entry.mapFloorCoherent

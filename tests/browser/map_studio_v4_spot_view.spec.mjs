@@ -78,8 +78,8 @@ for (const [device, size] of [["phone", { width: 390, height: 844 }], ["desktop"
     await expect(card).toBeVisible();
     await expect.poll(() => covered(canvas, card, SPOT)).toBe(false);
 
-    await button("Add a zone").click();
-    await expect(button("Add zone")).toBeVisible();
+    await button("Clean a stain").click();
+    await expect(button("Clean this spot")).toBeVisible();
     await expect.poll(() => covered(canvas, card, SPOT)).toBe(false);
     if (device === "phone") {
       await expect.poll(sheet).toBe("peek");
