@@ -55,7 +55,7 @@ async function stableSheetHeight(sheet) {
 test("Robot settings leaves the small map preview clear until Full map opens", async ({ page }) => {
   const gallery = await stage(page, "robot", { width: 390, height: 844 });
   await expect(gallery.locator(".mobile-sheet")).toHaveAttribute("data-detent", "full");
-  const camera = gallery.locator(".camera-steps");
+  const camera = gallery.locator(".camera-tools-float");
   await expect(camera).toBeHidden();
   await gallery.getByRole("button", { name: "Full map", exact: true }).click();
   await expect(camera).toBeVisible();
@@ -219,16 +219,14 @@ test.describe("compact sheet at 600×390 (MS-RESP-01, -02, -03)", () => {
     }
   });
 
-  test("Full map keeps help and the 3D camera steps while the hidden sheet sits at full", async ({ page }) => {
+  test("Full map keeps help, the compass and 2D/3D while the hidden sheet sits at full", async ({ page }) => {
     const gallery = await stage(page, "ready", LANDSCAPE);
     await expect(gallery.locator(".mobile-sheet")).toHaveAttribute("data-detent", "full");
     await patch(gallery, { view: "three", fullMap: true });
     const canvas = gallery.locator("matic-map-canvas-v4");
     await expect(canvas).not.toHaveAttribute("data-short", /.*/u);
-    const camera = canvas.getByRole("toolbar", { name: "Map camera controls" });
-    await expect(camera).toBeVisible();
-    for (const label of ["Rotate left", "Lower viewing angle", "Raise viewing angle", "Rotate right"]) {
-      await expect(camera.getByRole("button", { name: label, exact: true })).toHaveAttribute("title", label);
+    for (const label of ["Straighten map", "Switch to 2D"]) {
+      await expect(canvas.getByRole("button", { name: label, exact: true })).toBeVisible();
     }
     const view = canvas.getByRole("button", { name: "Map options", exact: true });
     await expect(view).toBeVisible();

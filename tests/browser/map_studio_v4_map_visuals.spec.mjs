@@ -18,11 +18,11 @@ async function stage(page, steps, viewport) {
 const snapshot = (gallery) => gallery.evaluate((element) => element.getWorkspaceSnapshot());
 const overlaps = (a, b) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
 
-test("the room card sits clear of the camera steps and offers Clean and Go to room as buttons", async ({ page }) => {
+test("the room card sits clear of the map buttons and offers Clean and Go to room as buttons", async ({ page }) => {
   const gallery = await stage(page, "home-room-card", PHONE);
   const card = gallery.locator(".inspect");
   await expect(card).toBeVisible();
-  const camera = gallery.getByRole("toolbar", { name: "Map camera controls", exact: true });
+  const camera = gallery.locator(".camera-tools-float");
   await expect(camera).toBeVisible();
   expect(overlaps(await card.boundingBox(), await camera.boundingBox())).toBe(false);
   for (const [name, kind] of [["Clean", "ms-btn--primary"], ["Go to room", "ms-btn--secondary"]]) {
@@ -32,47 +32,30 @@ test("the room card sits clear of the camera steps and offers Clean and Go to ro
   }
 });
 
-test("Fit map is the only reset after turning the 3D camera", async ({ page }) => {
+test("Fit map also straightens a turned 3D map", async ({ page }) => {
   const gallery = await stage(page, "ready", { width: 1440, height: 900 });
-  await expect(gallery.getByRole("button", { name: "Rotate left", exact: true })).toBeVisible();
   await gallery.locator(".map-root").focus();
   await page.keyboard.press("]");
   await expect.poll(async () => Math.abs((await snapshot(gallery)).cameras.three.yaw)).toBeGreaterThan(0.1);
-  await expect(gallery.getByRole("button", { name: /reset view|north/i })).toHaveCount(0);
   await gallery.getByRole("button", { name: "Map options", exact: true }).click();
   const fit = gallery.getByRole("button", { name: "Fit map", exact: true });
   await expect(fit).toHaveCount(1);
-  // The steps float over the map, in words, so Map options leaves them out.
-  await expect(gallery.getByRole("toolbar", { name: "Map camera controls", exact: true })).toHaveText(/^\s*Turn\s*Tilt\s*$/u);
-  await expect(gallery.getByRole("button", { name: "Rotate left", exact: true })).toHaveCount(1);
   await fit.click();
   await expect.poll(async () => Math.abs((await snapshot(gallery)).cameras.three.yaw)).toBeLessThan(0.001);
 });
 
-test("on a phone the camera steps float on Home and leave Plans to the View menu", async ({ page }) => {
-  let gallery = await stage(page, "ready", PHONE);
-  await expect(gallery.getByRole("toolbar", { name: "Map camera controls", exact: true })).toBeVisible();
-  gallery = await stage(page, "plan-saved-ordered", PHONE);
-  await expect(gallery.locator(".map-root")).toHaveAttribute("data-workflow", "plan");
-  await expect(gallery.getByRole("toolbar", { name: "Map camera controls", exact: true })).toHaveCount(0);
-  await gallery.getByRole("button", { name: "Map options", exact: true }).click();
-  const steps = gallery.getByRole("group", { name: "Map camera controls", exact: true });
-  const before = (await snapshot(gallery)).cameras.three?.yaw ?? null;
-  await steps.getByRole("button", { name: "Rotate right", exact: true }).click();
-  await expect.poll(async () => (await snapshot(gallery)).cameras.three?.yaw ?? null).not.toBe(before);
-});
-
-test("touch puts Fit map and camera steps in the View menu @mobile", async ({ page }) => {
-  const gallery = await stage(page, "ready", PHONE);
-  await expect(gallery.getByRole("button", { name: "Rotate left", exact: true })).toBeHidden();
-  await gallery.locator(".map-root").focus();
-  await page.keyboard.press("PageDown");
-  await expect(gallery.getByRole("button", { name: "Reset view", exact: true })).toHaveCount(0);
-  await expect(gallery.getByRole("button", { name: "Lower viewing angle", exact: true })).toBeHidden();
-  await gallery.getByRole("button", { name: "Map options", exact: true }).click();
-  await expect(gallery.getByRole("button", { name: "Fit map", exact: true })).toBeVisible();
-  await expect(gallery.getByRole("group", { name: "Map camera controls", exact: true })
-    .getByRole("button", { name: "Lower viewing angle", exact: true })).toBeVisible();
+test("Turn and Tilt are in Map options on every screen, never over the map", async ({ page }) => {
+  for (const [steps, viewport] of [["ready", { width: 1440, height: 900 }], ["ready", PHONE], ["plan-saved-ordered", PHONE]]) {
+    const gallery = await stage(page, steps, viewport);
+    await expect(gallery.locator(".map-root")).toBeVisible();
+    await expect(gallery.getByRole("button", { name: "Rotate right", exact: true })).toHaveCount(0);
+    await gallery.getByRole("button", { name: "Map options", exact: true }).click();
+    const group = gallery.getByRole("group", { name: "Map camera controls", exact: true });
+    await expect(group).toHaveText(/^\s*Turn\s*Tilt\s*$/u);
+    const before = (await snapshot(gallery)).cameras.three?.yaw ?? null;
+    await group.getByRole("button", { name: "Rotate right", exact: true }).click();
+    await expect.poll(async () => (await snapshot(gallery)).cameras.three?.yaw ?? null).not.toBe(before);
+  }
 });
 
 test("Locating and Map unavailable keep the last map behind the message, dimmed and inert", async ({ page }) => {
