@@ -360,6 +360,13 @@ class MaticVacuum(MaticEntity, StateVacuumEntity):
                 )
         if chosen is not None and chosen.rooms:
             # Matic's record names only a part of this clean, so ask for its rooms.
+            # The action admits the run before it waits, so nothing fits between.
+            commands.require_fence(fence)
+            if commands.holds_task():
+                raise validation_error(
+                    "The robot started a task before clean again was sent",
+                    "redo_robot_busy",
+                )
             await self.hass.services.async_call(
                 DOMAIN,
                 SERVICE_CLEAN_ROOM_SEQUENCE,
