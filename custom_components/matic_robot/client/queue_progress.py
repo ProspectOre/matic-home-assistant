@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from time import monotonic
 
@@ -14,6 +14,9 @@ from .models import FloorPlan, RobotOperationalState, Room
 # While it cleans one room, the robot can name a neighbor for up to 20 seconds.
 # A longer stay with a cleaning phase means it is cleaning there.
 SETTLED_SECONDS = 30.0
+
+# Gets the rooms the robot finished before a queue change is sent.
+type FinishedRooms = Callable[[tuple[Room, ...]], Awaitable[None]]
 
 
 @dataclass(slots=True)
@@ -69,6 +72,9 @@ class QueueProgress:
         # The session was followed from its start.
         self._fresh = False
         self._reached: str | None = None
+        # Every room reached in one session, kept through a gap in the states.
+        self._cleaned: set[str] = set()
+        self._cleaned_in: bytes | None = None
         self._phase = False
         # Since a phase, the robot named another area and hasn't settled again.
         self._moved = False
@@ -112,6 +118,8 @@ class QueueProgress:
         """Tie what was observed to the robot's session."""
         if identity is None or (self._active and not identity):
             return
+        if identity != self._cleaned_in:
+            self._cleaned, self._cleaned_in = set(), identity
         if identity != self._identity:
             # What came before belongs to another session, except the stay
             # that began when the robot left its idle state.
@@ -141,6 +149,7 @@ class QueueProgress:
             and monotonic() - stay.since >= SETTLED_SECONDS
         ):
             self._reached, self._fresh, self._moved = stay.area, False, False
+            self._cleaned.add(stay.area)
 
     def _forget_after_gap(self) -> None:
         """Start over once states were missed for long enough to clean elsewhere."""
@@ -149,7 +158,27 @@ class QueueProgress:
 
     def room_left(self) -> None:
         """Forget the reached room, which a queue change dropped."""
+        if self._reached is not None:
+            self._cleaned.discard(self._reached)
         self._reached = self._stay = None
+
+    def finished_rooms(
+        self, floor: FloorPlan, current: Room, earlier: Sequence[CoveragePlanGoal]
+    ) -> tuple[Room, ...]:
+        """Return the rooms the robot cleaned and left by itself for ``current``.
+
+        ``earlier`` is the plan's goals ahead of the current room. A room the
+        robot only drove through was never reached, so it is not among them.
+        """
+        ahead = {goal.region_id for goal in earlier} - {current.protocol_id}
+        cleaned = [
+            resolve_current_queue_room(floor.rooms, area) for area in self._cleaned
+        ]
+        return tuple(
+            room
+            for room in floor.rooms
+            if room.protocol_id in ahead and room in cleaned
+        )
 
     def stream_ended(self) -> None:
         """Note that states are missed from here on."""

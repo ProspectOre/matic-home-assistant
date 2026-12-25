@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from unittest.mock import Mock
+
 import pytest
 
 from custom_components.matic_robot.client import (
@@ -291,3 +293,64 @@ async def test_the_state_stream_reads_the_session_beside_the_reports(monkeypatch
     assert task is not None
     await hermes_reads.asyncio.wait([task])
     assert task.cancelled()
+
+
+def _finished(clean: Clean, current: Room, *earlier: Room) -> list[str]:
+    goals = [Mock(region_id=room.protocol_id) for room in earlier]
+    return [r.name for r in clean.progress.finished_rooms(FLOOR, current, goals)]
+
+
+def test_a_finished_room_is_one_the_robot_cleaned_and_left(clean: Clean):
+    clean.begins()
+    clean.cleans("Kitchen")
+    clean.cleans("the Study")
+    clean.cleans("Hall")
+    assert _finished(clean, HALL, KITCHEN, STUDY) == ["Kitchen", "Study"]
+    # Only rooms ahead of the current one, which itself isn't finished.
+    assert _finished(clean, STUDY, KITCHEN) == ["Kitchen"]
+    assert _finished(clean, KITCHEN, KITCHEN, STUDY) == ["Study"]
+
+
+def test_a_room_driven_through_is_not_finished(clean: Clean):
+    clean.begins()
+    clean.cleans("Kitchen", 20)
+    # Slowly, with no phase, however long it takes.
+    clean.says("Study")
+    clean.says("Study", after=90)
+    clean.cleans("Hall")
+    assert _finished(clean, HALL, KITCHEN, STUDY) == []
+
+
+def test_a_phase_that_drops_out_neither_adds_nor_removes_a_room(clean: Clean):
+    clean.begins()
+    clean.cleans("Kitchen")
+    clean.says("Kitchen", after=50)
+    clean.says("Study", after=5)
+    clean.says("Study", after=50)
+    clean.cleans("Hall")
+    assert _finished(clean, HALL, KITCHEN, STUDY) == ["Kitchen"]
+
+
+def test_a_dropped_room_is_not_finished(clean: Clean):
+    clean.begins()
+    clean.cleans("Kitchen")
+    clean.cleans("Study")
+    clean.progress.room_left()
+    clean.progress.room_left()
+    clean.cleans("Hall")
+    assert _finished(clean, HALL, KITCHEN, STUDY) == ["Kitchen"]
+
+
+def test_finished_rooms_outlast_missed_states_of_the_same_clean(clean: Clean):
+    clean.begins()
+    clean.cleans("Kitchen")
+    clean.progress.stream_ended()
+    clean.cleans("Study", 0)
+    clean.now += 300
+    clean.progress.stream_ended()
+    clean.now += 300
+    clean.says("Hall")
+    assert _finished(clean, HALL, KITCHEN, STUDY) == ["Kitchen", "Study"]
+    clean.session = OTHER
+    clean.progress.identify(OTHER)
+    assert _finished(clean, HALL, KITCHEN, STUDY) == []

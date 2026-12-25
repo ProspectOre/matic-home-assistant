@@ -110,10 +110,15 @@ async def test_queue_changes_outside_a_plan_run_carry_no_run(hass) -> None:
         QueueAction.CLEAN_AGAIN,
         QueueAction.CLEAN_AGAIN,
     ]
-    assert calls[0].kwargs == {"cleaning_mode": None, "coverage_setting": None}
+    assert calls[0].kwargs == {
+        "cleaning_mode": None,
+        "coverage_setting": None,
+        "on_finished": ANY,
+    }
     assert calls[2].kwargs == {
         "cleaning_mode": CleaningMode.MOP,
         "coverage_setting": CoverageSetting.QUICK,
+        "on_finished": ANY,
     }
     assert {event.data["run_id"] for event in events} == {None}
 

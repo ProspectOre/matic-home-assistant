@@ -169,6 +169,8 @@ class LegSettlement:
                 continue
             if room.room_id in credited:
                 completed_at, duration_seconds = credited[room.room_id]
+                # The robot's record gives a time for every room it confirms.
+                observed = completed_at is not None and duration_seconds is None
                 if not await ledger.async_mark_completed(
                     self.serial_number,
                     self.plan_id,
@@ -176,7 +178,7 @@ class LegSettlement:
                     run_id=self.run_id,
                     completed_at=completed_at,
                     duration_seconds=duration_seconds,
-                    verified_coverage_receipt=verified_coverage,
+                    verified_coverage_receipt=None if observed else verified_coverage,
                     completion_session_hash=session_hash,
                     completion_is_current=self.evidence_is_current,
                 ):
@@ -184,7 +186,13 @@ class LegSettlement:
                 self.robot.confirm_room_completed(room.name)
                 if self.record_room_completed is not None:
                     self.record_room_completed(room)
-                self.announce(room, "completed", reason_code="verified_completion")
+                self.announce(
+                    room,
+                    "completed",
+                    reason_code="cleaning_observed"
+                    if observed
+                    else "verified_completion",
+                )
             elif room.room_id in skipped:
                 # Skipped without credit, but settled, so the run goes on.
                 await self.async_settle_uncredited(

@@ -268,6 +268,7 @@ async def test_unrecorded_unverified_room_ends_the_leg(room_count: int) -> None:
         return RoomRunOutcome.HANDOFF_CANDIDATE
 
     manager = SimpleNamespace(
+        repository=SimpleNamespace(run_record=MagicMock(return_value=None)),
         control=SimpleNamespace(
             managed_reconciliation=lambda *_args: nullcontext(True),
             managed_motion_is_current=MagicMock(return_value=True),

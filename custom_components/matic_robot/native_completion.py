@@ -10,6 +10,7 @@ from typing import Literal
 from homeassistant.util import dt as dt_util
 
 from .client import CleaningSession, CleaningSessionRecord, native_session_hash
+from .observed_rooms import observed_credit
 from .plan_model import CleaningRoom
 
 LegacyCompletionPolicy = Literal["aggregate", "room_list"]
@@ -223,17 +224,18 @@ def leg_room_results(
     session: CleaningSession,
     rooms: Sequence[CleaningRoom],
     room_ids: Collection[str],
-) -> tuple[dict[str, tuple[str, int]], dict[str, RobotEnded]]:
+    observed_ids: Collection[str] = (),
+) -> tuple[dict[str, tuple[str, int | None]], dict[str, RobotEnded]]:
     """Return a leg record's credit for ``room_ids`` and the rooms it left unfinished.
 
     Credit maps ``room_id -> (ended_at, duration_seconds)`` for each room the
     record marks completed with a positive duration. The rooms the robot
     finished its mission without reaching or completing map to how it left
-    them.
+    them. ``observed_ids`` were cleaned before the queue changed.
     """
     ended_at = session.ended_at
     assert isinstance(ended_at, str)
-    evidence: dict[str, tuple[str, int]] = {}
+    evidence = observed_credit(session, rooms, {*observed_ids} & {*room_ids})
     robot_ended: dict[str, RobotEnded] = {}
     for room in rooms:
         if room.room_id not in room_ids:

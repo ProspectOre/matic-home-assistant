@@ -57,6 +57,7 @@ from .managed_run import (
     async_unless_cancelled,
 )
 from .native_completion import RobotEnded
+from .observed_rooms import cleaned_room_ids
 from .plan_model import AreaLeg, CleaningRoom, PlanLeg, plan_floor_token
 from .plan_records import LastRun, RecoveryCheckpoint
 from .robot_port import RobotPort
@@ -765,6 +766,9 @@ async def _async_verify_ended_leg(
         timeout_seconds=remaining,
         on_verified_session=completion_sessions.append,
         skipped_room_ids=_withheld_room_ids(recovery, leg),
+        observed_room_ids=cleaned_room_ids(
+            recovery.manager.repository, recovery.serial_number, recovery.run.run_id
+        ),
         on_robot_ended=robot_ended.update,
         session_hash=session_hash,
     )
@@ -810,7 +814,7 @@ async def _async_settle_ended_leg(
     leg: list[CleaningRoom],
     dispatched_at: datetime,
     session_hash: str | None,
-    evidence: dict[str, tuple[str, int]],
+    evidence: dict[str, tuple[str, int | None]],
     robot_ended: dict[str, RobotEnded],
     completion_sessions: list[str],
 ) -> str:

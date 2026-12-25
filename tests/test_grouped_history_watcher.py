@@ -176,6 +176,7 @@ async def test_unverified_group_does_not_save_marker_after_floor_changes(
         CleaningRoom("study", "Study", "vacuum", "quick"),
     )
     manager = SimpleNamespace(
+        repository=SimpleNamespace(run_record=MagicMock(return_value=None)),
         ledger=SimpleNamespace(
             async_mark_started=AsyncMock(return_value=True),
             async_mark_resumed=AsyncMock(),
