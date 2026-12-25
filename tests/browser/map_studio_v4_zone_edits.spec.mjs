@@ -232,6 +232,51 @@ test("a map that changes stops the zone", async ({ page }) => {
   await expect(panel.getByText("Go back, tap the room and draw the zone again.").first()).toBeVisible();
 });
 
+test("a floor that changes shape stops the zone", async ({ page }) => {
+  const panel = await mount(page);
+  await openDrawing(page, panel);
+  await drawPoints(page, panel);
+  await page.evaluate(() => {
+    window.__panelFixture.setAreasCatalog({ ...window.__panelFixture.getAreasCatalog(), floor_token: "e".repeat(64) });
+    window.__panelFixture.announce("areas");
+  });
+  await expect(add(panel)).toBeDisabled();
+  await expect(panel.getByText("Go back, tap the room and draw the zone again.").first()).toBeVisible();
+  expect(await requests(page)).toEqual([]);
+});
+
+for (const [name, answer, expected] of [
+  ["added", { status: 200 }, { tone: "success", key: "v4_zone_no_go_added" }],
+  ["refused", { status: 409, error: "zone_near_dock" }, { tone: "error", key: "v4_zone_refused" }],
+]) {
+  test(`a zone ${name} while another tab is open doesn't leave its drawing waiting`, async ({ page }) => {
+    const panel = await mount(page, [answer]);
+    await openDrawing(page, panel);
+    await drawPoints(page, panel);
+    const circles = await drawn(panel);
+    await gate(page);
+    await add(panel).click();
+    await expect.poll(() => requests(page)).toHaveLength(1);
+    const tab = (label) => panel.getByRole("tablist", { name: "Spaces" }).getByRole("tab", { name: label, exact: true });
+    await tab("Activity").click();
+    await expect(heading(panel)).toHaveCount(0);
+    await openGate(page);
+    await expect.poll(() => notice(panel)).toEqual(expected);
+    await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("runs");
+    await tab("Home").click();
+    if (name === "refused") {
+      // The drawing is back with its reason, and can be sent again.
+      await expect(panel.getByRole("complementary").getByRole("alert")).toContainText("too close to the dock");
+      expect(await drawn(panel)).toEqual(circles);
+      await expect(add(panel)).toBeEnabled();
+      return;
+    }
+    await expect(panel.getByRole("button", { name: "Clean everything", exact: true })).toBeVisible();
+    await expect(heading(panel)).toHaveCount(0);
+    expect(await drawn(panel)).toEqual([]);
+  });
+}
+
 test("an edit the robot takes long to confirm is waited for", async ({ page }) => {
   const panel = await mount(page, [{ status: 409, error: "zone_other_areas_changed" }]);
   await openDrawing(page, panel);

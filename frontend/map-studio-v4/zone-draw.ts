@@ -57,6 +57,7 @@ export const drawZone = (intent: (intent: WorkspaceIntent) => void, mapKey: stri
 /**
  * Sends the drawing once. It can't be changed meanwhile, but the person can
  * leave: the outcome is then a notice, and what they opened since is left alone.
+ * A tab leaves the drawing where it was, so the outcome waits there too.
  */
 const send = async (host: ZoneHost, intent: (intent: WorkspaceIntent) => void): Promise<void> => {
   const { areaDraft: { zone }, draw: { circles, strokeCount, tool } } = host.state;
@@ -66,30 +67,34 @@ const send = async (host: ZoneHost, intent: (intent: WorkspaceIntent) => void): 
   intent({ type: "mark-draft", strokeDelta: -strokeCount });
   patch(sending);
   const outcome = await addZone(host, sending, circles);
-  const here = host.state.workflow === "draw" && host.state.areaDraft.zone === sending;
+  const { areaDraft, areaOrigin, places, workflow } = host.state;
+  const kept = areaDraft.zone === sending && places[areaOrigin] === "draw";
+  const here = kept && workflow === "draw";
   if ("notice" in outcome) {
     // A zone that is there or may be there: drawing it again could make two.
     if (here) intent({ type: "discard-draft" });
+    else if (kept) patch({ kind: sending.kind, mapKey: sending.mapKey, done: true });
     intent({ type: "set-notice", notice: outcome.notice });
     return;
   }
   const reason = outcome.refused === refusal("map_changed") ? HERE.map_changed : outcome.refused;
-  if (here) {
+  if (kept) {
     patch({ kind: sending.kind, mapKey: sending.mapKey, refused: { reason, circles } });
     intent({ type: "mark-draft", strokeDelta: strokeCount });
     intent({ type: "set-draw-tool", tool });
-  } else {
+  }
+  if (!here) {
     intent({ type: "set-notice", notice: { tone: "error", key: "v4_zone_refused", fallback: "Your last zone edit didn't go through. {reason}",
       placeholders: { reason: translate(host.localize, ...reason) } } });
   }
 };
 
-/** "Add zone", with what it waits for. `held` is why the robot can't take a command now. */
-export const zoneAction = (state: WorkspaceState, zone: ZoneTask, held: Reason | null): PrimaryAction => {
+/** "Add zone", with what it waits for. `mapChanged` says its floor is no longer the one shown, and `held` is why the robot can't take a command now. */
+export const zoneAction = (state: WorkspaceState, zone: ZoneTask, mapChanged: boolean, held: Reason | null): PrimaryAction => {
   const drawn = state.draw.circles.length > 0 && state.draw.outline?.closed !== false;
   const because = ([reasonKey, reason]: readonly [string, string]): Reason => ({ reasonKey, reason });
   const blocked = zone.busy ? because(HERE.sending)
-    : zone.mapKey !== state.resources.entry?.mapSessionKey ? because(HERE.map_changed)
+    : mapChanged || zone.mapKey !== state.resources.entry?.mapSessionKey ? because(HERE.map_changed)
       : held ?? (state.activity !== "docked" && !isFloorZone(zone.kind) ? because(refusal("zone_not_docked")!)
         : inOnePiece(state.draw.circles) ? null : because(refusal("zone_in_pieces")!));
   return { id: "add-zone", label: "Add zone", labelKey: "v4_zone_add_confirm", kind: "primary",
@@ -98,6 +103,10 @@ export const zoneAction = (state: WorkspaceState, zone: ZoneTask, held: Reason |
 
 /** What the zone does, and why the last try was refused until the drawing or the kind changes. */
 export const zoneControls = (state: WorkspaceState, zone: ZoneTask, intent: (intent: WorkspaceIntent) => void, t: Translate) => {
+  if (zone.done) {
+    queueMicrotask(() => intent({ type: "discard-draft" }));
+    return nothing;
+  }
   const refused = zone.refused?.circles === state.draw.circles ? zone.refused.reason : null;
   return html`<style>
     .zone-kinds { display: grid; gap: var(--ms-space-1); margin-block-end: var(--ms-space-2); }

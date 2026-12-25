@@ -9,6 +9,8 @@ export interface ZoneTask {
   readonly kind: EditableZoneKind;
   readonly mapKey: string;
   readonly busy?: boolean;
+  /** The robot was asked and there is nothing left to draw: the screen closes when it is next shown. */
+  readonly done?: boolean;
   /** Why the robot didn't get this drawing: a translation key and its English text. */
   readonly refused?: { readonly reason: readonly [string, string]; readonly circles: readonly AreaCircle[] };
 }

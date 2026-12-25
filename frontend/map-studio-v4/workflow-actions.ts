@@ -179,7 +179,7 @@ const runWorkflowAction = (state: WorkspaceState): PrimaryAction | NoButtonActio
         "v4_loading_rooms_plans", "v4_plans_required_reason");
   }
   if (state.workflow === "draw" && state.areaDraft.zone) {
-    return zoneAction(state, state.areaDraft.zone, !canStartMotion(state) ? heldReasonKey(state) ?? motionBlockReason(state)
+    return zoneAction(state, state.areaDraft.zone, drawnOnOldMap(state), !canStartMotion(state) ? heldReasonKey(state) ?? motionBlockReason(state)
       : canEditCoordinates(state) ? null : { reason: "Wait for Home Assistant to confirm the current map.", reasonKey: "v4_zone_wait_map" });
   }
   if (state.workflow === "draw") {
