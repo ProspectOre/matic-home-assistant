@@ -176,7 +176,7 @@ def _apply_native_room_statistics(
 def _upgrade_legacy_tombstones(room: dict[str, Any]) -> bool:
     """Move a room's single-session rejections into its tombstone list."""
     changed = False
-    tombstones = _native_mode_tombstones(room.get("robot_native_mode_tombstones"))
+    tombstones = native_mode_tombstones(room.get("robot_native_mode_tombstones"))
     old_tombstones = room.get("robot_native_mode_tombstones", [])
     legacy_tombstones = (
         (
@@ -242,7 +242,7 @@ def _apply_room_history(
 ) -> bool:
     """Store the newest session that a room's history still supports."""
     stored = _stored_session(room, floor_id)
-    tombstones = _native_mode_tombstones(room.get("robot_native_mode_tombstones"))
+    tombstones = native_mode_tombstones(room.get("robot_native_mode_tombstones"))
     screening = _screen_history(room, floor_id, history, stored, tombstones)
     changed = False
     if (
@@ -513,7 +513,8 @@ def _positive_native_mode_durations(value: object) -> dict[str, int]:
     }
 
 
-def _native_mode_tombstones(value: object) -> list[dict[str, Any]]:
+def native_mode_tombstones(value: object) -> list[dict[str, Any]]:
+    """Return the newest well-formed rejections of a room's session modes."""
     if not isinstance(value, list):
         return []
     normalized: list[dict[str, Any]] = []

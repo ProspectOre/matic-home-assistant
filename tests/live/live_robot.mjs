@@ -74,20 +74,12 @@ export async function tapMap(page, x, y) {
   const map = page.getByRole("region", { name: "Interactive map", exact: true });
   // The code that answers a tap loads after the map is drawn.
   await expect.poll(() => map.evaluate((region) => Boolean(region.getRootNode().host.rendererController.layers))).toBe(true);
-  const place = () => map.evaluate((region, point) => {
+  const at = await map.evaluate((region, point) => {
     const canvas = region.getRootNode().host;
     const { x, y } = canvas.rendererController.mapToScreen(point);
     const box = canvas.renderRoot.querySelector(".scene-canvas").getBoundingClientRect();
     return { x: box.left + x, y: box.top + y };
   }, { x, y });
-  // On a phone the panel comes back up a moment after Map options closes, and the map moves with it.
-  let at = await place();
-  await expect(async () => {
-    const before = at;
-    await page.waitForTimeout(400);
-    at = await place();
-    expect(at).toEqual(before);
-  }).toPass({ timeout: 10_000 });
   await page.mouse.click(at.x, at.y);
 }
 

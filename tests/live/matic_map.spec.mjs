@@ -81,10 +81,7 @@ async function returnToTasksHome(page) {
   if (await home.getAttribute("aria-selected") !== "true") await home.click();
   // Tabs keep each space's place, so step up from a Home detail to its root.
   const back = page.getByRole("button", { name: "Back to Home" });
-  // A started clean goes Home by itself, which can take Back away before the click.
-  await expect(async () => {
-    if (await back.isVisible()) await back.click({ timeout: 1_000 });
-  }).toPass({ timeout: 10_000 });
+  if (await back.isVisible()) await back.click();
 }
 
 async function runHistory(page, entryId) {
@@ -257,9 +254,7 @@ async function workspaceStreamEvidence(page, entryId) {
     // transient missing observation so expect.poll can retry; surface auth,
     // API, and closed-browser failures unchanged.
     const message = error instanceof Error ? error.message : String(error);
-    // 3 is Home Assistant's "connection lost", which this read meets when the page is still loading.
-    if (/Execution context was destroyed|Cannot find context with specified id|^page\.evaluate: 3$/mu.test(message)) {
-      console.log("[retry]", message.split("\n")[0]);
+    if (/Execution context was destroyed|Cannot find context with specified id/u.test(message)) {
       return { status: 0, entry: null, diagnostics: null, capabilities: null };
     }
     throw error;
