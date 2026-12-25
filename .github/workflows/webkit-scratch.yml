@@ -7,14 +7,16 @@ permissions:
 jobs:
   live:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        project: [chromium-desktop, chromium-phone, chromium-tablet, webkit-desktop, webkit-phone, webkit-tablet]
-        specs: [lid_and_new_rooms]
+        copy: [1, 2, 3, 4]
         include:
-          - { project: webkit-desktop, specs: matic_map }
+          - { copy: 1, project: webkit-desktop, specs: matic_map, times: 5 }
+          - { copy: 2, project: webkit-desktop, specs: matic_map, times: 5 }
+          - { copy: 3, project: webkit-tablet, specs: recovery, times: 5 }
+          - { copy: 4, project: webkit-tablet, specs: running_clean recovery, times: 3 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -32,9 +34,11 @@ jobs:
           npm ci
           npm run -s build:map-studio-v4
           npx playwright install --with-deps ${{ startsWith(matrix.project, 'webkit') && 'webkit' || 'chromium' }} > /dev/null
-      - run: npx playwright test --config playwright.webkit.scratch.mjs --project=${{ matrix.project }} $(printf 'tests/live/%s.spec.mjs ' ${{ matrix.specs }})
+      - run: npx playwright test --config playwright.webkit.scratch.mjs --project=${{ matrix.project }} $(printf 'tests/live/%s.spec.mjs ' ${{ matrix.specs }}) --repeat-each=${{ matrix.times }}
         env:
           WEBKIT_DISABLE_DMABUF_RENDERER: "1"
+      - if: failure()
+        run: python3 scratch_evidence.py
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
