@@ -88,14 +88,16 @@ export async function tapMap(page, x, y) {
     const box = canvas.renderRoot.querySelector(".scene-canvas").getBoundingClientRect();
     return { x: box.left + x, y: box.top + y };
   }, { x, y });
+  const before = process.env.MISS ? await workspaceState(page) : null;
   await page.mouse.click(at.x, at.y);
+  if (!before) return;
   const stain = page.getByRole("button", { name: "Clean a stain", exact: true });
   if (await expect(stain).toBeVisible({ timeout: 6_000 }).then(() => true, () => false)) return;
-  console.log("[miss]", JSON.stringify({ at, state: await page.evaluate(() => {
+  console.log("[miss]", JSON.stringify({ at, before: [before.coherence, before.resources.entry?.mapSessionKey, before.map, before.resources.scene.status], state: await page.evaluate(() => {
     const deep = (root, sel) => { for (const e of root.querySelectorAll("*")) { if (e.matches(sel)) return e; const f = e.shadowRoot && deep(e.shadowRoot, sel); if (f) return f; } return null; };
     const canvas = deep(document, "[aria-label='Interactive map']").getRootNode().host;
     const s = canvas.state, r = canvas.rendererController, trail = s.trail?.segments.flat() ?? [];
-    return { now: Math.round(performance.now()), workflow: s.workflow, coherence: s.coherence, key: s.resources.entry?.mapSessionKey, activity: s.activity, command: s.command, map: s.map, scene: s.resources.scene.status, plans: s.resources.plans.status, pose: s.resources.pose.value?.position, seen: s.seen, trail: trail.length, trailEnds: [trail[0], trail.at(-1)], layers: Boolean(r.layers), camera: r.camera, spot: r.mapToScreen({ x: 3.4, y: 1.1 }), taps: window.__taps, map_text: canvas.renderRoot.textContent.replace(/\s+/g, " ").slice(0, 700), stale: s.host };
+    return { now: Math.round(performance.now()), workflow: s.workflow, coherence: s.coherence, key: s.resources.entry?.mapSessionKey, activity: s.activity, command: s.command, map: s.map, scene: s.resources.scene.status, plans: s.resources.plans.status, pose: s.resources.pose.value?.position, seen: s.seen, trail: trail.length, trailEnds: [trail[0], trail.at(-1)], layers: Boolean(r.layers), camera: r.camera, spot: r.mapToScreen({ x: 3.4, y: 1.1 }), taps: window.__taps, map_text: canvas.renderRoot.textContent.replace(/\s+/g, " ").slice(0, 700), zones: JSON.stringify([s.zones, s.map.zones, s.resources.scene.value?.metadata.zones, s.resources.entry?.zones]).slice(0, 900), buttons: [...canvas.renderRoot.querySelectorAll('button')].filter((b) => b.checkVisibility()).map((b) => (b.getAttribute('aria-label') ?? b.textContent).trim()), host: s.host };
   }).catch(String) }));
 }
 
