@@ -101,6 +101,7 @@ class QueueProgress:
             not state.cleaning
             or state.paused
             or state.refill_trip
+            or state.held_by_lid
             or state.recharge_and_resume
         ):
             self._stay = None

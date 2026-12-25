@@ -69,6 +69,8 @@
     "v4_bag_insert": "Inserta la bolsa por completo y cierra la tapa.",
     "v4_bag_full": "La bolsa está llena",
     "v4_bag_missing": "No se detecta la bolsa",
+    "v4_lid_close": "Cierra la tapa para continuar.",
+    "v4_lid_open": "La tapa está abierta",
     "v4_battery": "{percent}% de batería",
     "v4_blocked_by": "Bloqueado por",
     "v4_brush": "Pincel · {brush}",
@@ -2165,6 +2167,7 @@
           "none": "Ninguna",
           "bag_full": "La bolsa está llena",
           "bag_missing": "Falta la bolsa",
+          "lid_open": "La tapa está abierta",
           "unknown": "Alerta desconocida"
         }
       },
@@ -2502,6 +2505,9 @@
     },
     "water_refill_in_progress": {
       "message": "El robot está recargando agua. Seguirá con la limpieza cuando termine."
+    },
+    "lid_open_during_clean": {
+      "message": "La tapa del robot está abierta. Ciérrala y el robot seguirá con la limpieza."
     },
     "robot_task_changed": {
       "message": "La limpieza terminó antes de poder enviar el robot al fregadero. Inténtalo de nuevo."

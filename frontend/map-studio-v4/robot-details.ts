@@ -3,7 +3,7 @@ import type { WorkspaceState } from "./contracts";
 import type { Translate } from "./plan-copy";
 import { icon, iconChevronRight, iconNoticeWarning } from "./icons";
 import { settingSwitch } from "./setting-switch";
-import { robotName } from "./shell-presentation";
+import { alertCopy, robotName } from "./shell-presentation";
 
 // The Firmware check status sensor's states, in the words its entity uses.
 const firmwareCheck = (t: Translate, status: string | undefined): string | null => {
@@ -36,7 +36,7 @@ const row = (title: unknown, detail: string, entityId: string) => html`<button c
  */
 export const robotDetails = (t: Translate, state: WorkspaceState) => {
   const { firmware, firmware_check: check } = state.robotDetails;
-  const alert = state.robotAlert;
+  const alert = state.robotAlert !== "lid_open" && alertCopy(t, state.robotAlert);
   const installed = firmware?.[1].attributes?.installed_version;
   const about = [
     typeof installed === "string" && installed ? t("v4_firmware_version", "Firmware {version}", { version: installed }) : null,
@@ -46,9 +46,7 @@ export const robotDetails = (t: Translate, state: WorkspaceState) => {
     ${state.robotSettings.child_lock ? settingSwitch(t, state, { key: "child_lock", label: t("v4_child_lock", "Child lock") }) : nothing}
     ${alert ? html`<div class="ms-row" role="group" aria-labelledby="bag">
       <span class="ms-row__body"><span id="bag">${t("v4_bag", "Bag")}</span>
-        ${alert === "bag_full"
-          ? html`<small class="ms-meta">${t("v4_bag_full", "Bag is full")}</small><small class="ms-meta">${t("v4_bag_replace", "Replace the bag and close the lid.")}</small>`
-          : html`<small class="ms-meta">${t("v4_bag_missing", "Bag not detected")}</small><small class="ms-meta">${t("v4_bag_insert", "Insert the bag fully and close the lid.")}</small>`}
+        <small class="ms-meta">${alert.title}</small><small class="ms-meta">${alert.detail}</small>
       </span>
       <span class="ms-row__trail warning">${icon(iconNoticeWarning)}</span>
     </div>` : nothing}

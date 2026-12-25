@@ -112,11 +112,11 @@ def test_decode_absent_or_non_finite_battery_as_unknown() -> None:
 def test_active_cleaning_remains_primary_when_firmware_retains_warning() -> None:
     """Keep a non-blocking warning from hiding a mission still in progress."""
     state = decode_operational_state(
-        KabukiOutputWire(states=[119], errors=[207]).SerializeToString()
+        KabukiOutputWire(states=[119], errors=[304]).SerializeToString()
     )
 
     assert state.cleaning is True
-    assert state.error_codes == (207,)
+    assert state.error_codes == (304,)
     assert state.activity is RobotActivity.CLEANING
 
 
@@ -156,7 +156,7 @@ def test_low_charge_cleaning_task_at_dock_is_recharge_and_resume() -> None:
         ([106, 200], [207], RobotActivity.PAUSED),
         ([109, 200], [326], RobotActivity.ERROR),
         ([109, 200], [205, 207], RobotActivity.ERROR),
-        ([101, 119, 209, 212], [207], RobotActivity.CLEANING),
+        ([101, 119, 209, 212], [207], RobotActivity.PAUSED),
         ([104, 105], [], RobotActivity.RETURNING),
         ([104, 105, 106, 119], [], RobotActivity.RETURNING),
         ([106], [], RobotActivity.DOCKED),

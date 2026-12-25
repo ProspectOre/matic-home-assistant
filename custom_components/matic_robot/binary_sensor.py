@@ -63,7 +63,8 @@ DESCRIPTIONS = (
         entity_registry_enabled_default=True,
         store="state",
         value_fn=lambda session: bool(
-            session.state.value.operational.blocking_error_codes
+            set(session.state.value.operational.error_codes)
+            - set(session.state.value.operational.standing_error_codes)
         ),
         attributes_fn=lambda session: {
             "errors": list(session.state.value.operational.error_names)

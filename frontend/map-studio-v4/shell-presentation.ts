@@ -63,6 +63,13 @@ export const showsOnRow = (state: WorkspaceState): boolean =>
   !!(state.notice?.target && state.workflow === "none" && state.activity === "cleaning" && !state.smartStop && !state.fullMap
     && state.map.available && state.resources.queue.value?.steps.length && readyPlans(state));
 
+/** What the Robot alert sensor's state is called and what to do about it; `unknown`, `none` and an unavailable sensor name nothing. */
+export const alertCopy = (t: (key: string, fallback: string) => string, alert: string | null): StatusPresentation | undefined => ({
+  bag_full: { title: t("v4_bag_full", "Bag is full"), detail: t("v4_bag_replace", "Replace the bag and close the lid.") },
+  bag_missing: { title: t("v4_bag_missing", "Bag not detected"), detail: t("v4_bag_insert", "Insert the bag fully and close the lid.") },
+  lid_open: { title: t("v4_lid_open", "Lid is open"), detail: t("v4_lid_close", "Close the lid to carry on.") },
+})[alert!];
+
 /** `runUnderway`: whether a run goes on while the robot stands still, which the household view reads from Home Assistant instead of the catalog. */
 export const statusCopy = (
   state: WorkspaceState, localize?: Localize, dates?: DateFormat,
@@ -83,10 +90,9 @@ export const statusCopy = (
   if (!state.host.robotConnected) return { title: t("v4_robot_offline", "Robot offline"), detail: canShowLiveMap(state)
     ? t("v4_offline_map", "Showing the last map. Check power and Wi-Fi.")
     : t("v4_robot_offline_body", "Check the robot's power and Wi-Fi.") };
-  const bag = state.robotAlert === "bag_full" ? { title: t("v4_bag_full", "Bag is full"), detail: t("v4_bag_replace", "Replace the bag and close the lid.") }
-    : state.robotAlert && { title: t("v4_bag_missing", "Bag not detected"), detail: t("v4_bag_insert", "Insert the bag fully and close the lid.") };
-  if (state.activity === "problem" || (state.activity === "paused" && bag)) {
-    return bag || { title: t("v4_robot_help", "Robot needs help"), detail: t("v4_attention_body", "Check for alerts in the Matic app.") };
+  const alert = alertCopy(t, state.robotAlert);
+  if (state.activity === "problem" || (state.activity === "paused" && alert)) {
+    return alert || { title: t("v4_robot_help", "Robot needs help"), detail: t("v4_attention_body", "Check for alerts in the Matic app.") };
   }
   // From the press until the robot turns for home. The backend's fence can hold
   // until just after it docks; the actions it holds say so themselves.
@@ -216,8 +222,8 @@ export const statusCopy = (
   };
   return {
     title: state.activity === "docked" ? t("v4_docked", "Docked") : inRoom || t("v4_ready", "Ready"),
-    // Docked, the robot reports no problem with a full bag, so it is named here.
-    detail: [bag?.title, battery].filter(Boolean).join(" · "),
+    // Docked, the robot reports no problem with a full bag or an open lid, so it is named here.
+    detail: [alert?.title, battery].filter(Boolean).join(" · "),
     batteryPercent: state.batteryPercent,
     quiet: true,
   };

@@ -1,6 +1,7 @@
 """Mixed-coverage bootstrap ends must preserve native ownership."""
 
 import hashlib
+from dataclasses import replace
 from unittest.mock import AsyncMock, Mock
 from uuid import UUID
 
@@ -116,6 +117,19 @@ async def test_cleared_owned_session_reports_ended_bootstrap_without_update(
     assert raised.value.identity == SESSION_IDENTITY
     assert [name for _, name in writes] == ["START_COVERAGE"]
     client.async_send_user_command.assert_not_awaited()
+
+
+async def test_an_open_lid_in_the_first_room_does_not_stop_the_start(monkeypatch):
+    held = replace(_state(cleaning=True, room="Laundry Room"), lid_open=True)
+    client, writes = _configure_client(
+        monkeypatch, [SESSION_IDENTITY] * 4, [held, held]
+    )
+    client._async_wait_for_mixed_coverage_readback = AsyncMock()
+
+    await _start(client)
+
+    assert held.held_by_lid
+    assert [name for _, name in writes] == ["START_COVERAGE", "UPDATE_COVERAGE"]
 
 
 async def test_retained_owned_session_requires_its_terminal_history(monkeypatch):

@@ -197,6 +197,11 @@ class MaticVacuum(MaticEntity, StateVacuumEntity):
                 "The robot is getting a water refill and carries on afterwards",
                 "water_refill_in_progress",
             )
+        if operational.held_by_lid:
+            raise validation_error(
+                "The robot's lid is open and it carries on once that is closed",
+                "lid_open_during_clean",
+            )
         await self._commands.async_clean_rooms(list(self._commands.floor_plan().rooms))
 
     async def async_pause(self, **kwargs: object) -> None:

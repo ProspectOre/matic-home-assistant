@@ -7,6 +7,7 @@ import math
 from google.protobuf.message import DecodeError
 
 from .models import (
+    LID_OPEN_ERROR,
     CuesGestureStatus,
     CuesIntent,
     CuesVoiceStatus,
@@ -148,6 +149,7 @@ def decode_operational_state(payload: bytes) -> RobotOperationalState:
         following_person=following_person,
         bag_full=(_BAG_FULL_ERROR in wire.errors) if errors_reported else None,
         bag_missing=(_BAG_MISSING_ERROR in wire.errors) if errors_reported else None,
+        lid_open=LID_OPEN_ERROR in wire.errors,
         heading_to_sink=heading_to_sink,
         waiting_for_refill=waiting_for_refill,
     )

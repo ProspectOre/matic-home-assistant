@@ -14,6 +14,7 @@ export const hostTransition = (
   currentArea: projection.currentArea,
   robotRun: projection.robotRun,
   robotAlert: projection.robotAlert,
+  lidOpen: projection.lidOpen,
   goingTo: projection.goingTo,
   robotSettings: projection.robotSettings ?? {},
   robotDetails: projection.robotDetails ?? {},
