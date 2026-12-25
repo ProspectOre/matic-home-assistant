@@ -287,6 +287,7 @@ def _entry(*, paused: bool = False, idle: bool = False, with_floor_plan: bool = 
             run_summary=MagicMock(return_value=None),
             running_run=MagicMock(return_value=None),
             session_starter=lambda _serial, clean: clean.initiator,
+            repeat_cleans=runtime_fakes.repeat_from_records,
             snapshot=MagicMock(
                 return_value={
                     "completed_runs": 0,

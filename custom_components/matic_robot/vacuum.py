@@ -11,6 +11,7 @@ from homeassistant.components.vacuum import (
     StateVacuumEntity,
 )
 from homeassistant.components.vacuum.const import VacuumActivity, VacuumEntityFeature
+from homeassistant.const import ATTR_ENTITY_ID
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
@@ -21,7 +22,8 @@ from .const import DOMAIN
 from .entity import MaticEntity
 from .managed_run import validation_error
 from .robot_controls import QUEUE_COMMANDS, RobotControls, queue_options
-from .run_history import last_ended_session, recent_repeat_sessions, repeat_target
+from .run_history import ended_sessions
+from .service_names import SERVICE_CLEAN_ROOM_SEQUENCE
 from .stop_return import admit_stop, async_send_stop, schedule_dock_after_stop
 from .stores import Store
 from .vacuum_catalog import FloorSegmentCatalog
@@ -336,33 +338,49 @@ class MaticVacuum(MaticEntity, StateVacuumEntity):
                 translation_domain=DOMAIN,
                 translation_key="robot_command_failed",
             ) from err
-        # A record with no end time is a clean still open on the robot.
-        latest = last_ended_session(records)
-        if recent:
-            latest = next(
+        last, cleans, partial = self._plans.history.repeat_cleans(
+            serial_number, records
+        )
+        chosen = last
+        if recent or expected_session_id is not None:
+            chosen = next(
                 (
-                    record
-                    for record, target in recent_repeat_sessions(records)
-                    if target["id"] == expected_session_id
+                    clean
+                    for clean in (cleans if recent else [last])
+                    if clean is not None and clean.target["id"] == expected_session_id
                 ),
                 None,
             )
-            if latest is None:
+            if chosen is None:
                 raise validation_error(
-                    "That clean changed. Review recent cleans before trying again.",
+                    "That clean changed. Review recent cleans before trying again."
+                    if recent
+                    else "The last clean changed. Check the rooms before trying again.",
                     "redo_session_changed",
                 )
-        elif expected_session_id is not None:
-            target = repeat_target(latest)
-            if target is None or target["id"] != expected_session_id:
-                raise validation_error(
-                    "The last clean changed. Check the rooms before trying again.",
-                    "redo_session_changed",
-                )
-        if latest is None:
+        if chosen is not None and chosen.rooms:
+            # Matic's record names only a part of this clean, so ask for its rooms.
+            await self.hass.services.async_call(
+                DOMAIN,
+                SERVICE_CLEAN_ROOM_SEQUENCE,
+                {ATTR_ENTITY_ID: self.entity_id, "rooms": list(chosen.rooms)},
+                blocking=True,
+                context=self._context,
+            )
+            return
+        if chosen is None and partial:
+            raise validation_error(
+                "The robot's record lacks rooms of the last clean, so it can't be "
+                "repeated whole",
+                "redo_incomplete_record",
+            )
+        # A record with no end time is a clean still open on the robot.
+        ended = ended_sessions(records)
+        if chosen is None and not ended:
             raise validation_error(
                 "The robot has no finished clean to repeat", "redo_no_previous_clean"
             )
+        key = chosen.key if chosen is not None else ended[0].key
         # Like any direct clean, the new clean takes ownership from a plan.
         async with commands.motion_lease(fence):
             if commands.holds_task():
@@ -376,7 +394,7 @@ class MaticVacuum(MaticEntity, StateVacuumEntity):
                     "daily_room_limit_requires_managed",
                 )
             try:
-                await self.session.client.async_redo_clean(latest.key)
+                await self.session.client.async_redo_clean(key)
             except (MaticError, ValueError) as err:
                 raise HomeAssistantError(
                     "The robot could not clean again",

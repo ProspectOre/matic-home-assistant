@@ -2510,6 +2510,9 @@
     "redo_robot_busy": {
       "message": "The robot is busy. Clean again starts only while the robot is docked or idle."
     },
+    "redo_incomplete_record": {
+      "message": "The robot's record leaves out some rooms of the last clean, so it can't be repeated as a whole. Start the rooms you want instead."
+    },
     "redo_no_previous_clean": {
       "message": "The robot has no finished clean to repeat yet."
     },

@@ -2510,6 +2510,9 @@
     "redo_robot_busy": {
       "message": "El robot está ocupado. Limpiar de nuevo solo empieza cuando el robot está en la base o inactivo."
     },
+    "redo_incomplete_record": {
+      "message": "El registro del robot no incluye algunas habitaciones de la última limpieza, así que no se puede repetir completa. Inicia las habitaciones que quieras."
+    },
     "redo_no_previous_clean": {
       "message": "El robot aún no tiene una limpieza terminada que repetir."
     },

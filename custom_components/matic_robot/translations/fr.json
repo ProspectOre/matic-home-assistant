@@ -2510,6 +2510,9 @@
     "redo_robot_busy": {
       "message": "Le robot est occupé. Nettoyer de nouveau ne démarre que si le robot est à la base ou inactif."
     },
+    "redo_incomplete_record": {
+      "message": "L’historique du robot omet certaines pièces du dernier nettoyage, qui ne peut donc pas être répété en entier. Lancez plutôt les pièces voulues."
+    },
     "redo_no_previous_clean": {
       "message": "Le robot n’a pas encore de nettoyage terminé à répéter."
     },

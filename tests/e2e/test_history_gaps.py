@@ -7,7 +7,7 @@ import pytest
 from custom_components.matic_robot.client import hermes_reads
 from custom_components.matic_robot.client.api import MaticHermesClient
 from custom_components.matic_robot.client.exceptions import CannotConnectError
-from custom_components.matic_robot.run_history import last_ended_session
+from custom_components.matic_robot.run_history import ended_sessions
 
 from .hermes_sim import SimulatedRobot
 
@@ -15,9 +15,7 @@ HISTORY = "coverage_session_history"
 
 
 async def _last_clean(client: MaticHermesClient) -> bytes:
-    record = last_ended_session(await client.async_get_cleaning_session_records())
-    assert record is not None
-    return record.key
+    return ended_sessions(await client.async_get_cleaning_session_records())[0].key
 
 
 def _add_clean(robot: SimulatedRobot) -> bytes:

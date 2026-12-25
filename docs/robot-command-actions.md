@@ -137,6 +137,11 @@ It starts only while the robot is docked or idle and, like any direct clean,
 ends a plan docked between rooms. Tried on a real robot, it started the same
 rooms as the previous clean within 10 seconds.
 
+Matic's record of a clean names only the rooms of the last list it was sent.
+After a skip or another queue change, Home Assistant starts its own run's rooms
+instead, with their settings. A run with a custom area, or one saved before this
+update, is refused, because Matic would repeat only a part of it.
+
 A plan can span several robot sessions. To repeat only the session you
 reviewed, pass its `repeat_target.id` from `/api/matic_robot/runs/{entry_id}`
 as `params.expected_session_id`. If the session changed or is no longer

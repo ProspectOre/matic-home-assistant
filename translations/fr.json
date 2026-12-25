@@ -1872,6 +1872,7 @@
   "Choose an emote: nod, shake, pirouette, or snap.": "Choisissez une expression : nod, shake, pirouette ou snap.",
   "The last clean changed. Check the rooms before trying again.": "Le dernier nettoyage a changé. Vérifiez les pièces avant de réessayer.",
   "The robot is busy. Clean again starts only while the robot is docked or idle.": "Le robot est occupé. Nettoyer de nouveau ne démarre que si le robot est à la base ou inactif.",
+  "The robot's record leaves out some rooms of the last clean, so it can't be repeated as a whole. Start the rooms you want instead.": "L’historique du robot omet certaines pièces du dernier nettoyage, qui ne peut donc pas être répété en entier. Lancez plutôt les pièces voulues.",
   "The robot has no finished clean to repeat yet.": "Le robot n’a pas encore de nettoyage terminé à répéter.",
   "Name one room for {command}, then try again.": "Précisez une pièce pour {command}, puis réessayez.",
   "{room} can only be skipped, moved or cleaned again while the robot is cleaning.": "{room} ne peut être ignorée, déplacée ou nettoyée de nouveau que pendant que le robot nettoie.",

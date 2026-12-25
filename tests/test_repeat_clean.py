@@ -8,6 +8,7 @@ import pytest
 from homeassistant.exceptions import ServiceValidationError
 
 from custom_components.matic_robot import vacuum
+from custom_components.matic_robot.client import native_session_hash
 from custom_components.matic_robot.client.cleaning_session import (
     decode_cleaning_session,
 )
@@ -15,6 +16,7 @@ from custom_components.matic_robot.client.models import (
     CleaningModeResult,
     CleaningSessionRecord,
 )
+from custom_components.matic_robot.repeat_clean import repeat_cleans
 from custom_components.matic_robot.run_history import native_run_id, repeat_target
 from tests.test_entities import _SESSION_KEY, _entry, _session_record
 from tests.wire_builders import _bfield, _vfield
@@ -125,3 +127,117 @@ async def test_recent_repeat_rechecks_the_selected_session_and_five_run_window()
         "redo_recent_clean", {"expected_session_id": chosen["id"]}
     )
     client.async_redo_clean.assert_awaited_once_with(records[1].key)
+
+
+ASKED = {"cleaning_mode": "vacuum", "coverage_setting": "standard"}
+KITCHEN = {"name": "Kitchen", "result": "completed", "room_id": "k", **ASKED}
+STUDY = {"name": "Study", "result": "skipped", "room_id": "s", **ASKED}
+HALL = {"name": "Hall", "result": "completed", "room_id": "h", **ASKED}
+
+
+def _record(end: str, *rooms: str, key: bytes = _SESSION_KEY) -> CleaningSessionRecord:
+    record = _session_record(key, "2026-10-29T10:00:00Z", end)
+    return replace(record, session=replace(record.session, rooms=rooms))
+
+
+def _robot(*rooms, keys=(_SESSION_KEY,), areas=()):
+    return {
+        "managed_native_sessions": {
+            native_session_hash(key): {"run_id": "run-1"} for key in keys
+        },
+        "run_history": [{"run_id": "run-1", "rooms": list(rooms), "areas": areas}],
+    }
+
+
+def test_a_run_stands_in_for_a_record_that_lost_rooms() -> None:
+    record = _record("2026-10-29T11:00:00Z", "Hall")
+    last, recent, partial = repeat_cleans(_robot(KITCHEN, STUDY, HALL), [record])
+    assert last is not None
+    assert not partial
+    assert recent == [last]
+    assert last.target["rooms"] == ["Kitchen", "Hall"]
+    assert last.target["ended_at"] == "2026-10-29T11:00:00+00:00"
+    assert last.rooms == ({"room": "k", **ASKED}, {"room": "h", **ASKED})
+
+
+OLD = {"name": "Kitchen", "result": "completed"}
+
+
+@pytest.mark.parametrize(
+    "robot",
+    [
+        # Saved before a run kept its rooms' settings, or a room of its own name.
+        _robot(OLD, STUDY, HALL),
+        _robot(KITCHEN, {**HALL, "coverage_setting": "deep"}),
+        _robot(KITCHEN, {**KITCHEN, "room_id": "k2"}, HALL),
+        _robot(KITCHEN, HALL, areas=[{"name": "Rug", "result": "completed"}]),
+    ],
+)
+def test_a_part_of_a_clean_is_never_offered_as_the_whole(robot) -> None:
+    older = _record("2026-10-28T11:00:00Z", "Den", key=_SESSION_KEY[:-1] + b"\x01")
+    last, recent, partial = repeat_cleans(
+        robot, [_record("2026-10-29T11:00:00Z", "Hall"), older]
+    )
+    assert last is None
+    assert partial
+    assert [clean.target["rooms"] for clean in recent] == [["Den"]]
+
+
+async def test_repeat_refuses_a_part_of_the_last_clean() -> None:
+    entry = _entry(idle=True)
+    client = entry.runtime_data.session.client
+    record = _record("2026-10-29T11:00:00Z", "Hall")
+    client.async_get_cleaning_session_records.return_value = (record,)
+    area = [{"name": "Rug", "result": "completed"}]
+    entry.runtime_data.cleaning_plans.history.repeat_cleans = lambda _, records: (
+        repeat_cleans(_robot(KITCHEN, HALL, areas=area), records)
+    )
+    with pytest.raises(ServiceValidationError) as refused:
+        await vacuum.MaticVacuum(entry).async_send_command("redo_last_clean")
+    assert refused.value.translation_key == "redo_incomplete_record"
+    client.async_redo_clean.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    "robot",
+    [
+        {},
+        {"managed_native_sessions": "damaged"},
+        # A plan with a custom area, and every room in its record.
+        _robot(HALL, areas=[{"name": "Rug", "result": "completed"}]),
+        # The skipped room was the only one the record lacks.
+        _robot(STUDY, HALL),
+        # A run still under way, or one the history no longer keeps.
+        {**_robot(KITCHEN, HALL), "run_history": []},
+        # Another clean than the run's own.
+        {**_robot(KITCHEN, HALL), "managed_native_sessions": {}},
+    ],
+)
+def test_a_record_that_lacks_nothing_is_repeated_by_the_robot(robot) -> None:
+    record = _record("2026-10-29T11:00:00Z", "Hall")
+    last, recent, partial = repeat_cleans(robot, [record])
+    assert last is not None
+    assert not partial
+    assert recent == [last]
+    assert last.target == repeat_target(record)
+    assert not last.rooms
+
+
+def test_a_run_in_several_sessions_is_offered_once_or_by_session() -> None:
+    first, second = _SESSION_KEY, _SESSION_KEY[:-1] + b"\x01"
+    records = [
+        _record("2026-10-29T11:00:00Z", "Kitchen", key=first),
+        _record("2026-10-29T12:00:00Z", "Hall", key=second),
+    ]
+    whole = _robot(KITCHEN, HALL, keys=(first, second))
+    _, recent, _ = repeat_cleans(whole, records)
+    assert [clean.target["rooms"] for clean in recent] == [["Hall"], ["Kitchen"]]
+
+    den = {**HALL, "name": "Den", "room_id": "d"}
+    lost = _robot(KITCHEN, den, HALL, keys=(first, second))
+    last, recent, partial = repeat_cleans(lost, records)
+    assert last is not None
+    assert not partial
+    assert recent == [last]
+    assert last.target["rooms"] == ["Kitchen", "Den", "Hall"]
+    assert last.key == second
