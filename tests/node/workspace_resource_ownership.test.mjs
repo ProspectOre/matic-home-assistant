@@ -968,27 +968,29 @@ test("blocked and empty room admissions never preflight or dispatch after the mo
 test("loaded room actions still coalesce duplicates and retire a click on navigation", async (t) => {
   t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
   const f = await heldRoomController(t);
+  const { selection } = f.store.value;
   const warmup = f.effects.executeAction("clean-rooms");
   f.gate.resolve();
   f.service.resolve();
   await warmup;
   assert.equal(f.store.value.command, "starting");
-  t.mock.timers.tick(1);
-  f.effects.sync({ ...f.projection, activity: "cleaning", vacuumReportedAt: Date.now() });
-  assert.equal(f.store.value.command, "idle");
-  f.effects.sync(f.projection);
-  await waitFor(() => f.store.value.manualRoomPreview.status === "ready");
+  // A start that settles goes Home, so choose the room again.
+  const again = async () => {
+    t.mock.timers.tick(1);
+    f.effects.sync({ ...f.projection, activity: "cleaning", vacuumReportedAt: Date.now() });
+    assert.equal(f.store.value.command, "idle");
+    f.effects.sync(f.projection);
+    f.store.dispatch({ type: "transition", workflow: "rooms", selection });
+    await waitFor(() => f.store.value.manualRoomPreview.status === "ready");
+  };
+  await again();
   f.calls.length = 0;
   const first = f.effects.executeAction("clean-rooms");
   const duplicate = f.effects.executeAction("clean-rooms");
   await Promise.all([first, duplicate]);
   assert.equal(f.calls.length, 1);
   assert.equal(f.store.value.command, "starting");
-  t.mock.timers.tick(1);
-  f.effects.sync({ ...f.projection, activity: "cleaning", vacuumReportedAt: Date.now() });
-  assert.equal(f.store.value.command, "idle");
-  f.effects.sync(f.projection);
-  await waitFor(() => f.store.value.manualRoomPreview.status === "ready");
+  await again();
   const retired = f.effects.executeAction("clean-rooms");
   f.store.dispatch({ type: "open-workflow", workflow: "plan" });
   f.store.dispatch({ type: "open-workflow", workflow: "rooms" });

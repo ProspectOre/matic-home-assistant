@@ -13,7 +13,7 @@ test("a plan's clean row names its rooms and keeps an unreported result honest",
   const daily = page.locator('[data-run="run-3"]');
   await expect(daily.locator("strong")).toHaveText("Daily clean");
   await expect(daily.locator(".run-rooms")).toHaveText("Kitchen, Living room + 1");
-  await expect(daily).toContainText("Stopped early · Low battery · 1 of 3 rooms");
+  await expect(daily).toContainText("Stopped early · Low battery · Living room and Office not finished");
   // A run without a plan is already titled by its rooms, so it does not repeat them.
   const robot = page.locator('[data-run="robot-1"]');
   await expect(robot.locator("strong")).toHaveText("Bedroom");
@@ -33,10 +33,10 @@ test("an opened clean that was stopped says so, with the rooms it finished", asy
   }, patch);
   await row.click();
   await show({ ending: "stopped", source: "home_assistant" });
-  await expect(row.locator(".result")).toHaveText("Stopped from Home Assistant · 1 of 3 rooms");
+  await expect(row.locator(".result")).toHaveText("Stopped from Home Assistant · Living room and Office not finished");
   // The robot's own record doesn't say who stopped it.
   await show({ ending: "stopped", source: "robot" });
-  await expect(row.locator(".result")).toHaveText("Stopped before it finished · 1 of 3 rooms");
+  await expect(row.locator(".result")).toHaveText("Stopped before it finished · Living room and Office not finished");
   // A finished clean needs no count.
   await show({ ending: "finished", outcome: "finished" });
   await expect(row.locator(".result")).toHaveText("Finished");

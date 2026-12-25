@@ -63,15 +63,7 @@ const drawCanvasStyles = css`
     .map-root[data-workflow="draw"][data-draw-tool="erase"] { cursor: crosshair; }
     .map-root[data-workflow="draw"][data-draw-tool="pan"] { cursor: grab; }
     .map-root[data-workflow="draw"][data-draw-tool="pan"].navigating { cursor: grabbing; }
-    .map-dock, .map-scale { position: absolute; z-index: 4; }
-    .map-dock {
-      inset-inline: var(--ms-safe-start) var(--ms-safe-end);
-      inset-block-end: calc(max(0.75rem, var(--ms-safe-bottom)) + var(--map-sheet-offset, 0px));
-      margin-inline: auto;
-      inline-size: fit-content;
-      max-inline-size: calc(100% - 1rem - var(--ms-safe-start) - var(--ms-safe-end));
-    }
-
+    .map-scale { position: absolute; z-index: 4; }
     .map-scale {
       inset-inline-start: max(0.9rem, var(--ms-safe-start));
       inset-block-end: calc(4.45rem + max(0.75rem, var(--ms-safe-bottom)) + var(--map-sheet-offset, 0px));
@@ -93,23 +85,10 @@ const drawCanvasStyles = css`
       border-block-end: 2px solid currentColor;
     }
 
-    /* Tools that outgrow the map scroll in their row, at large text or beside a notch. */
-    .map-dock .draw-tools { overflow-x: auto; }
-    .map-dock .draw-tools button { flex: none; padding-inline: var(--ms-space-2); }
     .map-root[data-draw-tool="outline"] .map-scale { inset-block-end: auto; inset-block-start: 76px; }
     .keyboard-aim { display: none; position: absolute; z-index: 3; inset: 50% auto auto 50%; inline-size: 20px; block-size: 20px; translate: -50% -50%; border: 2px solid #fff; outline: 2px solid #111; border-radius: 50%; pointer-events: none; }
     .keyboard-aim::after { content: "+"; position: absolute; inset: 50% auto auto 50%; translate: -50% -50%; color: #111; font: 500 20px/1 sans-serif; text-shadow: 0 0 2px white; }
     .map-root:focus-visible .keyboard-aim { display: block; }
-    @container (max-width: 49rem) {
-      .map-dock .draw-tools button { padding-inline: 0; inline-size: var(--ms-control); }
-      .map-dock .draw-tools .ms-btn__label { position: absolute; overflow: hidden; inline-size: 1px; block-size: 1px; margin: -1px; padding: 0; border: 0; clip-path: inset(50%); white-space: nowrap; }
-    }
-    /* Beside the panel on a small phone the map is 320px wide: seven 44px tools fit side by side. An
-       eighth, or a notch, scrolls the row, so it never grows over the point editor or a toast. */
-    @container (max-width: 480px) {
-      .map-dock { max-inline-size: calc(100% - var(--ms-safe-start) - var(--ms-safe-end)); }
-      .map-dock .draw-tools { gap: 0; padding-inline: 1px; }
-    }
     .zone-overlay { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
     .zone-overlay > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
     .zone-overlay > svg path { stroke: var(--ms-resolved-indicator, var(--ms-accent)); stroke-width: 2; fill-opacity: .08; }
@@ -230,7 +209,12 @@ export class OutlineEditor {
   addPoint(point: AreaPoint, capture?: CoordinateEditCapture): void {
     const admitted = capture ?? captureCoordinateEdit(this.#canvas.state, "outline");
     if (!this.#canvas.drawingReady || !hasCoordinateEditAdmission(this.#canvas.state, admitted)
-      || admitted.tool !== "outline" || !this.#renderer()?.containsMapPoint(point)) return;
+      || admitted.tool !== "outline") return;
+    if (!this.#renderer()?.containsMapPoint(point)) {
+      this.#message = this.#t("v4_zone_coordinate_outside", "Keep the point on the mapped floor.");
+      this.#canvas.requestUpdate();
+      return;
+    }
     const outline = this.#canvas.state.draw.outline ?? { points: [], closed: false };
     if (outline.points.length >= 64) return;
     const points = [...outline.points, point];

@@ -86,6 +86,12 @@ test("the last clean's ending never replaces the robot's status", async ({ page 
     await expect(status).toContainText("92% battery");
     await expect(status.locator(".battery-ring")).toBeVisible();
   }
+  // Offline, nothing was read yet, so nothing failed; a read that did fail says so.
+  await patch(gallery, "host", { robotConnected: false });
+  await show(null, null, "idle");
+  await expect(lastClean).toHaveCount(0);
+  await show(null, null, "error");
+  await expect(lastClean).toHaveText(/Couldn't load/);
 });
 
 test("beside a short map the status stays in view while the panel scrolls past the last clean", async ({ page }) => {
@@ -147,19 +153,23 @@ for (const [label, viewport] of [["phone", { width: 390, height: 844 }], ["wide"
     await expect.poll(() => gallery.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("rooms");
     await expect(gallery.getByRole("heading", { level: 2, name: "Choose rooms", exact: true })).toBeVisible();
     // Cancel returns focus to the button that opened it.
-    await gallery.getByRole("button", { name: "Cancel", exact: true }).click();
+    await gallery.getByRole("button", { name: /^Back to / }).click();
     await expect(chooseRooms(gallery)).toBeFocused();
   });
 
-  test(`Clean an area opens a blank Home-origin drawing (${label})${label === "phone" ? " @mobile" : ""}`, async ({ page }) => {
+  test(`Clean an area opens the saved areas, and New area a blank drawing (${label})${label === "phone" ? " @mobile" : ""}`, async ({ page }) => {
     const gallery = await stage(page, viewport);
     await cleanArea(gallery).click();
+    await expect(gallery.getByRole("heading", { level: 2, name: "Clean an area", exact: true })).toBeVisible();
+    await gallery.getByRole("button", { name: "New area", exact: true }).click();
     await expect(gallery.getByRole("heading", { level: 2, name: "Draw an area", exact: true })).toBeVisible();
     await expect.poll(() => gallery.evaluate((element) => {
       const state = element.getWorkspaceSnapshot();
       return { workflow: state.workflow, origin: state.areaOrigin, areaId: state.areaDraft.id };
     })).toEqual({ workflow: "draw", origin: "home", areaId: null });
-    await gallery.locator(".action-bar").getByRole("button", { name: "Cancel", exact: true }).click();
+    await gallery.getByRole("button", { name: /^Back to / }).click();
+    await expect(gallery.getByRole("heading", { level: 2, name: "Clean an area", exact: true })).toBeVisible();
+    await gallery.getByRole("button", { name: /^Back to / }).click();
     await expect(cleanArea(gallery)).toBeFocused();
     expect((await gallery.evaluate((element) => element.getWorkspaceSnapshot().workflow))).toBe("none");
   });
@@ -540,7 +550,7 @@ test("Clean everything from the packaged panel with nothing pinned", async ({ pa
   expect(serviceCalls[0].data).toMatchObject({ return_to_base: true, use_room_schedule: true });
 });
 
-test("the clean under way takes the Clean bar's place, which is hidden without access or offline", async ({ page }) => {
+test("the clean under way takes the Clean bar's place, which is held offline and hidden without access", async ({ page }) => {
   const gallery = await stage(page, { width: 1280, height: 800 }, "steps=cleaning");
   await expect(gallery.getByRole("region", { name: "Robot status and action", exact: true })).toBeVisible();
   await expect(bar(gallery)).toHaveCount(0);
@@ -552,7 +562,7 @@ test("the clean under way takes the Clean bar's place, which is hidden without a
 
   await patch(gallery, "host", { robotConnected: false });
   await expect(gallery.getByRole("heading", { name: "Home", level: 2 })).toBeAttached();
-  await expect(bar(gallery)).toHaveCount(0);
+  for (const choice of await bar(gallery).getByRole("button").all()) await expect(choice).toHaveAttribute("aria-disabled", "true");
   await patch(gallery, "host", { robotConnected: true, administrator: false });
   await expect(bar(gallery)).toHaveCount(0);
 });

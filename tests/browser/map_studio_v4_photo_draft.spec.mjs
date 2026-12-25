@@ -54,12 +54,12 @@ test("Photo Check keeps stops but never saves AI consent or question; leaving Ph
   await expect(actions.getByRole("textbox",{name:"Question"})).toHaveValue("");
   await expect(actions.getByRole("checkbox")).not.toBeChecked();
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
-  await actions.getByRole("button",{name:"Close"}).click();
+  await actions.getByRole("button", { name: "Back to Photos" }).click();
   await check.click();
   await expect(actions.locator(".stop bdi")).toHaveText("Kitchen");
   await actions.locator("summary").click();
   await expect(actions.getByLabel("AI task")).toHaveValue("");
-  await actions.getByRole("button",{name:"Close"}).click();
+  await actions.getByRole("button", { name: "Back to Photos" }).click();
   await spaceTab(panel,"Home").click();
   await openPhotos(panel);
   await check.click();
@@ -84,7 +84,7 @@ for (const kind of ["saved", "last"]) test(`opening a ${kind === "saved" ? "save
     await button("Start check").click();
     await expect(button(/^Run again/)).toBeVisible();
   }
-  if (kind === "saved") await button("Close").click();
+  if (kind === "saved") await button("Back to Photos").click();
   await button("New photo check").click();
   await add.selectOption("r:r1");
   await spaceTab(panel,"Home").click();
@@ -96,7 +96,7 @@ for (const kind of ["saved", "last"]) test(`opening a ${kind === "saved" ? "save
   }
   await expect(actions.locator(".stop bdi")).toHaveText(["Hall"]);
   if (kind === "saved") await expect(button("Rename")).toBeVisible();
-  await button("Close").click();
+  await button("Back to Photos").click();
   await button("New photo check").click();
   await expect(actions.locator(".stop bdi")).toHaveCount(0);
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls.length)).toBe(kind === "saved" ? 0 : 1);
@@ -111,14 +111,14 @@ test("a closed check keeps its picked stops until it starts", async ({page}) => 
   await button("New photo check").click();
   await actions.getByLabel("Add a stop").selectOption("r:r1");
   await actions.getByLabel("Add a stop").selectOption("r:r2");
-  await button("Close").click();
+  await button("Back to Photos").click();
   // A dropped connection says nothing about the stops.
   await haLink(panel,false);
   await haLink(panel,true);
   await button("New photo check").click();
   await expect(stops).toHaveText(["Kitchen","Hall"]);
   await button("Remove stop 1").click();
-  await button("Close").click();
+  await button("Back to Photos").click();
   await button("New photo check").click();
   await expect(stops).toHaveText(["Hall"]);
   await page.evaluate(() => { window.__tourResponse = {robots:[{entity_id:"vacuum.synthetic",photos:[{room:"Hall"}]}]}; });
@@ -135,7 +135,7 @@ for (const change of ["floor", "robot"]) test(`another ${change} drops a closed 
   const button = name => actions.getByRole("button", {name, exact:true});
   await button("New photo check").click();
   await actions.getByLabel("Add a stop").selectOption("r:r1");
-  await button("Close").click();
+  await button("Back to Photos").click();
   await panel.evaluate(async (element, change) => {
     const shell = element.shadowRoot.querySelector("matic-map-shell-v4");
     const state = element.getWorkspaceSnapshot();
@@ -265,7 +265,7 @@ test("a resumed route updates the same saved route", async ({page}) => {
   await actions.getByLabel("Route name").fill("Hall check");
   await button("Save").click();
   await expect(actions.getByText(/^Route (saved|updated)\./)).toBeVisible();
-  await button("Close").click();
+  await button("Back to Photos").click();
   await button("Edit Hall check").click();
   await add.selectOption("r:r1");
   await spaceTab(panel,"Home").click();
@@ -276,7 +276,7 @@ test("a resumed route updates the same saved route", async ({page}) => {
   await expect(actions.getByLabel("Route name")).toHaveValue("Hall check");
   await button("Save").click();
   await expect(actions.getByText(/^Route (saved|updated)\./)).toBeVisible();
-  await button("Close").click();
+  await button("Back to Photos").click();
   await expect(actions.locator(".saved-route")).toHaveText(/Hall check\s*Hall, Kitchen/);
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 });

@@ -84,9 +84,20 @@ export const recordedCleanLine = (run: NonNullable<WorkspaceState["lastRun"]>, t
   run.roomCount ? t("v4_rooms_confirmed", "{completed} of {total} rooms done", { completed: run.completedRoomCount, total: run.roomCount }) : "",
 ].filter(Boolean).join(" · ");
 
+// Home has one line for the last clean; Activity gives the whole sentence.
+const SHORT_ENDINGS: Record<string, [string, string]> = {
+  low_battery: ["v4_last_clean_low_battery", "Low battery"],
+  robot_problem: ["v4_last_clean_problem", "Robot problem"],
+  connection_lost: ["v4_last_clean_connection", "Connection lost"],
+  home_assistant: ["v4_last_clean_connection", "Connection lost"],
+  not_cleaned: ["v4_last_clean_nothing", "Nothing cleaned"],
+  not_finished: ["v4_last_clean_partial", "Didn't finish"],
+};
+
 /** How a clean ended, what it finished and which day, on one line. */
 export const lastCleanLine = (run: RunRecord, t: Translate, dates?: DateFormat): string => {
-  const ending = run.ending === "low_battery" ? t("v4_last_clean_low_battery", "Low battery") : runOutcomeLabel(run, t);
+  const short = SHORT_ENDINGS[run.ending === "unknown" ? run.outcome : run.ending];
+  const ending = short ? t(...short) : runOutcomeLabel(run, t);
   const when = run.endedAt ? formatRelativeDate(run.endedAt, dates, { month: "short", day: "numeric" }).replaceAll(" ", "\u00a0") : "";
   return [ending, runProgress(run, t), when].filter(Boolean).join(" · ");
 };

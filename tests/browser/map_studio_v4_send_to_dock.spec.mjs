@@ -52,6 +52,18 @@ test("a drive to a spot or a room is not called a return to the dock", async ({ 
   }
 });
 
+test("a robot stuck during a photo check says so instead of Taking photos", async ({ page }) => {
+  const panel = await mount(page, { activity: "docked" });
+  const title = nowBar(panel).locator(".now-title");
+  for (const activity of ["returning", "idle"]) {
+    await report(panel, activity, { going_to: "photo" });
+    await expect(title).toHaveText("Taking photos");
+  }
+  await report(panel, "error", { going_to: "photo" });
+  await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().activity)).toBe("problem");
+  await expect(title).not.toHaveText("Taking photos");
+});
+
 test("a parked robot names its room and goes home from the Now bar @safety", async ({ page }) => {
   await page.clock.install();
   const panel = await mount(page);

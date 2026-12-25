@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import struct
 from datetime import UTC, datetime
-from unittest.mock import AsyncMock, Mock, call
+from unittest.mock import ANY, AsyncMock, Mock, call
 
 import pytest
 
@@ -229,7 +229,13 @@ async def test_cleaning_session_records_keep_opaque_keys_in_memory() -> None:
     assert records[0].key == b"opaque-synthetic-key"
     assert records[0].session.completed is True
     assert records[0].session.completed_rooms == ("Kitchen",)
-    client.async_get_tracked_collection_entries.assert_awaited_once()
+    client.async_get_tracked_collection_entries.assert_awaited_once_with(
+        "coverage_session_history",
+        limit=64,
+        idle_timeout=ANY,
+        read_timeout=ANY,
+        wait_for_entry=ANY,
+    )
     with pytest.raises(
         NativeHistoryIncompleteError, match="without a session identity"
     ):

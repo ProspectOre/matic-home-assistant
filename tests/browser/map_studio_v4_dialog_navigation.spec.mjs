@@ -169,7 +169,7 @@ test.describe("UX2 discard dialog navigation", () => {
   test("save after Cancel leaves no stale layer that eats Back", async ({ page }) => {
     const { panel } = await setup(page);
     await panel.getByRole("textbox", { name: "Plan name" }).fill("Daily tidy");
-    await panel.getByRole("button", { name: "Cancel", exact: true }).click();
+    await panel.getByRole("button", { name: /^Back to / }).click();
     const dialog = panel.getByRole("dialog", { name: "Unsaved changes" });
     await dialog.getByRole("button", { name: "Save", exact: true }).click();
     await expect(dialog).toHaveCount(0);
@@ -262,7 +262,7 @@ test.describe("UX2 discard dialog navigation", () => {
       const release = await holdCatalogWrites(page);
       const { panel, fixture } = await setup(page);
       await panel.getByRole("textbox", { name: "Plan name" }).fill("Held edit");
-      await panel.getByRole("button", { name: "Cancel", exact: true }).click();
+      await panel.getByRole("button", { name: /^Back to / }).click();
       const dialog = panel.getByRole("dialog", { name: "Unsaved changes" });
       await dialog.getByRole("button", { name: "Save", exact: true }).click();
       await sendIntent(page, fixture.panelTag, {
@@ -292,7 +292,7 @@ test.describe("UX2 discard dialog navigation", () => {
     const { panel } = await setup(page);
     await panel.getByRole("textbox", { name: "Plan name" }).fill("Discarded edit");
     await panel.getByRole("button", { name: "Save", exact: true }).click();
-    await panel.getByRole("button", { name: "Cancel", exact: true }).click();
+    await panel.getByRole("button", { name: /^Back to / }).click();
     const dialog = panel.getByRole("dialog", { name: "Unsaved changes" });
     await dialog.getByRole("button", { name: "Discard", exact: true }).click();
     await expect(dialog).toHaveCount(0);
@@ -313,7 +313,7 @@ test.describe("UX2 discard dialog navigation", () => {
     await sendIntent(page, fixture.panelTag, {
       type: "set-notice", notice: { tone: "info", key: "v4_test_notice_status_refreshed", fallback: "Status refreshed" },
     });
-    await panel.getByRole("button", { name: "Cancel", exact: true }).click();
+    await panel.getByRole("button", { name: /^Back to / }).click();
     const dialog = panel.getByRole("dialog", { name: "Unsaved changes" });
     await dialog.getByRole("button", { name: "Save", exact: true }).click();
     await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
@@ -358,7 +358,7 @@ test.describe("UX2 discard dialog navigation", () => {
     await page.route("**/chunks/catalog-writes-*.js", (route) => route.abort());
     const { panel } = await setup(page);
     await panel.getByRole("textbox", { name: "Plan name" }).fill("Kept draft");
-    await panel.getByRole("button", { name: "Cancel", exact: true }).click();
+    await panel.getByRole("button", { name: /^Back to / }).click();
     const dialog = panel.getByRole("dialog", { name: "Unsaved changes" });
     await page.evaluate(() => {
       const shell = document.querySelector("matic-map-panel-v0-4-0").shadowRoot.querySelector("matic-map-shell-v4");
@@ -378,7 +378,7 @@ test.describe("UX2 discard dialog navigation", () => {
     test(`disconnect cancels a deferred dialog save and ignores late ${outcome}`, async ({ page }) => {
       const { panel } = await setup(page);
       await panel.getByRole("textbox", { name: "Plan name" }).fill("Kept after disconnect");
-      await panel.getByRole("button", { name: "Cancel", exact: true }).click();
+      await panel.getByRole("button", { name: /^Back to / }).click();
       const dialog = panel.getByRole("dialog", { name: "Unsaved changes" });
       await page.evaluate(() => window.__panelFixture.deferNextService());
       await dialog.getByRole("button", { name: "Save", exact: true }).click();
@@ -553,7 +553,12 @@ for (const draft of ["plan","area"]) {
     } else {
       await panel.getByRole("button",{name:"Clean an area",exact:true}).click();
       await expect.poll(() => panel.evaluate(el => el.getWorkspaceSnapshot().resources.areas.status)).toBe("ready");
-      await panel.getByRole("button",{name:"Paint",exact:true}).click();
+      // Areas not read yet when it was tapped open as an empty list.
+      const draw = panel.getByRole("button",{name:"Draw an area",exact:true});
+      const paint = panel.getByRole("button",{name:"Paint",exact:true});
+      await expect(draw.or(paint)).toBeVisible();
+      if (await draw.isVisible()) await draw.click();
+      await paint.click();
       const map = panel.getByRole("region",{name:"Interactive map"});
       await map.focus();
       await expect(map).toBeFocused();

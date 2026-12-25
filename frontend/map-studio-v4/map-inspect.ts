@@ -257,23 +257,31 @@ const roomDetails = (context: InspectContext, inspected: Extract<Inspected, { ki
   const { state, scene, t, intent, inspect } = context;
   const room = scene.metadata.rooms.find(({ id }) => id === inspected.roomId);
   if (!room) return null;
-  const rows: (readonly [string, string])[] = [size(context, ringArea(room.boundary) * scene.metadata.metersPerCell ** 2)];
+  // One line under the name and size, so the card leaves the map in view.
+  const facts: string[] = [];
   const catalog = state.resources.plans.status === "ready" ? state.resources.plans.value?.rooms ?? [] : [];
   const identity = resolveSceneRoom(room, catalog);
   const roomId = identity.status === "resolved" ? identity.roomId : null;
   const completed = roomId === null ? null : state.roomsLastCleaned[roomId];
   const roomSettings = catalog.find((item) => item.roomId === roomId);
-  const note = [
-    typeof completed === "string" ? t("v4_room_cleaned_when", "Cleaned {when}", { when: formatRelativeDate(completed, context.dates) }) : null,
-    roomSettings?.sharedCadenceProgress?.mopDue ? t("v4_room_mop_due", "Mop due") : null,
-  ].filter(Boolean).join(" · ");
   const floorTypes = state.floorTypes?.status === "ready" ? state.floorTypes : null;
   const on = (outlines: readonly Polygon[] | undefined) => outlines?.some((ring) => pointInPolygon(inspected.at.x, inspected.at.y, ring));
   const floor = on(floorTypes?.vent) ? t("v4_key_vent", "Floor vent") : on(floorTypes?.carpet) ? t("v4_key_carpet", "Carpet") : null;
-  if (floor) rows.push([t("v4_inspect_here", "Where you tapped"), floor]);
+  if (floor) facts.push(t("v4_inspect_here", "{floor} where you tapped", { floor }));
   if (state.currentArea && roomKey(state.currentArea) === roomKey(room.name)) {
-    rows.push([t("v4_inspect_robot", "Robot"), t("v4_inspect_robot_here", "In this room")]);
+    facts.push(t("v4_inspect_robot_here", "Robot is here"));
   }
+  // While a clean is out, the card says where this room stands in it; its own starts would only wait.
+  const busy = ["cleaning", "paused", "recharging", "heading_to_sink", "waiting_for_refill"].includes(state.activity);
+  const queue = busy && state.resources.queue.value?.entryId === state.selection.entryId ? state.resources.queue.value : null;
+  if (queue?.steps.length && roomId) {
+    const inQueue = (item: { kind: string; id: string }) => item.kind === "room" && item.id === roomId;
+    const step = queue.steps.find(inQueue);
+    facts.push(step ? step.position === "current" ? t("v4_queue_current", "Cleaning now") : t("v4_inspect_queue_next", "Coming up in this clean")
+      : queue.past.some(inQueue) ? t("v4_inspect_queue_done", "Done in this clean") : t("v4_inspect_queue_absent", "Not in this clean"));
+  }
+  if (typeof completed === "string") facts.push(t("v4_room_cleaned_when", "Cleaned {when}", { when: formatRelativeDate(completed, context.dates) }));
+  if (roomSettings?.sharedCadenceProgress?.mopDue) facts.push(t("v4_room_mop_due", "Mop due"));
   const floorZones = visibleZones(state)?.filter((zone) => isFloorZone(zone.kind) && insideZone(zone, inspected.at)) ?? [];
   const canAct = canActOnRoom(state);
   const { draft, stain, spot } = inspected;
@@ -288,7 +296,7 @@ const roomDetails = (context: InspectContext, inspected: Extract<Inspected, { ki
     }) };
   }
   const enabled = canStartMotion(state) && canSelectRooms(state);
-  const blocked = canAct && roomId && !enabled ? heldReasonKey(state) ?? motionBlockReason(state) : null;
+  const blocked = canAct && roomId && !busy && !enabled ? heldReasonKey(state) ?? motionBlockReason(state) : null;
   const actionReason = blocked ? t(blocked.reasonKey, blocked.reason) : undefined;
   if (stain && stains && roomId) {
     const replaced = spot !== state.resources.entry?.mapSessionKey;
@@ -307,10 +315,10 @@ const roomDetails = (context: InspectContext, inspected: Extract<Inspected, { ki
   const reasonId = actionReason ? "inspect-action-reason" : undefined;
   return {
     title: room.name,
-    rows,
-    note,
+    rows: [size(context, ringArea(room.boundary) * scene.metadata.metersPerCell ** 2)],
+    note: facts.join(" · "),
     ...(actionReason ? { actionReason } : {}),
-    actions: [...canAct && roomId ? [
+    actions: [...canAct && roomId && !busy ? [
       button(t("v4_inspect_clean_room", "Clean"), () => intent({ type: "clean-inspected-room", roomId }), !enabled, reasonId, "ms-btn--primary"),
       // A link, or a map replaced since the tap, leaves only the room to go to.
       canGoToSpot(state, inspected)
@@ -411,29 +419,32 @@ export const inspectPanel = (context: InspectContext) => {
       : inspected.kind === "zone" ? zoneDetails(context, inspected)
         : trailDetails(context, inspected);
   if (!details) return nothing;
+  // One fact reads beside the name, so the card covers less of the map.
+  const fact = details.rows.length === 1 ? details.rows[0]! : null;
   return html`
     <style>
       .inspect { padding: var(--ms-space-2) var(--ms-space-3); font: var(--ms-t-meta); }
       .inspect:has(.zone-edit) { inline-size: 100%; }
       .inspect header { display: flex; align-items: center; justify-content: space-between; gap: var(--ms-space-2); }
-      .inspect h2 { margin: 0; font: var(--ms-t-meta); font-weight: var(--ms-w-medium); overflow-wrap: anywhere; }
+      .inspect h2 { flex: 1; margin: 0; font: var(--ms-t-meta); font-weight: var(--ms-w-medium); overflow-wrap: anywhere; }
       .inspect dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.125rem var(--ms-space-2); margin: var(--ms-space-1) 0 0; }
       .inspect dt { color: var(--ms-text-quiet); }
       .inspect dd { margin: 0; overflow-wrap: anywhere; }
       .inspect p { margin: var(--ms-space-1) 0 0; color: var(--ms-text-quiet); font: var(--ms-t-meta); }
       .inspect-actions { display: flex; flex-wrap: wrap; gap: var(--ms-space-1); margin-block-start: var(--ms-space-2); }
       .inspect-actions:empty { display: none; }
-      .inspect-actions > :is(.ms-btn--primary, .ms-btn--secondary) { flex: 1 1 auto; }
+      .inspect-actions > :is(.ms-btn--primary, .ms-btn--secondary) { flex: 1 1 40%; }
     </style>
     <section ${keepInView(inspected, inspected.kind === "robot" ? null : inspected.kind === "zone" ? inspected.at : inspectMarker(context.state, inspected), !!details.edit)}
       class="inspect ms-surface ms-surface--floating" data-inspect=${inspected.kind} aria-labelledby="inspect-title">
       <header>
         <h2 id="inspect-title" aria-live="polite">${details.title}</h2>
+        ${fact ? html`<span class="ms-meta" aria-live="polite"><span class="ms-sr-only">${fact[0]} </span>${fact[1]}</span>` : nothing}
         <button class="ms-btn ms-btn--icon" type="button" aria-label=${t("v4_inspect_close", "Close details")}
           title=${t("v4_inspect_close", "Close details")} @click=${close}>${icon(iconClose)}</button>
       </header>
-      <dl aria-live="polite" ?hidden=${!details.rows.length}>${details.rows.map(([term, detail]) => html`<dt>${term}</dt><dd>${detail}</dd>`)}</dl>
-      ${details.note ? html`<p>${details.note}</p>` : nothing}
+      <dl aria-live="polite" ?hidden=${!!fact || !details.rows.length}>${(fact ? [] : details.rows).map(([term, detail]) => html`<dt>${term}</dt><dd>${detail}</dd>`)}</dl>
+      ${details.note ? html`<p aria-live="polite">${details.note}</p>` : nothing}
       ${details.edit ?? html`<div class="inspect-actions">${details.actions}</div>`}
       ${details.actionReason ? html`<p id="inspect-action-reason">${details.actionReason}</p>` : nothing}
     </section>

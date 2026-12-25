@@ -8,7 +8,7 @@ import "./rooms-view";
 // Home's chunk: Rooms, and the pieces of Home the shell renders, which load
 // with a shortcut, a clean's queue or Rooms.
 export * from "./space-shell";
-export { roomTapAnnouncement, roomsCancel, roomsSummary } from "./rooms-view";
+export { roomTapAnnouncement, roomsSummary } from "./rooms-view";
 export { HomeShortcutList } from "./home-shortcuts";
 export { LiveQueuePanel } from "./queue-panel";
 

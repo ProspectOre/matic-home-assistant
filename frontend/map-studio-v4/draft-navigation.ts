@@ -43,7 +43,8 @@ export const needsDraftConfirmation = (state: WorkspaceState, intent: WorkspaceI
     case "select-entry": return intent.entryId !== state.selection.entryId;
     case "set-history": return true;
     case "dismiss-top-layer":
-      return !state.dialog && !state.precisionOpen && !state.fullMap && !roomSheetOpen(state);
+      // A new area's review steps back to its drawing, which keeps it.
+      return parentOf(state) !== "draw" && !state.dialog && !state.precisionOpen && !state.fullMap && !roomSheetOpen(state);
     default: return false;
   }
 };

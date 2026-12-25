@@ -348,10 +348,16 @@ class MaticBatterySensor(MaticEntity, SensorEntity):
     """Matic battery percentage."""
 
     entity_description = BATTERY_DESCRIPTION
+    # Matic Map finds this entry's battery by these two; history needs neither.
+    _unrecorded_attributes = frozenset({"matic_entry_id", "matic_metric"})
 
     def __init__(self, entry: MaticConfigEntry) -> None:
         super().__init__(entry)
         self._attr_unique_id = f"{self.session.info.serial_number}_battery"
+        self._attr_extra_state_attributes = {
+            "matic_entry_id": entry.entry_id,
+            "matic_metric": "battery",
+        }
 
     @property
     def native_value(self) -> int | None:

@@ -234,8 +234,66 @@ test("check caps a twelve-photo route and unlocking a stop restores the picker",
   await controls.getByRole("button", { name: "Remove stop 2" }).click();
   await expect(controls.getByText("8 of 12 photos")).toBeVisible();
   await expect(add).toBeVisible();
-  await controls.getByRole("button", { name: "Close" }).click();
+  await controls.getByRole("button", { name: "Back to Photos" }).click();
+  await expect(controls.getByRole("button", { name: "New photo check" })).toBeVisible();
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+});
+
+test("browser Back takes the arrow's step through Photos, and leaves no dead entry behind", async ({ page }) => {
+  const controls = await photoActions(page);
+  const panel = page.locator("matic-map-panel-v0-4-0");
+  const start = controls.getByRole("button", { name: "New photo check" });
+  const heading = (name) => controls.getByRole("heading", { name, exact: true });
+  const workflow = () => panel.evaluate((element) => element.getWorkspaceSnapshot().workflow);
+  const entry = () => page.evaluate(() => [history.length, history.state?.maticPage ?? 0]);
+  await start.click();
+  await expect(heading("Photo check")).toBeVisible();
+  await controls.getByRole("button", { name: "Photo privacy" }).click();
+  await expect(heading("Photo privacy")).toBeVisible();
+  await page.goBack();
+  await expect(heading("Photo check")).toBeVisible();
+  await page.goBack();
+  await expect(start).toBeVisible();
+  expect(await workflow()).toBe("photos");
+  // The arrow takes the entry with it.
+  await start.click();
+  await controls.getByRole("button", { name: "Back to Photos" }).click();
+  await expect.poll(async () => (await entry())[1]).toBe(0);
+  // So does another space.
+  await start.click();
+  await expect.poll(async () => (await entry())[1]).toBe(1);
+  await spaceTab(panel, "Plans").click();
+  await expect.poll(async () => (await entry())[1]).toBe(0);
+  expect(await workflow()).toBe("plans");
+});
+
+test("the Photos tab leaves every page of Photos at once", async ({ page }) => {
+  const controls = await photoActions(page);
+  const panel = page.locator("matic-map-panel-v0-4-0");
+  const start = controls.getByRole("button", { name: "New photo check" });
+  await start.click();
+  await controls.getByRole("button", { name: "Photo privacy" }).click();
+  await expect(controls.getByRole("heading", { name: "Photo privacy", exact: true })).toBeVisible();
+  await spaceTab(panel, "Photos").click();
+  await expect(start).toBeVisible();
+  await expect.poll(() => page.evaluate(() => history.state?.maticPage ?? 0)).toBe(0);
+});
+
+test("browser Back leaves Photos while a check from the builder runs", async ({ page }) => {
+  const controls = await photoActions(page);
+  await controls.getByRole("button", { name: "New photo check" }).click();
+  await controls.getByLabel("Add a stop").selectOption("r:r1");
+  await page.evaluate(() => { window.__tourResponse = new Promise(() => {}); });
+  await controls.getByRole("button", { name: "Start check" }).click();
+  await expect(controls).toHaveAttribute("live", "");
+  await expect.poll(() => page.evaluate(() => history.state?.maticPage ?? 0)).toBe(0);
+  // Escape isn't kept from the rest of the page either.
+  await page.evaluate(() => window.addEventListener("keydown", (event) => { window.__escaped = event.key; }, { once: true }));
+  await controls.getByRole("button", { name: "Stop check" }).press("Escape");
+  expect(await page.evaluate(() => window.__escaped)).toBe("Escape");
+  // As from Photos' first page: the entry before Matic Map.
+  await page.goBack();
+  await expect(page).toHaveURL("about:blank");
 });
 
 test("Start still says why it is off after the open save form loses its last stop", async ({ page }) => {
@@ -308,7 +366,7 @@ test("a route is saved in Home Assistant without the AI question, then renamed, 
   await button("Save").click();
   await expect(controls.getByText("Route updated.")).toBeVisible();
   await expect(controls.getByRole("heading", { name: "Front rooms" })).toBeVisible();
-  await button("Close").click();
+  await button("Back to Photos").click();
   await expect(controls.locator(".saved-route")).toHaveText(/Front rooms\s*Kitchen, Back door\s*Start/);
 
   await button("Edit Front rooms").click();
@@ -336,7 +394,7 @@ test("Start on a saved route runs it by its ID and leaves no last check behind",
   await button("New photo check").click();
   await controls.getByLabel("Add a stop").selectOption("r:r1");
   await save(controls, "Morning check");
-  await button("Close").click();
+  await button("Back to Photos").click();
   await page.evaluate(() => { window.__tourResponse = {robots:[{entity_id:"vacuum.synthetic",photos:[{room:"Kitchen"}]}]}; });
   await button("Start Morning check").click();
   await expect(controls.getByRole("heading", { name: "Check finished" })).toBeFocused();
@@ -370,7 +428,7 @@ test("Run again reopens the last unsaved check and never repeats AI consent", as
   await controls.locator("summary").click();
   await expect(controls.getByLabel("AI task")).toHaveValue("");
   await expect(controls.getByRole("textbox", {name:"Question",exact:true})).toHaveCount(0);
-  await button("Close").click();
+  await button("Back to Photos").click();
   // Another person, or another map, has no last check here.
   const owner = await controls.evaluate(el => el.userKey);
   await controls.evaluate(el => {el.userKey="another-user";});

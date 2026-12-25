@@ -383,7 +383,7 @@ export class EffectController {
         if (!this.#disposed && scope === this.#pinScope(current) && this.#pinContextActive(current)) {
           this.#pinImportFailureScope = scope;
           this.#store.dispatch({ type: "result", homePins: { status: "error", pins: [] },
-            notice: notice("warning", "v4_shortcuts_unavailable", "Home Assistant couldn't load your home shortcuts.") });
+            notice: notice("warning", "v4_shortcuts_unavailable", "Couldn't load your home shortcuts.") });
         }
         return null;
       });
@@ -810,7 +810,7 @@ export class EffectController {
       resources: { scene: resource("error", null, "history-source-missing"), pose: resource("idle", null) },
       map: { available: false, exactPose: false },
       historyCameras: {},
-      notice: notice("warning", "v4_history_source_missing", "This saved map is no longer available. Choose another map or return to Live."),
+      notice: notice("warning", "v4_history_source_missing", "This saved map is gone. Choose another, or go back to Live."),
     });
   }
 

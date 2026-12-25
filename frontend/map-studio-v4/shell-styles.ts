@@ -148,6 +148,8 @@ export const shellStyles = [tokens, base, controls, statusStyles, css`
     /* The panel beside the map renders before any workflow chunk, so its spacing loads with the shell. */
     .workflow { display: flex; flex: 1; flex-direction: column; min-block-size: 0; padding: var(--ms-space-4); overflow: hidden; }
     .workflow-body { flex: 1; min-block-size: 0; overflow: auto; overscroll-behavior: contain; }
+    /* Room for a focus ring inside the scroller's edges. */
+    :is(.sheet-body, .workflow-body) { margin: -4px; padding: 4px; }
     /* Height < 480, beside the map: tighter edges, and the status stays in view
        while the panel scrolls if large text leaves its body no room. */
     .wide.compact .inspector { --ms-space-4: 0.75rem; overflow: auto; }
@@ -247,7 +249,7 @@ export const shellStyles = [tokens, base, controls, statusStyles, css`
     }
     .narrow .sheet-panel { display: flex; flex: auto; flex-direction: column; min-block-size: 0; }
     /* On a short sheet the pinned heading and notice give the body at least half. */
-    .narrow .sheet-body { flex: auto; min-block-size: 0; padding-block-end: var(--ms-space-1); overflow: auto; overscroll-behavior: contain; }
+    .narrow .sheet-body { flex: auto; min-block-size: 0; overflow: auto; overscroll-behavior: contain; }
     .narrow .ms-select[slot="floor"] { max-inline-size: 8rem; }
     .narrow .robot-name { max-inline-size: min(8rem, 36%); }
 

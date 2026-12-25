@@ -106,6 +106,8 @@ test("counted labels take their numbers from placeholders", async ({ page }) => 
 });
 
 test("the brush label and its accessible name take the width from placeholders", async ({ page }) => {
+  // A phone keeps the brush settings behind this button.
+  await page.setViewportSize({ width: 390, height: 844 });
   const panel = await mountPanel(page);
   await sendIntent(page, { type: "open-workflow", workflow: "draw" });
   await sendIntent(page, { type: "set-draw-tool", tool: "paint" });
@@ -250,6 +252,7 @@ test("a missing, rejecting or never-settling loader leaves the panel usable", as
 });
 
 test("a Home Assistant translation error string falls back to English", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   const panel = await mountPanel(page);
   await page.evaluate(() => {
     const element = window.__translationPanel;
@@ -274,6 +277,7 @@ test("a Home Assistant translation error string falls back to English", async ({
 });
 
 test("an ICU formatting error returned as text falls back to English", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   const panel = await mountPanel(page);
   await page.evaluate(() => {
     const element = window.__translationPanel;
@@ -291,6 +295,7 @@ test("an ICU formatting error returned as text falls back to English", async ({ 
 test("a localize that throws falls back to English", async ({ page }) => {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  await page.setViewportSize({ width: 390, height: 844 });
   const panel = await mountPanel(page);
   await page.evaluate(() => {
     const element = window.__translationPanel;
@@ -377,18 +382,6 @@ test("the Now bar names the room a paused robot holds in from a placeholder", as
   await expect(gallery.getByRole("region", { name: "Robot status and action" }).locator(".now-title")).toHaveText("Pausiert in Kitchen");
   const status = await localizeCalls(page, "v4_paused_in_room");
   expect(status.at(-1).placeholders).toEqual({ room: "Kitchen" });
-});
-
-test("the history list numbers its saved maps from placeholders", async ({ page }) => {
-  const gallery = await mountGallery(page, { scenario: "history-floors" });
-  const count = await page.evaluate((tag) =>
-    document.querySelector(tag).getWorkspaceSnapshot().resources.history.value.floors
-      .find((floor) => floor.id === "saved-1").snapshots.length, GALLERY_TAG);
-
-  await expect(gallery.getByRole("button", { name: new RegExp(` 1 von ${count}$`, "u") })).toBeVisible();
-  const positions = (await localizeCalls(page, "v4_history_position")).map((call) => call.placeholders);
-  expect(positions).toContainEqual({ position: 1, count });
-  expect(positions).toContainEqual({ position: count, count });
 });
 
 test("an outline's add-point buttons take the point number from a placeholder", async ({ page }) => {

@@ -104,7 +104,7 @@ export class SpatialHistory {
           resources: { scene: resource("error", null, "history-source-missing"), pose: resource("idle", null) },
           map: { available: false, exactPose: false },
           historyCameras: {},
-          notice: notice("warning", "v4_history_source_missing", "This saved map is no longer available. Choose another map or return to Live."),
+          notice: notice("warning", "v4_history_source_missing", "This saved map is gone. Choose another, or go back to Live."),
         });
       }
     } catch (error) {

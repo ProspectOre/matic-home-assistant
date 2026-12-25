@@ -153,7 +153,7 @@ test("mixed targets, map verification and alarms never manufacture progress", ()
     robotRun: { phase: null, percent: 100, remainingSeconds: 60 },
   };
   assert.equal(statusCopy(active).title, "Cleaning Rug");
-  assert.equal(statusCopy(active).detail, "");
+  assert.equal(statusCopy(active).detail, "92% battery");
   assert.equal(statusCopy(active).estimate, undefined);
   for (const lastRun of [null, { ...active.lastRun, roomCount: 0, completedRoomCount: 0 }]) {
     assert.doesNotMatch(statusCopy({ ...active, lastRun }).detail, /rooms|0 of/u);

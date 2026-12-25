@@ -305,7 +305,7 @@ export const deleteArea = async (context: CatalogWriteContext): Promise<void> =>
     const latest = store.value;
     if (latest.workflow === "areaReview" && latest.selection.areaId === areaId && latest.selection.entryId === state.selection.entryId) {
       context.effects.selectArea(null);
-      store.dispatch({ type: "transition", workflow: latest.areaOrigin === "home" ? "none" : "areas" });
+      store.dispatch({ type: "transition", workflow: latest.areaFromList ? "areas" : "none" });
     }
     await context.effects.loadAreas();
     // Home Assistant took the area out of every plan that cleaned it.

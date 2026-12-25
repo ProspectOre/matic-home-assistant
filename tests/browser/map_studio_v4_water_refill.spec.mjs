@@ -31,7 +31,7 @@ test("a refill trip names itself, keeps Stop and holds back Pause, Resume and St
   }, HARNESS);
   expect(result).toEqual([
     { activity: "heading_to_sink", title: "Heading to the sink", detail: "Out of water. Cleaning carries on after a refill.", now: ["stop"], canStart: false },
-    { activity: "waiting_for_refill", title: "Waiting for a water refill", detail: "Refill the water tank and close the lid. Cleaning carries on after that.", now: ["stop"], canStart: false },
-    { activity: "paused", title: "Paused", detail: "Cleaning can resume", now: ["resume", "stop"], canStart: false },
+    { activity: "waiting_for_refill", title: "Waiting for a water refill", detail: "Refill the water tank and close the lid to carry on.", now: ["stop"], canStart: false },
+    { activity: "paused", title: "Paused", detail: expect.stringMatching(/^\d+% battery$/), now: ["resume", "stop"], canStart: false },
   ]);
 });

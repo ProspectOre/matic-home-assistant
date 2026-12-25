@@ -46,13 +46,13 @@ export const describeMap = (state: WorkspaceState, localize?: Localize): string 
     }
     return t(
       "v4_saved_map_description",
-      "Saved read-only map for {floor}. Live robot position is hidden.",
+      "Saved map for {floor}, read only. The robot isn't shown.",
       { floor: state.floor.displayName },
     );
   }
   // The missing-map message or Home status already explains a pending or unavailable map.
   if (!canShowLiveMap(state)) return state.coherence === "verifying"
-    ? t("v4_map_transition_hint", "Room selection is not available yet.") : "";
+    ? t("v4_map_transition_hint", "Can't choose rooms yet.") : "";
   const pose = canShowExactPose(state)
     ? t("v4_robot_position_verified", "The robot's position is confirmed.")
     : state.seen
@@ -72,7 +72,6 @@ export class MaticMapCanvasV4 extends LitElement {
     dates: { attribute: false },
     // Draw's point editor, loaded and built by the shell (shell.ts #outline).
     outlineEditor: { attribute: false },
-    renderDrawTools: { attribute: false },
     drawReady: { type: Boolean },
     onDrawOverlayStatus: { attribute: false },
     retry: { attribute: false },
@@ -213,7 +212,6 @@ export class MaticMapCanvasV4 extends LitElement {
   dates?: DateFormat;
   backend?: MaticBackend | null;
   outlineEditor?: OutlineEditor;
-  renderDrawTools?: (layout: "row") => TemplateResult | undefined;
   drawReady = false;
   onDrawOverlayStatus?: (status: RendererModuleStatus) => void;
   retry?: (event: Event) => void;
@@ -258,10 +256,6 @@ export class MaticMapCanvasV4 extends LitElement {
       container: () => this.renderRoot?.querySelector<HTMLElement>(".camera-steps") ?? null,
       items: "button",
       shownOnly: true,
-    });
-    new RovingFocusController(this, {
-      container: () => this.renderRoot?.querySelector<HTMLElement>(".draw-tools") ?? null,
-      items: "button",
     });
   }
 
@@ -548,7 +542,7 @@ export class MaticMapCanvasV4 extends LitElement {
     // Failed only: a brief load needs no notice, a lost chunk needs a way out.
     const tools = this.#cameraTools.status === "failed"
       ? status("failed", {
-        failed: { key: "v4_camera_tools_failed", fallback: "Map camera controls didn't load. Reload the page to try again." },
+        failed: { key: "v4_camera_tools_failed", fallback: "Map camera controls didn't load." },
       }) : nothing;
     const detail = (message: string) => html`<p class="detail-notice" role="status">${message}</p>`;
     // The store keeps following on through a pose gap; say why the camera holds still.
@@ -561,7 +555,7 @@ export class MaticMapCanvasV4 extends LitElement {
       }) : nothing;
     const simplified = showScene && this.#rendererMode === "canvas2d"
       && (topView(state) !== "top" || state.appearance === "photo")
-      ? detail(this.#t("v4_map_simplified_detail", "Showing a simplified map because full graphics support is unavailable.")) : nothing;
+      ? detail(this.#t("v4_map_simplified_detail", "Simplified map. This browser can't show 3D.")) : nothing;
     const limited = showScene && this.#surfaceDetail
       ? detail(this.#surfaceDetail === "sampled"
         ? this.#t("v4_surface_sampled", "This map is missing some detail.")
@@ -624,7 +618,7 @@ export class MaticMapCanvasV4 extends LitElement {
     return html`<div class="map-controls-pending ms-surface ms-surface--overlay">
       ${chunkStatus(status === "idle" ? "loading" : status, this.localize, retry, {
         loading: { key: "v4_map_controls_loading", fallback: "Loading map controls…" },
-        failed: { key: "v4_map_controls_failed", fallback: "Map controls didn't load. Reload the page to try again." },
+        failed: { key: "v4_map_controls_failed", fallback: "Map controls didn't load." },
       })}
     </div>`;
   }
@@ -758,12 +752,6 @@ export class MaticMapCanvasV4 extends LitElement {
     `;
   }
 
-  #renderDock(showScene: boolean) {
-    const state = this.state;
-    return showScene && state.workflow === "draw" && !this.narrow && this.#drawToolsReady()
-      ? this.renderDrawTools?.("row") : nothing;
-  }
-
   #showScene(): boolean {
     const state = this.state;
     return state.host.robotCount > 0 && state.map.available
@@ -816,7 +804,6 @@ export class MaticMapCanvasV4 extends LitElement {
           ${this.outlineEditor?.renderScale() ?? nothing}
         ` : nothing}
 
-        ${this.#renderDock(showScene)}
         ${showScene ? this.#legends() : nothing}
 
         ${message ? html`

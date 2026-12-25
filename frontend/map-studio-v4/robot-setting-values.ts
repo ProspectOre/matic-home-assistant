@@ -1,3 +1,4 @@
+import { defaultValue } from "./cleaning-default-value";
 import type { HassEntityLike, ReportedState, RobotSettingKey } from "./contracts";
 import { formatDateTime } from "./localize";
 
@@ -34,10 +35,6 @@ export const tiptoeState = (state: SettingSource) => {
 export type CleaningDefaultKey = Extract<RobotSettingKey, "cleaning_mode" | "coverage_setting">;
 
 const isDefault = (key: RobotSettingKey): key is CleaningDefaultKey => key === "cleaning_mode" || key === "coverage_setting";
-
-/** A default as its select entity reports it; null while the entity has none. */
-const defaultValue = ({ state, attributes }: HassEntityLike): string | null =>
-  Array.isArray(attributes?.options) && attributes.options.includes(state) ? state ?? null : null;
 
 /** The water-flow multiplier in the robot's 0.1 steps, such as "1.2"; null while the entity has none. */
 const waterFlow = ({ state }: HassEntityLike): string | null => {

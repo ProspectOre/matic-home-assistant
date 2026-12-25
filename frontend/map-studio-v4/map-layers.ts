@@ -60,7 +60,7 @@ const mapKey = ({ state, t, marked }: MapKeyContext) => {
   if (!rows.length) return nothing;
   // Live coverage can add rows at any moment. Keep them off the map until asked.
   const compact = (live && state.activity === "cleaning")
-    || state.workflow === "runs" && state.narrowHint && trail
+    || state.narrowHint
     || live && state.wifiSignal?.status === "ready" && state.wifiSignal.cells.length > 0;
   return html`<details class="map-key ms-surface ms-surface--floating" ?open=${!compact}>
     <summary>${t("v4_map_key", "Map key")}</summary>
@@ -99,9 +99,10 @@ export const mapLegends = (context: MapLegendsContext) => {
     ? wifiLegend({ layer: state.wifiSignal, compact: state.narrowHint || matchMedia("(max-width: 850px), (max-height: 620px)").matches || key !== nothing, scene, spot, locale: state.locale, imperial: state.imperial, t }) : nothing;
   if (key === nothing && wifi === nothing && inspect === nothing) return nothing;
   // --clear is the camera steps' inset and height plus a gap, so a card above them never covers them.
+  // The scroller's padding, taken back by its margin, keeps it from cutting off a card's shadow.
   return html`
     <style>
-      .map-legends { --clear: calc(0.75rem + var(--ms-control) + 2 * var(--ms-space-1) + var(--ms-space-2)); position: absolute; z-index: 4; inset-inline-start: max(0.75rem, var(--ms-safe-start, 0px)); inset-block-end: calc(var(--clear) + var(--map-sheet-offset, 0px)); display: flex; flex-direction: column; align-items: start; gap: var(--ms-space-2); inline-size: min(17rem, calc(100% - 1.5rem)); max-block-size: calc(100% - 2 * var(--clear) - var(--map-sheet-offset, 0px)); overflow-y: auto; overscroll-behavior: contain; pointer-events: none; }
+      .map-legends { box-sizing: content-box; margin: -0.75rem -0.75rem -1rem; padding: 0.75rem 0.75rem 1rem; --clear: calc(0.75rem + var(--ms-control) + 2 * var(--ms-space-1) + var(--ms-space-2)); position: absolute; z-index: 4; inset-inline-start: max(0.75rem, var(--ms-safe-start, 0px)); inset-block-end: calc(var(--clear) + var(--map-sheet-offset, 0px)); display: flex; flex-direction: column; align-items: start; gap: var(--ms-space-2); inline-size: min(17rem, calc(100% - 1.5rem)); max-block-size: calc(100% - 2 * var(--clear) - var(--map-sheet-offset, 0px)); overflow-y: auto; overscroll-behavior: contain; pointer-events: none; }
       .map-legends:has(.wifi-legend, .inspect) { inset-block-end: calc(1rem + var(--map-sheet-offset, 0px)); max-block-size: calc(100% - 5.5rem - var(--map-sheet-offset, 0px)); inline-size: min(17rem, calc(100% - 5.5rem)); }
       /* On a short map a card may cover Map options, rather than hide its own actions. */
       @container (max-width: 34rem) { .map-rail:has([data-map-panel]) { z-index: 7; } .map-legends:has(.inspect) { z-index: 6; --most: calc(100% - var(--map-sheet-offset, 0px)); inset-block-end: calc(var(--clear) + var(--map-sheet-offset, 0px)); max-block-size: max(var(--most) - 2 * var(--clear), min(13rem, var(--most) - var(--clear) - 0.75rem)); inline-size: calc(100% - 1.5rem); } .map-legends > .inspect { inline-size: 100%; } .map-legends:has(.inspect) .map-key { display: none; } }

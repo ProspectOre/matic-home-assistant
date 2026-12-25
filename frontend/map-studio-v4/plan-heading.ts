@@ -6,7 +6,7 @@ import { controls } from "./controls";
 import { icon } from "./icons";
 import { iconOverflow } from "./workflow-icons";
 import { base, tokens } from "./tokens";
-import type { Localize, NoButtonAction, PrimaryAction, WorkspaceIntent, WorkspaceState } from "./contracts";
+import type { Localize, WorkspaceIntent, WorkspaceState } from "./contracts";
 import { PLAN_TOOLS_TAG, PLAN_VIEWS_TAG, PLANS_SPACE_TAG } from "./element-tags";
 import { WORKSPACE_INTENT_EVENT } from "./map-canvas";
 import { MenuController } from "./menu-controller";
@@ -176,57 +176,14 @@ export const planTools = (state: WorkspaceState, localize: Localize | undefined,
   @matic-workspace-intent=${capture}
 ></${planToolsTag}>`;
 
-/**
- * Done or Cancel returns to Run, or to the picker for a new
- * plan, asking first when there are edits. Only a save in flight holds it,
- * and then Save's own reason line, when shown, is Cancel's too.
- */
-export const planCancel = (
-  state: WorkspaceState,
-  primary: PrimaryAction | NoButtonAction | null,
-  t: Translate,
-  leave: (intent: WorkspaceIntent, launcher: EventTarget | null) => void,
-) => {
-  const busy = state.pendingAction === "save-plan";
-  const done = state.planDraft.id !== null && !state.planDraft.dirty;
-  const reasonId = primary?.id === "save-plan" ? "primary-reason" : "cancel-reason";
-  return html`
-    <button
-      class=${done ? "ms-btn ms-btn--block ms-btn--lg ms-btn--primary" : "ms-btn ms-btn--block ms-btn--lg ms-btn--secondary"}
-      type="button"
-      data-dialog-launcher="discardDraft"
-      aria-disabled=${busy ? "true" : nothing}
-      aria-describedby=${busy ? reasonId : nothing}
-      @click=${(event: Event) => {
-        if (!busy) leave(leavePlanEditor(state), event.currentTarget);
-      }}
-    >${done ? t("v4_action_done", "Done") : t("v4_cancel", "Cancel")}</button>
-    ${busy && reasonId === "cancel-reason" ? html`<p class="action-reason" id=${reasonId}>${t("v4_reason_plan_saving", "Waiting for Home Assistant to save the plan.")}</p>` : nothing}
-  `;
-};
-
-// Draw's Cancel: Your areas for a new area (its one
-// way in, owner 2026-10-13), the area's review when it opened from Redraw,
-// which also reloads the saved outline. Dirty drafts ask first through the
-// launcher's discardDraft.
-export const drawCancel = (
-  state: WorkspaceState,
-  t: Translate,
-  leave: (intent: WorkspaceIntent, launcher: EventTarget | null) => void,
-) => html`
-    <button
-      class="ms-btn ms-btn--block ms-btn--lg ms-btn--secondary"
-      type="button"
-      data-dialog-launcher="discardDraft"
-      @click=${(event: Event) => leave(drawExit(state), event.currentTarget)}
-    >${t("v4_cancel", "Cancel")}</button>
-  `;
-
-/** Where Draw's Back and Cancel go: the saved area, Home, or Your areas. */
-const drawExit = (state: WorkspaceState): WorkspaceIntent =>
-  state.areaDraft.id !== null
-    ? { type: "select-area", areaId: state.areaDraft.id, workflow: "areaReview" }
-    : { type: "open-workflow", workflow: state.areaOrigin === "home" ? "none" : "areas" };
+/** With nothing to save, Edit's button is Done, which leaves as Back does. */
+export const planDone = (state: WorkspaceState, t: Translate, leave: (intent: WorkspaceIntent) => void) =>
+  state.planDraft.id === null || state.planDraft.dirty ? nothing : html`<button
+    class="ms-btn ms-btn--block ms-btn--lg ms-btn--primary"
+    type="button"
+    aria-disabled=${state.pendingAction === "save-plan" ? "true" : nothing}
+    @click=${() => { if (state.pendingAction !== "save-plan") leave(leavePlanEditor(state)); }}
+  >${t("v4_action_done", "Done")}</button>`;
 
 /**
  * Where focus goes after leaving a plan view: Review to the room it opened, a step back from Edit to Run's Edit
@@ -235,7 +192,7 @@ const drawExit = (state: WorkspaceState): WorkspaceIntent =>
  */
 const planFocusTarget = (previous: WorkspaceState, state: WorkspaceState, root: ParentNode): HTMLElement | null | undefined => {
   const panel = root.querySelector(PLANS_SPACE_TAG)?.shadowRoot;
-  // Done or Cancel from a redraw lands on the review's Redraw.
+  // Done or Back from a redraw lands on the review's Redraw.
   if (previous.workflow === "draw" && state.workflow === "areaReview") {
     return previous.areaDraft.id !== null
       ? root.querySelector("[data-redraw]") ?? panel?.querySelector("[data-redraw]")

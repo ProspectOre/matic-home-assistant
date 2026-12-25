@@ -1,8 +1,8 @@
 import { html, nothing } from "lit";
 import type { WorkspaceIntent, WorkspaceState } from "./contracts";
-import { roomSheetOpen } from "./draft-navigation";
-import { icon, iconBack } from "./icons";
+import { leavePlanEditor, roomSheetOpen } from "./draft-navigation";
 import type { Translate } from "./plan-copy";
+import { parentOf } from "./spaces";
 
 /** The room or custom area whose settings are open, by name. */
 const openRoomName = (state: WorkspaceState): string | null => {
@@ -29,22 +29,21 @@ export const panelTitle = (state: WorkspaceState, title: string, t: Translate) =
 };
 
 /**
- * Back from a room's settings to the plan or the room list. Without one open,
- * plan Edit and Choose rooms have none, since Done or Cancel leaves them;
- * undefined means the shell's own Back applies.
+ * Where Back goes from a page inside its workflow: a room's settings to the
+ * plan or the room list, a saved plan's editor to the plan, and a redraw to its
+ * area by the area's own name. Anywhere else it goes to the workflow's parent.
  */
-export const panelBack = (state: WorkspaceState, intent: (intent: WorkspaceIntent) => void, t: Translate) => {
-  const choosing = state.workflow === "rooms";
-  if (!choosing && (state.workflow !== "plan" || state.planView !== "edit")) return undefined;
-  if (!roomSheetOpen(state)) return nothing;
-  const name = choosing ? t("v4_choose_rooms", "Choose rooms")
-    : state.planDraft.name.trim() || (state.planDraft.id ? t("v4_edit_plan", "Edit plan") : t("v4_new_plan", "New plan"));
-  return html`<button
-    class="panel-back ms-btn ms-btn--secondary"
-    type="button"
-    aria-label=${t("v4_back_to", "Back to {name}", { name })}
-    @click=${() => intent({ type: "open-room", roomId: null })}
-  >${icon(iconBack, { directional: true })}<span class="ms-btn__label"><bdi>${name}</bdi></span></button>`;
+export const panelBack = (state: WorkspaceState, t: Translate): { readonly name: string; readonly intent: WorkspaceIntent } | null => {
+  const plan = state.planDraft.name.trim() || (state.planDraft.id ? t("v4_edit_plan", "Edit plan") : t("v4_new_plan", "New plan"));
+  if (roomSheetOpen(state)) {
+    return { name: state.workflow === "rooms" ? t("v4_choose_rooms", "Choose rooms") : plan, intent: { type: "open-room", roomId: null } };
+  }
+  if (parentOf(state) === "areaReview") {
+    return { name: state.areaDraft.name, intent: { type: "select-area", areaId: state.areaDraft.id, workflow: "areaReview" } };
+  }
+  if (state.workflow !== "plan" || state.planView !== "edit") return null;
+  const intent = leavePlanEditor(state);
+  return intent.type === "set-plan-view" ? { name: plan, intent } : null;
 };
 
 /** A room's settings are named by the panel's heading, so the view that opens them moves focus there. */

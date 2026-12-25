@@ -84,23 +84,21 @@ test.describe("a phone on its side", () => {
         element.replaceWorkspaceState({ ...state, draw: { ...state.draw, tool: "outline", circles: [{ x: 2.25, y: 1.75, radius: 0.7 }],
           outline: { closed: true, points: [{ x: 1, y: 1 }, { x: 3.5, y: 1 }, { x: 3.5, y: 2.5 }, { x: 1, y: 2.5 }] } } });
       }, notch);
-      const map = await gallery.locator("matic-map-canvas-v4").boundingBox();
+      const panel = await gallery.locator(".inspector").boundingBox();
       const clear = async (part, at) => {
         const box = await part.boundingBox();
         expect(box.x, at).toBeGreaterThanOrEqual(notch - 1);
-        expect(box.x + box.width, at).toBeLessThanOrEqual(map.x + map.width + 1);
+        expect(box.x + box.width, at).toBeLessThanOrEqual(panel.x + panel.width + 1);
         expect(box.y + box.height, at).toBeLessThanOrEqual(size[1] - 21 + 1);
         return box;
       };
-      const dock = gallery.locator(".map-dock");
-      const outline = await clear(dock, `${size} outline`);
+      const dock = gallery.locator(".sheet-tools");
+      await clear(dock.locator("[data-tool=pan]"), `${size} outline`);
       await gallery.getByRole("button", { name: "Point 4", exact: true }).click();
-      const editor = await clear(gallery.locator(".zone-help"), `${size} editor`);
-      expect(editor.y + editor.height, String(size)).toBeLessThanOrEqual(outline.y);
+      await clear(gallery.locator(".zone-help"), `${size} editor`);
       await gallery.locator("[data-tool=paint]").click();
-      await expect(dock.locator(".draw-tools button")).toHaveCount(8);
-      const paint = await clear(dock, `${size} paint`);
-      expect(paint.height, String(size)).toBeLessThan(80);
+      await expect(dock.locator(".draw-tools button")).toHaveCount(7);
+      const paint = await clear(dock.locator("[data-tool=pan]"), `${size} paint`);
       await dock.locator(".draw-tools button").last().scrollIntoViewIfNeeded();
       const last = await dock.locator(".draw-tools button").last().boundingBox();
       expect(last.x + last.width, String(size)).toBeLessThanOrEqual(paint.x + paint.width + 1);
@@ -125,18 +123,18 @@ test.describe("a phone on its side", () => {
     expect(floor.x + floor.width).toBeLessThanOrEqual(844 - 62);
   });
 
-  test("the drawing tools stay in one row on the map, clear of the point editor", async ({ page }) => {
+  test("the drawing tools stay in the panel, within reach", async ({ page }) => {
     for (const size of [[640, 360], [667, 375], [844, 390]]) {
       const gallery = await stage(page, "draw-points", size);
-      const map = await gallery.locator("matic-map-canvas-v4").boundingBox();
-      const dock = gallery.locator(".map-dock");
+      const panel = await gallery.locator(".inspector").boundingBox();
+      const dock = gallery.locator(".sheet-tools");
       const buttons = dock.locator(".draw-tools button");
       const inside = async (button, tool) => {
         const box = await button.boundingBox();
         const at = JSON.stringify([size, tool, await button.textContent(), box]);
         expect(Math.min(box.width, box.height), at).toBeGreaterThanOrEqual(44);
-        expect(box.x, at).toBeGreaterThanOrEqual(map.x);
-        expect(box.x + box.width, at).toBeLessThanOrEqual(map.x + map.width);
+        expect(box.x, at).toBeGreaterThanOrEqual(panel.x);
+        expect(box.x + box.width, at).toBeLessThanOrEqual(panel.x + panel.width);
       };
       await gallery.evaluate((element) => {
         const state = element.getWorkspaceSnapshot();
@@ -146,21 +144,19 @@ test.describe("a phone on its side", () => {
       await expect(buttons).toHaveCount(7);
       for (const button of await buttons.all()) await inside(button, "outline");
       await gallery.getByRole("button", { name: "Point 1", exact: true }).click();
-      const editor = await gallery.locator(".zone-help").boundingBox();
-      expect(editor.y + editor.height, String(size)).toBeLessThanOrEqual((await dock.boundingBox()).y);
+      await expect(gallery.locator(".zone-help")).toBeVisible();
       for (const tool of ["paint", "erase"]) {
         await gallery.locator(`[data-tool=${tool}]`).click();
-        await expect(buttons).toHaveCount(8);
+        await expect(buttons).toHaveCount(7);
         await buttons.first().scrollIntoViewIfNeeded();
         for (const button of (await buttons.all()).slice(0, 6)) await inside(button, tool);
         await buttons.last().scrollIntoViewIfNeeded();
         await inside(buttons.last(), tool);
-        expect((await dock.boundingBox()).height, tool).toBeLessThan(80);
       }
     }
   });
 
-  test("at 200% text every drawing tool can be scrolled to, and the point editor stays above them", async ({ page }) => {
+  test("at 200% text every drawing tool can be scrolled to, with a point chosen", async ({ page }) => {
     for (const [size, notch] of [[[844, 390], 0], [[932, 430], 59], [[640, 360], 0]]) {
       const gallery = await stage(page, "draw-points", size, LARGE_TEXT);
       await gallery.evaluate((element, side) => {
@@ -169,19 +165,17 @@ test.describe("a phone on its side", () => {
         element.replaceWorkspaceState({ ...state, draw: { ...state.draw, tool: "outline", circles: [{ x: 2.25, y: 1.75, radius: 0.7 }],
           outline: { closed: true, points: [{ x: 1, y: 1 }, { x: 3.5, y: 1 }, { x: 3.5, y: 2.5 }, { x: 1, y: 2.5 }] } } });
       }, notch);
-      const map = await gallery.locator("matic-map-canvas-v4").boundingBox();
-      const dock = gallery.locator(".map-dock");
+      const panel = await gallery.locator(".inspector").boundingBox();
+      const dock = gallery.locator(".sheet-tools");
       await gallery.getByRole("button", { name: "Point 4", exact: true }).evaluate((element) => element.click());
-      const editor = await gallery.locator(".zone-help").boundingBox();
-      expect(editor.y + editor.height, String(size)).toBeLessThanOrEqual((await dock.boundingBox()).y);
       await gallery.locator("[data-tool=paint]").click();
       const buttons = dock.locator(".draw-tools button");
-      await expect(buttons).toHaveCount(8);
+      await expect(buttons).toHaveCount(7);
       for (const button of await buttons.all()) {
         await button.scrollIntoViewIfNeeded();
         const box = await button.boundingBox();
-        expect(box.x, String(size)).toBeGreaterThanOrEqual(map.x + notch - 1);
-        expect(box.x + box.width, String(size)).toBeLessThanOrEqual(map.x + map.width + 1);
+        expect(box.x, String(size)).toBeGreaterThanOrEqual(panel.x - 1);
+        expect(box.x + box.width, String(size)).toBeLessThanOrEqual(panel.x + panel.width + 1);
       }
     }
   });

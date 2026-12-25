@@ -212,7 +212,7 @@ test.describe("plan Edit with custom areas", () => {
     const sliderBox = await gallery.getByRole("slider").boundingBox();
     expect(sliderBox.height).toBeGreaterThanOrEqual(44);
     await roomSwitch.click();
-    await expect(roomSwitch).toHaveAccessibleDescription("Stop sends the robot straight to the dock.");
+    await expect(roomSwitch).toHaveAccessibleDescription("Stop sends the robot straight to the dock. Turn on to finish this room first.");
     await expect(gallery.getByRole("slider")).toHaveCount(0);
     let draft = await gallery.evaluate((element) => element.getWorkspaceSnapshot().planDraft);
     expect(draft.rooms.find((room) => room.roomId === "room-a")).toMatchObject({ smartStop: false, smartStopThreshold: changedThreshold });
@@ -481,7 +481,7 @@ test.describe("plan Edit with custom areas", () => {
     const gallery = await loadGallery(page, { scenario: "plan-edit-areas" });
     const list = gallery.getByRole("list", { name: "Rooms and custom areas", exact: true });
     await list.getByRole("checkbox", { name: "Include Entryway", exact: true }).click();
-    await gallery.getByRole("button", { name: "Cancel", exact: true }).click();
+    await gallery.getByRole("button", { name: /^Back to / }).click();
     const dialog = gallery.getByRole("dialog");
     await dialog.getByRole("button", { name: "Discard", exact: true }).click();
     await expect.poll(async () => (await snapshot(page)).planView).toBe("run");

@@ -1,7 +1,7 @@
 import { css, html, nothing } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 import type { WorkspaceIntent, WorkspaceState } from "./contracts";
-import { PLAN_VIEWS_TAG, PLANS_SPACE_TAG, PRECISION_CONTROLS_TAG } from "./element-tags";
+import { PLAN_VIEWS_TAG, PLANS_SPACE_TAG } from "./element-tags";
 import { formatList } from "./localize";
 import { areaGroups, sheetStyles } from "./plan-room-sheet";
 import { settingLabel } from "./plan-cadence";
@@ -21,18 +21,17 @@ import { zoneOverlapNotes } from "./zone-style";
 import { messageText } from "./message-text";
 
 // Plans' chunk: its views, and the shell's plan-only pieces: the plan
-// heading's tools, Cancel and focus return, and Draw's recipes and hint.
+// heading's tools, Done and focus return, and Draw's recipes and hint.
 export * from "./space-shell";
-export { drawCancel, focusPlanTarget, planCancel, planTools } from "./plan-heading";
+export { focusPlanTarget, planDone, planTools } from "./plan-heading";
 export { drawRecipes } from "./draw-recipes";
 /** What the shell's every render keeps in step: the draft kept on this device. */
 export { trackDraft } from "./draft-recovery";
 
 
-// One hint for the tool in hand, chosen by the pointer that will use it;
-// Move map needs none. The keyboard recipes are
-// assistive text on the map (map-help.ts). The shell renders it under the
-// phone sheet's tool rows; the panel renders it in the wide body.
+// One hint for the tool in hand and how far the drawing is, worded for the
+// pointer that will use it; Move map needs none. The keyboard recipes are
+// assistive text on the map (map-help.ts).
 export const drawHint = (t: Translate, state: WorkspaceState): string | null => {
   const floorToken = state.resources.areas.value?.floorToken;
   if (state.resources.areas.status === "error") {
@@ -40,12 +39,16 @@ export const drawHint = (t: Translate, state: WorkspaceState): string | null => 
   }
   if (!floorToken) return t("v4_area_map_loading", "Checking the current map…");
   if (state.areaDraftFloorToken !== null && state.areaDraftFloorToken !== floorToken) {
-    return t("v4_area_map_changed", "The map changed. Redraw this area on the current map before cleaning.");
+    return t("v4_area_map_changed", "The map changed. Redraw this area on the current map.");
   }
   const { tool } = state.draw;
   if (tool === "pan") return null;
   const coarse = window.matchMedia("(any-pointer: coarse)").matches;
   if (tool === "outline") {
+    const placed = state.draw.outline?.points.length ?? 0;
+    if (placed > 0 && placed < 3) return placed === 1
+      ? t("v4_points_more", "Add 2 more points to make an area") : t("v4_points_more_one", "Add 1 more point to make an area");
+    if (placed) return t("v4_points_adjust", "Drag a point to move it, or “+” to add one between two");
     return coarse
       ? t("v4_points_hint_touch", "Tap to add points · two fingers to move the map")
       : t("v4_points_hint_pointer", "Click to add points · right-drag to move the map");
@@ -59,7 +62,6 @@ export const drawHint = (t: Translate, state: WorkspaceState): string | null => 
 };
 
 const planViewsTag = unsafeStatic(PLAN_VIEWS_TAG);
-const precisionControlsTag = unsafeStatic(PRECISION_CONTROLS_TAG);
 
 const eventValue = (event: Event): string => (event.currentTarget as HTMLInputElement).value;
 
@@ -164,17 +166,13 @@ export class MaticPlansSpaceV4 extends SpaceView {
   }
 
   #draw() {
-    // On a phone the sheet shows the hint under its tool rows, where it is
-    // read at peek; here it would hide until the sheet opens.
-    const hint = this.narrow ? null : drawHint(this.tr, this.state);
-    // Draw only draws: the saved areas live in Your areas (owner, 2026-10-13).
+    // Its heading, hint and tools are the shell's, above.
     return html`
       <div class="stack">
-        ${hint ? html`<p class="ms-meta draw-hint">${hint}</p>` : nothing}
         ${this.state.resources.areas.status === "error" ? html`<button class="ms-btn ms-btn--secondary" type="button"
           @click=${(event: Event) => this.state.resources.areas.problem === "area-module-unavailable"
             ? this.retry(event) : this.emit({ type: "open-workflow", workflow: "draw" })}>${this.t("v4_retry", "Try again")}</button>` : nothing}
-        ${this.state.precisionOpen && !this.narrow ? staticHtml`<${precisionControlsTag} .state=${this.state} .localize=${this.localize}></${precisionControlsTag}>` : nothing}
+        ${this.#areaReviewSummary()}
       </div>
     `;
   }
@@ -216,7 +214,7 @@ export class MaticPlansSpaceV4 extends SpaceView {
         ${problem}
         ${value === null && status === "error" ? nothing : html`<div class="ms-empty">
           <p>${this.t("v4_no_areas_hint", "Draw an area on the map to clean just that spot.")}</p>
-          <button class="ms-btn ms-btn--primary" type="button" data-area-new aria-disabled=${disabled} aria-describedby=${heldBy} @click=${go({ type: "open-workflow", workflow: "draw" })}>${newArea}</button>
+          <button class="ms-btn ms-btn--primary" type="button" data-area-new aria-disabled=${disabled} aria-describedby=${heldBy} @click=${go({ type: "open-workflow", workflow: "draw" })}>${this.state.areaOrigin === "home" ? this.t("v4_draw_area", "Draw an area") : newArea}</button>
         </div>`}
         ${held ? html`<p class="ms-sr-only" id="areas-held-reason">${held}</p>` : nothing}
       </div>`;
@@ -289,9 +287,9 @@ export class MaticPlansSpaceV4 extends SpaceView {
             }}>${this.t("v4_retry", "Try again")}</button>
           </div>
         ` : nothing}
-        ${draft.id === null && this.state.areaOrigin === "home" ? nothing : html`<label class="field ms-field">${this.t("area_name", "Area name")}
+        <label class="field ms-field">${this.t("area_name", "Area name")}
           <input maxlength="128" autocomplete="off" .value=${draft.name} ?readonly=${Boolean(held)} aria-disabled=${disabled} aria-describedby=${heldBy} @input=${(event: Event) => { if (!held) this.emit({ type: "patch-area-draft", patch: { name: eventValue(event) } }); }}>
-        </label>`}
+        </label>
         ${areaGroups({ t: this.tr, held: held ? "review-held-reason" : null }, {
           kind: "area", area: draft, name: draft.name || this.t("v4_smart_stop_area_fallback", "this area"),
           change: (patch) => this.emit({ type: "patch-area-draft", patch }),
@@ -309,7 +307,7 @@ export class MaticPlansSpaceV4 extends SpaceView {
       case "plans":
       case "plan": return html`${recover(this, this.emit, this.tr, this.draftOwner)}${this.#planViews()}`;
       case "areas": return this.#areas();
-      case "draw": return html`${this.narrow ? nothing : recover(this, this.emit, this.tr, this.draftOwner)}${this.#draw()}`;
+      case "draw": return html`${this.#draw()}`;
       case "areaReview": return html`${recover(this, this.emit, this.tr, this.draftOwner)}${this.#areaReview()}`;
       default: return nothing;
     }

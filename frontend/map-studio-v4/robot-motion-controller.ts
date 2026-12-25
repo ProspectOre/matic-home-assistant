@@ -1,5 +1,6 @@
 import { type MaticBackend } from "./backend";
 import { notice, type HassProjection, type WorkspaceNotice } from "./contracts";
+import { needsDraftConfirmation } from "./draft-navigation";
 import type { Admission, Refusal } from "./motion-reservation";
 import {
   canDockRobot,
@@ -199,6 +200,11 @@ export class RobotMotionController {
         // Service acceptance can precede the first robot update. Keep Start
         // locked through that gap, including when the response arrives last.
         void this.#callbacks.refreshCatalog();
+        // The clean is on Home now, so its own page would only hold a spent form.
+        // Unsaved edits stay: room-preview-controller.ts drops an area drawn for this clean alone.
+        const home = { type: "open-workflow", workflow: "none" } as const;
+        if (!visiting && /^(rooms|plan|areaReview)$/.test(state.workflow) && this.#store.value.workflow === state.workflow
+          && !needsDraftConfirmation(this.#store.value, home)) this.#store.dispatch(home);
         if ((visiting && !this.#sent) || this.#store.value.activity === "cleaning" || this.#store.value.activity === "paused") {
           this.#store.dispatch({ type: "result", command: "idle" });
           return true;

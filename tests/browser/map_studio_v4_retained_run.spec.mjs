@@ -108,8 +108,7 @@ for (const narrow of [false, true]) {
       if (detail) await expect(shell.locator(".now-detail")).toHaveText(detail);
     };
     // No room is confirmed during the first mission, so there is no count yet.
-    await expectStatus("Cleaning");
-    await expect(shell.locator(".now-detail")).toHaveCount(0);
+    await expectStatus("Cleaning", /^\d+% battery$/);
     await expect(shell.getByRole("button", { name: "Stop cleaning", exact: true })).toBeVisible();
     const update = (fields) => page.evaluate((fields) => {
       const panel = document.querySelector(window.__panelFixture.panelTag);

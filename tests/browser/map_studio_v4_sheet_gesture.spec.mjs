@@ -412,9 +412,8 @@ test("the draw sheet keeps its task and controls visible at tablet width @mobile
   await expect(tools).toBeVisible();
   const hint = sheet.locator(".draw-hint");
   await expect(hint).toBeVisible();
-  const headingHeight = await title.boundingBox();
-  const hintHeight = await hint.boundingBox();
-  expect(Math.abs(headingHeight.y + headingHeight.height / 2 - hintHeight.y - hintHeight.height / 2)).toBeLessThan(2);
+  const heading = await title.boundingBox();
+  expect((await hint.boundingBox()).y).toBeGreaterThanOrEqual(heading.y + heading.height);
   const buttons = await tools.getByRole("button").evaluateAll((controls) =>
     controls.map((control) => control.getBoundingClientRect().toJSON()));
   expect(buttons.length).toBeGreaterThan(0);

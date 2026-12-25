@@ -518,8 +518,8 @@ for (const change of ["user", "robot", "access", "removed"]) {
 
 }
 
-// Area review steps back to Your areas, and Your areas to the chooser.
-test("Back returns from area review to Custom areas, then to the task chooser", async ({ page }) => {
+// A new area's review steps back to its drawing, that to Custom areas, and the Home tab to the chooser.
+test("Back returns from area review to the drawing and Custom areas, then to the task chooser", async ({ page }) => {
   await page.goto("/map-studio-v4-audit");
   const gallery = page.locator("matic-map-studio-gallery-v0-4-0");
   await gallery.evaluate(async (element) => {
@@ -527,6 +527,7 @@ test("Back returns from area review to Custom areas, then to the task chooser", 
     // This starts on area review after the initial map has already loaded.
     element.replaceWorkspaceState({ ...module.createGalleryState("ready"), optionalUiReady: true, workflow: "areaReview" });
   });
+  await gallery.getByRole("button", { name: "Back to Draw an area", exact: true }).click();
   await gallery.getByRole("button", { name: "Back to Custom areas", exact: true }).click();
   await expect(gallery.getByRole("heading", { level: 2, name: "Custom areas" })).toBeVisible();
   await spaceTab(gallery, "Home").click();
