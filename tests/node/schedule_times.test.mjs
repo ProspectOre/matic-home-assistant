@@ -24,6 +24,9 @@ test("the next run is the soonest one that hasn't started", () => {
   // Started a minute ago: a week from now has the same weekday, so it is dated.
   assert.equal(next(run(["friday"], 510)), "Friday, Jan 1 at 8:30 AM");
   assert.equal(next(run(["friday"], null)), null);
+  // A zone this browser doesn't know still gets a date.
+  const unknown = { language: "en", timeZone: "Not/A_Zone" };
+  assert.match(plain(nextText(t, run(["friday"], 0, "Not/A_Zone"), 7, unknown, now)), /^Friday, Jan 1 at 12:00 AM/u);
 });
 
 test("each schedule runs on its own time zone's clock", () => {

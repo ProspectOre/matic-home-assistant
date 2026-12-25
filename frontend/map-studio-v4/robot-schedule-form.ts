@@ -234,6 +234,8 @@ legend { float: inline-start; inline-size: 100%; padding: 0; color: var(--ms-tex
         ${kind === "cleaning" && named ? html`<div data-field="name"><label class="ms-field">${cleaning ? t("v4_schedule_name_optional", "Name (optional)") : t("v4_viewpoint_name", "Name")}
           <input type="text" name="name" aria-describedby=${this.#described("name")} maxlength=${NAME_MAX} autocomplete="off"
             placeholder=${cleaning ? this.#roomsName(this.#checked()) : nothing} .defaultValue=${this.#given()}></label>${this.#refused("name")}</div>` : nothing}`}
+        <!-- Save is outside the form, and Enter needs a submit button in it. -->
+        <button type="submit" hidden></button>
       </form>`;
   }
 }

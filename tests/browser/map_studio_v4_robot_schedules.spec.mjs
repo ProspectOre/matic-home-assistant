@@ -164,6 +164,16 @@ for (const [refusal, message] of [
   });
 }
 
+test("a removal that wasn't sent keeps the schedule open, with the focus on its button", async ({ page }) => {
+  const section = await openSchedules(page);
+  await page.evaluate(() => { window.__scheduleRefusal = [503, "robot_unavailable"]; });
+  await section.getByRole("button", { name: "Change Morning" }).click();
+  await section.locator("[data-remove]").click();
+  await section.getByRole("group", { name: /^Remove Morning/ }).getByRole("button", { name: "Remove schedule" }).click();
+  await expect(section.getByRole("status")).toHaveText("This change wasn't sent. Check that the robot is online, then try again.");
+  await expect(section.locator("[data-remove]")).toBeFocused();
+});
+
 test("an empty list and a failed read say what to do", async ({ page }) => {
   const section = await openSchedules(page, []);
   await expect(section).toContainText("No schedules yet.");
@@ -222,7 +232,7 @@ test("a new cleaning schedule says what is missing, and takes its rooms' name un
   await form.getByLabel("Hall").check();
   await form.getByRole("button", { name: "Every day" }).click();
   await form.getByLabel("Name (optional)").fill(" After dinner ");
-  await save.click();
+  await form.getByLabel("Name (optional)").press("Enter");
   await expect(section.getByRole("switch", { name: "After dinner" })).toBeVisible();
   expect((await edits(page))[1][1]).toMatchObject({ name: "After dinner", minute: 540, weekdays: EVERY_DAY });
 });

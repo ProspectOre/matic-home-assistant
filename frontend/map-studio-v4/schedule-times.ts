@@ -52,7 +52,7 @@ export const whenText = (t: Translate, { weekdays, minute, timezone }: WeeklyRun
 };
 
 /** The weekday (0 is Monday) and minute of the day it is now in a time zone. */
-const wallClock = (now: Date, timezone: string | null | undefined): { readonly day: number; readonly minute: number; readonly known: boolean } => {
+const wallClock = (now: Date, timezone: string | null | undefined): { readonly day: number; readonly minute: number; readonly known: boolean; readonly zone: string | undefined } => {
   const read = (timeZone?: string) => new Intl.DateTimeFormat("en-US", { timeZone, weekday: "long", hour: "numeric", minute: "numeric", hourCycle: "h23" }).formatToParts(now);
   let parts: Intl.DateTimeFormatPart[];
   let known = true;
@@ -64,7 +64,7 @@ const wallClock = (now: Date, timezone: string | null | undefined): { readonly d
     known = false;
   }
   const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "";
-  return { day: WEEKDAYS.indexOf(part("weekday").toLowerCase() as never), minute: Number(part("hour")) * 60 + Number(part("minute")), known };
+  return { day: WEEKDAYS.indexOf(part("weekday").toLowerCase() as never), minute: Number(part("hour")) * 60 + Number(part("minute")), known, zone: known ? timezone ?? undefined : undefined };
 };
 
 /**
@@ -105,9 +105,9 @@ export const nextText = (t: Translate, run: WeeklyRun, days: number, dates?: Dat
   const time = timeText(language, run.minute!, otherZone(run.timezone, dates));
   if (days === 0) return t("v4_schedule_today_at", "Today at {time}", { time });
   if (days === 1) return t("v4_schedule_tomorrow_at", "Tomorrow at {time}", { time });
-  const today = wallClock(now, run.timezone ?? dates?.timeZone).day;
+  const { day: today, zone } = wallClock(now, run.timezone ?? dates?.timeZone);
   // A week from today has today's weekday, so its date tells them apart.
   const name = days < 7 ? weekdayName(language, WEEKDAYS[(today + days) % 7]!, "long")
-    : new Intl.DateTimeFormat(language, { weekday: "long", month: "short", day: "numeric", timeZone: run.timezone ?? dates?.timeZone }).format(now.getTime() + 7 * DAY * 60_000);
+    : new Intl.DateTimeFormat(language, { weekday: "long", month: "short", day: "numeric", timeZone: zone }).format(now.getTime() + 7 * DAY * 60_000);
   return t("v4_schedule_days_at", "{days} at {time}", { days: name, time });
 };

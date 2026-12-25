@@ -252,7 +252,7 @@ li[data-off] .ms-row__lead { color: var(--ms-text-quiet); background: var(--ms-s
   async #remove(schedule: Schedule): Promise<void> {
     const settled = await this.#change("DELETE", { id: schedule.id, revision: schedule.revision },
       this.#t("v4_schedule_removed", "{name} was removed.", { name: this.#name(schedule) }));
-    this.#finish(schedule, settled);
+    this.#finish(schedule, settled, "[data-remove]");
   }
 
   async #save(fields: object): Promise<void> {
@@ -261,15 +261,20 @@ li[data-off] .ms-row__lead { color: var(--ms-text-quiet); background: var(--ms-s
     const settled = editing === "new"
       ? await this.#change("POST", fields, this.#t("v4_schedule_added", "The schedule was added."))
       : await this.#change("PUT", { id: editing.id, revision: editing.revision, ...fields }, this.#t("v4_schedule_saved", "The schedule was changed."));
-    this.#finish(editing, settled);
+    this.#finish(editing, settled, "[data-save]");
   }
 
   /** The form closes once its change is settled; what was entered stays while nothing was sent. */
-  #finish(editing: Schedule | "new", settled: boolean): void {
+  #finish(editing: Schedule | "new", settled: boolean, opener: string): void {
     if (this.#editing !== editing) return;
     if (settled) this.#edit(null);
-    // The message is at the top, and Save at the end of a long form.
-    else void this.updateComplete.then(() => this.renderRoot.querySelector('[role="status"]')?.scrollIntoView({ block: "center" }));
+    else void this.updateComplete.then(() => {
+      // The button that sent it was gone or disabled meanwhile, which drops the focus.
+      const { activeElement } = this.renderRoot as ShadowRoot;
+      if (!activeElement) this.renderRoot.querySelector<HTMLElement>(opener)?.focus({ preventScroll: true });
+      // The message is at the top, and Save at the end of a long form.
+      this.renderRoot.querySelector('[role="status"]')?.scrollIntoView({ block: "center" });
+    });
   }
 
   #edit(target: Schedule | "new" | null): void {
@@ -449,7 +454,7 @@ li[data-off] .ms-row__lead { color: var(--ms-text-quiet); background: var(--ms-s
           : html`<div class="actions">
             ${editing === "new" ? nothing : html`<button class="ms-btn ms-btn--danger" type="button" data-remove ?disabled=${this.#held()}
               @click=${() => this.#ask("remove")}>${t("v4_schedule_remove", "Remove schedule")}</button>`}
-            <button class="ms-btn ms-btn--primary" type="button" ?disabled=${this.#held() || this.#form()?.ready === false}
+            <button class="ms-btn ms-btn--primary" type="button" data-save ?disabled=${this.#held() || this.#form()?.ready === false}
               @click=${() => this.#form()?.submit()}>${t("v4_save", "Save")}</button></div>`}`;
   }
 
