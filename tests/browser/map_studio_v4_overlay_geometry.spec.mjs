@@ -131,16 +131,17 @@ test("a robot-made zone is outlined in dashes of five pixels with gaps of four",
 });
 
 test("the travel path is coloured through the whole clean, stops at a gap and marks a lone observation", async ({ page }) => {
-  // The recorder starts a segment after a 2 m jump (trail-path.ts).
+  // The recorder starts a segment after a 2 m jump (trail-path.ts). The second
+  // path lies half a pixel lower, so its 1 px dark edge fills one row of pixels.
   const trail = { id: "live", mapSessionKey: "session", segments: [
-    [[0.4, 1], [1.4, 1]], [[0.4, 3], [1.4, 3]], [[3, 3]]] };
+    [[0.4, 1], [1.4, 1]], [[0.4, 3.01], [1.4, 3.01]], [[3, 3]]] };
   const [early, beside, late, halo, gap, dot] = await sample(page, [], { trail },
-    [[45, 50], [45, 54], [45, 150], [45, 152], [100, 150], [150, 150]]);
+    [[45, 50], [45, 54], [45, 150], [45, 153], [100, 150], [150, 150]]);
   for (const path of ["webgl", "canvas"]) {
     expectColour(early[path], [159, 89, 235], 12, `${path} a quarter through`);
     expectColour(beside[path], GREY, 0, `${path} floor beside the line`);
     expectColour(late[path], [254, 154, 65], 12, `${path} three quarters through`);
-    expect(Math.max(...halo[path]), `${path} dark edge`).toBeLessThan(120);
+    expect(Math.max(...halo[path]), `${path} dark edge`).toBeLessThan(80);
     expectColour(gap[path], GREY, 0, `${path} two metres with no observation`);
     expectColour(dot[path], [255, 230, 90], 3, `${path} lone observation`);
   }
