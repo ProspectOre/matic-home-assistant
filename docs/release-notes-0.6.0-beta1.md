@@ -407,6 +407,13 @@ These pass on the simulated robot only. If one goes wrong for you, please
   plan of eight rooms was started and then stopped.
 - **Starting and stopping a clean as a user who isn't an administrator.**
 - **Charging in the middle of a plan.** The room and its clock should wait.
+- **A clean that ends right after a pause**, before Home Assistant sees it
+  running again. Its finished rooms should count.
+- **Repeat last clean after a skipped room** or another queue change. It should
+  start every room of that clean except the skipped ones.
+- **Restarting Home Assistant before you skip a room.** Rooms finished before the
+  restart should still count. Without a restart, this worked on a robot.
+- **Matic Map asking the robot by itself** after a command got no answer.
 - **A bag that fills up in the middle of a plan, on this version.** An earlier
   build waited through one on a robot.
 - **What Home Assistant shows while the lid is open.** A plan run on a robot
