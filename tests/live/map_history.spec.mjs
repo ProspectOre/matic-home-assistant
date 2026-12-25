@@ -7,7 +7,6 @@ test("a saved map is read-only, and leaving it returns to the live map", async (
   await openMaticMap(page);
   const panel = cleaningPanel(page);
   await spaceTab(page, "Activity").click();
-  await panel.getByRole("combobox", { name: "Filter by type", exact: true }).selectOption("Maps");
   await panel.getByRole("button", { name: "Map history", exact: true }).click();
   const versions = panel.getByRole("region", { name: "Map history", exact: true });
   await versions.getByRole("button", { name: /\d{4}/u }).first().click();

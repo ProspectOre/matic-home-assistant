@@ -189,7 +189,6 @@ for (const traversal of ["direct", "normal", "delayed"]) {
       await spaceTab(panel, "Activity").click();
       await expect.poll(() => page.evaluate(() => window.photoPops.length)).toBe(1);
       const feed = panel.getByRole("region", { name: "Activity timeline" });
-      await feed.getByRole("combobox", { name: "Filter by type" }).selectOption("photos");
       await feed.locator(".photo-entry .ms-row").first().click();
       await expect(panel.getByRole("dialog")).toBeVisible();
       await page.keyboard.press("Escape");

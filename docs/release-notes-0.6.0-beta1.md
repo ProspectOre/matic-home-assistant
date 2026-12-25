@@ -69,9 +69,9 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   under them. A plan looks and works the same on **Home** and in **Plans**.
   **More actions** > **Duplicate** starts a new plan from this one. **Save**
   always stays in view and says what it is waiting for.
-- **Activity.** Browse cleans, photo checks and saved maps by day. Filter by
-  type, room or day, then choose **Clear filters** to see everything again.
-  Open a clean to see the result for each room and custom area. This includes
+- **Activity.** Browse cleans and photo checks by day, for the whole home or
+  one room. Tap a clean to open its page, with its trail, its photos and the
+  result for each room and custom area. This includes
   cleans started in the Matic app or by a schedule on the robot. Each clean's row
   shows the robot's small map of what it vacuumed and mopped, when it kept one.
 - **How a clean ended.** Finished, stopped, ended after the current room by
@@ -81,7 +81,9 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   it, and a plan another clean took over names what started that clean.
 - **Map of each clean.** Open a clean to see the robot's own map picture of it,
   for the recent cleans the robot still keeps.
-- **Robot trail.** **Show trail on map** draws the robot's path coloured by time,
+- **Robot trail.** Opening a clean draws the robot's path on the map. Drag the
+  slider or press play to watch it again: the coloured trail ends at the robot's
+  dot and grows as the dot moves, and the rest of the path stays faint. It is coloured by time,
   from dim violet where the clean began to bright yellow where the robot was
   last. A centre stripe marks backing up when the reported heading supports
   it. The trail keeps more detail around tight turns, and keeps the robot's
