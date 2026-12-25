@@ -23,7 +23,7 @@ const state = (segments, patch = {}) => ({ dataMode: "live", workflow: "home", f
   resources: { entry: { mapSessionKey: "session" } }, trail: { id: "live", mapSessionKey: "session", segments }, ...patch });
 
 /** Each arrowhead's place and the way it points, on a 1,000 px square view at `scale` pixels a metre. */
-const drawn = (workspace, scale = 100, palette = PALETTE) => {
+const drawn = (workspace, scale = 100, palette = PALETTE, project = (x, y) => ({ x: x * scale, y: y * scale })) => {
   const arrows = [];
   let place = null;
   const context = new Proxy({}, {
@@ -33,7 +33,7 @@ const drawn = (workspace, scale = 100, palette = PALETTE) => {
       if (name === "fill") arrows.at(-1).push(target.fillStyle);
     },
   });
-  drawTrailArrows(context, workspace, palette, { width: 1000, height: 1000 }, (x, y) => ({ x: x * scale, y: y * scale }));
+  drawTrailArrows(context, workspace, palette, { width: 1000, height: 1000 }, scale, project);
   return arrows;
 };
 
@@ -96,6 +96,12 @@ test("no arrow disappears while a replay crosses its own path, except beside the
     }
     assert.ok(before.length > 4, `${before.length} arrows at ${scale}`);
   }
+});
+
+test("arrows stay in view when the trail ends behind the camera", () => {
+  const ahead = (x, y) => x > 5 ? null : { x: x * 100, y: y * 100 };
+  const arrows = drawn(state([line([0, 1], [8, 1], 0)]), 100, PALETTE, ahead);
+  assert.ok(arrows.length > 2 && arrows.every(([x]) => x <= 500));
 });
 
 test("no arrows for a trail the map doesn't draw, or one with no points", () => {

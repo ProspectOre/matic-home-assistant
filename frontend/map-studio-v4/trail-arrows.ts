@@ -63,19 +63,19 @@ let kept: { readonly trail: RunTrail; readonly point: TrailPoint | null | undefi
 
 /**
  * Arrowheads along the trail for the way the robot went. Where they would
- * crowd the older stays, so none disappears as the trail grows.
+ * crowd the older stays, so none disappears as the trail grows. `scale` is
+ * CSS pixels per metre at the camera's target, so a moving robot or replay
+ * dot doesn't change the spacing.
  */
 export function drawTrailArrows(context: CanvasRenderingContext2D, state: WorkspaceState, palette: CanvasPalette,
-  view: { readonly width: number; readonly height: number }, project: Project): void {
+  view: { readonly width: number; readonly height: number }, scale: number, project: Project): void {
   if (!trailVisible(state)) return;
   const trail = state.trail!;
   const point = state.trailPoint;
   const shown = kept?.trail === trail && kept.point === point ? kept.shown : trailUpTo(trail, point);
   const end = shown.segments.at(-1)?.at(-1);
-  const centre = end && project(end[0], end[1]);
-  const [right, down] = end ? [project(end[0] + 1, end[1]), project(end[0], end[1] + 1)] : [];
-  if (!end || !centre || !right || !down) return;
-  const scale = Math.max(Math.hypot(right.x - centre.x, right.y - centre.y), Math.hypot(down.x - centre.x, down.y - centre.y));
+  // Null while the end is behind the camera; the rest can still be in view.
+  const centre = end ? project(end[0], end[1]) : null;
   const step = STEP_METERS * 2 ** Math.max(0, Math.ceil(Math.log2(ALONG_PIXELS / scale / STEP_METERS)));
   if (kept?.shown !== shown || kept.step !== step) kept = { trail, point, step, shown, arrows: trailArrows(trail, shown, step) };
   const placed: MapPoint[] = [];
@@ -89,7 +89,7 @@ export function drawTrailArrows(context: CanvasRenderingContext2D, state: Worksp
     if (x < 0 || y < 0 || x > view.width || y > view.height
       || placed.some((other) => Math.hypot(x - other.x, y - other.y) < APART_PIXELS)) continue;
     placed.push({ x, y });
-    if (Math.hypot(x - centre.x, y - centre.y) < Math.max(CLEAR_PIXELS, CLEAR_METERS * scale)) continue;
+    if (centre && Math.hypot(x - centre.x, y - centre.y) < Math.max(CLEAR_PIXELS, CLEAR_METERS * scale)) continue;
     const size = 2.5 + TRAIL_WIDTH * trailScale(scale) / 2;
     context.save();
     context.translate(x, y);
