@@ -90,13 +90,13 @@ test("the last clean runs again, and Activity shows its rooms and its trail", as
   await expect(statusBar(page).getByText("Docked", { exact: true })).toBeVisible({ timeout: 40_000 });
 
   await openMaticMap(page, "#activity");
-  const run = panel.getByRole("region", { name: "Today" }).getByRole("article").first();
-  await run.getByRole("button", { name: /Finished$/u }).click();
-  for (const room of ["Kitchen", "Study"]) await expect(run.getByRole("term").filter({ hasText: room })).toBeVisible();
-  await run.getByRole("button", { name: "Show trail on map", exact: true }).click();
-  // A phone shows the trail's player over the map, closed with Done.
-  await expect(run.getByRole("button", { name: "Hide trail", exact: true })
-    .or(page.getByRole("button", { name: "Done", exact: true }))).toBeVisible();
+  await panel.getByRole("region", { name: "Today" }).locator("[data-run]").first().click();
+  const clean = page.locator("matic-run-page-v4");
+  await expect(clean.getByText("Finished", { exact: true })).toBeVisible();
+  for (const room of ["Kitchen", "Study"]) await expect(clean.getByRole("term").filter({ hasText: room })).toBeVisible();
+  // The page draws the trail by itself, ready to replay.
+  await expect(clean.getByRole("button", { name: "Play trail", exact: true })).toBeEnabled();
+  await expect(clean.getByRole("slider", { name: "Clean trail" })).toBeEnabled();
 });
 
 test("a link opens a plan, a clean, a room or a space", async ({ page }) => {

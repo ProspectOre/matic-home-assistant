@@ -21,6 +21,18 @@ test("a plan's clean row names its rooms and keeps an unreported result honest",
   await expect(robot).toContainText("Result not reported");
 });
 
+test("a clean Matic finished with a room only partly done says so in the list", async ({ page }) => {
+  await openRuns(page);
+  await page.locator("matic-map-studio-gallery-v0-4-0").evaluate((element) => {
+    const state = element.getWorkspaceSnapshot();
+    const runs = state.resources.runs;
+    element.replaceWorkspaceState({ ...state, resources: { ...state.resources, runs: { ...runs, value: { ...runs.value,
+      runs: runs.value.runs.map((run) => run.id === "robot-1" ? { ...run, outcome: "not_finished", ending: "finished",
+        rooms: [{ name: "Kitchen", result: "completed" }, { name: "Office", result: "partial" }] } : run) } } } });
+  });
+  await expect(page.locator('[data-run="robot-1"] .result')).toContainText("Office not finished");
+});
+
 test("an opened clean that was stopped says so, with the rooms it finished", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openRuns(page);

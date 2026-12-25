@@ -939,7 +939,7 @@ export class MaticMapShellV4 extends LitElement {
   #cancelTopLayer(): void {
     if (this.state.dialog === "discardDraft") this.#keepDraft();
     // A page inside a space (page-history.ts) closes before the space does.
-    else if (!this.state.dialog && !this.state.fullMap && history.state?.maticPage) history.back();
+    else if (!this.state.dialog && !this.state.fullMap && history.state?.maticPage) window.dispatchEvent(new Event("matic-space-back"));
     else this.#intent({ type: "dismiss-top-layer" });
   }
 

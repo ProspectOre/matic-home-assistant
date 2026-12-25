@@ -351,7 +351,7 @@ p { margin: 0; }
         <span class="ms-row__body"><strong><bdi>${runTitle(run, this.#t, this.dates)}</bdi></strong>
           ${rooms ? html`<small class="run-rooms"><bdi>${rooms}</bdi></small>` : nothing}
           <small class="ms-num">${runTime(run, this.#t, this.dates)}</small>
-          ${run.ending === "finished" ? nothing : html`<small class="result">${runOutcome(run, this.#t, this.dates)}</small>`}</span>
+          ${run.ending === "finished" && run.outcome === "finished" ? nothing : html`<small class="result">${runOutcome(run, this.#t, this.dates)}</small>`}</span>
         ${run.thumbnail ? html`<matic-run-picture-v4 .picture=${run.thumbnail} .src=${this.state.runThumbnails[run.thumbnail]} .ask=${this.#askPicture}></matic-run-picture-v4>` : nothing}
         ${icon(iconChevronRight, { directional: true })}
       </button>

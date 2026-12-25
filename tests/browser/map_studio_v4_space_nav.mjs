@@ -18,13 +18,12 @@ export async function openPhotos(root) {
   await spaceTab(root, "Photos").click();
 }
 
-// A saved map: the newest one Map history lists, opened from Activity.
+// Map history, from its button in Activity.
 export async function openSavedMaps(root) {
   await spaceTab(root, "Activity").click();
   const timeline = root.getByRole("region", { name: "Activity timeline" });
   await timeline.getByRole("button", { name: "Map history", exact: true }).click();
   await expect(root.getByRole("heading", { name: "Map history", exact: true })).toBeVisible();
-  await root.locator(".snapshot").first().click();
 }
 
 // Robot settings, from the robot's name in the app bar.

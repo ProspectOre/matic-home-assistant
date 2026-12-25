@@ -653,8 +653,7 @@ for (const narrow of [false, true]) {
       await expect(panel.locator("matic-map-canvas-v4")).toBeVisible();
       if (narrow) await expect(panel.locator(".mobile-sheet")).toHaveAttribute("data-detent", "half");
       if (tab === "Activity") {
-        await expect(panel.getByRole("combobox", { name: "Filter by type" })).toHaveValue("all");
-        await expect(panel.locator(".scope-filters")).toBeVisible();
+        await expect(panel.getByRole("button", { name: "Map history", exact: true })).toBeVisible();
         await page.screenshot({ path: info.outputPath("activity-layout.png"), animations: "disabled", scale: "css" });
       }
     }

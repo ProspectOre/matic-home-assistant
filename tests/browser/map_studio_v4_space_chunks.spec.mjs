@@ -250,6 +250,10 @@ test("an Activity effects chunk that fails says Map history is unavailable, and 
   await openSavedMaps(panel);
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.history.status)).toBe("ready");
   await expect.poll(() => attempts).toBe(1);
+  // On the live map the floor list reads itself again, which clears the message.
+  await intent(panel, { type: "set-history", historyId: await panel.evaluate((element) =>
+    element.getWorkspaceSnapshot().resources.history.value.floors.flatMap(({ snapshots }) => snapshots)[0].id) });
+  await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().selection.historyId)).not.toBeNull();
   // Refresh and Compare are the chunk's; each says it can't run.
   for (const detail of [{ type: "refresh-history" }, { type: "set-comparison-active", value: true }]) {
     await intent(panel, detail);

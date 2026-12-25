@@ -54,7 +54,7 @@ test("Activity keeps the last good list, labels it stale and recovers in place",
   const stale = panel.getByText("Showing saved cleans. Couldn't refresh history.");
   await expect(stale).toBeVisible();
   await page.evaluate(() => { window.failActivity = false; });
-  await panel.getByRole("button", { name: "Try again" }).click();
+  await panel.getByRole("button", { name: "Try again" }).first().click();
   await expect.poll(async () => (await snapshot(panel)).resources.runs.status).toBe("ready");
   await expect(stale).toHaveCount(0);
 });

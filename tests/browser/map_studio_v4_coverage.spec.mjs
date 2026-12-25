@@ -115,7 +115,7 @@ test("tapping an Activity map opens that clean and recovers from a broken image 
     const resource = s.resources.runs;
     const history = resource.value;
     const [latest, older] = history.coverageMaps;
-    const run = { ...history.runs[0], ...older, source: "robot", thumbnail: older.id, endedAt: "2026-10-27T09:32:00Z" };
+    const run = { ...history.runs[0], ...older, source: "robot", trail: null, trails: [], thumbnail: older.id, endedAt: "2026-10-27T09:32:00Z" };
     el.replaceWorkspaceState({ ...s, trail: null, runThumbnails: { ...s.runThumbnails, [latest.id]: "data:image/webp;base64,AAAA" },
       resources: { ...s.resources, runs: { ...resource, value: { ...history, runs: [run] } } } });
     return older.id;
