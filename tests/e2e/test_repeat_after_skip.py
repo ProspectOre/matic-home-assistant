@@ -7,6 +7,7 @@ from contextvars import ContextVar
 from http import HTTPStatus
 from typing import Any
 from unittest.mock import patch
+from uuid import UUID
 
 import pytest
 from homeassistant.const import ATTR_ENTITY_ID
@@ -18,14 +19,20 @@ from custom_components.matic_robot.const import DOMAIN
 from .hermes_sim import Phase
 from .plan_run import VACUUM, PlanRun
 from .sim_crossing import CrossingRobot
-from .sim_mission import SimFloor, three_room_floor
+from .sim_mission import SimFloor, SimRoom, three_room_floor
 
 pytestmark = pytest.mark.usefixtures("frontend")
 
 
 @pytest.fixture
 def floor() -> SimFloor:
-    return three_room_floor()
+    floor = three_room_floor()
+    den = SimRoom(
+        UUID("44444444-4444-4444-8444-444444444444"),
+        "Den",
+        ((6.0, 0.0), (8.0, 0.0), (8.0, 1.5), (6.0, 1.5)),
+    )
+    return SimFloor(floor.mission_id, floor.partition_id, (*floor.rooms, den))
 
 
 @pytest.fixture
@@ -122,6 +129,26 @@ async def test_repeat_after_a_skip_cleans_every_room_that_was_cleaned(
         "Kitchen",
         "Hall",
     ]
+
+
+async def test_a_room_not_reached_before_a_stop_is_repeated_too(
+    plan: PlanRun, robot: CrossingRobot, hass_client: ClientSessionGenerator
+) -> None:
+    await plan.start(
+        *(
+            {"room": room, "cleaning_mode": "vacuum"}
+            for room in ("Kitchen", "Study", "Hall", "Den")
+        )
+    )
+    robot.finish_room()
+    await plan.poll()
+    await plan.call(DOMAIN, "skip_room", room="Study")
+    await plan.poll()
+    await plan.call("vacuum", "stop")
+    robot.arrive_at_dock()
+    await plan.wait_for_finished()
+    target = (await _history(plan, hass_client))["repeat_target"]
+    assert target["rooms"] == ["Kitchen", "Hall", "Den"]
 
 
 @pytest.mark.parametrize(

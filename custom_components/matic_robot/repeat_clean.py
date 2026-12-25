@@ -31,9 +31,6 @@ from .run_history import (
     run_timestamp,
 )
 
-# Rooms the run was asked for but left out.
-_LEFT_OUT = {"skipped", "not_started"}
-
 
 @dataclass(frozen=True, slots=True)
 class RepeatClean:
@@ -107,14 +104,14 @@ def _runs_beyond_their_records(
 
 
 def _rooms(run: Mapping[str, Any]) -> list[dict[str, Any]]:
-    """Return the rooms the run took on, whether or not each was finished."""
+    """Return the rooms the run was asked for, reached or not, but not skipped."""
     rooms = run.get("rooms")
     return [
         room
         for room in (rooms if isinstance(rooms, list) else ())
         if isinstance(room, dict)
         and isinstance(room.get("name"), str)
-        and room.get("result") not in _LEFT_OUT
+        and room.get("result") != "skipped"
     ]
 
 

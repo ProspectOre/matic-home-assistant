@@ -160,6 +160,20 @@ def test_a_run_stands_in_for_a_record_that_lost_rooms() -> None:
     assert last.rooms == ({"room": "k", **ASKED}, {"room": "h", **ASKED})
 
 
+def test_a_room_a_stopped_run_never_reached_is_repeated_too() -> None:
+    den = {**HALL, "name": "Den", "room_id": "d", "result": "not_started"}
+    record = _record("2026-10-29T11:00:00Z", "Hall", "Den")
+    last, _, _ = repeat_cleans(_robot(KITCHEN, STUDY, HALL, den), [record])
+    assert last is not None
+    assert last.target["rooms"] == ["Kitchen", "Hall", "Den"]
+    # Its settings may be unknown; then nothing passes for the whole clean.
+    unknown = {"name": "Den", "result": "not_started"}
+    last, recent, partial = repeat_cleans(
+        _robot(KITCHEN, STUDY, HALL, unknown), [record]
+    )
+    assert (last, recent, partial) == (None, [], True)
+
+
 OLD = {"name": "Kitchen", "result": "completed"}
 
 
