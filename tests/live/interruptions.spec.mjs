@@ -2,7 +2,7 @@
 import { expect } from "@playwright/test";
 import { fitMap, selectMapView } from "../browser/map_studio_v4_gallery.mjs";
 import { spaceTab } from "../browser/map_studio_v4_space_nav.mjs";
-import { callWS, cleaningPanel, entity, openMaticMap, received, robotIs, statusBar, tapMap, test, workspaceState } from "./live_robot.mjs";
+import { callWS, cleaningPanel, entity, openMaticMap, panelIsFree, received, robotIs, statusBar, tapMap, test, workspaceState } from "./live_robot.mjs";
 
 const pageShows = (page, activity) =>
   expect.poll(async () => (await workspaceState(page))?.activity, { timeout: 60_000 }).toBe(activity);
@@ -84,11 +84,7 @@ test("a reload just after starting or stopping sends the robot nothing more", as
   await robot.step("arrive_at_dock");
   await pageShows(page, "docked");
   // A reload before the reply leaves the Stop unconfirmed; Home then offers the check that clears it.
-  const check = cleaningPanel(page).getByRole("button", { name: "Check robot status", exact: true });
-  await expect(async () => {
-    if (await check.isVisible()) await check.click({ timeout: 1_000 });
-    await expect(everything(page)).toBeEnabled({ timeout: 2_000 });
-  }).toPass({ timeout: 60_000 });
+  await panelIsFree(page);
   expect(await received(robot)).toBe(stopped);
 });
 

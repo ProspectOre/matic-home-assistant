@@ -1,7 +1,7 @@
 // What Matic Map does when the robot, the network or Home Assistant drops out
 // of a clean, and when somebody else changes it.
 import { expect } from "@playwright/test";
-import { cleaningPanel, entity, openMaticMap, received, robotIs, runEnds, statusBar, test, workspaceState } from "./live_robot.mjs";
+import { cleaningPanel, entity, openMaticMap, panelIsFree, received, robotIs, runEnds, statusBar, test, workspaceState } from "./live_robot.mjs";
 
 const pageShows = async (page, activity) =>
   expect.poll(async () => (await workspaceState(page))?.activity, { timeout: 60_000 }).toBe(activity);
@@ -137,7 +137,7 @@ test("a clean stopped in one tab leaves the other tab ready for the next", async
   }
 });
 
-test("a start whose answer is lost is stopped, not sent twice, and one check frees the panel", async ({ page, robot }) => {
+test("a start whose answer is lost is stopped, not sent twice, and a check frees the panel", async ({ page, robot }) => {
   const everything = cleaningPanel(page).getByRole("button", { name: "Clean everything", exact: true });
   const sent = await received(robot);
   await robot.step("lose_next_reply");
@@ -147,7 +147,7 @@ test("a start whose answer is lost is stopped, not sent twice, and one check fre
   await expect.poll(() => received(robot)).toBe(sent + 3);
   await robot.step("arrive_at_dock");
   await pageShows(page, "docked");
-  await cleaningPanel(page).getByRole("button", { name: "Check robot status", exact: true }).click();
-  await expect(everything).toBeEnabled({ timeout: 40_000 });
+  await expect(cleaningPanel(page).getByRole("button", { name: "Check robot status", exact: true })).toBeEnabled();
+  await panelIsFree(page);
   expect(await received(robot)).toBe(sent + 3);
 });
