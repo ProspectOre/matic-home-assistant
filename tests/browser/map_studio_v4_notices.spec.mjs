@@ -846,6 +846,8 @@ test("notice text keeps 4.5:1 contrast in every tone with Home Assistant's palet
 // the state. The no-robot row is a link primary, covered
 // in map_studio_v4_home_rooms.spec.mjs.
 test("rows the spec marks No button render no footer button and carry no copy", async ({ page }) => {
+  // One page for every row: loading it once per row sometimes failed in WebKit.
+  await loadGallery(page);
   for (const [scenario, id] of [
     ["ready", "choose-cleaning"],
     ["ha-offline", "reconnecting"],
@@ -856,7 +858,7 @@ test("rows the spec marks No button render no footer button and carry no copy", 
     ["transition", "locating"],
     ["stopping", "stopping"],
   ]) {
-    const gallery = await loadGallery(page, { scenario });
+    const gallery = await mountGallery(page, { scenario });
     await expect(gallery.locator(".now-bar"), scenario).toBeVisible();
     await expect(gallery.locator(".action-bar button"), scenario).toHaveCount(0);
     await expect(gallery.locator(".action-bar .action-reason"), scenario).toHaveCount(0);
