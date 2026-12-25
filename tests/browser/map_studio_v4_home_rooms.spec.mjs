@@ -419,7 +419,7 @@ test.describe("home by state", () => {
 
   test("robot offline holds the Clean bar, says why and keeps the tabs", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "robot-offline" });
-    await expect(homeReason(gallery)).toHaveText("Waiting for the robot");
+    await expect(homeReason(gallery)).toHaveText("You can clean once it's connected again.");
     await expect(gallery.locator(".now-detail")).toHaveText("Showing the last map. Check power and Wi-Fi.");
     await expect(cleanBar(gallery)).toHaveCount(4);
     for (const choice of await cleanBar(gallery).all()) await expect(choice).toHaveAttribute("aria-disabled", "true");
@@ -443,6 +443,7 @@ test.describe("home by state", () => {
       }, kind);
       const choices = cleanBar(gallery);
       await expect(choices).toHaveCount(4);
+      if (kind !== "read-only") await expect(homeReason(gallery)).toHaveText("You can clean once it's connected again.");
       for (const choice of await choices.all()) {
         await expect(choice).toHaveAttribute("aria-disabled", "true");
         await choice.click({ force: true });
@@ -515,15 +516,15 @@ test.describe("home by state", () => {
         floor: { ...state.floor, readOnly: true },
         smartStop: { runId: "run-123", target: "Master Bedroom", kind: "room", phase: "finishing_room" } });
     });
-    await expect(panelOf(gallery).locator(".panel-description")).toHaveCount(0);
-    await expect(gallery.locator('[data-launcher="rooms"]')).toHaveAccessibleDescription("Can't clean while the map is read only.");
+    await expect(homeReason(gallery)).toHaveText("The live map will return automatically.");
+    await expect(gallery.locator('[data-launcher="rooms"]')).toHaveAccessibleDescription("The live map will return automatically.");
     await expect(gallery.locator(".now-title")).toHaveText("Finishing Master Bedroom");
     await expect(gallery.getByRole("button", { name: "Stop now and dock", exact: true })).toBeEnabled();
     await gallery.evaluate((element) => {
       const state = element.getWorkspaceSnapshot();
       element.replaceWorkspaceState({ ...state, activity: "paused" });
     });
-    await expect(panelOf(gallery).locator(".panel-description")).toHaveCount(0);
+    await expect(homeReason(gallery)).toHaveText("The live map will return automatically.");
     await expect(gallery.getByText("Resume to finish, then dock.", { exact: true })).toBeVisible();
   });
 

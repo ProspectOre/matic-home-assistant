@@ -294,13 +294,13 @@ const homeLine = (kind: HomeKind, state: WorkspaceState, t: (key: string, fallba
       if (motionOnly(state)) return "";
       if (readyPlans(state)?.rooms.length === 0) return t("v4_no_rooms_reason", "Name rooms in the Matic app to clean by room.");
       return canStartMotion(state) ? "" : heldLine(state, t);
-    // With nothing under way to show, a held Clean bar gives the robot's reason.
-    case "reconnecting": case "offline": return t("v4_waiting_robot", "Waiting for the robot");
+    // The status bar above names what is disconnected.
+    case "reconnecting": case "offline": return t("v4_home_reconnect", "You can clean once it's connected again.");
     case "busy": case "paused": return showsLiveClean(state) || motionOnly(state) ? "" : heldLine(state, t);
     case "robot-unavailable": return t("v4_choose_another_robot", "Choose another robot to open its map.");
     // A saved map or another floor is shown; else the live map is recovering.
     case "read-only": return state.dataMode === "history" ? t("v4_reason_clean_everything_floor", "Show the robot's current floor to clean everything.")
-      : state.smartStop ? "" : t("v4_map_recovery_automatic", "The live map will return automatically.");
+      : t("v4_map_recovery_automatic", "The live map will return automatically.");
     default: return ""; // The status bar already explains these states.
   }
 };

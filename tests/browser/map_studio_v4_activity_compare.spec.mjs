@@ -162,7 +162,7 @@ test("offline Home keeps the map and restores cleaning after reconnecting @mobil
   await expect(gallery.locator(".now-title")).toHaveText("Robot offline");
   // The ways to clean stay in place and say what they wait for.
   await expect(gallery.getByRole("button", { name: "Clean everything", exact: true })).toHaveAttribute("aria-disabled", "true");
-  await expect(gallery.locator(".panel-description")).toHaveText("Waiting for the robot");
+  await expect(gallery.locator(".panel-description")).toHaveText("You can clean once it's connected again.");
   await expect(gallery.getByText("Showing the last map. Check power and Wi-Fi.", { exact: true })).toBeVisible();
   await expect.poll(() => gallery.locator(".mobile-sheet").evaluate((sheet) => sheet.offsetHeight / innerHeight)).toBeLessThan(0.45);
   await expect(gallery.getByRole("button", { name: "Activity" })).toBeInViewport();
@@ -204,7 +204,7 @@ test("Home reconnects to Home Assistant before the robot is ready @mobile", asyn
   });
   await expect(title).toHaveText("Robot offline");
   await expect(gallery.locator(".now-detail")).toHaveText("Showing the last map. Check power and Wi-Fi.");
-  await expect(gallery.locator(".panel-description")).toHaveText("Waiting for the robot");
+  await expect(gallery.locator(".panel-description")).toHaveText("You can clean once it's connected again.");
   await expect(clean).toHaveAttribute("aria-disabled", "true");
   await gallery.evaluate((element) => {
     const state = element.getWorkspaceSnapshot();
