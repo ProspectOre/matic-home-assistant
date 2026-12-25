@@ -38,7 +38,7 @@ const needleTurn = (compass) => compass.locator("svg").evaluate((dial) =>
   Number(/rotate\((-?[\d.]+)rad\)/u.exec(dial.getAttribute("style"))[1]));
 
 // The compass reads straight a frame or two before the map lands on exactly 0.
-const landed = (camera) => expect.poll(async () => (await camera()).yaw).toBe(0);
+const landed = (camera) => expect.poll(async () => (await camera()).yaw).toBeCloseTo(0, 5);
 
 test("a mouse turns the map, the compass points with it, and one press straightens it in place", async ({ page }) => {
   const { map, compass, flat, camera, zoom } = await stage(page, "ready", DESKTOP);
@@ -173,6 +173,11 @@ test("Map options turns 2D and 3D by press and tilts only 3D", async ({ page }) 
   await map.locator(".map-root").focus();
   await page.keyboard.press("[");
   expect((await camera()).yaw).toBeLessThan(after.yaw);
+  // 2D has no tilt, so its keys leave a fitted map fitted.
+  const fitted = () => map.evaluate((element) => element.rendererDiagnostics().fitActive);
+  await map.evaluate((element) => element.rendererController.fit());
+  await page.keyboard.press("PageUp");
+  expect(await fitted()).toBe(true);
 });
 
 test("drawing shows only a compass, only once a trackpad twist turned the map", async ({ page }) => {

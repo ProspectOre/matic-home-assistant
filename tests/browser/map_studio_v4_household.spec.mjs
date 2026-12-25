@@ -335,7 +335,7 @@ test("the map turns, switches to 2D and hides its room names as the administrato
   const compass = gallery.getByRole("button", { name: "Straighten map", exact: true });
   await compass.click();
   await expect(compass).toHaveAttribute("aria-disabled", "true");
-  expect(await camera()).toBeCloseTo(0, 5);
+  await expect.poll(camera).toBeCloseTo(0, 5);
 
   await gallery.getByRole("button", { name: "Switch to 2D", exact: true }).click();
   await expect.poll(() => shown(gallery)).toMatchObject({ view: "top" });

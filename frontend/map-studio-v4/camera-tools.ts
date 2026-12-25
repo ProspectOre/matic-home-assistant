@@ -41,7 +41,7 @@ const styles = html`<style>
   .compass { inline-size: 1.875rem; block-size: 1.875rem; }
   .compass circle { fill: none; stroke: var(--ms-line); stroke-width: 1.5; }
   .compass .up { fill: var(--ms-resolved-indicator, var(--ms-accent)); }
-  .compass .down { fill: var(--ms-text-quiet); }
+  .compass .down { fill: none; stroke: var(--ms-text-quiet); }
   :host([data-sheet-full]) .camera-tools-float { display: none; }
   /* Messages and help keep to the side of the buttons. */
   .map-rail:has(> .camera-tools-float) ~ .renderer-status { inset-inline-end: calc(1.5rem + var(--ms-control)); }
@@ -52,7 +52,7 @@ const styles = html`<style>
   @media (forced-colors: active) {
     .compass { forced-color-adjust: none; }
     .compass .up { fill: Highlight; }
-    .compass .down { fill: CanvasText; }
+    .compass .down { stroke: CanvasText; }
     .compass circle { stroke: CanvasText; }
   }
 </style>`;
@@ -138,7 +138,7 @@ export const cameraTools = (canvas: MaticMapCanvasV4): (t: Translate) => Templat
         aria-disabled=${String(straight)} @click=${() => { if (!straight) straighten(roomy); }}>
         <svg class="compass" viewBox="0 0 24 24" aria-hidden="true" focusable="false"
           style=${`transform: scaleY(${lean.toFixed(3)}) rotate(${current.yaw.toFixed(4)}rad)`}>
-          ${svg`<circle cx="12" cy="12" r="11"/><path class="up" d="M12 2.5 16 12H8z"/><path class="down" d="M12 21.5 8 12h8z"/>`}
+          ${svg`<circle cx="12" cy="12" r="11"/><path class="up" d="M12 2.5 16 12H8z"/><path class="down" d="M12 19.5 9.2 12.7h5.6z"/>`}
         </svg>
       </button></div>
       ${roomy ? html`<div class="ms-surface ms-surface--floating"><button class="ms-btn ms-btn--icon" type="button" data-view-switch

@@ -642,6 +642,7 @@ export class RendererCamera {
 
   orbitBy(deltaX: number, deltaY: number): void {
     // set() holds the 2D view straight down, so there it only turns.
+    if (this.current.orthographic && !deltaX) return;
     const { yaw, pitch } = this.current;
     this.set({ ...this.current, yaw: yaw + deltaX * 0.006, pitch: pitch - deltaY * 0.004 });
   }
