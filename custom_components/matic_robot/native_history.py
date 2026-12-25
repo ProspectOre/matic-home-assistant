@@ -74,7 +74,9 @@ def _daily_external_results(
     """Map each observed session to proven room identities and its time range.
 
     An empty result retracts previous external credit. Missing sessions may
-    simply have aged out of the robot's history and must remain untouched.
+    simply have aged out of the robot's history and must remain untouched. So
+    must a complete session with a room that has left the map: that proves
+    nothing about its other rooms, and a re-created room keeps its credit.
     """
     observed: dict[str, dict[str, tuple[str, str, str]]] = {}
     seen: dict[str, CleaningSessionRecord] = {}
@@ -115,7 +117,6 @@ def _daily_external_results(
         for result in session.mode_results:
             if (
                 not result.room_id
-                or result.room_id not in rooms
                 or result.status != "completed"
                 or result.cleaning_mode not in {"vacuum", "mop"}
                 or type(result.duration_seconds) is not int
@@ -125,7 +126,11 @@ def _daily_external_results(
                 break
             modes.add((result.room_id, result.cleaning_mode))
         else:
-            for protocol_id in {room_id for room_id, _ in modes}:
+            protocol_ids = {room_id for room_id, _ in modes}
+            if not protocol_ids <= rooms.keys():
+                del observed[key]
+                continue
+            for protocol_id in protocol_ids:
                 try:
                     identity = room_cadence_identity(floor, rooms[protocol_id].id)
                 except ValueError:
