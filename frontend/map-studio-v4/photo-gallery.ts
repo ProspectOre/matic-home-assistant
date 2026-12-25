@@ -4,7 +4,7 @@ import { BackendError, type MaticBackend } from "./backend";
 import { controls } from "./controls";
 import { selectControls } from "./select-controls";
 import { dialogStyles } from "./dialog-styles";
-import type { DateFormat, Localize, NoticePlaceholders, PhotoMarks, ViewpointDraft, WorkspaceIntent } from "./contracts";
+import type { DateFormat, Localize, NoticePlaceholders, PhotoMarks, WorkspaceIntent } from "./contracts";
 import type { RouteMarks } from "./photo-route-marks";
 import { formatDateTime, translate } from "./localize";
 import { deletePhoto, deleteQuestion, neighbor } from "./photo-delete";
@@ -17,7 +17,6 @@ import { readPhotoPreview } from "./photo-preview-cache";
 import { base, tokens } from "./tokens";
 import { icon, iconClose } from "./icons";
 import { mdiTrashCanOutline, mdiStar, mdiStarOutline, mdiDownloadOutline, mdiChevronLeft, mdiChevronRight, mdiCompareHorizontal, mdiImageOutline } from "@mdi/js";
-import "./viewpoint-editor";
 import "./photo-actions";
 
 export const PHOTO_GALLERY_TAG = "matic-photo-gallery-v4";
@@ -34,11 +33,10 @@ const SWIPE = 48;
 type Load = "loading" | "ready" | "failed";
 
 /** The saved viewpoints on the map the server named, for the map canvas. */
-const photoMarks = ({ map, viewpoints }: PhotoGallery, draft: ViewpointDraft | null = null, route: RouteMarks | null = null): PhotoMarks | null => map && {
+const photoMarks = ({ map, viewpoints }: PhotoGallery, route: RouteMarks | null = null): PhotoMarks | null => map && {
   mapSessionKey: map.mapSessionKey,
   viewpoints: viewpoints.filter((viewpoint) => viewpoint.missionId === map.missionId)
     .map(({ id, name, x, y, heading }) => ({ id, name, x, y, heading })),
-  draft,
   route,
   tap: null,
 };
@@ -91,7 +89,6 @@ export class MaticPhotoGalleryV4 extends LitElement {
   static override styles = [tokens, base, controls, selectControls, dialogStyles, css`
 :host { display: block; min-inline-size: 0; }
 .stack { display: grid; gap: var(--ms-space-4); }
-.placing > :not(matic-viewpoint-editor-v4),
 matic-photo-actions-v4[editing] ~ :not(dialog) { display: none; }
 /* Stop tour stays on screen while the photos below scroll, on the inspector's own surface (shell-styles.ts). */
 matic-photo-actions-v4[live] { position: sticky; inset-block-start: 0; z-index: 2; padding-block-end: var(--ms-space-2); background: color-mix(in srgb, var(--ms-surface-card) 95%, var(--ms-text)); }
@@ -192,7 +189,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
   dates?: DateFormat;
   /** The Activity space's intent dispatch, which draws the viewpoints on the map. */
   emit: (intent: WorkspaceIntent) => void = () => {};
-  /** Photos' marks on the map shown now, or null when viewpoints can't be placed on it. */
+  /** Photos' marks on the map shown now, or null when spots can't be placed on it. */
   marks: PhotoMarks | null = null;
   _load: Load = "loading";
   _gallery: PhotoGallery | null = null;
@@ -698,7 +695,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     const { photos } = album;
     const first = photos.reduce((a, b) => Date.parse(b.capturedAt) < Date.parse(a.capturedAt) ? b : a);
     const count = photos.length === 1 ? this.#t("v4_photo_single", "1 photo") : this.#t("v4_photo_multiple", "{count} photos", { count: photos.length });
-    return html`<h3 class="album-heading"><bdi class="album-title">${first.check?.route ?? this.#t("v4_photos_tour", "Photo check")}</bdi> <span>${this.#t("v4_photos_album_meta", "{day}, {time} · {count}", { day: this.#when(first).day, time: this.#when(first).time, count })}</span></h3>`;
+    return html`<h3 class="album-heading"><bdi class="album-title">${first.check?.route ?? this.#t("v4_photos_tour", "Photo trip")}</bdi> <span>${this.#t("v4_photos_album_meta", "{day}, {time} · {count}", { day: this.#when(first).day, time: this.#when(first).time, count })}</span></h3>`;
   }
 
   #album(album: PhotoAlbum, day: string, photos: readonly GalleryPhoto[]) {
@@ -893,12 +890,12 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     this.#showMarks();
   };
 
-  /** The photo check being built, which the map draws while Photos is open. */
+  /** The photo trip being built, which the map draws while Photos is open. */
   #route: RouteMarks | null = null;
 
-  /** Draw what the library holds now, keeping a viewpoint or check someone is in the middle of placing. */
+  /** Draw what the library holds now, keeping the trip someone is in the middle of building. */
   #showMarks(): void {
-    if (this._gallery) this.emit({ type: "show-photo-marks", marks: photoMarks(this._gallery, this.marks?.draft ?? null, this.#route) });
+    if (this._gallery) this.emit({ type: "show-photo-marks", marks: photoMarks(this._gallery, this.#route) });
   }
 
   protected override render() {
@@ -908,12 +905,11 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
       return html`<div class="stack"><p role="alert">${this.#t("v4_photos_failed", "Couldn't load the photos.")}</p>
         <button class="ms-btn ms-btn--secondary" type="button" @click=${() => void this.#read()}>${this.#t("v4_retry", "Try again")}</button></div>`;
     }
-    const { viewpoints } = this._gallery;
     const hasPhotos = this.#photos().length > 0;
     const photos = this.#filteredPhotos();
     const older = this.#olderPhotos(photos);
     const rooms = this.#roomOptions();
-    return html`<div class="stack ${this.marks?.draft ? "placing" : ""}">
+    return html`<div class="stack">
       ${this._linkMissing ? html`<div class="link-notice" tabindex="-1">
         <p role="status">${this.#t("v4_photos_link_missing", "This photo is no longer available.")}</p>
         <button class="ms-btn" aria-label=${this.#t("v4_photo_dismiss", "Dismiss message")} @click=${async () => {
@@ -948,7 +944,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
         }}></matic-photo-actions-v4>
       ${hasPhotos ? html`<div class="filters" role="group" aria-label=${this.#t("v4_photos_filters", "Filter photos")}>
         ${rooms.length ? html`<label>
-          <select class="ms-select" aria-label=${this.#t("v4_photos_filter_room", "Room or viewpoint")} .value=${this._roomFilter ?? ""} @change=${(event: Event) => this.#filterChanged((event.currentTarget as HTMLSelectElement).value || null, this._starredOnly)}>
+          <select class="ms-select" aria-label=${this.#t("v4_photos_filter_room", "Room or spot")} .value=${this._roomFilter ?? ""} @change=${(event: Event) => this.#filterChanged((event.currentTarget as HTMLSelectElement).value || null, this._starredOnly)}>
             <option value="">${this.#t("v4_photos_all_rooms", "All locations")}</option>
             ${rooms.map((room) => html`<option dir="auto" value=${room}>${room}</option>`)}
           </select>
@@ -964,11 +960,9 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
           this.#filterChanged(null, false);
           void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLButtonElement>(".shot")?.focus());
         }}>${this.#t("v4_photos_show_all", "Show all photos")}</button>`
-          : html`<p class="ms-meta">${this.#t("v4_photos_first", "Photos you take and photos from checks will appear here.")}</p>`}
+          : html`<p class="ms-meta">${this.#t("v4_photos_first", "Your photos will appear here.")}</p>`}
       </div>` : nothing}
       ${older.length > this._shown ? html`<div><button class="ms-btn ms-btn--secondary" type="button" @click=${() => void this.#more()}>${this.#t("v4_photos_more", "Show older photos")}</button></div>` : nothing}
-      <matic-viewpoint-editor-v4 .backend=${this.backend} .entryId=${this.entryId} .localize=${this.localize} .dates=${this.dates}
-        .emit=${this.emit} .viewpoints=${viewpoints} .marks=${this.marks} @viewpoints-changed=${this.#viewpointsChanged}></matic-viewpoint-editor-v4>
       ${this._open ? this.#viewer(this._open) : nothing}
     </div>`;
   }

@@ -414,8 +414,8 @@ export async function installPanelFixture(page, {
       }
       if (photoGallery && path === "/api/matic_robot/photo_gallery/synthetic-entry/controls") {
         const controls = window.__photoControls ??= { revision: "preview", vacuum: "vacuum.synthetic", button: "button.snap",
-          rooms: { r1: "Kitchen", r2: "Hall", r3: "Office" }, tasks: { "ai_task.test": "Test task" },
-          allowed: true, blocked: ["r3"], seconds: 900, wait: 0, running: false };
+          rooms: { room_1111111111111111: "Kitchen", room_2222222222222222: "Hall", room_3333333333333333: "Office" }, tasks: { "ai_task.test": "Test task" },
+          allowed: true, blocked: ["room_3333333333333333"], seconds: 900, wait: 0, running: false };
         if (options.method === "POST") {
           (window.__questions ??= []).push(JSON.parse(options.body));
           if (window.__questionStatus) return new Response("{}", {status:window.__questionStatus});
@@ -454,9 +454,14 @@ export async function installPanelFixture(page, {
         await window.__viewpointHold;
         const reply = window.__viewpointReply;
         if (reply) return new Response(reply.body ? JSON.stringify(reply.body) : null, { status: reply.status, headers: { "Content-Type": "application/json" } });
+        const gallery = window.__photoGalleryReply ??= structuredClone(photoGallery);
+        const id = path.split("/viewpoints/")[1] ?? `v${window.__viewpointWrites.length + 10}`;
+        gallery.viewpoints = gallery.viewpoints.filter((view) => view.viewpoint_id !== id);
         if (options.method === "DELETE") return new Response(null, { status: 204 });
         const { map_session_key: _key, ...saved } = body;
-        return new Response(JSON.stringify({ viewpoint_id: `v${window.__viewpointWrites.length + 10}`, mission_id: 7, room_id: "r1", ...saved }), { status: 201, headers: { "Content-Type": "application/json" } });
+        const view = { viewpoint_id: id, mission_id: 7, room_id: Object.keys(window.__photoControls.rooms)[0], ...saved };
+        gallery.viewpoints.push(view);
+        return new Response(JSON.stringify(view), { status: options.method === "PUT" ? 200 : 201, headers: { "Content-Type": "application/json" } });
       }
       // Route saves and deletes (photo_route_view.py), kept for later reads as the server does.
       if (photoGallery && path.startsWith("/api/matic_robot/photo_gallery/synthetic-entry/routes")) {

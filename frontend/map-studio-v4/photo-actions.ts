@@ -2,32 +2,33 @@ import type { SceneMetadata } from "./backend-contracts";
 import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { BackendError, type MaticBackend } from "./backend";
 import type { DateFormat, Localize, PhotoMarks } from "./contracts";
-import type { RouteMarks } from "./photo-route-marks";
 import { actionStyles } from "./photo-actions-styles";
 import { alertStyles, messageStyles } from "./message-styles";
 import { inMessage, messageText } from "./message-text";
-import { NUDGE, cameraStyles, type Stop, type Pose } from "./tour-camera";
-import { mapRooms, nearestOrder, roomAt, roomCenter, routeMarks, routeStops, tapped } from "./photo-route-map";
+import type { Pose, Stop } from "./tour-camera";
+import { across, facing, mapRooms, nearest, roomAt, roomCenter, routeMarks, routeStops, stopPlace } from "./photo-route-map";
+import { spotPage, type PhotoQuestion } from "./photo-spot-page";
 import { PageHistory } from "./page-history";
 import { pageTitle, privacyButton, privacyForm, privacyStyles } from "./photo-privacy";
-import { REFUSALS } from "./viewpoint-editor";
-import { photoReason, routeRefusal } from "./photo-reasons";
-import { mdiArrowDown, mdiArrowUp, mdiCameraOutline, mdiTrashCanOutline } from "@mdi/js";
-import { icon, iconClose, iconChevronDown } from "./icons";
+import { photoReason, routeRefusal, spotRefusal } from "./photo-reasons";
+import { mdiCameraOutline } from "@mdi/js";
+import { icon } from "./icons";
 import { controls } from "./controls";
 import { selectControls } from "./select-controls";
 import { formControls } from "./form-controls";
 import { formatDateTime, translate } from "./localize";
+import type { PhotoTap, RouteMarks } from "./photo-route-marks";
 import { base, tokens } from "./tokens";
 import { lastCheckKey, readLastCheck, writeLastCheck } from "./tour-library";
-import { MAX_CHECK_PHOTOS, type GalleryRoute, type PhotoGallery } from "./photo-gallery-data";
+import { MAX_CHECK_PHOTOS, type GalleryRoute, type GalleryViewpoint, type PhotoGallery } from "./photo-gallery-data";
 import { draftRoute, drafts, offlineDraftOwners, type CheckDraft } from "./photo-draft";
 import { settings, startHeld, type Settings } from "./photo-controls-data";
 import { confirmDelete, lastOfRoute, routeList, routeListStyles, type RouteRow } from "./photo-route-list";
 import { onPhotoDeleted } from "./photo-deletions";
 import { checkRows, liveStyles, tourLive, tourResult, withoutDeleted, type CheckResult, type TourDone } from "./tour-live";
 
-type StartKind = "photo" | "check" | GalleryRoute;
+/** A photo where the robot stands, the trip on screen, or a saved trip or spot. */
+type StartKind = "photo" | "trip" | GalleryRoute | GalleryViewpoint;
 type Mode = "home" | "tour" | "privacy";
 
 export class PhotoActions extends LitElement {
@@ -47,10 +48,10 @@ export class PhotoActions extends LitElement {
   /** Photos' previews read so far, by photo ID. */
   previews: Readonly<Record<string, string | null>> = {};
   dates?: DateFormat;
-  /** Where the map was last tapped, to start or build a check. */
+  /** The last press on the map: where to go or, with `aim`, what to face. */
   tap: PhotoMarks["tap"] = null;
 
-  static override styles = [tokens, base, controls, selectControls, formControls, cameraStyles, privacyStyles, liveStyles, routeListStyles, messageStyles, alertStyles, actionStyles];
+  static override styles = [tokens, base, controls, selectControls, formControls, privacyStyles, liveStyles, routeListStyles, messageStyles, alertStyles, actionStyles];
 
   backend!: MaticBackend;
   entryId!: string;
@@ -62,30 +63,22 @@ export class PhotoActions extends LitElement {
   #returnTo: Mode = "home";
   #draft: Settings | null = null;
   #stops: Stop[] = [];
-  /** A closed check's picked stops, for New photo check. Another robot, map or floor drops them, as does leaving Photos. */
+  /** A closed trip's spots, for the next map tap or Choose a spot. Another robot, map or floor drops them, as does leaving Photos. */
   #closed: CheckDraft | null = null;
+  /** The spot a map tap moves. With none, the next tap adds one. */
   #selected: Stop | null = null;
-  #savingName = "";
-  #naming = false;
-  /** The next map tap places the selected stop instead of aiming it. */
-  #moving = false;
-  #saveError = "";
-  #dragged = false;
   #choose(stop: Stop | null) {
     this.#selected = stop;
-    this.#moving = false;
-    this.#savingName = this.#saveError = "";
-    this.#naming = false;
     this.requestUpdate();
   }
 
-  /** The last check run without saving it, kept in this browser. */
+  /** The last trip run without saving it, kept in this browser. */
   #last: Stop[] | null = null;
   #libraryKey: string | null = null;
-  /** The saved route being edited. */
-  #editing: GalleryRoute | null = null;
-  /** The route Delete was pressed for, until confirmed. */
-  #confirmDelete: GalleryRoute | null = null;
+  /** The saved trip or spot being edited. */
+  #editing: GalleryRoute | GalleryViewpoint | null = null;
+  /** The saved trip or spot Delete was pressed for, until confirmed. */
+  #confirmDelete: GalleryRoute | GalleryViewpoint | null = null;
   #routeName = "";
   #showSave = false;
 
@@ -96,10 +89,20 @@ export class PhotoActions extends LitElement {
     return kept;
   }
 
-  /** The route the stops on screen still match, so running them runs the route. */
+  /** The saved trip or spot that what is on screen still matches, so running it runs that one. */
   #unchanged() {
-    const route = this.#editing;
-    return route && this.mapKey && JSON.stringify(routeStops(route, this.mapKey)) === JSON.stringify(this.#stops) ? route : null;
+    const saved = this.#editing;
+    return saved && this.mapKey && JSON.stringify(this.#stopsOf(saved)) === JSON.stringify(this.#stops) ? saved : null;
+  }
+
+  #stopsOf(saved: GalleryRoute | GalleryViewpoint): Stop[] {
+    return "stops" in saved ? routeStops(saved, this.mapKey!) : [{ viewpoint:saved.id, look_around:1 }];
+  }
+
+  /** One spot with one photo is saved as a spot, which other trips, actions and Assist can use. More make a trip. */
+  get #savesSpot() {
+    const [stop, more] = this.#stops;
+    return !!stop && !more && (stop.look_around ?? 1) === 1 && ("viewpoint" in stop || !!stop.pose) && !(this.#editing && "stops" in this.#editing);
   }
 
   #setRoutes(routes: readonly GalleryRoute[]) {
@@ -117,18 +120,34 @@ export class PhotoActions extends LitElement {
       if (signal.aborted) return;
       const gone = this.#editing && error instanceof BackendError && error.status === 404;
       if (gone) this.#forget(this.#editing!);
+      const code = error instanceof BackendError ? error.code : undefined;
       this.#message = this.#alertText = gone
-        ? this.#t("v4_route_gone", "This route was deleted in Home Assistant. Save it again to keep it.")
-        : routeRefusal(this.#t, error instanceof BackendError ? error.code : undefined) ?? failed;
+        ? this.#t("v4_route_gone", "This was deleted in Home Assistant. Save it again to keep it.")
+        : spotRefusal(this.#t, code) ?? routeRefusal(this.#t, code) ?? failed;
     } finally {
       if (!signal.aborted) { this.#busy = false; this.requestUpdate(); }
     }
   }
 
-  #forget(route: GalleryRoute) {
+  #forget(saved: GalleryRoute | GalleryViewpoint) {
     this.#editing = null;
     this.#confirmDelete = null;
-    this.#setRoutes(this.gallery.routes.filter(item => item.id !== route.id));
+    if ("stops" in saved) this.#setRoutes(this.gallery.routes.filter(item => item.id !== saved.id));
+    else {
+      // The trip on screen keeps the place a deleted spot had.
+      this.#stops = this.#stops.map(stop => "viewpoint" in stop && stop.viewpoint === saved.id ? this.#loose(saved, stop.look_around) : stop);
+      this.#choose(null);
+      this.#setSpots(this.gallery.viewpoints.filter(item => item.id !== saved.id));
+    }
+  }
+
+  #setSpots(spots: readonly GalleryViewpoint[]) {
+    this.dispatchEvent(new CustomEvent("viewpoints-changed", {detail:spots}));
+  }
+
+  /** A saved spot as a place of its own, to move or turn without changing the saved one. */
+  #loose(spot: GalleryViewpoint, look_around = 1): Stop {
+    return { room:spot.roomId, pose:{ x:spot.x, y:spot.y, heading:spot.heading, map_session_key:this.mapKey ?? "" }, look_around };
   }
 
   async #saveRoute(event: Event) {
@@ -138,33 +157,46 @@ export class PhotoActions extends LitElement {
     const { signal } = this.#life;
     const editing = this.#editing;
     await this.#changeRoute(async () => {
-      const { saveRoute } = await import("./photo-changes");
-      const saved = await saveRoute(this.backend, this.entryId, editing?.id ?? null, {name, stops:this.#stops}, signal);
-      if (signal.aborted) return;
-      this.#editing = saved;
-      this.#stops = routeStops(saved, this.mapKey!);
+      const { saveRoute, saveViewpoint } = await import("./photo-changes");
+      if (this.#savesSpot) {
+        const { x, y, heading } = stopPlace(this.mapData!, this.gallery.viewpoints, this.#stops[0]!)!;
+        const saved = await saveViewpoint(this.backend, this.entryId, editing?.id ?? null, {name, x, y, heading:heading!, map_session_key:this.mapKey!}, signal);
+        if (signal.aborted) return;
+        this.#editing = saved;
+        this.#stops = this.#stopsOf(saved);
+        this.#choose(this.#stops[0]!);
+        this.#setSpots([...this.gallery.viewpoints.filter(spot => spot.id !== saved.id), saved]);
+      } else {
+        const route = editing && "stops" in editing ? editing : null;
+        const saved = await saveRoute(this.backend, this.entryId, route?.id ?? null, {name, stops:this.#stops}, signal);
+        if (signal.aborted) return;
+        this.#editing = saved;
+        this.#stops = this.#stopsOf(saved);
+        this.#choose(null);
+        this.#setRoutes([...this.gallery.routes.filter(item => item.id !== saved.id), saved]);
+      }
       this.#showSave = false;
-      this.#setRoutes([...this.gallery.routes.filter(route => route.id !== saved.id), saved]);
-      this.#message = editing ? this.#t("v4_route_updated", "Route updated.")
-        : this.#t("v4_route_saved", "Route saved. It also has a button in Home Assistant, ready for dashboards and automations.");
-    }, this.#t("v4_route_save_failed", "Couldn't save the route. Check the connection and try again."));
+      this.#message = "stops" in this.#editing! && editing !== this.#editing && !(editing && "stops" in editing)
+        ? this.#t("v4_route_saved", "Trip saved. It also has a button in Home Assistant, ready for dashboards and automations.")
+        : this.#t("v4_route_updated", "Saved.");
+    }, this.#t("v4_route_save_failed", "Couldn't save. Check the connection and try again."));
   }
 
-  async #deleteRoute(route: GalleryRoute) {
+  async #deleteRoute(saved: GalleryRoute | GalleryViewpoint) {
     if (this.#busy || !this.haConnected) return;
     const { signal } = this.#life;
     await this.#changeRoute(async () => {
-      const { deleteRoute } = await import("./photo-changes");
-      await deleteRoute(this.backend, this.entryId, route.id, signal);
+      const { deleteRoute, deleteViewpoint } = await import("./photo-changes");
+      await ("stops" in saved ? deleteRoute : deleteViewpoint)(this.backend, this.entryId, saved.id, signal);
       if (signal.aborted) return;
-      this.#forget(route);
+      this.#forget(saved);
       this.#clear();
       this.#open("home");
-      this.#message = this.#t("v4_route_deleted", "{name} was deleted.", {name:inMessage(route.name)});
-    }, this.#t("v4_route_delete_failed", "Couldn't delete the route. Check the connection and try again."));
+      this.#message = this.#t("v4_route_deleted", "{name} was deleted.", {name:inMessage(saved.name)});
+    }, this.#t("v4_route_delete_failed", "Couldn't delete it. Check the connection and try again."));
   }
 
-  #edit(stops: Stop[], route: GalleryRoute | null) {
+  #edit(stops: Stop[], route: GalleryRoute | GalleryViewpoint | null) {
     if (this.#busy) return;
     this.#clear();
     this.#done = null;
@@ -175,12 +207,12 @@ export class PhotoActions extends LitElement {
     this.#open("tour");
   }
 
-  #here(route: GalleryRoute) {
-    return !!this.mapKey && route.missionId === this.gallery.map?.missionId;
+  #here(saved: GalleryRoute | GalleryViewpoint) {
+    return !!this.mapKey && saved.missionId === this.gallery.map?.missionId;
   }
 
-  #ready(s: Settings, route: GalleryRoute) {
-    return this.#here(route) && !!s.vacuum && s.allowed && !s.running && this.#validRoute(s, routeStops(route, this.mapKey!));
+  #ready(s: Settings, saved: GalleryRoute | GalleryViewpoint) {
+    return this.#here(saved) && !!s.vacuum && s.allowed && !s.running && this.#validRoute(s, this.#stopsOf(saved));
   }
 
   get #opener() {
@@ -188,23 +220,24 @@ export class PhotoActions extends LitElement {
       this.dispatchEvent(new CustomEvent("photo-open", {detail:{photo, opener}})) };
   }
 
-  /** Saved routes, each ready to start, and the last check that wasn't saved. */
+  /** Saved trips and spots, each ready to start, and the last trip that wasn't saved. */
   #library(s: Settings) {
-    const { routes } = this.gallery;
+    const { map, routes, viewpoints } = this.gallery;
     const last = this.#last;
-    const again = last && !routes.some(route => this.#here(route) && JSON.stringify(routeStops(route, this.mapKey!)) === JSON.stringify(last)) ? last : null;
+    const again = last && ![...routes, ...viewpoints].some(saved => this.#here(saved) && JSON.stringify(this.#stopsOf(saved)) === JSON.stringify(last)) ? last : null;
     const wait = Math.ceil((this.#until - Date.now()) / 60000);
-    const review = this.#t("v4_tours_review", "Review unavailable stops");
-    const rows = routes.map((route): RouteRow => {
-      const here = this.#here(route), { map } = this.gallery, elsewhere = !!map && route.missionId !== map.missionId;
-      const photo = lastOfRoute(this.gallery, route.id);
+    const review = this.#t("v4_tours_review", "A spot is unavailable");
+    const rows = [...routes, ...viewpoints].map((saved): RouteRow => {
+      const here = this.#here(saved), elsewhere = !!map && saved.missionId !== map.missionId;
+      const route = "stops" in saved ? saved : null;
+      const photo = route && lastOfRoute(this.gallery, route.id);
       return {
-        name:route.name, openable:here, ready:this.haConnected && wait <= 0 && this.#ready(s, route), forget:null,
+        name:saved.name, openable:here, ready:this.haConnected && wait <= 0 && this.#ready(s, saved), forget:null,
         detail:elsewhere ? this.#t("v4_route_other_floor", "On another floor") : !here ? this.#t("v4_route_map", "The robot's map is unavailable. Try again shortly.")
-          : s.allowed && !this.#validRoute(s, routeStops(route, this.mapKey!)) ? review : route.stops.map(stop => stop.label).join(", "),
+          : s.allowed && !this.#validRoute(s, this.#stopsOf(saved)) ? review : route ? route.stops.map(stop => stop.label).join(", ") : s.rooms[(saved as GalleryViewpoint).roomId] ?? "",
         last:photo && {photo:photo.id, when:formatDateTime(photo.capturedAt, this.dates, {dateStyle:"medium", timeStyle:"short"})},
-        edit:() => this.#edit(routeStops(route, this.mapKey!), route), start:() => void this.#start(route),
-        remove:elsewhere ? () => void this.#askDelete(route) : null,
+        edit:() => this.#edit(this.#stopsOf(saved), saved), start:() => void this.#start(saved),
+        remove:elsewhere ? () => void this.#askDelete(saved) : null,
       };
     });
     if (again) rows.push({
@@ -213,11 +246,11 @@ export class PhotoActions extends LitElement {
       edit:() => this.#edit(again, null), forget:() => { this.#remember(null); this.requestUpdate(); },
     });
     return html`${routeList(this.#t, rows, this.#opener, {busy:this.#busy,
-      note:routes.length && wait > 0 ? this.#t("v4_photo_delay", "Next check available in about {minutes} min.", { minutes: wait }) : null})}${this.#deleteConfirm()}`;
+      note:rows.length && wait > 0 ? this.#t("v4_photo_delay", "Next trip available in about {minutes} min.", { minutes: wait }) : null})}${this.#deleteConfirm()}`;
   }
 
   #saveControls(s: Settings) {
-    if (!this.mapKey || !this.#validRoute(s,this.#stops) || (this.#unchanged() && !this.#showSave)) return nothing;
+    if (!this.mapKey || !this.mapData || !this.#validRoute(s,this.#stops) || (this.#unchanged() && !this.#showSave)) return nothing;
     if (!this.#showSave) return html`<button class="ms-btn compact save-route" ?disabled=${this.#busy || !this.haConnected} @click=${async () => {
       this.#routeName = this.#editing?.name ?? "";
       this.#showSave = true;
@@ -225,20 +258,21 @@ export class PhotoActions extends LitElement {
       this.requestUpdate();
       await this.updateComplete;
       this.renderRoot.querySelector<HTMLInputElement>(".name-tour input")?.focus();
-    }}>${this.#editing ? this.#t("v4_route_update", "Update route") : this.#t("v4_route_save", "Save route")}</button>`;
+    }}>${this.#t("v4_camera_save", "Save")}</button>`;
+    const label = this.#savesSpot ? this.#t("v4_camera_name", "Spot name") : this.#t("v4_route_name", "Trip name");
     return html`<form class="name-tour stack" @submit=${(event: Event) => void this.#saveRoute(event)}>
       <input type="text" required maxlength="64" pattern=".*\\S.*" .value=${this.#routeName} ?disabled=${this.#busy}
-        placeholder=${this.#t("v4_route_name", "Route name")} aria-label=${this.#t("v4_route_name", "Route name")}
+        placeholder=${label} aria-label=${label}
         @input=${(e: Event) => { this.#routeName = (e.target as HTMLInputElement).value; }}>
-      <p class="ms-meta">${this.#t("v4_route_private", "Home Assistant keeps the stops and camera angles. AI questions aren't saved.")}</p>
+      ${this.#task ? html`<p class="ms-meta">${this.#t("v4_route_private", "The AI question isn't saved.")}</p>` : nothing}
       <div class="row"><button type="button" class="ms-btn" ?disabled=${this.#busy} @click=${() => { this.#showSave = false; this.#message = ""; this.requestUpdate(); }}>
         ${this.#t("v4_photo_cancel", "Cancel")}</button>
         <button class="ms-btn ms-btn--primary" ?disabled=${this.#busy || !this.haConnected}>${this.#t("v4_camera_save", "Save")}</button></div>
     </form>`;
   }
 
-  async #askDelete(route: GalleryRoute) {
-    this.#confirmDelete = route;
+  async #askDelete(saved: GalleryRoute | GalleryViewpoint) {
+    this.#confirmDelete = saved;
     this.requestUpdate();
     await this.updateComplete;
     this.renderRoot.querySelector<HTMLButtonElement>(".confirm-delete button")?.focus();
@@ -247,28 +281,29 @@ export class PhotoActions extends LitElement {
   #deleteConfirm() {
     const route = this.#confirmDelete;
     if (!route) return nothing;
-    return confirmDelete(this.#t, route.name, { busy:this.#busy, connected:this.haConnected,
+    return confirmDelete(this.#t, route.name, "stops" in route, { busy:this.#busy, connected:this.haConnected,
       keep:() => { this.#confirmDelete = null; this.requestUpdate(); }, remove:() => void this.#deleteRoute(route) });
   }
 
-  /** Rename and Delete for the saved route on screen. */
+  /** Rename and Delete for the saved trip or spot on screen. */
   #routeTools(editable: boolean) {
     const route = this.#editing;
     if (!route || (this.#showSave && editable)) return nothing;
     return this.#confirmDelete ? this.#deleteConfirm()
       : html`<div class="row route-tools">${editable && this.#unchanged() ? html`<button class="ms-btn" ?disabled=${this.#busy} @click=${() => { this.#routeName = route.name; this.#showSave = true; this.requestUpdate(); }}>${this.#t("v4_route_rename", "Rename")}</button>` : nothing}
-        <button class="ms-btn ms-btn--danger" ?disabled=${this.#busy} @click=${() => void this.#askDelete(route)}>${this.#t("v4_route_delete", "Delete route")}</button></div>`;
+        <button class="ms-btn ms-btn--danger" ?disabled=${this.#busy} @click=${() => void this.#askDelete(route)}>${this.#t("v4_delete", "Delete")}</button></div>`;
   }
 
-  #task = "";
-  #question = "";
-  #consent = false;
+  #question: PhotoQuestion = { task:"", text:"", consent:false };
+  get #task() { return this.#question.task; }
+  /** Consent covers one set of spots and one question; a change to either, or a lost connection, withdraws it. */
+  #withdraw() { this.#question = { ...this.#question, consent:false }; }
   #busy = false;
   #stopping = false;
   #message = "";
   /** The message, when it reports a problem rather than a change. */
   #alertText = "";
-  /** The check this browser just finished, shown until dismissed. */
+  /** The trip this browser just finished, shown until dismissed. */
   #done: TourDone | null = null;
   #liveAlbum: string | null = null;
   /** Move focus to the finished tour once the live card gives way to it. */
@@ -290,7 +325,7 @@ export class PhotoActions extends LitElement {
     if (changed.has("mapData") && !this.mapData && this.#selected) this.#choose(null);
     if (changed.has("haConnected") && !this.haConnected) {
       this.#linkEpoch++;
-      this.#consent = false;
+      this.#withdraw();
     }
     const key = lastCheckKey(this.userKey, this.entryId, this.mapKey);
     if (key !== this.#libraryKey || changed.has("draftOwner") || changed.has("entryId") || changed.has("userKey") || changed.has("backend") || this.#life.signal.aborted) {
@@ -337,8 +372,8 @@ export class PhotoActions extends LitElement {
     this.#showSave = false;
     this.#choose(null);
     this.#stops = [];
-    this.#task = this.#question = this.#message = "";
-    this.#consent = false;
+    this.#question = { task:"", text:"", consent:false };
+    this.#message = "";
     this.#draft = null;
   }
 
@@ -419,7 +454,7 @@ export class PhotoActions extends LitElement {
     }
     const live = this.#tour || !!this.#state?.running;
     this.toggleAttribute("live", live);
-    // This card shows the check's photos, so the gallery leaves that album out below.
+    // This card shows the trip's photos, so the gallery leaves that album out below.
     const shown = this.#mode === "home" ? this.#done?.rows.find(row => row.photo)?.photo : null;
     const album = live && !this.#failed ? this.#state?.progress?.id ?? null
       : shown ? this.gallery.albums.find(({photos}) => photos.some(({id}) => id === shown))?.id ?? null : null;
@@ -434,7 +469,7 @@ export class PhotoActions extends LitElement {
       ? {key:this.#libraryKey, revision:this.#state.revision, stops:structuredClone(this.#stops), editing:this.#editing} : null;
   }
 
-  // A saved route or the last check left as it was opens again from its own row, so New photo check starts empty.
+  // A saved trip or the last one left as it was opens again from its own row, so Choose a spot starts empty.
   #close() {
     const draft = this.#unchanged() || JSON.stringify(this.#stops) === JSON.stringify(this.#last) ? null : this.#picked();
     this.#clear();
@@ -446,10 +481,10 @@ export class PhotoActions extends LitElement {
     const draft = this.#closed ?? (this.draftOwner ? drafts.get(this.draftOwner) : null);
     this.#closed = null;
     if (this.draftOwner) drafts.delete(this.draftOwner);
-    if (draft && this.#state?.allowed && draft.key === this.#libraryKey && draft.revision === this.#state.revision
+    if (draft && this.#state && draft.key === this.#libraryKey && draft.revision === this.#state.revision
       && this.#validRoute(this.#state, draft.stops)) {
       this.#stops = draft.stops;
-      this.#editing = draftRoute(draft, this.gallery.routes);
+      this.#editing = draftRoute(draft, [...this.gallery.routes, ...this.gallery.viewpoints]);
     }
     this.#open("tour");
   }
@@ -457,8 +492,9 @@ export class PhotoActions extends LitElement {
   #open(mode: Mode) {
     this.#message = "";
     if (mode === "tour") this.#done = null;
-    if (mode === "privacy") { this.#returnTo = this.#mode; this.#consent = false; }
-    this.#choose(null);
+    if (mode === "privacy") { this.#returnTo = this.#mode; this.#withdraw(); }
+    // A lone spot is the one to adjust. Among several, or on return from Photo privacy, a tap or a press says which.
+    this.#choose(mode === "tour" && this.#stops.length === 1 ? this.#stops[0]! : null);
     this.#showSave = false;
     this.#mode = mode;
     if (mode === "privacy" && this.#state) this.#draft = structuredClone(this.#state);
@@ -517,12 +553,12 @@ export class PhotoActions extends LitElement {
       if (signal.aborted) return;
       if (epoch !== this.#linkEpoch) throw new Error("connection-changed");
       if (expected && current.progress?.id !== expected) {
-        this.#message = this.#t("v4_live_changed", "The check changed. Look at the current check before stopping it.");
+        this.#message = this.#t("v4_live_changed", "The trip changed. Look at the current one before stopping it.");
         await this.#load();
         return;
       }
       if (this.#tour && !current.running) {
-        this.#message = this.#t("v4_photo_stop_check", "The robot hasn't confirmed this check. Check its status and try Stop again if needed.");
+        this.#message = this.#t("v4_photo_stop_check", "The robot hasn't confirmed this trip. Check its status, then press Stop trip again if needed.");
         return;
       }
       if (current.running && (!current.vacuum || current.vacuum !== this.#state?.vacuum)) throw new Error("robot-changed");
@@ -531,7 +567,7 @@ export class PhotoActions extends LitElement {
       }
       if (!signal.aborted) await this.#load();
     } catch {
-      if (!signal.aborted) this.#message = this.#alertText = this.#t("v4_photo_stop_failed", "Stop wasn't confirmed, so the check may still be running. Check the robot, then press Stop check again.");
+      if (!signal.aborted) this.#message = this.#alertText = this.#t("v4_photo_stop_failed", "Stop wasn't confirmed, so the trip may still be running. Check the robot, then press Stop trip again.");
     } finally {
       if (!signal.aborted) { this.#stopping = false; this.requestUpdate(); }
     }
@@ -548,7 +584,7 @@ export class PhotoActions extends LitElement {
 
   #eligible(state: Settings) {
     return state.allowed && state.vacuum && !state.running && this.#validRoute(state, this.#stops) &&
-      (!this.#task || (Object.hasOwn(state.tasks, this.#task) && this.#question.trim() && this.#consent));
+      (!this.#task || (Object.hasOwn(state.tasks, this.#task) && this.#question.text.trim() && this.#question.consent));
   }
 
   #views(state: Settings) {
@@ -556,14 +592,15 @@ export class PhotoActions extends LitElement {
       Object.hasOwn(state.rooms, v.roomId) && !state.blocked.includes(v.roomId));
   }
 
-  /** Whether Home Assistant still has the route as shown here. If not, shows what it has now. */
-  #stillSaved(route: GalleryRoute, routes: readonly GalleryRoute[]) {
-    const now = routes.find(({id}) => id === route.id);
-    if (JSON.stringify(now) === JSON.stringify(route)) return true;
+  /** Whether Home Assistant still has the trip or spot as shown here. If not, shows what it has now. */
+  #stillSaved(saved: GalleryRoute | GalleryViewpoint, { routes, viewpoints }: PhotoGallery) {
+    const now = ("stops" in saved ? routes : viewpoints).find(({id}) => id === saved.id);
+    if (JSON.stringify(now) === JSON.stringify(saved)) return true;
     this.#setRoutes(routes);
+    this.#setSpots(viewpoints);
     this.#clear();
     this.#open("home");
-    this.#message = this.#alertText = now ? this.#t("v4_route_changed", "This route changed in Home Assistant, so the check didn't start. Look at its stops, then start it again.")
+    this.#message = this.#alertText = now ? this.#t("v4_route_changed", "This trip changed in Home Assistant, so it didn't start. Look at its spots, then start it again.")
       : routeRefusal(this.#t, "photo_route_unknown")!;
     return false;
   }
@@ -572,7 +609,8 @@ export class PhotoActions extends LitElement {
     const state = this.#state;
     const saved = typeof kind === "object" ? kind : null;
     const tour = kind !== "photo";
-    const route = saved ?? (tour ? this.#unchanged() : null);
+    const kept = saved ?? (tour ? this.#unchanged() : null);
+    const route = kept && "stops" in kept ? kept : null;
     const eligible = (now: Settings) => saved ? this.#ready(now, saved) : tour ? this.#eligible(now) : !!now.button;
     if (!state || !this.haConnected || this.#busy || state.running || !eligible(state)) return;
     const { signal } = this.#life;
@@ -582,8 +620,8 @@ export class PhotoActions extends LitElement {
     this.#message = "";
     this.requestUpdate();
     try {
-      const [current, routes] = await Promise.all([this.#request(),
-        route && this.backend.photoGallery(this.entryId, signal).then(gallery => gallery.routes)]).catch(error => {
+      const [current, gallery] = await Promise.all([this.#request(),
+        kept && this.backend.photoGallery(this.entryId, signal)]).catch(error => {
         if (epoch !== this.#linkEpoch) return [null, null];
         throw error;
       });
@@ -594,7 +632,7 @@ export class PhotoActions extends LitElement {
         return;
       }
       this.#set(current);
-      if (route && !this.#stillSaved(route, routes!)) return;
+      if (kept && !this.#stillSaved(kept, gallery!)) return;
       if (current.revision !== state.revision || current.button !== state.button || current.vacuum !== state.vacuum ||
         current.running || (tour && (!eligible(current) || current.wait || current.tasks[this.#task] !== state.tasks[this.#task]))) {
         this.#clear();
@@ -618,10 +656,10 @@ export class PhotoActions extends LitElement {
       window.clearTimeout(this.#timer);
       this.#timer = window.setTimeout(() => void this.#load(), 600);
       this.requestUpdate();
-      // Running a saved route by its ID names the route in the check's progress and event.
-      const data = { ...(route ? { route: route.id } : { stops: this.#stops }), report_failures: true, ...(this.#task
-        ? { question: this.#question.trim(), ai_task_entity_id: this.#task } : {}) };
-      this.#consent = false;
+      // Running a saved trip by its ID names it in the trip's progress and event.
+      const data = { ...(route ? { route: route.id } : { stops: kept ? this.#stopsOf(kept) : this.#stops }), report_failures: true, ...(this.#task
+        ? { question: this.#question.text.trim(), ai_task_entity_id: this.#task } : {}) };
+      this.#withdraw();
       const reply = await this.backend.service("matic_robot", "run_photo_tour", data, current.vacuum!,
         { returnResponse: true, timeoutMs: 16 * 60_000 }) as { response?: { robots: CheckResult[] }; robots?: CheckResult[] };
       if (signal.aborted) return;
@@ -635,16 +673,16 @@ export class PhotoActions extends LitElement {
           this.#message = photoReason(this.#t, robot.error.reason, true);
         } else this.#fail(robot?.error?.reason, true);
       } else {
-        const last = route ? null : structuredClone(this.#stops);
+        const last = kept ? null : structuredClone(this.#stops);
         const ended = robot.error ? photoReason(this.#t, robot.error.reason, true) : null;
         this.#clear();
-        this.#focusResult = !!(this.#done = withoutDeleted({route:route?.name ?? null, rows:checkRows(this.#t, robot), ended}));
+        this.#focusResult = !!(this.#done = withoutDeleted({route:kept?.name ?? null, rows:checkRows(this.#t, robot), ended}));
         this.#open("home");
         if (last && !this.#remember(last)) {
-          this.#message = this.#t("v4_tours_last_failed", "This device couldn't remember the route, so Run again won't offer it. Check browser storage before the next check.");
+          this.#message = this.#t("v4_tours_last_failed", "This device couldn't remember the trip, so Run again won't offer it. Check browser storage before the next one.");
         }
       }
-      if (this.#stops.length) void this.refresh(false); else await this.refresh(false); // Stops left by a refused check outlive Photos.
+      if (this.#stops.length) void this.refresh(false); else await this.refresh(false); // Spots left by a refused trip outlive Photos.
     } catch (error) {
       if (!signal.aborted) this.#fail((error as { translation_key?: string })?.translation_key, tour);
     } finally {
@@ -664,14 +702,12 @@ export class PhotoActions extends LitElement {
     if (event.key === "Escape" && this.pages.depth()) { event.stopPropagation(); this.#back(); }
   };
 
-  #backTo = (check = false) => this.#t("v4_back_to", "Back to {name}", { name: check ? this.#t("v4_photo_tour", "Photo check") : this.#t("v4_photos", "Photos") });
+  #backTo = (trip = false) => this.#t("v4_back_to", "Back to {name}", { name: trip ? this.#t("v4_photo_tour", "Photo trip") : this.#t("v4_photos", "Photos") });
 
   #privacy(s: Settings) {
     return privacyForm(s, this.#draft!, this.#busy || !this.haConnected, this.#t, () => { this.#message = ""; this.requestUpdate(); }, null, event => void this.#save(event), () => void this.#reloadPrivacy(),
       pageTitle(this.#t("v4_photo_privacy", "Photo privacy"), this.#backTo(this.#returnTo === "tour"), this.#busy, () => this.#leave()));
   }
-
-  #lock = (kind = "") => privacyButton(this.#t("v4_photo_privacy", "Photo privacy"), this.#busy, () => this.#open("privacy"), kind);
 
   async #reloadPrivacy() {
     if (this.#busy) return;
@@ -691,79 +727,89 @@ export class PhotoActions extends LitElement {
     }
   }
 
-  /** Any change to the stops withdraws the consent given for them. */
-  readonly #edited = () => { this.#consent = false; this.requestUpdate(); };
+  /** Any change to the spots withdraws the consent given for them. */
+  readonly #edited = () => { this.#withdraw(); this.requestUpdate(); };
 
-  /** A map tap while building: aim or place the stop being adjusted, else add the room or viewpoint tapped. */
-  #tapped(point: { readonly x: number; readonly y: number }) {
-    const { mapData: map } = this;
-    const s = this.#state;
-    const key = this.gallery.map?.mapSessionKey;
-    if (!map || !s || !key || !s.allowed || this.#mode === "privacy" || this.#busy || s.running) return;
-    if (this.#mode === "home") {
-      // A tap on a room or viewpoint starts a check there.
-      if (!s.vacuum || !tapped(map, this.#views(s), point)) return;
-      this.#resumeCheck();
-    }
-    this.#message = "";
-    const active = this.#selected;
-    if (active && "room" in active) {
-      const { pose } = active;
-      const inside = roomAt(map, point)?.id === active.room;
-      if (pose && !this.#moving) {
-        // Too near the spot to give a direction.
-        if (Math.hypot(point.x - pose.x, point.y - pose.y) >= 0.1) pose.heading = Math.atan2(point.y - pose.y, point.x - pose.x);
-        this.#edited();
-        return;
-      }
-      if (inside) {
-        active.pose = {x:point.x, y:point.y, heading:pose?.heading ?? 0, map_session_key:key};
-        active.look_around ??= 1;
-        this.#moving = false;
-        this.#saveError = "";
-        this.#edited();
-        return;
-      }
-      if (this.#moving) {
-        this.#saveError = this.#t("v4_camera_no_center", "Choose a spot inside this room on the map.");
-        this.requestUpdate();
-        return;
-      }
-    }
-    const hit = tapped(map, this.#views(s), point);
-    if (!hit) return;
-    const view = "roomId" in hit;
-    const existing = this.#stops.find(stop => view ? "viewpoint" in stop && stop.viewpoint === hit.id : "room" in stop && stop.room === hit.id);
-    if (existing) { this.#choose(existing); return; }
-    if (!view && s.blocked.includes(hit.id)) {
-      this.#message = this.#t("v4_photo_blocked_named", "Photos are off in {room}. Choose another room.", {room:inMessage(hit.name)});
-    } else if (view || Object.hasOwn(s.rooms, hit.id)) this.#add(view ? {viewpoint:hit.id, look_around:1} : {room:hit.id});
-    this.requestUpdate();
+  #at(stop: Stop) {
+    return this.mapData && this.#state ? stopPlace(this.mapData, this.#views(this.#state), stop) : null;
   }
 
-  #add(...stops: Stop[]) {
-    this.#choose(null);
-    const room = MAX_CHECK_PHOTOS - this.#count;
-    if (room <= 0) this.#message = this.#t("v4_photo_full", "This check has all 12 photos. Remove a stop to add another.");
-    else this.#stops.push(...stops.slice(0, room));
+  /** The selected spot gives way to `next` in its place in the trip, or `next` joins the end. */
+  #put(next: Stop) {
+    const index = this.#selected ? this.#stops.indexOf(this.#selected) : -1;
+    if (index < 0 && this.#count >= MAX_CHECK_PHOTOS) {
+      this.#message = this.#t("v4_photo_full", "This trip has all 12 photos. Remove a spot to add another.");
+      this.requestUpdate();
+      return;
+    }
+    if (index < 0) this.#stops.push(next);
+    else this.#stops[index] = next;
+    this.#choose(next);
     this.#edited();
   }
 
-  /** Every allowed room not yet on the check, each next one the nearest to the last. */
-  #addRooms(s: Settings, rooms: readonly string[]) {
-    const map = this.mapData;
-    const marks = map ? routeMarks(map, this.#views(s), this.#stops, null, []).stops : [];
-    const used = new Set(this.#stops.flatMap(stop => "room" in stop ? [stop.room] : []));
-    this.#add(...nearestOrder(map, rooms.filter(id => !used.has(id)), marks.at(-1) ?? null).map(room => ({room})));
+  /** Turn the selected spot's camera. A saved spot becomes a place of this trip, so the saved one stays as it is until Save. */
+  #aim(angle: number) {
+    const heading = Math.atan2(Math.sin(angle), Math.cos(angle));
+    const stop = this.#selected;
+    const spot = stop && "viewpoint" in stop ? this.gallery.viewpoints.find(({id}) => id === stop.viewpoint) : null;
+    const pose: Pose | undefined = stop && "room" in stop ? stop.pose : undefined;
+    if (!stop || (!spot && !pose)) return;
+    if (pose) { pose.heading = heading; this.#edited(); }
+    else this.#put({ ...this.#loose({ ...spot!, heading }, stop.look_around) });
+  }
+
+  /** A press on the map: aim the selected spot, pick one already there, else send the robot to the point pressed. */
+  #tapped(point: PhotoTap) {
+    const { mapData: map } = this;
+    const s = this.#state;
+    const key = this.gallery.map?.mapSessionKey;
+    if (!map || !s || !key || this.#mode === "privacy" || this.#busy || s.running || this.#showSave) return;
+    if (point.by === "arrow") {
+      const at = this.#selected && this.#at(this.#selected);
+      if (at && Math.hypot(point.x - at.x, point.y - at.y) >= 0.05) this.#aim(facing(at, point));
+      return;
+    }
+    // The pin being moved passes over other spots without becoming one of them.
+    const moving = point.by === "pin";
+    const view = moving ? null : nearest(this.#views(s), point, spot => spot);
+    const room = roomAt(map, point);
+    if (this.#mode === "home") {
+      if (!s.vacuum || (!view && !room)) return;
+      this.#resumeCheck();
+    }
+    this.#message = "";
+    const other = moving ? null : nearest(this.#stops.filter(stop => stop !== this.#selected), point, stop => this.#at(stop));
+    if (other) { this.#choose(other); return; }
+    const look_around = this.#selected?.look_around ?? 1;
+    if (view && !(this.#selected && nearest([this.#selected], point, stop => this.#at(stop)))) { this.#put({ viewpoint:view.id, look_around }); return; }
+    if (!room || !Object.hasOwn(s.rooms, room.id) || s.blocked.includes(room.id)) {
+      this.#message = room && s.blocked.includes(room.id) ? this.#t("v4_photo_blocked_named", "Photos are off in {room}. Choose another room.", {room:inMessage(room.name)})
+        : this.#t("v4_camera_no_center", "Tap a spot inside a room.");
+      this.requestUpdate();
+      return;
+    }
+    const before = this.#selected && this.#at(this.#selected);
+    this.#put({ room:room.id, pose:{ x:point.x, y:point.y, heading:before?.heading ?? across(map, room, point), map_session_key:key }, look_around });
+  }
+
+  /** A room or saved spot chosen by name, for anyone who can't tap the map. */
+  #pick(choice: { readonly room: string } | { readonly viewpoint: string }) {
+    const map = this.mapData, key = this.gallery.map?.mapSessionKey;
+    if ("viewpoint" in choice) { this.#put({ viewpoint:choice.viewpoint, look_around:1 }); return; }
+    const room = map && mapRooms(map).find(({id}) => id === choice.room);
+    if (!map || !room || !key) return;
+    const at = roomCenter(map, room);
+    this.#put({ room:room.id, pose:{ ...at, heading:across(map, room, at), map_session_key:key }, look_around:1 });
   }
 
   #sentMarks = "null";
-  /** Draw the check on the map while it is built or runs from here. */
+  /** Draw the trip on the map while it is built. */
   #showRoute(tapUsed: boolean) {
     const s = this.#state;
-    const marks: RouteMarks | null = !s?.allowed || !this.mapData || this.#failed || !this.isConnected ? null
+    const marks: RouteMarks | null = !s || !this.mapData || this.#failed || !this.isConnected ? null
       : this.#mode === "tour" ? routeMarks(this.mapData, this.#views(s), this.#stops, this.#selected, s.blocked)
-      // Nothing to draw on the landing page, but a tap there starts a check.
+      // Nothing to draw on the landing page, but a tap there sends the robot.
       : this.#mode === "home" && s.vacuum && !s.running && !this.#tour ? {stops:[], closed:[]} : null;
     const next = JSON.stringify(marks);
     if (next === this.#sentMarks && !tapUsed) return;
@@ -771,195 +817,52 @@ export class PhotoActions extends LitElement {
     this.dispatchEvent(new CustomEvent("photo-route", {detail:marks}));
   }
 
-  #move(stop: Stop, to: number, edit: () => void) {
+  #move(stop: Stop, by: 1 | -1) {
     const from = this.#stops.indexOf(stop);
-    if (this.#busy || from < 0 || to < 0 || to >= this.#stops.length) return;
     this.#stops.splice(from, 1);
-    this.#stops.splice(to, 0, stop);
-    edit();
-  }
-
-  async #saveCamera(pose: Pose) {
-    if (this.#busy || !this.#savingName.trim() || pose.map_session_key !== this.gallery.map?.mapSessionKey) return;
-    const { signal } = this.#life;
-    this.#busy = true;
-    this.#saveError = "";
-    this.requestUpdate();
-    try {
-      const saved = await this.backend.saveViewpoint(this.entryId, { ...pose, name:this.#savingName.trim() });
-      if (signal.aborted) return;
-      this.dispatchEvent(new CustomEvent("viewpoints-changed", {detail:[...this.gallery.viewpoints, saved]}));
-      this.#naming = false;
-      this.#savingName = "";
-      this.#saveError = this.#t("v4_camera_saved", "Viewpoint saved.");
-    } catch (error) {
-      if (signal.aborted) return;
-      const reason = error instanceof BackendError ? REFUSALS[error.code] : undefined;
-      this.#saveError = reason ? this.#t(...reason) : this.#t("v4_camera_save_error", "Couldn't save this viewpoint. Your stop is still in the check.");
-    } finally {
-      if (!signal.aborted) { this.#busy = false; this.requestUpdate(); }
-    }
-  }
-
-  #adjust(s: Settings, stop: Stop, edit: () => void) {
-    const index = this.#stops.indexOf(stop);
-    const saved = "viewpoint" in stop ? this.#views(s).find(v => v.id === stop.viewpoint) : null;
-    const id = "room" in stop ? stop.room : saved?.roomId;
-    const map = this.mapData;
-    const key = this.gallery.map?.mapSessionKey;
-    const room = map ? mapRooms(map).find(r => r.id === id) : undefined;
-    const pose = "room" in stop ? stop.pose : null;
-    const count = stop.look_around ?? 1;
-    const replace = (next: Stop) => {
-      this.#stops[index] = next;
-      this.#choose(next);
-      edit();
-    };
-    const precise = () => {
-      if (!room || !map || !key) return;
-      const center = roomCenter(map, room);
-      const point = saved ?? (roomAt(map, center)?.id === room.id ? center : null);
-      if (!point) { this.#moving = true; this.#saveError = this.#t("v4_camera_no_center", "Choose a spot inside this room on the map."); this.requestUpdate(); return; }
-      replace({room:room.id, pose:{x:point.x, y:point.y, heading:saved?.heading ?? 0, map_session_key:key}, look_around:count});
-    };
-    const nudge = (event: KeyboardEvent) => {
-      const dx = Number(event.key === "ArrowRight") - Number(event.key === "ArrowLeft");
-      const dy = Number(event.key === "ArrowUp") - Number(event.key === "ArrowDown");
-      if (!pose || !map || (!dx && !dy)) return;
-      event.preventDefault();
-      const next = {x:pose.x + dx*NUDGE, y:pose.y + dy*NUDGE};
-      if (roomAt(map, next)?.id === id) { Object.assign(pose, next); edit(); }
-    };
-    const degrees = pose ? Math.round(pose.heading*180/Math.PI + 3600)%360 : 0;
-    const tool = (path: string, label: string, off: boolean, act: () => void) => html`<button class="ms-btn compact tool" aria-label=${label} title=${label}
-      ?disabled=${this.#busy || off} @click=${act}>${icon(path)}</button>`;
-    return html`<section class="adjust stack">
-      <div class="row"><bdi class="grow">${index+1}. ${saved?.name ?? s.rooms[id ?? ""]}</bdi>
-        <button class="ms-btn ms-btn--primary compact" ?disabled=${this.#busy} @click=${() => this.#choose(null)}>${this.#t("v4_camera_done", "Done")}</button></div>
-      ${room && key ? html`<div class="row ms-segmented">
-        <button class="ms-btn" aria-pressed=${String(!pose && !saved)} ?disabled=${this.#busy}
-          @click=${() => replace({room:room.id})}>${this.#t("v4_camera_auto", "Automatic")}</button>
-        <button class="ms-btn" aria-pressed=${String(!!pose)} ?disabled=${this.#busy}
-          @click=${() => { if (!pose) precise(); }}>${this.#t("v4_camera_precise", "Set position")}</button>
-      </div>` : nothing}
-      ${pose ? html`<p class="ms-meta" role="status">${this.#moving ? this.#t("v4_camera_move_hint", "Tap where the robot should stand, or use the arrow keys.")
-          : this.#t("v4_camera_hint", "Tap the map to point the camera.")}</p>
-        <div class="row"><button class="ms-btn ms-btn--secondary compact" aria-pressed=${String(this.#moving)} ?disabled=${this.#busy} @keydown=${nudge}
-          @click=${() => { this.#moving = !this.#moving; this.#saveError = ""; this.requestUpdate(); }}>${this.#t("v4_viewpoint_move", "Move")}</button>
-          <input type="range" min="0" max="359" step="1" .value=${String(degrees)}
-          aria-label=${this.#t("v4_camera_direction", "Camera direction")} aria-valuetext=${`${degrees}°`} ?disabled=${this.#busy}
-          @input=${(e: Event) => { pose.heading = Number((e.target as HTMLInputElement).value)*Math.PI/180; edit(); }}>
-          <select class="ms-select" style="width:auto" ?disabled=${this.#busy} aria-label=${this.#t("v4_photo_turns", "Photos at this viewpoint")}
-            @change=${(e: Event) => { stop.look_around = Number((e.target as HTMLSelectElement).value); edit(); }}>
-            ${[1,2,3,4].map(n => html`<option value=${n} ?selected=${count === n} ?disabled=${this.#count-count+n>MAX_CHECK_PHOTOS}>
-              ${n === 1 ? this.#t("v4_photo_single", "1 photo") : this.#t("v4_photo_multiple", "{count} photos", {count:n})}</option>`)}
-          </select></div>
-        ${this.#naming ? html`<form class="row" @submit=${(e: Event) => { e.preventDefault(); void this.#saveCamera(pose); }}>
-          <input type="text" class="grow" maxlength="64" required pattern=".*\\S.*" ?disabled=${this.#busy}
-            aria-label=${this.#t("v4_camera_name", "Viewpoint name")} placeholder=${this.#t("v4_camera_name", "Viewpoint name")}
-            .value=${this.#savingName} @input=${(e: Event) => { this.#savingName = (e.target as HTMLInputElement).value; }}>
-          <button class="ms-btn ms-btn--secondary" ?disabled=${this.#busy}>${this.#t("v4_camera_save", "Save")}</button>
-        </form>` : nothing}` : nothing}
-      ${this.#saveError ? html`<p role="status">${this.#saveError}</p>` : nothing}
-      <div class="row tools">
-        ${pose && !this.#naming ? html`<button class="ms-btn keep" ?disabled=${this.#busy} @click=${async () => {
-          this.#naming = true; this.requestUpdate(); await this.updateComplete;
-          this.renderRoot.querySelector<HTMLInputElement>(".adjust input[type=text]")?.focus();
-        }}>${this.#t("v4_camera_keep", "Save as viewpoint")}</button>` : html`<span class="keep"></span>`}
-        ${this.#stops.length > 1 ? html`${tool(mdiArrowUp, this.#t("v4_camera_earlier", "Earlier"), !index, () => this.#move(stop,index-1,edit))}
-          ${tool(mdiArrowDown, this.#t("v4_camera_later", "Later"), index === this.#stops.length-1, () => this.#move(stop,index+1,edit))}` : nothing}
-        ${tool(mdiTrashCanOutline, this.#t("v4_camera_remove", "Remove"), false, () => { this.#stops.splice(index,1); this.#choose(null); edit(); })}
-      </div>
-    </section>`;
+    this.#stops.splice(from + by, 0, stop);
+    this.#edited();
   }
 
   #stopName(s: Settings, stop: Stop) {
-    if (!this.#validRoute(s,[stop])) return this.#t("v4_tours_missing", "Unavailable stop");
+    if (!this.#validRoute(s,[stop])) return this.#t("v4_tours_missing", "Unavailable spot");
     return "room" in stop ? s.rooms[stop.room]! : this.#views(s).find(v => v.id === stop.viewpoint)?.name ?? "";
   }
 
-  #route(s: Settings, edit: () => void) {
-    return html`<ol class="route" aria-label=${this.#t("v4_live_stops", "Stops")}>${this.#stops.map((stop, index) => html`
-      <li class="row stop" data-stop=${index}>
-        <button type="button" class="grow handle" ?disabled=${this.#busy}
-          @pointerdown=${(e: PointerEvent) => { this.#dragged = false; if (e.isPrimary) (e.currentTarget as Element).setPointerCapture(e.pointerId); }}
-          @pointerup=${(e: PointerEvent) => {
-            const hit = this.shadowRoot?.elementFromPoint(e.clientX,e.clientY)?.closest("[data-stop]");
-            const to = Number(hit?.getAttribute("data-stop"));
-            if (hit && to !== index) { this.#dragged = true; this.#move(stop, to, edit); }
-          }}
-          @click=${(e: MouseEvent) => { if (!e.detail || !this.#dragged) this.#choose(stop); }}>
-          <span class="number" aria-hidden="true">${index + 1}</span><span class="ms-sr-only">${index + 1}.</span>
-          <bdi>${this.#stopName(s, stop)}</bdi>
-          ${"room" in stop && stop.pose ? html`<span class="aim">${this.#t("v4_camera_set", "Camera set")}</span>` : nothing}</button>
-        ${"viewpoint" in stop ? html`<select class="ms-select" aria-label=${this.#t("v4_photo_turns", "Photos at this viewpoint")}
-          ?disabled=${this.#busy} @change=${(e: Event) => { stop.look_around = Number((e.target as HTMLSelectElement).value); edit(); }}>
-          ${[1,2,3,4].map(n => html`<option value=${n} ?selected=${stop.look_around === n}
-            ?disabled=${this.#count - stop.look_around + n > MAX_CHECK_PHOTOS}>${n === 1 ? this.#t("v4_photo_single", "1 photo") : this.#t("v4_photo_multiple", "{count} photos", { count: n })}</option>`)}
-        </select>` : nothing}
-        <button class="ms-btn compact" aria-label=${this.#t("v4_photo_remove", "Remove stop {number}", { number: index + 1 })}
-          ?disabled=${this.#busy} @click=${() => { this.#stops.splice(index, 1); this.#choose(null); edit(); }}>${icon(iconClose)}</button>
-      </li>`)}</ol>`;
-  }
-
+  /** Whether every photo can be asked for; if not, the page says why under the button. */
   #builder(s: Settings) {
-    const views = this.#views(s);
-    const rooms = Object.keys(s.rooms).filter(id => !s.blocked.includes(id));
+    const rooms = Object.entries(s.rooms).filter(([id]) => !s.blocked.includes(id));
     const wait = Math.ceil((this.#until - Date.now()) / 60000);
-    const edit = this.#edited;
-    const onMap = !!this.mapData && mapRooms(this.mapData).some(room => Object.hasOwn(s.rooms, room.id));
-    const left = rooms.filter(id => !this.#stops.some(stop => "room" in stop && stop.room === id));
     const valid = this.#validRoute(s,this.#stops);
-    const why = startHeld(this.#t, { connected: this.haConnected, stops: this.#stops.length, valid, waiting: wait > 0,
-      asks: !!this.#task, question: this.#question, consent: this.#consent });
+    const open = !!s.vacuum && rooms.length > 0;
+    const why = !s.allowed ? null : startHeld(this.#t, { connected: this.haConnected, valid, waiting: wait > 0,
+      asks: !!this.#task, question: this.#question.text, consent: this.#question.consent });
+    const title = this.#editing?.name ?? (this.#stops.length > 1 ? this.#t("v4_photo_tour", "Photo trip") : this.#t("v4_spot_new", "New photo"));
+    const count = this.#count;
     return html`<div class="stack tour">
-      ${pageTitle(this.#editing?.name || this.#t("v4_photo_tour", "Photo check"), this.#backTo(), this.#busy, () => this.#leave(), this.#lock("tool"))}
-      ${!s.allowed ? html`<p>${this.#t("v4_photo_off", "Photo checks are off. Turn them on, and choose any rooms to leave out.")}</p><button class="ms-btn ms-btn--primary" ?disabled=${this.#busy} @click=${() => this.#open("privacy")}>${this.#t("v4_photo_set_up", "Set up photo checks")}</button>`
-        : !s.vacuum || !rooms.length ? html`<p>${this.#t("v4_photo_no_stops", "No stops available. Check the robot, current map and no-photo rooms.")}</p>`
-        : html`<p class="ms-meta" ?hidden=${!!this.#selected}>${!onMap ? this.#t("v4_photo_route_list", "Add stops in the order to visit. The robot docks after the last photo.")
-          : this.#stops.length ? this.#t("v4_camera_tap", "Tap more rooms to add them, or tap a stop to aim its camera.")
-          : this.#t("v4_photo_route", "Tap rooms on the map in the order to visit. The robot docks after the last photo.")}</p>
-        ${this.#selected && this.#stops.includes(this.#selected) ? this.#adjust(s, this.#selected, edit) : nothing}
-        ${this.#stops.length && !valid ? html`<p role="alert">${this.#t("v4_tours_stale", "Remove unavailable stops or check Photo privacy before starting.")}</p>` : nothing}
-        ${this.#route(s, edit)}
-        <div class="row">
-          ${this.#count < MAX_CHECK_PHOTOS ? html`<div class="picker grow"><select class="ms-select" aria-label=${this.#t("v4_photo_add", "Add a stop")} ?disabled=${this.#busy}
-            @change=${(e: Event) => {
-              const select = e.target as HTMLSelectElement;
-              const id = select.value.slice(2);
-              if (id) this.#add(select.value.startsWith("r:") ? { room: id } : { viewpoint: id, look_around: 1 });
-              select.selectedIndex = 0;
-            }}>
-            <option value="">${this.#t("v4_photo_add", "Add a stop")}</option>
-            <optgroup label=${this.#t("v4_photo_rooms", "Rooms")}>${rooms.map(id => html`<option value=${"r:" + id}>${s.rooms[id]}</option>`)}</optgroup>
-            ${views.length ? html`<optgroup label=${this.#t("v4_photo_views", "Viewpoints")}>${views.map(v => html`<option value=${"v:" + v.id}>${v.name}</option>`)}</optgroup>` : nothing}
-          </select></div>
-          ${left.length > 1 ? html`<button class="ms-btn ms-btn--secondary compact" ?disabled=${this.#busy} @click=${() => this.#addRooms(s, rooms)}>${this.#stops.length ? this.#t("v4_photo_add_rest", "Add the other rooms") : this.#t("v4_photo_add_all", "Add every room")}</button>` : nothing}` : nothing}
-          <p class="ms-meta compact" role="status">${this.#t("v4_photo_budget", "{count} of 12 photos", { count: this.#count })}</p>
-        </div>
-        ${this.#stops.some(stop => (stop.look_around ?? 1) > 1) ? html`<p>${this.#t("v4_photo_turn_warn", "The robot turns between photos. Check that it can't see into private rooms.")}</p>` : nothing}
-        <details><summary>${this.#t("v4_photo_ask", "Ask AI about each photo")}${icon(iconChevronDown)}</summary>
-        <div class="stack">
-        ${Object.keys(s.tasks).length ? html`<label>${this.#t("v4_photo_task", "AI task")}
-          <select class="ms-select" ?disabled=${this.#busy} @change=${(e: Event) => { this.#task = (e.target as HTMLSelectElement).value; edit(); }}>
-            <option value="">${this.#t("v4_photo_no_ai", "No analysis")}</option>
-            ${Object.entries(s.tasks).map(([id, label]) => html`<option value=${id} ?selected=${this.#task === id}>${label} (${id})</option>`)}
-          </select></label>` : html`<p>${this.#t("v4_photo_add_ai", "Set up an AI Task entity in Home Assistant to ask a question.")}</p>`}
-        ${this.#task ? html`<label>${this.#t("v4_photo_question", "Question")}<textarea maxlength="500" ?disabled=${this.#busy}
-          .value=${this.#question} @input=${(e: Event) => { this.#question = (e.target as HTMLTextAreaElement).value; edit(); }}></textarea></label>` : nothing}
-        </div></details>
-        ${this.#task ? html`<label class="check"><input type="checkbox" ?disabled=${this.#busy} .checked=${this.#consent}
-          @change=${(e: Event) => { this.#consent = (e.target as HTMLInputElement).checked; this.requestUpdate(); }}>
-          ${this.#t("v4_photo_consent", "Send every full photo and my question to {task} for this check. Its provider may use the cloud.", { task: this.#task })}</label>` : nothing}
-        ${wait > 0 ? html`<p role="status">${this.#t("v4_photo_delay", "Next check available in about {minutes} min.", { minutes: wait })}</p>` : nothing}
-        `}
-      ${this.#routeTools(s.allowed && valid)}
+      ${pageTitle(title, this.#backTo(), this.#busy, () => this.#leave())}
+      ${!open ? html`<p>${this.#t("v4_photo_no_stops", "The robot can't go anywhere yet. Check the robot, the current map and Photo privacy.")}</p>` : html`
+        ${spotPage(this.#t, {
+          stops:this.#stops, selected:this.#selected, count, busy:this.#busy, mapped:!!this.mapData,
+          name:stop => this.#stopName(s, stop), placed:stop => this.#at(stop)?.heading != null,
+          rooms:rooms.filter(([id]) => this.mapData && mapRooms(this.mapData).some(room => room.id === id)), saved:this.#views(s), tasks:s.allowed ? s.tasks : {}, question:this.#question,
+          select:stop => { this.#message = ""; this.#choose(stop); },
+          remove:stop => { this.#stops.splice(this.#stops.indexOf(stop), 1); this.#choose(this.#stops.length === 1 ? this.#stops[0]! : null); this.#edited(); },
+          move:(stop, by) => this.#move(stop, by), turn:by => { const at = this.#selected && this.#at(this.#selected); if (at?.heading != null) this.#aim(at.heading + by); },
+          pick:choice => this.#pick(choice), look:n => { this.#selected!.look_around = n; this.#edited(); },
+          ask:change => { this.#question = { ...this.#question, consent:false, ...change }; this.requestUpdate(); },
+        })}
+        ${this.#stops.length && !valid ? html`<p role="alert">${this.#t("v4_tours_stale", "Remove unavailable spots or check Photo privacy before starting.")}</p>` : nothing}
+        ${s.allowed && wait > 0 ? html`<p role="status">${this.#t("v4_photo_delay", "Next trip available in about {minutes} min.", { minutes: wait })}</p>` : nothing}`}
+      ${this.#routeTools(valid)}
+      ${!s.allowed ? html`<p>${this.#t("v4_photo_off", "Photo trips are off. Turn them on, and choose any rooms to leave out.")}</p>` : nothing}
       <div class="row footer">
-        ${s.allowed && rooms.length ? this.#saveControls(s) : nothing}
-        ${s.allowed && s.vacuum && rooms.length && !(this.#showSave && valid) ? html`<button class="ms-btn ms-btn--primary" ?disabled=${this.#busy || !this.haConnected || wait > 0 || !this.#eligible(s)}
-          aria-describedby=${why ? "start-why" : nothing} @click=${() => void this.#start("check")}>${this.#t("v4_photo_start", "Start check")}</button>` : nothing}
+        ${open ? this.#saveControls(s) : nothing}
+        ${!s.allowed ? html`<button class="ms-btn ms-btn--primary" ?disabled=${this.#busy} @click=${() => this.#open("privacy")}>${this.#t("v4_photo_set_up", "Set up photo trips")}</button>`
+          : open && !(this.#showSave && valid) ? html`<button class="ms-btn ms-btn--primary" ?disabled=${this.#busy || !this.haConnected || wait > 0 || !this.#eligible(s)}
+          aria-describedby=${count || why ? "start-why" : "spot-hint"} @click=${() => void this.#start("trip")}>${count > 1 ? this.#t("v4_photo_take_all", "Take {count} photos", { count }) : this.#t("v4_photo_take", "Take photo")}</button>` : nothing}
       </div>
-      ${why && s.allowed && s.vacuum && rooms.length && !(this.#showSave && valid) ? html`<p class="why" id="start-why">${why}</p>` : nothing}
+      ${s.allowed && open && !(this.#showSave && valid) ? html`<p class="why" id="start-why">${why ?? (!count ? nothing : count > 1 ? this.#t("v4_spot_then_many", "The robot visits each spot, then docks.") : this.#t("v4_spot_then", "The robot goes there, takes the photo, then docks."))}</p>` : nothing}
     </div>`;
   }
 
@@ -982,15 +885,15 @@ export class PhotoActions extends LitElement {
       ${this.#tour || s.running ? this.#live(s)
         : this.#mode === "privacy" ? this.#privacy(s) : this.#mode === "tour" ? this.#builder(s)
         : html`${this.#result()}<div class="row">
-          <button class="ms-btn ms-btn--primary" ?disabled=${this.#busy} @click=${() => this.#resumeCheck()}>${this.#t("v4_photo_new", "New photo check")}</button>
-          <div class="pair"><button class="ms-btn ms-btn--secondary take" ?disabled=${this.#busy || !this.haConnected || !s.button} @click=${() => void this.#start("photo")}>${icon(mdiCameraOutline)}${this.#t("v4_photo_take", "Take photo")}</button>
-          ${this.#lock()}</div>
+          <button class="ms-btn ms-btn--primary" ?disabled=${this.#busy} @click=${() => this.#resumeCheck()}>${this.#t("v4_photo_new", "Choose a spot")}</button>
+          <button class="ms-btn ms-btn--secondary take" ?disabled=${this.#busy || !this.haConnected || !s.button} title=${this.#t("v4_photo_now_help", "From where the robot is")} @click=${() => void this.#start("photo")}>${icon(mdiCameraOutline)}${this.#t("v4_photo_now", "Take photo now")}</button>
           ${this.hasPhotos ? html`<button class="ms-btn compact browse" type="button" @click=${() => this.dispatchEvent(new Event("photo-browse"))}>${this.#t("v4_photos_browse", "Browse")}</button>` : nothing}
-        </div>${s.allowed && s.vacuum && this.mapData && !this.gallery.routes.length ? html`<p class="ms-meta">${this.#t("v4_photo_tap", "Or tap a room on the map to look there.")}</p>` : nothing}${this.#library(s)}${!s.button ? html`<p class="ms-meta">${this.#t("v4_photo_enable", "Check that the robot is online and its Take photo button is enabled in Home Assistant.")}</p>` : nothing}`}
+        </div>${s.vacuum && this.mapData ? html`<p class="ms-meta">${this.#t("v4_photo_tap", "Tap the map to send the robot, or take a photo from where it is now.")}</p>` : nothing}${this.#library(s)}
+        ${privacyButton(this.#t("v4_photo_privacy", "Photo privacy"), this.#busy, () => this.#open("privacy"))}${!s.button ? html`<p class="ms-meta">${this.#t("v4_photo_enable", "Check that the robot is online and its Take photo button is enabled in Home Assistant.")}</p>` : nothing}`}
       ${!this.#busy && !s.running && !this.#tour && this.#mode === "home" && (!s.button || !s.vacuum || !Object.keys(s.rooms).length)
         ? html`<p class="ms-meta" role="status">${!s.button ? nothing : !s.vacuum
-          ? this.#t("v4_photo_robot_wait", "Photo checks need a connected robot.")
-          : this.#t("v4_photo_rooms_wait", "Photo checks need the room map.")}
+          ? this.#t("v4_photo_robot_wait", "The robot needs to be connected to go to a spot.")
+          : this.#t("v4_photo_rooms_wait", "The room map is needed to go to a spot.")}
           <button class="ms-btn" @click=${() => void this.#load()}>${this.#t("v4_photo_retry_controls", "Reload photo controls")}</button></p>` : nothing}
       ${!this.#message ? nothing : this.#message === this.#alertText ? html`<p class="feedback notice" data-tone="error" role="alert">${messageText(this.#message)}</p>` : html`<p class="feedback notice" role="status">${messageText(this.#message)}</p>`}
       ${(this.#tour || s.running) && this.#failed ? html`<button class="ms-btn" @click=${() => void this.#load()}>${this.#t("v4_retry", "Try again")}</button>` : nothing}

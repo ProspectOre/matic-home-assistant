@@ -14,6 +14,8 @@ export const privacyStyles = css`
   .page-title { flex-wrap:nowrap }
   .page-title h3 { font:var(--ms-t-title) }
   .page-title .back { padding:0; inline-size:var(--ms-control); margin-inline:calc((1.25rem - var(--ms-control)) / 2) calc(-1 * var(--ms-space-2)); background:transparent; border-color:transparent }
+  /* Inside its box: the arrow lines up with the text below, so the box reaches past the page edge. */
+  .page-title .back:focus-visible { outline-offset:-6px }
   .privacy { gap:1rem }
   .privacy .card { border-radius:var(--ms-radius-md); background:var(--ms-surface-card); padding-inline:1rem }
   .privacy .setting { display:flex; gap:.875rem; justify-content:space-between; align-items:center; min-block-size:3.5rem; padding-block:.625rem; cursor:pointer }
@@ -47,8 +49,7 @@ export const pageTitle = (title: unknown, back: string, busy: boolean, leave: ()
   <button class="ms-btn compact back" type="button" aria-label=${back} title=${back} ?disabled=${busy} @click=${leave}>${icon(iconBack, { directional: true })}</button>
   <h3 class="grow" tabindex="-1">${title}</h3>${more}</div>`;
 
-export const privacyButton = (name: string, busy: boolean, open: () => void, kind = "") => html`<button class="ms-btn compact ${kind}"
-  type="button" aria-label=${name} title=${name} ?disabled=${busy} @click=${open}>${icon(mdiLockOutline)}</button>`;
+export const privacyButton = (name: string, busy: boolean, open: () => void) => html`<button class="ms-btn privacy-link" type="button" ?disabled=${busy} @click=${open}>${icon(mdiLockOutline)}${name}</button>`;
 
 export function privacyForm(
   s: Privacy, d: Privacy, busy: boolean, t: (key:string, fallback:string) => string,
@@ -67,14 +68,14 @@ export function privacyForm(
   }}>
     ${title}
     <div class="card">
-      <label class="setting"><span class="copy">${t("v4_photo_allow", "Allow photo checks")}
-        <span class="ms-meta" id="tour-help">${t("v4_photo_permission", "Let the robot visit stops and take photos automatically.")}</span></span>
-        <input type="checkbox" class="switch" aria-label=${t("v4_photo_allow", "Allow photo checks")} aria-describedby="tour-help"
+      <label class="setting"><span class="copy">${t("v4_photo_allow", "Allow photo trips")}
+        <span class="ms-meta" id="tour-help">${t("v4_photo_permission", "Let the robot go to a spot and take photos there.")}</span></span>
+        <input type="checkbox" class="switch" aria-label=${t("v4_photo_allow", "Allow photo trips")} aria-describedby="tour-help"
           .checked=${d.allowed} ?disabled=${busy || (!rooms.length && !s.allowed)}
           @change=${(e:Event) => { d.allowed = (e.target as HTMLInputElement).checked;
             if (!d.allowed && !ready) d.seconds = s.seconds;
             change(); }}></label>
-      ${d.allowed ? html`<label class="setting">${t("v4_photo_interval", "Minutes between checks")}
+      ${d.allowed ? html`<label class="setting">${t("v4_photo_interval", "Minutes between trips")}
         <input type="number" min="0" max="1440" step="any" inputmode="decimal" required ?disabled=${busy || !rooms.length}
           .value=${String(d.seconds / 60)} @input=${(e:Event) => {
             const input = e.target as HTMLInputElement;

@@ -1,55 +1,59 @@
-# Photo routes
+# Saved photo trips
 
-[Photo checks](photo-tours.md) · [Privacy](privacy.md) · [Automation blueprints](automation.md)
+[Photo trips](photo-tours.md) · [Privacy](privacy.md) · [Automation blueprints](automation.md)
 
-A route is a named list of stops, saved for one robot on one floor. Save one
-with **Save photo route** (`matic_robot.save_photo_route`), which takes a `name`
-and the same `stops` as a check. Saving under a name that exists replaces that route.
-**Delete photo route** (`matic_robot.delete_photo_route`) removes one by name or ID.
+A saved trip is a named list of stops, saved for one robot on one floor. Save one
+with **Save photo trip** (`matic_robot.save_photo_route`), which takes a `name`
+and the same `stops` as any trip. Saving under a name that exists replaces that trip.
+**Delete photo trip** (`matic_robot.delete_photo_route`) removes one by name or ID.
 Both are for administrators only.
 
-Each route adds a button to the robot, such as
-`button.matic_photo_route_morning_check`, for dashboards, automations and
+Each saved trip adds a button to the robot, such as
+`button.matic_photo_route_morning_look`, for dashboards, automations and
 assistants you expose it to. A person can press it again at once; an automation's press waits for
-the cooldown. `matic_robot.run_photo_tour` also takes `route: Morning check`
+the cooldown. `matic_robot.run_photo_tour` also takes `route: Morning look`
 in place of `stops`.
 
-A route never holds an AI question, its answers or your consent. A robot keeps
-up to 20 routes, and removing the robot erases them. A route is refused
+A saved trip never holds an AI question, its answers or your consent. A robot keeps
+up to 20, and removing the robot erases them. A trip is refused
 when the robot is on another floor or when one of its stops is gone from the map.
 Matic Map can still delete one saved on another floor or an older map.
 
-## Build a route on the map
+## Choose spots on the map
 
-Open **Photos** in Matic Map and tap a room on the map, or choose **New photo check**.
+Open **Photos** in Matic Map.
 
-1. Tap rooms in the order to visit. Each tap adds a numbered stop, and a line
-   shows the way. Tapping a viewpoint adds that viewpoint. **Add every room**
-   fills in the rest, nearest room next. No-photo rooms are shaded and refuse taps.
-2. Tap a stop, on the map or in the list, to aim it. Tap the map to point the
-   camera, or use **Camera direction**. **Move** puts the robot elsewhere in the
-   room: tap the spot, or nudge it 5 cm with the arrow keys. The cone shows
-   direction only; walls and the camera's field of view affect the photo.
-   **Save as viewpoint** keeps the position for other checks.
-3. Choose **Start check**, or **Save route** to keep it.
+1. Tap the map where the robot should go, or press **Choose a spot** and pick a
+   room by name. No-photo rooms are shaded and refuse taps. Tapping a saved spot uses it.
+2. Drag the arrow to point the camera, or press **Turn left** and **Turn right**.
+   Tap elsewhere, or drag the pin, to move the spot. With a keyboard, the arrow
+   keys move the pin 5 cm and turn the arrow. The cone shows direction only;
+   walls and the camera's field of view affect the photo.
+3. Press **Take photo**. The robot goes there, takes the photo, then docks.
 
-Saved routes are listed under **Photo routes** with their latest photo, each with
-**Start** and an edit button for changing its stops, renaming or deleting it. A
-check you did not save is kept there once as **Last check**, with **Run again**. The line joins the stops
-in order; the robot picks its own path between them.
+**Add another spot** makes it a trip: the robot visits the spots in the order you
+added them, and a line shows the way. **More options** changes the order and takes
+2 to 4 photos around a spot.
+
+**Save** keeps one spot as a saved spot and several as a saved trip. Both are
+listed on **Photos**, each with **Start**. Open one to change,
+rename or delete it. A trip you did not save is kept there once as **Run again**.
+The line joins the spots in order; the robot picks its own path between them.
+
+A trip saved by an action can hold a room without an exact spot. It runs, and the robot picks the place. Open it and tap the map to choose one.
 
 ## Missed stops and failures
 
 A stop the robot can't reach or photograph is listed in `missed` with its
-`reason` and a plain-language `message`, and the check goes on. If the robot is
-still travelling, went back to its dock, or is parked somewhere the check did not
-send it, the check ends there instead. A check that misses every stop fails.
+`reason` and a plain-language `message`, and the trip goes on. If the robot is
+still travelling, went back to its dock, or is parked somewhere the trip did not
+send it, the trip ends there instead. A trip that misses every stop fails.
 
-With `report_failures: true`, a robot whose check could not finish is returned
+With `report_failures: true`, a robot whose trip could not finish is returned
 with the photos it already took and `error`: a `reason` (for example
 `photo_tour_low_battery`) and a `message`. The other robots still run, and the
 action itself does not fail.
 
-When a check that set off ends, `matic_robot_photo_check_finished` fires once with
-`entity_id`, `route` (the saved route's name, or none), `photos`, `missed` and
+When a trip that set off ends, `matic_robot_photo_check_finished` fires once with
+`entity_id`, `route` (the saved trip's name, or none), `photos`, `missed` and
 `error` (the reason, or none). It never carries AI answers.

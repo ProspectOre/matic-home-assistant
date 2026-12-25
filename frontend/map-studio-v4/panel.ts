@@ -29,7 +29,6 @@ import type { PoseMotion } from "./pose-motion";
 import "./shell";
 import type { SpaceLinkOpener } from "./space-link";
 import { initialWorkspaceState, WorkspaceStore } from "./state";
-import { editViewpoint, placeViewpoint } from "./viewpoint-draft";
 
 const shellTag = unsafeStatic(SHELL_TAG);
 
@@ -405,12 +404,9 @@ class MaticMapPanelV4 extends LitElement {
       this.#store.dispatch({ type: "result", photoMarks: intent.marks });
       return;
     }
-    if (intent.type === "edit-viewpoint") {
-      this.#store.dispatch({ type: "result", photoMarks: editViewpoint(this.#store.value.photoMarks, intent.draft) });
-      return;
-    }
-    if (intent.type === "place-viewpoint") {
-      this.#store.dispatch({ type: "result", photoMarks: placeViewpoint(this.#store.value.photoMarks, intent.point) });
+    if (intent.type === "photo-tap") {
+      const marks = this.#store.value.photoMarks;
+      if (marks) this.#store.dispatch({ type: "result", photoMarks: { ...marks, tap: intent.tap } });
       return;
     }
     if (intent.type === "show-trail") {

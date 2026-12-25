@@ -1,10 +1,10 @@
 blueprint:
-  name: "Matic: Photo route check"
+  name: "Matic: Saved photo trip"
   description: >-
-    Runs a saved photo route when you choose, such as every night or when
+    Runs a saved photo trip when you choose, such as every night or when
     everyone leaves, and tells your phone what it found. Choose an AI Task
-    entity to look at each photo for you: then you hear about a check only when
-    it sees a problem or can't tell, a stop was missed or the check could not finish. That
+    entity to look at each photo for you: then you hear about a trip only when
+    it sees a problem or can't tell, a stop was missed or the trip could not finish. That
     entity receives the full photos and your question, and its provider may be
     cloud-based. The robot docks when it is done.
   domain: automation
@@ -18,14 +18,14 @@ blueprint:
           integration: matic_robot
           domain: vacuum
     route:
-      name: Photo route
+      name: Saved trip
       description: >-
-        The name of a route saved in Matic Map's Photos, for example Evening
-        check.
+        The name of a trip saved in Matic Map's Photos, for example Evening
+        photos.
       selector:
         text:
     when:
-      name: When to check
+      name: When to go
       description: >-
         For example a time, the last person leaving home, or an alarm being
         armed.
@@ -34,7 +34,7 @@ blueprint:
     household:
       name: Only while these people are out
       description: >-
-        The check is skipped while any of them is home. Leave empty to check
+        The trip is skipped while any of them is home. Leave empty to go
         either way.
       default: []
       selector:
@@ -59,7 +59,7 @@ blueprint:
     ai_task_entity_id:
       name: AI Task entity (optional)
       description: >-
-        Receives every full photo of the check and your question, and says
+        Receives every full photo of the trip and your question, and says
         whether it sees a problem.
       default: ""
       selector:
@@ -79,7 +79,7 @@ blueprint:
       description: >-
         Stay quiet when the AI Task entity sees no problem in any photo. A photo
         too dark or blurred to judge is still reported.
-        Without an AI Task entity nobody has looked, so every check is sent.
+        Without an AI Task entity nobody has looked, so every trip is sent.
       default: true
       selector:
         boolean:
@@ -140,10 +140,10 @@ actions:
         {{ check.robots[0]
            if check is defined and check.robots | default([]) | length > 0
            else {'photos': [], 'missed': [],
-                 'error': {'message': 'The check did not start. Check the robot and the route name.'}} }}
+                 'error': {'message': 'The trip did not start. Check the robot and the trip name.'}} }}
       photos: "{{ result.photos }}"
       # What deserves attention: a problem in a photo, a photo nobody could
-      # look at, a missed stop and a check that ended early.
+      # look at, a missed stop and a trip that ended early.
       findings: >-
         {% set ns = namespace(lines=[]) %}
         {% for photo in photos %}

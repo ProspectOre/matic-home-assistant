@@ -790,13 +790,14 @@ export class MaticMapCanvasV4 extends LitElement {
           ?hidden=${!showScene && !retained}
           ?inert=${retained}
           data-retained=${retained || nothing}
-          role=${showDraw ? "group" : "img"}
+          role=${showDraw || state.workflow === "photos" ? "group" : "img"}
           aria-label=${description}
         >
           ${showDraw ? html`<span class="keyboard-aim" aria-hidden="true"></span>` : nothing}
           <canvas class="scene-canvas"></canvas>
           <canvas class="overlay-canvas"></canvas>
-          ${showDraw && this.#drawToolsReady() ? this.outlineEditor?.render() ?? nothing : nothing}
+          ${this.outlineEditor?.render()}
+          ${this.#renderer?.layers?.photoHandles(state, this.#renderer, (tap) => this.#intent({ type: "photo-tap", tap }), (key, fallback) => this.#t(key, fallback))}
         </div>
 
         ${showDraw ? html`

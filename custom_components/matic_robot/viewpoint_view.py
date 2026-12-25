@@ -36,6 +36,59 @@ _MAP_REFUSALS = {
 }
 
 
+async def _async_save(
+    request: web.Request, entry_id: str, viewpoint_id: str | None
+) -> web.Response:
+    entry = loaded_entry(request.app[KEY_HASS], entry_id)
+    if entry is None or (viewpoint_id is not None and not _saved(entry, viewpoint_id)):
+        return web.Response(
+            status=HTTPStatus.NOT_FOUND, headers=PRIVATE_NO_STORE_HEADERS
+        )
+    body = await async_json_body(request, _FIELDS, 4096)
+    if isinstance(body, web.Response):
+        return body
+    name, key = body["name"], body["map_session_key"]
+    spot = (body["x"], body["y"], body["heading"])
+    if (
+        not isinstance(name, str)
+        or not isinstance(key, str)
+        or any(
+            isinstance(value, bool) or not isinstance(value, int | float)
+            for value in spot
+        )
+    ):
+        return refused("invalid_request")
+    x, y, heading = (float(value) for value in spot)
+    try:
+        floor_plan = current_floor_plan(entry)
+        # The spot is in the coordinates of the map Matic Map showed.
+        if map_session_key(entry.runtime_data) != key:
+            return refused("map_changed")
+        viewpoint = await async_save_viewpoint(
+            entry,
+            floor_plan,
+            name,
+            x=x,
+            y=y,
+            heading=heading,
+            viewpoint_id=viewpoint_id,
+        )
+    except ServiceValidationError as err:
+        return refused(str(err.translation_key))
+    return web.json_response(
+        viewpoint_json(viewpoint),
+        status=HTTPStatus.CREATED if viewpoint_id is None else HTTPStatus.OK,
+        headers=PRIVATE_NO_STORE_HEADERS,
+    )
+
+
+def _saved(entry: MaticConfigEntry, viewpoint_id: str) -> bool:
+    """By ID only: the action's name lookup could match a different viewpoint."""
+    return any(
+        item.viewpoint_id == viewpoint_id for item in entry.runtime_data.viewpoints.all
+    )
+
+
 class MaticViewpointsView(HomeAssistantView):
     """Save a viewpoint placed on the map Matic Map shows."""
 
@@ -44,63 +97,31 @@ class MaticViewpointsView(HomeAssistantView):
 
     @require_admin
     async def post(self, request: web.Request, entry_id: str) -> web.Response:
-        entry = loaded_entry(request.app[KEY_HASS], entry_id)
-        if entry is None:
-            return web.Response(
-                status=HTTPStatus.NOT_FOUND, headers=PRIVATE_NO_STORE_HEADERS
-            )
-        body = await async_json_body(request, _FIELDS, 4096)
-        if isinstance(body, web.Response):
-            return body
-        name, key = body["name"], body["map_session_key"]
-        spot = (body["x"], body["y"], body["heading"])
-        if (
-            not isinstance(name, str)
-            or not isinstance(key, str)
-            or any(
-                isinstance(value, bool) or not isinstance(value, int | float)
-                for value in spot
-            )
-        ):
-            return refused("invalid_request")
-        x, y, heading = (float(value) for value in spot)
-        try:
-            floor_plan = current_floor_plan(entry)
-            # The spot is in the coordinates of the map Matic Map showed.
-            if map_session_key(entry.runtime_data) != key:
-                return refused("map_changed")
-            viewpoint = await async_save_viewpoint(
-                entry, floor_plan, name, x=x, y=y, heading=heading
-            )
-        except ServiceValidationError as err:
-            return refused(str(err.translation_key))
-        return web.json_response(
-            viewpoint_json(viewpoint),
-            status=HTTPStatus.CREATED,
-            headers=PRIVATE_NO_STORE_HEADERS,
-        )
+        return await _async_save(request, entry_id, None)
 
 
 class MaticViewpointView(HomeAssistantView):
-    """Delete one saved viewpoint."""
+    """Replace or delete one saved viewpoint."""
 
     url = VIEWPOINT_API_URL
     name = "api:matic_robot:viewpoint"
+
+    @require_admin
+    async def put(
+        self, request: web.Request, entry_id: str, viewpoint_id: str
+    ) -> web.Response:
+        return await _async_save(request, entry_id, viewpoint_id)
 
     @require_admin
     async def delete(
         self, request: web.Request, entry_id: str, viewpoint_id: str
     ) -> web.Response:
         entry = loaded_entry(request.app[KEY_HASS], entry_id)
-        viewpoints = entry and entry.runtime_data.viewpoints
-        # By ID only: the action's name lookup could match a different viewpoint.
-        if not viewpoints or all(
-            item.viewpoint_id != viewpoint_id for item in viewpoints.all
-        ):
+        if entry is None or not _saved(entry, viewpoint_id):
             return web.Response(
                 status=HTTPStatus.NOT_FOUND, headers=PRIVATE_NO_STORE_HEADERS
             )
-        await viewpoints.async_delete(viewpoint_id)
+        await entry.runtime_data.viewpoints.async_delete(viewpoint_id)
         return web.Response(
             status=HTTPStatus.NO_CONTENT, headers=PRIVATE_NO_STORE_HEADERS
         )

@@ -12,7 +12,7 @@ Find the tabs below the [Now bar](#now-bar) on desktop or at the bottom of the p
 
 - **Home** lets you clean everything, choose rooms, clean a saved custom area or draw a new one. **Repeat last clean** names its rooms and lists up to five recent cleans to choose from. The status at the top always says what the robot is doing now, with how the last clean ended on the line under it; tap it to open that clean.
 - **Plans** holds reusable cleaning settings and **Custom areas**. **Run** starts a plan; tap the rest of its row to change it.
-- **Photos** lets you browse photos and plan a photo check.
+- **Photos** lets you browse photos and send the robot to a spot to take one.
 - **Activity** groups [cleans, photos, and saved maps](#activity) by day.
 
 The gear opens **Robot settings**. Set **Cleaning defaults**, the cleaning mode and vacuum coverage new plan rooms and one-time cleans start with. Turn **Double-pass mopping**, **Pet-waste avoidance**, **Tiptoe** and **Child lock** on or off, set **Mopping water flow** from 0.5× to 1.5×, set Tiptoe's quiet hours in the robot's time, see a full or missing bag and firmware, open **Matic app schedules** to add, change, turn on or off or remove the cleaning and refill schedules the robot keeps, rename the robot, its floors and the current floor's rooms under **Names**, set **Photo privacy** and **Count app-started cleans**, change **Map display**, manage **Maps and storage** or copy **Map details** for support. While quiet hours are on, Home says when they end.
@@ -112,7 +112,7 @@ remove one, see [Zones](zones.md).
 
 ## Activity
 
-**Activity** groups cleans, photo checks and map updates by day, newest first. Open **All types** and choose
+**Activity** groups cleans, photo trips and map updates by day, newest first. Open **All types** and choose
 **Cleans**, **Photos** or **Maps** to narrow the list. Filter by room or day, or use
 **Clear filters** to see everything again. Each clean's row shows the robot's
 small map of it, when kept: teal is vacuumed, purple mopped, navy both.

@@ -143,6 +143,24 @@ async def test_one_robot_keeps_at_most_fifty_viewpoints(
     assert await _refusal(store, "Three") == "viewpoint_limit"
 
 
+async def test_a_viewpoint_saved_over_another_keeps_its_id(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(viewpoints, "MAX_VIEWPOINTS", 2)
+    store = Viewpoints(hass, "entry")
+    one, two = await _save(store, "One"), await _save(store, "Two")
+
+    # Full, and its own name is not taken.
+    moved = await _save(
+        store, "One", place={"x": 1.0, "viewpoint_id": one.viewpoint_id}
+    )
+
+    assert (moved.viewpoint_id, moved.x) == (one.viewpoint_id, 1.0)
+    assert store.all == (moved, two)
+    taken = {"viewpoint_id": one.viewpoint_id}
+    assert await _refusal(store, "Two", place=taken) == "viewpoint_name_taken"
+
+
 async def test_stored_viewpoints_that_do_not_decode_are_dropped(
     hass: HomeAssistant,
 ) -> None:

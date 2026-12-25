@@ -15,7 +15,7 @@ and day filter. The room card opens the matching room directly.
 Today
   Daily clean           7 of 8 rooms · 52 min        ●○
   Stopped: low battery · Office not reached
-  Photo tour            6 photos          [▢][▢][▢]
+  Photo trip            6 photos          [▢][▢][▢]
 Yesterday
   Kitchen               Clean again · 14 min         ●
   Map updated           Living room changed
@@ -24,7 +24,7 @@ Yesterday
 | Item | Line 1 | Line 2 | Opens | Tag |
 | --- | --- | --- | --- | --- |
 | Clean | Plan name, or the rooms | Rooms done of total, duration; the ending only when it wasn't a normal finish. The robot's small map of the clean at the end of the row | Run detail | panel (run history) |
-| Photo check or photo | Album name, count | Up to three thumbnails | The album | panel (photo gallery) |
+| Photo trip or photo | Album name, count | Up to three thumbnails | The album | panel (photo gallery) |
 | Map change | "Map updated" | Rooms whose cells changed, when both maps contain verified coverage and stable room identity; otherwise the difference stays unknown | Saved map | panel |
 
 Clean items started in the Matic app or by a Matic app schedule are shown the
@@ -73,12 +73,12 @@ Comparison is limited to diagnostics.
 Choose the **Photos** tab for the full gallery. In **Activity**, the **Photos** filter
 shows photo events in the timeline. Tap a thumbnail to open that photo.
 The gallery groups
-photos by check, with separate single photos. Filter by room, viewpoint or star.
+photos by trip, with separate single photos. Filter by room, spot or star.
 Open a photo to swipe through the set, star it, download it or compare it
 with the most recent earlier photo of the same place.
 
-Administrators can take a photo, set up a check and edit privacy here.
-See [Photo checks](../photo-tours.md) for room restrictions and optional AI analysis.
+Administrators can take a photo, choose a spot and edit privacy here.
+See [Photo trips](../photo-tours.md) for room restrictions and optional AI analysis.
 
 ## Robot settings: Map history
 
@@ -92,7 +92,7 @@ the summary appears with its text selected for manual copying. The summary repor
 
 ## Empty and limited states
 
-- When Activity is empty, it says “Cleans, photo checks, and saved maps will appear here.”
+- When Activity is empty, it says “Cleans, photo trips, and saved maps will appear here.”
 - Photos off: the Photos filter explains how to turn them on, in robot
   settings, instead of telling the household to press a button that isn't
   there.

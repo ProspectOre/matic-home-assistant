@@ -257,7 +257,7 @@ const keepClear = (context: CanvasRenderingContext2D, bounds: RoomLabelBounds, s
   const robot = canShowExactPose(state) && pose?.position ? project(pose.position[0], pose.position[1], 3, false) : null;
   if (robot) boxes.push([robot.x - 9, robot.y - 9, robot.x + 9, robot.y + 9]);
   boxes.push(...areaPlates(context, state, project));
-  // The numbered stops of the photo check being built.
+  // The spots of the photo trip being built.
   for (const stop of state.workflow === "photos" ? state.photoMarks?.route?.stops ?? [] : []) {
     const at = project(stop.x, stop.y, 2, false);
     if (at) boxes.push([at.x - 13, at.y - 13, at.x + 13, at.y + 13]);
@@ -299,12 +299,14 @@ const keepClear = (context: CanvasRenderingContext2D, bounds: RoomLabelBounds, s
 };
 
 /**
- * What a map tap does before it inspects the spot: it places the viewpoint
- * being placed, adds or aims a stop of the photo check being built, or opens the listed custom area under it. The layers that
- * draw both are loaded by then.
+ * What a map tap does before it inspects the spot: it places a photo spot, or
+ * opens the listed custom area under it. The layers that draw both are loaded
+ * by then.
  */
 export const tapIntent = (state: WorkspaceState, point: MapPoint): WorkspaceIntent | null =>
-  state.workflow === "photos" && (state.photoMarks?.draft || state.photoMarks?.route) ? { type: "place-viewpoint", point } : areaTap(state, point);
+  state.workflow === "photos" && state.photoMarks?.route ? { type: "photo-tap", tap: point } : areaTap(state, point);
+
+export { photoHandles } from "./photo-handles";
 
 /** Paint the listed custom areas and the map-space markers in their overlay order. */
 export function drawMapMarkers(
