@@ -115,7 +115,7 @@ dd .ms-icon { flex:none; inline-size:1rem; block-size:1rem; color:var(--ms-accen
 
   #choices(): RunRecord["trails"] {
     const { runs, entry } = this.state.resources;
-    // The live map already draws a clean under way.
+    // The map's own Robot trail layer draws a clean under way.
     return this.run.ending === "running" ? [] : runTrails(this.run, runs.value?.mapSessionKey ?? entry?.mapSessionKey ?? "");
   }
 
@@ -284,6 +284,11 @@ dd .ms-icon { flex:none; inline-size:1rem; block-size:1rem; color:var(--ms-accen
   }
 
   #trail() {
+    if (this.run.ending === "running") {
+      return this.state.trail?.id === "live" || this.state.dataMode !== "live" ? nothing
+        : html`<button class="show ms-btn ms-btn--secondary" type="button" @click=${() => this.emit({ type: "show-trail", trail: "live" })}>
+          ${this.#t("v4_run_show_trail", "Show trail on map")}</button>`;
+    }
     const choices = this.#choices();
     if (!choices.length) return nothing;
     const { history, entry } = this.state.resources;

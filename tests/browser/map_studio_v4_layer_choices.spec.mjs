@@ -99,6 +99,22 @@ test("the live trail comes back when a past clean's can't be read, and its layer
   expect(await shown(panel)).toMatchObject({ trail: null });
 });
 
+test("a clean under way offers the live trail from its page while the layer is off", async ({ page }) => {
+  const panel = await mount(page);
+  await page.evaluate(() => {
+    window.__runHistory = { entry_id: "synthetic-entry", robot_history: true, runs: [{
+      id: "run-1", source: "home_assistant", started_at: "2026-10-29T10:00:00Z", ended_at: null,
+      plan_name: "Daily", outcome: "running", ending: "running", rooms: [], areas: [], trail: "trail-1", thumbnail: null }] };
+  });
+  await spaceTab(panel, "Activity").click();
+  await panel.locator('[data-run="run-1"]').click();
+  const show = panel.getByRole("button", { name: "Show trail on map", exact: true });
+  await show.click();
+  await expect.poll(() => shown(panel)).toMatchObject({ trail: "live" });
+  await expect(show).toHaveCount(0);
+  await expect.poll(async () => (await saved(page))["synthetic-entry"].trail).toBe(true);
+});
+
 test("the key names each zone kind the Matic app draws, and a zone of unknown purpose", async ({ page }) => {
   const panel = await mount(page, { initialAreasCatalog: AREAS });
   await expect.poll(() => keyRows(panel)).toEqual(["No-go zone", "Stairs", "Pass-through zone", "Zone set in the Matic app"]);
