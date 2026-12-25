@@ -212,6 +212,7 @@ test("a replayed trail is coloured up to its point and faint after it", () => {
   assert.deepEqual(reached.map(({ rings, alpha }) => [rings[0].length, alpha]), [[4, 1], [4, 1]]);
   assert.deepEqual(reached[1].trail.progress[0].slice(0, 2), [0, 1 / 3], "a stretch keeps its colour while the dot moves");
   assert.equal(replay(null).length, 2, "the whole trail has no rest");
+  assert.equal(replay(points.at(-1)).length, 2, "nor has one replayed to its end");
 });
 
 test("an archived trail overlays only the loaded saved map with the same frame", () => {
