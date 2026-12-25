@@ -257,8 +257,8 @@ async function workspaceStreamEvidence(page, entryId) {
     // transient missing observation so expect.poll can retry; surface auth,
     // API, and closed-browser failures unchanged.
     const message = error instanceof Error ? error.message : String(error);
-    // 3 is Home Assistant's "connection lost", which this read meets when the page is still loading.
-    if (/Execution context was destroyed|Cannot find context with specified id|^page\.evaluate: 3$/mu.test(message)) {
+    // 3 is Home Assistant's "connection lost", and "Load failed" is WebKit's; this read meets both when the page is still loading.
+    if (/Execution context was destroyed|Cannot find context with specified id|^page\.evaluate: (?:3|TypeError: Load failed)$/mu.test(message)) {
       return { status: 0, entry: null, diagnostics: null, capabilities: null };
     }
     throw error;
