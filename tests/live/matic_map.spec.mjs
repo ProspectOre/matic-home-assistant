@@ -254,7 +254,9 @@ async function workspaceStreamEvidence(page, entryId) {
     // transient missing observation so expect.poll can retry; surface auth,
     // API, and closed-browser failures unchanged.
     const message = error instanceof Error ? error.message : String(error);
-    if (/Execution context was destroyed|Cannot find context with specified id/u.test(message)) {
+    // 3 is Home Assistant's "connection lost", which this read meets when the page is still loading.
+    if (/Execution context was destroyed|Cannot find context with specified id|^page\.evaluate: 3$/mu.test(message)) {
+      console.log("[retry]", message.split("\n")[0]);
       return { status: 0, entry: null, diagnostics: null, capabilities: null };
     }
     throw error;
