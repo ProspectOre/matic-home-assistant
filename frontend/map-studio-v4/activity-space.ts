@@ -26,6 +26,7 @@ export const focusActivityTarget = (
   root: ParentNode,
   visible: (element: HTMLElement | null | undefined) => element is HTMLElement,
 ): boolean => {
+  if (previous.workflow !== "history" && previous.workflow !== "photos") return false;
   const space = root.querySelector(ACTIVITY_SPACE_TAG)?.shadowRoot;
   const timeline = state.workflow === "runs" ? space?.querySelector<MaticRunHistoryV4>("matic-run-history-v4") : null;
   if (previous.workflow === "photos" && timeline?.restorePhotoFocus()) return true;
