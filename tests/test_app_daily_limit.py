@@ -84,11 +84,20 @@ def test_repeated_and_invalid_room_modes_cannot_earn_credit(app_day):
         (mode, mode),
         (replace(mode, duration_seconds=0),),
         (mode, replace(mode, cleaning_mode="mop", status="partial")),
-        (mode, replace(mode, room_id="unknown")),
     ]:
+        assert state(record)["completed_today"] == 1
         revised = replace(record, session=replace(record.session, mode_results=modes))
         assert state(revised)["reason"] == "completion_history_unverified"
+
+
+def test_a_room_missing_from_the_map_neither_earns_nor_loses_credit(app_day):
+    _, record, state = app_day
+    mode = record.session.mode_results[0]
+    modes = (mode, replace(mode, room_id="unknown"))
+    unknown = replace(record, session=replace(record.session, mode_results=modes))
+    assert state(unknown)["completed_today"] == 0
     assert state(record)["completed_today"] == 1
+    assert state(unknown)["completed_today"] == 1
 
 
 def test_managed_receipt_wins_over_app_history_even_after_revisions(app_day):
