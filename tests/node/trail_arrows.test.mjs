@@ -37,12 +37,14 @@ const drawn = (workspace, scale = 100, palette = PALETTE) => {
   return arrows;
 };
 
-test("arrows follow travel, newest first, and stay put when a wider spacing is used", () => {
+test("arrows follow travel, oldest first, and stay put when a wider spacing is used", () => {
   const trail = { segments: [line([0, 0], [6, 0], 100), line([6, 2], [2, 2], 400)] };
   const arrows = trailArrows(trail, trail, 0.6);
-  assert.ok(arrows.slice(0, 6).every(({ from, to }) => from[1] === 2 && to[0] < from[0]), "the later pass goes the other way");
-  assert.ok(arrows.slice(6).every(({ from, to }) => from[1] === 0 && to[0] > from[0]));
-  assert.ok(arrows.every(({ progress }, index) => !index || progress <= arrows[index - 1].progress));
+  const [out, back] = [0, 2].map((y) => arrows.filter(({ from }) => from[1] === y));
+  assert.deepEqual(arrows, [...out, ...back]);
+  assert.ok(out.length && out.every(({ from, to }) => to[0] > from[0]));
+  assert.ok(back.length && back.every(({ from, to }) => to[0] < from[0]), "the later pass goes the other way");
+  assert.ok(arrows.every(({ progress }, index) => !index || progress >= arrows[index - 1].progress));
   const places = (step) => trailArrows(trail, trail, step).map(({ from, to }) => `${near((from[0] + to[0]) / 2)},${from[1]}`);
   assert.ok(places(1.2).every((place) => places(0.6).includes(place)));
 });
@@ -74,6 +76,26 @@ test("a replay's arrows stop at the dot and take the trail's colours", () => {
   assert.ok(whole.some(([x]) => x > 600));
   assert.ok(half.every(([x, , , fill]) => whole.every((arrow) => arrow[0] !== x || arrow[3] === fill)), "an arrow keeps its colour");
   assert.deepEqual([...new Set(drawn(replay(null), 100, { ...PALETTE, forced: true }).map(([, , , fill]) => fill))], ["rgba(38,50,56,1)"]);
+});
+
+test("no arrow disappears while a replay crosses its own path, except beside the dot", () => {
+  const rows = Array.from({ length: 12 }, (_, row) => line([1, 1 + row * 0.25], [5, 1 + row * 0.25], row * 100, 40));
+  const columns = Array.from({ length: 12 }, (_, column) => line([1 + column * 0.3, 1], [1 + column * 0.3, 4], 2_000 + column * 100, 30));
+  const points = [...rows, ...columns].flat();
+  const trail = { id: "run-1", mapSessionKey: "session", segments: [points] };
+  for (const scale of [40, 70, 120]) {
+    let before = [];
+    for (let index = 10; index < points.length; index += 5) {
+      const point = points[index];
+      const arrows = drawn(state([], { workflow: "runs", trail, trailPoint: point }), scale);
+      const places = new Set(arrows.map(([x, y]) => `${x},${y}`));
+      for (const [x, y] of before) {
+        assert.ok(places.has(`${x},${y}`) || Math.hypot(x - point[0] * scale, y - point[1] * scale) < Math.max(16, 0.35 * scale) + 1e-3);
+      }
+      before = arrows;
+    }
+    assert.ok(before.length > 10);
+  }
 });
 
 test("no arrows for a trail the map doesn't draw, or one with no points", () => {

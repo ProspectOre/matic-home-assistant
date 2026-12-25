@@ -36,7 +36,7 @@ const pointAt = (path: readonly TrailPoint[], lengths: readonly number[], length
   return [from[0] + (to[0] - from[0]) * fraction, from[1] + (to[1] - from[1]) * fraction];
 };
 
-/** Arrows every `step` metres along each segment `shown` of a trail, newest first, leaving out tight turns. */
+/** Arrows every `step` metres along each segment `shown` of a trail, oldest first, leaving out tight turns. */
 export const trailArrows = (trail: RunTrail, shown: RunTrail, step: number): Arrow[] => {
   const progress = trailProgress(trail);
   const arrows: Arrow[] = [];
@@ -47,7 +47,7 @@ export const trailArrows = (trail: RunTrail, shown: RunTrail, step: number): Arr
     }
     const total = lengths.at(-1)!;
     let link = 1;
-    for (let length = step; length < total; length += step) {
+    for (let length = step; length + REACH_METERS <= total; length += step) {
       while (lengths[link]! < length) link += 1;
       const from = pointAt(path, lengths, length - REACH_METERS, link);
       const to = pointAt(path, lengths, length + REACH_METERS, link);
@@ -56,12 +56,15 @@ export const trailArrows = (trail: RunTrail, shown: RunTrail, step: number): Arr
       }
     }
   });
-  return arrows.reverse();
+  return arrows;
 };
 
 let kept: { readonly trail: RunTrail; readonly point: TrailPoint | null | undefined; readonly step: number; readonly shown: RunTrail; readonly arrows: readonly Arrow[] } | null = null;
 
-/** Arrowheads along the trail for the way the robot went, the newest first where they would crowd. */
+/**
+ * Arrowheads along the trail for the way the robot went. Where they would
+ * crowd the older stays, so none disappears as the trail grows.
+ */
 export function drawTrailArrows(context: CanvasRenderingContext2D, state: WorkspaceState, palette: CanvasPalette,
   view: { readonly width: number; readonly height: number }, project: Project): void {
   if (!trailVisible(state)) return;
@@ -84,9 +87,9 @@ export function drawTrailArrows(context: CanvasRenderingContext2D, state: Worksp
     if (!tail || !head) continue;
     const [x, y] = [(tail.x + head.x) / 2, (tail.y + head.y) / 2];
     if (x < 0 || y < 0 || x > view.width || y > view.height
-      || Math.hypot(x - centre.x, y - centre.y) < Math.max(CLEAR_PIXELS, CLEAR_METERS * scale)
       || placed.some((other) => Math.hypot(x - other.x, y - other.y) < APART_PIXELS)) continue;
     placed.push({ x, y });
+    if (Math.hypot(x - centre.x, y - centre.y) < Math.max(CLEAR_PIXELS, CLEAR_METERS * scale)) continue;
     const size = 2.5 + TRAIL_WIDTH * trailScale(scale) / 2;
     context.save();
     context.translate(x, y);
