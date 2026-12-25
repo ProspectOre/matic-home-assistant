@@ -33,6 +33,32 @@ test("a clean Matic finished with a room only partly done says so in the list", 
   await expect(page.locator('[data-run="robot-1"] .result')).toContainText("Office not finished");
 });
 
+test("a clean's map picture shows unless the map draws its trail", async ({ page }) => {
+  await openRuns(page);
+  const show = (points, mapSessionKey) => page.locator("matic-map-studio-gallery-v0-4-0").evaluate((element, given) => {
+    const state = element.getWorkspaceSnapshot();
+    const runs = state.resources.runs;
+    const key = given.mapSessionKey ?? state.resources.entry.mapSessionKey;
+    element.replaceWorkspaceState({ ...state, runThumbnails: { picture: "data:image/webp;base64,UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==" },
+      trail: { id: "drawn", mapSessionKey: key, segments: [given.points] },
+      resources: { ...state.resources, runs: { ...runs, value: { ...runs.value, runs: runs.value.runs.map((run) => run.id === "run-3"
+        ? { ...run, thumbnail: "picture", trail: null, trails: [{ id: "drawn", mapSessionKey: key, startedAt: run.startedAt }] } : run) } } } });
+  }, { points, mapSessionKey });
+  const path = [[1, 1, 100], [2, 1, 110]];
+  await page.locator('[data-run="run-3"]').click();
+  await expect(page.locator("matic-run-page-v4")).toBeVisible();
+  await show(path);
+  const picture = page.getByRole("img", { name: "The robot's map of this clean" });
+  await expect(page.getByRole("slider", { name: "Clean trail" })).toBeEnabled();
+  await expect(picture).toHaveCount(0);
+  await show([]);
+  await expect(picture).toBeVisible();
+  await show(path);
+  await expect(picture).toHaveCount(0);
+  await show(path, "c".repeat(64));
+  await expect(picture).toBeVisible();
+});
+
 test("an opened clean that was stopped says so, with the rooms it finished", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openRuns(page);

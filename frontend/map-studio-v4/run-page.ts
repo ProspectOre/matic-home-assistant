@@ -264,6 +264,14 @@ dd .ms-icon { flex:none; inline-size:1rem; block-size:1rem; color:var(--ms-accen
     </svg>`;
   }
 
+  /** Whether the map shows this clean's trail, or is about to; its picture would repeat it. */
+  #mapped(): boolean {
+    if (!this.#choices().length) return false;
+    const shown = this.#shown();
+    return shown ? shown.points.length > 0 && shown.trail.mapSessionKey === trailFrameKey(this.state)
+      : this.#opened !== this.run.id || !!this.#reading;
+  }
+
   #trail() {
     const choices = this.#choices();
     if (!choices.length) return nothing;
@@ -331,7 +339,7 @@ dd .ms-icon { flex:none; inline-size:1rem; block-size:1rem; color:var(--ms-accen
           <dd ?data-attention=${["interrupted", "problem", "unreachable", "partial"].includes(result)}>
             ${result === "completed" ? icon(mdiCheckCircleOutline) : nothing}${runItemResult(result, t)}</dd></div>`)}</dl>`
         : html`<p class="ms-meta">${t("v4_run_rooms_unknown", "Rooms not reported")}</p>`}</section>`}
-      ${this.#picture(this.#choices().length > 0)}
+      ${this.#picture(this.#mapped())}
       <slot></slot>`;
   }
 }
