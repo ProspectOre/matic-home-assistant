@@ -796,6 +796,12 @@ export class PhotoActions extends LitElement {
     this.#put({ room:room.id, pose:{ x:point.x, y:point.y, heading:before?.heading ?? across(map, room, point), map_session_key:key }, look_around });
   }
 
+  /** The control just used may be gone: carry on from the list of places, or else from the chosen spot. */
+  #refocus() {
+    const root = this.renderRoot as ShadowRoot;
+    void this.updateComplete.then(() => { if (!root.activeElement) root.querySelector<HTMLElement>(".pick, .spots .active .choose")?.focus(); });
+  }
+
   /** A room or saved spot chosen by name, for anyone who can't tap the map. */
   #pick(choice: { readonly room: string } | { readonly viewpoint: string }) {
     const map = this.mapData, key = this.gallery.map?.mapSessionKey;
@@ -811,7 +817,7 @@ export class PhotoActions extends LitElement {
   #showRoute(tapUsed: boolean) {
     const s = this.#state;
     const marks: RouteMarks | null = !s || !this.mapData || this.#failed || !this.isConnected ? null
-      : this.#mode === "tour" ? routeMarks(this.mapData, this.#views(s), this.#stops, this.#selected, s.blocked)
+      : this.#mode === "tour" ? routeMarks(this.mapData, this.#views(s), this.#stops, this.#busy || s.running ? null : this.#selected, s.blocked)
       // Nothing to draw on the landing page, but a tap there sends the robot.
       : this.#mode === "home" && s.vacuum && !s.running && !this.#tour ? {stops:[], closed:[]} : null;
     const next = JSON.stringify(marks);
@@ -849,10 +855,10 @@ export class PhotoActions extends LitElement {
           stops:this.#stops, selected:this.#selected, count, busy:this.#busy, mapped:!!this.mapData,
           name:stop => this.#stopName(s, stop), placed:stop => this.#at(stop)?.heading != null,
           rooms:rooms.filter(([id]) => this.mapData && mapRooms(this.mapData).some(room => room.id === id)), saved:this.#views(s), tasks:s.allowed ? s.tasks : {}, question:this.#question,
-          select:stop => { this.#message = ""; this.#choose(stop); },
-          remove:stop => { this.#stops.splice(this.#stops.indexOf(stop), 1); this.#choose(this.#stops.length === 1 ? this.#stops[0]! : null); this.#edited(); },
+          select:stop => { this.#message = ""; this.#choose(stop); this.#refocus(); },
+          remove:stop => { this.#stops.splice(this.#stops.indexOf(stop), 1); this.#choose(this.#stops.length === 1 ? this.#stops[0]! : null); this.#edited(); this.#refocus(); },
           move:(stop, by) => this.#move(stop, by), turn:by => { const at = this.#selected && this.#at(this.#selected); if (at?.heading != null) this.#aim(at.heading + by); },
-          pick:choice => this.#pick(choice), look:n => { this.#selected!.look_around = n; this.#edited(); },
+          pick:choice => { this.#pick(choice); this.#refocus(); }, look:n => { this.#selected!.look_around = n; this.#edited(); },
           ask:change => { this.#question = { ...this.#question, consent:false, ...change }; this.requestUpdate(); },
         })}
         ${this.#stops.length && !valid ? html`<p role="alert">${this.#t("v4_tours_stale", "Remove unavailable spots or check Photo privacy before starting.")}</p>` : nothing}

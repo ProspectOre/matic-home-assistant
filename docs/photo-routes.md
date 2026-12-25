@@ -35,7 +35,8 @@ Open **Photos** in Matic Map.
 added them, and a line shows the way. **More options** changes the order and takes
 2 to 4 photos around a spot.
 
-**Save** keeps one spot as a saved spot and several as a saved trip. Both are
+**Save** keeps one spot with one photo as a saved spot. Several spots, or several
+photos at one spot, are saved as a trip. Both are
 listed on **Photos**, each with **Start**. Open one to change,
 rename or delete it. A trip you did not save is kept there once as **Run again**.
 The line joins the spots in order; the robot picks its own path between them.

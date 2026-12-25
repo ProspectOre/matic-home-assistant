@@ -254,6 +254,35 @@ test("each spot shows its own number of photos", async ({ page }) => {
   await expect(photos).toHaveValue("1");
 });
 
+test("with a keyboard, focus follows a spot as it is added, chosen and removed", async ({ page }) => {
+  const panel = await mount(page);
+  const actions = panel.locator("matic-photo-actions-v4");
+  await tap(page, panel, 0.3, 0.4);
+  const add = actions.getByRole("button", { name: "Add another spot" });
+  await add.focus();
+  await page.keyboard.press("Enter");
+  const pick = actions.getByLabel("Or choose a room");
+  await expect(pick).toBeFocused();
+  await pick.selectOption({ label: "Office" });
+  await expect(actions.locator(".spots .active .choose")).toBeFocused();
+  await expect(names(panel)).toHaveText(["Kitchen", "Office"]);
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(names(panel)).toHaveText(["Kitchen"]);
+  await expect(actions.locator(".spots .active .choose")).toBeFocused();
+});
+
+test("the handles are gone while the trip runs", async ({ page }) => {
+  const panel = await mount(page);
+  await tap(page, panel, 0.5, 0.8);
+  const aim = panel.getByRole("slider", { name: "Camera angle" });
+  await expect(aim).toBeVisible();
+  await page.evaluate(() => { window.__photoControls.running = true; });
+  await panel.locator("matic-photo-actions-v4").getByRole("button", { name: START }).click();
+  await expect(aim).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: "Move spot", exact: true })).toHaveCount(0);
+});
+
 test("a no-photo room is shaded and refuses a tap, and leaving gives the map back", async ({ page }) => {
   const panel = await mount(page);
   const actions = panel.locator("matic-photo-actions-v4");
