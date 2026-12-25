@@ -77,6 +77,36 @@ def test_changed_evidence_never_leaves_a_false_verified_count(app_day, change):
     assert state(record)["completed_today"] == 1
 
 
+def test_another_floor_does_not_take_back_a_clean(app_day):
+    robot, record, state = app_day
+    assert state(record)["completed_today"] == 1
+    here = scenario()[0]
+    upstairs = replace(here, mission_id=here.mission_id + 1)
+    stopped = replace(record, session=replace(record.session, stop_reason="stopped"))
+
+    assert not import_daily_native_uncertainty(robot, upstairs, (record,))
+    # Nothing is read for this floor, so the count is the stored one.
+    assert state()["completed_today"] == 1
+
+    # The robot now says that the clean was stopped, which holds on any floor.
+    assert import_daily_native_uncertainty(robot, upstairs, (stopped,))
+    assert state()["reason"] == "completion_history_unverified"
+    # The other floor can't prove it either.
+    assert not import_daily_native_uncertainty(robot, upstairs, (record,))
+    assert state()["reason"] == "completion_history_unverified"
+    assert state(record)["completed_today"] == 1
+
+
+def test_conflicting_records_take_back_a_clean_from_another_floor(app_day):
+    robot, record, state = app_day
+    assert state(record)["completed_today"] == 1
+    here = scenario()[0]
+    upstairs = replace(here, mission_id=here.mission_id + 1)
+    changed = replace(record, session=replace(record.session, stop_reason="stopped"))
+    assert import_daily_native_uncertainty(robot, upstairs, (record, changed))
+    assert state()["reason"] == "completion_history_unverified"
+
+
 def test_repeated_and_invalid_room_modes_cannot_earn_credit(app_day):
     _, record, state = app_day
     mode = record.session.mode_results[0]

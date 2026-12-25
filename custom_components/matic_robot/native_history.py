@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import struct
 from collections.abc import Callable, Iterable, Mapping
+from contextlib import suppress
 from dataclasses import asdict
 from datetime import datetime, timedelta
 from typing import Any, cast
@@ -66,6 +67,15 @@ def _daily_session_hash(key: bytes) -> str:
     )
 
 
+def _floor_identities(floor: FloorPlan) -> frozenset[str]:
+    """Return the identity of each room on the floor that has one."""
+    identities = set()
+    for room in floor.rooms:
+        with suppress(ValueError):
+            identities.add(room_cadence_identity(floor, room.id))
+    return frozenset(identities)
+
+
 def _daily_external_results(
     robot: dict[str, Any],
     floor: FloorPlan,
@@ -77,12 +87,14 @@ def _daily_external_results(
     An empty result retracts previous external credit. Missing sessions may
     simply have aged out of the robot's history and must remain untouched. So
     must a complete session with a room that has left the map: that proves
-    nothing about its other rooms, and a re-created room keeps its credit.
+    nothing about its other rooms, and a re-created room keeps its credit. A
+    session of another floor keeps the credit it earned there.
     """
     observed: dict[str, dict[str, tuple[str, str, str]]] = {}
     seen: dict[str, CleaningSessionRecord] = {}
     claims = robot.get("managed_native_sessions", {})
     rooms = {room.protocol_id: room for room in floor.rooms}
+    identities = _floor_identities(floor)
     for record in records:
         evidence = session_evidence(
             record, claims if isinstance(claims, Mapping) else {}, now.timestamp()
@@ -105,8 +117,8 @@ def _daily_external_results(
             or session.completed is not True
             or session.room_scope_incomplete
             or not session.mode_results
-            or session.mission_id != floor.mission_id
-            or session.partition_id != floor.partition_protocol_id
+            or session.mission_id is None
+            or session.partition_id is None
             or len(rooms) != len(floor.rooms)
         ):
             continue
@@ -127,6 +139,15 @@ def _daily_external_results(
                 break
             modes.add((result.room_id, result.cleaning_mode))
         else:
+            if (session.mission_id, session.partition_id) != (
+                floor.mission_id,
+                floor.partition_protocol_id,
+            ):
+                # A sound clean of another floor says nothing against its own
+                # rooms. One credited here has since changed floors.
+                if not daily_room_limit.has_receipt(robot, key, identities):
+                    del observed[key]
+                continue
             protocol_ids = {room_id for room_id, _ in modes}
             if not protocol_ids <= rooms.keys():
                 del observed[key]
