@@ -1,11 +1,17 @@
-import { notice, type HassProjection } from "./contracts";
+import { notice, type HassProjection, type WorkspaceNotice } from "./contracts";
 import type { WorkspaceStore } from "./state";
 import { auxiliaryFences, fenceTime, readMotionStatus, rememberQuiet, type ReadMotionStatus } from "./motion-recovery-evidence";
-import { STOP_UNCONFIRMED, unconfirmed, type MotionCallbacks, type RobotMotionController } from "./robot-motion-controller";
+import { STOP_UNCONFIRMED, unconfirmed, type MotionCallbacks, type RobotMotionController, type SentCommand } from "./robot-motion-controller";
 
 const SETTLEMENT_MS = 20_000;
 const RETRY_MS = [5_000, 10_000, 20_000, 40_000, 60_000] as const;
-const notStarted = notice("warning", "v4_notice_not_started", "The robot didn't start. Try again.");
+/** What the robot does when a command came to nothing, and the notice that says so. */
+const LOST: Record<NonNullable<SentCommand>, readonly [string, WorkspaceNotice]> = {
+  start: ["quiet", notice("warning", "v4_notice_not_started", "The robot didn't start. Try again.")],
+  stop: ["cleaning paused", notice("error", "v4_notice_not_stopped", "The robot didn't stop. Press Stop again.")],
+  pause: ["cleaning", notice("warning", "v4_notice_not_paused", "The robot didn't pause. Try again.")],
+  resume: ["paused", notice("warning", "v4_notice_not_resumed", "The robot didn't resume. Try again.")],
+};
 
 /** Whether the robot can be asked if an unconfirmed command is still under way. */
 export function canAskRobot(state: WorkspaceStore["value"], p: HassProjection | null): boolean {
@@ -40,10 +46,13 @@ export async function askRobot(store: WorkspaceStore, motion: RobotMotionControl
     for (const key of keys) localStorage.removeItem(key);
     rememberQuiet(store, p, sent, working ? answer : "quiet");
     const shown = store.value.notice;
-    const started = motion.releaseMotionFence();
-    // A notice that explains a failure stays. A start from this page that came to nothing says so.
+    const sentHere = motion.releaseMotionFence();
+    const [without, lost] = sentHere ? LOST[sentHere] : ["", null];
+    // Finish after this room leaves the robot cleaning until the room is done.
+    const failed = without.includes(answer) && !(sentHere === "stop" && now.smartStop);
+    // A notice that explains a failure stays. A command from this page that came to nothing says so.
     store.dispatch(shown && shown.key !== unconfirmed.key && shown.key !== STOP_UNCONFIRMED.key ? { type: "result", command: "idle" }
-      : { type: "result", command: "idle", notice: started && !working ? { ...notStarted } : null });
+      : { type: "result", command: "idle", notice: failed && lost ? { ...lost } : null });
     return "cleared";
   } catch {
     return "unreachable";

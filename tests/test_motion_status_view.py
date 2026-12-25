@@ -9,6 +9,10 @@ import pytest
 from homeassistant.exceptions import Unauthorized
 
 from custom_components.matic_robot.client import MaticError, RobotActivity
+from custom_components.matic_robot.client.operational_state import (
+    decode_operational_state,
+)
+from custom_components.matic_robot.client.proto.hermes_pb2 import KabukiOutputWire
 from custom_components.matic_robot.motion_status_view import MaticMotionStatusView
 from tests.test_slam_scene import _entry, _hass, _request, _runtime
 
@@ -27,6 +31,7 @@ def _endpoint(activity=RobotActivity.DOCKED, active=False, codes=()):
             activity=activity,
             state_codes=codes,
             native_session_activity=lambda: active,
+            docked_with_known_alert=False,
         )
     )
     hass = _hass(_entry(runtime))
@@ -70,6 +75,30 @@ async def test_only_fresh_idle_robot_with_no_native_task_is_quiet(
     }
     assert "no-store" in response.headers["Cache-Control"]
     runtime.client.async_get_state.assert_awaited_once_with()
+
+
+@pytest.mark.parametrize(
+    ("states", "errors", "quiet"),
+    [
+        # A missing or full bag, or no mopping water, on a robot at its dock.
+        *(((dock,), (code,), True) for dock in (106, 107) for code in (205, 206, 220)),
+        ((106,), (205, 220), True),
+        # The same alert beside a clean it still holds, a trip home, or off the dock.
+        *(((107, 119), (code,), False) for code in (205, 206, 220)),
+        ((107, 200), (206,), False),
+        ((107, 104), (206,), False),
+        ((212,), (206,), False),
+        # A code without a known meaning can hide a task.
+        ((107,), (304,), False),
+        ((107,), (206, 304), False),
+    ],
+)
+async def test_a_docked_robot_that_only_needs_care_is_at_rest(states, errors, quiet):
+    runtime, hass, view = _endpoint()
+    payload = KabukiOutputWire(states=states, errors=errors).SerializeToString()
+    runtime.client.async_get_state.return_value = decode_operational_state(payload)
+    response = await view.get(_request(hass), "entry")
+    assert json.loads(response.body)["quiet"] is quiet
 
 
 @pytest.mark.parametrize("activity", [RobotActivity.CLEANING, RobotActivity.PAUSED])

@@ -172,6 +172,21 @@ class RobotOperationalState:
         )
 
     @property
+    def docked_with_known_alert(self) -> bool:
+        """Return whether the robot is on its dock, with no task, and only asks for care.
+
+        A missing or full bag, or missing mopping water, stops no clean by
+        itself: a clean it interrupts keeps its cleaning or paused flag. A code
+        without a known meaning proves nothing about a task.
+        """
+        return (
+            self.is_charging
+            and not (self.cleaning or self.paused or self.returning)
+            and not self.waiting_for_refill
+            and all(code in OBSERVED_ERROR_NAMES for code in self.blocking_error_codes)
+        )
+
+    @property
     def refill_trip(self) -> bool:
         """Return whether the robot left its clean to get its water refilled."""
         return self.cleaning and (self.heading_to_sink or self.waiting_for_refill)

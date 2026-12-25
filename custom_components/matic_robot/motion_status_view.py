@@ -45,8 +45,10 @@ def at_rest(state: RobotOperationalState) -> bool:
     A parked robot keeps state codes, so its task activity reads as unknown. A
     clean it holds would report cleaning or paused instead of ready.
     """
-    return state.native_session_activity() is False or (
-        state.activity is RobotActivity.READY and parked(state)
+    return (
+        state.native_session_activity() is False
+        or (state.activity is RobotActivity.READY and parked(state))
+        or state.docked_with_known_alert
     )
 
 

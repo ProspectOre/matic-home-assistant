@@ -88,7 +88,9 @@ export const zoneForm = ({ state, t }: Pick<ZoneEditContext, "state" | "t">, dra
     choices: KINDS.map((kind) => ({ value: kind, label: zoneLabel(kind, t), note: zoneNote(kind, t) })),
     confirm: t("v4_zone_add_confirm", "Add zone"),
     blocked: at.spot !== state.resources.entry?.mapSessionKey ? refusal("map_changed", t)
-      : !at.ready ? t("v4_check_matic", "Waiting for the robot to answer.")
+      : !at.ready ? state.unconfirmedStart ? t("v4_check_matic", "Waiting for the robot to answer.")
+        : state.activity === "problem" ? t("v4_robot_help", "Robot needs help")
+          : t("v4_reason_robot_operation_waiting", "Waiting for the robot to finish what it's doing.")
       : state.activity !== "docked" && !isFloorZone(draft.kind) ? refusal("zone_not_docked", t) : null,
     ...actions,
   });

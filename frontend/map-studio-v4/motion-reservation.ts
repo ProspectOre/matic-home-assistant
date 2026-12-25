@@ -1,7 +1,7 @@
 import { notice, type HassProjection, type WorkspaceNotice, type WorkspaceState } from "./contracts";
 import { canCleanFloor, canPauseMotion, canResumeMotion, canStartMotion, type WorkspaceStore } from "./state";
 import { entryCoherenceIdentity } from "./backend-contracts";
-import { type Doing, quietCovers, readQuietMotion, renewQuiet, type ReadMotionStatus } from "./motion-recovery-evidence";
+import { type Doing, quietCovers, readMotionStatus, readQuietMotion, renewQuiet, type ReadMotionStatus } from "./motion-recovery-evidence";
 
 // A single record per robot, never an instruction to execute. IndexedDB
 // serializes read/write transactions even for HA served over plain HTTP.
@@ -25,7 +25,7 @@ export async function reserveMotion(store: WorkspaceStore, projection: HassProje
   const reported = projection.vacuumReportedAt ?? 0;
   // A start needs a robot at rest; Pause and Resume need the clean they act on.
   const doing: Doing = kind === "pause" ? "cleaning" : kind === "send_command" ? "paused" : "quiet";
-  let verifiedIdleThrough: number | null = null;
+  let verifiedThrough: number | null = null;
   let claimed = 0;
   // A tab that lost to this claim remembers its time as an unconfirmed start.
   const ownMark = (written: number) => written > 0
@@ -51,13 +51,15 @@ export async function reserveMotion(store: WorkspaceStore, projection: HassProje
     const stopped = Number(localStorage.getItem("matic.stop." + robot));
     const fence = Math.max(previous?.at ?? 0, stopped);
     const toggle = Number(localStorage.getItem("matic.toggle." + robot));
-    if (verifiedIdleThrough !== null) {
+    if (verifiedThrough !== null) {
       if (state.selection.roomIds !== initial.selection.roomIds
         || state.selection.roomSettings !== initial.selection.roomSettings
         || state.selection.useRoomSchedule !== initial.selection.useRoomSchedule) return null;
       // An on-demand read is evidence for this click only. A different tab
       // can claim motion or Stop while it is in flight; never outvote it.
-      return (previous?.at ?? 0) === verifiedIdleThrough && !stopped && !toggle;
+      // Pause and Resume leave their own mark, which a settled one still covers.
+      return kind === "start" ? (previous?.at ?? 0) === verifiedThrough && !stopped && !toggle
+        : Math.max(fence, toggle) === verifiedThrough;
     }
     if (Math.max(fence, toggle) < at
       && quietCovers(store, projection, Math.max(fence, toggle), now, doing)) return true;
@@ -157,10 +159,19 @@ export async function reserveMotion(store: WorkspaceStore, projection: HassProje
     try {
       if (!await readQuietMotion(robot, read, limit) || !current()) return refused;
     } catch { return limit.aborted ? null : refused; }
-    verifiedIdleThrough = decision.staleIdleThrough;
+    verifiedThrough = decision.staleIdleThrough;
     return outcome(await reserve());
   }
-  if (typeof decision === "number"
-    && await renewQuiet(store, projection, decision, at, current, read, doing)) return outcome(await reserve());
+  if (typeof decision === "number") {
+    if (await renewQuiet(store, projection, decision, at, current, read, doing)) return outcome(await reserve());
+    // A reloaded page has no such evidence. Once the last command has had its
+    // time, the robot's own answer settles a Pause or Resume, as it does a start.
+    const remaining = 2250 - (Date.now() - at);
+    if (doing !== "quiet" && decision <= at - SETTLEMENT_MS && remaining > 0 && current()
+      && await readMotionStatus(robot, read, AbortSignal.timeout(remaining)).catch(() => null) === doing) {
+      verifiedThrough = decision;
+      return outcome(await reserve());
+    }
+  }
   return outcome(decision);
 }

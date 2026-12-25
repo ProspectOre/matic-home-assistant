@@ -44,7 +44,8 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
 - **A command without an answer.** If Home Assistant can't tell whether the robot
   took a command, Matic Map asks the robot by itself, from 20 seconds after the
   command, until it answers. Until then it holds other starts and never sends the
-  command twice. Stop stays available.
+  command twice. Stop stays available. A start, Stop, Pause or Resume that came to
+  nothing says so.
 - **Pause and Resume after a long wait.** Both work on a robot that has stood
   paused, or cleaned without a change, for minutes.
 

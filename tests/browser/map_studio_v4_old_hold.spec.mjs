@@ -171,6 +171,48 @@ for (const [activity, action, service] of [["paused", "Resume", "send_command"],
   });
 }
 
+for (const [answer, sent] of [["paused", ["send_command"]], ["cleaning", []], ["silent", []], [true, []]]) {
+  test(`a Resume that never took ${sent.length ? "is sent again" : "stays unsent"} on a reloaded page when the robot says ${answer} @safety`, async ({ page }) => {
+    const panel = await open(page, { activity: "paused", reported: 10 * MINUTE, quiet: [answer] });
+    // The claim the lost Resume left is newer than the paused report.
+    await page.evaluate(() => new Promise((resolve, reject) => {
+      const open = indexedDB.open("matic.motion", 1);
+      open.onupgradeneeded = () => open.result.createObjectStore("claims");
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const write = open.result.transaction("claims", "readwrite");
+        write.objectStore("claims").put({ at: Date.now() - 60_000, activity: "paused" }, "synthetic-entry");
+        write.oncomplete = () => { open.result.close(); resolve(); };
+      };
+    }));
+    await button(panel, "Resume").click();
+    await expect.poll(() => reads(page)).toBeGreaterThan(0);
+    if (sent.length) await expect.poll(() => calls(page)).toEqual(sent);
+    else {
+      await expect.poll(async () => (await snapshot(panel)).notice).not.toBeNull();
+      expect(await calls(page)).toEqual([]);
+    }
+  });
+}
+
+for (const [activity, action, service, notice] of [
+  ["cleaning", "Stop cleaning", "stop_intelligent_cleaning", "v4_notice_not_stopped"],
+  ["paused", "Stop cleaning", "stop_intelligent_cleaning", "v4_notice_not_stopped"],
+  ["cleaning", "Pause", "pause", "v4_notice_not_paused"],
+  ["paused", "Resume", "send_command", "v4_notice_not_resumed"],
+]) test(`a lost ${action} on a robot still ${activity} says it came to nothing, and the next press sends it @safety`, async ({ page }) => {
+  const panel = await open(page, { activity, reported: 10 * MINUTE, quiet: [activity] });
+  await page.evaluate((service) => window.__panelFixture.failNextService(service, new Error("Connection lost")), service);
+  await button(panel, action).click();
+  await expect.poll(() => snapshot(panel)).toMatchObject({ command: "failed", held: true });
+  await loadsSettled(page);
+  await page.clock.fastForward(21_000);
+  await expect.poll(() => snapshot(panel)).toMatchObject({ command: "idle", held: false, notice });
+  expect(await calls(page)).toEqual([service]);
+  await button(panel, action).click();
+  await expect.poll(() => calls(page)).toEqual([service, service]);
+});
+
 test("a clean that ended within seconds does not hold the next start @safety", async ({ page }) => {
   const panel = await open(page, { reported: 5 * MINUTE });
   const report = (activity) => panel.evaluate((element, state) => {

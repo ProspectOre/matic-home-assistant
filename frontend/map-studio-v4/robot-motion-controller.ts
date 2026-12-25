@@ -26,6 +26,8 @@ interface MotionRequest {
   readonly data: Readonly<Record<string, unknown>>;
 }
 
+export type SentCommand = "start" | "stop" | "pause" | "resume" | null;
+
 export const unconfirmed = notice("error", "v4_notice_action_unconfirmed", "Checking the robot.");
 const notSent = notice("error", "v4_notice_not_sent", "Command not sent. Try again.");
 export const STOP_UNCONFIRMED = notice(
@@ -41,7 +43,8 @@ export class RobotMotionController {
   #revision = 0;
   #scope = "";
   #sent = 0;
-  #started = 0;
+  /** The last command this page sent, named for the notice when it comes to nothing. */
+  #last: readonly [number, SentCommand] = [0, null];
   #visit: { at: number; room: string | null; accepted: boolean } | undefined;
 
   // Only a timestamp is retained. Never store a command that could be replayed.
@@ -117,11 +120,12 @@ export class RobotMotionController {
     return [this.#sent, this.#revision, this.#scope];
   }
 
-  /** Lets go of a command the robot is known to be done with; whether it was a start this page sent. */
-  releaseMotionFence(): boolean {
-    const started = !!this.#sent && this.#started === this.#sent;
+  /** Lets go of a command the robot is known to be done with, and names it if this page sent it. */
+  releaseMotionFence(): SentCommand {
+    const [at, command] = this.#last;
+    const sent = !!this.#sent && at === this.#sent ? command : null;
     this.#remember(0);
-    return started;
+    return sent;
   }
   #settleTimer: number | undefined;
 
@@ -193,7 +197,8 @@ export class RobotMotionController {
       }
       const sent = Date.now();
       this.#remember(sent);
-      if (startingClean) this.#started = sent;
+      // A drive can end before anyone sees it, so an idle robot never shows that it didn't go.
+      this.#last = [sent, visiting ? null : stopping ? "stop" : pausing ? "pause" : resuming ? "resume" : "start"];
       const rooms = visiting ? state.resources.plans.value?.rooms : undefined;
       const room = roomKey(rooms?.find(({ roomId }) => roomId === data.room)?.name ?? null);
       this.#visit = visiting ? { at: sent, accepted: false,
