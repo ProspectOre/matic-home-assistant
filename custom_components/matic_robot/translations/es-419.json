@@ -2895,7 +2895,7 @@
     },
     "robot_alert_bag_full": {
       "title": "{name}: la bolsa está llena",
-      "description": "Pon una bolsa nueva y cierra la tapa. {name} sigue limpiando cuando la tapa está cerrada. Esta reparación desaparece cuando el robot deja de informar de una bolsa llena."
+      "description": "Pon una bolsa nueva y cierra la tapa. Si {name} no sigue con la limpieza, reanúdala. Esta reparación desaparece cuando el robot deja de informar de una bolsa llena."
     },
     "robot_alert_bag_missing": {
       "title": "{name}: falta la bolsa",

@@ -68,17 +68,16 @@ test("a water refill is named, and the clean goes on after it", async ({ page, r
   await runEnds(page, "completed");
 });
 
-test("a full bag is named, ends the clean and clears once it is replaced", async ({ page, robot }) => {
+test("a full bag is named, and the clean goes on once it is replaced", async ({ page, robot }) => {
   await cleanBothRooms(page, robot);
   await robot.step("bag_full");
   await expect(statusBar(page).getByText("Bag is full")).toBeVisible({ timeout: 90_000 });
   await expect(statusBar(page).getByText("Replace the bag and close the lid.")).toBeVisible();
-  await runEnds(page, "failed");
+  await expect(action(page, "Resume")).toBeEnabled();
   await robot.step("bag_replaced");
-  await robotIs(robot, "returning");
-  await robot.step("arrive_at_dock");
-  await pageShows(page, "docked");
-  await expect(cleaningPanel(page).getByRole("button", { name: "Clean everything", exact: true })).toBeEnabled({ timeout: 40_000 });
+  await expect(statusBar(page).getByText("Cleaning Kitchen")).toBeVisible({ timeout: 60_000 });
+  await finish(page, robot);
+  await runEnds(page, "completed");
 });
 
 test("a clean started in the Matic app shows here and can be stopped here", async ({ page, robot }) => {
