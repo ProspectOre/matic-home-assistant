@@ -55,9 +55,9 @@ export const backingLinks = (trail: RunTrail): readonly (readonly boolean[])[] |
   return result;
 };
 
-/** A past trail up to the point its scrubber is on, so it grows and shrinks with it; whole without one. */
+/** A past trail up to the point its scrubber is on, so it grows and shrinks with it; the trail itself without one, or at its end. */
 export const trailUpTo = (trail: RunTrail, point: TrailPoint | null | undefined): RunTrail => {
-  const last = point ? trail.segments.findIndex((segment) => segment.includes(point)) : -1;
+  const last = point && point !== trail.segments.flat().at(-1) ? trail.segments.findIndex((segment) => segment.includes(point)) : -1;
   return last < 0 ? trail : { ...trail, segments: trail.segments.slice(0, last + 1).map((segment, index) =>
     index === last ? segment.slice(0, segment.indexOf(point!) + 1) : segment) };
 };

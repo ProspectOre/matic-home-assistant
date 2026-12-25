@@ -8,6 +8,7 @@ import { rgba } from "./theme-probe";
 import { clamp } from "./shared-primitives";
 import { canShowExactPose } from "./state";
 import { replaying, visibleZones } from "./renderer-overlays";
+import { drawTrailArrows } from "./trail-arrows";
 import { areaPlates, areaTap, drawAreas } from "./area-map";
 
 export { OverlayGeometry } from "./overlay-geometry";
@@ -299,7 +300,6 @@ const keepClear = (context: CanvasRenderingContext2D, bounds: RoomLabelBounds, s
 };
 
 /**
-/**
  * What a map tap does before it inspects the spot: it places a photo spot, moves
  * a past clean's replay to the trail under it, or opens the listed custom area
  * there. The layers that draw them are loaded by then.
@@ -316,6 +316,7 @@ export function drawMapMarkers(
   camera: RendererCamera, inspected: MapPoint | null, lastSeenLabel: string,
 ): void {
   const project: ProjectMeters = (x, y, height, clip) => camera.projectMeters(x, y, height, clip);
+  drawTrailArrows(context, state, palette, camera.viewport, camera.viewport.height / camera.visibleMeters, (x, y) => project(x, y, 0, false));
   if (state.workflow === "areas") drawAreas(context, state, palette, project);
   drawStairMarks(context, state, project);
   drawViewpoints(context, state, palette, project);

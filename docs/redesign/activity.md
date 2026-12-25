@@ -3,7 +3,7 @@
 [Redesign](README.md) · [Structure](structure.md) · [Map](map.md)
 
 One answer to "what happened in my home?" A short list of cleans and photo
-checks; each clean opens on a page of its own.
+trips; each clean opens on a page of its own.
 
 ## The list
 
@@ -48,8 +48,8 @@ Photos from the same time  [▢][▢]
   the list too.
 - The trail is read and drawn when the page opens. No button asks for it.
 - **The trail ends at the dot.** While the slider moves or the replay plays,
-  the map colours the path up to the dot, so the way the robot came is always
-  the line behind the dot. The path still to come is a faint grey underneath
+  the map colours the path up to the dot. A stretch keeps its colour, and the
+  slider's track is the same timeline ([colors](visual-system.md)). The path still to come is a faint grey underneath
   (owner, 2026-12-25). On opening, the dot is at the
   end and the whole trail shows.
 - Play steps through recorded points at an even pace, for 6 to 30 seconds. It
@@ -81,7 +81,7 @@ Comparison is limited to diagnostics.
 ## Photos
 
 Choose the **Photos** tab for the full gallery. In **Activity**, tap a photo
-check to open its photos.
+trip to open its photos.
 The gallery groups
 photos by trip, with separate single photos. Filter by room, spot or star.
 Open a photo to swipe through the set, star it, download it or compare it
