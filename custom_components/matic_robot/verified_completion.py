@@ -1,7 +1,8 @@
 """One verified room completion and the stored projections it updates.
 
-A room counts as cleaned only when the robot's own history confirms it, during
-the run or reconciled afterwards. Each such confirmation becomes one
+A room counts as cleaned when the robot's own history confirms it, during the
+run or reconciled afterwards, or when it was finished before a queue change
+(`observed_rooms`). Each such room becomes one
 `VerifiedCompletion`, and `record_verified_completion` is the only code that
 turns it into stored state: the daily-limit receipt, the plan's rotation row,
 the room's statistics and the room schedule's cadence credit. The caller runs

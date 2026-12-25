@@ -2895,7 +2895,7 @@
     },
     "robot_alert_bag_full": {
       "title": "{name}: the bag is full",
-      "description": "Insert a new bag and close the lid. {name} resumes cleaning once the lid is closed. This Repair clears when the robot stops reporting a full bag."
+      "description": "Insert a new bag and close the lid. If {name} doesn't carry on with its clean, resume it. This Repair clears when the robot stops reporting a full bag."
     },
     "robot_alert_bag_missing": {
       "title": "{name}: the bag is missing",

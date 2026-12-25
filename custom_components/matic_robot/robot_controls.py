@@ -34,6 +34,7 @@ from .client import (
 )
 from .const import CONF_PHOTO_NO_PHOTO_ROOMS, DOMAIN
 from .managed_run import coverage_guard_message, validation_error
+from .observed_rooms import finished_room_recorder
 from .photo_library import MANUAL_ALBUM
 from .plan_model import (
     AmbiguousRoomError,
@@ -406,6 +407,9 @@ class RobotControls(RobotCommands):
                     **({"expected": expected} if expected else {}),
                     cleaning_mode=cleaning_mode,
                     coverage_setting=coverage_setting,
+                    on_finished=finished_room_recorder(
+                        self._plans.repository, serial_number
+                    ),
                 )
             except QueueChangeError as err:
                 raise _queue_error(err.reason, target.name) from err

@@ -376,6 +376,7 @@ class Visit:
     goals: list[bytes]
     passes: list[tuple[int, int]]  # (mode, coverage setting) per goal
     finished_at: int | None = None  # nanoseconds since the epoch
+    unlisted: bool = False  # finished before an UPDATE, so in no record
     custom_area: bool = False
     circles: tuple[tuple[float, float, float], ...] = ()
 
@@ -431,10 +432,15 @@ class CoverageSession:
         visit.finished_at = at
 
     def update(self, change: CoverageSession) -> None:
-        """Apply an UPDATE: finished visits stay, the rest are replaced."""
-        self.visits = [
-            visit for visit in self.visits if visit.finished_at is not None
-        ] + change.visits
+        """Apply an UPDATE: finished visits stay, the rest are replaced.
+
+        The plan keeps the finished visits, but a real robot's record of the
+        clean then lists only the rooms of the last UPDATE (2026-12-24).
+        """
+        finished = [visit for visit in self.visits if visit.finished_at is not None]
+        for visit in finished:
+            visit.unlisted = True
+        self.visits = finished + change.visits
 
     def retained_goals(self) -> bytes:
         """Goals as the robot retains them in ``coverage_plan`` field 7."""
@@ -457,7 +463,9 @@ class CoverageSession:
         rooms left gives none. A drawn area the robot gave up gets the modern
         record without a room; that no recording shows yet, so it is a guess.
         """
-        snapshot = bytes_field(1, b"".join(bytes_field(2, goal) for goal in self.goals))
+        listed = [visit for visit in self.visits if not visit.unlisted]
+        goals = [goal for visit in listed for goal in visit.goals]
+        snapshot = bytes_field(1, b"".join(bytes_field(2, goal) for goal in goals))
         request = bytes_field(1, bytes_field(1, b"")) + bytes_field(2, snapshot)
         times = bytes_field(3, _timestamp(self.started_at)) + bytes_field(
             4, _timestamp(ended_at)
@@ -476,7 +484,7 @@ class CoverageSession:
             for room_id in self.rooms:
                 visits = [
                     visit
-                    for visit in self.visits
+                    for visit in listed
                     if visit.room == room_id and mode in visit.modes
                 ]
                 if not visits:

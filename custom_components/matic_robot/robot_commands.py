@@ -28,6 +28,7 @@ from .client import (
 )
 from .const import DOMAIN, MAX_ROOM_SEQUENCE_SIZE
 from .managed_run import coverage_guard_message, validation_error
+from .observed_rooms import finished_room_recorder
 from .plan_model import (
     plan_area_fingerprint,
     plan_floor_token,
@@ -197,7 +198,9 @@ class RobotCommands:
         serial_number = self._session.info.serial_number
         async with self._plans.control.managed_command(serial_number, motion_token):
             return await self._session.client.async_end_after_current_room(
-                self.current_floor_plan(floor_token), identity
+                self.current_floor_plan(floor_token),
+                identity,
+                finished_room_recorder(self._plans.repository, serial_number),
             )
 
     async def async_stop_plan_mission(self, motion_token: int, identity: bytes) -> bool:

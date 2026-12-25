@@ -10,6 +10,7 @@ from typing import Literal
 from homeassistant.util import dt as dt_util
 
 from .client import CleaningSession, CleaningSessionRecord, native_session_hash
+from .observed_rooms import cleaned_before_change
 from .plan_model import CleaningRoom
 
 LegacyCompletionPolicy = Literal["aggregate", "room_list"]
@@ -223,17 +224,18 @@ def leg_room_results(
     session: CleaningSession,
     rooms: Sequence[CleaningRoom],
     room_ids: Collection[str],
-) -> tuple[dict[str, tuple[str, int]], dict[str, RobotEnded]]:
+    observed_ids: Collection[str] = (),
+) -> tuple[dict[str, tuple[str, int | None]], dict[str, RobotEnded]]:
     """Return a leg record's credit for ``room_ids`` and the rooms it left unfinished.
 
     Credit maps ``room_id -> (ended_at, duration_seconds)`` for each room the
     record marks completed with a positive duration. The rooms the robot
     finished its mission without reaching or completing map to how it left
-    them.
+    them. ``observed_ids`` were cleaned before the queue changed.
     """
     ended_at = session.ended_at
     assert isinstance(ended_at, str)
-    evidence: dict[str, tuple[str, int]] = {}
+    evidence: dict[str, tuple[str, int | None]] = {}
     robot_ended: dict[str, RobotEnded] = {}
     for room in rooms:
         if room.room_id not in room_ids:
@@ -255,6 +257,9 @@ def leg_room_results(
             and duration > 0
         ):
             evidence[room.room_id] = (ended_at, duration)
+        elif room.room_id in observed_ids and cleaned_before_change(session, room.name):
+            # The robot gave no time for it.
+            evidence[room.room_id] = (ended_at, None)
         elif ended := room_robot_ended(session, room.name, room.cleaning_mode):
             robot_ended[room.room_id] = ended
     return evidence, robot_ended
@@ -369,3 +374,21 @@ def match_session_room_completions(
         if len(matches) == 2:
             break
     return tuple(matches)
+
+
+def records_after_queue_change(
+    records: Iterable[CleaningSessionRecord],
+    *,
+    room_name: str,
+    dispatched_at: datetime,
+    now: datetime,
+    session_hash: str,
+) -> tuple[CleaningSessionRecord, ...]:
+    """Return the session's record if it leaves out a room cleaned before a change."""
+    return tuple(
+        record
+        for record in records
+        if native_session_hash(record.key) == session_hash
+        and session_overlaps_dispatch(record.session, dispatched_at, now)
+        and cleaned_before_change(record.session, room_name)
+    )

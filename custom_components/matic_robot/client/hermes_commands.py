@@ -8,10 +8,7 @@ import logging
 import math
 import struct
 from collections import Counter
-from collections.abc import (
-    Awaitable,
-    Callable,
-)
+from collections.abc import Awaitable, Callable
 from time import monotonic
 from uuid import UUID, uuid4
 
@@ -64,7 +61,7 @@ from .floor_plan import room_name_key
 from .hermes_reads import HermesReads
 from .mixed_bootstrap import MixedCoverageBootstrap
 from .models import FloorPlan, Room
-from .queue_progress import QueueChange
+from .queue_progress import FinishedRooms, QueueChange
 from .readback import async_confirm_readback
 from .telemetry import (
     decode_binary_state,
@@ -243,11 +240,13 @@ class HermesCommands(HermesReads):
         cleaning_mode: CleaningMode | None = None,
         coverage_setting: CoverageSetting | None = None,
         expected: bytes | None = None,
+        on_finished: FinishedRooms | None = None,
     ) -> QueueChange:
         """Change the queue of the running clean, only mission ``expected`` if set.
 
         Like the app's queue sheet, resend the goals from the current room on under
         the task's session ID; wait until the plan holds them and no dropped goal.
+        Before sending, ``on_finished`` gets the rooms already cleaned.
         """
         identity = await self.async_get_cleaning_session_identity()
         active = await self.async_get_active_cleaning_session_state()
@@ -283,6 +282,9 @@ class HermesCommands(HermesReads):
         sent = {goal.round_id for goal in goals}
         dropped = {goal.round_id for goal in plan[start:]} - sent
         expected_order = queue_region_order(goals)
+        finished = self.queue_progress.finished_rooms(floor_plan, current, plan[:start])
+        if finished and on_finished is not None:
+            await on_finished(finished)
         if await self.async_get_cleaning_session_identity() != identity:
             raise MaticError("Native mission changed before the queue change")
         await self._connection._async_send_user_payload(
@@ -293,9 +295,7 @@ class HermesCommands(HermesReads):
                 while True:
                     await asyncio.sleep(_QUEUE_READBACK_INTERVAL)
                     if await self.async_get_cleaning_session_identity() != identity:
-                        raise MaticError(
-                            "Native mission changed during the queue change"
-                        )
+                        raise MaticError("Native mission changed during a queue change")
                     try:
                         held = coverage_plan_goals(
                             await self.async_get_property("coverage_plan")
@@ -314,7 +314,10 @@ class HermesCommands(HermesReads):
             raise MaticError("Robot did not confirm the queue change") from err
 
     async def async_end_after_current_room(
-        self, floor_plan: FloorPlan, identity: bytes
+        self,
+        floor_plan: FloorPlan,
+        identity: bytes,
+        on_finished: FinishedRooms | None = None,
     ) -> QueueChange:
         """Skip every room still waiting in mission ``identity``.
 
@@ -322,7 +325,11 @@ class HermesCommands(HermesReads):
         ``last_room`` when none waits, ``no_clean_running`` for another mission.
         """
         return await self.async_change_queue(
-            floor_plan, QueueAction.END_AFTER_CURRENT, None, expected=identity
+            floor_plan,
+            QueueAction.END_AFTER_CURRENT,
+            None,
+            expected=identity,
+            on_finished=on_finished,
         )
 
     async def async_start_coverage(

@@ -81,13 +81,15 @@ async def async_verify_leg_completion(
     timeout_seconds: float | None = None,
     on_verified_session: Callable[[str], None] | None = None,
     skipped_room_ids: Collection[str] = (),
+    observed_room_ids: Collection[str] = (),
     on_robot_ended: Callable[[dict[str, RobotEnded]], None] | None = None,
     session_hash: str | None = None,
-) -> dict[str, tuple[str, int]] | None:
+) -> dict[str, tuple[str, int | None]] | None:
     """Match one new native leg record and return per-room completion evidence.
 
     The returned mapping holds ``room_id -> (ended_at, duration_seconds)`` for every
-    leg room the record marks completed with a positive duration; ``on_robot_ended``
+    leg room the record marks completed with a positive duration, and no duration
+    for one of ``observed_room_ids`` that it doesn't name; ``on_robot_ended``
     gets the rooms the robot could not reach or finish. A missing or ambiguous
     record returns ``None`` and credits nothing. With ``session_hash`` only the
     mission's own record counts.
@@ -97,7 +99,7 @@ async def async_verify_leg_completion(
     attempts = SESSION_HISTORY_ATTEMPTS if attempts is None else attempts
     targets = {room.name.strip().casefold(): room.room_id for room in rooms}
     required_room_ids = set(targets.values()) - set(skipped_room_ids)
-    evidence: dict[str, tuple[str, int]] | None = None
+    evidence: dict[str, tuple[str, int | None]] | None = None
     robot_ended: dict[str, RobotEnded] = {}
     matched_key: bytes | None = None
     try:
@@ -148,7 +150,7 @@ async def async_verify_leg_completion(
                         return None
                     matched_key = matches[0].key
                     evidence, robot_ended = leg_room_results(
-                        matches[0].session, rooms, required_room_ids
+                        matches[0].session, rooms, required_room_ids, observed_room_ids
                     )
                     # History can publish timestamps before per-room results: poll the
                     # same record until complete or timed out, never mixing sessions.

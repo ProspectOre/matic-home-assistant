@@ -247,9 +247,9 @@ async def test_smart_stop_taken_in_the_next_room_lets_that_room_finish(
     await _save_smart_stop_plan(plan)
     await plan.start_service("run_selected_plan", plan="evening")
     await plan.poll()
-    monkeypatch.setattr(queue_progress, "SETTLED_SECONDS", 30)
     robot.drive_through("Landing")
     await plan.poll()
+    monkeypatch.setattr(queue_progress, "SETTLED_SECONDS", 30)
 
     await _stop(plan)
     robot.reach("Kitchen")

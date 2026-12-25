@@ -179,6 +179,12 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   custom area, or a room in a part that hasn't started, by changing the run's
   remaining parts. Skipping the area being cleaned stops it and the run goes
   on to its next part ([changing a running clean](queue-changes.md)).
+  Rooms finished before a change keep their credit: Matic's own record leaves
+  them out, so Home Assistant counts a room it saw Matic clean and then leave
+  for the next one ([how it counts](native-cleaning-results.md#rooms-finished-before-a-queue-change)).
+  This follows a recorded clean with **Skip room**. The other two and Smart Stop
+  use the same rule, but haven't been tried on a real robot after a finished
+  room.
 
 ## Robot status
 
@@ -200,6 +206,10 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   longer count the charging.
 - **Robot alert.** Names a full or missing bag. Either one raises a Repair with
   the fix, which clears when the robot stops reporting it.
+- **A full bag in the middle of a clean.** While the robot is paused with its
+  clean kept, the plan and the room's clock wait too, and Matic Map says to
+  replace the bag. Home Assistant never restarts the robot by itself. If the
+  robot drops the clean, the plan ends.
 - **Maintenance suggested.** On while the robot's newest monthly recap suggests
   maintenance; its `recap_month` attribute names the month. The recap doesn't
   say which part, so check the brush roll, side brush, mop roll, caster and
@@ -365,6 +375,8 @@ These pass on the simulated robot only. If one goes wrong for you, please
   plan of eight rooms was started and then stopped.
 - **Starting and stopping a clean as a user who isn't an administrator.**
 - **Charging in the middle of a plan.** The room and its clock should wait.
+- **A bag that fills up in the middle of a plan, on this version.** An earlier
+  build waited through one on a robot.
 - **A Matic app schedule starting at a time set from Home Assistant.** Adding,
   changing, switching and removing cleaning and refill schedules worked on a
   robot.

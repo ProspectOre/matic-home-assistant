@@ -2895,7 +2895,7 @@
     },
     "robot_alert_bag_full": {
       "title": "{name} : le sac est plein",
-      "description": "Insérez un nouveau sac et fermez le couvercle. {name} reprend le nettoyage une fois le couvercle fermé. Cette correction disparaît quand le robot ne signale plus de sac plein."
+      "description": "Insérez un nouveau sac et fermez le couvercle. Si {name} ne continue pas son nettoyage, reprenez-le. Cette correction disparaît quand le robot ne signale plus de sac plein."
     },
     "robot_alert_bag_missing": {
       "title": "{name} : le sac est absent",
