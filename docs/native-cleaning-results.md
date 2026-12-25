@@ -117,12 +117,13 @@ Home Assistant saw the robot clean there, with a cleaning phase during at least
 A room it only drove through doesn't count, and neither does a skipped one. If
 the record names the room, the record decides.
 
-- `matic_robot_room_completed` then carries `reason_code: cleaning_observed`
-  instead of `verified_completion`, and so does `matic_robot_room_reconciled` when
-  the record arrives late. The credit has no cleaning duration.
+- `matic_robot_room_completed` then carries `reason_code: cleaning_observed`, and
+  so does `matic_robot_room_reconciled` for a late record. **Last cleaned** is
+  when the robot was last seen cleaning there, and **Last clean duration** is
+  unknown until the room's next clean. Estimates don't change.
 - Home Assistant can't tell if the robot left part of such a room uncleaned.
-- A room stays unconfirmed when Home Assistant restarted after the robot left
-  it and before the change, or when the change was made in the Matic app.
+- A restart before the change keeps the credit, unless the robot left the room
+  during it or up to 30 seconds before. A change in the Matic app gives none.
 
 ## Durations and estimates
 

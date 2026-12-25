@@ -308,7 +308,9 @@ async def test_the_state_stream_reads_the_session_beside_the_reports(monkeypatch
 
 def _finished(clean: Clean, current: Room, *earlier: Room) -> list[str]:
     goals = [Mock(region_id=room.protocol_id) for room in earlier]
-    return [r.name for r in clean.progress.finished_rooms(FLOOR, current, goals)]
+    return [
+        done.room.name for done in clean.progress.finished_rooms(FLOOR, current, goals)
+    ]
 
 
 def test_a_finished_room_is_one_the_robot_cleaned_and_left(clean: Clean):

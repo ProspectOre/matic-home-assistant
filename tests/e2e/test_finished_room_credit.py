@@ -13,6 +13,8 @@ from uuid import UUID
 
 import pytest
 from homeassistant.core import callback
+from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
 
 import custom_components.matic_robot.managed_observation as managed_observation_module
 from custom_components.matic_robot import managed_reconciliation
@@ -211,3 +213,116 @@ async def test_a_late_record_still_keeps_the_room_before_a_skip(
         "Kitchen": "cleaning_observed",
         "Hall": "native_reconciled_completion",
     }
+
+
+async def _restart(plan: PlanRun, robot: CrossingRobot, while_down: Any = None) -> None:
+    entries = plan.hass.config_entries
+    assert await entries.async_unload(plan.entry.entry_id)
+    if while_down is not None:
+        while_down()
+    assert await entries.async_setup(plan.entry.entry_id)
+    await plan.wait_for_recovery()
+    # The first report after a start only names the session.
+    for _ in range(2):
+        robot.reach("Study")
+        await plan.poll()
+
+
+async def test_a_restart_before_the_skip_keeps_the_room_before(
+    plan: PlanRun, robot: CrossingRobot, results: dict[str, Any]
+) -> None:
+    await plan.start("Kitchen", "Study", "Hall")
+    await _next_room(plan, robot)
+    # A second report from the Study settles that the Kitchen was left.
+    robot.reach("Study")
+    await plan.poll()
+    await _restart(plan, robot)
+    # A second one finds what the first took back.
+    await _restart(plan, robot)
+    await plan.call(DOMAIN, "skip_room", room="Study")
+    await plan.poll()
+
+    finished = await _end(plan, robot)
+
+    expect_finished(finished, "completed", "all_rooms_settled", 2, "docked", rooms=3)
+    assert results == {"Kitchen": SEEN, "Study": SKIPPED, "Hall": RECORDED}
+
+
+async def test_a_room_left_during_a_restart_is_not_credited(
+    plan: PlanRun,
+    robot: CrossingRobot,
+    results: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Home Assistant didn't see how the robot came to leave the Kitchen."""
+    monkeypatch.setattr(
+        managed_observation_module, "SESSION_HISTORY_TIMEOUT_SECONDS", 2
+    )
+    await plan.start("Kitchen", "Study", "Hall")
+    await plan.poll()
+    await _restart(plan, robot, robot.finish_room)
+    await plan.call(DOMAIN, "skip_room", room="Study")
+    await plan.poll()
+
+    finished = await _end(plan, robot)
+
+    assert finished["completed_room_count"] == 1
+    assert results["Kitchen"] == ("ended_unverified", "unverified_completion")
+    assert results["Hall"] == RECORDED
+
+
+async def test_a_room_before_a_skip_shows_when_it_was_finished(
+    plan: PlanRun, robot: CrossingRobot
+) -> None:
+    """And an unknown duration, not the one of the clean before."""
+    registry = er.async_get(plan.hass)
+    session = plan.entry.runtime_data.session
+    async with asyncio.timeout(20):
+        while session.floor.value is None:
+            await plan.poll()
+    kitchen = next(r for r in session.floor.value.rooms if r.name == "Kitchen")
+    sensors = []
+    for suffix in ("last_cleaned", "clean_duration"):
+        entity_id = registry.async_get_entity_id(
+            "sensor",
+            DOMAIN,
+            f"{session.info.serial_number}_room_{kitchen.id}_{suffix}",
+        )
+        assert entity_id is not None
+        registry.async_update_entity(entity_id, disabled_by=None)
+        sensors.append(entity_id)
+    assert await plan.hass.config_entries.async_reload(plan.entry.entry_id)
+
+    def shown() -> list[str]:
+        return [plan.hass.states.get(entity_id).state for entity_id in sensors]
+
+    await plan.start("Kitchen")
+    await _end(plan, robot)
+    await plan.poll()
+    plan.finished.clear()
+    before = shown()
+    assert not {"unknown", "unavailable"} & set(before)
+
+    await plan.start("Kitchen", "Study", "Hall")
+    await _next_room(plan, robot)
+    left = dt_util.utcnow()
+    await asyncio.sleep(1.1)
+    await plan.call(DOMAIN, "skip_room", room="Study")
+    await plan.poll()
+    robot.finish_room()
+    robot.finish_session()
+    await plan.poll()
+    robot.arrive_at_dock()
+    async with asyncio.timeout(20):
+        while not plan.finished:
+            await plan.poll()
+    await plan.poll()
+
+    last_cleaned, duration = shown()
+    cleaned = dt_util.parse_datetime(last_cleaned)
+    assert dt_util.parse_datetime(before[0]) <= cleaned <= left
+    assert duration == "unknown"
+    history = plan.entry.runtime_data.cleaning_plans.history
+    latest = history.snapshot(robot.serial_number)["last_completed_by_room"][kitchen.id]
+    assert dt_util.parse_datetime(latest["at"]) > dt_util.parse_datetime(before[0])
+    assert latest["duration_seconds"] is None

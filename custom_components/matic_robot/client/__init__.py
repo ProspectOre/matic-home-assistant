@@ -86,7 +86,7 @@ from .models import (
     ZoneKind,
 )
 from .observations import MAX_OBSERVATIONS
-from .queue_progress import FinishedRooms, QueueChange
+from .queue_progress import FinishedRoom, FinishedRooms, QueueChange, RoomsLeft
 from .queue_snapshot import (
     QueueRoom,
     QueueSnapshot,
@@ -178,6 +178,7 @@ __all__ = [
     "DrawnZone",
     "EditableZoneKind",
     "EndpointUnsupportedError",
+    "FinishedRoom",
     "FinishedRooms",
     "FloorPlan",
     "HermesCollectionEntry",
@@ -205,6 +206,7 @@ __all__ = [
     "RobotPose",
     "RobotTelemetry",
     "Room",
+    "RoomsLeft",
     "RunProgress",
     "ScheduleAppOnlyError",
     "ScheduleArrivedError",

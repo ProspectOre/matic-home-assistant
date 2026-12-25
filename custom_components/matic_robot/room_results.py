@@ -19,7 +19,8 @@ from .room_identity import native_statistics_have_ambiguous_floor
 # How far a room start may precede the session that recorded it.
 SESSION_LEAD = timedelta(seconds=120)
 
-type RoomValue = tuple[str, int]
+# When the room was cleaned, and for how many seconds if that is known.
+type RoomValue = tuple[str, int | None]
 
 
 def managed_start_in_native_session(
@@ -121,9 +122,13 @@ def _managed_room_history_value(
         return None
     completed = record.get("at")
     duration = record.get("duration_seconds")
-    if not isinstance(completed, str) or not isinstance(duration, int | float):
+    if not isinstance(completed, str):
         return None
-    return completed, max(0, round(duration))
+    return completed, _seconds(duration)
+
+
+def _seconds(duration: object) -> int | None:
+    return max(0, round(duration)) if isinstance(duration, int | float) else None
 
 
 def _robot_reported_room_history_value(
@@ -313,18 +318,13 @@ def _managed_room_session_value(
         record = max(matching, key=lambda item: str(item.get("last_started", "")))
         duration = record.get("last_duration_seconds")
         completed = record.get("last_completed")
-        if (
-            record.get("last_result") == "completed"
-            and isinstance(completed, str)
-            and isinstance(duration, int | float)
-        ):
-            return True, (completed, max(0, round(duration)))
+        if record.get("last_result") == "completed" and isinstance(completed, str):
+            return True, (completed, _seconds(duration))
 
     historical = [
-        (completed, max(0, round(duration)))
+        (completed, _seconds(record.get("last_duration_seconds")))
         for record in records
         if record.get("room_id") == room_id
         and isinstance((completed := record.get("last_completed")), str)
-        and isinstance((duration := record.get("last_duration_seconds")), int | float)
     ]
     return True, max(historical, default=None, key=lambda item: item[0])

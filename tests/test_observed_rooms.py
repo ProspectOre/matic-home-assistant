@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock
 
 import pytest
 
 from custom_components.matic_robot.client import (
     CleaningSession,
+    FinishedRoom,
     MaticError,
     QueueAction,
 )
@@ -16,8 +18,9 @@ from custom_components.matic_robot.native_history import (
     reconcile_pending_native_history,
 )
 from custom_components.matic_robot.observed_rooms import (
+    cleaned_at,
     cleaned_before_change,
-    cleaned_room_ids,
+    cleaned_rooms,
     finished_room_recorder,
 )
 from tests.plans.fakes import memory_manager
@@ -32,10 +35,13 @@ from tests.test_queue_changes import FLOOR, LIVE, ROOMS, _client, _readback
 
 SERIAL = "synthetic-serial"
 DONE_ROOM, CURRENT_ROOM = ROOMS[0], ROOMS[1]
+LEFT_AT = datetime(2026, 11, 1, 10, tzinfo=UTC)
+DONE = FinishedRoom(DONE_ROOM, LEFT_AT)
+NOTED = LEFT_AT.isoformat()
 
 
 def _cleaned_first(client) -> None:
-    client.queue_progress._cleaned.add(DONE_ROOM.name)
+    client.queue_progress._cleaned[DONE_ROOM.name] = LEFT_AT
 
 
 async def test_finished_rooms_are_saved_before_the_change_is_sent(monkeypatch) -> None:
@@ -48,7 +54,7 @@ async def test_finished_rooms_are_saved_before_the_change_is_sent(monkeypatch) -
         FLOOR, QueueAction.SKIP, ROOMS[2], on_finished=on_finished
     )
 
-    on_finished.assert_awaited_once_with((DONE_ROOM,))
+    on_finished.assert_awaited_once_with((DONE,))
     send.assert_awaited_once()
 
 
@@ -72,24 +78,30 @@ async def test_a_run_remembers_each_finished_room_once(hass) -> None:
     repository = manager.repository
     record = finished_room_recorder(repository, SERIAL)
     # A clean outside a plan has no run to credit.
-    await record((DONE_ROOM,))
-    assert cleaned_room_ids(repository, SERIAL, None) == frozenset()
+    await record((DONE,))
+    assert cleaned_rooms(repository, SERIAL, None) == {}
 
     await manager.ledger.async_begin_run(
         SERIAL, "plan", "run-1", 2, trigger="user", service="run_selected_plan"
     )
-    await record((DONE_ROOM,))
-    await record((DONE_ROOM, CURRENT_ROOM))
+    await record((DONE,))
+    later = LEFT_AT + timedelta(minutes=5)
+    await record((DONE, FinishedRoom(CURRENT_ROOM, later)))
 
-    assert repository.robot(SERIAL)["last_run"]["cleaned_room_ids"] == [
-        DONE_ROOM.id,
-        CURRENT_ROOM.id,
-    ]
-    assert cleaned_room_ids(repository, SERIAL, "run-1") == {
-        DONE_ROOM.id,
-        CURRENT_ROOM.id,
+    assert cleaned_rooms(repository, SERIAL, "run-1") == {
+        DONE_ROOM.id: LEFT_AT.isoformat(),
+        CURRENT_ROOM.id: later.isoformat(),
     }
-    assert cleaned_room_ids(repository, SERIAL, "another-run") == frozenset()
+    assert cleaned_rooms(repository, SERIAL, "another-run") == {}
+
+
+def test_a_room_is_never_finished_after_its_clean_ended() -> None:
+    left, ended = "2026-11-01T10:00:00+00:00", "2026-11-01T02:30:00-08:00"
+
+    assert cleaned_at(left, ended) == left
+    # The robot's clock and Home Assistant's can differ.
+    assert cleaned_at("2026-11-01T11:00:00+00:00", ended) == ended
+    assert cleaned_at("not a time", ended) == ended
 
 
 def test_the_record_decides_for_every_room_it_names() -> None:
@@ -104,16 +116,21 @@ def test_the_record_decides_for_every_room_it_names() -> None:
 @pytest.mark.parametrize(
     ("changes", "credited"),
     [
-        ({"cleaned_room_ids": ["room-kitchen"]}, ["room-kitchen", "room-study"]),
+        ({"cleaned_rooms": {"room-kitchen": NOTED}}, ["room-kitchen", "room-study"]),
         ({}, ["room-study"]),
-        ({"cleaned_room_ids": ["room-kitchen"], "run_id": "later"}, ["room-study"]),
+        (
+            {"cleaned_rooms": {"room-kitchen": NOTED}, "run_id": "later"},
+            ["room-study"],
+        ),
+        ({"cleaned_rooms": {"room-kitchen": "no time"}}, ["room-study"]),
     ],
-    ids=["noted", "not_noted", "another_run"],
+    ids=["noted", "not_noted", "another_run", "damaged"],
 )
 def test_a_late_record_credits_only_rooms_this_run_noted(changes, credited) -> None:
     floor, key = _floor_plan(), _session_key()
     robot = _robot(_marker(floor, session_key=key))
     robot["last_run"].update(changes)
+    robot["rooms"] = {"room-kitchen": {"last_duration_seconds": 900}}
     reconciled: list[dict] = []
     record = _record(key, rooms=("Study",), completed_rooms=("Study",))
 
@@ -122,7 +139,10 @@ def test_a_late_record_credits_only_rooms_this_run_noted(changes, credited) -> N
     )
 
     assert [event["room_id"] for event in reconciled] == credited
-    assert ("room-kitchen" in robot["rooms"]) is ("room-kitchen" in credited)
+    assert ("last_completed" in robot["rooms"]["room-kitchen"]) is (
+        "room-kitchen" in credited
+    )
     if "room-kitchen" in credited:
+        assert robot["rooms"]["room-kitchen"]["last_completed"] == NOTED
         assert reconciled[0]["reason_code"] == "cleaning_observed"
         assert "last_duration_seconds" not in robot["rooms"]["room-kitchen"]

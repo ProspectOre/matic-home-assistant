@@ -56,7 +56,7 @@ from .managed_run import (
     RoomStoppedInPlaceError,
 )
 from .native_completion import RobotEnded, stopped_session
-from .observed_rooms import cleaned_room_ids
+from .observed_rooms import cleaned_rooms
 from .plan_model import CleaningRoom
 from .plans import CleaningPlanManager
 from .robot_port import RobotPort, SessionHistory
@@ -182,7 +182,7 @@ class _GroupedRecord:
                 allow_active_cleaning=mission_ended,
                 on_verified_session=run.completion_sessions.append,
                 skipped_room_ids=run.withheld_room_ids(),
-                observed_room_ids=cleaned_room_ids(
+                observed_rooms=cleaned_rooms(
                     run.manager.repository, run.serial_number, run.run_id
                 ),
                 on_robot_ended=run.robot_ended.update,

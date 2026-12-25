@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from time import monotonic
 
 from .commands import CoverageUpdateGoal, QueueChangeError
 from .coverage_goals import CoveragePlanGoal
+from .coverage_receipts import native_session_hash
 from .floor_plan import resolve_current_queue_room
 from .models import FloorPlan, RobotOperationalState, Room
 
@@ -15,8 +17,27 @@ from .models import FloorPlan, RobotOperationalState, Room
 # A longer stay with a cleaning phase means it is cleaning there.
 SETTLED_SECONDS = 30.0
 
+
+@dataclass(frozen=True, slots=True)
+class FinishedRoom:
+    """A room the robot cleaned and left by itself."""
+
+    room: Room
+    # When the robot was last seen cleaning there.
+    left_at: datetime
+
+
 # Gets the rooms the robot finished before a queue change is sent.
-type FinishedRooms = Callable[[tuple[Room, ...]], Awaitable[None]]
+type FinishedRooms = Callable[[tuple[FinishedRoom, ...]], Awaitable[None]]
+
+
+@dataclass(frozen=True, slots=True)
+class RoomsLeft:
+    """The areas one session cleaned and left, to keep across a restart."""
+
+    session_hash: str
+    # Each area by the name the robot gave it, and when it was left.
+    areas: Mapping[str, datetime]
 
 
 @dataclass(slots=True)
@@ -72,9 +93,16 @@ class QueueProgress:
         # The session was followed from its start.
         self._fresh = False
         self._reached: str | None = None
-        # Every room reached in one session, kept through a gap in the states.
-        self._cleaned: set[str] = set()
+        # Every room reached in one session and when the robot was last seen
+        # cleaning there, kept through a gap in the states.
+        self._cleaned: dict[str, datetime] = {}
         self._cleaned_in: bytes | None = None
+        # The last of them, which the robot may still be cleaning.
+        self._latest: str | None = None
+        # What was kept from before a restart, until its session is seen.
+        self._kept: RoomsLeft | None = None
+        # Gets the areas left each time the robot is found cleaning another.
+        self.on_left: Callable[[RoomsLeft], None] | None = None
         self._phase = False
         # Since a phase, the robot named another area and hasn't settled again.
         self._moved = False
@@ -120,7 +148,9 @@ class QueueProgress:
         if identity is None or (self._active and not identity):
             return
         if identity != self._cleaned_in:
-            self._cleaned, self._cleaned_in = set(), identity
+            self._cleaned, self._cleaned_in = {}, identity
+            self._latest = None
+            self._take_kept()
         if identity != self._identity:
             # What came before belongs to another session, except the stay
             # that began when the robot left its idle state.
@@ -143,14 +173,18 @@ class QueueProgress:
     def _settle(self) -> None:
         """Count the room reached once the stay, up to now, is long enough."""
         stay = self._stay
-        if (
-            stay is not None
-            and stay.phase
-            and stay.area is not None
-            and monotonic() - stay.since >= SETTLED_SECONDS
-        ):
+        if stay is None or not stay.phase or stay.area is None:
+            return
+        before = self._latest
+        if monotonic() - stay.since >= SETTLED_SECONDS:
             self._reached, self._fresh, self._moved = stay.area, False, False
-            self._cleaned.add(stay.area)
+            self._latest = stay.area
+        if stay.area == self._latest:
+            self._cleaned[stay.area] = datetime.now(UTC)
+        if self._latest != before and self.on_left is not None:
+            left = self.rooms_left()
+            if left is not None and left.areas:
+                self.on_left(left)
 
     def _forget_after_gap(self) -> None:
         """Start over once states were missed for long enough to clean elsewhere."""
@@ -160,25 +194,51 @@ class QueueProgress:
     def room_left(self) -> None:
         """Forget the reached room, which a queue change dropped."""
         if self._reached is not None:
-            self._cleaned.discard(self._reached)
-        self._reached = self._stay = None
+            self._cleaned.pop(self._reached, None)
+        self._reached = self._stay = self._latest = None
+
+    def rooms_left(self) -> RoomsLeft | None:
+        """Return the areas this session cleaned and then left for another."""
+        session_hash = native_session_hash(self._cleaned_in or b"", active=True)
+        if session_hash is None:
+            return None
+        return RoomsLeft(
+            session_hash,
+            {a: at for a, at in self._cleaned.items() if a != self._latest},
+        )
+
+    def keep(self, rooms: RoomsLeft) -> None:
+        """Take back what ``rooms_left`` returned before a restart.
+
+        It counts only in the session it was seen in.
+        """
+        self._kept = rooms
+        self._take_kept()
+
+    def _take_kept(self) -> None:
+        kept = self._kept
+        if kept is not None and kept.session_hash == native_session_hash(
+            self._cleaned_in or b"", active=True
+        ):
+            self._cleaned = {**kept.areas, **self._cleaned}
+            self._kept = None
 
     def finished_rooms(
         self, floor: FloorPlan, current: Room, earlier: Sequence[CoveragePlanGoal]
-    ) -> tuple[Room, ...]:
+    ) -> tuple[FinishedRoom, ...]:
         """Return the rooms the robot cleaned and left by itself for ``current``.
 
         ``earlier`` is the plan's goals ahead of the current room. A room the
         robot only drove through was never reached, so it is not among them.
         """
         ahead = {goal.region_id for goal in earlier} - {current.protocol_id}
-        cleaned = [
-            resolve_current_queue_room(floor.rooms, area) for area in self._cleaned
-        ]
+        left: dict[str, datetime] = {}
+        for area, at in self._cleaned.items():
+            room = resolve_current_queue_room(floor.rooms, area)
+            if room is not None and room.protocol_id in ahead:
+                left[room.id] = max(at, left.get(room.id, at))
         return tuple(
-            room
-            for room in floor.rooms
-            if room.protocol_id in ahead and room in cleaned
+            FinishedRoom(room, left[room.id]) for room in floor.rooms if room.id in left
         )
 
     def stream_ended(self) -> None:

@@ -33,6 +33,7 @@ from .native_completion import (
     native_room_key,
     records_after_queue_change,
 )
+from .observed_rooms import cleaned_at
 from .plan_model import (
     CLEANING_MODES,
     COVERAGE_SETTINGS,
@@ -523,7 +524,7 @@ def _records_without_cleaned_room(
     if (
         run is None
         or run.run_id != pending.get("run_id")
-        or pending["room_id"] not in run.cleaned_room_ids
+        or pending["room_id"] not in run.cleaned_rooms
         or "session_hash" not in pending
         or dispatched_at is None
     ):
@@ -534,6 +535,16 @@ def _records_without_cleaned_room(
         dispatched_at=dispatched_at,
         now=dt_util.utcnow(),
         session_hash=pending["session_hash"],
+    )
+
+
+def _room_cleaned_at(
+    robot: dict[str, Any], pending: Mapping[str, Any], record: CleaningSessionRecord
+) -> str:
+    run = stored_last_run(robot)
+    assert run is not None
+    return cleaned_at(
+        run.cleaned_rooms[pending["room_id"]], record.session.ended_at or ""
     )
 
 
@@ -567,7 +578,7 @@ def _reconcile_native_room_history(
     if not found:
         reason = "cleaning_observed"
         found = [
-            (record, record.session.ended_at or "", None)
+            (record, _room_cleaned_at(robot, pending, record), None)
             for record in _records_without_cleaned_room(robot, records, pending)
         ]
     if len(found) != 1:

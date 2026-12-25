@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Awaitable, Callable, Collection, Sequence
+from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 from datetime import datetime
 from enum import StrEnum
 from time import monotonic
@@ -81,7 +81,7 @@ async def async_verify_leg_completion(
     timeout_seconds: float | None = None,
     on_verified_session: Callable[[str], None] | None = None,
     skipped_room_ids: Collection[str] = (),
-    observed_room_ids: Collection[str] = (),
+    observed_rooms: Mapping[str, str] | None = None,
     on_robot_ended: Callable[[dict[str, RobotEnded]], None] | None = None,
     session_hash: str | None = None,
 ) -> dict[str, tuple[str, int | None]] | None:
@@ -89,7 +89,7 @@ async def async_verify_leg_completion(
 
     The returned mapping holds ``room_id -> (ended_at, duration_seconds)`` for every
     leg room the record marks completed with a positive duration, and no duration
-    for one of ``observed_room_ids`` that it doesn't name; ``on_robot_ended``
+    for one of ``observed_rooms`` that it doesn't name; ``on_robot_ended``
     gets the rooms the robot could not reach or finish. A missing or ambiguous
     record returns ``None`` and credits nothing. With ``session_hash`` only the
     mission's own record counts.
@@ -150,7 +150,7 @@ async def async_verify_leg_completion(
                         return None
                     matched_key = matches[0].key
                     evidence, robot_ended = leg_room_results(
-                        matches[0].session, rooms, required_room_ids, observed_room_ids
+                        matches[0].session, rooms, required_room_ids, observed_rooms
                     )
                     # History can publish timestamps before per-room results: poll the
                     # same record until complete or timed out, never mixing sessions.

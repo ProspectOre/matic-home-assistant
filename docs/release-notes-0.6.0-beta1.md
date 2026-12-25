@@ -200,9 +200,11 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   for the next one ([how it counts](native-cleaning-results.md#rooms-finished-before-a-queue-change)).
   This worked with **Skip room** on a robot. The other two and Smart Stop use the
   same rule, but haven't been tried on a real robot after a finished room.
-  For a room counted this way, **Last cleaned** can show when the whole clean
-  ended, an older clean or nothing, and **Last clean duration** an older clean's
-  time, until the room is next cleaned without such a change.
+  For a room counted this way, **Last cleaned** shows when Matic was last seen
+  cleaning there, and **Last clean duration** is unknown until the room's next
+  clean, because Matic gives no time for it. A Home Assistant restart before the
+  change doesn't lose the credit, unless Matic moved on during the restart or
+  less than about half a minute before it.
 
 ## Robot status
 
