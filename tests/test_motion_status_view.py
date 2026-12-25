@@ -62,9 +62,29 @@ async def test_only_fresh_idle_robot_with_no_native_task_is_quiet(
 ):
     runtime, hass, view = _endpoint(activity, active, codes)
     response = await view.get(_request(hass), "entry")
-    assert json.loads(response.body) == {"quiet": quiet}
+    working = "paused" if activity is RobotActivity.PAUSED else None
+    assert json.loads(response.body) == {
+        "quiet": quiet,
+        "answered": True,
+        "working": working,
+    }
     assert "no-store" in response.headers["Cache-Control"]
     runtime.client.async_get_state.assert_awaited_once_with()
+
+
+@pytest.mark.parametrize("activity", [RobotActivity.CLEANING, RobotActivity.PAUSED])
+@pytest.mark.parametrize("run", [False, True])
+async def test_a_robot_at_work_says_so_with_or_without_a_run_of_its_own(activity, run):
+    runtime, hass, view = _endpoint(activity, True)
+    if run:
+        runtime.cleaning_plans.control.lock.return_value.locked.return_value = True
+        runtime.cleaning_plans.history.running_run.return_value = object()
+    response = await view.get(_request(hass), "entry")
+    assert json.loads(response.body) == {
+        "quiet": False,
+        "answered": True,
+        "working": activity.value,
+    }
 
 
 @pytest.mark.parametrize(
@@ -87,8 +107,14 @@ async def test_status_read_does_not_admit_locally_busy_robot(block):
         case "reconcile":
             plans.ledger.pending_native_reconciliation.return_value = object()
     response = await view.get(_request(hass), "entry")
-    assert json.loads(response.body) == {"quiet": False}
-    runtime.client.async_get_state.assert_not_awaited()
+    assert json.loads(response.body) == {
+        "quiet": False,
+        "answered": block != "offline",
+        "working": None,
+    }
+    # A command on its way would make the answer stale before it is read.
+    if block in ("offline", "dispatching", "stop"):
+        runtime.client.async_get_state.assert_not_awaited()
 
 
 @pytest.mark.parametrize("failure", [MaticError("read failed"), TimeoutError()])
@@ -96,15 +122,22 @@ async def test_failed_fresh_read_never_substitutes_a_dock_report(failure):
     runtime, hass, view = _endpoint()
     runtime.client.async_get_state.side_effect = failure
     response = await view.get(_request(hass), "entry")
-    assert json.loads(response.body) == {"quiet": False}
+    assert json.loads(response.body) == {
+        "quiet": False,
+        "answered": False,
+        "working": None,
+    }
 
 
+@pytest.mark.parametrize("activity", [RobotActivity.DOCKED, RobotActivity.CLEANING])
 @pytest.mark.parametrize(
     "change",
     ["unload", "new_stop", "dispatching", "motion_generation", "stop_generation"],
 )
-async def test_status_result_is_discarded_if_ownership_or_stop_changes(change):
-    runtime, hass, view = _endpoint()
+async def test_status_result_is_discarded_if_ownership_or_stop_changes(
+    change, activity
+):
+    runtime, hass, view = _endpoint(activity)
     read = runtime.client.async_get_state
 
     async def changed():
@@ -125,4 +158,8 @@ async def test_status_result_is_discarded_if_ownership_or_stop_changes(change):
 
     read.side_effect = changed
     response = await view.get(_request(hass), "entry")
-    assert json.loads(response.body) == {"quiet": False}
+    assert json.loads(response.body) == {
+        "quiet": False,
+        "answered": True,
+        "working": None,
+    }

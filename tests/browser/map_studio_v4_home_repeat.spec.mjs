@@ -234,16 +234,14 @@ test("cold idle Home reads runs only after map admission and optional UI frames"
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.runs.status)).toBe("ready");
 });
 
-test("unrecognized Repeat failures retain the unconfirmed notice", async ({ page }) => {
+test("an unanswered Repeat holds the next start", async ({ page }) => {
   const panel = await mount(page);
   await page.evaluate(() => window.__panelFixture.failNextService("send_command", new Error("transport lost")));
   await panel.getByRole("button", { name: /^Repeat last clean/ }).click();
   await panel.locator("[data-repeat-option]").first().click();
-  const message = "Command unconfirmed. Check the robot before sending another.";
-  await expect(panel.locator("[data-notice-slot]")).toHaveText("Check the robot before sending another command.");
-  await expect(panel.locator('[role="alert"].ms-sr-only').first()).toContainText(message);
+  await expect(panel.locator(".now-bar").first()).toContainText("Checking the robot");
   await expect(panel.locator("[data-notice-toast]")).toBeHidden();
-  await expect(panel.getByRole("button", { name: "Clean everything", exact: true })).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: "Clean everything", exact: true })).toHaveAttribute("aria-disabled", "true");
   expect(await panel.evaluate(el => el.getWorkspaceSnapshot().unconfirmedStart)).toBe(true);
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls.length)).toBe(1);
   await expect(panel.getByText(LOCALIZED_COPY, { exact: true })).toHaveCount(0);

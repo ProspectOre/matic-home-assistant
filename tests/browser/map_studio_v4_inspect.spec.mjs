@@ -267,7 +267,7 @@ test("a robot still idle in the room it was sent to holds a second spot until it
   expect(await services()).toBe(1);
 });
 
-test("a Go to this spot nobody confirmed asks for a check, not for a clean to stop", async ({ page }) => {
+test("a Go to this spot nobody confirmed waits for the robot, not for a clean to stop", async ({ page }) => {
   await page.clock.install();
   const panel = await mount(page);
   await tap(page, panel, 0.5, 0.9);
@@ -277,7 +277,7 @@ test("a Go to this spot nobody confirmed asks for a check, not for a clean to st
   await page.clock.fastForward(16_000);
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().command)).toBe("failed");
   await expect(go).toBeDisabled();
-  await expect(go).toHaveAccessibleDescription("Check the robot before sending another command.");
+  await expect(go).toHaveAccessibleDescription("Waiting for the robot to answer.");
 });
 
 test("a room card shows its verified completion day and its own mop schedule", async ({ page }) => {

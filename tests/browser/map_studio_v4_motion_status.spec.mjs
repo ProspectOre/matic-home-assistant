@@ -12,16 +12,16 @@ test("command recovery rejects a read superseded before its result @safety", asy
   }));
   await page.goto("/");
   const results = await page.evaluate(async () => {
-    const { settleStatusRecheck } = await import("/motion-status-harness.js");
+    const { askRobot } = await import("/motion-status-harness.js");
     const results = {};
-    for (const change of ["none", "disposed", "entry", "user", "peer", "generation", "unknown", "unreachable"]) {
+    for (const change of ["none", "disposed", "entry", "user", "peer", "generation", "unknown", "unreachable", "working", "resumed"]) {
       const entryId = "robot-a", sent = Date.now() - 25_000;
-      let projection = { entryKey: entryId, userKey: "one", activity: "docked" };
+      let projection = { entryKey: entryId, userKey: "one", activity: change === "working" ? "paused" : change === "resumed" ? "cleaning" : "docked" };
       let fence = [sent, 1, "robot-a/one"];
       let disposed = false, releases = 0, request;
       const replies = [];
       const store = { value: {
-        command: "failed", generation: 1, unconfirmedStart: true, selection: { entryId }, coherence: "current",
+        pageActive: true, command: "failed", generation: 1, unconfirmedStart: true, selection: { entryId }, coherence: "current",
         host: { administrator: true, connected: true, robotConnected: true },
         resources: { catalog: { status: "ready" } },
       }, dispatch: reply => replies.push(reply) };
@@ -29,7 +29,7 @@ test("command recovery rejects a read superseded before its result @safety", asy
         releases++;
         store.value.unconfirmedStart = false;
       } };
-      await settleStatusRecheck(store, entryId, motion, () => projection, async path => {
+      await askRobot(store, motion, () => projection, async path => {
         request = path;
         if (change === "disposed") disposed = true;
         if (change === "entry") {
@@ -40,6 +40,7 @@ test("command recovery rejects a read superseded before its result @safety", asy
         if (change === "generation") store.value.generation++;
         if (change === "peer") fence = [Date.now(), 1, fence[2]];
         if (change === "unreachable") throw Error("robot offline");
+        if (change === "working" || change === "resumed") return { quiet: false, working: "paused" };
         return { quiet: change !== "unknown" };
       }, () => disposed);
       results[change] = { request, releases, idle: replies.some(reply => reply.command === "idle") };
@@ -49,8 +50,8 @@ test("command recovery rejects a read superseded before its result @safety", asy
   for (const [change, result] of Object.entries(results)) {
     expect(result, change).toEqual({
       request: "/api/matic_robot/motion_status/robot-a",
-      releases: change === "none" ? 1 : 0,
-      idle: change === "none",
+      releases: ["none", "generation", "working"].includes(change) ? 1 : 0,
+      idle: ["none", "generation", "working"].includes(change),
     });
   }
 });

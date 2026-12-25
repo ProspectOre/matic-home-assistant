@@ -96,7 +96,11 @@ async def test_a_household_user_opens_the_panel_but_no_data_view(
         f"/api/{DOMAIN}/motion_status/{loaded_entry.entry_id}"
     )
     assert response.status == HTTPStatus.OK
-    assert await response.json() == {"quiet": True}
+    assert await response.json() == {
+        "quiet": True,
+        "answered": True,
+        "working": None,
+    }
     assert "no-store" in response.headers["Cache-Control"]
 
 

@@ -1807,7 +1807,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       }
     }
   });
-  test("recovers an uncertain action only after a successful status read without replaying it", async ({ page }) => {
+  test("checking again reads the catalog and never sends a command", async ({ page }) => {
     await loadEffectHarness(page);
     const result = await page.evaluate(async () => {
       const { EffectController, WorkspaceStore, createGalleryState, withGalleryRoomPreview } = await import("/plan-recovery-test.js");
@@ -1831,13 +1831,13 @@ test.describe("Map Studio v0.4 foundation", () => {
       effects.sync({ host: initial.host, activity: initial.activity, batteryPercent: 92, robotLabel: "Synthetic", robots: initial.robots, language: "en", userKey: "test", entryKey: initial.selection.entryId, vacuumEntityId: "vacuum.synthetic" });
       try {
         await effects.executeAction("recheck-status");
-        const failed = store.value.command;
+        const failed = store.value.resources.catalog.status;
         reject = false;
         await effects.executeAction("recheck-status");
-        return { failed, recovered: store.value.command, writes };
+        return { failed, recovered: store.value.resources.catalog.status, writes };
       } finally { effects.dispose(); }
     });
-    expect(result).toEqual({ failed: "failed", recovered: "idle", writes: 0 });
+    expect(result).toEqual({ failed: "error", recovered: "ready", writes: 0 });
   });
   for (const forced of [false, true]) {
     for (const succeeds of [false, true]) {
@@ -1875,8 +1875,8 @@ test.describe("Map Studio v0.4 foundation", () => {
         await expect.poll(() => page.evaluate(() => window.__statusRecovery.pending.length)).toBe(forced ? 1 : 2);
         expect(await page.evaluate(() => {
           const h = window.__statusRecovery;
-          return { settled: h.settled, command: h.store.value.command, writes: h.writes };
-        })).toEqual({ settled: false, command: "failed", writes: 0 });
+          return { settled: h.settled, writes: h.writes };
+        })).toEqual({ settled: false, writes: 0 });
         const result = await page.evaluate(async ({ succeeds }) => {
           const h = window.__statusRecovery;
           const request = h.pending.at(-1);
@@ -1884,10 +1884,10 @@ test.describe("Map Studio v0.4 foundation", () => {
           else request.reject(new Error("Offline"));
           try {
             await h.recovery;
-            return { command: h.store.value.command, writes: h.writes };
+            return { catalog: h.store.value.resources.catalog.status, writes: h.writes };
           } finally { h.effects.dispose(); }
         }, { succeeds });
-        expect(result).toEqual({ command: succeeds ? "idle" : "failed", writes: 0 });
+        expect(result).toEqual({ catalog: succeeds ? "ready" : "error", writes: 0 });
       });
     }
   }

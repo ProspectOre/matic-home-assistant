@@ -76,6 +76,7 @@ export class EffectController {
   #queueLiveLoad: Promise<void> | null = null;
   #preferenceUser = "";
   #disposed = false;
+  #holdWatched = false;
   #hostConnected = true;
   #accessDenied = false;
   #storeUnsubscribe: (() => void) | null = null;
@@ -281,6 +282,13 @@ export class EffectController {
     }, (comparison) => this.selectFloor("current").then(() => { if (comparison) this.#spatialResources.startPolling(); }));
     this.#storeUnsubscribe = store.subscribe((state) => {
       this.#entry.observe(state);
+      if (state.unconfirmedStart && state.command === "failed" && !this.#holdWatched) {
+        this.#holdWatched = true;
+        // Without the chunk starts stay held, and a later change of state loads it again.
+        void import("./motion-status").then(({ watchHold }) => watchHold(this.#store, this.#motion, () => this.#projection,
+          (path, signal) => this.#backend.readMotionStatus(path, signal), () => this.#disposed))
+          .catch(() => setTimeout(() => { this.#holdWatched = false; }, 30_000));
+      }
       this.#observePreferences(state);
       if (state.map.available && state.dataMode === "live" && (state.activity === "cleaning" && state.optionalUiReady
         || state.activity === "docked" && !canShowExactPose(state))) void this.#runResources();
@@ -987,13 +995,6 @@ export class EffectController {
             void this.loadHomePins();
           }
           if (!this.#accessDenied && state.resources.catalog.status === "ready") this.#workspace.retry();
-          const { settleStatusRecheck } = await import("./motion-status");
-          await settleStatusRecheck(this.#store, entryId, this.#motion, () => this.#projection,
-            path => this.#backend.readMotionStatus(path), () => this.#disposed);
-        } catch {
-          if (!this.#disposed && this.#store.value.selection.entryId === entryId && this.#store.value.unconfirmedStart) {
-            this.#store.dispatch({ type: "result", notice: actionUnconfirmedNotice });
-          }
         } finally {
           if (!this.#disposed) this.#store.dispatch({ type: "result", rechecking: false });
         }

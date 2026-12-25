@@ -269,7 +269,7 @@ test("a robot with a problem stops an open form, and its room's card still leads
   const panel = await mount(page, undefined, { initialAreasCatalog: { ...AREAS, zones: [carpet] } });
   await openForm(page, panel);
   await panel.evaluate((element, states) => { element.hass = { ...element.hass, states: { ...element.hass.states, ...states } }; }, robot("error"));
-  await expect(card(panel).getByRole("alert")).toHaveText("Check the robot before sending another command.");
+  await expect(card(panel).getByRole("alert")).toHaveText("Waiting for the robot to answer.");
   await expect(button(panel, "Add zone")).toBeDisabled();
   await button(panel, "Cancel").click();
   await expect(button(panel, "Clean")).toHaveCount(0);

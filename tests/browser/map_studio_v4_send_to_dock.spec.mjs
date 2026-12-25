@@ -87,7 +87,7 @@ test("a parked robot names its room and goes home from the Now bar @safety", asy
   await expect.poll(async () => (await calls(page)).map(({ service }) => service)).toEqual(["return_to_base", "clean_room_sequence"]);
 });
 
-test("a dock request without a reply asks for a check and is not sent again @safety", async ({ page }) => {
+test("a dock request without a reply holds and is not sent again @safety", async ({ page }) => {
   await page.clock.install();
   const panel = await mount(page);
   await page.evaluate(() => window.__panelFixture.deferNextServiceResponse());
@@ -96,8 +96,7 @@ test("a dock request without a reply asks for a check and is not sent again @saf
   await expect(dock(panel)).toHaveCount(0);
   await page.evaluate(() => window.__panelFixture.rejectService());
   await expect.poll(() => snapshot(panel)).toEqual({ command: "failed", activity: "idle", unconfirmedStart: true });
-  await expect(nowBar(panel).locator(".now-title")).toHaveText("Command unconfirmed");
-  await expect(panel.getByRole("button", { name: "Check robot status", exact: true })).toBeVisible();
+  await expect(nowBar(panel).locator(".now-title")).toHaveText("Checking the robot");
   expect(await calls(page)).toEqual([DOCK]);
 });
 

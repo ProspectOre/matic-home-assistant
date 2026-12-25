@@ -995,7 +995,6 @@ export class MaticMapShellV4 extends LitElement {
         type="button"
         aria-disabled=${action.enabled ? nothing : "true"}
         aria-describedby=${reason ? reasonId : nothing}
-        aria-busy=${action.id === "recheck-status" && this.state.rechecking ? "true" : nothing}
         data-redraw=${action.id === "redraw" ? "" : nothing}
         aria-label=${action.id === "run-plan" ? this.#t("v4_action_run_plan_named", "Run plan {plan}", { plan: this.state.planDraft.name }) : nothing}
         @click=${() => this.#action(action)}
@@ -1220,7 +1219,8 @@ export class MaticMapShellV4 extends LitElement {
   #panelTop(state: WorkspaceState, toast: WorkspaceNotice | null, drawHint?: string) {
     const plan = state.workflow === "plan";
     const title = this.#workflowCopy(state).title;
-    const notice = state.notice?.key === "v4_notice_command_hold_cleared" || showsOnRow(state) ? null : state.notice;
+    // The Now bar already says that the robot is being checked.
+    const notice = state.notice?.key === unconfirmed.key || showsOnRow(state) ? null : state.notice;
     return html`
       <div class="panel-top">
         <div class="panel-heading">
@@ -1229,9 +1229,7 @@ export class MaticMapShellV4 extends LitElement {
           ${plan || state.workflow === "areaReview" ? this.#plans.value?.planTools(state, this.localize, this.#captureDialogLauncher) : nothing}
           ${drawHint ? html`<p class="ms-meta draw-hint">${drawHint}</p>` : nothing}
         </div>
-        ${state.command === "failed" && (state.notice?.key === unconfirmed.key || (state.unconfirmedStart && !state.notice))
-          ? html`<p class="ms-meta" data-notice-slot>${this.#t("v4_check_matic", "Check the robot before sending another command.")}</p>`
-          : notice && (state.comparisonActive || (notice !== toast && notice.tone !== "success")) ? html`<div class="notice" data-notice-slot data-tone=${notice.tone}>${this.#noticeBody(notice, this.#closeNotice, this.#t("v4_close", "Close"))}</div>` : nothing}
+        ${notice && (state.comparisonActive || (notice !== toast && notice.tone !== "success")) ? html`<div class="notice" data-notice-slot data-tone=${notice.tone}>${this.#noticeBody(notice, this.#closeNotice, this.#t("v4_close", "Close"))}</div>` : nothing}
       </div>
     `;
   }
@@ -1449,7 +1447,7 @@ export class MaticMapShellV4 extends LitElement {
                 @pointercancel=${narrow ? this.#sheet.bodyUp : nothing}>
                 ${showDrawTools ? nothing : state.workflow === "draw" ? this.#drawing(state, false, toast, drawReady) : this.#panelTop(state, toast)}
                 <div class=${narrow ? "sheet-body" : "workflow-body"} role="region" aria-labelledby="workspace-title">${this.#panel(state, narrow)}</div>
-                ${narrow || (!shared && state.command === "failed" && this.#tools(state.workflow) === "loading") ? nothing : this.#actionBar(state, primary, secondary, tertiary)}
+                ${narrow ? nothing : this.#actionBar(state, primary, secondary, tertiary)}
               </section>
               ${narrow && !compact ? this.#actionBar(state, primary, secondary, tertiary) : nothing}
               ${narrow && this.#sheet.detent !== "peek" ? tabs : nothing}

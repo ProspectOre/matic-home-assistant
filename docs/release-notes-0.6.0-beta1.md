@@ -41,6 +41,12 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
 - **Starting after a long idle.** Before a Start can use an old Home Assistant
   status, Matic Map checks the robot directly. It does not automatically
   resend a command after a disconnect.
+- **A command without an answer.** If Home Assistant can't tell whether the robot
+  took a command, Matic Map asks the robot by itself, from 20 seconds after the
+  command, until it answers. Until then it holds other starts and never sends the
+  command twice. Stop stays available.
+- **Pause and Resume after a long wait.** Both work on a robot that has stood
+  paused, or cleaned without a change, for minutes.
 
 - **Interrupted edits.** Reopen the same plan or area editor on the same
   browser and floor within 24 hours to [restore a local draft](privacy.md#recover-an-interrupted-edit).

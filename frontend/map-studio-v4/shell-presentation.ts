@@ -1,10 +1,10 @@
 import type { TemplateResult } from "lit";
-import { STOP_UNCONFIRMED, unconfirmed } from "./robot-motion-controller";
+import { unconfirmed } from "./robot-motion-controller";
 import { smartStopEnding, stopInFlight } from "./stop-phase";
 import type { DateFormat, Localize, NoticePlaceholders, WorkspaceNotice, WorkspaceState } from "./contracts";
 import { translate } from "./localize";
 import { liveMapFailed } from "./home-map-status";
-import { canEditCoordinates, canShowLiveMap, canStartMotion, hasStoppableWork, heldReasonKey, isReadOnlyWorkspace, isSelectedRobotUnavailable, pausedRunEnded, roomKey, savedMapPosition } from "./state";
+import { canEditCoordinates, canShowLiveMap, canStartMotion, hasKnownWork, hasStoppableWork, heldReasonKey, isReadOnlyWorkspace, isSelectedRobotUnavailable, pausedRunEnded, roomKey, savedMapPosition } from "./state";
 
 export interface StatusPresentation {
   readonly batteryPercent?: number | null;
@@ -43,6 +43,10 @@ export const mapOffsets = (fullMap: boolean, narrow: boolean, draw: boolean, she
 const noMapToShow = (state: WorkspaceState): boolean =>
   state.coherence === "unavailable" || state.coherence === "blocked"
   || (liveMapFailed(state) && !state.map.available);
+
+/** A command nobody confirmed, on a robot that reports no work: starts wait for its own answer. */
+const heldAtRest = (state: WorkspaceState): boolean =>
+  state.command === "failed" && !!state.unconfirmedStart && (state.activity === "idle" || state.activity === "docked") && !hasKnownWork(state);
 
 const loadingMap = (state: WorkspaceState) =>
   !state.map.available && state.resources.scene.status === "loading";
@@ -120,7 +124,7 @@ export const statusCopy = (
       estimate: stop.phase === "finishing_room" && stop.runId === state.lastRun?.runId ? roomProgressEstimate() : undefined };
   }
   // A saved map or a comparison names itself only while the robot is not working.
-  const working = hasStoppableWork(state) || state.activity === "starting";
+  const working = hasKnownWork(state) || state.activity === "starting";
   if (state.comparisonActive && !working) return { title: t("v4_comparison_read_only_status", "Comparing saved maps"), detail: t("v4_comparison_read_only_detail", "Read-only comparison · live map unchanged") };
   if (state.dataMode === "history" && !state.comparisonActive && !working) {
     // The date and place of the saved map, as the chip says.
@@ -135,10 +139,15 @@ export const statusCopy = (
     return { title: t("v4_locating", "Locating"), detail: state.map.floorCoherent
       ? t("v4_finding_map", "Checking the live map") : t("v4_reason_locating", "Confirming the current floor") };
   }
-  if (state.command === "failed" && (state.unconfirmedStart || state.notice?.key === unconfirmed.key))
-    return { title: t("v4_start_unconfirmed", "Command unconfirmed"), detail: "" };
   const mapUnavailable = noMapToShow(state);
   const idle = state.activity === "idle" || state.activity === "docked" || state.activity === "unknown";
+  // Matic Map asks the robot by itself (motion-status.ts); a robot at work says so below.
+  if (heldAtRest(state)) return {
+    title: t("v4_checking_robot", "Checking the robot"),
+    detail: state.holdReason === "unreachable" ? t("v4_robot_unanswered", "The robot isn't answering. Matic Map keeps trying.")
+      : state.holdReason === "busy" ? t("v4_reason_robot_operation_waiting", "Waiting for the robot to finish what it's doing.")
+        : t("v4_waiting_robot", "Waiting for the robot"),
+  };
   if (runUnderway && idle) {
     return {
       title: t("v4_task_in_progress", "Run in progress"),
@@ -271,17 +280,15 @@ export const showsLiveClean = (state: WorkspaceState): boolean => {
   return (kind === "busy" || kind === "paused") && !pausedRunEnded(state)
     // A trip home once the clean has ended is not a clean.
     && (state.activity !== "returning" || state.lastRun?.outcome === "running")
-    && hasStoppableWork({ ...state, command: "idle", unconfirmedStart: false });
+    && hasKnownWork({ ...state, command: "idle" });
 };
 
-// Keep a specific refusal beside its originating shortcut.
+// Nothing but the command itself shows while it is on its way.
 export const motionOnly = (state: WorkspaceState): boolean =>
-  state.activity === "starting" || state.command === "starting" || state.command === "settling" ||
-  (state.command === "failed" && (state.notice?.key === unconfirmed.key || state.notice?.key === "v4_no_new_report")) ||
-  (!!state.unconfirmedStart && (state.notice?.tone !== "error" || state.notice.key === unconfirmed.key || state.notice.key === STOP_UNCONFIRMED.key));
+  state.activity === "starting" || state.command === "starting" || state.command === "settling";
 
 const heldLine = (state: WorkspaceState, t: (key: string, fallback: string) => string): string => {
-  if (state.command === "failed") return t("v4_recheck_robot_reason", "Check the robot, then try again.");
+  if (heldAtRest(state)) return t("v4_check_matic", "Waiting for the robot to answer.");
   const held = heldReasonKey(state);
   return held ? t(held.reasonKey, held.reason)
     : canEditCoordinates(state) ? t("v4_reason_robot_operation_waiting", "Waiting for the robot to finish what it's doing.")

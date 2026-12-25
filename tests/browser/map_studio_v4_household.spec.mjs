@@ -110,7 +110,7 @@ test("a refused Stop says so where it was pressed and lets the user press it aga
   await gallery.evaluate((element) => { element.householdFails = true; });
   const stop = gallery.getByRole("button", { name: "Stop cleaning", exact: true });
   await stop.click();
-  await expect(gallery.getByRole("alert")).toHaveText("Check whether the robot stopped.");
+  await expect(gallery.getByRole("alert")).toHaveText("Stop wasn't confirmed. The robot may still be moving.");
   expect(await mark(gallery.getByRole("alert"))).toEqual({ color: await tokenColor(gallery.getByRole("alert"), "--ms-danger"), drawn: true });
   await expect(stop).not.toHaveAttribute("aria-disabled", "true");
 });
@@ -188,7 +188,7 @@ test("Stop is offered while a start is unanswered, replaces it, and the wait is 
   ]);
   // Home Assistant never answers: after 20 seconds the controls come back and say so.
   await page.clock.runFor(20_000);
-  await expect(gallery.getByRole("alert")).toHaveText("Check whether the robot stopped.");
+  await expect(gallery.getByRole("alert")).toHaveText("Stop wasn't confirmed. The robot may still be moving.");
   await expect(stop).toHaveCount(0);
   await expect(clean).not.toHaveAttribute("aria-disabled", "true");
 });

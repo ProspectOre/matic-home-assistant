@@ -8,6 +8,7 @@ import {
   canEditCoordinates,
   canStartMotion,
   draftForPlan,
+  hasKnownWork,
   hasStoppableWork,
   heldReasonKey,
   isLegacyPlanReduction,
@@ -58,8 +59,8 @@ export const motionBlockReason = (state: WorkspaceState): Reason => {
   // Stop is the Now bar's; the space keeps its action and says what frees it.
   // A drive to a room or the dock, and a command nobody confirmed, are not a clean.
   if (stoppable(state)) {
-    if (!hasStoppableWork({ ...state, unconfirmedStart: false })) {
-      return { reason: "Check the robot before sending another command.", reasonKey: "v4_check_matic" };
+    if (!hasKnownWork(state)) {
+      return { reason: "Waiting for the robot to answer.", reasonKey: "v4_check_matic" };
     }
     return state.activity === "returning" && !hasStoppableWork({ ...state, unconfirmedStart: false, activity: "idle" })
       ? ROBOT_BUSY : { reason: "Stop the current clean first.", reasonKey: "v4_reason_stop_clean_first" };
@@ -78,7 +79,7 @@ export const motionBlockReason = (state: WorkspaceState): Reason => {
 };
 
 const roomsBlockReason = (state: WorkspaceState): Reason =>
-  stoppable(state) ? ROOMS_BUSY : motionBlockReason(state);
+  stoppable(state) && hasKnownWork(state) ? ROOMS_BUSY : motionBlockReason(state);
 
 const PLAN_PAUSED: Reason = { reason: "Can't run this plan until you turn it on.", reasonKey: "v4_reason_run_plan_paused" };
 

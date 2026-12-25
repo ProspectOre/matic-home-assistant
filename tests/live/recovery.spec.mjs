@@ -136,7 +136,7 @@ test("a clean stopped in one tab leaves the other tab ready for the next", async
   }
 });
 
-test("a start whose answer is lost is stopped, not sent twice, and a check frees the panel", async ({ page, robot }) => {
+test("a start whose answer is lost is stopped, not sent twice, and the panel frees itself", async ({ page, robot }) => {
   const everything = cleaningPanel(page).getByRole("button", { name: "Clean everything", exact: true });
   const sent = await received(robot);
   await robot.step("lose_next_reply");
@@ -146,7 +146,8 @@ test("a start whose answer is lost is stopped, not sent twice, and a check frees
   await expect.poll(() => received(robot)).toBe(sent + 3);
   await robot.step("arrive_at_dock");
   await pageShows(page, "docked");
-  await expect(cleaningPanel(page).getByRole("button", { name: "Check robot status", exact: true })).toBeEnabled();
+  await expect(everything).toBeDisabled();
+  await expect(cleaningPanel(page).getByText("Checking the robot", { exact: true })).toBeVisible();
   await panelIsFree(page);
   expect(await received(robot)).toBe(sent + 3);
 });
