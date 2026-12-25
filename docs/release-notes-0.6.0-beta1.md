@@ -138,9 +138,10 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   holding each room, and each held room fires **Room held**.
 - **Rooms changed in the Matic app.** Your plans and Home Assistant areas follow
   a room when a map edit renames it or gives it a new ID under the same name.
-  Its settings stay, and a new ID restarts its cleaning routine progress. A Repair
-  appears only when a room a plan or an area uses is gone with no clear
-  replacement, and clears by itself if the room comes back.
+  Its settings, clean history and daily limit stay, and a new ID restarts its
+  cleaning routine progress. A Repair appears only when a room a plan or an area
+  uses is gone with no clear replacement, and clears by itself if the room comes
+  back.
 - **Tiptoe for one room.** Turn on **Tiptoe** for a room in a plan and the robot
   moves more quietly there, even outside its quiet hours. Home Assistant
   shifts the robot's quiet hours for that room and puts them back afterwards.
@@ -371,6 +372,8 @@ These pass on the simulated robot only. If one goes wrong for you, please
 
 - **Refilling at the sink in the middle of a mop.** A refill with no clean
   running worked on a robot.
+- **Keeping a room's clean history and daily limit** when the Matic app gives the
+  room a new ID.
 - **A long plan from start to finish.** Two-room plans finished on a robot; a
   plan of eight rooms was started and then stopped.
 - **Starting and stopping a clean as a user who isn't an administrator.**

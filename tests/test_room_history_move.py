@@ -201,6 +201,13 @@ def test_a_daily_limit_follows_with_the_cleans_counted_today() -> None:
     assert _allowance(robot) == {"limit": 2, "completed_today": 2, "reached": True}
     assert stored_room_moves(robot, {"old": "new"}) == {}
 
+    # The room returns under its first ID: its limit and cleans go back too.
+    move_room_history(robot, {"new": "old"}, {"old": OLD})
+    assert robot["daily_room_limits"] == {"old": {"identity": OLD, "limit": 2}}
+    assert robot["daily_room_completions"] == {
+        "old": {"receipts": [_receipt(9), _receipt(12)]}
+    }
+
 
 def test_a_limit_set_for_the_new_room_stands() -> None:
     robot = _robot({}) | {
