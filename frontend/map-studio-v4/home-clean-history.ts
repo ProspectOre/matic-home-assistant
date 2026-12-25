@@ -1,4 +1,3 @@
-export { homeLine } from "./home-line";
 import { css, html, nothing } from "lit";
 import { ref } from "lit/directives/ref.js";
 import { keyed } from "lit/directives/keyed.js";

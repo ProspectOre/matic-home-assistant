@@ -29,7 +29,7 @@ export const homeOffersRooms = (state: WorkspaceState): boolean => homeState(sta
 /**
  * Home's body under the Now bar and its one line: the Clean bar, then the
  * shortcuts. A held button stays in place and focusable, described by the
- * line (#home-reason, home-line.ts homeLine), which states why. While a
+ * line (#home-reason, shell-presentation homeLine), which states why. While a
  * clean is under way, the clean itself takes the Clean bar's place
  * (live-clean.ts).
  */

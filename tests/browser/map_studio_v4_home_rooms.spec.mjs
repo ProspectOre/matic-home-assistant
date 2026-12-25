@@ -516,15 +516,15 @@ test.describe("home by state", () => {
         floor: { ...state.floor, readOnly: true },
         smartStop: { runId: "run-123", target: "Master Bedroom", kind: "room", phase: "finishing_room" } });
     });
-    await expect(panelOf(gallery).locator(".panel-description")).toHaveCount(0);
-    await expect(gallery.locator('[data-launcher="rooms"]')).toHaveAccessibleDescription("Can't clean while the map is read only.");
+    await expect(homeReason(gallery)).toHaveText("The live map will return automatically.");
+    await expect(gallery.locator('[data-launcher="rooms"]')).toHaveAccessibleDescription("The live map will return automatically.");
     await expect(gallery.locator(".now-title")).toHaveText("Finishing Master Bedroom");
     await expect(gallery.getByRole("button", { name: "Stop now and dock", exact: true })).toBeEnabled();
     await gallery.evaluate((element) => {
       const state = element.getWorkspaceSnapshot();
       element.replaceWorkspaceState({ ...state, activity: "paused" });
     });
-    await expect(panelOf(gallery).locator(".panel-description")).toHaveCount(0);
+    await expect(homeReason(gallery)).toHaveText("The live map will return automatically.");
     await expect(gallery.getByText("Resume to finish, then dock.", { exact: true })).toBeVisible();
   });
 

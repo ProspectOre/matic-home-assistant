@@ -1006,7 +1006,6 @@
     "v4_map_zoom_current": "Zoom actual",
     "v4_stop_return": "Volviendo a la base",
     "v4_stop_check": "Comprobando el resultado antes de volver a la base",
-    "v4_live_read_only_held_reason": "No se puede limpiar mientras el mapa sea de solo lectura.",
     "v4_run_clean": "Limpieza",
     "v4_run_time_unknown": "Hora no informada",
     "v4_run_running": "En curso",

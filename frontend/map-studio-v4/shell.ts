@@ -73,7 +73,7 @@ import {
 import type { DialogPresentation } from "./dialog-copy";
 import type { DialogViewHost } from "./dialog-view";
 import { unconfirmed } from "./robot-motion-controller";
-import { queueHasAreas, homeState, mapOffsets, readyPlans, robotName, shouldToast, showsOnRow, spacesClosed, statusCopy } from "./shell-presentation";
+import { queueHasAreas, homeWorkflowCopy, mapOffsets, readyPlans, robotName, shouldToast, showsOnRow, spacesClosed, statusCopy } from "./shell-presentation";
 import { nowBar, selectNowActions, type NowActionId } from "./now-bar";
 import { messageText } from "./message-text";
 
@@ -1256,13 +1256,8 @@ export class MaticMapShellV4 extends LitElement {
 
   #panel(state: WorkspaceState, narrow: boolean) {
     const { description } = this.#workflowCopy(state);
-    // Home's demoted cards need a reason even when its visible copy is concise.
-    const heldReason = state.workflow === "none" && !description && state.smartStop && homeState(state) === "read-only"
-      ? this.#t("v4_live_read_only_held_reason", "Can't clean while the map is read only.")
-      : "";
     return html`
       ${description ? html`<p class="panel-description" id=${state.workflow === "none" ? "home-reason" : nothing}>${description}</p>` : nothing}
-      ${heldReason ? html`<span class="ms-sr-only" id="home-reason">${heldReason}</span>` : nothing}
       ${(this.roomSelectionStatus === "loading" || this.roomSelectionStatus === "failed")
         // The workflow's own line says it once.
         && (state.workflow === "none" || this.#tools(state.workflow) === "ready")
@@ -1272,8 +1267,7 @@ export class MaticMapShellV4 extends LitElement {
   }
 
   #workflowCopy(state: WorkspaceState): { readonly title: string; readonly description: string } {
-    // Home's heading is for assistive technology only; the Now bar leads. Its line comes with the cards it explains.
-    if (state.workflow === "none") return { title: this.#t("v4_space_home", "Home"), description: this.#homeExtras.value?.homeLine(state, this.#t) ?? "" };
+    if (state.workflow === "none") return homeWorkflowCopy(state, this.localize);
     const copy = this.#shared(state)?.workflowCopy(state, this.localize);
     if (copy) return copy;
     // Until its chunk loads, a page inside a space carries its space's name.
