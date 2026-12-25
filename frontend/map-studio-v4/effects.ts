@@ -282,12 +282,13 @@ export class EffectController {
     }, (comparison) => this.selectFloor("current").then(() => { if (comparison) this.#spatialResources.startPolling(); }));
     this.#storeUnsubscribe = store.subscribe((state) => {
       this.#entry.observe(state);
-      if (state.unconfirmedStart && state.command === "failed" && !this.#holdWatched) {
+      if (state.unconfirmedStart && state.command === "failed" && state.holdReason !== "failed" && !this.#holdWatched) {
         this.#holdWatched = true;
         // A browser can keep a failed chunk for as long as the page is open, so only a reload helps.
+        // The next hold tries once more, which also makes it say so.
         void import("./motion-status").then(({ watchHold }) => watchHold(this.#store, this.#motion, () => this.#projection,
           (path, signal) => this.#backend.readMotionStatus(path, signal), () => this.#disposed))
-          .catch(() => this.#store.dispatch({ type: "result", holdReason: "failed" }));
+          .catch(() => { this.#holdWatched = false; this.#store.dispatch({ type: "result", holdReason: "failed" }); });
       }
       this.#observePreferences(state);
       if (state.map.available && state.dataMode === "live" && (state.activity === "cleaning" && state.optionalUiReady

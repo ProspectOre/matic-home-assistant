@@ -254,6 +254,27 @@ for (const [activity, action, service, notice] of [
   await expect.poll(() => calls(page)).toEqual([service, service]);
 });
 
+test("a second hold also says that the check can't load @safety", async ({ page }) => {
+  await page.route("**/map_studio_v4/chunks/motion-status-*.js", (route) => route.abort());
+  const panel = await open(page, { reported: 5 * MINUTE });
+  const reload = panel.locator(".now-bar").first().getByText("Reload the page to try again.", { exact: true });
+  const lose = async (service, action) => {
+    await page.evaluate((name) => window.__panelFixture.failNextService(name, new Error("Connection lost")), service);
+    await button(panel, action).click();
+    await expect(reload).toBeVisible();
+  };
+  await lose("clean_room_sequence", "Clean everything");
+  await page.clock.fastForward(3_000);
+  await panel.evaluate((element) => {
+    const states = structuredClone(element.hass.states);
+    Object.assign(states["vacuum.synthetic"], { state: "cleaning", last_reported: new Date().toISOString() });
+    element.hass = { ...element.hass, states };
+  });
+  await expect.poll(() => snapshot(panel)).toMatchObject({ command: "idle", held: false });
+  await expect(reload).toHaveCount(0);
+  await lose("pause", "Pause");
+});
+
 test("a clean that ended within seconds does not hold the next start @safety", async ({ page }) => {
   const panel = await open(page, { reported: 5 * MINUTE });
   const report = (activity) => panel.evaluate((element, state) => {
