@@ -291,8 +291,8 @@ def test_blueprints_are_named_and_every_input_is_described() -> None:
         "Matic: Clean after pets leave",
         "Matic: Clean on a schedule",
         "Matic: Send firmware alerts",
-        "Matic: Photo check on alert",
-        "Matic: Photo route check",
+        "Matic: Photo trip on alert",
+        "Matic: Saved photo trip",
     }
     # The firmware blueprint derives the robot from its sensor; the photo
     # blueprints ask for a place or route, a notify target and their options.

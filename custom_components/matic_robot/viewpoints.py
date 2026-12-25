@@ -90,9 +90,11 @@ class Viewpoints:
         x: float,
         y: float,
         heading: float,
+        viewpoint_id: str | None = None,
     ) -> Viewpoint:
-        """Save a new viewpoint after checking it is a spot photos may be taken.
+        """Save a viewpoint after checking it is a spot photos may be taken.
 
+        ``viewpoint_id`` replaces that one, so what uses it follows the change.
         ``zones`` is None while the robot's zones can't be read, and then no
         spot can be shown to be clear of no-go zones.
         """
@@ -102,6 +104,7 @@ class Viewpoints:
         if any(
             room_name_key(viewpoint.name) == room_name_key(name)
             for viewpoint in self._viewpoints.values()
+            if viewpoint.viewpoint_id != viewpoint_id
         ):
             raise _error("viewpoint_name_taken", viewpoint=name)
         # A stop or an assistant place names a viewpoint or a room, not both.
@@ -109,7 +112,7 @@ class Viewpoints:
             room_name_key(room.name) == room_name_key(name) for room in floor_plan.rooms
         ):
             raise _error("viewpoint_name_is_room", viewpoint=name)
-        if len(self._viewpoints) >= MAX_VIEWPOINTS:
+        if viewpoint_id is None and len(self._viewpoints) >= MAX_VIEWPOINTS:
             raise _error("viewpoint_limit", limit=str(MAX_VIEWPOINTS))
         if not all(math.isfinite(value) for value in (x, y, heading)):
             raise _error("viewpoint_outside_rooms")
@@ -123,7 +126,7 @@ class Viewpoints:
         if near_no_go_zone(zones, floor_plan.mission_id, (x, y)):
             raise _error("viewpoint_in_no_go_zone")
         viewpoint = Viewpoint(
-            uuid4().hex,
+            viewpoint_id or uuid4().hex,
             name,
             floor_plan.mission_id,
             x,
@@ -165,9 +168,10 @@ async def async_save_viewpoint(
     x: float,
     y: float,
     heading: float,
+    viewpoint_id: str | None = None,
 ) -> Viewpoint:
     """Save a viewpoint with the robot's no-go zones and no-photo rooms."""
-    return await entry.runtime_data.viewpoints.async_save(
+    viewpoint = await entry.runtime_data.viewpoints.async_save(
         name,
         floor_plan,
         readable_zones(entry),
@@ -175,7 +179,11 @@ async def async_save_viewpoint(
         x=x,
         y=y,
         heading=heading,
+        viewpoint_id=viewpoint_id,
     )
+    if viewpoint_id is not None:
+        await entry.runtime_data.photo_routes.async_follow_viewpoint(viewpoint)
+    return viewpoint
 
 
 def readable_zones(entry: MaticConfigEntry) -> tuple[MapZone, ...] | None:

@@ -19,8 +19,8 @@
 | Add or remove a no-go, pass-through, carpet or hard-floor zone | [Zones](zones.md) |
 | Build your own dashboard or use room statistics | [Entities](entities.md) |
 | Understand what actually finished | [Cleaning results](native-cleaning-results.md) |
-| Photograph rooms and viewpoints while respecting privacy settings | [Photo checks](photo-tours.md) |
-| Save a list of photo stops and run it from a button or automation | [Photo routes](photo-routes.md) |
+| Send the robot to a spot to take photos, with rooms you leave out | [Photo trips](photo-tours.md) |
+| Save a photo trip and run it from a button or automation | [Saved photo trips](photo-routes.md) |
 | Ask Assist about the robot or have it start a clean | [Assistant tools](assistant-tools.md) |
 
 ## Setup and help

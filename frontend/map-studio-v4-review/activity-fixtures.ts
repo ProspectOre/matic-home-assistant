@@ -36,7 +36,7 @@ const photos: PhotoGallery = {
   map: { mapSessionKey: "a".repeat(64), missionId: 7 },
   viewpoints: [{ id: "back-door", name: "Back door", missionId: 7, x: 1, y: 2, heading: 0, roomId: "room-a" }],
   routes: [
-    { id: "evening", name: "Evening check", missionId: 7, stops: [
+    { id: "evening", name: "Evening photos", missionId: 7, stops: [
       { label: "Office", roomId: "room-c", viewpointId: null, spot: null, lookAround: 1 },
       { label: "Kitchen", roomId: "room-a", viewpointId: null, spot: null, lookAround: 1 },
       { label: "Living room", roomId: "room-b", viewpointId: null, spot: null, lookAround: 1 },
@@ -48,9 +48,9 @@ const photos: PhotoGallery = {
   albums: [
     { id: "tour-2", photos: [
       { id: "tour-new", capturedAt: timestamps[2]!, fromMaticApp: false, starred: true, area: "Kitchen", pose: null,
-        url: `/api/matic_robot/photo/${entryId}/tour-new`, previewUrl: `/api/matic_robot/photo/${entryId}/preview/tour-new`, check: { stop: "Kitchen", index: 1, turn: 0, route: "Evening check", routeId: "evening" } },
+        url: `/api/matic_robot/photo/${entryId}/tour-new`, previewUrl: `/api/matic_robot/photo/${entryId}/preview/tour-new`, check: { stop: "Kitchen", index: 1, turn: 0, route: "Evening photos", routeId: "evening" } },
       { id: "tour-old", capturedAt: "2026-12-01T09:10:00Z", fromMaticApp: false, starred: false, area: "Office", pose: null,
-        url: `/api/matic_robot/photo/${entryId}/tour-old`, previewUrl: `/api/matic_robot/photo/${entryId}/preview/tour-old`, check: { stop: "Office", index: 0, turn: 0, route: "Evening check", routeId: "evening" } },
+        url: `/api/matic_robot/photo/${entryId}/tour-old`, previewUrl: `/api/matic_robot/photo/${entryId}/preview/tour-old`, check: { stop: "Office", index: 0, turn: 0, route: "Evening photos", routeId: "evening" } },
     ] },
     { id: "manual", photos: [
       { id: "kitchen-before", capturedAt: "2026-11-30T18:25:00Z", fromMaticApp: false, starred: false, area: "Kitchen", pose: null,
@@ -133,7 +133,7 @@ export const activityFixtureBackend = {
       rooms: { "room-a": "Kitchen", "room-b": "Living room", "room-c": "Office", "room-d": "Bedroom" },
       tasks: { "ai_task.example": "Example task" }, allowed: true, blocked: ["room-d"], seconds: 900,
       // Two of the staged tour's three photos are saved: tour-2's Office and Kitchen.
-      ...(tourRunning ? { running: true, progress: { id: "tour-2", phase: "visiting", saved: 2, total: 3, current: "Living room", next: null, route: "Evening check",
+      ...(tourRunning ? { running: true, progress: { id: "tour-2", phase: "visiting", saved: 2, total: 3, current: "Living room", next: null, route: "Evening photos",
         stops: [{ name: "Office", state: "saved", photos: ["tour-old"] }, { name: "Kitchen", state: "saved", photos: ["tour-new"] }, { name: "Living room", state: "now", photos: [] }] } } : {}),
       ...(init.body ? JSON.parse(String(init.body)) : {}) };
   },

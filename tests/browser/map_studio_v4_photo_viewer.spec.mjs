@@ -227,7 +227,7 @@ test("Compare skips photos taken at the same instant or on another floor with th
 test("the viewer stays in the selected room and ignores vertical drags", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const gallery = await mount(page);
-  await gallery.getByLabel("Room or viewpoint").selectOption("Den");
+  await gallery.getByLabel("Room or spot").selectOption("Den");
   const viewer = await open(gallery, 0);
   await expect(viewer.locator(".position")).toHaveText("1 of 2");
   await page.mouse.move(250, 260);

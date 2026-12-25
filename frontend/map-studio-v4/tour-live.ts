@@ -12,12 +12,12 @@ export interface TourProgress {
   total: number;
   current: string | null;
   next: string | null;
-  /** The saved route the check runs, if any. */
+  /** The saved trip it runs, if any. */
   route: string | null;
   stops: readonly LiveStop[];
 }
 
-/** One stop of the running check. A missed one could not be reached or photographed. */
+/** One spot of the running trip. A missed one could not be reached or photographed. */
 export interface LiveStop {
   name: string;
   state: "saved" | "now" | "waiting" | "missed";
@@ -25,10 +25,10 @@ export interface LiveStop {
   photos: readonly string[];
 }
 
-/** What a check this browser started brought back: a row for each photo, then each stop it missed. */
+/** What a trip this browser started brought back: a row for each photo, then each stop it missed. */
 type Place = { room: string; viewpoint?: string };
 
-/** One robot's answer to a photo check. */
+/** One robot's answer to a photo trip. */
 export type CheckResult = { entity_id: string; error?: { reason: string }; missed?: (Place & { reason: string })[];
   photos: (Place & { photo_id?: string; analysis?: { summary: string }; analysis_error?: string })[] };
 
@@ -40,7 +40,7 @@ export interface TourDone {
 
 type Translate = (key: string, fallback: string, values?: Record<string, string | number>) => string;
 
-/** A finished check's stops: each photo with the AI task's answer, then what each missed stop lacked. */
+/** A finished trip's spots: each photo with the AI task's answer, then what each missed spot lacked. */
 export const checkRows = (t: Translate, { photos, missed = [] }: CheckResult): TourDone["rows"] => {
   const place = (stop: Place) => stop.viewpoint || stop.room;
   return [...photos.map((photo) => ({ place: place(photo), photo: photo.photo_id ?? null, note: photo.analysis?.summary
@@ -49,7 +49,7 @@ export const checkRows = (t: Translate, { photos, missed = [] }: CheckResult): T
     ? t("v4_photo_missed_arrival", "The robot couldn't get there.") : t("v4_photo_missed_photo", "No photo arrived.") }))];
 };
 
-/** A finished check without the deleted photos, or null when that leaves nothing to say. */
+/** A finished trip without the deleted photos, or null when that leaves nothing to say. */
 export const withoutDeleted = (done: TourDone): TourDone | null => {
   const rows = done.rows.filter(({ photo }) => !photo || !deletedPhotos.has(photo));
   return rows.length || done.ended ? { ...done, rows } : null;
@@ -113,8 +113,8 @@ export function photoThumb(photo: string, label: string, { previews, open }: Pho
 }
 
 /**
- * The running check: where the robot is, photos saved of the total, each stop
- * with its photo once it is taken, and Stop check, which never asks first.
+ * The running trip: where the robot is, photos saved of the total, each spot
+ * with its photo once it is taken, and Stop trip, which never asks first.
  */
 export function tourLive(t: Translate, options: {
   progress: TourProgress | null;
@@ -128,19 +128,19 @@ export function tourLive(t: Translate, options: {
   const p = running && !failed ? options.progress : null;
   const title = failed ? t("v4_live_reconnect", "Reconnecting to the robot…")
     : p?.phase === "requesting_dock" ? t("v4_live_dock", "Requesting return to dock")
-    : p?.phase === "finishing" ? t("v4_live_finish", "Finishing check")
+    : p?.phase === "finishing" ? t("v4_live_finish", "Finishing trip")
     : p?.phase === "analyzing" ? t("v4_live_ai", "Analyzing photo")
-    : p?.current || (running ? t("v4_photo_running", "Check in progress") : t("v4_live_start", "Waiting for the robot…"));
-  return html`<section class="live" aria-label=${t("v4_photo_tour", "Photo check")}>
-    <div class="row label"><bdi>${p?.route ?? t("v4_photo_tour", "Photo check")}</bdi>
+    : p?.current || (running ? t("v4_photo_running", "Trip in progress") : t("v4_live_start", "Waiting for the robot…"));
+  return html`<section class="live" aria-label=${t("v4_photo_tour", "Photo trip")}>
+    <div class="row label"><bdi>${p?.route ?? t("v4_photo_tour", "Photo trip")}</bdi>
       ${p ? html`<span>${t("v4_live_count", "{saved} of {total} saved", {saved:p.saved, total:p.total})}</span>` : nothing}</div>
     <div class="row"><p class="destination grow" role="status" dir="auto">${title}</p>
       <button class="ms-btn ms-btn--secondary stop-tour" ?disabled=${stopping || options.offline} @click=${options.stop}>
-        ${stopping ? t("v4_live_stopping", "Stopping…") : t("v4_photo_stop", "Stop check")}</button></div>
+        ${stopping ? t("v4_live_stopping", "Stopping…") : t("v4_photo_stop", "Stop trip")}</button></div>
     ${p ? html`<div class="track" role="progressbar" aria-label=${t("v4_live_saved", "Photos saved")}
       aria-valuemin="0" aria-valuemax=${p.total} aria-valuenow=${p.saved}>
       <span style=${`inline-size:${100 * p.saved / p.total}%`}></span></div>` : nothing}
-    ${p?.stops.length ? html`<ol class="stops" tabindex="0" aria-label=${t("v4_live_stops", "Stops")}>${p.stops.map(({name, state, photos}, index) => {
+    ${p?.stops.length ? html`<ol class="stops" tabindex="0" aria-label=${t("v4_live_stops", "Spots")}>${p.stops.map(({name, state, photos}, index) => {
       const photo = photos.filter(id => !deletedPhotos.has(id)).at(-1);
       return html`<li
         class=${state} aria-current=${state === "now" ? "step" : nothing}>
@@ -153,11 +153,11 @@ export function tourLive(t: Translate, options: {
   </section>`;
 }
 
-/** A check this browser finished: each photo with its AI answer, and what was missed and why. */
+/** A trip this browser finished: each photo with its AI answer, and what was missed and why. */
 export function tourResult(t: Translate, done: TourDone, dismiss: () => void, photos: PhotoOpener) {
   const count = done.rows.filter(row => row.photo).length;
   return html`<section class="result" aria-labelledby="tour-done">
-    <div class="row"><h3 id="tour-done" class="grow" tabindex="-1">${done.ended ? t("v4_photo_ended", "Check ended early") : t("v4_photo_done", "Check finished")}</h3>
+    <div class="row"><h3 id="tour-done" class="grow" tabindex="-1">${done.ended ? t("v4_photo_ended", "Trip ended early") : count === 1 && done.rows.length === 1 ? t("v4_photo_taken", "Photo taken") : t("v4_photo_done", "Trip finished")}</h3>
       <button class="ms-btn compact tool" aria-label=${t("v4_photo_dismiss", "Dismiss message")} @click=${dismiss}>${icon(iconClose)}</button></div>
     <p class="label" role="status">${done.route ? html`<bdi>${done.route}</bdi> · ` : nothing}${count === 1
       ? t("v4_photo_single", "1 photo") : t("v4_photo_multiple", "{count} photos", {count})}</p>

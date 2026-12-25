@@ -69,7 +69,7 @@ send it with `image: /api/image_proxy/image.matic_latest_photo` or save it with
 `image.snapshot`. Deleting the newest photo sets an earlier time; to skip that,
 add the condition `{{ trigger.to_state.state > trigger.from_state.state }}`.
 `photo_count` counts the photos saved in Home Assistant, which keeps them for up
-to 30 days and 500 MB (see [photo checks](photo-tours.md)). A photo deleted in
+to 30 days and 500 MB (see [photo trips](photo-tours.md)). A photo deleted in
 the Matic app stays saved here.
 
 ## Maintenance

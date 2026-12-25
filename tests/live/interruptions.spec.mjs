@@ -14,7 +14,7 @@ const STOP = /^Stop/u;
 
 // WebKit's offline emulation leaves WebSockets alone, so these tests carry
 // Home Assistant's socket themselves and refuse it while the page is offline.
-const link = { down: false, socket: null };
+const link = { down: false, socket: null, sent: [] };
 
 async function connection(page, up) {
   link.down = !up;
@@ -55,13 +55,22 @@ async function plans(page) {
     .callApi("GET", path.replace(/^\/api\//u, "")).then(({ plans }) => plans.map(({ name }) => name)), url);
 }
 
+/** The page has sent this action. It loads the code that sends it first, which can take a while. */
+const asked = (service) =>
+  expect.poll(() => link.sent.some((message) => message.includes(`"${service}"`)), { timeout: 30_000 }).toBe(true);
+
 test.beforeEach(async ({ page }) => {
   test.setTimeout(200_000);
   link.down = false;
+  link.sent = [];
   await page.routeWebSocket("**/api/websocket", (socket) => {
     if (link.down) return void socket.close({ code: 3000, reason: "offline" });
     link.socket = socket;
-    socket.connectToServer();
+    const server = socket.connectToServer();
+    socket.onMessage((message) => {
+      link.sent.push(String(message));
+      server.send(message);
+    });
   });
   await openMaticMap(page);
 });
@@ -159,6 +168,7 @@ test("a plan being written outlasts a lost connection and is saved once", async 
   await panel.getByRole("button", { name: "More actions" }).click();
   await panel.getByRole("menuitem", { name: /^Delete/u }).click();
   await page.getByRole("dialog").getByRole("button", { name: /^Delete/u }).click();
+  await asked("delete_plan");
   await page.waitForTimeout(100);
   await openMaticMap(page);
   await expect.poll(() => plans(page), { timeout: 30_000 }).toEqual([]);
@@ -171,6 +181,7 @@ test("a reload while a plan is saved leaves one plan", async ({ page }) => {
   await panel.getByRole("textbox", { name: "Plan name" }).fill("Reloaded");
   await panel.getByRole("checkbox", { name: "Include Kitchen" }).check();
   await panel.getByRole("button", { name: "Save", exact: true }).click();
+  await asked("save_plan");
   await page.waitForTimeout(100);
   await openMaticMap(page);
   await expect.poll(() => plans(page), { timeout: 30_000 }).toEqual(["Reloaded"]);

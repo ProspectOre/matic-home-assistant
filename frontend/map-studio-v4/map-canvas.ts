@@ -147,7 +147,7 @@ export class MaticMapCanvasV4 extends LitElement {
       position: absolute;
       inset: 0;
       inset-block-end: var(--map-sheet-offset, 0px);
-      overflow: hidden;
+      overflow: clip;
     }
 
 
@@ -275,6 +275,8 @@ export class MaticMapCanvasV4 extends LitElement {
       onMotionChange: () => this.requestUpdate(),
       onCamera: (camera, zoomPercent, origin) => {
         this.cameraChanged?.(camera);
+        // Photo handles are placed on the screen, so they follow every camera.
+        if (this.state.photoMarks) this.requestUpdate();
         if (this.previewMode || this.state.followMode !== "off") return;
         // The store keeps no camera while the map is being verified, so nothing else redraws the compass.
         if (!liveCameraKey(this.state)) this.requestUpdate();
@@ -762,13 +764,14 @@ export class MaticMapCanvasV4 extends LitElement {
           ?hidden=${!showScene && !retained}
           ?inert=${retained}
           data-retained=${retained || nothing}
-          role=${showDraw ? "group" : "img"}
+          role=${showDraw || state.workflow === "photos" ? "group" : "img"}
           aria-label=${description}
         >
           ${showDraw ? html`<span class="keyboard-aim" aria-hidden="true"></span>` : nothing}
           <canvas class="scene-canvas"></canvas>
           <canvas class="overlay-canvas"></canvas>
-          ${showDraw && this.#drawToolsReady() ? this.outlineEditor?.render() ?? nothing : nothing}
+          ${this.outlineEditor?.render()}
+          ${this.#renderer?.layers?.photoHandles(state, this.#renderer, (tap) => this.#intent({ type: "photo-tap", tap }), (key, fallback) => this.#t(key, fallback))}
         </div>
 
         ${showDraw ? html`

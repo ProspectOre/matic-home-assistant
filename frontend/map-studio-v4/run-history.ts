@@ -365,7 +365,7 @@ p { margin: 0; }
     const photos = matches.slice(0, 3);
     const single = album.id === "manual" && matches.length === 1;
     const title = single ? this.#t("v4_photo_alt", "Photo") : album.id === "manual"
-      ? this.#t("v4_photos_single", "Single photos") : this.#t("v4_activity_photo_tour", "Photo check");
+      ? this.#t("v4_photos_single", "Single photos") : this.#t("v4_activity_photo_tour", "Photo trip");
     const detail = single ? photos[0]?.area : this.#photoCount(matches.length);
     return html`<article class="entry photo-entry">
       <button class="ms-row" type="button" data-photo-row=${id} @click=${() => this.#openPhoto(id, photos[0])}>
@@ -410,7 +410,7 @@ p { margin: 0; }
         </section>`)}
         ${listed.length || this.state.resources.runs.status !== "ready" || this._galleryStatus === "loading" || this._galleryStatus === "error" ? nothing
           : html`<p>${all.length ? this.#t("v4_activity_no_matches", "No activity in this room.")
-            : this.#t("v4_activity_empty", "Cleans and photo checks will appear here.")}</p>`}
+            : this.#t("v4_activity_empty", "Cleans and photo trips will appear here.")}</p>`}
         ${this._shown < listed.length
           ? html`<button class="ms-btn ms-btn--secondary more" type="button" @click=${() => { this._shown += 50; }}>${this.#t("v4_activity_show_more", "Show more")}</button>` : nothing}
         ${this._galleryStatus === "loading" ? html`<p class="ms-meta" role="status">${this.#t("v4_activity_photos_loading", "Loading photos…")}</p>` : nothing}

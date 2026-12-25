@@ -1,5 +1,24 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 
+/** A step back over closed pages is under way, started by this space or one that has gone. */
+let stepping = false;
+/** The popstate events of those steps: none of them is a person's Back. */
+const steps = new WeakSet<Event>();
+
+/** Whether a popstate ends such a step, whichever listener hears it first. */
+const isStep = (event: Event): boolean => {
+  if (stepping) steps.add(event);
+  stepping = false;
+  return steps.has(event);
+};
+
+const stepBack = (entries: number): void => {
+  stepping = true;
+  // The space that steps may be gone when it lands.
+  window.addEventListener("popstate", isStep, { once: true });
+  history.go(-entries);
+};
+
 /**
  * Browser Back inside a space whose pages the workspace state doesn't know,
  * such as Photos. Each open page adds an entry that keeps the layer marker
@@ -11,8 +30,8 @@ import type { ReactiveController, ReactiveControllerHost } from "lit";
 export class PageHistory implements ReactiveController {
   #connected = false;
   #entries = 0;
-  /** Closed pages' entries are being stepped back over; popstate ends it. */
-  #closing = false;
+  /** Marks this space's entries, so leaving it never steps back over a later one's. */
+  readonly #owner = Math.random().toString(36).slice(2);
   #layer: number | undefined;
   #settle: number | undefined;
 
@@ -37,26 +56,25 @@ export class PageHistory implements ReactiveController {
     window.removeEventListener("matic-space-back", this.#escape);
     const entries = this.#entries;
     this.#entries = 0;
-    this.#closing = false;
     if (entries) this.#settle = window.setTimeout(() => {
-      if (history.state?.maticPage === entries && history.state.maticMapLayer?.depth === this.#layer) history.go(-entries);
+      if (!stepping && history.state?.maticPage === entries && history.state.maticPageOwner === this.#owner && history.state.maticMapLayer?.depth === this.#layer) stepBack(entries);
     }, 100);
   }
 
   hostUpdated(): void {
     // An update can still run after the space is left, and a page opened now
     // would have its new entry taken by the step still under way.
-    if (!this.#connected || this.#closing) return;
+    if (!this.#connected || stepping) return;
     const depth = this.depth();
     if (depth < this.#entries) {
-      const steps = depth - this.#entries;
+      const closed = this.#entries - depth;
       this.#entries = depth;
-      this.#closing = true;
-      history.go(steps);
+      stepBack(closed);
+      return;
     }
     while (this.#entries < depth) {
       this.#entries += 1;
-      history.pushState({ ...history.state, maticPage: this.#entries }, "");
+      history.pushState({ ...history.state, maticPage: this.#entries, maticPageOwner: this.#owner }, "");
       this.#layer = history.state.maticMapLayer?.depth;
     }
   }
@@ -65,15 +83,14 @@ export class PageHistory implements ReactiveController {
 
   // A press during the step back is part of the press that began it.
   readonly #escape = (event: Event): void => {
-    if (!this.#entries && !this.#closing) return;
+    if (!this.#entries && !stepping) return;
     event.preventDefault();
-    if (!this.#closing) this.back();
+    if (!stepping) this.back();
   };
 
-  readonly #popState = (): void => {
+  readonly #popState = (event: Event): void => {
     const page = history.state?.maticPage ?? 0;
-    if (this.#closing) {
-      this.#closing = false;
+    if (isStep(event)) {
       this.#entries = Math.min(this.#entries, page);
       this.host.requestUpdate();
       return;

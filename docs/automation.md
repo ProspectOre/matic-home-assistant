@@ -15,8 +15,8 @@ shown on your robot's device page.
 | Matic: Clean after pets leave | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FProspectOre%2Fmatic-home-assistant%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fmatic_robot%2Fpet_aware.yaml) |
 | Matic: Clean on a schedule | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FProspectOre%2Fmatic-home-assistant%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fmatic_robot%2Froom_rotation.yaml) |
 | Matic: Send firmware alerts | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FProspectOre%2Fmatic-home-assistant%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fmatic_robot%2Ffirmware_intelligence.yaml) |
-| Matic: Photo check on alert | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FProspectOre%2Fmatic-home-assistant%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fmatic_robot%2Fphoto_on_alert.yaml) |
-| Matic: Photo route check | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FProspectOre%2Fmatic-home-assistant%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fmatic_robot%2Fphoto_route.yaml) |
+| Matic: Photo trip on alert | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FProspectOre%2Fmatic-home-assistant%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fmatic_robot%2Fphoto_on_alert.yaml) |
+| Matic: Saved photo trip | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FProspectOre%2Fmatic-home-assistant%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fmatic_robot%2Fphoto_route.yaml) |
 
 - Every cleaning blueprint starts only when the robot is docked or idle, and
   runs the plan in Smart Order, so the longest-waiting rooms and custom areas go
@@ -33,19 +33,19 @@ shown on your robot's device page.
 - Clean after pets leave runs at most once a day. Clean during quiet hours
   checks the battery only when you choose a sensor.
 - Send firmware alerts finds the robot from the Firmware check status sensor.
-- Photo check on alert runs a [photo check](actions.md#photo-checks) to one
-  viewpoint or room when any chosen sensor turns on or alarm goes off. Your
+- Photo trip on alert runs a [photo trip](actions.md#photo-trips) to one
+  saved spot or room when any chosen sensor turns on or alarm goes off. Your
   phone hears at once and then sees the photo in the same notification, or
   why there is none; tapping the photo opens it in Matic Map, and Send
   another sends the robot to look again, even during the cooldown. Enable photo
-  checks and set no-photo rooms in the integration's settings first.
+  trips and set no-photo rooms in the integration's settings first.
   Notifications use pixelated previews unless full resolution is selected.
-  Alerts during a check or its cooldown are ignored.
-- Photo route check runs a saved [photo route](photo-routes.md) at any trigger you
+  Alerts during a trip or its cooldown are ignored.
+- Saved photo trip runs a [saved trip](photo-routes.md) at any trigger you
   choose, such as a time or the last person leaving, and can wait until nobody
   is home. With an AI Task entity it stays quiet unless the AI sees a problem,
-  can't tell (a dark room, for example) or gives no answer, a stop is missed or the check fails. Without one, it sends every
-  check. **Check again** on the notification repeats it, even during the cooldown.
+  can't tell (a dark room, for example) or gives no answer, a stop is missed or the trip fails. Without one, it sends every
+  result. **Check again** on the notification repeats it, even during the cooldown.
 
 ## Clean action
 
