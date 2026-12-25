@@ -9,6 +9,7 @@ import type { ReactiveController, ReactiveControllerHost } from "lit";
  * every page at once.
  */
 export class PageHistory implements ReactiveController {
+  #connected = false;
   #entries = 0;
   /** Closed pages' entries are being stepped back over; popstate ends it. */
   #closing = false;
@@ -20,6 +21,7 @@ export class PageHistory implements ReactiveController {
   }
 
   hostConnected(): void {
+    this.#connected = true;
     window.clearTimeout(this.#settle);
     window.addEventListener("popstate", this.#popState);
     window.addEventListener("matic-space-root", this.#root);
@@ -29,6 +31,7 @@ export class PageHistory implements ReactiveController {
   // Leaving the space drops its pages' entries, once any traversal the space
   // change itself began has landed. An entry pushed since then stays on top.
   hostDisconnected(): void {
+    this.#connected = false;
     window.removeEventListener("popstate", this.#popState);
     window.removeEventListener("matic-space-root", this.#root);
     window.removeEventListener("matic-space-back", this.#escape);
@@ -41,8 +44,9 @@ export class PageHistory implements ReactiveController {
   }
 
   hostUpdated(): void {
-    // A page opened now would have its new entry taken by the step still under way.
-    if (this.#closing) return;
+    // An update can still run after the space is left, and a page opened now
+    // would have its new entry taken by the step still under way.
+    if (!this.#connected || this.#closing) return;
     const depth = this.depth();
     if (depth < this.#entries) {
       const steps = depth - this.#entries;

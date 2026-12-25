@@ -233,8 +233,11 @@ test("a clean linked once Activity has loaded keeps focus on its own heading", a
 test("Escape closes robot settings opened from a clean's page", async ({ page }) => {
   const panel = await mount(page, "#activity/run-2");
   await expect(runPage(panel)).toBeFocused();
+  const entries = await page.evaluate(() => history.length);
   await panel.locator(".robot-name").click();
   await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "robot" });
+  // One entry, the settings' own: a second one would take this Escape's step back.
+  expect(await page.evaluate(() => history.length)).toBe(entries + 1);
   await page.keyboard.press("Escape");
   await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "runs" });
 });
