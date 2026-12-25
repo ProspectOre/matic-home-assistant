@@ -97,3 +97,16 @@ test("mapOffsets lifts the toast above the sheet, the Draw dock or the Full map 
   assert.deepEqual(mapOffsets(true, false, true, 240), [`--map-sheet-offset:${pill}`, abovePill("5.25rem")]);
   assert.deepEqual(mapOffsets(true, false, false, 240), [`--map-sheet-offset:${pill}`, abovePill("0px")]);
 });
+
+test("an unconfirmed command says why the buttons wait during a Smart Stop and an alert", () => {
+  const ready = createGalleryState("ready");
+  const held = { ...ready, command: "failed", unconfirmedStart: true, holdReason: "failed" };
+  const reload = "Reload the page to try again.";
+  const smartStop = { phase: "finishing_room", kind: "room", target: "Kitchen" };
+  for (const activity of ["cleaning", "paused"]) {
+    const stopping = { ...held, activity, smartStop };
+    assert.equal(statusCopy(stopping).detail, reload, activity);
+    assert.equal(statusCopy(stopping).title, statusCopy({ ...stopping, unconfirmedStart: false }).title);
+  }
+  assert.deepEqual(statusCopy({ ...held, activity: "paused", robotAlert: "bag_full" }), { title: "Bag is full", detail: reload });
+});

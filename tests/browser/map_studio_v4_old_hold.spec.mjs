@@ -8,7 +8,7 @@ const START = `matic.start.${JSON.stringify(["synthetic-user", "synthetic-entry"
 const MINUTE = 60_000;
 
 /** A page opened ``reported`` ms after the robot's last report, with marks left ``marks[key]`` ms ago. */
-async function open(page, { activity = "docked", reported = 4 * MINUTE, marks = {}, quiet = [true] } = {}) {
+async function open(page, { activity = "docked", reported = 4 * MINUTE, marks = {}, quiet = [true], alert = "none" } = {}) {
   await page.clock.install();
   const { panelTag } = await installPanelFixture(page, {
     moduleSource: "packaged",
@@ -16,6 +16,7 @@ async function open(page, { activity = "docked", reported = 4 * MINUTE, marks = 
     initialPlanCatalog: { rooms: [{ room_id: "room-a", name: "Kitchen", boundary: [[0, 0], [5, 0], [5, 5]] }], plans: [] },
     initialRobotStates: {
       "vacuum.synthetic": { state: activity, last_reported: new Date(Date.now() - reported).toISOString(), attributes: { matic_entry_id: "synthetic-entry" } },
+      "sensor.synthetic_robot_alert": { state: alert, attributes: { matic_entry_id: "synthetic-entry", matic_metric: "robot_alert" } },
     },
   });
   await page.evaluate(({ status, marks, quiet }) => {
@@ -175,15 +176,17 @@ test("a clean paused for minutes offers Resume on a reopened page and sends it @
   expect(await reads(page)).toBe(0);
 });
 
-for (const [activity, action, service] of [["paused", "Resume", "send_command"], ["cleaning", "Pause", "pause"]]) {
-  test(`a lost command on a robot still ${activity} lets ${action} through once the robot says so @safety`, async ({ page }) => {
-    const panel = await open(page, { activity, reported: 10 * MINUTE, marks: { "matic.stop.synthetic-entry": 2_000 }, quiet: ["silent", activity] });
+for (const [activity, action, service, title, alert] of [
+  ["paused", "Resume", "send_command", "Paused"], ["cleaning", "Pause", "pause", "Cleaning"], ["paused", "Resume", "send_command", "Bag is full", "bag_full"],
+]) {
+  test(`a lost command on a robot still ${activity}${alert ? " with a full bag" : ""} lets ${action} through once the robot says so @safety`, async ({ page }) => {
+    const panel = await open(page, { activity, alert, reported: 10 * MINUTE, marks: { "matic.stop.synthetic-entry": 2_000 }, quiet: ["silent", activity] });
     await expect.poll(() => snapshot(panel)).toMatchObject({ command: "failed", activity, held: true });
     await expect(button(panel, action)).toBeDisabled();
     await expect(button(panel, "Stop cleaning")).toBeEnabled();
     // The status keeps naming the work, and says under it why the button waits.
     const status = panel.locator(".now-bar").first();
-    await expect(status).toContainText(activity === "paused" ? "Paused" : "Cleaning");
+    await expect(status).toContainText(title);
     await expect(status.getByText("Waiting for the robot", { exact: true })).toBeVisible();
     await page.clock.fastForward(20_000);
     await expect.poll(() => reads(page)).toBe(1);
@@ -193,6 +196,7 @@ for (const [activity, action, service] of [["paused", "Resume", "send_command"],
     await expect.poll(() => snapshot(panel)).toMatchObject({ command: "idle", held: false });
     expect(await marksLeft(page)).toEqual([]);
     await expect(status.getByText("Waiting for the robot", { exact: true })).toHaveCount(0);
+    if (alert) await expect(status.getByText("Replace the bag and close the lid.", { exact: true })).toBeVisible();
     await button(panel, action).click();
     await expect.poll(() => calls(page)).toEqual([service]);
   });

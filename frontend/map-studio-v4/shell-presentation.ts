@@ -94,9 +94,14 @@ export const statusCopy = (
   if (!state.host.robotConnected) return { title: t("v4_robot_offline", "Robot offline"), detail: canShowLiveMap(state)
     ? t("v4_offline_map", "Showing the last map. Check power and Wi-Fi.")
     : t("v4_robot_offline_body", "Check the robot's power and Wi-Fi.") };
+  // Nobody confirmed the last command: Matic Map asks the robot by itself (motion-status.ts).
+  // At rest that is the status; a robot at work keeps its title.
+  const held = state.command === "failed" && state.unconfirmedStart
+    && (state.holdReason === "failed" ? t("v4_reload_page", "Reload the page to try again.")
+      : state.holdReason ? t(state.holdReason.key, state.holdReason.fallback) : t("v4_waiting_robot", "Waiting for the robot"));
   const alert = alertCopy(t, state.robotAlert);
   if (state.activity === "problem" || (state.activity === "paused" && alert)) {
-    return alert || { title: t("v4_robot_help", "Robot needs help"), detail: t("v4_attention_body", "Check for alerts in the Matic app.") };
+    return alert && held ? { ...alert, detail: held } : alert || { title: t("v4_robot_help", "Robot needs help"), detail: t("v4_attention_body", "Check for alerts in the Matic app.") };
   }
   // From the press until the robot turns for home. The backend's fence can hold
   // until just after it docks; the actions it holds say so themselves.
@@ -114,13 +119,13 @@ export const statusCopy = (
     if (stop.phase === "returning_to_dock") return { title: t("v4_stop_return", "Returning to the dock"), detail };
     if (stop.phase === "verifying_completion") return { title: t("v4_stop_check", "Checking the result before docking"), detail };
     if (state.activity === "paused") return {
-      title: pausedTitle(stop.target), detail: t("v4_stop_paused", "Resume to finish, then dock."),
+      title: pausedTitle(stop.target), detail: held || t("v4_stop_paused", "Resume to finish, then dock."),
     };
     const title = stop.target
       ? t("v4_stop_target", "Finishing {target}", { target: stop.target })
       : stop.kind === "area" ? t("v4_stop_area", "Finishing this area")
         : t("v4_stop_room", "Finishing this room");
-    return { title, detail: t("v4_dock_next", "Smart Stop · Docking next"),
+    return { title, detail: held || t("v4_dock_next", "Smart Stop · Docking next"),
       estimate: stop.phase === "finishing_room" && stop.runId === state.lastRun?.runId ? roomProgressEstimate() : undefined };
   }
   // A saved map or a comparison names itself only while the robot is not working.
@@ -141,11 +146,6 @@ export const statusCopy = (
   }
   const mapUnavailable = noMapToShow(state);
   const idle = state.activity === "idle" || state.activity === "docked" || state.activity === "unknown";
-  // Nobody confirmed the last command: Matic Map asks the robot by itself (motion-status.ts).
-  // At rest that is the status; a robot at work keeps its title.
-  const held = state.command === "failed" && state.unconfirmedStart
-    && (state.holdReason === "failed" ? t("v4_reload_page", "Reload the page to try again.")
-      : state.holdReason ? t(state.holdReason.key, state.holdReason.fallback) : t("v4_waiting_robot", "Waiting for the robot"));
   if (held && heldAtRest(state)) return {
     title: state.holdReason === "failed" ? t("v4_check_failed", "Couldn't check the robot") : t("v4_checking_robot", "Checking the robot"), detail: held };
   if (runUnderway && idle) {
