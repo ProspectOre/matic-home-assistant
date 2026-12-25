@@ -113,20 +113,16 @@ remove one, see [Zones](zones.md).
 ## Activity
 
 **Activity** lists cleans and photo checks by day, newest first, with the last
-seven days added up at the top. Choose a room to see only what happened there.
-Each clean's row shows the robot's small map of it, when kept: teal is
-vacuumed, purple mopped, navy both.
+seven days added up at the top; choose a room to narrow it. A clean's small map
+shows vacuumed floor in teal, mopped in purple, both in navy. Tap a clean for how
+it ended, each room's result, its trail, photos from the same time and, when the
+robot reports it, what started it: the Matic app, a schedule, the robot's button,
+voice, a gesture, Matter or another clean that took over a plan.
 
-Tap a clean to open its page: how it ended, the result for each room and
-custom area, its trail and any photos from the same time. The trail appears on
-the map by itself. Drag the slider, or press play, to watch the clean again:
-the coloured trail ends at the dot and grows as the dot moves, and the rest of
-the path stays faint. The time and room show beside the slider. The back arrow returns to the list. When the robot reports what started a clean,
-you can see whether it came from the Matic app, a schedule, the robot's button,
-voice, a gesture or Matter. If another clean took over, the plan shows what started it.
-If a clean crossed maps, choose each trail by its time. **Show trail on saved map**
-draws it on the matching map when one is kept. Home Assistant keeps up to 200 recent paths
-per robot and 1,200 points per path. Gaps in the robot's location stay visible.
+Drag the trail's slider or press play to watch the clean again. The coloured trail
+ends at the dot; the rest of the path stays faint. If a clean crossed maps, choose
+each trail by its time; **Show trail on saved map** draws it on a matching map. Home
+Assistant keeps 200 paths per robot, up to 1,200 points each. Location gaps stay visible.
 
 ## Saved maps
 
