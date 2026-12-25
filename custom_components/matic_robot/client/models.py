@@ -173,7 +173,7 @@ class RobotOperationalState:
 
     @property
     def docked_with_known_alert(self) -> bool:
-        """Return whether the robot is on its dock, with no task, and only asks for care.
+        """Return whether the robot is docked with no task and only asks for care.
 
         A missing or full bag, or missing mopping water, stops no clean by
         itself: a clean it interrupts keeps its cleaning or paused flag. A code
