@@ -79,9 +79,11 @@ export const cameraTools = (canvas: MaticMapCanvasV4): (t: Translate) => Templat
   };
   canvas.addController({ hostUpdated: watch });
 
-  const straighten = (): void => {
+  const straighten = (stays: boolean): void => {
     const renderer = canvas.rendererController;
     if (!renderer) return;
+    // While drawing, the compass leaves with the turn it undoes: the map takes the focus first.
+    if (!stays) canvas.shadowRoot?.querySelector<HTMLElement>(".map-root")?.focus({ preventScroll: true });
     const from = renderer.camera;
     // Ride along moves the camera on every frame, so there the map cuts.
     const still = canvas.state.followMode !== "off" || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -102,10 +104,6 @@ export const cameraTools = (canvas: MaticMapCanvasV4): (t: Translate) => Templat
       });
       last = renderer.camera;
       if (progress < 1) requestAnimationFrame(step);
-      // While drawing, the compass leaves with the turn it undid.
-      else void canvas.updateComplete.then(() => {
-        if (!canvas.shadowRoot?.activeElement) canvas.shadowRoot?.querySelector<HTMLElement>(".map-root")?.focus({ preventScroll: true });
-      });
     };
     if (still) step(0);
     else requestAnimationFrame(step);
@@ -137,7 +135,7 @@ export const cameraTools = (canvas: MaticMapCanvasV4): (t: Translate) => Templat
     return html`${styles}<div class="camera-tools-float">
       <div class="ms-surface ms-surface--floating"><button class="ms-btn ms-btn--icon" type="button" data-compass
         aria-label=${straightenLabel} title=${straight ? t("v4_map_is_straight", "The map is straight") : straightenLabel}
-        aria-disabled=${String(straight)} @click=${() => { if (!straight) straighten(); }}>
+        aria-disabled=${String(straight)} @click=${() => { if (!straight) straighten(roomy); }}>
         <svg class="compass" viewBox="0 0 24 24" aria-hidden="true" focusable="false"
           style=${`transform: scaleY(${lean.toFixed(3)}) rotate(${current.yaw.toFixed(4)}rad)`}>
           ${svg`<circle cx="12" cy="12" r="11"/><path class="up" d="M12 2.5 16 12H8z"/><path class="down" d="M12 21.5 8 12h8z"/>`}
