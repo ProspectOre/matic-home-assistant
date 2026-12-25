@@ -6,7 +6,8 @@ import { build } from "esbuild";
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { inspectAt, inspectMarker, stillInspectable } from "./map-inspect";
+      export { inspectAt, inspectMarker, replayTap, stillInspectable } from "./map-inspect";
+      export { trailUpTo } from "./trail-path";
       export { extendLiveTrail, parseRunTrail } from "./run-history-data";
       export { WorkspaceStore } from "./state";
       export { createGalleryState } from "../map-studio-v4-review/gallery-state";
@@ -16,7 +17,7 @@ const { outputFiles } = await build({
   },
   bundle: true, write: false, platform: "node", format: "esm", target: "es2022",
 });
-const { inspectAt, inspectMarker, stillInspectable, extendLiveTrail, parseRunTrail, WorkspaceStore, createGalleryState } =
+const { inspectAt, inspectMarker, replayTap, stillInspectable, trailUpTo, extendLiveTrail, parseRunTrail, WorkspaceStore, createGalleryState } =
   await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`);
 
 // The gallery's ready map: Kitchen spans 0.5 to 4 m by 0.5 to 3 m, and the
@@ -141,4 +142,23 @@ test("a full live trail thins like the server's and keeps the run's first point"
   // On a straight line no point outweighs another, so the oldest go first.
   assert.equal(points[1], full[2_001]);
   assert.deepEqual(points.at(-1), [4_000, 0, 1_800_004_000]);
+});
+
+test("a past trail ends at the point its scrubber is on, and is whole without one of its points", () => {
+  const [first, second] = trail.segments;
+  const past = { ...trail, id: "past" };
+  assert.deepEqual(trailUpTo(past, first[0]).segments, [[first[0]]]);
+  assert.deepEqual(trailUpTo(past, second[0]).segments, [first, second]);
+  for (const point of [null, undefined, [...first[0]]]) assert.equal(trailUpTo(past, point), past);
+});
+
+test("a tap on a past trail moves its replay, only along the part drawn, and never picks the robot", () => {
+  const point = trail.segments[0][0];
+  const replay = (patch) => state({ workflow: "runs", trail: { ...trail, id: "past" }, ...patch });
+  const tap = (x, current) => replayTap(current, { x, y: 1.05 }, toScreen);
+  assert.deepEqual(tap(3.15, replay()), { type: "inspect-trail-point", point: trail.segments[0][1] });
+  assert.equal(tap(3.55, replay({ trailPoint: point })), null, "past the replay's point nothing is drawn");
+  assert.deepEqual(tap(3.15, replay({ trailPoint: point })), { type: "inspect-trail-point", point });
+  assert.equal(at(4.4, 3.4, replay()), null, "the robot isn't drawn during a replay");
+  assert.equal(at(3.15, 1.05, replay()).kind, "room");
 });

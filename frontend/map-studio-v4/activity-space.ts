@@ -19,19 +19,17 @@ const archiveWorkspaceTag = unsafeStatic(ARCHIVE_WORKSPACE_TAG);
 
 const eventValue = (event: Event): string => (event.currentTarget as HTMLInputElement).value;
 
-/** Back at Activity's root, the row that opened the place left (Photos, Saved maps) takes focus; false leaves it to the shell. */
+/** Back at Activity's root, the row or button that opened the place left (Photos, Map history) takes focus; false leaves it to the shell. */
 export const focusActivityTarget = (
   previous: WorkspaceState,
   state: WorkspaceState,
   root: ParentNode,
   visible: (element: HTMLElement | null | undefined) => element is HTMLElement,
 ): boolean => {
-  const launcher = previous.workflow === "history" || previous.workflow === "photos" ? "type" : previous.workflow;
   const space = root.querySelector(ACTIVITY_SPACE_TAG)?.shadowRoot;
   const timeline = state.workflow === "runs" ? space?.querySelector<MaticRunHistoryV4>("matic-run-history-v4") : null;
-  if (previous.workflow === "history" && timeline?.restoreMapFocus()) return true;
   if (previous.workflow === "photos" && timeline?.restorePhotoFocus()) return true;
-  const row = timeline?.shadowRoot?.querySelector<HTMLElement>(`[data-launcher="${CSS.escape(launcher)}"]`);
+  const row = timeline?.shadowRoot?.querySelector<HTMLElement>('[data-launcher="history"]');
   if (!visible(row)) return false;
   row.focus({ preventScroll: true });
   return true;
@@ -82,8 +80,8 @@ export class MaticActivitySpaceV4 extends SpaceView {
     } else if (previous?.workflow === "runs" && detail) {
       this.#filters = this.renderRoot.querySelector<MaticRunHistoryV4>("matic-run-history-v4")?.filters ?? null;
     }
-    if (workflow !== "runs" || !this.state.trail) this.removeAttribute("trail-review");
-    this.toggleAttribute("trail-quiet", workflow === "runs" && ["docked","idle"].includes(this.state.activity));
+    if (workflow !== "runs") this.removeAttribute("run-page");
+    this.toggleAttribute("robot-quiet", workflow === "runs" && ["docked","idle"].includes(this.state.activity));
     if (workflow !== "photos") this.removeAttribute("photo-editing");
     const key = `${workflow}:${selection.floorId}:${selection.historyId ?? "live"}`;
     if (key !== this.#historySelectionKey) {
@@ -216,13 +214,13 @@ export class MaticActivitySpaceV4 extends SpaceView {
       .detailId=${this.state.selection.historyId ?? ""}></${archiveWorkspaceTag}>`;
   }
 
-  // Activity's root is one timeline; filters open the same photo and map details.
+  // Activity's root is one timeline; a clean opens its own page in it.
   #runs() {
     if (this.state.resources.runs.problem === "runs-module-unavailable") return chunkStatus("failed", this.localize, this.retry);
     this.#runHistory.request();
     return this.#runHistory.status === "ready"
-      ? html`<matic-run-history-v4 .initialFilters=${this.#filters} .narrow=${this.narrow}
-          @trail-review=${(event:CustomEvent<boolean>) => this.toggleAttribute("trail-review", event.detail)} .state=${this.state} .backend=${this.backend}
+      ? html`<matic-run-history-v4 .initialFilters=${this.#filters}
+          @run-page=${(event: CustomEvent<boolean>) => this.toggleAttribute("run-page", event.detail)} .state=${this.state} .backend=${this.backend}
           .localize=${this.localize} .dates=${this.dates} .emit=${this.emit}></matic-run-history-v4>`
       : chunkStatus(this.#runHistory.status, this.localize, this.retry);
   }

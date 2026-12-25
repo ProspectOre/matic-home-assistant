@@ -1,9 +1,7 @@
-import type { HistoryCatalog, HistoryFloor, HistorySnapshot } from "./backend-contracts";
 import type { DateFormat } from "./contracts";
 import type { GalleryPhoto, PhotoAlbum, PhotoGallery } from "./photo-gallery-data";
 import type { RunRecord } from "./run-history-data";
-
-export type ActivityKindFilter = "all" | "cleans" | "photos" | "maps";
+import { runSeconds } from "./run-text";
 
 // Only compare absolute capture times. A shared time window does not establish
 // that cleaning triggered the camera.
@@ -22,7 +20,7 @@ export function photosInRunWindow(run: RunRecord, library: PhotoGallery | null):
 
 interface ActivityBase {
   readonly id: string;
-  readonly kind: Exclude<ActivityKindFilter, "all">;
+  readonly kind: "cleans" | "photos";
   readonly occurredAt: string | null;
   readonly epoch: number | null;
   readonly dayKey: string | null;
@@ -40,13 +38,7 @@ export interface PhotoActivity extends ActivityBase {
   readonly album: PhotoAlbum;
 }
 
-export interface MapActivity extends ActivityBase {
-  readonly kind: "maps";
-  readonly floor: HistoryFloor;
-  readonly snapshot: HistorySnapshot;
-}
-
-export type ActivityItem = CleanActivity | PhotoActivity | MapActivity;
+export type ActivityItem = CleanActivity | PhotoActivity;
 
 export interface ActivityDay {
   readonly id: string;
@@ -71,9 +63,10 @@ const calendar = (format: DateFormat, now: Date, unknown: string) => {
     const { year, month, day } = Object.fromEntries(parts.formatToParts(epoch).map(({ type, value }) => [type, value]));
     return `${year}-${month}-${day}`;
   };
-  const absolute = new Intl.DateTimeFormat(format.language, {
-    timeZone: format.timeZone, weekday: "long", month: "long", day: "numeric", year: "numeric",
+  const absolute = (year: { year?: "numeric" }) => new Intl.DateTimeFormat(format.language, {
+    timeZone: format.timeZone, weekday: "long", month: "long", day: "numeric", ...year,
   });
+  const [thisYear, otherYear] = [absolute({}), absolute({ year: "numeric" })];
   const relative = new Intl.RelativeTimeFormat(format.language, { numeric: "auto" });
   const label = (offset: number) => {
     const value = relative.format(offset, "day");
@@ -85,7 +78,7 @@ const calendar = (format: DateFormat, now: Date, unknown: string) => {
   return (epoch: number | null) => {
     if (epoch === null) return { dayKey: null, dayHeading: unknown };
     const dayKey = keyFor(epoch);
-    const dayHeading = headings.get(dayKey) ?? absolute.format(epoch);
+    const dayHeading = headings.get(dayKey) ?? (dayKey.slice(0, 4) === today.slice(0, 4) ? thisYear : otherYear).format(epoch);
     headings.set(dayKey, dayHeading);
     return { dayKey, dayHeading };
   };
@@ -125,11 +118,10 @@ const byDay = (album: PhotoAlbum, day: ReturnType<typeof calendar>): PhotoActivi
   }));
 };
 
-/** Merge the real run, camera-photo and saved-map records into a stable timeline. */
+/** Merge the real run and camera-photo records into a stable timeline. */
 export const activityTimeline = (
   runs: readonly RunRecord[],
   photos: PhotoGallery | null,
-  history: HistoryCatalog | null,
   format: DateFormat,
   now = new Date(),
   unknown = "Date not reported",
@@ -143,27 +135,28 @@ export const activityTimeline = (
       run,
     })),
     ...(photos?.albums ?? []).flatMap(album => byDay(album, day)),
-    ...(history?.floors ?? []).flatMap((floor) => floor.snapshots.map((snapshot): MapActivity => ({
-      ...item(`map:${floor.id}:${snapshot.id}`, "maps", snapshot.createdAt, [], day),
-      kind: "maps",
-      floor,
-      snapshot,
-    }))),
   ];
   return items.sort((left, right) =>
     (right.epoch ?? Number.NEGATIVE_INFINITY) - (left.epoch ?? Number.NEGATIVE_INFINITY)
       || left.id.localeCompare(right.id));
 };
 
-export const filterActivityTimeline = (
-  items: readonly ActivityItem[],
-  kind: ActivityKindFilter,
-  room: string | null,
-  day: string | null = null,
-): readonly ActivityItem[] => items.filter((entry) =>
-  (kind === "all" || entry.kind === kind)
-    && (!room || entry.roomNames.some((name) => name.toLocaleLowerCase() === room.toLocaleLowerCase()))
-    && (!day || (day === "unknown" ? entry.dayKey === null : entry.dayKey === day)));
+export const inRoom = (items: readonly ActivityItem[], room: string | null): readonly ActivityItem[] => {
+  const wanted = room?.toLocaleLowerCase();
+  return wanted ? items.filter(({ roomNames }) => roomNames.some((name) => name.toLocaleLowerCase() === wanted)) : items;
+};
+
+/** The cleans of the seven days before now, and the seconds they took; a clean under way has no time yet. */
+export const lastSevenDays = (items: readonly ActivityItem[], now = Date.now()): { readonly cleans: number; readonly seconds: number } => {
+  let cleans = 0;
+  let seconds = 0;
+  for (const entry of items) {
+    if (entry.kind !== "cleans" || entry.epoch === null || entry.epoch > now || now - entry.epoch >= 604_800_000) continue;
+    cleans += 1;
+    seconds += runSeconds(entry.run) ?? 0;
+  }
+  return { cleans, seconds };
+};
 
 export const activityRooms = (
   items: readonly ActivityItem[], language: string, selected: string | null = null,

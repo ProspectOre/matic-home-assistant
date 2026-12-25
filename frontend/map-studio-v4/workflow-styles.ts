@@ -56,15 +56,15 @@ export const shellWorkflowStyles = css`
     .queue-actions button { flex: 1 1 max-content; white-space: normal; }
     .queue { display: grid; gap: var(--ms-space-2); margin: 0 0 var(--ms-space-4); }
 
-    .workspace:has([photo-editing]) .panel-heading { display:none; }
-    /* Settle the map and the scrollable trail controls in the same layout pass. */
+    .workspace:has([photo-editing], [run-page]) .panel-heading { display:none; }
+    /* Settle the map and a clean's page in the same layout pass. */
     .narrow .mobile-sheet[data-workflow="runs"][data-detent="half"] { transition:none; }
-    .narrow .mobile-sheet:has([trail-review]) .panel-heading { display:none; }
-    .narrow .mobile-sheet:has([trail-review][trail-quiet]) .sheet-grip:not(:has(.now-actions, .action-bar)) .now-bar:not(:has(button)) { display:none; }
-    .narrow .mobile-sheet[data-detent]:not([data-detent="peek"]):has([trail-review]) { block-size:auto; max-block-size:60%; }
-    .narrow .mobile-sheet[data-detent]:not([data-detent="peek"]):has([trail-review]) .sheet-panel { flex:0 1 auto; }
-    .narrow .mobile-sheet[data-detent]:not([data-detent="peek"]):has([trail-review]) .sheet-body { flex:0 1 auto; }
-    .workspace:has([trail-review]) .sheet-scrim { display:none; }
+    .narrow .mobile-sheet:has([run-page][robot-quiet]) .sheet-grip:not(:has(.now-actions, .action-bar, .now-bar button)) { min-block-size:24px; padding-block:0; }
+    .narrow .mobile-sheet:has([run-page][robot-quiet]) .sheet-grip:not(:has(.now-actions, .action-bar)) .now-bar:not(:has(button)) { display:none; }
+    .narrow .mobile-sheet[data-detent]:not([data-detent="peek"]):has([run-page]) { block-size:auto; max-block-size:60%; }
+    .narrow .mobile-sheet[data-detent]:not([data-detent="peek"]):has([run-page]) .sheet-panel { flex:0 1 auto; }
+    .narrow .mobile-sheet[data-detent]:not([data-detent="peek"]):has([run-page]) .sheet-body { flex:0 1 auto; }
+    .workspace:has([run-page]) .sheet-scrim { display:none; }
     .workspace.comparison { grid-template-columns: minmax(0, 1fr); }
     .workspace.comparison > .canvas { display: none; }
     .workspace.comparison > .inspector:not(.mobile-sheet) { padding-inline-start: var(--ms-safe-start); }

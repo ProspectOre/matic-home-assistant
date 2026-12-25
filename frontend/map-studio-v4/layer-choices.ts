@@ -48,16 +48,23 @@ export const rememberLayer = (
 
 /**
  * Puts back a robot's saved layers once its map is in, and again whenever the
- * user or robot changes, through the same intents the layer switches send.
+ * user or robot changes, through the same intents the layer switches send. The
+ * live trail also comes back once a past clean's trail, drawn in its place, is gone.
  */
 export class LayerRestore {
   #restored = "";
+  #replayed = false;
   readonly #unsubscribe: () => void;
 
   constructor(store: WorkspaceStore, route: (intent: WorkspaceIntent) => void) {
     this.#unsubscribe = store.subscribe((state) => {
       const entry = state.resources.entry;
       const key = `${state.owner?.userKey}\n${state.selection.entryId}`;
+      if (state.trail) this.#replayed = state.trail.id !== "live";
+      else if (this.#replayed && state.dataMode === "live") {
+        this.#replayed = false;
+        if (key === this.#restored && state.layerChoices[entry?.entryId ?? ""]?.trail) route({ type: "show-trail", trail: "live" });
+      }
       if (key === this.#restored) return;
       // Switching away forgets the restore even before the next map is in,
       // since the switch clears the layers and switching back must restore them.

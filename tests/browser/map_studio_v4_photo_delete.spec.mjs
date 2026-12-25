@@ -134,7 +134,6 @@ for (const [status, left] of [[409, 2], [204, 1]]) {
       const run = { ...runs.value.runs[0], startedAt: "2026-12-01T09:05:00Z", endedAt: "2026-12-01T09:25:00Z" };
       element.replaceWorkspaceState({ ...state, trail: null, resources: { ...state.resources, runs: { ...runs, value: { ...runs.value, runs: [run] } } } });
     });
-    await gallery.getByRole("combobox", { name: "Filter by type" }).selectOption("cleans");
     await gallery.locator('[data-run="run-3"]').click();
     const photos = gallery.getByRole("region", { name: "Photos from the same time" }).locator(".run-photo");
     await expect(photos).toHaveCount(2);

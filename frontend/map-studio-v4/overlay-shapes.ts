@@ -6,7 +6,7 @@ import { roomColours, trailVisible, visibleZones } from "./renderer-overlays";
 import { roomFill, roomSlots } from "./room-palette";
 import type { TrailPoint } from "./run-history-data";
 import { TRAIL_COLOURS, TRAIL_EDGE, TRAIL_WIDTH, trailColourRuns, trailProgress } from "./trail-colours";
-import { backingLinks } from "./trail-path";
+import { backingLinks, trailUpTo } from "./trail-path";
 import { wifiSurface } from "./wifi-surface";
 import { ZONE_FILL_ALPHA, zoneStyle } from "./zone-style";
 
@@ -180,7 +180,7 @@ export const overlayShapes = (scene: SceneModel, state: WorkspaceState, palette:
     outline(rings, colour && !dashed ? colour : palette.text, colour ? .9 : .6, 1.5, 0, dashed);
   }
 
-  const trail = trailVisible(state) ? state.trail : null;
+  const trail = trailVisible(state) ? trailUpTo(state.trail!, state.trailPoint) : null;
   if (trail) {
     // The recorder breaks the path where the robot went unseen or jumped
     // (trail-path.ts). A lone point is a dot.
