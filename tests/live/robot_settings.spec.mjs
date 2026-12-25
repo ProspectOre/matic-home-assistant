@@ -83,17 +83,20 @@ test("a cleaning and a refill schedule are added, switched off, changed and remo
   await robot.step("save_sink_location");
   await openMaticMap(page);
   await openSettings(page);
-  await settings(page).getByRole("button", { name: /^Matic app schedules/u }).click();
-  const row = (name) => settings(page).getByRole("listitem").filter({ hasText: name });
+  await settings(page).getByRole("button", { name: /^Schedules/u }).click();
+  // The week's days are list items too; only a schedule's own row has a switch.
+  const row = (name) => settings(page).getByRole("listitem").filter({ hasText: name, has: page.getByRole("switch") });
+  const save = settings(page).getByRole("button", { name: "Save", exact: true });
+  const add = settings(page).getByRole("button", { name: "Add", exact: true });
 
-  await settings(page).getByRole("button", { name: "Add cleaning schedule", exact: true }).click();
-  const form = settings(page).getByRole("form", { name: "Add cleaning schedule" });
-  await form.getByRole("textbox", { name: "Name" }).fill("Weekend tidy");
+  await add.click();
+  const form = settings(page).getByRole("form", { name: "New schedule" });
+  await form.getByRole("checkbox", { name: "Kitchen" }).check();
   await form.getByRole("button", { name: "Saturday" }).click();
   await form.getByRole("textbox", { name: "Time" }).fill("09:30");
-  await form.getByRole("checkbox", { name: "Kitchen" }).check();
-  await form.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(row("Weekend tidy")).toContainText("9:30 AM", { timeout: 20_000 });
+  await form.getByRole("textbox", { name: /^Name/u }).fill("Weekend tidy");
+  await save.click();
+  await expect(row("Weekend tidy")).toContainText("Saturday at 9:30 AM", { timeout: 20_000 });
   expect(await received(robot, "edit_schedule")).toBe(1);
 
   const enabled = row("Weekend tidy").getByRole("switch");
@@ -101,25 +104,29 @@ test("a cleaning and a refill schedule are added, switched off, changed and remo
   await enabled.click();
   await expect(enabled).not.toBeChecked({ timeout: 20_000 });
 
-  await row("Weekend tidy").getByRole("button", { name: /^(Change|Edit)/u }).click();
+  await settings(page).getByRole("button", { name: "Change Weekend tidy" }).click();
   const change = settings(page).getByRole("form");
-  await change.getByRole("textbox", { name: "Name" }).fill("Sunday tidy");
+  await change.getByRole("textbox", { name: /^Name/u }).fill("Sunday tidy");
   await change.getByRole("checkbox", { name: "Study" }).check();
-  await change.getByRole("button", { name: "Save", exact: true }).click();
+  await save.click();
   await expect(row("Sunday tidy")).toContainText("Study", { timeout: 20_000 });
   await expect(row("Weekend tidy")).toHaveCount(0);
 
-  await settings(page).getByRole("button", { name: "Add refill schedule", exact: true }).click();
-  const refill = settings(page).getByRole("form", { name: "Add refill schedule" });
-  await refill.getByRole("button", { name: "Monday" }).click();
-  await refill.getByRole("textbox", { name: "Time" }).fill("18:15");
-  await refill.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(row("6:15 PM")).toBeVisible({ timeout: 20_000 });
+  await add.click();
+  await form.getByRole("button", { name: "Water refill" }).click();
+  await form.getByRole("button", { name: "Monday" }).click();
+  await form.getByRole("textbox", { name: "Time" }).fill("18:15");
+  await save.click();
+  await expect(row("Monday at 6:15 PM")).toBeVisible({ timeout: 20_000 });
 
-  for (const name of ["Sunday tidy", "6:15 PM"]) {
-    await row(name).getByRole("button", { name: /^Remove/u }).click();
-    await settings(page).getByRole("button", { name: "Remove schedule", exact: true }).last().click();
-    await expect(row(name)).toHaveCount(0, { timeout: 20_000 });
+  for (const name of ["Sunday tidy", "Water refill"]) {
+    await settings(page).getByRole("button", { name: `Change ${name}` }).click();
+    await settings(page).getByRole("button", { name: "Remove schedule", exact: true }).click();
+    await settings(page).getByRole("group", { name: `Remove ${name}?` }).getByRole("button", { name: "Remove schedule", exact: true }).click();
+    // The page goes back to the list once the robot has removed it.
+    await expect(add).toBeVisible({ timeout: 20_000 });
+    await expect(row(name)).toHaveCount(0);
   }
-  await expect(row("Live schedule sample")).toBeVisible();
+  // The robot's own sample is still there. It has no switch: only the Matic app can change it.
+  await expect(settings(page).getByRole("listitem").filter({ hasText: "This one can only be changed in the Matic app." })).toContainText("Live schedule sample");
 });

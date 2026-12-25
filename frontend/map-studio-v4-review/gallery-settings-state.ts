@@ -36,7 +36,7 @@ export const gallerySettings = ({ childLock = false, enabled = true, active = fa
 const withTiptoe = (state: WorkspaceState, fixture: TiptoeFixture): WorkspaceState =>
   ({ ...state, robotSettings: gallerySettings(fixture) });
 
-/** The firmware, its check status and the Matic app schedules calendar, as Home Assistant reports them. */
+/** The firmware, its check status and the calendar of the robot's schedules, as Home Assistant reports them. */
 export const GALLERY_DETAILS: RobotDetails = {
   firmware: ["update.synthetic_firmware", entity("off", { matic_detail: "firmware", installed_version: "1.2.3" })],
   firmware_check: ["sensor.synthetic_firmware_check", entity("compatible", { matic_detail: "firmware_check" })],

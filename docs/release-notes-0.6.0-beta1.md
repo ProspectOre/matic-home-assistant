@@ -215,8 +215,9 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
 - **Robot schedules.** `calendar.matic_native_schedules` shows each enabled
   weekly schedule from the Matic app, with its rooms and cleaning mode.
   Schedule details stay out of Recorder. In Matic Map, an administrator can open
-  **Matic app schedules** in Robot settings to add, change, turn on or off or
-  remove a cleaning schedule or a water refill schedule. A schedule that cleans
+  **Schedules** in Robot settings. It shows the next clean and the week, then
+  each schedule in plain words with a switch. **Add** makes a cleaning or a water
+  refill schedule, and opening one changes or removes it. A schedule that cleans
   its rooms in different ways keeps its rooms and cleaning mode; those change in
   the Matic app.
 - **Water refill.** When the robot runs out of water while mopping, it drives to
@@ -427,9 +428,11 @@ These pass on the simulated robot only. If one goes wrong for you, please
   plan worked on a robot.
 - **Photos taken around a full turn.** A photo trip to saved spots, with one
   stop the robot couldn't reach, worked on a robot.
-- **A zone in a shape other than a circle.** Round zones of each kind worked on a
-  robot. A drawn shape is sent as several circles that make one zone, and Matic Map
-  tells you if the robot saves a different shape.
+- **Drawn pass-through, carpet and hard floor zones.** Round zones of each kind
+  worked on a robot, and so did one L-shaped no-go zone: it came back as one zone
+  in that shape and was removed completely. It was sent through Matic Map's
+  request, not drawn by hand. Matic Map tells you if the robot saves a different
+  shape.
 - **Adding or removing a zone beside one drawn in the Matic app.** Each kind of
   round zone, and a second zone beside a first, was added and removed on a map
   where Home Assistant had drawn them all. Check in the Matic app that your other

@@ -56,7 +56,7 @@ export const shellWorkflowStyles = css`
     .queue-actions button { flex: 1 1 max-content; white-space: normal; }
     .queue { display: grid; gap: var(--ms-space-2); margin: 0 0 var(--ms-space-4); }
 
-    .workspace:has([photo-editing], [run-page]) .panel-heading { display:none; }
+    .workspace:has([photo-editing], [run-page], [settings-page]) .panel-heading { display:none; }
     /* Settle the map and a clean's page in the same layout pass. */
     .narrow .mobile-sheet[data-workflow="runs"][data-detent="half"] { transition:none; }
     .narrow .mobile-sheet:has([run-page][robot-quiet]) .sheet-grip:not(:has(.now-actions, .action-bar, .now-bar button)) { min-block-size:24px; padding-block:0; }

@@ -30,8 +30,8 @@ const heading = (title: string) => html`<h3 class="ms-section-heading">${title}<
 /**
  * Robot settings: the robot switcher, when there is a robot to switch to,
  * the robot's own settings (Double-pass mopping, Mopping water flow,
- * Pet-waste avoidance, Tiptoe, Child lock), the bag, firmware and Matic app
- * schedules, the names the robot keeps (robot-names.ts), the integration's
+ * Pet-waste avoidance, Tiptoe, Child lock), the bag and firmware, the robot's
+ * Schedules, which open a page of their own (robot-schedules.ts), the names the robot keeps (robot-names.ts), the integration's
  * own options (robot-options.ts), and Map details,
  * the one entry to the map's support information, which load as the row opens.
  */
@@ -45,6 +45,8 @@ export class MaticRobotSettingsV4 extends SpaceView {
 
   static override styles = [...SpaceView.styles, css`
 .ms-row__trail.warning { color: var(--ms-warning); }
+/* Schedules opens a page of its own over the settings, which keep their place. */
+:host([settings-page]) .stack > :not(matic-robot-schedules-v4) { display: none; }
 .water-flow { flex: none; inline-size: 6.5rem; }
 .defaults { display: grid; gap: var(--ms-space-2); padding: var(--ms-space-3) var(--ms-space-4); }
 /* While a change saves, a second one would be dropped, so the lists don't open. */
@@ -103,10 +105,10 @@ select[aria-disabled] { opacity: .55; pointer-events: none; }
     const { host, robotDetails: details, selection } = this.state;
     if (!selection.entryId) return nothing;
     return html`<matic-robot-schedules-v4 .backend=${this.backend} .entryId=${selection.entryId}
-      .connected=${host.connected} .robotConnected=${host.robotConnected} .calendar=${details.schedules?.[0] ?? null}
+      .connected=${host.connected} .robotConnected=${host.robotConnected} .calendar=${details.schedules?.[0] ?? null} .next=${this.state.nextSchedule}
       .localize=${this.localize} .dates=${this.dates} .defaults=${{
         mode: settingValue(this.state, "cleaning_mode")?.value ?? "vacuum", coverage: settingValue(this.state, "coverage_setting")?.value ?? "standard" }}
-      @reveal=${(event: CustomEvent<HTMLElement>) => this.#reveal(event.detail)}></matic-robot-schedules-v4>`;
+      @settings-page=${(event: CustomEvent<boolean>) => { this.#stopReveal(); this.toggleAttribute("settings-page", event.detail); }}></matic-robot-schedules-v4>`;
   }
 
   #storage() {
@@ -153,6 +155,11 @@ select[aria-disabled] { opacity: .55; pointer-events: none; }
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.#stopReveal();
+  }
+
+  // Access or the robot can go while the Schedules page is open.
+  protected override updated(): void {
+    if (!this.renderRoot.querySelector("matic-robot-schedules-v4")) this.removeAttribute("settings-page");
   }
 
   protected override render() {
