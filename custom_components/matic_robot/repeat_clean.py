@@ -81,7 +81,11 @@ def repeat_cleans(
 def _runs_beyond_their_records(
     robot: Mapping[str, Any], ended: list[CleaningSessionRecord]
 ) -> Iterator[tuple[bytes, dict[str, Any]]]:
-    """Match each record to its run when no record names one of the run's rooms."""
+    """Match each record to its run when no record names a room the run reached.
+
+    A room never reached is no sign of a changed queue: Finish after this room
+    leaves some too, and then the robot's own record is what Repeat offers.
+    """
     claims = robot.get("managed_native_sessions")
     if not isinstance(claims, Mapping):
         return
@@ -97,7 +101,9 @@ def _runs_beyond_their_records(
             room_name_key(name) for record in records for name in record.session.rooms
         }
         if any(
-            room_name_key(room["name"]) not in named for room in _rooms(runs[run_id])
+            room.get("result") != "not_started"
+            and room_name_key(room["name"]) not in named
+            for room in _rooms(runs[run_id])
         ):
             for record in records:
                 yield record.key, runs[run_id]

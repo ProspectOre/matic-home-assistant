@@ -174,6 +174,16 @@ def test_a_room_a_stopped_run_never_reached_is_repeated_too() -> None:
     assert (last, recent, partial) == (None, [], True)
 
 
+def test_a_clean_ended_before_its_last_room_keeps_the_robots_record() -> None:
+    hall = {**HALL, "result": "not_started"}
+    record = _record("2026-10-29T11:00:00Z", "Kitchen")
+    last, _, partial = repeat_cleans(_robot(KITCHEN, hall), [record])
+    assert last is not None
+    assert last.target["rooms"] == ["Kitchen"]
+    assert last.rooms == ()
+    assert not partial
+
+
 OLD = {"name": "Kitchen", "result": "completed"}
 
 

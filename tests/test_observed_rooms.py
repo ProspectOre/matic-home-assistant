@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
-from unittest.mock import AsyncMock
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 
@@ -13,11 +14,13 @@ from custom_components.matic_robot.client import (
     FinishedRoom,
     MaticError,
     QueueAction,
+    RoomsLeft,
 )
 from custom_components.matic_robot.native_history import (
     reconcile_pending_native_history,
 )
 from custom_components.matic_robot.observed_rooms import (
+    async_keep_rooms_left,
     cleaned_at,
     cleaned_before_change,
     cleaned_rooms,
@@ -93,6 +96,28 @@ async def test_a_run_remembers_each_finished_room_once(hass) -> None:
         CURRENT_ROOM.id: later.isoformat(),
     }
     assert cleaned_rooms(repository, SERIAL, "another-run") == {}
+
+
+async def test_rooms_left_are_not_saved_once_the_run_has_ended(hass) -> None:
+    manager = memory_manager(hass)
+    progress = Mock()
+    entry = Mock()
+    entry.runtime_data = SimpleNamespace(
+        cleaning_plans=manager,
+        session=SimpleNamespace(client=SimpleNamespace(queue_progress=progress)),
+    )
+    await manager.ledger.async_begin_run(
+        SERIAL, "plan", "run-1", 2, trigger="user", service="run_selected_plan"
+    )
+    async_keep_rooms_left(hass, entry, SERIAL)
+    progress.on_left(RoomsLeft("0" * 64, {"Kitchen": LEFT_AT}))
+    # The run ends while the save waits its turn.
+    save = entry.async_create_background_task.call_args.args[1]
+    await manager.ledger.async_finish_run(SERIAL, "run-1", "completed", "test", 2)
+
+    await save
+
+    assert manager.repository.last_run(SERIAL).rooms_left is None
 
 
 def test_a_room_is_never_finished_after_its_clean_ended() -> None:
