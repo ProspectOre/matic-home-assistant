@@ -188,8 +188,9 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
 - **Clean again.** The `redo_last_clean` command repeats the robot's most
   recent finished clean, like **Clean again** in the Matic app.
 - **Repeat after a skip.** **Repeat last clean** offers every room of a plan run
-  except the skipped ones, though Matic's own record names only the last rooms it
-  was sent. A run from before this update isn't offered if its record is short.
+  except the ones you skipped or ended the clean before with **Finish after this
+  room**, though Matic's own record names only the last rooms it was sent. A run
+  from before this update isn't offered if its record is short.
 - **Skip, next and again.** **Skip room**, **Clean room next** and **Clean room
   again** change what the robot cleans next, as the queue sheet in the Matic
   app does. Each takes one room by name or ID and returns once the robot shows

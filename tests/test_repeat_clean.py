@@ -184,6 +184,15 @@ def test_a_clean_ended_before_its_last_room_keeps_the_robots_record() -> None:
     assert not partial
 
 
+def test_rooms_dropped_by_finish_after_this_room_stay_out_after_a_skip() -> None:
+    den = {**HALL, "name": "Den", "room_id": "d", "result": "not_started"}
+    record = _record("2026-10-29T11:00:00Z", "Hall")
+    last, _, partial = repeat_cleans(_robot(KITCHEN, STUDY, HALL, den), [record])
+    assert last is not None
+    assert last.target["rooms"] == ["Kitchen", "Hall"]
+    assert not partial
+
+
 OLD = {"name": "Kitchen", "result": "completed"}
 
 

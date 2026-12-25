@@ -83,8 +83,8 @@ def _runs_beyond_their_records(
 ) -> Iterator[tuple[bytes, dict[str, Any]]]:
     """Match each record to its run when no record names a room the run reached.
 
-    A room never reached is no sign of a changed queue: Finish after this room
-    leaves some too, and then the robot's own record is what Repeat offers.
+    A room never reached counts only while a record names it: Finish after this
+    room takes the later rooms off the robot's list, and Repeat leaves them out.
     """
     claims = robot.get("managed_native_sessions")
     if not isinstance(claims, Mapping):
@@ -100,17 +100,20 @@ def _runs_beyond_their_records(
         named = {
             room_name_key(name) for record in records for name in record.session.rooms
         }
-        if any(
-            room.get("result") != "not_started"
-            and room_name_key(room["name"]) not in named
-            for room in _rooms(runs[run_id])
-        ):
+        run = runs[run_id]
+        rooms = [
+            room
+            for room in _rooms(run)
+            if room.get("result") != "not_started"
+            or room_name_key(room["name"]) in named
+        ]
+        if any(room_name_key(room["name"]) not in named for room in rooms):
             for record in records:
-                yield record.key, runs[run_id]
+                yield record.key, {**run, "rooms": rooms}
 
 
 def _rooms(run: Mapping[str, Any]) -> list[dict[str, Any]]:
-    """Return the rooms the run was asked for, reached or not, but not skipped."""
+    """Return the rooms the run was asked for, but not the skipped ones."""
     rooms = run.get("rooms")
     return [
         room
