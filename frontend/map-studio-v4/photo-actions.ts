@@ -166,6 +166,9 @@ export class PhotoActions extends LitElement {
         this.#stops = this.#stopsOf(saved);
         this.#choose(this.#stops[0]!);
         this.#setSpots([...this.gallery.viewpoints.filter(spot => spot.id !== saved.id), saved]);
+        // Trips that stop there take the spot's new name, as Home Assistant's copies do.
+        if (editing) this.#setRoutes(this.gallery.routes.map(route => ({ ...route, stops:route.stops.map(stop =>
+          stop.viewpointId === saved.id ? { ...stop, label:saved.name, roomId:saved.roomId } : stop) })));
       } else {
         const route = editing && "stops" in editing ? editing : null;
         const saved = await saveRoute(this.backend, this.entryId, route?.id ?? null, {name, stops:this.#stops}, signal);

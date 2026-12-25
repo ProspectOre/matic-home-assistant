@@ -1,5 +1,6 @@
 import { mdiPlus, mdiRotateLeft, mdiRotateRight } from "@mdi/js";
 import { html, nothing, type TemplateResult } from "lit";
+import { live } from "lit/directives/live.js";
 import { icon, iconChevronDown, iconClose } from "./icons";
 import { MAX_CHECK_PHOTOS, type GalleryViewpoint } from "./photo-gallery-data";
 import type { Stop } from "./tour-camera";
@@ -92,7 +93,7 @@ const more = (t: Translate, page: SpotPage) => {
   return html`<details><summary>${t("v4_photo_more", "More options")}${icon(iconChevronDown)}</summary><div class="stack">
     ${turns === null ? nothing : html`<label>${t("v4_photo_turns", "Photos at this spot")}
       <select class="ms-select" ?disabled=${page.busy} @change=${(event: Event) => page.look(Number((event.target as HTMLSelectElement).value))}>
-        ${[1, 2, 3, 4].map((n) => html`<option value=${n} ?selected=${turns === n} ?disabled=${page.count - turns + n > MAX_CHECK_PHOTOS}>
+        ${[1, 2, 3, 4].map((n) => html`<option value=${n} .selected=${live(turns === n)} ?disabled=${page.count - turns + n > MAX_CHECK_PHOTOS}>
           ${n === 1 ? t("v4_photo_single", "1 photo") : t("v4_photo_multiple", "{count} photos", { count: n })}</option>`)}
       </select></label>
       ${turns > 1 ? html`<p class="ms-meta">${t("v4_photo_turn_warn", "The robot turns between photos. Check that it can't see into private rooms.")}</p>` : nothing}`}
@@ -102,7 +103,7 @@ const more = (t: Translate, page: SpotPage) => {
     ${tasks.length ? html`<label>${t("v4_photo_ask", "Ask AI about each photo")}
       <select class="ms-select" ?disabled=${page.busy} @change=${(event: Event) => page.ask({ task: (event.target as HTMLSelectElement).value })}>
         <option value="">${t("v4_photo_no_ai", "No analysis")}</option>
-        ${tasks.map(([id, label]) => html`<option value=${id} ?selected=${question.task === id}>${label} (${id})</option>`)}
+        ${tasks.map(([id, label]) => html`<option value=${id} .selected=${live(question.task === id)}>${label} (${id})</option>`)}
       </select></label>` : nothing}
     ${question.task ? html`<label>${t("v4_photo_question", "Question")}<textarea maxlength="500" ?disabled=${page.busy}
         .value=${question.text} @input=${(event: Event) => page.ask({ text: (event.target as HTMLTextAreaElement).value })}></textarea></label>

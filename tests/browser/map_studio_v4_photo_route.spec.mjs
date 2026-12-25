@@ -238,6 +238,22 @@ test("more spots make a trip, a saved spot is used as it is, and a tapped spot i
   expect((await marks(panel)).viewpoints[0].heading).toBe(0.5);
 });
 
+test("each spot shows its own number of photos", async ({ page }) => {
+  const panel = await mount(page);
+  const actions = panel.locator("matic-photo-actions-v4");
+  await tap(page, panel, 0.3, 0.4);
+  await actions.getByText("More options").click();
+  const photos = actions.getByLabel("Photos at this spot");
+  await photos.selectOption("4");
+  await actions.getByRole("button", { name: "Add another spot" }).click();
+  await tap(page, panel, 0.8, 0.2);
+  await expect(photos).toHaveValue("1");
+  await names(panel).first().click();
+  await expect(photos).toHaveValue("4");
+  await names(panel).last().click();
+  await expect(photos).toHaveValue("1");
+});
+
 test("a no-photo room is shaded and refuses a tap, and leaving gives the map back", async ({ page }) => {
   const panel = await mount(page);
   const actions = panel.locator("matic-photo-actions-v4");

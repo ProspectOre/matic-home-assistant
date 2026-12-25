@@ -461,6 +461,10 @@ export async function installPanelFixture(page, {
         const { map_session_key: _key, ...saved } = body;
         const view = { viewpoint_id: id, mission_id: 7, room_id: Object.keys(window.__photoControls.rooms)[0], ...saved };
         gallery.viewpoints.push(view);
+        // As PhotoRoutes.async_follow_viewpoint does.
+        for (const stop of gallery.routes.flatMap((route) => route.stops)) {
+          if (stop.viewpoint_id === id) Object.assign(stop, { label: view.name, room_id: view.room_id });
+        }
         return new Response(JSON.stringify(view), { status: options.method === "PUT" ? 200 : 201, headers: { "Content-Type": "application/json" } });
       }
       // Route saves and deletes (photo_route_view.py), kept for later reads as the server does.

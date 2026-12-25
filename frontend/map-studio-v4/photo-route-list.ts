@@ -50,7 +50,7 @@ export function lastOfRoute({ albums }: PhotoGallery, routeId: string): GalleryP
 /** Saved trips and spots, each with a Start button and its latest photo if known, then the last trip that wasn't saved. */
 export function routeList(t: Translate, rows: readonly RouteRow[], photos: PhotoOpener, options: { busy: boolean; note: string | null }) {
   if (!rows.length) return nothing;
-  return html`<section class="library" aria-label=${t("v4_route_title", "Saved")}>
+  return html`<section class="library" aria-label=${t("v4_route_title", "Saved spots and trips")}>
     ${rows.map(({ name, detail, last, ready, openable, edit, start, forget, remove }) => html`<div class="saved-route">
       ${last ? photoThumb(last.photo, t("v4_route_last", "Open the latest photo from {name}, {when}", { name, when:last.when }), photos)
         : html`<span class="no-photo">${icon(forget ? mdiReplay : mdiCameraOutline)}</span>`}

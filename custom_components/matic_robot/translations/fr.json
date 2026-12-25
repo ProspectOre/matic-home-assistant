@@ -1305,7 +1305,7 @@
     "v4_photo_new": "Choisir un point",
     "v4_live_open": "Ouvrir la photo de {place}",
     "v4_route_last": "Ouvrir la dernière photo de {name}, {when}",
-    "v4_route_title": "Enregistrée",
+    "v4_route_title": "Points et tournées enregistrés",
     "v4_route_edit": "Modifier {name}",
     "v4_route_other_floor": "À un autre étage",
     "v4_route_start": "Démarrer {name}",

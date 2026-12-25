@@ -104,6 +104,28 @@ test("a saved spot starts from the list, and turning or renaming it keeps its ID
   expect((await marks(panel)).viewpoints).toHaveLength(1);
 });
 
+test("a trip that stops at a renamed spot shows the new name and still starts", async ({ page }) => {
+  const kitchen = "room_aaaaaaaaaaaaaaaa";
+  const stop = (label, room_id, viewpoint_id) => ({ label, room_id, viewpoint_id, spot: viewpoint_id ? null : { x: 0.3, y: 0.4, heading: 0 }, look_around: 1 });
+  const panel = await mount(page, { ...GALLERY, routes: [{ route_id: "t1", name: "Evening", mission_id: 7,
+    stops: [stop("Kitchen", kitchen, null), stop("Back door", GALLERY.viewpoints[0].room_id, "v1")] }] });
+  const { actions, button } = photos(panel);
+  const trip = actions.locator(".saved-route", { hasText: "Evening" });
+  await expect(trip).toContainText("Kitchen, Back door");
+  await actions.locator(".saved-route bdi", { hasText: /^Back door$/ }).click();
+  await button("Rename").click();
+  await actions.getByRole("textbox", { name: "Spot name" }).fill("Patio");
+  await button("Save").click();
+  await expect(actions.getByText("Saved.", { exact: true })).toBeVisible();
+  await button("Back to Photos").click();
+  await expect(trip).toContainText("Kitchen, Patio");
+  await trip.getByRole("button", { name: /^Start/ }).click();
+  await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls.length)).toBe(1);
+  const [call] = await page.evaluate(() => window.__panelFixture.serviceCalls);
+  expect(call.service).toBe("run_photo_tour");
+  expect(call.data.route).toBe("t1");
+});
+
 test("Start on a saved spot sends that spot", async ({ page }) => {
   const panel = await mount(page);
   await photos(panel).button("Start Back door").click();
