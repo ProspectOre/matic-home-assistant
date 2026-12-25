@@ -81,7 +81,10 @@ async function returnToTasksHome(page) {
   if (await home.getAttribute("aria-selected") !== "true") await home.click();
   // Tabs keep each space's place, so step up from a Home detail to its root.
   const back = page.getByRole("button", { name: "Back to Home" });
-  if (await back.isVisible()) await back.click();
+  // A started clean goes Home by itself, which can take Back away before the click.
+  await expect(async () => {
+    if (await back.isVisible()) await back.click({ timeout: 1_000 });
+  }).toPass({ timeout: 10_000 });
 }
 
 async function runHistory(page, entryId) {
