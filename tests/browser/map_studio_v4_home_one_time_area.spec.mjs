@@ -432,6 +432,9 @@ test("a second finger on another button does not take over the tap @mobile", asy
   const press = (button, isPrimary) => button.dispatchEvent("pointerdown", { pointerType: "touch", isPrimary, bubbles: true, composed: true });
   await press(area, true);
   await press(other, false);
-  await area.dispatchEvent("click", { detail: 1, bubbles: true, composed: true, cancelable: true });
+  // Lifted over the other button, where a guard that took the second finger would send the click.
+  const box = await other.boundingBox();
+  await area.dispatchEvent("click", { clientX: box.x + box.width / 2, clientY: box.y + box.height / 2,
+    detail: 1, bubbles: true, composed: true, cancelable: true });
   await expect(shell.getByRole("heading", { level: 2, name: "Clean an area", exact: true })).toBeVisible();
 });
