@@ -185,8 +185,9 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   for the next one ([how it counts](native-cleaning-results.md#rooms-finished-before-a-queue-change)).
   This worked with **Skip room** on a robot. The other two and Smart Stop use the
   same rule, but haven't been tried on a real robot after a finished room.
-  For a room counted this way, **Last cleaned** shows when the clean ended, and
-  **Last clean duration** keeps the time of an older clean.
+  For a room counted this way, **Last cleaned** can show when the whole clean
+  ended, an older clean or nothing, and **Last clean duration** an older clean's
+  time, until the room is next cleaned without such a change.
 
 ## Robot status
 
