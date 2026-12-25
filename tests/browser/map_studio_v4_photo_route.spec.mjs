@@ -198,6 +198,25 @@ test("taking hold of a handle off its middle moves nothing", async ({ page }) =>
   }
 });
 
+test("focus on a handle past the edge of the map doesn't scroll the map", async ({ page }) => {
+  const panel = await mount(page);
+  await tap(page, panel, 0.5, 0.8);
+  const canvas = panel.locator("matic-map-canvas-v4");
+  // Zoomed in on the corner of the floor that leaves the pin past the right or bottom edge.
+  expect(await canvas.evaluate((element) => {
+    const { rendererController: renderer } = element;
+    const { width, height } = element.renderRoot.querySelector(".scene-window").getBoundingClientRect();
+    return [[-1, -1], [-1, 1], [1, -1], [1, 1]].some(([x, z]) => {
+      renderer.setCamera({ ...renderer.camera, targetX: x * 0.4, targetZ: z * 0.4, distance: 0.15 });
+      const at = renderer.mapToScreen({ x: 0.5, y: 0.8 });
+      return (at.x > width + 40 && at.y > -height) || (at.y > height + 40 && at.x > 0);
+    });
+  })).toBe(true);
+  const pin = panel.getByRole("button", { name: "Move spot", exact: true });
+  await pin.focus();
+  expect(await canvas.locator(".scene-window").evaluate((element) => [element.scrollLeft, element.scrollTop])).toEqual([0, 0]);
+});
+
 test("a full turn keeps the angle in the range Home Assistant takes", async ({ page }) => {
   const panel = await mount(page);
   await tap(page, panel, 0.5, 0.8);

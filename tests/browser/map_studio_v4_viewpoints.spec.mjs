@@ -248,6 +248,7 @@ test("without the robot's current map a spot can't be chosen", async ({ page }) 
   const panel = await mount(page, { ...GALLERY, map: null });
   const { actions, button } = photos(panel);
   await expect(button("Edit Back door")).toBeDisabled();
+  await expect(button("Delete Back door")).toBeEnabled();
   await button("Choose a spot").click();
   await expect(actions.getByText("The robot's map is unavailable. Try again shortly.")).toBeVisible();
   await expect(actions.getByLabel("Or choose a room")).toBeDisabled();

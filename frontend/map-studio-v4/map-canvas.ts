@@ -148,7 +148,7 @@ export class MaticMapCanvasV4 extends LitElement {
       position: absolute;
       inset: 0;
       inset-block-end: var(--map-sheet-offset, 0px);
-      overflow: hidden;
+      overflow: clip;
     }
 
 

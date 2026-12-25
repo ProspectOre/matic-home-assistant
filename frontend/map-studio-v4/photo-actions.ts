@@ -240,7 +240,7 @@ export class PhotoActions extends LitElement {
           : s.allowed && !this.#validRoute(s, this.#stopsOf(saved)) ? review : route ? route.stops.map(stop => stop.label).join(", ") : s.rooms[(saved as GalleryViewpoint).roomId] ?? "",
         last:photo && {photo:photo.id, when:formatDateTime(photo.capturedAt, this.dates, {dateStyle:"medium", timeStyle:"short"})},
         edit:() => this.#edit(this.#stopsOf(saved), saved), start:() => void this.#start(saved),
-        remove:elsewhere ? () => void this.#askDelete(saved) : null,
+        remove:here ? null : () => void this.#askDelete(saved),
       };
     });
     if (again) rows.push({
