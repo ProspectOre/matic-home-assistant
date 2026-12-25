@@ -17,5 +17,5 @@ for zip_ in sorted(glob.glob("test-results/*/trace.zip")):
     for f in sorted(glob.glob(d + "/*-trace.network")):
         for l in open(f):
             s = json.loads(l).get("snapshot", {}); r = s.get("response", {})
-            if r.get("status", 0) in (-1, 0) or r.get("status", 0) >= 400 or r.get("_failureText"):
+            if "cancelled" not in str(r.get("_failureText")) and r.get("status", 0) in (-1, 0) or r.get("status", 0) >= 400 or r.get("_failureText"):
                 print("NET", s.get("startedDateTime"), r.get("status"), r.get("_failureText"), s["request"]["method"], s["request"]["url"][:160])

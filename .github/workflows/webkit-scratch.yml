@@ -7,16 +7,16 @@ permissions:
 jobs:
   live:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        copy: [1, 2, 3, 4]
         include:
-          - { copy: 1, project: webkit-desktop, specs: matic_map, times: 5 }
-          - { copy: 2, project: webkit-desktop, specs: matic_map, times: 5 }
-          - { copy: 3, project: webkit-tablet, specs: recovery, times: 5 }
-          - { copy: 4, project: webkit-tablet, specs: running_clean recovery, times: 3 }
+          - { copy: 1, project: webkit-desktop }
+          - { copy: 2, project: webkit-desktop }
+          - { copy: 3, project: webkit-desktop }
+          - { copy: 4, project: webkit-tablet }
+          - { copy: 5, project: webkit-tablet }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -34,11 +34,19 @@ jobs:
           npm ci
           npm run -s build:map-studio-v4
           npx playwright install --with-deps ${{ startsWith(matrix.project, 'webkit') && 'webkit' || 'chromium' }} > /dev/null
-      - run: npx playwright test --config playwright.webkit.scratch.mjs --project=${{ matrix.project }} $(printf 'tests/live/%s.spec.mjs ' ${{ matrix.specs }}) --repeat-each=${{ matrix.times }}
+      - run: |
+          status=0
+          if [ "${{ matrix.project }}" = webkit-tablet ]; then
+            npx playwright test --config playwright.webkit.scratch.mjs --project=webkit-tablet tests/live/running_clean.spec.mjs || { status=1; python3 scratch_evidence.py; }
+          else
+            for turn in $(seq 14); do
+              echo "--- turn $turn"
+              npx playwright test --config playwright.webkit.scratch.mjs --project=webkit-desktop tests/live/matic_map.spec.mjs -g "rooms chosen" || { status=1; python3 scratch_evidence.py; }
+            done
+          fi
+          exit $status
         env:
           WEBKIT_DISABLE_DMABUF_RENDERER: "1"
-      - if: failure()
-        run: python3 scratch_evidence.py
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
