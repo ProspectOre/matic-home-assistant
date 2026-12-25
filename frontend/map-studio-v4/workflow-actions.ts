@@ -141,12 +141,12 @@ export const roomBlocker = (state: WorkspaceState, plan: SavedPlan) => {
     : null;
 };
 
-/** Saves the area under review, new or changed. */
 /** A new area drawn on a map that has since changed: its outline can lie somewhere else on the current one. */
 const drawnOnOldMap = (state: WorkspaceState): boolean => state.areaDraft.id === null && state.resources.areas.status === "ready"
   && state.areaDraftFloorToken !== null && state.areaDraftFloorToken !== state.resources.areas.value?.floorToken;
 const MAP_CHANGED = { reason: "The map changed. Redraw this area on the current map.", reasonKey: "v4_area_map_changed" };
 
+/** Saves the area under review, new or changed. */
 export const saveAreaAction = (state: WorkspaceState): PrimaryAction => {
   const editable = canEditCoordinates(state);
   const moved = drawnOnOldMap(state);

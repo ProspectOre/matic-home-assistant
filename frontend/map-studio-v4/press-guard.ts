@@ -19,10 +19,13 @@ const controlOf = (event: Event): Element | undefined => {
 
 const nameOf = (control: Element): string => control.getAttribute("aria-label") || control.textContent.trim();
 
+const within = ({ left, right, top, bottom }: DOMRect, { clientX: x, clientY: y }: MouseEvent): boolean =>
+  x >= left && x <= right && y >= top && y <= bottom;
+
 let last: Press | undefined;
 let touch = false;
 let held = false;
-let pressed: Pick<Press, "control" | "name"> | undefined;
+let pressed: (Pick<Press, "control" | "name"> & { readonly box: DOMRect }) | undefined;
 
 window.addEventListener("pointerdown", (event) => {
   // Only the first finger of a touch clicks.
@@ -30,12 +33,13 @@ window.addEventListener("pointerdown", (event) => {
   touch = event.pointerType !== "mouse";
   held = false;
   const control = touch ? controlOf(event) : undefined;
-  pressed = control && { control, name: nameOf(control) };
+  pressed = control && { control, name: nameOf(control), box: control.getBoundingClientRect() };
 }, true);
 window.addEventListener("keydown", (event) => { held = event.repeat; }, true);
 window.addEventListener("click", (event) => {
   const control = controlOf(event);
-  const from = event.detail ? pressed : undefined;
+  // Sliding a pen off the button to cancel clicks what holds both places: that is no press.
+  const from = event.detail && pressed && within(pressed.box, event) ? pressed : undefined;
   pressed = undefined;
   if (from && control !== from.control && (!control || nameOf(control) !== from.name)) {
     event.preventDefault();

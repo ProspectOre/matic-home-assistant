@@ -373,6 +373,31 @@ test("a tap stays with its button when a saved area loads under the finger @mobi
   await expect(shell.getByRole("heading", { level: 2, name: "Clean an area", exact: true })).toBeVisible();
 });
 
+for (const [label, off] of [["just off", 6], ["far off", 200]]) test(`sliding a pen ${label} Clean once cancels it`, async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "Only Chromium can press with a pen.");
+  const panel = await mountPanel(page, { width: 1280, height: 800 });
+  const shell = panel.locator("matic-map-shell-v4");
+  await shell.getByRole("button", { name: "Clean an area", exact: true }).click();
+  await shell.getByRole("button", { name: "New area", exact: true }).click();
+  await drawPaintedArea(page, panel);
+  const bar = shell.locator(".action-bar");
+  await bar.getByRole("button", { name: "Review", exact: true }).click();
+  const { x, y, width, height } = await bar.getByRole("button", { name: "Clean once", exact: true }).boundingBox();
+  const cdp = await page.context().newCDPSession(page);
+  const pen = (type, py, button = "left") => cdp.send("Input.dispatchMouseEvent",
+    { type, x: x + width / 2, y: py, button, buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1, pointerType: "pen" });
+  await page.waitForTimeout(600);
+  await pen("mousePressed", y + 5);
+  await pen("mouseMoved", y - off, "none");
+  await pen("mouseReleased", y - off);
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+  // Lifted on the button, the pen presses it.
+  await pen("mousePressed", y + height / 2);
+  await pen("mouseReleased", y + height / 2);
+  await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls.length)).toBe(1);
+});
+
 test("a quick second tap after that lands on nothing that opened @mobile", async ({ page }) => {
   const panel = await mountPanel(page, { width: 390, height: 844 });
   const shell = panel.locator("matic-map-shell-v4");
@@ -380,7 +405,8 @@ test("a quick second tap after that lands on nothing that opened @mobile", async
   await expect(shell.getByRole("button", { name: "Clean an area", exact: true })).toBeVisible();
   const taps = await shell.evaluate(async (element) => {
     const area = [...element.shadowRoot.querySelectorAll("button")].find((button) => button.textContent.trim() === "Clean an area");
-    const at = { clientX: 100, clientY: 500, bubbles: true, composed: true, cancelable: true };
+    const { left, top } = area.getBoundingClientRect();
+    const at = { clientX: left + 20, clientY: top + 20, bubbles: true, composed: true, cancelable: true };
     const tap = (down, up) => {
       down.dispatchEvent(new PointerEvent("pointerdown", { ...at, pointerType: "touch", isPrimary: true }));
       up.dispatchEvent(new MouseEvent("click", { ...at, detail: 1 }));
