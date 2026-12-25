@@ -33,6 +33,32 @@ for (const [width,height,colorScheme] of [[320,568,"light"],[568,320,"dark"],[14
   await expect(route.locator("bdi")).toHaveText(["Hall","Kitchen"]);
 });
 
+test("leaving Photos as soon as a check is refused keeps its stops", async ({page}) => {
+  const panel=await mountPanel(page,GALLERY);
+  await openPhotos(panel);
+  const actions=panel.locator("matic-photo-actions-v4");
+  const check=actions.getByRole("button",{name:"New photo check"});
+  await check.click();
+  await actions.getByLabel("Add a stop").selectOption("r:r1");
+  // The photo list is read again after the answer, here until the page closes.
+  await panel.evaluate(element => {
+    window.__tourResponse={robots:[{entity_id:"vacuum.synthetic",photos:[],error:{reason:"photo_tour_schedule_conflict"}}]};
+    const { hass }=element, read=hass.fetchWithAuth;
+    let held=false;
+    hass.fetchWithAuth=(path,options) => {
+      if (held || path!=="/api/matic_robot/photo_gallery/synthetic-entry") return read(path,options);
+      held=true;
+      return new Promise(() => {});
+    };
+  });
+  await actions.getByRole("button",{name:"Start check"}).click();
+  await expect(actions.getByRole("alert")).toContainText("A scheduled clean starts soon");
+  await spaceTab(panel,"Home").click();
+  await openPhotos(panel);
+  await check.click();
+  await expect(actions.locator(".stop bdi")).toHaveText("Kitchen");
+});
+
 test("Photo Check keeps stops but never saves AI consent or question; leaving Photos drops a closed check", async ({page}) => {
   const panel=await mountPanel(page,GALLERY);
   await openPhotos(panel);
