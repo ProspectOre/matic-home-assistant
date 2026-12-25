@@ -90,22 +90,13 @@ class PlanRoomRelinker:
             # The same plans are refused again only until one of them changes.
             if moved not in refused:
                 saves.append(_PlanSave(group, moved))
-        if not saves and not self._history_moves(moves):
+        robot = self._plans.repository.robot(self._serial_number)
+        if not saves and not stored_room_moves(robot, moves):
             return plans
         self._async_start(saves)
         return dict(plans) | {
             plan_id: plan for save in saves for plan_id, plan in save.moved.items()
         }
-
-    def _history_moves(self, moves: Mapping[str, str]) -> dict[str, str]:
-        """Return the rooms whose history can move now.
-
-        A clean the robot has not confirmed yet is looked up by its old room.
-        """
-        robot = self._plans.repository.robot(self._serial_number)
-        if robot.get("pending_native_reconciliation") is not None:
-            return {}
-        return stored_room_moves(robot, moves)
 
     async def _async_move_history(self) -> None:
         """Move the history in one save, by the moves that hold when it is made."""
@@ -116,16 +107,15 @@ class PlanRoomRelinker:
             if (floor_plan := self._verified_floor()) is None:
                 self.waiting_for_map = True
                 return None
-            moves = self._history_moves(
-                self._entry.runtime_data.room_catalog.follow(floor_plan)
-            )
+            robot = self._plans.repository.robot(self._serial_number)
+            follow = self._entry.runtime_data.room_catalog.follow
+            moves = stored_room_moves(robot, follow(floor_plan))
             if not moves:
                 return None
-            move_room_history(
-                self._plans.repository.robot(self._serial_number),
-                moves,
-                {new: room_cadence_identity(floor_plan, new) for new in moves.values()},
-            )
+            identities = {
+                new: room_cadence_identity(floor_plan, new) for new in moves.values()
+            }
+            move_room_history(robot, moves, identities)
             return True
 
         await self._plans.repository.async_mutate_and_save(self._serial_number, mutate)

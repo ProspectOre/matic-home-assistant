@@ -301,13 +301,31 @@ def _joined_rows(first: object, second: object) -> object:
     joined = first | second
     for key in first.keys() & second.keys():
         if isinstance(first[key], list) and isinstance(second[key], list):
-            joined[key] = [*first[key], *second[key]]
+            joined[key] = _joined_sessions([*first[key], *second[key]])
         elif not isinstance(first[key], list):
             # A hold's end: the later one, or the one that is not a time.
             joined[key] = max(
                 first[key], second[key], key=lambda value: parse_time(value) or _NEVER
             )
     return joined
+
+
+def _joined_sessions(items: list[Any]) -> list[Any]:
+    """Keep one item per robot session: a verified receipt, or the later hold."""
+
+    def rank(item: Mapping[str, Any]) -> tuple[bool, bool, datetime]:
+        return (
+            item.get("unverified") is not True,
+            "proof" in item,
+            parse_time(item.get("until")) or _NEVER,
+        )
+
+    kept: dict[object, Any] = {}
+    for index, item in enumerate(items):
+        session = item.get("session_hash") if isinstance(item, dict) else None
+        key = session if is_sha256_hex(session) else index
+        kept[key] = max(kept[key], item, key=rank) if key in kept else item
+    return list(kept.values())
 
 
 # Keep the stored app_started_at key for all external starts so earlier

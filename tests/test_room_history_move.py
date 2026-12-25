@@ -209,6 +209,47 @@ def test_a_daily_limit_follows_with_the_cleans_counted_today() -> None:
     }
 
 
+def test_a_clean_recorded_under_both_ids_counts_once() -> None:
+    shared, own = {"session_hash": "c" * 64}, {"session_hash": "d" * 64}
+    unverified = _receipt(9, NEW) | shared | {"unverified": True}
+    ends = ("2026-12-19T00:00:00+00:00", "2026-12-20T00:00:00+00:00")
+    robot = _robot({}) | {
+        "daily_room_limits": {"old": {"identity": OLD, "limit": 3}},
+        "daily_room_completions": {
+            "old": {
+                "receipts": [_receipt(9) | shared, _receipt(12) | own],
+                "unknown_time_holds": [shared | {"until": ends[1]}],
+            },
+            "new": {
+                "receipts": [unverified],
+                "unknown_time_holds": [shared | {"until": ends[0]}],
+            },
+        },
+    }
+
+    _move(robot, {"old": "new"})
+
+    assert _allowance(robot) == {"limit": 3, "completed_today": 2, "reached": False}
+    row = robot["daily_room_completions"]["new"]
+    assert row["unknown_time_holds"] == [shared | {"until": ends[1]}]
+
+
+def test_a_pending_result_holds_back_the_history_but_not_the_limit() -> None:
+    row = {"name": "Den", "last_completed": _at(20)}
+    robot = _robot({"old": row}) | {
+        "daily_room_limits": {"old": {"identity": OLD, "limit": 2}},
+        "pending_native_reconciliation": {"room_id": "old"},
+    }
+
+    _move(robot, stored_room_moves(robot, {"old": "new"}))
+
+    assert robot["daily_room_limits"] == {"new": {"identity": NEW, "limit": 2}}
+    assert robot["rooms"] == {"old": row}
+    assert stored_room_moves(robot, {"old": "new"}) == {}
+    robot["pending_native_reconciliation"] = None
+    assert stored_room_moves(robot, {"old": "new"}) == {"old": "new"}
+
+
 def test_a_limit_set_for_the_new_room_stands() -> None:
     robot = _robot({}) | {
         "daily_room_limits": {

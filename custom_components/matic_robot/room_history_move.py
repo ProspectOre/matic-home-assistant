@@ -21,14 +21,24 @@ _TOMBSTONES = "robot_native_mode_tombstones"
 def stored_room_moves(
     robot: Mapping[str, Any], moves: Mapping[str, str]
 ) -> dict[str, str]:
-    """Return the moves whose old room still has history of its own."""
+    """Return the moves whose old room still has records that can move now."""
     return {
         old: new
         for old, new in moves.items()
-        if robot["rooms"].get(old, {}).keys() - {"name"}
-        or has_daily_records(robot, old)
-        or any(old in rotation["rooms"] for rotation in robot["rotations"].values())
+        if has_daily_records(robot, old)
+        or (_settled(robot) and _has_history(robot, old))
     }
+
+
+def _settled(robot: Mapping[str, Any]) -> bool:
+    """Return whether no clean is left whose result is looked up by its old room."""
+    return robot.get("pending_native_reconciliation") is None
+
+
+def _has_history(robot: Mapping[str, Any], room_id: str) -> bool:
+    return bool(robot["rooms"].get(room_id, {}).keys() - {"name"}) or any(
+        room_id in rotation["rooms"] for rotation in robot["rotations"].values()
+    )
 
 
 def move_room_history(
@@ -36,11 +46,15 @@ def move_room_history(
 ) -> None:
     """Give each new room the history saved under its old ID.
 
-    ``identities`` binds a daily limit to the new room on its floor.
+    ``identities`` binds a daily limit to the new room on its floor. The limit
+    never waits for a pending result, since the plans that must keep it do not.
     """
     rooms = robot["rooms"]
     # Of several old IDs the latest goes first, so durations stay in order.
     for old, new in reversed([*moves.items()]):
+        move_daily_records(robot, old, new, identities[new])
+        if not _settled(robot):
+            continue
         if row := rooms.pop(old, None):
             rooms[new] = _merged(row, rooms.get(new, {}))
             if "name" in row:
@@ -52,7 +66,6 @@ def move_room_history(
                 older, newer = _by_age(record, records.get(new, {}))
                 records[new] = _merged(older, newer) | {"room_id": new}
                 merge_duration_profiles(records[new], older, newer)
-        move_daily_records(robot, old, new, identities[new])
         # Smart Stop is confirmed at the dock, after the run has ended.
         target = (robot["last_run"] or {}).get("smart_stop_target")
         if isinstance(target, dict) and target.get("id") == old:
