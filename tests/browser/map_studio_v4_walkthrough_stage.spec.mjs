@@ -169,7 +169,7 @@ test("a turned spot sends its position and angle without saving", async ({ page 
   const aim = page.getByRole("slider", { name: "Camera angle" });
   const start = Number(await aim.getAttribute("aria-valuenow"));
   await gallery.getByRole("button", { name: "Turn left" }).click();
-  const turned = (start + 15) % 360;
+  const turned = (start + 345) % 360;
   await expect(aim).toHaveAttribute("aria-valuenow", `${turned}`);
   await gallery.getByText("More options").click();
   await gallery.getByLabel("Photos at this spot").selectOption("2");
@@ -180,7 +180,7 @@ test("a turned spot sends its position and angle without saving", async ({ page 
   expect(call.action).toBe("run_photo_tour");
   const [stop] = call.data.stops;
   expect(stop).toMatchObject({ room: "room-a", look_around: 2, pose: { map_session_key: "a".repeat(64) } });
-  expect((Math.round(stop.pose.heading * 180 / Math.PI) + 360) % 360).toBe(turned);
+  expect((360 - Math.round(stop.pose.heading * 180 / Math.PI)) % 360).toBe(turned);
 });
 
 test("Photos walkthrough covers populated, empty and forbidden libraries", async ({ page }) => {

@@ -285,6 +285,8 @@ export class MaticMapCanvasV4 extends LitElement {
       onMotionChange: () => this.requestUpdate(),
       onCamera: (camera, zoomPercent, origin) => {
         this.cameraChanged?.(camera);
+        // Photo handles are placed on the screen, so they follow every camera.
+        if (this.state.photoMarks) this.requestUpdate();
         if (this.previewMode || this.state.followMode !== "off") return;
         this.#intent({
           type: "set-camera",

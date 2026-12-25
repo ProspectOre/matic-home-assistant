@@ -27,14 +27,15 @@ export const actionStyles = css`
   h3[tabindex="-1"]:focus { outline:none }
   .privacy-link { justify-self:start; gap:.5rem; padding-inline:.25rem; border-color:transparent; background:transparent; color:var(--ms-text-quiet) }
   .privacy-link .ms-icon { inline-size:1.125rem }
-  .hint { font:var(--ms-t-body) }
+  .lead { font:var(--ms-t-body) }
   .pick { inline-size:100%; min-block-size:var(--ms-control) }
   .spots { display:grid; gap:.375rem; margin:0; padding:0; list-style:none }
-  .spots li { border-radius:var(--ms-radius-md); background:var(--ms-surface-card); overflow:hidden }
+  .spots li { border-radius:var(--ms-radius-md); background:var(--ms-surface-card) }
   .spots li.active { box-shadow:inset 0 0 0 2px var(--ms-accent) }
   .spot { display:flex; align-items:center }
   .spot .choose { flex:1 1 auto; min-inline-size:0; justify-content:start; gap:.625rem; border:0; background:transparent; color:var(--ms-text); font:var(--ms-t-body); text-align:start }
   .spots li.active .choose { font-weight:var(--ms-w-medium) }
+  .spot .ms-btn:focus-visible { outline-offset:-5px }
   .spot .number { display:grid; place-items:center; flex:none; inline-size:1.5rem; block-size:1.5rem; border-radius:50%;
     background:var(--ms-accent); color:var(--ms-on-accent); font:var(--ms-t-meta); font-variant-numeric:tabular-nums }
   .spot .compact { flex:none; padding:0; inline-size:var(--ms-control); border:0; background:transparent; color:var(--ms-text-quiet) }

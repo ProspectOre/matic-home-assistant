@@ -106,12 +106,13 @@ test("the arrow turns the camera and the pin moves the spot, by dragging or by a
   await page.mouse.move(up.x, up.y, { steps: 6 });
   await page.mouse.up();
   near((await active(panel)).heading, Math.PI / 2);
-  await expect(aim).toHaveAttribute("aria-valuenow", "90");
-  await expect(aim).toHaveAttribute("aria-valuetext", "90°");
+  await expect(aim).toHaveAttribute("aria-valuenow", "270");
+  await expect(aim).toHaveAttribute("aria-valuetext", "270°");
   near((await active(panel)).x, 0.5);
   await aim.press("ArrowLeft");
   near((await active(panel)).heading, Math.PI / 2 + Math.PI / 36);
   await aim.press("ArrowRight");
+  await expect(aim).toHaveAttribute("aria-valuenow", "270");
   await actions.getByRole("button", { name: "Turn left" }).click();
   near((await active(panel)).heading, Math.PI / 2 + Math.PI / 12);
   await actions.getByRole("button", { name: "Turn right" }).click();
@@ -131,6 +132,70 @@ test("the arrow turns the camera and the pin moves the spot, by dragging or by a
   }
   await expect(names(panel)).toHaveText(["Kitchen"]);
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+});
+
+test("the handles still work while the spot is being named, and a tap elsewhere doesn't", async ({ page }) => {
+  const panel = await mount(page);
+  await tap(page, panel, 0.5, 0.8);
+  const { heading, x } = await active(panel);
+  await panel.locator("matic-photo-actions-v4 .save-route").click();
+  await tap(page, panel, 0.3, 0.4);
+  near((await active(panel)).x, x);
+  await panel.getByRole("slider", { name: "Camera angle" }).press("ArrowRight");
+  near((await active(panel)).heading, heading - Math.PI / 36);
+  await panel.getByRole("button", { name: "Move spot", exact: true }).press("ArrowRight");
+  expect((await active(panel)).x).not.toBeCloseTo(x, 3);
+  await expect(panel.locator("matic-photo-actions-v4 .name-tour")).toBeVisible();
+});
+
+test("the handles stay on the pin when the map moves while following the robot", async ({ page }) => {
+  const panel = await mount(page);
+  await tap(page, panel, 0.5, 0.8);
+  const canvas = panel.locator("matic-map-canvas-v4");
+  await canvas.evaluate((element) => { element.state = { ...element.state, followMode: "follow" }; });
+  const pin = panel.getByRole("button", { name: "Move spot", exact: true });
+  const before = await pin.boundingBox();
+  await canvas.evaluate((element) => {
+    const { rendererController: renderer } = element;
+    renderer.setCamera({ ...renderer.camera, targetX: renderer.camera.targetX + 0.1, distance: 0.9 });
+  });
+  await expect.poll(async () => {
+    const [box, at] = [await pin.boundingBox(), await onPage(panel, 0.5, 0.8)];
+    return Math.hypot(box.x + box.width / 2 - at.x, box.y + box.height / 2 - at.y);
+  }).toBeLessThan(2);
+  expect(Math.abs((await pin.boundingBox()).x - before.x)).toBeGreaterThan(5);
+});
+
+test("zoomed in, the arrow stays close to its pin", async ({ page }) => {
+  const panel = await mount(page);
+  await tap(page, panel, 0.5, 0.8);
+  await panel.locator("matic-map-canvas-v4").evaluate((element) => {
+    const { rendererController: renderer } = element;
+    renderer.setCamera({ ...renderer.camera, distance: 0.4 });
+  });
+  const middle = async (handle) => { const box = await handle.boundingBox(); return [box.x + box.width / 2, box.y + box.height / 2]; };
+  await expect.poll(async () => {
+    const [arrow, pin] = [await middle(panel.getByRole("slider", { name: "Camera angle" })), await middle(panel.getByRole("button", { name: "Move spot", exact: true }))];
+    return Math.round(Math.hypot(arrow[0] - pin[0], arrow[1] - pin[1]));
+  }).toBe(128);
+});
+
+test("taking hold of a handle off its middle moves nothing", async ({ page }) => {
+  const panel = await mount(page);
+  await tap(page, panel, 0.5, 0.8);
+  const before = await active(panel);
+  for (const handle of [panel.getByRole("button", { name: "Move spot", exact: true }), panel.getByRole("slider", { name: "Camera angle" })]) {
+    const box = await handle.boundingBox();
+    const [x, y] = [box.x + box.width / 2 + 10, box.y + box.height / 2 + 10];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 1, y);
+    await page.mouse.up();
+    const after = await active(panel);
+    near(after.x, before.x);
+    near(after.y, before.y);
+    near(after.heading, before.heading);
+  }
 });
 
 test("a full turn keeps the angle in the range Home Assistant takes", async ({ page }) => {

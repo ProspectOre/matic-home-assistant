@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
@@ -20,7 +20,7 @@ from .const import CONF_PHOTO_NO_PHOTO_ROOMS, DOMAIN
 from .photo_tours import TourStop, tour_shots
 from .plan_model import resolve_room_reference
 from .slam_view_data import map_session_key
-from .viewpoints import current_floor_plan
+from .viewpoints import Viewpoint, current_floor_plan
 
 if TYPE_CHECKING:
     from . import MaticConfigEntry
@@ -43,8 +43,8 @@ class RouteSpot:
 class RouteStop:
     """A room, a saved viewpoint or an exact spot, and how many photos to take.
 
-    ``label`` is the room's or viewpoint's name when the route was saved, which
-    names the stop once the map or viewpoint is gone.
+    ``label`` is the room's name when the route was saved, or the viewpoint's
+    latest name. It names the stop once the map or viewpoint is gone.
     """
 
     label: str
@@ -121,6 +121,24 @@ class PhotoRoutes:
         self._routes[route.route_id] = route
         await self._async_changed()
         return route
+
+    async def async_follow_viewpoint(self, viewpoint: Viewpoint) -> None:
+        """Name the stops at a viewpoint as it is saved now."""
+        routes = {
+            route.route_id: replace(
+                route,
+                stops=tuple(
+                    replace(stop, label=viewpoint.name, room_id=viewpoint.room_id)
+                    if stop.viewpoint_id == viewpoint.viewpoint_id
+                    else stop
+                    for stop in route.stops
+                ),
+            )
+            for route in self.all
+        }
+        if routes != self._routes:
+            self._routes = routes
+            await self._async_changed()
 
     async def async_delete(self, reference: str) -> None:
         del self._routes[self.find(reference).route_id]

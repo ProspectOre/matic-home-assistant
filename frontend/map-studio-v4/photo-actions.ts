@@ -764,7 +764,7 @@ export class PhotoActions extends LitElement {
     const { mapData: map } = this;
     const s = this.#state;
     const key = this.gallery.map?.mapSessionKey;
-    if (!map || !s || !key || this.#mode === "privacy" || this.#busy || s.running || this.#showSave) return;
+    if (!map || !s || !key || this.#mode === "privacy" || this.#busy || s.running || (this.#showSave && !point.by)) return;
     if (point.by === "arrow") {
       const at = this.#selected && this.#at(this.#selected);
       if (at && Math.hypot(point.x - at.x, point.y - at.y) >= 0.05) this.#aim(facing(at, point));

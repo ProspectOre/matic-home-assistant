@@ -2,6 +2,7 @@ import { mdiArrowUpBold } from "@mdi/js";
 import { html, nothing } from "lit";
 import type { WorkspaceState } from "./contracts";
 import { icon } from "./icons";
+import type { MapPoint } from "./renderer-camera";
 import { AIM_REACH, VIEW_REACH, photoMarksVisible } from "./photo-marks";
 import type { PhotoTap } from "./photo-route-marks";
 import type { RendererController } from "./renderer-controller";
@@ -9,6 +10,9 @@ import type { RendererController } from "./renderer-controller";
 /** One arrow key turns the camera this far, or moves the spot this many metres. */
 const TURN = Math.PI / 36;
 const NUDGE = 0.05;
+
+/** Where on a handle the pointer took hold, from its middle, so taking hold moves nothing. */
+const grips = new WeakMap<Element, MapPoint>();
 
 type Translate = (key: string, fallback: string) => string;
 
@@ -25,17 +29,23 @@ export function photoHandles(state: WorkspaceState, renderer: RendererController
   const pin = renderer.mapToScreen(spot), tip = renderer.mapToScreen(ahead(heading));
   if (!pin || !tip) return nothing;
   const [dx, dy] = [tip.x - pin.x, tip.y - pin.y];
-  const stretch = Math.max(1, AIM_REACH / (Math.hypot(dx, dy) || AIM_REACH));
-  const degrees = (Math.round(heading * 180 / Math.PI) + 360) % 360;
+  // The arrow ends the drawn view, but stays near its pin when the map is zoomed in.
+  const length = Math.hypot(dx, dy) || AIM_REACH;
+  const stretch = Math.min(Math.max(length, AIM_REACH), 2 * AIM_REACH) / length;
+  // Clockwise, so the keys that turn right or up raise the value they report.
+  const degrees = (360 - Math.round(heading * 180 / Math.PI)) % 360;
   const drag = (aim: boolean) => (event: PointerEvent) => {
     const target = event.currentTarget as HTMLElement;
     if (event.type === "pointerdown") {
       if (event.button !== 0 || !event.isPrimary) return;
       target.setPointerCapture(event.pointerId);
+      const box = target.getBoundingClientRect();
+      grips.set(target, { x: event.clientX - box.x - box.width / 2, y: event.clientY - box.y - box.height / 2 });
     } else if (!target.hasPointerCapture(event.pointerId)) return;
     event.stopPropagation();
     if (event.type !== "pointermove") return;
-    const point = renderer.screenToMap(event.clientX, event.clientY);
+    const grip = grips.get(target) ?? { x: 0, y: 0 };
+    const point = renderer.screenToMap(event.clientX - grip.x, event.clientY - grip.y);
     if (point) press({ x: point.x, y: point.y, by: aim ? "arrow" : "pin" });
   };
   const keys = (event: KeyboardEvent, act: (right: number, up: number) => void) => {

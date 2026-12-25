@@ -114,7 +114,7 @@ const more = (t: Translate, page: SpotPage) => {
 
 /** Choosing where the robot goes and which way its camera faces: tap, turn, done. */
 export const spotPage = (t: Translate, page: SpotPage): TemplateResult => html`
-  <p class="hint" id="spot-hint" role="status">${hint(t, page)}</p>
+  <p class="lead" id="spot-hint" role="status">${hint(t, page)}</p>
   ${page.selected ? nothing : page.count < MAX_CHECK_PHOTOS ? picker(t, page) : nothing}
   ${page.stops.length ? spots(t, page) : nothing}
   ${page.stops.length && page.selected && page.count < MAX_CHECK_PHOTOS ? html`<button type="button" class="ms-btn add" ?disabled=${page.busy} @click=${() => page.select(null)}>

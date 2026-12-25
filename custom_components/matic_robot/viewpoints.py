@@ -171,7 +171,7 @@ async def async_save_viewpoint(
     viewpoint_id: str | None = None,
 ) -> Viewpoint:
     """Save a viewpoint with the robot's no-go zones and no-photo rooms."""
-    return await entry.runtime_data.viewpoints.async_save(
+    viewpoint = await entry.runtime_data.viewpoints.async_save(
         name,
         floor_plan,
         readable_zones(entry),
@@ -181,6 +181,9 @@ async def async_save_viewpoint(
         heading=heading,
         viewpoint_id=viewpoint_id,
     )
+    if viewpoint_id is not None:
+        await entry.runtime_data.photo_routes.async_follow_viewpoint(viewpoint)
+    return viewpoint
 
 
 def readable_zones(entry: MaticConfigEntry) -> tuple[MapZone, ...] | None:
