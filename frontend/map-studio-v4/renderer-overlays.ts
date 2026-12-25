@@ -1,4 +1,4 @@
-import type { AreaCircle, SceneModel } from "./backend-contracts";
+import type { AreaCircle, PoseModel, SceneModel } from "./backend-contracts";
 import type { CoordinateEditCapture, MapQuality, WorkspaceState } from "./contracts";
 import { canShowExactPose, hasCoordinateEditAdmission, topView } from "./state";
 import { rgba, type CanvasPalette } from "./theme-probe";
@@ -36,6 +36,15 @@ export const trailVisible = (state: WorkspaceState): boolean => {
 
 /** A past clean's trail is on the map, which then shows where the robot was, not where it is. */
 export const replaying = (state: WorkspaceState): boolean => trailVisible(state) && state.trail!.id !== "live";
+
+export interface RobotPose extends Pick<PoseModel, "position" | "heading"> {
+  /** It leads a replay, so it is drawn larger on a wide view and over walls, as the trail is. */
+  readonly replay?: boolean;
+}
+
+/** The robot the map draws: where the replay has it, else where it is. The layers chunk draws a replay's trail too. */
+export const robotPose = (state: WorkspaceState, layers: Pick<typeof import("./trail-path"), "replayPose"> | null): RobotPose | null | undefined =>
+  replaying(state) ? layers?.replayPose(state.trail!, state.trailPoint) : canShowExactPose(state) ? state.resources.pose.value : null;
 
 /**
  * Why the map needs the layers chunk: "now" for a layer the user turned on,
@@ -306,18 +315,16 @@ export class RendererOverlay {
       }
     }
     if (!state.labelsVisible) this.#labelOffsets.clear();
-    const pose = state.resources.pose.value;
-    if (canShowExactPose(state) && pose?.position && !replaying(state)) {
+    const pose = robotPose(state, this.#modules.layers);
+    if (pose?.position) {
       // Pose coordinates share the floor-plan's meter space. Scene geometry is
       // stored in origin-relative cells, so it must cross the same conversion
       // boundary as custom-area coordinates before projection.
       const marker = camera.projectMeters(pose.position[0], pose.position[1], 3);
-      const heading = pose.heading;
-      if (marker && typeof heading === "number") {
+      if (marker && typeof pose.heading === "number") {
         this.#modules.loadRobot();
         if (this.#host.robotInScene()) return;
-        if (this.#modules.robot?.drawRobotAtPose(context, camera, pose.position, heading,
-          scene.metadata.metersPerCell, palette)) return;
+        if (this.#modules.robot?.drawRobotAtPose(context, camera, pose, scene.metadata.metersPerCell, palette)) return;
       }
       if (marker) {
         context.beginPath();

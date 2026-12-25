@@ -120,7 +120,7 @@ voice, a gesture, Matter or another clean that took over a plan.
 
 Drag the trail's slider or press play to watch the clean again. The slider's
 colours are the trail's, so a colour on the map shows when the robot was there. The coloured trail
-ends at the dot; the rest of the path stays faint. If a clean crossed maps, choose
+ends at the robot, which faces the way it went; the rest of the path stays faint. If a clean crossed maps, choose
 each trail by its time; **Show trail on saved map** draws it on a matching map. Home
 Assistant keeps 200 paths per robot, up to 1,200 points each. Location gaps stay visible.
 

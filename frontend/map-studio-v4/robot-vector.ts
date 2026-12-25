@@ -20,7 +20,7 @@ const LID = 0.115;
 const LID_INSET = 0.9;
 const BAND: readonly [low: number, high: number] = [0.055, 0.082];
 /** On-screen length the robot never shrinks below, in CSS pixels. */
-export const MIN_PIXELS = 18;
+export const leastPixels = (replay = false): number => replay ? 32 : 18;
 const MAX_SCALE = 8;
 /** Light comes from the map's upper left, in map meters. */
 const LIGHT: Local = [-0.6, 0.8];
@@ -78,6 +78,7 @@ export const drawVectorRobot = (
   project: RobotProjection,
   heading: number,
   palette: CanvasPalette,
+  minPixels = leastPixels(),
 ): boolean => {
   const centre = project(0, 0, 0);
   const front = project(1, 0, 0);
@@ -87,7 +88,7 @@ export const drawVectorRobot = (
     Math.hypot(front.x - centre.x, front.y - centre.y),
     Math.hypot(side.x - centre.x, side.y - centre.y),
   );
-  const scale = Math.min(MAX_SCALE, Math.max(1, MIN_PIXELS / Math.max(1e-6, LENGTH * pixelsPerMeter)));
+  const scale = Math.min(MAX_SCALE, Math.max(1, minPixels / Math.max(1e-6, LENGTH * pixelsPerMeter)));
   const projectAll = (points: readonly Local[], height: number, grow = 1): MapPoint[] | null => {
     const out: MapPoint[] = [];
     for (const [x, y] of points) {

@@ -35,7 +35,7 @@ const progressOf = new WeakMap<RunTrail, readonly (readonly number[])[]>();
 /**
  * How far through the clean each point is, from 0 to 1, by distance travelled,
  * so a charge or a pause uses up no colours. A replay colours the part it
- * shows by the whole trail, so a stretch keeps its colour while the dot moves.
+ * shows by the whole trail, so a stretch keeps its colour while the robot moves.
  */
 export const trailProgress = (trail: RunTrail): readonly (readonly number[])[] => {
   const known = progressOf.get(trail);

@@ -8,13 +8,14 @@ import { formatDateTime, translate } from "./localize";
 import type { Translate } from "./plan-copy";
 import { pointInPolygon } from "./renderer-math";
 import { trailFrameKey } from "./renderer-overlays";
+import { robotGlyph } from "./robot-glyph";
 import type { RunRecord, RunTrail, TrailPoint } from "./run-history-data";
 import { runStarterLabel } from "./run-starter";
 import { runItemResult, runItems, runNextStep, runOutcome, runTitle, runWhen } from "./run-text";
 import { initialWorkspaceState } from "./state";
 import { base, tokens } from "./tokens";
 import { trailColour, trailProgress } from "./trail-colours";
-import { trailUpTo } from "./trail-path";
+import { replayPose, trailUpTo } from "./trail-path";
 
 const RUN_PAGE_TAG = "matic-run-page-v4";
 
@@ -62,7 +63,7 @@ const nearestTime = (times: readonly number[], value: number): number => {
 
 /**
  * One clean from Activity: what happened, and its trail on the map with a
- * player. The map draws the trail up to the player's point, so the dot always
+ * player. The map draws the trail up to the player's point, so the robot always
  * leads it. Nothing here starts a clean. Photos from the same time are slotted.
  */
 export class MaticRunPageV4 extends LitElement {
@@ -290,12 +291,14 @@ dd .ms-icon { flex:none; inline-size:1rem; block-size:1rem; color:var(--ms-accen
     const path = ({ segments }: RunTrail) => segments.filter(({ length }) => length)
       .map((segment) => `M${segment.map((point) => project(point).join()).join("L")}${segment.length > 1 ? "" : "h0"}`).join("");
     const reached = trailUpTo(trail, this.state.trailPoint);
-    const [cx, cy] = project(reached.segments.flat().at(-1)!);
+    const { position, heading } = replayPose(trail, this.state.trailPoint)!;
+    const place = project(position!).join();
     // A lone point still draws: the round caps make a dot of its zero-length line.
     return svg`<svg class="preview" viewBox="0 0 1500 1000" role="img" aria-label=${label}>
       <path class="rest" d=${path(trail)}></path>
       <path d=${path(reached)}></path>
-      <circle cx=${cx} cy=${cy} r="32"></circle>
+      ${heading === null ? svg`<circle r="32" transform=${`translate(${place})`}></circle>`
+        : svg`<g transform=${`translate(${place}) rotate(${-heading * 180 / Math.PI}) scale(.3)`}>${robotGlyph}</g>`}
     </svg>`;
   }
 

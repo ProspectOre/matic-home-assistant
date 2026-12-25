@@ -1,9 +1,10 @@
-import { html, nothing, type TemplateResult } from "lit";
+import { html, nothing, svg, type TemplateResult } from "lit";
 import type { MapZoneOverlay, SceneModel } from "./backend-contracts";
 import type { NoticePlaceholders, WorkspaceState } from "./contracts";
 import type { MapPoint } from "./renderer-camera";
 import { CARPET, PASSES, VENT } from "./overlay-shapes";
 import { trailVisible, visibleZones } from "./renderer-overlays";
+import { robotGlyph } from "./robot-glyph";
 import { TRAIL_COLOURS, trailColour } from "./trail-colours";
 import { backingLinks, trailUpTo } from "./trail-path";
 import { wifiLegend } from "./wifi-legend";
@@ -31,6 +32,7 @@ const zoneSwatch = (kind: MapZoneOverlay["kind"]): string => {
   const edge = `1.5px ${dashed ? "dashed" : "solid"} ${colour && !dashed ? rgb(colour) : "var(--ms-text)"}`;
   return `${colour ? `background:${rgb(colour, ZONE_FILL_ALPHA)};` : ""}border:${edge}`;
 };
+const robotSwatch = svg`<svg viewBox="-210 -130 434 260" aria-hidden="true">${robotGlyph}</svg>`;
 const trailArrow = `--trail-colour:${rgb(trailColour(.5))}`;
 const trailSwatch = `--trail-colours:${TRAIL_COLOURS.map((colour) => rgb(colour)).join(",")}`;
 
@@ -64,7 +66,7 @@ const mapKey = ({ state, t, marked }: MapKeyContext) => {
   return html`<details class="map-key ms-surface ms-surface--floating" ?open=${!compact}>
     <summary>${t("v4_map_key", "Map key")}</summary>
     <ul>${rows.map(([key, style, label]) => html`<li data-key=${key}>
-      <span class="key-swatch" style=${style}></span><span>${label}</span>
+      ${key === "robot" ? robotSwatch : html`<span class="key-swatch" style=${style}></span>`}<span>${label}</span>
     </li>`)}</ul>
   </details>`;
 };
@@ -113,7 +115,7 @@ export const mapLegends = (context: MapLegendsContext) => {
       [data-key=rest] .key-swatch { inline-size: 1.75rem; block-size: 0.125rem; background: var(--ms-text); opacity: .4; }
       [data-key=trail] .key-swatch:dir(rtl) { background: linear-gradient(to left, var(--trail-colours)); }
       [data-key=backing] .key-swatch { inline-size: 1.75rem; block-size: 0.375rem; border-radius: 1rem; background: linear-gradient(var(--trail-colour) 0 33%, #111827 33% 67%, var(--trail-colour) 67%); box-shadow: 0 0 0 1px #111827; }
-      [data-key=robot] .key-swatch { inline-size: 0.875rem; block-size: 0.875rem; margin-inline: 0.1875rem; border-radius: 50%; background: var(--ms-resolved-indicator, var(--ms-accent)); }
+      [data-key=robot] svg { flex: none; inline-size: 1.75rem; block-size: 1rem; }
       [data-key=marked] .key-swatch { inline-size: 0.875rem; block-size: 0.875rem; margin-inline: 0.1875rem; border: 2.5px solid var(--ms-text); border-radius: 50%; box-shadow: 0 0 0 1px var(--ms-surface-card, Canvas); }
       @media (forced-colors: active) {
         .key-swatch { forced-color-adjust: none; }
