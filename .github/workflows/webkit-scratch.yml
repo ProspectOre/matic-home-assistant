@@ -14,17 +14,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        project: [webkit, iphone]
-        include:
-          - project: ipad
-            specs: matic_map map_edits plans household
-        specs:
-          - matic_map
-          - dashboard_card go_to_spot household languages map_edits
-          - map_history photos plans robot_settings
-          - recovery running_clean
-          - interruptions
-          - screens_scratch
+        project: [iphone]
+        specs: [tap_scratch, tap_scratch map_edits]
+        copy: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -42,12 +34,12 @@ jobs:
           npm ci
           npm run -s build:map-studio-v4
           npx playwright install --with-deps webkit > /dev/null
-      - run: npx playwright test --config playwright.webkit.scratch.mjs --project=${{ matrix.project }} $(printf 'tests/live/%s.spec.mjs ' ${{ matrix.specs }})
+      - run: npx playwright test --config playwright.webkit.scratch.mjs --project=${{ matrix.project }} $(printf 'tests/live/%s.spec.mjs ' ${{ matrix.specs }}) --repeat-each=${{ matrix.specs == 'tap_scratch' && 60 || 8 }}
         env:
           WEBKIT_DISABLE_DMABUF_RENDERER: "1"
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: results-${{ matrix.project }}-${{ strategy.job-index }}
+          name: results-${{ matrix.copy }}-${{ strategy.job-index }}
           path: test-results/
           if-no-files-found: ignore
