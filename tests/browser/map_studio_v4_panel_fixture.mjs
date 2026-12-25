@@ -414,6 +414,7 @@ export async function installPanelFixture(page, {
       if (path === "/api/matic_robot/schedules/synthetic-entry") {
         const rows = window.__schedules ??= [];
         const fail = (status, error) => new Response(JSON.stringify({ error }), { status });
+        if (options.method === "GET") await window.__holdSchedules;
         if (options.method === "GET") return window.__schedulesUnread ? fail(503, "robot_unavailable") : json({ schedules: rows, can_add_refill: !window.__noSink,
           rooms: [{ id: "r1", name: "Kitchen" }, { id: "r2", name: "Hall" }] });
         const body = JSON.parse(options.body);

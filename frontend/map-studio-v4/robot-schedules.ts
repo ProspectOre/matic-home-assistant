@@ -397,7 +397,10 @@ li[data-off] .ms-row__lead { color: var(--ms-text-quiet); background: var(--ms-s
     return html`<li ?data-off=${!schedule.enabled}>
       <button class="ms-row" type="button" data-edit=${schedule.id}
         aria-label=${this.#t("v4_schedule_change_named", "Change {name}", { name })} aria-describedby=${`detail-${index}`}
-        @click=${() => this.#edit(schedule)}>${lead}${body}</button>
+        aria-disabled=${String(this.#busy)} @click=${() => {
+          // Until the list is read again, this one's revision may be out of date.
+          if (!this.#busy) this.#edit(schedule);
+        }}>${lead}${body}</button>
       <button class="ms-switch" type="button" role="switch" aria-labelledby=${`name-${index}`} aria-describedby=${`detail-${index}`}
         aria-checked=${String(schedule.enabled)} aria-disabled=${String(this.#held())}
         @click=${() => void this.#change("PUT", { id: schedule.id, revision: schedule.revision, enabled: !schedule.enabled })}></button>

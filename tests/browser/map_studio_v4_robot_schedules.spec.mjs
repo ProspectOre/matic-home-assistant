@@ -349,6 +349,24 @@ test("an add that arrived late keeps what was entered", async ({ page }) => {
   await expect(form.getByLabel("Time")).toHaveValue("07:00");
 });
 
+test("a schedule opens for a change only once its switch's change is read back", async ({ page }) => {
+  const section = await openSchedules(page);
+  await page.evaluate(() => { window.__holdSchedules = new Promise((resolve) => { window.__releaseSchedules = resolve; }); });
+  await section.getByRole("switch", { name: "Morning" }).click();
+  await expect.poll(() => edits(page)).toHaveLength(1);
+  const open = section.getByRole("button", { name: "Change Morning" });
+  await expect(open).toHaveAttribute("aria-disabled", "true");
+  await open.click({ force: true });
+  await expect(section.getByRole("form")).toHaveCount(0);
+
+  await page.evaluate(() => window.__releaseSchedules());
+  await open.click();
+  await section.getByRole("textbox", { name: /^Name/ }).fill("Early");
+  await section.getByRole("button", { name: "Save" }).click();
+  await expect(section.getByRole("status")).toHaveText("The schedule was changed.");
+  expect((await edits(page))[1]).toEqual(["PUT", expect.objectContaining({ id: "0a", revision: "1+", name: "Early" })]);
+});
+
 test("a time that can't be read is asked for, not made up", async ({ page }) => {
   const section = await openSchedules(page, [row({ minute: null })]);
   await section.getByRole("button", { name: "Change Morning" }).click();
