@@ -81,6 +81,7 @@ header p { grid-column:2; }
 .player output { grid-column:2; overflow-wrap:anywhere; }
 .preview { display:block; inline-size:100%; block-size:clamp(9rem, 21dvh, 17rem); border-radius:var(--ms-radius-sm); background:var(--ms-surface-sunken); }
 .preview path { fill:none; stroke:var(--ms-accent); stroke-width:3; stroke-linecap:round; stroke-linejoin:round; vector-effect:non-scaling-stroke; }
+.preview .rest { stroke:var(--ms-text); opacity:.28; }
 .preview circle { fill:var(--ms-accent); stroke:var(--ms-surface-card); stroke-width:2.5; vector-effect:non-scaling-stroke; }
 dl { display:grid; gap:.625rem; margin:0; }
 dl div { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:.5rem; }
@@ -251,11 +252,14 @@ dd .ms-icon { flex:none; inline-size:1rem; block-size:1rem; color:var(--ms-accen
     const scale = Math.min(1320 / x.size, 840 / y.size);
     const project = (point: TrailPoint) =>
       [750 + (point[0] - x.middle) * scale, 500 - (point[1] - y.middle) * scale].map((value) => value.toFixed(2));
-    const segments = trailUpTo(trail, this.state.trailPoint).segments.filter(({ length }) => length);
-    const [cx, cy] = project(segments.at(-1)!.at(-1)!);
+    const path = ({ segments }: RunTrail) => segments.filter(({ length }) => length)
+      .map((segment) => `M${segment.map((point) => project(point).join()).join("L")}${segment.length > 1 ? "" : "h0"}`).join("");
+    const reached = trailUpTo(trail, this.state.trailPoint);
+    const [cx, cy] = project(reached.segments.flat().at(-1)!);
     // A lone point still draws: the round caps make a dot of its zero-length line.
     return svg`<svg class="preview" viewBox="0 0 1500 1000" role="img" aria-label=${label}>
-      <path d=${segments.map((segment) => `M${segment.map((point) => project(point).join()).join("L")}${segment.length > 1 ? "" : "h0"}`).join("")}></path>
+      <path class="rest" d=${path(trail)}></path>
+      <path d=${path(reached)}></path>
       <circle cx=${cx} cy=${cy} r="32"></circle>
     </svg>`;
   }

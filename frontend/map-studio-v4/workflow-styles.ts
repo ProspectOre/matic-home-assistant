@@ -62,8 +62,7 @@ export const shellWorkflowStyles = css`
     .narrow .mobile-sheet:has([run-page][robot-quiet]) .sheet-grip:not(:has(.now-actions, .action-bar, .now-bar button)) { min-block-size:24px; padding-block:0; }
     .narrow .mobile-sheet:has([run-page][robot-quiet]) .sheet-grip:not(:has(.now-actions, .action-bar)) .now-bar:not(:has(button)) { display:none; }
     .narrow .mobile-sheet[data-detent]:not([data-detent="peek"]):has([run-page]) { block-size:auto; max-block-size:60%; }
-    .narrow .mobile-sheet[data-detent]:not([data-detent="peek"]):has([run-page]) .sheet-panel { flex:0 1 auto; }
-    .narrow .mobile-sheet[data-detent]:not([data-detent="peek"]):has([run-page]) .sheet-body { flex:0 1 auto; }
+    .narrow .mobile-sheet[data-detent]:not([data-detent="peek"]):has([run-page]) :is(.sheet-panel, .sheet-body) { flex:0 1 auto; }
     .workspace:has([run-page]) .sheet-scrim { display:none; }
     .workspace.comparison { grid-template-columns: minmax(0, 1fr); }
     .workspace.comparison > .canvas { display: none; }

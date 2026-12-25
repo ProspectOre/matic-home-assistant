@@ -120,8 +120,8 @@ vacuumed, purple mopped, navy both.
 Tap a clean to open its page: how it ended, the result for each room and
 custom area, its trail and any photos from the same time. The trail appears on
 the map by itself. Drag the slider, or press play, to watch the clean again:
-the trail ends at the dot and grows as the dot moves, with the time and room
-beside it. The back arrow returns to the list. When the robot reports what started a clean,
+the coloured trail ends at the dot and grows as the dot moves, and the rest of
+the path stays faint. The time and room show beside the slider. The back arrow returns to the list. When the robot reports what started a clean,
 you can see whether it came from the Matic app, a schedule, the robot's button,
 voice, a gesture or Matter. If another clean took over, the plan shows what started it.
 If a clean crossed maps, choose each trail by its time. **Show trail on saved map**

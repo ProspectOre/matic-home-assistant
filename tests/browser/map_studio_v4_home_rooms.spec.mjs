@@ -839,7 +839,7 @@ test.describe("the plan card", () => {
     await expect.poll(() => focusedText(page)).toMatch(/^button Custom areas/);
     await openSavedMaps(gallery);
     await gallery.getByRole("button", { name: "Back to Activity", exact: true }).click();
-    await expect(gallery.locator(".map-entry button").first()).toBeFocused();
+    await expect(gallery.getByRole("button", { name: "Map history", exact: true })).toBeFocused();
     await spaceTab(gallery, "Home").click();
 
     // A workflow opened another way after a card press drops the card.

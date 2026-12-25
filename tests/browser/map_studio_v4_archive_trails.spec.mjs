@@ -63,7 +63,7 @@ test("Activity previews archived trails by frame and shows a verified matching s
   await expect(choices).toHaveCount(3);
   await expect(choices.nth(1)).toHaveAttribute("aria-pressed", "true");
   const preview = detail.getByRole("img", { name: /Path preview from/ });
-  const drawn = () => preview.locator("path").getAttribute("d").then((path) => path.split("M").length - 1);
+  const drawn = () => preview.locator("path").last().getAttribute("d").then((path) => path.split("M").length - 1);
   await expect(preview).toBeVisible();
   // Three stretches, the middle one a lone point, and the dot at the end.
   await expect.poll(drawn).toBe(3);
@@ -253,10 +253,12 @@ test("a saved map opens directly and an unmatched trail still has a preview @mob
   const preview = clean.getByRole("img");
   const slider = clean.getByRole("slider");
   const saved = clean.getByRole("button",{name:"Show trail on saved map"});
-  const ends = () => preview.locator("path").getAttribute("d").then(path => path.split(/[ML]/u).length - 1);
+  const ends = () => preview.locator("path").last().getAttribute("d").then(path => path.split(/[ML]/u).length - 1);
   // The preview's path stops at the dot, as the map's does.
   await slider.fill("420000");
   await expect.poll(ends).toBe(8);
+  // The rest of the path stays, faint.
+  await expect(preview.locator(".rest")).toHaveAttribute("d", /(?:[ML][^ML]+){12}/u);
   await expect(preview).toBeInViewport({ratio:1});
   await expect(slider).toBeInViewport({ratio:1});
   await expect(spaceTab(gallery, "Activity")).toBeInViewport();
