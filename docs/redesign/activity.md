@@ -2,65 +2,75 @@
 
 [Redesign](README.md) · [Structure](structure.md) · [Map](map.md)
 
-One answer to "what happened in my home?" Cleaning history, Photos, Map
-history and comparison become one timeline. Storage tools move to robot
-settings.
+One answer to "what happened in my home?" A short list of cleans and photo
+checks; each clean opens on a page of its own.
 
-## The timeline
-
-Grouped by day, newest first. Filters: All, Cleans, Photos, Maps, plus a room
-and day filter. The room card opens the matching room directly.
+## The list
 
 ```
+5 cleans in the last 7 days · 3 hr 10 min
+[ All rooms         v]        [Map history]
+
 Today
-  Daily clean           7 of 8 rooms · 52 min        ●○
-  Stopped: low battery · Office not reached
-  Photo tour            6 photos          [▢][▢][▢]
+[map] Daily clean                 9:02 AM · 52 min
+      Kitchen, Hallway + 6
+      Low battery · 7 of 8 rooms
+      Photo trip                 6 photos [▢][▢][▢]
 Yesterday
-  Kitchen               Clean again · 14 min         ●
-  Map updated           Living room changed
+[map] Kitchen                     4:10 PM · 14 min
 ```
 
-| Item | Line 1 | Line 2 | Opens | Tag |
-| --- | --- | --- | --- | --- |
-| Clean | Plan name, or the rooms | Rooms done of total, duration; the ending only when it wasn't a normal finish. The robot's small map of the clean at the end of the row | Run detail | panel (run history) |
-| Photo check or photo | Album name, count | Up to three thumbnails | The album | panel (photo gallery) |
-| Map change | "Map updated" | Rooms whose cells changed, when both maps contain verified coverage and stable room identity; otherwise the difference stays unknown | Saved map | panel |
+- Days run newest first. One filter: a room, when there is more than one.
+- A clean's row is its name, its time, its rooms and the robot's small map.
+  How it ended shows only when it wasn't a normal finish.
+- A photo trip's row shows up to three thumbnails and opens its photos.
+- Saved maps are not events, so they stay out of the list. **Map history**
+  opens them.
+- Cleans started in the Matic app or by its schedules look the same.
 
-Clean items started in the Matic app or by a Matic app schedule are shown the
-same way, with "Started in the Matic app" in the detail.
-
-## Run detail
+## A clean's page
 
 ```
-Daily clean · Today 9:02–9:54                  [Clean again]
-Stopped: low battery
-✓ Hallway  ✓ Kitchen  ✓ Living room  … ✕ Office (not reached)
-[ map: that clean's trail, rooms colored by outcome ]
-◀ 9:02 ───────●──────── 9:54 ▶   (step through the trail)
-Photos from this clean  [▢][▢]
+<  Daily clean
+   Today, 9:02 AM · 52 min
+   Low battery · 7 of 8 rooms
+
+(play) ───────●────────
+       9:31 AM · Kitchen
+
+Hallway                    ✓ Done
+Office                Not reached
+Photos from the same time  [▢][▢]
 ```
 
-- **Clean again** repeats this clean (`redo_last_clean` when it is the last
-  one; otherwise the same rooms and settings with `matic_robot.clean`).
-  "Clean the missed rooms" appears when rooms weren't reached. **panel**.
+- The page replaces the list. Its back arrow, Escape and the browser's Back
+  return to the list with the same row focused; the **Activity** tab goes to
+  the list too.
+- The trail is read and drawn when the page opens. No button asks for it.
+- **The trail ends at the dot.** While the slider moves or the replay plays,
+  the map colours the path up to the dot, so the way the robot came is always
+  the line behind the dot. The path still to come is a faint grey underneath
+  (owner, 2026-12-25). On opening, the dot is at the
+  end and the whole trail shows.
+- Play steps through recorded points at an even pace, for 6 to 30 seconds. It
+  never invents a position between two points. A gap in the record stays a gap.
+- A clean under way has no player: the live map already draws it.
+- A trail recorded on another map is drawn alone, and on the saved map when
+  one is kept. The map draws a past trail only while its clean is open; leaving
+  the page brings the live trail back if it was on.
 - A Smart Stop ending names the room or custom area that finished, as in
   "Smart Stop finished Kitchen, then docked." Older run records without a
   target keep the existing room-only wording. On 2026-12-01, the owner decided
   Smart Stop is set per room or custom area in each plan; the plan-level switch
   goes away. This supersedes both earlier drafts recorded in
   [PRO-229](https://linear.app/prospectore/issue/PRO-229/smart-stop-per-room-and-custom-area-in-each-plan).
-- The map draws a past trail only for the clean that is open. Closing it, or
-  opening another, takes the trail away.
 - A clean that stopped short says how, with the rooms done. Home Assistant
   knows it was asked to stop, not by whom, so the line is "Stopped from Home
   Assistant" and never names a person.
-- The trail uses the run's stored trail and the existing Earlier and Later
-  stepping, as a scrubber. **panel**.
-- "Photos from this clean" are photos taken between its start and end,
-  labeled by time, not claimed as part of it. **panel**.
-- The map is the robot's picture of that clean when it still has one
-  (today's "map of each clean"), else the current map with a note.
+- "Photos from the same time" are photos taken between its start and end, not
+  claimed as part of it.
+- The robot's own picture of the clean opens its coverage when the robot still
+  has it.
 
 ## Saved maps
 
@@ -70,15 +80,15 @@ Comparison is limited to diagnostics.
 
 ## Photos
 
-Choose the **Photos** tab for the full gallery. In **Activity**, the **Photos** filter
-shows photo events in the timeline. Tap a thumbnail to open that photo.
+Choose the **Photos** tab for the full gallery. In **Activity**, tap a photo
+check to open its photos.
 The gallery groups
-photos by check, with separate single photos. Filter by room, viewpoint or star.
+photos by trip, with separate single photos. Filter by room, spot or star.
 Open a photo to swipe through the set, star it, download it or compare it
 with the most recent earlier photo of the same place.
 
-Administrators can take a photo, set up a check and edit privacy here.
-See [Photo checks](../photo-tours.md) for room restrictions and optional AI analysis.
+Administrators can take a photo, choose a spot and edit privacy here.
+See [Photo trips](../photo-tours.md) for room restrictions and optional AI analysis.
 
 ## Robot settings: Map history
 
@@ -92,10 +102,7 @@ the summary appears with its text selected for manual copying. The summary repor
 
 ## Empty and limited states
 
-- When Activity is empty, it says “Cleans, photo checks, and saved maps will appear here.”
-- Photos off: the Photos filter explains how to turn them on, in robot
-  settings, instead of telling the household to press a button that isn't
-  there.
+- When Activity is empty, it says “Cleans and photo trips will appear here.”
 - Not an administrator: Activity shows cleans and photos the household can
   see; storage and comparison are hidden rather than offered with "Retry
   access".

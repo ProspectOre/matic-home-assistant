@@ -202,6 +202,17 @@ test("the GPU uses the same trail segments for the outline and the colours", () 
   assert.equal(forced[0].rings, forced[1].rings, "the entire path remains visible without hue");
 });
 
+test("a replayed trail is coloured up to its point and faint after it", () => {
+  const points = [[0, 0, 0], [1, 0, 5], [2, 0, 10], [3, 0, 15]];
+  const trail = { id: "run-1", mapSessionKey: "session", segments: [points] };
+  const replay = (trailPoint) => overlayShapes(scene(), state({ trail, trailPoint, workflow: "runs" }), PALETTE, true);
+  const [rest, ...reached] = replay(points[1]);
+  assert.equal(rest.rings[0].length, 8, "x and y of all four points");
+  assert.ok(rest.alpha < 0.5 && !rest.trail);
+  assert.deepEqual(reached.map(({ rings, alpha }) => [rings[0].length, alpha]), [[4, 1], [4, 1]]);
+  assert.equal(replay(null).length, 2, "the whole trail has no rest");
+});
+
 test("an archived trail overlays only the loaded saved map with the same frame", () => {
   const trail = { id: "archive", mapSessionKey: "older-frame", segments: [[[1, 2], [1.5, 2]]] };
   const history = state({ workflow: "runs", dataMode: "history", trail,

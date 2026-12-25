@@ -90,13 +90,13 @@ See [go to room](robot-command-actions.md#go-to-room).
 
 See [stay put and emotes](robot-command-actions.md#stay-put-and-emotes).
 
-## Photo checks
+## Photo trips
 
-**Run photo check** (`matic_robot.run_photo_tour`) photographs up to 12 rooms
-or saved viewpoints and returns each photo. Actions also save and delete
-viewpoints and [routes](photo-routes.md). Checks are off until you
+**Run photo trip** (`matic_robot.run_photo_tour`) photographs up to 12 rooms
+or saved spots and returns each photo. Actions also save and delete
+spots and [trips](photo-routes.md). Trips are off until you
 enable them in the integration's privacy and safety settings. See
-[Photo checks](photo-tours.md) for the fields, an example and the safety checks.
+[Photo trips](photo-tours.md) for the fields, an example and the safety checks.
 
 ## Repeat the last clean
 

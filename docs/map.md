@@ -12,8 +12,8 @@ Find the tabs below the [Now bar](#now-bar) on desktop or at the bottom of the p
 
 - **Home** lets you clean everything, choose rooms, clean a saved custom area or draw a new one. **Repeat last clean** names its rooms and lists up to five recent cleans to choose from. The status at the top always says what the robot is doing now, with how the last clean ended on the line under it; tap it to open that clean.
 - **Plans** holds reusable cleaning settings and **Custom areas**. **Run** starts a plan; tap the rest of its row to change it.
-- **Photos** lets you browse photos and plan a photo check.
-- **Activity** groups [cleans, photos, and saved maps](#activity) by day.
+- **Photos** lets you browse photos and send the robot to a spot to take one.
+- **Activity** lists [cleans and photo trips](#activity) by day and opens **Map history**.
 
 The gear opens **Robot settings**. Set **Cleaning defaults**, the cleaning mode and vacuum coverage new plan rooms and one-time cleans start with. Turn **Double-pass mopping**, **Pet-waste avoidance**, **Tiptoe** and **Child lock** on or off, set **Mopping water flow** from 0.5× to 1.5×, set Tiptoe's quiet hours in the robot's time, see a full or missing bag and firmware, open **Matic app schedules** to add, change, turn on or off or remove the cleaning and refill schedules the robot keeps, rename the robot, its floors and the current floor's rooms under **Names**, set **Photo privacy** and **Count app-started cleans**, change **Map display**, manage **Maps and storage** or copy **Map details** for support. While quiet hours are on, Home says when they end.
 With multiple robots, the name appears beside the gear. Switch robots in settings. The area, device or entity ID distinguishes matching names.
@@ -21,19 +21,19 @@ If the **Matic Map** title has a chevron, tap it to open the Home Assistant side
 
 ## Move around
 
-The layers icon opens **Map options**. Choose **3D**, **2D photo** or **2D rooms** for color-coded rooms.
+Under the layers icon, **2D** and **3D** switch the view and keep your place. The compass points the way the map is turned; press it to straighten the map again. The layers icon opens **Map options**. Choose **3D**, **2D photo** or **2D rooms** for color-coded rooms, or press **Turn** and **Tilt** instead of using a gesture.
 Every view faces the same way. Switching tabs, choosing rooms and checking an area keep your map view; what you choose turns blue. Drawing an area needs 2D, and your view returns afterward.
 
 | Input | Move | Zoom | Turn or tilt |
 | --- | --- | --- | --- |
 | Mouse | Drag | Scroll | Right-drag or Shift-drag turns the 3D view |
-| Touch | Drag with one finger | Pinch | Twist two fingers to turn; drag two fingers up or down to tilt |
+| Trackpad | Scroll | Pinch | Twist in Safari |
+| Touch | Drag with one finger | Pinch | Twist two fingers to turn; in 3D, drag two fingers up or down to tilt |
+| Keyboard | Arrows | + and − | [ and ] turn; in 3D, Page Up and Page Down tilt |
 
-A two-finger gesture keeps its starting action until you lift your fingers.
-Tap a room for details. While choosing rooms, tap to add or remove a room.
+A two-finger gesture keeps its starting action until you lift your fingers. Tap a room for details. While choosing rooms, tap to add or remove a room.
 
-The floor menu lists mapped floors. The live map follows the robot between floors.
-If the map fails to load, select **Try again**.
+The floor menu lists mapped floors. The live map follows the robot between floors. If the map fails to load, select **Try again**.
 
 ## Now bar
 
@@ -112,21 +112,21 @@ remove one, see [Zones](zones.md).
 
 ## Activity
 
-**Activity** groups cleans, photo checks and map updates by day, newest first. Open **All types** and choose
-**Cleans**, **Photos** or **Maps** to narrow the list. Filter by room or day, or use
-**Clear filters** to see everything again. Each clean's row shows the robot's
-small map of it, when kept: teal is vacuumed, purple mopped, navy both.
-Open a clean to see how it ended, the result for each room and custom area,
-and any map picture or trail the robot recorded. When the robot reports what started a clean,
-you can see whether it came from the Matic app, a schedule, the robot's button,
-voice, a gesture or Matter. If another clean took over, the plan shows what started it.
-Open each path separately if a clean crossed maps. **Show on saved map** draws the
-path on a matching map when available. Home Assistant keeps up to 200 recent paths
-per robot and 1,200 points per path. Gaps in the robot's location stay visible.
+**Activity** lists cleans and photo trips by day, newest first, with the last
+seven days added up at the top; choose a room to narrow it. A clean's small map
+shows vacuumed floor in teal, mopped in purple, both in navy. Tap a clean for how
+it ended, each room's result, its trail, photos from the same time and, when the
+robot reports it, what started it: the Matic app, a schedule, the robot's button,
+voice, a gesture, Matter or another clean that took over a plan.
+
+Drag the trail's slider or press play to watch the clean again. The coloured trail
+ends at the dot; the rest of the path stays faint. If a clean crossed maps, choose
+each trail by its time; **Show trail on saved map** draws it on a matching map. Home
+Assistant keeps 200 paths per robot, up to 1,200 points each. Location gaps stay visible.
 
 ## Saved maps
 
-**Activity > Maps > Map history** lists saved maps by date, each
+**Activity > Map history** lists saved maps by date, each
 showing one floor, read only and never where the robot is now. With three or
 more, a slider runs from **Oldest** to **Live**. **Mapped floors** appears when
 another floor is mapped. Going back to **Activity** returns to the live floor.

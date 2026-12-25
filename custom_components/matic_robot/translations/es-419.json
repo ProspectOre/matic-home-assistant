@@ -389,7 +389,6 @@
     "v4_key_backing": "Marcha atrás",
     "v4_key_trail_progress": "Recorrido del robot, de antes a después",
     "v4_key_replay": "Posición de la reproducción",
-    "v4_key_robot_now": "Robot ahora",
     "v4_key_marked": "Punto que estás consultando",
     "v4_wifi_samples_note": "El robot mide el Wi-Fi mientras limpia. El color muestra la señal por donde ha pasado.",
     "v4_wifi_loading": "Cargando las mediciones de Wi-Fi…",
@@ -992,7 +991,7 @@
     "v4_count_app_cleans": "Contar las limpiezas iniciadas en la app",
     "v4_count_app_cleans_detail": "Las habitaciones limpiadas desde la app de Matic o sus horarios hacen avanzar las rutinas compartidas.",
     "v4_option_unsaved": "Este cambio no se guardó. Comprueba la conexión e inténtalo de nuevo.",
-    "v4_photo_privacy_detail": "Revisiones con fotos y habitaciones sin fotos",
+    "v4_photo_privacy_detail": "Rutas de fotos y habitaciones sin fotos",
     "v4_saving": "Guardando…",
     "v4_erase_hint_pointer": "Arrastra para borrar · arrastra con el botón derecho o con Espacio para mover el mapa",
     "v4_erase_hint_touch": "Arrastra para borrar · dos dedos para mover el mapa",
@@ -1132,9 +1131,6 @@
     "v4_run_started_matter": "Iniciada por Matter",
     "v4_run_rooms_unknown": "Habitaciones no informadas",
     "v4_run_show_trail": "Mostrar el recorrido en el mapa",
-    "v4_run_preview": "Vista previa",
-    "v4_run_preview_trail": "Vista previa del recorrido",
-    "v4_run_hide_preview": "Ocultar la vista previa",
     "v4_run_trails": "Recorridos de esta limpieza",
     "v4_run_trail_number": "Recorrido {number}",
     "v4_run_trail_preview": "Vista previa del recorrido del {date}",
@@ -1142,11 +1138,8 @@
     "v4_run_trail_empty": "No se registraron puntos en este recorrido.",
     "v4_run_show_trail_saved_map": "Mostrar el recorrido en el mapa guardado",
     "v4_run_battery_short": "Se detuvo antes · Batería baja",
-    "v4_run_hide_trail": "Ocultar el recorrido",
     "v4_run_play": "Reproducir el recorrido",
     "v4_run_pause": "Pausar el recorrido",
-    "v4_run_trail_point": "Punto {number} de {count}",
-    "v4_run_trail_done": "Listo",
     "v4_run_trail_scrub": "Recorrido de la limpieza",
     "v4_coverage": "Cobertura de limpieza",
     "v4_coverage_missing": "No hay mapa disponible para esta limpieza.",
@@ -1161,62 +1154,53 @@
     "v4_runs_robot_unavailable": "Las limpiezas iniciadas desde la app de Matic no se pueden leer ahora.",
     "v4_run_interval": "De {start} a {end}",
     "v4_activity_timeline": "Línea de tiempo de actividad",
-    "v4_activity_filter_kind": "Filtrar por tipo",
-    "v4_activity_all": "Resumen",
-    "v4_activity_cleans": "Limpiezas",
-    "v4_activity_photos": "Fotos",
-    "v4_activity_maps": "Mapas",
+    "v4_activity_week_one": "1 limpieza en los últimos 7 días",
+    "v4_activity_week_other": "{count} limpiezas en los últimos 7 días",
     "v4_activity_filter_room": "Habitación",
-    "v4_activity_filter_day": "Día",
-    "v4_activity_all_days": "Todos los días",
     "v4_activity_all_rooms": "Todas las habitaciones",
-    "v4_activity_photo_tour": "Revisión con fotos",
+    "v4_activity_photo_tour": "Ruta de fotos",
     "v4_activity_photos_one": "{count} foto",
     "v4_activity_photos_other": "{count} fotos",
-    "v4_activity_clear": "Quitar filtros",
     "v4_activity_no_date": "Fecha no informada",
-    "v4_activity_no_matches": "Ninguna actividad coincide con estos filtros.",
-    "v4_activity_photos_empty": "Aún no hay fotos guardadas.",
-    "v4_activity_empty": "Las limpiezas y las revisiones con fotos aparecerán aquí.",
+    "v4_activity_no_matches": "No hay actividad en esta habitación.",
+    "v4_activity_empty": "Las limpiezas y las rutas de fotos aparecerán aquí.",
     "v4_activity_show_more": "Mostrar más",
     "v4_activity_photos_loading": "Cargando fotos…",
     "v4_activity_photos_unavailable": "Home Assistant no puede cargar las fotos ahora. Inténtalo de nuevo.",
-    "v4_activity_maps_empty": "Aún no hay mapas guardados.",
-    "v4_activity_maps_unavailable": "Home Assistant no puede cargar los mapas guardados ahora. Inténtalo de nuevo.",
     "v4_photo_alt": "Foto",
     "v4_photos": "Fotos",
     "v4_photos_filters": "Filtrar fotos",
-    "v4_photos_filter_room": "Habitación o punto de vista",
+    "v4_photos_filter_room": "Habitación o punto",
     "v4_photos_all_rooms": "Todos los lugares",
     "v4_photos_filter_starred": "Solo destacadas",
     "v4_photos_no_matches": "Ninguna foto coincide con estos filtros.",
     "v4_photo_saved": "Ajustes de fotos guardados.",
     "v4_photo_stale": "El mapa o los ajustes de fotos cambiaron. Revisa la privacidad antes de continuar.",
     "v4_photo_unsaved": "No se pudieron guardar estos ajustes. Comprueba la conexión e inténtalo de nuevo.",
-    "v4_photo_charge": "La batería está por debajo del 20%, así que la revisión no terminó. Carga el robot, mira las fotos de abajo e inténtalo de nuevo.",
+    "v4_photo_charge": "La batería está por debajo del 20%, así que la ruta no terminó. Carga el robot, mira las fotos de abajo e inténtalo de nuevo.",
     "v4_photo_blocked": "Las fotos están desactivadas en esta habitación. Elige otra.",
     "v4_snap_unconfirmed": "Home Assistant no puede confirmar la foto. Comprueba el robot y las fotos de abajo antes de intentarlo de nuevo.",
     "v4_snap_map": "El mapa o la privacidad de las fotos cambió, así que no se tomó ninguna foto. Revisa el mapa actual y las habitaciones excluidas en Privacidad de las fotos.",
     "v4_snap_offline": "El robot no tiene conexión, así que no se tomó ninguna foto. Comprueba su conexión e inténtalo de nuevo.",
-    "v4_photo_conflict": "Una limpieza programada empieza pronto, así que la revisión no terminó. Mira las fotos de abajo e inténtalo de nuevo después de la limpieza.",
-    "v4_photo_stopped": "Revisión detenida. Las fotos que tomó están guardadas abajo.",
-    "v4_photo_busy": "El robot está ocupado con otra tarea, así que la revisión no terminó. Mira las fotos de abajo e inténtalo de nuevo cuando la tarea termine.",
+    "v4_photo_conflict": "Una limpieza programada empieza pronto, así que la ruta no terminó. Mira las fotos de abajo e inténtalo de nuevo después de la limpieza.",
+    "v4_photo_stopped": "Ruta detenida. Las fotos que tomó están guardadas abajo.",
+    "v4_photo_busy": "El robot está ocupado con otra tarea, así que la ruta no terminó. Mira las fotos de abajo e inténtalo de nuevo cuando la tarea termine.",
     "v4_photo_ai_failed": "No se recibió respuesta. Revisa la tarea de IA en Home Assistant. Las fotos guardadas están abajo.",
-    "v4_photo_map": "El mapa o la privacidad de las fotos cambió, así que la revisión no terminó. Revisa el mapa actual, las habitaciones excluidas en Privacidad de las fotos y las fotos de abajo.",
-    "v4_photo_wait": "La última revisión fue hace muy poco, así que esta no empezó. Espera el tiempo entre revisiones e inténtalo de nuevo.",
-    "v4_photo_already_running": "Ya hay una revisión con fotos en curso en este robot. Espera a que termine antes de iniciar otra.",
-    "v4_photo_timeout": "La revisión llegó a su límite de tiempo. Comprueba el robot y las fotos de abajo antes de iniciar otra.",
-    "v4_photo_other_floor": "Una parada está en otro piso. Elige una parada en este piso o lleva el robot al piso correcto antes de intentarlo de nuevo.",
+    "v4_photo_map": "El mapa o la privacidad de las fotos cambió, así que la ruta no terminó. Revisa el mapa actual, las habitaciones excluidas en Privacidad de las fotos y las fotos de abajo.",
+    "v4_photo_wait": "La última ruta fue hace muy poco, así que esta no empezó. Espera el tiempo entre rutas e inténtalo de nuevo.",
+    "v4_photo_already_running": "El robot ya está haciendo una ruta de fotos. Espera a que termine antes de iniciar otra.",
+    "v4_photo_timeout": "La ruta llegó a su límite de tiempo. Comprueba el robot y las fotos de abajo antes de iniciar otra.",
+    "v4_photo_other_floor": "Un punto está en otro piso. Elige un punto en este piso o lleva el robot al piso correcto antes de intentarlo de nuevo.",
     "v4_photo_not_sent": "No se envió. Home Assistant se desconectó. Inténtalo de nuevo cuando se vuelva a conectar.",
-    "v4_photo_unconfirmed": "Home Assistant no puede confirmar cómo terminó la revisión. Comprueba el robot y las fotos de abajo antes de intentarlo de nuevo.",
-    "v4_photo_stop_failed": "No se confirmó la detención, así que la revisión puede seguir en curso. Comprueba el robot y pulsa Detener la revisión de nuevo.",
+    "v4_photo_unconfirmed": "Home Assistant no puede confirmar cómo terminó la ruta. Comprueba el robot y las fotos de abajo antes de intentarlo de nuevo.",
+    "v4_photo_stop_failed": "No se confirmó la detención, así que la ruta puede seguir en curso. Comprueba el robot y pulsa Detener la ruta de nuevo.",
     "v4_photo_waiting": "Esperando la foto…",
     "v4_photo_added": "Nueva foto guardada.",
     "v4_photo_pending": "La foto aún no llegó. Vuelve a mirar Fotos en un momento.",
     "v4_photo_privacy": "Privacidad de las fotos",
-    "v4_photo_allow": "Permitir revisiones con fotos",
-    "v4_photo_permission": "Permite que el robot visite las paradas y tome fotos automáticamente.",
-    "v4_photo_interval": "Minutos entre revisiones",
+    "v4_photo_allow": "Permitir rutas de fotos",
+    "v4_photo_permission": "Permite que el robot vaya a un punto y tome fotos allí.",
+    "v4_photo_interval": "Minutos entre rutas",
     "v4_photo_exclude": "Habitaciones sin fotos",
     "v4_photo_door": "Home Assistant comprueba dónde está el robot. La cámara aún puede ver a través de puertas abiertas. La app de Matic tiene ajustes aparte.",
     "v4_photo_no_map": "El mapa de habitaciones no está disponible. Las restricciones actuales se mantienen.",
@@ -1226,73 +1210,57 @@
     "v4_privacy_allowed": "Fotos permitidas",
     "v4_privacy_clear": "Quitar las restricciones de habitaciones que faltan al guardar",
     "v4_photo_save": "Guardar ajustes",
-    "v4_photo_tour": "Revisión con fotos",
-    "v4_photo_off": "Las revisiones con fotos están desactivadas. Actívalas y elige qué habitaciones dejar fuera.",
-    "v4_photo_no_stops": "No hay paradas disponibles. Comprueba el robot, el mapa actual y las habitaciones sin fotos.",
-    "v4_photo_route": "Toca las habitaciones en el mapa en el orden de la visita. El robot vuelve a la base después de la última foto.",
+    "v4_photo_tour": "Ruta de fotos",
+    "v4_photo_off": "Las rutas de fotos están desactivadas. Actívalas y elige qué habitaciones dejar fuera.",
+    "v4_photo_no_stops": "El robot aún no puede ir a ningún sitio. Comprueba el robot, el mapa actual y Privacidad de las fotos.",
     "v4_photos_album_meta": "{day}, {time} · {count}",
     "v4_live_stop_now": "Ahora",
     "v4_live_stop_done": "Guardada",
     "v4_live_stop_missed": "No realizada",
-    "v4_photo_ended": "La revisión terminó antes",
+    "v4_photo_ended": "La ruta terminó antes",
     "v4_photo_missed_arrival": "El robot no pudo llegar.",
     "v4_photo_missed_photo": "No llegó ninguna foto.",
     "v4_photo_no_answer": "La tarea de IA no respondió.",
-    "v4_photo_done": "Revisión terminada",
-    "v4_photo_route_list": "Añade paradas en el orden de la visita. El robot vuelve a la base después de la última foto.",
-    "v4_camera_set": "Cámara definida",
-    "v4_live_stops": "Paradas",
+    "v4_photo_done": "Ruta terminada",
+    "v4_live_stops": "Puntos",
     "v4_photo_why_consent": "No se puede iniciar hasta que permitas compartir las fotos con la tarea de IA.",
     "v4_photo_why_question": "No se puede iniciar hasta que escribas una pregunta para la tarea de IA.",
-    "v4_photo_why_empty": "No se puede iniciar hasta que añadas una parada.",
-    "v4_photo_turns": "Fotos en este punto de vista",
+    "v4_photo_turns": "Fotos en este punto",
     "v4_photo_single": "1 foto",
     "v4_photo_multiple": "{count} fotos",
-    "v4_photo_remove": "Quitar la parada {number}",
-    "v4_photo_add": "Añadir una parada",
+    "v4_photo_remove": "Quitar el punto {number}",
+    "v4_photo_add": "Añadir otro punto",
     "v4_photo_rooms": "Habitaciones",
-    "v4_photo_views": "Puntos de vista",
-    "v4_photo_budget": "{count} de 12 fotos",
+    "v4_photo_views": "Puntos guardados",
     "v4_photo_turn_warn": "El robot gira entre fotos. Comprueba que no pueda ver habitaciones privadas.",
     "v4_photo_ask": "Preguntar a la IA sobre cada foto",
     "v4_photo_task": "Tarea de IA",
     "v4_photo_no_ai": "Sin análisis",
-    "v4_photo_add_ai": "Configura una entidad de tarea de IA en Home Assistant para hacer una pregunta.",
     "v4_photo_question": "Pregunta",
-    "v4_photo_consent": "Enviar cada foto completa y mi pregunta a {task} para esta revisión. Su proveedor puede usar la nube.",
-    "v4_photo_delay": "Próxima revisión disponible en unos {minutes} min.",
-    "v4_photo_start": "Iniciar la revisión",
-    "v4_photo_robot_wait": "Las revisiones con fotos necesitan un robot conectado.",
-    "v4_photo_rooms_wait": "Las revisiones con fotos necesitan el mapa de habitaciones.",
+    "v4_photo_consent": "Enviar cada foto completa y mi pregunta a {task} para esta ruta. Su proveedor puede usar la nube.",
+    "v4_photo_delay": "Próxima ruta disponible en unos {minutes} min.",
+    "v4_photo_robot_wait": "El robot debe estar conectado para ir a un punto.",
+    "v4_photo_rooms_wait": "Hace falta el mapa de habitaciones para ir a un punto.",
     "v4_photo_retry_controls": "Volver a cargar los controles de fotos",
     "v4_photo_controls_failed": "No se pudieron cargar los controles de fotos.",
-    "v4_photo_running": "Revisión en curso",
-    "v4_photo_stop": "Detener la revisión",
+    "v4_photo_running": "Ruta en curso",
+    "v4_photo_stop": "Detener la ruta",
     "v4_photo_take": "Tomar foto",
     "v4_photo_enable": "Comprueba que el robot tenga conexión y que su botón Tomar foto esté habilitado en Home Assistant.",
-    "v4_photo_battery": "El robot no informó su nivel de batería, así que la revisión no terminó. Comprueba el robot y las fotos de abajo, e inténtalo de nuevo en un minuto.",
-    "v4_photo_arrival": "El robot no pudo llegar a una parada, así que la revisión terminó ahí. Revisa el camino o elige otra parada.",
-    "v4_photo_missing": "Una foto no llegó, así que la revisión terminó. Mira las fotos de abajo antes de iniciar otra.",
-    "v4_photo_offline": "El robot no tiene conexión, así que la revisión no terminó. Comprueba su conexión y las fotos de abajo, e inténtalo de nuevo.",
-    "v4_photo_stop_check": "El robot no ha confirmado esta revisión. Comprueba su estado y vuelve a pulsar Detener si hace falta.",
-    "v4_camera_moved": "Este punto está fuera de la habitación. Mueve la cámara o elige Automático.",
-    "v4_camera_direction": "Dirección de la cámara",
-    "v4_camera_saved": "Punto de vista guardado.",
-    "v4_camera_save_error": "No se pudo guardar este punto de vista. Tu parada sigue en la revisión.",
-    "v4_camera_no_center": "Elige un punto dentro de esta habitación en el mapa.",
-    "v4_camera_done": "Listo",
-    "v4_camera_auto": "Automático",
-    "v4_camera_precise": "Definir posición",
-    "v4_camera_hint": "Toca el mapa para apuntar la cámara.",
-    "v4_camera_name": "Nombre del punto de vista",
+    "v4_photo_battery": "El robot no informó su nivel de batería, así que la ruta no terminó. Comprueba el robot y las fotos de abajo, e inténtalo de nuevo en un minuto.",
+    "v4_photo_arrival": "El robot no pudo llegar a un punto, así que la ruta terminó ahí. Revisa el camino o elige otro punto.",
+    "v4_photo_missing": "Una foto no llegó, así que la ruta terminó. Mira las fotos de abajo antes de iniciar otra.",
+    "v4_photo_offline": "El robot no tiene conexión, así que la ruta no terminó. Comprueba su conexión y las fotos de abajo, e inténtalo de nuevo.",
+    "v4_photo_stop_check": "El robot no ha confirmado esta ruta. Comprueba su estado y vuelve a pulsar Detener la ruta si hace falta.",
+    "v4_camera_moved": "Este punto ya no está dentro de su habitación. Toca el mapa para elegir otro.",
+    "v4_camera_direction": "Ángulo de la cámara",
+    "v4_camera_no_center": "Toca un punto dentro de una habitación.",
+    "v4_camera_name": "Nombre del punto",
     "v4_camera_save": "Guardar",
-    "v4_camera_keep": "Guardar como punto de vista",
     "v4_camera_earlier": "Antes",
     "v4_camera_tilt": "Inclinar",
     "v4_camera_turn": "Girar",
     "v4_camera_later": "Después",
-    "v4_camera_remove": "Quitar",
-    "v4_camera_tap": "Toca más habitaciones para añadirlas, o toca una parada para apuntar su cámara.",
     "v4_ask_missing": "Esta foto ya no está disponible.",
     "v4_ask_failed": "No llegó ninguna respuesta. Puedes volver a enviar tu pregunta.",
     "v4_ask": "Preguntar a la IA",
@@ -1308,62 +1276,56 @@
     "v4_ask_obstacles": "¿Hay obstáculos?",
     "v4_ask_wait": "Esperando una respuesta…",
     "v4_ask_send": "Enviar foto y pregunta",
-    "v4_live_changed": "La revisión cambió. Mira la revisión actual antes de detenerla.",
+    "v4_live_changed": "La ruta cambió. Mira la actual antes de detenerla.",
     "v4_live_reconnect": "Reconectando con el robot…",
     "v4_live_dock": "Pidiendo la vuelta a la base",
-    "v4_live_finish": "Terminando la revisión",
+    "v4_live_finish": "Terminando la ruta",
     "v4_live_ai": "Analizando la foto",
     "v4_live_start": "Esperando al robot…",
     "v4_live_count": "{saved} de {total} guardadas",
     "v4_live_stopping": "Deteniendo…",
     "v4_live_saved": "Fotos guardadas",
-    "v4_route_changed": "Esta ruta cambió en Home Assistant, así que la revisión no empezó. Revisa sus paradas y vuelve a iniciarla.",
+    "v4_route_changed": "Esta ruta cambió en Home Assistant, así que no empezó. Revisa sus puntos y vuelve a iniciarla.",
     "v4_route_delete_named": "Eliminar {name}",
-    "v4_route_gone": "Esta ruta se eliminó en Home Assistant. Guárdala de nuevo para conservarla.",
-    "v4_route_updated": "Ruta actualizada.",
+    "v4_route_gone": "Esto se eliminó en Home Assistant. Guárdalo de nuevo para conservarlo.",
+    "v4_route_updated": "Guardado.",
     "v4_route_saved": "Ruta guardada. También tiene un botón en Home Assistant, listo para paneles de control y automatizaciones.",
-    "v4_route_save_failed": "No se pudo guardar la ruta. Comprueba la conexión e inténtalo de nuevo.",
+    "v4_route_save_failed": "No se pudo guardar. Comprueba la conexión e inténtalo de nuevo.",
     "v4_route_deleted": "Se eliminó {name}.",
-    "v4_route_delete_failed": "No se pudo eliminar la ruta. Comprueba la conexión e inténtalo de nuevo.",
-    "v4_photo_tap": "O toca una habitación en el mapa para mirar allí.",
-    "v4_tours_recent": "Última revisión",
-    "v4_photo_new": "Nueva revisión con fotos",
+    "v4_route_delete_failed": "No se pudo eliminar. Comprueba la conexión e inténtalo de nuevo.",
+    "v4_photo_tap": "Toca el mapa para enviar el robot, o toma una foto desde donde está ahora.",
+    "v4_tours_recent": "Última ruta",
+    "v4_photo_new": "Elegir un punto",
     "v4_live_open": "Abrir la foto de {place}",
     "v4_route_last": "Abrir la última foto de {name}, {when}",
-    "v4_route_title": "Rutas de fotos",
+    "v4_route_title": "Puntos y rutas guardados",
     "v4_route_edit": "Editar {name}",
     "v4_route_other_floor": "En otro piso",
     "v4_route_start": "Iniciar {name}",
     "v4_route_run": "Iniciar",
-    "v4_route_update": "Actualizar ruta",
-    "v4_route_save": "Guardar ruta",
     "v4_route_name": "Nombre de la ruta",
-    "v4_route_private": "Home Assistant conserva las paradas y los ángulos de la cámara. Las preguntas a la IA no se guardan.",
+    "v4_route_private": "La pregunta a la IA no se guarda.",
     "v4_route_delete_confirm": "¿Eliminar {name}? También se elimina su botón en Home Assistant, y las automatizaciones que lo usan dejarán de funcionar.",
-    "v4_route_delete": "Eliminar ruta",
     "v4_route_rename": "Cambiar nombre",
     "v4_photo_blocked_named": "Las fotos están desactivadas en {room}. Elige otra habitación.",
-    "v4_photo_full": "Esta revisión ya tiene las 12 fotos. Quita una parada para añadir otra.",
-    "v4_camera_move_hint": "Toca donde debe situarse el robot o usa las flechas.",
-    "v4_photo_add_rest": "Añadir las demás habitaciones",
-    "v4_photo_add_all": "Añadir todas las habitaciones",
+    "v4_photo_full": "Esta ruta ya tiene las 12 fotos. Quita un punto para añadir otro.",
     "v4_route_name_invalid": "Pon a la ruta un nombre de hasta 64 caracteres.",
     "v4_route_name_taken": "Otra ruta ya tiene este nombre. Elige otro.",
-    "v4_route_limit": "Este robot tiene 20 rutas. Elimina una para guardar otra.",
-    "v4_route_unknown": "Esta ruta se eliminó, así que la revisión no empezó.",
-    "v4_route_blocked": "Las fotos están desactivadas en una de estas habitaciones. Quita esa parada y guarda de nuevo.",
+    "v4_route_limit": "Este robot tiene 20 rutas guardadas. Elimina una para guardar otra.",
+    "v4_route_unknown": "Esto se eliminó, así que el robot no salió.",
+    "v4_route_blocked": "Las fotos están desactivadas en una de estas habitaciones. Quita ese punto e inténtalo de nuevo.",
     "v4_route_moved": "Esta ruta está en otro piso. Lleva el robot allí antes de iniciarla.",
-    "v4_route_stop_gone": "Una parada ya no está en el mapa. Edita la ruta y elige otra.",
+    "v4_route_stop_gone": "Un punto ya no está en el mapa. Abre la ruta y elige otro.",
     "v4_route_map": "El mapa del robot no está disponible. Inténtalo de nuevo en un momento.",
     "v4_tours_again": "Ejecutar de nuevo",
-    "v4_tours_review": "Revisar las paradas no disponibles",
+    "v4_tours_review": "Un punto no está disponible",
     "v4_tours_forget": "Quitar {name}",
-    "v4_tours_last_failed": "Este dispositivo no pudo recordar la ruta, así que no se ofrecerá Ejecutar de nuevo. Revisa el almacenamiento del navegador antes de la próxima revisión.",
-    "v4_tours_stale": "Quita las paradas no disponibles o revisa Privacidad de las fotos antes de iniciar.",
-    "v4_tours_missing": "Parada no disponible",
+    "v4_tours_last_failed": "Este dispositivo no pudo recordar la ruta, así que no se ofrecerá Ejecutar de nuevo. Revisa el almacenamiento del navegador antes de la próxima.",
+    "v4_tours_stale": "Quita los puntos no disponibles o revisa Privacidad de las fotos antes de iniciar.",
+    "v4_tours_missing": "Punto no disponible",
     "v4_photos_empty": "Aún no hay fotos.",
     "v4_photos_show_all": "Mostrar todas las fotos",
-    "v4_photos_first": "Las fotos que tomes y las de las revisiones aparecerán aquí.",
+    "v4_photos_first": "Tus fotos aparecerán aquí.",
     "v4_photos_failed": "No se pudieron cargar las fotos.",
     "v4_photos_from_app": "De la app de Matic",
     "v4_photos_loading": "Cargando fotos…",
@@ -1374,11 +1336,10 @@
     "v4_photos_newer": "Más reciente",
     "v4_photos_older": "Más antigua",
     "v4_photos_single": "Fotos sueltas",
-    "v4_photos_tour": "Revisión con fotos",
+    "v4_photos_tour": "Ruta de fotos",
     "v4_photos_app_short": "App de Matic",
     "v4_photos_open": "Abrir foto",
     "v4_photos_starred": "Destacadas",
-    "v4_photos_viewpoints": "Puntos de vista guardados",
     "v4_photos_link_missing": "Esta foto ya no está disponible.",
     "v4_photo_robot_missing": "No se puede abrir esta foto. Su robot ya no está conectado a Home Assistant.",
     "v4_photo_dismiss": "Descartar el mensaje",
@@ -1392,32 +1353,21 @@
     "v4_photos_compare_end": "Mostrar una foto",
     "v4_photos_compare_short": "Comparar",
     "v4_photos_compare": "Comparar con una anterior",
-    "v4_viewpoint_name_invalid": "Pon al punto de vista un nombre de hasta 64 caracteres.",
-    "v4_viewpoint_name_taken": "Otro punto de vista ya tiene este nombre.",
+    "v4_viewpoint_name_invalid": "Pon al punto un nombre de hasta 64 caracteres.",
+    "v4_viewpoint_name_taken": "Otro punto ya tiene este nombre. Elige otro.",
     "v4_viewpoint_name_is_room": "Una habitación ya usa este nombre. Elige otro.",
-    "v4_viewpoint_limit": "Este robot tiene 50 puntos de vista. Elimina uno para guardar otro.",
-    "v4_viewpoint_outside_rooms": "Coloca el punto de vista dentro de una habitación.",
-    "v4_viewpoint_room_no_photo": "Las fotos están desactivadas en esta habitación. Coloca el punto de vista en otra.",
+    "v4_viewpoint_limit": "Este robot tiene 50 puntos guardados. Elimina uno para guardar otro.",
+    "v4_viewpoint_outside_rooms": "Este punto no está dentro de una habitación. Toca un punto dentro de una.",
+    "v4_viewpoint_room_no_photo": "Las fotos están desactivadas en esta habitación. Elige un punto en otra.",
     "v4_viewpoint_in_no_go_zone": "Ese punto está en una zona prohibida o escaleras, o junto a ellas. Muévelo al menos 25 cm.",
     "v4_viewpoint_zones_unavailable": "Las zonas prohibidas del robot no se pueden leer ahora. Inténtalo de nuevo en un momento.",
-    "v4_viewpoint_map_changed": "El mapa del robot cambió. Cancela y vuelve a colocar el punto de vista.",
-    "v4_viewpoint_place_first": "Toca el mapa para colocar el robot.",
-    "v4_viewpoint_save_failed": "No se pudo guardar el punto de vista. Inténtalo de nuevo.",
-    "v4_viewpoint_delete_failed": "No se pudo eliminar el punto de vista. Inténtalo de nuevo.",
-    "v4_viewpoint_delete_confirm": "¿Eliminar {name}? Actualiza las revisiones que usan esta parada antes de ejecutarlas de nuevo.",
-    "v4_viewpoint_delete": "Eliminar punto de vista",
+    "v4_viewpoint_map_changed": "El mapa del robot cambió. Vuelve atrás y elige el punto de nuevo.",
+    "v4_viewpoint_delete_confirm": "¿Eliminar {name}? Las rutas y automatizaciones que usan este punto dejarán de funcionar.",
     "v4_keep": "Conservar",
-    "v4_viewpoint_delete_named": "Eliminar {name}",
     "v4_delete": "Eliminar",
-    "v4_viewpoint_aim": "Toca el mapa para apuntar la cámara.",
-    "v4_viewpoint_turn_left": "Girar 15° a la izquierda",
-    "v4_viewpoint_turn_right": "Girar 15° a la derecha",
-    "v4_viewpoint_move": "Mover",
+    "v4_viewpoint_turn_left": "Girar a la izquierda",
+    "v4_viewpoint_turn_right": "Girar a la derecha",
     "v4_viewpoint_name": "Nombre",
-    "v4_viewpoint_save": "Guardar punto de vista",
-    "v4_viewpoint_none": "Guarda una posición y un ángulo de cámara para futuras revisiones.",
-    "v4_viewpoint_add": "Añadir punto de vista",
-    "v4_viewpoint_no_map": "Conéctate al mapa en vivo para añadir un punto de vista.",
     "v4_robot_trail": "Recorrido del robot",
     "v4_notice_trail_unavailable": "Ese recorrido no está disponible en este mapa.",
     "v4_daily_limit_plan_scope": "Se guarda de inmediato para todos los planes y limpiezas únicas.",
@@ -1542,6 +1492,10 @@
     "v4_comparison_read_only_detail": "Comparación de solo lectura · el mapa en vivo no cambia",
     "v4_comparison_view": "Vista de comparación",
     "v4_comparison_2d": "2D",
+    "v4_straighten_map": "Enderezar el mapa",
+    "v4_map_is_straight": "El mapa está recto",
+    "v4_switch_to_2d": "Cambiar a 2D",
+    "v4_switch_to_3d": "Cambiar a 3D",
     "v4_comparison_3d": "3D",
     "v4_comparison_close": "Cerrar la comparación",
     "v4_comparison_need_two": "Guarda al menos dos mapas para compararlos.",
@@ -1617,11 +1571,11 @@
     "v4_names_note": "La app de Matic también muestra estos nombres.",
     "v4_names_failed": "No se pudieron cargar los nombres. Comprueba que el robot esté conectado e inténtalo de nuevo.",
     "v4_photo_delete": "Eliminar la foto",
-    "v4_photo_set_up": "Configurar revisiones con fotos",
+    "v4_photo_set_up": "Configurar rutas de fotos",
     "v4_queue_stopped_here": "Se detuvo aquí",
     "v4_queue_not_this_time": "Esta vez no",
     "v4_photo_check_running": "Tomando fotos",
-    "v4_photo_check_running_detail": "En Fotos se ve cada parada.",
+    "v4_photo_check_running_detail": "En Fotos se ve cada punto.",
     "v4_run_left": "{rooms} sin terminar",
     "v4_plan_schedule_hint": "Para usarlo con un horario, pulsa su botón Ejecutar {plan} desde una automatización de Home Assistant.",
     "v4_points_more": "Añade 2 puntos más para formar un área",
@@ -1631,7 +1585,23 @@
     "v4_inspect_queue_done": "Hecha en esta limpieza",
     "v4_inspect_queue_absent": "No está en esta limpieza",
     "v4_settings_cleaning": "Limpieza",
-    "v4_settings_map": "Mapa"
+    "v4_settings_map": "Mapa",
+    "v4_spot_move": "Mover el punto",
+    "v4_spot_new": "Nueva foto",
+    "v4_photo_take_all": "Tomar {count} fotos",
+    "v4_spot_then_many": "El robot visita cada punto y vuelve a la base.",
+    "v4_spot_then": "El robot va allí, toma la foto y vuelve a la base.",
+    "v4_photo_now_help": "Desde donde está el robot",
+    "v4_photo_now": "Tomar foto ahora",
+    "v4_spot_aim": "Arrastra la flecha para apuntar la cámara. Toca el mapa para mover el punto.",
+    "v4_spot_choose": "Toca el mapa para elegir el punto exacto en esta habitación.",
+    "v4_spot_next": "Toca el mapa donde el robot deba ir después.",
+    "v4_spot_first": "Toca el mapa donde deba ir el robot.",
+    "v4_spot_pick": "O elige una habitación",
+    "v4_photo_more": "Más opciones",
+    "v4_spot_earlier": "Visitar antes",
+    "v4_spot_later": "Visitar después",
+    "v4_photo_taken": "Foto tomada"
   },
   "config": {
     "flow_title": "{name}",
@@ -1843,16 +1813,16 @@
       },
       "photo_settings": {
         "title": "Privacidad de las fotos",
-        "description": "Las revisiones con fotos mueven el robot por su cuenta. Actívalas solo después de revisar estas protecciones. La lista de habitaciones usa el mapa actual.",
+        "description": "Las rutas de fotos mueven el robot por su cuenta. Actívalas solo después de revisar estas protecciones. La lista de habitaciones usa el mapa actual.",
         "data": {
-          "photo_allow_unattended": "Permitir revisiones con fotos",
+          "photo_allow_unattended": "Permitir rutas de fotos",
           "photo_no_photo_rooms": "Habitaciones sin fotos",
-          "photo_cooldown_minutes": "Tiempo mínimo entre revisiones con fotos (minutos)"
+          "photo_cooldown_minutes": "Tiempo mínimo entre rutas de fotos (minutos)"
         },
         "data_description": {
-          "photo_allow_unattended": "Permite que el robot visite las paradas y tome fotos automáticamente. Puedes tomar fotos sueltas aunque las revisiones estén desactivadas.",
-          "photo_no_photo_rooms": "Las fotos tomadas desde Home Assistant, incluidas las revisiones, se rechazan mientras el robot esté en estas habitaciones. La cámara aún puede ver su interior por una puerta abierta. Si una edición del mapa quita una de estas habitaciones, no se toman fotos hasta que revises esta lista.",
-          "photo_cooldown_minutes": "Espera mínima entre revisiones con fotos, incluidas las que inicia una automatización."
+          "photo_allow_unattended": "Permite que el robot vaya a un punto y tome fotos allí. Puedes tomar fotos sueltas aunque las rutas estén desactivadas.",
+          "photo_no_photo_rooms": "Las fotos tomadas desde Home Assistant, incluidas las rutas, se rechazan mientras el robot esté en estas habitaciones. La cámara aún puede ver su interior por una puerta abierta. Si una edición del mapa quita una de estas habitaciones, no se toman fotos hasta que revises esta lista.",
+          "photo_cooldown_minutes": "Espera mínima entre rutas de fotos, incluidas las que inicia una automatización."
         }
       },
       "native_cleanings": {
@@ -2738,13 +2708,13 @@
       "message": "La parada inteligente ya no está terminando esta habitación o área. Comprueba el robot antes de intentarlo de nuevo."
     },
     "photo_tour_running": {
-      "message": "Ya hay una revisión con fotos en curso en este robot."
+      "message": "El robot ya está haciendo una ruta de fotos."
     },
     "photo_tour_not_opted_in": {
-      "message": "Las revisiones con fotos están desactivadas. Actívalas en Privacidad de las fotos, en los ajustes de Matic (Unofficial), e inténtalo de nuevo."
+      "message": "Las rutas de fotos están desactivadas. Actívalas en Privacidad de las fotos, en los ajustes de Matic (Unofficial), e inténtalo de nuevo."
     },
     "photo_tour_rooms_unavailable": {
-      "message": "El mapa actual o la habitación no están disponibles, así que la revisión con fotos se detuvo sin tomar ninguna foto."
+      "message": "El mapa actual o la habitación no están disponibles, así que la ruta de fotos se detuvo sin tomar ninguna foto."
     },
     "photo_tour_room_unknown": {
       "message": "Home Assistant no puede relacionar {room} con una habitación del mapa actual."
@@ -2753,28 +2723,28 @@
       "message": "Las fotos están desactivadas en esta habitación."
     },
     "photo_tour_schedule_conflict": {
-      "message": "La revisión con fotos podría coincidir con un horario del robot. Inténtalo de nuevo después de ese horario."
+      "message": "La ruta de fotos podría coincidir con un horario del robot. Inténtalo de nuevo después de ese horario."
     },
     "photo_tour_cooldown": {
-      "message": "Otra revisión con fotos se hizo hace poco. Espera {seconds} segundos antes de intentarlo de nuevo."
+      "message": "Otra ruta de fotos se hizo hace poco. Espera {seconds} segundos antes de intentarlo de nuevo."
     },
     "photo_tour_timeout": {
-      "message": "La revisión con fotos llegó a su límite de tiempo. El robot volvió a la base cuando fue seguro hacerlo."
+      "message": "La ruta de fotos llegó a su límite de tiempo. El robot volvió a la base cuando fue seguro hacerlo."
     },
     "photo_tour_dock_timeout": {
-      "message": "La revisión con fotos terminó, pero Home Assistant no pudo confirmar a tiempo que el robot volviera a la base."
+      "message": "La ruta de fotos terminó, pero Home Assistant no pudo confirmar a tiempo que el robot volviera a la base."
     },
     "photo_tour_battery_unknown": {
-      "message": "El nivel de batería del robot no está disponible, así que la revisión con fotos no empezó."
+      "message": "El nivel de batería del robot no está disponible, así que la ruta de fotos no empezó."
     },
     "photo_tour_stopped": {
-      "message": "La revisión con fotos se detuvo porque el robot recibió otra orden o la integración se recargó o deshabilitó."
+      "message": "La ruta de fotos se detuvo porque el robot recibió otra orden o la integración se recargó o deshabilitó."
     },
     "photo_tour_robot_busy": {
       "message": "El robot está ocupado con una limpieza o volviendo a la base. Toma las fotos cuando esté en la base."
     },
     "photo_tour_low_battery": {
-      "message": "La batería está al {battery}%. Una revisión con fotos necesita al menos el 20%."
+      "message": "La batería está al {battery}%. Una ruta de fotos necesita al menos el 20%."
     },
     "photo_tour_no_arrival": {
       "message": "El robot no llegó a {room} a tiempo, así que no se tomó ninguna foto allí."
@@ -2783,7 +2753,7 @@
       "message": "El robot llegó a {room}, pero no llegó ninguna foto nueva."
     },
     "photo_tour_unreachable": {
-      "message": "El robot dejó de responder durante la revisión con fotos."
+      "message": "El robot dejó de responder durante la ruta de fotos."
     },
     "daily_room_limit_reached": {
       "message": "Esta habitación llegó a su límite diario de limpiezas. Sube el límite en Matic Map o límpiala mañana."
@@ -2816,7 +2786,7 @@
       "message": "Este robot ya tiene {limit} rutas de fotos. Elimina una antes de guardar otra."
     },
     "photo_route_room_no_photo": {
-      "message": "Las fotos están desactivadas en {room}, así que no puede ser una parada de una ruta."
+      "message": "Las fotos están desactivadas en {room}, así que una ruta no puede parar allí."
     },
     "photo_route_map_unavailable": {
       "message": "El mapa del robot no está disponible ahora, así que sus rutas de fotos no se pueden guardar ni iniciar. Inténtalo de nuevo en un momento."
@@ -2825,28 +2795,28 @@
       "message": "{route} está en otro piso. Primero lleva el robot a ese piso."
     },
     "photo_route_stop_gone": {
-      "message": "{stop} ya no está en el mapa. Edita {route} y elige otra parada."
+      "message": "{stop} ya no está en el mapa. Abre {route} y elige otro punto."
     },
     "viewpoint_unknown": {
-      "message": "No hay ningún punto de vista llamado {viewpoint}."
+      "message": "No hay ningún punto de fotos llamado {viewpoint}."
     },
     "viewpoint_name_invalid": {
-      "message": "Pon al punto de vista un nombre de hasta 64 caracteres."
+      "message": "Pon al punto un nombre de hasta 64 caracteres."
     },
     "viewpoint_name_taken": {
-      "message": "Ya existe un punto de vista llamado {viewpoint}. Elimínalo primero o elige otro nombre."
+      "message": "Ya existe un punto de fotos llamado {viewpoint}. Elimínalo primero o elige otro nombre."
     },
     "viewpoint_name_is_room": {
       "message": "{viewpoint} es el nombre de una habitación. Elige un nombre que no sea de una habitación, para que una parada o una foto pedida allí no sea ambigua."
     },
     "viewpoint_limit": {
-      "message": "Este robot ya tiene {limit} puntos de vista. Elimina uno antes de guardar otro."
+      "message": "Este robot ya tiene {limit} puntos de fotos. Elimina uno antes de guardar otro."
     },
     "viewpoint_outside_rooms": {
-      "message": "Un punto de vista debe estar dentro de una habitación del mapa actual."
+      "message": "Un punto de fotos debe estar dentro de una habitación del mapa actual."
     },
     "viewpoint_room_no_photo": {
-      "message": "Las fotos están desactivadas en {room}, así que no se puede guardar un punto de vista allí."
+      "message": "Las fotos están desactivadas en {room}, así que no se puede guardar un punto allí."
     },
     "viewpoint_in_no_go_zone": {
       "message": "Ese punto está en una zona prohibida o escaleras, o junto a ellas. Elige un punto a 25 cm o más."
@@ -2867,10 +2837,10 @@
       "message": "La limpieza terminó antes de poder enviar el robot a ese punto. Inténtalo de nuevo."
     },
     "viewpoint_task_changed": {
-      "message": "La limpieza terminó antes de poder enviar el robot al punto de vista. Inténtalo de nuevo."
+      "message": "La limpieza terminó antes de poder enviar el robot al punto. Inténtalo de nuevo."
     },
     "viewpoint_map_unavailable": {
-      "message": "El mapa del robot no está disponible, así que el punto de vista no se puede guardar."
+      "message": "El mapa del robot no está disponible, así que el punto no se puede guardar."
     },
     "viewpoint_pose_unavailable": {
       "message": "La posición y la dirección del robot se desconocen ahora. Indica x, y y orientación, o inténtalo de nuevo cuando el robot informe dónde está."
@@ -2879,13 +2849,13 @@
       "message": "Las zonas prohibidas del robot no se pueden leer ahora, así que el punto no se puede comprobar. Inténtalo de nuevo en un momento."
     },
     "photo_tour_zones_unavailable": {
-      "message": "Las zonas prohibidas del robot no se pueden leer ahora, así que las paradas en puntos de vista no se pueden comprobar. Inténtalo de nuevo en un momento."
+      "message": "Las zonas prohibidas del robot no se pueden leer ahora, así que los puntos no se pueden comprobar. Inténtalo de nuevo en un momento."
     },
     "photo_tour_viewpoint_in_no_go_zone": {
       "message": "{viewpoint} está ahora en una zona prohibida o escaleras, o junto a ellas. Elimínalo y guárdalo de nuevo a 25 cm o más."
     },
     "photo_tour_viewpoint_room_gone": {
-      "message": "El punto de vista {viewpoint} ya no está dentro de la habitación en la que se guardó. Elimínalo y guárdalo de nuevo."
+      "message": "El punto {viewpoint} ya no está dentro de la habitación en la que se guardó. Elimínalo y guárdalo de nuevo."
     }
   },
   "issues": {
@@ -3092,24 +3062,24 @@
       }
     },
     "run_photo_tour": {
-      "name": "Ejecutar revisión con fotos",
-      "description": "Envía el robot a cada parada por turno, toma sus fotos y vuelve a la base. Una parada es una habitación, donde el robot elige el lugar, o un punto de vista guardado, donde mira en la dirección guardada. Devuelve la parada, la hora y el enlace de cada foto, y las paradas que no pudo hacer.",
+      "name": "Ejecutar ruta de fotos",
+      "description": "Envía el robot a cada parada por turno, toma sus fotos y vuelve a la base. Una parada es una habitación, donde el robot elige el lugar, o un punto guardado, donde mira en la dirección guardada. Devuelve la parada, la hora y el enlace de cada foto, y las paradas que no pudo hacer.",
       "fields": {
         "route": {
-          "name": "Ruta",
+          "name": "Ruta guardada",
           "description": "Una ruta de fotos guardada, por nombre o ID. Usa esto o las paradas, no ambos."
         },
         "stops": {
           "name": "Paradas",
-          "description": "Se visitan en este orden, hasta 12 fotos en total. Cada parada es una habitación o un punto de vista guardado, por nombre o ID. En un punto de vista, un número de fotos alrededor de 2 a 4 gira el robot en el lugar y toma esa cantidad de fotos. Usa esto o una ruta, no ambos."
+          "description": "Se visitan en este orden, hasta 12 fotos en total. Cada parada es una habitación o un punto guardado, por nombre o ID. En un punto, un número de fotos alrededor de 2 a 4 gira el robot en el lugar y toma esa cantidad de fotos. Usa esto o una ruta, no ambos."
         },
         "report_failures": {
           "name": "Informar de los fallos en la respuesta",
-          "description": "En lugar de hacer fallar la acción, devuelve cada robot cuya revisión no pudo terminar con el motivo, el mensaje de error y las fotos que ya tomó, y continúa con los demás robots."
+          "description": "En lugar de hacer fallar la acción, devuelve cada robot cuya ruta no pudo terminar con el motivo, el mensaje de error y las fotos que ya tomó, y continúa con los demás robots."
         },
         "skip_cooldown": {
           "name": "Omitir la espera",
-          "description": "Empieza aunque se haya hecho una revisión dentro del tiempo de espera definido en los ajustes de la integración. Úsalo para una revisión que pidió una persona, por ejemplo con un botón, no para una que inició un sensor."
+          "description": "Empieza aunque se haya hecho una ruta dentro del tiempo de espera definido en los ajustes de la integración. Úsalo para una ruta que pidió una persona, por ejemplo con un botón, no para una que inició un sensor."
         },
         "full_resolution": {
           "name": "Enviar la foto completa",
@@ -3118,12 +3088,12 @@
       }
     },
     "save_photo_viewpoint": {
-      "name": "Guardar punto de vista de fotos",
-      "description": "Guarda un punto y una dirección con nombre en el mapa de un robot para las revisiones con fotos. Sin x, y y orientación, guarda dónde está el robot y hacia dónde mira. Solo administradores.",
+      "name": "Guardar punto de fotos",
+      "description": "Guarda un punto y una dirección con nombre en el mapa de un robot para las rutas de fotos. Sin x, y y orientación, guarda dónde está el robot y hacia dónde mira. Solo administradores.",
       "fields": {
         "name": {
           "name": "Nombre",
-          "description": "Cómo llamar al punto de vista, por ejemplo Puerta principal."
+          "description": "Cómo llamar al punto, por ejemplo Puerta principal."
         },
         "x": {
           "name": "X",
@@ -3140,35 +3110,35 @@
       }
     },
     "delete_photo_viewpoint": {
-      "name": "Eliminar punto de vista de fotos",
-      "description": "Elimina un punto de vista de fotos guardado de un robot. Solo administradores.",
+      "name": "Eliminar punto de fotos",
+      "description": "Elimina un punto de fotos guardado de un robot. Solo administradores.",
       "fields": {
         "viewpoint": {
-          "name": "Punto de vista",
-          "description": "El nombre o ID del punto de vista."
+          "name": "Punto guardado",
+          "description": "El nombre o ID del punto."
         }
       }
     },
     "save_photo_route": {
       "name": "Guardar ruta de fotos",
-      "description": "Guarda una lista de paradas con nombre para las revisiones con fotos y añade un botón que la ejecuta. Una ruta con el mismo nombre se reemplaza. Solo administradores.",
+      "description": "Guarda una lista de paradas con nombre como ruta de fotos y añade un botón que la ejecuta. Se reemplaza una ruta con el mismo nombre. Solo administradores.",
       "fields": {
         "name": {
           "name": "Nombre",
-          "description": "Cómo llamar a la ruta, por ejemplo Revisión de la mañana."
+          "description": "Cómo llamar a la ruta, por ejemplo, Fotos de la mañana."
         },
         "stops": {
           "name": "Paradas",
-          "description": "Se visitan en este orden, hasta 12 fotos en total. Cada parada es una habitación o un punto de vista guardado, por nombre o ID. En un punto de vista, un número de fotos alrededor de 2 a 4 gira el robot en el lugar y toma esa cantidad de fotos."
+          "description": "Se visitan en este orden, hasta 12 fotos en total. Cada parada es una habitación o un punto guardado, por nombre o ID. En un punto, un número de fotos alrededor de 2 a 4 gira el robot en el lugar y toma esa cantidad de fotos."
         }
       }
     },
     "delete_photo_route": {
       "name": "Eliminar ruta de fotos",
-      "description": "Elimina una ruta de fotos guardada y su botón de un robot. Solo administradores.",
+      "description": "Elimina de un robot una ruta de fotos guardada y su botón. Solo administradores.",
       "fields": {
         "route": {
-          "name": "Ruta",
+          "name": "Ruta guardada",
           "description": "El nombre o ID de la ruta."
         }
       }

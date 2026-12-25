@@ -114,17 +114,18 @@ test("one chosen room adds Go to room beside Clean", async ({ page }) => {
   }
 });
 
-test("the camera and map controls stay while choosing rooms, and Draw takes the camera's place", async ({ page }) => {
+test("the compass, 2D/3D and Map options stay while choosing rooms, and Draw takes their place", async ({ page }) => {
   const gallery = await loadGallery(page, { scenario: "rooms", viewport: { width: 1024, height: 900 } });
   await expect(canvas(gallery).getByRole("img", { name: /^Live map for House/ })).toBeVisible();
-  await expect(gallery.getByRole("toolbar", { name: "Map camera controls" })).toBeVisible();
+  const buttons = ["Straighten map", "Switch to 2D"].map((name) => gallery.getByRole("button", { name, exact: true }));
+  for (const button of buttons) await expect(button).toBeVisible();
   await gallery.getByRole("button", { name: "Map options", exact: true }).click();
   const view = gallery.getByRole("group", { name: "View", exact: true });
   await expect(view.getByRole("button", { name: "3D", exact: true })).toHaveAttribute("aria-pressed", "true");
   await view.getByRole("button", { name: "Fit map", exact: true }).click();
   await expect.poll(async () => (await snapshot(page)).cameras.three?.zoom).toBe(1);
   await gallery.evaluate((element) => element.setScenario("draw"));
-  await expect(gallery.getByRole("toolbar", { name: "Map camera controls" })).toHaveCount(0);
+  for (const button of buttons) await expect(button).toHaveCount(0);
   await expect(gallery.getByRole("toolbar", { name: "Draw area tools" })).toBeVisible();
 });
 

@@ -12,7 +12,7 @@ import { RendererCamera, angle, type CameraOrigin, type CameraState, type MapPoi
 import { RendererGl, advanceUpload, samePointLayout, validDeltaBlocks, type GpuUpload } from "./renderer-gl";
 import { containsMapPoint, roomAt, roomCandidatesAt } from "./renderer-hit-test";
 import { RendererModules, type ModuleCallbacks } from "./renderer-modules";
-import { FallbackRaster, RendererOverlay, layersNeeded, roomColours } from "./renderer-overlays";
+import { FallbackRaster, RendererOverlay, layersNeeded, replaying, roomColours } from "./renderer-overlays";
 
 export type { CameraState, MapPoint } from "./renderer-camera";
 export type { RendererModuleName, RendererModuleStatus } from "./renderer-modules";
@@ -249,10 +249,6 @@ export class RendererController {
   }
 
   orbitBy(deltaX: number, deltaY: number): void {
-    if (this.#pendingFollow && this.#view.current.orthographic) {
-      this.setCamera({ ...this.camera, yaw: this.camera.yaw + deltaX * 0.006 });
-      return;
-    }
     this.#view.orbitBy(deltaX, deltaY);
     this.#cameraFollow?.adjust();
   }
@@ -375,7 +371,10 @@ export class RendererController {
     const leftTop = forcesTop(previous) && !forcesTop(state);
     if (!previous || previous.view !== state.view || enteredTop || leftTop || leftArea
       || (!holdingScene && (cameraContextChanged || liveCameraChanged))) {
-      this.#view.applyPreferred(view, state, rebasedPreferences);
+      // While the map is being verified the store has no camera to carry to the other view.
+      const carried = previous && previous.view !== state.view && state.dataMode === "live" && !liveKey && !cameraContextChanged
+        && !enteredTop && !leftTop && !this.#view.fitActive ? { [view]: this.#view.carried() } : null;
+      this.#view.applyPreferred(view, state, rebasedPreferences ?? carried);
     }
     if (state.workflow === "areaReview" && (previous?.workflow !== "areaReview" || previous.view !== state.view)) {
       this.#reviewArea();
@@ -784,7 +783,7 @@ export class RendererController {
     const camera = this.#view.current;
     geometry?.draw(this.#view.matrix, width, height, this.#pixelRatio(),
       height / (2 * camera.distance * (camera.orthographic ? 1 : Math.tan(PERSPECTIVE_FIELD_OF_VIEW / 2))));
-    const pose = this.#state && canShowExactPose(this.#state) ? this.#state.resources.pose.value : null;
+    const pose = this.#state && canShowExactPose(this.#state) && !replaying(this.#state) ? this.#state.resources.pose.value : null;
     this.#robot()?.draw(this.#view, pose, this.#overlay.palette.accent);
   }
 

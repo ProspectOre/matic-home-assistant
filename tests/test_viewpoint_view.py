@@ -87,7 +87,23 @@ async def test_saves_a_viewpoint_on_the_shown_map(save: AsyncMock) -> None:
         "heading": 0.5,
         "room_id": "kitchen",
     }
-    save.assert_awaited_once_with(entry, FLOOR, "Stove", x=1.5, y=2.0, heading=0.5)
+    save.assert_awaited_once_with(
+        entry, FLOOR, "Stove", x=1.5, y=2.0, heading=0.5, viewpoint_id=None
+    )
+
+
+async def test_replaces_a_viewpoint_by_id(save: AsyncMock) -> None:
+    entry = _entry()
+    replaced = await MaticViewpointView().put(_Request(entry, BODY), "e", "vp-1")
+    # A name is not an ID here, and a deleted viewpoint is not saved again.
+    missing = await MaticViewpointView().put(_Request(entry, BODY), "e", "Stove")
+
+    assert replaced.status == 200
+    assert json.loads(replaced.body)["viewpoint_id"] == "vp-1"
+    assert missing.status == 404
+    save.assert_awaited_once_with(
+        entry, FLOOR, "Stove", x=1.5, y=2.0, heading=0.5, viewpoint_id="vp-1"
+    )
 
 
 @pytest.mark.parametrize(
@@ -173,6 +189,10 @@ async def test_an_unloaded_robot_deletes_nothing() -> None:
 async def test_only_an_administrator_changes_viewpoints() -> None:
     with pytest.raises(Unauthorized):
         await MaticViewpointsView().post(_Request(_entry(), BODY, admin=False), "e")
+    with pytest.raises(Unauthorized):
+        await MaticViewpointView().put(
+            _Request(_entry(), BODY, admin=False), "e", "vp-1"
+        )
     with pytest.raises(Unauthorized):
         await MaticViewpointView().delete(_Request(_entry(), admin=False), "e", "vp-1")
     assert MaticViewpointsView.requires_auth and MaticViewpointView.requires_auth

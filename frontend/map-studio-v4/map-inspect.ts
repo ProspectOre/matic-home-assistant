@@ -6,9 +6,9 @@ import { formatList } from "./localize";
 import { formatDuration, formatRelativeDate } from "./time-formats";
 import type { MapPoint } from "./renderer-camera";
 import { pointInPolygon } from "./renderer-math";
-import { trailVisible, visibleZones } from "./renderer-overlays";
-import type { TrailPoint } from "./run-history-data";
-import { backingLinks } from "./trail-path";
+import { replaying, trailVisible, visibleZones } from "./renderer-overlays";
+import type { RunTrail, TrailPoint } from "./run-history-data";
+import { backingLinks, trailUpTo } from "./trail-path";
 import { resolveSceneRoom } from "./spatial-identity";
 import { statusCopy } from "./shell-presentation";
 import { canFollowRobot, canSelectRooms, canShowExactPose, canStartMotion, heldReasonKey, roomKey } from "./state";
@@ -30,7 +30,7 @@ export type Inspected =
   /** `spot` is the map key a tapped point belongs to; a room opened by a link has none. */
   | { readonly kind: "room"; readonly roomId: string; readonly at: MapPoint; readonly spot?: string; readonly stain?: StainDraft }
   | { readonly kind: "zone"; readonly zone: MapZoneOverlay; readonly at: MapPoint; readonly removal?: { readonly busy?: boolean; readonly problem?: string } }
-  | { readonly kind: "trail"; readonly point: TrailPoint; readonly scrub?: boolean };
+  | { readonly kind: "trail"; readonly point: TrailPoint };
 
 /** Taps inspect the live map on home and in Cleaning history; the other workflows use them to pick. */
 const canInspect = (state: WorkspaceState): boolean =>
@@ -42,6 +42,31 @@ const REACH_PIXELS = 22;
 
 const insideZone = (zone: MapZoneOverlay, { x, y }: MapPoint): boolean =>
   pointInPolygon(x, y, zone.outline) && !zone.holes.some((hole) => pointInPolygon(x, y, hole));
+
+const nearestPoint = (trail: RunTrail, pixels: (x: number, y: number) => number): TrailPoint | null => {
+  let nearest: TrailPoint | null = null;
+  let best = REACH_PIXELS;
+  for (const point of trail.segments.flat()) {
+    const distance = pixels(point[0], point[1]);
+    if (distance < best) [nearest, best] = [point, distance];
+  }
+  return nearest;
+};
+
+/** Screen distance from a tapped map point; one that does not project, as behind the camera, is out of reach. */
+const pixelsFrom = (at: MapPoint, toScreen: (point: MapPoint) => MapPoint | null) => {
+  const here = toScreen(at);
+  return (x: number, y: number): number => {
+    const there = here && toScreen({ x, y });
+    return here && there ? Math.hypot(there.x - here.x, there.y - here.y) : Infinity;
+  };
+};
+
+/** A tap on the part of a past trail the map shows moves the replay there. */
+export const replayTap = (state: WorkspaceState, at: MapPoint, toScreen: (point: MapPoint) => MapPoint | null): WorkspaceIntent | null => {
+  const point = nearestPoint(trailUpTo(state.trail!, state.trailPoint), pixelsFrom(at, toScreen));
+  return point && { type: "inspect-trail-point", point };
+};
 
 /**
  * The topmost thing under a map point: the robot, then a trail point, a
@@ -55,23 +80,12 @@ export const inspectAt = (
 ): Inspected | null => {
   if (!canInspect(state)) return null;
   // Measured on screen, since a tilted view squeezes the far side of the map.
-  // A point that does not project, as behind the camera, is out of reach.
-  const here = toScreen(at);
-  const pixels = (x: number, y: number): number => {
-    const there = here && toScreen({ x, y });
-    return here && there ? Math.hypot(there.x - here.x, there.y - here.y) : Infinity;
-  };
-  const position = canShowExactPose(state) ? state.resources.pose.value?.position : null;
+  const pixels = pixelsFrom(at, toScreen);
+  const position = canShowExactPose(state) && !replaying(state) ? state.resources.pose.value?.position : null;
   if (position && pixels(position[0], position[1]) < REACH_PIXELS) return { kind: "robot" };
-  if (trailVisible(state)) {
-    let nearest: TrailPoint | null = null;
-    let best = REACH_PIXELS;
-    for (const point of state.trail!.segments.flat()) {
-      const distance = pixels(point[0], point[1]);
-      if (distance < best) [nearest, best] = [point, distance];
-    }
-    if (nearest) return { kind: "trail", point: nearest };
-  }
+  // A past clean's trail moves its replay instead (replayTap).
+  const nearest = trailVisible(state) && !replaying(state) ? nearestPoint(state.trail!, pixels) : null;
+  if (nearest) return { kind: "trail", point: nearest };
   // A carpet or hard-floor zone can fill a room, whose card then leads to it.
   const zones = visibleZones(state)?.filter((candidate) => insideZone(candidate, at)) ?? [];
   const zone = zones.find(({ kind }) => !isFloorZone(kind));
@@ -182,6 +196,32 @@ export const drawInspectMarker = (
   context.lineWidth = 2.5;
   context.strokeStyle = rgba(palette.text, 1);
   context.stroke();
+};
+
+/** Where the robot was at the replay's position, with a tip the way it faced when the trail recorded that. */
+export const drawReplayDot = (
+  context: CanvasRenderingContext2D, state: WorkspaceState, palette: CanvasPalette,
+  project: (x: number, y: number) => MapPoint | null,
+): void => {
+  if (!replaying(state)) return;
+  const point = trailUpTo(state.trail!, state.trailPoint).segments.flat().at(-1);
+  const at = point && project(point[0], point[1]);
+  if (!at) return;
+  const heading = point[3];
+  const ahead = heading === undefined ? null : project(point[0] + Math.cos(heading) * .1, point[1] + Math.sin(heading) * .1);
+  context.beginPath();
+  if (ahead && Math.hypot(ahead.x - at.x, ahead.y - at.y) > .5) {
+    const angle = Math.atan2(ahead.y - at.y, ahead.x - at.x);
+    context.arc(at.x, at.y, 9, angle + .8, angle - .8 + 2 * Math.PI);
+    context.lineTo(at.x + Math.cos(angle) * 16, at.y + Math.sin(angle) * 16);
+    context.closePath();
+  } else context.arc(at.x, at.y, 9, 0, Math.PI * 2);
+  context.lineJoin = "round";
+  context.lineWidth = 6;
+  context.strokeStyle = rgba(palette.onAccent, 1);
+  context.stroke();
+  context.fillStyle = rgba(palette.accent, 1);
+  context.fill();
 };
 
 /** Shoelace area of a ring, in the square of its units. */
@@ -412,8 +452,6 @@ const robotDetails = (context: InspectContext): Details => {
 /** The details card for what was tapped, with the actions that fit the robot's state. */
 export const inspectPanel = (context: InspectContext) => {
   const { inspected, t, close } = context;
-  // On a phone the scrubber already shows the position. Keep the map clear.
-  if (inspected.kind === "trail" && inspected.scrub) return nothing;
   const details = inspected.kind === "robot" ? robotDetails(context)
     : inspected.kind === "room" ? roomDetails(context, inspected)
       : inspected.kind === "zone" ? zoneDetails(context, inspected)

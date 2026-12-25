@@ -261,7 +261,7 @@ export class OverlayGeometry {
     next.length = 0;
     next.push(scene.metadata, palette, state.labelsVisible, roomColours(state), state.dataMode, state.floor.readOnly,
       state.selection.floorId, state.floorTypes, state.wifiSignal, state.liveCoverage,
-      visibleZones(state), trailVisible(state) ? state.trail : null, state.workflow,
+      visibleZones(state), trailVisible(state) ? state.trail : null, state.trailPoint, state.workflow,
       state.selection.roomIds, state.planDraft.rooms, state.resources.plans.value?.rooms,
       state.resources.areas.value?.rooms);
     if (next.length === this.#inputs.length && next.every((value, index) => value === this.#inputs[index])) return;

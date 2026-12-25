@@ -1,4 +1,4 @@
-"""The Photo check on alert blueprint driving the simulated robot.
+"""The Photo trip on alert blueprint driving the simulated robot.
 
 The blueprint, the tour, the client and the signed photo link are real; only
 the phone is a fake notify action that records what it would show.
@@ -173,7 +173,7 @@ async def test_a_low_battery_is_reported_and_the_robot_stays_put(
     hass.states.async_set(DOOR, "on", {"friendly_name": "Front door"})
     shown = await phone.wait_for(2)
 
-    assert shown[-1]["message"] == "The robot's battery is too low for a photo check."
+    assert shown[-1]["message"] == "The robot's battery is too low for a photo trip."
     assert robot.received() == []
 
 
@@ -193,7 +193,7 @@ async def test_send_home_from_the_phone_ends_the_check(
     hass.bus.async_fire("mobile_app_notification_action", {"action": button["action"]})
     shown = await phone.wait_for(2)
 
-    assert shown[-1]["message"] == "Photo check stopped."
+    assert shown[-1]["message"] == "Photo trip stopped."
     assert "image" not in shown[-1]["data"]
     # The check stops before the dock command reaches the robot.
     async with asyncio.timeout(5):
@@ -226,7 +226,7 @@ async def test_a_reported_failure_carries_the_translated_message(
                 "error": {
                     "reason": "photo_tour_low_battery",
                     "message": (
-                        "The battery is at 10%. A photo check needs at least 20%"
+                        "The battery is at 10%. A photo trip needs at least 20%"
                     ),
                 },
             }

@@ -214,6 +214,10 @@ test("opening a clean in Full map leaves Full map for the clean", async ({ page 
 
 test("opening a clean from robot settings focuses its place, not the robot's name", async ({ page }) => {
   const gallery = await loadGallery(page, "ready", false);
+  // Activity's code already loaded: its buttons are there as soon as it opens.
+  await send(gallery, { type: "open-space", space: "activity" });
+  await expect(gallery.getByRole("button", { name: "Map history", exact: true })).toBeVisible();
+  await send(gallery, { type: "open-space", space: "home" });
   await gallery.locator(".robot-name").click();
   await expect(gallery.getByRole("heading", { level: 2, name: "Robot settings", exact: true })).toBeVisible();
   await send(gallery, { type: "open-run", runId: "gallery-run" });

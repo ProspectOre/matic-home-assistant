@@ -123,7 +123,7 @@ test("a missing alert can be dismissed without losing the gallery or other URL p
   const panel = await mount(page, "entry=synthetic-entry&photo=expired&view=normal");
   const gallery = panel.locator("matic-photo-gallery-v4");
   await gallery.getByRole("button", {name:"Dismiss message"}).click();
-  await expect(gallery.getByLabel("Room or viewpoint")).toBeFocused();
+  await expect(gallery.getByLabel("Room or spot")).toBeFocused();
   await expect(gallery.locator(".link-notice")).toHaveCount(0);
   expect(await address(page)).toBe("/matic-map?view=normal");
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
@@ -189,7 +189,6 @@ for (const traversal of ["direct", "normal", "delayed"]) {
       await spaceTab(panel, "Activity").click();
       await expect.poll(() => page.evaluate(() => window.photoPops.length)).toBe(1);
       const feed = panel.getByRole("region", { name: "Activity timeline" });
-      await feed.getByRole("combobox", { name: "Filter by type" }).selectOption("photos");
       await feed.locator(".photo-entry .ms-row").first().click();
       await expect(panel.getByRole("dialog")).toBeVisible();
       await page.keyboard.press("Escape");
@@ -232,7 +231,7 @@ test("partial bootstrap keeps photos usable through delayed map and room reads",
   const controls = panel.locator("matic-photo-actions-v4");
   await expect(panel.locator(".shot").first()).toBeVisible();
   await expect(controls.getByRole("button", {name:"Try again"})).toHaveCount(0);
-  await expect(controls.getByText(/Photo checks need the room map/)).toBeVisible();
+  await expect(controls.getByText(/The room map is needed to go to a spot/)).toBeVisible();
   await page.evaluate(() => {
     window.__photoControls.rooms = { r1:"Kitchen" };
   });

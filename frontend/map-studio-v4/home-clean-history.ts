@@ -119,8 +119,8 @@ export const homeStatus = (state: HomeRootHost["state"], status: StatusPresentat
     title: t("v4_map_unsupported", "Map version not supported"),
     detail: t("v4_map_unsupported_status", "Start cleans in the Matic app, and check for a Matic (Unofficial) update."),
   } : withLiveProgress(state, status, t);
-  // A robot in trouble says that instead of its photo check.
-  if (status.title === t("v4_photo_check_running", "Taking photos")) return { ...status, detail: t("v4_photo_check_running_detail", "Photos shows each stop.") };
+  // A robot in trouble says that instead of its photo trip.
+  if (status.title === t("v4_photo_check_running", "Taking photos")) return { ...status, detail: t("v4_photo_check_running_detail", "Photos shows each spot.") };
   const shown = home ? { ...live, lastClean: renderLastClean(state, t, dates, open) }
     : state.workflow === "none" && !state.rechecking && cleansWithoutMap(state)
       ? { ...live, detail: t("v4_map_missing_clean", "You can still clean everything. Choosing rooms needs the map.") } : live;

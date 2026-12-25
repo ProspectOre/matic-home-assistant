@@ -14,7 +14,7 @@ test("a photo is taken, starred, and deleted from the robot", async ({ page, rob
   const before = await photos(robot);
   const listed = await taken(page).count();
   await robot.step("queue_photo");
-  await space(page).getByRole("button", { name: "Take photo", exact: true }).click();
+  await space(page).getByRole("button", { name: "Take photo now", exact: true }).click();
   await expect(taken(page)).toHaveCount(listed + 1, { timeout: 30_000 });
   expect(await photos(robot)).toBe(before + 1);
   expect((await entity(page, "^image\\.")).state).not.toBe("unknown");
@@ -33,22 +33,25 @@ test("a photo is taken, starred, and deleted from the robot", async ({ page, rob
   await expect.poll(() => photos(robot), { timeout: 30_000 }).toBe(before);
 });
 
-test("a photo check visits two rooms, photographs each and docks", async ({ page, robot }) => {
+test("a photo trip visits two rooms, photographs each and docks", async ({ page, robot }) => {
   test.setTimeout(180_000);
   await openMaticMap(page);
   await openPhotos(page);
   await space(page).getByRole("button", { name: "Photo privacy", exact: true }).click();
   const panel = cleaningPanel(page);
-  await panel.getByRole("checkbox", { name: "Allow photo checks" }).check();
+  await panel.getByRole("checkbox", { name: "Allow photo trips" }).check();
   await panel.getByRole("button", { name: "Save settings", exact: true }).click();
   await expect(panel.getByText("Photo settings saved.")).toBeVisible({ timeout: 20_000 });
 
   const before = await photos(robot);
   await robot.step("queue_photo");
   await robot.step("queue_photo");
-  await space(page).getByRole("button", { name: "New photo check", exact: true }).click();
-  await space(page).getByRole("button", { name: "Add every room", exact: true }).click();
-  await space(page).getByRole("button", { name: "Start check", exact: true }).click();
+  await space(page).getByRole("button", { name: "Choose a spot", exact: true }).click();
+  const rooms = space(page).getByLabel("Or choose a room");
+  await rooms.selectOption({ index: 1 });
+  await space(page).getByRole("button", { name: "Add another spot", exact: true }).click();
+  await rooms.selectOption({ index: 2 });
+  await space(page).getByRole("button", { name: "Take 2 photos", exact: true }).click();
   await expect.poll(() => photos(robot), { timeout: 90_000 }).toBe(before + 2);
   await expect.poll(async () => (await robot.state()).phase, { timeout: 30_000 }).toBe("returning");
   await robot.step("arrive_at_dock");

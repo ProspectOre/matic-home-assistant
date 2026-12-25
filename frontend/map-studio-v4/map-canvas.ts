@@ -1,7 +1,6 @@
 import { LitElement, adoptStyles, css, html, nothing } from "lit";
 import { controls } from "./controls";
 import { icon, iconClose, iconMapOptions } from "./icons";
-import { RovingFocusController } from "./roving-focus";
 import { readCanvasPalette, watchTheme } from "./theme-probe";
 import { base, tokens } from "./tokens";
 import type { PropertyValues, TemplateResult } from "lit";
@@ -15,7 +14,8 @@ import { RendererController, topView, type CameraState, type RendererDiagnostics
 import { type MapPoint } from "./renderer-camera";
 import type { MaticBackend } from "./backend";
 import type { Inspected } from "./map-inspect";
-import { layersNeeded, trailVisible } from "./renderer-overlays";
+import { layersNeeded } from "./renderer-overlays";
+import { liveCameraKey } from "./camera-preferences";
 import {
   canFollowRobot,
   canShowExactPose,
@@ -125,7 +125,6 @@ export class MaticMapCanvasV4 extends LitElement {
       pointer-events: none;
     }
 
-    /* Navigation has stable corners; only orbit controls follow the sheet. */
     .map-rail { --row: calc(44px + 2 * var(--ms-space-2)); position: absolute; inset: max(0.75rem, var(--ms-map-top, 0px)) 0 0.75rem; inset-inline: max(var(--ms-space-3), var(--ms-safe-start)) max(var(--ms-space-3), var(--ms-safe-end)); z-index: 6; pointer-events: none; }
     .map-rail > * { pointer-events: auto; }
     slot[name="scrim"] { display: contents; pointer-events: none; }
@@ -148,7 +147,7 @@ export class MaticMapCanvasV4 extends LitElement {
       position: absolute;
       inset: 0;
       inset-block-end: var(--map-sheet-offset, 0px);
-      overflow: hidden;
+      overflow: clip;
     }
 
 
@@ -228,7 +227,7 @@ export class MaticMapCanvasV4 extends LitElement {
   optionsSheet?: Pick<SheetController, "narrow" | "compact" | "detent" | "setDetent">;
   #mapOptionsOpen = false;
   readonly #mapControlPanels = new LazyChunk(this, async () => (await import("./map-control-panels")).mapControls(this));
-  readonly #cameraTools = new LazyChunk(this, async () => (await import("./camera-tools")).cameraTools);
+  readonly #cameraTools = new LazyChunk(this, async () => (await import("./camera-tools")).cameraTools(this));
   #rendererMode: RendererDiagnostics["mode"] | null = null;
   #gestures: GestureController | null = null;
   #rendererLayersStatus: RendererModuleStatus = "idle";
@@ -249,15 +248,6 @@ export class MaticMapCanvasV4 extends LitElement {
     capture: true,
     handleEvent: (event: PointerEvent) => { if (event.pointerType === "touch" && !event.isPrimary) this.outlineEditor?.cancel(); },
   };
-
-  constructor() {
-    super();
-    new RovingFocusController(this, {
-      container: () => this.renderRoot?.querySelector<HTMLElement>(".camera-steps") ?? null,
-      items: "button",
-      shownOnly: true,
-    });
-  }
 
   #t(key: string, fallback: string, placeholders?: NoticePlaceholders): string {
     return translate(this.localize, key, fallback, placeholders, this.dates);
@@ -285,7 +275,11 @@ export class MaticMapCanvasV4 extends LitElement {
       onMotionChange: () => this.requestUpdate(),
       onCamera: (camera, zoomPercent, origin) => {
         this.cameraChanged?.(camera);
+        // Photo handles are placed on the screen, so they follow every camera.
+        if (this.state.photoMarks) this.requestUpdate();
         if (this.previewMode || this.state.followMode !== "off") return;
+        // The store keeps no camera while the map is being verified, so nothing else redraws the compass.
+        if (!liveCameraKey(this.state)) this.requestUpdate();
         this.#intent({
           type: "set-camera",
           view: topView(this.state),
@@ -340,7 +334,7 @@ export class MaticMapCanvasV4 extends LitElement {
       onRoomCandidates: (roomIds) => this.#intent({ type: "show-room-candidates", roomIds }),
       onFit: () => this.#unfollow(),
       onTap: (point) => {
-        const tap = this.#renderer?.layers?.tapIntent(this.state, point);
+        const tap = this.#renderer?.layers?.tapIntent(this.state, point, (at) => this.#renderer!.mapToScreen(at));
         if (tap) this.#intent(tap);
         else this.#inspectAt(point);
       },
@@ -380,14 +374,6 @@ export class MaticMapCanvasV4 extends LitElement {
   inspectRoom(roomId: string): void {
     this.#linkedRoom = roomId;
     this.requestUpdate();
-  }
-
-  /** Selects a stored trail point from Activity's scrubber. */
-  inspectTrailPoint(position: number): void {
-    const trail = this.state.trail;
-    if (!Number.isSafeInteger(position) || !trail || !trailVisible(this.state)) return;
-    const point = trail.segments.flat()[position];
-    if (point) this.#inspect({ kind: "trail", point, scrub:this.narrow });
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
@@ -630,11 +616,6 @@ export class MaticMapCanvasV4 extends LitElement {
     this.#intent({ type: "set-follow-mode", mode: "off", manual: true });
   }
 
-  /** Turns or tilts the 3D map one step, from the floating toolbar or the View menu. */
-  orbitBy(horizontal: number, vertical: number): void {
-    this.#renderer?.orbitBy(horizontal, vertical);
-  }
-
   #fit(): void {
     this.#unfollow();
     this.#renderer?.fit();
@@ -712,15 +693,8 @@ export class MaticMapCanvasV4 extends LitElement {
     // A preview has no tools: a comparison names it by its Map A or Map B choice, and the dashboard card opens Matic Map.
     if (!showScene || this.previewMode) return nothing;
     const state = this.state;
-    const view = topView(state);
     const saved = savedMapPosition(state);
-    // View stores the household's choice even when a task temporarily forces
-    // another camera. Without a scene there is nothing to fit, switch or inspect.
-    // The steps float on Home and Full map; elsewhere a phone's map is a
-    // preview and the View menu keeps them.
-    const steps = view === "three" && (!this.narrow || state.fullMap || (state.workflow === "none" && !saved));
-    const tools = state.optionalUiReady && steps ? this.#cameraTools : null;
-    tools?.request();
+    if (state.optionalUiReady) this.#cameraTools.request();
     // Ride along comes and goes with the robot's motion, so it renders before
     // Map options, which keeps its place at the edge under a finger or pointer.
     const followAvailable = state.followMode !== "off" || (canFollowRobot(state, "follow")
@@ -737,8 +711,6 @@ export class MaticMapCanvasV4 extends LitElement {
           <slot name="floor"></slot>
         </div>
 
-        ${tools?.value?.({ t: (key, fallback) => this.#t(key, fallback), orbit: (horizontal, vertical) => this.orbitBy(horizontal, vertical) }) ?? nothing}
-
         <div class="map-tools" role="group" aria-label=${this.#t("v4_map_tools", "Map tools")}>
           ${followAvailable ? html`<button class="ms-btn ms-surface ms-surface--floating" type="button" aria-pressed=${String(state.followMode !== "off")} data-follow-map @click=${() => this.#intent({ type: "set-follow-mode", mode: state.followMode !== "off" ? "off" : "follow" })}>${this.#t("v4_ride_along_short", "Ride along")}</button>` : nothing}
           <details name="map-controls" class="map-control ms-surface ms-surface--floating" ?open=${this.#mapOptionsOpen} @toggle=${(event: Event) => this.#controlToggled(event)}>
@@ -746,6 +718,8 @@ export class MaticMapCanvasV4 extends LitElement {
             ${this.#mapOptionsOpen ? this.#renderControlPanel() : nothing}
           </details>
         </div>
+
+        ${this.#cameraTools.value?.((key, fallback) => this.#t(key, fallback)) ?? nothing}
 
         ${this.help ?? nothing}
       </div>
@@ -790,13 +764,14 @@ export class MaticMapCanvasV4 extends LitElement {
           ?hidden=${!showScene && !retained}
           ?inert=${retained}
           data-retained=${retained || nothing}
-          role=${showDraw ? "group" : "img"}
+          role=${showDraw || state.workflow === "photos" ? "group" : "img"}
           aria-label=${description}
         >
           ${showDraw ? html`<span class="keyboard-aim" aria-hidden="true"></span>` : nothing}
           <canvas class="scene-canvas"></canvas>
           <canvas class="overlay-canvas"></canvas>
-          ${showDraw && this.#drawToolsReady() ? this.outlineEditor?.render() ?? nothing : nothing}
+          ${this.outlineEditor?.render()}
+          ${this.#renderer?.layers?.photoHandles(state, this.#renderer, (tap) => this.#intent({ type: "photo-tap", tap }), (key, fallback) => this.#t(key, fallback))}
         </div>
 
         ${showDraw ? html`

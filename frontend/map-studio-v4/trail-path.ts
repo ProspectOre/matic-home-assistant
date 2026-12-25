@@ -55,6 +55,13 @@ export const backingLinks = (trail: RunTrail): readonly (readonly boolean[])[] |
   return result;
 };
 
+/** A past trail up to the point its scrubber is on, so it grows and shrinks with it; whole without one. */
+export const trailUpTo = (trail: RunTrail, point: TrailPoint | null | undefined): RunTrail => {
+  const last = point ? trail.segments.findIndex((segment) => segment.includes(point)) : -1;
+  return last < 0 ? trail : { ...trail, segments: trail.segments.slice(0, last + 1).map((segment, index) =>
+    index === last ? segment.slice(0, segment.indexOf(point!) + 1) : segment) };
+};
+
 /** Squared distance from a point to the segment between its kept neighbours. */
 const weight = (point: TrailPoint, first: TrailPoint, last: TrailPoint): number => {
   const dx = last[0] - first[0], dy = last[1] - first[1];

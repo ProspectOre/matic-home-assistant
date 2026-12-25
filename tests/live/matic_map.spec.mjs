@@ -409,12 +409,13 @@ test("rooms chosen in Matic Map are cleaned and the run finishes", async ({ page
     const response = await runHistory(page, entryId);
     return response.data.runs.find(({ id }) => id === runBefore.id)?.outcome;
   }, { timeout: 30_000 }).toBe("finished");
-  await expect(latest).toContainText("Finished", { timeout: 30_000 });
+  await expect(latest).not.toContainText("In progress", { timeout: 30_000 });
   await expect(latest).toContainText("Kitchen");
   await expect(latest).toContainText("Study");
   await latest.click();
-  await expect(latest).toHaveAttribute("aria-expanded", "true");
-  await expect(history.locator("dl.items dd")).toHaveText(["Done", "Done"]);
+  const clean = page.locator("matic-run-page-v4");
+  await expect(clean.locator(".result")).toContainText("Finished");
+  await expect(clean.locator("dd")).toHaveText(["Done", "Done"]);
   expect(await page.evaluate(() => window.__maticRunHistoryMarker)).toBe(pageMarker);
 });
 

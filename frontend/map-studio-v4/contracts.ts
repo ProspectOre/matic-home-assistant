@@ -1,8 +1,8 @@
-import type { RouteMarks } from "./photo-route-marks";
+import type { PhotoTap, RouteMarks } from "./photo-route-marks";
 import type { AreaOutline } from "./area-outline";
 import type { ManualRoomSequencePreview, QueueSnapshot } from "./backend-contracts";
 import type { Destination, RobotAlerts } from "./robot-report";
-import type { RunHistory, RunTrail } from "./run-history-data";
+import type { RunHistory, RunTrail, TrailPoint } from "./run-history-data";
 import type { Space } from "./spaces";
 import type { ZoneTask } from "./zone-style";
 export const MAP_ZOOM_MIN = 100;
@@ -437,22 +437,14 @@ export interface ViewpointMark {
   readonly heading: number;
 }
 
-/** A viewpoint being placed: the spot once the map is tapped, and the way the camera faces. */
-export interface ViewpointDraft {
-  readonly spot: { readonly x: number; readonly y: number } | null;
-  readonly heading: number;
-}
-
 export interface PhotoMarks {
   /** The map the viewpoints belong to; they are drawn only while it is shown. */
   readonly mapSessionKey: string;
   readonly viewpoints: readonly ViewpointMark[];
-  /** A viewpoint being placed on this map; while it is set, a map tap places or aims it. */
-  readonly draft: ViewpointDraft | null;
-  /** The photo check being built on this map; while it is set, a map tap adds or aims a stop. */
+  /** The photo trip being built on this map; while it is set, a map tap goes to Photos. */
   readonly route: RouteMarks | null;
-  /** Where the map was last tapped for `route`, until Photos has used it. */
-  readonly tap: { readonly x: number; readonly y: number } | null;
+  /** The last press on the map for `route`, until Photos has used it. */
+  readonly tap: PhotoTap | null;
 }
 
 export interface ReportedState extends RobotAlerts {
@@ -466,6 +458,8 @@ export interface ReportedState extends RobotAlerts {
   readonly smartStop: SmartStopStatus | null;
   /** The robot trail drawn on the map: the run in progress (`live`) or one from Cleaning history. */
   readonly trail: RunTrail | null;
+  /** The point of a past `trail` Activity's scrubber is on, one of its own; without one the whole trail shows. */
+  readonly trailPoint?: TrailPoint | null;
   /** Saved viewpoints Photos read last; drawn only while Photos is open, on the map they were read for. */
   readonly photoMarks: PhotoMarks | null;
   readonly seen?: LastSeenDuringRun | undefined;
@@ -692,14 +686,12 @@ export type WorkspaceIntent =
   | { readonly type: "reload-home-pins" }
   /** Draws a trail on the map, `live` for the run in progress; null hides it. */
   | { readonly type: "show-trail"; readonly trail: string | null; readonly snapshotId?: string }
-  /** Selects a point in the currently shown run trail from Activity's scrubber. */
-  | { readonly type: "inspect-trail-point"; readonly position: number }
+  /** Moves the past trail shown to one of its points, from Activity's scrubber or a tap on the trail. */
+  | { readonly type: "inspect-trail-point"; readonly point: TrailPoint | null }
   /** Photos' saved viewpoints for the map, or null while a read is under way. */
   | { readonly type: "show-photo-marks"; readonly marks: PhotoMarks | null }
-  /** Starts, turns or ends placing a viewpoint on the map Photos shows. */
-  | { readonly type: "edit-viewpoint"; readonly draft: ViewpointDraft | null }
-  /** A map tap while a viewpoint is placed: the first sets its spot, later ones aim it. */
-  | { readonly type: "place-viewpoint"; readonly point: { readonly x: number; readonly y: number } }
+  /** A press on the map while Photos can use it, which places or aims a photo spot. */
+  | { readonly type: "photo-tap"; readonly tap: PhotoTap }
   | { readonly type: "load-run-thumbnail"; readonly id: string };
 
 /** A saved plan or custom area shown on home as a one-tap shortcut. */
@@ -976,8 +968,7 @@ const workspaceIntentTypes: Readonly<Record<WorkspaceIntent["type"], true>> = {
   "show-trail": true,
   "inspect-trail-point": true,
   "show-photo-marks": true,
-  "edit-viewpoint": true,
-  "place-viewpoint": true,
+  "photo-tap": true,
   "load-run-thumbnail": true,
 };
 

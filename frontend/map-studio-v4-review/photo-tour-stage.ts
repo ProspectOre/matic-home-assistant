@@ -1,6 +1,6 @@
-// Drives Photos into each photo tour state for the walkthrough stage, the
-// way a person would: open Photo check, add rooms, then aim a
-// stop or start the tour. The fixture backend answers the tour
+// Drives Photos into each photo trip state for the walkthrough stage, the
+// way a person would: choose a spot, add more, then turn the camera or start
+// the trip. The fixture backend answers the tour
 // (activity-fixtures.ts). Selectors avoid text, so pseudo-language cells
 // reach the same states.
 
@@ -17,7 +17,7 @@ export type PhotoTourScenario = (typeof PHOTO_TOUR_SCENARIOS)[number];
 /** The rooms each staged tour visits, in order, by their synthetic names. */
 const ROUTE: Readonly<Record<PhotoTourScenario, readonly string[]>> = {
   "photos-tour-setup": ["Kitchen", "Living room", "Office"],
-  "photos-tour-adjust": ["Kitchen", "Living room"],
+  "photos-tour-adjust": ["Kitchen"],
   "photos-tour-running": ["Office", "Kitchen", "Living room"],
   "photos-tour-done": ["Office", "Kitchen"],
   "photos-tour-error": ["Kitchen"],
@@ -25,8 +25,8 @@ const ROUTE: Readonly<Record<PhotoTourScenario, readonly string[]>> = {
 
 /** What each staged tour waits for before the frame reports ready. */
 const READY: Readonly<Record<PhotoTourScenario, string>> = {
-  "photos-tour-setup": ".route li:nth-child(3)",
-  "photos-tour-adjust": ".adjust input[type=range]",
+  "photos-tour-setup": ".spots li:nth-child(3)",
+  "photos-tour-adjust": ".angle",
   "photos-tour-running": ".live li.saved",
   "photos-tour-done": ".result",
   "photos-tour-error": '.notice[data-tone="error"]',
@@ -45,7 +45,7 @@ export async function stagePhotoTour(
     await pause();
   }
   const root = actions?.shadowRoot;
-  if (!actions || !root) return "Photos did not offer a photo check.";
+  if (!actions || !root) return "Photos did not offer a spot.";
   const step = async (selector: string) => {
     for (let attempt = 0; attempt < 100; attempt += 1) {
       const element = root.querySelector<HTMLElement>(selector);
@@ -56,16 +56,16 @@ export async function stagePhotoTour(
   };
   root.querySelector<HTMLButtonElement>(".row .ms-btn--primary")?.click();
   for (const room of ROUTE[scenario]) {
-    const picker = await step(".picker select") as HTMLSelectElement | null;
+    root.querySelector<HTMLButtonElement>(".add")?.click();
+    const picker = await step(".pick") as HTMLSelectElement | null;
     const option = picker && [...picker.options].find((item) => item.text === room);
-    if (!option) return `The check did not offer ${room}.`;
+    if (!option) return `The trip did not offer ${room}.`;
     picker!.value = option.value;
     picker!.dispatchEvent(new Event("change"));
     await pause();
   }
   if (scenario === "photos-tour-adjust") {
-    root.querySelector<HTMLButtonElement>(".route .handle")?.click();
-    (await step(".adjust .ms-segmented button:last-child"))?.click();
+    (await step(".angle button"))?.click();
   } else if (scenario !== "photos-tour-setup") {
     (await step(".footer .ms-btn--primary"))?.click();
   }
