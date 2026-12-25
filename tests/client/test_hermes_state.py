@@ -120,6 +120,18 @@ def test_active_cleaning_remains_primary_when_firmware_retains_warning() -> None
     assert state.activity is RobotActivity.CLEANING
 
 
+@pytest.mark.parametrize("errors", [[206], [326, 206, 207]])
+def test_a_robot_paused_on_a_full_bag_is_paused_without_its_task_flag(
+    errors: list[int],
+) -> None:
+    """Not recorded: every recorded full bag kept 119. A gap must not end a run."""
+    state = decode_operational_state(
+        KabukiOutputWire(states=[109, 200], errors=errors).SerializeToString()
+    )
+
+    assert state.activity is RobotActivity.PAUSED
+
+
 def test_low_charge_cleaning_task_at_dock_is_recharge_and_resume() -> None:
     """Model a retained task as suspended while physical charging wins."""
     state = decode_operational_state(
@@ -143,6 +155,7 @@ def test_low_charge_cleaning_task_at_dock_is_recharge_and_resume() -> None:
         ([109, 200, 119], [326, 206, 207], RobotActivity.PAUSED),
         ([106, 200], [207], RobotActivity.PAUSED),
         ([109, 200], [326], RobotActivity.ERROR),
+        ([109, 200], [205, 207], RobotActivity.ERROR),
         ([101, 119, 209, 212], [207], RobotActivity.CLEANING),
         ([104, 105], [], RobotActivity.RETURNING),
         ([104, 105, 106, 119], [], RobotActivity.RETURNING),
