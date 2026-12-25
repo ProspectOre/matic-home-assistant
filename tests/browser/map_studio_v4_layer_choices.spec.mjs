@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
-import { robotPicker } from "./map_studio_v4_space_nav.mjs";
+import { robotPicker, spaceTab } from "./map_studio_v4_space_nav.mjs";
 
 // The live map's layers sit one tap away beside Fit map, and each robot's
 // choice is saved in this browser and comes back after a reload. A key on the
@@ -74,6 +74,29 @@ test("the live trail is saved too, and the key names it", async ({ page }) => {
   await expect.poll(() => shown(panel)).toEqual({ trail: "live", wifi: null, floorTypes: null });
   await openLayers(panel);
   await expect(quick(panel, "trail")).toHaveAttribute("aria-pressed", "true");
+});
+
+test("the live trail comes back when a past clean's can't be read, and its layer still turns off", async ({ page }) => {
+  const panel = await mount(page);
+  await openLayers(panel);
+  await quick(panel, "trail").click();
+  await expect.poll(() => shown(panel)).toMatchObject({ trail: "live" });
+  // The fixture keeps no past trail, so its read is refused.
+  await page.evaluate(() => {
+    window.__runHistory = { entry_id: "synthetic-entry", robot_history: true, runs: [{
+      id: "run-1", source: "home_assistant", started_at: "2026-10-29T10:00:00Z", ended_at: "2026-10-29T10:30:00Z",
+      plan_name: "Daily", outcome: "finished", ending: "finished", rooms: [], areas: [], trail: "trail-1", thumbnail: null }] };
+  });
+  await spaceTab(panel, "Activity").click();
+  await panel.locator('[data-run="run-1"]').click();
+  await expect(panel.getByRole("button", { name: "Show trail on map", exact: true })).toBeVisible();
+  await expect.poll(() => shown(panel)).toMatchObject({ trail: "live" });
+
+  await openLayers(panel);
+  await quick(panel, "trail").click();
+  await expect.poll(() => shown(panel)).toMatchObject({ trail: null });
+  await page.waitForTimeout(200);
+  expect(await shown(panel)).toMatchObject({ trail: null });
 });
 
 test("the key names each zone kind the Matic app draws, and a zone of unknown purpose", async ({ page }) => {

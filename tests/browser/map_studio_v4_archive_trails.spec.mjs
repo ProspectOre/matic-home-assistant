@@ -163,6 +163,9 @@ test("a trail read cut off while the page was hidden is asked for again", async 
     document.body.append(element);
     const settle = async () => { await element.updateComplete; await new Promise(requestAnimationFrame); };
     await settle();
+    // A live trail that grows meanwhile isn't the answer.
+    element.state = {...element.state, trail:{id:"live", mapSessionKey:"", segments:[[]]}};
+    await settle();
     for (const pageActive of [false, true]) {
       element.state = {...element.state, pageActive};
       await settle();

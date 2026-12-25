@@ -137,7 +137,8 @@ dd .ms-icon { flex:none; inline-size:1rem; block-size:1rem; color:var(--ms-accen
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     const previous = changed.get("state");
-    if (previous && (previous.trail !== this.state.trail || previous.notice !== this.state.notice)) this.#reading = null;
+    // The live trail grows on its own while a past one is read.
+    if (previous && (previous.trail !== this.state.trail && this.state.trail?.id !== "live" || previous.notice !== this.state.notice)) this.#reading = null;
     // A hidden page or a catalog change cuts reads off without a result; read again once Activity is back.
     if (previous && this.#reading && (!previous.pageActive && this.state.pageActive
       || previous.resources.runs.status !== "ready" && this.state.resources.runs.status === "ready")) this.#read(this.#reading);
