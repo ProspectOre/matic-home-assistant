@@ -82,9 +82,9 @@ recorded as skipped: it gets no completion credit, fires
 keeps its place in the plan's rotation, so the next run still treats it as
 due. Run history shows it as **Skipped**.
 
-Any change to the robot's queue also means the robot's goals no longer match
-what the run sent, so the run's rooms are credited as cleaned but not with
-their coverage setting (for example, Heavy duty).
+After any change, the robot's record of the clean lists only the rooms on the
+new list, so the run counts the rooms finished before it [from what Home Assistant saw](native-cleaning-results.md#rooms-finished-before-a-queue-change).
+Rooms are then credited as cleaned but not with their coverage setting (for example, Heavy duty).
 
 ### Custom areas and later parts
 

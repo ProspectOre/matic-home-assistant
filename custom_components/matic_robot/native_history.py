@@ -28,7 +28,11 @@ from .grouped_native_reconciliation import (
     validated_grouped_rooms,
 )
 from .native_cadence import MAX_NATIVE_IMPORT_RECORDS, session_evidence
-from .native_completion import NativeRoomCompletion, native_room_key
+from .native_completion import (
+    NativeRoomCompletion,
+    native_room_key,
+    records_after_queue_change,
+)
 from .plan_model import (
     CLEANING_MODES,
     COVERAGE_SETTINGS,
@@ -503,6 +507,31 @@ def native_marker_matches(
     return match_native_reconciliation_room(records, pending, dt_util.utcnow())
 
 
+def _records_without_cleaned_room(
+    robot: dict[str, Any],
+    records: Iterable[CleaningSessionRecord],
+    pending: Mapping[str, Any],
+) -> tuple[CleaningSessionRecord, ...]:
+    """Return the marker's own record if a queue change took its cleaned room off."""
+    run = stored_last_run(robot)
+    dispatched_at = dt_util.parse_datetime(pending["dispatched_at"])
+    if (
+        run is None
+        or run.run_id != pending.get("run_id")
+        or pending["room_id"] not in run.cleaned_room_ids
+        or "session_hash" not in pending
+        or dispatched_at is None
+    ):
+        return ()
+    return records_after_queue_change(
+        records,
+        room_name=pending["room"],
+        dispatched_at=dispatched_at,
+        now=dt_util.utcnow(),
+        session_hash=pending["session_hash"],
+    )
+
+
 def _reconcile_native_room_history(
     robot: dict[str, Any],
     floor_plan: FloorPlan,
@@ -524,16 +553,28 @@ def _reconcile_native_room_history(
     )
     if room is None:
         return False
-    matches = native_marker_matches(records, pending)
-    if len(matches) != 1:
+    records = tuple(records)
+    found: list[tuple[CleaningSessionRecord, str, int | None]] = [
+        (match.record, match.ended_at, match.duration_seconds)
+        for match in native_marker_matches(records, pending)
+    ]
+    reason = "native_reconciled_completion"
+    if not found:
+        reason = "cleaning_observed"
+        found = [
+            (record, record.session.ended_at or "", None)
+            for record in _records_without_cleaned_room(robot, records, pending)
+        ]
+    if len(found) != 1:
         return False
+    ((record, ended_at, duration),) = found
     if native_reconciliation_was_committed(robot, pending):
         # A prior write may have committed the room before the pending marker
         # was removed. Clear that stale marker without adding history or
         # cadence credit a second time.
         repair_native_reconciled_run(robot, pending, pending["plan_id"])
         if on_reconciled is not None:
-            on_reconciled(pending)
+            on_reconciled({**pending, "reason_code": reason})
         return True
     room_settings = native_completion_settings(pending, room)
     try:
@@ -543,20 +584,20 @@ def _reconcile_native_room_history(
     receipt = (
         verified_coverage_receipt
         if verified_coverage_receipt is not None
-        and native_session_hash(matches[0].record.key)
-        == verified_coverage_receipt.session_hash
+        and duration is not None
+        and native_session_hash(record.key) == verified_coverage_receipt.session_hash
         else None
     )
     record_native_completion(
         robot,
         pending["plan_id"],
         room,
-        completed_at=matches[0].ended_at,
-        duration_seconds=matches[0].duration_seconds,
+        completed_at=ended_at,
+        duration_seconds=duration,
         room_settings=room_settings,
         room_identity=completion_identity,
         run_id=pending.get("run_id"),
-        session_hash=_daily_session_hash(matches[0].record.key),
+        session_hash=_daily_session_hash(record.key),
         cadence_state=pending.get("cadence_state"),
         cadence_key=pending.get("run_id") or pending["dispatched_at"],
         verified_coverage=verified_room_coverage(
@@ -578,7 +619,7 @@ def _reconcile_native_room_history(
         ]
     repair_native_reconciled_run(robot, pending, pending["plan_id"])
     if on_reconciled is not None:
-        on_reconciled(pending)
+        on_reconciled({**pending, "reason_code": reason})
     return True
 
 

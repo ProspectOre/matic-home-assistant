@@ -63,7 +63,7 @@ observed. Common reasons include `all_rooms_verified`, `all_rooms_settled`
 `stopped_in_place`, `native_task_ended`, `native_task_taken_over`, `connection_lost`, `managed_stop`, `low_charge`,
 `start_timeout`, `completion_timeout`, and `robot_error`; reasons starting with
 `restart_` say why [restart recovery](restart-recovery.md) could not continue.
-Room events use `verified_completion` and `unverified_completion` instead;
+Room events use `verified_completion`, `cleaning_observed` and `unverified_completion` instead;
 `room_skipped` carries `owner_skipped`, or `room_unreachable` or
 `room_partly_cleaned` for a room the robot could not reach or finish. `native_task_ended` means the mission the run started ended
 without proof of completion; `native_task_taken_over` means a different native

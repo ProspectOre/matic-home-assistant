@@ -6,7 +6,7 @@ from copy import deepcopy
 from dataclasses import asdict, replace
 from datetime import timedelta
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import ANY, AsyncMock, MagicMock
 
 import pytest
 from homeassistant.core import ServiceCall
@@ -145,7 +145,7 @@ async def test_robot_commands_end_the_mission_on_the_run_floor(hass):
 
     commands.current_floor_plan.assert_called_once_with("floor")
     entry.runtime_data.session.client.async_end_after_current_room.assert_awaited_once_with(
-        FLOOR, b"ours"
+        FLOOR, b"ours", ANY
     )
 
 
@@ -436,7 +436,7 @@ async def _run(hass, make_robot, *, smart_stop: bool = True):
         None,
         QueueChangeError("last_room"),
         # The mission ended during the readback, so the change went unconfirmed.
-        MaticError("Native mission changed during the queue change"),
+        MaticError("Native mission changed during a queue change"),
     ],
 )
 async def test_smart_stop_ends_the_shared_mission_after_the_current_room(

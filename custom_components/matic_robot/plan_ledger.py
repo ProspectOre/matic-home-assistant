@@ -300,7 +300,7 @@ class PlanLedger:
                             {"run_id": marker["run_id"]} if marker.get("run_id") else {}
                         ),
                         "native_stop_reconciled": True,
-                        "reason_code": "native_reconciled_completion",
+                        "reason_code": marker["reason_code"],
                         "cause": "late_native_history",
                     },
                 )

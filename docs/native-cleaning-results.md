@@ -5,7 +5,8 @@
 
 The robot records a vacuum result and a mop result for every room it is sent
 to: **completed**, **partial**, **unattempted** or unknown, each with a
-duration. The integration counts a room as cleaned only from that record.
+duration. The integration counts a room as cleaned only from that record, with
+[one exception](#rooms-finished-before-a-queue-change).
 
 ## What counts as cleaned
 
@@ -105,6 +106,23 @@ different active task is reported as
 `native_task_taken_over`; a robot that stops answering ends the plan with
 `connection_lost`. [Protocol notes](protocol-notes.md#cleaning-history-coverage_session_history)
 has the fields behind this.
+
+## Rooms finished before a queue change
+
+When a clean's queue changes, the robot's record of it lists only the rooms on
+the last list it was sent. A room finished before a **Skip**, **Clean next**,
+**Clean again** or Smart Stop is in no record. A plan counts it as cleaned when
+Home Assistant saw the robot clean there, with a cleaning phase during at least
+30 unbroken seconds in the room, and then move on to the next room by itself.
+A room it only drove through doesn't count, and neither does a skipped one. If
+the record names the room, the record decides.
+
+- `matic_robot_room_completed` then carries `reason_code: cleaning_observed`
+  instead of `verified_completion`, and so does `matic_robot_room_reconciled` when
+  the record arrives late. The credit has no cleaning duration.
+- Home Assistant can't tell if the robot left part of such a room uncleaned.
+- A room stays unconfirmed when Home Assistant restarted after the robot left
+  it and before the change, or when the change was made in the Matic app.
 
 ## Durations and estimates
 

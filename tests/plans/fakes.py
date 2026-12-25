@@ -165,6 +165,7 @@ def leg_manager(cancellation_reason: str | None = None) -> SimpleNamespace:
             pending_stop_run_id=MagicMock(return_value=None),
         ),
         recovery=SimpleNamespace(coverage_receipt=MagicMock(return_value=None)),
+        repository=SimpleNamespace(run_record=MagicMock(return_value=None)),
     )
 
 

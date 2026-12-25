@@ -8,7 +8,7 @@ Each event's type is `matic_robot_` plus the name in the second column.
 | --- | --- | --- |
 | Plan started | `plan_started` | `entity_id`, `plan_id`, `run_id`, `trigger`, `provenance`, `service`, `started_at`, `room_count`, sometimes `missing_rooms` |
 | Room started | `room_started` | `entity_id`, `plan_id`, `run_id`, `room_id`, `room`, `cleaning_mode`, `coverage_setting`, `provenance` |
-| Room finished | `room_completed` | room fields, `reason_code` |
+| Room finished | `room_completed` | room fields, `reason_code` (`verified_completion`, or `cleaning_observed` for a room finished [before a queue change](native-cleaning-results.md#rooms-finished-before-a-queue-change)) |
 | Room skipped | `room_skipped` | room fields, `reason_code`, sometimes `cause` |
 | Room failed | `room_failed` | room fields, `reason_code`, `cause`, `error` |
 | Room cancelled | `room_cancelled` | room fields, `reason_code`, `cause` |

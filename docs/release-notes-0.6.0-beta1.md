@@ -179,6 +179,12 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   custom area, or a room in a part that hasn't started, by changing the run's
   remaining parts. Skipping the area being cleaned stops it and the run goes
   on to its next part ([changing a running clean](queue-changes.md)).
+  Rooms finished before a change keep their credit: Matic's own record leaves
+  them out, so Home Assistant counts a room it saw Matic clean and then leave
+  for the next one ([how it counts](native-cleaning-results.md#rooms-finished-before-a-queue-change)).
+  This follows a recorded clean with **Skip room**. The other two and Smart Stop
+  use the same rule, but haven't been tried on a real robot after a finished
+  room.
 
 ## Robot status
 

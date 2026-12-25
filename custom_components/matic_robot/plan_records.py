@@ -335,6 +335,8 @@ class LastRun:
     started_at: str | None
     room_count: int
     completed_room_count: int
+    # Rooms the robot finished before a queue change took them off its record.
+    cleaned_room_ids: frozenset[str]
     skipped_room_ids: frozenset[str]
     skipped_area_ids: frozenset[str]
     stop_policy: ManagedStopPolicy | None
@@ -354,6 +356,7 @@ class LastRun:
             started_at=_text(record, "started_at"),
             room_count=stored_count(record, "room_count"),
             completed_room_count=stored_count(record, "completed_room_count"),
+            cleaned_room_ids=_ids(record, "cleaned_room_ids"),
             skipped_room_ids=_ids(record, "skipped_room_ids"),
             skipped_area_ids=_ids(record, "skipped_area_ids"),
             stop_policy=_stop_policy(record),

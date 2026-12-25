@@ -48,7 +48,7 @@ holds the decoder.
 - A completed vacuum with an unattempted or partial mop is incomplete overall.
 - When the per-mode result is present, the older status fields (`5/5` and
   `5/6/1/2/5`) do not change the app's answer and are ignored.
-- Cancelling keeps the work already completed.
+- Cancelling keeps the work already completed. After a queue change, a record named only the rooms of the last list sent (one clean, 2026-12-24).
 - A record without a mission, a floor or a start reason is rejected.
 - The app titles a finished clean whose room was never attempted or only
   partly done "Area inaccessible" (the second shown in #566 as a Finished
