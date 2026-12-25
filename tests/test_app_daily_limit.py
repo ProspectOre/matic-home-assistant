@@ -10,6 +10,8 @@ from homeassistant.util import dt as dt_util
 from custom_components.matic_robot import daily_room_limit
 from custom_components.matic_robot.client.coverage_receipts import native_session_hash
 from custom_components.matic_robot.native_history import import_daily_native_uncertainty
+from custom_components.matic_robot.room_history_move import move_room_history
+from custom_components.matic_robot.room_identity import room_cadence_identity
 from tests.test_native_cadence import scenario
 
 
@@ -82,11 +84,20 @@ def test_repeated_and_invalid_room_modes_cannot_earn_credit(app_day):
         (mode, mode),
         (replace(mode, duration_seconds=0),),
         (mode, replace(mode, cleaning_mode="mop", status="partial")),
-        (mode, replace(mode, room_id="unknown")),
     ]:
+        assert state(record)["completed_today"] == 1
         revised = replace(record, session=replace(record.session, mode_results=modes))
         assert state(revised)["reason"] == "completion_history_unverified"
+
+
+def test_a_room_missing_from_the_map_neither_earns_nor_loses_credit(app_day):
+    _, record, state = app_day
+    mode = record.session.mode_results[0]
+    modes = (mode, replace(mode, room_id="unknown"))
+    unknown = replace(record, session=replace(record.session, mode_results=modes))
+    assert state(unknown)["completed_today"] == 0
     assert state(record)["completed_today"] == 1
+    assert state(unknown)["completed_today"] == 1
 
 
 def test_managed_receipt_wins_over_app_history_even_after_revisions(app_day):
@@ -155,3 +166,60 @@ def test_daily_details_match_count_and_hide_private_identifiers(app_day):
     ]
     state(replace(record, session=replace(record.session, stop_reason="stopped")))
     assert read()[1] == []
+
+
+def test_an_app_clean_keeps_every_room_counted_when_one_is_recreated(monkeypatch):
+    """The robot's record goes on naming the room by the ID that is gone."""
+    now = datetime(2026, 12, 14, 10, tzinfo=UTC)
+    monkeypatch.setattr(dt_util, "utcnow", lambda: now)
+    floor, record, _, _ = scenario()
+    (kitchen,) = floor.rooms
+    den = replace(
+        kitchen, id="den", name="Den", id_wire=b"den", protocol_id="den-proto"
+    )
+    new_den = replace(den, id="den-2", id_wire=b"den-2", protocol_id="den-2-proto")
+    before = replace(floor, rooms=(kitchen, den))
+    after = replace(floor, rooms=(kitchen, new_den))
+    (cleaned,) = record.session.mode_results
+    both = replace(
+        record,
+        session=replace(
+            record.session,
+            mode_results=(cleaned, replace(cleaned, room="Den", room_id="den-proto")),
+        ),
+    )
+    robot = {
+        "rooms": {},
+        "rotations": {},
+        "last_run": None,
+        "daily_room_limits": {
+            room.id: {"identity": room_cadence_identity(before, room.id), "limit": 2}
+            for room in before.rooms
+        },
+    }
+
+    def counted(plan, *records):
+        import_daily_native_uncertainty(robot, plan, records)
+        return [
+            daily_room_limit.daily_state(
+                robot,
+                room.id,
+                room_cadence_identity(plan, room.id),
+                now=now,
+                timezone=UTC,
+            )
+            for room in plan.rooms
+        ]
+
+    once = {"limit": 2, "completed_today": 1, "reached": False}
+    assert counted(before, both) == [once, once]
+
+    move_room_history(
+        robot, {"den": "den-2"}, {"den-2": room_cadence_identity(after, "den-2")}
+    )
+
+    assert counted(after, both) == [once, once]
+    # A clean that turns out unfinished still loses its credit.
+    stopped = replace(both, session=replace(both.session, stop_reason="stopped"))
+    for limit in counted(after, stopped):
+        assert limit["reason"] == "completion_history_unverified"

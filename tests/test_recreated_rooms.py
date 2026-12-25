@@ -260,6 +260,11 @@ class _Plans:
         self.manager = MagicMock()
         self.manager.catalog.plans.return_value = self.plans
         self.manager.ledger.active_run_id.return_value = None
+        self.robot: dict[str, Any] = {"rooms": {}, "rotations": {}, "last_run": None}
+        self.manager.repository.robot.return_value = self.robot
+        self.manager.repository.async_mutate_and_save = AsyncMock(
+            side_effect=lambda _serial, mutate: mutate()
+        )
         self.entry = SimpleNamespace(
             state=ConfigEntryState.LOADED,
             async_create_background_task=lambda _hass, task, _name: self.tasks.append(
@@ -408,3 +413,49 @@ async def test_a_busy_room_is_tried_again_and_a_refused_move_is_not() -> None:
     plans.entry.runtime_data.session.floor.value = plans.floor
     assert plans.settled_rooms() == ["k3", "s1"]
     await plans.save()
+
+
+async def test_history_moves_without_a_plan_once_its_clean_is_settled() -> None:
+    plans = _Plans()
+    del plans.plans["home"]
+    row = {"name": "Kitchen", "last_completed": "2026-12-20T19:07:00+00:00"}
+    plans.robot["rooms"] = {"k1": row}
+
+    # A clean the robot still has to confirm is looked up under the old ID.
+    plans.robot["pending_native_reconciliation"] = {"room_id": "k1"}
+    assert plans.relinker.async_settle(plans.floor) is plans.plans
+    assert plans.tasks == []
+    del plans.robot["pending_native_reconciliation"]
+
+    # A run that starts first, or a map that changes, holds back the save.
+    plans.relinker.async_settle(plans.floor)
+    plans.manager.ledger.active_run_id.return_value = "run"
+    await plans.save()
+    assert plans.robot["rooms"] == {"k1": row}
+    plans.manager.ledger.active_run_id.return_value = None
+    plans.relinker.async_settle(plans.floor)
+    plans.map_is_current = False
+    await plans.save()
+    assert plans.robot["rooms"] == {"k1": row}
+    assert plans.relinker.waiting_for_map
+
+    plans.map_is_current = True
+    plans.relinker.async_settle(plans.floor)
+    await plans.save()
+    assert plans.robot["rooms"] == {"k1": {"name": "Kitchen"}, "k2": row}
+
+    # Nothing is left to move.
+    assert plans.relinker.async_settle(plans.floor) is plans.plans
+    assert plans.tasks == []
+
+
+async def test_a_move_undone_before_the_save_leaves_the_history() -> None:
+    plans = _Plans()
+    row = {"name": "Kitchen", "last_completed": "2026-12-20T19:07:00+00:00"}
+    plans.robot["rooms"] = {"k1": row}
+    plans.relinker.async_settle(plans.floor)
+
+    plans.moves = {}
+    await plans.save()
+
+    assert plans.robot["rooms"] == {"k1": row}

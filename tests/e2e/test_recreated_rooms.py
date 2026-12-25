@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+from copy import deepcopy
+from typing import Any
 from uuid import UUID
 
 import pytest
@@ -12,6 +14,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 
 from custom_components.matic_robot.const import DOMAIN
+from custom_components.matic_robot.room_identity import room_cadence_identity
 
 from .hermes_sim import SimulatedRobot
 from .plan_run import PlanRun
@@ -285,3 +288,98 @@ async def test_room_sensors_keep_their_entity_and_history(
     assert off != kept
     assert sensor(held) == kept
     assert hass.states.get(kept).state == "unavailable"
+
+
+async def test_a_recreated_room_keeps_its_clean_history(
+    hass: HomeAssistant, plan: PlanRun, robot: SimulatedRobot, floor: SimFloor
+) -> None:
+    """Its last clean, plan records and daily limit follow the new ID."""
+    entry = plan.entry
+    registry = er.async_get(hass)
+    async with asyncio.timeout(20):
+        while entry.runtime_data.session.floor.value is None:
+            await plan.poll()
+    serial = entry.runtime_data.session.info.serial_number
+    rooms = {
+        room.name: room.id for room in entry.runtime_data.session.floor.value.rooms
+    }
+    old = rooms["Study"]
+    entity_ids = []
+    for suffix in ("last_cleaned", "clean_duration"):
+        entity_id = registry.async_get_entity_id(
+            "sensor", DOMAIN, f"{serial}_room_{old}_{suffix}"
+        )
+        assert entity_id is not None
+        registry.async_update_entity(entity_id, disabled_by=None)
+        entity_ids.append(entity_id)
+
+    async def reload() -> None:
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        async with asyncio.timeout(20):
+            while entry.runtime_data.session.floor.value is None:
+                await plan.poll()
+        for _ in range(3):
+            await hass.async_block_till_done(wait_background_tasks=False)
+            await plan.poll()
+
+    def shown() -> list[str]:
+        return [hass.states.get(entity_id).state for entity_id in entity_ids]
+
+    def identity(room_id: str) -> str:
+        return room_cadence_identity(entry.runtime_data.session.floor.value, room_id)
+
+    def daily_limit(room_id: str) -> dict[str, Any]:
+        return entry.runtime_data.cleaning_plans.cadence.daily_limit_state(
+            serial, room_id, identity(room_id)
+        )
+
+    def stored() -> tuple[dict[str, Any], dict[str, Any]]:
+        robot_data = entry.runtime_data.cleaning_plans.repository.robot(serial)
+        (rotation,) = robot_data["rotations"].values()
+        return deepcopy((robot_data["rooms"], rotation["rooms"]))
+
+    await reload()
+    await plan.start()
+    robot.finish_room()
+    await plan.poll()
+    robot.finish_room()
+    robot.finish_session()
+    await plan.poll()
+    robot.arrive_at_dock()
+    await plan.outcome()
+    await plan.wait_for_docked()
+    limit = await entry.runtime_data.cleaning_plans.cadence.async_set_daily_limit(
+        serial,
+        old,
+        room_identity=identity(old),
+        limit=1,
+        require_current=lambda: True,
+    )
+    # Whether that clean was today is not this test's to say near midnight.
+    assert limit["limit"] == 1
+    before = shown()
+    assert before[1] == "10.0"
+    room_history, plan_history = stored()
+    study, study_in_plan = room_history[old], plan_history[old]
+    kitchen = room_history[rooms["Kitchen"]]
+
+    sim_kitchen, sim_study, sim_hall = floor.rooms
+    edited = SimFloor(
+        floor.mission_id,
+        floor.partition_id,
+        (sim_kitchen, _renumbered(sim_study, "4"), sim_hall),
+    )
+    new = (await _show(hass, plan, robot, edited))["Study"]
+
+    assert new != old
+    assert daily_limit(new) == limit
+    room_history, plan_history = stored()
+    assert room_history[new]["last_completed"] == study["last_completed"]
+    assert room_history[new]["completed_runs"] == 1
+    assert room_history[old] == {"name": "Study"}
+    assert room_history[rooms["Kitchen"]] == kitchen
+    assert old not in plan_history
+    assert plan_history[new] == {**study_in_plan, "room_id": new}
+    assert shown() == before
+    await reload()
+    assert shown() == before

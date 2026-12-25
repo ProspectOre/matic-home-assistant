@@ -1,4 +1,4 @@
-"""Move saved plans to the rooms the Matic app re-created."""
+"""Move saved plans and room history to the rooms the Matic app re-created."""
 
 from __future__ import annotations
 
@@ -21,6 +21,8 @@ from .plan_model import (
 )
 from .plan_room_repairs import async_save_plan_room_links, plan_room_ids
 from .room_coherence import current_floor_plan
+from .room_history_move import move_room_history, stored_room_moves
+from .room_identity import room_cadence_identity
 
 if TYPE_CHECKING:
     from . import MaticConfigEntry
@@ -39,13 +41,14 @@ class _PlanSave(NamedTuple):
 
 
 class PlanRoomRelinker:
-    """Save the plan moves that need no decision from the user.
+    """Save the moves that need no decision from the user.
 
     The room catalog says which rooms of this floor were re-created, by the
     rule the Areas follow. A move waits for a verified map and for a run to
     end. The Repair keeps the rest: a room with no clear replacement, and a
     move the plans refused. Plans that share a moved room, and so perhaps its
-    schedule, are saved together; the others do not depend on each other.
+    schedule, are saved together; the others do not depend on each other. The
+    history saved for a room moves on its own, whatever its plans do.
     """
 
     def __init__(
@@ -71,8 +74,10 @@ class PlanRoomRelinker:
         """Start the moves that can be saved; return the plans they lead to."""
         self.waiting_for_map = False
         plans = self._plans.catalog.plans(self._serial_number)
-        if floor_plan is None or not (links := self._links(plans, floor_plan)):
+        if floor_plan is None:
             return plans
+        moves = self._entry.runtime_data.room_catalog.follow(floor_plan)
+        links = _plan_links(plans, moves)
         token, refused = self._refused
         if token != plan_floor_token(floor_plan):
             refused = []
@@ -85,24 +90,35 @@ class PlanRoomRelinker:
             # The same plans are refused again only until one of them changes.
             if moved not in refused:
                 saves.append(_PlanSave(group, moved))
-        if not saves:
+        robot = self._plans.repository.robot(self._serial_number)
+        if not saves and not stored_room_moves(robot, moves):
             return plans
         self._async_start(saves)
         return dict(plans) | {
             plan_id: plan for save in saves for plan_id, plan in save.moved.items()
         }
 
-    def _links(self, plans: Mapping[str, Any], floor_plan: FloorPlan) -> PlanRoomLinks:
-        """Return each plan's moves, unless two of its rooms would become one."""
-        moves = self._entry.runtime_data.room_catalog.follow(floor_plan)
-        links: PlanRoomLinks = {}
-        for plan_id, plan in plans.items():
-            rooms = plan_room_ids(plan)
-            own = {old: new for old, new in moves.items() if old in rooms}
-            targets = set(own.values())
-            if own and len(targets) == len(own) and rooms.isdisjoint(targets):
-                links[plan_id] = own
-        return links
+    async def _async_move_history(self) -> None:
+        """Move the history in one save, by the moves that hold when it is made."""
+
+        def mutate() -> bool | None:
+            if self._plans.ledger.active_run_id(self._serial_number):
+                return None
+            if (floor_plan := self._verified_floor()) is None:
+                self.waiting_for_map = True
+                return None
+            robot = self._plans.repository.robot(self._serial_number)
+            follow = self._entry.runtime_data.room_catalog.follow
+            moves = stored_room_moves(robot, follow(floor_plan))
+            if not moves:
+                return None
+            identities = {
+                new: room_cadence_identity(floor_plan, new) for new in moves.values()
+            }
+            move_room_history(robot, moves, identities)
+            return True
+
+        await self._plans.repository.async_mutate_and_save(self._serial_number, mutate)
 
     @callback
     def _async_start(self, saves: list[_PlanSave]) -> None:
@@ -138,6 +154,7 @@ class PlanRoomRelinker:
         token = plan_floor_token(floor_plan)
         refused: list[dict[str, Any]] = []
         try:
+            await self._async_move_history()
             for save in saves:
                 links = save.links
                 try:
@@ -166,6 +183,18 @@ class PlanRoomRelinker:
             self._refused = (token, [*earlier, *refused])
         if refused or self._skipped:
             self._resync()
+
+
+def _plan_links(plans: Mapping[str, Any], moves: Mapping[str, str]) -> PlanRoomLinks:
+    """Return each plan's moves, unless two of its rooms would become one."""
+    links: PlanRoomLinks = {}
+    for plan_id, plan in plans.items():
+        rooms = plan_room_ids(plan)
+        own = {old: new for old, new in moves.items() if old in rooms}
+        targets = set(own.values())
+        if own and len(targets) == len(own) and rooms.isdisjoint(targets):
+            links[plan_id] = own
+    return links
 
 
 def _groups(links: PlanRoomLinks) -> list[PlanRoomLinks]:
