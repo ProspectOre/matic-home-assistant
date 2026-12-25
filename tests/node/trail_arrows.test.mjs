@@ -65,7 +65,7 @@ test("arrows keep apart, and clear of the robot and the view's edge", () => {
   assert.ok(arrows.every(([, , turn]) => turn === 0));
 });
 
-test("a replay's arrows stop at the dot and take the trail's colours", () => {
+test("a replay's arrows stop at the robot and take the trail's colours", () => {
   const points = line([0, 1], [8, 1], 0, 400);
   const replay = (trailPoint) => state([points], { workflow: "runs", trailPoint,
     trail: { id: "run-1", mapSessionKey: "session", segments: [points] } });
@@ -78,7 +78,7 @@ test("a replay's arrows stop at the dot and take the trail's colours", () => {
   assert.deepEqual([...new Set(drawn(replay(null), 100, { ...PALETTE, forced: true }).map(([, , , fill]) => fill))], ["rgba(38,50,56,1)"]);
 });
 
-test("no arrow disappears while a replay crosses its own path, except beside the dot", () => {
+test("no arrow disappears while a replay crosses its own path, except beside the robot", () => {
   const rows = Array.from({ length: 12 }, (_, row) => line([1, 1 + row * 0.25], [5, 1 + row * 0.25], row * 100, 40));
   const columns = Array.from({ length: 12 }, (_, column) => line([1 + column * 0.3, 1], [1 + column * 0.3, 4], 2_000 + column * 100, 30));
   const points = [...rows, ...columns].flat();
@@ -90,7 +90,7 @@ test("no arrow disappears while a replay crosses its own path, except beside the
       const arrows = drawn(state([], { workflow: "runs", trail, trailPoint: point }), scale);
       const places = new Set(arrows.map(([x, y]) => `${x},${y}`));
       for (const [x, y] of before) {
-        assert.ok(places.has(`${x},${y}`) || Math.hypot(x - point[0] * scale, y - point[1] * scale) < Math.max(16, 0.35 * scale) + 1e-3);
+        assert.ok(places.has(`${x},${y}`) || Math.hypot(x - point[0] * scale, y - point[1] * scale) < Math.max(22, 0.35 * scale) + 1e-3);
       }
       before = arrows;
     }

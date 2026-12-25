@@ -1,8 +1,8 @@
-import type { PoseModel } from "./backend-contracts";
 import { PERSPECTIVE_FIELD_OF_VIEW } from "./renderer-math";
 import type { RendererCamera } from "./renderer-camera";
+import type { RobotPose } from "./renderer-overlays";
 import type { CanvasPalette, Channel } from "./theme-probe";
-import { drawVectorRobot, MIN_PIXELS } from "./robot-vector";
+import { drawVectorRobot, leastPixels } from "./robot-vector";
 
 export { drawVectorRobot };
 
@@ -10,16 +10,17 @@ export { drawVectorRobot };
 export function drawRobotAtPose(
   context: CanvasRenderingContext2D,
   camera: RendererCamera,
-  [x, y]: readonly [number, number],
-  heading: number,
+  { position, heading, replay }: RobotPose,
   metersPerCell: number,
   palette: CanvasPalette,
 ): boolean {
+  if (!position || heading === null) return false;
+  const [x, y] = position;
   const cos = Math.cos(heading);
   const sin = Math.sin(heading);
   return drawVectorRobot(context, (forward, left, height) => camera.projectMeters(
     x + forward * cos - left * sin, y + forward * sin + left * cos, height / metersPerCell, false,
-  ), heading, palette);
+  ), heading, palette, leastPixels(replay));
 }
 
 // The robot as a lit mesh in the WebGL scene, so it turns with any heading and
@@ -265,8 +266,8 @@ export class RobotMesh {
     gl.bindVertexArray(null);
   }
 
-  /** Keep the marker visible at every zoom, with occlusion by the mapped scene. */
-  draw(camera: RendererCamera, pose: PoseModel | null, accent: Channel): void {
+  /** Keep the marker visible at every zoom, with occlusion by the mapped scene unless it leads a replay. */
+  draw(camera: RendererCamera, pose: RobotPose | null | undefined, accent: Channel): void {
     if (!pose?.position || typeof pose.heading !== "number") return;
     const world = camera.worldOfMeters(...pose.position);
     if (!world) return;
@@ -283,8 +284,9 @@ export class RobotMesh {
       this.#accent = accent;
       gl.uniform3f(this.#accentLocation, accent[0] / 255, accent[1] / 255, accent[2] / 255);
     }
+    if (pose.replay) gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.uniformMatrix4fv(this.#viewProjection, false, matrix);
-    gl.uniform4f(this.#pose, x, z, heading, Math.max(1, MIN_PIXELS * depth / (LENGTH * focal)));
+    gl.uniform4f(this.#pose, x, z, heading, Math.max(1, leastPixels(pose.replay) * depth / (LENGTH * focal)));
     gl.bindVertexArray(this.#vertexArray);
     gl.drawElements(gl.TRIANGLES, this.#count, gl.UNSIGNED_SHORT, 0);
     gl.bindVertexArray(null);

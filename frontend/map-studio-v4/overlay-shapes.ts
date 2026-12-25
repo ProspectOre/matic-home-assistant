@@ -193,7 +193,7 @@ export const overlayShapes = (scene: SceneModel, state: WorkspaceState, palette:
       if (rings.length) shapes.push({ kind: "stroke", rings, closed: false, colour, alpha: 1, width, dashed: false, height: 0, scaled: true,
         ...(trail ? { trail } : {}) });
     };
-    // The rest of a replayed path stays faint underneath, so the trail up to the dot stands out.
+    // The rest of a replayed path stays faint underneath, so the trail up to the robot stands out.
     if (trail !== state.trail) shapes.push({ kind: "stroke", rings: state.trail!.segments.filter((segment) => segment.length).map(fromMeters),
       closed: false, colour: palette.text, alpha: .4, width: TRAIL_WIDTH / 2, dashed: false, height: 0, scaled: true });
     const progress = trailProgress(state.trail!).filter((_, index) => trail.segments[index]?.length);

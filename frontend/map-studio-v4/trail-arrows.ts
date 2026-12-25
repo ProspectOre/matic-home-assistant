@@ -21,9 +21,9 @@ const APART_PIXELS = 44;
 const STEP_METERS = 0.3;
 /** Half the stretch an arrow takes its direction from, so a small correction doesn't turn it. */
 const REACH_METERS = 0.2;
-/** The robot, or the replay's dot, covers the path this near the end. */
+/** The robot covers the path this near the end. */
 const CLEAR_METERS = 0.35;
-const CLEAR_PIXELS = 16;
+const CLEAR_PIXELS = 22;
 
 /** Where a path of these points is after `length` metres; `at` is the link to start looking from. */
 const pointAt = (path: readonly TrailPoint[], lengths: readonly number[], length: number, at: number): TrailPoint => {
@@ -64,8 +64,8 @@ let kept: { readonly trail: RunTrail; readonly point: TrailPoint | null | undefi
 /**
  * Arrowheads along the trail for the way the robot went. Where they would
  * crowd the older stays, so none disappears as the trail grows. `scale` is
- * CSS pixels per metre at the camera's target, so a moving robot or replay
- * dot doesn't change the spacing.
+ * CSS pixels per metre at the camera's target, so a moving robot doesn't
+ * change the spacing.
  */
 export function drawTrailArrows(context: CanvasRenderingContext2D, state: WorkspaceState, palette: CanvasPalette,
   view: { readonly width: number; readonly height: number }, scale: number, project: Project): void {

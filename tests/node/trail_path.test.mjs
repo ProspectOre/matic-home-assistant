@@ -7,7 +7,7 @@ import { build } from "esbuild";
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { backingUp, thinSegments } from "./trail-path";
+      export { backingUp, replayPose, thinSegments } from "./trail-path";
       export { extendLiveTrail, parseRunTrail } from "./run-history-data";
       export { WorkspaceStore } from "./state";
       export { createGalleryState } from "../map-studio-v4-review/gallery-state";
@@ -17,7 +17,7 @@ const { outputFiles } = await build({
   },
   bundle: true, write: false, platform: "node", format: "esm", target: "es2022",
 });
-const { backingUp, extendLiveTrail, parseRunTrail, thinSegments, WorkspaceStore, createGalleryState } =
+const { backingUp, extendLiveTrail, parseRunTrail, replayPose, thinSegments, WorkspaceStore, createGalleryState } =
   await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`);
 
 // The cases run_history.py and trail_path.py are held to (tests/test_trail_path.py).
@@ -86,3 +86,17 @@ for (const { name, limit, segments, kept } of fixture.thin) {
     assert.deepEqual(thinSegments(segments, limit), kept);
   });
 }
+
+test("a replay puts the robot at its point, facing as recorded or the way it drove", () => {
+  const trail = { id: "past", mapSessionKey: "session", segments: [[[1, 1, 1, 2], [2, 1, 2], [2, 3, 3, 0.5]], [], [[5, 5]]] };
+  const [[first, second, third], , [lone]] = trail.segments;
+  const pose = (x, y, heading) => ({ position: [x, y], heading, replay: true });
+  assert.deepEqual(replayPose(trail, first), pose(1, 1, 2));
+  assert.deepEqual(replayPose(trail, second), pose(2, 1, 0), "no heading: the way it came");
+  assert.deepEqual(replayPose(trail, third), pose(2, 3, 0.5));
+  assert.deepEqual(replayPose(trail, lone), pose(5, 5, null), "a lone point has no direction");
+  assert.deepEqual(replayPose(trail, null), pose(5, 5, null), "without a point it is at the end");
+  const bare = { ...trail, segments: [[[1, 1], [1, 2]]] };
+  assert.deepEqual(replayPose(bare, bare.segments[0][0]), pose(1, 1, Math.PI / 2), "at the start, the way it leaves");
+  assert.equal(replayPose({ ...trail, segments: [[]] }, null), null);
+});

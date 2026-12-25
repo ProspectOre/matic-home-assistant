@@ -1,6 +1,6 @@
 import type { WorkspaceIntent, WorkspaceState } from "./contracts";
 import { drawViewpoints } from "./photo-marks";
-import { drawInspectMarker, drawReplayDot, replayTap } from "./map-inspect";
+import { drawInspectMarker, replayTap } from "./map-inspect";
 import type { RendererCamera } from "./renderer-camera";
 import type { AreaCircle, SceneRoom } from "./backend-contracts";
 import type { CanvasPalette } from "./theme-probe";
@@ -14,6 +14,7 @@ import { areaPlates, areaTap, drawAreas } from "./area-map";
 export { OverlayGeometry } from "./overlay-geometry";
 export { mapLegends, readsWifi, showReading } from "./map-layers";
 export { inspectAt, inspectMarker, inspectPanel, inspectRoom, stillInspectable } from "./map-inspect";
+export { replayPose } from "./trail-path";
 
 export interface MapPoint {
   readonly x: number;
@@ -255,6 +256,7 @@ const keepClear = (context: CanvasRenderingContext2D, bounds: RoomLabelBounds, s
   circles: readonly AreaCircle[], project: ProjectMeters, controls: readonly Box[]) => {
   const boxes: Box[] = [];
   const pose = state.resources.pose.value;
+  // A replay sweeps the whole floor in seconds; names that dodged it would never rest.
   const robot = canShowExactPose(state) && !replaying(state) && pose?.position ? project(pose.position[0], pose.position[1], 3, false) : null;
   if (robot) boxes.push([robot.x - 9, robot.y - 9, robot.x + 9, robot.y + 9]);
   boxes.push(...areaPlates(context, state, project));
@@ -320,7 +322,6 @@ export function drawMapMarkers(
   if (state.workflow === "areas") drawAreas(context, state, palette, project);
   drawStairMarks(context, state, project);
   drawViewpoints(context, state, palette, project);
-  drawReplayDot(context, state, palette, (x, y) => project(x, y, 0, false));
   if (inspected) drawInspectMarker(context, inspected, palette, (x, y) => project(x, y, 0, false));
   if (state.seen) drawLastSeenDuringRun(context, state, palette, project, lastSeenLabel, camera.viewport.width);
 }

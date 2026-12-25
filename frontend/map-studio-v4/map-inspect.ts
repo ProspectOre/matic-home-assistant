@@ -198,32 +198,6 @@ export const drawInspectMarker = (
   context.stroke();
 };
 
-/** Where the robot was at the replay's position, with a tip the way it faced when the trail recorded that. */
-export const drawReplayDot = (
-  context: CanvasRenderingContext2D, state: WorkspaceState, palette: CanvasPalette,
-  project: (x: number, y: number) => MapPoint | null,
-): void => {
-  if (!replaying(state)) return;
-  const point = trailUpTo(state.trail!, state.trailPoint).segments.flat().at(-1);
-  const at = point && project(point[0], point[1]);
-  if (!at) return;
-  const heading = point[3];
-  const ahead = heading === undefined ? null : project(point[0] + Math.cos(heading) * .1, point[1] + Math.sin(heading) * .1);
-  context.beginPath();
-  if (ahead && Math.hypot(ahead.x - at.x, ahead.y - at.y) > .5) {
-    const angle = Math.atan2(ahead.y - at.y, ahead.x - at.x);
-    context.arc(at.x, at.y, 9, angle + .8, angle - .8 + 2 * Math.PI);
-    context.lineTo(at.x + Math.cos(angle) * 16, at.y + Math.sin(angle) * 16);
-    context.closePath();
-  } else context.arc(at.x, at.y, 9, 0, Math.PI * 2);
-  context.lineJoin = "round";
-  context.lineWidth = 6;
-  context.strokeStyle = rgba(palette.onAccent, 1);
-  context.stroke();
-  context.fillStyle = rgba(palette.accent, 1);
-  context.fill();
-};
-
 /** Shoelace area of a ring, in the square of its units. */
 const ringArea = (ring: Polygon): number =>
   Math.abs(ring.reduce((sum, [x, y], index) => {
