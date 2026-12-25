@@ -15,6 +15,7 @@ import { type MapPoint } from "./renderer-camera";
 import type { MaticBackend } from "./backend";
 import type { Inspected } from "./map-inspect";
 import { layersNeeded, trailVisible } from "./renderer-overlays";
+import { liveCameraKey } from "./camera-preferences";
 import {
   canFollowRobot,
   canShowExactPose,
@@ -275,6 +276,8 @@ export class MaticMapCanvasV4 extends LitElement {
       onCamera: (camera, zoomPercent, origin) => {
         this.cameraChanged?.(camera);
         if (this.previewMode || this.state.followMode !== "off") return;
+        // The store keeps no camera while the map is being verified, so nothing else redraws the compass.
+        if (!liveCameraKey(this.state)) this.requestUpdate();
         this.#intent({
           type: "set-camera",
           view: topView(this.state),

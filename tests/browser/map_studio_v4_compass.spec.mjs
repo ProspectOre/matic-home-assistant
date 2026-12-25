@@ -109,6 +109,24 @@ test("a tilt alone can be straightened, at once under reduced motion", async ({ 
   expect((await camera()).yaw).toBe(0);
 });
 
+test("the compass works while the map is being verified and its camera isn't saved", async ({ page }) => {
+  const { map, compass, camera, move } = await stage(page, "ready", DESKTOP);
+  await map.evaluate(async (element) => {
+    // What the store does without a verified map: it leaves its state as it was.
+    element.addEventListener("matic-workspace-intent", (event) => {
+      if (event.detail.type === "set-camera") event.stopImmediatePropagation();
+    }, { capture: true });
+    element.state = { ...element.state, coherence: "verifying" };
+    await element.updateComplete;
+  });
+  await move(100, 0);
+  await expect(compass).toHaveAttribute("aria-disabled", "false");
+  await expect.poll(async () => await needleTurn(compass) - (await camera()).yaw).toBeCloseTo(0, 2);
+  await compass.click();
+  await landed(camera);
+  await expect(compass).toHaveAttribute("aria-disabled", "true");
+});
+
 test("a gesture during the straightening takes over", async ({ page }) => {
   const { map, compass, camera, move } = await stage(page, "ready", DESKTOP);
   await move(200, 0);
