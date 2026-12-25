@@ -121,12 +121,24 @@ const image = (url: string) => {
   </svg>`], { type: "image/svg+xml" });
 };
 
+const scheduleList = {
+  rooms: [{ id: "room-a", name: "Kitchen" }, { id: "room-b", name: "Living room" }, { id: "room-c", name: "Office" }],
+  can_add_refill: true,
+  schedules: [
+    { id: "1", revision: "1", kind: "cleaning", enabled: true, editable: true, minute: 540, timezone: "UTC", name: "Kitchen",
+      weekdays: ["monday", "tuesday", "wednesday", "thursday", "friday"], cleaning_mode: "vacuum", coverage_setting: "standard",
+      rooms: ["Kitchen"], room_count: 1, room_ids: ["room-a"] },
+    { id: "2", revision: "1", kind: "refill", enabled: false, editable: true, minute: 615, timezone: "UTC", weekdays: ["saturday"] },
+  ],
+};
+
 export const activityFixtureBackend = {
   photoGallery: async () => {
     if (photosAccessDenied) throw Object.assign(new Error("forbidden"), { status: 403 });
     return photosEmpty ? { map: null, viewpoints: [], routes: [], albums: [] } : photos;
   },
   photoChange: async (path: string, init: RequestInit) => {
+    if (path.includes("/schedules/") && init.method === "GET") return scheduleList;
     if (!path.endsWith("/controls")) throw new Error("unsupported walkthrough action");
     if (init.method === "POST") return { summary:"Simulated answer for the walkthrough. No image was sent." };
     return { revision: "preview", vacuum: "vacuum.preview", button: "button.preview", running: false, wait: 0,

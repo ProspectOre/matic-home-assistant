@@ -6,7 +6,7 @@
 The **Robot schedules** calendar shows the schedules the robot reports. It is
 read only and leaves out refill schedules. An administrator can add, change,
 turn on or off or remove either kind under
-**Matic app schedules** in Matic Map's Robot settings.
+**Schedules** in Matic Map's Robot settings.
 
 - Weekdays run Monday to Sunday.
 - A schedule the app only suggests, or one whose enabled marker is missing or

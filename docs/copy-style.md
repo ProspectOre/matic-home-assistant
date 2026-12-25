@@ -40,7 +40,7 @@ One term per concept. Use the "Use" column everywhere, including code comments t
 | Finish the room when Stop arrives | Smart Stop, set for each room or custom area in a plan or one-time clean. The percentage uses estimated time. "Stop now and dock" ends it early | intelligent stop, finish current room, stop right away |
 | Run actions | Run plan (saved plan; its button is "Run {plan}", a custom area's "Clean {area}"), Clean {count} rooms (one-time clean) | Start default plan, Clean entire plan |
 | How a room is mopped over time | cleaning routine, progress; "counted" | Smart cleaning, recurrence |
-| Schedules the robot keeps itself | Matic app schedules | Robot schedules |
+| Schedules the robot keeps itself | Schedules in Matic Map; Matic app schedules for the calendar entity | Robot schedules |
 | Past runs | Cleaning history | run history, cleaning runs, past cleans |
 | Cap on a room's cleans per day | daily clean limit | daily limit, room limit |
 | Where progress counts ("Which cleans count?") | Shared across plans, This plan only | per-plan, global |

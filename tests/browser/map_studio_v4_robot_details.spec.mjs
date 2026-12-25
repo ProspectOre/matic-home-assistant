@@ -1,5 +1,5 @@
 // Robot settings rows from entities Home Assistant already has: Child lock,
-// the bag, firmware and the Matic app schedules calendar.
+// the bag, firmware and the calendar of the robot's schedules.
 import { expect, test } from "@playwright/test";
 import { build } from "esbuild";
 
@@ -25,10 +25,9 @@ const events = ui => ui.evaluate(element => element.__events);
 
 test("Child lock writes through its switch and firmware and schedules open their entities", async ({ page }) => {
   const ui = await gallery(page, "robot");
-  let documentNavigations = 0;
-  page.on("framenavigated", (frame) => {
-    if (frame === page.mainFrame()) documentNavigations += 1;
-  });
+  // Opening Schedules adds a page to the history; only a load replaces the document.
+  let documentLoads = 0;
+  page.on("domcontentloaded", () => { documentLoads += 1; });
   const lock = ui.getByRole("switch", { name: "Child lock", exact: true });
   await expect(lock).toHaveAttribute("aria-checked", "false");
   await lock.click();
@@ -36,17 +35,18 @@ test("Child lock writes through its switch and firmware and schedules open their
   await expect(ui.getByRole("group", { name: "Bag" })).toHaveCount(0);
   const firmware = ui.getByRole("button", { name: /Robot Firmware 1\.2\.3 · Compatible/ });
   await firmware.click();
-  await ui.getByRole("button", { name: /^Matic app schedules/ }).click();
+  await ui.getByRole("button", { name: /^Schedules/ }).click();
   await ui.getByRole("button", { name: "Open calendar" }).click();
   expect(await events(ui)).toEqual([
     { setting: "child_lock", value: true },
     { moreInfo: "update.synthetic_firmware" },
     { moreInfo: "calendar.synthetic_schedules" },
   ]);
+  await ui.getByRole("button", { name: "Back to Robot settings" }).click();
   // Change the fixture state, not the document that owns its modules.
   await ui.evaluate(element => element.setScenario("robot-child-lock-on"));
   await expect(lock).toHaveAttribute("aria-checked", "true");
-  expect(documentNavigations).toBe(0);
+  expect(documentLoads).toBe(0);
 });
 
 for (const [scenario, state, action] of [

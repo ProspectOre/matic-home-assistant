@@ -91,7 +91,8 @@ Keep one state machine (`selectGlobalPrimaryAction`); change what it governs:
 - Tabs switch spaces and keep each space's place.
 - Every page inside a space has one way back: an arrow to the left of its title,
   named for where it goes ("Back to Plans"). No page adds a Cancel or Close
-  beside it. The arrow, Esc and browser Back follow one rule: return to the
+  beside it. Robot settings has one such page, Schedules, and each schedule opens a
+  page inside that. The arrow, Esc and browser Back follow one rule: return to the
   parent; if a draft has unsaved changes, ask once. The space's own tab goes
   to the space's first page. **Unsaved changes** offers **Keep editing**, **Discard** and, when available, **Save**.
 - A plan's **Edit** opens on its rooms at half height, so the map shows what is
