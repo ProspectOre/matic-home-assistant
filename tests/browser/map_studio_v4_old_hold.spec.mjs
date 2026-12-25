@@ -109,9 +109,12 @@ test("an unanswered start is never sent twice, Stop still works, and the hold en
   await expect(button(panel, "Stop cleaning")).toBeEnabled();
   await button(panel, "Stop cleaning").click();
   await expect.poll(() => calls(page)).toEqual(["clean_room_sequence", "stop_intelligent_cleaning"]);
-  await page.clock.fastForward(20_000);
-  await page.clock.fastForward(20_000);
-  await expect.poll(() => snapshot(panel)).toMatchObject({ command: "idle", held: false });
+  // The robot is busy at first. The next question counts from its answer, so time moves on until the hold ends.
+  await expect.poll(async () => {
+    await page.clock.fastForward(5_000);
+    return snapshot(panel);
+  }).toMatchObject({ command: "idle", held: false });
+  expect(await reads(page)).toBe(before + 2);
   expect(await marksLeft(page)).toEqual([]);
   expect(await calls(page)).toEqual(["clean_room_sequence", "stop_intelligent_cleaning"]);
 });

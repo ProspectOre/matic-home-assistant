@@ -101,7 +101,7 @@ export const statusCopy = (
       : state.holdReason ? t(state.holdReason.key, state.holdReason.fallback) : t("v4_waiting_robot", "Waiting for the robot"));
   const alert = alertCopy(t, state.robotAlert);
   if (state.activity === "problem" || (state.activity === "paused" && alert)) {
-    return alert && held ? { ...alert, detail: held } : alert || { title: t("v4_robot_help", "Robot needs help"), detail: t("v4_attention_body", "Check for alerts in the Matic app.") };
+    return alert && held && state.activity === "paused" ? { ...alert, detail: held } : alert || { title: t("v4_robot_help", "Robot needs help"), detail: t("v4_attention_body", "Check for alerts in the Matic app.") };
   }
   // From the press until the robot turns for home. The backend's fence can hold
   // until just after it docks; the actions it holds say so themselves.

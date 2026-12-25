@@ -109,4 +109,6 @@ test("an unconfirmed command says why the buttons wait during a Smart Stop and a
     assert.equal(statusCopy(stopping).title, statusCopy({ ...stopping, unconfirmedStart: false }).title);
   }
   assert.deepEqual(statusCopy({ ...held, activity: "paused", robotAlert: "bag_full" }), { title: "Bag is full", detail: reload });
+  // A stopped robot is not asked until someone fixes it, so the fix stays.
+  assert.deepEqual(statusCopy({ ...held, activity: "problem", robotAlert: "bag_full" }), { title: "Bag is full", detail: "Replace the bag and close the lid." });
 });
