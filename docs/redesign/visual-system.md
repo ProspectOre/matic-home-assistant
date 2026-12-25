@@ -56,8 +56,12 @@ error icon. Each tone has one color and one shape everywhere:
 | Success | `#17845a` | `#4fd19c` | Circle with a check mark |
 | Information | the accent | the accent | Circle with an i |
 
-Room colors, trail colors and Wi-Fi bands keep their current validated
-palettes.
+Room colors and Wi-Fi bands keep their current validated palettes.
+
+The robot trail shows age by width and color together: 6 px amber where the
+robot was last, cooling through pink to a 2 px violet line after two minutes.
+Settled travel never changes again, in a replay or live. Arrowheads, at least
+44 px apart, give the direction without color. `trail-colours.ts` holds the values.
 
 ## Motion
 

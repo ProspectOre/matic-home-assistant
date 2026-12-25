@@ -83,9 +83,10 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   for the recent cleans the robot still keeps.
 - **Robot trail.** Opening a clean draws the robot's path on the map. Drag the
   slider or press play to watch it again: the coloured trail ends at the robot's
-  dot and grows as the dot moves, and the rest of the path stays faint. It is coloured by time,
-  from dim violet where the clean began to bright yellow where the robot was
-  last. A centre stripe marks backing up when the reported heading supports
+  dot and grows as the dot moves, and the rest of the path stays faint. The trail
+  is wide and amber where the robot was last, cools through pink over two minutes
+  and stays a thin violet line after that, so a long clean doesn't cover the map.
+  Small arrowheads show the way it went. A centre stripe marks backing up when the reported heading supports
   it. The trail keeps more detail around tight turns, and keeps the robot's
   short steps back and aside.
 - **3D robot.** The live robot is a 3D model that turns with its heading.

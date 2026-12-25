@@ -48,8 +48,8 @@ Photos from the same time  [▢][▢]
   the list too.
 - The trail is read and drawn when the page opens. No button asks for it.
 - **The trail ends at the dot.** While the slider moves or the replay plays,
-  the map colours the path up to the dot, so the way the robot came is always
-  the line behind the dot. The path still to come is a faint grey underneath
+  the map colours the path up to the dot. The two minutes before it glow, and
+  arrowheads show the way ([colors](visual-system.md)). The path still to come is a faint grey underneath
   (owner, 2026-12-25). On opening, the dot is at the
   end and the whole trail shows.
 - Play steps through recorded points at an even pace, for 6 to 30 seconds. It

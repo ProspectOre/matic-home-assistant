@@ -8,6 +8,7 @@ import { rgba } from "./theme-probe";
 import { clamp } from "./shared-primitives";
 import { canShowExactPose } from "./state";
 import { replaying, visibleZones } from "./renderer-overlays";
+import { drawTrailArrows } from "./trail-arrows";
 import { areaPlates, areaTap, drawAreas } from "./area-map";
 
 export { OverlayGeometry } from "./overlay-geometry";
@@ -314,6 +315,7 @@ export function drawMapMarkers(
 ): void {
   const project: ProjectMeters = (x, y, height, clip) => camera.projectMeters(x, y, height, clip);
   if (state.workflow === "areas") drawAreas(context, state, palette, project);
+  drawTrailArrows(context, state, palette, camera.viewport, (x, y) => project(x, y, 0, false));
   drawStairMarks(context, state, project);
   drawViewpoints(context, state, palette, project);
   drawReplayDot(context, state, palette, (x, y) => project(x, y, 0, false));

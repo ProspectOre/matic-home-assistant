@@ -352,7 +352,7 @@ test("a trail point shows the robot's time, steps along the path, and the key na
   await expect.poll(async () => (await snapshot(panel)).trail).toEqual([[0.3, 0.9, start], [0.5, 0.9, start + 30], [0.7, 0.9, start + 60]]);
   const keyHeading = panel.locator(".map-key > summary");
   await keyHeading.press("Enter");
-  await expect.poll(() => panel.locator(".map-key li").allInnerTexts()).toEqual(["No-go zone", "Robot trail, earlier to later"]);
+  await expect.poll(() => panel.locator(".map-key li").allInnerTexts()).toEqual(["No-go zone", "Trail, last 2 minutes bright", "Direction of travel"]);
   await keyHeading.press("Enter");
 
   await tap(page, panel, 0.51, 0.91);
@@ -365,7 +365,7 @@ test("a trail point shows the robot's time, steps along the path, and the key na
   await expect(card(panel)).toContainText("Times come from the robot.");
   await keyHeading.press("Enter");
   await expect.poll(() => panel.locator(".map-key li").allInnerTexts())
-    .toEqual(["No-go zone", "Robot trail, earlier to later", "Point you're inspecting"]);
+    .toEqual(["No-go zone", "Trail, last 2 minutes bright", "Direction of travel", "Point you're inspecting"]);
   await keyHeading.press("Enter");
 
   await card(panel).getByRole("button", { name: "Later point" }).click();

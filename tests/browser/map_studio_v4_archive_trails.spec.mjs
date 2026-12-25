@@ -96,7 +96,7 @@ test("Activity previews archived trails by frame and shows a verified matching s
   await expect(choices.nth(2)).toHaveAttribute("aria-pressed", "true");
   await expect(preview).toHaveCount(0);
   await expect(detail.getByRole("button", { name: "Show trail on saved map" })).toHaveCount(0);
-  await expect(gallery.locator(".map-key [data-key=trail]")).toContainText("Earlier");
+  await expect(gallery.locator(".map-key [data-key=trail]")).toContainText("Trail");
   await expect(gallery.locator(".map-key [data-key=robot]")).toContainText("Replay position");
   // Leaving the clean leaves its saved map too.
   await detail.getByRole("button", { name: "Back to Activity" }).click();
@@ -274,7 +274,7 @@ test("the player shows the time and room at its point, by the clock only with or
   const key = gallery.locator(".map-key");
   await key.locator("summary").click();
   await expect(key.getByText("Replay position")).toBeVisible();
-  await expect(key.getByText("Later")).toBeVisible();
+  await expect(key.getByText("Direction of travel")).toBeVisible();
   await setTimes([0, 2, 1, 3, 4, 5, 6, 7, 8]);
   await expect(slider).toHaveAttribute("max", "8");
 });
