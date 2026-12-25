@@ -389,8 +389,15 @@ const reduceIntent = (
       };
     case "set-narrow-hint":
       return { ...state, narrowHint: intent.value };
-    case "set-view":
-      return { ...state, view: intent.view, homeView: state.homeView && intent.view };
+    case "set-view": {
+      const next = { ...state, view: intent.view, homeView: state.homeView && intent.view };
+      const cameras = cameraPreferences(state);
+      const camera = cameras[state.view];
+      // The other view opens on the same place, turned the same way.
+      return camera && !state.homeView && intent.view !== state.view
+        ? reduceWorkspace(next, { type: "set-camera", view: intent.view, camera: { ...camera, pitch: cameras[intent.view]?.pitch ?? 1.12 } })
+        : next;
+    }
     case "set-appearance":
       return { ...state, appearance: intent.appearance };
     case "set-quality":

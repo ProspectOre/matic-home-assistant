@@ -249,10 +249,6 @@ export class RendererController {
   }
 
   orbitBy(deltaX: number, deltaY: number): void {
-    if (this.#pendingFollow && this.#view.current.orthographic) {
-      this.setCamera({ ...this.camera, yaw: this.camera.yaw + deltaX * 0.006 });
-      return;
-    }
     this.#view.orbitBy(deltaX, deltaY);
     this.#cameraFollow?.adjust();
   }
@@ -375,7 +371,10 @@ export class RendererController {
     const leftTop = forcesTop(previous) && !forcesTop(state);
     if (!previous || previous.view !== state.view || enteredTop || leftTop || leftArea
       || (!holdingScene && (cameraContextChanged || liveCameraChanged))) {
-      this.#view.applyPreferred(view, state, rebasedPreferences);
+      // While the map is being verified the store has no camera to carry to the other view.
+      const carried = previous && previous.view !== state.view && state.dataMode === "live" && !liveKey && !cameraContextChanged
+        && !enteredTop && !leftTop && !this.#view.fitActive ? { [view]: this.#view.carried() } : null;
+      this.#view.applyPreferred(view, state, rebasedPreferences ?? carried);
     }
     if (state.workflow === "areaReview" && (previous?.workflow !== "areaReview" || previous.view !== state.view)) {
       this.#reviewArea();

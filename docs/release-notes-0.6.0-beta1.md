@@ -91,6 +91,9 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
 - **3D robot.** The live robot is a 3D model that turns with its heading.
 - **Ride along** keeps the robot centered in 2D and 3D. Drag to rotate, tilt in 3D
   or pinch to zoom. Tap **Ride along** again to restore your previous view.
+- **Compass and 2D/3D.** Two buttons sit under Map options. The compass points the
+  way the map is turned, and one press straightens it. **2D** or **3D** switches
+  the view and keeps your place. **Turn** and **Tilt** are in Map options.
 - **Floors.** In a home with more than one mapped floor, the floor menu lists
   them and the live map follows the robot to its floor. If the map doesn't
   load, **Try again** reads it again.
