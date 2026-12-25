@@ -316,8 +316,8 @@ export function drawMapMarkers(
   camera: RendererCamera, inspected: MapPoint | null, lastSeenLabel: string,
 ): void {
   const project: ProjectMeters = (x, y, height, clip) => camera.projectMeters(x, y, height, clip);
-  if (state.workflow === "areas") drawAreas(context, state, palette, project);
   drawTrailArrows(context, state, palette, camera.viewport, camera.viewport.height / camera.visibleMeters, (x, y) => project(x, y, 0, false));
+  if (state.workflow === "areas") drawAreas(context, state, palette, project);
   drawStairMarks(context, state, project);
   drawViewpoints(context, state, palette, project);
   drawReplayDot(context, state, palette, (x, y) => project(x, y, 0, false));

@@ -89,7 +89,7 @@ header p { grid-column:2; }
 .choices { display:flex; flex-wrap:wrap; gap:var(--ms-space-2); }
 .player { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; column-gap:var(--ms-space-3); }
 .play { padding:0; inline-size:var(--ms-control); block-size:var(--ms-control); border:0; border-radius:50%; background:var(--ms-accent); color:var(--ms-on-accent); }
-.play:disabled { opacity:.5; }
+:is(.play, .player input):disabled { opacity:.5; }
 .player input { inline-size:100%; min-block-size:var(--ms-control); margin:0; accent-color:var(--ms-accent); }
 /* The track is the trail's own timeline: a colour on the map is the same moment here. */
 @media not (forced-colors: active) {
