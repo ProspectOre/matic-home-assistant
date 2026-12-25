@@ -183,9 +183,11 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   Rooms finished before a change keep their credit: Matic's own record leaves
   them out, so Home Assistant counts a room it saw Matic clean and then leave
   for the next one ([how it counts](native-cleaning-results.md#rooms-finished-before-a-queue-change)).
-  This follows a recorded clean with **Skip room**. The other two and Smart Stop
-  use the same rule, but haven't been tried on a real robot after a finished
-  room.
+  This worked with **Skip room** on a robot. The other two and Smart Stop use the
+  same rule, but haven't been tried on a real robot after a finished room.
+  For a room counted this way, **Last cleaned** can show when the whole clean
+  ended, an older clean or nothing, and **Last clean duration** an older clean's
+  time, until the room is next cleaned without such a change.
 
 ## Robot status
 
@@ -377,8 +379,8 @@ These pass on the simulated robot only. If one goes wrong for you, please
 
 - **Refilling at the sink in the middle of a mop.** A refill with no clean
   running worked on a robot.
-- **Keeping a room's clean history and daily limit** when the Matic app gives the
-  room a new ID.
+- **Keeping a room's daily limit** when the Matic app gives the room a new ID.
+  Its clean history followed the new ID on a robot.
 - **A long plan from start to finish.** Two-room plans finished on a robot; a
   plan of eight rooms was started and then stopped.
 - **Starting and stopping a clean as a user who isn't an administrator.**
