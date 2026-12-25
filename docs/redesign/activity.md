@@ -3,7 +3,7 @@
 [Redesign](README.md) · [Structure](structure.md) · [Map](map.md)
 
 One answer to "what happened in my home?" A short list of cleans and photo
-checks; each clean opens on a page of its own.
+trips; each clean opens on a page of its own.
 
 ## The list
 
@@ -81,7 +81,7 @@ Comparison is limited to diagnostics.
 ## Photos
 
 Choose the **Photos** tab for the full gallery. In **Activity**, tap a photo
-check to open its photos.
+trip to open its photos.
 The gallery groups
 photos by trip, with separate single photos. Filter by room, spot or star.
 Open a photo to swipe through the set, star it, download it or compare it
