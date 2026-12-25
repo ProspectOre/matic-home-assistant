@@ -127,6 +127,27 @@ test("a start the robot never took says so, and the next press sends it again @s
   await expect.poll(() => calls(page)).toEqual(["clean_room_sequence", "clean_room_sequence"]);
 });
 
+for (const [away, leave, back] of [
+  ["asleep for an hour", () => {}, () => {}],
+  ["hidden", () => { Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" }); document.dispatchEvent(new Event("visibilitychange")); },
+    () => { Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" }); document.dispatchEvent(new Event("visibilitychange")); }],
+  ["disconnected", () => { const panel = window.__heldPanel; panel.hass = { ...panel.hass, connected: false }; },
+    () => { const panel = window.__heldPanel; panel.hass = { ...panel.hass, connected: true }; }],
+]) test(`a page ${away} after a lost start doesn't say the robot didn't start @safety`, async ({ page }) => {
+  const panel = await open(page);
+  await panel.evaluate((element) => { window.__heldPanel = element; });
+  await page.evaluate(() => window.__panelFixture.failNextService("clean_room_sequence", new Error("Connection lost")));
+  await button(panel, "Clean everything").click();
+  await expect.poll(() => snapshot(panel)).toMatchObject({ command: "failed", held: true });
+  await loadsSettled(page);
+  await page.evaluate(leave);
+  // The robot may have cleaned and docked by now, and this page saw none of it.
+  await page.clock.fastForward(away === "asleep for an hour" ? 60 * MINUTE : 25_000);
+  await page.evaluate(back);
+  await expect.poll(() => snapshot(panel)).toMatchObject({ command: "idle", held: false, notice: null });
+  expect(await calls(page)).toEqual(["clean_room_sequence"]);
+});
+
 test("a recent mark is not checked until the robot has had time to start @safety", async ({ page }) => {
   const panel = await open(page, { marks: { [START]: 2_000 } });
   await expect.poll(() => snapshot(panel)).toMatchObject({ command: "failed", held: true, coherence: "current" });
@@ -239,7 +260,7 @@ test("a start whose own code can't load sends nothing and holds nothing @safety"
   await page.route("**/map_studio_v4/chunks/motion-reservation-*.js", (route) => route.abort());
   const panel = await open(page, { reported: 1_000 });
   await button(panel, "Clean everything").click();
-  await expect.poll(async () => (await snapshot(panel)).notice).not.toBeNull();
+  await expect(panel.getByText("Command not sent. Try again.", { exact: true }).first()).toBeVisible();
   expect(await snapshot(panel)).toMatchObject({ command: "idle", held: false });
   await expect(button(panel, "Clean everything")).toBeEnabled();
   expect(await calls(page)).toEqual([]);

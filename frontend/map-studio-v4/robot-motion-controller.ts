@@ -29,6 +29,7 @@ interface MotionRequest {
 export type SentCommand = "start" | "stop" | "pause" | "resume" | null;
 
 export const unconfirmed = notice("error", "v4_notice_action_unconfirmed", "Checking the robot.");
+const WATCHED_MS = 60_000;
 const notSent = notice("error", "v4_notice_not_sent", "Command not sent. Try again.");
 export const STOP_UNCONFIRMED = notice(
   "error",
@@ -43,7 +44,7 @@ export class RobotMotionController {
   #revision = 0;
   #scope = "";
   #sent = 0;
-  /** The last command this page sent, named for the notice when it comes to nothing. */
+  /** The last command this page sent, while it has watched the robot ever since. */
   #last: readonly [number, SentCommand] = [0, null];
   #visit: { at: number; room: string | null; accepted: boolean } | undefined;
 
@@ -76,6 +77,8 @@ export class RobotMotionController {
 
   observe(p = this.#callbacks.projection()): void {
     if (!p) return;
+    // A clean can start and end while the robot is out of sight.
+    if (!this.#store.value.pageActive || !p.host.connected || !p.host.robotConnected) this.#last = [0, null];
     const timestamp = (key: string) => Number(localStorage.getItem(key)) || 0;
     const scope = "matic.start." + JSON.stringify([p.userKey, p.entryKey]);
     if (this.#scope !== scope) {
@@ -120,10 +123,11 @@ export class RobotMotionController {
     return [this.#sent, this.#revision, this.#scope];
   }
 
-  /** Lets go of a command the robot is known to be done with, and names it if this page sent it. */
+  /** Lets go of a command the robot is known to be done with, and names it if this page sent it and saw all that followed. */
   releaseMotionFence(): SentCommand {
     const [at, command] = this.#last;
-    const sent = !!this.#sent && at === this.#sent ? command : null;
+    // A device can also sleep without a word to the page, which only the time shows.
+    const sent = !!this.#sent && at === this.#sent && Date.now() - at < WATCHED_MS ? command : null;
     this.#remember(0);
     return sent;
   }
@@ -138,6 +142,7 @@ export class RobotMotionController {
 
   invalidate(): void {
     this.#visit = undefined;
+    this.#last = [0, null];
     this.#revision += 1;
     window.clearTimeout(this.#settleTimer);
   }
@@ -175,6 +180,7 @@ export class RobotMotionController {
     const startingClean = !stopping && !toggle;
     const visiting = service.startsWith("go_to_");
     const settlingCommand = stopping ? "settling" : "starting";
+    let sent = 0;
     window.clearTimeout(this.#settleTimer);
     this.#store.dispatch({ type: "result", command: settlingCommand, notice: null });
     try {
@@ -195,7 +201,7 @@ export class RobotMotionController {
           return false;
         }
       }
-      const sent = Date.now();
+      sent = Date.now();
       this.#remember(sent);
       // A drive can end before anyone sees it, so an idle robot never shows that it didn't go.
       this.#last = [sent, visiting ? null : stopping ? "stop" : pausing ? "pause" : resuming ? "resume" : "start"];
@@ -247,7 +253,7 @@ export class RobotMotionController {
     } catch (error) {
       if (!current()) return false;
       if (visiting && !this.#sent) return true;
-      const failureNotice = stopping && !docking ? STOP_UNCONFIRMED
+      const failureNotice = stopping && !docking ? STOP_UNCONFIRMED : !sent ? notSent
         : await this.#callbacks.failureNotice(error, { domain, service, data });
       if (!current() || (!startingClean && this.#store.value.command !== settlingCommand)) return false;
       this.#store.dispatch({
