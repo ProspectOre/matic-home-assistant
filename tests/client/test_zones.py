@@ -255,6 +255,23 @@ def test_a_drawn_shape_is_every_one_of_its_circles() -> None:
     assert not drawn.touches(replace(upright, mission_id=8))
 
 
+@pytest.mark.parametrize(
+    ("circles", "joined"),
+    [
+        ([(1.0, 1.0, 0.3)], True),
+        ([(1.0, 1.0, 0.3)] * 2, True),
+        ([(1.0, 1.0, 0.3), (2.0, 1.0, 0.3), (1.5, 1.0, 0.3)], True),
+        # Circles that only touch can come apart when the robot redraws them.
+        ([(1.0, 1.0, 0.3), (1.6, 1.0, 0.3)], False),
+        ([(1.0, 1.0, 0.3), (2.0, 1.0, 0.3)], False),
+    ],
+)
+def test_a_drawing_is_in_one_piece_or_not(
+    circles: list[tuple[float, float, float]], joined: bool
+) -> None:
+    assert DrawnZone(circles, FloorPlan(7, "floor", b"", ())).in_one_piece is joined
+
+
 def test_a_shape_the_robot_changed_is_noticed() -> None:
     room = Room("study", "Study", "study", b"", SQUARE)
     drawn = DrawnZone([(1.0, 1.0, 0.5)], FloorPlan(7, "floor", b"", (room,)))

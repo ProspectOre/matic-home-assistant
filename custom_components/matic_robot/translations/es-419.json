@@ -305,6 +305,7 @@
     "v4_zone_map_changed": "El mapa cambió, así que no se envió nada. Cierra esto y vuelve a tocar el punto.",
     "v4_zone_redraw_map_changed": "El mapa cambió, así que no se envió nada. Vuelve atrás, toca la habitación y dibuja la zona de nuevo.",
     "v4_zone_outside_rooms": "Dibuja la zona dentro de una habitación.",
+    "v4_zone_in_pieces": "Dibuja la zona de una sola pieza. Sus partes no se unen.",
     "v4_zone_limit": "Este mapa ya tiene todas las zonas que Matic Map puede mostrar.",
     "v4_zone_already_there": "Todo esto ya está en una zona de este tipo.",
     "v4_zone_near_dock": "Está demasiado cerca de la base. Deja más espacio ahí para que el robot pueda salir y volver.",

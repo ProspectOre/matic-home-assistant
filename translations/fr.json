@@ -310,6 +310,7 @@
   "The map changed, so nothing was sent. Close this and tap the spot again.": "La carte a changé, rien n’a donc été envoyé. Fermez ceci et touchez à nouveau l’endroit.",
   "The map changed, so nothing was sent. Go back, tap the room and draw the zone again.": "La carte a changé, rien n’a donc été envoyé. Revenez en arrière, touchez la pièce et redessinez la zone.",
   "Draw the zone inside a room.": "Dessinez la zone dans une pièce.",
+  "Draw the zone in one piece. Its parts don't join up.": "Dessinez la zone d’un seul tenant. Ses parties ne se rejoignent pas.",
   "This map already has as many zones as Matic Map can show.": "Cette carte contient déjà autant de zones que Matic Map peut en afficher.",
   "All of this is already in a zone of this kind.": "Tout ceci est déjà dans une zone de ce type.",
   "This is too close to the dock. Leave more room there, so the robot can get out and back.": "C’est trop près de la base. Laissez plus de place à cet endroit, afin que le robot puisse sortir et revenir.",

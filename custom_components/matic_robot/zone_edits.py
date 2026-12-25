@@ -107,6 +107,9 @@ async def async_add_zone(
         drawn = await hass.async_add_executor_job(DrawnZone, circles, floor_plan)
         if not drawn.in_a_room:
             raise ZoneEditError("zone_outside_rooms")
+        # Nobody knows what a robot makes of separate parts in one command.
+        if not drawn.in_one_piece:
+            raise ZoneEditError("zone_in_pieces")
         async with _async_resting_robot(
             runtime, floor=floor, docked=not floor
         ) as before:

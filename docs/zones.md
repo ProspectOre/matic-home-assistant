@@ -25,13 +25,16 @@ what you see, not where the robot goes.
    change it, and the map shows it in the zone's colour.
 4. Choose **Add zone**.
 
-The whole drawing becomes one zone. The map then shows the shape the robot saved,
-and Matic Map tells you if that isn't the shape you drew.
+Draw it in one piece: the whole drawing becomes one zone. The map then shows the
+shape the robot saved, and Matic Map tells you if that isn't the shape you drew.
 
 For a no-go or pass-through zone, the robot has to be on its dock, and the zone
-can't come within half a metre of it, so the robot can get out and back. A
-carpet or hard-floor zone corrects what the robot takes the floor for. It can go
-anywhere in a room while the robot isn't busy.
+can't come within half a metre of it, so the robot can get out and back. Matic
+Map checks nothing beyond that half metre: a no-go ring around the dock, or a
+no-go line across a doorway, can still shut the robot in.
+
+A carpet or hard-floor zone corrects what the robot takes the floor for. It can
+go anywhere in a room while the robot isn't busy.
 
 ## Remove a zone
 

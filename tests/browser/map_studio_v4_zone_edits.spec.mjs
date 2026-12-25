@@ -147,6 +147,21 @@ test("a zone can be painted, and Undo takes a stroke back", async ({ page }) => 
   expect(covers((await requests(page))[0].body.circles, 0.5, 0.7)).toBe(true);
 });
 
+test("a drawing in separate parts says so and can't be sent", async ({ page }) => {
+  const panel = await mount(page);
+  await openDrawing(page, panel);
+  await tool(panel, "paint").click();
+  await tap(page, panel, 0.5, 0.35);
+  await expect(add(panel)).toBeEnabled();
+  await tap(page, panel, 0.5, 1.15);
+  await expect(add(panel)).toBeDisabled();
+  await expect(panel.getByText("Draw the zone in one piece.").first()).toBeVisible();
+  // Joined up, it is one zone.
+  await tap(page, panel, 0.5, 0.75);
+  await expect(add(panel)).toBeEnabled();
+  expect(await requests(page)).toEqual([]);
+});
+
 test("the map draws the zone in its kind's colour", async ({ page }) => {
   const panel = await mount(page);
   await openDrawing(page, panel);

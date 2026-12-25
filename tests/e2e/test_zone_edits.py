@@ -184,7 +184,7 @@ async def test_a_drawn_shape_is_one_zone_with_the_same_shape(
     assert (*telemetry.zones, *telemetry.floor_zones) == ()
 
 
-async def test_a_ring_keeps_its_hole_and_two_strokes_make_two_zones(
+async def test_a_ring_keeps_its_hole_and_separate_parts_are_refused(
     plan: PlanRun, robot: EditableRobot, ask: Callable[..., Awaitable[Answer]]
 ) -> None:
     turns = [step * math.tau / 24 for step in range(24)]
@@ -194,12 +194,9 @@ async def test_a_ring_keeps_its_hole_and_two_strokes_make_two_zones(
     assert len(zone.holes) == 1
 
     apart = _stroke((2.3, 0.3), (3.7, 1.2))
-    assert await ask(kind="pass_through", circles=apart) == (200, None)
-    assert [zone.kind for zone in _zones(plan.entry)] == [
-        "no_go",
-        "pass_through",
-        "pass_through",
-    ]
+    refused = await ask(kind="pass_through", circles=apart)
+    assert refused == (409, "zone_in_pieces")
+    assert robot.received("no_clean_command") == []
 
 
 async def test_a_zone_saved_in_another_shape_says_so(
@@ -216,7 +213,13 @@ async def test_every_part_of_a_drawing_keeps_off_the_dock(
     plan: PlanRun, robot: EditableRobot, ask: Callable[..., Awaitable[Answer]]
 ) -> None:
     (pose,) = plan.entry.runtime_data.session.poses.value.values()
-    circles = _stroke(STUDY, (pose.x, pose.y))
+    x, y = STUDY
+    circles = _stroke(
+        *(
+            (x + (pose.x - x) * step / 40, y + (pose.y - y) * step / 40)
+            for step in range(41)
+        )
+    )
     assert await ask(circles=circles) == (409, "zone_near_dock")
     assert robot.received("nogo_command") == []
 

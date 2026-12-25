@@ -484,6 +484,8 @@ def zone_overlaps_circle(zone: MapZone, center: _Point, radius: float) -> bool:
 
 # The robot redraws a shape on its 1.5 cm grid, so its edge is not tested.
 _COVER_TOLERANCE_METERS = 0.05
+# Circles that only touch can come apart on that grid.
+_JOINED_BY_METERS = 0.02
 # Points across each side of a shape when checking what holds it.
 _COVER_GRID_CELLS = 32
 _BESIDE = tuple(
@@ -561,12 +563,28 @@ class DrawnZone:
                 for room in rooms
             )
         ]
+        self.in_one_piece = self._joined()
 
     def _reaches(self, point: _Point, margin: float) -> bool:
         return any(
             math.dist(point, (x, y)) <= radius + margin
             for x, y, radius in self._circles
         )
+
+    def _joined(self) -> bool:
+        apart = set(self._circles[1:]) - {self._circles[0]}
+        waiting = [self._circles[0]]
+        while waiting:
+            x, y, radius = waiting.pop()
+            beside = {
+                (other_x, other_y, other_radius)
+                for other_x, other_y, other_radius in apart
+                if math.dist((x, y), (other_x, other_y))
+                <= radius + other_radius - _JOINED_BY_METERS
+            }
+            apart -= beside
+            waiting.extend(beside)
+        return not apart
 
     @property
     def in_a_room(self) -> bool:

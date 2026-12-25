@@ -305,6 +305,7 @@
     "v4_zone_map_changed": "La carte a changé, rien n’a donc été envoyé. Fermez ceci et touchez à nouveau l’endroit.",
     "v4_zone_redraw_map_changed": "La carte a changé, rien n’a donc été envoyé. Revenez en arrière, touchez la pièce et redessinez la zone.",
     "v4_zone_outside_rooms": "Dessinez la zone dans une pièce.",
+    "v4_zone_in_pieces": "Dessinez la zone d’un seul tenant. Ses parties ne se rejoignent pas.",
     "v4_zone_limit": "Cette carte contient déjà autant de zones que Matic Map peut en afficher.",
     "v4_zone_already_there": "Tout ceci est déjà dans une zone de ce type.",
     "v4_zone_near_dock": "C’est trop près de la base. Laissez plus de place à cet endroit, afin que le robot puisse sortir et revenir.",

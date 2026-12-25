@@ -2,7 +2,8 @@ import { html } from "lit";
 import type { MaticBackend } from "./backend";
 import type { AreaCircle, MapZoneOverlay } from "./backend-contracts";
 import type { EditableZoneKind as ZoneKind, MapZoneSave } from "./backend-schema";
-import type { WorkspaceNotice, WorkspaceState, ZoneTask } from "./contracts";
+import type { WorkspaceNotice, WorkspaceState } from "./contracts";
+import type { ZoneTask } from "./zone-style";
 import { editProgress, editStyles, type EditProgress, type Translate } from "./circle-form";
 
 export interface ZoneEditContext {
@@ -24,6 +25,7 @@ const ADDED: Readonly<Record<ZoneKind, WorkspaceNotice>> = {
 const REFUSALS: Readonly<Record<string, readonly [string, string]>> = {
   map_changed: ["v4_zone_map_changed", "The map changed, so nothing was sent. Close this and tap the spot again."],
   zone_outside_rooms: ["v4_zone_outside_rooms", "Draw the zone inside a room."],
+  zone_in_pieces: ["v4_zone_in_pieces", "Draw the zone in one piece. Its parts don't join up."],
   zone_limit: ["v4_zone_limit", "This map already has as many zones as Matic Map can show."],
   zone_already_there: ["v4_zone_already_there", "All of this is already in a zone of this kind."],
   zone_near_dock: ["v4_zone_near_dock", "This is too close to the dock. Leave more room there, so the robot can get out and back."],

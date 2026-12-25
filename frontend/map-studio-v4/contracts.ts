@@ -1,11 +1,10 @@
 import type { RouteMarks } from "./photo-route-marks";
 import type { AreaOutline } from "./area-outline";
-import type { MaticBackend } from "./backend";
-import type { EditableZoneKind } from "./backend-schema";
 import type { ManualRoomSequencePreview, QueueSnapshot } from "./backend-contracts";
 import type { Destination, RobotAlerts } from "./robot-report";
 import type { RunHistory, RunTrail } from "./run-history-data";
 import type { Space } from "./spaces";
+import type { ZoneTask } from "./zone-style";
 export const MAP_ZOOM_MIN = 100;
 export const MAP_ZOOM_MAX = 1000;
 export const MAX_ROOM_SEQUENCE_SIZE = 100;
@@ -316,15 +315,6 @@ export interface PlanDraftArea {
   readonly smartStop: boolean;
   /** How many of the draft's rooms run before it; an area keeps this place as rooms rotate. */
   readonly slot: number;
-}
-
-/** A zone being drawn on the map `mapKey` names, in place of a custom area. */
-export interface ZoneTask {
-  readonly kind: EditableZoneKind;
-  readonly mapKey: string;
-  readonly busy?: boolean;
-  /** Why the robot didn't get this drawing: a translation key and its English text. */
-  readonly refused?: { readonly reason: readonly [string, string]; readonly circles: readonly AreaCircle[] };
 }
 
 interface AreaDraft {
@@ -745,7 +735,7 @@ export interface PrimaryAction {
   /** Values for `{name}` placeholders in `reason`. */
   readonly reasonPlaceholders?: Readonly<Record<string, string | number>>;
   /** Does the action itself, for one no other page can ask for. */
-  readonly run?: (host: { readonly state: WorkspaceState; readonly backend: MaticBackend | null; readonly localize?: Localize }, intent: (intent: WorkspaceIntent) => void) => void;
+  readonly run?: (host: { readonly state: WorkspaceState; readonly backend: import("./backend").MaticBackend | null; readonly localize?: Localize }, intent: (intent: WorkspaceIntent) => void) => void;
   /** A link under the reason that opens the room the reason names. */
   readonly jump?: {
     readonly label: string;

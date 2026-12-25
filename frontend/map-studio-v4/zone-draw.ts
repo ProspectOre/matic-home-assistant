@@ -2,12 +2,13 @@
 // sends the shape to the robot instead of saving a custom area.
 import { html, nothing } from "lit";
 import type { MaticBackend } from "./backend";
-import type { Localize, PrimaryAction, WorkspaceIntent, WorkspaceState, ZoneTask } from "./contracts";
+import type { AreaCircle } from "./backend-contracts";
+import type { Localize, PrimaryAction, WorkspaceIntent, WorkspaceState } from "./contracts";
 import { icon, iconNoticeError } from "./icons";
 import { translate } from "./localize";
 import { rgba } from "./theme-probe";
 import { addZone, refusal, ZONE_KINDS } from "./zone-editor";
-import { isFloorZone, zoneNote, zoneStyle, ZONE_FILL_ALPHA } from "./zone-style";
+import { isFloorZone, zoneNote, zoneStyle, ZONE_FILL_ALPHA, type ZoneTask } from "./zone-style";
 
 type Translate = (key: string, fallback: string) => string;
 type Reason = Pick<PrimaryAction, "reason" | "reasonKey">;
@@ -25,7 +26,27 @@ const NAMES: Readonly<Record<ZoneTask["kind"], readonly [string, string]>> = {
   hard_floor: ["v4_zone_choice_hard_floor", "Hard floor"],
 };
 
-const MAP_CHANGED = ["v4_zone_redraw_map_changed", "The map changed, so nothing was sent. Go back, tap the room and draw the zone again."] as const;
+const HERE: Readonly<Record<"map_changed" | "sending", readonly [string, string]>> = {
+  map_changed: ["v4_zone_redraw_map_changed", "The map changed, so nothing was sent. Go back, tap the room and draw the zone again."],
+  sending: ["v4_zone_sending", "Waiting for the robot's map to show it…"],
+};
+
+// The robot redraws a shape on a 1.5 cm grid, so circles that only touch can come apart.
+const JOINED_BY = 0.02;
+/** Whether the circles make one shape. zones.py checks the same before sending. */
+export const inOnePiece = (circles: readonly AreaCircle[]): boolean => {
+  const apart = new Set(circles);
+  const waiting = circles.slice(0, 1);
+  apart.delete(waiting[0]!);
+  for (let at = waiting.pop(); at; at = waiting.pop()) {
+    for (const other of apart) {
+      if (Math.hypot(at.x - other.x, at.y - other.y) > at.radius + other.radius - JOINED_BY) continue;
+      apart.delete(other);
+      waiting.push(other);
+    }
+  }
+  return !apart.size;
+};
 
 /** Opens the drawing screen for a zone on the map `mapKey` names. */
 export const drawZone = (intent: (intent: WorkspaceIntent) => void, mapKey: string): void => {
@@ -52,7 +73,7 @@ const send = async (host: ZoneHost, intent: (intent: WorkspaceIntent) => void): 
     intent({ type: "set-notice", notice: outcome.notice });
     return;
   }
-  const reason = outcome.refused === refusal("map_changed") ? MAP_CHANGED : outcome.refused;
+  const reason = outcome.refused === refusal("map_changed") ? HERE.map_changed : outcome.refused;
   if (here) {
     patch({ kind: sending.kind, mapKey: sending.mapKey, refused: { reason, circles } });
     intent({ type: "mark-draft", strokeDelta: strokeCount });
@@ -67,9 +88,10 @@ const send = async (host: ZoneHost, intent: (intent: WorkspaceIntent) => void): 
 export const zoneAction = (state: WorkspaceState, zone: ZoneTask, held: Reason | null): PrimaryAction => {
   const drawn = state.draw.circles.length > 0 && state.draw.outline?.closed !== false;
   const because = ([reasonKey, reason]: readonly [string, string]): Reason => ({ reasonKey, reason });
-  const blocked = zone.busy ? because(["v4_zone_sending", "Waiting for the robot's map to show it…"])
-    : zone.mapKey !== state.resources.entry?.mapSessionKey ? because(MAP_CHANGED)
-      : held ?? (state.activity !== "docked" && !isFloorZone(zone.kind) ? because(refusal("zone_not_docked")!) : null);
+  const blocked = zone.busy ? because(HERE.sending)
+    : zone.mapKey !== state.resources.entry?.mapSessionKey ? because(HERE.map_changed)
+      : held ?? (state.activity !== "docked" && !isFloorZone(zone.kind) ? because(refusal("zone_not_docked")!)
+        : inOnePiece(state.draw.circles) ? null : because(refusal("zone_in_pieces")!));
   return { id: "add-zone", label: "Add zone", labelKey: "v4_zone_add_confirm", kind: "primary",
     enabled: drawn && !blocked, ...blocked, run: (host, intent) => void send(host, intent) };
 };
@@ -81,7 +103,7 @@ export const zoneControls = (state: WorkspaceState, zone: ZoneTask, intent: (int
     .zone-kinds { display: grid; gap: var(--ms-space-1); margin-block-end: var(--ms-space-2); }
     .wide .zone-kinds { margin: 0; }
     .zone-kinds p { margin: 0; }
-    .zone-kinds .ms-segmented { display: grid; grid-template-columns: repeat(4, auto); }
+    .zone-kinds [role="group"] { display: grid; grid-template-columns: repeat(4, auto); }
     .zone-kinds .ms-btn { min-inline-size: 0; padding-inline: var(--ms-space-1); font: var(--ms-t-meta); flex-direction: column; gap: var(--ms-space-1); }
     .zone-kinds .swatch { inline-size: 1.25rem; block-size: 0.625rem; box-sizing: border-box; border: 1.5px solid; border-radius: 0.125rem; forced-color-adjust: none; }
     .zone-kinds .refused { display: flex; gap: var(--ms-space-2); }
