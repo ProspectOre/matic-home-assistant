@@ -265,6 +265,29 @@ def record_duration_sample(
     record["last_duration_seconds"] = duration
 
 
+def merge_duration_profiles(
+    record: dict[str, Any], older: Mapping[str, Any], newer: Mapping[str, Any]
+) -> None:
+    """Give ``record`` the duration samples of two records of one room."""
+    profiles = duration_profiles(older)
+    for key, profile in duration_profiles(newer).items():
+        if (earlier := profiles.get(key)) is not None:
+            history = [
+                *earlier["duration_history_seconds"],
+                *profile["duration_history_seconds"],
+            ]
+            profile = {
+                **earlier,
+                **profile,
+                "duration_history_seconds": history[-DURATION_HISTORY_MAX_SAMPLES:],
+                "duration_samples": earlier["duration_samples"]
+                + profile["duration_samples"],
+            }
+        profiles[key] = profile
+    record["duration_profiles"] = profiles
+    _project_duration_profile(record)
+
+
 def compatible_duration_history(
     robot: Mapping[str, Any], room_id: str, active_record: Mapping[str, Any]
 ) -> list[int]:

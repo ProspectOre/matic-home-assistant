@@ -15,6 +15,7 @@ from .plan_schema import DailyClean, DailyLimit, DailyLimitReason
 MAX_DAILY_ROOM_LIMIT = 100
 MAX_RECENT_COMPLETIONS = 1024
 RECEIPT_RETENTION = timedelta(hours=72)
+_NEVER = datetime.max.replace(tzinfo=UTC)
 
 
 def parse_time(value: object) -> datetime | None:
@@ -255,6 +256,76 @@ def record_completion(
     if expiry is not None and expiry <= now:
         row.pop("overflow_until", None)
     return row != before or resolved_unknown
+
+
+def has_daily_records(robot: Mapping[str, Any], room_id: str) -> bool:
+    """Return whether a room has a daily limit or completions counted for one."""
+    return any(
+        isinstance(records := robot.get(key), Mapping) and room_id in records
+        for key in ("daily_room_limits", "daily_room_completions")
+    )
+
+
+def move_daily_records(
+    robot: dict[str, Any], old: str, new: str, identity: str
+) -> None:
+    """Give a re-created room its limit and the cleans already counted today.
+
+    A limit set for the new ID stands. Malformed records stay malformed, so
+    they still hold the allowance closed.
+    """
+    limits = robot.get("daily_room_limits")
+    if isinstance(limits, dict) and old in limits:
+        policy = limits.pop(old)
+        if isinstance(policy, dict):
+            policy = policy | {"identity": identity}
+        limits.setdefault(new, policy)
+    records = robot.get("daily_room_completions")
+    if not isinstance(records, dict) or old not in records:
+        return
+    row = records.pop(old)
+    if isinstance(row, dict) and isinstance(receipts := row.get("receipts"), list):
+        row["receipts"] = [
+            receipt | {"identity": identity}
+            if isinstance(receipt, dict) and is_sha256_hex(receipt.get("identity"))
+            else receipt
+            for receipt in receipts
+        ]
+    records[new] = _joined_rows(row, records[new]) if new in records else row
+
+
+def _joined_rows(first: object, second: object) -> object:
+    """Join two rows of evidence, keeping whatever cannot be read."""
+    if not isinstance(first, dict) or not isinstance(second, dict):
+        return second if isinstance(first, dict) else first
+    joined = first | second
+    for key in first.keys() & second.keys():
+        if isinstance(first[key], list) and isinstance(second[key], list):
+            joined[key] = _joined_sessions([*first[key], *second[key]])
+        elif not isinstance(first[key], list):
+            # A hold's end: the later one, or the one that is not a time.
+            joined[key] = max(
+                first[key], second[key], key=lambda value: parse_time(value) or _NEVER
+            )
+    return joined
+
+
+def _joined_sessions(items: list[Any]) -> list[Any]:
+    """Keep one item per robot session: a verified receipt, or the later hold."""
+
+    def rank(item: Mapping[str, Any]) -> tuple[bool, bool, datetime]:
+        return (
+            item.get("unverified") is not True,
+            "proof" in item,
+            parse_time(item.get("until")) or _NEVER,
+        )
+
+    kept: dict[object, Any] = {}
+    for index, item in enumerate(items):
+        session = item.get("session_hash") if isinstance(item, dict) else None
+        key = session if is_sha256_hex(session) else index
+        kept[key] = max(kept[key], item, key=rank) if key in kept else item
+    return list(kept.values())
 
 
 # Keep the stored app_started_at key for all external starts so earlier

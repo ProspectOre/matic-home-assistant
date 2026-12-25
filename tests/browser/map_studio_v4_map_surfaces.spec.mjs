@@ -609,8 +609,8 @@ test.describe("Full map", () => {
   test("the pill spans the phone's width minus the gutters and its Exit is 44 px @mobile", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "full-map", narrow: true });
     const hud = hudOf(gallery);
-    const box = await hud.boundingBox();
-    expect(box.width).toBeCloseTo(390 - 21, 0); // two 0.75rem gutters on a 14px root
+    // Two 0.75rem gutters on a 14px root, once the narrow layout has settled.
+    await expect.poll(async () => (await hud.boundingBox()).width).toBeCloseTo(390 - 21, 0);
     const exit = await exitButton(gallery).boundingBox();
     expect(exit.height).toBeGreaterThanOrEqual(44);
     expect(exit.width).toBeGreaterThanOrEqual(44);
