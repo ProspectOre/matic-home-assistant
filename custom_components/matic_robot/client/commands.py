@@ -30,6 +30,11 @@ from .wire_encoding import (
     wrapped_uuid as _wrapped_uuid,
 )
 
+# What a person can draw at once, for a custom area or a zone.
+MAX_DRAWN_CIRCLES = 512
+MIN_DRAWN_RADIUS = 0.05
+MAX_DRAWN_RADIUS = 2.5
+
 
 class UserCommand(StrEnum):
     """Fixed user commands with the official app's exact protobuf payloads.
@@ -418,24 +423,8 @@ def _drawn_coverage_command(
     session_id: UUID | None,
 ) -> bytes:
     """Encode one coverage command that runs every spec on the drawn circles."""
-    if not circles:
-        raise ValueError("at least one circle is required")
-    if len(circles) > 512:
-        raise ValueError("at most 512 circles are supported")
-
-    normalized: list[tuple[float, float, float]] = []
-    for circle in circles:
-        if len(circle) != 3:
-            raise ValueError("each circle must contain x, y, and radius")
-        x, y, radius = (float(value) for value in circle)
-        if not all(math.isfinite(value) for value in (x, y, radius)):
-            raise ValueError("circle values must be finite")
-        if not 0.05 <= radius <= 2.5:
-            raise ValueError("circle radius must be between 0.05 and 2.5 meters")
-        normalized.append((x, y, radius))
-
     custom_partition_id = str(command_id_factory())
-    drawn_area = _field(2, b"".join(_drawn_circle(*circle) for circle in normalized))
+    drawn_area = _drawn_area(circles)
     target = (
         _field(1, _field(1, _wrapped_uuid(custom_partition_id)))
         + _field(2, _field(3, drawn_area))
@@ -813,19 +802,38 @@ def _drawn_circle(x: float, y: float, radius: float) -> bytes:
     return _field(1, centre + _float_field(2, radius))
 
 
-def encode_zone_addition(
-    *, mission_id: int, x: float, y: float, radius: float
-) -> bytes:
-    """Encode the command that makes one circle a zone; its channel sets the kind.
+def _drawn_area(circles: Sequence[tuple[float, float, float]]) -> bytes:
+    """Encode the circles that together make one drawn shape."""
+    if not circles:
+        raise ValueError("at least one circle is required")
+    if len(circles) > MAX_DRAWN_CIRCLES:
+        raise ValueError(f"at most {MAX_DRAWN_CIRCLES} circles are supported")
+    drawn = b""
+    for circle in circles:
+        if len(circle) != 3:
+            raise ValueError("each circle must contain x, y, and radius")
+        x, y, radius = (float(value) for value in circle)
+        if not all(math.isfinite(value) for value in (x, y, radius)):
+            raise ValueError("circle values must be finite")
+        if not MIN_DRAWN_RADIUS <= radius <= MAX_DRAWN_RADIUS:
+            raise ValueError(
+                f"circle radius must be between {MIN_DRAWN_RADIUS} "
+                f"and {MAX_DRAWN_RADIUS} meters"
+            )
+        drawn += _drawn_circle(x, y, radius)
+    return _field(2, drawn)
 
-    The layout matches a sample from the app's encoder; no robot has received
-    one built here yet.
+
+def encode_zone_addition(
+    *, mission_id: int, circles: Sequence[tuple[float, float, float]]
+) -> bytes:
+    """Encode the command that makes a drawn shape a zone; its channel sets the kind.
+
+    With one circle the layout matches a sample from the app's encoder. Several
+    circles repeat the field as a custom area does; no robot has received a zone
+    drawn that way yet.
     """
-    if not all(math.isfinite(value) for value in (x, y, radius)) or radius <= 0:
-        raise ValueError("a zone needs a finite centre and a positive radius")
-    return _field(1, encode_mission_id(mission_id)) + _field(
-        4, _field(2, _drawn_circle(x, y, radius))
-    )
+    return _field(1, encode_mission_id(mission_id)) + _field(4, _drawn_area(circles))
 
 
 def encode_zone_removal(*, mission_id: int, region_id: int) -> bytes:
@@ -839,9 +847,12 @@ def encode_zone_removal(*, mission_id: int, region_id: int) -> bytes:
 
 
 def encode_floor_zone_addition(
-    *, mission_id: int, floor_type: int, x: float, y: float, radius: float
+    *,
+    mission_id: int,
+    floor_type: int,
+    circles: Sequence[tuple[float, float, float]],
 ) -> bytes:
-    """Encode the command that tells the robot what floor one circle has.
+    """Encode the command that tells the robot what floor a drawn shape has.
 
     ``floor_type`` is 1 for hard floor or 2 for carpet. Like the zone commands,
     this matches a sample and awaits a check on a robot.
@@ -850,8 +861,7 @@ def encode_floor_zone_addition(
         raise ValueError("floor_type must be hard floor or carpet")
     return _field(1, encode_mission_id(mission_id)) + _field(
         2,
-        _varint_field(2, floor_type)
-        + _field(3, _field(2, _drawn_circle(x, y, radius))),
+        _varint_field(2, floor_type) + _field(3, _drawn_area(circles)),
     )
 
 

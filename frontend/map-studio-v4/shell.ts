@@ -640,11 +640,8 @@ export class MaticMapShellV4 extends LitElement {
     if (!action.enabled) return;
     if (this.state.map.available && this.#drawOverlayStatus !== "ready"
       && (action.id === "review-area" || action.id === "save-area")) return;
-    if (action.id === "redraw") {
-      this.#intent({ type: "open-workflow", workflow: "draw" });
-      return;
-    }
-    this.#dispatchAction(action.id);
+    if (action.run) action.run(this, this.#intent);
+    else this.#dispatchAction(action.id);
   }
 
   // Opening a workflow any other way than from a home launcher clears the

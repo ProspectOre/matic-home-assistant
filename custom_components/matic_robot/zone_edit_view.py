@@ -12,7 +12,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.http import KEY_HASS, HomeAssistantView
 
 from .http import PRIVATE_NO_STORE_HEADERS, ZONE_API_URL, ZONES_API_URL, async_finish
-from .map_schema import MapZoneSave
+from .map_schema import MapZoneSave, MapZoneSaved
 from .viewpoint_view import async_json_body, loaded_entry, refused
 from .zone_edits import (
     EDITABLE_ZONE_KINDS,
@@ -21,11 +21,14 @@ from .zone_edits import (
     async_remove_zone,
 )
 
-_FIELDS = {"kind", "x", "y", "radius", "map_session_key"}
+_FIELDS = {"kind", "circles", "map_session_key"}
+_CIRCLE_FIELDS = {"x", "y", "radius"}
+# 512 circles, each with three full-length numbers.
+_MAX_BODY_BYTES = 64 * 1024
 
 
 class MaticZonesView(HomeAssistantView):
-    """Add an area placed on the map Matic Map shows."""
+    """Add a zone drawn on the map Matic Map shows."""
 
     url = ZONES_API_URL
     name = "api:matic_robot:zones"
@@ -36,16 +39,14 @@ class MaticZonesView(HomeAssistantView):
         entry = loaded_entry(hass, entry_id)
         if entry is None:
             return _not_found()
-        body = await async_json_body(request, _FIELDS, 1024)
+        body = await async_json_body(request, _FIELDS, _MAX_BODY_BYTES)
         if isinstance(body, web.Response):
             return body
         if (
             body["kind"] not in EDITABLE_ZONE_KINDS
             or not isinstance(body["map_session_key"], str)
-            or any(
-                isinstance(body[name], bool) or not isinstance(body[name], int | float)
-                for name in ("x", "y", "radius")
-            )
+            or not isinstance(body["circles"], list)
+            or not all(map(_is_circle, body["circles"]))
         ):
             return refused("invalid_request")
         area = cast(MapZoneSave, body)
@@ -53,8 +54,10 @@ class MaticZonesView(HomeAssistantView):
             hass,
             entry,
             area["kind"],
-            (area["x"], area["y"]),
-            area["radius"],
+            [
+                (circle["x"], circle["y"], circle["radius"])
+                for circle in area["circles"]
+            ],
             area["map_session_key"],
         )
         return await async_finish(hass, _answer(edit), "Matic zone added")
@@ -78,14 +81,25 @@ class MaticZoneView(HomeAssistantView):
         return await async_finish(hass, _answer(edit), "Matic zone removed")
 
 
+def _is_circle(value: object) -> bool:
+    return (
+        isinstance(value, dict)
+        and set(value) == _CIRCLE_FIELDS
+        and all(
+            isinstance(number, int | float) and not isinstance(number, bool)
+            for number in value.values()
+        )
+    )
+
+
 def _not_found() -> web.Response:
     return web.Response(status=HTTPStatus.NOT_FOUND, headers=PRIVATE_NO_STORE_HEADERS)
 
 
-async def _answer(edit: Awaitable[None]) -> web.Response:
-    """Run an edit; no content means the robot's map shows it."""
+async def _answer(edit: Awaitable[bool | None]) -> web.Response:
+    """Run an edit and answer once the robot's map shows it."""
     try:
-        await edit
+        as_drawn = await edit
     except ZoneEditError as err:
         return refused(
             err.reason,
@@ -96,4 +110,9 @@ async def _answer(edit: Awaitable[None]) -> web.Response:
     except HomeAssistantError:
         # The integration is unloading, so the command was not admitted.
         return refused("zone_not_sent", HTTPStatus.CONFLICT)
-    return web.Response(status=HTTPStatus.NO_CONTENT, headers=PRIVATE_NO_STORE_HEADERS)
+    if as_drawn is None:
+        return web.Response(
+            status=HTTPStatus.NO_CONTENT, headers=PRIVATE_NO_STORE_HEADERS
+        )
+    saved: MapZoneSaved = {"as_drawn": as_drawn}
+    return web.json_response(saved, headers=PRIVATE_NO_STORE_HEADERS)

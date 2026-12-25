@@ -26,6 +26,7 @@ export const draftConfirmation = (state: WorkspaceState, t: DialogViewHost["t"])
     detail: saved === undefined
       ? plan
         ? t("v4_discard_new_plan_detail", "Discarding removes this new plan.")
+        : state.areaDraft.zone ? t("v4_discard_new_zone_detail", "Discarding removes this drawing. No zone is added.")
         : t("v4_discard_new_area_detail", "Discarding removes this new area.")
       : plan
         ? t("v4_discard_plan_detail", "Discarding leaves \"{name}\" unchanged.", { name: saved })

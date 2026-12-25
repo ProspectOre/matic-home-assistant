@@ -484,7 +484,7 @@ export class MaticMapCanvasV4 extends LitElement {
   }
 
   #drawToolsReady(): boolean {
-    return this.drawReady && (!this.state.map.available || this.#drawOverlaysStatus === "ready");
+    return this.drawReady && !this.state.areaDraft.zone?.busy && (!this.state.map.available || this.#drawOverlaysStatus === "ready");
   }
 
   #requiresDrawOverlay(intent: WorkspaceIntent): boolean {

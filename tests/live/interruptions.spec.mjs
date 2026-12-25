@@ -2,7 +2,7 @@
 import { expect } from "@playwright/test";
 import { fitMap, selectMapView } from "../browser/map_studio_v4_gallery.mjs";
 import { spaceTab } from "../browser/map_studio_v4_space_nav.mjs";
-import { callWS, cleaningPanel, entity, openMaticMap, panelIsFree, received, robotIs, statusBar, tapMap, test, workspaceState } from "./live_robot.mjs";
+import { callWS, cleaningPanel, drawZone, entity, openMaticMap, panelIsFree, received, robotIs, statusBar, tapMap, test, workspaceState } from "./live_robot.mjs";
 
 const pageShows = (page, activity) =>
   expect.poll(async () => (await workspaceState(page))?.activity, { timeout: 60_000 }).toBe(activity);
@@ -198,11 +198,7 @@ test("a reload while a zone is added shows the zone once", async ({ page, robot 
   const SPOT = [3.4, 1.1];
   const openMap = async () => { await openMaticMap(page); await selectMapView(page, "2D photo"); await fitMap(page); };
   await openMap();
-  await tapMap(page, ...SPOT);
-  await page.getByRole("button", { name: "Add a zone", exact: true }).click();
-  const form = page.getByRole("region", { name: "Add a zone", exact: true });
-  await form.getByRole("radio", { name: "No-go zone" }).check();
-  await form.getByRole("button", { name: "Add zone", exact: true }).click();
+  await drawZone(page, SPOT, "No-go");
   await expect.poll(async () => (await robot.state()).zones, { timeout: 30_000 }).toBe(1);
   await page.reload();
   await openMap();
@@ -215,7 +211,9 @@ test("a reload while a zone is added shows the zone once", async ({ page, robot 
   }).toPass({ timeout: 60_000 });
   await remove.click();
   await page.getByRole("button", { name: "Remove zone", exact: true }).last().click();
-  await expect.poll(async () => (await robot.state()).zones, { timeout: 30_000 }).toBe(0);
+  // The map shows the zone until the robot confirms it is gone, and the next test taps there.
+  await expect(page.locator("[data-notice-toast]")).toContainText("Zone removed.", { timeout: 30_000 });
+  expect((await robot.state()).zones).toBe(0);
 });
 
 test("a page left in the background catches up when it is seen again", async ({ page, robot }) => {

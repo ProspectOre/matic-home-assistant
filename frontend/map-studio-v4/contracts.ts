@@ -4,6 +4,7 @@ import type { ManualRoomSequencePreview, QueueSnapshot } from "./backend-contrac
 import type { Destination, RobotAlerts } from "./robot-report";
 import type { RunHistory, RunTrail, TrailPoint } from "./run-history-data";
 import type { Space } from "./spaces";
+import type { ZoneTask } from "./zone-style";
 export const MAP_ZOOM_MIN = 100;
 export const MAP_ZOOM_MAX = 1000;
 export const MAX_ROOM_SEQUENCE_SIZE = 100;
@@ -325,6 +326,7 @@ interface AreaDraft {
   readonly status: "new" | "current" | "review" | "stale" | "unknown";
   readonly canRebind: boolean;
   readonly dirty: boolean;
+  readonly zone?: ZoneTask;
 }
 
 export interface WorkspaceSelection {
@@ -724,6 +726,8 @@ export interface PrimaryAction {
   readonly reasonKey?: string;
   /** Values for `{name}` placeholders in `reason`. */
   readonly reasonPlaceholders?: Readonly<Record<string, string | number>>;
+  /** Does the action itself, for one no other page can ask for. */
+  readonly run?: (host: { readonly state: WorkspaceState; readonly backend: import("./backend").MaticBackend | null; readonly localize?: Localize }, intent: (intent: WorkspaceIntent) => void) => void;
   /** A link under the reason that opens the room the reason names. */
   readonly jump?: {
     readonly label: string;

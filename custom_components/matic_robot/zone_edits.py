@@ -11,23 +11,24 @@ import hashlib
 import math
 import struct
 from collections import Counter
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING
 
 from .client import (
+    MAX_DRAWN_CIRCLES,
+    MAX_DRAWN_RADIUS,
     MAX_MAP_COORDINATE,
     MAX_ZONES,
+    MIN_DRAWN_RADIUS,
+    DrawnZone,
     EditableZoneKind,
     FloorPlan,
     MapZone,
     MaticError,
     RobotActivity,
     async_confirm_readback,
-    room_at,
-    zone_overlaps_circle,
     zone_overlaps_polygon,
-    zones_cover_circle,
     zones_cover_zone,
 )
 from .motion_status_view import at_rest
@@ -41,8 +42,6 @@ if TYPE_CHECKING:
 # The others, such as stairs, are the robot's own finds.
 FLOOR_ZONE_KINDS = ("carpet", "hard_floor")
 EDITABLE_ZONE_KINDS = ("no_go", "pass_through", *FLOOR_ZONE_KINDS)
-MIN_RADIUS_METERS = 0.15
-MAX_RADIUS_METERS = 1.0
 # Kept free around the docked robot, so it can leave and come back.
 DOCK_CLEARANCE_METERS = 0.5
 # Two reads of an empty list take three seconds each.
@@ -53,6 +52,7 @@ READBACK_INTERVAL_SECONDS = 0.5
 _FLOOR_TOKEN = "floor-"
 
 type _Zones = tuple[MapZone, ...]
+type _Circles = Sequence[tuple[float, float, float]]
 
 
 class ZoneEditError(Exception):
@@ -83,15 +83,19 @@ async def async_add_zone(
     hass: HomeAssistant,
     entry: MaticConfigEntry,
     kind: EditableZoneKind,
-    center: tuple[float, float],
-    radius: float,
+    circles: _Circles,
     map_key: str,
-) -> None:
-    """Make a circle an area of ``kind`` on the map ``map_key`` names."""
+) -> bool:
+    """Make a shape drawn as circles a zone on the map ``map_key`` names.
+
+    Return whether the robot saved it in the shape that was drawn.
+    """
     runtime = entry.runtime_data
-    if (
-        not all(abs(value) <= MAX_MAP_COORDINATE for value in center)
-        or not MIN_RADIUS_METERS <= radius <= MAX_RADIUS_METERS
+    if not 1 <= len(circles) <= MAX_DRAWN_CIRCLES or not all(
+        abs(x) <= MAX_MAP_COORDINATE
+        and abs(y) <= MAX_MAP_COORDINATE
+        and MIN_DRAWN_RADIUS <= radius <= MAX_DRAWN_RADIUS
+        for x, y, radius in circles
     ):
         raise ZoneEditError("invalid_request")
 
@@ -99,45 +103,47 @@ async def async_add_zone(
     # kinds need it on its dock with room to leave.
     floor = kind in FLOOR_ZONE_KINDS
     async with runtime.map_edits:
+        floor_plan = _shown_floor(runtime, map_key)
+        drawn = await hass.async_add_executor_job(DrawnZone, circles, floor_plan)
+        if not drawn.in_a_room:
+            raise ZoneEditError("zone_outside_rooms")
+        # Nobody knows what a robot makes of separate parts in one command.
+        if not drawn.in_one_piece:
+            raise ZoneEditError("zone_in_pieces")
         async with _async_resting_robot(
             runtime, floor=floor, docked=not floor
         ) as before:
-            floor_plan = _shown_floor(runtime, map_key)
-            if room_at(floor_plan, center) is None:
-                raise ZoneEditError("zone_outside_rooms")
             if not floor:
-                await _async_check_dock(runtime, floor_plan.mission_id, center, radius)
+                await _async_check_dock(runtime, floor_plan.mission_id, circles)
             # Matic Map and the readback both stop at this many.
             if len(before) >= MAX_ZONES:
                 raise ZoneEditError("zone_limit")
-            if zones_cover_circle(_of_kind(before, kind), floor_plan, center, radius):
+            if drawn.held_by(_of_kind(before, kind)):
                 raise ZoneEditError("zone_already_there")
             if _shown_floor(runtime, map_key) != floor_plan:
                 raise ZoneEditError("map_changed")
             await _async_send(
-                lambda sent: runtime.client.async_add_zone_circle(
-                    kind, floor_plan.mission_id, center, radius, on_transmitted=sent
+                lambda sent: runtime.client.async_add_drawn_zone(
+                    kind, floor_plan.mission_id, circles, on_transmitted=sent
                 )
             )
-        # The robot may join the circle to a region of its kind that it touches.
+        # The robot may join the shape to a region of its kind that it touches.
         # That region may change shape, but has to keep all it held.
-        touched = tuple(
-            zone
-            for zone in before
-            if zone.kind == kind
-            and zone.mission_id == floor_plan.mission_id
-            and zone_overlaps_circle(zone, center, radius)
+        alike = _of_kind(before, kind)
+        touched = await hass.async_add_executor_job(
+            lambda: tuple(zone for zone in alike if drawn.touches(zone))
         )
         kept = tuple(zone for zone in before if zone not in touched)
-        await _async_confirm(
+        after = await _async_confirm(
             hass,
             entry,
             kept,
-            lambda zones: zones_cover_circle(
-                _of_kind(zones, kind), floor_plan, center, radius
-            ),
+            lambda zones: drawn.held_by(_of_kind(zones, kind)),
             touched,
             floor=floor,
+        )
+        return await hass.async_add_executor_job(
+            drawn.saved_as_drawn, alike, _of_kind(after, kind)
         )
 
 
@@ -270,8 +276,7 @@ async def _async_resting_robot(
 async def _async_check_dock(
     runtime: MaticRuntimeData,
     mission_id: int,
-    center: tuple[float, float],
-    radius: float,
+    circles: _Circles,
 ) -> None:
     """Keep a zone off the docked robot, by where it says it is now."""
     try:
@@ -280,7 +285,10 @@ async def _async_check_dock(
         raise ZoneEditError("zone_dock_unknown") from err
     if pose is None:
         raise ZoneEditError("zone_dock_unknown")
-    if math.dist((pose.x, pose.y), center) < radius + DOCK_CLEARANCE_METERS:
+    if any(
+        math.dist((pose.x, pose.y), (x, y)) < radius + DOCK_CLEARANCE_METERS
+        for x, y, radius in circles
+    ):
         raise ZoneEditError("zone_near_dock")
 
 
@@ -308,8 +316,8 @@ async def _async_confirm(
     joined: _Zones = (),
     *,
     floor: bool,
-) -> None:
-    """Wait until the robot's zones show the edit, and nothing else changed.
+) -> _Zones:
+    """Return the robot's zones once they show the edit, and nothing else changed.
 
     ``kept`` zones have to stay as they were; ``joined`` ones may only grow.
 
@@ -349,10 +357,10 @@ async def _async_confirm(
         pass
     if latest is not None:
         _publish(hass, entry, latest, floor=floor)
-    if agreed:
-        return
-    if latest is not None and done(latest) and not intact(latest):
-        raise ZoneEditError("zone_other_areas_changed")
+        if agreed:
+            return latest
+        if done(latest) and not intact(latest):
+            raise ZoneEditError("zone_other_areas_changed")
     raise ZoneEditError("zone_unconfirmed")
 
 

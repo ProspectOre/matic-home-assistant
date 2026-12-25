@@ -19,11 +19,12 @@ from custom_components.matic_robot.client.models import MapZone
 # 42, a circle of radius 0.5 centred on (-2, -1) in map metres, and region 7.
 ADD_SAMPLE = "0a05152a000000221512130a110a0a0d000000c015000080bf150000003f"
 REMOVE_SAMPLE = "0a05152a0000001a0107"
+CIRCLE = (-2.0, -1.0, 0.5)
 SQUARE = ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0))
 
 
 def test_commands_match_the_samples() -> None:
-    added = encode_zone_addition(mission_id=42, x=-2.0, y=-1.0, radius=0.5)
+    added = encode_zone_addition(mission_id=42, circles=[CIRCLE])
     assert added.hex() == ADD_SAMPLE
     assert encode_zone_removal(mission_id=42, region_id=7).hex() == REMOVE_SAMPLE
     # IDs are packed, so a large one is a longer value in the same field.
@@ -31,10 +32,27 @@ def test_commands_match_the_samples() -> None:
     assert large.hex() == "0a05152a0000001a02ac02"
 
 
-@pytest.mark.parametrize("bad", [{"x": math.nan}, {"y": math.inf}, {"radius": 0.0}])
-def test_an_area_needs_real_measurements(bad: dict[str, float]) -> None:
-    with pytest.raises(ValueError, match="finite centre"):
-        encode_zone_addition(**{"mission_id": 42, "x": 1, "y": 1, "radius": 1} | bad)
+def test_a_drawn_shape_is_one_command_that_repeats_the_circle() -> None:
+    """A custom area is drawn the same way; no sample of a zone has two circles."""
+    command = encode_zone_addition(mission_id=42, circles=[CIRCLE, CIRCLE])
+    circle = ADD_SAMPLE[-38:]
+    assert command.hex() == f"0a05152a00000022281226{circle * 2}"
+
+
+@pytest.mark.parametrize(
+    ("circles", "problem"),
+    [
+        ([], "at least one"),
+        ([CIRCLE] * 513, "at most 512"),
+        ([(math.nan, 1, 1)], "finite"),
+        ([(1, math.inf, 1)], "finite"),
+        ([(1, 1, 0.0)], "between 0.05 and 2.5"),
+        ([(1, 1, 2.6)], "between 0.05 and 2.5"),
+    ],
+)
+def test_a_shape_needs_real_circles(circles: list[Any], problem: str) -> None:
+    with pytest.raises(ValueError, match=problem):
+        encode_zone_addition(mission_id=42, circles=circles)
 
 
 @pytest.mark.parametrize("region_id", [-1, 2**32])
@@ -53,7 +71,7 @@ async def test_each_kind_has_its_own_channel(
     """The payloads are alike, so the channel is what tells the kinds apart."""
     client = MaticHermesClient("robot.local", 1, hostname="robot.local")
     send = client._connection._async_send_channel_payload = AsyncMock()
-    await client.async_add_zone_circle(kind, 42, (-2.0, -1.0), 0.5)
+    await client.async_add_drawn_zone(kind, 42, [CIRCLE])
     await client.async_remove_zone_region(
         MapZone(42, kind, class_value, SQUARE, region_id=7)
     )

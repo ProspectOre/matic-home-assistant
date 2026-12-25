@@ -299,13 +299,16 @@ export interface AreasCatalog {
 /** The body that adds an area on the map `map_session_key` names. */
 export interface MapZoneSave {
   readonly kind: EditableZoneKind;
-  readonly x: number;
-  readonly y: number;
-  readonly radius: number;
+  readonly circles: readonly AreaCircle[];
   readonly map_session_key: string;
 }
 
 export type EditableZoneKind = "no_go" | "pass_through" | "carpet" | "hard_floor";
+
+/** The robot's map shows the zone; `as_drawn` says whether in the drawn shape. */
+export interface MapZoneSaved {
+  readonly as_drawn: boolean;
+}
 
 /** The body that creates (no `area_id`) or replaces an area. */
 export interface AreaSave {

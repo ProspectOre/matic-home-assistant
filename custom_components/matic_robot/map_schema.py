@@ -331,10 +331,14 @@ class MapZoneSave(TypedDict):
     """The body that adds an area on the map `map_session_key` names."""
 
     kind: EditableZoneKind
-    x: float
-    y: float
-    radius: float
+    circles: list[AreaCircle]
     map_session_key: str
+
+
+class MapZoneSaved(TypedDict):
+    """The robot's map shows the zone; `as_drawn` says whether in the drawn shape."""
+
+    as_drawn: bool
 
 
 class AreaSave(TypedDict):
