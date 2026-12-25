@@ -310,6 +310,18 @@ def test_an_earlier_zone_is_held_only_while_all_of_it_is() -> None:
     assert not zones_cover_zone((replace(old, mission_id=8),), old)
 
 
+def test_a_shape_the_robot_cuts_off_at_a_wall_is_as_drawn() -> None:
+    room = Room("study", "Study", "study", b"", SQUARE)
+    path = [(1.9, 0.1 * step, 0.3) for step in range(21)]
+    drawn = DrawnZone(path, FloorPlan(7, "floor", b"", (room,)))
+    # The room ends at 2 m, and the drawing goes on to 2.2 m.
+    clipped = _box(1.6, 0.0, 2.0, 2.0)
+    assert drawn.held_by((clipped,))
+    assert drawn.saved_as_drawn((), (clipped,))
+    # Leaving out floor inside the room is still a difference.
+    assert not drawn.saved_as_drawn((), (_box(1.6, 0.0, 2.0, 1.1),))
+
+
 async def test_a_zone_removed_during_the_read_is_left_out() -> None:
     removed, kept = (
         HermesCollectionEntry(_key(7, 0, region_id), _value()) for region_id in (1, 2)

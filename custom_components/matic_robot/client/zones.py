@@ -543,7 +543,7 @@ class DrawnZone:
             max(x + radius for x, _, radius in circles),
             max(y + radius for _, y, radius in circles),
         )
-        self._points = [(x, y) for x, y, _ in circles] + [
+        points = [(x, y) for x, y, _ in circles] + [
             point
             for point in _grid(self._bounds)
             if self._reaches(point, -_COVER_TOLERANCE_METERS)
@@ -557,7 +557,7 @@ class DrawnZone:
         # out of the region it makes.
         self._in_rooms = [
             (x, y)
-            for x, y in self._points
+            for x, y in points
             if any(
                 all(room.contains((x + dx, y + dy)) for dx, dy in _BESIDE)
                 for room in rooms
@@ -614,13 +614,14 @@ class DrawnZone:
         """Return whether the robot's new zones have the drawn shape.
 
         ``before`` and ``after`` are zones of the drawn kind. Floor that was in
-        one of them already is not a difference.
+        one of them already is not a difference, nor is floor beyond a wall that
+        the robot left out.
         """
         earlier = _Regions(self._here(before))
         zones = self._here(after)
         regions = _Regions(zones)
         known = set(before)
-        if not all(regions.hold_near(point) for point in self._points):
+        if not all(regions.hold_near(point) for point in self._in_rooms):
             return False
         return not any(
             regions.hold(point)
