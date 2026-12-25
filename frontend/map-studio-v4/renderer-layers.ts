@@ -300,7 +300,6 @@ const keepClear = (context: CanvasRenderingContext2D, bounds: RoomLabelBounds, s
 };
 
 /**
-/**
  * What a map tap does before it inspects the spot: it places a photo spot, moves
  * a past clean's replay to the trail under it, or opens the listed custom area
  * there. The layers that draw them are loaded by then.
