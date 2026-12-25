@@ -349,6 +349,24 @@ test("an add that arrived late keeps what was entered", async ({ page }) => {
   await expect(form.getByLabel("Time")).toHaveValue("07:00");
 });
 
+test("a time that can't be read is asked for, not made up", async ({ page }) => {
+  const section = await openSchedules(page, [row({ minute: null })]);
+  await section.getByRole("button", { name: "Change Morning" }).click();
+  await expect(section.getByLabel("Time")).toHaveValue("");
+  await section.getByRole("button", { name: "Save" }).click();
+  await expect(section.getByRole("alert")).toHaveText("Enter a time.");
+  expect(await edits(page)).toEqual([]);
+});
+
+test("the row in Robot settings follows the calendar once it moves on", async ({ page }) => {
+  const section = await openSchedules(page);
+  await back(section, "Robot settings").click();
+  const settingsRow = section.getByRole("button", { name: /^Schedules/ });
+  await expect(settingsRow).toContainText(/Tomorrow at 8:00\sAM/);
+  await section.evaluate((element) => { element.next = { name: "Morning", startsAt: "2026-12-27T21:15:00Z", detail: null }; });
+  await expect(settingsRow).toContainText(/Sun.*9:15\sPM/);
+});
+
 test("a floor without a sink location says why no refill can be added", async ({ page }) => {
   await page.addInitScript(() => { window.__noSink = true; });
   const section = await openSchedules(page, [REFILL]);

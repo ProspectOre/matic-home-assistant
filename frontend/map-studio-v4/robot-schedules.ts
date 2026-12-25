@@ -162,6 +162,8 @@ li[data-off] .ms-row__lead { color: var(--ms-text-quiet); background: var(--ms-s
       this.#listed = this.#asking = this.#editing = null;
       this.#tell();
     }
+    // The calendar moved on since the list was read, such as after a change in the Matic app.
+    if (changed.has("next") && !this.#open && (changed.get("next") as ScheduledRun | null | undefined)?.startsAt !== this.next?.startsAt) this.#listed = null;
   }
 
   protected override updated(): void {
@@ -442,7 +444,7 @@ li[data-off] .ms-row__lead { color: var(--ms-text-quiet); background: var(--ms-s
   #draft(editing: Schedule | "new"): ScheduleDraft {
     if (editing === "new") return { kind: this.#listed?.rooms.length ? "cleaning" : "refill", name: "", named: true, stored: false, weekdays: [], minute: 540, zone: null,
       cleaning: { rooms: [], ...this.defaults } };
-    return { kind: editing.kind, name: this.#name(editing), named: Boolean(editing.name), stored: true, weekdays: editing.weekdays, minute: editing.minute ?? 540,
+    return { kind: editing.kind, name: this.#name(editing), named: Boolean(editing.name), stored: true, weekdays: editing.weekdays, minute: editing.minute,
       zone: otherZone(editing.timezone, this.dates),
       cleaning: editing.room_ids && editing.cleaning_mode && editing.coverage_setting
         ? { rooms: editing.room_ids, mode: editing.cleaning_mode, coverage: editing.coverage_setting } : null };

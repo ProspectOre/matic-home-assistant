@@ -21,7 +21,8 @@ export interface ScheduleDraft {
   readonly named: boolean;
   readonly stored: boolean;
   readonly weekdays: readonly string[];
-  readonly minute: number;
+  /** The time of day, or null when the stored one can't be read. */
+  readonly minute: number | null;
   /** Named when it isn't the time zone Home Assistant shows. */
   readonly zone: string | null;
   /** The rooms and how to clean them; null when those can't be changed here. */
@@ -212,7 +213,7 @@ legend { float: inline-start; inline-size: 100%; padding: 0; color: var(--ms-tex
         ${this.#refused("days")}</fieldset>
       <div data-field="time"><label class="ms-field">${zone ? t("v4_schedule_time_zone", "Time ({zone})", { zone }) : t("v4_schedule_time", "Time")}
         <input type="time" name="time" aria-describedby=${this.#described("time")}
-          .defaultValue=${[Math.floor(minute / 60), minute % 60].map((part) => String(part).padStart(2, "0")).join(":")}></label>${this.#refused("time")}</div>`;
+          .defaultValue=${minute === null ? "" : [Math.floor(minute / 60), minute % 60].map((part) => String(part).padStart(2, "0")).join(":")}></label>${this.#refused("time")}</div>`;
   }
 
   protected override render() {
