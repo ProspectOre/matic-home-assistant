@@ -8,7 +8,7 @@ import type { DateFormat, Localize, ScheduledRun } from "./contracts";
 import { controls } from "./controls";
 import { icon, iconBack, iconChevronRight } from "./icons";
 import { listStyles } from "./list-styles";
-import { formatDateTime, translate } from "./localize";
+import { formatDateTime, formatList, translate } from "./localize";
 import { messageStyles } from "./message-styles";
 import { PageHistory } from "./page-history";
 import { formatNumber, type Translate } from "./plan-copy";
@@ -101,6 +101,8 @@ h3:focus { outline: none; }
 .ms-group > li > .ms-row { flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
 .ms-group > li:not(:has(.ms-row__lead)) { padding-inline: var(--ms-space-4); }
 .ms-switch { margin-inline-end: var(--ms-space-3); }
+/* One that only the Matic app can change opens nothing. */
+div.ms-row { pointer-events: none; }
 li[data-off] .ms-row__lead { color: var(--ms-text-quiet); background: var(--ms-surface-sunken); }
 .foot { display: grid; gap: var(--ms-space-2); justify-items: start; }
 .foot .ms-btn { margin-inline-start: calc(-1 * var(--ms-space-3)); }
@@ -353,6 +355,16 @@ li[data-off] .ms-row__lead { color: var(--ms-text-quiet); background: var(--ms-s
     </button></div>`;
   }
 
+  /** Whose times in the week are another time zone's, as "Office: Asia/Tokyo". */
+  #zones(schedules: readonly Schedule[]) {
+    const zones = new Map<string, Set<string>>();
+    for (const schedule of schedules) {
+      const zone = schedule.enabled === false || schedule.minute === null ? null : otherZone(schedule.timezone, this.dates);
+      if (zone) zones.set(zone, (zones.get(zone) ?? new Set()).add(this.#name(schedule)));
+    }
+    return [...zones].map(([zone, names]) => html`<p class="ms-meta">${formatList(this.dates?.language ?? "en", [...names])}: ${zone}</p>`);
+  }
+
   #week(schedules: readonly Schedule[]) {
     const { language } = this.dates ?? {};
     const today = todayName(this.dates);
@@ -415,7 +427,7 @@ li[data-off] .ms-row__lead { color: var(--ms-text-quiet); background: var(--ms-s
             ${soonest.run.kind === "refill" ? nothing : html`<p class="ms-meta">${[this.#name(soonest.run), this.#what(soonest.run)].filter(Boolean).join(" · ")}</p>`}`
             : html`<strong>${this.#t("v4_schedules_off", "Nothing scheduled")}</strong>
               <p class="ms-meta">${this.#t("v4_schedules_off_detail", "Turn on a schedule below to use it.")}</p>`}</div>
-        ${soonest ? this.#week(schedules) : nothing}
+        ${soonest ? html`${this.#week(schedules)}${this.#zones(schedules)}` : nothing}
       </section>
       <ul class="ms-group">${schedules.map((schedule, index) => this.#schedule(schedule, index))}</ul>
       <div class="foot"><p class="ms-meta">${this.#t("v4_schedules_add", "The robot runs these by itself, even when Home Assistant is off.")}</p>
@@ -436,10 +448,11 @@ li[data-off] .ms-row__lead { color: var(--ms-text-quiet); background: var(--ms-s
         ? { rooms: editing.room_ids, mode: editing.cleaning_mode, coverage: editing.coverage_setting } : null };
   }
 
-  #question(text: string, keep: string, go: string, act: () => void, held = false) {
+  #question(text: string, keep: string, go: string, act: () => void, held = false, save = false) {
     return html`<div class="ask" role="group" aria-labelledby="question"><p id="question">${text}</p><div class="actions">
       <button class="ms-btn ms-btn--secondary" type="button" @click=${() => this.#ask(null)}>${keep}</button>
-      <button class="ms-btn ms-btn--primary ms-btn--danger" type="button" ?disabled=${held} @click=${act}>${go}</button></div></div>`;
+      <button class=${`ms-btn ms-btn--danger ${save ? "" : "ms-btn--primary"}`} type="button" ?disabled=${held} @click=${act}>${go}</button>
+      ${save ? html`<button class="ms-btn ms-btn--primary" type="button" @click=${() => { this.#ask(null); this.#form()?.submit(); }}>${this.#t("v4_save", "Save")}</button>` : nothing}</div></div>`;
   }
 
   #editor(editing: Schedule | "new") {
@@ -447,7 +460,8 @@ li[data-off] .ms-row__lead { color: var(--ms-text-quiet); background: var(--ms-s
     return html`${keyed(editing, html`<matic-schedule-form-v4 .draft=${this.#draft(editing)} .rooms=${this.#listed?.rooms ?? []} .canRefill=${Boolean(this.#listed?.can_add_refill)}
         .held=${this.#held()} .localize=${this.localize} .dates=${this.dates} @kind=${() => this.requestUpdate()}
         @save=${(event: CustomEvent<object>) => void this.#save(event.detail)}></matic-schedule-form-v4>`)}
-      ${this.#asking === "discard" ? this.#question(t("v4_schedule_discard", "This schedule has unsaved changes."), t("v4_keep_area_editing", "Keep editing"), t("v4_discard", "Discard"), () => this.#edit(null))
+      ${this.#asking === "discard" ? this.#question(t("v4_schedule_discard", "This schedule has unsaved changes."), t("v4_keep_area_editing", "Keep editing"), t("v4_discard", "Discard"), () => this.#edit(null),
+          false, !this.#held() && this.#form()?.ready === true)
         : this.#asking === "remove" && editing !== "new" ? this.#question(
           t("v4_schedule_remove_confirm", "Remove {name}? The robot stops running it. This can't be undone.", { name: this.#name(editing) }),
           t("v4_schedule_keep", "Keep schedule"), t("v4_schedule_remove", "Remove schedule"), () => void this.#remove(editing), this.#held())

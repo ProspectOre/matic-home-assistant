@@ -62,6 +62,8 @@ test("the page leads with the next clean and the week @mobile", async ({ page })
   await expect(days.nth(4)).toHaveAttribute("aria-current", "date");
   await expect(days.nth(4)).toHaveText(/^Fri\s*Kitchen\s*8:00\s*AM\s*Water refill\s*10:00\s*AM\s*Deep clean\s*6:30\s*PM\s*$/);
   await expect(days.nth(5)).toHaveText(/^Sat\s*Kitchen\s*8:00\s*AM\s*$/);
+  // Every time in the week is on the clock Home Assistant shows, unless a line below says otherwise.
+  await expect(next.getByText("Asia/Tokyo")).toHaveCount(0);
   // The name already says the room.
   await expect(section.getByRole("switch", { name: "Kitchen" })).toHaveAccessibleDescription(/^Every day at 8:00\sAM Vacuum$/);
 
@@ -98,6 +100,14 @@ test("the arrow, Escape and browser Back go one page back, and unsaved changes a
     await expect(title).toHaveText("Schedules");
   }
   expect(await edits(page)).toEqual([]);
+
+  await edit.click();
+  await section.getByRole("button", { name: "Monday" }).click();
+  await page.goBack();
+  await section.getByRole("group", { name: "This schedule has unsaved changes." }).getByRole("button", { name: "Save" }).click();
+  await expect(section.getByRole("status")).toHaveText("The schedule was changed.");
+  await expect(title).toHaveText("Schedules");
+  expect(await edits(page)).toHaveLength(1);
 
   await page.goBack();
   await expect(settings).toBeVisible();
@@ -163,6 +173,11 @@ for (const [refusal, message] of [
     expect(await edits(page)).toHaveLength(1);
   });
 }
+
+test("the week says which times are another time zone's", async ({ page }) => {
+  const section = await openSchedules(page, [row({}), row({ id: "0b", name: "Office", timezone: "Asia/Tokyo" })]);
+  await expect(section.getByRole("region", { name: "Next clean" }).getByText("Office: Asia/Tokyo")).toBeVisible();
+});
 
 test("a removal that wasn't sent keeps the schedule open, with the focus on its button", async ({ page }) => {
   const section = await openSchedules(page);
