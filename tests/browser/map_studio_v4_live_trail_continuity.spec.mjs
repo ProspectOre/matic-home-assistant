@@ -51,7 +51,7 @@ async function setup(page, trailResponse) {
       runs: async (_entryId, trail, _signal, coverage) => {
         if (coverage) return {};
         stats.runTrail.push(trail);
-        if (trail === "live" && response.deferLive) {
+        if (response.defer === trail || trail === "live" && response.deferLive) {
           trailStarted();
           return await new Promise((resolve) => { resolveTrail = resolve; });
         }
@@ -146,6 +146,27 @@ test("a live trail rereads positions recorded while the browser missed the strea
   await expect.poll(() => page.evaluate(() => window.liveTrailHarness.store.value.trail.segments)).toEqual([
     [[0, 0, 1], [0.4, 0, 2], [0.8, 0, 7], [1.2, 0, 14]],
   ]);
+  await page.evaluate(() => window.liveTrailHarness.dispose());
+});
+
+test("a gap in the live positions doesn't cut off a past trail being read", async ({ page }) => {
+  const frame = "b".repeat(64);
+  await setup(page, { live: { trail: "live", map_session_key: frame, segments: [[[0, 0, 1]]] }, defer: "past" });
+  await page.evaluate(() => window.liveTrailHarness.effects.showTrail("live"));
+  await page.evaluate((sample) => window.liveTrailHarness.connection.push(sample), pose(0.4, 2));
+  await expect.poll(() => page.evaluate(() => window.liveTrailHarness.poseEvents.at(-1))).toBe(2);
+  // Only Activity keeps a past trail.
+  await page.evaluate(() => {
+    const { store, effects, trailRequest } = window.liveTrailHarness;
+    store.dispatch({ type: "open-workflow", workflow: "runs" });
+    void effects.showTrail("past");
+    return trailRequest;
+  });
+  await page.evaluate((sample) => window.liveTrailHarness.connection.push(sample), pose(1.2, 14));
+  await expect.poll(() => page.evaluate(() => window.liveTrailHarness.poseEvents.at(-1))).toBe(14);
+  await page.evaluate((map_session_key) => window.liveTrailHarness.resolveTrail(
+    { trail: "past", map_session_key, segments: [[[3, 3, 1], [4, 4, 2]]] }), frame);
+  await expect.poll(() => page.evaluate(() => window.liveTrailHarness.store.value.trail?.id)).toBe("past");
   await page.evaluate(() => window.liveTrailHarness.dispose());
 });
 
