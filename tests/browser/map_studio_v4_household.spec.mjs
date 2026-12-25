@@ -328,11 +328,16 @@ test("the map turns, switches to 2D and hides its room names as the administrato
   expect(await shown(gallery)).toMatchObject({ view: "three", labels: true, administrator: false });
   const camera = () => gallery.locator(".map-canvas").evaluate(({ rendererController }) => rendererController.camera.yaw);
   const yaw = await camera();
+  await gallery.getByRole("button", { name: "Map options", exact: true }).click();
   await gallery.getByRole("button", { name: "Rotate left", exact: true }).click();
   await expect.poll(camera).not.toBe(yaw);
+  await page.keyboard.press("Escape");
+  const compass = gallery.getByRole("button", { name: "Straighten map", exact: true });
+  await compass.click();
+  await expect(compass).toHaveAttribute("aria-disabled", "true");
+  await expect.poll(camera).toBeCloseTo(0, 5);
 
-  await gallery.getByRole("button", { name: "Map options", exact: true }).click();
-  await gallery.getByRole("button", { name: "2D photo", exact: true }).click();
+  await gallery.getByRole("button", { name: "Switch to 2D", exact: true }).click();
   await expect.poll(() => shown(gallery)).toMatchObject({ view: "top" });
   await gallery.getByRole("button", { name: "Map options", exact: true }).click();
   // Zones, the trail, Wi-Fi and coverage are not theirs to read.
