@@ -852,7 +852,7 @@ def encode_floor_zone_addition(
     floor_type: int,
     circles: Sequence[tuple[float, float, float]],
 ) -> bytes:
-    """Encode the command that tells the robot what floor one circle has.
+    """Encode the command that tells the robot what floor a drawn shape has.
 
     ``floor_type`` is 1 for hard floor or 2 for carpet. Like the zone commands,
     this matches a sample and awaits a check on a robot.

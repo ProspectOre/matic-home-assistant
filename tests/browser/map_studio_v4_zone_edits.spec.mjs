@@ -277,13 +277,12 @@ for (const [name, answer, expected] of [
     await gate(page);
     await add(panel).click();
     await expect.poll(() => requests(page)).toHaveLength(1);
-    const tab = (label) => panel.getByRole("tablist", { name: "Spaces" }).getByRole("tab", { name: label, exact: true });
-    await tab("Activity").click();
+    await goTo(panel, "Activity");
     await expect(heading(panel)).toHaveCount(0);
     await openGate(page);
     await expect.poll(() => notice(panel)).toEqual(expected);
     await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().workflow)).toBe("runs");
-    await tab("Home").click();
+    await goTo(panel, "Home");
     if (name === "refused") {
       // The drawing is back with its reason, and can be sent again.
       await expect(panel.getByRole("complementary").getByRole("alert")).toContainText("too close to the dock");
@@ -389,6 +388,35 @@ test("a zone sent earlier doesn't close the next one's drawing", async ({ page }
   await expect(heading(panel)).toBeVisible();
   expect(await drawn(panel)).toEqual(circles);
 });
+
+const goTo = (panel, label) => panel.getByRole("tablist", { name: "Spaces" }).getByRole("tab", { name: label, exact: true }).click();
+
+for (const sent of [false, true]) {
+  test(`a zone left ${sent ? "while it is sent" : "before it is drawn"} doesn't turn a new custom area into a zone`, async ({ page }) => {
+    const panel = await mount(page);
+    await openDrawing(page, panel);
+    if (sent) {
+      await drawPoints(page, panel);
+      await gate(page);
+      await add(panel).click();
+      await expect.poll(() => requests(page)).toHaveLength(1);
+    }
+    await panel.getByRole("button", { name: /^Back to/ }).click();
+    await expect(heading(panel)).toHaveCount(0);
+    await goTo(panel, "Plans");
+    await panel.getByRole("button", { name: /Custom areas/ }).first().click();
+    await panel.locator("[data-area-new]").first().click();
+    await expect(panel.getByRole("heading", { name: "Draw an area" })).toBeVisible();
+    await expect(kinds(panel)).toHaveCount(0);
+    expect(await drawn(panel)).toEqual([]);
+    await expect(tool(panel, "outline")).toBeEnabled();
+    if (sent) {
+      await openGate(page);
+      await expect.poll(() => notice(panel)).toEqual({ tone: "success", key: "v4_zone_no_go_added" });
+      await expect(panel.getByRole("heading", { name: "Draw an area" })).toBeVisible();
+    }
+  });
+}
 
 test("a card closed while the drawing screen loads stays closed", async ({ page }) => {
   const panel = await mount(page);
