@@ -87,6 +87,17 @@ def _zones(entry: MockConfigEntry) -> tuple[MapZone, ...]:
     return entry.runtime_data.session.telemetry.value.zones
 
 
+async def _read_zones(plan: PlanRun, count: int) -> tuple[MapZone, ...]:
+    """Read until the robot answers with ``count`` zones; one read can end early."""
+    async with asyncio.timeout(10):
+        while (
+            len(zones := await plan.entry.runtime_data.client.async_get_zones())
+            != count
+        ):
+            pass
+    return zones
+
+
 async def test_an_added_area_is_shown_and_can_be_removed_again(
     plan: PlanRun,
     robot: EditableRobot,
@@ -290,7 +301,7 @@ async def test_a_map_replaced_before_the_command_sends_nothing(
     runtime = plan.entry.runtime_data
     key = map_session_key(runtime)
     robot.add_zone(square(*STUDY, 0.2), 0)
-    (zone,) = await runtime.client.async_get_zones()
+    (zone,) = await _read_zones(plan, 1)
     floor = runtime.session.floor.value
     assert floor is not None
     client = type(runtime.client)
@@ -327,7 +338,7 @@ async def test_a_busy_robot_is_left_alone(
     plan: PlanRun, robot: EditableRobot, ask: Callable[..., Awaitable[Answer]]
 ) -> None:
     robot.add_zone(square(*STUDY, 0.2), 0)
-    (zone,) = await plan.entry.runtime_data.client.async_get_zones()
+    (zone,) = await _read_zones(plan, 1)
     # Standing away from its dock, it can lose an area but not gain one.
     robot._set_phase(Phase.PARKED)
     assert await ask(x=2.4, radius=0.2) == (409, "zone_not_docked")
@@ -372,7 +383,7 @@ async def test_a_zone_that_took_the_id_of_the_one_shown_is_kept(
     robot.add_zone(square(*STUDY, 0.2), 1)
     runtime = plan.entry.runtime_data
     client = type(runtime.client)
-    (shown,) = await runtime.client.async_get_zones()
+    (shown,) = await _read_zones(plan, 1)
     read_zones = client.async_get_zones
     others: list[bytes] = []
 
@@ -404,15 +415,14 @@ async def test_an_area_changed_in_the_matic_app_is_not_removed(
     plan: PlanRun, robot: EditableRobot, ask: Callable[..., Awaitable[Answer]]
 ) -> None:
     robot.add_zone(square(*STUDY, 0.2), 1)
-    client = plan.entry.runtime_data.client
-    (shown,) = await client.async_get_zones()
+    (shown,) = await _read_zones(plan, 1)
     robot.set_collection("zones", [])
     # The same ID, now naming another shape.
     robot.add_zone(square(*STUDY, 0.4), 1)
     assert await ask(remove=region_token(shown)) == (409, "zone_changed")
     assert robot.received("nogo_command") == []
     # Matic Map shows the new shape at once.
-    assert _zones(plan.entry) == await client.async_get_zones()
+    assert _zones(plan.entry) == await _read_zones(plan, 1)
 
 
 async def test_one_of_two_alike_is_gone_only_once_one_is_left(
@@ -420,7 +430,7 @@ async def test_one_of_two_alike_is_gone_only_once_one_is_left(
 ) -> None:
     robot.add_zone(square(*STUDY, 0.2), 0)
     kept = robot.add_zone(square(*STUDY, 0.2), 1)
-    (first, _) = await plan.entry.runtime_data.client.async_get_zones()
+    (first, _) = await _read_zones(plan, 2)
     robot.ignore_edits = True
     assert await ask(remove=region_token(first)) == (409, "zone_unconfirmed")
     robot.ignore_edits = False
@@ -437,7 +447,7 @@ async def test_a_read_that_misses_a_zone_is_not_built_on(
     for region_id, x in enumerate((0.3, 0.9)):
         robot.add_zone(square(x, 1.2, 0.1), region_id)
     client = type(plan.entry.runtime_data.client)
-    first, second = zones = await plan.entry.runtime_data.client.async_get_zones()
+    first, second = zones = await _read_zones(plan, 2)
     reads = AsyncMock(side_effect=[(first,), zones, (second,), ()])
     with patch.object(client, "async_get_zones", reads):
         assert await ask() == (409, "zone_unreadable")
@@ -448,7 +458,7 @@ async def test_an_edit_the_map_does_not_show_is_not_called_done(
     plan: PlanRun, robot: EditableRobot, ask: Callable[..., Awaitable[Answer]]
 ) -> None:
     robot.add_zone(square(0.3, 1.2, 0.1), 0)
-    (zone,) = await plan.entry.runtime_data.client.async_get_zones()
+    (zone,) = await _read_zones(plan, 1)
     robot.ignore_edits = True
     assert await ask() == (409, "zone_unconfirmed")
     assert await ask(remove=region_token(zone)) == (409, "zone_unconfirmed")
