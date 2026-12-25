@@ -126,6 +126,16 @@ test("a trip that stops at a renamed spot shows the new name and still starts", 
   expect(call.data.route).toBe("t1");
 });
 
+test("a trip made from a saved spot asks for its own name", async ({ page }) => {
+  const panel = await mount(page);
+  const { actions, button } = photos(panel);
+  await button("Edit Back door").click();
+  await button("Add another spot").click();
+  await tap(page, panel, 0.3, 0.4);
+  await button("Save").click();
+  await expect(actions.getByRole("textbox", { name: "Trip name" })).toHaveValue("");
+});
+
 test("Start on a saved spot sends that spot", async ({ page }) => {
   const panel = await mount(page);
   await photos(panel).button("Start Back door").click();
