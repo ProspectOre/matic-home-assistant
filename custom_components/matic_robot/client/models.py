@@ -278,7 +278,8 @@ class RobotOperationalState:
         """Return the first named alert, ``unknown``, or ``none``."""
         return next(
             (name for name in self.alerts if name != "unknown"),
-            "unknown" if self.error_codes else "none",
+            # One the robot carries on its dock asks nothing of anyone.
+            "unknown" if self.blocking_error_codes else "none",
         )
 
 

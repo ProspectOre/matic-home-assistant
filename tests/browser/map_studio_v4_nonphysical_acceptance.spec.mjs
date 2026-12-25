@@ -158,7 +158,7 @@ test("keyboard dismissal keeps an edited plan draft and restores its launcher fo
   const name = panel.getByRole("textbox", { name: "Plan name" });
   await name.fill("Evening kitchen");
   // Edit leaves through Cancel, which replaces the back chevron.
-  const back = panel.getByRole("button", { name: "Cancel", exact: true });
+  const back = panel.getByRole("button", { name: /^Back to / });
   await back.click();
   const discard = panel.getByRole("dialog", { name: "Unsaved changes" });
   await expect(discard).toBeVisible();

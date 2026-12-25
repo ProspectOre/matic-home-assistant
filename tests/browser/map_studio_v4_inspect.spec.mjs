@@ -61,7 +61,8 @@ test("a room card cleans or visits that room, while zones and the robot show wha
   await tap(page, panel, 0.5, 0.9);
   await expect(card(panel).getByRole("heading", { name: "Kitchen" })).toBeVisible();
   // 0.9 m by 1.2 m.
-  expect(await rows(panel)).toEqual(["Size", "1.1 m²"]);
+  await expect(card(panel).locator("header")).toContainText("1.1 m²");
+  expect(await rows(panel)).toEqual([]);
 
   await tap(page, panel, 1.35, 0.45);
   await expect(card(panel).getByRole("heading", { name: "No-go zone" })).toBeVisible();
@@ -287,6 +288,7 @@ test("a room card shows its verified completion day and its own mop schedule", a
     initialRobotStates: {
       "vacuum.synthetic": { state: "idle", attributes: { matic_entry_id: "synthetic-entry" } },
       "sensor.room_history": { state: "ready", attributes },
+      "sensor.area": { state: "Kitchen", attributes: { matic_entry_id: "synthetic-entry", matic_metric: "current_area" } },
       "sensor.other_robot_history": { state: "ready", attributes: { ...attributes, matic_entry_id: "other",
         last_completed_by_room: { "room-a": { at: "2026-12-02T12:00:00Z" } } } },
     },
@@ -295,7 +297,13 @@ test("a room card shows its verified completion day and its own mop schedule", a
   });
   await tap(page, panel, 0.5, 0.9);
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().roomsLastCleaned)).toEqual({ "room-a": "2026-12-01T12:00:00Z" });
-  await expect(card(panel)).toContainText("Cleaned yesterday · Mop due");
+  await expect(card(panel)).toContainText("Robot is here · Cleaned yesterday · Mop due");
+  // One line of facts, and a shadow the card's scroller doesn't cut off.
+  expect(await rows(panel)).toEqual([]);
+  expect(await card(panel).evaluate((element) => {
+    const inner = element.getBoundingClientRect(), outer = element.parentElement.getBoundingClientRect();
+    return Math.min(inner.left - outer.left, outer.right - inner.right, inner.top - outer.top, outer.bottom - inner.bottom);
+  })).toBeGreaterThanOrEqual(10);
   await tap(page, panel, 1.35, 0.75);
   await expect(card(panel).getByRole("heading", { name: "Office" })).toBeVisible();
   await expect(card(panel)).not.toContainText(/Cleaned|Mop due/u);
@@ -376,13 +384,11 @@ test("while the robot cleans, Stop stays in the Now bar, not on its card", async
   await expect(card(panel).getByRole("heading", { name: "Robot" })).toBeVisible();
   await expect(card(panel).getByRole("button", { name: /Stop/ })).toHaveCount(0);
   await expect(panel.getByRole("region", { name: "Robot status and action" }).getByRole("button", { name: "Stop cleaning", exact: true })).toBeVisible();
-  // Room actions stay visible with a shared explanation during a clean.
+  // A room's own starts would only wait, so its card leaves them out during a clean.
   await tap(page, panel, 0.5, 0.9);
   await expect(card(panel).getByRole("heading", { name: "Kitchen" })).toBeVisible();
-  for (const name of ["Clean", "Go to this spot", "Clean a stain", "Add a zone"]) {
-    const action = card(panel).getByRole("button", { name, exact: true });
-    await expect(action).toBeDisabled();
-    await expect(action).toHaveAccessibleDescription(/stop.*clean/i);
+  for (const name of ["Clean", "Go to this spot", "Clean a stain"]) {
+    await expect(card(panel).getByRole("button", { name, exact: true })).toHaveCount(0);
   }
 });
 

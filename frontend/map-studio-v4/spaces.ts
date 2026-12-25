@@ -22,9 +22,12 @@ const SPACE: Readonly<Record<Exclude<Workflow, "robot">, Space>> = {
 export const spaceOf = (workflow: Workflow, state: Pick<WorkspaceState, "robotReturn">): Space =>
   workflow === "robot" ? state.robotReturn : SPACE[workflow];
 
-/** The tab that opened the current view. Both area entry points use the same editor. */
+const isAreaPage = (workflow: Workflow): boolean =>
+  workflow === "areas" || workflow === "draw" || workflow === "areaReview";
+
+/** The tab that opened the current view. Home and Plans open the same area pages. */
 export const activeSpace = (state: WorkspaceState): Space =>
-  (state.workflow === "draw" || state.workflow === "areaReview") && state.areaDraft.id === null
+  isAreaPage(state.workflow)
     ? state.areaOrigin : spaceOf(state.workflow, state);
 
 /** The one Back rule for Back, Escape and browser Back: the workflow's parent, or null at a space's root. */
@@ -32,11 +35,13 @@ export const parentOf = (state: WorkspaceState): Workflow | null => {
   switch (state.workflow) {
     case "rooms": return "none";
     case "plan": return state.planOrigin === "home" ? "none" : state.planOrigin;
-    case "areas": return "plans";
+    case "areas": return state.areaOrigin === "home" ? "none" : "plans";
+    // A new area is drawn, then reviewed; a saved one is redrawn from its review.
     case "draw":
     case "areaReview":
-      if (state.workflow === "draw" && state.areaDraft.id !== null) return "areaReview";
-      return state.areaOrigin === "home" ? "none" : "areas";
+      if (state.areaDraft.id !== null && state.workflow === "draw") return "areaReview";
+      if (state.areaDraft.id === null && state.workflow === "areaReview") return "draw";
+      return state.areaFromList ? "areas" : "none";
     case "photos": return state.photoFromActivity ? "runs" : null;
     case "history": return state.floorOrigin ?? "runs";
     case "robot": return spacePlace(state, state.robotReturn);
@@ -47,19 +52,22 @@ export const parentOf = (state: WorkspaceState): Workflow | null => {
 /**
  * Where a space opens: where it is, or the place it was left at. A new plan
  * has no Run view to come back to (leaving resets the view to Run), so its
- * space opens at the picker.
+ * space opens at the picker. Home and Plans share one drawing, so a space
+ * whose area page the other has since opened starts at its first page.
  */
 export const spacePlace = (state: WorkspaceState, space: Space): Workflow => {
   if (state.workflow !== "robot" && activeSpace(state) === space) return state.workflow;
   const place = state.places[space];
-  return place === "plan" && state.planDraft.id === null ? "plans" : place;
+  return (place === "plan" && state.planDraft.id === null) || (isAreaPage(place) && state.areaOrigin !== space) ? SPACE_ROOT[space] : place;
 };
 
 /** The workflow an intent of this module moves to. */
 export const spaceTarget = (
   state: WorkspaceState,
   intent: Extract<WorkspaceIntent, { type: "open-space" | "open-robot-settings" | "open-run" }>,
-): Workflow => intent.type === "open-space" ? spacePlace(state, intent.space)
+): Workflow => intent.type === "open-space"
+  // Its own tab leaves a page for the space's root.
+  ? state.workflow !== "robot" && activeSpace(state) === intent.space ? SPACE_ROOT[intent.space] : spacePlace(state, intent.space)
   : intent.type === "open-run" ? "runs" : "robot";
 
 /** A room selection is a temporary draft; leaving it for Home discards it. */

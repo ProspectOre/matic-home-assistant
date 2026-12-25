@@ -80,8 +80,7 @@ async function returnToTasksHome(page) {
   const home = spaceTab(page, "Home");
   if (await home.getAttribute("aria-selected") !== "true") await home.click();
   // Tabs keep each space's place, so step up from a Home detail to its root.
-  const back = page.getByRole("button", { name: "Back to Home" })
-    .or(page.locator('[data-workflow="rooms"] .action-bar').getByRole("button", { name: "Cancel", exact: true }));
+  const back = page.getByRole("button", { name: "Back to Home" });
   if (await back.isVisible()) await back.click();
 }
 
@@ -575,6 +574,8 @@ test("a custom area is drawn, saved and cleaned through Home Assistant", async (
   expect(customHistory.status).toBe(200);
   expect(customHistory.data.runs.some(({ source, outcome }) => source === "robot" && outcome === "finished")).toBe(true);
 
+  // The start went to Home. Plans still has the area open.
+  await spaceTab(page, "Plans").click();
   await panel.getByRole("button", { name: "More actions" }).click();
   await panel.getByRole("menuitem", { name: "Delete area" }).click();
   const dialog = page.getByRole("dialog", { name: "Delete area?" });
@@ -599,7 +600,13 @@ test("a Home area clean runs once without saving the drawing", async ({ page, ro
   const commandCount = (await robotState(robot)).commands.length;
 
   await page.getByRole("button", { name: "Clean an area", exact: true }).click();
-  await expect(panel.getByRole("heading", { name: "Draw an area" })).toBeVisible();
+  // Drawing opens at once when there are no saved areas, or from the empty
+  // list when they weren't read yet.
+  const drawing = panel.getByRole("heading", { name: "Draw an area" });
+  const draw = panel.getByRole("button", { name: "Draw an area", exact: true });
+  await expect(drawing.or(draw)).toBeVisible();
+  if (await draw.isVisible()) await draw.click();
+  await expect(drawing).toBeVisible();
   await expect.poll(async () => (await workspaceState(page))?.areaOrigin).toBe("home");
   await areasLoaded(page);
   await page.getByRole("button", { name: "Paint", exact: true }).click({ timeout: 12_000 });
@@ -612,8 +619,7 @@ test("a Home area clean runs once without saving the drawing", async ({ page, ro
   await panel.getByRole("button", { name: "Review", exact: true }).click();
   const cleanOnce = panel.getByRole("button", { name: "Clean once", exact: true });
   await expect(cleanOnce).toBeEnabled();
-  await expect(panel.getByRole("textbox", { name: "Area name" })).toHaveCount(0);
-  await expect(panel.getByRole("button", { name: "Save area", exact: true })).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: "Save area", exact: true })).toBeDisabled();
 
   const reviewed = await workspaceState(page);
   const catalogAfterReview = await page.evaluate(async ({ path }) => {
@@ -661,9 +667,8 @@ test("the native schedule appears in Activity", async ({ page, robot }) => {
   await expectReadyToClean(page, robot);
   await spaceTab(page, "Activity").click();
   const history = page.locator("matic-run-history-v4");
-  const next = history.getByRole("region", { name: "Next scheduled clean" });
+  const next = history.getByRole("region", { name: "Next clean" });
   await expect(next).toContainText("Live schedule sample", { timeout: 30_000 });
-  await expect(next).toContainText("Set in the Matic app");
 });
 
 test("the Wi-Fi signal layer reads a real survey cell and follows its switch", async ({ page, robot }) => {

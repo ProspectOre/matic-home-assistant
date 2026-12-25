@@ -125,7 +125,7 @@ export class MaticRunHistoryV4 extends LitElement {
 .trail-preview ~ .playback .trail-scrubber { text-align:center; }
 .trail-preview ~ .playback input { margin:0; }
 .review .playback button, .trail-preview ~ .playback button { background:var(--ms-accent); color:var(--ms-on-accent); border:none; }
-.run { display: grid; gap: var(--ms-space-2); padding: var(--ms-space-3); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); }
+.run { display: grid; gap: var(--ms-space-2); padding: var(--ms-space-3); background: var(--ms-surface-card); border-radius: var(--ms-radius-md); }
 .run h3 { margin: 0; font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
 .run p { margin: 0; font: var(--ms-t-meta); }
 .items { display:grid; margin:0; gap:.625rem; }
@@ -477,8 +477,10 @@ export class MaticRunHistoryV4 extends LitElement {
 
   /** How a clean ended and, when it stopped short, how much of it was done. */
   #outcome(run: RunRecord): string | TemplateResult {
+    const left = [...run.rooms, ...run.areas].filter(({ result }) => result !== "completed");
     const progress = run.outcome === "not_finished"
-      ? runProgress(run, (key, fallback, values) => this.#t(key, fallback, values)) : "";
+      ? left.length && left.length < run.rooms.length + run.areas.length && left.length < 3 && !left.some(({ result }) => result === "unknown")
+        ? this.#t("v4_run_left", "{rooms} not finished", { rooms: formatList(this.dates?.language ?? "en", left.map(({ name }) => name)) }) : runProgress(run, (key, fallback, values) => this.#t(key, fallback, values)) : "";
     return progress ? html`${this.#ending(run)} · ${progress}` : this.#ending(run);
   }
 
@@ -769,11 +771,9 @@ export class MaticRunHistoryV4 extends LitElement {
     if (!next || !(Date.parse(next.startsAt) > Date.now())) return nothing;
     return html`
       <section class="run next" aria-labelledby="next-schedule">
-        <h3 id="next-schedule">${this.#t("v4_schedule_next", "Next scheduled clean")}</h3>
-        <p><strong>${next.name}</strong></p>
-        <p class="ms-meta">${formatDateTime(next.startsAt, this.dates)}</p>
-        ${next.detail ? html`<p>${next.detail}</p>` : nothing}
-        <p class="ms-meta">${this.#t("v4_schedule_from_app", "Set in the Matic app")}</p>
+        <h3 id="next-schedule">${this.#t("v4_home_robot_schedule", "Next clean")}</h3>
+        <p><strong><bdi>${next.name}</bdi></strong> · ${formatDateTime(next.startsAt, this.dates, { weekday: "short", hour: "numeric", minute: "2-digit" })}</p>
+        ${next.detail ? html`<p class="ms-meta">${next.detail}</p>` : nothing}
       </section>
     `;
   }
@@ -810,7 +810,7 @@ export class MaticRunHistoryV4 extends LitElement {
     }
     const photos = this._kind === "all" || this._kind === "photos";
     const historyAccess = mapsOnly && this.state.host.administrator && this.state.host.connected;
-    const showDay = mapsOnly ? days.size > 1 || !!this._day : days.size > 0;
+    const showDay = days.size > 1 || !!this._day;
     const canShowEmpty = ((this._kind !== "cleans" && this._kind !== "all") || this.state.resources.runs.status === "ready")
       && (!photos || (this._galleryStatus !== "loading" && this._galleryStatus !== "error"))
       && (!mapsOnly || !["loading", "error"].includes(this.state.resources.history.status));
@@ -832,7 +832,7 @@ export class MaticRunHistoryV4 extends LitElement {
               ["maps", this.#t("v4_activity_maps", "Maps")],
             ] as const).map(([kind, label]) => html`<option value=${kind} .selected=${this._kind === kind}>${label}</option>`)}
           </select>
-          ${rooms.length ? html`<label class="room-filter ms-meta">
+          ${rooms.length > 1 || this._room ? html`<label class="room-filter ms-meta">
             <select aria-label=${this.#t("v4_activity_filter_room", "Room")} class="ms-select" @change=${(event: Event) => { this._room = (event.currentTarget as HTMLSelectElement).value || null; this._shown = 50; }}>
               <option value="" .selected=${!this._room}>${this.#t("v4_activity_all_rooms", "All rooms")}</option>
               ${rooms.map((room) => html`<option dir="auto" value=${room} .selected=${room.toLocaleLowerCase() === selectedRoom}>${room}</option>`)}

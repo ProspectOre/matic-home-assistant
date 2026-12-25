@@ -121,7 +121,7 @@ test("leaving a changed plan from the list protects edits and returns to Plans",
   await openPlanRules(gallery);
   await gallery.getByRole("textbox", { name: "Plan name" }).fill("Draft");
   await expect(gallery.locator("[data-plan-preview]")).toHaveCount(0);
-  await gallery.getByRole("button", { name: "Cancel", exact: true }).click();
+  await gallery.getByRole("button", { name: /^Back to / }).click();
   await gallery.getByRole("dialog").getByRole("button", { name: "Discard", exact: true }).click();
   await expect(gallery.locator('[data-plan-row="daily"]')).toContainText("Daily clean");
 });

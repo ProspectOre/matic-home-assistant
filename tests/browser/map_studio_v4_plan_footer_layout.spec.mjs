@@ -54,13 +54,13 @@ test("plan settings overview on a phone @mobile", async ({ page }, info) => {
   for (const row of await gallery.locator(".edit-group > summary").all()) expect((await row.boundingBox()).height).toBeGreaterThanOrEqual(44);
   const actions = gallery.locator(".action-bar");
   await expect(actions.getByRole("button")).toHaveText(["Done"]);
-  const done = actions.getByRole("button", { name: "Done" });
-  expect((await done.boundingBox()).width).toBeGreaterThan(340);
+  expect((await actions.getByRole("button", { name: "Done" }).boundingBox()).width).toBeGreaterThan(340);
   await gallery.locator(".mobile-sheet").screenshot({ path: info.outputPath("plan-overview.png"), scale: "css", animations: "disabled" });
   await openPlanRules(gallery);
   await gallery.getByRole("textbox", { name: "Plan name" }).fill("New name");
-  await expect(actions.getByRole("button")).toHaveText(["Cancel", "Save"]);
-  await actions.getByRole("button", { name: "Cancel" }).click();
+  await expect(actions.getByRole("button")).toHaveText(["Save"]);
+  expect((await actions.getByRole("button", { name: "Save" }).boundingBox()).width).toBeGreaterThan(340);
+  await gallery.getByRole("button", { name: /^Back to / }).click();
   await gallery.getByRole("button", { name: "Keep editing" }).click();
   await expect(gallery.getByRole("textbox", { name: "Plan name" })).toHaveValue("New name");
 });
@@ -87,7 +87,7 @@ test("unsaved plan dialog keeps editing safe on a phone @mobile", async ({ page 
   await openPlanRules(gallery);
   const field = gallery.getByRole("textbox", { name: "Plan name" });
   await field.fill("Evening clean");
-  const cancel = gallery.locator(".action-bar").getByRole("button", { name: "Cancel" });
+  const cancel = gallery.getByRole("button", { name: /^Back to / });
   await cancel.click();
   const dialog = gallery.getByRole("dialog", { name: "Unsaved changes" });
   await expect(dialog).toHaveAccessibleDescription("Discarding leaves \"Daily clean\" unchanged.");

@@ -141,6 +141,29 @@ export const roomBlocker = (state: WorkspaceState, plan: SavedPlan) => {
     : null;
 };
 
+/** Saves the area under review, new or changed. */
+/** A new area drawn on a map that has since changed: its outline can lie somewhere else on the current one. */
+const drawnOnOldMap = (state: WorkspaceState): boolean => state.areaDraft.id === null && state.resources.areas.status === "ready"
+  && state.areaDraftFloorToken !== null && state.areaDraftFloorToken !== state.resources.areas.value?.floorToken;
+const MAP_CHANGED = { reason: "The map changed. Redraw this area on the current map.", reasonKey: "v4_area_map_changed" };
+
+export const saveAreaAction = (state: WorkspaceState): PrimaryAction => {
+  const editable = canEditCoordinates(state);
+  const moved = drawnOnOldMap(state);
+  const drawn = state.draw.circles.length > 0;
+  const named = state.areaDraft.name.trim().length > 0;
+  const label = state.areaDraft.canRebind || state.areaDraft.status === "review"
+    ? { label: "Confirm area on current map", labelKey: "v4_action_confirm_area_binding" }
+    : { label: "Save area", labelKey: "v4_action_save_area" };
+  return {
+    id: "save-area", ...label, kind: "primary", enabled: editable && drawn && !moved && named,
+    ...(!editable ? { reason: "Can't save until Home Assistant can confirm this map.", reasonKey: "v4_reason_save_area_map" }
+      : !drawn ? { reason: "Can't save until you draw the area.", reasonKey: "v4_reason_save_area_draw" }
+        : moved ? MAP_CHANGED
+        : !named ? { reason: "Enter a name to save this area.", reasonKey: "v4_reason_save_area_details" } : {}),
+  };
+};
+
 const runWorkflowAction = (state: WorkspaceState): PrimaryAction | NoButtonAction => {
   const waiting = state.workflow === "plan" && state.planView === "edit" ? saveWaits(state) : null;
   if (waiting) return { id: "save-plan", label: "Save", labelKey: "v4_action_save_plan", kind: "primary", enabled: false, ...waiting };
@@ -233,32 +256,21 @@ const runWorkflowAction = (state: WorkspaceState): PrimaryAction | NoButtonActio
     if (state.areaDraft.dirty || state.draw.dirty || !state.areaDraft.id || state.areaDraft.canRebind) {
       const editable = canEditCoordinates(state);
       const drawn = state.draw.circles.length > 0;
-      const named = state.areaDraft.name.trim().length > 0;
       if (state.areaDraft.id === null && state.areaOrigin === "home") {
         const floorToken = state.resources.areas.value?.floorToken;
         const mapReviewed = state.resources.areas.status === "ready"
           && Boolean(floorToken) && state.areaDraftFloorToken === floorToken;
-        const floorChanged = state.resources.areas.status === "ready"
-          && state.areaDraftFloorToken !== null && state.areaDraftFloorToken !== floorToken;
         return {
           id: "clean-area-once", label: "Clean once", labelKey: "v4_clean_area_once", kind: "primary",
           enabled: editable && drawn && mapReviewed && canStartMotion(state),
           ...(!editable ? { reason: "Wait for Home Assistant to confirm the current map before cleaning.", reasonKey: "v4_area_review_wait_map" }
             : !drawn ? { reason: "Draw an area to clean it.", reasonKey: "v4_reason_run_area_draw" }
-              : floorChanged ? { reason: "The map changed. Redraw this area on the current map before cleaning.", reasonKey: "v4_area_map_changed" }
+              : drawnOnOldMap(state) ? MAP_CHANGED
                 : !mapReviewed ? { reason: "Wait for Home Assistant to confirm the current map before cleaning.", reasonKey: "v4_area_review_wait_map" }
                   : canStartMotion(state) ? {} : motionBlockReason(state)),
         };
       }
-      const label = state.areaDraft.canRebind || state.areaDraft.status === "review"
-        ? { label: "Confirm area on current map", labelKey: "v4_action_confirm_area_binding" }
-        : { label: "Save area", labelKey: "v4_action_save_area" };
-      return {
-        id: "save-area", ...label, kind: "primary", enabled: editable && drawn && named,
-        ...(!editable ? { reason: "Can't save until Home Assistant can confirm this map.", reasonKey: "v4_reason_save_area_map" }
-          : !drawn ? { reason: "Can't save until you draw the area.", reasonKey: "v4_reason_save_area_draw" }
-            : !named ? { reason: "Enter a name to save this area.", reasonKey: "v4_reason_save_area_details" } : {}),
-      };
+      return saveAreaAction(state);
     }
     const current = state.areaDraft.status === "current";
     return {
@@ -287,12 +299,12 @@ export const workflowCopy = (state: WorkspaceState, localize?: Localize): {
     case "rooms": return { title: t("v4_choose_rooms", "Choose rooms"), description: "" };
     case "draw": return { title: t("v4_draw_area", "Draw an area"), description: "" };
     case "plans": return { title: t("v4_space_plans", "Plans"), description: "" };
-    case "areas": return { title: t("v4_custom_areas", "Custom areas"), description: "" };
+    case "areas": return { title: state.areaOrigin === "home" ? t("v4_home_clean_area", "Clean an area") : t("v4_custom_areas", "Custom areas"), description: "" };
     case "plan": return { title: !state.planDraft.id ? t("v4_new_plan", "New plan") : state.planDraft.name.trim() || t("v4_edit_plan", "Edit plan"), description: "" };
     case "areaReview": {
       const draft = state.areaDraft;
       if (draft.id === null) return { title: t("v4_review_area", "Review area"), description: state.areaOrigin === "home"
-        ? t("v4_review_area_once_detail", "Check the highlighted area before starting this one-time clean.")
+        ? t("v4_review_area_once_detail", "Clean this area once, or name it to save it for later.")
         : t("v4_review_area_detail", "Check its coverage and cleaning settings.") };
       return { title: draft.canRebind || draft.status === "review" ? t("v4_check_area", "Check {name}", { name: draft.name }) : draft.name, description: "" };
     }

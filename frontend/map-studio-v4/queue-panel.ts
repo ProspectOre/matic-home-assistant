@@ -105,7 +105,9 @@ export class LiveQueuePanel {
 
   render(options: QueuePanelOptions) {
     const { state, localize, dates, retry, dispatch } = options;
-    if (state.activity !== "cleaning" || state.smartStop) return nothing;
+    // The clean stands still or ends here: its list is for reading.
+    const moving = state.activity === "cleaning" && !state.smartStop;
+    if (!moving && !state.resources.queue.value?.steps.length) return nothing;
     const t = (key: string, fallback: string, placeholders?: NoticePlaceholders): string =>
       translate(localize, key, fallback, placeholders, dates);
     const section = (content: unknown) => html`<section class="queue" aria-labelledby="queue-heading">
@@ -133,7 +135,7 @@ export class LiveQueuePanel {
     if (!catalog) return section(state.resources.plans.status === "error"
       ? html`<div class="problem" role="alert"><p>${messageText(t("v4_queue_catalog_failed", "Couldn't load rooms for this clean."))}</p><button class="ms-btn ms-btn--secondary" type="button" data-dialog-launcher="discardDraft" @click=${retry}>${t("v4_retry", "Try again")}</button></div>`
       : html`<p class="loading" role="status">${canReadFloorResources(state) ? t("v4_workflow_loading", "Loading…")
-        : t("v4_queue_catalog_held", "Queue changes are unavailable until the current map and room list are ready.")}</p>`);
+        : t("v4_reason_clean_rooms_verification", "Waiting for the map to be ready.")}</p>`);
     const rows = queueRows(queue);
     if (!catalog.rooms.length && !rows.length && !queue?.areas.length) return nothing;
     const confirmed = queue !== null && (queue.source === "robot" || queue.source === "executor")
@@ -144,7 +146,7 @@ export class LiveQueuePanel {
         .map((area): [string, string] => [`area:${area.id}`, area.name]),
     ]);
     const shown = confirmed ? rows : rows.filter((row) => row.past);
-    const editable = confirmed && !queueMotionHeld(state);
+    const editable = moving && confirmed && !queueMotionHeld(state);
     const refused = state.notice?.tone === "error" && showsOnRow(state) ? state.notice : null;
     // An area can have two passes: the refused change came from the row whose menu is open.
     const matching = refused?.target ? shown.filter((row) => same(row, refused.target!)) : [];
@@ -206,8 +208,9 @@ export class LiveQueuePanel {
       data-queue-kind=${row.kind} ?data-done=${past?.confirmed}>
       <span class="ms-row__lead ms-num" aria-hidden="true">${past?.confirmed ? icon(iconDone) : index + 1}</span>
       <span class="ms-row__body"><strong><bdi>${target?.name ?? row.name}</bdi></strong><small>${[
-        current ? t("v4_queue_current", "Cleaning now")
+        current ? options.state.activity === "cleaning" ? t("v4_queue_current", "Cleaning now") : t("v4_queue_stopped_here", "Stopped here")
           : past ? past.confirmed ? t("v4_queue_done", "Done") : t("v4_queue_checking", "Waiting for its result")
+          : options.state.smartStop ? t("v4_queue_not_this_time", "Not this time")
           : settings.some(Boolean) ? "" : t("v4_queue_waiting", "Waiting"),
         row.kind === "area" ? t("v4_queue_custom_area", "Custom area") : "",
         ...(past ? [] : settings),

@@ -118,11 +118,11 @@ test("the Now bar stays live on a saved map", async ({ page }) => {
   await expect.poll(() => page.evaluate(() => window.__actions)).toEqual(["stop"]);
 });
 
-test("an offline robot shows no actions and one reason", async ({ page }) => {
+test("an offline robot offers nothing to send it and one reason", async ({ page }) => {
   const gallery = await loadGallery(page, "robot-offline", false);
   await patchState(gallery, { activity: "cleaning" });
   await expect(nowBar(gallery).locator(".now-title")).toHaveText("Robot offline");
-  await expect(nowBar(gallery).getByRole("button")).toHaveCount(0);
+  await expect(nowBar(gallery).getByRole("button", { name: /Stop|Pause|Resume|Start/ })).toHaveCount(0);
   await expect(gallery.getByText("Showing the last map. Check power and Wi-Fi.", { exact: true })).toHaveCount(1);
   await expect(gallery.locator(".action-bar").getByRole("button")).toHaveCount(0);
 });

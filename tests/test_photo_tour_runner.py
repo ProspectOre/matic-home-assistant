@@ -85,6 +85,8 @@ async def test_progress_follows_confirmed_photos_and_clears_on_failure(monkeypat
     entry = _entry([DOCKED], _Photos())
     runner = entry.runtime_data.photo_tours
     seen = []
+    changes = []
+    runner.active.subscribe(lambda: changes.append(runner.running))
 
     async def capture(*args):
         seen.append(runner.progress)
@@ -101,3 +103,4 @@ async def test_progress_follows_confirmed_photos_and_clears_on_failure(monkeypat
     ]
     assert seen[0]["id"] == seen[1]["id"]
     assert runner.progress is None
+    assert changes == [True, False]

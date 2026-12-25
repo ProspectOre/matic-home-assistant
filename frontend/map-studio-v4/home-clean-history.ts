@@ -89,7 +89,8 @@ const renderLastClean = (state: HomeRootHost["state"], t: HomeRootHost["t"], dat
   if (recorded && (listed ? listed.outcome === "running" : (history?.runs.length ?? 0) < LISTED_RUNS)) {
     return ended(recordedCleanLine(recorded, t), recorded.runId);
   }
-  // Home reads the history by itself once the map is current; until then only a tap does.
+  // Home reads the history by itself once the map is current; until then only a tap does. Offline, nothing was tried.
+  if (!history && homeState(state) === "offline" && read.status !== "error") return undefined;
   if (read.status === "error" || (!history && read.status === "idle" && !canReadFloorResources(state))) return retry();
   if (!history) return loading();
   const run = history.runs[0];
@@ -110,13 +111,16 @@ const cleansWithoutMap = (state: HomeRootHost["state"]): boolean =>
  * are on now, when they end after a detail that takes it.
  */
 export const homeStatus = (state: HomeRootHost["state"], status: StatusPresentation, t: HomeRootHost["t"], dates: HomeRootHost["dates"], open: OpenLastClean): StatusPresentation => {
-  const home = state.workflow === "none" && !state.fullMap && (homeState(state) === "ready" || pausedRunEnded(state));
+  const home = state.workflow === "none" && !state.fullMap && (homeState(state) === "ready" || homeState(state) === "offline" || pausedRunEnded(state)
+    || (state.activity === "returning" && !showsLiveClean(state)));
   // Nothing on this page brings back a map version the integration can't read.
   const live = state.resources.entry?.health === "unsupported" && homeState(state) === "map-unavailable" ? {
     ...status,
     title: t("v4_map_unsupported", "Map version not supported"),
     detail: t("v4_map_unsupported_status", "Start cleans in the Matic app, and check for a Matic (Unofficial) update."),
   } : withLiveProgress(state, status, t);
+  // A robot in trouble says that instead of its photo check.
+  if (status.title === t("v4_photo_check_running", "Taking photos")) return { ...status, detail: t("v4_photo_check_running_detail", "Photos shows each stop.") };
   const shown = home ? { ...live, lastClean: renderLastClean(state, t, dates, open) }
     : state.workflow === "none" && !state.rechecking && cleansWithoutMap(state)
       ? { ...live, detail: t("v4_map_missing_clean", "You can still clean everything. Choosing rooms needs the map.") } : live;
@@ -271,6 +275,7 @@ export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: 
       #recent-cleans bdi { overflow-wrap: anywhere; }
       .repeat-run { font-weight: var(--ms-w-medium); color: var(--ms-resolved-indicator, var(--ms-accent)); }
       .home-history { margin-block-start: var(--ms-space-2); }
+      .home-history .ms-row { --ms-local: var(--ms-surface-card); }
       .home-history .ms-icon { color: var(--ms-text-quiet); }
     </style>
     ${kind === "problem" ? html`<span class="ms-sr-only" id="home-reason">${statusCopy(state, (key) => t(key.slice(key.lastIndexOf(".") + 1), "")).detail}</span>` : nothing}

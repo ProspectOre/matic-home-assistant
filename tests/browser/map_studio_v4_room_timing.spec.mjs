@@ -304,7 +304,7 @@ for (const smartStopEnabled of [false, true]) {
       ? shell.getByRole("button", { name: "Finish after this area", exact: true })
       : shell.getByRole("button", { name: "Stop cleaning", exact: true });
     await expect(stop).toBeEnabled();
-    await expect(shell.locator(".now-copy")).not.toContainText("%");
+    await expect(shell.locator(".now-copy")).not.toContainText(/%(?! battery)/);
     await stop.click();
     const calls = await page.evaluate(() => window.__panelFixture.serviceCalls);
     expect(calls).toHaveLength(1);

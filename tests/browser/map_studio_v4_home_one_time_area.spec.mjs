@@ -63,6 +63,8 @@ test("the drawing tool picked while saved areas load stays picked", async ({ pag
   const tool = (name) => shell.getByRole("button", { name, exact: true });
   await shell.getByRole("button", { name: "Clean an area", exact: true }).click();
   await expect.poll(status).toBe("loading");
+  await shell.evaluate((element) => element.dispatchEvent(new CustomEvent("matic-workspace-intent",
+    { detail: { type: "open-workflow", workflow: "draw" }, bubbles: true, composed: true })));
   // The first tool is the one New area starts with, however fast the areas load.
   await expect(tool("Points")).toHaveAttribute("aria-pressed", "true");
   await tool("Paint").click();
@@ -102,6 +104,7 @@ for (const [label, viewport] of [
     const cleanArea = shell.getByRole("button", { name: "Clean an area", exact: true });
     await expect(cleanArea).toBeVisible();
     await cleanArea.click();
+    await shell.getByRole("button", { name: "New area", exact: true }).click();
     await expect(shell.getByRole("heading", { level: 2, name: "Draw an area", exact: true })).toBeVisible();
     await expect.poll(async () => panel.evaluate((element) => {
       const state = element.getWorkspaceSnapshot();
@@ -116,9 +119,12 @@ for (const [label, viewport] of [
     }));
     expect(requestsBeforeCancel).toEqual({ reviews: 0, saves: 0, services: 0 });
 
-    await shell.locator(".action-bar").getByRole("button", { name: "Cancel", exact: true }).click();
+    await shell.getByRole("button", { name: /^Back to / }).click();
     const discard = shell.getByRole("dialog").getByRole("button", { name: "Discard", exact: true });
     await discard.click();
+    // The drawing was opened from the saved areas, so it goes back to them, then Home.
+    await expect(shell.getByRole("heading", { level: 2, name: "Clean an area", exact: true })).toBeVisible();
+    await shell.getByRole("button", { name: /^Back to / }).click();
     await expect(cleanArea).toBeVisible();
     await expect.poll(async () => panel.evaluate((element) => {
       const state = element.getWorkspaceSnapshot();
@@ -132,11 +138,28 @@ for (const [label, viewport] of [
     const panel = await mountPanel(page, viewport);
     const shell = panel.locator("matic-map-shell-v4");
     await shell.getByRole("button", { name: "Clean an area", exact: true }).click();
+    await shell.getByRole("button", { name: "New area", exact: true }).click();
     await drawPaintedArea(page, panel);
     await shell.locator(".action-bar").getByRole("button", { name: "Review", exact: true }).click();
     await expect(shell.getByRole("heading", { level: 2, name: "Review area", exact: true })).toBeVisible();
+    // Back is one step: to the drawing, which is kept.
+    await shell.getByRole("button", { name: "Back to Draw an area", exact: true }).click();
+    await expect.poll(() => panel.evaluate((element) => {
+      const { workflow, draw } = element.getWorkspaceSnapshot();
+      return { workflow, kept: draw.circles.length > 0 };
+    })).toEqual({ workflow: "draw", kept: true });
+    // Escape and browser Back take the same step, without asking.
+    for (const back of [() => page.keyboard.press("Escape"), () => page.goBack()]) {
+      await shell.locator(".action-bar").getByRole("button", { name: "Review", exact: true }).click();
+      await expect(shell.getByRole("heading", { level: 2, name: "Review area", exact: true })).toBeVisible();
+      await back();
+      await expect(shell.getByRole("heading", { level: 2, name: "Draw an area", exact: true })).toBeVisible();
+      await expect(shell.getByRole("dialog")).toHaveCount(0);
+    }
+    await shell.locator(".action-bar").getByRole("button", { name: "Review", exact: true }).click();
     await expect(shell.getByRole("button", { name: "Clean once", exact: true })).toBeVisible();
-    await expect(shell.getByRole("button", { name: "Save area", exact: true })).toHaveCount(0);
+    // Saving is offered too, as the quiet second choice.
+    await expect(shell.getByRole("button", { name: "Save area", exact: true })).not.toHaveClass(/ms-btn--primary/);
     if (label === "phone") {
       await expect(homeTab(shell, true)).toHaveAttribute("aria-current", "page");
     } else {
@@ -188,6 +211,7 @@ for (const [label, viewport] of [
     const panel = await mountPanel(page, viewport);
     const shell = panel.locator("matic-map-shell-v4");
     await shell.getByRole("button", { name: "Clean an area", exact: true }).click();
+    await shell.getByRole("button", { name: "New area", exact: true }).click();
     await drawPaintedArea(page, panel);
     await shell.locator(".action-bar").getByRole("button", { name: "Review", exact: true }).click();
 
@@ -206,6 +230,7 @@ for (const [label, viewport] of [
     expect(staleState.workflow).toBe("areaReview");
     expect(staleState.token).not.toBe(changedFloor);
     await expect(shell.getByRole("button", { name: "Clean once", exact: true })).toBeDisabled();
+    await expect(shell.getByRole("button", { name: "Save area", exact: true })).toBeDisabled();
     expect(await page.evaluate(() => ({
       reviews: window.__panelFixture.areaRequests.filter(({ method }) => method === "REVIEW").length,
       saves: window.__panelFixture.areaRequests.filter(({ method }) => method === "POST").length,
@@ -224,6 +249,7 @@ for (const [label, viewport] of [
     const panel = await mountPanel(page, viewport);
     const shell = panel.locator("matic-map-shell-v4");
     await shell.getByRole("button", { name: "Clean an area", exact: true }).click();
+    await shell.getByRole("button", { name: "New area", exact: true }).click();
     await drawPaintedArea(page, panel);
     await shell.locator(".action-bar").getByRole("button", { name: "Review", exact: true }).click();
     await page.evaluate(() => window.__panelFixture.failNextService("clean_room_sequence"));
@@ -252,6 +278,7 @@ for (const [label, viewport] of [
 test("narrow Review after Redraw keeps the heading above the scrolling area summary", async ({page}) => {
   const panel = await mountPanel(page, {width: 360, height: 640});
   await panel.getByRole("button", {name:"Clean an area",exact:true}).click();
+  await panel.getByRole("button", {name:"New area",exact:true}).click();
   await drawPaintedArea(page,panel);
   const review = panel.locator(".action-bar").getByRole("button",{name:"Review",exact:true});
   await review.click();
@@ -280,6 +307,7 @@ test("the second half of a double press on Review never starts the clean", async
   const panel = await mountPanel(page, { width: 1280, height: 800 });
   const shell = panel.locator("matic-map-shell-v4");
   await shell.getByRole("button", { name: "Clean an area", exact: true }).click();
+  await shell.getByRole("button", { name: "New area", exact: true }).click();
   await drawPaintedArea(page, panel);
   const bar = shell.locator(".action-bar");
   const once = bar.getByRole("button", { name: "Clean once", exact: true });
@@ -293,10 +321,29 @@ test("the second half of a double press on Review never starts the clean", async
   await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls.length)).toBe(1);
 });
 
+test("Clean once keeps an unsaved area that was drawn from Plans", async ({ page }) => {
+  const panel = await mountPanel(page, { width: 1280, height: 800 });
+  const shell = panel.locator("matic-map-shell-v4");
+  await shell.getByRole("tab", { name: "Plans", exact: true }).click();
+  await shell.getByRole("button", { name: /^Custom areas/ }).click();
+  await shell.getByRole("button", { name: "New area", exact: true }).click();
+  await drawPaintedArea(page, panel);
+  const bar = shell.locator(".action-bar");
+  await bar.getByRole("button", { name: /^(Review|Name and save)/ }).click();
+  const name = shell.getByRole("textbox", { name: "Area name" });
+  await name.fill("Under the table");
+  await bar.getByRole("button", { name: "Clean once", exact: true }).click();
+  await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls.length)).toBe(1);
+  await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().command)).toBe("starting");
+  await expect(name).toHaveValue("Under the table");
+  expect(await panel.evaluate((element) => element.getWorkspaceSnapshot().draw.circles.length)).toBeGreaterThan(0);
+});
+
 test("a double tap on Review never starts the clean @mobile", async ({ page }) => {
   const panel = await mountPanel(page, { width: 390, height: 844 });
   const shell = panel.locator("matic-map-shell-v4");
   await shell.getByRole("button", { name: "Clean an area", exact: true }).tap();
+  await shell.getByRole("button", { name: "New area", exact: true }).click();
   await drawPaintedArea(page, panel);
   const bar = shell.locator(".action-bar");
   const { x, y, width, height } = await bar.getByRole("button", { name: "Review", exact: true }).boundingBox();
@@ -323,7 +370,31 @@ test("a tap stays with its button when a saved area loads under the finger @mobi
   await page.evaluate(() => { while (window.__panelFixture.pendingAreasReadCount()) window.__panelFixture.releaseAreasRead(); });
   await expect.poll(async () => (await clean.boundingBox()).y).not.toBe(y);
   await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  await expect(shell.getByRole("button", { name: "Paint", exact: true })).toBeVisible();
+  await expect(shell.getByRole("heading", { level: 2, name: "Clean an area", exact: true })).toBeVisible();
+});
+
+test("a quick second tap after that lands on nothing that opened @mobile", async ({ page }) => {
+  const panel = await mountPanel(page, { width: 390, height: 844 });
+  const shell = panel.locator("matic-map-shell-v4");
+  await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.areas.status)).toBe("ready");
+  await expect(shell.getByRole("button", { name: "Clean an area", exact: true })).toBeVisible();
+  const taps = await shell.evaluate(async (element) => {
+    const area = [...element.shadowRoot.querySelectorAll("button")].find((button) => button.textContent.trim() === "Clean an area");
+    const at = { clientX: 100, clientY: 500, bubbles: true, composed: true, cancelable: true };
+    const tap = (down, up) => {
+      down.dispatchEvent(new PointerEvent("pointerdown", { ...at, pointerType: "touch", isPrimary: true }));
+      up.dispatchEvent(new MouseEvent("click", { ...at, detail: 1 }));
+    };
+    // The first tap ends over another button, so it goes back to its own.
+    tap(area, element.shadowRoot.querySelector(".workspace-toggle"));
+    let opened;
+    while (!(opened = element.shadowRoot.querySelector(".panel-back"))) await new Promise(requestAnimationFrame);
+    let pressed = false;
+    opened.addEventListener("click", () => { pressed = true; });
+    tap(opened, opened);
+    return { opened: !!opened, pressed };
+  });
+  expect(taps).toEqual({ opened: true, pressed: false });
 });
 
 test("a second finger on another button does not take over the tap @mobile", async ({ page }) => {
@@ -336,5 +407,5 @@ test("a second finger on another button does not take over the tap @mobile", asy
   await press(area, true);
   await press(other, false);
   await area.dispatchEvent("click", { detail: 1, bubbles: true, composed: true, cancelable: true });
-  await expect(shell.getByRole("button", { name: "Paint", exact: true })).toBeVisible();
+  await expect(shell.getByRole("heading", { level: 2, name: "Clean an area", exact: true })).toBeVisible();
 });

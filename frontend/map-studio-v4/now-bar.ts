@@ -14,6 +14,8 @@ export interface NowAction {
   readonly id: NowActionId;
   readonly enabled: boolean;
   readonly finishLabel?: "room" | "area";
+  /** Stops a trip home, not a clean. */
+  readonly mild?: boolean;
 }
 
 // Only offer an immediate override while Smart Stop is finishing a target.
@@ -31,7 +33,7 @@ const stopAction = (state: WorkspaceState): NowAction | null => {
   if (!hasStoppableWork(state)) return null;
   const enabled = canStopMotion(state);
   const label = state.smartStop ? undefined : finishLabel(state);
-  return { id: state.smartStop ? "stop-now" : "stop", enabled,
+  return { id: state.smartStop ? "stop-now" : "stop", enabled, mild: state.activity === "returning" && state.lastRun?.outcome !== "running",
     ...(label === undefined ? {} : { finishLabel: label }) };
 };
 
@@ -99,9 +101,9 @@ export const nowBar = (p: {
       ${p.status.lastClean ?? nothing}
     </span>
     ${p.actions.length ? html`<span class="now-actions">${p.actions.map((action) => { const { id, enabled } = action; const buttonLabel = label(action); return html`<button
-      class=${id === "stop" || id === "stop-now" ? "ms-btn ms-btn--primary ms-btn--danger" : "ms-btn ms-btn--secondary"}
+      class=${!action.mild && (id === "stop" || id === "stop-now") ? "ms-btn ms-btn--primary ms-btn--danger" : "ms-btn ms-btn--secondary"}
       type="button"
-      aria-label=${id === "stop" && !action.finishLabel ? t("v4_stop_cleaning_label", "Stop cleaning") : nothing}
+      aria-label=${id === "stop" && !action.finishLabel && !action.mild ? t("v4_stop_cleaning_label", "Stop cleaning") : nothing}
       aria-disabled=${enabled ? nothing : "true"}
       aria-describedby=${enabled ? nothing : why}
       @click=${() => { if (enabled) p.onAction(id); }}

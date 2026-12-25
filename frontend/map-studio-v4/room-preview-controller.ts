@@ -363,6 +363,7 @@ export class RoomPreviewController {
         && completed.areaOrigin === "home" && completed.areaDraft === draft && completed.draw === draw
         && completed.generation === generation) {
         this.#store.dispatch({ type: "discard-draft" });
+        this.#store.dispatch({ type: "open-workflow", workflow: "none" });
       }
     } catch (error) {
       if (!this.#helpers.isAbort(error) && !controller.signal.aborted && current()) {

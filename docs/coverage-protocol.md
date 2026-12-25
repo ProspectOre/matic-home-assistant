@@ -8,8 +8,9 @@ In a read-only sample, all 20 `coverage_session_thumbnails` records matched
 `coverage_session_history` by the same 22-byte key. Field `2/1` contains a
 WebP image with the floor and coverage already combined. Vacuum-only and
 mop-only results matched teal and mauve areas respectively. Earlier mixed
-runs also showed indigo where both modes cleaned. The viewer uses the original
-image. It does not infer coverage from a route or align old floors to a live map.
+runs also showed indigo where both modes cleaned. The robot
+draws the image a quarter turn clockwise from the map's axes, so the viewer turns
+it back. It does not infer coverage from a route or align old floors to a live map.
 
 The Android library references `map_combined_coverage`, `CoverageMapTile`
 and `process_coverage_map_tile_message`. The app's `coverage.gdshader` reads

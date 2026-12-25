@@ -63,8 +63,8 @@ test("comparison loads pinned scene URLs and clears without choosing a replaceme
   expect(result.message).toContain("no longer available");
   expect(result.previewLabels).toHaveLength(2);
   expect(result.previewLabels).toEqual([
-    "Saved read-only map for an unspecified floor. Live robot position is hidden.",
-    "Saved read-only map for an unspecified floor. Live robot position is hidden.",
+    "Saved map for an unspecified floor, read only. The robot isn't shown.",
+    "Saved map for an unspecified floor, read only. The robot isn't shown.",
   ]);
   expect(result.selected.at(-1)).toBeNull();
   expect(result.clearedPreviews).toHaveLength(2);

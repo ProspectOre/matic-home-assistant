@@ -470,7 +470,9 @@ test("parentOf gives one Back rule", () => {
     // A redraw goes back to its saved area; a new drawing to Your areas, whatever area was selected before.
     [at("draw", { areaDraft: { ...ready.areaDraft, id: "entryway" } }), "areaReview"],
     [at("draw", { selection: { ...ready.selection, areaId: "entryway" }, areaDraft: { ...ready.areaDraft, id: null } }), "areas"],
-    [at("areaReview"), "areas"],
+    // A new area's review goes back to its drawing, a saved one's to the list.
+    [at("areaReview"), "draw"],
+    [at("areaReview", { areaDraft: { ...ready.areaDraft, id: "entryway" } }), "areas"],
     [at("photos"), null], [at("photos", { photoFromActivity: true }), "runs"],
     [at("history"), "runs"],
     [at("robot", { robotReturn: "home" }), "none"],
@@ -485,6 +487,21 @@ test("parentOf gives one Back rule", () => {
     [at("runs"), null],
   ];
   assert.deepEqual(rows.map(([actual]) => actual), rows.map(([, expected]) => expected));
+});
+
+test("a new area's review steps back to its drawing without asking; a discard leaves for the list or Home", () => {
+  const ready = createGalleryState("ready");
+  const drawn = { ...ready.draw, dirty: true, circles: [{ x: 1, y: 1, radius: 0.3 }] };
+  const review = (patch = {}) => ({ ...ready, workflow: "areaReview", areaFromList: true, draw: drawn, ...patch });
+  const back = reduceWorkspace(review(), { type: "dismiss-top-layer" });
+  assert.deepEqual([back.workflow, back.dialog, back.draw.circles], ["draw", null, drawn.circles]);
+  assert.equal(reduceWorkspace(back, { type: "dismiss-top-layer" }).dialog, "discardDraft");
+  const saved = { areaDraft: { ...ready.areaDraft, id: "entryway", dirty: true } };
+  assert.equal(reduceWorkspace(review(saved), { type: "dismiss-top-layer" }).dialog, "discardDraft");
+  for (const patch of [{}, saved]) {
+    assert.equal(reduceWorkspace(review(patch), { type: "discard-draft" }).workflow, "areas");
+    assert.equal(reduceWorkspace(review({ ...patch, areaFromList: false }), { type: "discard-draft" }).workflow, "none");
+  }
 });
 
 test("open-space keeps each space's place", () => {
@@ -505,13 +522,53 @@ test("open-space keeps each space's place", () => {
   assert.equal(store.value.workflow, "plans");
 });
 
+test("the Home tab reaches Home after Plans opened the area pages Home was left at", () => {
+  const store = new WorkspaceStore(createGalleryState("ready"));
+  const where = () => [store.value.workflow, store.value.areaOrigin];
+  store.dispatch({ type: "open-workflow", workflow: "areas" });
+  store.dispatch({ type: "open-space", space: "plans" });
+  store.dispatch({ type: "open-workflow", workflow: "areas" });
+  assert.deepEqual(where(), ["areas", "plans"]);
+  store.dispatch({ type: "open-space", space: "home" });
+  assert.equal(store.value.workflow, "none");
+  // Plans is still where it was left, and still its own.
+  store.dispatch({ type: "open-space", space: "plans" });
+  assert.deepEqual(where(), ["areas", "plans"]);
+  store.dispatch({ type: "dismiss-top-layer" });
+  assert.equal(store.value.workflow, "plans");
+});
+
+test("the Home tab asks before it leaves an area drawn in Plans, also after Home was left at a drawing", () => {
+  for (const page of ["draw", "areaReview"]) {
+    const store = new WorkspaceStore(createGalleryState("ready"));
+    store.dispatch({ type: "open-workflow", workflow: "draw" });
+    store.dispatch({ type: "open-space", space: "plans" });
+    store.dispatch({ type: "open-workflow", workflow: "areas" });
+    store.dispatch({ type: "open-workflow", workflow: "draw" });
+    store.dispatch({ type: "transition", draw: { ...store.value.draw, dirty: true } });
+    if (page === "areaReview") store.dispatch({ type: "open-workflow", workflow: page });
+    store.dispatch({ type: "open-space", space: "home" });
+    assert.deepEqual([store.value.workflow, store.value.areaOrigin, store.value.dialog], [page, "plans", "discardDraft"]);
+  }
+});
+
+test("Back from a new area's review drops a drawing made on a floor that changed, as the arrow does", () => {
+  const ready = createGalleryState("ready");
+  const review = { ...ready, workflow: "areaReview", areaDraftFloorToken: "old", draw: { ...ready.draw, dirty: true, circles: [{ x: 1, y: 1, radius: 0.3 }] } };
+  assert.equal(review.resources.areas.status, "ready");
+  for (const intent of [{ type: "dismiss-top-layer" }, { type: "open-workflow", workflow: "draw" }]) {
+    const { workflow, draw, areaDraftFloorToken } = reduceWorkspace(review, intent);
+    assert.deepEqual([workflow, draw.circles, areaDraftFloorToken], ["draw", [], null]);
+  }
+});
+
 test("open-space with a dirty plan draft asks to discard", () => {
   has(run("plan-dirty", [{ type: "open-space", space: "home" }]), { workflow: "plan", planView: "edit", dialog: "discardDraft" });
   has(run("plan-dirty", [{ type: "open-robot-settings" }]), { workflow: "plan", dialog: "discardDraft" });
   has(run("plan-dirty", [{ type: "open-run", runId: "run-1" }]), { workflow: "plan", dialog: "discardDraft" });
   has(run("draw", [{ type: "open-space", space: "activity" }]), { workflow: "draw", dialog: "discardDraft" });
-  // The draft's own space is where it already is.
-  has(run("plan-dirty", [{ type: "open-space", space: "plans" }]), { unchanged: true, dialog: null });
+  // Its own tab goes to the space's first page, so it asks too.
+  has(run("plan-dirty", [{ type: "open-space", space: "plans" }]), { workflow: "plan", dialog: "discardDraft" });
 });
 
 test("leaving a saved map always returns live", () => {
@@ -572,6 +629,7 @@ test("opening a place leaves Full map, even the place already open", () => {
 
 test("a new robot or user starts every space at its root", () => {
   const store = new WorkspaceStore(createGalleryState("ready"));
+  store.dispatch({ type: "open-workflow", workflow: "plans" });
   store.dispatch({ type: "open-workflow", workflow: "areas" });
   store.dispatch({ type: "open-robot-settings" });
   store.dispatch({ type: "dismiss-top-layer" });

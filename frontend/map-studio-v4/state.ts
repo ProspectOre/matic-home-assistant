@@ -1,10 +1,11 @@
+import { defaultValue } from "./cleaning-default-value";
 import { canManageSharedRules, sharedRulePlans } from "./shared-room-rules";
 import { smartStopEnding } from "./stop-phase";
 import { clamp } from "./shared-primitives";
 import { normalizeCamera, liveCameraKey, cameraPreferences } from "./camera-preferences";
 import { isMapTask, taskPresentation } from "./task-presentation";
 import { needsDraftConfirmation, roomSheetOpen } from "./draft-navigation";
-import { SPACE_ROOT, clearRoomSelectionOnHomeExit, parentOf, settleSpaces, spaceTarget } from "./spaces";
+import { SPACE_ROOT, activeSpace, clearRoomSelectionOnHomeExit, parentOf, settleSpaces, spaceTarget } from "./spaces";
 import { PLAN_SETTING_DEFAULTS as planDefaults } from "./backend-schema";
 import {
   DRAW_BRUSH_MAX_METERS,
@@ -25,7 +26,7 @@ import {
   type WorkspaceIntent,
   type WorkspaceState,
 } from "./contracts";
-import type { AreaCircle, SavedPlan } from "./backend-contracts";
+import type { AreaCircle, CleaningMode, CoverageSetting, SavedPlan } from "./backend-contracts";
 import { canFollowRobot, canShowPoseFrame, followView, workspaceOwnerChanged } from "./map-follow-state";
 export { canFollowRobot, canShowExactPose, canShowLiveMap } from "./map-follow-state";
 import { readWorkspaceNotice } from "./contracts";
@@ -201,6 +202,7 @@ export const initialWorkspaceState = (): WorkspaceState => ({
     dirty: false,
   },
   areaOrigin: "plans",
+  areaFromList: true,
   areaDraftFloorToken: null,
   homePins: { status: "idle", pins: [] },
   notice: null,
@@ -448,8 +450,9 @@ const reduceIntent = (
       }
       return {
         ...state,
-        workflow: spaceTarget(state, intent), photoFromActivity: intent.type === "open-space" ? false : Boolean(state.photoFromActivity),
-        ...(intent.type === "open-run" ? { selection: { ...state.selection, runId: intent.runId } } : {}),
+        workflow: spaceTarget(state, intent),
+        ...(intent.type === "open-run" ? { selection: { ...state.selection, runId: intent.runId } }
+          : intent.type === "open-space" ? { photoFromActivity: false } : {}),
         notice: state.notice?.tone === "success" ? null : state.notice,
         // The place opens in the panel, which Full map hides. One transition
         // leaves both, so layer history steps back once (layer-history.ts).
@@ -459,30 +462,24 @@ const reduceIntent = (
     case "open-workflow":
       return {
         ...state,
-        areaOrigin: intent.workflow === "areaReview" ? areaEntryOrigin(state) : state.areaOrigin,
+        ...areaEntry(state),
+        ...(intent.workflow === "areas" ? { areaFromList: true } : {}),
         workflow: intent.workflow, photoFromActivity: intent.workflow === "photos" && state.workflow === "runs",
-        ...(intent.workflow === "draw" && state.workflow === "none"
-          ? {
-            areaOrigin: "home" as const,
-            // Starts with the same tool as New area.
-            ...areaSelection({ ...state, draw: initialWorkspaceState().draw }, null),
-          }
-          : intent.workflow === "draw" && state.areaDraft.id === null && state.workflow !== "draw"
-            ? {
-              areaOrigin: state.workflow === "areaReview" ? state.areaOrigin : "plans" as const,
-              ...(state.workflow === "areaReview" && state.resources.areas.status === "ready"
-                && state.areaDraftFloorToken !== null
-                && state.areaDraftFloorToken !== state.resources.areas.value?.floorToken
-                ? { draw: initialWorkspaceState().draw, areaDraftFloorToken: null } : {}),
-              ...(state.workflow !== "areaReview" ? { areaDraftFloorToken: null } : {}),
-            } : {}),
+        // From Home, a new area starts with the same tool as New area.
+        ...(intent.workflow !== "draw" ? {}
+          : state.workflow === "none" ? areaSelection({ ...state, draw: initialWorkspaceState().draw }, null)
+            : state.areaDraft.id !== null || state.workflow === "draw" ? {}
+              : state.workflow !== "areaReview" ? { areaDraftFloorToken: null }
+                : state.resources.areas.status === "ready" && state.areaDraftFloorToken !== null
+                  && state.areaDraftFloorToken !== state.resources.areas.value?.floorToken
+                  ? { draw: initialWorkspaceState().draw, areaDraftFloorToken: null } : {}),
         ...(intent.workflow === "rooms" && state.workflow !== "rooms" && !state.selection.roomIds.length
           ? { selection: { ...state.selection, ...state.resources.plans.value?.cleaningDefaults } } : {}),
         notice: state.notice?.tone === "success"
           && !(state.notice.key === "v4_notice_plan_saved" && parentOf(state) === intent.workflow) ? null : state.notice,
         precisionOpen: false,
         // An area review opens in the panel, which Full map hides.
-        ...(intent.workflow === "areaReview" ? { fullMap: false } : {}),
+        fullMap: intent.workflow !== "areaReview" && state.fullMap,
       };
     case "enter-full-map":
       return state.host.administrator
@@ -596,11 +593,10 @@ const reduceIntent = (
           redo: [],
         }),
         areaDraft: initialWorkspaceState().areaDraft,
-        areaOrigin: "plans",
         areaDraftFloorToken: null,
         selection: { ...state.selection, areaId: null },
         dialog: null,
-        workflow: state.areaOrigin === "home" ? "none" : "areas",
+        workflow: state.areaFromList ? "areas" : "none",
         precisionOpen: false,
       };
     case "relink-room":
@@ -733,11 +729,9 @@ const reduceIntent = (
       return {
         ...state,
         selection: { ...state.selection, areaId: intent.areaId },
-        areaOrigin: intent.workflow === "areaReview" ? areaEntryOrigin(state) : state.areaOrigin,
         areaDraftFloorToken: null,
-        workflow: intent.workflow === "areaReview" ? "areaReview" : state.workflow,
         // The review opens in the panel, which Full map hides (as open-space).
-        ...(intent.workflow === "areaReview" ? { fullMap: false, precisionOpen: false } : {}),
+        ...(intent.workflow === "areaReview" ? { ...areaEntry(state), workflow: intent.workflow, fullMap: false, precisionOpen: false } : {}),
       };
     case "focus-area":
       return { ...state, areaFocus: intent.areaId };
@@ -781,7 +775,7 @@ const reduceIntent = (
         return closePlanEditor(state);
       }
       const parent = parentOf(state);
-      return parent === null ? state : { ...state, workflow: parent, precisionOpen: false };
+      return parent === null ? state : { ...reduceIntent(state, { type: "open-workflow", workflow: parent }), notice: state.notice };
     }
     case "set-home-pin": {
       // Shown at once; the effects write it and put it back if the write fails.
@@ -828,20 +822,26 @@ export const sharedCadenceDeleteRequestIsCurrent = (
   );
 };
 
-// Opening settings establishes the return path. Redraw and retry retain it.
-const areaEntryOrigin = (state: WorkspaceState) =>
-  state.workflow === "none" ? "home" : state.workflow === "areas" ? "plans" : state.areaOrigin;
+// Opening an area page from Home or Plans makes it that space's; a step between area pages keeps it.
+const areaEntry = (state: WorkspaceState): Partial<WorkspaceState> => {
+  const space = activeSpace(state);
+  return { ...(space === "home" || space === "plans" ? { areaOrigin: space } : {}),
+    areaFromList: state.workflow !== "none" && state.areaFromList };
+};
 
 // Selecting a saved area loads its draft and saved geometry; null starts a
 // fresh one. Pure, so the review gallery can play it without the effects.
 export const areaSelection = (state: WorkspaceState, areaId: string | null): Pick<WorkspaceState, "selection" | "areaDraft" | "areaDraftFloorToken" | "draw"> => {
   const area = state.resources.areas.value?.areas.find((candidate) => candidate.id === areaId);
+  const { cleaning_mode: mode, coverage_setting: coverage } = state.robotSettings;
   return {
     selection: { ...state.selection, areaId },
     areaDraftFloorToken: null,
     areaDraft: area
       ? { id: area.id, name: area.name, cleaningMode: area.cleaningMode, coverageSetting: area.coverageSetting, smartStop: false, status: area.status, canRebind: area.canRebind, dirty: false }
-      : initialWorkspaceState().areaDraft,
+      : { ...initialWorkspaceState().areaDraft,
+        cleaningMode: (mode && defaultValue(mode[1]) || "vacuum") as CleaningMode,
+        coverageSetting: (coverage && defaultValue(coverage[1]) || "standard") as CoverageSetting },
     draw: {
       ...state.draw,
       circles: area?.circles || [],
@@ -1139,7 +1139,7 @@ export const selectGlobalPrimaryAction = (state: WorkspaceState): PrimaryAction 
       kind: "primary",
       enabled: !state.rechecking && state.host.connected && state.host.administrator && state.host.robotConnected,
       ...(state.rechecking ? {} : {
-        reason: "Refresh the robot state before trying the action again.", reasonKey: "v4_recheck_robot_reason",
+        reason: "Check the robot, then try again.", reasonKey: "v4_recheck_robot_reason",
       }),
     };
   }

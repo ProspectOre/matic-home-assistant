@@ -53,7 +53,8 @@ const pictureOf = (panel, index) => panel.locator(`[data-run="${robotId(index)}"
 test("each clean's row shows its map, read only once the row is on screen @mobile", async ({ page }) => {
   const panel = await openActivity(page);
   await expect(pictureOf(panel, 0)).toBeVisible();
-  await expect.poll(() => pictureOf(panel, 0).evaluate((image) => image.naturalWidth)).toBe(320);
+  // The 320 by 400 picture turns to face the way the map does.
+  await expect.poll(() => pictureOf(panel, 0).evaluate((image) => image.naturalWidth)).toBe(400);
   const reads = () => page.evaluate(() => window.pictureReads);
   expect(await reads()).not.toContain(robotId(39));
   await expect(pictureOf(panel, 39)).toHaveCount(0);

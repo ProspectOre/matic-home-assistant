@@ -7,6 +7,7 @@ import { SpaceView } from "./space-view";
 import { isSelectedRobotUnavailable } from "./state";
 import { robotDetails } from "./robot-details";
 import { cleaningDefaults } from "./cleaning-defaults";
+import { settingValue } from "./robot-setting-values";
 import { settingSwitch } from "./setting-switch";
 import { waterFlowSetting } from "./water-flow-setting";
 import { tiptoeControl } from "./tiptoe-control";
@@ -23,6 +24,8 @@ export * from "./space-shell";
 const archiveWorkspaceTag = unsafeStatic(ARCHIVE_WORKSPACE_TAG);
 // Input that means the person has taken over the scroll position.
 const REVEAL_STOPPERS = ["wheel", "touchmove", "keydown", "pointerdown"] as const;
+
+const heading = (title: string) => html`<h3 class="ms-section-heading">${title}</h3>`;
 
 /**
  * Robot settings: the robot switcher, when there is a robot to switch to,
@@ -101,7 +104,8 @@ select[aria-disabled] { opacity: .55; pointer-events: none; }
     if (!selection.entryId) return nothing;
     return html`<matic-robot-schedules-v4 .backend=${this.backend} .entryId=${selection.entryId}
       .connected=${host.connected} .robotConnected=${host.robotConnected} .calendar=${details.schedules?.[0] ?? null}
-      .localize=${this.localize} .dates=${this.dates}
+      .localize=${this.localize} .dates=${this.dates} .defaults=${{
+        mode: settingValue(this.state, "cleaning_mode")?.value ?? "vacuum", coverage: settingValue(this.state, "coverage_setting")?.value ?? "standard" }}
       @reveal=${(event: CustomEvent<HTMLElement>) => this.#reveal(event.detail)}></matic-robot-schedules-v4>`;
   }
 
@@ -156,7 +160,8 @@ select[aria-disabled] { opacity: .55; pointer-events: none; }
     return html`<div class="stack">
       ${this.#robots()}
       ${this.state.host.administrator && this.state.host.robotCount && !isSelectedRobotUnavailable(this.state)
-        ? html`${cleaningDefaults(this.tr, this.state)}
+        ? html`${heading(this.t("v4_settings_cleaning", "Cleaning"))}
+          ${cleaningDefaults(this.tr, this.state)}
           <div class="ms-group settings-group">${settingSwitch(this.tr, this.state, {
             key: "deep_mop", label: this.t("v4_deep_mop", "Double-pass mopping"), scope: this.t("v4_deep_mop_scope", "Mop each area twice on every run."),
           })}
@@ -164,10 +169,12 @@ select[aria-disabled] { opacity: .55; pointer-events: none; }
           ${settingSwitch(this.tr, this.state, {
             key: "pet_waste_avoidance", label: this.t("v4_pet_waste", "Pet-waste avoidance"), scope: this.t("v4_pet_waste_scope", "The robot steers around pet waste."),
           })}</div>
+          ${this.#schedules()}
           ${tiptoeControl(this.tr, this.state, this.state.locale)}
-          ${robotDetails(this.tr, this.state)}
-          ${this.#schedules()}` : nothing}
+          ${heading(this.t("v4_robot", "Robot"))}
+          ${robotDetails(this.tr, this.state)}` : nothing}
       ${this.#options()}
+      ${heading(this.t("v4_settings_map", "Map"))}
       <div class="ms-group settings-group">
         ${this.#mapOptions.render({ state: this.state, t: this.tr, intent: this.emit })}
         ${this.state.host.administrator ? html`<div>

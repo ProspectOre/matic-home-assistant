@@ -107,8 +107,7 @@ export const openPlanRules = async (root) => {
 
 /** Plan Edit's room list, leaving a room's settings sheet when one is open. */
 export async function openPlanRooms(root) {
-  const back = root.locator(".panel-back");
-  if (await back.count()) await back.click();
+  if (await root.locator("[data-room-sheet]").count()) await root.locator(".panel-back").click();
   await root.locator("#edit-rooms").waitFor();
 }
 

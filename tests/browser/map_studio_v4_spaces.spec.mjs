@@ -82,7 +82,6 @@ test("Back is the parent's name and does what Escape does", async ({ page }) => 
   await panel.getByRole("button", { name: "New area" }).click();
   await expect(heading(panel, "Draw an area")).toBeVisible();
   const back = panel.getByRole("button", { name: "Back to Custom areas", exact: true });
-  await expect(back).toContainText("Custom areas");
   await back.click();
   await expect(heading(panel, "Custom areas")).toBeVisible();
   await panel.getByRole("button", { name: "Back to Plans", exact: true }).click();

@@ -491,7 +491,7 @@ test("a no-map queue fallback waits two seconds without loading workflows, then 
   await page.clock.runFor(Math.max(0, 2_000 - elapsedAtBoundary));
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().optionalUiReady)).toBe(true);
   expect(queueModuleRequests).toBe(0);
-  await expect(panel.getByRole("region", { name: "This clean" }).getByRole("status")).toContainText("unavailable");
+  await expect(panel.getByRole("region", { name: "This clean" }).getByRole("status")).toHaveText("Waiting for the map to be ready.");
   console.info("[workspace queue fallback admission]", JSON.stringify({ beforeAdmission, beforeDeadline, atDeadline: {
     queueModuleRequests, ...await panel.evaluate((element) => {
       const state = element.getWorkspaceSnapshot();

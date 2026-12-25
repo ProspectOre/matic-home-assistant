@@ -11,7 +11,7 @@ integration has), **robot** (needs new robot evidence).
 | --- | --- | --- |
 | **Clean everything** | Previews and cleans the rooms on the robot's floor with the robot's default cleaning mode and coverage. Shared frequency rules and daily limits apply. It does the same without a current map on the page, while Home Assistant still confirms the robot's floor. | panel |
 | **Choose rooms** | Starts a selection on the map as it is. Chosen rooms turn the accent color. | panel |
-| **Clean an area** | Opens the drawing tools on the current floor. Review the spot and choose **Clean once** to start. | panel |
+| **Clean an area** | Opens the saved custom areas, or the drawing tools when there are none. Review the area, then choose **Clean once**, or name it and choose **Save area**. | panel |
 | **Repeat last clean** | Names the last clean's rooms, then opens a list of up to five recent cleans. Check the rooms and date before choosing a clean. | panel |
 
 Tap a plan shortcut to edit its settings. Only **Run** starts the plan.
@@ -23,22 +23,23 @@ Open Activity for routine results.
 
 ## Choosing rooms
 
-Tap rooms on the map or in the list. **Cancel** and **Clean** sit together at the bottom, also when a phone's sheet is collapsed, and are the only ways out. The open picker hides routine battery status while keeping alerts and active controls visible.
+Tap rooms on the map or in the list. **Clean** stays at the bottom, also when a phone's sheet is collapsed; the arrow beside the title goes back. The open picker hides routine battery status while keeping alerts and active controls visible.
 
 Floors with eight or more rooms offer **Find a room**. Search leaves the selection intact and hides bulk actions so they cannot change hidden rooms. **Selected** shows the chosen rooms in selection order. Tap it again to return to the full floor, or type to search all rooms. **Select all** preserves the order of existing selections and appends the remaining rooms.
 
 The sheet shows the composer:
 
 ```
-Vacuum · Optimal   ›      Clear    Save as plan
+Cleaning settings      Vacuum · Optimal       ›
+3 rooms                   Clear    Save as plan
 Kitchen  · Mop due                            ×
 Living room                                   ×
 Office                                        ×
 Kitchen, Living room, Office, then back to the dock
-[ Cancel ]  [         Clean 3 rooms         ]
+[               Clean 3 rooms                 ]
 ```
 
-- **Settings** is one row ("Vacuum · Optimal"), starting from the robot's
+- **Cleaning settings** is one row ("Vacuum · Optimal"), starting from the robot's
   default cleaning mode and coverage. It opens a small sheet with cleaning
   mode and vacuum coverage for the whole clean. To change just one room, expand its row in the selected rooms list. Each override appears on its room row.
 - **What wins** is shown, not implied: when a room schedule makes a room mop
@@ -46,7 +47,7 @@ Kitchen, Living room, Office, then back to the dock
 - **Save as plan** opens a new draft with the selected rooms in order, including
   their cleaning modes, vacuum coverage and Smart Stop settings. It copies the
   chosen settings, not extra work due today. Name the plan and save it, or
-  cancel and discard the draft to return to the same room selection.
+  go back and discard the draft to return to the same room selection.
 - Open **Rooms** to see shared cleaning settings once or compare different settings
   beside each room. Tap an unselected room to add it. On floors with eight or
   more rooms, **Find a room** filters the list without changing the cleaning order.

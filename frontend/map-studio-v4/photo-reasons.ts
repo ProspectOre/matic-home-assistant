@@ -50,7 +50,7 @@ export function photoReason(t: Translate, key: string | undefined, tour: boolean
     case "photo_tour_no_arrival": return t("v4_photo_arrival", "The robot couldn't reach a stop, so the check ended there. Check its path or choose a different stop.");
     case "photo_tour_no_photo": return t("v4_photo_missing", "A photo didn't arrive, so the check ended. Check the photos below before starting another check.");
     case "photo_tour_unreachable": return t("v4_photo_offline", "The robot is offline, so the check didn't finish. Check its connection and any photos below, then try again.");
-    case "photo_tour_not_opted_in": return t("v4_photo_off", "Photo checks are off. Allow them in Photo privacy to continue.");
+    case "photo_tour_not_opted_in": return t("v4_photo_off", "Photo checks are off. Turn them on, and choose any rooms to leave out.");
     case "photo_tour_low_battery": return t("v4_photo_charge", "The battery is below 20%, so the check didn't finish. Charge the robot and check any photos below, then try again.");
     case "photo_tour_schedule_conflict": return t("v4_photo_conflict", "A scheduled clean starts soon, so the check didn't finish. Check any photos below, then try again after the clean.");
     case "photo_tour_robot_busy": return t("v4_photo_busy", "The robot is busy with another task, so the check didn't finish. Check any photos below, then try again when the task ends.");

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
-import { openCustomAreas } from "./map_studio_v4_space_nav.mjs";
+import { openCustomAreas, spaceTab } from "./map_studio_v4_space_nav.mjs";
 
 // A workflow loads what it shows however it is entered: opened from a row,
 // reached by Back as a parent, or restored by open-space (spaces.ts). A link
@@ -41,6 +41,8 @@ test("Back from Map history shows the loaded Activity timeline, not a loading li
 test("Back from Custom areas shows Plans loaded", async ({ page }) => {
   // Without home shortcuts, nothing reads the plans before Plans opens.
   const panel = await mount(page, { userData: null });
+  // From Activity, since areas opened from Home go back there.
+  await spaceTab(panel, "Activity").click();
   await emit(panel, { type: "open-workflow", workflow: "areas" });
   await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "areas", areas: "ready", plans: "idle" });
   await page.keyboard.press("Escape");

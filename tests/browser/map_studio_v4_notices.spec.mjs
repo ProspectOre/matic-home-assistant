@@ -163,6 +163,7 @@ test("a failed area save reports the area notice key", async ({ page }) => {
       },
     };
   });
+  await sendIntent(page, { type: "open-workflow", workflow: "plans" });
   await sendIntent(page, { type: "open-workflow", workflow: "areas" });
   await expect.poll(async () => (await snapshot(page)).workflow).toBe("areas");
   await expect.poll(() => page.evaluate(() => window.__noticePanel.getWorkspaceSnapshot().resources.areas.status)).toBe("ready");

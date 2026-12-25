@@ -198,7 +198,7 @@ test("the queue stays on Home while the live block's chunk loads and after it fa
   release();
   // Failed: the chunk's retry shows beside the queue, which still takes changes.
   const home = panel.getByRole("region", { name: "Home", exact: true });
-  await expect(home.getByRole("alert")).toContainText("The cleaning tools didn't load.");
+  await expect(home.getByRole("alert")).toContainText("This part of Matic Map didn't load.");
   await expect(home.getByRole("button", { name: "Try again" })).toBeVisible();
   await expect(list).toContainText("Kitchen");
   await openQueueChanges(panel, "Kitchen");

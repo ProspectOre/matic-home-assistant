@@ -455,6 +455,22 @@ export const watchRuns = (store: WorkspaceStore, reload: () => void | Promise<vo
 /** More than the Activity rows any screen shows at once. The ones asked for longest ago go first, so a visible row keeps its picture. */
 const RUN_THUMBNAILS_KEPT = 60;
 
+/** The robot draws its picture a quarter turn clockwise from the map's own axes. Show it the way the map shows the home. */
+const facingLikeMap = async (picture: Blob): Promise<Blob> => {
+  const drawn = await createImageBitmap(picture);
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = drawn.height;
+    canvas.height = drawn.width;
+    const context = canvas.getContext("2d")!;
+    context.setTransform(0, -1, 1, 0, 0, drawn.width);
+    context.drawImage(drawn, 0, 0);
+    return await new Promise((done, fail) => canvas.toBlob((turned) => turned ? done(turned) : fail(new Error("no picture")), "image/png"));
+  } finally {
+    drawn.close();
+  }
+};
+
 /**
  * Read one clean's map picture into `runThumbnails`, keeping the few last asked for
  * and revoking the object URLs it drops. A failed read, including a 404 for
@@ -480,8 +496,10 @@ export const readRunThumbnail = async (
   let url: string;
   try {
     const picture = await backend.runThumbnail(entryId, id, signal);
+    // One that can't be decoded is left for the image to report.
+    const shown = await facingLikeMap(picture).catch(() => picture);
     if (retired()) return;
-    url = URL.createObjectURL(picture);
+    url = URL.createObjectURL(shown);
   } catch (error) {
     if (retired()) return;
     const missing = (error as { status?: number | null } | null)?.status === 404;
