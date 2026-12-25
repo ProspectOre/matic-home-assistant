@@ -613,7 +613,7 @@ test("queue module failure keeps Stop available and explicit retry restores the 
   await expect(resumed.getByRole("list", { name: "This clean" })).toContainText("Kitchen");
   await expect(resumed.locator(".queue button")).toHaveCount(0);
   await expect(resumed.getByRole("button", { name: "Stop cleaning" })).toBeEnabled();
-  await expect(resumed.getByRole("button", { name: "Check robot status" })).toBeEnabled();
+  await expect.poll(() => resumed.evaluate((el) => !!el.getWorkspaceSnapshot().unconfirmedStart)).toBe(true);
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
   await reportCurrentVacuum(resumed);
   await expect(resumed.getByRole("region", { name: "This clean" })).toBeVisible();

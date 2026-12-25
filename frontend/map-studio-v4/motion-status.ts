@@ -1,79 +1,110 @@
-import { notice, type HassProjection } from "./contracts";
+import { notice, type HassProjection, type WorkspaceNotice } from "./contracts";
 import type { WorkspaceStore } from "./state";
-import { auxiliaryFences, fenceTime, readQuietMotion, rememberQuiet } from "./motion-recovery-evidence";
-import type { MotionCallbacks, RobotMotionController } from "./robot-motion-controller";
-
-export function quietMotionStillCurrent(previous: HassProjection, current: HassProjection | null,
-  state: WorkspaceStore["value"]): boolean {
-  return current?.entryKey === previous.entryKey && current.userKey === previous.userKey
-    && state.host.administrator && state.host.connected && state.host.robotConnected
-    && state.resources.catalog.status === "ready" && state.coherence === "current"
-    && (current.activity === "idle" || current.activity === "docked");
-}
-
+import { auxiliaryFences, fenceTime, readMotionStatus, rememberQuiet, type ReadMotionStatus } from "./motion-recovery-evidence";
+import { STOP_UNCONFIRMED, unconfirmed, type MotionCallbacks, type RobotMotionController, type SentCommand } from "./robot-motion-controller";
 
 const SETTLEMENT_MS = 20_000;
-const fresh = (reported: number | undefined, sent: number): boolean => {
-  const now = Date.now();
-  return reported !== undefined && reported >= sent + SETTLEMENT_MS
-    && reported <= now && now - reported < 90_000;
+/** Why the hold goes on, as the status line says it. */
+const HELD = {
+  busy: { key: "v4_reason_robot_operation_waiting", fallback: "Waiting for the robot to finish what it's doing." },
+  unreachable: { key: "v4_robot_unanswered", fallback: "The robot isn't answering. Matic Map keeps trying." },
+} as const;
+const RETRY_MS = [5_000, 10_000, 20_000, 40_000, 60_000] as const;
+/** What the robot does when a command came to nothing, and the notice that says so. */
+const LOST: Record<NonNullable<SentCommand>, readonly [string, WorkspaceNotice]> = {
+  start: ["quiet", notice("warning", "v4_notice_not_started", "The robot didn't start. Try again.")],
+  stop: ["cleaning paused", notice("error", "v4_notice_not_stopped", "The robot didn't stop. Press Stop again.")],
+  pause: ["cleaning", notice("warning", "v4_notice_not_paused", "The robot didn't pause. Try again.")],
+  resume: ["paused", notice("warning", "v4_notice_not_resumed", "The robot didn't resume. Try again.")],
 };
 
-async function recheckMotion(store: WorkspaceStore, motion: RobotMotionController,
-  projection: () => HassProjection | null, read: (path: string) => Promise<unknown>,
-  disposed: () => boolean): Promise<boolean> {
+/** Whether the robot can be asked if an unconfirmed command is still under way. */
+export function canAskRobot(state: WorkspaceStore["value"], p: HassProjection | null): boolean {
+  return !!p?.entryKey && state.selection.entryId === p.entryKey && !!state.unconfirmedStart && state.command === "failed"
+    && state.pageActive && state.host.administrator && state.host.connected && state.host.robotConnected
+    && /^(idle|docked|cleaning|paused)$/.test(p.activity);
+}
+
+/** Asks the robot what it is doing, and lets go of the command it settles. Null while it is too soon to ask. */
+export async function askRobot(store: WorkspaceStore, motion: RobotMotionController,
+  projection: () => HassProjection | null, read: ReadMotionStatus, disposed: () => boolean): Promise<"cleared" | "busy" | "unreachable" | number> {
   const [start, revision, scope] = motion.motionFence();
   const p = projection();
-  if (!p?.entryKey) return !start;
+  if (!p?.entryKey || !canAskRobot(store.value, p)) return "busy";
   try {
     const keys = auxiliaryFences(p.entryKey);
     const sent = Math.max(start, ...keys.map(fenceTime));
-    // A reservation that failed before dispatch leaves no fence. Clear only
-    // the failed UI state even when the robot is still cleaning or paused.
-    if (!sent) return true;
-    if (p.activity !== "idle" && p.activity !== "docked") return false;
-    const generation = store.value.generation;
-    const direct = !fresh(p.vacuumReportedAt, sent);
-    if (direct) {
-      if (!fresh(Date.now(), sent) || !await readQuietMotion(p.entryKey, read)) return false;
-      const [currentSent, currentRevision, currentScope] = motion.motionFence();
-      if (disposed() || currentSent !== start || currentRevision !== revision || currentScope !== scope
-        || store.value.generation !== generation
-        || !quietMotionStillCurrent(p, projection(), store.value)) return false;
-    }
+    const early = sent + SETTLEMENT_MS - Date.now();
+    if (early > 0) return Math.min(early, 60_000);
+    const answer = await readMotionStatus(p.entryKey, read);
+    const working = answer === "cleaning" || answer === "paused";
+    // A clean goes on: the command is over once the robot is doing what Home Assistant shows.
+    const settled = (at: HassProjection): boolean => working ? at.activity === answer : answer === "quiet" && /^(idle|docked)$/.test(at.activity);
+    if (!settled(p)) return answer === "unreachable" ? answer : "busy";
+    const [currentSent, currentRevision, currentScope] = motion.motionFence();
+    const now = projection();
+    if (disposed() || currentSent !== start || currentRevision !== revision || currentScope !== scope
+      || now?.userKey !== p.userKey || now.entryKey !== p.entryKey || !canAskRobot(store.value, now) || !settled(now)) return "busy";
     // Re-read all tabs' Stop and Pause/Resume fences after the robot evidence.
     // Never erase a newer timestamp or use it as proof of the earlier command.
-    if (keys.some(key => fenceTime(key) > sent)) return false;
+    if (keys.some(key => fenceTime(key) > sent)) return "busy";
     for (const key of keys) localStorage.removeItem(key);
-    if (direct) rememberQuiet(store, p, sent);
-    motion.releaseMotionFence();
-    return true;
+    rememberQuiet(store, p, sent, working ? answer : "quiet");
+    const shown = store.value.notice;
+    const sentHere = motion.releaseMotionFence();
+    const [without, lost] = sentHere ? LOST[sentHere] : ["", null];
+    // Finish after this room leaves the robot cleaning until the room is done.
+    const failed = without.includes(answer) && !(sentHere === "stop" && now.smartStop);
+    // A notice that explains a failure stays. A command from this page that came to nothing says so.
+    store.dispatch(shown && shown.key !== unconfirmed.key && shown.key !== STOP_UNCONFIRMED.key ? { type: "result", command: "idle" }
+      : { type: "result", command: "idle", notice: failed && lost ? { ...lost } : null });
+    return "cleared";
   } catch {
-    return false;
+    return "unreachable";
   }
 }
 
-const noNewReport = notice("warning", "v4_no_new_report", "No new robot status. Check the robot before sending another command.");
-
-export async function settleStatusRecheck(store: WorkspaceStore, entryId: string | null,
-  motion: RobotMotionController, projection: () => HassProjection | null,
-  read: (path: string) => Promise<unknown>, disposed: () => boolean): Promise<void> {
-  const state = store.value;
-  if (disposed() || state.selection.entryId !== entryId || state.command !== "failed") return;
-  if (!state.host.administrator) return;
-  if (state.resources.catalog.status !== "ready" || !state.host.connected || !state.host.robotConnected
-    || state.coherence !== "current") {
-    store.dispatch({ type: "result", notice: { ...noNewReport } });
-    return;
-  }
-  const recovered = await recheckMotion(store, motion, projection, read, disposed);
-  const current = store.value;
-  if (disposed() || current.selection.entryId !== entryId || current.command !== "failed") return;
-  if (recovered && !current.unconfirmedStart) {
-    store.dispatch({ type: "result", command: "idle", notice: notice("success", "v4_notice_command_hold_cleared", "Command hold cleared.") });
-  } else {
-    store.dispatch({ type: "result", notice: { ...noNewReport } });
-  }
+/**
+ * Clears an unconfirmed command as soon as the robot itself says it is at
+ * rest, or cleaning or paused as shown, so nobody has to ask for it. A page that closed, slept or lost Home
+ * Assistant before the robot's report leaves such a command behind, and a
+ * docked robot sends nothing that would end it. A cached report never decides:
+ * the robot is asked, at least the settlement time after the command, and again
+ * until it answers. Starts wait for that; Stop does not.
+ */
+export function watchHold(store: WorkspaceStore, motion: RobotMotionController,
+  projection: () => HassProjection | null, read: ReadMotionStatus, disposed: () => boolean): void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let asking = false;
+  let tries = 0;
+  const ask = async (): Promise<void> => {
+    timer = undefined;
+    if (disposed()) return;
+    asking = true;
+    const answer = await askRobot(store, motion, projection, read, disposed);
+    asking = false;
+    if (disposed() || !canAskRobot(store.value, projection())) return void (tries = 0);
+    if (typeof answer === "number") {
+      timer = setTimeout(() => void ask(), answer);
+      return;
+    }
+    timer = setTimeout(() => void ask(), RETRY_MS[Math.min(tries++, RETRY_MS.length - 1)]);
+    if (answer !== "cleared" && store.value.holdReason !== HELD[answer]) store.dispatch({ type: "result", holdReason: HELD[answer] });
+  };
+  const check = (): void => {
+    // A replaced controller still holds the command in memory, and would restore it.
+    if (disposed()) {
+      clearTimeout(timer);
+      return void queueMicrotask(() => unsubscribe());
+    }
+    if (!canAskRobot(store.value, projection())) {
+      clearTimeout(timer);
+      timer = undefined;
+      if (!asking) tries = 0;
+    } else if (!asking) timer ??= setTimeout(() => void ask());
+  };
+  const unsubscribe = store.subscribe(check);
+  check();
 }
 
 const OUT: ReadonlySet<string> = new Set(["cleaning", "paused", "returning", "recharging", "heading_to_sink", "waiting_for_refill"]);

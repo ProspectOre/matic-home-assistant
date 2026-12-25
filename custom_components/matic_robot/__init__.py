@@ -61,6 +61,7 @@ from .migrations import (
     async_remove_retired_entities,
 )
 from .native_history_sync import NativeHistorySync, async_resume_native_reconciliation
+from .observed_rooms import async_keep_rooms_left
 from .photo_library import PhotoLibrary, PhotoPlace, async_remove_photos
 from .photo_routes import PhotoRoutes
 from .photo_tours import PhotoTours
@@ -282,7 +283,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: MaticConfigEntry) -> boo
             ),
         )
         entry.runtime_data = runtime_data
-        _subscribe_trail(entry, serial_number)
+        _follow_runs(hass, entry, serial_number)
         workspace_socket(hass).track_entry(entry)
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
         session_listeners.async_listen(hass, entry, session, firmware_tracker)
@@ -360,6 +361,14 @@ def _start_live_coverage(hass: HomeAssistant, entry: MaticConfigEntry) -> None:
         runtime.live_coverage.async_collect(hass, runtime),
         f"{DOMAIN} live coverage collector",
     )
+
+
+def _follow_runs(
+    hass: HomeAssistant, entry: MaticConfigEntry, serial_number: str
+) -> None:
+    """Keep what is seen while the robot cleans: its trail and the rooms it left."""
+    _subscribe_trail(entry, serial_number)
+    async_keep_rooms_left(hass, entry, serial_number)
 
 
 def _subscribe_trail(entry: MaticConfigEntry, serial_number: str) -> None:

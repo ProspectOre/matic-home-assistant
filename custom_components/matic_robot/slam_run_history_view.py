@@ -16,10 +16,7 @@ from .http import PRIVATE_NO_STORE_HEADERS, RUNS_API_URL, runtime_for_entry
 from .map_schema import CoverageMap, RunEntry, RunHistory, RunRecord, RunTrail
 from .run_history import (
     RUN_HISTORY_LIMIT,
-    last_ended_session,
     native_run_id,
-    recent_repeat_sessions,
-    repeat_target,
     run_timestamp,
 )
 from .run_trails import LIVE_TRAIL_ID, RunTrails
@@ -87,12 +84,15 @@ class MaticRunHistoryView(HomeAssistantView):
             )
             for index, run in enumerate(entries[: RUN_HISTORY_LIMIT * 2])
         ]
+        last, recent, _ = runtime.cleaning_plans.history.repeat_cleans(
+            serial_number, native
+        )
         history: RunHistory = {
             "entry_id": entry_id,
             "map_session_key": map_key,
             "robot_history": robot_history,
-            "repeat_target": repeat_target(last_ended_session(native)),
-            "repeat_targets": [target for _, target in recent_repeat_sessions(native)],
+            "repeat_target": last.target if last is not None else None,
+            "repeat_targets": [clean.target for clean in recent],
             "runs": runs,
             "coverage_maps": _coverage_maps(native),
         }

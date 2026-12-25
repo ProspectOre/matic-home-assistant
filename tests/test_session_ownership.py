@@ -191,10 +191,10 @@ async def test_lost_session_releases_plan_without_stop_credit_or_next_leg(
     )
     assert len(dispatched) == 1
     sender.assert_not_awaited()
-    # A task that ended while low on charge may have finished, so history is
+    # A task that ended while held may have resumed and finished, so history is
     # read for it. Every other loss reads nothing: a tracked start has no
     # baseline, and none is credited.
-    if (suspension, replacement) == ("low_charge", b""):
+    if suspension in ("paused", "low_charge") and replacement == b"":
         history.assert_awaited()
     else:
         presence.assert_not_awaited()

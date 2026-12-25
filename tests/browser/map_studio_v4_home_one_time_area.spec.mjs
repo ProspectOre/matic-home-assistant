@@ -261,7 +261,8 @@ for (const [label, viewport] of [
         circles: state.draw.circles.length, floorToken: state.areaDraftFloorToken,
         tone: state.notice?.tone ?? null };
     })).toEqual({ workflow: "areaReview", command: "failed", circles: 1, floorToken: FLOOR_TOKEN, tone: "error" });
-    await expect(shell.locator("[data-notice-slot]")).toBeVisible();
+    await expect(shell.locator(".now-bar").first()).toContainText("Checking the robot");
+    await expect(shell.getByText("Waiting for the robot to answer.").first()).toBeVisible();
     const activity = await page.evaluate(() => ({
       reviews: window.__panelFixture.areaRequests.filter(({ method }) => method === "REVIEW"),
       previews: window.__panelFixture.roomPreviews,
@@ -428,8 +429,11 @@ for (const [press, pointerType, dy] of [["finger that drifts off the edge of", "
   const shell = panel.locator("matic-map-shell-v4");
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.areas.status)).toBe("ready");
   const area = shell.getByRole("button", { name: "Clean an area", exact: true });
-  const { x, y } = await area.boundingBox();
-  await area.dispatchEvent("pointerdown", { pointerType, isPrimary: true, bubbles: true, composed: true });
+  // Measured as it is pressed: the button still moves once the areas have loaded.
+  const { x, y } = await area.evaluate((button, pointer) => {
+    button.dispatchEvent(new PointerEvent("pointerdown", { pointerType: pointer, isPrimary: true, bubbles: true, composed: true }));
+    return button.getBoundingClientRect().toJSON();
+  }, pointerType);
   // The button moved, so the press ends over another one, near where its own edge was.
   await shell.getByRole("button", { name: "Full map", exact: true }).dispatchEvent("click", { clientX: x + 20, clientY: y + dy,
     detail: 1, bubbles: true, composed: true, cancelable: true });

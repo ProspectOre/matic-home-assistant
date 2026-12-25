@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import struct
 from collections.abc import Callable, Iterable, Mapping
+from contextlib import suppress
 from dataclasses import asdict
 from datetime import datetime, timedelta
 from typing import Any, cast
@@ -33,6 +34,7 @@ from .native_completion import (
     native_room_key,
     records_after_queue_change,
 )
+from .observed_rooms import cleaned_at
 from .plan_model import (
     CLEANING_MODES,
     COVERAGE_SETTINGS,
@@ -65,6 +67,15 @@ def _daily_session_hash(key: bytes) -> str:
     )
 
 
+def _floor_identities(floor: FloorPlan) -> frozenset[str]:
+    """Return the identity of each room on the floor that has one."""
+    identities = set()
+    for room in floor.rooms:
+        with suppress(ValueError):
+            identities.add(room_cadence_identity(floor, room.id))
+    return frozenset(identities)
+
+
 def _daily_external_results(
     robot: dict[str, Any],
     floor: FloorPlan,
@@ -76,12 +87,14 @@ def _daily_external_results(
     An empty result retracts previous external credit. Missing sessions may
     simply have aged out of the robot's history and must remain untouched. So
     must a complete session with a room that has left the map: that proves
-    nothing about its other rooms, and a re-created room keeps its credit.
+    nothing about its other rooms, and a re-created room keeps its credit. A
+    session of another floor keeps the credit it earned there.
     """
     observed: dict[str, dict[str, tuple[str, str, str]]] = {}
     seen: dict[str, CleaningSessionRecord] = {}
     claims = robot.get("managed_native_sessions", {})
     rooms = {room.protocol_id: room for room in floor.rooms}
+    identities = _floor_identities(floor)
     for record in records:
         evidence = session_evidence(
             record, claims if isinstance(claims, Mapping) else {}, now.timestamp()
@@ -104,8 +117,8 @@ def _daily_external_results(
             or session.completed is not True
             or session.room_scope_incomplete
             or not session.mode_results
-            or session.mission_id != floor.mission_id
-            or session.partition_id != floor.partition_protocol_id
+            or session.mission_id is None
+            or session.partition_id is None
             or len(rooms) != len(floor.rooms)
         ):
             continue
@@ -126,6 +139,15 @@ def _daily_external_results(
                 break
             modes.add((result.room_id, result.cleaning_mode))
         else:
+            if (session.mission_id, session.partition_id) != (
+                floor.mission_id,
+                floor.partition_protocol_id,
+            ):
+                # A sound clean of another floor says nothing against its own
+                # rooms. One credited here has since changed floors.
+                if not daily_room_limit.has_receipt(robot, key, identities):
+                    del observed[key]
+                continue
             protocol_ids = {room_id for room_id, _ in modes}
             if not protocol_ids <= rooms.keys():
                 del observed[key]
@@ -523,7 +545,7 @@ def _records_without_cleaned_room(
     if (
         run is None
         or run.run_id != pending.get("run_id")
-        or pending["room_id"] not in run.cleaned_room_ids
+        or pending["room_id"] not in run.cleaned_rooms
         or "session_hash" not in pending
         or dispatched_at is None
     ):
@@ -534,6 +556,16 @@ def _records_without_cleaned_room(
         dispatched_at=dispatched_at,
         now=dt_util.utcnow(),
         session_hash=pending["session_hash"],
+    )
+
+
+def _room_cleaned_at(
+    robot: dict[str, Any], pending: Mapping[str, Any], record: CleaningSessionRecord
+) -> str:
+    run = stored_last_run(robot)
+    assert run is not None
+    return cleaned_at(
+        run.cleaned_rooms[pending["room_id"]], record.session.ended_at or ""
     )
 
 
@@ -567,7 +599,7 @@ def _reconcile_native_room_history(
     if not found:
         reason = "cleaning_observed"
         found = [
-            (record, record.session.ended_at or "", None)
+            (record, _room_cleaned_at(robot, pending, record), None)
             for record in _records_without_cleaned_room(robot, records, pending)
         ]
     if len(found) != 1:

@@ -26,12 +26,15 @@ interface MotionRequest {
   readonly data: Readonly<Record<string, unknown>>;
 }
 
-export const unconfirmed = notice("error", "v4_notice_action_unconfirmed", "Command unconfirmed. Check the robot before sending another.");
+export type SentCommand = "start" | "stop" | "pause" | "resume" | null;
+
+export const unconfirmed = notice("error", "v4_notice_action_unconfirmed", "Checking the robot.");
+const WATCHED_MS = 60_000;
 const notSent = notice("error", "v4_notice_not_sent", "Command not sent. Try again.");
 export const STOP_UNCONFIRMED = notice(
   "error",
   "v4_notice_stop_unconfirmed",
-  "Check whether the robot stopped.",
+  "Stop wasn't confirmed. The robot may still be moving.",
 );
 /** Owns command admission, supersession, and the transient motion indicator. */
 export class RobotMotionController {
@@ -41,6 +44,8 @@ export class RobotMotionController {
   #revision = 0;
   #scope = "";
   #sent = 0;
+  /** The last command this page sent, while it has watched the robot ever since. */
+  #last: readonly [number, SentCommand] = [0, null];
   #visit: { at: number; room: string | null; accepted: boolean } | undefined;
 
   // Only a timestamp is retained. Never store a command that could be replayed.
@@ -50,12 +55,12 @@ export class RobotMotionController {
       if (at) localStorage.setItem(this.#scope, String(at));
       else localStorage.removeItem(this.#scope);
     } catch { /* Storage may be unavailable. Keep the in-memory guard. */ }
-    this.#store.dispatch({ type: "result", unconfirmedStart: !!at });
+    this.#store.dispatch({ type: "result", unconfirmedStart: !!at, ...(at ? {} : { holdReason: null }) });
   }
 
-  #fresh(reported: number = 0, delay: number): boolean {
+  #fresh(reported: number = 0, delay: number, age = 90_000): boolean {
     const now = Date.now();
-    return reported >= this.#sent + delay && reported <= now && now - reported < 90_000;
+    return reported >= this.#sent + delay && reported <= now && now - reported < age;
   }
 
   readonly #otherTab = (event: StorageEvent) => {
@@ -66,12 +71,15 @@ export class RobotMotionController {
   };
 
   #release(settled?: boolean): void {
+    this.#visit = undefined;
     this.#remember(0);
     if (settled || this.#store.value.command === "failed") this.#store.dispatch({ type: "result", command: "idle", notice: null });
   }
 
   observe(p = this.#callbacks.projection()): void {
     if (!p) return;
+    // A clean can start and end while the robot is out of sight.
+    if (!this.#store.value.pageActive || !p.host.connected || !p.host.robotConnected) this.#last = [0, null];
     const timestamp = (key: string) => Number(localStorage.getItem(key)) || 0;
     const scope = "matic.start." + JSON.stringify([p.userKey, p.entryKey]);
     if (this.#scope !== scope) {
@@ -82,7 +90,11 @@ export class RobotMotionController {
       try {
         this.#sent = Math.max(timestamp("matic.stop." + p.entryKey),
           timestamp("matic.toggle." + p.entryKey));
-        if (this.#fresh(p.vacuumReportedAt, 20_000)) this.#sent = 0;
+        if (this.#sent && this.#fresh(p.vacuumReportedAt, 20_000)) {
+          this.#sent = 0;
+          // Settled for good: kept, it would hold a start once this report is old.
+          for (const key of ["matic.stop.", "matic.toggle."]) localStorage.removeItem(key + p.entryKey);
+        }
       } catch { /* Storage unavailable. */ }
     }
     // A second tab can have sent a start since the last host update.
@@ -98,7 +110,9 @@ export class RobotMotionController {
     const visit = this.#visit?.at === this.#sent ? this.#visit : undefined;
     const visited = !!visit && (p.activity === "returning" ? visit.accepted
       : p.activity === "idle" && !!visit.room && roomKey(p.currentArea) === visit.room && this.#fresh(p.areaReportedAt, 1));
-    if ((visited || p.activity === "cleaning" || p.activity === "paused") && this.#fresh(p.vacuumReportedAt, 1)) {
+    // A clean may stay paused, or go on unchanged, long after its last report.
+    if (visited ? this.#fresh(p.vacuumReportedAt, 1)
+      : (p.activity === "cleaning" || p.activity === "paused") && this.#fresh(p.vacuumReportedAt, 1, Infinity)) {
       this.#release(visited && command === "starting");
     } else if (command === "idle") {
       this.#store.dispatch({ type: "result", command: "failed", notice: unconfirmed });
@@ -110,7 +124,14 @@ export class RobotMotionController {
     return [this.#sent, this.#revision, this.#scope];
   }
 
-  releaseMotionFence(): void { this.#remember(0); }
+  /** Lets go of a command the robot is known to be done with, and names it if this page sent it and saw all that followed. */
+  releaseMotionFence(): SentCommand {
+    const [at, command] = this.#last;
+    // A device can also sleep without a word to the page, which only the time shows.
+    const sent = !!this.#sent && at === this.#sent && Date.now() - at < WATCHED_MS ? command : null;
+    this.#remember(0);
+    return sent;
+  }
   #settleTimer: number | undefined;
 
   constructor(store: WorkspaceStore, backend: MaticBackend, callbacks: MotionCallbacks) {
@@ -122,6 +143,7 @@ export class RobotMotionController {
 
   invalidate(): void {
     this.#visit = undefined;
+    this.#last = [0, null];
     this.#revision += 1;
     window.clearTimeout(this.#settleTimer);
   }
@@ -159,6 +181,7 @@ export class RobotMotionController {
     const startingClean = !stopping && !toggle;
     const visiting = service.startsWith("go_to_");
     const settlingCommand = stopping ? "settling" : "starting";
+    let sent = 0;
     window.clearTimeout(this.#settleTimer);
     this.#store.dispatch({ type: "result", command: settlingCommand, notice: null });
     try {
@@ -173,21 +196,23 @@ export class RobotMotionController {
         // A tab that lost to this claim may have remembered it as a start already.
         const { claimed, held }: Partial<Admission & Refusal> = Object(reserved);
         if (!claimed || (!toggle && this.#sent && this.#sent !== claimed) || this.#store.value.activity !== state.activity) {
-          // Without a verdict no command is known to be under way, so nothing holds the panel.
+          // Nothing was sent and no command is known to be under way, so nothing holds the panel.
           if (this.#store.value.command === "starting") this.#store.dispatch({ type: "result",
-            command: this.#sent || held ? "failed" : "idle", notice: this.#sent ? unconfirmed : held ?? notSent });
+            command: this.#sent ? "failed" : "idle", notice: this.#sent ? unconfirmed : held ?? notSent });
           return false;
         }
       }
-      const sent = Date.now();
+      sent = Date.now();
       this.#remember(sent);
+      // A drive can end before anyone sees it, so an idle robot never shows that it didn't go.
+      this.#last = [sent, visiting ? null : stopping ? "stop" : pausing ? "pause" : resuming ? "resume" : "start"];
       const rooms = visiting ? state.resources.plans.value?.rooms : undefined;
       const room = roomKey(rooms?.find(({ roomId }) => roomId === data.room)?.name ?? null);
       this.#visit = visiting ? { at: sent, accepted: false,
         room: rooms?.filter(({ name }) => roomKey(name) === room).length === 1 ? room : null } : undefined;
       const reply = this.#backend.service(domain, service, data, entityId, { acknowledgementTimeout: "mutation" });
       // The robot's report, or a Smart Stop's phase, settles these. Without
-      // the chunk the hold stays for Check robot status.
+      // the chunk the hold stays.
       if (!startingClean || visiting) void import("./motion-status").then(({ settleAccepted }) =>
         settleAccepted(this.#store, this, this.#callbacks, projection, service, data, sent, reply)).catch(() => undefined);
       await reply;
@@ -229,12 +254,13 @@ export class RobotMotionController {
     } catch (error) {
       if (!current()) return false;
       if (visiting && !this.#sent) return true;
-      const failureNotice = stopping && !docking ? STOP_UNCONFIRMED
+      const failureNotice = stopping && !docking ? STOP_UNCONFIRMED : !sent ? notSent
         : await this.#callbacks.failureNotice(error, { domain, service, data });
       if (!current() || (!startingClean && this.#store.value.command !== settlingCommand)) return false;
       this.#store.dispatch({
         type: "result",
-        command: "failed",
+        // Nothing was sent, or the robot already showed its effect: nothing is left to wait for.
+        command: this.#sent ? "failed" : "idle",
         notice: failureNotice,
       });
       return false;

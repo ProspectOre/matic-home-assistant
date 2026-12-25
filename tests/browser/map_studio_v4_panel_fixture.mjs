@@ -127,6 +127,25 @@ export async function reportCurrentVacuum(panel) {
   });
 }
 
+/** Answers every direct read of the robot (motion_status) with `answer`. */
+export async function answerRobotReads(panel, answer) {
+  await panel.evaluate((el, answer) => {
+    const h = el.hass;
+    el.hass = { ...h, fetchWithAuth: (url, init) => url.startsWith("/api/matic_robot/motion_status/")
+      ? Promise.resolve(Response.json(answer)) : h.fetchWithAuth(url, init) };
+  }, answer);
+}
+
+/** Waits until the page's files are in, so that jumping an installed clock cannot time one out. */
+export async function loadsSettled(page) {
+  const loaded = () => page.evaluate(() => performance.getEntriesByType("resource").length);
+  for (let last = -1, now = await loaded(); now !== last;) {
+    last = now;
+    await new Promise((resolve) => { setTimeout(resolve, 200); });
+    now = await loaded();
+  }
+}
+
 export async function installPanelFixture(page, {
   initialPlanCatalog = emptyPlans,
   initialAreasCatalog = null,

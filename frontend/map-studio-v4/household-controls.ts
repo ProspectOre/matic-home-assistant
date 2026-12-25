@@ -250,8 +250,8 @@ export class HouseholdControls implements ReactiveController {
       vacuum, ready, reason, now,
       notice: unanswered === "limited" ? html`<p class="notice" data-tone="info" role="status">${messageText(t("v4_plan_all_limited", "Daily limit reached · Resets at midnight"))}</p>`
         : unanswered ? html`<p class="notice" data-tone="error" role="alert">${messageText(unanswered === "stop"
-          ? t("v4_notice_stop_unconfirmed", "Check whether the robot stopped.")
-          : t("v4_notice_action_unconfirmed", "Command unconfirmed. Check the robot before sending another."))}</p>` : nothing,
+          ? t("v4_notice_stop_unconfirmed", "Stop wasn't confirmed. The robot may still be moving.")
+          : t("v4_command_unanswered", "The robot hasn't answered. Try again in a moment."))}</p>` : nothing,
       cleanEverything: html`<div class="clean-bar" role="group" aria-label=${t("v4_ways_to_clean", "Ways to clean")}>
         <button class="ms-btn ms-btn--primary" type="button" aria-disabled=${held ? "true" : nothing} aria-describedby=${describedBy}
           @click=${start(["matic_robot", "clean_room_sequence", { all_rooms: true, use_room_schedule: true }])}>${icon(iconHome)}<span>${t("v4_clean_everything", "Clean everything")}</span></button>

@@ -41,6 +41,13 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
 - **Starting after a long idle.** Before a Start can use an old Home Assistant
   status, Matic Map checks the robot directly. It does not automatically
   resend a command after a disconnect.
+- **A command without an answer.** If Home Assistant can't tell whether the robot
+  took a command, Matic Map asks the robot by itself, from 20 seconds after the
+  command, until it answers. Until then it holds other starts and never sends the
+  command twice. Stop stays available. A start, Stop, Pause or Resume that came to
+  nothing says so.
+- **Pause and Resume after a long wait.** Both work on a robot that has stood
+  paused, or cleaned without a change, for minutes.
 
 - **Interrupted edits.** Reopen the same plan or area editor on the same
   browser and floor within 24 hours to [restore a local draft](privacy.md#recover-an-interrupted-edit).
@@ -180,6 +187,10 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   with the robot's camera.
 - **Clean again.** The `redo_last_clean` command repeats the robot's most
   recent finished clean, like **Clean again** in the Matic app.
+- **Repeat after a skip.** **Repeat last clean** offers every room of a plan run
+  except the ones you skipped or ended the clean before with **Finish after this
+  room**, though Matic's own record names only the last rooms it was sent. A run
+  from before this update isn't offered if its record is short.
 - **Skip, next and again.** **Skip room**, **Clean room next** and **Clean room
   again** change what the robot cleans next, as the queue sheet in the Matic
   app does. Each takes one room by name or ID and returns once the robot shows
@@ -193,9 +204,11 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   for the next one ([how it counts](native-cleaning-results.md#rooms-finished-before-a-queue-change)).
   This worked with **Skip room** on a robot. The other two and Smart Stop use the
   same rule, but haven't been tried on a real robot after a finished room.
-  For a room counted this way, **Last cleaned** can show when the whole clean
-  ended, an older clean or nothing, and **Last clean duration** an older clean's
-  time, until the room is next cleaned without such a change.
+  For a room counted this way, **Last cleaned** shows when Matic was last seen
+  cleaning there, and **Last clean duration** is unknown until the room's next
+  clean, because Matic gives no time for it. A Home Assistant restart before the
+  change doesn't lose the credit, unless Matic moved on during the restart or
+  less than about half a minute before it.
 
 ## Robot status
 
@@ -226,6 +239,8 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   clean kept, the plan and the room's clock wait too, and Matic Map says to
   replace the bag. Home Assistant never restarts the robot by itself. If the
   robot drops the clean, the plan ends.
+- **A clean that finishes right after a pause.** Its rooms now count even if Home
+  Assistant didn't see it resume, for example because the robot was offline.
 - **Maintenance suggested.** On while the robot's newest monthly recap suggests
   maintenance; its `recap_month` attribute names the month. The recap doesn't
   say which part, so check the brush roll, side brush, mop roll, caster and
@@ -393,6 +408,13 @@ These pass on the simulated robot only. If one goes wrong for you, please
   plan of eight rooms was started and then stopped.
 - **Starting and stopping a clean as a user who isn't an administrator.**
 - **Charging in the middle of a plan.** The room and its clock should wait.
+- **A clean that ends right after a pause**, before Home Assistant sees it
+  running again. Its finished rooms should count.
+- **Repeat last clean after a skipped room** or another queue change. It should
+  start every room of that clean except the skipped ones.
+- **Restarting Home Assistant before you skip a room.** Rooms finished before the
+  restart should still count. Without a restart, this worked on a robot.
+- **Matic Map asking the robot by itself** after a command got no answer.
 - **A bag that fills up in the middle of a plan, on this version.** An earlier
   build waited through one on a robot.
 - **What Home Assistant shows while the lid is open.** A plan run on a robot

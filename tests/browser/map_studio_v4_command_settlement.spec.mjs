@@ -83,7 +83,7 @@ test("a Stop the robot carries out after the wait clears its own warning @safety
   await button(panel, "Stop cleaning").click();
   await expect.poll(() => calls(page)).toEqual(["stop_intelligent_cleaning"]);
   await page.clock.fastForward(16_000);
-  await expect(button(panel, "Check robot status")).toBeVisible();
+  await expect.poll(() => snapshot(panel)).toMatchObject({ command: "failed", unconfirmedStart: true });
   await report(panel, { activity: "returning" });
   await expect.poll(() => snapshot(panel)).toEqual(settled("returning"));
 });
@@ -114,7 +114,7 @@ test("a Stop without a reply keeps its hold when the robot turns for home @safet
   await page.clock.fastForward(2_000);
   await report(panel, { activity: "docked" });
   await expect.poll(() => snapshot(panel)).toMatchObject({ command: "failed", activity: "docked", unconfirmedStart: true });
-  await expect(button(panel, "Check robot status")).toBeEnabled();
+  await expect(button(panel, "Clean everything")).toHaveAttribute("aria-disabled", "true");
 });
 
 test("an accepted Stop never settles another tab's newer command @safety", async ({ page }) => {
@@ -126,9 +126,10 @@ test("an accepted Stop never settles another tab's newer command @safety", async
   await page.evaluate(() => localStorage.setItem("matic.stop.synthetic-entry", String(Date.now())));
   await page.clock.fastForward(1_000);
   await report(panel, { activity: "returning" });
-  await page.clock.fastForward(20_000);
+  await page.clock.fastForward(10_000);
   await report(panel, { activity: "docked" });
   await expect.poll(() => snapshot(panel)).toMatchObject({ command: "failed", activity: "docked", unconfirmedStart: true });
+  expect(await page.evaluate(() => window.statusReads)).toBe(0);
   expect(await holds(page)).toContain("matic.stop.synthetic-entry");
 });
 
@@ -248,5 +249,5 @@ test("a settlement chunk that cannot load leaves the hold in place @safety", asy
   await report(panel, { activity: "returning" });
   await page.clock.fastForward(16_000);
   await expect.poll(() => snapshot(panel)).toMatchObject({ command: "failed", unconfirmedStart: true });
-  await expect(button(panel, "Check robot status")).toBeEnabled();
+  await expect(button(panel, "Clean everything")).toHaveAttribute("aria-disabled", "true");
 });

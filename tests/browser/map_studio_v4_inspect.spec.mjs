@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
+import { answerRobotReads, installPanelFixture, loadsSettled } from "./map_studio_v4_panel_fixture.mjs";
 import { selectMapView } from "./map_studio_v4_gallery.mjs";
 
 // A tap on the live map opens a details card for the robot, a trail point, a
@@ -267,7 +267,41 @@ test("a robot still idle in the room it was sent to holds a second spot until it
   expect(await services()).toBe(1);
 });
 
-test("a Go to this spot nobody confirmed asks for a check, not for a clean to stop", async ({ page }) => {
+test("a robot still idle in the room it was sent to holds a second spot sent in the same millisecond as its claim @safety", async ({ page }) => {
+  await page.clock.install();
+  const panel = await mount(page);
+  const report = (state) => panel.evaluate((element, state) => {
+    const h = element.hass, last_reported = new Date().toISOString();
+    element.hass = { ...h, states: { ...h.states,
+      "vacuum.synthetic": { ...h.states["vacuum.synthetic"], state, last_reported },
+      "sensor.synthetic_current_room": { state: "Kitchen", last_reported,
+        attributes: { matic_entry_id: "synthetic-entry", matic_metric: "current_area" } } } };
+  }, state);
+  const services = () => page.evaluate(() => window.__panelFixture.serviceCalls.length);
+  const state = () => panel.evaluate((element) => {
+    const { command, unconfirmedStart } = element.getWorkspaceSnapshot();
+    return { command, unconfirmedStart };
+  });
+  await tap(page, panel, 0.5, 0.9);
+  await page.clock.pauseAt(new Date(Date.now()+60_000));
+  await report("docked");
+  const go = card(panel).getByRole("button", { name: "Go to this spot", exact: true });
+  await go.click();
+  await expect.poll(services).toBe(1);
+  await page.clock.fastForward(500);
+  await report("idle");
+  await expect.poll(state).toEqual({ command: "idle", unconfirmedStart: false });
+  await page.clock.fastForward(500);
+  await go.click();
+  await expect.poll(state).toEqual({ command: "failed", unconfirmedStart: true });
+  expect(await services()).toBe(1);
+  await panel.evaluate((el) => { el.hass = { ...el.hass, states: { ...el.hass.states } }; });
+  await page.clock.fastForward(50);
+  expect(await state()).toEqual({ command: "failed", unconfirmedStart: true });
+  await expect(go).toBeDisabled();
+});
+
+test("a Go to this spot nobody confirmed waits for the robot, not for a clean to stop", async ({ page }) => {
   await page.clock.install();
   const panel = await mount(page);
   await tap(page, panel, 0.5, 0.9);
@@ -277,7 +311,26 @@ test("a Go to this spot nobody confirmed asks for a check, not for a clean to st
   await page.clock.fastForward(16_000);
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().command)).toBe("failed");
   await expect(go).toBeDisabled();
-  await expect(go).toHaveAccessibleDescription("Check the robot before sending another command.");
+  await expect(go).toHaveAccessibleDescription("Waiting for the robot to answer.");
+});
+
+test("a drive whose answer was lost is never said not to have started @safety", async ({ page }) => {
+  await page.clock.install();
+  const panel = await mount(page);
+  await answerRobotReads(panel, { quiet: true, answered: true, working: null });
+  await tap(page, panel, 0.5, 0.9);
+  await page.evaluate(() => window.__panelFixture.failNextService("go_to_spot", new Error("Connection lost")));
+  await card(panel).getByRole("button", { name: "Go to this spot", exact: true }).click();
+  const state = () => panel.evaluate((element) => {
+    const { command, unconfirmedStart, notice } = element.getWorkspaceSnapshot();
+    return { command, held: !!unconfirmedStart, notice: notice?.key ?? null };
+  });
+  await expect.poll(state).toMatchObject({ command: "failed", held: true });
+  await loadsSettled(page);
+  // It may have driven there and stopped before this page heard of it.
+  await page.clock.fastForward(21_000);
+  await expect.poll(state).toEqual({ command: "idle", held: false, notice: null });
+  expect(await page.evaluate(() => window.__panelFixture.serviceCalls.length)).toBe(1);
 });
 
 test("a room card shows its verified completion day and its own mop schedule", async ({ page }) => {

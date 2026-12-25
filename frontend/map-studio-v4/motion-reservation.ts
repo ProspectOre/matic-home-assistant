@@ -1,7 +1,7 @@
 import { notice, type HassProjection, type WorkspaceNotice, type WorkspaceState } from "./contracts";
 import { canCleanFloor, canPauseMotion, canResumeMotion, canStartMotion, type WorkspaceStore } from "./state";
 import { entryCoherenceIdentity } from "./backend-contracts";
-import { quietCovers, readQuietMotion, renewQuiet, type ReadMotionStatus } from "./motion-recovery-evidence";
+import { type Doing, quietCovers, readMotionStatus, readQuietMotion, renewQuiet, type ReadMotionStatus } from "./motion-recovery-evidence";
 
 // A single record per robot, never an instruction to execute. IndexedDB
 // serializes read/write transactions even for HA served over plain HTTP.
@@ -13,7 +13,7 @@ type Decision = boolean | number | null | { readonly staleIdleThrough: number };
 export type Admission = { readonly claimed: number };
 /** Nothing was sent, but the robot or another tab may be busy: the notice that asks for a check. */
 export type Refusal = { readonly held: WorkspaceNotice };
-const refused: Refusal = { held: notice("error", "v4_notice_not_sent_held", "Command not sent. Check the robot before sending another.") };
+const refused: Refusal = { held: notice("error", "v4_notice_not_sent_held", "Command not sent. The robot is busy. Try again in a moment.") };
 const SETTLEMENT_MS = 20_000;
 const fresh = (reported: number, now: number) => reported <= now && now - reported < 90_000;
 const identity = (state: WorkspaceState) => state.resources.entry && entryCoherenceIdentity(state.resources.entry);
@@ -23,7 +23,9 @@ export async function reserveMotion(store: WorkspaceStore, projection: HassProje
   const robot = projection.entryKey;
   if (!robot) return refused;
   const reported = projection.vacuumReportedAt ?? 0;
-  let verifiedIdleThrough: number | null = null;
+  // A start needs a robot at rest; Pause and Resume need the clean they act on.
+  const doing: Doing = kind === "pause" ? "cleaning" : kind === "send_command" ? "paused" : "quiet";
+  let verifiedThrough: number | null = null;
   let claimed = 0;
   // A tab that lost to this claim remembers its time as an unconfirmed start.
   const ownMark = (written: number) => written > 0
@@ -49,26 +51,34 @@ export async function reserveMotion(store: WorkspaceStore, projection: HassProje
     const stopped = Number(localStorage.getItem("matic.stop." + robot));
     const fence = Math.max(previous?.at ?? 0, stopped);
     const toggle = Number(localStorage.getItem("matic.toggle." + robot));
-    if (verifiedIdleThrough !== null) {
+    if (verifiedThrough !== null) {
       if (state.selection.roomIds !== initial.selection.roomIds
         || state.selection.roomSettings !== initial.selection.roomSettings
         || state.selection.useRoomSchedule !== initial.selection.useRoomSchedule) return null;
       // An on-demand read is evidence for this click only. A different tab
       // can claim motion or Stop while it is in flight; never outvote it.
-      return (previous?.at ?? 0) === verifiedIdleThrough && !stopped && !toggle;
+      // Pause and Resume leave their own mark, which a settled one still covers.
+      return kind === "start" ? (previous?.at ?? 0) === verifiedThrough && !stopped && !toggle
+        : Math.max(fence, toggle) === verifiedThrough;
     }
-    if (kind === "start" && Math.max(fence, toggle) < at
-      && quietCovers(store, projection, Math.max(fence, toggle), now)) return true;
+    if (Math.max(fence, toggle) < at
+      && quietCovers(store, projection, Math.max(fence, toggle), now, doing)) return true;
     // An active or recently issued claim still needs the normal recovery.
-    // An old claim can be checked only once its settlement window has passed.
+    // An old claim can be checked only once its settlement window has passed:
+    // the last report may be long ago, or come from a clean that ended at once.
     if (kind === "start" && !stopped && !toggle && (!fence || fence <= at - SETTLEMENT_MS)
-      && reported && reported <= now && !fresh(reported, now)) return { staleIdleThrough: fence };
+      && reported && reported <= now && (!fresh(reported, now) || (reported > fence && reported < fence + SETTLEMENT_MS)))
+      return { staleIdleThrough: fence };
+    // Home Assistant writes a report only when the robot's state changes, so a
+    // robot paused for minutes, as for a full bag, has an old one that still
+    // holds. Only a start needs a recent one.
+    const known = kind === "start" ? fresh(reported, now) : reported <= now;
     // A status received after the last command can authorize a different
     // action. An unchanged state must also outlast the acknowledgement wait.
-    if (fence && (fence >= at || !fresh(reported, now) || reported <= fence
+    if (fence && (fence >= at || !known || reported <= fence
       || ((kind === "start" || previous?.activity === state.activity || stopped === fence)
         && reported < fence + SETTLEMENT_MS))) return fence;
-    return !reported || fresh(reported, now);
+    return !reported || known;
   };
 
   const reserve = () => new Promise<Decision>(resolve => {
@@ -149,10 +159,19 @@ export async function reserveMotion(store: WorkspaceStore, projection: HassProje
     try {
       if (!await readQuietMotion(robot, read, limit) || !current()) return refused;
     } catch { return limit.aborted ? null : refused; }
-    verifiedIdleThrough = decision.staleIdleThrough;
+    verifiedThrough = decision.staleIdleThrough;
     return outcome(await reserve());
   }
-  if (kind === "start" && typeof decision === "number"
-    && await renewQuiet(store, projection, decision, at, current, read)) return outcome(await reserve());
+  if (typeof decision === "number") {
+    if (await renewQuiet(store, projection, decision, at, current, read, doing)) return outcome(await reserve());
+    // A reloaded page has no such evidence. Once the last command has had its
+    // time, the robot's own answer settles a Pause or Resume, as it does a start.
+    const remaining = 2250 - (Date.now() - at);
+    if (doing !== "quiet" && decision <= at - SETTLEMENT_MS && remaining > 0 && current()
+      && await readMotionStatus(robot, read, AbortSignal.timeout(remaining)).catch(() => null) === doing) {
+      verifiedThrough = decision;
+      return outcome(await reserve());
+    }
+  }
   return outcome(decision);
 }

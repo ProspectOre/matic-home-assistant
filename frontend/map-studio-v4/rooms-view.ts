@@ -29,7 +29,7 @@ import { coverageHint } from "./coverage-hint";
 import { COVERAGES, MODES, coverageLabel, modeLabel } from "./cleaning-labels";
 import { cadenceProblem, scheduleLine, settingLabel } from "./plan-cadence";
 import { dueLines, formatNumber, roomsAndAreas, shortRoomList, type Translate } from "./plan-copy";
-import { canSelectRooms, hasStoppableWork, initialWorkspaceState } from "./state";
+import { canSelectRooms, hasKnownWork, initialWorkspaceState } from "./state";
 import {
   dailyLimitHeldSummaryCopy,
   dailyLimitProgressCopy,
@@ -81,7 +81,7 @@ export const roomTapAnnouncement = (t: Translate, before: WorkspaceState, after:
   const name = roomName(after, roomId) ?? roomName(before, roomId);
   if (name === null) return null;
   if (!canSelectRooms(before)) {
-    return hasStoppableWork(before)
+    return hasKnownWork(before)
       ? t("v4_rooms_busy", "Can't change rooms until the robot finishes or stops.")
       : t("v4_reason_clean_rooms_verification", "Waiting for the map to be ready.");
   }
@@ -533,7 +533,7 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
     const state = this.state;
     const rooms = state.resources.plans.value?.rooms ?? [];
     const empty = rooms.length === 0;
-    const busy = hasStoppableWork(state);
+    const busy = hasKnownWork(state);
     const locked = !canSelectRooms(state);
     // The shared description while work runs, else an sr-only reason.
     const held = locked ? (busy ? "rooms-description" : "rooms-held") : null;
@@ -554,16 +554,13 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
       || rooms.some((room) => state.selection.roomIds.includes(room.roomId)
         && (room.sharedCadenceProgress?.mopDue || room.sharedCadenceProgress?.coverageDue
           || (room.sharedCadenceReasons ?? room.sharedCadenceProgress?.reasons ?? []).some((reason) => DUE.includes(reason))));
-    const unconfirmed = state.command === "failed" && state.unconfirmedStart;
-    const description = unconfirmed
-      ? t("v4_start_unconfirmed", "Command unconfirmed")
-      : state.command === "starting"
-        ? t("v4_reason_starting", "Waiting for the robot to begin.")
-        : busy
-          ? t("v4_rooms_busy", "Can't change rooms until the robot finishes or stops.")
-          : empty
-            ? t("v4_no_rooms_plans", "Name rooms in the Matic app to see them here.")
-            : t("v4_choose_rooms_detail", "Tap the map or choose from the list.");
+    const description = state.command === "starting"
+      ? t("v4_reason_starting", "Waiting for the robot to begin.")
+      : busy
+        ? t("v4_rooms_busy", "Can't change rooms until the robot finishes or stops.")
+        : empty
+          ? t("v4_no_rooms_plans", "Name rooms in the Matic app to see them here.")
+          : t("v4_choose_rooms_detail", "Tap the map or choose from the list.");
     const openId = this.#openRoom(state);
     const openRoom = rooms.find((room) => room.roomId === openId);
     if (openRoom) return html`<div class="stack">
@@ -573,7 +570,7 @@ ul.ms-group .ms-row__title bdi { white-space: normal; overflow-wrap: anywhere; }
     </div>`;
     return html`
       <div class="stack">
-        ${busy || empty ? html`<p class=${state.unconfirmedStart || state.command === "starting" ? "ms-sr-only" : "ms-meta"} id="rooms-description">${description}</p>` : nothing}
+        ${busy || empty ? html`<p class=${state.command === "starting" ? "ms-sr-only" : "ms-meta"} id="rooms-description">${description}</p>` : nothing}
         ${locked && !busy ? html`<span class="ms-sr-only" id="rooms-held">${t("v4_reason_clean_rooms_verification", "Waiting for the map to be ready.")}</span>` : nothing}
         ${empty ? nothing : html`
           ${this.#settingsRow(state)}

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from copy import deepcopy
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta, tzinfo
@@ -326,6 +326,21 @@ def _joined_sessions(items: list[Any]) -> list[Any]:
         key = session if is_sha256_hex(session) else index
         kept[key] = max(kept[key], item, key=rank) if key in kept else item
     return list(kept.values())
+
+
+def has_receipt(
+    robot: Mapping[str, Any], session_hash: str, identities: Collection[str]
+) -> bool:
+    """Return whether a session counted for a room with one of the identities."""
+    rows = robot.get("daily_room_completions")
+    return isinstance(rows, dict) and any(
+        isinstance(receipt, dict)
+        and receipt.get("session_hash") == session_hash
+        and receipt.get("identity") in identities
+        for row in rows.values()
+        if isinstance(row, dict) and isinstance(row.get("receipts"), list)
+        for receipt in row["receipts"]
+    )
 
 
 # Keep the stored app_started_at key for all external starts so earlier

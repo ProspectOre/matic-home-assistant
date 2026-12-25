@@ -285,16 +285,21 @@ def test_managed_room_match_uses_fallback_when_native_start_is_missing():
     assert room_results._native_room_history_matches_managed_room(snapshot, "living")
 
 
-def test_managed_history_needs_a_time_and_a_duration():
+def test_managed_history_needs_a_time():
     snapshot = {
         "last_completed_by_room": {
             "room-1": {"at": "2026-01-04T08:10:00+00:00", "duration_seconds": 510},
-            "invalid": {"at": "2026-01-04T08:10:00+00:00", "duration_seconds": None},
+            "untimed": {"at": "2026-01-04T08:10:00+00:00", "duration_seconds": None},
+            "invalid": {"at": None, "duration_seconds": 510},
         }
     }
     assert room_results._managed_room_history_value(snapshot, "room-1") == (
         "2026-01-04T08:10:00+00:00",
         510,
+    )
+    assert room_results._managed_room_history_value(snapshot, "untimed") == (
+        "2026-01-04T08:10:00+00:00",
+        None,
     )
     assert room_results._managed_room_history_value(snapshot, "missing") is None
     assert room_results._managed_room_history_value(snapshot, "invalid") is None

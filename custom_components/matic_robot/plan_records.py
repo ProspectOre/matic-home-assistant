@@ -12,9 +12,11 @@ import math
 from collections.abc import Mapping
 from copy import deepcopy
 from dataclasses import dataclass, field
+from datetime import datetime
 from types import MappingProxyType
 from typing import Any
 
+from .client import RoomsLeft
 from .plan_model import (
     CleaningRoom,
     PlanLeg,
@@ -44,6 +46,39 @@ def _texts(record: Mapping[str, Any], key: str) -> tuple[str, ...] | None:
 
 def _ids(record: Mapping[str, Any], key: str) -> frozenset[str]:
     return frozenset(_texts(record, key) or ())
+
+
+def _times(value: object) -> dict[str, str]:
+    """Return the names a stored mapping gives a time with a zone."""
+    if not isinstance(value, Mapping):
+        return {}
+    return {
+        name: at
+        for name, at in value.items()
+        if isinstance(at, str) and _instant(at) is not None
+    }
+
+
+def _instant(value: str) -> datetime | None:
+    try:
+        parsed = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo is not None else None
+
+
+def _rooms_left(value: object) -> RoomsLeft | None:
+    if not isinstance(value, Mapping) or not isinstance(
+        session_hash := value.get("session_hash"), str
+    ):
+        return None
+    return RoomsLeft(
+        session_hash,
+        {
+            name: datetime.fromisoformat(at)
+            for name, at in _times(value.get("areas")).items()
+        },
+    )
 
 
 def _indices(value: Any) -> frozenset[int]:
@@ -336,7 +371,10 @@ class LastRun:
     room_count: int
     completed_room_count: int
     # Rooms the robot finished before a queue change took them off its record.
-    cleaned_room_ids: frozenset[str]
+    # Each maps to when the robot was last seen cleaning there.
+    cleaned_rooms: Mapping[str, str]
+    # What the robot has cleaned and left so far, for a restart.
+    rooms_left: RoomsLeft | None
     skipped_room_ids: frozenset[str]
     skipped_area_ids: frozenset[str]
     stop_policy: ManagedStopPolicy | None
@@ -356,7 +394,8 @@ class LastRun:
             started_at=_text(record, "started_at"),
             room_count=stored_count(record, "room_count"),
             completed_room_count=stored_count(record, "completed_room_count"),
-            cleaned_room_ids=_ids(record, "cleaned_room_ids"),
+            cleaned_rooms=_times(record.get("cleaned_rooms")),
+            rooms_left=_rooms_left(record.get("rooms_left")),
             skipped_room_ids=_ids(record, "skipped_room_ids"),
             skipped_area_ids=_ids(record, "skipped_area_ids"),
             stop_policy=_stop_policy(record),
@@ -381,9 +420,13 @@ class LastRun:
         return {key: self._stored.get(key) for key in _STARTED}
 
     def published(self) -> dict[str, Any]:
-        """Return a copy of the stored form without its recovery checkpoint."""
+        """Return a copy of the stored form without what only a restart needs."""
         return deepcopy(
-            {k: v for k, v in self._stored.items() if k != "recovery_checkpoint"}
+            {
+                k: v
+                for k, v in self._stored.items()
+                if k not in {"recovery_checkpoint", "rooms_left"}
+            }
         )
 
 

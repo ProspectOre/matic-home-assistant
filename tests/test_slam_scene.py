@@ -213,11 +213,7 @@ def _runtime(*, entries=None, revision: int = 7, pose=True) -> SimpleNamespace:
             planning=SimpleNamespace(
                 preview=MagicMock(return_value={"rooms": [], "entries": []})
             ),
-            history=SimpleNamespace(
-                snapshot=MagicMock(return_value={}),
-                running_run=MagicMock(return_value=None),
-                next_run_estimate_seconds=MagicMock(return_value=None),
-            ),
+            history=runtime_fakes.mock_plan_history(),
             ledger=SimpleNamespace(
                 pending_native_reconciliation=MagicMock(return_value=None),
             ),

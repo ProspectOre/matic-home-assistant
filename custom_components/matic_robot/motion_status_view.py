@@ -18,14 +18,22 @@ if TYPE_CHECKING:
     from . import MaticRuntimeData
 
 
+def _undisturbed(runtime: MaticRuntimeData) -> bool:
+    """Return whether no command to the robot is on its way or waiting."""
+    control = runtime.cleaning_plans.control
+    serial = runtime.session.info.serial_number
+    return (
+        runtime.session.error.value is None
+        and not control.command_lock(serial).locked()
+        and not control.stop_pending(serial)
+    )
+
+
 def _locally_quiet(runtime: MaticRuntimeData) -> bool:
     serial = runtime.session.info.serial_number
     plans = runtime.cleaning_plans
     return (
-        runtime.session.error.value is None
-        and not plans.control.lock(serial).locked()
-        and not plans.control.command_lock(serial).locked()
-        and not plans.control.stop_pending(serial)
+        not plans.control.lock(serial).locked()
         and plans.history.running_run(serial) is None
         and plans.ledger.pending_native_reconciliation(serial) is None
     )
@@ -37,8 +45,10 @@ def at_rest(state: RobotOperationalState) -> bool:
     A parked robot keeps state codes, so its task activity reads as unknown. A
     clean it holds would report cleaning or paused instead of ready.
     """
-    return state.native_session_activity() is False or (
-        state.activity is RobotActivity.READY and parked(state)
+    return (
+        state.native_session_activity() is False
+        or (state.activity is RobotActivity.READY and parked(state))
+        or state.docked_with_known_alert
     )
 
 
@@ -58,27 +68,40 @@ class MaticMotionStatusView(HomeAssistantView):
                 status=HTTPStatus.NOT_FOUND, headers=PRIVATE_NO_STORE_HEADERS
             )
         quiet = False
-        if _locally_quiet(runtime):
+        working: str | None = None
+        answered = runtime.session.error.value is None
+        if _undisturbed(runtime):
             serial = runtime.session.info.serial_number
             control = runtime.cleaning_plans.control
             generation = control.motion_generation(serial)
             stop_generation = control.stop_request_generation(serial)
+            locally_quiet = _locally_quiet(runtime)
             try:
                 async with asyncio.timeout(8):
                     state = await runtime.client.async_get_state()
-                quiet = (
-                    state.activity
-                    in (
-                        RobotActivity.READY,
-                        RobotActivity.DOCKED,
-                        RobotActivity.CHARGING,
-                    )
-                    and at_rest(state)
-                    and runtime_for_entry(hass, entry_id) is runtime
-                    and _locally_quiet(runtime)
+            except MaticError, TimeoutError:
+                answered = False
+            else:
+                if (
+                    runtime_for_entry(hass, entry_id) is runtime
+                    and _undisturbed(runtime)
                     and control.motion_generation(serial) == generation
                     and control.stop_request_generation(serial) == stop_generation
-                )
-            except MaticError, TimeoutError:
-                pass
-        return self.json({"quiet": quiet}, headers=PRIVATE_NO_STORE_HEADERS)
+                ):
+                    quiet = (
+                        state.activity
+                        in (
+                            RobotActivity.READY,
+                            RobotActivity.DOCKED,
+                            RobotActivity.CHARGING,
+                        )
+                        and at_rest(state)
+                        and locally_quiet
+                        and _locally_quiet(runtime)
+                    )
+                    if state.activity in (RobotActivity.CLEANING, RobotActivity.PAUSED):
+                        working = state.activity.value
+        return self.json(
+            {"quiet": quiet, "answered": answered, "working": working},
+            headers=PRIVATE_NO_STORE_HEADERS,
+        )

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
+import { answerRobotReads, installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
 import { spaceTab } from "./map_studio_v4_space_nav.mjs";
 
 const key = "matic_robot_home_shortcuts.synthetic-entry";
@@ -120,17 +120,10 @@ for (const setting of [false,true]) for (const outcome of ["confirmed","rejected
         await expect(control).not.toBeChecked();
         await expect(control).toBeEnabled();
       } else {
-        await panel.getByRole("button",{name:"Check robot status"}).click();
-        await expect(panel.getByText(/No new robot status/).first()).toBeVisible();
-        await expect(control).toHaveCount(0);
+        await expect(control).toHaveAttribute("aria-disabled", "true");
         expect((await snapshot(panel)).unconfirmedStart).toBe(true);
-        await page.clock.fastForward(20000);
-        await panel.evaluate(el => {
-          const states = structuredClone(el.hass.states);
-          states["vacuum.synthetic"].last_reported = new Date().toISOString();
-          el.hass = {...el.hass, states};
-        });
-        await panel.getByRole("button",{name:"Check robot status"}).click();
+        await answerRobotReads(panel, { quiet: true });
+        await page.clock.fastForward(21000);
         await expect(control).toBeEnabled();
       }
       if (outcome === "timeout") await page.evaluate(() => window.__panelFixture.releaseService());

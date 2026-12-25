@@ -481,6 +481,8 @@ export interface ReportedState extends RobotAlerts {
   readonly activity: RobotActivity;
   readonly command: CommandState;
   readonly unconfirmedStart?: boolean;
+  /** Why the robot's own answer has not cleared an unconfirmed command yet, once it was asked. */
+  readonly holdReason?: { readonly key: string; readonly fallback: string } | "failed" | null;
   /** An unknown plan write stays fenced through its late reply and a fresh read. */
   readonly planWriteBlock: "pending" | "refresh" | null;
   /** True while a recheck the user asked for ("Try again") reads the catalog. */

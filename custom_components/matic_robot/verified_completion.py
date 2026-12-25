@@ -80,6 +80,9 @@ def record_verified_completion(
         record_duration_sample(
             rotation_record, completion.settings, duration, completion.completed_at
         )
+    else:
+        # An older clean's time must not stand beside this one's date.
+        rotation_record.pop("last_duration_seconds", None)
     rotation_record["last_completed"] = completion.completed_at
     rotation_record["last_result"] = "completed"
     rotation_record["completed_runs"] = (
@@ -90,6 +93,8 @@ def record_verified_completion(
     room["last_completed"] = completion.completed_at
     if duration is not None:
         room["last_duration_seconds"] = duration
+    else:
+        room.pop("last_duration_seconds", None)
     room["completed_runs"] = stored_count(room, "completed_runs") + 1
     if completion.settings is None:
         return

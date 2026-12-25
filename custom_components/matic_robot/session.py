@@ -322,6 +322,9 @@ class RobotSession:
                 replace(
                     self._raw,
                     error_codes=shown.error_codes,
+                    # The kept codes keep their standing until that sample too.
+                    standing_error_codes=self._raw.standing_error_codes
+                    | shown.standing_error_codes.intersection(shown.error_codes),
                     bag_full=shown.bag_full,
                     bag_missing=shown.bag_missing,
                 )

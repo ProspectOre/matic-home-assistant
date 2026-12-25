@@ -1118,8 +1118,11 @@ export const hasStoppableWork = (state: WorkspaceState): boolean =>
       || state.resources.entry?.planRunning === true
       || state.resources.entry?.nativeSessionActive === true));
 
+/** Work the robot or a run is known to have, not a command that only waits for the robot's answer. */
+export const hasKnownWork = (state: WorkspaceState): boolean => hasStoppableWork({ ...state, unconfirmedStart: false });
+
 /** Rooms can be picked only on an editable map with no robot work to stop. */
-export const canSelectRooms = (state: WorkspaceState): boolean => canEditCoordinates(state) && !hasStoppableWork(state);
+export const canSelectRooms = (state: WorkspaceState): boolean => canEditCoordinates(state) && !hasKnownWork(state);
 
 export const canStopMotion = (state: WorkspaceState): boolean =>
   hostCanMove(state) && (motionFree(state) || state.command === "failed" || state.command === "starting")
@@ -1135,21 +1138,6 @@ export const canDockRobot = (state: WorkspaceState): boolean =>
  * screen's primary.
  */
 export const selectGlobalPrimaryAction = (state: WorkspaceState): PrimaryAction | NoButtonAction | null => {
-  const editingDraft = (state.workflow === "plan" && state.planDraft.dirty)
-    || ((state.workflow === "draw" || state.workflow === "areaReview")
-      && (state.draw.dirty || state.areaDraft.dirty));
-  if (state.command === "failed" && !editingDraft) {
-    return {
-      id: "recheck-status",
-      label: "Check robot status",
-      labelKey: "v4_recheck_robot",
-      kind: "primary",
-      enabled: !state.rechecking && state.host.connected && state.host.administrator && state.host.robotConnected,
-      ...(state.rechecking ? {} : {
-        reason: "Check the robot, then try again.", reasonKey: "v4_recheck_robot_reason",
-      }),
-    };
-  }
   // An open plan keeps its Save, which says what it waits for.
   if (state.workflow === "plan" && state.planView === "edit" && state.host.robotCount) return null;
   if (state.activity === "stopping" || state.command === "settling") {

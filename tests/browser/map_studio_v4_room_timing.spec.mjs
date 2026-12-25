@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { build } from "esbuild";
 import { readFileSync } from "node:fs";
-import { installPanelFixture, reportCurrentVacuum } from "./map_studio_v4_panel_fixture.mjs";
+import { answerRobotReads, installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
 
 const history = JSON.parse(readFileSync(new URL("./fixtures/matic_active_cleaning_history.json", import.meta.url), "utf8"));
 // The same run with its first room confirmed.
@@ -346,10 +346,10 @@ for (const smartStopEnabled of [false, true]) {
     });
     await page.clock.fastForward(21_000);
     if (!smartStopEnabled) {
-      // A cached docked frame lacks a report time. Require current readback.
-      await expect(shell.locator(".now-title")).toHaveText("Command unconfirmed");
-      await reportCurrentVacuum(panel);
-      await shell.getByRole("button", { name: "Check robot status" }).click();
+      // A cached docked frame does not settle it. The robot's own answer does.
+      await expect(shell.locator(".now-title")).toHaveText("Checking the robot");
+      await answerRobotReads(panel, { quiet: true });
+      await page.clock.fastForward(61_000);
     }
     // The plan's own phase settled the other one, so it holds nothing.
     await expect(shell.locator(".now-title")).toHaveText("Docked");

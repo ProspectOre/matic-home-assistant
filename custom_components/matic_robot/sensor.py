@@ -38,6 +38,7 @@ from .client import (
 from .entity import MaticEntity, MaticPlanDataEntity
 from .native_completion import native_room_key
 from .room_results import (
+    RoomValue,
     native_statistics_blocked,
     room_statistics_result,
     room_statistics_source,
@@ -785,7 +786,7 @@ class _MaticRoomStatisticsSensor(RoomSensor, MaticPlanDataEntity, RestoreSensor)
             room.id == self._room_id for room in floor_plan.rooms
         )
 
-    def _room_session_result(self) -> tuple[bool, tuple[str, int] | None]:
+    def _room_session_result(self) -> tuple[bool, RoomValue | None]:
         """Return whether a managed run owns the session and its room result."""
         return room_statistics_result(
             self._history.snapshot(self._serial_number),

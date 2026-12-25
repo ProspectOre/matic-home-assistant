@@ -353,6 +353,23 @@ async def test_a_busy_robot_is_left_alone(
     assert await ask(remove=region_token(zone)) == (204, None)
 
 
+@pytest.mark.parametrize("code", [205, 206, 220])
+async def test_a_docked_robot_that_only_needs_care_can_take_an_edit(
+    plan: PlanRun,
+    robot: EditableRobot,
+    ask: Callable[..., Awaitable[Answer]],
+    code: int,
+) -> None:
+    # A missing or full bag, or no mopping water, holds no clean on the dock.
+    robot.set_errors(code)
+    assert await ask() == (200, None)
+    assert await ask(remove=region_token(_zones(plan.entry)[-1])) == (204, None)
+    # The same code during a clean still refuses it.
+    robot._set_phase(Phase.CLEANING)
+    assert await ask() == (409, "zone_busy")
+    assert len(robot.received("nogo_command")) == 2
+
+
 async def test_stop_does_not_wait_for_an_edit_that_is_still_reading(
     plan: PlanRun, robot: EditableRobot, ask: Callable[..., Awaitable[Answer]]
 ) -> None:

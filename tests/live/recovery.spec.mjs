@@ -44,8 +44,13 @@ test("a robot that drops off the network mid-clean is shown offline, then follow
 test("Home Assistant restarts in the middle of a clean and rejoins it", async ({ page, robot }) => {
   await cleanBothRooms(page, robot);
   const sent = await received(robot);
-  await page.evaluate(() => document.querySelector("home-assistant").hass.callService("homeassistant", "restart").catch(() => null));
-  await expect.poll(async () => (await workspaceState(page))?.host?.connected, { timeout: 60_000 }).toBe(false);
+  // The gap can last about a second, too short for a check once a second to be sure of it.
+  await page.evaluate(() => {
+    const { hass } = document.querySelector("home-assistant");
+    hass.connection.addEventListener("disconnected", () => { window.sawRestart = true; });
+    return hass.callService("homeassistant", "restart").catch(() => null);
+  });
+  await expect.poll(() => page.evaluate(() => window.sawRestart === true), { timeout: 60_000 }).toBe(true);
   // The robot finishes a room while nobody is watching.
   await robot.step("finish_room");
   await expect.poll(async () => (await workspaceState(page))?.host?.connected, { timeout: 90_000 }).toBe(true);
@@ -136,7 +141,7 @@ test("a clean stopped in one tab leaves the other tab ready for the next", async
   }
 });
 
-test("a start whose answer is lost is stopped, not sent twice, and a check frees the panel", async ({ page, robot }) => {
+test("a start whose answer is lost is stopped, not sent twice, and the panel frees itself", async ({ page, robot }) => {
   const everything = cleaningPanel(page).getByRole("button", { name: "Clean everything", exact: true });
   const sent = await received(robot);
   await robot.step("lose_next_reply");
@@ -146,7 +151,7 @@ test("a start whose answer is lost is stopped, not sent twice, and a check frees
   await expect.poll(() => received(robot)).toBe(sent + 3);
   await robot.step("arrive_at_dock");
   await pageShows(page, "docked");
-  await expect(cleaningPanel(page).getByRole("button", { name: "Check robot status", exact: true })).toBeEnabled();
+  // It asks nobody to check the robot, and frees itself once the robot is home.
   await panelIsFree(page);
   expect(await received(robot)).toBe(sent + 3);
 });

@@ -111,9 +111,33 @@ def history_record(robot: Mapping[str, Any], run: LastRun) -> dict[str, Any]:
         # The run's own mission when another task took over, so history can
         # tell the two apart.
         record["session_hash"] = run.checkpoint.session_hash
-    record["rooms"] = run_rooms(robot, run)
+    record["rooms"] = _repeatable_rooms(run, run_rooms(robot, run))
     record["areas"] = run_areas(robot, run)
     return record
+
+
+def _repeatable_rooms(run: LastRun, rooms: list[RunItem]) -> list[dict[str, Any]]:
+    """Save what each room was asked for beside its result, so Repeat can ask again.
+
+    A room cleaned on tiptoe keeps none: a list of rooms can't ask for that.
+    """
+    checkpoint = run.checkpoint
+    planned: dict[str, dict[str, Any]] = {}
+    if checkpoint is not None and not (checkpoint.data or {}).get("tiptoe_rooms"):
+        for room in map(_mapping, checkpoint.rooms or ()):
+            if isinstance(room_id := room.get("room_id"), str):
+                asked = {
+                    key: value
+                    for key in ("room_id", "cleaning_mode", "coverage_setting")
+                    if isinstance(value := room.get(key), str)
+                }
+                planned.setdefault(room_id, asked if len(asked) == 3 else {})
+    # run_rooms lists the checkpoint's rooms first, in this order.
+    asked_for = list(planned.values())
+    return [
+        {**(asked_for[index] if index < len(asked_for) else {}), **room}
+        for index, room in enumerate(rooms)
+    ]
 
 
 def update_run_history(
@@ -338,14 +362,14 @@ def native_run_id(key: bytes) -> str:
     return "robot-" + sha256(key).hexdigest()[:20]
 
 
-def last_ended_session(
+def ended_sessions(
     records: Iterable[CleaningSessionRecord],
-) -> CleaningSessionRecord | None:
-    """Use the same robot history ordering for Home and redo_last_clean."""
-    return max(
+) -> list[CleaningSessionRecord]:
+    """Order ended robot sessions, newest first; one without an end is still open."""
+    return sorted(
         (record for record in records if record.session.ended_at),
         key=lambda record: record.session.ended_at or "",
-        default=None,
+        reverse=True,
     )
 
 
@@ -396,11 +420,7 @@ def recent_repeat_sessions(
     records: Iterable[CleaningSessionRecord],
 ) -> list[tuple[CleaningSessionRecord, RepeatTarget]]:
     """Return verified targets from the five most recent ended robot sessions."""
-    ended = sorted(
-        (record for record in records if record.session.ended_at),
-        key=lambda record: record.session.ended_at or "",
-        reverse=True,
-    )
+    ended = ended_sessions(records)
     return [
         (record, target)
         for record in ended[:5]

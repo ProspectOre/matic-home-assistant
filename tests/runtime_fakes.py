@@ -6,13 +6,15 @@ projection read, so tests change state instead of removing members.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 from custom_components.matic_robot.client.commands import CleaningMode, CoverageSetting
+from custom_components.matic_robot.client.models import CleaningSessionRecord
+from custom_components.matic_robot.repeat_clean import RepeatOffers, repeat_cleans
 from custom_components.matic_robot.slam_decoded_map import DecodedMap
 from custom_components.matic_robot.slam_history_format import SlamHistorySnapshot
 from custom_components.matic_robot.stores import LiveState, Store
@@ -219,3 +221,20 @@ def entity_room_catalog() -> FloorSegmentCatalog:
     catalog = FloorSegmentCatalog()
     catalog._store = MagicMock()
     return catalog
+
+
+def repeat_from_records(
+    _serial: str, records: Iterable[CleaningSessionRecord]
+) -> RepeatOffers:
+    """Offer Repeat as a home without any run of its own does."""
+    return repeat_cleans({}, records)
+
+
+def mock_plan_history() -> SimpleNamespace:
+    """Return the plan history of a home without any run of its own."""
+    return SimpleNamespace(
+        snapshot=MagicMock(return_value={}),
+        running_run=MagicMock(return_value=None),
+        next_run_estimate_seconds=MagicMock(return_value=None),
+        repeat_cleans=repeat_from_records,
+    )

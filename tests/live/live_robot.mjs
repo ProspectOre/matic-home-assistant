@@ -58,15 +58,11 @@ export async function openMaticMap(page, hash = "") {
 }
 
 /**
- * Waits until the docked robot can be sent out, checking its status as a person would if a command went unconfirmed.
- * Matic Map refuses a check in the 20 seconds after that command.
+ * Waits until the docked robot can be sent out. After a command nobody confirmed, Matic Map asks the robot by itself,
+ * from 20 seconds after that command.
  */
 export async function panelIsFree(page) {
-  const check = cleaningPanel(page).getByRole("button", { name: "Check robot status", exact: true });
-  await expect(async () => {
-    if (await check.isVisible()) await check.click({ timeout: 1_000 });
-    await expect(cleaningPanel(page).getByRole("button", { name: "Clean everything", exact: true })).toBeEnabled({ timeout: 3_000 });
-  }).toPass({ timeout: 40_000 });
+  await expect(cleaningPanel(page).getByRole("button", { name: "Clean everything", exact: true })).toBeEnabled({ timeout: 40_000 });
 }
 
 /** Clicks the map at a point in the robot's metres. */

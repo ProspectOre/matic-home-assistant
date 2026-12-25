@@ -22,6 +22,7 @@ from .plan_repository import (
     PlanRepository,
 )
 from .plan_schema import RunSummary
+from .repeat_clean import RepeatOffers, repeat_cleans
 from .run_control import (
     RunControl,
 )
@@ -134,6 +135,12 @@ class PlanHistory:
             native,
             manual=is_manual_room_sequence_plan_id,
         )
+
+    def repeat_cleans(
+        self, serial_number: str, native: Sequence[CleaningSessionRecord]
+    ) -> RepeatOffers:
+        """Return the last clean Repeat can offer, and the recent ones."""
+        return repeat_cleans(self.repository.robot(serial_number), native)
 
     def session_starter(
         self, serial_number: str, session: CleaningSession

@@ -76,6 +76,7 @@ export class EffectController {
   #queueLiveLoad: Promise<void> | null = null;
   #preferenceUser = "";
   #disposed = false;
+  #holdWatched = false;
   #hostConnected = true;
   #accessDenied = false;
   #storeUnsubscribe: (() => void) | null = null;
@@ -281,6 +282,14 @@ export class EffectController {
     }, (comparison) => this.selectFloor("current").then(() => { if (comparison) this.#spatialResources.startPolling(); }));
     this.#storeUnsubscribe = store.subscribe((state) => {
       this.#entry.observe(state);
+      if (state.unconfirmedStart && state.command === "failed" && state.holdReason !== "failed" && !this.#holdWatched) {
+        this.#holdWatched = true;
+        // A browser can keep a failed chunk for as long as the page is open, so only a reload helps.
+        // The next hold tries once more, which also makes it say so.
+        void import("./motion-status").then(({ watchHold }) => watchHold(this.#store, this.#motion, () => this.#projection,
+          (path, signal) => this.#backend.readMotionStatus(path, signal), () => this.#disposed))
+          .catch(() => { this.#holdWatched = false; this.#store.dispatch({ type: "result", holdReason: "failed" }); });
+      }
       this.#observePreferences(state);
       if (state.map.available && state.dataMode === "live" && (state.activity === "cleaning" && state.optionalUiReady
         || state.activity === "docked" && !canShowExactPose(state))) void this.#runResources();
@@ -987,13 +996,6 @@ export class EffectController {
             void this.loadHomePins();
           }
           if (!this.#accessDenied && state.resources.catalog.status === "ready") this.#workspace.retry();
-          const { settleStatusRecheck } = await import("./motion-status");
-          await settleStatusRecheck(this.#store, entryId, this.#motion, () => this.#projection,
-            path => this.#backend.readMotionStatus(path), () => this.#disposed);
-        } catch {
-          if (!this.#disposed && this.#store.value.selection.entryId === entryId && this.#store.value.unconfirmedStart) {
-            this.#store.dispatch({ type: "result", notice: actionUnconfirmedNotice });
-          }
         } finally {
           if (!this.#disposed) this.#store.dispatch({ type: "result", rechecking: false });
         }

@@ -61,7 +61,7 @@ test("a refused command says so on the card", async ({ page }) => {
   const card = await loadCard(page, { scenario: "household-cleaning" });
   await page.evaluate(() => { window.__card.fails = true; });
   await button(card, "Stop cleaning").click();
-  await expect(card.getByRole("alert")).toHaveText("Check whether the robot stopped.");
+  await expect(card.getByRole("alert")).toHaveText("Stop wasn't confirmed. The robot may still be moving.");
   expect(await mark(card.getByRole("alert"))).toEqual({ color: await tokenColor(card.getByRole("alert"), "--ms-danger"), drawn: true });
 });
 
