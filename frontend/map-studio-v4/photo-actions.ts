@@ -644,7 +644,7 @@ export class PhotoActions extends LitElement {
           this.#message = this.#t("v4_tours_last_failed", "This device couldn't remember the route, so Run again won't offer it. Check browser storage before the next check.");
         }
       }
-      await this.refresh(false);
+      void this.refresh(false); // Not awaited: whoever leaves Photos during this read keeps the stops.
     } catch (error) {
       if (!signal.aborted) this.#fail((error as { translation_key?: string })?.translation_key, tour);
     } finally {
