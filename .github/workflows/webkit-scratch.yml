@@ -1,0 +1,44 @@
+name: Live flows scratch
+on:
+  push:
+    branches: [claude/final-live-run-179817911611620]
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [chromium-desktop, chromium-phone, chromium-tablet, webkit-desktop, webkit-phone, webkit-tablet]
+        specs:
+          - matic_map
+          - dashboard_card go_to_spot household languages map_edits map_history photos plans robot_settings
+          - recovery running_clean interruptions
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+          cache: pip
+      - run: |
+          python -m pip install -q uv
+          uv sync -q --locked
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+          npm ci
+          npm run -s build:map-studio-v4
+          npx playwright install --with-deps ${{ startsWith(matrix.project, 'webkit') && 'webkit' || 'chromium' }} > /dev/null
+      - run: npx playwright test --config playwright.webkit.scratch.mjs --project=${{ matrix.project }} $(printf 'tests/live/%s.spec.mjs ' ${{ matrix.specs }})
+        env:
+          WEBKIT_DISABLE_DMABUF_RENDERER: "1"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: results-${{ strategy.job-index }}
+          path: test-results/
+          if-no-files-found: ignore
