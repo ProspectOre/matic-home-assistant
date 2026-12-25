@@ -159,6 +159,17 @@ test("Save never replaces a saved spot with a different one", async ({ page }) =
   await expect.poll(async () => (await writes(page)).map(({ method, path }) => `${method} ${path.split("/").at(-1)}`)).toEqual(["PUT v2", "POST viewpoints"]);
 });
 
+test("a saved spot tapped for a new photo has nothing to save until it is turned", async ({ page }) => {
+  const panel = await mount(page);
+  const { actions, button } = photos(panel);
+  await button("Choose a spot").click();
+  await tap(page, panel, 1, 0.5);
+  await expect(actions.locator(".spots li bdi")).toHaveText(["Back door"]);
+  await expect(button("Save")).toHaveCount(0);
+  await button("Turn left").click();
+  await expect(button("Save")).toBeVisible();
+});
+
 test("Start on a saved spot sends that spot", async ({ page }) => {
   const panel = await mount(page);
   await photos(panel).button("Start Back door").click();

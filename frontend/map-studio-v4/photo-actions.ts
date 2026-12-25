@@ -253,7 +253,9 @@ export class PhotoActions extends LitElement {
   }
 
   #saveControls(s: Settings) {
-    if (!this.mapKey || !this.mapData || !this.#validRoute(s,this.#stops) || (this.#unchanged() && !this.#showSave)) return nothing;
+    // A saved spot used as it is has nothing to save.
+    const kept = this.#unchanged() || (this.#savesSpot && "viewpoint" in this.#stops[0]!);
+    if (!this.mapKey || !this.mapData || !this.#validRoute(s,this.#stops) || (kept && !this.#showSave)) return nothing;
     if (!this.#showSave) return html`<button class="ms-btn compact save-route" ?disabled=${this.#busy || !this.haConnected} @click=${async () => {
       // A trip made from a saved spot is a new thing, so it doesn't take the spot's name.
       this.#routeName = this.#editing && ("stops" in this.#editing || this.#savesSpot) ? this.#editing.name : "";
@@ -521,6 +523,7 @@ export class PhotoActions extends LitElement {
       this.#set(updated);
       this.#stops = this.#stops.filter(stop => "room" in stop ? !updated.blocked.includes(stop.room)
         : this.#views(updated).some(view => view.id === stop.viewpoint));
+      this.#edited();
       this.#draft = null;
       if (!updated.allowed) this.#clear();
       this.#open(this.#returnTo);
