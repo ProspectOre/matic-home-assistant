@@ -36,7 +36,7 @@ const row = (title: unknown, detail: string, entityId: string) => html`<button c
  */
 export const robotDetails = (t: Translate, state: WorkspaceState) => {
   const { firmware, firmware_check: check } = state.robotDetails;
-  const alert = state.robotAlert;
+  const alert = state.robotAlert === "lid_open" ? null : state.robotAlert;
   const installed = firmware?.[1].attributes?.installed_version;
   const about = [
     typeof installed === "string" && installed ? t("v4_firmware_version", "Firmware {version}", { version: installed }) : null,

@@ -48,6 +48,27 @@ test("a robot problem names the alert and its fix, and keeps the map in view", a
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
 });
 
+test("an open lid names itself and offers no Resume until it is closed", async ({ page }) => {
+  const initial = states("lid_open");
+  initial["vacuum.synthetic"].state = "paused";
+  const fixture = await installPanelFixture(page, { initialRobotStates: initial });
+  await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
+  const panel = page.locator(fixture.panelTag);
+  const status = panel.locator("matic-map-shell-v4").getByRole("complementary", { name: "Cleaning panel" });
+  const resume = status.getByRole("button", { name: "Resume", exact: true });
+  await expect(status.locator(".now-title")).toHaveText("Lid is open");
+  await expect(status.locator(".now-detail")).toHaveText("Close the lid to carry on.");
+  await expect(resume).toHaveAttribute("aria-disabled", "true");
+  await expect(status.getByRole("button", { name: "Stop cleaning", exact: true })).toBeEnabled();
+  await panel.evaluate((element) => {
+    const next = structuredClone(element.hass.states);
+    next["sensor.synthetic_robot_alert"].state = "none";
+    element.hass = { ...element.hass, states: next };
+  });
+  await expect(status.locator(".now-title")).toHaveText("Paused");
+  await expect(resume).toBeEnabled();
+});
+
 test("a full bag shows one fix even with a read-only map @mobile", async ({ page }) => {
   const gallery = await loadGallery(page, { scenario: "problem", narrow: true });
   await settleWorkspace(gallery);

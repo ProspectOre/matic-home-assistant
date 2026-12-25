@@ -237,7 +237,7 @@ class LegOutcomeObserver:
             self._overflowed = True
 
     def _classify(self, state: RobotOperationalState | None) -> None:
-        if self._closed or self._fault is not None or state is None:
+        if self._closed or self._fault or state is None or state.stopped_by_lid:
             return
         activity = state.activity
         if activity in {RobotActivity.CLEANING, RobotActivity.PAUSED}:

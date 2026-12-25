@@ -1030,6 +1030,7 @@
         'none',
         'bag_missing',
         'bag_full',
+        'lid_open',
         'unknown',
       ]),
       'state': 'none',

@@ -2422,5 +2422,6 @@ def test_robot_alert_sensor_names_known_codes_and_keeps_unknown_ones() -> None:
         "none",
         "bag_missing",
         "bag_full",
+        "lid_open",
         "unknown",
     ]

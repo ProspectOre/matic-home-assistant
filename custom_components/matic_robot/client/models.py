@@ -112,12 +112,19 @@ class CuesIntent(StrEnum):
     UNKNOWN = "unknown"
 
 
-# Robot error-list codes with a verified meaning, from the native
-# KabukiDisplayedError mapping in the Matic 1.167.0 Android client. Every
-# other code (live firmware also sends 207 and 304) is reported as unknown.
 _CHARGING_TO_RESUME = (120, 302)
 
-ROBOT_ALERTS: dict[int, str] = {205: "bag_missing", 206: "bag_full"}
+# A robot sent this from the moment its lid was opened until it was closed.
+LID_OPEN_ERROR = 207
+
+# Robot error-list codes with a verified meaning: the bag codes from the native
+# KabukiDisplayedError mapping in the Matic 1.167.0 Android client, the lid from
+# a robot. Every other code (live firmware also sends 304) is reported as unknown.
+ROBOT_ALERTS: dict[int, str] = {
+    205: "bag_missing",
+    206: "bag_full",
+    LID_OPEN_ERROR: "lid_open",
+}
 ROBOT_ALERT_OPTIONS = ("none", *ROBOT_ALERTS.values(), "unknown")
 
 
@@ -145,6 +152,8 @@ class RobotOperationalState:
     following_person: bool | None = None
     bag_full: bool | None = None
     bag_missing: bool | None = None
+    # As last reported: unlike ``error_codes``, it waits for no second sighting.
+    lid_open: bool = False
     heading_to_sink: bool = False
     waiting_for_refill: bool = False
     # Unnamed codes carried over from the dock; see ``StandingErrors``.
@@ -161,6 +170,36 @@ class RobotOperationalState:
     def refill_trip(self) -> bool:
         """Return whether the robot left its clean to get its water refilled."""
         return self.cleaning and (self.heading_to_sink or self.waiting_for_refill)
+
+    @property
+    def held_by_lid(self) -> bool:
+        """Return whether the robot stands still in its clean with the lid open.
+
+        The robot reports no pause for it. It keeps its task flag, drops its
+        cleaning phase, and cleans on by itself once the lid is closed.
+        """
+        return (
+            self.lid_open
+            and self.cleaning_phase is None
+            and self.activity is RobotActivity.CLEANING
+        )
+
+    @property
+    def stopped_by_lid(self) -> bool:
+        """Return whether an open lid is all that says why the robot stopped.
+
+        What became of its clean shows once the lid is closed.
+        """
+        return (
+            self.lid_open
+            and self.activity in {RobotActivity.READY, RobotActivity.ERROR}
+            and not set(self.blocking_error_codes) - {LID_OPEN_ERROR}
+        )
+
+    @property
+    def shown_activity(self) -> RobotActivity:
+        """Return the activity to show people; runs follow ``activity``."""
+        return RobotActivity.PAUSED if self.held_by_lid else self.activity
 
     @property
     def activity(self) -> RobotActivity:
@@ -261,7 +300,14 @@ class RobotOperationalState:
     @property
     def alerts(self) -> tuple[str, ...]:
         """Return named robot alerts, with ``unknown`` for unmapped codes."""
-        return tuple(ROBOT_ALERTS.get(code, "unknown") for code in self.error_codes)
+        return (
+            *(
+                ROBOT_ALERTS.get(code, "unknown")
+                for code in self.error_codes
+                if code != LID_OPEN_ERROR
+            ),
+            *((ROBOT_ALERTS[LID_OPEN_ERROR],) if self.lid_open else ()),
+        )
 
     @property
     def cleaning_phase(self) -> CleaningPhase | None:
@@ -283,7 +329,7 @@ class RobotOperationalState:
         return next(
             (name for name in self.alerts if name != "unknown"),
             # One the robot carries on its dock asks nothing of anyone.
-            "unknown" if self.blocking_error_codes else "none",
+            "unknown" if set(self.blocking_error_codes) - {LID_OPEN_ERROR} else "none",
         )
 
 

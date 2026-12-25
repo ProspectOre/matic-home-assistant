@@ -85,9 +85,9 @@ const robotRunStatus = (metrics: ReadonlyMap<string, HassEntityLike>): RobotRunS
   return phase || percent !== null || remainingSeconds !== null ? { phase, percent, remainingSeconds } : null;
 };
 
-// The Robot alert sensor names a bag alert; `unknown`, `none` and an unavailable sensor name nothing.
+// The Robot alert sensor names a bag alert or an open lid; `unknown`, `none` and an unavailable sensor name nothing.
 const robotAlertFor = (state: string | undefined): RobotAlert | null =>
-  state === "bag_full" || state === "bag_missing" ? state : null;
+  state === "bag_full" || state === "bag_missing" || state === "lid_open" ? state : null;
 
 /** The selected entry's entities, by the value of their `attribute`; a value two entities share counts as missing. */
 const entryEntities = (

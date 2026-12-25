@@ -204,8 +204,13 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
 - **Charging in the middle of a clean.** While the robot charges to resume, a
   plan holds the room and its clock, so Smart Stop and the room's usual time no
   longer count the charging.
-- **Robot alert.** Names a full or missing bag. Either one raises a Repair with
-  the fix, which clears when the robot stops reporting it.
+- **Robot alert.** Names a full or missing bag, or an open lid. A bag alert
+  raises a Repair with the fix, which clears when the robot stops reporting it.
+- **An open lid in the middle of a clean.** The vacuum shows paused and Matic
+  Map says to close the lid. The robot carries on by itself once it's closed, as
+  one did in a plan run. Start is refused meanwhile, because it would replace
+  the clean. An automation that waits for the vacuum to start cleaning can run
+  again when the lid is closed.
 - **A full bag in the middle of a clean.** While the robot is paused with its
   clean kept, the plan and the room's clock wait too, and Matic Map says to
   replace the bag. Home Assistant never restarts the robot by itself. If the
@@ -377,6 +382,8 @@ These pass on the simulated robot only. If one goes wrong for you, please
 - **Charging in the middle of a plan.** The room and its clock should wait.
 - **A bag that fills up in the middle of a plan, on this version.** An earlier
   build waited through one on a robot.
+- **What Home Assistant shows while the lid is open.** A plan run on a robot
+  carried on through an open lid, but showed cleaning and an unknown alert.
 - **A Matic app schedule starting at a time set from Home Assistant.** Adding,
   changing, switching and removing cleaning and refill schedules worked on a
   robot.

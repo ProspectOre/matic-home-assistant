@@ -455,8 +455,10 @@ class Heartbeat:
         operational = self._session.state.value.operational
         self._session_tracker.update(
             cleaning=operational.cleaning,
-            # A water refill holds the clean and its clock as a pause does.
-            paused=operational.paused or operational.refill_trip,
+            # A refill or an open lid holds the clean and its clock as a pause does.
+            paused=operational.paused
+            or operational.refill_trip
+            or operational.held_by_lid,
             returning=operational.returning,
             charging=operational.is_charging,
             low_charge=operational.low_charge,

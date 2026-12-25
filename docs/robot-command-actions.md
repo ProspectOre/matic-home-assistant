@@ -31,6 +31,10 @@ the room and its clock until the robot is back. Refill the tank and close the
 lid, and the clean carries on. Start is refused during the trip, because it
 would replace the clean the robot is holding.
 
+The vacuum also shows paused while the robot's lid is open during a clean, and
+**Robot alert** says so. The robot reports no pause itself, so a plan run keeps
+running. Close the lid, and the clean carries on. Start is refused until then.
+
 ```yaml
 actions:
   - action: vacuum.send_command

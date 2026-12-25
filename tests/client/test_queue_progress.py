@@ -106,6 +106,17 @@ def test_a_room_is_reached_after_a_stay_with_a_phase(clean: Clean):
     assert clean.on() == (STUDY, False)
 
 
+def test_time_with_the_lid_open_is_not_time_spent_cleaning(clean: Clean):
+    clean.begins()
+    clean.cleans("Kitchen")
+    clean.says("Study", phase=True)
+    clean.says("Study", after=5, cleaning=True, lid_open=True)
+    clean.says("Study", phase=True, after=52)
+    assert clean.on() == (KITCHEN, False)
+    clean.says("Study", phase=True, after=30)
+    assert clean.on() == (STUDY, True)
+
+
 @pytest.mark.parametrize("settled", [False, True])
 def test_a_room_named_again_counts_once_the_robot_stayed(clean: Clean, settled: bool):
     clean.begins()

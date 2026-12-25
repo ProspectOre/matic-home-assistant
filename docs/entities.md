@@ -103,7 +103,7 @@ Code 207's lid meaning is physically confirmed. Matic app 1.182.1 maps
 220 to mopping water unavailable; broader firmware coverage remains unqualified. Recorded activity keeps their numeric codes after clearing.
 
 **Robot alert** names the alert when its code has a known meaning (bag full,
-bag missing) and shows Unknown alert otherwise. Its `unknown_codes_seen`
+bag missing, lid open; the lid as soon as the robot reports it) and shows Unknown alert otherwise. Its `unknown_codes_seen`
 attribute keeps when each unmapped code first and most recently started, so a
 code can be named later by matching it to what the Matic app showed at that time.
 A full or missing bag also raises a Repair with the fix, which clears when the

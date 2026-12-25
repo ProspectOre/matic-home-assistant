@@ -288,7 +288,7 @@ def _robot_summary(hass: HomeAssistant, entry: MaticConfigEntry) -> JsonObjectTy
     manager = runtime.cleaning_plans
     snapshot = manager.history.snapshot(serial_number)
     robot_summary: dict[str, object] = {
-        "activity": operational.activity.value,
+        "activity": operational.shown_activity.value,
         "battery_percentage": operational.battery_percentage,
         "current_room": operational.current_area,
         "previous_room": operational.previous_area,
