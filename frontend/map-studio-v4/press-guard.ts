@@ -25,7 +25,7 @@ const within = ({ left, right, top, bottom }: DOMRect, { clientX: x, clientY: y 
 let last: Press | undefined;
 let touch = false;
 let held = false;
-let pressed: (Pick<Press, "control" | "name"> & { readonly box: DOMRect }) | undefined;
+let pressed: (Pick<Press, "control" | "name"> & { readonly box: DOMRect | null }) | undefined;
 
 window.addEventListener("pointerdown", (event) => {
   // Only the first finger of a touch clicks.
@@ -33,13 +33,14 @@ window.addEventListener("pointerdown", (event) => {
   touch = event.pointerType !== "mouse";
   held = false;
   const control = touch ? controlOf(event) : undefined;
-  pressed = control && { control, name: nameOf(control), box: control.getBoundingClientRect() };
+  pressed = control && { control, name: nameOf(control), box: event.pointerType === "pen" ? control.getBoundingClientRect() : null };
 }, true);
 window.addEventListener("keydown", (event) => { held = event.repeat; }, true);
 window.addEventListener("click", (event) => {
   const control = controlOf(event);
   // Sliding a pen off the button to cancel clicks what holds both places: that is no press.
-  const from = event.detail && pressed && within(pressed.box, event) ? pressed : undefined;
+  // A finger that slides away never clicks.
+  const from = event.detail && pressed && (!pressed.box || within(pressed.box, event)) ? pressed : undefined;
   pressed = undefined;
   if (from && control !== from.control && (!control || nameOf(control) !== from.name)) {
     event.preventDefault();

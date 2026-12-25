@@ -423,6 +423,19 @@ test("a quick second tap after that lands on nothing that opened @mobile", async
   expect(taps).toEqual({ opened: true, pressed: false });
 });
 
+test("a tap that drifts off the edge of its button stays with it @mobile", async ({ page }) => {
+  const panel = await mountPanel(page, { width: 390, height: 844 });
+  const shell = panel.locator("matic-map-shell-v4");
+  await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.areas.status)).toBe("ready");
+  const area = shell.getByRole("button", { name: "Clean an area", exact: true });
+  const { x, y } = await area.boundingBox();
+  await area.dispatchEvent("pointerdown", { pointerType: "touch", isPrimary: true, bubbles: true, composed: true });
+  // The button moved, and the finger lifts just past where its edge was.
+  await shell.getByRole("button", { name: "Full map", exact: true }).dispatchEvent("click", { clientX: x + 20, clientY: y - 6,
+    detail: 1, bubbles: true, composed: true, cancelable: true });
+  await expect(shell.getByRole("heading", { level: 2, name: "Clean an area", exact: true })).toBeVisible();
+});
+
 test("a second finger on another button does not take over the tap @mobile", async ({ page }) => {
   const panel = await mountPanel(page, { width: 390, height: 844 });
   const shell = panel.locator("matic-map-shell-v4");
