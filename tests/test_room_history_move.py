@@ -2,12 +2,18 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Any
 
+import pytest
+
+from custom_components.matic_robot.daily_room_limit import daily_state
 from custom_components.matic_robot.room_history_move import (
     move_room_history,
     stored_room_moves,
 )
+
+OLD, NEW = "a" * 64, "b" * 64
 
 
 def _at(day: int) -> str:
@@ -22,6 +28,10 @@ def _robot(
         "rotations": {"home": {"rooms": plan_rooms or {}}},
         "last_run": None,
     }
+
+
+def _move(robot: dict[str, Any], moves: dict[str, str]) -> None:
+    move_room_history(robot, moves, dict.fromkeys(moves.values(), NEW))
 
 
 def _tombstone(session: str) -> dict[str, Any]:
@@ -69,7 +79,7 @@ def test_an_unfinished_clean_of_the_new_room_keeps_the_last_finished_one() -> No
         }
     )
 
-    move_room_history(robot, {"old": "new"})
+    _move(robot, {"old": "new"})
 
     assert robot["rooms"] == {
         "old": {"name": "Den"},
@@ -94,7 +104,7 @@ def test_both_rooms_cleans_count_and_the_newer_result_stands() -> None:
         {"old": _timed(20, 500, 600), "new": _timed(23, 700) | {"room_id": "new"}},
     )
 
-    move_room_history(robot, {"old": "new"})
+    _move(robot, {"old": "new"})
 
     assert robot["rooms"] == {"new": {"last_completed": _at(23), "completed_runs": 5}}
     (record,) = robot["rotations"]["home"]["rooms"].values()
@@ -115,7 +125,7 @@ def test_an_undone_edit_brings_the_newer_history_back() -> None:
         {"second": _timed(23, 700), "first": _timed(20, 600)},
     )
 
-    move_room_history(robot, {"second": "first"})
+    _move(robot, {"second": "first"})
 
     assert robot["rooms"]["first"] == {
         "last_completed": _at(23),
@@ -130,7 +140,7 @@ def test_a_room_recreated_twice_joins_all_its_ids() -> None:
         {}, {"first": _timed(10, 500), "second": _timed(15, 600), "x": _timed(9, 1)}
     )
 
-    move_room_history(robot, {"first": "third", "second": "third"})
+    _move(robot, {"first": "third", "second": "third"})
 
     records = robot["rotations"]["home"]["rooms"]
     assert records.keys() == {"third", "x"}
@@ -152,7 +162,7 @@ def test_what_the_robot_reported_stays_one_session() -> None:
     }
     robot = _robot({"old": old, "new": new})
 
-    move_room_history(robot, {"old": "new"})
+    _move(robot, {"old": "new"})
 
     assert robot["rooms"]["new"] == new | {
         "robot_native_mode_tombstones": [_tombstone("a"), _tombstone("b")]
@@ -163,5 +173,81 @@ def test_a_smart_stop_still_docking_finds_its_room() -> None:
     robot = _robot({}, {"old": _timed(20, 600)})
     for target, expected in (("old", "new"), ("other", "other")):
         robot["last_run"] = {"smart_stop_target": {"kind": "room", "id": target}}
-        move_room_history(robot, {"old": "new"})
+        _move(robot, {"old": "new"})
         assert robot["last_run"]["smart_stop_target"]["id"] == expected
+
+
+def _receipt(hour: int, identity: str | None = OLD) -> dict[str, Any]:
+    return {"at": f"2026-12-20T{hour:02}:00:00+00:00", "identity": identity}
+
+
+def _allowance(robot: dict[str, Any]) -> dict[str, Any]:
+    now = datetime(2026, 12, 20, 20, tzinfo=UTC)
+    return dict(daily_state(robot, "new", NEW, now=now, timezone=UTC))
+
+
+def test_a_daily_limit_follows_with_the_cleans_counted_today() -> None:
+    robot = _robot({}) | {
+        "daily_room_limits": {"old": {"identity": OLD, "limit": 2}},
+        "daily_room_completions": {
+            "old": {"receipts": [_receipt(9)]},
+            "new": {"receipts": [_receipt(12, NEW)]},
+        },
+    }
+    assert stored_room_moves(robot, {"old": "new"}) == {"old": "new"}
+
+    _move(robot, {"old": "new"})
+
+    assert _allowance(robot) == {"limit": 2, "completed_today": 2, "reached": True}
+    assert stored_room_moves(robot, {"old": "new"}) == {}
+
+
+def test_a_limit_set_for_the_new_room_stands() -> None:
+    robot = _robot({}) | {
+        "daily_room_limits": {
+            "old": {"identity": OLD, "limit": 1},
+            "new": {"identity": NEW, "limit": 3},
+        },
+        "daily_room_completions": {"old": {"receipts": [_receipt(9)]}},
+    }
+
+    _move(robot, {"old": "new"})
+
+    assert _allowance(robot) == {"limit": 3, "completed_today": 1, "reached": False}
+
+
+HELD = "2026-12-22T00:00:00+00:00"
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ("damaged", {}),
+        ({}, "damaged"),
+        ("damaged", None),
+        ({"receipts": "damaged"}, {"receipts": []}),
+        ({"receipts": []}, {"receipts": "damaged"}),
+        ({"receipts": [_receipt(9, None)]}, {}),
+        ({"unknown_time_until": HELD}, {"unknown_time_until": _at(1)}),
+        ({"unknown_time_until": _at(1)}, {"unknown_time_until": "damaged"}),
+    ],
+)
+def test_evidence_that_cannot_be_counted_still_closes_the_day(
+    old: object, new: object
+) -> None:
+    robot = _robot({}) | {
+        "daily_room_limits": {"old": {"identity": OLD, "limit": 2}},
+        "daily_room_completions": {"old": old} | ({} if new is None else {"new": new}),
+    }
+
+    _move(robot, {"old": "new"})
+
+    assert _allowance(robot)["reason"] == "completion_history_unverified"
+
+
+def test_a_damaged_limit_stays_closed() -> None:
+    robot = _robot({}) | {"daily_room_limits": {"old": "damaged"}}
+
+    _move(robot, {"old": "new"})
+
+    assert _allowance(robot)["reason"] == "invalid_policy"

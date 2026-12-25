@@ -22,6 +22,7 @@ from .plan_model import (
 from .plan_room_repairs import async_save_plan_room_links, plan_room_ids
 from .room_coherence import current_floor_plan
 from .room_history_move import move_room_history, stored_room_moves
+from .room_identity import room_cadence_identity
 
 if TYPE_CHECKING:
     from . import MaticConfigEntry
@@ -120,7 +121,11 @@ class PlanRoomRelinker:
             )
             if not moves:
                 return None
-            move_room_history(self._plans.repository.robot(self._serial_number), moves)
+            move_room_history(
+                self._plans.repository.robot(self._serial_number),
+                moves,
+                {new: room_cadence_identity(floor_plan, new) for new in moves.values()},
+            )
             return True
 
         await self._plans.repository.async_mutate_and_save(self._serial_number, mutate)

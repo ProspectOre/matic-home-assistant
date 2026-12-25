@@ -14,6 +14,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 
 from custom_components.matic_robot.const import DOMAIN
+from custom_components.matic_robot.room_identity import room_cadence_identity
 
 from .hermes_sim import SimulatedRobot
 from .plan_run import PlanRun
@@ -292,7 +293,7 @@ async def test_room_sensors_keep_their_entity_and_history(
 async def test_a_recreated_room_keeps_its_clean_history(
     hass: HomeAssistant, plan: PlanRun, robot: SimulatedRobot, floor: SimFloor
 ) -> None:
-    """The last clean, Smart Order and time estimates follow the room's new ID."""
+    """Its last clean, plan records and daily limit follow the new ID."""
     entry = plan.entry
     registry = er.async_get(hass)
     async with asyncio.timeout(20):
@@ -324,6 +325,14 @@ async def test_a_recreated_room_keeps_its_clean_history(
     def shown() -> list[str]:
         return [hass.states.get(entity_id).state for entity_id in entity_ids]
 
+    def identity(room_id: str) -> str:
+        return room_cadence_identity(entry.runtime_data.session.floor.value, room_id)
+
+    def daily_limit(room_id: str) -> dict[str, Any]:
+        return entry.runtime_data.cleaning_plans.cadence.daily_limit_state(
+            serial, room_id, identity(room_id)
+        )
+
     def stored() -> tuple[dict[str, Any], dict[str, Any]]:
         robot_data = entry.runtime_data.cleaning_plans.repository.robot(serial)
         (rotation,) = robot_data["rotations"].values()
@@ -339,6 +348,15 @@ async def test_a_recreated_room_keeps_its_clean_history(
     robot.arrive_at_dock()
     await plan.outcome()
     await plan.wait_for_docked()
+    limit = await entry.runtime_data.cleaning_plans.cadence.async_set_daily_limit(
+        serial,
+        old,
+        room_identity=identity(old),
+        limit=1,
+        require_current=lambda: True,
+    )
+    # Whether that clean was today is not this test's to say near midnight.
+    assert limit["limit"] == 1
     before = shown()
     assert before[1] == "10.0"
     room_history, plan_history = stored()
@@ -354,6 +372,7 @@ async def test_a_recreated_room_keeps_its_clean_history(
     new = (await _show(hass, plan, robot, edited))["Study"]
 
     assert new != old
+    assert daily_limit(new) == limit
     room_history, plan_history = stored()
     assert room_history[new]["last_completed"] == study["last_completed"]
     assert room_history[new]["completed_runs"] == 1
