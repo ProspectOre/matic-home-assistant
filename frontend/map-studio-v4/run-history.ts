@@ -248,7 +248,8 @@ p { margin: 0; }
       this.#pageShown = shown;
       this.dispatchEvent(new CustomEvent("run-page", { detail: !!run }));
       if (run) void this.#focusPage();
-      else if (left) (this.#row(left) ?? this.renderRoot.querySelector<HTMLElement>('[data-launcher="history"]'))?.focus();
+      // A linked clean can lie past the rows shown, or outside the room chosen.
+      else if (left) (this.#row(left) ?? this.renderRoot.querySelector<HTMLElement>("select, button"))?.focus();
     }
     // A refresh or a link can name a clean the history no longer holds.
     if (this._open && !run && this.state.resources.runs.status === "ready") this._open = null;

@@ -40,8 +40,8 @@ test("an Activity link opens the page of a filtered run beyond the first fifty",
   await expect(clean.locator("header")).toContainText("Jan 1");
   await expect(clean.getByRole("heading").first()).toBeFocused();
   await clean.getByRole("button", { name: "Back to Activity" }).click();
-  // Its row is below the first fifty, so the list's own button takes focus.
-  await expect(timeline.getByRole("button", { name: "Map history" })).toBeFocused();
+  // Its row is below the first fifty, so the list's first control takes focus.
+  await expect(timeline.getByRole("combobox", { name: "Room" })).toBeFocused();
 });
 
 for (const leave of ["arrow", "Escape", "Escape with nothing focused", "browser Back", "Activity tab"]) {

@@ -173,6 +173,26 @@ test("a trail read cut off while the page was hidden is asked for again", async 
   expect(asked[1]).toBe(asked[0]);
 });
 
+test("leaving a clean the list doesn't show puts focus on the list", async ({page}) => {
+  const gallery = await loadGallery(page, {scenario:"runs"});
+  await gallery.evaluate(el => {
+    const state = el.getWorkspaceSnapshot();
+    const {runs} = state.resources;
+    const [run] = runs.value.runs;
+    // Offline, so Map history isn't there to take focus.
+    el.replaceWorkspaceState({...state, host:{...state.host, connected:false}, selection:{...state.selection, runId:"clean-59"},
+      resources:{...state.resources, runs:{...runs, value:{...runs.value,
+        runs:Array.from({length:60}, (_, index) => ({...run, id:`clean-${index}`, trail:null, trails:[]}))}}}});
+  });
+  await gallery.getByRole("button", {name:"Back to Activity"}).click();
+  await expect(gallery.locator("[data-run]")).toHaveCount(50);
+  await expect.poll(() => gallery.evaluate(el => {
+    let active = el.shadowRoot.activeElement;
+    while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+    return active?.localName ?? null;
+  })).toMatch(/^(select|button)$/u);
+});
+
 test("the map draws a past trail only while its clean is open", async ({page}) => {
   const gallery = await loadGallery(page, {scenario:"runs"});
   const trail = () => gallery.evaluate(el => el.getWorkspaceSnapshot().trail?.id ?? null);
