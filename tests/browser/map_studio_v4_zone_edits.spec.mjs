@@ -221,6 +221,26 @@ test("leaving a drawing asks first, and discarding it sends nothing", async ({ p
   expect(await page.evaluate(() => Object.keys(localStorage).filter((key) => /draft/iu.test(key)))).toEqual([]);
 });
 
+test("a zone being sent can't be edited from the keyboard or the map", async ({ page }) => {
+  const panel = await mount(page, [{ status: 409, error: "zone_near_dock" }]);
+  await openDrawing(page, panel);
+  await drawPoints(page, panel);
+  const circles = await drawn(panel);
+  await gate(page);
+  await add(panel).click();
+  await expect.poll(() => requests(page)).toHaveLength(1);
+  await panel.getByRole("region", { name: "Interactive map", exact: true }).focus();
+  for (const key of ["d", "e", "Control+z"]) {
+    await page.keyboard.press(key);
+    await tap(page, panel, 0.6, 1.1);
+    expect(await drawn(panel)).toEqual(circles);
+    await expect(tool(panel, "pan")).toHaveAttribute("aria-pressed", "true");
+  }
+  await openGate(page);
+  await expect(panel.getByRole("complementary").getByRole("alert")).toContainText("too close to the dock");
+  expect(await drawn(panel)).toEqual(circles);
+});
+
 test("a map that changes stops the zone", async ({ page }) => {
   const panel = await mount(page);
   await openDrawing(page, panel);
