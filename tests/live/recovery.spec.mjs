@@ -44,8 +44,13 @@ test("a robot that drops off the network mid-clean is shown offline, then follow
 test("Home Assistant restarts in the middle of a clean and rejoins it", async ({ page, robot }) => {
   await cleanBothRooms(page, robot);
   const sent = await received(robot);
-  await page.evaluate(() => document.querySelector("home-assistant").hass.callService("homeassistant", "restart").catch(() => null));
-  await expect.poll(async () => (await workspaceState(page))?.host?.connected, { timeout: 60_000 }).toBe(false);
+  // The gap can last about a second, too short for a check once a second to be sure of it.
+  await page.evaluate(() => {
+    const { hass } = document.querySelector("home-assistant");
+    hass.connection.addEventListener("disconnected", () => { window.sawRestart = true; });
+    return hass.callService("homeassistant", "restart").catch(() => null);
+  });
+  await expect.poll(() => page.evaluate(() => window.sawRestart === true), { timeout: 60_000 }).toBe(true);
   // The robot finishes a room while nobody is watching.
   await robot.step("finish_room");
   await expect.poll(async () => (await workspaceState(page))?.host?.connected, { timeout: 90_000 }).toBe(true);

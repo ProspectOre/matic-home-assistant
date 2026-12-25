@@ -257,8 +257,8 @@ async function workspaceStreamEvidence(page, entryId) {
     // transient missing observation so expect.poll can retry; surface auth,
     // API, and closed-browser failures unchanged.
     const message = error instanceof Error ? error.message : String(error);
-    // 3 is Home Assistant's "connection lost", which this read meets when the page is still loading.
-    if (/Execution context was destroyed|Cannot find context with specified id|^page\.evaluate: 3$/mu.test(message)) {
+    // 3 is Home Assistant's "connection lost", and "Load failed" is WebKit's; this read meets both when the page is still loading.
+    if (/Execution context was destroyed|Cannot find context with specified id|^page\.evaluate: (?:3|TypeError: Load failed)$/mu.test(message)) {
       return { status: 0, entry: null, diagnostics: null, capabilities: null };
     }
     throw error;
@@ -776,6 +776,8 @@ test("Home Assistant reconnect restores fresh robot state without replaying comm
     homeAssistantTransport.offline = offline;
     await page.context().setOffline(offline);
   };
+  let scripts = 0;
+  page.on("request", (request) => { if (request.resourceType() === "script") scripts += 1; });
   await page.reload();
   await returnToTasksHome(page);
   await expectReadyToClean(page, robot);
@@ -785,6 +787,12 @@ test("Home Assistant reconnect restores fresh robot state without replaying comm
   await expect.poll(() => workspaceFrames.snapshots).toBeGreaterThan(0);
   await expect.poll(() => workspaceFrames.subscriptions).toBeGreaterThan(0);
   await expectWorkspaceStream(page, robot);
+  // A module cut off while it loads stays broken until the page is reloaded.
+  await expect(async () => {
+    const before = scripts;
+    await page.waitForTimeout(500);
+    expect(scripts).toBe(before);
+  }).toPass({ timeout: 10_000 });
   const snapshotsBeforeDisconnect = workspaceFrames.snapshots;
   const closuresBeforeDisconnect = workspaceFrames.workspaceSocketClosures;
   const homeAssistantClosuresBeforeDisconnect = workspaceFrames.homeAssistantSocketClosures;

@@ -31,6 +31,7 @@ import sys
 import tempfile
 import threading
 from collections import deque
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from time import monotonic
@@ -53,7 +54,7 @@ from custom_components.matic_robot.client import (  # noqa: E402
 from custom_components.matic_robot.client.cleaning_session import (  # noqa: E402
     decode_cleaning_session,
 )
-from tests.e2e import sim_bag, sim_refill  # noqa: E402
+from tests.e2e import sim_bag, sim_lid, sim_refill  # noqa: E402
 from tests.e2e.hermes_sim import (  # noqa: E402
     IDLE_SESSION_KEY,
     RunningSimulator,
@@ -97,11 +98,15 @@ STEPS = frozenset(
         "refill",
         "bag_full",
         "bag_replaced",
+        "open_lid",
+        "close_lid",
+        "leave_lid",
         "cut_link",
         "restore_link",
         "lose_next_reply",
         "map_hall",
         "unmap_hall",
+        "recreate_study",
         "forget_map",
     }
 )
@@ -161,6 +166,32 @@ class LiveRobot(DrivingRobot, EditableRobot):
         """Clear the alert and carry on with the clean."""
         sim_bag.replace_bag(self)
         sim_bag.carry_on(self)
+
+    def open_lid(self) -> None:
+        """Stand still in the middle of the clean with the lid open."""
+        sim_lid.open_lid(self)
+
+    def close_lid(self) -> None:
+        """Clean on by itself."""
+        sim_lid.clean_edges(self)
+
+    def leave_lid(self) -> None:
+        """Report the simulator's own codes again, so the clean can end."""
+        sim_lid.leave_recording(self)
+
+    def recreate_study(self) -> None:
+        """Give the Study a new ID, as when the Matic app draws it again."""
+        floor = self.floor
+        assert floor is not None
+        self.set_floor(
+            replace(
+                floor,
+                rooms=tuple(
+                    replace(room, id=uuid4()) if room.name == "Study" else room
+                    for room in floor.rooms
+                ),
+            )
+        )
 
     def map_hall(self) -> None:
         """Map a third room, as after a new exploration in the Matic app."""
