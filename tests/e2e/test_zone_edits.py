@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import math
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
 from typing import Any
@@ -16,6 +17,7 @@ from custom_components.matic_robot import zone_edits
 from custom_components.matic_robot.client import (
     CannotConnectError,
     MapZone,
+    zone_overlaps_circle,
 )
 from custom_components.matic_robot.client import zone_edits as client_zone_edits
 from custom_components.matic_robot.http import areas_api_url
@@ -60,18 +62,23 @@ async def ask(
         if remove is not None:
             response = await http.delete(f"{url}/{remove}")
         else:
+            circle = {
+                name: changes.pop(name, value)
+                for name, value in (("x", STUDY[0]), ("y", STUDY[1]), ("radius", 0.25))
+            }
             body = {
                 "kind": "no_go",
-                "x": STUDY[0],
-                "y": STUDY[1],
-                "radius": 0.25,
+                "circles": [circle],
                 "map_session_key": map_session_key(plan.entry.runtime_data),
             } | changes
             response = await http.post(url, json=body)
         assert response.headers["Cache-Control"] == "private, no-store, max-age=0"
         if response.status == 204:
             return 204, None
-        return response.status, (await response.json())["error"]
+        answer = await response.json()
+        if response.status == 200:
+            return (200, None) if answer["as_drawn"] else (200, "another shape")
+        return response.status, answer["error"]
 
     return send
 
@@ -88,7 +95,7 @@ async def test_an_added_area_is_shown_and_can_be_removed_again(
 ) -> None:
     stairs = robot.add_zone(square(0.3, 0.3, 0.1), 0, class_value=2)
     kept = robot.add_zone(square(0.3, 1.2, 0.1), 0)
-    assert await ask() == (204, None)
+    assert await ask() == (200, None)
 
     (command,) = robot.received("nogo_command")
     assert (
@@ -123,7 +130,7 @@ async def test_a_pass_through_area_is_never_a_no_go_area(
 ) -> None:
     # A no-go area over the same spot is another kind, so it doesn't count.
     no_go = robot.add_zone(square(*STUDY, 0.5), 0)
-    assert await ask(kind="pass_through") == (204, None)
+    assert await ask(kind="pass_through") == (200, None)
     assert robot.received("nogo_command") == []
     assert len(robot.received("no_clean_command")) == 1
     added = _zones(plan.entry)[-1]
@@ -138,6 +145,80 @@ async def test_a_pass_through_area_is_never_a_no_go_area(
         "0a0515070000001a0100"
     ]
     assert [key for key, _ in robot.entries("zones") or []] == [no_go]
+
+
+def _stroke(
+    *points: tuple[float, float], radius: float = 0.1
+) -> list[dict[str, float]]:
+    return [{"x": x, "y": y, "radius": radius} for x, y in points]
+
+
+@pytest.mark.parametrize("kind", ["no_go", "pass_through", "carpet", "hard_floor"])
+async def test_a_drawn_shape_is_one_zone_with_the_same_shape(
+    plan: PlanRun,
+    robot: EditableRobot,
+    ask: Callable[..., Awaitable[Answer]],
+    kind: str,
+) -> None:
+    # An L, painted in one stroke.
+    steps = [step * 0.08 for step in range(8)]
+    circles = _stroke(
+        *((2.5, 0.3 + step) for step in steps), *((2.5 + step, 0.3) for step in steps)
+    )
+    assert await ask(kind=kind, circles=circles) == (200, None)
+    # One command, however many circles it takes.
+    sent = [
+        command
+        for channel in ("nogo_command", "no_clean_command", "semantics_override")
+        for command in robot.received(channel)
+    ]
+    assert len(sent) == 1
+    telemetry = plan.entry.runtime_data.session.telemetry.value
+    (zone,) = (*telemetry.zones, *telemetry.floor_zones)
+    assert (zone.kind, zone.holes) == (kind, ())
+    assert not zone_overlaps_circle(zone, (3.0, 0.8), 0.2)
+
+    # Removing it removes all of it.
+    assert await ask(remove=region_token(zone)) == (204, None)
+    telemetry = plan.entry.runtime_data.session.telemetry.value
+    assert (*telemetry.zones, *telemetry.floor_zones) == ()
+
+
+async def test_a_ring_keeps_its_hole_and_two_strokes_make_two_zones(
+    plan: PlanRun, robot: EditableRobot, ask: Callable[..., Awaitable[Answer]]
+) -> None:
+    turns = [step * math.tau / 24 for step in range(24)]
+    ring = _stroke(*((3 + 0.4 * math.cos(t), 0.75 + 0.4 * math.sin(t)) for t in turns))
+    assert await ask(circles=ring) == (200, None)
+    (zone,) = _zones(plan.entry)
+    assert len(zone.holes) == 1
+
+    apart = _stroke((2.3, 0.3), (3.7, 1.2))
+    assert await ask(kind="pass_through", circles=apart) == (200, None)
+    assert [zone.kind for zone in _zones(plan.entry)] == [
+        "no_go",
+        "pass_through",
+        "pass_through",
+    ]
+
+
+async def test_a_zone_saved_in_another_shape_says_so(
+    plan: PlanRun, robot: EditableRobot, ask: Callable[..., Awaitable[Answer]]
+) -> None:
+    robot.draws_wider = 0.2
+    assert await ask() == (200, "another shape")
+    # Drawn smaller, the floor the person meant is still open.
+    robot.draws_wider = -0.1
+    assert await ask(kind="pass_through") == (409, "zone_unconfirmed")
+
+
+async def test_every_part_of_a_drawing_keeps_off_the_dock(
+    plan: PlanRun, robot: EditableRobot, ask: Callable[..., Awaitable[Answer]]
+) -> None:
+    (pose,) = plan.entry.runtime_data.session.poses.value.values()
+    circles = _stroke(STUDY, (pose.x, pose.y))
+    assert await ask(circles=circles) == (409, "zone_near_dock")
+    assert robot.received("nogo_command") == []
 
 
 async def test_an_area_that_reads_back_as_the_other_kind_is_not_confirmed(
@@ -170,8 +251,11 @@ async def test_an_edit_that_would_not_fit_the_map_sends_nothing(
     ask: Callable[..., Awaitable[Answer]],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    assert await ask(radius=1.5) == (400, "invalid_request")
-    assert await ask(radius=0.05) == (400, "invalid_request")
+    assert await ask(radius=2.6) == (400, "invalid_request")
+    assert await ask(radius=0.04) == (400, "invalid_request")
+    circles = [{"x": STUDY[0], "y": STUDY[1], "radius": 0.1}] * 513
+    assert await ask(circles=circles) == (400, "invalid_request")
+    assert await ask(circles=[]) == (400, "invalid_request")
     assert await ask(x=10**400) == (400, "invalid_request")
     assert await ask(y=float("nan")) == (400, "invalid_request")
     assert await ask(map_session_key="b" * 64) == (409, "map_changed")
@@ -276,7 +360,7 @@ async def test_stop_does_not_wait_for_an_edit_that_is_still_reading(
         assert robot.received("nogo_command") == []
         stopped.set()
         # Stopped on its dock, the robot is at rest and can take the edit.
-        assert await edit == (204, None)
+        assert await edit == (200, None)
 
 
 async def test_a_zone_that_took_the_id_of_the_one_shown_is_kept(
@@ -383,7 +467,7 @@ async def test_a_zone_the_new_one_touches_keeps_all_it_held(
     x, y = STUDY
     robot.add_zone(square(x - 0.3, y, 0.2), 0)
     # The robot leaves both, side by side.
-    assert await ask() == (204, None)
+    assert await ask() == (200, None)
 
     # It puts the new circle in the place of the one it touches.
     robot.set_collection("zones", [])
@@ -409,7 +493,7 @@ async def test_a_floor_zone_is_added_and_removed_by_its_own_id(
     # It can't shut the robot in, so it may go where the robot stands.
     robot._set_phase(Phase.PARKED)
     pose = next(iter(plan.entry.runtime_data.session.poses.value.values()))
-    assert await ask(kind=kind, x=pose.x, y=pose.y, radius=0.15) == (204, None)
+    assert await ask(kind=kind, x=pose.x, y=pose.y, radius=0.15) == (200, None)
     assert robot.received("nogo_command") == robot.received("no_clean_command") == []
 
     telemetry = plan.entry.runtime_data.session.telemetry.value
@@ -442,7 +526,7 @@ async def test_the_reply_can_be_lost_but_not_the_command(
 ) -> None:
     # The robot acts on the command, and the connection ends before its reply.
     robot.faults.reset("nogo_command", after=1)
-    assert await ask() == (204, None)
+    assert await ask() == (200, None)
     assert len(robot.received("nogo_command")) == 1
 
 
@@ -477,7 +561,7 @@ async def test_a_command_that_never_left_is_said_to_be_unsent(
     client = plan.entry.runtime_data.client
     unreachable = AsyncMock(side_effect=CannotConnectError("down"))
     with monkeypatch.context() as patch:
-        patch.setattr(type(client), "async_add_zone_circle", unreachable)
+        patch.setattr(type(client), "async_add_drawn_zone", unreachable)
         assert await ask() == (409, "zone_not_sent")
         patch.setattr(type(client), "async_get_state", unreachable)
         assert await ask() == (409, "zone_unreadable")
@@ -497,13 +581,13 @@ async def test_an_edit_whose_map_can_not_be_read_is_unconfirmed(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     client = type(plan.entry.runtime_data.client)
-    add = client.async_add_zone_circle
+    add = client.async_add_drawn_zone
 
     async def then_lose_the_map(*args: Any, **kwargs: Any) -> None:
         await add(*args, **kwargs)
         robot.unsupported.add("zones")
 
-    monkeypatch.setattr(client, "async_add_zone_circle", then_lose_the_map)
+    monkeypatch.setattr(client, "async_add_drawn_zone", then_lose_the_map)
     shown = _zones(plan.entry)
     assert await ask() == (409, "zone_unconfirmed")
     assert _zones(plan.entry) == shown
@@ -513,5 +597,5 @@ async def test_two_edits_wait_for_each_other(
     plan: PlanRun, robot: EditableRobot, ask: Callable[..., Awaitable[Answer]]
 ) -> None:
     answers = await asyncio.gather(ask(x=2.4, radius=0.2), ask(x=3.5, radius=0.2))
-    assert answers == [(204, None)] * 2
+    assert answers == [(200, None)] * 2
     assert [zone.region_id for zone in _zones(plan.entry)] == [0, 1]

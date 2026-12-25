@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-import math
 import struct
 
 from .hermes_sim import SimulatedRobot
+from .sim_drawn_region import Region, drawn_regions
 from .sim_mission import (
     bytes_field,
     fixed32_float,
@@ -36,11 +36,15 @@ def zone_key(mission_id: int, region_id: int, class_value: int = 0) -> bytes:
     return key + varint_field(3, class_value) if class_value else key
 
 
-def zone_value(outline: Outline) -> bytes:
-    ring = b"".join(
-        bytes_field(1, fixed32_float(1, x) + fixed32_float(2, y)) for x, y in outline
+def _ring(points: Outline) -> bytes:
+    return b"".join(
+        bytes_field(1, fixed32_float(1, x) + fixed32_float(2, y)) for x, y in points
     )
-    return bytes_field(1, bytes_field(2, ring))
+
+
+def zone_value(outline: Outline, holes: tuple[Outline, ...] = ()) -> bytes:
+    rings = (bytes_field(3, _ring(hole)) for hole in holes)
+    return bytes_field(1, bytes_field(2, _ring(outline)) + b"".join(rings))
 
 
 def _float(payload: bytes, wanted: int) -> float:
@@ -62,16 +66,16 @@ def _read_varints(packed: bytes) -> list[int]:
     return values
 
 
-def _circle_ring(circle: bytes) -> Outline:
-    x, y = (_float(message(circle, 1) or b"", number) for number in (1, 2))
-    radius = _float(circle, 2)
-    return tuple(
-        (
-            x + radius * math.cos(step * math.tau / 32),
-            y + radius * math.sin(step * math.tau / 32),
-        )
-        for step in range(32)
-    )
+def _drawn_circles(drawn: bytes | None) -> list[tuple[float, float, float]]:
+    """Read every circle of a drawn area, which has nothing but circles."""
+    assert drawn
+    circles = []
+    for number, _, circle in read_fields(drawn):
+        assert number == 1
+        assert isinstance(circle, bytes)
+        centre = message(circle, 1) or b""
+        circles.append((_float(centre, 1), _float(centre, 2), _float(circle, 2)))
+    return circles
 
 
 class EditableRobot(SimulatedRobot):
@@ -79,12 +83,14 @@ class EditableRobot(SimulatedRobot):
 
     ``ignore_edits`` takes the command and changes nothing.
     ``lose_on_edit`` names a region that vanishes with the next edit.
+    ``draws_wider`` is how much further than drawn a new region reaches.
     """
 
     def __init__(self) -> None:
         super().__init__()
         self.ignore_edits = False
         self.lose_on_edit: bytes | None = None
+        self.draws_wider = 0.0
         self.floor_zones_made = 0
         self.set_collection("zones", [])
         self.set_collection("semantics_override", [])
@@ -96,12 +102,18 @@ class EditableRobot(SimulatedRobot):
         self._zones([*(self.entries("zones") or []), (key, zone_value(outline))])
         return key
 
-    def add_floor_zone(self, outline: Outline, uuid: bytes, floor_type: int) -> bytes:
+    def add_floor_zone(
+        self,
+        outline: Outline,
+        uuid: bytes,
+        floor_type: int,
+        holes: tuple[Outline, ...] = (),
+    ) -> bytes:
         """Give the robot a carpet or hard-floor zone, as if from the Matic app."""
         assert self.floor is not None
         mission = bytes_field(1, fixed32_int(2, self.floor.mission_id))
         key = mission + bytes_field(2, bytes_field(2, uuid))
-        value = zone_value(outline) + varint_field(2, floor_type)
+        value = zone_value(outline, holes) + varint_field(2, floor_type)
         entries = self.entries("semantics_override") or []
         self.set_collection("semantics_override", [*entries, (key, value)])
         return key
@@ -118,18 +130,23 @@ class EditableRobot(SimulatedRobot):
                 "semantics_override", [entry for entry in entries if entry[0] != key]
             )
             return
-        circle = message(payload, 2, 3, 2, 1)
-        assert circle is not None
+        drawn = self._drawn(message(payload, 2, 3, 2))
         ((_, _, floor_type),) = (
             field for field in read_fields(message(payload, 2) or b"") if field[0] == 2
         )
         assert isinstance(floor_type, int)
-        self.floor_zones_made += 1
-        uuid = b"".join(
-            bytes([number << 3 | 1]) + word.to_bytes(8, "little")
-            for number, word in ((1, 0xA0), (2, self.floor_zones_made))
+        for outline, holes in drawn:
+            self.floor_zones_made += 1
+            uuid = b"".join(
+                bytes([number << 3 | 1]) + word.to_bytes(8, "little")
+                for number, word in ((1, 0xA0), (2, self.floor_zones_made))
+            )
+            self.add_floor_zone(outline, uuid, floor_type, holes)
+
+    def _drawn(self, area: bytes | None) -> list[Region]:
+        return drawn_regions(
+            (x, y, radius + self.draws_wider) for x, y, radius in _drawn_circles(area)
         )
-        self.add_floor_zone(_circle_ring(circle), uuid, floor_type)
 
     def apply_command(self, channel: str, payload: bytes) -> None:
         if channel == "semantics_override":
@@ -159,18 +176,15 @@ class EditableRobot(SimulatedRobot):
             }
             self._zones([zone for zone in zones if zone[0] not in keys])
             return
-        circle = message(payload, 4, 2, 1)
-        assert circle is not None
-        ring = _circle_ring(circle)
-        taken = {key for key, _ in zones}
-        region_id = next(
-            number
-            for number in range(len(zones) + 1)
-            if zone_key(mission_id, number, class_value) not in taken
-        )
-        self._zones(
-            [*zones, (zone_key(mission_id, region_id, class_value), zone_value(ring))]
-        )
+        for outline, holes in self._drawn(message(payload, 4, 2)):
+            taken = {key for key, _ in zones}
+            key = next(
+                key
+                for number in range(len(zones) + 1)
+                if (key := zone_key(mission_id, number, class_value)) not in taken
+            )
+            zones.append((key, zone_value(outline, holes)))
+        self._zones(zones)
 
     def _zones(self, zones: list[tuple[bytes, bytes]]) -> None:
         self.set_collection("zones", zones)

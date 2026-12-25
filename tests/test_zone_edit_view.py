@@ -20,7 +20,8 @@ from custom_components.matic_robot.zone_edit_view import (
     MaticZoneView,
 )
 
-BODY = {"kind": "no_go", "x": 1.5, "y": 2, "radius": 0.3, "map_session_key": "a" * 64}
+CIRCLE = {"x": 1.5, "y": 2, "radius": 0.3}
+BODY = {"kind": "no_go", "circles": [CIRCLE], "map_session_key": "a" * 64}
 
 
 class _Request(dict):
@@ -51,8 +52,11 @@ class _Request(dict):
         None,
         {**BODY, "extra": 1},
         {**BODY, "kind": "stairs"},
-        {**BODY, "x": "1"},
-        {**BODY, "radius": True},
+        {**BODY, "circles": CIRCLE},
+        {**BODY, "circles": [CIRCLE, None]},
+        {**BODY, "circles": [CIRCLE, {**CIRCLE, "x": "1"}]},
+        {**BODY, "circles": [{**CIRCLE, "radius": True}]},
+        {**BODY, "circles": [{"x": 1, "y": 1}]},
         {**BODY, "map_session_key": 5},
     ],
 )

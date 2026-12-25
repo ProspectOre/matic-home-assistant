@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import struct
 from dataclasses import replace
 from unittest.mock import AsyncMock, patch
@@ -18,11 +19,11 @@ from custom_components.matic_robot.client.models import (
 )
 from custom_components.matic_robot.client.zones import (
     MAX_ZONES,
+    DrawnZone,
     decode_zone,
     decode_zones,
     zone_overlaps_circle,
     zone_overlaps_polygon,
-    zones_cover_circle,
     zones_cover_zone,
 )
 from tests.wire_builders import _bfield, _fixed32, _varint, _vfield
@@ -208,21 +209,70 @@ def test_zone_coverage_counts_only_floor_the_robot_can_reach() -> None:
     room = Room("study", "Study", "study", b"", SQUARE)
     floor = FloorPlan(7, "floor", b"", (room,))
     zone = _zone()
-    assert zones_cover_circle((zone,), floor, (1.0, 1.0), 0.5)
+
+    def drawn(x: float = 1.0) -> DrawnZone:
+        return DrawnZone([(x, 1.0, 0.5)], floor)
+
+    assert drawn().held_by((zone,))
     # Past the wall there is nothing to keep the robot out of.
-    assert zones_cover_circle((zone,), floor, (1.9, 1.0), 0.5)
+    assert drawn(1.9).held_by((zone,))
+    assert drawn(2.2).in_a_room
+    assert not drawn(2.6).in_a_room
     # A hole, another floor's zone and no zone at all leave it open.
-    assert not zones_cover_circle((_zone(holes=(HOLE,)),), floor, (1.0, 1.0), 0.5)
+    assert not drawn().held_by((_zone(holes=(HOLE,)),))
     other = replace(zone, mission_id=8)
-    assert not zones_cover_circle((other,), floor, (1.0, 1.0), 0.5)
-    assert not zones_cover_circle((), floor, (1.0, 1.0), 0.5)
-    # Two regions can hold a circle between them.
+    assert not drawn().held_by((other,))
+    assert not drawn().held_by(())
+    # Two regions can hold a shape between them.
     halves = (
         _zone(outline=((0.0, 0.0), (1.0, 0.0), (1.0, 2.0), (0.0, 2.0))),
         _zone(outline=((1.0, 0.0), (2.0, 0.0), (2.0, 2.0), (1.0, 2.0))),
     )
-    assert zones_cover_circle(halves, floor, (1.01, 1.0), 0.5)
-    assert not zones_cover_circle(halves[:1], floor, (1.01, 1.0), 0.5)
+    assert drawn(1.01).held_by(halves)
+    assert not drawn(1.01).held_by(halves[:1])
+
+
+def _box(low_x: float, low_y: float, high_x: float, high_y: float) -> MapZone:
+    return _zone(
+        outline=((low_x, low_y), (high_x, low_y), (high_x, high_y), (low_x, high_y))
+    )
+
+
+def test_a_drawn_shape_is_every_one_of_its_circles() -> None:
+    room = Room("study", "Study", "study", b"", SQUARE)
+    floor = FloorPlan(7, "floor", b"", (room, replace(room, boundary=SQUARE[:2])))
+    # An L along two walls.
+    path = [(0.3, 0.2 * step + 0.3, 0.1) for step in range(8)]
+    drawn = DrawnZone([*path, *((y, x, r) for x, y, r in path)], floor)
+    upright, flat = _box(0.18, 0.18, 0.42, 1.82), _box(0.18, 0.18, 1.82, 0.42)
+    assert not drawn.held_by((upright,))
+    assert drawn.held_by((upright, flat))
+
+    # The corner between its arms is not part of it.
+    assert drawn.touches(_box(1.2, 0.35, 1.4, 1.4))
+    assert not drawn.touches(_box(0.6, 0.6, 1.4, 1.4))
+    assert not drawn.touches(_box(3.0, 3.0, 4.0, 4.0))
+    assert not drawn.touches(replace(upright, mission_id=8))
+
+
+def test_a_shape_the_robot_changed_is_noticed() -> None:
+    room = Room("study", "Study", "study", b"", SQUARE)
+    drawn = DrawnZone([(1.0, 1.0, 0.5)], FloorPlan(7, "floor", b"", (room,)))
+    circle = _zone(
+        outline=tuple(
+            (1 + 0.51 * math.cos(step / 8), 1 + 0.51 * math.sin(step / 8))
+            for step in range(50)
+        )
+    )
+    assert drawn.saved_as_drawn((), (circle,))
+    # Its corners were filled, or part of it is gone.
+    square = _box(0.5, 0.5, 1.5, 1.5)
+    assert not drawn.saved_as_drawn((), (square,))
+    assert not drawn.saved_as_drawn((), (_box(0.5, 0.5, 1.5, 1.2),))
+    # What was in a zone before is no difference, nor is a zone left alone.
+    joined = _box(0.4, 0.4, 1.6, 1.6)
+    assert drawn.saved_as_drawn((square,), (_box(0.49, 0.49, 1.51, 1.51),))
+    assert drawn.saved_as_drawn((joined,), (joined,))
 
 
 def test_an_earlier_zone_is_held_only_while_all_of_it_is() -> None:

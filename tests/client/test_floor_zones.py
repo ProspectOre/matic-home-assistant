@@ -85,7 +85,7 @@ def test_a_damaged_zone_is_not_guessed(entry: HermesCollectionEntry) -> None:
 async def test_commands_match_the_samples(kind: Any, raw: int, added: str) -> None:
     client = MaticHermesClient("robot.local", 1, hostname="robot.local")
     send = client._connection._async_send_channel_payload = AsyncMock()
-    await client.async_add_zone_circle(kind, 42, (-2.0, -1.0), 0.5)
+    await client.async_add_drawn_zone(kind, 42, [(-2.0, -1.0, 0.5)])
     await client.async_remove_zone_region(MapZone(42, kind, raw, DIAMOND, region_id=7))
     sent = [(call.args[0], call.args[1].hex()) for call in send.await_args_list]
     assert sent == [("semantics_override", added), ("semantics_override", REMOVE)]
@@ -93,7 +93,7 @@ async def test_commands_match_the_samples(kind: Any, raw: int, added: str) -> No
 
 def test_only_real_floor_types_and_ids_are_sent() -> None:
     with pytest.raises(ValueError, match="floor_type"):
-        encode_floor_zone_addition(mission_id=42, floor_type=3, x=1, y=1, radius=1)
+        encode_floor_zone_addition(mission_id=42, floor_type=3, circles=[(1, 1, 1)])
     for region_id in (0, 1 << 128):
         with pytest.raises(ValueError, match="UUID"):
             encode_floor_zone_removal(mission_id=42, region_id=region_id)
