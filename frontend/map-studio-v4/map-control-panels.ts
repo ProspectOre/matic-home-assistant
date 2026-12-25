@@ -68,9 +68,9 @@ function viewGroup({ canvas, state, taskView, t, intent, fit, helpOpen, openHelp
         ${step(true)}
       </div>
     </div>
-    ${topView(state) === "three" ? html`<div class="camera-tools turn-steps" role="group" aria-label=${t("map_camera_controls", "Map camera controls")}>
-      ${cameraSteps(t, (horizontal, vertical) => canvas.orbitBy(horizontal, vertical))}
-    </div>` : nothing}
+    <div class="camera-tools" role="group" aria-label=${t("map_camera_controls", "Map camera controls")}>
+      ${cameraSteps(t, (horizontal, vertical) => canvas.rendererController?.orbitBy(horizontal, vertical), topView(state))}
+    </div>
   </div>`;
 }
 

@@ -113,9 +113,8 @@ const layout = css`
   /* At high zoom, reserve one column for Close and use the full height
      above the robot status. The floor and date return with the map. */
   @container (max-height: 22rem) {
-    .map-rail:has([data-map-panel]) > :is(.map-context, .ms-chip, .camera-steps),
+    .map-rail:has([data-map-panel]) > :is(.map-context, .ms-chip, .camera-tools-float),
     .map-tools:has([data-map-panel]) > button { display: none; }
-    .map-rail .camera-steps ~ .map-tools .camera-tools.turn-steps { display: flex; }
     .map-rail:has(> .ms-chip) .map-tools:has([data-map-panel]) { inset-block-start: 0; }
     .map-rail .map-tools .map-control-panel {
       inset-block-start: -.375rem;
