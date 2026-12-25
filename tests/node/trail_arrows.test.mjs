@@ -39,17 +39,17 @@ const drawn = (workspace, scale = 100, palette = PALETTE) => {
 
 test("arrows follow travel, newest first, and stay put when a wider spacing is used", () => {
   const trail = { segments: [line([0, 0], [6, 0], 100), line([6, 2], [2, 2], 400)] };
-  const arrows = trailArrows(trail, 0.6);
+  const arrows = trailArrows(trail, trail, 0.6);
   assert.ok(arrows.slice(0, 6).every(({ from, to }) => from[1] === 2 && to[0] < from[0]), "the later pass goes the other way");
   assert.ok(arrows.slice(6).every(({ from, to }) => from[1] === 0 && to[0] > from[0]));
-  assert.ok(arrows.every(({ age }, index) => !index || age >= arrows[index - 1].age));
-  const places = (step) => trailArrows(trail, step).map(({ from, to }) => `${near((from[0] + to[0]) / 2)},${from[1]}`);
+  assert.ok(arrows.every(({ progress }, index) => !index || progress <= arrows[index - 1].progress));
+  const places = (step) => trailArrows(trail, trail, step).map(({ from, to }) => `${near((from[0] + to[0]) / 2)},${from[1]}`);
   assert.ok(places(1.2).every((place) => places(0.6).includes(place)));
 });
 
 test("a tight turn has no arrow, and neither has a lone point", () => {
   const corner = { segments: [[[0, 0], [0.6, 0], [0.6, 0.6]], [[3, 3]]] };
-  assert.deepEqual(trailArrows(corner, 0.6), []);
+  assert.deepEqual(trailArrows(corner, corner, 0.6), []);
 });
 
 test("arrows keep apart, and clear of the robot and the view's edge", () => {
@@ -69,9 +69,10 @@ test("a replay's arrows stop at the dot and take the trail's colours", () => {
     trail: { id: "run-1", mapSessionKey: "session", segments: [points] } });
   const half = drawn(replay(points[200]));
   assert.ok(half.length && half.every(([x]) => x < 400));
-  assert.equal(half.at(-1)[3], "rgba(130,92,214,1)", "settled travel is violet");
   assert.notEqual(half[0][3], half.at(-1)[3]);
-  assert.ok(drawn(replay(null)).some(([x]) => x > 600));
+  const whole = drawn(replay(null));
+  assert.ok(whole.some(([x]) => x > 600));
+  assert.ok(half.every(([x, , , fill]) => whole.every((arrow) => arrow[0] !== x || arrow[3] === fill)), "an arrow keeps its colour");
   assert.deepEqual([...new Set(drawn(replay(null), 100, { ...PALETTE, forced: true }).map(([, , , fill]) => fill))], ["rgba(38,50,56,1)"]);
 });
 

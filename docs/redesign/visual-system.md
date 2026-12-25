@@ -58,10 +58,11 @@ error icon. Each tone has one color and one shape everywhere:
 
 Room colors and Wi-Fi bands keep their current validated palettes.
 
-The robot trail shows age by width and color together: 6 px amber where the
-robot was last, cooling through pink to a 2 px violet line after two minutes.
-Settled travel never changes again, in a replay or live. Arrowheads, at least
-44 px apart, give the direction without color. `trail-colours.ts` holds the values.
+The robot trail's color runs over the whole clean (owner, 2026-12-25), blue at
+its start to yellow at its end, by distance, so a charge uses up no colors. The
+replay slider carries the same colors. The line is 4 px in a dark edge and
+narrows when zoomed out. Arrowheads, at least 44 px apart, give the direction
+without color. `trail-colours.ts` holds the values.
 
 ## Motion
 

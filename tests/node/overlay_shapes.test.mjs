@@ -5,13 +5,13 @@ import { build } from "esbuild";
 
 const { outputFiles } = await build({
   stdin: {
-    contents: 'export { overlayShapes } from "./overlay-shapes"; export { contrast } from "./theme-probe"; export { TRAIL_COLOURS, TRAIL_EDGE, trailAgeRuns, trailAges, trailColour, trailScale, trailWidth } from "./trail-colours";',
+    contents: 'export { overlayShapes } from "./overlay-shapes"; export { contrast } from "./theme-probe"; export { TRAIL_COLOURS, TRAIL_EDGE, trailColour, trailColourRuns, trailProgress, trailScale } from "./trail-colours";',
     resolveDir: fileURLToPath(new URL("../../frontend/map-studio-v4", import.meta.url)),
     loader: "ts",
   },
   bundle: true, write: false, platform: "node", format: "esm", target: "es2022",
 });
-const { contrast, overlayShapes, TRAIL_COLOURS, TRAIL_EDGE, trailAgeRuns, trailAges, trailColour, trailScale, trailWidth } = await import(
+const { contrast, overlayShapes, TRAIL_COLOURS, TRAIL_EDGE, trailColour, trailColourRuns, trailProgress, trailScale } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`,
 );
 
@@ -186,13 +186,11 @@ test("the GPU uses the same trail segments for the outline and the colours", () 
   ] };
   const shapes = overlayShapes(scene(), state({ trail }), PALETTE, true);
   assert.deepEqual(shapes.map(({ kind, colour, width, closed, dashed }) => ({ kind, colour, width, closed, dashed })), [
-    { kind: "stroke", colour: [17, 24, 39], width: 9, closed: false, dashed: false },
     { kind: "stroke", colour: [17, 24, 39], width: 6, closed: false, dashed: false },
+    { kind: "stroke", colour: [17, 24, 39], width: 4, closed: false, dashed: false },
   ]);
   assert.equal(shapes[0].rings, shapes[1].rings, "both strokes share one set of segments");
-  // 1.5 m of travel without times, of the 24 m a stretch takes to settle.
-  assert.deepEqual(shapes[1].trail, { ages: [[1.5 / 24, 1 / 24, 0.5 / 24], [0.5 / 24, 0], [0], [0]], settledWidth: 2, coloured: true, backing: null });
-  assert.equal(shapes[0].trail.settledWidth, 3.5, "the edge thins with the trail");
+  assert.deepEqual(shapes[1].trail, { progress: [[0, 0.5 / 1.5, 1 / 1.5], [1 / 1.5, 1], [1], [1]], coloured: true, backing: null });
   assert.deepEqual(shapes[0].rings.map((ring) => ring.length / 2), [3, 2, 1, 1]);
   assert.deepEqual(overlayShapes(scene(), state({ trail: { ...trail, mapSessionKey: "other" } }), PALETTE), [],
     "a trail from another map session is not drawn");
@@ -212,6 +210,7 @@ test("a replayed trail is coloured up to its point and faint after it", () => {
   assert.equal(rest.rings[0].length, 8, "x and y of all four points");
   assert.ok(rest.alpha < 0.5 && !rest.trail);
   assert.deepEqual(reached.map(({ rings, alpha }) => [rings[0].length, alpha]), [[4, 1], [4, 1]]);
+  assert.deepEqual(reached[1].trail.progress[0].slice(0, 2), [0, 1 / 3], "a stretch keeps its colour while the dot moves");
   assert.equal(replay(null).length, 2, "the whole trail has no rest");
 });
 
@@ -227,30 +226,24 @@ test("an archived trail overlays only the loaded saved map with the same frame",
   assert.deepEqual(view("selected", "another-frame"), []);
 });
 
-test("the 2D painter splits a trail by age, oldest first, without joining segments", () => {
-  // No times: 48 m in all, so the first 24 m have settled.
-  const points = [[[48, 0], [18, 0]], [], [[-2, 0], [-20, 0]], [[60, 8]]];
-  const runs = trailAgeRuns(points);
-  assert.deepEqual(runs[0], { age: 1, runs: [[[48, 0], [24, 0]]] });
-  assert.deepEqual(runs[1].runs.map((run) => run.map(([x]) => Math.round(x * 1e6) / 1e6)), [[24, 22]]);
-  assert.deepEqual(runs.at(-1), { age: 0, runs: [[[-18, 0], [-20, 0]], [[60, 8]]] });
-  assert.equal(runs.flatMap(({ runs: lines }) => lines).filter((run) => run.some(([x]) => x > 0) && run.some(([x]) => x < 0)).length, 0);
-  const trail = { id: "live", mapSessionKey: "session", segments: points };
+test("the 2D painter splits a trail by colour, oldest first, without joining segments", () => {
+  const trail = { id: "live", mapSessionKey: "session", segments: [[[48, 0], [18, 0]], [], [[-2, 0], [-20, 0]], [[60, 8]]] };
+  const runs = trailColourRuns(trail.segments, trailProgress(trail));
+  assert.equal(runs.length, 24);
+  assert.deepEqual([runs[0].colour, runs.at(-1).colour], [TRAIL_COLOURS[0], TRAIL_COLOURS.at(-1)]);
+  const lines = runs.map(({ runs: band }) => band.map((run) => run.map(([x]) => Math.round(x * 1e6) / 1e6)));
+  assert.deepEqual([lines[0], lines[14], lines.at(-1)], [[[48, 46]], [[20, 18]], [[-18, -20], [60]]]);
+  assert.equal(lines.flat().filter((run) => run.some((x) => x > 0) && run.some((x) => x < 0)).length, 0);
   const paint = overlayShapes(scene(), state({ trail }), PALETTE);
-  assert.deepEqual(paint.map(({ width }) => width), [...runs.map(({ age }) => trailWidth(age) * 1.375 + 0.75), ...runs.map(({ age }) => trailWidth(age))]);
-  assert.deepEqual(paint.slice(runs.length).map(({ colour }) => colour), runs.map(({ age }) => trailColour(age)));
+  assert.deepEqual(paint.map(({ width }) => width), [6, ...runs.map(() => 4)]);
+  assert.deepEqual(paint.slice(1).map(({ colour }) => colour), runs.map(({ colour }) => colour));
 });
 
-test("a stretch settles by the robot's clock, and then never changes", () => {
-  const timed = [[[0, 0, 100], [4, 0, 101]], [[4, 0, 160], [4.02, 0, 220], [4, 0.02, 340]]];
-  assert.deepEqual(trailAges(timed), [[2, 239 / 120], [1.5, 1, 0]]);
-  assert.deepEqual([1, 1.5, 40].map(trailColour), [TRAIL_COLOURS[0], TRAIL_COLOURS[0], TRAIL_COLOURS[0]]);
-  assert.deepEqual([0, 1, 40].map(trailWidth), [6, 2, 2]);
-  // A point without a time, or times running backwards, falls back to distance.
-  assert.deepEqual(trailAges([[[0, 0, 100], [6, 0], [24, 0, 108]]]), [[1, 0.75, 0]]);
-  assert.deepEqual(trailAges([[[0, 0, 108], [6, 0, 100], [24, 0, 104]]]), [[1, 0.75, 0]]);
-  assert.deepEqual(trailAges([[[0, 0, 100], [0, 0, 100]]]), [[0, 0]]);
-  assert.deepEqual(trailAges([]), []);
+test("colour follows distance through the whole clean, whatever the times", () => {
+  const progress = (segments) => trailProgress({ segments });
+  assert.deepEqual(progress([[[0, 0, 100], [6, 0, 9_000], [18, 0, 9_001]], [], [[40, 0], [40, 6]]]), [[0, 0.25, 0.75], [], [0.75, 1]]);
+  assert.deepEqual(progress([[[3, 3]]]), [[1]]);
+  assert.deepEqual(progress([]), []);
 });
 
 test("the trail narrows when the map is zoomed out, by half at most", () => {
@@ -258,11 +251,11 @@ test("the trail narrows when the map is zoomed out, by half at most", () => {
 });
 
 test("trail colours brighten step by step and stand out from the trail's edge", () => {
-  const luminance = TRAIL_COLOURS.map((colour) => contrast(colour, [0, 0, 0]));
-  assert.ok(luminance.every((value, index) => !index || value > luminance[index - 1]));
-  const ages = Array.from({ length: 101 }, (_, index) => index / 100);
-  assert.ok(ages.every((age) => contrast(trailColour(age), TRAIL_EDGE) >= 3), "the blends between steps too");
-  assert.deepEqual([trailColour(0), trailColour(1)], [TRAIL_COLOURS.at(-1), TRAIL_COLOURS[0]]);
+  const places = Array.from({ length: 101 }, (_, index) => index / 100);
+  const luminance = places.map((place) => contrast(trailColour(place), [0, 0, 0]));
+  assert.ok([20, 40, 60, 80, 100].every((place) => luminance[place] > luminance[place - 20]));
+  assert.ok(places.every((place) => contrast(trailColour(place), TRAIL_EDGE) >= 3), "the blends between steps too");
+  assert.deepEqual([trailColour(0), trailColour(1)], [TRAIL_COLOURS[0], TRAIL_COLOURS.at(-1)]);
 });
 
 test("shapes come in paint order: rooms, floor types, Wi-Fi, zones, travel path", () => {

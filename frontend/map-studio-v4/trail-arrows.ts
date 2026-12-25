@@ -3,7 +3,7 @@ import { trailVisible } from "./renderer-overlays";
 import type { MapPoint } from "./renderer-camera";
 import type { RunTrail, TrailPoint } from "./run-history-data";
 import { rgba, type CanvasPalette } from "./theme-probe";
-import { TRAIL_EDGE, trailAges, trailColour, trailScale, trailWidth } from "./trail-colours";
+import { TRAIL_EDGE, TRAIL_WIDTH, trailColour, trailProgress, trailScale } from "./trail-colours";
 import { trailUpTo } from "./trail-path";
 
 type Project = (x: number, y: number) => MapPoint | null;
@@ -11,7 +11,7 @@ type Project = (x: number, y: number) => MapPoint | null;
 interface Arrow {
   readonly from: TrailPoint;
   readonly to: TrailPoint;
-  readonly age: number;
+  readonly progress: number;
 }
 
 /** Arrows sit this far apart along the path on screen, and never closer to each other. */
@@ -36,11 +36,11 @@ const pointAt = (path: readonly TrailPoint[], lengths: readonly number[], length
   return [from[0] + (to[0] - from[0]) * fraction, from[1] + (to[1] - from[1]) * fraction];
 };
 
-/** Arrows every `step` metres along each recorded segment, newest first, leaving out tight turns. */
-export const trailArrows = (trail: RunTrail, step: number): Arrow[] => {
-  const ages = trailAges(trail.segments);
+/** Arrows every `step` metres along each segment `shown` of a trail, newest first, leaving out tight turns. */
+export const trailArrows = (trail: RunTrail, shown: RunTrail, step: number): Arrow[] => {
+  const progress = trailProgress(trail);
   const arrows: Arrow[] = [];
-  trail.segments.forEach((path, segment) => {
+  shown.segments.forEach((path, segment) => {
     const lengths = [0];
     for (let index = 1; index < path.length; index += 1) {
       lengths.push(lengths[index - 1]! + Math.hypot(path[index]![0] - path[index - 1]![0], path[index]![1] - path[index - 1]![1]));
@@ -52,7 +52,7 @@ export const trailArrows = (trail: RunTrail, step: number): Arrow[] => {
       const from = pointAt(path, lengths, length - REACH_METERS, link);
       const to = pointAt(path, lengths, length + REACH_METERS, link);
       if (Math.hypot(to[0] - from[0], to[1] - from[1]) >= REACH_METERS * 1.9) {
-        arrows.push({ from, to, age: ages[segment]![link]! });
+        arrows.push({ from, to, progress: progress[segment]![link]! });
       }
     }
   });
@@ -74,12 +74,12 @@ export function drawTrailArrows(context: CanvasRenderingContext2D, state: Worksp
   if (!end || !centre || !right || !down) return;
   const scale = Math.max(Math.hypot(right.x - centre.x, right.y - centre.y), Math.hypot(down.x - centre.x, down.y - centre.y));
   const step = STEP_METERS * 2 ** Math.max(0, Math.ceil(Math.log2(ALONG_PIXELS / scale / STEP_METERS)));
-  if (kept?.shown !== shown || kept.step !== step) kept = { trail, point, step, shown, arrows: trailArrows(shown, step) };
+  if (kept?.shown !== shown || kept.step !== step) kept = { trail, point, step, shown, arrows: trailArrows(trail, shown, step) };
   const placed: MapPoint[] = [];
   context.save();
   context.lineJoin = "round";
   context.lineWidth = 2;
-  for (const { from, to, age } of kept.arrows) {
+  for (const { from, to, progress } of kept.arrows) {
     const [tail, head] = [project(from[0], from[1]), project(to[0], to[1])];
     if (!tail || !head) continue;
     const [x, y] = [(tail.x + head.x) / 2, (tail.y + head.y) / 2];
@@ -87,7 +87,7 @@ export function drawTrailArrows(context: CanvasRenderingContext2D, state: Worksp
       || Math.hypot(x - centre.x, y - centre.y) < Math.max(CLEAR_PIXELS, CLEAR_METERS * scale)
       || placed.some((other) => Math.hypot(x - other.x, y - other.y) < APART_PIXELS)) continue;
     placed.push({ x, y });
-    const size = 2.5 + trailWidth(age) * trailScale(scale) / 2;
+    const size = 2.5 + TRAIL_WIDTH * trailScale(scale) / 2;
     context.save();
     context.translate(x, y);
     context.rotate(Math.atan2(head.y - tail.y, head.x - tail.x));
@@ -98,7 +98,7 @@ export function drawTrailArrows(context: CanvasRenderingContext2D, state: Worksp
     context.closePath();
     context.strokeStyle = rgba(palette.forced ? palette.plate : TRAIL_EDGE, 1);
     context.stroke();
-    context.fillStyle = rgba(palette.forced ? palette.text : trailColour(age), 1);
+    context.fillStyle = rgba(palette.forced ? palette.text : trailColour(progress), 1);
     context.fill();
     context.restore();
   }

@@ -5,7 +5,7 @@ import { selectedRoomNames } from "./renderer-hit-test";
 import { roomColours, trailVisible, visibleZones } from "./renderer-overlays";
 import { roomFill, roomSlots } from "./room-palette";
 import type { TrailPoint } from "./run-history-data";
-import { TRAIL_EDGE, TRAIL_SETTLED_WIDTH, TRAIL_WIDTH, trailAgeRuns, trailAges, trailColour, trailWidth } from "./trail-colours";
+import { TRAIL_EDGE, TRAIL_WIDTH, trailColourRuns, trailProgress } from "./trail-colours";
 import { backingLinks, trailUpTo } from "./trail-path";
 import { wifiSurface } from "./wifi-surface";
 import { ZONE_FILL_ALPHA, zoneStyle } from "./zone-style";
@@ -35,8 +35,8 @@ interface StrokeShape extends Paint {
   readonly dashed: boolean;
   /** Narrows when the map is zoomed out (trailScale). */
   readonly scaled?: boolean;
-  /** Trail rings carry each point's age (trailAges), by which the stroke thins to its settled width and takes its colour. */
-  readonly trail?: { readonly ages: readonly (readonly number[])[]; readonly settledWidth: number; readonly coloured?: boolean; readonly backing: readonly (readonly boolean[])[] | null };
+  /** Trail rings carry how far through the clean each point is (trailProgress), which gives its colour. */
+  readonly trail?: { readonly progress: readonly (readonly number[])[]; readonly coloured?: boolean; readonly backing: readonly (readonly boolean[])[] | null };
 }
 
 /**
@@ -195,20 +195,18 @@ export const overlayShapes = (scene: SceneModel, state: WorkspaceState, palette:
     };
     // The rest of a replayed path stays faint underneath, so the trail up to the dot stands out.
     if (trail !== state.trail) shapes.push({ kind: "stroke", rings: state.trail!.segments.filter((segment) => segment.length).map(fromMeters),
-      closed: false, colour: palette.text, alpha: .4, width: TRAIL_SETTLED_WIDTH, dashed: false, height: 0, scaled: true });
-    // The dark edge thins with the trail, so settled travel doesn't cover the floor.
-    const outline = (width: number): number => width * 1.375 + .75;
+      closed: false, colour: palette.text, alpha: .4, width: TRAIL_WIDTH / 2, dashed: false, height: 0, scaled: true });
+    const progress = trailProgress(state.trail!).filter((_, index) => trail.segments[index]?.length);
+    const edge = TRAIL_WIDTH + 2;
     if (palette.forced) {
-      stroke(paths, palette.plate, outline(TRAIL_WIDTH));
+      stroke(paths, palette.plate, edge);
       stroke(paths, palette.text, TRAIL_WIDTH);
     } else if (batchTrail) {
-      const track = { ages: trailAges(segments), backing };
-      stroke(paths, TRAIL_EDGE, outline(TRAIL_WIDTH), { ...track, settledWidth: outline(TRAIL_SETTLED_WIDTH) });
-      stroke(paths, TRAIL_EDGE, TRAIL_WIDTH, { ...track, settledWidth: TRAIL_SETTLED_WIDTH, coloured: true });
+      stroke(paths, TRAIL_EDGE, edge, { progress, backing });
+      stroke(paths, TRAIL_EDGE, TRAIL_WIDTH, { progress, backing, coloured: true });
     } else {
-      const runs = trailAgeRuns(segments).map(({ age, runs }) => [runs.map(fromMeters), age] as const);
-      for (const [rings, age] of runs) stroke(rings, TRAIL_EDGE, outline(trailWidth(age)));
-      for (const [rings, age] of runs) stroke(rings, trailColour(age), trailWidth(age));
+      stroke(paths, TRAIL_EDGE, edge);
+      for (const { colour, runs } of trailColourRuns(segments, progress)) stroke(runs.map(fromMeters), colour, TRAIL_WIDTH);
     }
     if (!batchTrail || palette.forced) {
       if (backing) {

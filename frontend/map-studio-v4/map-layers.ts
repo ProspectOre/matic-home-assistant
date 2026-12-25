@@ -31,7 +31,7 @@ const zoneSwatch = (kind: MapZoneOverlay["kind"]): string => {
   const edge = `1.5px ${dashed ? "dashed" : "solid"} ${colour && !dashed ? rgb(colour) : "var(--ms-text)"}`;
   return `${colour ? `background:${rgb(colour, ZONE_FILL_ALPHA)};` : ""}border:${edge}`;
 };
-const trailArrow = `--trail-colour:${rgb(trailColour(1))}`;
+const trailArrow = `--trail-colour:${rgb(trailColour(.5))}`;
 const trailSwatch = `--trail-colours:${TRAIL_COLOURS.map((colour) => rgb(colour)).join(",")}`;
 
 /** Keys for what the map draws besides rooms, in the overlay's colours (overlay-shapes.ts). */
@@ -49,7 +49,7 @@ const mapKey = ({ state, t, marked }: MapKeyContext) => {
     floorTypes?.carpet.length ? ["carpet", `background:${rgb(CARPET, .35)};border:1.25px solid ${rgb(CARPET)}`, t("v4_key_carpet", "Carpet")] : null,
     floorTypes?.vent.length ? ["vent", `background:${rgb(VENT, .35)};border:1.25px solid ${rgb(VENT)}`, t("v4_key_vent", "Floor vent")] : null,
     ...ZONE_KEYS.map(([kind, key]) => zones?.some((zone) => zone.kind === kind) ? [key, zoneSwatch(kind), zoneLabel(kind, t)] : null),
-    trail ? ["trail", trailSwatch, t("v4_key_trail_progress", "Trail, last 2 minutes bright")] : null,
+    trail ? ["trail", trailSwatch, t("v4_key_trail_progress", "Robot trail, earlier to later")] : null,
     trail ? ["direction", trailArrow, t("v4_key_direction", "Direction of travel")] : null,
     replay && trailUpTo(trail, state.trailPoint) !== trail ? ["rest", "", t("v4_key_rest", "Rest of the clean")] : null,
     trail && backingLinks(trail) ? ["backing", `--trail-colour:${rgb(TRAIL_COLOURS.at(-1)!)}`, t("v4_key_backing", "Backing up")] : null,

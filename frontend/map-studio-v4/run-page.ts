@@ -13,6 +13,7 @@ import { runStarterLabel } from "./run-starter";
 import { runItemResult, runItems, runNextStep, runOutcome, runTitle, runWhen } from "./run-text";
 import { initialWorkspaceState } from "./state";
 import { base, tokens } from "./tokens";
+import { trailColour, trailProgress } from "./trail-colours";
 import { trailUpTo } from "./trail-path";
 
 const RUN_PAGE_TAG = "matic-run-page-v4";
@@ -39,7 +40,19 @@ interface Recording {
   readonly trail: RunTrail;
   readonly points: readonly TrailPoint[];
   readonly times: readonly number[] | null;
+  /** The slider's track in the map's trail colours, as gradient stops. */
+  readonly colours: string;
 }
+
+const trackColours = (trail: RunTrail, points: readonly TrailPoint[], times: readonly number[] | null): string => {
+  const progress = trailProgress(trail).flat();
+  const last = points.length - 1;
+  return Array.from({ length: 25 }, (_, step) => {
+    const index = Math.max(0, Math.round(last * step / 24));
+    const at = times ? times[index]! / times.at(-1)! : step / 24;
+    return `rgb(${trailColour(progress[index] ?? 1).join(" ")}) ${(at * 100).toFixed(1)}%`;
+  }).join();
+};
 
 const nearestTime = (times: readonly number[], value: number): number => {
   const after = times.findIndex((time) => time >= value);
@@ -78,6 +91,15 @@ header p { grid-column:2; }
 .play { padding:0; inline-size:var(--ms-control); block-size:var(--ms-control); border:0; border-radius:50%; background:var(--ms-accent); color:var(--ms-on-accent); }
 .play:disabled { opacity:.5; }
 .player input { inline-size:100%; min-block-size:var(--ms-control); margin:0; accent-color:var(--ms-accent); }
+/* The track is the trail's own timeline: a colour on the map is the same moment here. */
+@media not (forced-colors: active) {
+  .player input { --track:linear-gradient(to right, var(--trail-colours)); appearance:none; background:none; }
+  .player input:dir(rtl) { --track:linear-gradient(to left, var(--trail-colours)); }
+  .player input::-webkit-slider-runnable-track { block-size:.5rem; border-radius:1rem; background:var(--track); box-shadow:0 0 0 1px rgb(17 24 39 / .6); }
+  .player input::-moz-range-track { block-size:.5rem; border-radius:1rem; background:var(--track); box-shadow:0 0 0 1px rgb(17 24 39 / .6); }
+  .player input::-webkit-slider-thumb { appearance:none; box-sizing:border-box; inline-size:1.5rem; block-size:1.5rem; margin-block-start:-.5rem; border:3px solid #fff; border-radius:50%; background:var(--ms-accent); box-shadow:0 0 0 1px rgb(17 24 39 / .6); }
+  .player input::-moz-range-thumb { box-sizing:border-box; inline-size:1.5rem; block-size:1.5rem; border:3px solid #fff; border-radius:50%; background:var(--ms-accent); box-shadow:0 0 0 1px rgb(17 24 39 / .6); }
+}
 .player output { grid-column:2; overflow-wrap:anywhere; }
 .preview { display:block; inline-size:100%; block-size:clamp(9rem, 21dvh, 17rem); border-radius:var(--ms-radius-sm); background:var(--ms-surface-sunken); }
 .preview path { fill:none; stroke:var(--ms-accent); stroke-width:3; stroke-linecap:round; stroke-linejoin:round; vector-effect:non-scaling-stroke; }
@@ -125,7 +147,8 @@ dd .ms-icon { flex:none; inline-size:1rem; block-size:1rem; color:var(--ms-accen
     if (!trail || !this.#choices().some(({ id }) => id === trail.id)) return null;
     if (this.#recording?.trail !== trail) {
       const points = trail.segments.flat();
-      this.#recording = { trail, points, times: trailTimes(points) };
+      const times = trailTimes(points);
+      this.#recording = { trail, points, times, colours: trackColours(trail, points, times) };
     }
     return this.#recording;
   }
@@ -234,6 +257,7 @@ dd .ms-icon { flex:none; inline-size:1rem; block-size:1rem; color:var(--ms-accen
         aria-label=${this.#frame ? this.#t("v4_run_pause", "Pause trail") : this.#t("v4_run_play", "Play trail")}
         @click=${() => this.#play(points)}>${icon(this.#frame ? mdiPause : mdiPlay)}</button>
       <input class="ms-range" type="range" min="0" max=${String(times?.at(-1) ?? Math.max(points.length - 1, 1))} step="1" ?disabled=${!point}
+        style=${`--trail-colours:${shown?.colours ?? "var(--ms-line-strong),var(--ms-line-strong)"}`}
         .value=${String(times?.[position] ?? Math.max(position, 0))}
         aria-label=${this.#t("v4_run_trail_scrub", "Clean trail")} aria-valuetext=${[when, where].filter(Boolean).join(" · ")}
         @keydown=${(event: KeyboardEvent) => {

@@ -83,7 +83,6 @@ flat in vec2 vArc;
 flat in int vBacking;
 uniform vec4 uColor;
 uniform float uHalfWidth;
-uniform float uSettledHalfWidth;
 uniform vec4 uDash;
 uniform bool uEdge;
 out vec4 outColor;
@@ -101,11 +100,7 @@ void main() {
   vec2 point = gl_FragCoord.xy;
   float distance = distanceTo(point, vStart, vEnd);
   float arc = mix(vArc.x, vArc.y, along(point, vStart, vEnd));
-  // A trail's arc is its age, by which it settles; any other stroke keeps one width.
-  float halfWidth = mix(uHalfWidth, uSettledHalfWidth, clamp(arc, 0.0, 1.0));
-  // Backing keeps room for its stripe.
-  if (vBacking == 1) halfWidth = max(halfWidth, uHalfWidth * 0.8);
-  float alpha = clamp(halfWidth + 0.5 - distance, 0.0, 1.0);
+  float alpha = clamp(uHalfWidth + 0.5 - distance, 0.0, 1.0);
   if (uDash.y > 0.0) {
     float dash = mod(arc * uDash.z + 0.5, uDash.y) - 0.5;
     alpha *= clamp(min(dash, uDash.x - dash) + 0.5, 0.0, 1.0);
@@ -115,15 +110,16 @@ void main() {
     || distanceTo(point, vEnd, vNext) < distance : alpha < 1.0) discard;
   vec3 colour = uColor.rgb;
   if (uDash.w > 0.0) {
-    float fresh = clamp(1.0 - arc, 0.0, 1.0) * ${(TRAIL_COLOURS.length - 1).toFixed(1)};
-    int band = min(int(fresh), ${TRAIL_COLOURS.length - 2});
-    colour = mix(TRAIL_COLOURS[band], TRAIL_COLOURS[band + 1], fresh - float(band));
+    // A trail's arc is how far through the clean it is.
+    float at = arc * ${(TRAIL_COLOURS.length - 1).toFixed(1)};
+    int band = min(int(at), ${TRAIL_COLOURS.length - 2});
+    colour = mix(TRAIL_COLOURS[band], TRAIL_COLOURS[band + 1], at - float(band));
     // A stripe down the middle marks a stretch the robot backed along.
     vec2 line = vEnd - vStart;
     float span = length(line);
     if (vBacking == 1 && span > 0.001) {
       float across = abs(dot(vec2(-line.y, line.x), point - vStart)) / span;
-      colour = mix(colour, uColor.rgb, clamp(halfWidth * 0.30 + 0.5 - across, 0.0, 1.0));
+      colour = mix(colour, uColor.rgb, clamp(uHalfWidth * 0.30 + 0.5 - across, 0.0, 1.0));
     }
   }
   outColor = vec4(colour, uColor.a * alpha);
@@ -309,14 +305,14 @@ export class OverlayGeometry {
           const points = ring.length / 2;
           const at = (index: number): number =>
             (shape.closed ? (index + points) % points : Math.max(0, Math.min(points - 1, index))) * 2;
-          const ages = shape.trail?.ages[ringIndex];
-          let arc = ages?.[0] ?? 0;
+          const progress = shape.trail?.progress[ringIndex];
+          let arc = progress?.[0] ?? 0;
           // A lone point is one segment of no length, drawn as a dot.
           for (let index = 0; index < Math.max(1, points - (shape.closed ? 0 : 1)); index += 1) {
             const [previous, start, end, next] = [at(index - 1), at(index), at(index + 1), at(index + 2)];
             const length = Math.hypot(ring[end]! - ring[start]!, ring[end + 1]! - ring[start + 1]!);
-            // A trail carries its age, every other stroke its length for dashes.
-            const endArc = ages ? ages[index + 1] ?? arc : arc + length;
+            // A trail carries its progress, every other stroke its length for dashes.
+            const endArc = progress ? progress[index + 1] ?? arc : arc + length;
             // A signed arc flags a confirmed backing segment without adding a vertex attribute.
             const backing = shape.trail?.backing?.[ringIndex]?.[index];
             strokes.push(ring[previous]!, ring[previous + 1]!, ring[start]!, ring[start + 1]!,
@@ -392,7 +388,6 @@ export class OverlayGeometry {
       const halfWidth = shape.width * scale / 2;
       gl.uniform2f(program.uniform("uViewport"), width, height);
       gl.uniform1f(program.uniform("uHalfWidth"), halfWidth);
-      gl.uniform1f(program.uniform("uSettledHalfWidth"), shape.trail ? shape.trail.settledWidth * scale / 2 : halfWidth);
       gl.uniform1f(program.uniform("uReach"), halfWidth + 1);
       gl.uniform4f(program.uniform("uDash"), 5 * ratio, shape.dashed ? 9 * ratio : 0, pixelsPerMeter, shape.trail?.coloured ? 1 : 0);
       const offset = first * STROKE_FLOATS * 4;
