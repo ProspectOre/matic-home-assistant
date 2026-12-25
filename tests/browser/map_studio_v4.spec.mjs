@@ -5977,6 +5977,7 @@ test.describe("Map Studio v0.4 foundation", () => {
     await expect(gallery.getByRole("button", { name: "Map options", exact: true })).toBeVisible();
     await gallery.locator("matic-map-shell-v4").evaluate(shell => shell.dispatchEvent(new CustomEvent("matic-workspace-intent", { detail: { type: "open-workflow", workflow: "none" }, bubbles: true, composed: true })));
     await selectMapView(gallery, "3D");
+    await gallery.getByRole("button", { name: "Map options", exact: true }).click();
     await gallery.getByRole("button", { name: "Rotate right" }).click();
     await expect.poll(async () => (await snapshot(page)).cameras.three?.yaw ?? null)
       .not.toBeNull();
@@ -8176,7 +8177,7 @@ for (const width of [1024, 1100]) {
           const help = gallery.getByRole("dialog", { name: "How to move the map", exact: true });
           await expect(help).toBeVisible();
           const helpBox = await help.boundingBox();
-          for (const selector of [".map-context", ".map-tools", ".camera-steps"]) {
+          for (const selector of [".map-context", ".map-tools", ".camera-tools-float"]) {
             const controls = gallery.locator(selector);
             if (!await controls.count()) continue;
             const box = await controls.boundingBox();
@@ -8189,8 +8190,8 @@ for (const width of [1024, 1100]) {
             await selectMapView(gallery, "2D rooms");
             await expect.poll(async () => (await snapshot(page)).appearance).toBe("rooms");
           } else {
-            await gallery.getByRole("button", { name: "Rotate right" }).click();
-            await expect.poll(async () => (await snapshot(page)).cameras.three?.yaw ?? null).not.toBeNull();
+            await gallery.getByRole("button", { name: "Switch to 2D", exact: true }).click();
+            await expect.poll(async () => (await snapshot(page)).view).toBe("top");
           }
           // Activating another map control dismisses this non-modal help.
           await expect(help).toHaveCount(0);

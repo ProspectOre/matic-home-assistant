@@ -249,10 +249,6 @@ export class RendererController {
   }
 
   orbitBy(deltaX: number, deltaY: number): void {
-    if (this.#pendingFollow && this.#view.current.orthographic) {
-      this.setCamera({ ...this.camera, yaw: this.camera.yaw + deltaX * 0.006 });
-      return;
-    }
     this.#view.orbitBy(deltaX, deltaY);
     this.#cameraFollow?.adjust();
   }

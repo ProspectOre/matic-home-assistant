@@ -48,8 +48,14 @@ reachable. Close the controls with the same button, Escape or a tap outside.
   zone can fill a room, so the room's card comes first and leads to the zone.
 * **Ride along** keeps Matic centered while you drag to rotate or pinch to zoom.
   In 3D, drag vertically to tilt. Tap **Ride along** again to exit.
-* With a mouse, **Turn** and **Tilt** float over the 3D map. On touch, where two fingers
-  do both, they are in **Map options** instead. They never show in both places.
+* Two buttons sit under Map options. The **compass** points the way the map is turned;
+  one press straightens a turn and, in 3D, a tilt, and keeps the view, place and zoom.
+  **2D** or **3D** names the view it opens, and keeps the turn, place and zoom, so neither
+  button undoes the other (owner decision, 2026-12-25).
+* A drawing, and the small map above a phone's task, show only the compass, and only while
+  the map is turned.
+* **Turn** and **Tilt** are in Map options, for anyone who can't twist or right-drag. 2D only turns.
+* During Ride along in 3D the map turns with Matic. The compass holds it straight until it is turned again.
 * A room's name moves aside when the robot or a custom area's name reaches it.
 
 ## One meaning for a tap

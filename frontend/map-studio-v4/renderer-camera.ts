@@ -636,18 +636,9 @@ export class RendererCamera {
   }
 
   orbitBy(deltaX: number, deltaY: number): void {
-    if (this.current.orthographic) {
-      this.panBy(deltaX, deltaY);
-      return;
-    }
-    this.current = {
-      ...this.current,
-      yaw: angle(this.current.yaw + deltaX * 0.006),
-      pitch: clamp(this.current.pitch - deltaY * 0.004, 0.18, 1.38),
-    };
-    this.fitActive = false;
-    this.#host.requestRender();
-    this.notify();
+    // set() holds the 2D view straight down, so there it only turns.
+    const { yaw, pitch } = this.current;
+    this.set({ ...this.current, yaw: yaw + deltaX * 0.006, pitch: pitch - deltaY * 0.004 });
   }
 
   notify(clientX?: number, clientY?: number): void {

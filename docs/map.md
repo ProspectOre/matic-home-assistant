@@ -21,13 +21,18 @@ If the **Matic Map** title has a chevron, tap it to open the Home Assistant side
 
 ## Move around
 
-The layers icon opens **Map options**. Choose **3D**, **2D photo** or **2D rooms** for color-coded rooms.
+Under the layers icon, **2D** and **3D** switch the view and keep your place. The compass points the way the map
+is turned; press it to straighten the map again.
+The layers icon opens **Map options**. Choose **3D**, **2D photo** or **2D rooms** for color-coded rooms, or press
+**Turn** and **Tilt** instead of using a gesture.
 Every view faces the same way. Switching tabs, choosing rooms and checking an area keep your map view; what you choose turns blue. Drawing an area needs 2D, and your view returns afterward.
 
 | Input | Move | Zoom | Turn or tilt |
 | --- | --- | --- | --- |
 | Mouse | Drag | Scroll | Right-drag or Shift-drag turns the 3D view |
-| Touch | Drag with one finger | Pinch | Twist two fingers to turn; drag two fingers up or down to tilt |
+| Trackpad | Scroll | Pinch | Twist in Safari |
+| Touch | Drag with one finger | Pinch | Twist two fingers to turn; in 3D, drag two fingers up or down to tilt |
+| Keyboard | Arrows | + and − | [ and ] turn; in 3D, Page Up and Page Down tilt |
 
 A two-finger gesture keeps its starting action until you lift your fingers.
 Tap a room for details. While choosing rooms, tap to add or remove a room.
