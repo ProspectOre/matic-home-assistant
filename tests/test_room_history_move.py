@@ -150,6 +150,7 @@ def test_a_room_recreated_twice_joins_all_its_ids() -> None:
 
 def test_what_the_robot_reported_stays_one_session() -> None:
     old = {
+        "completed_runs": 4,
         "robot_last_completed": _at(20),
         "robot_last_session_hash": "a",
         "robot_last_partition_hash": "p",
@@ -165,7 +166,8 @@ def test_what_the_robot_reported_stays_one_session() -> None:
     _move(robot, {"old": "new"})
 
     assert robot["rooms"]["new"] == new | {
-        "robot_native_mode_tombstones": [_tombstone("a"), _tombstone("b")]
+        "completed_runs": 4,
+        "robot_native_mode_tombstones": [_tombstone("a"), _tombstone("b")],
     }
 
 
