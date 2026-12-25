@@ -37,6 +37,9 @@ const overlaps = (a, b) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b
 const needleTurn = (compass) => compass.locator("svg").evaluate((dial) =>
   Number(/rotate\((-?[\d.]+)rad\)/u.exec(dial.getAttribute("style"))[1]));
 
+// The compass reads straight a frame or two before the map lands on exactly 0.
+const landed = (camera) => expect.poll(async () => (await camera()).yaw).toBe(0);
+
 test("a mouse turns the map, the compass points with it, and one press straightens it in place", async ({ page }) => {
   const { map, compass, flat, camera, zoom } = await stage(page, "ready", DESKTOP);
   await expect(compass).toHaveAttribute("aria-disabled", "true");
@@ -54,8 +57,8 @@ test("a mouse turns the map, the compass points with it, and one press straighte
   const before = await zoom();
   await compass.click();
   await expect(compass).toHaveAttribute("aria-disabled", "true");
+  await landed(camera);
   const straight = await camera();
-  expect(straight.yaw).toBeCloseTo(0, 5);
   expect(straight.pitch).toBeCloseTo(1.12, 5);
   expect(straight.orthographic).toBe(false);
   expect([straight.targetX, straight.targetZ]).toEqual([turned.targetX, turned.targetZ]);
@@ -86,7 +89,7 @@ test("2D/3D keeps the turn, place and zoom, and remembers the 3D tilt", async ({
   // Straightening in 2D stays in 2D, and 3D opens just as straight.
   await flat.click();
   await compass.click();
-  await expect(compass).toHaveAttribute("aria-disabled", "true");
+  await landed(camera);
   await expect(solid).toBeVisible();
   await solid.click();
   expect((await camera()).yaw).toBeCloseTo(0, 4);
@@ -158,7 +161,7 @@ test("drawing shows only a compass, only once a trackpad twist turned the map", 
   await expect(solid).toHaveCount(0);
   await compass.click();
   await expect(compass).toHaveCount(0);
-  expect((await camera()).yaw).toBeCloseTo(0, 5);
+  await landed(camera);
   await expect(map.locator(".map-root")).toBeFocused();
   expect(await circles()).toEqual(drawn);
 });
