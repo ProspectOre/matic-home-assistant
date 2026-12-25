@@ -15,7 +15,7 @@ Today
 [map] Daily clean                 9:02 AM · 52 min
       Kitchen, Hallway + 6
       Low battery · 7 of 8 rooms
-      Photo check                 6 photos [▢][▢][▢]
+      Photo trip                 6 photos [▢][▢][▢]
 Yesterday
 [map] Kitchen                     4:10 PM · 14 min
 ```
@@ -23,7 +23,7 @@ Yesterday
 - Days run newest first. One filter: a room, when there is more than one.
 - A clean's row is its name, its time, its rooms and the robot's small map.
   How it ended shows only when it wasn't a normal finish.
-- A photo check's row shows up to three thumbnails and opens its photos.
+- A photo trip's row shows up to three thumbnails and opens its photos.
 - Saved maps are not events, so they stay out of the list. **Map history**
   opens them.
 - Cleans started in the Matic app or by its schedules look the same.
@@ -83,12 +83,12 @@ Comparison is limited to diagnostics.
 Choose the **Photos** tab for the full gallery. In **Activity**, tap a photo
 check to open its photos.
 The gallery groups
-photos by check, with separate single photos. Filter by room, viewpoint or star.
+photos by trip, with separate single photos. Filter by room, spot or star.
 Open a photo to swipe through the set, star it, download it or compare it
 with the most recent earlier photo of the same place.
 
-Administrators can take a photo, set up a check and edit privacy here.
-See [Photo checks](../photo-tours.md) for room restrictions and optional AI analysis.
+Administrators can take a photo, choose a spot and edit privacy here.
+See [Photo trips](../photo-tours.md) for room restrictions and optional AI analysis.
 
 ## Robot settings: Map history
 
@@ -102,7 +102,7 @@ the summary appears with its text selected for manual copying. The summary repor
 
 ## Empty and limited states
 
-- When Activity is empty, it says “Cleans and photo checks will appear here.”
+- When Activity is empty, it says “Cleans and photo trips will appear here.”
 - Not an administrator: Activity shows cleans and photos the household can
   see; storage and comparison are hidden rather than offered with "Retry
   access".

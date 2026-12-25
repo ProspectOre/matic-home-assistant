@@ -1,8 +1,8 @@
 blueprint:
-  name: "Matic: Photo check on alert"
+  name: "Matic: Photo trip on alert"
   description: >-
-    When a sensor turns on or an alarm goes off, the robot goes to a saved
-    viewpoint or a room, takes a photo and docks. Your phone hears about it at
+    When a sensor turns on or an alarm goes off, the robot goes to a
+    saved spot or a room, takes a photo and docks. Your phone hears about it at
     once, then the same notification shows the photo when it is taken, usually
     within a minute. The photo shows what is there when the robot arrives, not
     a live view of the moment the sensor turned on. Choose an AI Task entity to
@@ -23,16 +23,16 @@ blueprint:
     sensors:
       name: Alert sensors
       description: >-
-        Sensors that start a check when they turn on, such as a door, motion or
+        Sensors that start a trip when they turn on, such as a door, motion or
         water leak sensor, or an alarm panel that goes off.
       selector:
         entity:
           domain: [binary_sensor, alarm_control_panel]
           multiple: true
     viewpoint:
-      name: Viewpoint
+      name: Saved spot
       description: >-
-        A viewpoint saved in Matic Map's Photos, for example Front door. Leave
+        A spot saved in Matic Map's Photos, for example Front door. Leave
         empty to use a room instead.
       default: ""
       selector:
@@ -40,7 +40,7 @@ blueprint:
     room:
       name: Room
       description: >-
-        Used when no viewpoint is set: a room by its name in Matic Map, where
+        Used when no spot is set: a room by its name in Matic Map, where
         the robot picks the spot.
       default: ""
       selector:
@@ -98,8 +98,8 @@ blueprint:
     cooldown:
       name: Cooldown
       description: >-
-        How long to wait after a check before another can start. Alerts during
-        the cooldown are ignored. Send robot again starts a new check immediately.
+        How long to wait after a trip before another can start. Alerts during
+        the cooldown are ignored. Send robot again starts a new trip immediately.
       default:
         minutes: 15
       selector:
@@ -169,11 +169,11 @@ actions:
       busy: >-
         {% set state = states(vacuum) %}
         {% if state in ['docked', 'idle'] %}
-        {% elif state == 'cleaning' %}The robot is cleaning, so the photo check was skipped.
+        {% elif state == 'cleaning' %}The robot is cleaning, so the photo trip was skipped.
         {% elif state == 'paused' %}The robot is paused in the middle of a clean.
-        {% elif state == 'error' %}The robot needs help, so the photo check was skipped.
+        {% elif state == 'error' %}The robot needs help, so the photo trip was skipped.
         {% elif state in ['unavailable', 'unknown'] %}The robot isn't reachable.
-        {% else %}The robot is busy, so the photo check was skipped.
+        {% else %}The robot is busy, so the photo trip was skipped.
         {% endif %}
   - if: "{{ busy | length > 0 }}"
     then:
@@ -219,19 +219,19 @@ actions:
       failure: >-
         {% set reason = problem.reason | default('') %}
         {{ {
-          'photo_tour_stopped': 'Photo check stopped.',
-          'photo_tour_low_battery': "The robot's battery is too low for a photo check.",
+          'photo_tour_stopped': 'Photo trip stopped.',
+          'photo_tour_low_battery': "The robot's battery is too low for a photo trip.",
           'photo_tour_battery_unknown': "The robot's battery level is unknown, so it stayed docked.",
-          'photo_tour_robot_busy': 'The robot is busy, so the photo check was skipped.',
+          'photo_tour_robot_busy': 'The robot is busy, so the photo trip was skipped.',
           'photo_tour_running': 'The robot is already taking photos.',
           'photo_tour_cooldown': "The robot recently took photos. Wait a few minutes before trying again.",
           'photo_tour_schedule_conflict': 'A scheduled clean is due, so the robot stayed docked.',
-          'photo_tour_not_opted_in': "Photo checks are off in the integration's settings.",
+          'photo_tour_not_opted_in': "Photo trips are off in the integration's settings.",
           'photo_tour_room_blocked': 'Photos are off in ' ~ place ~ '.',
           'photo_tour_no_arrival': "The robot couldn't reach " ~ place ~ '. Is a door closed?',
           'photo_tour_no_photo': "The camera didn't respond in " ~ place ~ '.',
           'photo_tour_unreachable': "The robot isn't reachable.",
-          'viewpoint_unknown': 'There is no viewpoint called ' ~ place ~ '.',
+          'viewpoint_unknown': 'There is no photo spot called ' ~ place ~ '.',
           'viewpoint_other_floor': place ~ ' is on another floor.',
         }.get(reason, problem.message
                       | default("The robot couldn't get a photo of " ~ place ~ '.')) }}

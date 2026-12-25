@@ -110,7 +110,7 @@ test("Activity keeps its controls within thumb reach and previews inside their r
     expect(room.x + room.width).toBeLessThanOrEqual(history.x);
   }
   await page.evaluate(() => document.documentElement.style.removeProperty("font-size"));
-  const tour = timeline.getByRole("button", { name: /^Photo check/ }).first();
+  const tour = timeline.getByRole("button", { name: /^Photo trip/ }).first();
   // The check's row says what its number counts.
   await expect(tour.locator("small")).toHaveText(/^\d+ photos? · /);
   const row = tour.locator("xpath=ancestor::article");
@@ -178,7 +178,7 @@ test("Activity separates manual photos across local dates and opens the filtered
   await expect(singles).toHaveCount(2);
   await expect(singles.first().locator("small")).not.toContainText("1 photo");
   await timeline.getByRole("combobox", {name:"Room", exact:true}).selectOption("Office");
-  const tour = timeline.getByRole("button", {name:/^Photo check/});
+  const tour = timeline.getByRole("button", {name:/^Photo trip/});
   await expect(tour.locator("small")).toHaveText(/^1 photo · /);
   await tour.click();
   await expect(gallery.getByRole("dialog")).toHaveAccessibleName(/^Office · /);
@@ -221,7 +221,7 @@ test("only timestamp matches appear in clean details @mobile", async ({page}) =>
   await changeEnd(null);
   await expect(photos).toHaveCount(0);
   await detail.getByRole("button", {name:"Back to Activity"}).tap();
-  const tour = timeline.getByRole("button", {name:/^Photo check/});
+  const tour = timeline.getByRole("button", {name:/^Photo trip/});
   await expect(tour).toBeVisible();
   await expect(timeline.locator(".photo-entry img")).toHaveCount(4);
   await timeline.getByRole("button",{name:/^Office · /}).tap();

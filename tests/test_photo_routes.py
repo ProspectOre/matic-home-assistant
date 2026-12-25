@@ -10,7 +10,7 @@ import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 
-from custom_components.matic_robot import photo_routes, photo_tours
+from custom_components.matic_robot import photo_routes, photo_tours, viewpoints
 from custom_components.matic_robot.photo_routes import (
     MAX_ROUTES,
     PhotoRoute,
@@ -20,6 +20,10 @@ from custom_components.matic_robot.photo_routes import (
     route_stops,
 )
 from custom_components.matic_robot.photo_tours import TourStop
+from custom_components.matic_robot.viewpoints import (
+    Viewpoints,
+    async_save_viewpoint,
+)
 from tests.test_viewpoints import DESK, FLOOR, _tour_entry
 
 KEY = "a" * 64
@@ -81,6 +85,45 @@ async def test_a_saved_route_runs_the_same_stops_after_a_restart(
     assert third.room == "study"
     # The key is the map's now, not the one the route was drawn on.
     assert third.pose is not None and third.pose["map_session_key"] == KEY
+
+
+async def test_a_renamed_viewpoint_renames_its_stops(
+    hass: HomeAssistant,
+    entry: SimpleNamespace,
+    routes: PhotoRoutes,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    store = Viewpoints(hass, "e")
+    entry.runtime_data.viewpoints = store
+    monkeypatch.setattr(viewpoints, "readable_zones", lambda _entry: ())
+    desk = await async_save_viewpoint(entry, FLOOR, "Desk", x=3.0, y=1.0, heading=0.0)
+    stop = TourStop(viewpoint=desk.viewpoint_id, look_around=3)
+    await async_save_route(entry, "Morning check", [TourStop(room="Study"), stop])
+    calls: list[int] = []
+    routes.async_add_listener(lambda: calls.append(1))
+
+    async def replace(x: float) -> None:
+        await async_save_viewpoint(
+            entry,
+            FLOOR,
+            "Counter",
+            x=x,
+            y=1.0,
+            heading=0.0,
+            viewpoint_id=desk.viewpoint_id,
+        )
+
+    await replace(1.0)
+    again = PhotoRoutes(hass, "e")
+    await again.async_load()
+    assert again.all == routes.all
+    assert again.all[0].stops == (
+        *STUDY,
+        RouteStop("Counter", "kitchen", desk.viewpoint_id, None, 3),
+    )
+    # Moving it within its room changes nothing a trip stores.
+    await replace(1.1)
+    assert calls == [1]
 
 
 async def test_names_are_unique_and_an_edit_keeps_the_id(routes: PhotoRoutes) -> None:

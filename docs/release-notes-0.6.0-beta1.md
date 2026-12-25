@@ -13,7 +13,7 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
 - **Change a running clean.** Skip a room or custom area, clean one next or
   clean one again while the robot is cleaning, from Matic Map or an action.
 - **Robot photos.** Take a photo, browse photos in Matic Map and send the robot
-  on photo checks.
+  to any spot to take one.
 - **A dashboard card.** Put the live map, the robot's status, **Clean everything**
   and your saved plans on any dashboard. [Add the card](dashboard-card.md).
 - **Spanish and French.** Matic Map, the dashboard card, setup, actions
@@ -69,7 +69,7 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   under them. A plan looks and works the same on **Home** and in **Plans**.
   **More actions** > **Duplicate** starts a new plan from this one. **Save**
   always stays in view and says what it is waiting for.
-- **Activity.** Browse cleans and photo checks by day, for the whole home or
+- **Activity.** Browse cleans and photo trips by day, for the whole home or
   one room. Tap a clean to open its page, with its trail, its photos and the
   result for each room and custom area. This includes
   cleans started in the Matic app or by a schedule on the robot. Each clean's row
@@ -117,10 +117,11 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   your router.
 - **Carpet and vents.** In **Map options**, turn on **Carpet and vents** to see
   the rugs and floor vents the robot has found: carpet in brown, vents in blue.
-- **Photos.** Tap rooms on the map to build a photo check, aim the camera at
-  each stop and save it as a route. Photos appear in their stops as the robot
+- **Photos.** Tap the map where the robot should go, drag the arrow to point the
+  camera and press **Take photo**. Add more spots to make it a trip, and save
+  either to use again. Photos appear in their spots as the robot
   takes them, with any AI answer beside each. Star, download and compare photos
-  with an earlier one from the same stop.
+  with an earlier one from the same spot.
 - **Status while cleaning.** The status shows whether the robot is cleaning the
   interior, edges or toekicks, and the robot's estimate of the time left. The
   same values are the **Cleaning phase**, **Run progress** and **Time
@@ -232,15 +233,15 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
 - **Bag pass ends.** Shows when an active bag pass runs out.
 - **Photos.** **Take photo** asks the robot to take a picture, and **Latest
   photo** shows the newest one, including photos taken in the Matic app.
-- **Photo checks.** Turn them on and choose no-photo rooms under **Photo privacy
-  and safety**, then send the robot to rooms and saved viewpoints to photograph
+- **Photo trips.** Turn them on and choose no-photo rooms under **Photo
+  privacy**, then send the robot to rooms and saved spots to photograph
   each. Notification links show pixelated previews by default. The **Matic:
-  Photo check on alert** blueprint runs one when a sensor turns on. Save the
-  stops as a [route](photo-routes.md) and it gets its own button; **Matic: Photo
-  route check** runs it on a schedule or when everyone leaves, and with an AI
+  Photo trip on alert** blueprint runs one when a sensor turns on. Save the
+  stops as a [trip](photo-routes.md) and it gets its own button; **Matic: Saved
+  photo trip** runs it on a schedule or when everyone leaves, and with an AI
   Task entity tells you only about problems. A stop the robot can't reach no
   longer ends the check, and photos already taken are kept. See
-  [Photo checks](photo-tours.md).
+  [Photo trips](photo-tours.md).
 - **Time zone Repair.** If the robot's time zone would run its schedules at a
   different local time than Home Assistant's, a Repair says so.
 
@@ -402,7 +403,7 @@ These pass on the simulated robot only. If one goes wrong for you, please
   robot.
 - **The Tiptoe switch and its start and end times.** Tiptoe for one room of a
   plan worked on a robot.
-- **Photos taken around a full turn.** A photo check of saved viewpoints, with one
+- **Photos taken around a full turn.** A photo trip to saved spots, with one
   stop the robot couldn't reach, worked on a robot.
 - **Adding or removing a zone beside one drawn in the Matic app.** Each kind of
   zone, and a second zone beside a first, was added and removed on a map where

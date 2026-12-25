@@ -6,6 +6,7 @@ import { expect, test } from "@playwright/test";
 import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
 
 const GALLERY = { map: { map_session_key: "a".repeat(64), mission_id: 7 }, viewpoints: [], albums: [] };
+const [KITCHEN, HALL, OFFICE] = ["1", "2", "3"].map((digit) => `room_${digit.repeat(16)}`);
 
 const openSettings = async (page) => {
   const { panelTag } = await installPanelFixture(page, { photoGallery: GALLERY });
@@ -45,12 +46,12 @@ test("photo privacy opens, saves and closes inside Robot settings @mobile", asyn
   await row.click();
   await expect(panel.getByRole("checkbox", { name: "Office" })).toBeChecked();
   await panel.getByRole("checkbox", { name: "Kitchen" }).check();
-  await panel.getByLabel("Minutes between checks").fill("30");
+  await panel.getByLabel("Minutes between trips").fill("30");
   await panel.getByRole("button", { name: "Save settings" }).click();
   await expect(panel.getByText("Photo settings saved.")).toBeVisible();
   await expect(row).toHaveAttribute("aria-expanded", "false");
   await expect(row).toBeFocused();
-  expect(await page.evaluate(() => window.__photoControls)).toMatchObject({ allowed: true, blocked: ["r3", "r1"], seconds: 1800 });
+  expect(await page.evaluate(() => window.__photoControls)).toMatchObject({ allowed: true, blocked: [OFFICE, KITCHEN], seconds: 1800 });
   // Cancel keeps what was saved.
   await row.click();
   await panel.getByRole("checkbox", { name: "Hall" }).check();
@@ -63,12 +64,12 @@ test("a privacy change made elsewhere is shown before it can be saved over", asy
   const panel = await openSettings(page);
   await panel.getByRole("button", { name: /^Photo privacy/ }).click();
   await panel.getByRole("checkbox", { name: "Kitchen" }).check();
-  await page.evaluate(() => Object.assign(window.__photoControls, { revision: "newer", blocked: ["r2"] }));
+  await page.evaluate((hall) => Object.assign(window.__photoControls, { revision: "newer", blocked: [hall] }), HALL);
   await panel.getByRole("button", { name: "Save settings" }).click();
   await expect(panel.getByText("The map or photo settings changed. Review privacy before continuing.")).toBeVisible();
   await expect(panel.getByRole("checkbox", { name: "Hall" })).toBeChecked();
   await expect(panel.getByRole("checkbox", { name: "Kitchen" })).not.toBeChecked();
-  expect(await page.evaluate(() => window.__photoControls.blocked)).toEqual(["r2"]);
+  expect(await page.evaluate(() => window.__photoControls.blocked)).toEqual([HALL]);
   // A failed save keeps the draft on screen.
   await panel.getByRole("checkbox", { name: "Kitchen" }).check();
   await page.evaluate(() => { window.__rejectPrivacy = true; });

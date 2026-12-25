@@ -1,4 +1,4 @@
-"""Runtime coverage for the Photo route check blueprint.
+"""Runtime coverage for the Saved photo trip blueprint.
 
 The blueprint runs in Home Assistant against fake check and notify actions, and
 each test reads what a phone, or a plain notify target, would receive.
@@ -197,7 +197,7 @@ async def test_a_check_that_never_started_is_reported(
 
     (sent,) = notified
     assert sent["message"] == (
-        "The check did not start. Check the robot and the route name."
+        "The trip did not start. Check the robot and the trip name."
     )
     assert sent["data"] == (
         {

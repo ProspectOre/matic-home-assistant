@@ -21,7 +21,7 @@ import {
   type QueueSnapshot,
   type SceneModel,
 } from "./backend-contracts";
-import type { GalleryViewpoint, PhotoGallery } from "./photo-gallery-data";
+import type { PhotoGallery } from "./photo-gallery-data";
 import { SceneParser as SceneParserImplementation, manifestPages, type PageBatch, type SceneParser } from "./scene-parser";
 import {
   BackendRequestDiagnosticsStore,
@@ -41,16 +41,6 @@ const REQUEST_TIMEOUTS = {
   floorTypes: 50_000,
   mutation: 20_000,
 } as const;
-
-/** The body that saves a viewpoint; viewpoint_view.py checks it. */
-export interface ViewpointSave {
-  readonly name: string;
-  readonly x: number;
-  readonly y: number;
-  /** Radians, counter-clockwise from the map's +x axis. */
-  readonly heading: number;
-  readonly map_session_key: string;
-}
 
 export class BackendError extends Error {
   readonly code: string;
@@ -453,17 +443,6 @@ export class MaticBackend {
   /** One photo or its preview, at a path the gallery read returned. */
   async photo(path: string, signal?: AbortSignal): Promise<Blob> {
     return this.#webp("photos", path, signal);
-  }
-
-  /** Save a viewpoint placed on the map `map_session_key` names; a refusal's reason is the error's code. */
-  async saveViewpoint(entryId: string, viewpoint: ViewpointSave, signal?: AbortSignal): Promise<GalleryViewpoint> {
-    const { saveViewpoint } = await import("./photo-changes");
-    return saveViewpoint(this, entryId, viewpoint, signal);
-  }
-
-  async deleteViewpoint(entryId: string, viewpointId: string, signal?: AbortSignal): Promise<void> {
-    const { deleteViewpoint } = await import("./photo-changes");
-    await deleteViewpoint(this, entryId, viewpointId, signal);
   }
 
   /** Star or unstar a photo; a refusal's reason, such as `star_limit`, is the error's code. */
