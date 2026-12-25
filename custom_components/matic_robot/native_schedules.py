@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from datetime import UTC, date, datetime, time, timedelta, tzinfo
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -19,7 +19,7 @@ _MODE_LABELS = {
     "mop": "Mop",
     "vacuum_and_mop": "Vacuum and mop",
 }
-_WEEKDAY_NUMBERS = {
+WEEKDAY_NUMBERS = {
     "monday": 0,
     "tuesday": 1,
     "wednesday": 2,
@@ -79,28 +79,42 @@ def _occurrences(
     start: datetime,
     end: datetime,
 ) -> Iterator[CalendarEvent]:
-    weekdays = {_WEEKDAY_NUMBERS[name] for name in schedule.weekdays}
-    hour, minute = divmod(minute_of_day, 60)
     summary = schedule.name or "Scheduled cleaning"
     description = _description(schedule, room_names)
     # Aware datetimes sharing a zone compare and subtract by wall clock, which
     # is wrong in the repeated fall-back hour, so all arithmetic runs in UTC.
     start = start.astimezone(UTC)
+    first_day = (start - SCHEDULED_RUN_DURATION).astimezone(zone).date()
+    for begins in weekly_starts(schedule.weekdays, minute_of_day, zone, first_day, end):
+        ends = begins + SCHEDULED_RUN_DURATION
+        if ends > start:
+            yield CalendarEvent(
+                start=begins.astimezone(zone),
+                end=ends.astimezone(zone),
+                summary=summary,
+                description=description,
+            )
+
+
+def weekly_starts(
+    weekdays: Iterable[str],
+    minute_of_day: int,
+    zone: tzinfo,
+    first_day: date,
+    end: datetime,
+) -> Iterator[datetime]:
+    """Yield, in UTC, the weekly starts from ``first_day`` on that precede ``end``.
+
+    A start in the spring-forward gap moves past it, and one in the repeated
+    fall-back hour happens once, the first time.
+    """
+    numbers = {WEEKDAY_NUMBERS[name] for name in weekdays}
+    at = time(*divmod(minute_of_day, 60))
     end = end.astimezone(UTC)
-    day: date = (start - SCHEDULED_RUN_DURATION).astimezone(zone).date()
-    last_day = end.astimezone(zone).date()
-    while day <= last_day:
-        if day.weekday() in weekdays:
-            # A start in the spring-forward gap moves past it.
-            begins = datetime.combine(day, time(hour, minute), zone).astimezone(UTC)
-            ends = begins + SCHEDULED_RUN_DURATION
-            if begins < end and ends > start:
-                yield CalendarEvent(
-                    start=begins.astimezone(zone),
-                    end=ends.astimezone(zone),
-                    summary=summary,
-                    description=description,
-                )
+    day = first_day
+    while (begins := datetime.combine(day, at, zone).astimezone(UTC)) < end:
+        if day.weekday() in numbers:
+            yield begins
         day += timedelta(days=1)
 
 

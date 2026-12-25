@@ -1,0 +1,459 @@
+"""Weekly times at which Home Assistant starts a saved plan.
+
+The robot keeps its own schedules for rooms and refills. These are Home
+Assistant's: a plan has more in it than a robot schedule can hold. Matic Map
+edits them, and ``PlanScheduleRunner`` starts them.
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Callable
+from dataclasses import asdict, dataclass, replace
+from datetime import datetime, timedelta
+from typing import TYPE_CHECKING, Any, Literal, cast, override
+from uuid import uuid4
+
+from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.event import async_track_time_change
+from homeassistant.helpers.start import async_at_started
+from homeassistant.helpers.storage import Store
+from homeassistant.util import dt as dt_util
+from homeassistant.util.file import WriteError
+from homeassistant.util.json import SerializationError
+
+from .const import DOMAIN
+from .managed_dispatch import ScheduleContext
+from .native_schedules import WEEKDAY_NUMBERS, schedule_occurrences, weekly_starts
+from .occupancy import entry_vacuum_entity_id
+from .plan_model import PlanRoomsHeldError, plan_setting
+from .service_names import SERVICE_RUN_SELECTED_PLAN
+from .service_plans import (
+    only_daily_limit_holds,
+    plan_occupancy_holds,
+    saved_plan_preview,
+)
+
+if TYPE_CHECKING:
+    from . import MaticConfigEntry
+
+_LOGGER = logging.getLogger(__name__)
+
+STORAGE_VERSION = 1
+MAX_PLAN_SCHEDULES = 50
+# A plan that can't start at its time starts as soon as it can within this
+# time, and is skipped after it.
+START_WINDOW = timedelta(hours=1)
+# The robot starts its own schedule around the minute it is set for.
+_ROBOT_SCHEDULE_MARGIN = timedelta(minutes=2)
+
+type StartResult = Literal["starting", "started", "skipped"]
+type SkipReason = Literal[
+    "missed",
+    "interrupted",
+    "not_started",
+    "robot_unavailable",
+    "robot_busy",
+    "robot_problem",
+    "map_unavailable",
+    "rooms_occupied",
+    "plan_off",
+    "plan_blocked",
+    "daily_limit",
+]
+# Waiting won't change these before the start window ends.
+_FINAL: frozenset[SkipReason] = frozenset({"plan_off", "plan_blocked", "daily_limit"})
+
+
+@dataclass(frozen=True, slots=True)
+class LastStart:
+    """What came of the latest time a schedule was due."""
+
+    at: datetime
+    result: StartResult
+    reason: SkipReason | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class PlanSchedule:
+    """A plan and the weekly time, in Home Assistant's time zone, it starts at.
+
+    ``settled`` is the time up to which every start is dealt with: started,
+    skipped, or from before the schedule was saved or turned on.
+    """
+
+    schedule_id: str
+    plan_id: str
+    weekdays: tuple[str, ...]
+    minute: int
+    enabled: bool
+    settled: datetime
+    last: LastStart | None = None
+
+    def due_at(self, now: datetime) -> datetime | None:
+        """Return the latest start that is neither settled nor still to come."""
+        if not self.enabled:
+            return None
+        # A week holds every start there can be, so an older one never counts.
+        since = max(self.settled, now - timedelta(days=7))
+        return max(self.starts(since, now + timedelta(microseconds=1)), default=None)
+
+    def starts(self, after: datetime, before: datetime) -> list[datetime]:
+        """Return the starts after ``after`` and before ``before``."""
+        zone = dt_util.get_default_time_zone()
+        return [
+            start
+            for start in weekly_starts(
+                self.weekdays, self.minute, zone, after.astimezone(zone).date(), before
+            )
+            if start > after
+        ]
+
+
+class _ScheduleStore(Store[dict[str, Any]]):
+    """Storage that raises when a write fails.
+
+    A start is saved before it is sent, which is what keeps a restart from
+    starting it again, so a save that failed must not pass for one.
+    """
+
+    @override
+    async def _async_write_data(self, data: dict[str, Any]) -> None:
+        try:
+            await super()._async_write_data(data)
+        except SerializationError, WriteError:
+            raise HomeAssistantError(
+                "Plan schedules could not be saved",
+                translation_domain=DOMAIN,
+                translation_key="plan_state_unsaved",
+            ) from None
+
+
+class PlanSchedules:
+    """One robot's plan schedules, kept in Home Assistant's private storage."""
+
+    def __init__(self, hass: HomeAssistant, entry_id: str) -> None:
+        self._store = _ScheduleStore(
+            hass,
+            STORAGE_VERSION,
+            f"{DOMAIN}.plan_schedules.{entry_id}",
+            private=True,
+            atomic_writes=True,
+        )
+        self._schedules: dict[str, PlanSchedule] = {}
+        self._listeners: set[Callable[[], None]] = set()
+        # Why a start that is due hasn't been made yet, by schedule ID.
+        self.waiting: dict[str, SkipReason] = {}
+
+    @property
+    def all(self) -> tuple[PlanSchedule, ...]:
+        return tuple(self._schedules.values())
+
+    def get(self, schedule_id: str) -> PlanSchedule | None:
+        return self._schedules.get(schedule_id)
+
+    @callback
+    def async_add_listener(self, listener: Callable[[], None]) -> CALLBACK_TYPE:
+        """Call ``listener`` after a schedule changes."""
+        self._listeners.add(listener)
+        return lambda: self._listeners.discard(listener)
+
+    async def async_load(self) -> None:
+        stored = await self._store.async_load() or {}
+        items = stored.get("schedules") if isinstance(stored, dict) else None
+        loaded = (_decode(item) for item in items or ())
+        self._schedules = {item.schedule_id: item for item in loaded if item}
+
+    async def async_save(
+        self,
+        plan_id: str,
+        weekdays: tuple[str, ...],
+        minute: int,
+        *,
+        schedule_id: str | None = None,
+    ) -> None:
+        """Add a schedule, or change the one with ``schedule_id``.
+
+        A time that has just passed is for next week, not for now.
+        """
+        before = self.get(schedule_id) if schedule_id else None
+        if before is None and len(self._schedules) >= MAX_PLAN_SCHEDULES:
+            raise ValueError("too many plan schedules")
+        await self.async_put(
+            PlanSchedule(
+                schedule_id or uuid4().hex,
+                plan_id,
+                weekdays,
+                minute,
+                before.enabled if before else True,
+                dt_util.utcnow(),
+                before.last if before else None,
+            )
+        )
+
+    async def async_set_enabled(self, schedule: PlanSchedule, enabled: bool) -> None:
+        await self.async_put(
+            replace(schedule, enabled=enabled, settled=dt_util.utcnow())
+        )
+
+    async def async_put(self, schedule: PlanSchedule) -> None:
+        await self._async_replace({**self._schedules, schedule.schedule_id: schedule})
+
+    async def async_settle(self, schedule_id: str, last: LastStart) -> None:
+        """Record what came of a start, unless the schedule has gone."""
+        if (schedule := self.get(schedule_id)) is not None:
+            await self.async_put(
+                replace(schedule, settled=max(schedule.settled, last.at), last=last)
+            )
+
+    async def async_delete(self, schedule_id: str) -> None:
+        await self._async_keep(lambda item: item.schedule_id != schedule_id)
+
+    async def async_keep_plans(self, plan_ids: set[str]) -> None:
+        """Forget the schedules of plans that have been deleted."""
+        await self._async_keep(lambda item: item.plan_id in plan_ids)
+
+    async def async_remove(self) -> None:
+        await self._store.async_remove()
+
+    async def _async_keep(self, keep: Callable[[PlanSchedule], bool]) -> None:
+        kept = {item.schedule_id: item for item in self.all if keep(item)}
+        if len(kept) != len(self._schedules):
+            await self._async_replace(kept)
+
+    async def _async_replace(self, schedules: dict[str, PlanSchedule]) -> None:
+        before = self._schedules
+        # Memory first, so an edit made while this one is saved builds on it.
+        self._schedules = schedules
+        try:
+            await self._store.async_save(
+                {"schedules": [_encode(item) for item in schedules.values()]}
+            )
+        except HomeAssistantError:
+            if self._schedules is schedules:
+                self._schedules = before
+            raise
+        self.async_changed()
+
+    @callback
+    def async_changed(self) -> None:
+        for listener in tuple(self._listeners):
+            listener()
+
+
+class PlanScheduleRunner:
+    """Start each scheduled plan once, at its time or as soon after as it can.
+
+    It looks once a minute. A start that has to wait, because the robot is
+    busy or can't be reached, is tried again for ``START_WINDOW``. A start is
+    saved as begun before the robot hears of it, so a restart can lose one but
+    never repeats one. A clean that is under way is never replaced.
+    """
+
+    def __init__(self, hass: HomeAssistant, entry: MaticConfigEntry) -> None:
+        self._hass = hass
+        self._entry = entry
+        self._schedules = entry.runtime_data.plan_schedules
+        self._plans = entry.runtime_data.cleaning_plans
+        self._serial = entry.runtime_data.session.info.serial_number
+        self._running = False
+
+    @callback
+    def async_start(self) -> None:
+        """Watch the clock and the saved plans until the entry unloads."""
+        self._entry.async_on_unload(
+            self._plans.repository.async_add_listener(self._serial, self._plans_changed)
+        )
+        self._entry.async_on_unload(async_at_started(self._hass, self._async_begin))
+
+    @callback
+    def _async_begin(self, _hass: HomeAssistant) -> None:
+        self._plans_changed()
+        self._entry.async_on_unload(
+            async_track_time_change(self._hass, self._async_minute, second=0)
+        )
+        self._async_minute(dt_util.utcnow())
+
+    @callback
+    def _plans_changed(self) -> None:
+        plans = set(self._plans.catalog.plan_names(self._serial))
+        if any(item.plan_id not in plans for item in self._schedules.all):
+            self._entry.async_create_task(
+                self._hass, self._schedules.async_keep_plans(plans)
+            )
+
+    @callback
+    def _async_minute(self, now: datetime) -> None:
+        now = dt_util.as_utc(now)
+        # A start can take minutes, and the looks due meanwhile are left out.
+        if not self._running and any(item.due_at(now) for item in self._schedules.all):
+            self._running = True
+            self._entry.async_create_background_task(
+                self._hass, self._async_look(now), f"{DOMAIN} scheduled plans"
+            )
+
+    async def _async_look(self, now: datetime) -> None:
+        try:
+            due = [
+                (at, item) for item in self._schedules.all if (at := item.due_at(now))
+            ]
+            for at, schedule in sorted(due, key=lambda each: each[0]):
+                await self._async_due(schedule, at, now)
+        except HomeAssistantError:
+            # Nothing starts that couldn't be saved; the next look tries again.
+            _LOGGER.error("A scheduled plan's start couldn't be saved")
+        finally:
+            self._running = False
+
+    async def _async_due(
+        self, schedule: PlanSchedule, at: datetime, now: datetime
+    ) -> None:
+        schedule_id = schedule.schedule_id
+        waiting = self._schedules.waiting
+        reason: SkipReason | None = waiting.get(schedule_id, "missed")
+        late = now - at >= START_WINDOW
+        if not late:
+            reason = self._obstacle(schedule.plan_id, now)
+            if reason is not None and reason not in _FINAL:
+                if waiting.get(schedule_id) != reason:
+                    waiting[schedule_id] = reason
+                    self._schedules.async_changed()
+                return
+        waiting.pop(schedule_id, None)
+        if reason is not None:
+            await self._schedules.async_settle(
+                schedule_id, LastStart(at, "skipped", reason)
+            )
+            return
+        # Saved before the robot hears of it: see the class.
+        await self._schedules.async_settle(schedule_id, LastStart(at, "starting"))
+        try:
+            await self._hass.services.async_call(
+                DOMAIN,
+                SERVICE_RUN_SELECTED_PLAN,
+                {"entity_id": self._vacuum(), "plan": schedule.plan_id},
+                blocking=True,
+                context=ScheduleContext(),
+            )
+        except HomeAssistantError:
+            last = LastStart(at, "skipped", "not_started")
+        else:
+            last = LastStart(at, "started")
+        await self._schedules.async_settle(schedule_id, last)
+
+    def _vacuum(self) -> str | None:
+        return entry_vacuum_entity_id(self._hass, self._entry.entry_id)
+
+    def _obstacle(self, plan_id: str, now: datetime) -> SkipReason | None:
+        """Return why the plan can't start now, or None."""
+        plan = self._plans.catalog.plan(self._serial, plan_id)
+        if not plan_setting(plan, "enabled"):
+            return "plan_off"
+        vacuum = self._vacuum()
+        session = self._entry.runtime_data.session
+        if vacuum is None or session.error.value is not None:
+            return "robot_unavailable"
+        if self._busy(now):
+            return "robot_busy"
+        if session.state.value.operational.blocking_error_codes:
+            return "robot_problem"
+        return self._plan_obstacle(plan_id, vacuum)
+
+    def _busy(self, now: datetime) -> bool:
+        """Return whether the robot has something else to do, or is about to."""
+        runtime = self._entry.runtime_data
+        control = self._plans.control
+        state = runtime.session.state.value.operational
+        return (
+            state.cleaning
+            or state.paused
+            or state.returning
+            or state.recharge_and_resume
+            or state.heading_to_sink
+            or state.waiting_for_refill
+            or runtime.photo_tours.running
+            or control.lock(self._serial).locked()
+            or control.stop_pending(self._serial)
+            or self._plans.recovery.recovery_run(self._serial) is not None
+            # Its own schedule for about now goes first, seen running or not.
+            or any(
+                abs(event.start_datetime_local - now) <= _ROBOT_SCHEDULE_MARGIN
+                for event in schedule_occurrences(
+                    runtime.session.telemetry.value,
+                    None,
+                    now,
+                    now + _ROBOT_SCHEDULE_MARGIN,
+                )
+            )
+        )
+
+    def _plan_obstacle(self, plan_id: str, vacuum: str) -> SkipReason | None:
+        runtime = self._entry.runtime_data
+        floor = runtime.session.floor.value
+        if (
+            floor is None
+            or not floor.rooms
+            or not runtime.slam_map.floor_plan_is_current(floor)
+        ):
+            return "map_unavailable"
+        rooms = {room.id: room.name for room in floor.rooms}
+        held = plan_occupancy_holds(
+            self._hass, self._plans, self._serial, vacuum, plan_id, rooms
+        )
+        try:
+            _floor, preview, _token = saved_plan_preview(
+                self._plans,
+                self._serial,
+                self._entry,
+                rooms,
+                plan_id,
+                held_rooms=held,
+            )
+        except PlanRoomsHeldError:
+            return "rooms_occupied"
+        except KeyError, ValueError:
+            return "plan_blocked"
+        return "daily_limit" if only_daily_limit_holds(preview) else None
+
+
+def _encode(schedule: PlanSchedule) -> dict[str, Any]:
+    last = schedule.last
+    return {
+        **asdict(schedule),
+        "settled": schedule.settled.isoformat(),
+        "last": last and {**asdict(last), "at": last.at.isoformat()},
+    }
+
+
+def _decode(data: Any) -> PlanSchedule | None:
+    try:
+        weekdays = tuple(day for day in WEEKDAY_NUMBERS if day in data["weekdays"])
+        minute = int(data["minute"])
+        settled = datetime.fromisoformat(data["settled"])
+        last = data["last"]
+        if last is not None:
+            at = datetime.fromisoformat(last["at"])
+            # A start still under way when it was saved was cut off by a stop
+            # or restart, and may or may not have reached the robot.
+            last = (
+                LastStart(at, "skipped", "interrupted")
+                if last["result"] == "starting"
+                else LastStart(
+                    at,
+                    cast(StartResult, str(last["result"])),
+                    cast(SkipReason | None, last["reason"]),
+                )
+            )
+        schedule = PlanSchedule(
+            str(data["schedule_id"]),
+            str(data["plan_id"]),
+            weekdays,
+            minute,
+            data["enabled"] is True,
+            settled,
+            last,
+        )
+    except KeyError, TypeError, ValueError:
+        return None
+    return schedule if weekdays and 0 <= minute < 24 * 60 and settled.tzinfo else None

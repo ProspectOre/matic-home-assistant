@@ -66,6 +66,7 @@ from .photo_library import PhotoLibrary, PhotoPlace, async_remove_photos
 from .photo_routes import PhotoRoutes
 from .photo_tours import PhotoTours
 from .plan_name_repairs import async_delete_unnamed_plan_issue
+from .plan_schedules import PlanScheduleRunner, PlanSchedules
 from .plan_storage import PlanStoreTooOldError
 from .plans import CleaningPlanManager, async_get_plan_manager
 from .restart import async_recover_managed_run
@@ -109,6 +110,7 @@ class MaticRuntimeData:
     photos: PhotoLibrary
     viewpoints: Viewpoints
     photo_routes: PhotoRoutes
+    plan_schedules: PlanSchedules
     cleaning_mode: CleaningMode = CleaningMode.BOTH
     coverage_setting: CoverageSetting = CoverageSetting.OPTIMAL
     photo_tours: PhotoTours = field(default_factory=PhotoTours)
@@ -261,6 +263,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: MaticConfigEntry) -> boo
         )
         await photos.async_load()
         viewpoints, photo_routes = await _async_load_photo_places(hass, entry)
+        plan_schedules = PlanSchedules(hass, entry.entry_id)
+        await plan_schedules.async_load()
         firmware_tracker = hass.data[DOMAIN][DATA_FIRMWARE_TRACKER]
         runtime_data = MaticRuntimeData(
             client,
@@ -274,6 +278,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: MaticConfigEntry) -> boo
             photos,
             viewpoints,
             photo_routes,
+            plan_schedules,
             room_catalog=await async_load_floor_catalogs(hass, entry),
             cleaning_mode=CleaningMode(
                 entry.options.get(CONF_CLEANING_MODE, CleaningMode.BOTH)
@@ -335,6 +340,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: MaticConfigEntry) -> boo
             upgrade_pending=area_binding_upgrade.pending,
         ).async_start()
         _start_live_coverage(hass, entry)
+        PlanScheduleRunner(hass, entry).async_start()
     except BaseException:
         if photos is not None:
             await photos.async_shutdown()
@@ -470,4 +476,5 @@ async def async_remove_entry(hass: HomeAssistant, entry: MaticConfigEntry) -> No
     await async_remove_photos(hass, entry.entry_id)
     await Viewpoints(hass, entry.entry_id).async_remove()
     await PhotoRoutes(hass, entry.entry_id).async_remove()
+    await PlanSchedules(hass, entry.entry_id).async_remove()
     await async_remove_floor_catalogs(hass, entry.entry_id)

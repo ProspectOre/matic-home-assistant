@@ -357,6 +357,9 @@ def _entry(*, paused: bool = False, idle: bool = False, with_floor_plan: bool = 
             photo_routes=SimpleNamespace(
                 all=(), async_add_listener=lambda listener: lambda: None
             ),
+            plan_schedules=SimpleNamespace(
+                all=(), async_add_listener=lambda listener: lambda: None
+            ),
         ),
         options={},
         entry_id="entry",
