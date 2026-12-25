@@ -136,6 +136,29 @@ test("a trip made from a saved spot asks for its own name", async ({ page }) => 
   await expect(actions.getByRole("textbox", { name: "Trip name" })).toHaveValue("");
 });
 
+test("Save never replaces a saved spot with a different one", async ({ page }) => {
+  const patio = { ...GALLERY.viewpoints[0], viewpoint_id: "v2", name: "Patio", x: 1.5, y: 1.2 };
+  const panel = await mount(page, { ...GALLERY, viewpoints: [...GALLERY.viewpoints, patio] });
+  const { actions, button } = photos(panel);
+  await button("Edit Back door").click();
+  // Tapping another saved spot opens that one.
+  await tap(page, panel, 1.5, 1.2);
+  await expect(actions.getByRole("heading", { name: "Patio" })).toBeVisible();
+  await button("Turn left").click();
+  await button("Save").click();
+  await button("Save").click();
+  await expect(actions.getByText("Saved.", { exact: true })).toBeVisible();
+  // What is left after the opened spot is removed is a new one.
+  await button("Add another spot").click();
+  await tap(page, panel, 0.3, 0.4);
+  await actions.getByRole("button", { name: "Remove spot 1" }).click();
+  await expect(actions.getByRole("heading", { name: "New photo" })).toBeVisible();
+  await button("Save").click();
+  await actions.getByRole("textbox", { name: "Spot name" }).fill("Sink");
+  await button("Save").click();
+  await expect.poll(async () => (await writes(page)).map(({ method, path }) => `${method} ${path.split("/").at(-1)}`)).toEqual(["PUT v2", "POST viewpoints"]);
+});
+
 test("Start on a saved spot sends that spot", async ({ page }) => {
   const panel = await mount(page);
   await photos(panel).button("Start Back door").click();

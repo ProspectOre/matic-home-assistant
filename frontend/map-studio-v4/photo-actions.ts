@@ -732,7 +732,16 @@ export class PhotoActions extends LitElement {
   }
 
   /** Any change to the spots withdraws the consent given for them. */
-  readonly #edited = () => { this.#withdraw(); this.requestUpdate(); };
+  readonly #edited = () => {
+    const [stop, more] = this.#stops;
+    // Save replaces the saved spot that was opened only while it is still the one spot here.
+    if (this.#editing && !("stops" in this.#editing)) {
+      if (!stop || more) this.#editing = null;
+      else if ("viewpoint" in stop) this.#editing = this.gallery.viewpoints.find(({id}) => id === stop.viewpoint) ?? null;
+    }
+    this.#withdraw();
+    this.requestUpdate();
+  };
 
   #at(stop: Stop) {
     return this.mapData && this.#state ? stopPlace(this.mapData, this.#views(this.#state), stop) : null;
