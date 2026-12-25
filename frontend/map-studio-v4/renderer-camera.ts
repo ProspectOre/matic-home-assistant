@@ -246,6 +246,11 @@ export class RendererCamera {
     return { yaw: camera.yaw, pitch: camera.pitch, zoom: home / camera.distance, targetX: camera.targetX, targetZ: camera.targetZ };
   }
 
+  /** The current turn, place and zoom, for the other view to open with. */
+  carried(): CameraPreference {
+    return { ...this.preferenceOf(this.current, false, this.current.orthographic ? this.homeTop : this.homeThree), pitch: 1.12 };
+  }
+
   /** The world position of a map point in metres (the overlay's coordinate space). */
   worldForMeters(x: number, y: number): readonly [number, number] | null {
     const scene = this.#host.scene();

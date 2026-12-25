@@ -109,8 +109,8 @@ test("a tilt alone can be straightened, at once under reduced motion", async ({ 
   expect((await camera()).yaw).toBe(0);
 });
 
-test("the compass works while the map is being verified and its camera isn't saved", async ({ page }) => {
-  const { map, compass, camera, move } = await stage(page, "ready", DESKTOP);
+test("both buttons work while the map is being verified and its camera isn't saved", async ({ page }) => {
+  const { map, compass, camera, move, zoom } = await stage(page, "ready", DESKTOP);
   await map.evaluate(async (element) => {
     // What the store does without a verified map: it leaves its state as it was.
     element.addEventListener("matic-workspace-intent", (event) => {
@@ -119,9 +119,21 @@ test("the compass works while the map is being verified and its camera isn't sav
     element.state = { ...element.state, coherence: "verifying" };
     await element.updateComplete;
   });
-  await move(100, 0);
+  await move(100, 0, 1.6);
   await expect(compass).toHaveAttribute("aria-disabled", "false");
   await expect.poll(async () => await needleTurn(compass) - (await camera()).yaw).toBeCloseTo(0, 2);
+  const before = await camera();
+  const closeness = await zoom();
+  for (const view of ["top", "three"]) {
+    const after = await map.evaluate(async (element, next) => {
+      element.state = { ...element.state, view: next };
+      await element.updateComplete;
+      return element.rendererController.camera;
+    }, view);
+    expect(after.orthographic).toBe(view === "top");
+    for (const key of ["yaw", "targetX", "targetZ"]) expect(after[key], `${view} ${key}`).toBeCloseTo(before[key], 4);
+    expect(Math.abs(await zoom() - closeness)).toBeLessThan(0.02);
+  }
   await compass.click();
   await landed(camera);
   await expect(compass).toHaveAttribute("aria-disabled", "true");
