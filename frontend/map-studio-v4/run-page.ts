@@ -103,6 +103,8 @@ dd .ms-icon { flex:none; inline-size:1rem; block-size:1rem; color:var(--ms-accen
   /** The trail being read; the player waits for it. */
   #reading: string | null = null;
   #frame = 0;
+  /** The point the replay drew last; another one means a tap on the map moved it. */
+  #played: TrailPoint | null = null;
   #recording: Recording | null = null;
 
   readonly #t: Translate = (key, fallback, placeholders) => translate(this.localize, key, fallback, placeholders, this.dates);
@@ -136,6 +138,10 @@ dd .ms-icon { flex:none; inline-size:1rem; block-size:1rem; color:var(--ms-accen
   protected override willUpdate(changed: PropertyValues<this>): void {
     const previous = changed.get("state");
     if (previous && (previous.trail !== this.state.trail || previous.notice !== this.state.notice)) this.#reading = null;
+    // A hidden page or a catalog change cuts reads off without a result; read again once Activity is back.
+    if (previous && this.#reading && (!previous.pageActive && this.state.pageActive
+      || previous.resources.runs.status !== "ready" && this.state.resources.runs.status === "ready")) this.#read(this.#reading);
+    if (previous && this.#frame && this.state.trailPoint !== this.#played) this.#pause();
     if (changed.has("run") && changed.get("run")?.id !== this.run.id) this.#pause();
     // The map must be in to tell which of a clean's trails belongs on it.
     const choices = this.#choices();
@@ -181,13 +187,17 @@ dd .ms-icon { flex:none; inline-size:1rem; block-size:1rem; color:var(--ms-accen
     let at = from >= last ? 0 : from;
     let before = 0;
     const perSecond = last / Math.min(30, Math.max(6, last / 25));
-    this.#seek(points[at]!);
+    const draw = (point: TrailPoint): void => {
+      this.#played = point;
+      this.#seek(point);
+    };
+    draw(points[at]!);
     const step = (now: number): void => {
       // A hidden tab stops the frames; the replay goes on from where it was.
       at = Math.min(last, at + perSecond * Math.min(now - (before || now), 100) / 1000);
       before = now;
       const point = points[Math.floor(at)]!;
-      if (point !== this.state.trailPoint) this.#seek(point);
+      if (point !== this.#played) draw(point);
       if (at < last) this.#frame = requestAnimationFrame(step);
       else this.#pause();
     };

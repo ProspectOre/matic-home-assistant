@@ -138,6 +138,41 @@ test("a clean's trail replays: it pauses, seeks, finishes and resets when the tr
   await expect(slider).toHaveValue("1");
 });
 
+test("a point picked on the map stops the replay there", async ({page}) => {
+  const gallery = await loadGallery(page, {scenario:"runs"});
+  await gallery.locator('[data-run="run-3"]').click();
+  await gallery.getByRole("button", {name:"Play trail"}).click();
+  await expect(gallery.getByRole("button", {name:"Pause trail"})).toBeVisible();
+  await gallery.evaluate(el => {
+    const state = el.getWorkspaceSnapshot();
+    el.replaceWorkspaceState({...state, trailPoint:state.trail.segments.flat()[5]});
+  });
+  await expect(gallery.getByRole("button", {name:"Play trail"})).toBeVisible();
+  await expect(gallery.getByRole("slider", {name:"Clean trail"})).toHaveValue("5");
+});
+
+test("a trail read cut off while the page was hidden is asked for again", async ({page}) => {
+  const gallery = await loadGallery(page, {scenario:"runs"});
+  await gallery.locator('[data-run="run-3"]').click();
+  const asked = await gallery.evaluate(async (gallery) => {
+    const state = gallery.getWorkspaceSnapshot();
+    const run = state.resources.runs.value.runs.find(({id}) => id === "run-3");
+    const element = document.createElement("matic-run-page-v4");
+    const asked = [];
+    Object.assign(element, {run, state:{...state, trail:null}, emit:(intent) => asked.push(intent.trail)});
+    document.body.append(element);
+    const settle = async () => { await element.updateComplete; await new Promise(requestAnimationFrame); };
+    await settle();
+    for (const pageActive of [false, true]) {
+      element.state = {...element.state, pageActive};
+      await settle();
+    }
+    return asked;
+  });
+  expect(asked).toHaveLength(2);
+  expect(asked[1]).toBe(asked[0]);
+});
+
 test("the map draws a past trail only while its clean is open", async ({page}) => {
   const gallery = await loadGallery(page, {scenario:"runs"});
   const trail = () => gallery.evaluate(el => el.getWorkspaceSnapshot().trail?.id ?? null);
