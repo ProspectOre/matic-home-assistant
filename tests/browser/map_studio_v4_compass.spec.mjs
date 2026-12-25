@@ -176,10 +176,12 @@ test("both buttons work during Ride along: the map stays straight as the robot t
     const fixture = window.__panelFixture;
     const [x, y] = document.querySelector(fixture.panelTag).getWorkspaceSnapshot().resources.pose.value.position;
     let step = 0;
+    let heading = 0;
     const observed = Math.floor(Date.now() / 1000) + 5;
-    window.__turnRobot = () => {
+    window.__turnRobot = (by = 0.4) => {
       step += 1;
-      fixture.pushPose([x + (step % 2 ? 0.1 : 0.2), y], { observed_at: observed + step, heading: 0.4 * step });
+      heading += by;
+      fixture.pushPose([x + (step % 2 ? 0.1 : 0.2), y], { observed_at: observed + step, heading });
     };
     window.__turnRobot();
     window.__turnRobot();
@@ -196,12 +198,33 @@ test("both buttons work during Ride along: the map stays straight as the robot t
   expect((await camera()).yaw).toBe(0);
   expect(await mode()).toBe("ride");
 
-  await map.getByRole("button", { name: "Switch to 2D", exact: true }).click();
-  await expect.poll(mode).toBe("follow");
-  await expect.poll(async () => (await camera()).orthographic).toBe(true);
-  await map.getByRole("button", { name: "Switch to 3D", exact: true }).click();
-  await expect.poll(mode).toBe("ride");
-  await expect.poll(async () => (await camera()).orthographic).toBe(false);
+  const flat = map.getByRole("button", { name: "Switch to 2D", exact: true });
+  const solid = map.getByRole("button", { name: "Switch to 3D", exact: true });
+  const turn = () => map.evaluate((element) => element.rendererController.orbitBy(100, 0));
+  const show = async (button, next, orthographic) => {
+    // A fresh position without a turn: following needs a current one.
+    await page.evaluate(() => window.__turnRobot(0));
+    await button.click();
+    await expect.poll(mode).toBe(next);
+    await expect.poll(async () => (await camera()).orthographic).toBe(orthographic);
+    await page.waitForTimeout(1200);
+    return (await camera()).yaw;
+  };
+  // Straight in 3D is straight in 2D, and back.
+  expect(await show(flat, "follow", true)).toBe(0);
+  expect(await show(solid, "ride", false)).toBe(0);
+  // A turn made in 2D opens in 3D, and one made in 3D opens in 2D.
+  await show(flat, "follow", true);
+  await turn();
+  expect(await show(solid, "ride", false)).toBeCloseTo(0.6, 2);
+  await turn();
+  expect(await show(flat, "follow", true)).toBeCloseTo(1.2, 2);
+  // Straightened in 2D, it opens straight in 3D and stays so as Matic turns.
+  await compass.click();
+  expect(await show(solid, "ride", false)).toBe(0);
+  await page.evaluate(() => window.__turnRobot());
+  await page.waitForTimeout(1200);
+  expect((await camera()).yaw).toBe(0);
 });
 
 test("on a phone the buttons clear the other controls, and a task's small map keeps only a needed compass", async ({ page }) => {

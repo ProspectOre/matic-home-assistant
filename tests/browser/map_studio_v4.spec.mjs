@@ -8112,7 +8112,7 @@ for (const width of [320, 390, 820, 1280]) {
     const view = gallery.getByRole("button", { name: "Map options", exact: true });
     const layers = gallery.getByRole("button", { name: "Map options", exact: true });
     const cluster = gallery.locator(".map-tools");
-    const camera = gallery.getByRole("toolbar", { name: "Map camera controls" });
+    const camera = gallery.locator(".camera-tools-float");
     await selectMapView(gallery, "3D");
     const check = async () => expect(async () => {
       const [f, controls, c, map] = await Promise.all([floor.boundingBox(), cluster.boundingBox(), camera.boundingBox(), gallery.locator(".map-root").boundingBox()]);
@@ -8135,7 +8135,7 @@ for (const width of [320, 390, 820, 1280]) {
     const more = gallery.getByRole("button", { name: "Expand panel" });
     if (await more.count()) {
       await more.press("Enter");
-      // The expanded panel leaves a map preview with no camera toolbar.
+      // The expanded panel leaves a map preview with no compass or 2D/3D button.
       await expect(camera).toBeHidden();
       await expect(view).toBeVisible();
       await expect(floor).toBeVisible();
@@ -8231,8 +8231,14 @@ for (const width of [320, 390]) {
       await selectMapView(gallery, "3D");
       await expect.poll(async () => (await snapshot(page)).view).toBe("three");
       await fitMap(gallery);
-      // Touch rotates and tilts with two fingers, so the camera steps stay out of the corner.
-      await expect(gallery.getByRole("toolbar", { name: "Map camera controls" })).toBeHidden();
+      const flat = gallery.getByRole("button", { name: "Switch to 2D", exact: true });
+      if (detent === "full") await expect(flat).toBeHidden();
+      else {
+        await flat.click();
+        await expect.poll(async () => (await snapshot(page)).view).toBe("top");
+        await gallery.getByRole("button", { name: "Switch to 3D", exact: true }).click();
+        await expect.poll(async () => (await snapshot(page)).view).toBe("three");
+      }
       await expect(sheet).toHaveAttribute("data-detent", detent);
     }
     await more.press("Enter");

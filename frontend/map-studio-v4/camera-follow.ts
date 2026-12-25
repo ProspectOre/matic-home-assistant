@@ -42,6 +42,8 @@ export class CameraFollowController {
   #heading = 0;
   #framing: { offset: number; pitch: number; distance: number; straight: boolean } | null = null;
   #target: CameraState | null = null;
+  /** The household turned the 2D map while following, so 3D opens turned the same way. */
+  #turnedFlat = false;
 
   constructor(host: CameraFollowHost) {
     this.#host = host;
@@ -81,6 +83,12 @@ export class CameraFollowController {
       this.#host.setFitActive(false);
     }
     this.#mode = mode;
+    // 2D and 3D swapped while following: the map keeps the turn it had.
+    const swapped = this.#target && this.#target.orthographic !== camera.orthographic ? this.#target : null;
+    if (swapped && camera.orthographic) {
+      camera = { ...camera, yaw: swapped.yaw };
+      this.#host.setCamera(camera);
+    }
     const world = this.#host.worldForMeters(pose.position[0], pose.position[1]);
     if (!world) {
       this.cancel(false);
@@ -92,11 +100,14 @@ export class CameraFollowController {
     if (mode === "ride") {
       // Map heading 0 faces -world-X; positive heading rotates toward +world-Z.
       this.#heading = angle(pose.heading! + Math.PI / 2);
-      yaw = this.#framing?.straight ? 0 : angle(this.#heading + (this.#framing?.offset ?? 0));
-      pitch = this.#framing?.pitch ?? 1.04;
       const radius = this.#host.radius();
       distance = this.#framing?.distance ?? clamp(Math.min(4.5, radius * 0.22), Math.max(1.2, radius * 0.04), radius * 8);
+      if (swapped && this.#turnedFlat) this.#framing = {
+        offset: angle(swapped.yaw - this.#heading), pitch: this.#framing?.pitch ?? 1.04, distance, straight: swapped.yaw === 0 };
+      yaw = this.#framing?.straight ? 0 : angle(this.#heading + (this.#framing?.offset ?? 0));
+      pitch = this.#framing?.pitch ?? 1.04;
     }
+    if (swapped) this.#turnedFlat = false;
     this.#target = {
       yaw,
       pitch,
@@ -128,6 +139,7 @@ export class CameraFollowController {
         straight: camera.yaw === 0 && (this.#framing?.straight || this.#target?.yaw !== 0) };
     }
     if (!this.#target) return;
+    if (camera.orthographic && camera.yaw !== this.#target.yaw) this.#turnedFlat = true;
     this.#target = { ...camera, targetX: this.#target.targetX, targetZ: this.#target.targetZ };
     this.#host.setCamera(this.#target);
   }
@@ -143,6 +155,7 @@ export class CameraFollowController {
     }
     this.#beforeFollow = null;
     this.#framing = null;
+    this.#turnedFlat = false;
   }
 
   dispose(): void {
