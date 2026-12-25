@@ -87,6 +87,20 @@ export async function tapMap(page, x, y) {
   await page.mouse.click(at.x, at.y);
 }
 
+/** Draws an L around `spot`, from its room's card, and sends it as a zone of the kind its button names. */
+export async function drawZone(page, [x, y], kind) {
+  await tapMap(page, x, y);
+  await page.getByRole("button", { name: "Add a zone", exact: true }).click();
+  await page.getByRole("group", { name: "Kind of zone" }).getByRole("button", { name: kind, exact: true }).click();
+  await expect(page.getByRole("button", { name: "Points", exact: true })).toHaveAttribute("aria-pressed", "true");
+  const corners = [[-0.3, 0.3], [0.5, 0.3], [0.5, -0.2], [0.1, -0.2], [0.1, -0.6], [-0.3, -0.6]];
+  for (const [index, [dx, dy]] of corners.entries()) {
+    await tapMap(page, x + dx, y + dy);
+    await expect(page.getByRole("button", { name: `Point ${index + 1}`, exact: true })).toBeVisible();
+  }
+  await page.getByRole("button", { name: "Add zone", exact: true }).click();
+}
+
 /** Commands that move the robot, by channel, as it received them. */
 export const received = async (robot, channel = "user_command") =>
   (await robot.state()).commands.filter((command) => command.channel === channel).length;

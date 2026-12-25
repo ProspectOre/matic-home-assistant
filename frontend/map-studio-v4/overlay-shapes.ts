@@ -5,8 +5,8 @@ import { selectedRoomNames } from "./renderer-hit-test";
 import { roomColours, trailVisible, visibleZones } from "./renderer-overlays";
 import { roomFill, roomSlots } from "./room-palette";
 import type { TrailPoint } from "./run-history-data";
-import { TRAIL_COLOURS, TRAIL_EDGE, TRAIL_WIDTH, trailColourRuns, trailProgress } from "./trail-colours";
-import { backingLinks } from "./trail-path";
+import { TRAIL_EDGE, TRAIL_WIDTH, trailColourRuns, trailProgress } from "./trail-colours";
+import { backingLinks, trailUpTo } from "./trail-path";
 import { wifiSurface } from "./wifi-surface";
 import { ZONE_FILL_ALPHA, zoneStyle } from "./zone-style";
 
@@ -33,7 +33,9 @@ interface StrokeShape extends Paint {
   /** CSS pixels, constant on screen at every zoom. */
   readonly width: number;
   readonly dashed: boolean;
-  /** Trail rings carry each point's progress through the run, 0 to 1 (trailProgress). */
+  /** Narrows when the map is zoomed out (trailScale). */
+  readonly scaled?: boolean;
+  /** Trail rings carry how far through the clean each point is (trailProgress), which gives its colour. */
   readonly trail?: { readonly progress: readonly (readonly number[])[]; readonly coloured?: boolean; readonly backing: readonly (readonly boolean[])[] | null };
 }
 
@@ -180,7 +182,7 @@ export const overlayShapes = (scene: SceneModel, state: WorkspaceState, palette:
     outline(rings, colour && !dashed ? colour : palette.text, colour ? .9 : .6, 1.5, 0, dashed);
   }
 
-  const trail = trailVisible(state) ? state.trail : null;
+  const trail = trailVisible(state) ? trailUpTo(state.trail!, state.trailPoint) : null;
   if (trail) {
     // The recorder breaks the path where the robot went unseen or jumped
     // (trail-path.ts). A lone point is a dot.
@@ -188,22 +190,23 @@ export const overlayShapes = (scene: SceneModel, state: WorkspaceState, palette:
     const paths = segments.map(fromMeters);
     const backing = backingLinks(trail)?.filter((_, index) => trail.segments[index]!.length) ?? null;
     const stroke = (rings: readonly Ring[], colour: Channel, width: number, trail?: StrokeShape["trail"]): void => {
-      if (rings.length) shapes.push({ kind: "stroke", rings, closed: false, colour, alpha: 1, width, dashed: false, height: 0,
+      if (rings.length) shapes.push({ kind: "stroke", rings, closed: false, colour, alpha: 1, width, dashed: false, height: 0, scaled: true,
         ...(trail ? { trail } : {}) });
     };
-    const outlineWidth = TRAIL_WIDTH + 3;
+    // The rest of a replayed path stays faint underneath, so the trail up to the dot stands out.
+    if (trail !== state.trail) shapes.push({ kind: "stroke", rings: state.trail!.segments.filter((segment) => segment.length).map(fromMeters),
+      closed: false, colour: palette.text, alpha: .4, width: TRAIL_WIDTH / 2, dashed: false, height: 0, scaled: true });
+    const progress = trailProgress(state.trail!).filter((_, index) => trail.segments[index]?.length);
+    const edge = TRAIL_WIDTH + 2;
     if (palette.forced) {
-      stroke(paths, palette.plate, outlineWidth);
+      stroke(paths, palette.plate, edge);
       stroke(paths, palette.text, TRAIL_WIDTH);
     } else if (batchTrail) {
-      const track = { progress: trailProgress(segments), backing };
-      stroke(paths, TRAIL_EDGE, outlineWidth, track);
-      stroke(paths, TRAIL_EDGE, TRAIL_WIDTH, { ...track, coloured: true });
+      stroke(paths, TRAIL_EDGE, edge, { progress, backing });
+      stroke(paths, TRAIL_EDGE, TRAIL_WIDTH, { progress, backing, coloured: true });
     } else {
-      stroke(paths, TRAIL_EDGE, outlineWidth);
-      trailColourRuns(segments).forEach((band, index) => {
-        stroke(band.map(fromMeters), TRAIL_COLOURS[index]!, TRAIL_WIDTH);
-      });
+      stroke(paths, TRAIL_EDGE, edge);
+      for (const { colour, runs } of trailColourRuns(segments, progress)) stroke(runs.map(fromMeters), colour, TRAIL_WIDTH);
     }
     if (!batchTrail || palette.forced) {
       if (backing) {

@@ -66,9 +66,9 @@ fingerprints and value-free wire shapes; it does not decode these into entities.
 | --- | --- |
 | `user_data` | Local client session setup |
 | `user_command` | Stop, pause, resume, dock, and floor/room/custom-area cleaning |
-| `nogo_command` | Add a circular no-go zone, or remove one by its ID |
+| `nogo_command` | Add a no-go zone drawn as one or more circles, or remove one by its ID |
 | `no_clean_command` | The same for pass-through zones, with the same payload |
-| `semantics_override` | Add a circular carpet or hard-floor zone, or remove one by its UUID |
+| `semantics_override` | Add a carpet or hard-floor zone drawn as one or more circles, or remove one by its UUID |
 | `child_lock_enabled_command` | Child lock |
 | `petwaste_enabled_command` | Pet-waste avoidance |
 | `voice_enabled_command` | Matic Cues |

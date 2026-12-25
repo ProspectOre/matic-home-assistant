@@ -33,12 +33,12 @@ test("the floor menu shows a short floor name whole on a phone, beside Ride alon
   expect(menu.x + menu.width).toBeLessThanOrEqual(ride.x);
 });
 
-test("Photo privacy stays beside Take photo in a sideways phone's narrow panel", async ({ page }) => {
+test("Choose a spot and Take photo now stay side by side in a sideways phone's narrow panel", async ({ page }) => {
   await stage(page, "photos", 844, 390);
-  const take = await box(page.getByRole("button", { name: "Take photo", exact: true }));
-  const lock = await box(page.getByRole("button", { name: "Photo privacy", exact: true }));
-  expect(Math.abs(take.y + take.height / 2 - (lock.y + lock.height / 2))).toBeLessThanOrEqual(1);
-  expect(lock.x).toBeGreaterThan(take.x + take.width);
+  const take = await box(page.getByRole("button", { name: "Take photo now" }));
+  const choose = await box(page.getByRole("button", { name: "Choose a spot", exact: true }));
+  expect(Math.abs(take.y + take.height / 2 - (choose.y + choose.height / 2))).toBeLessThanOrEqual(1);
+  expect(take.x).toBeGreaterThan(choose.x + choose.width);
 });
 
 test("an area's own name fits beside Back on a sideways phone", async ({ page }) => {

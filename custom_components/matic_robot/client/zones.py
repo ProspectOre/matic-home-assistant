@@ -9,7 +9,7 @@ from __future__ import annotations
 import math
 import struct
 from collections import defaultdict
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from itertools import chain, pairwise
 
 from google.protobuf.message import DecodeError
@@ -482,39 +482,158 @@ def zone_overlaps_circle(zone: MapZone, center: _Point, radius: float) -> bool:
     )
 
 
-# The robot redraws a circle on its 1.5 cm grid, so its edge is not tested.
+# The robot redraws a shape on its 1.5 cm grid, so its edge is not tested.
 _COVER_TOLERANCE_METERS = 0.05
-# Points across each side of an earlier zone when checking it is still held.
+# Circles that only touch can come apart on that grid.
+_JOINED_BY_METERS = 0.02
+# Points across each side of a shape when checking what holds it.
 _COVER_GRID_CELLS = 32
+_BESIDE = tuple(
+    (dx, dy)
+    for dx in (0.0, _COVER_TOLERANCE_METERS, -_COVER_TOLERANCE_METERS)
+    for dy in (0.0, _COVER_TOLERANCE_METERS, -_COVER_TOLERANCE_METERS)
+)
 
 
-def zones_cover_circle(
-    zones: Iterable[MapZone], floor_plan: FloorPlan, center: _Point, radius: float
-) -> bool:
-    """Return whether zones on this floor hold all of a circle that lies in rooms.
+def _grid(bounds: tuple[float, float, float, float]) -> Iterator[_Point]:
+    min_x, min_y, max_x, max_y = bounds
+    for column in range(_COVER_GRID_CELLS):
+        for row in range(_COVER_GRID_CELLS):
+            yield (
+                min_x + (column + 0.5) * (max_x - min_x) / _COVER_GRID_CELLS,
+                min_y + (row + 0.5) * (max_y - min_y) / _COVER_GRID_CELLS,
+            )
 
-    Parts of the circle in or beyond a wall don't count: the robot can't drive
-    there, and may leave them out of the region it makes.
+
+class _Regions:
+    """The floor some zones hold between them."""
+
+    def __init__(self, zones: Iterable[MapZone]) -> None:
+        self._regions = [
+            (_StripIndex(zone.outline), [_StripIndex(hole) for hole in zone.holes])
+            for zone in zones
+        ]
+
+    def hold(self, point: _Point) -> bool:
+        return any(
+            outline.contains(point) and not any(hole.contains(point) for hole in holes)
+            for outline, holes in self._regions
+        )
+
+    def hold_near(self, point: _Point) -> bool:
+        """Also count a point just outside, where a redrawn edge can fall."""
+        return any(self.hold((point[0] + dx, point[1] + dy)) for dx, dy in _BESIDE)
+
+
+class DrawnZone:
+    """A shape drawn as circles, to be compared with the zones a robot reports.
+
+    The shape is sampled once, since it can have hundreds of circles and the
+    zones are read again and again until they show it.
     """
-    here = [zone for zone in zones if zone.mission_id == floor_plan.mission_id]
-    reach = radius - _COVER_TOLERANCE_METERS
-    probes = [center] + [
-        (
-            center[0] + distance * math.cos(step * math.tau / 24),
-            center[1] + distance * math.sin(step * math.tau / 24),
+
+    def __init__(
+        self, circles: Sequence[tuple[float, float, float]], floor_plan: FloorPlan
+    ) -> None:
+        self._circles = circles
+        self._mission_id = floor_plan.mission_id
+        self._bounds = (
+            min(x - radius for x, _, radius in circles),
+            min(y - radius for _, y, radius in circles),
+            max(x + radius for x, _, radius in circles),
+            max(y + radius for _, y, radius in circles),
         )
-        for distance in (reach / 3, reach * 2 / 3, reach)
-        for step in range(24)
-    ]
-    return all(
-        any(_zone_contains(zone, probe) for zone in here)
-        for probe in probes
-        if (room := room_at(floor_plan, probe)) is not None
-        and all(
-            _segment_distance(probe, a, b) > _COVER_TOLERANCE_METERS
-            for a, b in _edges(room.boundary)
+        points = [(x, y) for x, y, _ in circles] + [
+            point
+            for point in _grid(self._bounds)
+            if self._reaches(point, -_COVER_TOLERANCE_METERS)
+        ]
+        rooms = [
+            _StripIndex(room.boundary)
+            for room in floor_plan.rooms
+            if len(room.boundary) >= 3
+        ]
+        # The robot can't drive in or beyond a wall, and may leave that floor
+        # out of the region it makes.
+        self._in_rooms = [
+            (x, y)
+            for x, y in points
+            if any(
+                all(room.contains((x + dx, y + dy)) for dx, dy in _BESIDE)
+                for room in rooms
+            )
+        ]
+        self.in_one_piece = self._joined()
+
+    def _reaches(self, point: _Point, margin: float) -> bool:
+        return any(
+            math.dist(point, (x, y)) <= radius + margin
+            for x, y, radius in self._circles
         )
-    )
+
+    def _joined(self) -> bool:
+        apart = set(self._circles[1:]) - {self._circles[0]}
+        waiting = [self._circles[0]]
+        while waiting:
+            x, y, radius = waiting.pop()
+            beside = {
+                (other_x, other_y, other_radius)
+                for other_x, other_y, other_radius in apart
+                if math.dist((x, y), (other_x, other_y))
+                <= radius + other_radius - _JOINED_BY_METERS
+            }
+            apart -= beside
+            waiting.extend(beside)
+        return not apart
+
+    @property
+    def in_a_room(self) -> bool:
+        """Whether any of the shape lies on floor the robot can reach."""
+        return bool(self._in_rooms)
+
+    def held_by(self, zones: Iterable[MapZone]) -> bool:
+        """Return whether zones hold all of the shape that lies in rooms."""
+        regions = _Regions(self._here(zones))
+        return all(regions.hold(point) for point in self._in_rooms)
+
+    def touches(self, zone: MapZone) -> bool:
+        """Return whether the shape reaches into a zone."""
+        if zone.mission_id != self._mission_id:
+            return False
+        low_x, low_y, high_x, high_y = _bounds(zone.outline)
+        return any(
+            zone_overlaps_circle(zone, (x, y), radius)
+            for x, y, radius in self._circles
+            if low_x - radius < x < high_x + radius
+            and low_y - radius < y < high_y + radius
+        )
+
+    def saved_as_drawn(
+        self, before: Iterable[MapZone], after: Iterable[MapZone]
+    ) -> bool:
+        """Return whether the robot's new zones have the drawn shape.
+
+        ``before`` and ``after`` are zones of the drawn kind. Floor that was in
+        one of them already is not a difference, nor is floor beyond a wall that
+        the robot left out.
+        """
+        earlier = _Regions(self._here(before))
+        zones = self._here(after)
+        regions = _Regions(zones)
+        known = set(before)
+        if not all(regions.hold_near(point) for point in self._in_rooms):
+            return False
+        return not any(
+            regions.hold(point)
+            and not self._reaches(point, _COVER_TOLERANCE_METERS)
+            and not earlier.hold_near(point)
+            for zone in zones
+            if zone not in known
+            for point in _grid(_bounds(zone.outline))
+        )
+
+    def _here(self, zones: Iterable[MapZone]) -> list[MapZone]:
+        return [zone for zone in zones if zone.mission_id == self._mission_id]
 
 
 def zones_cover_zone(zones: Iterable[MapZone], old: MapZone) -> bool:
@@ -524,35 +643,11 @@ def zones_cover_zone(zones: Iterable[MapZone], old: MapZone) -> bool:
     can move its edge a little, so a point also counts as held when one just
     beside it is.
     """
-    regions = [
-        (_StripIndex(zone.outline), [_StripIndex(hole) for hole in zone.holes])
+    regions = _Regions(
+        zone
         for zone in zones
         if (zone.mission_id, zone.class_value) == (old.mission_id, old.class_value)
-    ]
-    min_x, min_y, max_x, max_y = _bounds(old.outline)
-    outline = _StripIndex(old.outline)
-    holes = [_StripIndex(hole) for hole in old.holes]
-    grid = (
-        (
-            min_x + (column + 0.5) * (max_x - min_x) / _COVER_GRID_CELLS,
-            min_y + (row + 0.5) * (max_y - min_y) / _COVER_GRID_CELLS,
-        )
-        for column in range(_COVER_GRID_CELLS)
-        for row in range(_COVER_GRID_CELLS)
     )
-    inside = (
-        probe
-        for probe in grid
-        if outline.contains(probe) and not any(hole.contains(probe) for hole in holes)
-    )
-    near = _COVER_TOLERANCE_METERS
-    beside = [(dx, dy) for dx in (0.0, near, -near) for dy in (0.0, near, -near)]
-    return all(
-        any(
-            region.contains(point) and not any(hole.contains(point) for hole in gaps)
-            for dx, dy in beside
-            for point in ((x + dx, y + dy),)
-            for region, gaps in regions
-        )
-        for x, y in chain(old.outline, inside)
-    )
+    earlier = _Regions((old,))
+    inside = (point for point in _grid(_bounds(old.outline)) if earlier.hold(point))
+    return all(regions.hold_near(point) for point in chain(old.outline, inside))

@@ -1,9 +1,9 @@
-import type { GalleryRoute } from "./photo-gallery-data";
+import type { GalleryRoute, GalleryViewpoint } from "./photo-gallery-data";
 import type { Stop } from "./tour-camera";
 
-// Only unsent stops and their saved-route identity transfer across a view change; private questions, consent
+// Only unsent spots and the saved trip or spot they change transfer across a view change; private questions, consent
 // and in-flight commands belong solely to the mounted editor.
-export interface CheckDraft { readonly key: string; readonly revision: string; readonly stops: Stop[]; readonly editing: GalleryRoute | null }
+export interface CheckDraft { readonly key: string; readonly revision: string; readonly stops: Stop[]; readonly editing: GalleryRoute | GalleryViewpoint | null }
 export const drafts = new WeakMap<object, CheckDraft>();
 export const offlineDraftOwners = new WeakSet<object>();
 
@@ -13,6 +13,6 @@ export function setDraftConnection(owner: object, online: boolean): void {
   else offlineDraftOwners.add(owner);
 }
 
-/** The saved route a draft was changing, unless someone removed or changed it meanwhile. */
-export const draftRoute = ({ editing }: CheckDraft, routes: readonly GalleryRoute[]): GalleryRoute | null => editing
-  ? routes.find((route) => JSON.stringify(route) === JSON.stringify(editing)) ?? null : null;
+/** The saved trip or spot a draft was changing, unless someone removed or changed it meanwhile. */
+export const draftRoute = ({ editing }: CheckDraft, saved: readonly (GalleryRoute | GalleryViewpoint)[]): GalleryRoute | GalleryViewpoint | null => editing
+  ? saved.find((item) => JSON.stringify(item) === JSON.stringify(editing)) ?? null : null;

@@ -146,6 +146,7 @@
     "v4_discard_title": "Modifications non enregistrées",
     "v4_discard_area_detail": "Si vous abandonnez, « {name} » reste inchangé.",
     "v4_discard_new_area_detail": "Si vous abandonnez, cette nouvelle zone est supprimée.",
+    "v4_discard_new_zone_detail": "Si vous abandonnez, ce dessin est supprimé. Aucune zone n’est ajoutée.",
     "v4_docked": "Sur la base",
     "v4_draw_area": "Dessiner une zone",
     "v4_drawing_precision": "Précision du dessin",
@@ -302,10 +303,12 @@
     "v4_key_no_go": "Zone interdite",
     "v4_zone_edit_elsewhere": "Modifiez cette zone dans l’app Matic.",
     "v4_zone_map_changed": "La carte a changé, rien n’a donc été envoyé. Fermez ceci et touchez à nouveau l’endroit.",
-    "v4_zone_outside_rooms": "Touchez l’intérieur d’une pièce pour placer une zone.",
+    "v4_zone_redraw_map_changed": "La carte a changé, rien n’a donc été envoyé. Revenez en arrière, touchez la pièce et redessinez la zone.",
+    "v4_zone_outside_rooms": "Dessinez la zone dans une pièce.",
+    "v4_zone_in_pieces": "Dessinez la zone d’un seul tenant. Ses parties ne se rejoignent pas.",
     "v4_zone_limit": "Cette carte contient déjà autant de zones que Matic Map peut en afficher.",
-    "v4_zone_already_there": "Cet endroit est déjà dans une zone de ce type.",
-    "v4_zone_near_dock": "C’est trop près de la base. Éloignez la zone ou réduisez-la, afin que le robot puisse sortir et revenir.",
+    "v4_zone_already_there": "Tout ceci est déjà dans une zone de ce type.",
+    "v4_zone_near_dock": "C’est trop près de la base. Laissez plus de place à cet endroit, afin que le robot puisse sortir et revenir.",
     "v4_zone_dock_unknown": "Le robot n’a pas indiqué où il se trouve, rien n’a donc été envoyé. Réessayez dans une minute.",
     "v4_zone_changed": "Cette zone a changé depuis que vous l’avez ouverte, rien n’a donc été envoyé. Vérifiez la carte et touchez-la à nouveau.",
     "v4_zone_unreadable": "Les zones du robot n’ont pas pu être lues, rien n’a donc été envoyé. Réessayez dans une minute.",
@@ -322,11 +325,17 @@
     "v4_zone_not_sent": "Le robot n’a pas pu être joint, rien n’a donc été envoyé. Réessayez dans une minute.",
     "v4_zone_others_changed": "La modification a été faite, mais une autre zone a aussi changé. Vérifiez toutes les zones sur la carte.",
     "v4_zone_unconfirmed": "La carte du robot n’a pas confirmé cette modification. Vérifiez les zones sur la carte avant de réessayer.",
+    "v4_zone_shape_differs": "Le robot a enregistré cette zone avec une forme différente de votre dessin. La carte montre la zone enregistrée.",
     "v4_zone_no_go_added": "Zone interdite ajoutée. Touchez-la pour la retirer.",
     "v4_zone_pass_through_added": "Zone de passage ajoutée. Touchez-la pour la retirer.",
     "v4_zone_removed": "Zone retirée.",
     "v4_zone_sending": "En attente de son affichage sur la carte du robot…",
+    "v4_zone_wait_map": "Attendez que Home Assistant confirme la carte actuelle.",
     "v4_zone_kind": "Type de zone",
+    "v4_zone_choice_no_go": "Interdite",
+    "v4_zone_choice_pass_through": "Passage",
+    "v4_zone_choice_carpet": "Tapis",
+    "v4_zone_choice_hard_floor": "Sol dur",
     "v4_zone_width": "Largeur",
     "v4_stain_title": "Nettoyer une tache",
     "v4_stain_kind": "Type de tache",
@@ -372,15 +381,16 @@
     "v4_inspect_movement": "Mouvement",
     "v4_inspect_point": "Point",
     "v4_inspect_point_of": "{number} sur {count}",
-    "v4_inspect_trail_note": "Les heures viennent du robot. Le trajet s’éclaircit dans le sens du déplacement du robot.",
+    "v4_inspect_trail_note": "Les heures viennent du robot. Les flèches indiquent où il allait.",
     "v4_inspect_earlier": "Point précédent",
     "v4_inspect_later": "Point suivant",
     "v4_inspect_status": "État",
     "v4_inspect_close": "Fermer les détails",
     "v4_key_backing": "Marche arrière",
     "v4_key_trail_progress": "Trajet du robot, du plus ancien au plus récent",
+    "v4_key_direction": "Sens de la marche",
+    "v4_key_rest": "Reste du nettoyage",
     "v4_key_replay": "Position de la relecture",
-    "v4_key_robot_now": "Robot maintenant",
     "v4_key_marked": "Point consulté",
     "v4_wifi_samples_note": "Le robot mesure le Wi-Fi pendant qu’il nettoie. La couleur montre le signal là où il est passé.",
     "v4_wifi_loading": "Chargement des mesures Wi-Fi…",
@@ -987,7 +997,7 @@
     "v4_count_app_cleans": "Compter les nettoyages lancés dans l’app",
     "v4_count_app_cleans_detail": "Les pièces nettoyées depuis l’app Matic ou ses horaires font avancer les routines partagées.",
     "v4_option_unsaved": "Cette modification n’a pas été enregistrée. Vérifiez la connexion, puis réessayez.",
-    "v4_photo_privacy_detail": "Vérifications photo et pièces sans photo",
+    "v4_photo_privacy_detail": "Tournées photo et pièces sans photo",
     "v4_saving": "Enregistrement…",
     "v4_erase_hint_pointer": "Glissez pour effacer · glissez avec le bouton droit ou Espace pour déplacer la carte",
     "v4_erase_hint_touch": "Glissez pour effacer · deux doigts pour déplacer la carte",
@@ -1127,9 +1137,6 @@
     "v4_run_started_matter": "Lancé via Matter",
     "v4_run_rooms_unknown": "Pièces non communiquées",
     "v4_run_show_trail": "Afficher le trajet sur la carte",
-    "v4_run_preview": "Aperçu",
-    "v4_run_preview_trail": "Aperçu du trajet",
-    "v4_run_hide_preview": "Masquer l’aperçu",
     "v4_run_trails": "Trajets de ce nettoyage",
     "v4_run_trail_number": "Trajet {number}",
     "v4_run_trail_preview": "Aperçu du trajet du {date}",
@@ -1137,11 +1144,8 @@
     "v4_run_trail_empty": "Aucun point n’a été enregistré pour ce trajet.",
     "v4_run_show_trail_saved_map": "Afficher le trajet sur la carte enregistrée",
     "v4_run_battery_short": "Arrêté avant la fin · Batterie faible",
-    "v4_run_hide_trail": "Masquer le trajet",
     "v4_run_play": "Lire le trajet",
     "v4_run_pause": "Mettre le trajet en pause",
-    "v4_run_trail_point": "Point {number} sur {count}",
-    "v4_run_trail_done": "Terminé",
     "v4_run_trail_scrub": "Trajet du nettoyage",
     "v4_coverage": "Couverture de nettoyage",
     "v4_coverage_missing": "Aucune carte disponible pour ce nettoyage.",
@@ -1156,62 +1160,53 @@
     "v4_runs_robot_unavailable": "Les nettoyages lancés depuis l’app Matic ne peuvent pas être lus pour le moment.",
     "v4_run_interval": "De {start} à {end}",
     "v4_activity_timeline": "Chronologie de l’activité",
-    "v4_activity_filter_kind": "Filtrer par type",
-    "v4_activity_all": "Aperçu général",
-    "v4_activity_cleans": "Nettoyages",
-    "v4_activity_photos": "Photos",
-    "v4_activity_maps": "Cartes",
+    "v4_activity_week_one": "1 nettoyage au cours des 7 derniers jours",
+    "v4_activity_week_other": "{count} nettoyages au cours des 7 derniers jours",
     "v4_activity_filter_room": "Pièce",
-    "v4_activity_filter_day": "Jour",
-    "v4_activity_all_days": "Tous les jours",
     "v4_activity_all_rooms": "Toutes les pièces",
-    "v4_activity_photo_tour": "Vérification photo",
+    "v4_activity_photo_tour": "Tournée photo",
     "v4_activity_photos_one": "{count} photo",
     "v4_activity_photos_other": "{count} photos",
-    "v4_activity_clear": "Effacer les filtres",
     "v4_activity_no_date": "Date non communiquée",
-    "v4_activity_no_matches": "Aucune activité ne correspond à ces filtres.",
-    "v4_activity_photos_empty": "Aucune photo enregistrée pour l’instant.",
-    "v4_activity_empty": "Les nettoyages et les vérifications photo apparaîtront ici.",
+    "v4_activity_no_matches": "Aucune activité dans cette pièce.",
+    "v4_activity_empty": "Les nettoyages et les tournées photo apparaîtront ici.",
     "v4_activity_show_more": "Afficher plus",
     "v4_activity_photos_loading": "Chargement des photos…",
     "v4_activity_photos_unavailable": "Home Assistant ne peut pas charger les photos pour le moment. Réessayez.",
-    "v4_activity_maps_empty": "Aucune carte enregistrée pour l’instant.",
-    "v4_activity_maps_unavailable": "Home Assistant ne peut pas charger les cartes enregistrées pour le moment. Réessayez.",
     "v4_photo_alt": "Photo",
     "v4_photos": "Photos",
     "v4_photos_filters": "Filtrer les photos",
-    "v4_photos_filter_room": "Pièce ou point de vue",
+    "v4_photos_filter_room": "Pièce ou point",
     "v4_photos_all_rooms": "Tous les lieux",
     "v4_photos_filter_starred": "Favorites seulement",
     "v4_photos_no_matches": "Aucune photo ne correspond à ces filtres.",
     "v4_photo_saved": "Réglages photo enregistrés.",
     "v4_photo_stale": "La carte ou les réglages photo ont changé. Vérifiez la confidentialité avant de continuer.",
     "v4_photo_unsaved": "Impossible d’enregistrer ces réglages. Vérifiez la connexion, puis réessayez.",
-    "v4_photo_charge": "La batterie est sous les 20 % ; la vérification ne s’est donc pas terminée. Chargez le robot, regardez les photos ci-dessous, puis réessayez.",
+    "v4_photo_charge": "La batterie est sous les 20 % ; la tournée ne s’est donc pas terminée. Chargez le robot, regardez les photos ci-dessous, puis réessayez.",
     "v4_photo_blocked": "Les photos sont désactivées dans cette pièce. Choisissez-en une autre.",
     "v4_snap_unconfirmed": "Home Assistant ne peut pas confirmer la photo. Vérifiez le robot et les photos ci-dessous avant de réessayer.",
     "v4_snap_map": "La carte ou la confidentialité des photos a changé ; aucune photo n’a donc été prise. Vérifiez la carte actuelle et les pièces exclues dans Confidentialité des photos.",
     "v4_snap_offline": "Le robot est hors ligne ; aucune photo n’a donc été prise. Vérifiez sa connexion, puis réessayez.",
-    "v4_photo_conflict": "Un nettoyage prévu commence bientôt ; la vérification ne s’est donc pas terminée. Regardez les photos ci-dessous, puis réessayez après le nettoyage.",
-    "v4_photo_stopped": "Vérification arrêtée. Les photos prises sont enregistrées ci-dessous.",
-    "v4_photo_busy": "Le robot est occupé par une autre tâche ; la vérification ne s’est donc pas terminée. Regardez les photos ci-dessous, puis réessayez à la fin de la tâche.",
+    "v4_photo_conflict": "Un nettoyage prévu commence bientôt ; la tournée ne s’est donc pas terminée. Regardez les photos ci-dessous, puis réessayez après le nettoyage.",
+    "v4_photo_stopped": "Tournée arrêtée. Les photos prises sont enregistrées ci-dessous.",
+    "v4_photo_busy": "Le robot est occupé par une autre tâche ; la tournée ne s’est donc pas terminée. Regardez les photos ci-dessous, puis réessayez à la fin de la tâche.",
     "v4_photo_ai_failed": "Aucune réponse reçue. Vérifiez la tâche d’IA dans Home Assistant. Les photos enregistrées sont ci-dessous.",
-    "v4_photo_map": "La carte ou la confidentialité des photos a changé ; la vérification ne s’est donc pas terminée. Vérifiez la carte actuelle, les pièces exclues dans Confidentialité des photos et les photos ci-dessous.",
-    "v4_photo_wait": "La dernière vérification était trop récente ; celle-ci n’a donc pas démarré. Attendez le délai entre les vérifications, puis réessayez.",
-    "v4_photo_already_running": "Une vérification photo est déjà en cours sur ce robot. Attendez qu’elle se termine avant d’en lancer une autre.",
-    "v4_photo_timeout": "La vérification a atteint sa durée maximale. Vérifiez le robot et les photos ci-dessous avant d’en lancer une autre.",
-    "v4_photo_other_floor": "Un arrêt se trouve à un autre étage. Choisissez un arrêt à cet étage ou placez le robot au bon étage avant de réessayer.",
+    "v4_photo_map": "La carte ou la confidentialité des photos a changé ; la tournée ne s’est donc pas terminée. Vérifiez la carte actuelle, les pièces exclues dans Confidentialité des photos et les photos ci-dessous.",
+    "v4_photo_wait": "La dernière tournée était trop récente ; celle-ci n’a donc pas démarré. Attendez le délai entre les tournées, puis réessayez.",
+    "v4_photo_already_running": "Le robot fait déjà une tournée photo. Attendez qu’elle se termine avant d’en lancer une autre.",
+    "v4_photo_timeout": "La tournée a atteint sa durée maximale. Vérifiez le robot et les photos ci-dessous avant d’en lancer une autre.",
+    "v4_photo_other_floor": "Un point se trouve à un autre étage. Choisissez un point à cet étage ou placez le robot au bon étage avant de réessayer.",
     "v4_photo_not_sent": "Non envoyé. Home Assistant s’est déconnecté. Réessayez quand il sera reconnecté.",
-    "v4_photo_unconfirmed": "Home Assistant ne peut pas confirmer comment la vérification s’est terminée. Vérifiez le robot et les photos ci-dessous avant de réessayer.",
-    "v4_photo_stop_failed": "L’arrêt n’a pas été confirmé ; la vérification est peut-être encore en cours. Vérifiez le robot, puis appuyez de nouveau sur Arrêter la vérification.",
+    "v4_photo_unconfirmed": "Home Assistant ne peut pas confirmer comment la tournée s’est terminée. Vérifiez le robot et les photos ci-dessous avant de réessayer.",
+    "v4_photo_stop_failed": "L’arrêt n’a pas été confirmé ; la tournée est peut-être encore en cours. Vérifiez le robot, puis appuyez de nouveau sur Arrêter la tournée.",
     "v4_photo_waiting": "En attente de la photo…",
     "v4_photo_added": "Nouvelle photo enregistrée.",
     "v4_photo_pending": "La photo n’est pas encore arrivée. Revenez dans Photos dans un instant.",
     "v4_photo_privacy": "Confidentialité des photos",
-    "v4_photo_allow": "Autoriser les vérifications photo",
-    "v4_photo_permission": "Laissez le robot visiter les arrêts et prendre des photos automatiquement.",
-    "v4_photo_interval": "Minutes entre les vérifications",
+    "v4_photo_allow": "Autoriser les tournées photo",
+    "v4_photo_permission": "Laissez le robot aller à un point et y prendre des photos.",
+    "v4_photo_interval": "Minutes entre les tournées",
     "v4_photo_exclude": "Pièces sans photo",
     "v4_photo_door": "Home Assistant vérifie où se trouve le robot. La caméra peut quand même voir par les portes ouvertes. L’app Matic a ses propres réglages.",
     "v4_photo_no_map": "La carte des pièces n’est pas disponible. Les restrictions existantes restent en place.",
@@ -1221,73 +1216,55 @@
     "v4_privacy_allowed": "Photos autorisées",
     "v4_privacy_clear": "Retirer les restrictions des pièces absentes à l’enregistrement",
     "v4_photo_save": "Enregistrer les réglages",
-    "v4_photo_tour": "Vérification photo",
-    "v4_photo_off": "Les vérifications photo sont désactivées. Activez-les et choisissez les pièces à exclure.",
-    "v4_photo_no_stops": "Aucun arrêt disponible. Vérifiez le robot, la carte actuelle et les pièces sans photo.",
-    "v4_photo_route": "Touchez les pièces sur la carte dans l’ordre de visite. Le robot rentre à la base après la dernière photo.",
+    "v4_photo_tour": "Tournée photo",
+    "v4_photo_off": "Les tournées photo sont désactivées. Activez-les et choisissez les pièces à exclure.",
+    "v4_photo_no_stops": "Le robot ne peut encore aller nulle part. Vérifiez le robot, la carte actuelle et Confidentialité des photos.",
     "v4_photos_album_meta": "{day}, {time} · {count}",
     "v4_live_stop_now": "Maintenant",
     "v4_live_stop_done": "Enregistrée",
     "v4_live_stop_missed": "Manquée",
-    "v4_photo_ended": "Vérification terminée plus tôt que prévu",
+    "v4_photo_ended": "Tournée terminée plus tôt que prévu",
     "v4_photo_missed_arrival": "Le robot n’a pas pu s’y rendre.",
     "v4_photo_missed_photo": "Aucune photo n’est arrivée.",
     "v4_photo_no_answer": "Aucune réponse de la tâche d’IA.",
-    "v4_photo_done": "Vérification terminée",
-    "v4_photo_route_list": "Ajoutez des arrêts dans l’ordre de visite. Le robot rentre à la base après la dernière photo.",
-    "v4_camera_set": "Caméra définie",
-    "v4_live_stops": "Arrêts",
+    "v4_photo_done": "Tournée terminée",
+    "v4_live_stops": "Points",
     "v4_photo_why_consent": "Impossible de démarrer tant que vous n’avez pas autorisé le partage des photos avec la tâche d’IA.",
     "v4_photo_why_question": "Impossible de démarrer tant que vous n’avez pas écrit une question pour la tâche d’IA.",
-    "v4_photo_why_empty": "Impossible de démarrer tant que vous n’avez pas ajouté un arrêt.",
-    "v4_photo_turns": "Photos à ce point de vue",
+    "v4_photo_turns": "Photos à ce point",
     "v4_photo_single": "1 photo",
     "v4_photo_multiple": "{count} photos",
-    "v4_photo_remove": "Retirer l’arrêt {number}",
-    "v4_photo_add": "Ajouter un arrêt",
+    "v4_photo_remove": "Retirer le point {number}",
+    "v4_photo_add": "Ajouter un point",
     "v4_photo_rooms": "Pièces",
-    "v4_photo_views": "Points de vue",
-    "v4_photo_budget": "{count} sur 12 photos",
+    "v4_photo_views": "Points enregistrés",
     "v4_photo_turn_warn": "Le robot tourne entre les photos. Vérifiez qu’il ne peut pas voir dans des pièces privées.",
     "v4_photo_ask": "Interroger l’IA sur chaque photo",
     "v4_photo_task": "Tâche d’IA",
     "v4_photo_no_ai": "Aucune analyse",
-    "v4_photo_add_ai": "Configurez une entité de tâche d’IA dans Home Assistant pour poser une question.",
     "v4_photo_question": "Question",
-    "v4_photo_consent": "Envoyer chaque photo complète et ma question à {task} pour cette vérification. Son fournisseur peut utiliser le cloud.",
-    "v4_photo_delay": "Prochaine vérification possible dans environ {minutes} min.",
-    "v4_photo_start": "Démarrer la vérification",
-    "v4_photo_robot_wait": "Les vérifications photo nécessitent un robot connecté.",
-    "v4_photo_rooms_wait": "Les vérifications photo nécessitent la carte des pièces.",
+    "v4_photo_consent": "Envoyer chaque photo complète et ma question à {task} pour cette tournée. Son fournisseur peut utiliser le cloud.",
+    "v4_photo_delay": "Prochaine tournée possible dans environ {minutes} min.",
+    "v4_photo_robot_wait": "Le robot doit être connecté pour aller à un point.",
+    "v4_photo_rooms_wait": "La carte des pièces est nécessaire pour aller à un point.",
     "v4_photo_retry_controls": "Recharger les commandes photo",
     "v4_photo_controls_failed": "Impossible de charger les commandes photo.",
-    "v4_photo_running": "Vérification en cours",
-    "v4_photo_stop": "Arrêter la vérification",
+    "v4_photo_running": "Tournée en cours",
+    "v4_photo_stop": "Arrêter la tournée",
     "v4_photo_take": "Prendre une photo",
     "v4_photo_enable": "Vérifiez que le robot est en ligne et que son bouton Prendre une photo est activé dans Home Assistant.",
-    "v4_photo_battery": "Le robot n’a pas communiqué son niveau de batterie ; la vérification ne s’est donc pas terminée. Vérifiez le robot et les photos ci-dessous, puis réessayez dans une minute.",
-    "v4_photo_arrival": "Le robot n’a pas pu atteindre un arrêt ; la vérification s’est donc terminée là. Vérifiez son chemin ou choisissez un autre arrêt.",
-    "v4_photo_missing": "Une photo n’est pas arrivée ; la vérification s’est donc terminée. Regardez les photos ci-dessous avant d’en lancer une autre.",
-    "v4_photo_offline": "Le robot est hors ligne ; la vérification ne s’est donc pas terminée. Vérifiez sa connexion et les photos ci-dessous, puis réessayez.",
-    "v4_photo_stop_check": "Le robot n’a pas confirmé cette vérification. Vérifiez son état et appuyez de nouveau sur Arrêter si nécessaire.",
-    "v4_camera_moved": "Ce point est en dehors de la pièce. Déplacez la caméra ou choisissez Automatique.",
-    "v4_camera_direction": "Direction de la caméra",
-    "v4_camera_saved": "Point de vue enregistré.",
-    "v4_camera_save_error": "Impossible d’enregistrer ce point de vue. Votre arrêt est toujours dans la vérification.",
-    "v4_camera_no_center": "Choisissez un point dans cette pièce sur la carte.",
-    "v4_camera_done": "Terminé",
-    "v4_camera_auto": "Automatique",
-    "v4_camera_precise": "Définir la position",
-    "v4_camera_hint": "Touchez la carte pour orienter la caméra.",
-    "v4_camera_name": "Nom du point de vue",
+    "v4_photo_battery": "Le robot n’a pas communiqué son niveau de batterie ; la tournée ne s’est donc pas terminée. Vérifiez le robot et les photos ci-dessous, puis réessayez dans une minute.",
+    "v4_photo_arrival": "Le robot n’a pas pu atteindre un point ; la tournée s’est donc terminée là. Vérifiez son chemin ou choisissez un autre point.",
+    "v4_photo_missing": "Une photo n’est pas arrivée ; la tournée s’est donc terminée. Regardez les photos ci-dessous avant d’en lancer une autre.",
+    "v4_photo_offline": "Le robot est hors ligne ; la tournée ne s’est donc pas terminée. Vérifiez sa connexion et les photos ci-dessous, puis réessayez.",
+    "v4_photo_stop_check": "Le robot n’a pas confirmé cette tournée. Vérifiez son état, puis appuyez de nouveau sur Arrêter la tournée si nécessaire.",
+    "v4_camera_moved": "Ce point n’est plus dans sa pièce. Touchez la carte pour en choisir un autre.",
+    "v4_camera_direction": "Angle de la caméra",
+    "v4_camera_no_center": "Touchez un point dans une pièce.",
+    "v4_camera_name": "Nom du point",
     "v4_camera_save": "Enregistrer",
-    "v4_camera_keep": "Enregistrer comme point de vue",
-    "v4_camera_earlier": "Plus tôt",
     "v4_camera_tilt": "Incliner",
     "v4_camera_turn": "Tourner",
-    "v4_camera_later": "Plus tard",
-    "v4_camera_remove": "Retirer",
-    "v4_camera_tap": "Touchez d’autres pièces pour les ajouter, ou touchez un arrêt pour orienter sa caméra.",
     "v4_ask_missing": "Cette photo n’est plus disponible.",
     "v4_ask_failed": "Aucune réponse n’est arrivée. Vous pouvez renvoyer votre question.",
     "v4_ask": "Interroger l’IA",
@@ -1303,62 +1280,56 @@
     "v4_ask_obstacles": "Y a-t-il des obstacles ?",
     "v4_ask_wait": "En attente d’une réponse…",
     "v4_ask_send": "Envoyer la photo et la question",
-    "v4_live_changed": "La vérification a changé. Regardez la vérification actuelle avant de l’arrêter.",
+    "v4_live_changed": "La tournée a changé. Regardez l’actuelle avant de l’arrêter.",
     "v4_live_reconnect": "Reconnexion au robot…",
     "v4_live_dock": "Demande de retour à la base",
-    "v4_live_finish": "Fin de la vérification",
+    "v4_live_finish": "Fin de la tournée",
     "v4_live_ai": "Analyse de la photo",
     "v4_live_start": "En attente du robot…",
     "v4_live_count": "{saved} sur {total} enregistrées",
     "v4_live_stopping": "Arrêt…",
     "v4_live_saved": "Photos enregistrées",
-    "v4_route_changed": "Ce parcours a changé dans Home Assistant ; la vérification n’a donc pas démarré. Vérifiez ses arrêts, puis relancez-la.",
+    "v4_route_changed": "Cette tournée a changé dans Home Assistant ; elle n’a donc pas démarré. Vérifiez ses points, puis relancez-la.",
     "v4_route_delete_named": "Supprimer {name}",
-    "v4_route_gone": "Ce parcours a été supprimé dans Home Assistant. Enregistrez-le de nouveau pour le conserver.",
-    "v4_route_updated": "Parcours mis à jour.",
-    "v4_route_saved": "Parcours enregistré. Il a aussi un bouton dans Home Assistant, prêt pour les tableaux de bord et les automatisations.",
-    "v4_route_save_failed": "Impossible d’enregistrer le parcours. Vérifiez la connexion, puis réessayez.",
+    "v4_route_gone": "Cet élément a été supprimé dans Home Assistant. Enregistrez-le de nouveau pour le conserver.",
+    "v4_route_updated": "Enregistré.",
+    "v4_route_saved": "Tournée enregistrée. Elle a aussi un bouton dans Home Assistant, prêt pour les tableaux de bord et les automatisations.",
+    "v4_route_save_failed": "Impossible d’enregistrer. Vérifiez la connexion, puis réessayez.",
     "v4_route_deleted": "{name} : supprimé.",
-    "v4_route_delete_failed": "Impossible de supprimer le parcours. Vérifiez la connexion, puis réessayez.",
-    "v4_photo_tap": "Ou touchez une pièce sur la carte pour regarder là.",
-    "v4_tours_recent": "Dernière vérification",
-    "v4_photo_new": "Nouvelle vérification photo",
+    "v4_route_delete_failed": "Suppression impossible. Vérifiez la connexion, puis réessayez.",
+    "v4_photo_tap": "Touchez la carte pour envoyer le robot, ou prenez une photo de là où il est.",
+    "v4_tours_recent": "Dernière tournée",
+    "v4_photo_new": "Choisir un point",
     "v4_live_open": "Ouvrir la photo de {place}",
     "v4_route_last": "Ouvrir la dernière photo de {name}, {when}",
-    "v4_route_title": "Parcours photo",
+    "v4_route_title": "Points et tournées enregistrés",
     "v4_route_edit": "Modifier {name}",
     "v4_route_other_floor": "À un autre étage",
     "v4_route_start": "Démarrer {name}",
     "v4_route_run": "Démarrer",
-    "v4_route_update": "Mettre à jour le parcours",
-    "v4_route_save": "Enregistrer le parcours",
-    "v4_route_name": "Nom du parcours",
-    "v4_route_private": "Home Assistant conserve les arrêts et les angles de caméra. Les questions à l’IA ne sont pas enregistrées.",
+    "v4_route_name": "Nom de la tournée",
+    "v4_route_private": "La question à l’IA n’est pas enregistrée.",
     "v4_route_delete_confirm": "Supprimer {name} ? Son bouton dans Home Assistant disparaît aussi, et les automatisations qui l’utilisent ne fonctionneront plus.",
-    "v4_route_delete": "Supprimer le parcours",
     "v4_route_rename": "Renommer",
     "v4_photo_blocked_named": "Les photos sont désactivées dans {room}. Choisissez une autre pièce.",
-    "v4_photo_full": "Cette vérification compte déjà 12 photos. Retirez un arrêt pour en ajouter un autre.",
-    "v4_camera_move_hint": "Touchez l’endroit où le robot doit se placer, ou utilisez les flèches.",
-    "v4_photo_add_rest": "Ajouter les autres pièces",
-    "v4_photo_add_all": "Ajouter toutes les pièces",
-    "v4_route_name_invalid": "Donnez au parcours un nom de 64 caractères au maximum.",
-    "v4_route_name_taken": "Un autre parcours porte déjà ce nom. Choisissez-en un autre.",
-    "v4_route_limit": "Ce robot a 20 parcours. Supprimez-en un pour en enregistrer un autre.",
-    "v4_route_unknown": "Ce parcours a été supprimé ; la vérification n’a donc pas démarré.",
-    "v4_route_blocked": "Les photos sont désactivées dans l’une de ces pièces. Retirez cet arrêt, puis enregistrez de nouveau.",
-    "v4_route_moved": "Ce parcours est à un autre étage. Portez-y le robot avant de le démarrer.",
-    "v4_route_stop_gone": "Un arrêt n’est plus sur la carte. Modifiez le parcours et choisissez-en un autre.",
+    "v4_photo_full": "Cette tournée compte déjà 12 photos. Retirez un point pour en ajouter un autre.",
+    "v4_route_name_invalid": "Donnez à la tournée un nom de 64 caractères au maximum.",
+    "v4_route_name_taken": "Une autre tournée porte déjà ce nom. Choisissez-en un autre.",
+    "v4_route_limit": "Ce robot a 20 tournées enregistrées. Supprimez-en une pour en enregistrer une autre.",
+    "v4_route_unknown": "Cet élément a été supprimé ; le robot n’est donc pas parti.",
+    "v4_route_blocked": "Les photos sont désactivées dans l’une de ces pièces. Retirez ce point, puis réessayez.",
+    "v4_route_moved": "Cette tournée est à un autre étage. Portez-y le robot avant de la démarrer.",
+    "v4_route_stop_gone": "Un point n’est plus sur la carte. Ouvrez la tournée et choisissez-en un autre.",
     "v4_route_map": "La carte du robot n’est pas disponible. Réessayez dans un instant.",
     "v4_tours_again": "Relancer",
-    "v4_tours_review": "Vérifier les arrêts indisponibles",
+    "v4_tours_review": "Un point est indisponible",
     "v4_tours_forget": "Retirer {name}",
-    "v4_tours_last_failed": "Cet appareil n’a pas pu mémoriser le parcours ; Relancer ne sera donc pas proposé. Vérifiez le stockage du navigateur avant la prochaine vérification.",
-    "v4_tours_stale": "Retirez les arrêts indisponibles ou vérifiez Confidentialité des photos avant de démarrer.",
-    "v4_tours_missing": "Arrêt indisponible",
+    "v4_tours_last_failed": "Cet appareil n’a pas pu mémoriser la tournée ; Relancer ne sera donc pas proposé. Vérifiez le stockage du navigateur avant la prochaine.",
+    "v4_tours_stale": "Retirez les points indisponibles ou vérifiez Confidentialité des photos avant de démarrer.",
+    "v4_tours_missing": "Point indisponible",
     "v4_photos_empty": "Aucune photo pour l’instant.",
     "v4_photos_show_all": "Afficher toutes les photos",
-    "v4_photos_first": "Les photos que vous prenez et celles des vérifications apparaîtront ici.",
+    "v4_photos_first": "Vos photos apparaîtront ici.",
     "v4_photos_failed": "Impossible de charger les photos.",
     "v4_photos_from_app": "De l’app Matic",
     "v4_photos_loading": "Chargement des photos…",
@@ -1369,11 +1340,10 @@
     "v4_photos_newer": "Plus récente",
     "v4_photos_older": "Plus ancienne",
     "v4_photos_single": "Photos isolées",
-    "v4_photos_tour": "Vérification photo",
+    "v4_photos_tour": "Tournée photo",
     "v4_photos_app_short": "App Matic",
     "v4_photos_open": "Ouvrir la photo",
     "v4_photos_starred": "Favorites",
-    "v4_photos_viewpoints": "Points de vue enregistrés",
     "v4_photos_link_missing": "Cette photo n’est plus disponible.",
     "v4_photo_robot_missing": "Impossible d’ouvrir cette photo. Son robot n’est plus connecté à Home Assistant.",
     "v4_photo_dismiss": "Fermer le message",
@@ -1387,32 +1357,21 @@
     "v4_photos_compare_end": "Afficher une seule photo",
     "v4_photos_compare_short": "Comparer",
     "v4_photos_compare": "Comparer avec une plus ancienne",
-    "v4_viewpoint_name_invalid": "Donnez au point de vue un nom de 64 caractères au maximum.",
-    "v4_viewpoint_name_taken": "Un autre point de vue porte déjà ce nom.",
+    "v4_viewpoint_name_invalid": "Donnez au point un nom de 64 caractères au maximum.",
+    "v4_viewpoint_name_taken": "Un autre point porte déjà ce nom. Choisissez-en un autre.",
     "v4_viewpoint_name_is_room": "Une pièce utilise déjà ce nom. Choisissez-en un autre.",
-    "v4_viewpoint_limit": "Ce robot a 50 points de vue. Supprimez-en un pour en enregistrer un autre.",
-    "v4_viewpoint_outside_rooms": "Placez le point de vue dans une pièce.",
-    "v4_viewpoint_room_no_photo": "Les photos sont désactivées dans cette pièce. Placez le point de vue dans une autre pièce.",
+    "v4_viewpoint_limit": "Ce robot a 50 points enregistrés. Supprimez-en un pour en enregistrer un autre.",
+    "v4_viewpoint_outside_rooms": "Ce point n’est pas dans une pièce. Touchez un point dans une pièce.",
+    "v4_viewpoint_room_no_photo": "Les photos sont désactivées dans cette pièce. Choisissez un point dans une autre.",
     "v4_viewpoint_in_no_go_zone": "Ce point se trouve dans une zone interdite ou des escaliers, ou juste à côté. Éloignez-le d’au moins 25 cm.",
     "v4_viewpoint_zones_unavailable": "Les zones interdites du robot ne peuvent pas être lues pour le moment. Réessayez dans un instant.",
-    "v4_viewpoint_map_changed": "La carte du robot a changé. Annulez, puis replacez le point de vue.",
-    "v4_viewpoint_place_first": "Touchez la carte pour placer le robot.",
-    "v4_viewpoint_save_failed": "Impossible d’enregistrer le point de vue. Réessayez.",
-    "v4_viewpoint_delete_failed": "Impossible de supprimer le point de vue. Réessayez.",
-    "v4_viewpoint_delete_confirm": "Supprimer {name} ? Mettez à jour les vérifications qui utilisent cet arrêt avant de les relancer.",
-    "v4_viewpoint_delete": "Supprimer le point de vue",
+    "v4_viewpoint_map_changed": "La carte du robot a changé. Revenez en arrière, puis choisissez de nouveau le point.",
+    "v4_viewpoint_delete_confirm": "Supprimer {name} ? Les tournées et automatisations qui utilisent ce point cesseront de fonctionner.",
     "v4_keep": "Conserver",
-    "v4_viewpoint_delete_named": "Supprimer {name}",
     "v4_delete": "Supprimer",
-    "v4_viewpoint_aim": "Touchez la carte pour orienter la caméra.",
-    "v4_viewpoint_turn_left": "Tourner de 15° à gauche",
-    "v4_viewpoint_turn_right": "Tourner de 15° à droite",
-    "v4_viewpoint_move": "Déplacer",
+    "v4_viewpoint_turn_left": "Tourner à gauche",
+    "v4_viewpoint_turn_right": "Tourner à droite",
     "v4_viewpoint_name": "Nom",
-    "v4_viewpoint_save": "Enregistrer le point de vue",
-    "v4_viewpoint_none": "Enregistrez une position et un angle de caméra pour de futures vérifications.",
-    "v4_viewpoint_add": "Ajouter un point de vue",
-    "v4_viewpoint_no_map": "Connectez-vous à la carte en direct pour ajouter un point de vue.",
     "v4_robot_trail": "Trajet du robot",
     "v4_notice_trail_unavailable": "Ce trajet n’est pas disponible sur cette carte.",
     "v4_daily_limit_plan_scope": "S’enregistre immédiatement pour tous les plans et nettoyages ponctuels.",
@@ -1616,11 +1575,11 @@
     "v4_names_note": "L’app Matic affiche aussi ces noms.",
     "v4_names_failed": "Impossible de charger les noms. Vérifiez que le robot est en ligne, puis réessayez.",
     "v4_photo_delete": "Supprimer la photo",
-    "v4_photo_set_up": "Configurer les vérifications photo",
+    "v4_photo_set_up": "Configurer les tournées photo",
     "v4_queue_stopped_here": "Arrêté ici",
     "v4_queue_not_this_time": "Pas cette fois",
     "v4_photo_check_running": "Prise de photos",
-    "v4_photo_check_running_detail": "Photos montre chaque arrêt.",
+    "v4_photo_check_running_detail": "Photos montre chaque point.",
     "v4_run_left": "{rooms} : non terminé",
     "v4_plan_schedule_hint": "Pour le lancer selon un horaire, appuyez sur son bouton Lancer {plan} depuis une automatisation Home Assistant.",
     "v4_points_more": "Ajoutez 2 points de plus pour former une zone",
@@ -1630,7 +1589,23 @@
     "v4_inspect_queue_done": "Terminée dans ce nettoyage",
     "v4_inspect_queue_absent": "Pas dans ce nettoyage",
     "v4_settings_cleaning": "Nettoyage",
-    "v4_settings_map": "Carte"
+    "v4_settings_map": "Carte",
+    "v4_spot_move": "Déplacer le point",
+    "v4_spot_new": "Nouvelle photo",
+    "v4_photo_take_all": "Prendre {count} photos",
+    "v4_spot_then_many": "Le robot va à chaque point, puis rentre à la base.",
+    "v4_spot_then": "Le robot y va, prend la photo, puis rentre à la base.",
+    "v4_photo_now_help": "De là où est le robot",
+    "v4_photo_now": "Prendre une photo",
+    "v4_spot_aim": "Faites glisser la flèche pour orienter la caméra. Touchez la carte pour déplacer le point.",
+    "v4_spot_choose": "Touchez la carte pour choisir le point exact dans cette pièce.",
+    "v4_spot_next": "Touchez la carte là où le robot doit aller ensuite.",
+    "v4_spot_first": "Touchez la carte là où le robot doit aller.",
+    "v4_spot_pick": "Ou choisissez une pièce",
+    "v4_photo_more": "Plus d’options",
+    "v4_spot_earlier": "Visiter plus tôt",
+    "v4_spot_later": "Visiter plus tard",
+    "v4_photo_taken": "Photo prise"
   },
   "config": {
     "flow_title": "{name}",
@@ -1842,16 +1817,16 @@
       },
       "photo_settings": {
         "title": "Confidentialité des photos",
-        "description": "Les vérifications photo déplacent le robot de façon autonome. Activez-les seulement après avoir vérifié ces protections. La liste des pièces utilise la carte actuelle.",
+        "description": "Les tournées photo déplacent le robot de façon autonome. Activez-les seulement après avoir vérifié ces protections. La liste des pièces utilise la carte actuelle.",
         "data": {
-          "photo_allow_unattended": "Autoriser les vérifications photo",
+          "photo_allow_unattended": "Autoriser les tournées photo",
           "photo_no_photo_rooms": "Pièces sans photo",
-          "photo_cooldown_minutes": "Délai minimal entre les vérifications photo (minutes)"
+          "photo_cooldown_minutes": "Délai minimal entre les tournées photo (minutes)"
         },
         "data_description": {
-          "photo_allow_unattended": "Laissez le robot visiter les arrêts et prendre des photos automatiquement. Vous pouvez toujours prendre des photos isolées quand les vérifications sont désactivées.",
-          "photo_no_photo_rooms": "Les photos prises avec Home Assistant, vérifications comprises, sont refusées tant que le robot est dans ces pièces. La caméra peut quand même y voir par une porte ouverte. Si une modification de la carte retire une de ces pièces, aucune photo n’est prise tant que vous n’avez pas vérifié cette liste.",
-          "photo_cooldown_minutes": "Délai minimal entre les vérifications photo, y compris celles lancées par une automatisation."
+          "photo_allow_unattended": "Laissez le robot aller à un point et y prendre des photos. Vous pouvez toujours prendre des photos isolées quand les tournées sont désactivées.",
+          "photo_no_photo_rooms": "Les photos prises avec Home Assistant, tournées comprises, sont refusées tant que le robot est dans ces pièces. La caméra peut quand même y voir par une porte ouverte. Si une modification de la carte retire une de ces pièces, aucune photo n’est prise tant que vous n’avez pas vérifié cette liste.",
+          "photo_cooldown_minutes": "Délai minimal entre les tournées photo, y compris celles lancées par une automatisation."
         }
       },
       "native_cleanings": {
@@ -2737,13 +2712,13 @@
       "message": "L’arrêt intelligent n’est plus en train de terminer cette pièce ou cette zone. Vérifiez le robot avant de réessayer."
     },
     "photo_tour_running": {
-      "message": "Une vérification photo est déjà en cours sur ce robot."
+      "message": "Le robot fait déjà une tournée photo."
     },
     "photo_tour_not_opted_in": {
-      "message": "Les vérifications photo sont désactivées. Activez-les sous Confidentialité des photos dans les réglages de Matic (Unofficial), puis réessayez."
+      "message": "Les tournées photo sont désactivées. Activez-les sous Confidentialité des photos dans les réglages de Matic (Unofficial), puis réessayez."
     },
     "photo_tour_rooms_unavailable": {
-      "message": "La carte actuelle ou la pièce n’est pas disponible ; la vérification photo s’est donc arrêtée sans prendre de photo."
+      "message": "La carte actuelle ou la pièce n’est pas disponible ; la tournée photo s’est donc arrêtée sans prendre de photo."
     },
     "photo_tour_room_unknown": {
       "message": "Home Assistant ne peut pas faire correspondre {room} à une pièce de la carte actuelle."
@@ -2752,28 +2727,28 @@
       "message": "Les photos sont désactivées dans cette pièce."
     },
     "photo_tour_schedule_conflict": {
-      "message": "La vérification photo pourrait chevaucher un horaire du robot. Réessayez après cet horaire."
+      "message": "La tournée photo pourrait chevaucher un horaire du robot. Réessayez après cet horaire."
     },
     "photo_tour_cooldown": {
-      "message": "Une autre vérification photo a eu lieu récemment. Attendez {seconds} secondes avant de réessayer."
+      "message": "Une autre tournée photo a eu lieu récemment. Attendez {seconds} secondes avant de réessayer."
     },
     "photo_tour_timeout": {
-      "message": "La vérification photo a atteint sa durée maximale. Le robot est rentré à la base dès que c’était possible sans risque."
+      "message": "La tournée photo a atteint sa durée maximale. Le robot est rentré à la base dès que c’était possible sans risque."
     },
     "photo_tour_dock_timeout": {
-      "message": "La vérification photo est terminée, mais Home Assistant n’a pas pu confirmer à temps le retour du robot à la base."
+      "message": "La tournée photo est terminée, mais Home Assistant n’a pas pu confirmer à temps le retour du robot à la base."
     },
     "photo_tour_battery_unknown": {
-      "message": "Le niveau de batterie du robot n’est pas disponible ; la vérification photo n’a donc pas démarré."
+      "message": "Le niveau de batterie du robot n’est pas disponible ; la tournée photo n’a donc pas démarré."
     },
     "photo_tour_stopped": {
-      "message": "La vérification photo s’est arrêtée, car le robot a reçu une autre commande ou l’intégration a été rechargée ou désactivée."
+      "message": "La tournée photo s’est arrêtée, car le robot a reçu une autre commande ou l’intégration a été rechargée ou désactivée."
     },
     "photo_tour_robot_busy": {
       "message": "Le robot est occupé par un nettoyage ou en route vers la base. Prenez les photos quand il y sera."
     },
     "photo_tour_low_battery": {
-      "message": "La batterie est à {battery} %. Une vérification photo nécessite au moins 20 %."
+      "message": "La batterie est à {battery} %. Une tournée photo nécessite au moins 20 %."
     },
     "photo_tour_no_arrival": {
       "message": "Le robot n’est pas arrivé à temps dans {room} ; aucune photo n’y a donc été prise."
@@ -2782,7 +2757,7 @@
       "message": "Le robot est arrivé dans {room}, mais aucune nouvelle photo n’a été reçue."
     },
     "photo_tour_unreachable": {
-      "message": "Le robot a cessé de répondre pendant la vérification photo."
+      "message": "Le robot a cessé de répondre pendant la tournée photo."
     },
     "daily_room_limit_reached": {
       "message": "Cette pièce a atteint sa limite quotidienne de nettoyages. Augmentez la limite dans Matic Map ou nettoyez la pièce demain."
@@ -2803,49 +2778,49 @@
       "message": "La tâche d’IA sélectionnée n’a pas pu renvoyer de réponse structurée sur la photo."
     },
     "photo_route_unknown": {
-      "message": "Aucun parcours photo ne s’appelle {route}."
+      "message": "Aucune tournée photo ne s’appelle {route}."
     },
     "photo_route_name_invalid": {
-      "message": "Donnez au parcours un nom de 64 caractères au maximum."
+      "message": "Donnez à la tournée un nom de 64 caractères au maximum."
     },
     "photo_route_name_taken": {
-      "message": "Un parcours nommé {route} existe déjà. Choisissez un autre nom."
+      "message": "Une tournée nommée {route} existe déjà. Choisissez un autre nom."
     },
     "photo_route_limit": {
-      "message": "Ce robot a déjà {limit} parcours photo. Supprimez-en un avant d’en enregistrer un autre."
+      "message": "Ce robot a déjà {limit} tournées photo. Supprimez-en une avant d’en enregistrer une autre."
     },
     "photo_route_room_no_photo": {
-      "message": "Les photos sont désactivées dans {room} ; cette pièce ne peut donc pas être un arrêt de parcours."
+      "message": "Les photos sont désactivées dans {room} ; une tournée ne peut donc pas s’y arrêter."
     },
     "photo_route_map_unavailable": {
-      "message": "La carte du robot n’est pas disponible pour le moment ; ses parcours photo ne peuvent donc être ni enregistrés ni démarrés. Réessayez dans un instant."
+      "message": "La carte du robot n’est pas disponible pour le moment ; ses tournées photo ne peuvent donc être ni enregistrées ni démarrées. Réessayez dans un instant."
     },
     "photo_route_other_floor": {
       "message": "{route} est à un autre étage. Portez d’abord le robot à cet étage."
     },
     "photo_route_stop_gone": {
-      "message": "{stop} n’est plus sur la carte. Modifiez {route} et choisissez un autre arrêt."
+      "message": "{stop} n’est plus sur la carte. Ouvrez {route} et choisissez un autre point."
     },
     "viewpoint_unknown": {
-      "message": "Aucun point de vue photo ne s’appelle {viewpoint}."
+      "message": "Aucun point photo ne s’appelle {viewpoint}."
     },
     "viewpoint_name_invalid": {
-      "message": "Donnez au point de vue un nom de 64 caractères au maximum."
+      "message": "Donnez au point un nom de 64 caractères au maximum."
     },
     "viewpoint_name_taken": {
-      "message": "Un point de vue nommé {viewpoint} existe déjà. Supprimez-le d’abord ou choisissez un autre nom."
+      "message": "Un point photo nommé {viewpoint} existe déjà. Supprimez-le d’abord ou choisissez un autre nom."
     },
     "viewpoint_name_is_room": {
       "message": "{viewpoint} est le nom d’une pièce. Choisissez un nom qui n’est pas celui d’une pièce, pour qu’un arrêt ou une demande de photo à cet endroit ne soit pas ambigu."
     },
     "viewpoint_limit": {
-      "message": "Ce robot a déjà {limit} points de vue. Supprimez-en un avant d’en enregistrer un autre."
+      "message": "Ce robot a déjà {limit} points photo. Supprimez-en un avant d’en enregistrer un autre."
     },
     "viewpoint_outside_rooms": {
-      "message": "Un point de vue doit se trouver dans une pièce de la carte actuelle."
+      "message": "Un point photo doit se trouver dans une pièce de la carte actuelle."
     },
     "viewpoint_room_no_photo": {
-      "message": "Les photos sont désactivées dans {room} ; aucun point de vue ne peut donc y être enregistré."
+      "message": "Les photos sont désactivées dans {room} ; aucun point ne peut donc y être enregistré."
     },
     "viewpoint_in_no_go_zone": {
       "message": "Ce point se trouve dans une zone interdite ou des escaliers, ou juste à côté. Choisissez un point à au moins 25 cm."
@@ -2866,10 +2841,10 @@
       "message": "Le nettoyage s’est terminé avant que le robot puisse être envoyé à ce point. Réessayez."
     },
     "viewpoint_task_changed": {
-      "message": "Le nettoyage s’est terminé avant que le robot puisse être envoyé au point de vue. Réessayez."
+      "message": "Le nettoyage s’est terminé avant que le robot puisse être envoyé au point. Réessayez."
     },
     "viewpoint_map_unavailable": {
-      "message": "La carte du robot n’est pas disponible ; le point de vue ne peut donc pas être enregistré."
+      "message": "La carte du robot n’est pas disponible ; le point ne peut donc pas être enregistré."
     },
     "viewpoint_pose_unavailable": {
       "message": "La position et la direction du robot sont inconnues pour le moment. Indiquez x, y et l’orientation, ou réessayez quand le robot communiquera sa position."
@@ -2878,13 +2853,13 @@
       "message": "Les zones interdites du robot ne peuvent pas être lues pour le moment ; le point ne peut donc pas être vérifié. Réessayez dans un instant."
     },
     "photo_tour_zones_unavailable": {
-      "message": "Les zones interdites du robot ne peuvent pas être lues pour le moment ; les arrêts aux points de vue ne peuvent donc pas être vérifiés. Réessayez dans un instant."
+      "message": "Les zones interdites du robot ne peuvent pas être lues pour le moment ; les points ne peuvent donc pas être vérifiés. Réessayez dans un instant."
     },
     "photo_tour_viewpoint_in_no_go_zone": {
       "message": "{viewpoint} se trouve maintenant dans une zone interdite ou des escaliers, ou juste à côté. Supprimez-le et enregistrez-le de nouveau à au moins 25 cm."
     },
     "photo_tour_viewpoint_room_gone": {
-      "message": "Le point de vue {viewpoint} n’est plus dans la pièce où il a été enregistré. Supprimez-le et enregistrez-le de nouveau."
+      "message": "Le point {viewpoint} n’est plus dans la pièce où il a été enregistré. Supprimez-le et enregistrez-le de nouveau."
     }
   },
   "issues": {
@@ -3091,24 +3066,24 @@
       }
     },
     "run_photo_tour": {
-      "name": "Lancer une vérification photo",
-      "description": "Envoie le robot à chaque arrêt tour à tour, prend ses photos, puis le ramène à la base. Un arrêt est une pièce, où le robot choisit l’endroit, ou un point de vue enregistré, où il se tourne dans la direction enregistrée. Renvoie l’arrêt, l’heure de prise et le lien de chaque photo, ainsi que les arrêts manqués.",
+      "name": "Lancer une tournée photo",
+      "description": "Envoie le robot à chaque arrêt tour à tour, prend ses photos, puis le ramène à la base. Un arrêt est une pièce, où le robot choisit l’endroit, ou un point enregistré, où il se tourne dans la direction enregistrée. Renvoie l’arrêt, l’heure de prise et le lien de chaque photo, ainsi que les arrêts manqués.",
       "fields": {
         "route": {
-          "name": "Parcours",
-          "description": "Un parcours photo enregistré, par nom ou identifiant. Utilisez ceci ou les arrêts, pas les deux."
+          "name": "Tournée enregistrée",
+          "description": "Une tournée photo enregistrée, par nom ou identifiant. Utilisez ceci ou les arrêts, pas les deux."
         },
         "stops": {
           "name": "Arrêts",
-          "description": "Visités dans cet ordre, jusqu’à 12 photos au total. Chaque arrêt est une pièce ou un point de vue enregistré, par nom ou identifiant. À un point de vue, un nombre de photos panoramiques de 2 à 4 fait tourner le robot sur place et prend autant de photos. Utilisez ceci ou un parcours, pas les deux."
+          "description": "Visités dans cet ordre, jusqu’à 12 photos au total. Chaque arrêt est une pièce ou un point enregistré, par nom ou identifiant. À un point, un nombre de photos panoramiques de 2 à 4 fait tourner le robot sur place et prend autant de photos. Utilisez ceci ou une tournée enregistrée, pas les deux."
         },
         "report_failures": {
           "name": "Signaler les échecs dans la réponse",
-          "description": "Au lieu de faire échouer l’action, renvoie chaque robot dont la vérification n’a pas pu se terminer avec la raison, le message d’erreur et les photos déjà prises, et continue avec les autres robots."
+          "description": "Au lieu de faire échouer l’action, renvoie chaque robot dont la tournée n’a pas pu se terminer avec la raison, le message d’erreur et les photos déjà prises, et continue avec les autres robots."
         },
         "skip_cooldown": {
           "name": "Ignorer le délai",
-          "description": "Démarre même si une vérification a eu lieu pendant le délai défini dans les réglages de l’intégration. À utiliser pour une vérification demandée par une personne, par exemple avec un bouton, pas pour une vérification lancée par un capteur."
+          "description": "Démarre même si une tournée a eu lieu pendant le délai défini dans les réglages de l’intégration. À utiliser pour une tournée demandée par une personne, par exemple avec un bouton, pas pour une tournée lancée par un capteur."
         },
         "full_resolution": {
           "name": "Envoyer la photo complète",
@@ -3117,12 +3092,12 @@
       }
     },
     "save_photo_viewpoint": {
-      "name": "Enregistrer un point de vue photo",
-      "description": "Enregistre un point et une direction nommés sur la carte d’un robot pour les vérifications photo. Sans x, y et orientation, enregistre l’endroit où se trouve le robot et la direction dans laquelle il est tourné. Administrateurs seulement.",
+      "name": "Enregistrer un point photo",
+      "description": "Enregistre un point et une direction nommés sur la carte d’un robot pour les tournées photo. Sans x, y et orientation, enregistre l’endroit où se trouve le robot et la direction dans laquelle il est tourné. Administrateurs seulement.",
       "fields": {
         "name": {
           "name": "Nom",
-          "description": "Le nom du point de vue, par exemple Porte d’entrée."
+          "description": "Le nom du point, par exemple Porte d’entrée."
         },
         "x": {
           "name": "X",
@@ -3139,36 +3114,36 @@
       }
     },
     "delete_photo_viewpoint": {
-      "name": "Supprimer un point de vue photo",
-      "description": "Supprime un point de vue photo enregistré d’un robot. Administrateurs seulement.",
+      "name": "Supprimer un point photo",
+      "description": "Supprime un point photo enregistré d’un robot. Administrateurs seulement.",
       "fields": {
         "viewpoint": {
-          "name": "Point de vue",
-          "description": "Le nom ou l’identifiant du point de vue."
+          "name": "Point enregistré",
+          "description": "Le nom ou l’identifiant du point."
         }
       }
     },
     "save_photo_route": {
-      "name": "Enregistrer un parcours photo",
-      "description": "Enregistre une liste d’arrêts nommée pour les vérifications photo et ajoute un bouton qui la lance. Un parcours du même nom est remplacé. Administrateurs seulement.",
+      "name": "Enregistrer une tournée photo",
+      "description": "Enregistre une liste d’arrêts nommée comme tournée photo et ajoute un bouton qui la lance. Une tournée du même nom est remplacée. Administrateurs uniquement.",
       "fields": {
         "name": {
           "name": "Nom",
-          "description": "Le nom du parcours, par exemple Vérification du matin."
+          "description": "Nom à donner à la tournée, par exemple Photos du matin."
         },
         "stops": {
           "name": "Arrêts",
-          "description": "Visités dans cet ordre, jusqu’à 12 photos au total. Chaque arrêt est une pièce ou un point de vue enregistré, par nom ou identifiant. À un point de vue, un nombre de photos panoramiques de 2 à 4 fait tourner le robot sur place et prend autant de photos."
+          "description": "Visités dans cet ordre, jusqu’à 12 photos au total. Chaque arrêt est une pièce ou un point enregistré, par nom ou identifiant. À un point, un nombre de photos panoramiques de 2 à 4 fait tourner le robot sur place et prend autant de photos."
         }
       }
     },
     "delete_photo_route": {
-      "name": "Supprimer un parcours photo",
-      "description": "Supprime un parcours photo enregistré et son bouton d’un robot. Administrateurs seulement.",
+      "name": "Supprimer une tournée photo",
+      "description": "Supprime d’un robot une tournée photo enregistrée et son bouton. Administrateurs uniquement.",
       "fields": {
         "route": {
-          "name": "Parcours",
-          "description": "Le nom ou l’identifiant du parcours."
+          "name": "Tournée enregistrée",
+          "description": "Le nom ou l’identifiant de la tournée."
         }
       }
     },

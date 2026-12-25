@@ -17,7 +17,8 @@ import { SpaceView } from "./space-view";
 // in the draw workflow.
 import "./plan-views";
 import "./precision-controls";
-import { zoneOverlapNotes } from "./zone-style";
+import { zoneControls } from "./zone-draw";
+import { zoneLabel, zoneOverlapNotes } from "./zone-style";
 import { messageText } from "./message-text";
 
 // Plans' chunk: its views, and the shell's plan-only pieces: the plan
@@ -38,7 +39,10 @@ export const drawHint = (t: Translate, state: WorkspaceState): string | null => 
     return t("v4_area_map_unavailable", "Home Assistant couldn't confirm the current floor. Try again before drawing.");
   }
   if (!floorToken) return t("v4_area_map_loading", "Checking the current map…");
+  const { zone } = state.areaDraft;
   if (state.areaDraftFloorToken !== null && state.areaDraftFloorToken !== floorToken) {
+    // "Add zone" gives a zone's own reason.
+    if (zone) return null;
     return t("v4_area_map_changed", "The map changed. Redraw this area on the current map.");
   }
   const { tool } = state.draw;
@@ -71,6 +75,8 @@ export function recover(
   t: Translate,
   draftOwner: object = host,
 ) {
+  const { areaDraft: { zone }, workflow } = host.state;
+  if (zone && workflow === "draw") return zoneControls(host.state, zone, emit, t);
   const offer = recovery(host.state);
   if (!offer) return nothing;
   return html`<section class="notice stack" aria-label=${t("v4_local_draft", "Unsaved draft")}>
@@ -128,7 +134,8 @@ export class MaticPlansSpaceV4 extends SpaceView {
     const fact = (title: string, value: unknown) => html`<div class="ms-row"><span class="ms-row__body">${title}</span>
       <span class="ms-meta fact">${value}</span></div>`;
     return html`<section class="sheet-group" data-area-review-summary aria-labelledby="area-summary">
-      <h3 class="ms-group-title" id="area-summary">${this.t("v4_area_review_summary", "Area summary")}</h3>
+      <h3 class="ms-group-title" id="area-summary">${this.state.workflow === "draw" && this.state.areaDraft.zone
+        ? zoneLabel(this.state.areaDraft.zone.kind, this.t) : this.t("v4_area_review_summary", "Area summary")}</h3>
       <div class="ms-group">
         ${fact(this.t("v4_area_review_size", "Approximate size"), this.t("v4_inspect_square_metres", "{area} m²", { area }))}
         ${fact(this.t("v4_area_review_rooms", "Rooms covered"), covered === null

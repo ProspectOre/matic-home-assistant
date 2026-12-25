@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import math
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
 from typing import Any
@@ -16,6 +17,7 @@ from custom_components.matic_robot import zone_edits
 from custom_components.matic_robot.client import (
     CannotConnectError,
     MapZone,
+    zone_overlaps_circle,
 )
 from custom_components.matic_robot.client import zone_edits as client_zone_edits
 from custom_components.matic_robot.http import areas_api_url
@@ -60,24 +62,40 @@ async def ask(
         if remove is not None:
             response = await http.delete(f"{url}/{remove}")
         else:
+            circle = {
+                name: changes.pop(name, value)
+                for name, value in (("x", STUDY[0]), ("y", STUDY[1]), ("radius", 0.25))
+            }
             body = {
                 "kind": "no_go",
-                "x": STUDY[0],
-                "y": STUDY[1],
-                "radius": 0.25,
+                "circles": [circle],
                 "map_session_key": map_session_key(plan.entry.runtime_data),
             } | changes
             response = await http.post(url, json=body)
         assert response.headers["Cache-Control"] == "private, no-store, max-age=0"
         if response.status == 204:
             return 204, None
-        return response.status, (await response.json())["error"]
+        answer = await response.json()
+        if response.status == 200:
+            return (200, None) if answer["as_drawn"] else (200, "another shape")
+        return response.status, answer["error"]
 
     return send
 
 
 def _zones(entry: MockConfigEntry) -> tuple[MapZone, ...]:
     return entry.runtime_data.session.telemetry.value.zones
+
+
+async def _read_zones(plan: PlanRun, count: int) -> tuple[MapZone, ...]:
+    """Read until the robot answers with ``count`` zones; one read can end early."""
+    async with asyncio.timeout(10):
+        while (
+            len(zones := await plan.entry.runtime_data.client.async_get_zones())
+            != count
+        ):
+            pass
+    return zones
 
 
 async def test_an_added_area_is_shown_and_can_be_removed_again(
@@ -88,7 +106,7 @@ async def test_an_added_area_is_shown_and_can_be_removed_again(
 ) -> None:
     stairs = robot.add_zone(square(0.3, 0.3, 0.1), 0, class_value=2)
     kept = robot.add_zone(square(0.3, 1.2, 0.1), 0)
-    assert await ask() == (204, None)
+    assert await ask() == (200, None)
 
     (command,) = robot.received("nogo_command")
     assert (
@@ -123,7 +141,7 @@ async def test_a_pass_through_area_is_never_a_no_go_area(
 ) -> None:
     # A no-go area over the same spot is another kind, so it doesn't count.
     no_go = robot.add_zone(square(*STUDY, 0.5), 0)
-    assert await ask(kind="pass_through") == (204, None)
+    assert await ask(kind="pass_through") == (200, None)
     assert robot.received("nogo_command") == []
     assert len(robot.received("no_clean_command")) == 1
     added = _zones(plan.entry)[-1]
@@ -138,6 +156,83 @@ async def test_a_pass_through_area_is_never_a_no_go_area(
         "0a0515070000001a0100"
     ]
     assert [key for key, _ in robot.entries("zones") or []] == [no_go]
+
+
+def _stroke(
+    *points: tuple[float, float], radius: float = 0.1
+) -> list[dict[str, float]]:
+    return [{"x": x, "y": y, "radius": radius} for x, y in points]
+
+
+@pytest.mark.parametrize("kind", ["no_go", "pass_through", "carpet", "hard_floor"])
+async def test_a_drawn_shape_is_one_zone_with_the_same_shape(
+    plan: PlanRun,
+    robot: EditableRobot,
+    ask: Callable[..., Awaitable[Answer]],
+    kind: str,
+) -> None:
+    # An L, painted in one stroke.
+    steps = [step * 0.08 for step in range(8)]
+    circles = _stroke(
+        *((2.5, 0.3 + step) for step in steps), *((2.5 + step, 0.3) for step in steps)
+    )
+    assert await ask(kind=kind, circles=circles) == (200, None)
+    # One command, however many circles it takes.
+    sent = [
+        command
+        for channel in ("nogo_command", "no_clean_command", "semantics_override")
+        for command in robot.received(channel)
+    ]
+    assert len(sent) == 1
+    telemetry = plan.entry.runtime_data.session.telemetry.value
+    (zone,) = (*telemetry.zones, *telemetry.floor_zones)
+    assert (zone.kind, zone.holes) == (kind, ())
+    assert not zone_overlaps_circle(zone, (3.0, 0.8), 0.2)
+
+    # Removing it removes all of it.
+    assert await ask(remove=region_token(zone)) == (204, None)
+    telemetry = plan.entry.runtime_data.session.telemetry.value
+    assert (*telemetry.zones, *telemetry.floor_zones) == ()
+
+
+async def test_a_ring_keeps_its_hole_and_separate_parts_are_refused(
+    plan: PlanRun, robot: EditableRobot, ask: Callable[..., Awaitable[Answer]]
+) -> None:
+    turns = [step * math.tau / 24 for step in range(24)]
+    ring = _stroke(*((3 + 0.4 * math.cos(t), 0.75 + 0.4 * math.sin(t)) for t in turns))
+    assert await ask(circles=ring) == (200, None)
+    (zone,) = _zones(plan.entry)
+    assert len(zone.holes) == 1
+
+    apart = _stroke((2.3, 0.3), (3.7, 1.2))
+    refused = await ask(kind="pass_through", circles=apart)
+    assert refused == (409, "zone_in_pieces")
+    assert robot.received("no_clean_command") == []
+
+
+async def test_a_zone_saved_in_another_shape_says_so(
+    plan: PlanRun, robot: EditableRobot, ask: Callable[..., Awaitable[Answer]]
+) -> None:
+    robot.draws_wider = 0.2
+    assert await ask() == (200, "another shape")
+    # Drawn smaller, the floor the person meant is still open.
+    robot.draws_wider = -0.1
+    assert await ask(kind="pass_through") == (409, "zone_unconfirmed")
+
+
+async def test_every_part_of_a_drawing_keeps_off_the_dock(
+    plan: PlanRun, robot: EditableRobot, ask: Callable[..., Awaitable[Answer]]
+) -> None:
+    (pose,) = plan.entry.runtime_data.session.poses.value.values()
+    x, y = STUDY
+    circles = _stroke(
+        *(
+            (x + (pose.x - x) * step / 40, y + (pose.y - y) * step / 40)
+            for step in range(41)
+        )
+    )
+    assert await ask(circles=circles) == (409, "zone_near_dock")
+    assert robot.received("nogo_command") == []
 
 
 async def test_an_area_that_reads_back_as_the_other_kind_is_not_confirmed(
@@ -170,8 +265,11 @@ async def test_an_edit_that_would_not_fit_the_map_sends_nothing(
     ask: Callable[..., Awaitable[Answer]],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    assert await ask(radius=1.5) == (400, "invalid_request")
-    assert await ask(radius=0.05) == (400, "invalid_request")
+    assert await ask(radius=2.6) == (400, "invalid_request")
+    assert await ask(radius=0.04) == (400, "invalid_request")
+    circles = [{"x": STUDY[0], "y": STUDY[1], "radius": 0.1}] * 513
+    assert await ask(circles=circles) == (400, "invalid_request")
+    assert await ask(circles=[]) == (400, "invalid_request")
     assert await ask(x=10**400) == (400, "invalid_request")
     assert await ask(y=float("nan")) == (400, "invalid_request")
     assert await ask(map_session_key="b" * 64) == (409, "map_changed")
@@ -203,7 +301,7 @@ async def test_a_map_replaced_before_the_command_sends_nothing(
     runtime = plan.entry.runtime_data
     key = map_session_key(runtime)
     robot.add_zone(square(*STUDY, 0.2), 0)
-    (zone,) = await runtime.client.async_get_zones()
+    (zone,) = await _read_zones(plan, 1)
     floor = runtime.session.floor.value
     assert floor is not None
     client = type(runtime.client)
@@ -240,7 +338,7 @@ async def test_a_busy_robot_is_left_alone(
     plan: PlanRun, robot: EditableRobot, ask: Callable[..., Awaitable[Answer]]
 ) -> None:
     robot.add_zone(square(*STUDY, 0.2), 0)
-    (zone,) = await plan.entry.runtime_data.client.async_get_zones()
+    (zone,) = await _read_zones(plan, 1)
     # Standing away from its dock, it can lose an area but not gain one.
     robot._set_phase(Phase.PARKED)
     assert await ask(x=2.4, radius=0.2) == (409, "zone_not_docked")
@@ -264,7 +362,7 @@ async def test_a_docked_robot_that_only_needs_care_can_take_an_edit(
 ) -> None:
     # A missing or full bag, or no mopping water, holds no clean on the dock.
     robot.set_errors(code)
-    assert await ask() == (204, None)
+    assert await ask() == (200, None)
     assert await ask(remove=region_token(_zones(plan.entry)[-1])) == (204, None)
     # The same code during a clean still refuses it.
     robot._set_phase(Phase.CLEANING)
@@ -293,7 +391,7 @@ async def test_stop_does_not_wait_for_an_edit_that_is_still_reading(
         assert robot.received("nogo_command") == []
         stopped.set()
         # Stopped on its dock, the robot is at rest and can take the edit.
-        assert await edit == (204, None)
+        assert await edit == (200, None)
 
 
 async def test_a_zone_that_took_the_id_of_the_one_shown_is_kept(
@@ -302,7 +400,7 @@ async def test_a_zone_that_took_the_id_of_the_one_shown_is_kept(
     robot.add_zone(square(*STUDY, 0.2), 1)
     runtime = plan.entry.runtime_data
     client = type(runtime.client)
-    (shown,) = await runtime.client.async_get_zones()
+    (shown,) = await _read_zones(plan, 1)
     read_zones = client.async_get_zones
     others: list[bytes] = []
 
@@ -334,15 +432,14 @@ async def test_an_area_changed_in_the_matic_app_is_not_removed(
     plan: PlanRun, robot: EditableRobot, ask: Callable[..., Awaitable[Answer]]
 ) -> None:
     robot.add_zone(square(*STUDY, 0.2), 1)
-    client = plan.entry.runtime_data.client
-    (shown,) = await client.async_get_zones()
+    (shown,) = await _read_zones(plan, 1)
     robot.set_collection("zones", [])
     # The same ID, now naming another shape.
     robot.add_zone(square(*STUDY, 0.4), 1)
     assert await ask(remove=region_token(shown)) == (409, "zone_changed")
     assert robot.received("nogo_command") == []
     # Matic Map shows the new shape at once.
-    assert _zones(plan.entry) == await client.async_get_zones()
+    assert _zones(plan.entry) == await _read_zones(plan, 1)
 
 
 async def test_one_of_two_alike_is_gone_only_once_one_is_left(
@@ -350,7 +447,7 @@ async def test_one_of_two_alike_is_gone_only_once_one_is_left(
 ) -> None:
     robot.add_zone(square(*STUDY, 0.2), 0)
     kept = robot.add_zone(square(*STUDY, 0.2), 1)
-    (first, _) = await plan.entry.runtime_data.client.async_get_zones()
+    (first, _) = await _read_zones(plan, 2)
     robot.ignore_edits = True
     assert await ask(remove=region_token(first)) == (409, "zone_unconfirmed")
     robot.ignore_edits = False
@@ -367,7 +464,7 @@ async def test_a_read_that_misses_a_zone_is_not_built_on(
     for region_id, x in enumerate((0.3, 0.9)):
         robot.add_zone(square(x, 1.2, 0.1), region_id)
     client = type(plan.entry.runtime_data.client)
-    first, second = zones = await plan.entry.runtime_data.client.async_get_zones()
+    first, second = zones = await _read_zones(plan, 2)
     reads = AsyncMock(side_effect=[(first,), zones, (second,), ()])
     with patch.object(client, "async_get_zones", reads):
         assert await ask() == (409, "zone_unreadable")
@@ -378,7 +475,7 @@ async def test_an_edit_the_map_does_not_show_is_not_called_done(
     plan: PlanRun, robot: EditableRobot, ask: Callable[..., Awaitable[Answer]]
 ) -> None:
     robot.add_zone(square(0.3, 1.2, 0.1), 0)
-    (zone,) = await plan.entry.runtime_data.client.async_get_zones()
+    (zone,) = await _read_zones(plan, 1)
     robot.ignore_edits = True
     assert await ask() == (409, "zone_unconfirmed")
     assert await ask(remove=region_token(zone)) == (409, "zone_unconfirmed")
@@ -400,7 +497,7 @@ async def test_a_zone_the_new_one_touches_keeps_all_it_held(
     x, y = STUDY
     robot.add_zone(square(x - 0.3, y, 0.2), 0)
     # The robot leaves both, side by side.
-    assert await ask() == (204, None)
+    assert await ask() == (200, None)
 
     # It puts the new circle in the place of the one it touches.
     robot.set_collection("zones", [])
@@ -426,7 +523,7 @@ async def test_a_floor_zone_is_added_and_removed_by_its_own_id(
     # It can't shut the robot in, so it may go where the robot stands.
     robot._set_phase(Phase.PARKED)
     pose = next(iter(plan.entry.runtime_data.session.poses.value.values()))
-    assert await ask(kind=kind, x=pose.x, y=pose.y, radius=0.15) == (204, None)
+    assert await ask(kind=kind, x=pose.x, y=pose.y, radius=0.15) == (200, None)
     assert robot.received("nogo_command") == robot.received("no_clean_command") == []
 
     telemetry = plan.entry.runtime_data.session.telemetry.value
@@ -459,7 +556,7 @@ async def test_the_reply_can_be_lost_but_not_the_command(
 ) -> None:
     # The robot acts on the command, and the connection ends before its reply.
     robot.faults.reset("nogo_command", after=1)
-    assert await ask() == (204, None)
+    assert await ask() == (200, None)
     assert len(robot.received("nogo_command")) == 1
 
 
@@ -494,7 +591,7 @@ async def test_a_command_that_never_left_is_said_to_be_unsent(
     client = plan.entry.runtime_data.client
     unreachable = AsyncMock(side_effect=CannotConnectError("down"))
     with monkeypatch.context() as patch:
-        patch.setattr(type(client), "async_add_zone_circle", unreachable)
+        patch.setattr(type(client), "async_add_drawn_zone", unreachable)
         assert await ask() == (409, "zone_not_sent")
         patch.setattr(type(client), "async_get_state", unreachable)
         assert await ask() == (409, "zone_unreadable")
@@ -514,13 +611,13 @@ async def test_an_edit_whose_map_can_not_be_read_is_unconfirmed(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     client = type(plan.entry.runtime_data.client)
-    add = client.async_add_zone_circle
+    add = client.async_add_drawn_zone
 
     async def then_lose_the_map(*args: Any, **kwargs: Any) -> None:
         await add(*args, **kwargs)
         robot.unsupported.add("zones")
 
-    monkeypatch.setattr(client, "async_add_zone_circle", then_lose_the_map)
+    monkeypatch.setattr(client, "async_add_drawn_zone", then_lose_the_map)
     shown = _zones(plan.entry)
     assert await ask() == (409, "zone_unconfirmed")
     assert _zones(plan.entry) == shown
@@ -530,5 +627,5 @@ async def test_two_edits_wait_for_each_other(
     plan: PlanRun, robot: EditableRobot, ask: Callable[..., Awaitable[Answer]]
 ) -> None:
     answers = await asyncio.gather(ask(x=2.4, radius=0.2), ask(x=3.5, radius=0.2))
-    assert answers == [(204, None)] * 2
+    assert answers == [(200, None)] * 2
     assert [zone.region_id for zone in _zones(plan.entry)] == [0, 1]

@@ -2,7 +2,7 @@
 import { expect } from "@playwright/test";
 import { fitMap, selectMapView } from "../browser/map_studio_v4_gallery.mjs";
 import { spaceTab } from "../browser/map_studio_v4_space_nav.mjs";
-import { callWS, cleaningPanel, entity, openMaticMap, panelIsFree, received, robotIs, statusBar, tapMap, test, workspaceState } from "./live_robot.mjs";
+import { callWS, cleaningPanel, drawZone, entity, openMaticMap, panelIsFree, received, robotIs, statusBar, tapMap, test, workspaceState } from "./live_robot.mjs";
 
 const pageShows = (page, activity) =>
   expect.poll(async () => (await workspaceState(page))?.activity, { timeout: 60_000 }).toBe(activity);
@@ -14,7 +14,7 @@ const STOP = /^Stop/u;
 
 // WebKit's offline emulation leaves WebSockets alone, so these tests carry
 // Home Assistant's socket themselves and refuse it while the page is offline.
-const link = { down: false, socket: null };
+const link = { down: false, socket: null, sent: [] };
 
 async function connection(page, up) {
   link.down = !up;
@@ -55,13 +55,22 @@ async function plans(page) {
     .callApi("GET", path.replace(/^\/api\//u, "")).then(({ plans }) => plans.map(({ name }) => name)), url);
 }
 
+/** The page has sent this action. It loads the code that sends it first, which can take a while. */
+const asked = (service) =>
+  expect.poll(() => link.sent.some((message) => message.includes(`"${service}"`)), { timeout: 30_000 }).toBe(true);
+
 test.beforeEach(async ({ page }) => {
   test.setTimeout(200_000);
   link.down = false;
+  link.sent = [];
   await page.routeWebSocket("**/api/websocket", (socket) => {
     if (link.down) return void socket.close({ code: 3000, reason: "offline" });
     link.socket = socket;
-    socket.connectToServer();
+    const server = socket.connectToServer();
+    socket.onMessage((message) => {
+      link.sent.push(String(message));
+      server.send(message);
+    });
   });
   await openMaticMap(page);
 });
@@ -159,6 +168,7 @@ test("a plan being written outlasts a lost connection and is saved once", async 
   await panel.getByRole("button", { name: "More actions" }).click();
   await panel.getByRole("menuitem", { name: /^Delete/u }).click();
   await page.getByRole("dialog").getByRole("button", { name: /^Delete/u }).click();
+  await asked("delete_plan");
   await page.waitForTimeout(100);
   await openMaticMap(page);
   await expect.poll(() => plans(page), { timeout: 30_000 }).toEqual([]);
@@ -171,6 +181,7 @@ test("a reload while a plan is saved leaves one plan", async ({ page }) => {
   await panel.getByRole("textbox", { name: "Plan name" }).fill("Reloaded");
   await panel.getByRole("checkbox", { name: "Include Kitchen" }).check();
   await panel.getByRole("button", { name: "Save", exact: true }).click();
+  await asked("save_plan");
   await page.waitForTimeout(100);
   await openMaticMap(page);
   await expect.poll(() => plans(page), { timeout: 30_000 }).toEqual(["Reloaded"]);
@@ -187,11 +198,7 @@ test("a reload while a zone is added shows the zone once", async ({ page, robot 
   const SPOT = [3.4, 1.1];
   const openMap = async () => { await openMaticMap(page); await selectMapView(page, "2D photo"); await fitMap(page); };
   await openMap();
-  await tapMap(page, ...SPOT);
-  await page.getByRole("button", { name: "Add a zone", exact: true }).click();
-  const form = page.getByRole("region", { name: "Add a zone", exact: true });
-  await form.getByRole("radio", { name: "No-go zone" }).check();
-  await form.getByRole("button", { name: "Add zone", exact: true }).click();
+  await drawZone(page, SPOT, "No-go");
   await expect.poll(async () => (await robot.state()).zones, { timeout: 30_000 }).toBe(1);
   await page.reload();
   await openMap();
@@ -204,7 +211,9 @@ test("a reload while a zone is added shows the zone once", async ({ page, robot 
   }).toPass({ timeout: 60_000 });
   await remove.click();
   await page.getByRole("button", { name: "Remove zone", exact: true }).last().click();
-  await expect.poll(async () => (await robot.state()).zones, { timeout: 30_000 }).toBe(0);
+  // The map shows the zone until the robot confirms it is gone, and the next test taps there.
+  await expect(page.locator("[data-notice-toast]")).toContainText("Zone removed.", { timeout: 30_000 });
+  expect((await robot.state()).zones).toBe(0);
 });
 
 test("a page left in the background catches up when it is seen again", async ({ page, robot }) => {

@@ -7,6 +7,9 @@ private. Nothing here imports Home Assistant or the integration.
 from .api import MaticHermesClient
 from .auth import HermesCredential, new_hermes_user_id, token_request
 from .commands import (
+    MAX_DRAWN_CIRCLES,
+    MAX_DRAWN_RADIUS,
+    MIN_DRAWN_RADIUS,
     CleaningMode,
     CoverageSetting,
     QueueAction,
@@ -130,10 +133,10 @@ from .wire import uuid_string, wire_shape
 from .zone_edits import EditableZoneKind
 from .zones import (
     MAX_ZONES,
+    DrawnZone,
     room_at,
     zone_overlaps_circle,
     zone_overlaps_polygon,
-    zones_cover_circle,
     zones_cover_zone,
 )
 
@@ -141,12 +144,15 @@ __all__ = [
     "HERMES_ENDPOINTS",
     "HERMES_ENDPOINT_MAP",
     "HERMES_ENDPOINT_NAMES",
+    "MAX_DRAWN_CIRCLES",
+    "MAX_DRAWN_RADIUS",
     "MAX_FLOOR_PLAN_BOUNDARY_POINTS",
     "MAX_MAP_COORDINATE",
     "MAX_OBSERVATIONS",
     "MAX_SLAM_TILES",
     "MAX_TILE_ENTRY_BYTES",
     "MAX_ZONES",
+    "MIN_DRAWN_RADIUS",
     "PHOTO_COLLECTION",
     "ROBOT_ALERTS",
     "ROBOT_ALERT_OPTIONS",
@@ -169,6 +175,7 @@ __all__ = [
     "CoverageVerifier",
     "CuesGestureStatus",
     "CuesVoiceStatus",
+    "DrawnZone",
     "EditableZoneKind",
     "EndpointUnsupportedError",
     "FinishedRooms",
@@ -256,6 +263,5 @@ __all__ = [
     "with_weekly_time",
     "zone_overlaps_circle",
     "zone_overlaps_polygon",
-    "zones_cover_circle",
     "zones_cover_zone",
 ]

@@ -25,7 +25,9 @@ export const insideOutline = (p: AreaPoint, points: readonly AreaPoint[]): boole
 
 /** Use only the already verified circle command. All preview circles are
  * inscribed; rounding may shrink them but must never expand past the outline.
- * A bounded grid keeps editing independent of polygon size or input density. */
+ * Squares near an edge are split until they are small against the width there,
+ * so a long, narrow or slanted part is filled in one piece. An outline too long
+ * and narrow for the robot's 512 circles gets none. */
 export const outlineCircles = (
   { edgeDistance, validOutline }: OutlineGeometry,
   outline: AreaOutline,
@@ -36,19 +38,36 @@ export const outlineCircles = (
   const minX = Math.min(...points.map((p) => p.x)), maxX = Math.max(...points.map((p) => p.x));
   const minY = Math.min(...points.map((p) => p.y)), maxY = Math.max(...points.map((p) => p.y));
   const candidates: AreaCircle[] = [];
-  for (let row = 0; row < 32; row++) for (let column = 0; column < 32; column++) {
-    const p = { x: Math.round((minX + (column + .5) * (maxX - minX) / 32) * 10000) / 10000,
-      y: Math.round((minY + (row + .5) * (maxY - minY) / 32) * 10000) / 10000 };
-    if (!insideOutline(p, points) || !contains(p)) continue;
-    const clearance = Math.min(...points.map((a, i) => edgeDistance(p, a, points[(i + 1) % points.length]!)));
+  const consider = (centerX: number, centerY: number, side: number): void => {
+    const p = { x: Math.round(centerX * 10000) / 10000, y: Math.round(centerY * 10000) / 10000 };
+    const edge = Math.min(...points.map((a, i) => edgeDistance(p, a, points[(i + 1) % points.length]!)));
+    const clearance = insideOutline(p, points) ? edge : -edge;
+    const corner = side * Math.SQRT1_2;
+    if (clearance + corner < MIN_RADIUS) return;
     const radius = Math.floor(Math.min(2.5, clearance - .0001) * 10000) / 10000;
-    if (radius >= .05) candidates.push({ ...p, radius });
+    if (radius >= MIN_RADIUS) candidates.push({ ...p, radius });
+    // Half the circle here holds the whole square, so its neighbours meet it.
+    if (corner * 2 <= Math.max(radius, MIN_RADIUS)) return;
+    for (const dx of [-side / 4, side / 4]) for (const dy of [-side / 4, side / 4]) consider(centerX + dx, centerY + dy, side / 2);
+  };
+  const side = Math.max(maxX - minX, maxY - minY) / 32;
+  for (let y = minY + side / 2; y < maxY + side / 2; y += side) {
+    for (let x = minX + side / 2; x < maxX + side / 2; x += side) consider(x, y, side);
   }
   candidates.sort((a, b) => b.radius - a.radius);
+  // A long shape gets its circles further apart, which leaves a rougher edge.
+  return fill(candidates, contains, .5) ?? fill(candidates, contains, .2) ?? [];
+};
+
+const MIN_RADIUS = .05;
+/** The largest circles first, each adding floor; null if they run out before the shape is filled. */
+const fill = (candidates: readonly AreaCircle[], contains: (point: AreaPoint) => boolean, share: number): AreaCircle[] | null => {
   const circles: AreaCircle[] = [];
   for (const circle of candidates) {
-    if (circles.length >= 512) break;
-    if (!circles.some((other) => Math.hypot(other.x - circle.x, other.y - circle.y) + circle.radius * .5 <= other.radius)) circles.push(circle);
+    const { x, y, radius } = circle;
+    if (circles.length < 512) {
+      if (!circles.some((other) => Math.hypot(other.x - x, other.y - y) + radius * share <= other.radius) && contains(circle)) circles.push(circle);
+    } else if (circles.every((other) => Math.hypot(other.x - x, other.y - y) > other.radius + .1) && contains(circle)) return null;
   }
   return circles;
 };

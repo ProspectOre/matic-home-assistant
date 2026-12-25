@@ -4,7 +4,7 @@ import { overlayShapes, type OverlayShape, type Ring } from "./overlay-shapes";
 import type { MapPoint } from "./renderer-camera";
 import { roomColours, trailVisible, visibleZones } from "./renderer-overlays";
 import { rgba, type CanvasPalette } from "./theme-probe";
-import { TRAIL_COLOURS } from "./trail-colours";
+import { TRAIL_COLOURS, trailScale } from "./trail-colours";
 import { WIFI_BANDS, wifiBand } from "./wifi-scale";
 
 const HEAD = `#version 300 es
@@ -86,8 +86,7 @@ uniform float uHalfWidth;
 uniform vec4 uDash;
 uniform bool uEdge;
 out vec4 outColor;
-const int TRAIL_BANDS = ${TRAIL_COLOURS.length};
-const vec3 TRAIL_COLOURS[TRAIL_BANDS] = vec3[](
+const vec3 TRAIL_COLOURS[${TRAIL_COLOURS.length}] = vec3[](
   ${TRAIL_COLOURS.map((colour) => `vec3(${colour.map((channel) => (channel / 255).toFixed(4)).join(", ")})`).join(", ")}
 );
 float along(vec2 point, vec2 start, vec2 end) {
@@ -100,9 +99,10 @@ float distanceTo(vec2 point, vec2 start, vec2 end) {
 void main() {
   vec2 point = gl_FragCoord.xy;
   float distance = distanceTo(point, vStart, vEnd);
+  float arc = mix(vArc.x, vArc.y, along(point, vStart, vEnd));
   float alpha = clamp(uHalfWidth + 0.5 - distance, 0.0, 1.0);
   if (uDash.y > 0.0) {
-    float dash = mod(mix(vArc.x, vArc.y, along(point, vStart, vEnd)) * uDash.z + 0.5, uDash.y) - 0.5;
+    float dash = mod(arc * uDash.z + 0.5, uDash.y) - 0.5;
     alpha *= clamp(min(dash, uDash.x - dash) + 0.5, 0.0, 1.0);
   }
   if (uEdge ? alpha <= 0.0 || alpha >= 1.0
@@ -110,9 +110,10 @@ void main() {
     || distanceTo(point, vEnd, vNext) < distance : alpha < 1.0) discard;
   vec3 colour = uColor.rgb;
   if (uDash.w > 0.0) {
-    float arc = mix(vArc.x, vArc.y, along(point, vStart, vEnd));
-    int band = min(int(arc * float(TRAIL_BANDS)), TRAIL_BANDS - 1);
-    colour = TRAIL_COLOURS[band];
+    // A trail's arc is how far through the clean it is.
+    float at = arc * ${(TRAIL_COLOURS.length - 1).toFixed(1)};
+    int band = min(int(at), ${TRAIL_COLOURS.length - 2});
+    colour = mix(TRAIL_COLOURS[band], TRAIL_COLOURS[band + 1], at - float(band));
     // A stripe down the middle marks a stretch the robot backed along.
     vec2 line = vEnd - vStart;
     float span = length(line);
@@ -261,7 +262,7 @@ export class OverlayGeometry {
     next.length = 0;
     next.push(scene.metadata, palette, state.labelsVisible, roomColours(state), state.dataMode, state.floor.readOnly,
       state.selection.floorId, state.floorTypes, state.wifiSignal, state.liveCoverage,
-      visibleZones(state), trailVisible(state) ? state.trail : null, state.workflow,
+      visibleZones(state), trailVisible(state) ? state.trail : null, state.trailPoint, state.workflow,
       state.selection.roomIds, state.planDraft.rooms, state.resources.plans.value?.rooms,
       state.resources.areas.value?.rooms);
     if (next.length === this.#inputs.length && next.every((value, index) => value === this.#inputs[index])) return;
@@ -383,7 +384,8 @@ export class OverlayGeometry {
         strokeId = 1;
       }
       gl.stencilFunc(gl.NOTEQUAL, strokeId, STROKE_BITS);
-      const halfWidth = shape.width * ratio / 2;
+      const scale = shape.scaled ? ratio * trailScale(pixelsPerMeter / ratio) : ratio;
+      const halfWidth = shape.width * scale / 2;
       gl.uniform2f(program.uniform("uViewport"), width, height);
       gl.uniform1f(program.uniform("uHalfWidth"), halfWidth);
       gl.uniform1f(program.uniform("uReach"), halfWidth + 1);
@@ -408,6 +410,9 @@ export class OverlayGeometry {
   /** The Canvas 2D rendering of the same shapes, for a browser without WebGL2. */
   paint(context: CanvasRenderingContext2D, project: (x: number, height: number, z: number) => MapPoint | null): void {
     context.save();
+    const [origin, across, down] = [project(0, 0, 0), project(1, 0, 0), project(0, 0, 1)];
+    const scale = origin && across && down
+      ? trailScale(Math.max(Math.hypot(across.x - origin.x, across.y - origin.y), Math.hypot(down.x - origin.x, down.y - origin.y))) : 1;
     for (const shape of this.#shapes) {
       if (shape.kind === "surface") {
         if (!this.#image) continue;
@@ -447,7 +452,7 @@ export class OverlayGeometry {
         context.fillStyle = rgba(shape.colour, shape.alpha);
         context.fill("evenodd");
       } else {
-        context.lineWidth = shape.width;
+        context.lineWidth = shape.scaled ? shape.width * scale : shape.width;
         context.lineJoin = "round";
         context.lineCap = shape.dashed ? "butt" : "round";
         context.setLineDash(shape.dashed ? [5, 4] : []);

@@ -29,7 +29,8 @@ export const renderDrawTools = (
   if (!handlers.openBrush && state.precisionOpen) queueMicrotask(() => handlers.intent({ type: "set-precision-open", value: false }));
   const brush = new Intl.NumberFormat(state.locale, { style: "unit", unit: "centimeter", unitDisplay: "short" }).format(Math.round(draw.brushMeters * 100));
   const key = heldReasonKey(state);
-  const held = key ? handlers.t(key.reasonKey, key.reason) : null;
+  const held = state.areaDraft.zone?.busy ? handlers.t("v4_zone_sending", "Waiting for the robot's map to show it…")
+    : key ? handlers.t(key.reasonKey, key.reason) : null;
   // Every tool carries its name as a tooltip: a small phone drops the labels.
   const edit = (idle: boolean, path: string, label: string, intent: WorkspaceIntent, directional = false) => html`<button
     class="ms-btn"
@@ -69,6 +70,7 @@ export const renderDrawTools = (
           type="button"
           title=${label}
           aria-pressed=${String(draw.tool === tool)}
+          ?disabled=${state.areaDraft.zone?.busy}
           data-tool=${tool}
           @click=${() => handlers.intent({ type: "set-draw-tool", tool })}
         >${icon(tool === "outline" ? iconNewArea : tool === "paint" ? iconPaint : tool === "erase" ? iconErase : iconMoveMap)}<span class="ms-btn__label">${label}</span></button>

@@ -1,4 +1,4 @@
-"""Runtime coverage for the Photo check on alert blueprint.
+"""Runtime coverage for the Photo trip on alert blueprint.
 
 The blueprint runs in Home Assistant against fake tour and notify actions, and
 each test reads the payload a phone, or a plain notify target, would receive.
@@ -258,7 +258,7 @@ async def test_a_photo_the_ai_could_not_judge_says_so(hass: HomeAssistant) -> No
     [
         (
             {"error": {"reason": "photo_tour_stopped", "message": "Stopped."}},
-            "Photo check stopped.",
+            "Photo trip stopped.",
         ),
         # Part of a look-around: the stop is missed and the check goes on.
         (
@@ -304,7 +304,7 @@ async def test_plain_targets_get_text_only(hass: HomeAssistant) -> None:
             "photo_tour_no_arrival",
             "The robot couldn't reach Front door. Is a door closed?",
         ),
-        ("photo_tour_low_battery", "The robot's battery is too low for a photo check."),
+        ("photo_tour_low_battery", "The robot's battery is too low for a photo trip."),
         (
             "photo_tour_cooldown",
             "The robot recently took photos. Wait a few minutes before trying again.",
@@ -333,11 +333,11 @@ async def test_the_notification_says_why_no_photo_was_taken(
 @pytest.mark.parametrize(
     ("state", "message"),
     [
-        ("cleaning", "The robot is cleaning, so the photo check was skipped."),
+        ("cleaning", "The robot is cleaning, so the photo trip was skipped."),
         ("paused", "The robot is paused in the middle of a clean."),
-        ("error", "The robot needs help, so the photo check was skipped."),
+        ("error", "The robot needs help, so the photo trip was skipped."),
         ("unavailable", "The robot isn't reachable."),
-        ("returning", "The robot is busy, so the photo check was skipped."),
+        ("returning", "The robot is busy, so the photo trip was skipped."),
     ],
 )
 async def test_a_busy_robot_is_left_alone_and_the_phone_hears_why(
@@ -379,7 +379,7 @@ async def test_send_home_during_a_check_says_it_stopped(hass: HomeAssistant) -> 
     assert len(calls.docked) == 1
     assert calls.notified[-1] == {
         "title": "Front door",
-        "message": "Photo check stopped.",
+        "message": "Photo trip stopped.",
         "data": {**PHONE, "tag": TAG},
     }
 
@@ -429,7 +429,7 @@ async def test_send_another_while_the_robot_is_busy_says_why(
 
     assert calls.tours == []
     assert [sent["message"] for sent in calls.notified] == [
-        "The robot is cleaning, so the photo check was skipped."
+        "The robot is cleaning, so the photo trip was skipped."
     ]
     # A pressed button doesn't hold back the next alert.
     hass.states.async_set(VACUUM, "docked")

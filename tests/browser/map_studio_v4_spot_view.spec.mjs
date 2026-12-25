@@ -67,20 +67,21 @@ const covered = async (canvas, card, at) => {
 
 const SPOT = [0.5, 0.9];
 
-for (const [device, size] of [["phone", { width: 390, height: 844 }], ["desktop", { width: 1366, height: 768 }]]) {
+// On the phone, a spot low enough that the card would cover it if the map stayed.
+for (const [device, size, spot] of [["phone", { width: 390, height: 844 }, [0.5, 1.25]], ["desktop", { width: 1366, height: 768 }, SPOT]]) {
   test(`a card on a ${device} never covers its spot, and gives the map back`, async ({ page }) => {
     const { canvas, card } = await mount(page, size);
     const sheet = () => canvas.evaluate((element) => element.optionsSheet?.detent ?? null);
     const [before, open] = [await camera(canvas), await sheet()];
     const button = (name) => card.getByRole("button", { name, exact: true });
-    const { x, y } = await place(canvas, SPOT);
+    const { x, y } = await place(canvas, spot);
     await page.mouse.click(x, y);
     await expect(card).toBeVisible();
-    await expect.poll(() => covered(canvas, card, SPOT)).toBe(false);
+    await expect.poll(() => covered(canvas, card, spot)).toBe(false);
 
-    await button("Add a zone").click();
-    await expect(button("Add zone")).toBeVisible();
-    await expect.poll(() => covered(canvas, card, SPOT)).toBe(false);
+    await button("Clean a stain").click();
+    await expect(button("Clean this spot")).toBeVisible();
+    await expect.poll(() => covered(canvas, card, spot)).toBe(false);
     if (device === "phone") {
       await expect.poll(sheet).toBe("peek");
       await expect.poll(() => camera(canvas)).not.toEqual(before);

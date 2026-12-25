@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Literal
 
 from .commands import (
@@ -30,24 +30,22 @@ _FLOOR_TYPES: dict[str, int] = {"hard_floor": 1, "carpet": 2}
 class ZoneEdits(HermesReads):
     """Zone edits for one robot session, which callers confirm by reading zones."""
 
-    async def async_add_zone_circle(
+    async def async_add_drawn_zone(
         self,
         kind: EditableZoneKind,
         mission_id: int,
-        center: tuple[float, float],
-        radius: float,
+        circles: Sequence[tuple[float, float, float]],
         *,
         on_transmitted: Callable[[], None] | None = None,
     ) -> None:
-        """Ask the robot to make one circle a zone; the caller reads it back."""
-        x, y = center
+        """Ask the robot to make one drawn shape a zone; the caller reads it back."""
         floor_type = _FLOOR_TYPES.get(kind)
         await self._connection._async_send_channel_payload(
             _CHANNELS.get(kind, _FLOOR_CHANNEL),
-            encode_zone_addition(mission_id=mission_id, x=x, y=y, radius=radius)
+            encode_zone_addition(mission_id=mission_id, circles=circles)
             if floor_type is None
             else encode_floor_zone_addition(
-                mission_id=mission_id, floor_type=floor_type, x=x, y=y, radius=radius
+                mission_id=mission_id, floor_type=floor_type, circles=circles
             ),
             command_name="ADD_ZONE",
             on_transmitted=on_transmitted,

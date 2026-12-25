@@ -1,7 +1,7 @@
 // Zones and stains placed on the map, through Home Assistant to the robot.
 import { expect } from "@playwright/test";
 import { fitMap, selectMapView } from "../browser/map_studio_v4_gallery.mjs";
-import { cleaningPanel, openMaticMap, received, statusBar, tapMap, test, workspaceState } from "./live_robot.mjs";
+import { cleaningPanel, drawZone, openMaticMap, received, statusBar, tapMap, test, workspaceState } from "./live_robot.mjs";
 
 const SPOT = [3.4, 1.1];
 const card = (page, name) => page.getByRole("region", { name, exact: true });
@@ -14,21 +14,12 @@ test.beforeEach(async ({ page }) => {
   await fitMap(page);
 });
 
-async function addZone(page, kind) {
-  await tapMap(page, ...SPOT);
-  await page.getByRole("button", { name: "Add a zone", exact: true }).click();
-  const form = card(page, "Add a zone");
-  await form.getByRole("radio", { name: kind }).check();
-  await expect(form.getByRole("button", { name: "Add zone", exact: true })).toBeEnabled();
-  await form.getByRole("button", { name: "Add zone", exact: true }).click();
-}
-
-for (const [kind, added, count] of [
-  ["No-go zone", "No-go zone added.", "zones"],
-  ["Carpet zone", "Carpet zone added.", "floor_zones"],
+for (const [kind, choice, added, count] of [
+  ["No-go zone", "No-go", "No-go zone added.", "zones"],
+  ["Carpet zone", "Carpet", "Carpet zone added.", "floor_zones"],
 ]) {
   test(`a ${kind.toLowerCase()} is added on the robot's map and removed again`, async ({ page, robot }) => {
-    await addZone(page, kind);
+    await drawZone(page, SPOT, choice);
     await expect(toast(page)).toContainText(added, { timeout: 30_000 });
     expect((await robot.state())[count]).toBe(1);
 
@@ -45,7 +36,7 @@ for (const [kind, added, count] of [
 test("a zone the robot's map never shows is not called added", async ({ page, robot }) => {
   await robot.step("refuse_edits");
   try {
-    await addZone(page, "No-go zone");
+    await drawZone(page, SPOT, "No-go");
     await expect(cleaningPanel(page)).toContainText(/hasn.t confirmed this change/u, { timeout: 60_000 });
     expect((await robot.state()).zones).toBe(0);
   } finally {

@@ -128,6 +128,9 @@ export class RunHistoryResources {
       && pose.mapSessionKey === pending.before.resources.entry?.mapSessionKey) {
       if (pending.poses.length >= 4_000) pending.poses.shift();
       pending.poses.push({ pose, runContext: { activity: state.activity, lastRun: state.lastRun } });
+    } else if (!pending && this.#requests.has("trail")) {
+      // A past clean's trail is being read to take the live one's place; a live reread would cut it off.
+      return;
     } else if (this.#continuity.needsRefresh(state, pose)) void this.showTrail("live", undefined, pose);
     else if (state.trail?.id === "live") void this.extendLiveTrail(pose);
   }

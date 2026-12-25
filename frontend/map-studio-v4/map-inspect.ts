@@ -6,20 +6,20 @@ import { formatList } from "./localize";
 import { formatDuration, formatRelativeDate } from "./time-formats";
 import type { MapPoint } from "./renderer-camera";
 import { pointInPolygon } from "./renderer-math";
-import { trailVisible, visibleZones } from "./renderer-overlays";
-import type { TrailPoint } from "./run-history-data";
-import { backingLinks } from "./trail-path";
+import { replaying, trailVisible, visibleZones } from "./renderer-overlays";
+import type { RunTrail, TrailPoint } from "./run-history-data";
+import { backingLinks, trailUpTo } from "./trail-path";
 import { resolveSceneRoom } from "./spatial-identity";
 import { statusCopy } from "./shell-presentation";
 import { canFollowRobot, canSelectRooms, canShowExactPose, canStartMotion, heldReasonKey, roomKey } from "./state";
 import { keepInView } from "./spot-reveal";
 import { rgba, type CanvasPalette } from "./theme-probe";
 import { motionBlockReason } from "./workflow-actions";
-import { isFloorZone, zoneLabel, zoneNote, zoneStyle, ZONE_FILL_ALPHA } from "./zone-style";
+import { isFloorZone, zoneLabel, zoneNote, ZONE_FILL_ALPHA } from "./zone-style";
 import type { MaticBackend } from "./backend";
 import type { CircleDraft } from "./circle-form";
 import type { StainDraft } from "./stain-form";
-import type { ZoneDraft } from "./zone-editor";
+import type { ZoneEdit } from "./zone-editor";
 
 type Translate = (key: string, fallback: string, placeholders?: NoticePlaceholders) => string;
 type Polygon = readonly (readonly [number, number])[];
@@ -28,9 +28,9 @@ type Polygon = readonly (readonly [number, number])[];
 export type Inspected =
   | { readonly kind: "robot" }
   /** `spot` is the map key a tapped point belongs to; a room opened by a link has none. */
-  | { readonly kind: "room"; readonly roomId: string; readonly at: MapPoint; readonly spot?: string; readonly draft?: ZoneDraft; readonly stain?: StainDraft }
+  | { readonly kind: "room"; readonly roomId: string; readonly at: MapPoint; readonly spot?: string; readonly stain?: StainDraft }
   | { readonly kind: "zone"; readonly zone: MapZoneOverlay; readonly at: MapPoint; readonly removal?: { readonly busy?: boolean; readonly problem?: string } }
-  | { readonly kind: "trail"; readonly point: TrailPoint; readonly scrub?: boolean };
+  | { readonly kind: "trail"; readonly point: TrailPoint };
 
 /** Taps inspect the live map on home and in Cleaning history; the other workflows use them to pick. */
 const canInspect = (state: WorkspaceState): boolean =>
@@ -42,6 +42,31 @@ const REACH_PIXELS = 22;
 
 const insideZone = (zone: MapZoneOverlay, { x, y }: MapPoint): boolean =>
   pointInPolygon(x, y, zone.outline) && !zone.holes.some((hole) => pointInPolygon(x, y, hole));
+
+const nearestPoint = (trail: RunTrail, pixels: (x: number, y: number) => number): TrailPoint | null => {
+  let nearest: TrailPoint | null = null;
+  let best = REACH_PIXELS;
+  for (const point of trail.segments.flat()) {
+    const distance = pixels(point[0], point[1]);
+    if (distance < best) [nearest, best] = [point, distance];
+  }
+  return nearest;
+};
+
+/** Screen distance from a tapped map point; one that does not project, as behind the camera, is out of reach. */
+const pixelsFrom = (at: MapPoint, toScreen: (point: MapPoint) => MapPoint | null) => {
+  const here = toScreen(at);
+  return (x: number, y: number): number => {
+    const there = here && toScreen({ x, y });
+    return here && there ? Math.hypot(there.x - here.x, there.y - here.y) : Infinity;
+  };
+};
+
+/** A tap on the part of a past trail the map shows moves the replay there. */
+export const replayTap = (state: WorkspaceState, at: MapPoint, toScreen: (point: MapPoint) => MapPoint | null): WorkspaceIntent | null => {
+  const point = nearestPoint(trailUpTo(state.trail!, state.trailPoint), pixelsFrom(at, toScreen));
+  return point && { type: "inspect-trail-point", point };
+};
 
 /**
  * The topmost thing under a map point: the robot, then a trail point, a
@@ -55,23 +80,12 @@ export const inspectAt = (
 ): Inspected | null => {
   if (!canInspect(state)) return null;
   // Measured on screen, since a tilted view squeezes the far side of the map.
-  // A point that does not project, as behind the camera, is out of reach.
-  const here = toScreen(at);
-  const pixels = (x: number, y: number): number => {
-    const there = here && toScreen({ x, y });
-    return here && there ? Math.hypot(there.x - here.x, there.y - here.y) : Infinity;
-  };
-  const position = canShowExactPose(state) ? state.resources.pose.value?.position : null;
+  const pixels = pixelsFrom(at, toScreen);
+  const position = canShowExactPose(state) && !replaying(state) ? state.resources.pose.value?.position : null;
   if (position && pixels(position[0], position[1]) < REACH_PIXELS) return { kind: "robot" };
-  if (trailVisible(state)) {
-    let nearest: TrailPoint | null = null;
-    let best = REACH_PIXELS;
-    for (const point of state.trail!.segments.flat()) {
-      const distance = pixels(point[0], point[1]);
-      if (distance < best) [nearest, best] = [point, distance];
-    }
-    if (nearest) return { kind: "trail", point: nearest };
-  }
+  // A past clean's trail moves its replay instead (replayTap).
+  const nearest = trailVisible(state) && !replaying(state) ? nearestPoint(state.trail!, pixels) : null;
+  if (nearest) return { kind: "trail", point: nearest };
   // A carpet or hard-floor zone can fill a room, whose card then leads to it.
   const zones = visibleZones(state)?.filter((candidate) => insideZone(candidate, at)) ?? [];
   const zone = zones.find(({ kind }) => !isFloorZone(kind));
@@ -120,9 +134,9 @@ const canGoToSpot = (state: WorkspaceState, { spot }: Extract<Inspected, { kind:
 // The overlay repaints when its marker is another object, so a trail point keeps one.
 const trailMarks = new WeakMap<TrailPoint, MapPoint>();
 
-/** The map point the inspect marker rings: a trail point, or the spot the robot can be sent to, clean or put a zone on. */
+/** The map point the inspect marker rings: a trail point, or the spot the robot can be sent to or clean. */
 export const inspectMarker = (state: WorkspaceState, inspected: Inspected | null): MapPoint | CircleDraft | null => {
-  if (inspected?.kind === "room") return canGoToSpot(state, inspected) ? inspected.stain ?? inspected.draft ?? inspected.at : null;
+  if (inspected?.kind === "room") return canGoToSpot(state, inspected) ? inspected.stain ?? inspected.at : null;
   if (inspected?.kind !== "trail" || !trailPlace(state, inspected)) return null;
   const { point } = inspected;
   if (!trailMarks.has(point)) trailMarks.set(point, { x: point[0], y: point[1] });
@@ -143,19 +157,18 @@ export const stillInspectable = (state: WorkspaceState, inspected: Inspected): b
   }
 };
 
-/** The floor a drafted circle would take, in its zone's colour. */
+/** The floor a stain's circle would take. */
 const drawDraft = (
-  context: CanvasRenderingContext2D, { x, y, radius, kind }: CircleDraft, palette: CanvasPalette,
+  context: CanvasRenderingContext2D, { x, y, radius }: CircleDraft, palette: CanvasPalette,
   project: (x: number, y: number) => MapPoint | null,
 ): void => {
-  const colour = zoneStyle(kind as MapZoneOverlay["kind"])?.colour ?? palette.accent;
   context.beginPath();
   for (let step = 0; step < 48; step += 1) {
     const at = project(x + radius * Math.cos(step * Math.PI / 24), y + radius * Math.sin(step * Math.PI / 24));
     if (at) context.lineTo(at.x, at.y);
   }
   context.closePath();
-  context.fillStyle = rgba(colour, ZONE_FILL_ALPHA);
+  context.fillStyle = rgba(palette.accent, ZONE_FILL_ALPHA);
   context.fill();
   context.lineWidth = 5;
   context.strokeStyle = rgba(palette.onAccent, 1);
@@ -165,7 +178,7 @@ const drawDraft = (
   context.stroke();
 };
 
-/** A ring around the inspected point, or the drafted zone's edge, on the 2D overlay above the trail. */
+/** A ring around the inspected point, or a stain's edge, on the 2D overlay above the trail. */
 export const drawInspectMarker = (
   context: CanvasRenderingContext2D,
   point: MapPoint | CircleDraft,
@@ -183,6 +196,32 @@ export const drawInspectMarker = (
   context.lineWidth = 2.5;
   context.strokeStyle = rgba(palette.text, 1);
   context.stroke();
+};
+
+/** Where the robot was at the replay's position, with a tip the way it faced when the trail recorded that. */
+export const drawReplayDot = (
+  context: CanvasRenderingContext2D, state: WorkspaceState, palette: CanvasPalette,
+  project: (x: number, y: number) => MapPoint | null,
+): void => {
+  if (!replaying(state)) return;
+  const point = trailUpTo(state.trail!, state.trailPoint).segments.flat().at(-1);
+  const at = point && project(point[0], point[1]);
+  if (!at) return;
+  const heading = point[3];
+  const ahead = heading === undefined ? null : project(point[0] + Math.cos(heading) * .1, point[1] + Math.sin(heading) * .1);
+  context.beginPath();
+  if (ahead && Math.hypot(ahead.x - at.x, ahead.y - at.y) > .5) {
+    const angle = Math.atan2(ahead.y - at.y, ahead.x - at.x);
+    context.arc(at.x, at.y, 9, angle + .8, angle - .8 + 2 * Math.PI);
+    context.lineTo(at.x + Math.cos(angle) * 16, at.y + Math.sin(angle) * 16);
+    context.closePath();
+  } else context.arc(at.x, at.y, 9, 0, Math.PI * 2);
+  context.lineJoin = "round";
+  context.lineWidth = 6;
+  context.strokeStyle = rgba(palette.onAccent, 1);
+  context.stroke();
+  context.fillStyle = rgba(palette.accent, 1);
+  context.fill();
 };
 
 /** Shoelace area of a ring, in the square of its units. */
@@ -213,7 +252,7 @@ interface Details {
   readonly note?: string;
   readonly actionReason?: string;
   readonly actions: readonly TemplateResult[];
-  /** The zone form or question, in place of the actions. */
+  /** The stain form or a zone question, in place of the actions. */
   readonly edit?: TemplateResult;
 }
 
@@ -235,10 +274,12 @@ const openEditor = (context: InspectContext, next: (module: typeof import("./zon
 // An edit can end after its card was closed or replaced. It then leaves the view
 // alone, and a refusal becomes a notice.
 const whileBusy = async (
-  { inspect, current, close, intent }: InspectContext, busy: Inspected, edit: Promise<string | null>, refused: (problem: string) => Inspected,
+  { inspect, current, close, intent, t }: InspectContext, busy: Inspected, edit: Promise<ZoneEdit>, refused: (problem: string) => Inspected,
 ): Promise<void> => {
   inspect(busy);
-  const problem = await edit;
+  const outcome = await edit;
+  if ("notice" in outcome) intent({ type: "set-notice", notice: outcome.notice });
+  const problem = "refused" in outcome ? t(...outcome.refused) : null;
   if (current() !== busy) {
     if (problem) intent({ type: "set-notice", notice: { tone: "error", key: "v4_zone_refused", fallback: "Your last zone edit didn't go through. {reason}", placeholders: { reason: problem } } });
   } else if (problem) inspect(refused(problem));
@@ -284,17 +325,8 @@ const roomDetails = (context: InspectContext, inspected: Extract<Inspected, { ki
   if (roomSettings?.sharedCadenceProgress?.mopDue) facts.push(t("v4_room_mop_due", "Mop due"));
   const floorZones = visibleZones(state)?.filter((zone) => isFloorZone(zone.kind) && insideZone(zone, inspected.at)) ?? [];
   const canAct = canActOnRoom(state);
-  const { draft, stain, spot } = inspected;
+  const { stain, spot } = inspected;
   const unedited: Inspected = { kind: "room", roomId: inspected.roomId, at: inspected.at, ...spot ? { spot } : {} };
-  if (draft && editor) {
-    const { addZone, zoneForm } = editor;
-    return { title: t("v4_zone_add", "Add a zone"), rows: [], actions: [], edit: zoneForm(context, draft, { spot, ready: canAct }, {
-      change: (next) => inspect({ ...inspected, draft: next }),
-      cancel: () => inspect(unedited),
-      add: () => void whileBusy(context, { ...inspected, draft: { ...draft, busy: true } },
-        addZone(context, draft, spot!), (problem) => ({ ...inspected, draft: { ...draft, problem } })),
-    }) };
-  }
   const enabled = canStartMotion(state) && canSelectRooms(state);
   const blocked = canAct && roomId && !busy && !enabled ? heldReasonKey(state) ?? motionBlockReason(state) : null;
   const actionReason = blocked ? t(blocked.reasonKey, blocked.reason) : undefined;
@@ -327,7 +359,15 @@ const roomDetails = (context: InspectContext, inspected: Extract<Inspected, { ki
       ...canGoToSpot(state, inspected) ? [button(t("v4_stain_title", "Clean a stain"),
         () => void openForm(context, async () => ({ ...unedited, stain: (stains = await import("./stain-form")).newStain(inspected.at) })), !enabled, reasonId, "ms-btn--secondary"),
       button(t("v4_zone_add", "Add a zone"),
-        () => void openEditor(context, ({ newDraft }) => ({ ...inspected, draft: newDraft(inspected.at) })), !enabled, reasonId, "ms-btn--secondary")] : [],
+        () => void openForm(context, async () => {
+          // The drawing screen's chunk, so it opens whole.
+          const [{ drawZone }] = await Promise.all([import("./zone-draw"), import("./plans-space")]);
+          if (context.current() === inspected) {
+            context.close();
+            drawZone(intent, spot!);
+          }
+          return inspected;
+        }), !enabled, reasonId, "ms-btn--secondary")] : [],
     ] : [], ...canAct && state.resources.plans.status === "error"
       ? [button(t("v4_retry", "Try again"), () => intent({ type: "reload-plans" }), false, undefined, "ms-btn--secondary")] : [],
     ...floorZones.map((zone) => button(zoneLabel(zone.kind, t), () => inspect({ kind: "zone", zone, at: inspected.at }), false, undefined, "ms-btn--secondary"))],
@@ -385,7 +425,7 @@ const trailDetails = (context: InspectContext, inspected: Extract<Inspected, { k
       ...backing ? [[t("v4_inspect_movement", "Movement"), t("v4_key_backing", "Backing up")] as const] : [],
       [t("v4_inspect_point", "Point"), t("v4_inspect_point_of", "{number} of {count}", { number: position + 1, count: points.length })],
     ],
-    note: t("v4_inspect_trail_note", "Times come from the robot. The trail brightens the way the robot went."),
+    note: t("v4_inspect_trail_note", "Times come from the robot. Arrows show the way it went."),
     actions: [
       button(t("v4_inspect_earlier", "Earlier point"), () => step(-1), position === 0),
       button(t("v4_inspect_later", "Later point"), () => step(1), position === points.length - 1),
@@ -412,8 +452,6 @@ const robotDetails = (context: InspectContext): Details => {
 /** The details card for what was tapped, with the actions that fit the robot's state. */
 export const inspectPanel = (context: InspectContext) => {
   const { inspected, t, close } = context;
-  // On a phone the scrubber already shows the position. Keep the map clear.
-  if (inspected.kind === "trail" && inspected.scrub) return nothing;
   const details = inspected.kind === "robot" ? robotDetails(context)
     : inspected.kind === "room" ? roomDetails(context, inspected)
       : inspected.kind === "zone" ? zoneDetails(context, inspected)
