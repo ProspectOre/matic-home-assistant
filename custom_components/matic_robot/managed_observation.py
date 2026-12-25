@@ -198,7 +198,6 @@ class LegOutcomeObserver:
         self._active_room = initial_room
         self._observed_any = initial_observed
         self._terminal_pending = False
-        self.recharging = False
         self._suppress_pause = suppress_pause or initial_suspended
         self._pause_open = self._suppress_pause
         # One suspension write owns a native pause episode: a low-charge
@@ -272,7 +271,6 @@ class LegOutcomeObserver:
             return
         if activity is RobotActivity.CLEANING:
             self._terminal_pending = False
-            self.recharging = False
             if self._pause_open:
                 if self._active_pause_resume_event is not None:
                     self._active_pause_resume_event.set()
@@ -300,7 +298,6 @@ class LegOutcomeObserver:
             # Charging with its task kept is a hold even when the drive home
             # looked like the end of the mission.
             self._terminal_pending = True
-            self.recharging = True
             self._suppress_initial_suspend_state = False
             if not self._pause_open:
                 self._pause_open = True

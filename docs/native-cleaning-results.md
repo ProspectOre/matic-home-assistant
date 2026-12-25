@@ -105,7 +105,7 @@ clean the user or the robot cancelled, or one with no stop reason. Only a
 different active task is reported as
 `native_task_taken_over`; a robot that stops answering ends the plan with
 `connection_lost`. [Protocol notes](protocol-notes.md#cleaning-history-coverage_session_history)
-has the fields behind this.
+has the fields behind this. A clean that finished unseen after a pause counts too.
 
 ## Rooms finished before a queue change
 

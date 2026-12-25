@@ -536,16 +536,15 @@ class _LegRun:
     ) -> bool:
         """Hold the leg; return False once history settles a mission that ended.
 
-        A mission that finished low on charge can look held until the robot
-        clears its identity, so its history decides. The charge can also begin
-        during another hold.
+        A mission can resume and finish before the run sees it clean again, and
+        one that finished low on charge looks held until the robot clears its
+        identity. Only a record that says it finished gives credit, so a
+        mission stopped or dropped during the hold gets none.
         """
         assert self.room_observer is not None
         try:
             await self.async_hold(reason, seconds)
         except NativeTaskEndedError:
-            if reason != "low_charge" and not self.room_observer.recharging:
-                raise
             if mission_timeout is not None:
                 mission_timeout.reschedule(None)
             if not await self.async_verify_end(history=self.async_finished_history):
@@ -630,7 +629,7 @@ class _LegRun:
         owned = native_session_hash(self.native_identity or b"", active=True)
         if owned is not None and stopped_session(records, owned):
             raise NativeTaskStoppedError(
-                f"{self.active_room.name} was stopped while the robot charged"
+                f"{self.active_room.name} was stopped before it finished"
             )
         return tuple(
             record

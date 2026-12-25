@@ -238,6 +238,8 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   clean kept, the plan and the room's clock wait too, and Matic Map says to
   replace the bag. Home Assistant never restarts the robot by itself. If the
   robot drops the clean, the plan ends.
+- **A clean that finishes right after a pause.** Its rooms now count even if Home
+  Assistant didn't see it resume, for example because the robot was offline.
 - **Maintenance suggested.** On while the robot's newest monthly recap suggests
   maintenance; its `recap_month` attribute names the month. The recap doesn't
   say which part, so check the brush roll, side brush, mop roll, caster and
