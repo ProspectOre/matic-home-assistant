@@ -53,10 +53,9 @@ from custom_components.matic_robot.client import (  # noqa: E402
 from custom_components.matic_robot.client.cleaning_session import (  # noqa: E402
     decode_cleaning_session,
 )
-from tests.e2e import sim_refill  # noqa: E402
+from tests.e2e import sim_bag, sim_refill  # noqa: E402
 from tests.e2e.hermes_sim import (  # noqa: E402
     IDLE_SESSION_KEY,
-    Phase,
     RunningSimulator,
     SimulatedRobot,
     start_simulator,
@@ -106,7 +105,6 @@ STEPS = frozenset(
         "forget_map",
     }
 )
-BAG_FULL = 206
 # Each setting as a robot reports it before anyone changes it.
 SETTINGS = {
     "child_lock_enabled_state": b"\x08\x00",
@@ -156,14 +154,13 @@ class LiveRobot(DrivingRobot, EditableRobot):
         sim_refill.refill(self, "Kitchen")
 
     def bag_full(self) -> None:
-        """Stop the clean on a full bag."""
-        self.fault(BAG_FULL)
+        """Hold the clean on a full bag."""
+        sim_bag.fill_bag(self)
 
     def bag_replaced(self) -> None:
-        """Clear the alert; the stop sent meanwhile takes effect."""
-        self.errors = ()
-        self._end_session(completed=False)
-        self._set_phase(Phase.STOPPED)
+        """Clear the alert and carry on with the clean."""
+        sim_bag.replace_bag(self)
+        sim_bag.carry_on(self)
 
     def map_hall(self) -> None:
         """Map a third room, as after a new exploration in the Matic app."""

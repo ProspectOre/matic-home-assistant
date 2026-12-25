@@ -169,13 +169,17 @@ class RobotOperationalState:
         # latched warning: an error code beside a retained task or on the dock
         # (see below), which stays visible through ``error_codes`` / ``problem``.
         # A paused robot with an error code and neither is stopped by a real
-        # error, and reports ``ERROR``.
+        # error, and reports ``ERROR``. A full bag is no such error: the robot
+        # waits for a new one and then resumes the clean it paused.
         # The Matic app ranks the refill wait above a pause and the cleaning
         # flag, and only charging to resume (120, 302) above it.
         if self.waiting_for_refill and not self.charging_to_resume:
             return RobotActivity.WAITING_FOR_REFILL
         if self.paused and (
-            self.cleaning or self.is_charging or not self.blocking_error_codes
+            self.cleaning
+            or self.is_charging
+            or self.bag_full
+            or not self.blocking_error_codes
         ):
             return RobotActivity.PAUSED
         # During a clean the app shows the drive to the sink as cleaning,

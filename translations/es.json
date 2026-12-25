@@ -2001,7 +2001,7 @@
   "Continue to pairing": "Continuar con la vinculación",
   "Go to Settings > Devices & services > Matic (Unofficial) > the entry's ⋮ menu > Reconfigure > Robot was reset.": "Ve a Configuración > Dispositivos y servicios > Matic (Unofficial) > el menú ⋮ de la entrada > Reconfigurar > El robot se restableció.",
   "{name}: the bag is full": "{name}: la bolsa está llena",
-  "Insert a new bag and close the lid. {name} resumes cleaning once the lid is closed. This Repair clears when the robot stops reporting a full bag.": "Pon una bolsa nueva y cierra la tapa. {name} sigue limpiando cuando la tapa está cerrada. Esta reparación desaparece cuando el robot deja de informar de una bolsa llena.",
+  "Insert a new bag and close the lid. If {name} doesn't carry on with its clean, resume it. This Repair clears when the robot stops reporting a full bag.": "Pon una bolsa nueva y cierra la tapa. Si {name} no sigue con la limpieza, reanúdala. Esta reparación desaparece cuando el robot deja de informar de una bolsa llena.",
   "{name}: the bag is missing": "{name}: falta la bolsa",
   "Fully insert a bag, then close the lid. This Repair clears when the robot detects the bag.": "Inserta bien una bolsa y cierra la tapa. Esta reparación desaparece cuando el robot detecta la bolsa.",
   "{name}: check Tiptoe": "{name}: revisa Tiptoe",
