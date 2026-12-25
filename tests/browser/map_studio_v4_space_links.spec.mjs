@@ -214,6 +214,22 @@ test("quick Escape presses close a clean's page once and stay in Matic Map", asy
   expect(await snapshot(panel)).toMatchObject({ workflow: "runs" });
 });
 
+test("a clean linked once Activity has loaded keeps focus on its own heading", async ({ page }) => {
+  const panel = await mount(page, "#activity");
+  await expect(runRows(panel)).toHaveCount(3);
+  await follow(page, "#home");
+  await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "none" });
+  // The page can be in before the frame in which the shell places focus.
+  await page.evaluate(() => {
+    const frame = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (callback) => window.setTimeout(() => frame(callback), 200);
+  });
+  await follow(page, "#activity/run-2");
+  await expect(runPage(panel)).toHaveText("Weekly");
+  await page.waitForTimeout(500);
+  await expect(runPage(panel)).toBeFocused({ timeout: 1 });
+});
+
 test("Escape closes robot settings opened from a clean's page", async ({ page }) => {
   const panel = await mount(page, "#activity/run-2");
   await expect(runPage(panel)).toBeFocused();

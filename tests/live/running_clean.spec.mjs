@@ -90,7 +90,10 @@ test("the last clean runs again, and Activity shows its rooms and its trail", as
   await expect(statusBar(page).getByText("Docked", { exact: true })).toBeVisible({ timeout: 40_000 });
 
   await openMaticMap(page, "#activity");
-  await panel.getByRole("region", { name: "Today" }).locator("[data-run]").first().click();
+  const newest = panel.getByRole("region", { name: "Today" }).locator("[data-run]").first();
+  // The robot lists a clean a moment after it docks; until then the one before it is on top.
+  await expect(newest).not.toContainText("Finish what you start", { timeout: 30_000 });
+  await newest.click();
   const clean = page.locator("matic-run-page-v4");
   await expect(clean.getByText("Finished", { exact: true })).toBeVisible();
   for (const room of ["Kitchen", "Study"]) await expect(clean.getByRole("term").filter({ hasText: room })).toBeVisible();

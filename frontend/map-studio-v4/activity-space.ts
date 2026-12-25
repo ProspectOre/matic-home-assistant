@@ -26,9 +26,11 @@ export const focusActivityTarget = (
   root: ParentNode,
   visible: (element: HTMLElement | null | undefined) => element is HTMLElement,
 ): boolean => {
-  if (previous.workflow !== "history" && previous.workflow !== "photos") return false;
   const space = root.querySelector(ACTIVITY_SPACE_TAG)?.shadowRoot;
   const timeline = state.workflow === "runs" ? space?.querySelector<MaticRunHistoryV4>("matic-run-history-v4") : null;
+  // A linked clean's page may have opened already and taken focus.
+  if (timeline?.shadowRoot?.activeElement) return true;
+  if (previous.workflow !== "history" && previous.workflow !== "photos") return false;
   if (previous.workflow === "photos" && timeline?.restorePhotoFocus()) return true;
   const row = timeline?.shadowRoot?.querySelector<HTMLElement>('[data-launcher="history"]');
   if (!visible(row)) return false;
