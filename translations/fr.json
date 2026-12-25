@@ -1997,7 +1997,7 @@
   "Continue to pairing": "Continuer vers le jumelage",
   "Go to Settings > Devices & services > Matic (Unofficial) > the entry's ⋮ menu > Reconfigure > Robot was reset.": "Allez dans Paramètres > Appareils et services > Matic (Unofficial) > menu ⋮ de l’entrée > Reconfigurer > Le robot a été réinitialisé.",
   "{name}: the bag is full": "{name} : le sac est plein",
-  "Insert a new bag and close the lid. {name} resumes cleaning once the lid is closed. This Repair clears when the robot stops reporting a full bag.": "Insérez un nouveau sac et fermez le couvercle. {name} reprend le nettoyage une fois le couvercle fermé. Cette correction disparaît quand le robot ne signale plus de sac plein.",
+  "Insert a new bag and close the lid. If {name} doesn't carry on with its clean, resume it. This Repair clears when the robot stops reporting a full bag.": "Insérez un nouveau sac et fermez le couvercle. Si {name} ne continue pas son nettoyage, reprenez-le. Cette correction disparaît quand le robot ne signale plus de sac plein.",
   "{name}: the bag is missing": "{name} : le sac est absent",
   "Fully insert a bag, then close the lid. This Repair clears when the robot detects the bag.": "Insérez complètement un sac, puis fermez le couvercle. Cette correction disparaît quand le robot détecte le sac.",
   "{name}: check Tiptoe": "{name} : vérifiez Tiptoe",
