@@ -7,6 +7,7 @@ Assistant saw the robot clean it and then move on by itself.
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 from uuid import UUID
 
@@ -14,6 +15,7 @@ import pytest
 from homeassistant.core import callback
 
 import custom_components.matic_robot.managed_observation as managed_observation_module
+from custom_components.matic_robot import managed_reconciliation
 from custom_components.matic_robot.client import queue_progress
 from custom_components.matic_robot.const import DOMAIN
 
@@ -171,3 +173,41 @@ async def test_a_room_only_driven_through_is_not_credited(
     assert finished["completed_room_count"] == 1
     assert results["Kitchen"] == ("ended_unverified", "unverified_completion")
     assert results["Study"] == RECORDED
+
+
+async def test_a_late_record_still_keeps_the_room_before_a_skip(
+    plan: PlanRun, robot: CrossingRobot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The record arrives after the run gave up waiting for it."""
+    monkeypatch.setattr(
+        managed_observation_module, "SESSION_HISTORY_TIMEOUT_SECONDS", 0.25
+    )
+    monkeypatch.setattr(managed_reconciliation, "OEM_STOP_RECONCILIATION_SECONDS", 10)
+    monkeypatch.setattr(
+        managed_reconciliation, "OEM_STOP_RECONCILIATION_POLL_SECONDS", 0.05
+    )
+    late: dict[str, str] = {}
+
+    @callback
+    def reconciled(event: Any) -> None:
+        late[event.data["room"]] = event.data["reason_code"]
+
+    plan.hass.bus.async_listen(f"{DOMAIN}_room_reconciled", reconciled)
+    robot.hold_history_updates = True
+    await plan.start("Kitchen", "Study", "Hall")
+    await _next_room(plan, robot)
+    await plan.call(DOMAIN, "skip_room", room="Study")
+    await plan.poll()
+    finished = await _end(plan, robot)
+    assert finished["completed_room_count"] == 0
+    assert late == {}
+
+    robot.release_history()
+    async with asyncio.timeout(10):
+        while len(late) < 2:
+            await plan.poll()
+
+    assert late == {
+        "Kitchen": "cleaning_observed",
+        "Hall": "native_reconciled_completion",
+    }
