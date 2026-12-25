@@ -77,10 +77,9 @@ The card's actions match what the robot is doing:
 - **Zone**: its kind, what the robot does there, size and rooms.
 - **Trail point**: when the robot was there, by the robot's own clock, how far
   into the clean that was, and **Earlier point** and **Later point** to step
-  along the path, which a ring marks. The trail's colour follows time: it starts
-  violet and dim where the clean began and brightens through pink and orange
-  to yellow where the robot was last, so the brighter end of any stretch is
-  the way the robot went. A stripe down the middle marks backing up when the robot's reported heading
+  along the path, which a ring marks. The trail's colour runs through the whole
+  clean: blue where it began, then violet, pink and orange, to yellow where the
+  robot was last. Arrowheads show the way it went. A stripe down the middle marks backing up when the robot's reported heading
   and position agree. The trail keeps closer samples around turns, and keeps a
   step back or aside of 2 cm or more. It leaves gaps where positions were
   missing. Trails recorded by an earlier version have no
@@ -119,7 +118,8 @@ it ended, each room's result, its trail, photos from the same time and, when the
 robot reports it, what started it: the Matic app, a schedule, the robot's button,
 voice, a gesture, Matter or another clean that took over a plan.
 
-Drag the trail's slider or press play to watch the clean again. The coloured trail
+Drag the trail's slider or press play to watch the clean again. The slider's
+colours are the trail's, so a colour on the map shows when the robot was there. The coloured trail
 ends at the dot; the rest of the path stays faint. If a clean crossed maps, choose
 each trail by its time; **Show trail on saved map** draws it on a matching map. Home
 Assistant keeps 200 paths per robot, up to 1,200 points each. Location gaps stay visible.

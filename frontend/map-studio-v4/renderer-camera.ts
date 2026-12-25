@@ -430,6 +430,11 @@ export class RendererCamera {
     return bounds;
   }
 
+  /** Metres the view's height spans at the camera's target. */
+  get visibleMeters(): number {
+    return 2 * this.current.distance * (this.current.orthographic ? 1 : Math.tan(PERSPECTIVE_FIELD_OF_VIEW / 2));
+  }
+
   /** The canvas's size as the resize observer last reported it, measured once before its first report. */
   size(): ViewportBounds {
     return this.#measured ? this.viewport : this.measureViewport();

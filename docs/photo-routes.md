@@ -38,7 +38,7 @@ added them, and a line shows the way. **More options** changes the order and tak
 **Save** keeps one spot with one photo as a saved spot. Several spots, or several
 photos at one spot, are saved as a trip. Both are
 listed on **Photos**, each with **Start**. Open one to change,
-rename or delete it. A trip you did not save is kept there once as **Run again**.
+rename or delete it. An automation that uses a name needs the new one after a rename; an ID stays the same. A trip you did not save is kept there once as **Run again**.
 The line joins the spots in order; the robot picks its own path between them.
 
 A trip saved by an action can hold a room without an exact spot. It runs, and the robot picks the place. Open it and tap the map to choose one.

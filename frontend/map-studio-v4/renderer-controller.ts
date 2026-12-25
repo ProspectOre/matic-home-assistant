@@ -1,4 +1,4 @@
-import { PERSPECTIVE_FIELD_OF_VIEW, type SceneFitBounds } from "./renderer-math";
+import type { SceneFitBounds } from "./renderer-math";
 import { liveCameraKey, mapCameraIdentity } from "./camera-preferences";
 import type { AreaCircle, PoseModel, SceneModel } from "./backend-contracts";
 import type { CameraPreference, CoordinateEditCapture, MapQuality, MapView, WorkspaceState } from "./contracts";
@@ -780,9 +780,7 @@ export class RendererController {
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
     this.#drawScenePoints(gl, geometry !== null && roomColours(this.#state));
-    const camera = this.#view.current;
-    geometry?.draw(this.#view.matrix, width, height, this.#pixelRatio(),
-      height / (2 * camera.distance * (camera.orthographic ? 1 : Math.tan(PERSPECTIVE_FIELD_OF_VIEW / 2))));
+    geometry?.draw(this.#view.matrix, width, height, this.#pixelRatio(), height / this.#view.visibleMeters);
     const pose = this.#state && canShowExactPose(this.#state) && !replaying(this.#state) ? this.#state.resources.pose.value : null;
     this.#robot()?.draw(this.#view, pose, this.#overlay.palette.accent);
   }
@@ -821,8 +819,7 @@ export class RendererController {
     }
     const initializedPoints = Math.min(scene.total, this.#points.initializedPoints);
     const saturation = this.#state && savedMapPosition(this.#state) ? SAVED_MAP_SATURATION : 1;
-    const cellPixels = scene.metadata.metersPerCell * this.#view.viewport.height
-      / (2 * this.#view.current.distance * (this.#view.current.orthographic ? 1 : Math.tan(PERSPECTIVE_FIELD_OF_VIEW / 2)));
+    const cellPixels = scene.metadata.metersPerCell * this.#view.viewport.height / this.#view.visibleMeters;
     const surfaceNeeded = this.#state?.optionalUiReady === true && cellPixels > 2.5;
     const surfaceSupported = Boolean(scene.tileIndex || scene.total <= AUTO_TOUCH_POINT_LIMIT);
     this.#setSurfaceNeeded(surfaceNeeded, surfaceSupported);
