@@ -214,6 +214,28 @@ test("quick Escape presses close a clean's page once and stay in Matic Map", asy
   expect(await snapshot(panel)).toMatchObject({ workflow: "runs" });
 });
 
+test("Escape closes robot settings opened from a clean's page", async ({ page }) => {
+  const panel = await mount(page, "#activity/run-2");
+  await expect(runPage(panel)).toBeFocused();
+  await panel.locator(".robot-name").click();
+  await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "robot" });
+  await page.keyboard.press("Escape");
+  await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "runs" });
+});
+
+test("Escape still goes back when a reload keeps a closed page's history marker", async ({ page }) => {
+  const panel = await mount(page, "#activity/run-2");
+  await expect(runPage(panel)).toBeFocused();
+  await page.reload();
+  expect(await page.evaluate(() => history.state?.maticPage)).toBe(1);
+  await mount(page);
+  await expect.poll(() => snapshot(panel)).toMatchObject({ scene: "ready" });
+  await panel.locator(".robot-name").click();
+  await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "robot" });
+  await page.keyboard.press("Escape");
+  await expect.poll(async () => (await snapshot(panel)).workflow).not.toBe("robot");
+});
+
 test.describe("a hash that is no link leaves Back, Escape and Back to plans as they were", () => {
   const openDaily = async (page, panel) => {
     await panel.locator("matic-map-shell-v4").evaluate((shell) => shell.dispatchEvent(new CustomEvent("matic-workspace-intent",

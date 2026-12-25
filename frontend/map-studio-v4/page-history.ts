@@ -60,7 +60,11 @@ export class PageHistory implements ReactiveController {
   readonly #root = (): void => { if (this.#entries) this.back(true); };
 
   // A press during the step back is part of the press that began it.
-  readonly #escape = (): void => { if (this.#entries && !this.#closing) this.back(); };
+  readonly #escape = (event: Event): void => {
+    if (!this.#entries && !this.#closing) return;
+    event.preventDefault();
+    if (!this.#closing) this.back();
+  };
 
   readonly #popState = (): void => {
     const page = history.state?.maticPage ?? 0;

@@ -161,3 +161,12 @@ test("a tap on a room starts a check there, and a no-photo room says why not", a
   // The closed check opened again with its stop.
   await expect(names(panel)).toHaveText(["Kitchen"]);
 });
+
+test("Escape closes robot settings opened from a photo page", async ({ page }) => {
+  const panel = await mount(page);
+  const workflow = () => panel.evaluate((element) => element.getWorkspaceSnapshot().workflow);
+  await panel.locator(".robot-name").click();
+  await expect.poll(workflow).toBe("robot");
+  await page.keyboard.press("Escape");
+  await expect.poll(workflow).toBe("photos");
+});
