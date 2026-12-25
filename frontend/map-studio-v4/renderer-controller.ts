@@ -12,7 +12,7 @@ import { RendererCamera, angle, type CameraOrigin, type CameraState, type MapPoi
 import { RendererGl, advanceUpload, samePointLayout, validDeltaBlocks, type GpuUpload } from "./renderer-gl";
 import { containsMapPoint, roomAt, roomCandidatesAt } from "./renderer-hit-test";
 import { RendererModules, type ModuleCallbacks } from "./renderer-modules";
-import { FallbackRaster, RendererOverlay, layersNeeded, replaying, roomColours } from "./renderer-overlays";
+import { FallbackRaster, RendererOverlay, layersNeeded, robotPose, roomColours } from "./renderer-overlays";
 
 export type { CameraState, MapPoint } from "./renderer-camera";
 export type { RendererModuleName, RendererModuleStatus } from "./renderer-modules";
@@ -781,7 +781,7 @@ export class RendererController {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
     this.#drawScenePoints(gl, geometry !== null && roomColours(this.#state));
     geometry?.draw(this.#view.matrix, width, height, this.#pixelRatio(), height / this.#view.visibleMeters);
-    const pose = this.#state && canShowExactPose(this.#state) && !replaying(this.#state) ? this.#state.resources.pose.value : null;
+    const pose = this.#state && robotPose(this.#state, this.#modules.layers);
     this.#robot()?.draw(this.#view, pose, this.#overlay.palette.accent);
   }
 

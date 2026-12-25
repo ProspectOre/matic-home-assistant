@@ -47,10 +47,11 @@ Photos from the same time  [▢][▢]
   return to the list with the same row focused; the **Activity** tab goes to
   the list too.
 - The trail is read and drawn when the page opens. No button asks for it.
-- **The trail ends at the dot.** While the slider moves or the replay plays,
-  the map colours the path up to the dot. A stretch keeps its colour, and the
+- **The trail ends at the robot.** While the slider moves or the replay plays,
+  the map draws the live map's robot where it was, facing as it did (owner, 2026-12-25),
+  and colours the path up to it. A stretch keeps its colour, and the
   slider's track is the same timeline ([colors](visual-system.md)). The path still to come is a faint grey underneath
-  (owner, 2026-12-25). On opening, the dot is at the
+  (owner, 2026-12-25). On opening, the robot is at the
   end and the whole trail shows.
 - Play steps through recorded points at an even pace, for 6 to 30 seconds. It
   never invents a position between two points. A gap in the record stays a gap.

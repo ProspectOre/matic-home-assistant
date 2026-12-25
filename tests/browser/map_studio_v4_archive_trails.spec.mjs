@@ -65,9 +65,9 @@ test("Activity previews archived trails by frame and shows a verified matching s
   const preview = detail.getByRole("img", { name: /Path preview from/ });
   const drawn = () => preview.locator("path").last().getAttribute("d").then((path) => path.split("M").length - 1);
   await expect(preview).toBeVisible();
-  // Three stretches, the middle one a lone point, and the dot at the end.
+  // Three stretches, the middle one a lone point, and the robot at the end.
   await expect.poll(drawn).toBe(3);
-  await expect(preview.locator("circle")).toHaveCount(1);
+  await expect(preview.locator("g[transform]")).toHaveCount(1);
 
   // Another map's trail is never drawn on this one.
   await expect(gallery.locator(".map-key")).toHaveCount(0);
@@ -76,6 +76,9 @@ test("Activity previews archived trails by frame and shows a verified matching s
   await expect.poll(drawn).toBe(1);
   await scrubber.fill("120000");
   await expect.poll(drawn).toBe(2);
+  // Nothing tells which way the robot faced at a lone point, so a dot marks it.
+  await expect(preview.locator("g[transform]")).toHaveCount(0);
+  await expect(preview.locator("circle")).toHaveCount(1);
 
   await detail.getByRole("button", { name: "Show trail on saved map" }).click();
   await expect.poll(() => gallery.evaluate(() => window.__trailIntents.at(-1))).toMatchObject({

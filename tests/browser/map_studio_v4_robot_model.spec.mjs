@@ -67,9 +67,19 @@ async function installRobot(page) {
     };
     const scenes = { open: sceneWith(false), walled: sceneWith(true) };
     // Close-zoom surfaces stay off, so the wall is the points themselves.
-    const state = (heading, sceneName) => ({ ...initial, optionalUiReady: false, map: { ...initial.map, exactPose: true },
+    const live = (heading, sceneName) => ({ ...initial, optionalUiReady: false, map: { ...initial.map, exactPose: true },
       resources: { ...initial.resources, scene: { ...initial.resources.scene, value: scenes[sceneName] },
         pose: { status: "ready", problem: null, value: { ...initial.resources.pose.value, position: [4.475, 3.475], heading } } } });
+    // A past clean's replay at the same place, while the live robot is a metre away.
+    let replaying = false;
+    const state = (heading, sceneName) => {
+      const current = live(heading, sceneName);
+      if (!replaying) return current;
+      const { pose, entry } = current.resources;
+      return { ...current, workflow: "runs",
+        trail: heading === null ? null : { id: "past", mapSessionKey: entry.mapSessionKey, segments: [[[4.475, 3.475, 1, heading]]] },
+        resources: { ...current.resources, pose: { ...pose, value: { ...pose.value, position: [5.475, 3.475] } } } };
+    };
     const frame = () => new Promise(resolve => nativeFrame(() => nativeFrame(resolve)));
     const view = (pitch, yaw, distance) => renderer.setCamera({ ...renderer.camera,
       orthographic: pitch === 90, pitch: pitch * Math.PI / 180, yaw, distance,
@@ -107,6 +117,7 @@ async function installRobot(page) {
     };
     window.__robot = {
       robot,
+      replay: () => { replaying = true; },
       forced: (forced) => renderer.setPalette(forced
         ? { ...palette, forced: true, accent: [12, 34, 56], onAccent: [250, 251, 252] } : palette),
       loseContext: () => scene.getContext("webgl2").getExtension("WEBGL_lose_context").loseContext(),
@@ -153,6 +164,26 @@ test("walls in front of the robot hide it", async ({ page }) => {
   const open = await robot("open");
   const walled = await robot("walled");
   expect(walled.count).toBeLessThan(open.count * 0.05);
+  await page.evaluate(() => window.__robot.dispose());
+});
+
+test("a replay draws the same robot, longer on a wide view and over walls", async ({ page }) => {
+  await installRobot(page);
+  const robot = (heading, camera, scene) => page.evaluate((args) => window.__robot.robot(...args), [heading, camera, scene]);
+  await expect.poll(async () => (await robot(0, [90, 0, 1])).count).toBeGreaterThan(1000);
+  const live = await robot(0.6, [90, 0, 1]);
+  await page.evaluate(() => window.__robot.replay());
+  await expect.poll(async () => (await robot(0, [90, 0, 1])).count).toBeGreaterThan(1000);
+  const close = await robot(0.6, [90, 0, 1]);
+  expect(turn(live.angle, close.angle)).toBeCloseTo(0, 1);
+  const far = await robot(0, [90, 0, 40]);
+  expect(far.length).toBeGreaterThanOrEqual(30);
+  expect(far.length).toBeLessThanOrEqual(42);
+  const open = await robot(0.6, [20, 0, 6]);
+  const walled = await robot(0.6, [20, 0, 6], "walled");
+  expect(walled.count).toBeGreaterThan(open.count * 0.5);
+  await page.evaluate(() => window.__robot.forced(true));
+  expect((await robot(0, [90, 0, 1])).vectors).toBeGreaterThan(0);
   await page.evaluate(() => window.__robot.dispose());
 });
 

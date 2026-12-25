@@ -1,6 +1,7 @@
 // Where the live trail breaks and which of its points it keeps: the rules of
 // trail_path.py, so the trail this browser grows matches the one a reload
 // returns. Both are held to tests/fixtures/trail_path_v1.json.
+import type { RobotPose } from "./renderer-overlays";
 import type { RunTrail, TrailPoint } from "./run-history-data";
 
 const TRAIL_STEP_METERS = 0.06;
@@ -60,6 +61,19 @@ export const trailUpTo = (trail: RunTrail, point: TrailPoint | null | undefined)
   const last = point && point !== trail.segments.flat().at(-1) ? trail.segments.findIndex((segment) => segment.includes(point)) : -1;
   return last < 0 ? trail : { ...trail, segments: trail.segments.slice(0, last + 1).map((segment, index) =>
     index === last ? segment.slice(0, segment.indexOf(point!) + 1) : segment) };
+};
+
+/**
+ * Where the robot was at the replay's position, turned the way it faced. A
+ * trail recorded without headings turns it the way it drove; a lone point has
+ * neither.
+ */
+export const replayPose = (trail: RunTrail, point: TrailPoint | null | undefined): RobotPose | null => {
+  const reached = trailUpTo(trail, point).segments.filter((segment) => segment.length).at(-1);
+  if (!reached) return null;
+  const [x, y, , heading] = reached.at(-1)!;
+  const [from, to] = reached.length > 1 ? reached.slice(-2) : trail.segments.find((segment) => segment[0] === reached[0])!;
+  return { position: [x, y], heading: heading ?? (to ? Math.atan2(to[1] - from![1], to[0] - from![0]) : null), replay: true };
 };
 
 /** Squared distance from a point to the segment between its kept neighbours. */
