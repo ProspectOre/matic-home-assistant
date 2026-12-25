@@ -44,7 +44,6 @@ async function openActivity(page, { missing = [], busy = false, count = 40 } = {
   }, { gone: missing, busy, count });
   const panel = page.locator(panelTag);
   await spaceTab(panel, "Activity").click();
-  await panel.getByRole("combobox", { name: "Filter by type" }).selectOption("cleans");
   return panel;
 }
 
@@ -86,16 +85,17 @@ test("a row seen again keeps its picture while later cleans load theirs", async 
   expect(await reads(10)).toBe(2);
 });
 
-test("an open clean shows its large map instead, and the row still has a plain name", async ({ page }) => {
+test("a clean's page shows its large map, and the row has a plain name", async ({ page }) => {
   const panel = await openActivity(page);
   const row = panel.locator(`[data-run="${robotId(1)}"]`);
   await expect(pictureOf(panel, 1)).toBeVisible();
   await expect(row).toHaveAccessibleName(/Office/);
   await expect(row.getByRole("img")).toHaveCount(0);
   await row.click();
-  await expect(row.locator("matic-run-picture-v4")).toHaveCount(0);
+  await expect(row).toHaveCount(0);
   await expect(panel.getByRole("img", { name: "The robot's map of this clean" })).toBeVisible();
-  await row.click();
+  await panel.getByRole("button", { name: "Back to Activity" }).click();
+  await expect(row).toBeFocused();
   await expect(pictureOf(panel, 1)).toBeVisible();
   expect((await page.evaluate(() => window.pictureReads)).filter((id) => id === robotId(1))).toHaveLength(1);
 });

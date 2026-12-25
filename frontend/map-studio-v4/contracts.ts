@@ -2,7 +2,7 @@ import type { PhotoTap, RouteMarks } from "./photo-route-marks";
 import type { AreaOutline } from "./area-outline";
 import type { ManualRoomSequencePreview, QueueSnapshot } from "./backend-contracts";
 import type { Destination, RobotAlerts } from "./robot-report";
-import type { RunHistory, RunTrail } from "./run-history-data";
+import type { RunHistory, RunTrail, TrailPoint } from "./run-history-data";
 import type { Space } from "./spaces";
 export const MAP_ZOOM_MIN = 100;
 export const MAP_ZOOM_MAX = 1000;
@@ -456,6 +456,8 @@ export interface ReportedState extends RobotAlerts {
   readonly smartStop: SmartStopStatus | null;
   /** The robot trail drawn on the map: the run in progress (`live`) or one from Cleaning history. */
   readonly trail: RunTrail | null;
+  /** The point of a past `trail` Activity's scrubber is on, one of its own; without one the whole trail shows. */
+  readonly trailPoint?: TrailPoint | null;
   /** Saved viewpoints Photos read last; drawn only while Photos is open, on the map they were read for. */
   readonly photoMarks: PhotoMarks | null;
   readonly seen?: LastSeenDuringRun | undefined;
@@ -682,8 +684,8 @@ export type WorkspaceIntent =
   | { readonly type: "reload-home-pins" }
   /** Draws a trail on the map, `live` for the run in progress; null hides it. */
   | { readonly type: "show-trail"; readonly trail: string | null; readonly snapshotId?: string }
-  /** Selects a point in the currently shown run trail from Activity's scrubber. */
-  | { readonly type: "inspect-trail-point"; readonly position: number }
+  /** Moves the past trail shown to one of its points, from Activity's scrubber or a tap on the trail. */
+  | { readonly type: "inspect-trail-point"; readonly point: TrailPoint | null }
   /** Photos' saved viewpoints for the map, or null while a read is under way. */
   | { readonly type: "show-photo-marks"; readonly marks: PhotoMarks | null }
   /** A press on the map while Photos can use it, which places or aims a photo spot. */

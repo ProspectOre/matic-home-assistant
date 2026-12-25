@@ -625,10 +625,6 @@ export class MaticMapShellV4 extends LitElement {
       this.#intent({ type: "open-dialog", dialog: "discardDraft" });
       return;
     }
-    if (intent.type === "inspect-trail-point") {
-      this.renderRoot.querySelector<MaticMapCanvasV4>(MAP_CANVAS_TAG)?.inspectTrailPoint(intent.position);
-      return;
-    }
     this.#emit(intent);
   };
 
@@ -832,10 +828,11 @@ export class MaticMapShellV4 extends LitElement {
     this.#resume = null;
     this.#homeLauncher = null;
     const intent: WorkspaceIntent = { type: "open-space", space };
-    this.#tabbed = launcher instanceof HTMLElement && spaceTarget(this.state, intent) !== this.state.workflow
+    const open = spaceTarget(this.state, intent) === this.state.workflow;
+    this.#tabbed = launcher instanceof HTMLElement && !open
       && !needsDraftConfirmation(this.state, intent) ? launcher : null;
-    // Photos holds its own pages (page-history.ts): its tab leaves them.
-    if (space === this.state.workflow) window.dispatchEvent(new Event("matic-space-root"));
+    // Photos and Activity hold their own pages (page-history.ts): their tab leaves them.
+    if (open) window.dispatchEvent(new Event("matic-space-root"));
     this.#leave(intent, launcher);
   };
 
@@ -895,16 +892,6 @@ export class MaticMapShellV4 extends LitElement {
     if (launcher) this.#dialogLauncher = launcher;
   }
 
-  #spaceIntent(event: Event): void {
-    const intent = (event as CustomEvent<WorkspaceIntent>).detail;
-    if (intent?.type === "inspect-trail-point") {
-      event.stopPropagation();
-      this.#intent(intent);
-      return;
-    }
-    this.#captureDialogLauncher(event);
-  }
-
   // Focus after a dialog: its launcher, else where the views say (a schedule
   // Reset's room), else the dialog's launcher found again.
   #dialogReturn(state: WorkspaceState): HTMLElement | null {
@@ -951,7 +938,9 @@ export class MaticMapShellV4 extends LitElement {
   // the draft rules; the native close is always prevented.
   #cancelTopLayer(): void {
     if (this.state.dialog === "discardDraft") this.#keepDraft();
-    else this.#intent({ type: "dismiss-top-layer" });
+    // A page inside a space (page-history.ts) takes the event and closes before the space does.
+    else if (this.state.dialog || this.state.fullMap || window.dispatchEvent(new Event("matic-space-back", { cancelable: true })))
+      this.#intent({ type: "dismiss-top-layer" });
   }
 
   // A native close that skipped cancel (Chrome limits repeated cancel
@@ -1183,7 +1172,7 @@ export class MaticMapShellV4 extends LitElement {
       draftOwner: state.workflow === "photos" ? this.#photoDraftOwner : this,
       backend: this.backend, localize: this.localize, dates: this.dates, retry: this.#retry,
       mapCanvas: state.workflow === "robot" ? this.renderRoot.querySelector(".map-canvas") : null,
-      captureDialogLauncher: this.#spaceIntent,
+      captureDialogLauncher: this.#captureDialogLauncher,
       runPlan: (event) => {
         this.#intent({ type: "select-plan", planId: event.detail.planId });
         this.#dispatchAction("run-plan");

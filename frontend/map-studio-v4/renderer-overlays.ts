@@ -34,6 +34,9 @@ export const trailVisible = (state: WorkspaceState): boolean => {
     && trail.mapSessionKey === trailFrameKey(state);
 };
 
+/** A past clean's trail is on the map, which then shows where the robot was, not where it is. */
+export const replaying = (state: WorkspaceState): boolean => trailVisible(state) && state.trail!.id !== "live";
+
 /**
  * Why the map needs the layers chunk: "now" for a layer the user turned on,
  * "soon" for the outlines every map draws and the live map's layer toggles,
@@ -304,7 +307,7 @@ export class RendererOverlay {
     }
     if (!state.labelsVisible) this.#labelOffsets.clear();
     const pose = state.resources.pose.value;
-    if (canShowExactPose(state) && pose?.position) {
+    if (canShowExactPose(state) && pose?.position && !replaying(state)) {
       // Pose coordinates share the floor-plan's meter space. Scene geometry is
       // stored in origin-relative cells, so it must cross the same conversion
       // boundary as custom-area coordinates before projection.

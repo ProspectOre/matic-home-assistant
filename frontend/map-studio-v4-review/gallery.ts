@@ -190,6 +190,7 @@ export class MaticMapStudioGalleryV4 extends LitElement {
     // newest map. Leaving a saved map loads the current floor, as effects do.
     const left = previous.dataMode === "history" && this.#store.value.dataMode === "live" && this.#store.value.workflow !== "history";
     const intent: WorkspaceIntent = left ? { type: "set-floor", floorId: "current" } : event.detail;
+    if (intent.type === "inspect-trail-point") this.#store.dispatch({ type: "result", trailPoint: intent.point });
     if (intent.type === "show-photo-marks") this.#store.dispatch({ type: "result", photoMarks: intent.marks });
     const marks = this.#store.value.photoMarks;
     if (intent.type === "photo-tap" && marks) this.#store.dispatch({ type: "result", photoMarks: { ...marks, tap: intent.tap } });

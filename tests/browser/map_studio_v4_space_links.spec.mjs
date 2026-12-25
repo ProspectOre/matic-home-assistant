@@ -46,8 +46,8 @@ const snapshot = (panel) => panel.evaluate((element) => {
 });
 const address = (page) => page.evaluate(() => location.hash);
 const follow = (page, hash) => page.evaluate((value) => { location.hash = value; }, hash);
-const runRows = (panel) => panel.locator("matic-run-history-v4 article.entry button[data-run]");
-const runRow = (panel, id) => panel.locator(`matic-run-history-v4 button[data-run="${id}"]`);
+const runRows = (panel) => panel.locator("matic-run-history-v4 button[data-run]");
+const runPage = (panel) => panel.locator("matic-run-page-v4").getByRole("heading");
 const card = (panel) => panel.locator(".inspect");
 
 test.describe("deep links open the right place and fall back to the root", () => {
@@ -66,20 +66,17 @@ test.describe("deep links open the right place and fall back to the root", () =>
     expect(await snapshot(panel)).toMatchObject({ workflow: "plans", notice: null, dialog: null });
   });
 
-  test("a known run opens its row in Activity; an unknown one leaves every row closed", async ({ page }) => {
+  test("a known run opens its page in Activity; an unknown one leaves the list", async ({ page }) => {
     const panel = await mount(page, "#activity/run-2");
     await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "runs", runs: "ready", notice: null });
-    await expect(runRows(panel)).toHaveCount(3);
-    await expect(runRow(panel, "run-2")).toHaveAttribute("aria-expanded", "true");
-    await expect(runRow(panel, "run-2")).toBeFocused();
-    for (const row of await runRows(panel).all()) {
-      if (await row.getAttribute("data-run") !== "run-2") await expect(row).toHaveAttribute("aria-expanded", "false");
-    }
+    await expect(runPage(panel)).toHaveText("Weekly");
+    await expect(runPage(panel)).toBeFocused();
     expect(await address(page)).toBe("");
 
     await follow(page, "#activity/gone");
     await expect.poll(() => address(page)).toBe("");
-    for (const row of await runRows(panel).all()) await expect(row).toHaveAttribute("aria-expanded", "false");
+    await expect(runPage(panel)).toHaveCount(0);
+    await expect(runRows(panel)).toHaveCount(3);
     expect(await snapshot(panel)).toMatchObject({ workflow: "runs", notice: null });
   });
 
@@ -178,21 +175,84 @@ test.describe("after a link", () => {
     expect(await address(page)).toBe("");
   });
 
-  test("a run's row opens for its link only, and again when the link is followed again", async ({ page }) => {
+  test("a run's page opens for its link only, and again when the link is followed again", async ({ page }) => {
     const panel = await mount(page, "#activity/run-2");
-    await expect(runRow(panel, "run-2")).toHaveAttribute("aria-expanded", "true");
+    await expect(runPage(panel)).toHaveText("Weekly");
     await follow(page, "#home");
     await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "none" });
     await follow(page, "#activity");
     await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "runs", runs: "ready" });
     await expect(runRows(panel)).toHaveCount(3);
-    await expect(runRow(panel, "run-2")).toHaveAttribute("aria-expanded", "false");
+    await expect(runPage(panel)).toHaveCount(0);
     await follow(page, "#home");
     await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "none" });
     await follow(page, "#activity/run-2");
     await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "runs" });
-    await expect(runRow(panel, "run-2")).toHaveAttribute("aria-expanded", "true");
+    await expect(runPage(panel)).toHaveText("Weekly");
   });
+});
+
+test("quick Escape presses close a clean's page once and stay in Matic Map", async ({ page }) => {
+  await page.goto("/");
+  const panel = await mount(page, "#activity/run-2");
+  await expect(runPage(panel)).toBeFocused();
+  await panel.evaluate(() => {
+    let active = document.activeElement;
+    while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+    window.__steps = 0;
+    window.addEventListener("popstate", () => { window.__steps += 1; });
+    const press = () => active.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, composed: true, cancelable: true }));
+    for (let count = 0; count < 3; count += 1) press();
+    // The page has closed by now, and its step back has not landed.
+    queueMicrotask(() => queueMicrotask(press));
+  });
+  await expect(runPage(panel)).toHaveCount(0);
+  await expect(runRows(panel)).toHaveCount(3);
+  // A second step back would land here, in a new document without the count.
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => window.__steps)).toBe(1);
+  expect(await snapshot(panel)).toMatchObject({ workflow: "runs" });
+});
+
+test("a clean linked once Activity has loaded keeps focus on its own heading", async ({ page }) => {
+  const panel = await mount(page, "#activity");
+  await expect(runRows(panel)).toHaveCount(3);
+  await follow(page, "#home");
+  await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "none" });
+  // The page can be in before the frame in which the shell places focus.
+  await page.evaluate(() => {
+    const frame = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (callback) => window.setTimeout(() => frame(callback), 200);
+  });
+  await follow(page, "#activity/run-2");
+  await expect(runPage(panel)).toHaveText("Weekly");
+  await page.waitForTimeout(500);
+  await expect(runPage(panel)).toBeFocused({ timeout: 1 });
+});
+
+test("Escape closes robot settings opened from a clean's page", async ({ page }) => {
+  const panel = await mount(page, "#activity/run-2");
+  await expect(runPage(panel)).toBeFocused();
+  const entries = await page.evaluate(() => history.length);
+  await panel.locator(".robot-name").click();
+  await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "robot" });
+  // One entry, the settings' own: a second one would take this Escape's step back.
+  expect(await page.evaluate(() => history.length)).toBe(entries + 1);
+  await page.keyboard.press("Escape");
+  await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "runs" });
+});
+
+test("Escape still goes back when a reload keeps a closed page's history marker", async ({ page }) => {
+  const panel = await mount(page, "#activity/run-2");
+  await expect(runPage(panel)).toBeFocused();
+  await page.reload();
+  expect(await page.evaluate(() => history.state?.maticPage)).toBe(1);
+  await mount(page);
+  await expect.poll(() => snapshot(panel)).toMatchObject({ scene: "ready" });
+  await panel.locator(".robot-name").click();
+  await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "robot" });
+  await page.keyboard.press("Escape");
+  await expect.poll(async () => (await snapshot(panel)).workflow).not.toBe("robot");
 });
 
 test.describe("a hash that is no link leaves Back, Escape and Back to plans as they were", () => {
@@ -303,7 +363,7 @@ test.describe("a link that would leave a dirty draft asks once", () => {
     await expect(discard(panel)).toBeVisible();
     await discard(panel).getByRole("button", { name: "Discard", exact: true }).click();
     await expect.poll(() => snapshot(panel)).toMatchObject({ workflow: "runs", runs: "ready", dialog: null });
-    await expect(runRow(panel, "run-2")).toHaveAttribute("aria-expanded", "true");
+    await expect(runPage(panel)).toHaveText("Weekly");
     await expect(discard(panel)).toHaveCount(0);
   });
 

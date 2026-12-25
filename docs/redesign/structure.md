@@ -10,7 +10,7 @@
 | **Home** | What is the robot doing, and what should it do now? | The live map, the Now bar, the Clean bar, shortcuts, the next scheduled run, an interrupted clean when relevant. While a clean is under way, the clean takes the Clean bar's place: the robot's progress, the run's confirmed rooms and the live queue. |
 | **Plans** | What repeats? | Plans, custom areas, their rules. Each plan opens to its next run. |
 | **Photos** | What can I see? | Gallery, camera, photo trips, saved spots and privacy. Tap the map to choose a spot, then turn the camera. |
-| **Activity** | What happened in my home? | One timeline of cleans, photos and map changes, filtered by kind or room. Each item opens a detail with its map. |
+| **Activity** | What happened in my home? | One list of cleans and photos by day, for the home or one room. Each clean opens a page with its trail on the map. |
 
 Home Assistant owns sidebar navigation. When its sidebar is hidden, the
 **Matic Map** title has a chevron and opens the Home Assistant drawer. The

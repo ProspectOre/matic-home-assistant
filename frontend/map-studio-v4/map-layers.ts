@@ -4,7 +4,6 @@ import type { NoticePlaceholders, WorkspaceState } from "./contracts";
 import type { MapPoint } from "./renderer-camera";
 import { CARPET, PASSES, VENT } from "./overlay-shapes";
 import { trailVisible, visibleZones } from "./renderer-overlays";
-import { canShowExactPose } from "./state";
 import { TRAIL_COLOURS } from "./trail-colours";
 import { backingLinks } from "./trail-path";
 import { wifiLegend } from "./wifi-legend";
@@ -42,8 +41,6 @@ const mapKey = ({ state, t, marked }: MapKeyContext) => {
   if (!live && !(state.dataMode === "history" && replay)) return nothing;
   const floorTypes = live && !state.floor.readOnly && state.floorTypes?.status === "ready" ? state.floorTypes : null;
   const zones = live ? visibleZones(state) : null;
-  const pose = state.resources.pose.value;
-  const robotDot = replay && live && canShowExactPose(state) && pose?.position && typeof pose.heading !== "number";
   const rows = [
     ...PASSES.map(([kind, colour]) => live && !state.floor.readOnly && state.activity === "cleaning" && !state.wifiSignal && state.liveCoverage?.[kind].length
       ? [kind, `background:${rgb(colour,.66)};border:${kind === "both" ? "3px double" : kind === "mop" ? "1.5px dashed" : "1.5px solid"} var(--ms-text)`,
@@ -53,9 +50,8 @@ const mapKey = ({ state, t, marked }: MapKeyContext) => {
     ...ZONE_KEYS.map(([kind, key]) => zones?.some((zone) => zone.kind === kind) ? [key, zoneSwatch(kind), zoneLabel(kind, t)] : null),
     trail ? ["trail", trailSwatch, t("v4_key_trail_progress", "Robot trail, earlier to later")] : null,
     trail && backingLinks(trail) ? ["backing", `--trail-colour:${rgb(TRAIL_COLOURS[5]!)}`, t("v4_key_backing", "Backing up")] : null,
-    marked ? ["marked", "", replay && state.narrowHint ? t("v4_key_replay", "Replay position")
-      : t("v4_key_marked", "Point you're inspecting")] : null,
-    robotDot ? ["robot", "", t("v4_key_robot_now", "Robot now")] : null,
+    marked ? ["marked", "", t("v4_key_marked", "Point you're inspecting")] : null,
+    replay ? ["robot", "", t("v4_key_replay", "Replay position")] : null,
   ].filter((row): row is string[] => row !== null);
   if (!rows.length) return nothing;
   // Live coverage can add rows at any moment. Keep them off the map until asked.

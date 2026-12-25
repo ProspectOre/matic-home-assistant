@@ -79,3 +79,25 @@ test("switching back to a robot restores its layers even when the other robot's 
   listener(robot("robot-a", true));
   assert.deepEqual(routed, ["toggle-wifi-signal", "toggle-wifi-signal"]);
 });
+
+test("the live trail comes back once a past clean's trail is gone, on the live map only", () => {
+  const routed = [];
+  let listener;
+  new LayerRestore({ subscribe: (next) => { listener = next; return () => {}; } }, (intent) => routed.push(intent));
+  const show = (trail, on = true, dataMode = "live") => listener(state({
+    owner: { userKey: "user" }, optionalUiReady: true, map: { available: true }, dataMode,
+    resources: { entry: { entryId: "robot-a" } }, trail: trail && { id: trail },
+    layerChoices: { "robot-a": { trail: on, wifi: false, floorTypes: false, zones: true, labels: true } },
+  }));
+  show("live");
+  show("past");
+  show("other");
+  show(null, true, "history");
+  assert.deepEqual(routed, []);
+  show(null);
+  show(null);
+  assert.deepEqual(routed, [{ type: "show-trail", trail: "live" }]);
+  show("past", false);
+  show(null, false);
+  assert.equal(routed.length, 1, "a live trail the user turned off stays off");
+});

@@ -1,13 +1,13 @@
 import type { WorkspaceIntent, WorkspaceState } from "./contracts";
 import { drawViewpoints } from "./photo-marks";
-import { drawInspectMarker } from "./map-inspect";
+import { drawInspectMarker, drawReplayDot, replayTap } from "./map-inspect";
 import type { RendererCamera } from "./renderer-camera";
 import type { AreaCircle, SceneRoom } from "./backend-contracts";
 import type { CanvasPalette } from "./theme-probe";
 import { rgba } from "./theme-probe";
 import { clamp } from "./shared-primitives";
 import { canShowExactPose } from "./state";
-import { visibleZones } from "./renderer-overlays";
+import { replaying, visibleZones } from "./renderer-overlays";
 import { areaPlates, areaTap, drawAreas } from "./area-map";
 
 export { OverlayGeometry } from "./overlay-geometry";
@@ -254,7 +254,7 @@ const keepClear = (context: CanvasRenderingContext2D, bounds: RoomLabelBounds, s
   circles: readonly AreaCircle[], project: ProjectMeters, controls: readonly Box[]) => {
   const boxes: Box[] = [];
   const pose = state.resources.pose.value;
-  const robot = canShowExactPose(state) && pose?.position ? project(pose.position[0], pose.position[1], 3, false) : null;
+  const robot = canShowExactPose(state) && !replaying(state) && pose?.position ? project(pose.position[0], pose.position[1], 3, false) : null;
   if (robot) boxes.push([robot.x - 9, robot.y - 9, robot.x + 9, robot.y + 9]);
   boxes.push(...areaPlates(context, state, project));
   // The spots of the photo trip being built.
@@ -299,12 +299,14 @@ const keepClear = (context: CanvasRenderingContext2D, bounds: RoomLabelBounds, s
 };
 
 /**
- * What a map tap does before it inspects the spot: it places a photo spot, or
- * opens the listed custom area under it. The layers that draw both are loaded
- * by then.
+/**
+ * What a map tap does before it inspects the spot: it places a photo spot, moves
+ * a past clean's replay to the trail under it, or opens the listed custom area
+ * there. The layers that draw them are loaded by then.
  */
-export const tapIntent = (state: WorkspaceState, point: MapPoint): WorkspaceIntent | null =>
-  state.workflow === "photos" && state.photoMarks?.route ? { type: "photo-tap", tap: point } : areaTap(state, point);
+export const tapIntent = (state: WorkspaceState, point: MapPoint, toScreen: (point: MapPoint) => MapPoint | null): WorkspaceIntent | null =>
+  state.workflow === "photos" && state.photoMarks?.route ? { type: "photo-tap", tap: point }
+    : replaying(state) ? replayTap(state, point, toScreen) : areaTap(state, point);
 
 export { photoHandles } from "./photo-handles";
 
@@ -317,6 +319,7 @@ export function drawMapMarkers(
   if (state.workflow === "areas") drawAreas(context, state, palette, project);
   drawStairMarks(context, state, project);
   drawViewpoints(context, state, palette, project);
+  drawReplayDot(context, state, palette, (x, y) => project(x, y, 0, false));
   if (inspected) drawInspectMarker(context, inspected, palette, (x, y) => project(x, y, 0, false));
   if (state.seen) drawLastSeenDuringRun(context, state, palette, project, lastSeenLabel, camera.viewport.width);
 }

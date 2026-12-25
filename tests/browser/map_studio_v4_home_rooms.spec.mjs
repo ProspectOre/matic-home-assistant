@@ -839,7 +839,7 @@ test.describe("the plan card", () => {
     await expect.poll(() => focusedText(page)).toMatch(/^button Custom areas/);
     await openSavedMaps(gallery);
     await gallery.getByRole("button", { name: "Back to Activity", exact: true }).click();
-    await expect(gallery.locator(".map-entry button").first()).toBeFocused();
+    await expect(gallery.getByRole("button", { name: "Map history", exact: true })).toBeFocused();
     await spaceTab(gallery, "Home").click();
 
     // A workflow opened another way after a card press drops the card.
@@ -1483,29 +1483,20 @@ test.describe("cleaning history", () => {
     expect(calls).toEqual([1, 1, 1]);
   });
 
-  test("shows runs in the Activity timeline with type and room filters", async ({ page }) => {
+  test("shows runs in the Activity timeline, for one room when chosen, each with its own page", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "runs" });
     const timeline = gallery.getByRole("region", { name: "Activity timeline" });
-    await timeline.getByRole("combobox", { name: "Filter by type" }).selectOption("cleans");
-    await expect(timeline.locator(".entry")).toHaveCount(3);
-    await expect(timeline.locator(".day")).toHaveCount(3);
-    await expect(timeline.locator('[data-run="run-3"]').locator("xpath=ancestor::article")).toContainText("Stopped early · Low battery");
-
-    const day = timeline.locator("label.date-filter select");
-    await expect(day.locator("option")).toHaveCount(4);
-    await day.selectOption("2026-10-29");
-    await expect(timeline.locator(".day")).toHaveCount(1);
-    await expect(timeline.locator(".entry")).toHaveCount(1);
-    await day.selectOption("");
-    await expect(timeline.locator(".entry")).toHaveCount(3);
+    const cleans = timeline.locator("[data-run]");
+    await expect(cleans).toHaveCount(3);
+    await expect(timeline.locator('[data-run="run-3"]')).toContainText("Stopped early · Low battery");
 
     await timeline.getByLabel("Room").selectOption("Kitchen");
-    await expect(timeline.locator(".entry")).toHaveCount(2);
-    const currentRun = timeline.locator('[data-run="run-3"]');
-    await currentRun.click();
-    await expect(currentRun).toHaveAttribute("aria-expanded", "true");
-    await expect(timeline.locator(".guidance")).toHaveCount(0);
-    await expect(timeline.locator("dt")).toHaveText(["Kitchen", "Living room", "Office"]);
+    await expect(cleans).toHaveCount(2);
+    await timeline.locator('[data-run="run-3"]').click();
+    const clean = gallery.locator("matic-run-page-v4");
+    await expect(clean.getByRole("heading")).toHaveText("Daily clean");
+    await expect(clean.locator(".guidance")).toHaveCount(0);
+    await expect(clean.locator("dt")).toHaveText(["Kitchen", "Living room", "Office"]);
     await gallery.evaluate((element) => {
       const state = element.getWorkspaceSnapshot();
       const runs = state.resources.runs.value;
@@ -1516,8 +1507,9 @@ test.describe("cleaning history", () => {
           : run) },
       } } });
     });
+    await clean.getByRole("button", { name: "Back to Activity" }).click();
     await timeline.locator('[data-run="run-2"]').click();
-    await expect(timeline.locator('[data-run="run-2"]').locator("xpath=ancestor::article")).toContainText("Smart Stop · Finished Kitchen and docked");
+    await expect(clean).toContainText("Smart Stop · Finished Kitchen and docked");
   });
 
   test("Smart Stop history distinguishes confirmed targets from older dock records @mobile", async ({ page }) => {
@@ -1536,10 +1528,10 @@ test.describe("cleaning history", () => {
             ? { ...run, outcome: "not_finished", ending: "smart_stop", smartStopTarget } : run) },
         } } });
       }, target);
-      await expect(row.locator("small:not(.run-rooms)")).toHaveText(new RegExp(`${label} · Office not finished$`));
+      await expect(row.locator(".result")).toHaveText(`${label} · Office not finished`);
     }
     await row.click();
-    const entry = row.locator("xpath=ancestor::article");
+    const entry = gallery.locator("matic-run-page-v4");
     await expect(entry.locator(".result")).toHaveText("Smart Stop · Finished Living room and docked · Office not finished");
     await expect(entry.locator("dd")).toHaveCount(3);
     await expect(entry.locator(".guidance")).toHaveCount(0);
@@ -1550,7 +1542,7 @@ test.describe("cleaning history", () => {
     const gallery = await loadGallery(page, { scenario: "runs", narrow: true });
     const row = gallery.locator('[data-run="run-2"]');
     await row.click();
-    const entry = row.locator("xpath=ancestor::article");
+    const entry = gallery.locator("matic-run-page-v4");
     for (const [ending, label] of [
       ["unknown", "Smart Stop result unknown"],
       ["home_assistant", "Home Assistant disconnected during the clean"],
@@ -1574,10 +1566,8 @@ test.describe("cleaning history", () => {
 
   test("a robot-started run shows the robot's map of the clean once it arrives", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "runs" });
-    const timeline = gallery.getByRole("region", { name: "Activity timeline" });
-    const robot = timeline.locator('[data-run="robot-1"]');
-    const detail = robot.locator("xpath=ancestor::article");
-    await robot.click();
+    const detail = gallery.locator("matic-run-page-v4");
+    await gallery.locator('[data-run="robot-1"]').click();
     await expect(detail.locator(".ms-meta").filter({ hasText: "Started" })).toHaveText("Started from the Matic app");
     await expect(detail.locator("dd")).toHaveText(["Partly done"]);
     const picture = detail.getByRole("img", { name: "The robot's map of this clean" });
@@ -1594,19 +1584,18 @@ test.describe("cleaning history", () => {
   test("an empty history, a failed read and a robot whose history can't be read each say so", async ({ page }) => {
     const gallery = await loadGallery(page, { scenario: "runs" });
     const timeline = gallery.getByRole("region", { name: "Activity timeline" });
-    await timeline.getByRole("combobox", { name: "Filter by type" }).selectOption("cleans");
     const state = await snapshot(page);
     const runs = state.resources.runs;
     await patchState(gallery, { resources: { ...state.resources, runs: { ...runs, value: {
       ...runs.value, entryId: state.resources.entry.entryId, robotHistory: false, runs: [],
     } } } });
-    await expect(gallery.getByText("No activity matches these filters.")).toBeVisible();
+    await expect(timeline.locator("[data-run]")).toHaveCount(0);
     await expect(gallery.getByText("Cleans started from the Matic app can't be read right now.")).toBeVisible();
 
     await patchState(gallery, { resources: { ...(await snapshot(page)).resources, runs: { status: "error", value: null, problem: "runs-unavailable" } } });
     await expect(gallery.getByText("Couldn't load cleaning history.")).toBeVisible();
     await expect(gallery.getByRole("button", { name: "Try again" })).toBeVisible();
-    await expect(timeline.locator(".entry")).toHaveCount(0);
+    await expect(timeline.locator("[data-run]")).toHaveCount(0);
   });
 
   test("shows the next run of a schedule set in the Matic app, even while history loads", async ({ page }) => {

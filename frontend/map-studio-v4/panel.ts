@@ -409,6 +409,10 @@ class MaticMapPanelV4 extends LitElement {
       if (marks) this.#store.dispatch({ type: "result", photoMarks: { ...marks, tap: intent.tap } });
       return;
     }
+    if (intent.type === "inspect-trail-point") {
+      this.#store.dispatch({ type: "result", trailPoint: intent.point });
+      return;
+    }
     if (intent.type === "show-trail") {
       void this.#effects?.showTrail(intent.trail, intent.snapshotId);
       return;

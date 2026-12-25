@@ -346,3 +346,12 @@ test("on a phone a tap places the spot and both handles are big enough to touch 
   }
   await expect(panel.locator("matic-photo-actions-v4").getByRole("button", { name: START })).toBeInViewport();
 });
+
+test("Escape closes robot settings opened from a photo page", async ({ page }) => {
+  const panel = await mount(page);
+  const workflow = () => panel.evaluate((element) => element.getWorkspaceSnapshot().workflow);
+  await panel.locator(".robot-name").click();
+  await expect.poll(workflow).toBe("robot");
+  await page.keyboard.press("Escape");
+  await expect.poll(workflow).toBe("photos");
+});
