@@ -605,6 +605,8 @@
     "v4_notice_map_changed": "El mapa cambió. Vuelve a elegir qué limpiar.",
     "v4_check_matic": "Esperando a que el robot responda.",
     "v4_checking_robot": "Comprobando el robot",
+    "v4_check_failed": "No se pudo consultar al robot",
+    "v4_reload_page": "Vuelve a cargar la página para intentarlo de nuevo.",
     "v4_robot_unanswered": "El robot no responde. Matic Map lo sigue intentando.",
     "v4_notice_not_started": "El robot no empezó. Inténtalo de nuevo.",
     "v4_notice_not_stopped": "El robot no se detuvo. Pulsa Detener de nuevo.",

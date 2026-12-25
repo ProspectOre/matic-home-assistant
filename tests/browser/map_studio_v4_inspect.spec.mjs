@@ -267,6 +267,40 @@ test("a robot still idle in the room it was sent to holds a second spot until it
   expect(await services()).toBe(1);
 });
 
+test("a robot still idle in the room it was sent to holds a second spot sent in the same millisecond as its claim @safety", async ({ page }) => {
+  await page.clock.install();
+  const panel = await mount(page);
+  const report = (state) => panel.evaluate((element, state) => {
+    const h = element.hass, last_reported = new Date().toISOString();
+    element.hass = { ...h, states: { ...h.states,
+      "vacuum.synthetic": { ...h.states["vacuum.synthetic"], state, last_reported },
+      "sensor.synthetic_current_room": { state: "Kitchen", last_reported,
+        attributes: { matic_entry_id: "synthetic-entry", matic_metric: "current_area" } } } };
+  }, state);
+  const services = () => page.evaluate(() => window.__panelFixture.serviceCalls.length);
+  const state = () => panel.evaluate((element) => {
+    const { command, unconfirmedStart } = element.getWorkspaceSnapshot();
+    return { command, unconfirmedStart };
+  });
+  await tap(page, panel, 0.5, 0.9);
+  await page.clock.pauseAt(new Date(Date.now()+60_000));
+  await report("docked");
+  const go = card(panel).getByRole("button", { name: "Go to this spot", exact: true });
+  await go.click();
+  await expect.poll(services).toBe(1);
+  await page.clock.fastForward(500);
+  await report("idle");
+  await expect.poll(state).toEqual({ command: "idle", unconfirmedStart: false });
+  await page.clock.fastForward(500);
+  await go.click();
+  await expect.poll(state).toEqual({ command: "failed", unconfirmedStart: true });
+  expect(await services()).toBe(1);
+  await panel.evaluate((el) => { el.hass = { ...el.hass, states: { ...el.hass.states } }; });
+  await page.clock.fastForward(50);
+  expect(await state()).toEqual({ command: "failed", unconfirmedStart: true });
+  await expect(go).toBeDisabled();
+});
+
 test("a Go to this spot nobody confirmed waits for the robot, not for a clean to stop", async ({ page }) => {
   await page.clock.install();
   const panel = await mount(page);

@@ -146,8 +146,7 @@ test("a start whose answer is lost is stopped, not sent twice, and the panel fre
   await expect.poll(() => received(robot)).toBe(sent + 3);
   await robot.step("arrive_at_dock");
   await pageShows(page, "docked");
-  await expect(everything).toBeDisabled();
-  await expect(cleaningPanel(page).getByText("Checking the robot", { exact: true })).toBeVisible();
+  // It asks nobody to check the robot, and frees itself once the robot is home.
   await panelIsFree(page);
   expect(await received(robot)).toBe(sent + 3);
 });

@@ -390,7 +390,7 @@ test("a failed recovery chunk leaves the command hold in place @safety", async (
   await blocked;
   await page.clock.fastForward(25000);
   await held(restored);
-  await checking(restored);
+  await expect(restored.locator(".now-bar").first()).toContainText(/Couldn't check the robot\s*Reload the page to try again\./u);
   await cannotStart(restored);
   await expect(button(restored, "Stop cleaning")).toBeEnabled();
   expect(await calls(page)).toEqual([]);

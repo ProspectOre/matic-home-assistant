@@ -261,7 +261,8 @@ for (const [label, viewport] of [
         circles: state.draw.circles.length, floorToken: state.areaDraftFloorToken,
         tone: state.notice?.tone ?? null };
     })).toEqual({ workflow: "areaReview", command: "failed", circles: 1, floorToken: FLOOR_TOKEN, tone: "error" });
-    await expect(shell.locator("[data-notice-slot]")).toBeVisible();
+    await expect(shell.locator(".now-bar").first()).toContainText("Checking the robot");
+    await expect(shell.getByText("Waiting for the robot to answer.").first()).toBeVisible();
     const activity = await page.evaluate(() => ({
       reviews: window.__panelFixture.areaRequests.filter(({ method }) => method === "REVIEW"),
       previews: window.__panelFixture.roomPreviews,

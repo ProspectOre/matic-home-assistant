@@ -284,10 +284,10 @@ export class EffectController {
       this.#entry.observe(state);
       if (state.unconfirmedStart && state.command === "failed" && !this.#holdWatched) {
         this.#holdWatched = true;
-        // Without the chunk starts stay held, and a later change of state loads it again.
+        // A browser can keep a failed chunk for as long as the page is open, so only a reload helps.
         void import("./motion-status").then(({ watchHold }) => watchHold(this.#store, this.#motion, () => this.#projection,
           (path, signal) => this.#backend.readMotionStatus(path, signal), () => this.#disposed))
-          .catch(() => setTimeout(() => { this.#holdWatched = false; }, 30_000));
+          .catch(() => this.#store.dispatch({ type: "result", holdReason: "failed" }));
       }
       this.#observePreferences(state);
       if (state.map.available && state.dataMode === "live" && (state.activity === "cleaning" && state.optionalUiReady

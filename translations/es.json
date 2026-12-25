@@ -612,6 +612,8 @@
   "The map changed, so choose what to clean again.": "El mapa cambió. Vuelve a elegir qué limpiar.",
   "Waiting for the robot to answer.": "Esperando a que el robot responda.",
   "Checking the robot": "Comprobando el robot",
+  "Couldn't check the robot": "No se pudo consultar al robot",
+  "Reload the page to try again.": "Vuelve a cargar la página para intentarlo de nuevo.",
   "The robot isn't answering. Matic Map keeps trying.": "El robot no responde. Matic Map lo sigue intentando.",
   "The robot didn't start. Try again.": "El robot no empezó. Inténtalo de nuevo.",
   "The robot didn't stop. Press Stop again.": "El robot no se detuvo. Pulsa Detener de nuevo.",

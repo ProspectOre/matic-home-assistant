@@ -605,6 +605,8 @@
     "v4_notice_map_changed": "La carte a changé. Choisissez de nouveau ce qu’il faut nettoyer.",
     "v4_check_matic": "En attente d’une réponse du robot.",
     "v4_checking_robot": "Vérification du robot",
+    "v4_check_failed": "Impossible de consulter le robot",
+    "v4_reload_page": "Rechargez la page pour réessayer.",
     "v4_robot_unanswered": "Le robot ne répond pas. Matic Map continue d’essayer.",
     "v4_notice_not_started": "Le robot n’a pas démarré. Réessayez.",
     "v4_notice_not_stopped": "Le robot ne s’est pas arrêté. Appuyez de nouveau sur Arrêter.",

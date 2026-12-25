@@ -71,6 +71,7 @@ export class RobotMotionController {
   };
 
   #release(settled?: boolean): void {
+    this.#visit = undefined;
     this.#remember(0);
     if (settled || this.#store.value.command === "failed") this.#store.dispatch({ type: "result", command: "idle", notice: null });
   }

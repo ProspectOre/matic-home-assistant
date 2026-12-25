@@ -141,13 +141,13 @@ export const statusCopy = (
   }
   const mapUnavailable = noMapToShow(state);
   const idle = state.activity === "idle" || state.activity === "docked" || state.activity === "unknown";
-  // Matic Map asks the robot by itself (motion-status.ts); a robot at work says so below.
-  if (heldAtRest(state)) return {
-    title: t("v4_checking_robot", "Checking the robot"),
-    detail: state.holdReason === "unreachable" ? t("v4_robot_unanswered", "The robot isn't answering. Matic Map keeps trying.")
-      : state.holdReason === "busy" ? t("v4_reason_robot_operation_waiting", "Waiting for the robot to finish what it's doing.")
-        : t("v4_waiting_robot", "Waiting for the robot"),
-  };
+  // Nobody confirmed the last command: Matic Map asks the robot by itself (motion-status.ts).
+  // At rest that is the status; a robot at work keeps its title.
+  const held = state.command === "failed" && state.unconfirmedStart
+    && (state.holdReason === "failed" ? t("v4_reload_page", "Reload the page to try again.")
+      : state.holdReason ? t(state.holdReason.key, state.holdReason.fallback) : t("v4_waiting_robot", "Waiting for the robot"));
+  if (held && heldAtRest(state)) return {
+    title: state.holdReason === "failed" ? t("v4_check_failed", "Couldn't check the robot") : t("v4_checking_robot", "Checking the robot"), detail: held };
   if (runUnderway && idle) {
     return {
       title: t("v4_task_in_progress", "Run in progress"),
@@ -190,9 +190,9 @@ export const statusCopy = (
     return {
       title: place ? t("v4_cleaning_place", "Cleaning {place}", { place }) : t("v4_cleaning", "Cleaning"),
       estimate,
-      detail: mapUnavailable ? t("v4_active_map_unavailable", "Live map unavailable")
-        : [rooms, !place && inRoom, phase].filter(Boolean).join(" · ") || battery,
-      quiet: !mapUnavailable,
+      detail: held || (mapUnavailable ? t("v4_active_map_unavailable", "Live map unavailable")
+        : [rooms, !place && inRoom, phase].filter(Boolean).join(" · ") || battery),
+      quiet: !held && !mapUnavailable,
     };
   }
   if (state.activity === "heading_to_sink") return {
@@ -206,7 +206,7 @@ export const statusCopy = (
   if (state.activity === "recharging") return { title: t("v4_recharging", "Charging to resume"), detail: battery || t("v4_recharging_detail", "Will resume automatically when ready"), quiet: true };
   if (state.activity === "paused" && !pausedRunEnded(state)) return {
     title: pausedTitle(room),
-    detail: battery || t("v4_can_resume", "Cleaning can resume"),
+    detail: held || battery || t("v4_can_resume", "Cleaning can resume"),
   };
   // The robot reports returning on every drive without a clean, wherever it goes.
   if (state.activity === "returning") return {

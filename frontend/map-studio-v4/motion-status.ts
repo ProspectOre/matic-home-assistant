@@ -4,6 +4,11 @@ import { auxiliaryFences, fenceTime, readMotionStatus, rememberQuiet, type ReadM
 import { STOP_UNCONFIRMED, unconfirmed, type MotionCallbacks, type RobotMotionController, type SentCommand } from "./robot-motion-controller";
 
 const SETTLEMENT_MS = 20_000;
+/** Why the hold goes on, as the status line says it. */
+const HELD = {
+  busy: { key: "v4_reason_robot_operation_waiting", fallback: "Waiting for the robot to finish what it's doing." },
+  unreachable: { key: "v4_robot_unanswered", fallback: "The robot isn't answering. Matic Map keeps trying." },
+} as const;
 const RETRY_MS = [5_000, 10_000, 20_000, 40_000, 60_000] as const;
 /** What the robot does when a command came to nothing, and the notice that says so. */
 const LOST: Record<NonNullable<SentCommand>, readonly [string, WorkspaceNotice]> = {
@@ -84,7 +89,7 @@ export function watchHold(store: WorkspaceStore, motion: RobotMotionController,
       return;
     }
     timer = setTimeout(() => void ask(), RETRY_MS[Math.min(tries++, RETRY_MS.length - 1)]);
-    if (answer !== "cleared" && store.value.holdReason !== answer) store.dispatch({ type: "result", holdReason: answer });
+    if (answer !== "cleared" && store.value.holdReason !== HELD[answer]) store.dispatch({ type: "result", holdReason: HELD[answer] });
   };
   const check = (): void => {
     // A replaced controller still holds the command in memory, and would restore it.

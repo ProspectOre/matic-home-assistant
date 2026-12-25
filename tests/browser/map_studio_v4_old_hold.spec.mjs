@@ -181,14 +181,34 @@ for (const [activity, action, service] of [["paused", "Resume", "send_command"],
     await expect.poll(() => snapshot(panel)).toMatchObject({ command: "failed", activity, held: true });
     await expect(button(panel, action)).toBeDisabled();
     await expect(button(panel, "Stop cleaning")).toBeEnabled();
+    // The status keeps naming the work, and says under it why the button waits.
+    const status = panel.locator(".now-bar").first();
+    await expect(status).toContainText(activity === "paused" ? "Paused" : "Cleaning");
+    await expect(status.getByText("Waiting for the robot", { exact: true })).toBeVisible();
     await page.clock.fastForward(20_000);
     await expect.poll(() => reads(page)).toBe(1);
     await expect(button(panel, action)).toBeDisabled();
+    await expect(status.getByText("The robot isn't answering. Matic Map keeps trying.", { exact: true })).toBeVisible();
     await page.clock.fastForward(6_000);
     await expect.poll(() => snapshot(panel)).toMatchObject({ command: "idle", held: false });
     expect(await marksLeft(page)).toEqual([]);
+    await expect(status.getByText("Waiting for the robot", { exact: true })).toHaveCount(0);
     await button(panel, action).click();
     await expect.poll(() => calls(page)).toEqual([service]);
+  });
+}
+
+for (const activity of ["docked", "cleaning"]) {
+  test(`a check that can't load asks for a reload on a robot ${activity}, and Stop still works @safety`, async ({ page }) => {
+    await page.route("**/map_studio_v4/chunks/motion-status-*.js", (route) => route.abort());
+    const panel = await open(page, { activity, marks: { [START]: 1_000, "matic.stop.synthetic-entry": 1_000 } });
+    const status = panel.locator(".now-bar").first();
+    await expect(status).toContainText(activity === "docked" ? "Couldn't check the robot" : "Cleaning");
+    await expect(status.getByText("Reload the page to try again.", { exact: true })).toBeVisible();
+    await expect(panel.getByText("Checking the robot", { exact: true })).toHaveCount(0);
+    expect(await reads(page)).toBe(0);
+    await button(panel, "Stop cleaning").click();
+    await expect.poll(() => calls(page)).toEqual(["stop_intelligent_cleaning"]);
   });
 }
 
