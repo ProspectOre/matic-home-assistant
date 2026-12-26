@@ -168,7 +168,7 @@ class PlanRepository:
 
     async def async_prepare_plan_id(self, serial_number: str, plan_id: str) -> None:
         """Under the plan write lock, clear old schedules before reusing an ID."""
-        plans = self.robot(serial_number)["plans"]
+        plans = self.data["robots"].get(serial_number, {}).get("plans", {})
         cleanup = self._schedule_cleanup.get(serial_number)
         if cleanup is not None and plan_id not in plans:
             await cleanup(set(plans))
