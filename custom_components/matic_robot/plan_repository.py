@@ -6,6 +6,7 @@ import asyncio
 import logging
 from collections.abc import (
     AsyncIterator,
+    Awaitable,
     Callable,
     Coroutine,
     Sequence,
@@ -102,6 +103,7 @@ class PlanRepository:
         )
         self.data: dict[str, Any] = self.empty_data()
         self.listeners: dict[str, set[Callable[[], None]]] = {}
+        self._schedule_cleanup: dict[str, Callable[[set[str]], Awaitable[None]]] = {}
         self.native_history_locks: dict[str, asyncio.Lock] = {}
         self.state_locks: dict[str, asyncio.Lock] = {}
         self.plan_write_locks: dict[str, asyncio.Lock] = {}
@@ -149,6 +151,27 @@ class PlanRepository:
             listeners.discard(listener)
 
         return remove_listener
+
+    @callback
+    def async_bind_schedule_cleanup(
+        self, serial_number: str, cleanup: Callable[[set[str]], Awaitable[None]]
+    ) -> Callable[[], None]:
+        """Keep the entry's schedule store available while the robot is loaded."""
+        self._schedule_cleanup[serial_number] = cleanup
+
+        @callback
+        def remove() -> None:
+            if self._schedule_cleanup.get(serial_number) is cleanup:
+                del self._schedule_cleanup[serial_number]
+
+        return remove
+
+    async def async_prepare_plan_id(self, serial_number: str, plan_id: str) -> None:
+        """Under the plan write lock, clear old schedules before reusing an ID."""
+        plans = self.robot(serial_number)["plans"]
+        cleanup = self._schedule_cleanup.get(serial_number)
+        if cleanup is not None and plan_id not in plans:
+            await cleanup(set(plans))
 
     def robot(self, serial_number: str) -> dict[str, Any]:
         """Return the committed robot, or inside ``commit`` this task's draft."""
