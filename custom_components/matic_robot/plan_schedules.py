@@ -464,9 +464,10 @@ class PlanSchedules:
             self._current(schedule_id, revision)
             await self._async_keep(lambda item: item.schedule_id != schedule_id)
 
-    async def async_keep_plans(self, plan_ids: set[str]) -> None:
-        """Forget the schedules of plans that have been deleted."""
+    async def async_keep_plans(self, plans: set[str] | Callable[[], set[str]]) -> None:
+        """Use the catalog under its write lock, or read it after waiting."""
         async with self._lock:
+            plan_ids = plans() if callable(plans) else plans
             await self._async_keep(lambda item: item.plan_id in plan_ids)
 
     async def async_remove(self) -> None:
@@ -506,6 +507,7 @@ class PlanScheduleRunner:
         self._schedules = entry.runtime_data.plan_schedules
         self._plans = entry.runtime_data.cleaning_plans
         self._serial = entry.runtime_data.session.info.serial_number
+        self._known_plans = self._plan_ids()
         self._running = False
 
     @callback
@@ -524,13 +526,23 @@ class PlanScheduleRunner:
         )
         self._async_minute(dt_util.utcnow())
 
+    def _plan_ids(self) -> set[str]:
+        return set(self._plans.catalog.plan_names(self._serial))
+
     @callback
     def _plans_changed(self) -> None:
-        plans = set(self._plans.catalog.plan_names(self._serial))
-        if any(item.plan_id not in plans for item in self._schedules.all):
-            self._entry.async_create_task(
-                self._hass, self._schedules.async_keep_plans(plans)
-            )
+        plans = self._plan_ids()
+        deleted = self._known_plans - plans
+        self._known_plans = plans
+        # A pending save is not visible in all until its write succeeds.
+        if deleted or any(item.plan_id not in plans for item in self._schedules.all):
+            self._entry.async_create_task(self._hass, self._async_prune())
+
+    async def _async_prune(self) -> None:
+        try:
+            await self._schedules.async_keep_plans(self._plan_ids)
+        except HomeAssistantError:
+            _LOGGER.error("Could not remove a deleted plan's schedules")
 
     @callback
     def _async_minute(self, now: datetime) -> None:

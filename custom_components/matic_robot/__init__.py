@@ -301,6 +301,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: MaticConfigEntry) -> boo
         viewpoints, photo_routes = await _async_load_photo_places(hass, entry)
         plan_schedules = PlanSchedules(hass, entry.entry_id)
         await plan_schedules.async_load()
+        entry.async_on_unload(
+            plans.repository.async_bind_schedule_cleanup(
+                serial_number, plan_schedules.async_keep_plans
+            )
+        )
         firmware_tracker = hass.data[DOMAIN][DATA_FIRMWARE_TRACKER]
         runtime_data = MaticRuntimeData(
             client,

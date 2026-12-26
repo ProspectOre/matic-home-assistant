@@ -368,6 +368,7 @@ class PlanCatalog:
         """Create or replace a validated room-native plan definition."""
 
         async def commit(_lease: MetadataLockLease) -> None:
+            await self.repository.async_prepare_plan_id(serial_number, plan_id)
             async with self.cadence.cadence_commit(serial_number) as mutations:
                 if create_only:
                     plans = self.repository.robot(serial_number)["plans"]

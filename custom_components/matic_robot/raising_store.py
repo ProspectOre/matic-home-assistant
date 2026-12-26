@@ -30,7 +30,7 @@ class RaisingStore(Store[dict[str, Any]]):
     async def _async_write_data(self, data: dict[str, Any]) -> None:
         try:
             await super()._async_write_data(data)
-        except SerializationError, WriteError:
+        except SerializationError, WriteError, OSError:
             raise self._write_error() from None
 
     @override
