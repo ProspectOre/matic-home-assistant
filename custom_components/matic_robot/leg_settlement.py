@@ -178,6 +178,7 @@ class LegSettlement:
                     run_id=self.run_id,
                     completed_at=completed_at,
                     duration_seconds=duration_seconds,
+                    completion_time_unknown=completed_at is None,
                     verified_coverage_receipt=None if observed else verified_coverage,
                     completion_session_hash=session_hash,
                     completion_is_current=self.evidence_is_current,

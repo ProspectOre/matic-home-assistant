@@ -14,7 +14,7 @@ import logging
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timedelta
-from typing import TYPE_CHECKING, Any, Literal, cast, override
+from typing import TYPE_CHECKING, Any, Literal, cast
 from uuid import uuid4
 
 from homeassistant.components.calendar import CalendarEvent
@@ -22,10 +22,7 @@ from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.start import async_at_started
-from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
-from homeassistant.util.file import WriteError
-from homeassistant.util.json import SerializationError
 
 from .client import CoverageGuardError, MaticError
 from .const import DOMAIN
@@ -40,6 +37,7 @@ from .native_schedules import (
 )
 from .occupancy import entry_vacuum_entity_id
 from .plan_model import PlanRoomsHeldError, plan_setting
+from .plan_storage import PlanRaisingStore
 from .scheduled_start import (
     ScheduledStartDeferred,
     ScheduledStartUnconfirmed,
@@ -194,23 +192,10 @@ def scheduled_events(
     return sorted(events, key=lambda event: event.start_datetime_local.timestamp())
 
 
-class _ScheduleStore(Store[dict[str, Any]]):
-    """Storage that raises when a write fails.
+class _ScheduleStore(PlanRaisingStore):
+    """Require a durable schedule claim before starting a plan."""
 
-    A start is saved before it is sent, which is what keeps a restart from
-    starting it again, so a save that failed must not pass for one.
-    """
-
-    @override
-    async def _async_write_data(self, data: dict[str, Any]) -> None:
-        try:
-            await super()._async_write_data(data)
-        except SerializationError, WriteError:
-            raise HomeAssistantError(
-                "Plan schedules could not be saved",
-                translation_domain=DOMAIN,
-                translation_key="plan_state_unsaved",
-            ) from None
+    write_error_message = "Plan schedules could not be saved"
 
 
 class ScheduleChangedError(HomeAssistantError):

@@ -3139,6 +3139,14 @@
           "name": "Omitir la espera",
           "description": "Empieza aunque se haya hecho una ruta dentro del tiempo de espera definido en los ajustes de la integración. Úsalo para una ruta que pidió una persona, por ejemplo con un botón, no para una que inició un sensor."
         },
+        "question": {
+          "name": "Pregunta",
+          "description": "Pregunta que se enviará con cada foto completa a la entidad de tarea de IA seleccionada. Su proveedor puede usar la nube."
+        },
+        "ai_task_entity_id": {
+          "name": "Entidad de tarea de IA",
+          "description": "Destino explícito de la foto completa y la pregunta. Su proveedor puede usar la nube."
+        },
         "full_resolution": {
           "name": "Enviar la foto completa",
           "description": "De forma predeterminada, la respuesta y el evento usan una vista previa pixelada. Activa esto solo si las fotos a resolución completa son adecuadas para quienes las reciben."

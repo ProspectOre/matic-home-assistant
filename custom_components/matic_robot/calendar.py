@@ -32,7 +32,7 @@ async def async_setup_entry(
 
 
 class MaticScheduleCalendar(MaticEntity, CalendarEntity):
-    """Show the robot's own schedules and scheduled plans; Matic Map edits them."""
+    """Show cleaning schedules and scheduled plans. Water refills are excluded."""
 
     _attr_translation_key = "native_schedules"
     # Schedule definitions are live context, as on the scheduled cleanings

@@ -27,9 +27,9 @@ from uuid import UUID
 
 from google.protobuf.message import DecodeError
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import issue_registry as ir
-from homeassistant.helpers.event import async_track_time_interval
-from homeassistant.helpers.storage import Store
+from homeassistant.helpers.event import async_call_later, async_track_time_interval
 from homeassistant.util import dt as dt_util
 
 from .client import (
@@ -41,6 +41,7 @@ from .client import (
     decode_instamatic_snap,
 )
 from .const import DOMAIN
+from .raising_store import RaisingStore
 
 if TYPE_CHECKING:
     from .client import MaticHermesClient
@@ -62,7 +63,7 @@ PRUNE_INTERVAL = timedelta(days=1)
 # A photo up to this much older than the request that asked for it still
 # answers it: live snaps matched Home Assistant's clock within a few seconds,
 # and this leaves room for a robot clock that drifts further.
-CLOCK_TOLERANCE = timedelta(minutes=1)
+CLOCK_TOLERANCE = timedelta(seconds=5)
 # A request nobody's photo answered expires; later photos are the app's.
 EXPECTATION_LIFETIME = timedelta(minutes=2)
 # The robot saves a photo about 6 s after taking it and stays put meanwhile. A
@@ -122,6 +123,7 @@ class PhotoRecord:
     place: PhotoPlace
     starred: bool = False
     check: CheckShot | None = None
+    pending_delete: bool = False
 
 
 class StarLimitError(Exception):
@@ -164,12 +166,16 @@ class PhotoLibrary:
         self._deleting = asyncio.Lock()
         # A read that began before a deletion can still deliver the photo.
         self._deleted: set[str] = set()
+        self._pending_unrecorded: set[str] = set()
+        self._unverified: set[str] = set()
         self._unsaved = False
         self._closed = False
         # Photos up to this capture time were removed to stay under the size
         # cap. The robot still holds them, so they are not read back in.
         self._evicted_through: datetime | None = None
         self._stop_pruning: CALLBACK_TYPE | None = None
+        self._cancel_retry: CALLBACK_TYPE | None = None
+        self._needs_read = False
 
     @property
     def latest(self) -> PhotoRecord | None:
@@ -221,14 +227,28 @@ class PhotoLibrary:
     async def async_load(self) -> None:
         """Load the records, drop expired photos, and keep doing so daily."""
         stored = await self._store.async_load() or {}
-        records = (_decode_record(item) for item in stored.get("photos", ()))
+        photos = stored.get("photos")
+        records = (
+            (_decode_record(item) for item in photos)
+            if isinstance(photos, list)
+            else ()
+        )
         self._records = {record.photo_id: record for record in records if record}
+        self._pending_unrecorded = _decode_pending(stored.get("pending_deletions"))
+        self._deleted.update(self._pending_unrecorded)
         self._evicted_through = _decode_time(stored.get("evicted_through"))
         # Without records, such as after a corrupt store was moved aside, the
         # files are all that is left of the library, so keep them.
         if stored:
-            for photo_id in await self._hass.async_add_executor_job(self._sweep):
+            lost, updates, self._unverified = await self._hass.async_add_executor_job(
+                self._sweep
+            )
+            for photo_id in lost:
                 del self._records[photo_id]
+            self._records.update(updates)
+        await self._async_finish_deletions()
+        if stored and self._data() != stored:
+            await self._async_save_or_retry()
         await self.async_prune()
         self._stop_pruning = async_track_time_interval(
             self._hass, self._async_prune_daily, PRUNE_INTERVAL
@@ -238,18 +258,20 @@ class PhotoLibrary:
         """Stop saving and pruning, and write any record not yet saved."""
         async with self._lock:
             self._closed = True
+            if self._cancel_retry is not None:
+                self._cancel_retry()
+                self._cancel_retry = None
             if self._stop_pruning is not None:
                 self._stop_pruning()
                 self._stop_pruning = None
             if self._unsaved:
-                self._unsaved = False
-                await self._store.async_save(self._data())
+                await self._async_save()
 
     async def async_prune(self) -> None:
         """Remove photos past the age and size limits."""
         async with self._lock:
             if not self._closed and await self._async_prune():
-                self._async_changed()
+                await self._async_save_or_retry()
 
     async def async_set_starred(
         self, photo_id: str, starred: bool
@@ -270,9 +292,14 @@ class PhotoLibrary:
                 >= MAX_STARRED_PHOTOS
             ):
                 raise StarLimitError
-            record = self._records[photo_id] = replace(record, starred=starred)
-            self._async_changed()
-            return record
+            updated = replace(record, starred=starred)
+            self._records[photo_id] = updated
+            try:
+                await self._async_changed()
+            except HomeAssistantError:
+                self._records[photo_id] = record
+                raise
+            return updated
 
     async def async_delete(self, photo_id: str) -> bool:
         """Delete a photo from the robot and then from Home Assistant.
@@ -293,18 +320,37 @@ class PhotoLibrary:
 
     async def _async_delete(self, photo_id: str) -> bool:
         async with self._deleting:
-            if photo_id in self._deleted:
+            if (
+                photo_id in self._deleted
+                and photo_id not in self._records
+                and photo_id not in self._pending_unrecorded
+            ):
                 return True
-            await self._client.async_delete_photo(photo_id)
+            if photo_id not in self._deleted:
+                await self._client.async_delete_photo(photo_id)
             async with self._lock:
+                record = self._records.get(photo_id)
+                self._deleted.add(photo_id)
+                if record is not None and not record.pending_delete:
+                    self._records[photo_id] = replace(record, pending_delete=True)
+                    await self._async_save()
+                elif record is None and photo_id not in self._pending_unrecorded:
+                    self._pending_unrecorded.add(photo_id)
+                    await self._async_save()
                 if self._closed:
                     return False
-                self._deleted.add(photo_id)
-                if self._records.pop(photo_id, None) is not None:
+                try:
                     await self._hass.async_add_executor_job(
-                        self._delete_files, [photo_id]
+                        self._delete_files_strict, photo_id
                     )
-                    self._async_changed()
+                except OSError as err:
+                    self._async_storage_failed(err)
+                    self._needs_read = True
+                    self._schedule_retry()
+                    raise
+                self._records.pop(photo_id, None)
+                self._pending_unrecorded.discard(photo_id)
+                await self._async_changed()
             return True
 
     async def async_file_check(self, photo_id: str, check: CheckShot) -> None:
@@ -313,7 +359,11 @@ class PhotoLibrary:
             record = self._records.get(photo_id)
             if record is not None and not self._closed:
                 self._records[photo_id] = replace(record, check=check)
-                self._async_changed()
+                try:
+                    await self._async_changed()
+                except HomeAssistantError:
+                    self._records[photo_id] = record
+                    raise
 
     async def async_image(
         self, photo_id: str, *, preview: bool = False
@@ -334,6 +384,8 @@ class PhotoLibrary:
             return await self.async_read()
         except MaticError as err:
             _LOGGER.debug("Matic photos are unavailable: %s", err)
+            if self._needs_read or self._unsaved:
+                self._schedule_retry()
             return False
 
     async def async_read(self) -> bool:
@@ -342,8 +394,54 @@ class PhotoLibrary:
             PHOTO_COLLECTION, limit=MAX_PHOTO_ENTRIES
         )
         previous = self.latest
+        self._needs_read = False
         await self._async_add_entries(entries)
+        async with self._lock:
+            if not self._closed:
+                if await self._async_finish_deletions():
+                    await self._async_save_or_retry()
+                observed = {
+                    photo.photo_id
+                    for entry in entries
+                    if (photo := _decode(entry)) is not None
+                }
+                # A silent stream can time out with an empty collection.
+                if observed:
+                    await self._hass.async_add_executor_job(
+                        self._clean_unrecorded, observed | set(self._records)
+                    )
+                if await self._async_recheck_unknown():
+                    await self._async_save_or_retry()
+        if not self._needs_read and not self._unsaved:
+            ir.async_delete_issue(self._hass, DOMAIN, self._issue_id)
+            if self._cancel_retry is not None:
+                self._cancel_retry()
+                self._cancel_retry = None
         return self.latest is not previous
+
+    async def _async_finish_deletions(self) -> bool:
+        """Finish locally after a confirmed robot deletion."""
+        changed = False
+        pending = self._pending_unrecorded | {
+            record.photo_id
+            for record in self._records.values()
+            if record.pending_delete
+        }
+        for photo_id in pending:
+            try:
+                await self._hass.async_add_executor_job(
+                    self._delete_files_strict, photo_id
+                )
+            except OSError as err:
+                self._async_storage_failed(err)
+                self._needs_read = True
+                self._schedule_retry()
+                continue
+            self._deleted.add(photo_id)
+            self._records.pop(photo_id, None)
+            self._pending_unrecorded.discard(photo_id)
+            changed = True
+        return changed
 
     async def async_refresh_after_snap(self) -> None:
         """Pick up the photo a snap command just asked for."""
@@ -364,21 +462,20 @@ class PhotoLibrary:
         async with self._lock:
             if self._closed:
                 return
-            saved = failed = False
-            for entry in entries:
-                photo = _decode(entry)
-                if (
-                    photo is None
-                    or photo.photo_id in self._records
-                    or photo.photo_id in self._deleted
-                ):
+            saved = False
+            photos = [
+                photo for entry in entries if (photo := _decode(entry)) is not None
+            ]
+            matches = self._matches(photos)
+            for photo in photos:
+                if photo.photo_id in self._records or photo.photo_id in self._deleted:
                     continue
                 if dt_util.utcnow() - photo.captured_at > MAX_PHOTO_AGE or (
                     self._evicted_through is not None
                     and photo.captured_at <= self._evicted_through
                 ):
                     continue
-                expectation = self._expectation_for(photo)
+                expectation = matches.get(photo.photo_id)
                 record = self._new_record(photo, expectation)
                 try:
                     await self._hass.async_add_executor_job(self._write, photo)
@@ -386,50 +483,93 @@ class PhotoLibrary:
                     # The photo stays on the robot and its request stays open
                     # for the next read.
                     self._async_storage_failed(err)
-                    failed = True
+                    self._needs_read = True
+                    self._schedule_retry()
                     break
                 # The request may have been withdrawn while the photo was written.
                 if expectation is not None:
                     self._withdraw(expectation)
                 self._records[record.photo_id] = record
                 saved = True
-            if saved and not failed:
-                ir.async_delete_issue(self._hass, DOMAIN, self._issue_id)
             if saved:
                 await self._async_prune()
-                self._async_changed()
+            if saved or self._unsaved:
+                await self._async_save_or_retry()
+
+    async def _async_save_or_retry(self) -> None:
+        """A background change stays dirty until the scheduled retry succeeds."""
+        try:
+            await self._async_changed()
+        except HomeAssistantError:
+            pass  # _async_save scheduled a fresh read and another write.
 
     async def _async_prune_daily(self, _now: datetime) -> None:
         await self.async_prune()
 
-    @callback
-    def _async_changed(self) -> None:
-        self._unsaved = True
-        self._store.async_delay_save(self._saved_data, 1)
+    async def _async_changed(self) -> None:
+        await self._async_save()
         for listener in tuple(self._listeners):
             listener()
 
-    def _saved_data(self) -> dict[str, Any]:
+    async def _async_save(self) -> None:
+        self._unsaved = True
+        try:
+            await self._store.async_save(self._data())
+        except HomeAssistantError:
+            self._needs_read = True
+            self._schedule_retry()
+            raise
         self._unsaved = False
-        return self._data()
+
+    @callback
+    def _schedule_retry(self) -> None:
+        if self._closed or self._cancel_retry is not None:
+            return
+
+        @callback
+        def retry(_now: datetime) -> None:
+            self._cancel_retry = None
+            self._hass.async_create_task(self.async_refresh())
+
+        self._cancel_retry = async_call_later(self._hass, 60, retry)
 
     def _withdraw(self, expectation: _Expectation) -> None:
         if expectation in self._expected:
             self._expected.remove(expectation)
 
-    def _expectation_for(self, photo: RobotPhoto) -> _Expectation | None:
-        """Return the open request ``photo`` answers, dropping expired ones."""
+    def _matches(self, photos: list[RobotPhoto]) -> dict[str, _Expectation]:
+        """Assign each request its closest new photo within clock tolerance."""
         now = dt_util.utcnow()
         while self._expected and now - self._expected[0].requested_at > (
             EXPECTATION_LIFETIME
         ):
             self._expected.popleft()
-        if (
-            self._expected
-            and photo.captured_at >= self._expected[0].requested_at - CLOCK_TOLERANCE
-        ):
-            return self._expected[0]
-        return None
+        matches: dict[str, _Expectation] = {}
+        candidates = [
+            photo
+            for photo in photos
+            if photo.photo_id not in self._records
+            and photo.photo_id not in self._deleted
+            and now - photo.captured_at <= MAX_PHOTO_AGE
+            and (
+                self._evicted_through is None
+                or photo.captured_at > self._evicted_through
+            )
+        ]
+        for expectation in self._expected:
+            closest = min(
+                (
+                    photo
+                    for photo in candidates
+                    if photo.captured_at >= expectation.requested_at - CLOCK_TOLERANCE
+                ),
+                key=lambda photo: abs(photo.captured_at - expectation.requested_at),
+                default=None,
+            )
+            if closest is not None:
+                matches[closest.photo_id] = expectation
+                candidates.remove(closest)
+        return matches
 
     def _new_record(
         self, photo: RobotPhoto, expectation: _Expectation | None
@@ -487,7 +627,13 @@ class PhotoLibrary:
                     leftover.unlink(missing_ok=True)
             raise
 
+    def _delete_files_strict(self, photo_id: str) -> None:
+        """Raise until both files are gone, so a pending deletion can be retried."""
+        for preview in (False, True):
+            self._path(photo_id, preview=preview).unlink(missing_ok=True)
+
     async def _async_prune(self) -> bool:
+        rechecked = await self._async_recheck_unknown()
         cutoff = dt_util.utcnow() - MAX_PHOTO_AGE
         kept = sorted(
             self._records.values(), key=lambda record: record.captured_at, reverse=True
@@ -496,7 +642,11 @@ class PhotoLibrary:
         total = 0
         full = False
         for record in kept:
-            if record.starred:
+            if (
+                record.starred
+                or record.pending_delete
+                or record.photo_id in self._unverified
+            ):
                 total += record.size
                 continue
             if record.captured_at < cutoff:
@@ -515,42 +665,86 @@ class PhotoLibrary:
             del self._records[photo_id]
         if removed:
             await self._hass.async_add_executor_job(self._delete_files, removed)
-        return bool(removed)
+        return bool(removed) or rechecked
 
-    def _sweep(self) -> list[str]:
-        """Return the records whose files are lost, and delete unrecorded files.
+    async def _async_recheck_unknown(self) -> bool:
+        """Retry checks before allowing uncertain files to be pruned."""
+        if not self._unverified:
+            return False
+        lost, updates, self._unverified = await self._hass.async_add_executor_job(
+            self._sweep
+        )
+        for photo_id in lost:
+            self._records.pop(photo_id, None)
+        self._records.update(updates)
+        return bool(lost or updates)
 
-        A power cut can leave a ``.part`` file, or a record whose image is
-        missing or short. Dropping that record lets the next read of the robot
-        save the photo again. A file that cannot be deleted is only logged.
-        """
-        files = {
-            record.photo_id: [self._path(record.photo_id)]
-            + (
-                [self._path(record.photo_id, preview=True)]
-                if record.has_preview
-                else []
-            )
-            for record in self._records.values()
-        }
-        lost = [
-            photo_id
-            for photo_id, paths in files.items()
-            if sum(_file_size(path) for path in paths) != self._records[photo_id].size
-        ]
-        kept = {path for photo_id in files.keys() - lost for path in files[photo_id]}
+    def _sweep(self) -> tuple[list[str], dict[str, PhotoRecord], set[str]]:
+        """Check originals independently of previews and preserve unknown files."""
+        lost: list[str] = []
+        updates: dict[str, PhotoRecord] = {}
+        unverified: set[str] = set()
+        for record in self._records.values():
+            if record.pending_delete:
+                # The original may be gone while its preview still needs removal.
+                continue
+            original = self._path(record.photo_id)
+            size = _file_size(original)
+            if size == -1:
+                lost.append(record.photo_id)
+                continue
+            if size is None:
+                unverified.add(record.photo_id)
+                continue
+            try:
+                digest = hashlib.sha256(original.read_bytes()).hexdigest()
+            except FileNotFoundError:
+                lost.append(record.photo_id)
+                continue
+            except OSError:
+                unverified.add(record.photo_id)
+                continue
+            if len(record.sha256) == 64 and digest != record.sha256:
+                lost.append(record.photo_id)
+                continue
+            if not record.has_preview:
+                if size != record.size:
+                    lost.append(record.photo_id)
+                continue
+            preview_size = _file_size(self._path(record.photo_id, preview=True))
+            if preview_size is None:
+                unverified.add(record.photo_id)
+                continue
+            if preview_size < 0 or size + preview_size != record.size:
+                updates[record.photo_id] = replace(record, has_preview=False, size=size)
+        self._clean_unrecorded(set(self._records), parts_only=True)
+        return lost, updates, unverified
+
+    def _clean_unrecorded(self, known: set[str], *, parts_only: bool = False) -> None:
+        """Remove temporary files, and unrecorded files after a complete robot read."""
         try:
-            paths = list(self._folder.iterdir()) if self._folder.is_dir() else []
+            paths = list(self._folder.iterdir())
+        except FileNotFoundError:
+            return
         except OSError as err:
-            _LOGGER.warning("Could not read the Matic photo folder: %s", err)
-            return lost
+            _LOGGER.warning(
+                "Could not read the Matic photo folder: %s", _error_name(err)
+            )
+            return
         for path in paths:
-            if path not in kept:
-                try:
-                    path.unlink(missing_ok=True)
-                except OSError as err:
-                    _LOGGER.warning("Could not delete a Matic photo: %s", err)
-        return lost
+            if path.suffix == ".part":
+                pass
+            elif parts_only and path.suffix == ".webp":
+                continue
+            elif (
+                path.suffix == ".webp"
+                and path.name.removesuffix(".webp").removesuffix(".preview") in known
+            ):
+                continue
+            try:
+                path.unlink(missing_ok=True)
+            except OSError as err:
+                _LOGGER.warning("Could not delete a Matic photo: %s", _error_name(err))
 
     def _delete_files(self, photo_ids: list[str]) -> None:
         """Delete files of removed records; a file that stays is only logged."""
@@ -559,11 +753,13 @@ class PhotoLibrary:
                 try:
                     self._path(photo_id, preview=preview).unlink(missing_ok=True)
                 except OSError as err:
-                    _LOGGER.warning("Could not delete a Matic photo: %s", err)
+                    _LOGGER.warning(
+                        "Could not delete a Matic photo: %s", _error_name(err)
+                    )
 
     @callback
     def _async_storage_failed(self, err: OSError) -> None:
-        _LOGGER.warning("Could not save a Matic photo: %s", err)
+        _LOGGER.warning("Could not save a Matic photo: %s", _error_name(err))
         ir.async_create_issue(
             self._hass,
             DOMAIN,
@@ -589,6 +785,11 @@ class PhotoLibrary:
             "evicted_through": self._evicted_through.isoformat()
             if self._evicted_through is not None
             else None,
+            **(
+                {"pending_deletions": sorted(self._pending_unrecorded)}
+                if self._pending_unrecorded
+                else {}
+            ),
         }
 
 
@@ -601,7 +802,7 @@ async def async_remove_photos(hass: HomeAssistant, entry_id: str) -> None:
 
 def _erase_folder(folder: Path) -> None:
     def failed(_function: Any, path: str, err: BaseException) -> None:
-        _LOGGER.warning("Could not erase removed robot photo %s: %s", path, err)
+        _LOGGER.warning("Could not erase removed robot photo: %s", _error_name(err))
 
     if folder.exists():
         shutil.rmtree(folder, onexc=failed)
@@ -612,8 +813,10 @@ def _folder(hass: HomeAssistant, entry_id: str) -> Path:
     return Path(hass.config.path(DOMAIN, "photos", entry_id))
 
 
-def _store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
-    return Store(hass, STORAGE_VERSION, f"{DOMAIN}.photos.{entry_id}", private=True)
+def _store(hass: HomeAssistant, entry_id: str) -> RaisingStore:
+    return RaisingStore(
+        hass, STORAGE_VERSION, f"{DOMAIN}.photos.{entry_id}", private=True
+    )
 
 
 def _issue_id(entry_id: str) -> str:
@@ -643,12 +846,36 @@ def _decode_time(value: Any) -> datetime | None:
         return None
 
 
-def _file_size(path: Path) -> int:
-    """Return a file's size, or -1 when it cannot be read."""
+def _decode_pending(value: Any) -> set[str]:
+    """Read unrecorded deletion IDs without accepting arbitrary paths."""
+    if not isinstance(value, list):
+        return set()
+    ids: set[str] = set()
+    for item in value:
+        try:
+            ids.add(str(UUID(item)))
+        except TypeError, ValueError, AttributeError:
+            continue
+    return ids
+
+
+def _error_name(err: BaseException) -> str:
+    """Describe a storage failure without logging private paths."""
+    number = getattr(err, "errno", None)
+    name = (
+        errno.errorcode.get(number, "UNKNOWN") if isinstance(number, int) else "UNKNOWN"
+    )
+    return f"{number} ({name})"
+
+
+def _file_size(path: Path) -> int | None:
+    """Return -1 for a missing file and None when its state is unknown."""
     try:
         return path.stat().st_size
-    except OSError:
+    except FileNotFoundError:
         return -1
+    except OSError:
+        return None
 
 
 def _decode_record(data: Any) -> PhotoRecord | None:
@@ -664,6 +891,7 @@ def _decode_record(data: Any) -> PhotoRecord | None:
             PhotoPlace(**data["place"]),
             bool(data.get("starred", False)),
             CheckShot(**check) if (check := data.get("check")) else None,
+            bool(data.get("pending_delete", False)),
         )
     except KeyError, TypeError, ValueError:
         return None

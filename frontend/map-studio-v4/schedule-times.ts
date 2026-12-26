@@ -83,20 +83,49 @@ export const otherZone = (timezone: string | null, dates?: DateFormat, now = new
 
 export const todayName = (dates?: DateFormat, now = new Date()): string => WEEKDAYS[wallClock(now, dates?.timeZone).day]!;
 
-/** The run that starts soonest, and in how many days; one starting this minute counts as started. */
+/** Convert a local calendar minute to an instant in the schedule's zone.
+ * A repeated minute uses its first occurrence. A missing minute moves forward
+ * by the clock change, matching the server's weekly recurrence.
+ */
+const localMinute = (day: number, minute: number, formatter: Intl.DateTimeFormat): number => {
+  const target = day + minute * 60_000;
+  const wall = (instant: number): number => {
+    const parts = formatter.formatToParts(instant);
+    const value = (type: string) => Number(parts.find((part) => part.type === type)?.value);
+    return Date.UTC(value("year"), value("month") - 1, value("day"), value("hour"), value("minute"));
+  };
+  const offsets = [target - DAY * 60_000, target + DAY * 60_000].map((sample) => wall(sample) - sample);
+  const candidates = [...new Set(offsets.map((offset) => target - offset))];
+  const exact = candidates.filter((instant) => wall(instant) === target);
+  if (exact.length) return Math.min(...exact);
+  const later = candidates.filter((instant) => wall(instant) > target);
+  return Math.min(...later);
+};
+
+/** The next run by actual time, including changes of UTC offset. */
 export const nextRun = <Run extends WeeklyRun>(runs: readonly Run[], dates?: DateFormat, now = new Date()): { readonly run: Run; readonly days: number } | null => {
-  let first: { run: Run; days: number; wait: number } | null = null;
+  let first: { run: Run; days: number; instant: number } | null = null;
   for (const run of runs) {
     if (run.minute === null) continue;
-    const here = wallClock(now, run.timezone ?? dates?.timeZone);
-    for (const day of run.weekdays) {
-      let days = (WEEKDAYS.indexOf(day as never) - here.day + 7) % 7;
-      if (days === 0 && run.minute <= here.minute) days = 7;
-      const wait = days * DAY + run.minute - here.minute;
-      if (!first || wait < first.wait) first = { run, days, wait };
+    const zone = wallClock(now, run.timezone ?? dates?.timeZone).zone;
+    const options: Intl.DateTimeFormatOptions = {
+      timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+    };
+    const formatter = new Intl.DateTimeFormat("en-US", options);
+    const parts = formatter.formatToParts(now);
+    const value = (type: string) => Number(parts.find((part) => part.type === type)?.value);
+    const today = Date.UTC(value("year"), value("month") - 1, value("day"));
+    for (let days = 0; days <= 7; days++) {
+      const day = today + days * DAY * 60_000;
+      const weekday = WEEKDAYS[(new Date(day).getUTCDay() + 6) % 7]!;
+      if (!run.weekdays.includes(weekday)) continue;
+      const instant = localMinute(day, run.minute, formatter);
+      if (instant <= Math.floor(now.getTime() / 60_000) * 60_000) continue;
+      if (!first || instant < first.instant) first = { run, days, instant };
     }
   }
-  return first;
+  return first && { run: first.run, days: first.days };
 };
 
 /** "Tomorrow at 9:00 AM", for a run `days` from today. */

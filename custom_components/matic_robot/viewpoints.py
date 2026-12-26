@@ -6,6 +6,7 @@ map tap, so the robot parks on the spot facing the saved heading.
 
 from __future__ import annotations
 
+import asyncio
 import math
 from dataclasses import asdict, dataclass
 from typing import TYPE_CHECKING, Any
@@ -13,10 +14,10 @@ from uuid import uuid4
 
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
-from homeassistant.helpers.storage import Store
 
 from .client import FloorPlan, MapZone, room_at, room_name_key, zone_overlaps_circle
 from .const import CONF_PHOTO_NO_PHOTO_ROOMS, DOMAIN
+from .raising_store import RaisingStore, serialized_write
 
 if TYPE_CHECKING:
     from . import MaticConfigEntry
@@ -53,6 +54,7 @@ class Viewpoints:
     """One robot's saved viewpoints, kept in Home Assistant's private storage."""
 
     def __init__(self, hass: HomeAssistant, entry_id: str) -> None:
+        self._write_lock = asyncio.Lock()
         self._store = _store(hass, entry_id)
         self._viewpoints: dict[str, Viewpoint] = {}
 
@@ -80,6 +82,7 @@ class Viewpoints:
                 return viewpoint
         raise _error("viewpoint_unknown", viewpoint=reference)
 
+    @serialized_write
     async def async_save(
         self,
         name: str,
@@ -134,21 +137,30 @@ class Viewpoints:
             math.remainder(heading, math.tau),
             room.id,
         )
-        self._viewpoints[viewpoint.viewpoint_id] = viewpoint
-        await self._async_save()
+        await self._async_replace(
+            {**self._viewpoints, viewpoint.viewpoint_id: viewpoint}
+        )
         return viewpoint
 
+    @serialized_write
     async def async_delete(self, reference: str) -> None:
-        del self._viewpoints[self.find(reference).viewpoint_id]
-        await self._async_save()
+        viewpoint_id = self.find(reference).viewpoint_id
+        await self._async_replace(
+            {
+                key: value
+                for key, value in self._viewpoints.items()
+                if key != viewpoint_id
+            }
+        )
 
     async def async_remove(self) -> None:
         await self._store.async_remove()
 
-    async def _async_save(self) -> None:
+    async def _async_replace(self, viewpoints: dict[str, Viewpoint]) -> None:
         await self._store.async_save(
-            {"viewpoints": [asdict(viewpoint) for viewpoint in self.all]}
+            {"viewpoints": [asdict(viewpoint) for viewpoint in viewpoints.values()]}
         )
+        self._viewpoints = viewpoints
 
 
 def current_floor_plan(entry: MaticConfigEntry) -> FloorPlan:
@@ -212,8 +224,10 @@ def near_no_go_zone(
     )
 
 
-def _store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
-    return Store(hass, STORAGE_VERSION, f"{DOMAIN}.viewpoints.{entry_id}", private=True)
+def _store(hass: HomeAssistant, entry_id: str) -> RaisingStore:
+    return RaisingStore(
+        hass, STORAGE_VERSION, f"{DOMAIN}.viewpoints.{entry_id}", private=True
+    )
 
 
 def _decode(data: Any) -> Viewpoint | None:

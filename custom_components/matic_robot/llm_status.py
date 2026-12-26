@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import UTC, timedelta
 from typing import TYPE_CHECKING, Any, cast, override
 
 import probatio
@@ -69,8 +69,9 @@ class MaticGetSchedulesTool(MaticTool):
     title = "Get robot schedules"
     description = (
         "Returns the robot's own weekly cleaning schedules, with their rooms and "
-        "cleaning mode, the saved plans Home Assistant starts on a schedule, and "
-        "the scheduled runs still to start. Reads up to 64 schedules. When "
+        "cleaning mode, and the saved plans Home Assistant starts on a schedule. "
+        "Water refill schedules are excluded. Includes scheduled runs still to "
+        "start. Reads up to 64 schedules. When "
         "schedules_readable is false, the robot's schedules "
         "couldn't be read, so say they are unknown. Read-only: this can't "
         "change a schedule."
@@ -111,9 +112,11 @@ class MaticGetSchedulesTool(MaticTool):
         upcoming = [
             event
             for event in scheduled_events(
-                entry.runtime_data, now, now + timedelta(days=args["days"])
+                entry.runtime_data,
+                now.astimezone(UTC),
+                now.astimezone(UTC) + timedelta(days=args["days"]),
             )
-            if event.start >= now
+            if event.start_datetime_local.timestamp() >= now.timestamp()
         ]
         return llm.ToolResult(
             data={

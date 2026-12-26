@@ -362,12 +362,19 @@ class MaticSlamHistoryExportView(HomeAssistantView):
                 or not isinstance(generation, int)
             ):
                 raise HistoryRequestError("invalid-history-export-selection")
-            result = await runtime.slam_history.async_export(
-                record_ids, expected_generation=generation
+            encoded = cast(
+                bytes,
+                await runtime.slam_history.async_export(
+                    record_ids, expected_generation=generation, as_bytes=True
+                ),
             )
         except HistoryRequestError as err:
             return _history_error(err)
-        return self.json(result, headers=PRIVATE_NO_STORE_HEADERS)
+        return web.Response(
+            body=encoded,
+            content_type="application/json",
+            headers=PRIVATE_NO_STORE_HEADERS,
+        )
 
 
 class MaticSlamHistoryImportView(HomeAssistantView):

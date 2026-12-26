@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import base64
 import hashlib
 import hmac
 import json
@@ -19,19 +18,19 @@ from typing import Any, cast, override
 
 from google.protobuf.message import DecodeError
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.storage import Store
 
 from . import slam_history_format as _history_format
 from .const import DOMAIN
 from .map_schema import (
     HistoryAcknowledgement,
     HistoryArchive,
-    HistoryArchiveRecord,
     HistoryUsage,
 )
+from .raising_store import RaisingStore
 from .scene_encoding import (
     MAX_SCENE_BYTES,
 )
+from .slam_history_archive import encode_archive
 from .slam_history_format import HistoryRequestError
 
 STORAGE_VERSION = 2
@@ -47,7 +46,7 @@ class HistoryReadCapacityError(RuntimeError):
     """The bounded scene-decode budget is currently occupied."""
 
 
-class _SlamHistoryStorage(Store[dict[str, Any]]):
+class _SlamHistoryStorage(RaisingStore):
     """Version SLAM history changes so older readers fail closed."""
 
     @override
@@ -695,8 +694,12 @@ class SlamHistoryStore:
                 retry_delay = min(retry_delay * 2, 300.0)
 
     async def async_export(
-        self, record_ids: Sequence[str], *, expected_generation: int
-    ) -> HistoryArchive:
+        self,
+        record_ids: Sequence[str],
+        *,
+        expected_generation: int,
+        as_bytes: bool = False,
+    ) -> HistoryArchive | bytes:
         """Create a bounded, credential-free archive of selected active records."""
         if (
             len(record_ids) < 1
@@ -717,34 +720,10 @@ class SlamHistoryStore:
                 item.retention == "trash" for item in selected
             ):
                 raise HistoryRequestError("history-record-not-found")
-            archive_records: list[HistoryArchiveRecord] = []
-            encoded_size = 0
-            for item in selected:
-                encoded = base64.b64encode(item.compressed).decode("ascii")
-                encoded_size += len(encoded)
-                if encoded_size > _history_format.MAX_ARCHIVE_BYTES:
-                    raise HistoryRequestError("history-archive-too-large")
-                archive_records.append(
-                    {
-                        "source_id": item.record_id,
-                        "created_at": item.created_at.isoformat(),
-                        "name": item.name,
-                        "sha256": hashlib.sha256(item.compressed).hexdigest(),
-                        "scene_zlib_base64": encoded,
-                        "frame": item.frame,
-                    }
-                )
-            result: HistoryArchive = {
-                "format": "matic-map-archive",
-                "version": 1,
-                "records": archive_records,
-            }
-            if (
-                len(json.dumps(result, separators=(",", ":")).encode())
-                > _history_format.MAX_ARCHIVE_BYTES
-            ):
-                raise HistoryRequestError("history-archive-too-large")
-            return result
+            archive, encoded = await self._hass.async_add_executor_job(
+                encode_archive, tuple(selected)
+            )
+            return encoded if as_bytes else archive
 
     async def async_import(
         self,

@@ -3139,6 +3139,14 @@
           "name": "Skip the cooldown",
           "description": "Start even if a trip ran within the cooldown set in the integration's settings. Use it for a trip a person asked for, such as a button press, not for one a sensor started."
         },
+        "question": {
+          "name": "Question",
+          "description": "Question to send with each full photo to the selected AI Task entity. Its provider may use the cloud."
+        },
+        "ai_task_entity_id": {
+          "name": "AI Task entity",
+          "description": "Explicit destination for the full photo and question. Its provider may use the cloud."
+        },
         "full_resolution": {
           "name": "Send the full photo",
           "description": "By default, the response and event use a pixelated preview. Set this only when full-resolution photos are appropriate for the recipients."

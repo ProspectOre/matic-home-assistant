@@ -1,0 +1,95 @@
+"""Preserve uncertain photos and finish deletion without a library record."""
+
+import errno
+from dataclasses import replace
+from datetime import timedelta
+from pathlib import Path
+from unittest.mock import AsyncMock, patch
+
+import pytest
+
+from custom_components.matic_robot import photo_library
+from tests.test_photo_library import (
+    WEBP,
+    _frozen,  # noqa: F401
+    _id,
+    _library,
+    _snap,
+    folder_fixture,  # noqa: F401
+)
+
+
+async def test_unknown_old_photo_is_not_pruned_on_load(hass, folder):
+    library = _library(hass, _snap(1))
+    await library.async_read()
+    record = library.photo(_id(1))
+    library._records[_id(1)] = replace(
+        record,
+        captured_at=record.captured_at
+        - photo_library.MAX_PHOTO_AGE
+        - timedelta(days=1),
+    )
+    await library._store.async_save(library._data())
+    await library.async_shutdown()
+    original = folder / f"{_id(1)}.webp"
+    file_size = photo_library._file_size
+
+    def unknown(path):
+        return None if path == original else file_size(path)
+
+    loaded = _library(hass)
+    with patch.object(photo_library, "_file_size", unknown):
+        await loaded.async_load()
+        await loaded.async_read()
+    assert loaded.photo(_id(1)) is not None
+    assert original.read_bytes() == WEBP
+    original.unlink()
+    await loaded.async_read()
+    assert loaded.photo(_id(1)) is None
+    await loaded.async_shutdown()
+
+
+async def test_silent_collection_keeps_unrecorded_original(hass, folder):
+    folder.mkdir(parents=True)
+    original = folder / f"{_id(2)}.webp"
+    original.write_bytes(WEBP)
+    library = _library(hass)
+    await library.async_read()
+    assert original.read_bytes() == WEBP
+    library._client.async_get_tracked_collection_entries.return_value = (_snap(1),)
+    await library.async_read()
+    assert not original.exists()
+    await library.async_shutdown()
+
+
+async def test_unrecorded_delete_retries_local_failure_on_load(hass, folder):
+    folder.mkdir(parents=True)
+    original = folder / f"{_id(1)}.webp"
+    original.write_bytes(WEBP)
+    library = _library(hass)
+    library._client.async_delete_photo = AsyncMock()
+    unlink = Path.unlink
+
+    def blocked(path, *args, **kwargs):
+        if path == original:
+            raise PermissionError(errno.EACCES, "denied")
+        return unlink(path, *args, **kwargs)
+
+    with patch.object(Path, "unlink", blocked), pytest.raises(OSError):
+        await library.async_delete(_id(1))
+    library._client.async_delete_photo.assert_awaited_once_with(_id(1))
+    await library.async_shutdown()
+    loaded = _library(hass)
+    loaded._client.async_delete_photo = AsyncMock()
+    with patch.object(Path, "unlink", blocked):
+        await loaded.async_load()
+    assert original.exists()
+    await loaded.async_read()
+    assert not original.exists()
+    loaded._client.async_delete_photo.assert_not_awaited()
+    await loaded.async_shutdown()
+
+
+def test_invalid_pending_deletions_are_ignored():
+    assert photo_library._decode_pending(None) == set()
+    assert photo_library._decode_pending([None, 7, "../private"]) == set()

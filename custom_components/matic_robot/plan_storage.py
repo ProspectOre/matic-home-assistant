@@ -9,11 +9,9 @@ from __future__ import annotations
 from typing import Any, override
 
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers.storage import Store
-from homeassistant.util.file import WriteError
-from homeassistant.util.json import SerializationError
 
 from .const import DOMAIN
+from .raising_store import RaisingStore
 
 STORAGE_VERSION = 1
 
@@ -30,23 +28,22 @@ class PlanStoreTooOldError(HomeAssistantError):
     """The plan file predates 1.13; a release before 0.5.1 saved it."""
 
 
-class CleaningPlanStore(Store[dict[str, Any]]):
-    """Private plan storage that reads 1.13 and refuses every other version."""
+class PlanRaisingStore(RaisingStore):
+    """Report plan and schedule write failures using the plan translation."""
 
     @override
-    async def _async_write_data(self, data: dict[str, Any]) -> None:
-        """Make a failed write fail the commit that asked for it."""
-        try:
-            await super()._async_write_data(data)
-        except SerializationError, WriteError:
-            # Store otherwise logs these errors and returns a successful await.
-            # Keep its atomic writer and locks, but do not acknowledge a failed
-            # commit or expose serialization payloads in a service error.
-            raise HomeAssistantError(
-                "Cleaning plan state could not be saved",
-                translation_domain=DOMAIN,
-                translation_key="plan_state_unsaved",
-            ) from None
+    def _write_error(self) -> HomeAssistantError:
+        return HomeAssistantError(
+            self.write_error_message,
+            translation_domain=DOMAIN,
+            translation_key="plan_state_unsaved",
+        )
+
+
+class CleaningPlanStore(PlanRaisingStore):
+    """Private plan storage that reads 1.13 and refuses every other version."""
+
+    write_error_message = "Cleaning plan state could not be saved"
 
     @override
     async def _async_migrate_func(

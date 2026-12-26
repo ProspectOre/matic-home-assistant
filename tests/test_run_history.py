@@ -349,7 +349,7 @@ def _session(**changes) -> CleaningSession:
         "ended_at": ENDED,
         "duration_seconds": 2400,
         "rooms": ("Kitchen", "Hall", "Bath", "Den", "Attic", "Porch"),
-        "room_durations": (),
+        "room_durations": (("Porch", 5),),
         "completed": None,
         "completed_rooms": ("Porch",),
         "mode_results": (

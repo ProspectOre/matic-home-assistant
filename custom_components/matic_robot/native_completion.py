@@ -225,7 +225,7 @@ def leg_room_results(
     rooms: Sequence[CleaningRoom],
     room_ids: Collection[str],
     observed: Mapping[str, str] | None = None,
-) -> tuple[dict[str, tuple[str, int | None]], dict[str, RobotEnded]]:
+) -> tuple[dict[str, tuple[str | None, int | None]], dict[str, RobotEnded]]:
     """Return a leg record's credit for ``room_ids`` and the rooms it left unfinished.
 
     Credit maps ``room_id -> (ended_at, duration_seconds)`` for each room the
@@ -236,7 +236,14 @@ def leg_room_results(
     ended_at = session.ended_at
     assert isinstance(ended_at, str)
     observed = observed or {}
-    evidence: dict[str, tuple[str, int | None]] = {}
+    started = dt_util.parse_datetime(session.started_at or "")
+    ended_dt = dt_util.parse_datetime(ended_at)
+    crosses_day = (
+        started is not None
+        and ended_dt is not None
+        and dt_util.as_local(started).date() != dt_util.as_local(ended_dt).date()
+    )
+    evidence: dict[str, tuple[str | None, int | None]] = {}
     robot_ended: dict[str, RobotEnded] = {}
     for room in rooms:
         if room.room_id not in room_ids:
@@ -257,7 +264,12 @@ def leg_room_results(
             and not isinstance(duration, bool)
             and duration > 0
         ):
-            evidence[room.room_id] = (ended_at, duration)
+            finish: str | None
+            if room.room_id in observed:
+                finish = cleaned_at(observed[room.room_id], ended_at)
+            else:
+                finish = None if crosses_day else ended_at
+            evidence[room.room_id] = (finish, duration)
         elif room.room_id in observed and cleaned_before_change(session, room.name):
             # The robot gave no duration for it.
             evidence[room.room_id] = (

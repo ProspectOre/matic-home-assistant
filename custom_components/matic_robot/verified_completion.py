@@ -20,7 +20,8 @@ from homeassistant.util import dt as dt_util
 from . import daily_room_limit
 from .cadence_accounting import apply_verified_cadence, managed_completion_id
 from .plan_model import CleaningRoom, stored_count
-from .plan_timing import record_duration_sample
+from .plan_records import ActivePlan
+from .plan_timing import active_elapsed_seconds, record_duration_sample
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,6 +47,22 @@ class VerifiedCompletion:
     # Native history can arrive after the room map changed; its cadence credit
     # then needs the schedule's room identity to still match.
     native: bool
+    time_unknown: bool = False
+
+
+def completion_duration(
+    duration: int | None,
+    active: ActivePlan | None,
+    plan_id: str,
+    room_id: str,
+    now: datetime,
+) -> int | None:
+    """Prefer native time, then the elapsed time for this active room."""
+    if isinstance(duration, int) and not isinstance(duration, bool) and duration > 0:
+        return duration
+    if active is not None and active.plan_id == plan_id and active.room_id == room_id:
+        return active_elapsed_seconds(active, now) or None
+    return None
 
 
 def global_room(robot: dict[str, Any], room_id: str, name: str) -> dict[str, Any]:
@@ -66,15 +83,20 @@ def record_verified_completion(
     now: datetime,
 ) -> None:
     """Write one verified completion into every projection that counts it."""
-    daily_room_limit.record_completion(
-        robot,
-        completion.room_id,
-        completion.identity,
-        completion.completed_at,
-        now=now,
-        run_id=completion.run_id,
-        session_hash=completion.session_hash,
-    )
+    if completion.time_unknown:
+        daily_room_limit.record_unknown_completion_time(
+            robot, completion.room_id, now=now, session_hash=completion.session_hash
+        )
+    else:
+        daily_room_limit.record_completion(
+            robot,
+            completion.room_id,
+            completion.identity,
+            completion.completed_at,
+            now=now,
+            run_id=completion.run_id,
+            session_hash=completion.session_hash,
+        )
     duration = completion.duration_seconds
     if duration is not None:
         record_duration_sample(

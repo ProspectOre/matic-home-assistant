@@ -122,11 +122,11 @@ attributes. See [privacy](privacy.md) for stored data and event data.
 
 ## Schedules
 
-**Schedules** is a read-only calendar of the robot's own weekly schedules, in each
-schedule's time zone (else the robot's), and of the [plans Home Assistant
-starts](schedules.md), by the plan's name. The robot stores no end time, so each run is a
-one-hour block. Descriptions give the cleaning mode, rooms and order. Switched-off schedules
-are hidden; details stay out of Recorder. Matic Map shows the next run on **Home**.
+**Schedules** shows the robot's cleaning schedules and [scheduled plans](schedules.md).
+It leaves out refills and switched-off schedules. This read-only calendar uses each
+schedule's time zone or the robot's. Runs fill one hour because the robot gives no end time.
+Descriptions list the mode, rooms and order. Details stay out of Recorder.
+Matic Map shows the next run on **Home**.
 
 ## Matic Cues
 

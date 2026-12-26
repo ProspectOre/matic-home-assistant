@@ -814,7 +814,7 @@ async def _async_settle_ended_leg(
     leg: list[CleaningRoom],
     dispatched_at: datetime,
     session_hash: str | None,
-    evidence: dict[str, tuple[str, int | None]],
+    evidence: dict[str, tuple[str | None, int | None]],
     robot_ended: dict[str, RobotEnded],
     completion_sessions: list[str],
 ) -> str:

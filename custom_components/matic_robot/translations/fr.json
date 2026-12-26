@@ -3139,6 +3139,14 @@
           "name": "Ignorer le délai",
           "description": "Démarre même si une tournée a eu lieu pendant le délai défini dans les réglages de l’intégration. À utiliser pour une tournée demandée par une personne, par exemple avec un bouton, pas pour une tournée lancée par un capteur."
         },
+        "question": {
+          "name": "Question",
+          "description": "Question envoyée avec chaque photo complète à l’entité de tâche IA choisie. Son fournisseur peut utiliser le cloud."
+        },
+        "ai_task_entity_id": {
+          "name": "Entité de tâche IA",
+          "description": "Destination explicite de la photo complète et de la question. Son fournisseur peut utiliser le cloud."
+        },
         "full_resolution": {
           "name": "Envoyer la photo complète",
           "description": "Par défaut, la réponse et l’événement utilisent un aperçu pixelisé. N’activez ceci que si les photos en pleine résolution conviennent aux destinataires."

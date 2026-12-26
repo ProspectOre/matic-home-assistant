@@ -2477,7 +2477,7 @@ async def test_history_management_views_use_bounded_contracts() -> None:
         return_value={"generation": 8, "request_id": "rename-1"}
     )
     runtime.slam_history.async_export = AsyncMock(
-        return_value={"format": "matic-map-archive", "version": 1, "records": []}
+        return_value=b'{"format":"matic-map-archive","version":1,"records":[]}'
     )
     runtime.slam_history.async_import = AsyncMock(
         return_value={
@@ -2535,7 +2535,7 @@ async def test_history_management_views_use_bounded_contracts() -> None:
     )
     assert json.loads(exported.body)["format"] == "matic-map-archive"
     runtime.slam_history.async_export.assert_awaited_with(
-        ["a" * 32], expected_generation=7
+        ["a" * 32], expected_generation=7, as_bytes=True
     )
 
     archive = {"format": "matic-map-archive", "version": 1, "records": []}
