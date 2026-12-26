@@ -233,6 +233,7 @@ class Robot:
             heading_to_sink=False,
             waiting_for_refill=False,
             blocking_error_codes=(),
+            lid_open=False,
         )
         self.lock = asyncio.Lock()
         self.stop_pending = MagicMock(return_value=False)
@@ -422,7 +423,7 @@ WAITS: dict[str, list[Callable[[Robot], None]]] = {
         lambda robot: setattr(robot.stop_pending, "return_value", True),
         lambda robot: setattr(robot.recovery_run, "return_value", object()),
     ],
-    "robot_problem": [_set("blocking_error_codes", (1,))],
+    "robot_problem": [_set("blocking_error_codes", (1,)), _set("lid_open")],
     "map_unavailable": [
         lambda robot: setattr(robot.session.floor, "value", None),
         lambda robot: setattr(robot.session.floor.value, "rooms", []),

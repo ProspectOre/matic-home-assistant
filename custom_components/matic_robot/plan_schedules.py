@@ -708,7 +708,9 @@ class PlanScheduleRunner:
             return "robot_unavailable"
         if self._busy(now):
             return "robot_busy"
-        if session.state.value.operational.blocking_error_codes:
+        operational = session.state.value.operational
+        # An open lid stops no clean under way, but nothing new starts under one.
+        if operational.blocking_error_codes or operational.lid_open:
             return "robot_problem"
         return self._plan_obstacle(plan_id, vacuum)
 
