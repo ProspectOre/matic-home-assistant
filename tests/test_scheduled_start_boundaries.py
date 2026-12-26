@@ -165,3 +165,18 @@ async def test_enabled_cleaning_without_time_holds_schedule(robot: Robot) -> Non
     await robot.at(NINE)
     assert robot.schedules.waiting == {"s-1": "robot_unavailable"}
     assert robot.calls == []
+
+
+@pytest.mark.parametrize(
+    "key", ["unknown_plan", "daily_room_limit_reached", "area_map_changed"]
+)
+async def test_rejection_before_run_is_not_an_uncertain_send(
+    robot: Robot, key: str
+) -> None:
+    robot.refusal = ServiceValidationError("refused", translation_key=key)
+    last = await robot.at(NINE)
+    assert last is not None and last.reason == "not_started"
+    await robot.schedules.async_load()
+    assert robot.schedules.all[0].last == last
+    await robot.at(NINE + MINUTE)
+    assert len(robot.calls) == 1

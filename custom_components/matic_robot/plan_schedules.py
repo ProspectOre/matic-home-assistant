@@ -42,7 +42,7 @@ from .occupancy import entry_vacuum_entity_id
 from .plan_model import PlanRoomsHeldError, plan_setting
 from .scheduled_start import (
     ScheduledStartDeferred,
-    ScheduledStartEnded,
+    ScheduledStartUnconfirmed,
     deferred_guard_reason,
 )
 from .service_names import SERVICE_RUN_SELECTED_PLAN
@@ -646,17 +646,19 @@ class PlanScheduleRunner:
         except ScheduledStartDeferred as err:
             await self._schedules.async_defer(claim, previous, err.reason)
             return False
-        except ScheduledStartEnded:
-            last = LastStart(at, "skipped", "not_started")
         except HomeAssistantError as err:
+            # Validation can reject the call before the run task exists.
             if (
-                not context.attempted
-                and not context.sent
-                and getattr(err, "translation_key", None) == "robot_unavailable"
+                context.attempted
+                or context.sent
+                or isinstance(err, ScheduledStartUnconfirmed)
             ):
+                last = LastStart(at, "skipped", "unconfirmed")
+            elif getattr(err, "translation_key", None) == "robot_unavailable":
                 await self._schedules.async_defer(claim, previous, "robot_unavailable")
                 return False
-            last = LastStart(at, "skipped", "unconfirmed")
+            else:
+                last = LastStart(at, "skipped", "not_started")
         else:
             last = LastStart(at, "started")
         try:

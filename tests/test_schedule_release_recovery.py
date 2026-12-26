@@ -6,7 +6,10 @@ from unittest.mock import patch
 import pytest
 from homeassistant.exceptions import HomeAssistantError
 
-from custom_components.matic_robot.scheduled_start import ScheduledStartDeferred
+from custom_components.matic_robot.scheduled_start import (
+    ScheduledStartDeferred,
+    ScheduledStartUnconfirmed,
+)
 from tests.test_plan_schedules import MINUTE, NINE, Robot, _schedule
 from tests.test_plan_schedules import robot as robot
 from tests.test_plan_schedules import utc as utc
@@ -121,7 +124,7 @@ async def test_failed_result_write_is_retried_without_another_start(
         await save(data)
 
     if uncertain:
-        robot.refusal = HomeAssistantError()
+        robot.refusal = ScheduledStartUnconfirmed()
     with patch.object(store._store, "async_save", write):
         await robot.at(NINE)
         await robot.at(NINE + MINUTE)

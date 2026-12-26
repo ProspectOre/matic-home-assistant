@@ -563,7 +563,7 @@ async def test_a_time_missed_by_more_than_an_hour_is_skipped(robot: Robot) -> No
 
 async def test_a_refused_start_is_not_repeated(robot: Robot) -> None:
     robot.refusal = HomeAssistantError()
-    assert await robot.at(NINE) == LastStart(NINE, "skipped", "unconfirmed")
+    assert await robot.at(NINE) == LastStart(NINE, "skipped", "not_started")
     await robot.at(NINE + MINUTE)
     assert len(robot.calls) == 1
 
