@@ -21,7 +21,7 @@ from .hermes_sim import STOP_PAYLOAD, SimulatedRobot
 from .plan_run import VACUUM, PlanRun
 
 
-class _HeldSaves:
+class HeldSaves:
     """Plan saves that wait until the test lets the disk go on."""
 
     def __init__(self) -> None:
@@ -31,8 +31,8 @@ class _HeldSaves:
 
 
 @contextmanager
-def _held_saves() -> Iterator[_HeldSaves]:
-    held = _HeldSaves()
+def held_saves() -> Iterator[HeldSaves]:
+    held = HeldSaves()
     write = Store._async_write_data
 
     async def slow(store: Store[Any], *args: Any) -> None:
@@ -51,13 +51,13 @@ def _held_saves() -> Iterator[_HeldSaves]:
 
 
 @pytest.fixture
-async def held(plan: PlanRun) -> AsyncIterator[_HeldSaves]:
+async def held(plan: PlanRun) -> AsyncIterator[HeldSaves]:
     await plan.start("Kitchen")
-    with _held_saves() as saves:
+    with held_saves() as saves:
         yield saves
 
 
-async def _stop_received(robot: SimulatedRobot, since: int) -> None:
+async def stop_received(robot: SimulatedRobot, since: int) -> None:
     async with asyncio.timeout(5):
         # The simulator has no event for one received command.
         while STOP_PAYLOAD not in robot.received()[since:]:  # noqa: ASYNC110
@@ -74,14 +74,14 @@ async def test_stop_is_sent_while_its_save_waits(
     hass: HomeAssistant,
     plan: PlanRun,
     robot: SimulatedRobot,
-    held: _HeldSaves,
+    held: HeldSaves,
     service: tuple[str, str],
 ) -> None:
     since = len(robot.received())
     stop = hass.async_create_task(
         hass.services.async_call(*service, {"entity_id": VACUUM}, blocking=True)
     )
-    await _stop_received(robot, since)
+    await stop_received(robot, since)
     assert held.waiting.is_set()
     assert not stop.done()
 
@@ -97,7 +97,7 @@ async def test_stop_reports_a_save_that_fails_after_it_was_sent(
     hass: HomeAssistant,
     plan: PlanRun,
     robot: SimulatedRobot,
-    held: _HeldSaves,
+    held: HeldSaves,
     service: tuple[str, str],
 ) -> None:
     since = len(robot.received())
@@ -105,7 +105,7 @@ async def test_stop_reports_a_save_that_fails_after_it_was_sent(
     stop = hass.async_create_task(
         hass.services.async_call(*service, {"entity_id": VACUUM}, blocking=True)
     )
-    await _stop_received(robot, since)
+    await stop_received(robot, since)
     held.release.set()
     with pytest.raises(HomeAssistantError):
         await stop

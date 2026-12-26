@@ -51,6 +51,8 @@ One scheduled plan has run on a real robot. See
 - Stop and Pause no longer wait until Home Assistant has confirmed a start.
 - An immediate Stop is sent before Home Assistant saves it, so a slow or full disk can't
   hold it back. If the robot's answer is lost, it is still sent home once it has stopped.
+- If Home Assistant goes down just after a Stop or **Return to dock**, it remembers the
+  Stop and doesn't carry the plan on when it is back.
 - If the robot hasn't answered a start after 20 seconds, the dashboard card and the
   household view say so and keep Stop available.
 - After a Pause during a start, Matic Map no longer says that it couldn't confirm the
