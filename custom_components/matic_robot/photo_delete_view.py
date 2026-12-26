@@ -7,6 +7,7 @@ from uuid import NIL, UUID
 
 from aiohttp import web
 from homeassistant.components.http.decorators import require_admin
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.http import KEY_HASS, HomeAssistantView
 
 from .client import MaticError
@@ -23,27 +24,30 @@ class MaticPhotoDeleteView(HomeAssistantView):
     async def delete(
         self, request: web.Request, entry_id: str, photo_id: str
     ) -> web.Response:
-        """Answer 204 once it is gone, or 409 when the robot didn't confirm it.
-
-        404 means the ID or the robot is unknown, or the robot was unloaded
-        before Home Assistant's copy was deleted.
-        """
+        """Acknowledge removal only after both copies have gone."""
         runtime = runtime_for_entry(request.app[KEY_HASS], entry_id)
-        try:
-            deleted = (
-                runtime is not None
-                and _is_photo_id(photo_id)
-                and await runtime.photos.async_delete(photo_id)
+        if runtime is None or not _is_photo_id(photo_id):
+            return web.Response(
+                status=HTTPStatus.NOT_FOUND, headers=PRIVATE_NO_STORE_HEADERS
             )
+        try:
+            deleted = await runtime.photos.async_delete(photo_id)
         except MaticError:
             return self.json(
                 {"error": "unconfirmed"},
                 HTTPStatus.CONFLICT,
                 headers=PRIVATE_NO_STORE_HEADERS,
             )
+        except OSError, HomeAssistantError:
+            deleted = False
+        if not deleted:
+            return self.json(
+                {"error": "local_cleanup_failed"},
+                HTTPStatus.SERVICE_UNAVAILABLE,
+                headers=PRIVATE_NO_STORE_HEADERS,
+            )
         return web.Response(
-            status=HTTPStatus.NO_CONTENT if deleted else HTTPStatus.NOT_FOUND,
-            headers=PRIVATE_NO_STORE_HEADERS,
+            status=HTTPStatus.NO_CONTENT, headers=PRIVATE_NO_STORE_HEADERS
         )
 
 

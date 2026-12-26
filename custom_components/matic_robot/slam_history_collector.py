@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections.abc import Callable
 from functools import partial
 from hashlib import sha256
@@ -10,6 +11,7 @@ from time import monotonic
 
 from google.protobuf.message import DecodeError
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 
 from .client import (
     FloorPlan,
@@ -23,6 +25,8 @@ from .slam_decoded_map import SlamMapIdentity
 from .slam_history import MIN_HISTORY_INTERVAL_SECONDS, SlamHistoryStore
 from .slam_history_format import SlamHistorySnapshot, map_session_key_for_frame
 from .slam_map_store import MAP_SETTLE_SECONDS, SlamMapStore
+
+_LOGGER = logging.getLogger(__name__)
 
 
 async def async_collect_slam_history(
@@ -98,12 +102,20 @@ async def async_collect_slam_history(
             map_key = map_session_key_for_frame(
                 identity.mission_id, current_floor_plan.partition_id_wire
             )
-            await history.async_add(
-                scene,
-                revision,
-                mission_token=identity.mission_token,
-                map_session_key=map_key,
-            )
+            try:
+                await history.async_add(
+                    scene,
+                    revision,
+                    mission_token=identity.mission_token,
+                    map_session_key=map_key,
+                )
+            except HomeAssistantError:
+                _LOGGER.warning("Could not save map history; retrying later")
+                last_attempt = None
+                # A stationary map may never emit another update. Retry after
+                # the normal interval even when the map keeps changing.
+                await asyncio.sleep(MIN_HISTORY_INTERVAL_SECONDS)
+                changed.set()
     finally:
         for remove_listener in remove_listeners:
             remove_listener()

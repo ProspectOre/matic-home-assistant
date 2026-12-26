@@ -493,11 +493,7 @@ async def test_a_refill_goes_first(robot: Robot) -> None:
 )
 async def test_other_refills_hold_nothing_up(robot: Robot, refill: Any) -> None:
     robot.refills.return_value = (refill,)
-    if refill.schedule.minute_of_day is None:
-        assert await robot.at(NINE) is None
-        assert robot.schedules.waiting == {"s-1": "robot_unavailable"}
-    else:
-        assert await robot.at(NINE) == LastStart(NINE, "started")
+    assert await robot.at(NINE) == LastStart(NINE, "started")
 
 
 async def test_a_robot_without_refill_schedules_starts(robot: Robot) -> None:

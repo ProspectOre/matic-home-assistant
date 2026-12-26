@@ -249,6 +249,7 @@ async def test_a_photo_that_reads_back_wrong_is_not_recorded(
     assert await hass.async_add_executor_job(lambda: [*folder.iterdir()]) == []
     issue = ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_ID)
     assert issue.translation_key == "photo_storage_failed"
+    await library.async_shutdown()
 
 
 async def test_old_and_overflowing_photos_are_removed_but_starred_ones_kept(
@@ -375,6 +376,7 @@ async def test_removing_the_robot_erases_its_photos(
         await library.async_read()
     assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_ID) is not None
 
+    await library.async_shutdown()
     await async_remove_photos(hass, ENTRY_ID)
 
     assert not await hass.async_add_executor_job(folder.exists)

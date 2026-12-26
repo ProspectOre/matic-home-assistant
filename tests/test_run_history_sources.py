@@ -195,3 +195,76 @@ def test_a_takeover_is_named_only_when_both_missions_are_identified() -> None:
     )
     assert "session_hash" not in robot["run_history"][0]
     assert "taken_over_by" not in _run_1(robot, [schedule])
+
+
+def test_known_app_clean_inside_managed_run_is_separate() -> None:
+    robot = _taken_over()
+    robot["run_history"][0]["ending"] = "finished"
+    # The command UUID identifies this app clean even inside a plan window.
+    app = _task(APP, "2026-10-29T16:10:00+00:00", "2026-10-29T16:20:00+00:00", "app")
+    entries = history_entries(robot, [app], manual=lambda _: False)
+    assert {entry["id"] for entry in entries} == {"run-1", native_run_id(APP)}
+    assert (
+        next(entry for entry in entries if entry["source"] == "home_assistant")[
+            "thumbnail"
+        ]
+        is None
+    )
+
+
+def test_claimed_legs_share_their_run_without_claiming_other_runs() -> None:
+    robot = _taken_over()
+    robot["run_history"][0]["ending"] = "finished"
+    robot["managed_native_sessions"] = {
+        native_session_hash(OWN): {"run_id": "run-1"},
+        native_session_hash(APP): {"run_id": "run-1"},
+        native_session_hash(SCHEDULE): {"run_id": "other-run"},
+    }
+    records = [
+        _task(key, "2026-10-29T16:10:00+00:00", "2026-10-29T16:20:00+00:00", "app")
+        for key in (OWN, APP, SCHEDULE)
+    ]
+    entries = history_entries(robot, records, manual=lambda _: False)
+    assert {entry["id"] for entry in entries} == {"run-1", native_run_id(SCHEDULE)}
+    assert next(entry for entry in entries if entry["id"] == "run-1")[
+        "thumbnail"
+    ] == native_run_id(OWN)
+
+
+def test_direct_home_assistant_clean_is_separate_from_overlapping_plan() -> None:
+    robot = _taken_over()
+    robot["run_history"][0]["ending"] = "finished"
+    # A direct Home Assistant command has a claim without a managed run ID.
+    robot["managed_native_sessions"] = {native_session_hash(APP): {"run_id": None}}
+    direct = _task(APP, "2026-10-29T16:10:00+00:00", "2026-10-29T16:20:00+00:00", "app")
+    entries = history_entries(robot, [direct], manual=lambda _: False)
+    assert {entry["id"] for entry in entries} == {"run-1", native_run_id(APP)}
+    assert (
+        next(entry for entry in entries if entry["id"] == "run-1")["thumbnail"] is None
+    )
+
+
+def test_legacy_plan_without_identity_keeps_overlap_fallback() -> None:
+    robot = _taken_over(None)
+    robot["run_history"][0]["ending"] = "finished"
+    native = _task(APP, "2026-10-29T16:10:00+00:00", "2026-10-29T16:20:00+00:00", "app")
+    for claims in ({}, {native_session_hash(APP): {"at": STARTED}}):
+        robot["managed_native_sessions"] = claims
+        entries = history_entries(robot, [native], manual=lambda _: False)
+        assert [entry["id"] for entry in entries] == ["run-1"]
+        assert entries[0]["thumbnail"] == native_run_id(APP)
+
+
+def test_finished_plan_uses_its_claims_without_a_takeover_checkpoint() -> None:
+    robot = _robot()
+    append_run_history(
+        robot, _last(outcome="completed", reason_code="all_rooms_verified")
+    )
+    assert "session_hash" not in robot["run_history"][0]
+    robot["managed_native_sessions"] = {native_session_hash(OWN): {"run_id": "run-1"}}
+    app = _task(APP, "2026-10-29T16:10:00+00:00", "2026-10-29T16:20:00+00:00", "app")
+    entries = history_entries(robot, [app, _OWN], manual=lambda _: False)
+    assert {entry["id"] for entry in entries} == {"run-1", native_run_id(APP)}
+    plan = next(entry for entry in entries if entry["id"] == "run-1")
+    assert plan["thumbnail"] == native_run_id(OWN)
+    assert "taken_over_by" not in plan

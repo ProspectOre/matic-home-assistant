@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable, Coroutine
+import logging
+from collections.abc import Awaitable, Callable, Coroutine
 from dataclasses import dataclass, field
 from functools import partial
 from typing import Any
@@ -89,6 +90,41 @@ from .wifi_survey import WifiSurveyStore
 from .workspace_socket import workspace_socket
 
 __all__ = ["async_migrate_entry"]
+
+_LOGGER = logging.getLogger(__name__)
+
+
+type _CleanupStep = tuple[str, Callable[[], Awaitable[None]]]
+
+
+def _store_shutdowns(
+    photos: PhotoLibrary | None,
+    wifi_survey: WifiSurveyStore | None,
+    slam_history: SlamHistoryStore | None,
+    slam_map: SlamMapStore | None,
+) -> list[_CleanupStep]:
+    """A setup failure can leave only some of the stores open."""
+    steps: list[_CleanupStep] = []
+    if photos is not None:
+        steps.append(("photo library", photos.async_shutdown))
+    if wifi_survey is not None:
+        steps.append(("Wi-Fi survey", wifi_survey.async_shutdown))
+    if slam_history is not None:
+        steps.append(("map history", slam_history.async_shutdown))
+    if slam_map is not None:
+        steps.append(("map", slam_map.async_shutdown))
+    return steps
+
+
+async def _async_cleanup(steps: list[_CleanupStep]) -> None:
+    """Finish independent shutdown steps even if one final write fails."""
+    for name, step in steps:
+        try:
+            await step()
+        except Exception as err:
+            _LOGGER.warning(
+                "Could not finish %s during cleanup (%s)", name, type(err).__name__
+            )
 
 
 @dataclass(slots=True)
@@ -337,15 +373,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: MaticConfigEntry) -> boo
         _start_collectors(hass, entry)
         PlanScheduleRunner(hass, entry).async_start()
     except BaseException:
-        if photos is not None:
-            await photos.async_shutdown()
-        if wifi_survey is not None:
-            await wifi_survey.async_shutdown()
-        if slam_history is not None:
-            await slam_history.async_shutdown()
-        if slam_map is not None:
-            await slam_map.async_shutdown()
-        await session.async_stop()
+        cleanup = _store_shutdowns(photos, wifi_survey, slam_history, slam_map)
+        cleanup.append(("robot session", session.async_stop))
+        await _async_cleanup(cleanup)
         raise
     # The photo source starts with the first photo staged; until then there
     # is no entry state to restore.
@@ -437,16 +467,25 @@ async def async_unload_entry(hass: HomeAssistant, entry: MaticConfigEntry) -> bo
             f"{DOMAIN} managed run recovery after unload failure",
         )
     if unload_ok:
+        cleanup: list[_CleanupStep] = []
         if (photo_source := existing_photo_attachment_source(hass)) is not None:
-            await photo_source.async_release_entry(entry.entry_id)
-        await entry.runtime_data.room_catalog.async_flush()
-        await entry.runtime_data.run_trails.async_shutdown()
-        await entry.runtime_data.wifi_survey.async_shutdown()
-        await entry.runtime_data.photos.async_shutdown()
-        await entry.runtime_data.slam_history.async_shutdown()
-        await entry.runtime_data.slam_map.async_shutdown()
+            cleanup.append(
+                (
+                    "photo attachments",
+                    partial(photo_source.async_release_entry, entry.entry_id),
+                )
+            )
+        data = entry.runtime_data
+        cleanup.append(("room catalog", data.room_catalog.async_flush))
+        cleanup.append(("run trails", data.run_trails.async_shutdown))
+        cleanup.extend(
+            _store_shutdowns(
+                data.photos, data.wifi_survey, data.slam_history, data.slam_map
+            )
+        )
+        await _async_cleanup(cleanup)
+        await data.session.async_stop()
         clear_slam_scene_cache(hass, entry.entry_id)
-        await entry.runtime_data.session.async_stop()
     return unload_ok
 
 

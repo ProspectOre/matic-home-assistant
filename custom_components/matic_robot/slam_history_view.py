@@ -13,7 +13,12 @@ from typing import Any, cast
 
 from aiohttp import web
 from homeassistant.components.http.decorators import require_admin
-from homeassistant.helpers.http import KEY_HASS, HomeAssistantView
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.http import (
+    KEY_HASS,
+    MIN_COMPRESSED_RESPONSE_SIZE,
+    HomeAssistantView,
+)
 
 from .http import (
     HISTORY_API_URL,
@@ -25,6 +30,7 @@ from .http import (
     PRIVATE_NO_STORE_HEADERS,
     history_scene_api_url,
     runtime_for_entry,
+    storage_error_response,
 )
 from .map_schema import (
     HistoryCaptureResponse,
@@ -109,6 +115,8 @@ class MaticSlamHistoryCurrentView(HomeAssistantView):
                     return self.json(response, headers=PRIVATE_NO_STORE_HEADERS)
         except HistoryRequestError as err:
             return _history_error(err)
+        except HomeAssistantError:
+            return storage_error_response()
         except OSError:
             return web.json_response(
                 {"error": "current-map-capture-failed"},
@@ -334,6 +342,8 @@ class MaticSlamHistoryManageView(HomeAssistantView):
             )
         except HistoryRequestError as err:
             return _history_error(err)
+        except HomeAssistantError:
+            return storage_error_response()
         return self.json(result, headers=PRIVATE_NO_STORE_HEADERS)
 
 
@@ -362,12 +372,24 @@ class MaticSlamHistoryExportView(HomeAssistantView):
                 or not isinstance(generation, int)
             ):
                 raise HistoryRequestError("invalid-history-export-selection")
-            result = await runtime.slam_history.async_export(
-                record_ids, expected_generation=generation
+            encoded = cast(
+                bytes,
+                await runtime.slam_history.async_export(
+                    record_ids, expected_generation=generation, as_bytes=True
+                ),
             )
         except HistoryRequestError as err:
             return _history_error(err)
-        return self.json(result, headers=PRIVATE_NO_STORE_HEADERS)
+        # Match HomeAssistantView.json without re-encoding a large archive.
+        response = web.Response(
+            body=encoded,
+            content_type="application/json",
+            headers=PRIVATE_NO_STORE_HEADERS,
+            zlib_executor_size=32 * 1024,
+        )
+        if len(encoded) > MIN_COMPRESSED_RESPONSE_SIZE:
+            response.enable_compression()
+        return response
 
 
 class MaticSlamHistoryImportView(HomeAssistantView):
@@ -408,6 +430,8 @@ class MaticSlamHistoryImportView(HomeAssistantView):
             )
         except HistoryRequestError as err:
             return _history_error(err)
+        except HomeAssistantError:
+            return storage_error_response()
         return self.json(result, headers=PRIVATE_NO_STORE_HEADERS)
 
 

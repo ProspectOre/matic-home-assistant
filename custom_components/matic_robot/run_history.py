@@ -449,10 +449,7 @@ def native_entry(
 ) -> RunEntry:
     """Project one robot history record of a clean that was no managed run."""
     session = record.session
-    rooms: list[RunItem] = [
-        {"name": _name(name, "Room"), "result": _native_room_result(session, name)}
-        for name in session.rooms[:MAX_HISTORY_ROOMS]
-    ]
+    rooms = _native_rooms(session)
     entry: RunEntry = {
         "id": native_run_id(record.key),
         "source": "robot",
@@ -496,8 +493,8 @@ def history_entries(
 ) -> list[RunEntry]:
     """Merge managed runs and robot-started sessions, newest first.
 
-    A robot session that overlaps a managed run is that run's own mission, so
-    it is left out instead of being listed twice.
+    Match the session identity to a run before using its picture. Older runs
+    without recorded identities still use the overlap rule.
     """
     entries = [
         managed_entry(run, manual=manual(run.get("plan_id")))
@@ -513,10 +510,8 @@ def history_entries(
                 history_record(robot, last_run), manual=manual(last_run.plan_id)
             )
         )
-    # A run still in progress owns every mission that starts after it. A run
-    # that another task took over owns only the missions that ended with it
-    # and its own last mission, which can end a moment later on the robot's
-    # clock; the takeover task outlasts the run and is listed on its own.
+    # A run's own last mission can end a moment after the run on the
+    # robot's clock. The takeover task outlasts it and is listed separately.
     windows = [
         (
             start,
@@ -533,6 +528,13 @@ def history_entries(
         for run in run_history(robot)
         if "session_hash" in run
     }
+    claims = _mapping(robot.get("managed_native_sessions"))
+    identified_runs = set(own_missions)
+    identified_runs.update(
+        run_id
+        for value in claims.values()
+        if isinstance(run_id := _mapping(value).get("run_id"), str)
+    )
     takeovers: list[_Takeover] = []
     for record in native:
         entry = native_entry(record, robot)
@@ -552,8 +554,23 @@ def history_entries(
             for since, until, taken_over, managed in windows
             if start <= until and since <= end
         ]
+        claim = _mapping(claims.get(mission)) if mission is not None else {}
         owner = next(
-            (managed for _, outlasted, managed in overlapping if not outlasted), None
+            (
+                managed
+                for _, outlasted, managed in overlapping
+                if not outlasted
+                and (
+                    mission is None
+                    or own_missions.get(managed["id"]) == mission
+                    or (mission in claims and claim.get("run_id") == managed["id"])
+                    or (
+                        managed["id"] not in identified_runs
+                        and (mission not in claims or "run_id" not in claim)
+                    )
+                )
+            ),
+            None,
         )
         if owner is None:
             entries.append(entry)
@@ -609,10 +626,49 @@ def _nothing_cleaned(items: Sequence[RunItem]) -> bool:
     return bool(results) and results <= {"unreachable", "interrupted"}
 
 
-def _native_room_result(session: CleaningSession, name: str) -> str:
-    results = [result for result in session.mode_results if result.room == name]
+def _native_rooms(session: CleaningSession) -> list[RunItem]:
+    """Keep distinct native room IDs even when their display names coincide."""
+    rooms: list[RunItem] = []
+    for name in session.rooms[:MAX_HISTORY_ROOMS]:
+        ids = tuple(
+            dict.fromkeys(
+                result.room_id for result in session.mode_results if result.room == name
+            )
+        ) or (None,)
+        for room_id in ids:
+            if len(rooms) >= MAX_HISTORY_ROOMS:
+                return rooms
+            rooms.append(
+                {
+                    "name": _name(name, "Room"),
+                    "result": _native_room_result(session, name, room_id),
+                }
+            )
+    return rooms
+
+
+def _native_room_result(
+    session: CleaningSession, name: str, room_id: str | None
+) -> str:
+    results = [
+        result
+        for result in session.mode_results
+        if (
+            result.room_id == room_id
+            if room_id is not None
+            else result.room_id is None and result.room == name
+        )
+    ]
     if not results:
-        return "completed" if name in session.completed_rooms else "unknown"
+        return (
+            "completed"
+            if name in session.completed_rooms
+            and any(
+                room == name and type(duration) is int and duration > 0
+                for room, duration in session.room_durations
+            )
+            else "unknown"
+        )
     statuses = {result.status for result in results}
     # A mode the session ran with no result for this room is unknown, as in
     # the client decoder; it can still show partial, never done or not started.
@@ -622,7 +678,14 @@ def _native_room_result(session: CleaningSession, name: str) -> str:
     if None in statuses or (missing and statuses in ({"completed"}, {"unattempted"})):
         return "unknown"
     if statuses == {"completed"}:
-        return "completed"
+        return (
+            "completed"
+            if all(
+                type(result.duration_seconds) is int and result.duration_seconds > 0
+                for result in results
+            )
+            else "unknown"
+        )
     if statuses == {"unattempted"}:
         return "not_started"
     return "partial"

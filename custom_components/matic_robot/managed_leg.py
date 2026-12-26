@@ -56,7 +56,7 @@ from .managed_run import (
     RoomStartTimeoutError,
     RoomStoppedInPlaceError,
 )
-from .native_completion import RobotEnded, stopped_session
+from .native_completion import RobotEnded, RoomCredit, stopped_session
 from .observed_rooms import cleaned_rooms
 from .plan_model import CleaningRoom
 from .plans import CleaningPlanManager
@@ -91,7 +91,7 @@ class _OneRoomRecord:
         dispatch = run.dispatch
         assert dispatch is not None
         room = run.leg[0]
-        evidence: list[tuple[str, int]] = []
+        evidence: list[RoomCredit] = []
         verdict = await observation.async_adjudicate_room_end(
             history,
             dispatch.history_baseline,
@@ -102,6 +102,11 @@ class _OneRoomRecord:
             cancel_event=run.cancel_event,
             allow_active_cleaning=mission_ended,
             on_verified_session=run.completion_sessions.append,
+            observed_at=cleaned_rooms(
+                run.manager.repository, run.serial_number, run.run_id
+            ).get(room.room_id)
+            if run.run_id is not None
+            else None,
             on_verified_completion=lambda ended_at, duration: evidence.append(
                 (ended_at, duration)
             ),
@@ -249,7 +254,7 @@ class _LegRun:
     finish_task: asyncio.Task[None] | None = None
     observed_ids: set[str] = field(default_factory=set)
     # Room id to the robot's (ended_at, duration_seconds) for its credit.
-    credited: dict[str, tuple[str | None, int | None]] = field(default_factory=dict)
+    credited: dict[str, RoomCredit] = field(default_factory=dict)
     # Room id to how the robot left a room it finished its mission short of.
     robot_ended: dict[str, RobotEnded] = field(default_factory=dict)
     completion_sessions: list[str] = field(default_factory=list)

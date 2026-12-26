@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
@@ -21,8 +21,23 @@ class NativeRoomCompletion:
     """One native record proving a room's requested mode and duration."""
 
     record: CleaningSessionRecord
-    ended_at: str
     duration_seconds: int
+
+
+@dataclass(frozen=True, slots=True)
+class UnknownFinish:
+    """The leg ended at this time, but the room's local day is unknown."""
+
+    at: str
+
+
+type RoomCredit = tuple[str | UnknownFinish | None, int | None]
+
+
+def report_verified_session(key: bytes, notify: Callable[[str], None] | None) -> None:
+    """Give settlement the verified session identity when the record has one."""
+    if notify is not None and (session_hash := native_session_hash(key)):
+        notify(session_hash)
 
 
 def native_room_key(value: str) -> str:
@@ -155,7 +170,7 @@ def match_single_room_completions(
         )
         if duration is None:
             continue
-        matches.append(NativeRoomCompletion(record, session.ended_at or "", duration))
+        matches.append(NativeRoomCompletion(record, duration))
         if len(matches) == 2:
             break
     return tuple(matches)
@@ -220,12 +235,31 @@ def room_robot_ended(
     return RobotEnded("partly_cleaned" if attempted else "unreachable", attempted)
 
 
+def room_finish_time(
+    session: CleaningSession, observed_at: str | None
+) -> str | UnknownFinish:
+    """Use a room observation or, only within one day, the session end."""
+    ended_at = session.ended_at
+    assert isinstance(ended_at, str)
+    if observed_at is not None:
+        return cleaned_at(observed_at, ended_at)
+    started = dt_util.parse_datetime(session.started_at or "")
+    ended = dt_util.parse_datetime(ended_at)
+    if (
+        started is not None
+        and ended is not None
+        and dt_util.as_local(started).date() < dt_util.as_local(ended).date()
+    ):
+        return UnknownFinish(ended_at)
+    return ended_at
+
+
 def leg_room_results(
     session: CleaningSession,
     rooms: Sequence[CleaningRoom],
     room_ids: Collection[str],
     observed: Mapping[str, str] | None = None,
-) -> tuple[dict[str, tuple[str, int | None]], dict[str, RobotEnded]]:
+) -> tuple[dict[str, RoomCredit], dict[str, RobotEnded]]:
     """Return a leg record's credit for ``room_ids`` and the rooms it left unfinished.
 
     Credit maps ``room_id -> (ended_at, duration_seconds)`` for each room the
@@ -236,7 +270,7 @@ def leg_room_results(
     ended_at = session.ended_at
     assert isinstance(ended_at, str)
     observed = observed or {}
-    evidence: dict[str, tuple[str, int | None]] = {}
+    evidence: dict[str, RoomCredit] = {}
     robot_ended: dict[str, RobotEnded] = {}
     for room in rooms:
         if room.room_id not in room_ids:
@@ -257,7 +291,8 @@ def leg_room_results(
             and not isinstance(duration, bool)
             and duration > 0
         ):
-            evidence[room.room_id] = (ended_at, duration)
+            finish = room_finish_time(session, observed.get(room.room_id))
+            evidence[room.room_id] = (finish, duration)
         elif room.room_id in observed and cleaned_before_change(session, room.name):
             # The robot gave no duration for it.
             evidence[room.room_id] = (
@@ -374,7 +409,7 @@ def match_session_room_completions(
         )
         if duration is None:
             continue
-        matches.append(NativeRoomCompletion(record, session.ended_at or "", duration))
+        matches.append(NativeRoomCompletion(record, duration))
         if len(matches) == 2:
             break
     return tuple(matches)

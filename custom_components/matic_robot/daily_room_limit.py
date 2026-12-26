@@ -28,6 +28,22 @@ def parse_time(value: object) -> datetime | None:
         return None
 
 
+def has_unknown_session_hold(
+    robot: Mapping[str, Any], room_id: str, session_hash: str
+) -> bool:
+    """Return whether this room's completion time is unresolved for the session."""
+    row = _completion_row(robot, room_id) or {}
+    holds = row.get("unknown_time_holds")
+    return (
+        isinstance(holds, list)
+        and len(holds) <= MAX_RECENT_COMPLETIONS
+        and any(
+            isinstance(hold, Mapping) and hold.get("session_hash") == session_hash
+            for hold in holds
+        )
+    )
+
+
 def _resolve_unknown_session_hold(
     row: dict[str, Any], session_hash: str | None
 ) -> bool:

@@ -5,6 +5,7 @@ A route never holds an AI question, a consent or a result.
 
 from __future__ import annotations
 
+import asyncio
 import math
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, replace
@@ -13,12 +14,12 @@ from uuid import uuid4
 
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.exceptions import ServiceValidationError
-from homeassistant.helpers.storage import Store
 
 from .client import FloorPlan, room_name_key
 from .const import CONF_PHOTO_NO_PHOTO_ROOMS, DOMAIN
 from .photo_tours import TourStop, tour_shots
 from .plan_model import resolve_room_reference
+from .raising_store import RaisingStore, serialized_write
 from .slam_view_data import map_session_key
 from .viewpoints import Viewpoint, current_floor_plan
 
@@ -68,7 +69,8 @@ class PhotoRoutes:
     """One robot's saved routes, kept in Home Assistant's private storage."""
 
     def __init__(self, hass: HomeAssistant, entry_id: str) -> None:
-        self._store: Store[dict[str, Any]] = Store(
+        self._write_lock = asyncio.Lock()
+        self._store = RaisingStore(
             hass, STORAGE_VERSION, f"{DOMAIN}.photo_routes.{entry_id}", private=True
         )
         self._routes: dict[str, PhotoRoute] = {}
@@ -90,7 +92,7 @@ class PhotoRoutes:
     async def async_load(self) -> None:
         stored = await self._store.async_load() or {}
         items = stored.get("routes") if isinstance(stored, dict) else None
-        loaded = (_decode(item) for item in items or ())
+        loaded = (_decode(item) for item in (items if isinstance(items, list) else ()))
         self._routes = {route.route_id: route for route in loaded if route}
 
     def find(self, reference: str) -> PhotoRoute:
@@ -100,6 +102,7 @@ class PhotoRoutes:
             raise _error("photo_route_unknown", route=reference)
         return route
 
+    @serialized_write
     async def async_save(
         self,
         name: str,
@@ -118,10 +121,10 @@ class PhotoRoutes:
         if route_id is None and len(self._routes) >= MAX_ROUTES:
             raise _error("photo_route_limit", limit=str(MAX_ROUTES))
         route = PhotoRoute(route_id or uuid4().hex, name, mission_id, stops)
-        self._routes[route.route_id] = route
-        await self._async_changed()
+        await self._async_replace({**self._routes, route.route_id: route})
         return route
 
+    @serialized_write
     async def async_follow_viewpoint(self, viewpoint: Viewpoint) -> None:
         """Name the stops at a viewpoint as it is saved now."""
         routes = {
@@ -137,12 +140,14 @@ class PhotoRoutes:
             for route in self.all
         }
         if routes != self._routes:
-            self._routes = routes
-            await self._async_changed()
+            await self._async_replace(routes)
 
+    @serialized_write
     async def async_delete(self, reference: str) -> None:
-        del self._routes[self.find(reference).route_id]
-        await self._async_changed()
+        route_id = self.find(reference).route_id
+        await self._async_replace(
+            {key: route for key, route in self._routes.items() if key != route_id}
+        )
 
     async def async_remove(self) -> None:
         await self._store.async_remove()
@@ -153,8 +158,11 @@ class PhotoRoutes:
             (route for route in self.all if room_name_key(route.name) == key), None
         )
 
-    async def _async_changed(self) -> None:
-        await self._store.async_save({"routes": [asdict(route) for route in self.all]})
+    async def _async_replace(self, routes: dict[str, PhotoRoute]) -> None:
+        await self._store.async_save(
+            {"routes": [asdict(route) for route in routes.values()]}
+        )
+        self._routes = routes
         for listener in tuple(self._listeners):
             listener()
 

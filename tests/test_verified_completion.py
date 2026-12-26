@@ -416,3 +416,57 @@ async def test_release_0_6_store_loads_to_the_same_projections(hass, freezer):
     actual = _projections(manager)
     expected = _expected_entry_smart_stop(golden["steps"][-1], include_new_runs=False)
     assert actual == expected, "\n".join(_differences(actual, expected)[:30])
+
+
+async def test_unknown_room_finish_holds_daily_allowance_without_dating_a_clean(
+    hass, freezer
+):
+    from custom_components.matic_robot.daily_room_limit import daily_state
+
+    freezer.move_to(START)
+    manager = _manager(hass)
+    await _setup(manager)
+    await _begin(manager, "home", "run-midnight", (KITCHEN,), GROUND)
+    await manager.ledger.async_mark_started(
+        SERIAL, "home", KITCHEN, run_id="run-midnight"
+    )
+    assert await manager.ledger.async_mark_completed(
+        SERIAL,
+        "home",
+        KITCHEN,
+        run_id="run-midnight",
+        duration_seconds=300,
+        completion_time_unknown=True,
+        completion_session_hash="a" * 64,
+    )
+    robot = manager.repository.robot(SERIAL)
+    row = robot["daily_room_completions"][KITCHEN.room_id]
+    assert row["unknown_time_holds"][0]["session_hash"] == "a" * 64
+    assert not row.get("receipts")
+    state = daily_state(
+        robot, KITCHEN.room_id, _identity(KITCHEN), now=START, timezone=UTC
+    )
+    assert state["completed_today"] == 0
+    assert state["reached"] is True
+    assert state["reason"] == "completion_history_unverified"
+
+
+def test_completion_duration_uses_only_matching_active_room() -> None:
+    from custom_components.matic_robot.plan_records import ActivePlan
+    from custom_components.matic_robot.verified_completion import completion_duration
+
+    active = ActivePlan.parse(
+        {
+            "plan_id": "home",
+            "room_id": "kitchen",
+            "active_segment_started": START.isoformat(),
+        }
+    )
+    assert active is not None
+    now = START + timedelta(seconds=42)
+    assert completion_duration(300, active, "home", "kitchen", now) == 300
+    assert completion_duration(None, active, "home", "kitchen", now) == 42
+    assert completion_duration(0, active, "home", "kitchen", START) is None
+    assert completion_duration(None, active, "other", "kitchen", now) is None
+    assert completion_duration(None, active, "home", "other", now) is None
+    assert completion_duration(None, None, "home", "kitchen", now) is None

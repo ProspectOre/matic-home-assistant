@@ -46,7 +46,7 @@ async def test_a_closed_library_saves_and_prunes_nothing(
     assert not await hass.async_add_executor_job((folder / f"{_id(2)}.webp").exists)
 
 
-async def test_loading_deletes_files_no_record_accounts_for(
+async def test_loading_keeps_unrecorded_photos_until_a_robot_read(
     hass: HomeAssistant, folder: Path
 ) -> None:
     library = _library(hass, _snap(1))
@@ -61,12 +61,16 @@ async def test_loading_deletes_files_no_record_accounts_for(
     await hass.async_add_executor_job(leave_leftovers)
     reloaded = _library(hass)
     await reloaded.async_load()
+    assert await hass.async_add_executor_job((folder / f"{_id(2)}.webp").exists)
+    _entries(reloaded, _snap(1))  # A positive collection read permits cleanup.
+    await reloaded.async_read()
     await reloaded.async_shutdown()
+    await library.async_shutdown()
 
     names = await hass.async_add_executor_job(
         lambda: sorted(path.name for path in folder.iterdir())
     )
-    assert names == [f"{_id(1)}.preview.webp", f"{_id(1)}.webp"]
+    assert names == [f"{_id(1)}.preview.webp", f"{_id(1)}.webp", f"{_id(2)}.webp"]
 
 
 async def test_a_library_without_records_keeps_its_files(
@@ -169,12 +173,14 @@ async def test_a_photo_whose_file_was_cut_short_is_saved_again(
 
     reloaded = _library(hass, _snap(1), _snap(2), _snap(3))
     await reloaded.async_load()
-    assert sorted(reloaded._records) == [_id(3)]
+    assert sorted(reloaded._records) == [_id(2), _id(3)]
+    assert not reloaded.photo(_id(2)).has_preview
 
     await reloaded.async_read()
     await reloaded.async_shutdown()
     assert sorted(reloaded._records) == [_id(1), _id(2), _id(3)]
     assert await hass.async_add_executor_job(image.read_bytes) == saved
+    await library.async_shutdown()
 
 
 async def test_housekeeping_faults_at_load_are_only_logged(
@@ -184,7 +190,7 @@ async def test_housekeeping_faults_at_load_are_only_logged(
     await library.async_read()
     data = library._data() | {"evicted_through": "not a time"}
     await library._store.async_save(data)
-    await hass.async_add_executor_job((folder / "stray").mkdir)
+    await hass.async_add_executor_job((folder / "stray.part").mkdir)
 
     reloaded = _library(hass)
     await reloaded.async_load()

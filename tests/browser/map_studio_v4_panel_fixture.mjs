@@ -407,8 +407,9 @@ export async function installPanelFixture(page, {
       if (photoGallery && options.method === "DELETE" && /^\/api\/matic_robot\/photo_gallery\/synthetic-entry\/photos\/[^/]+$/.test(path)) {
         (window.__photoDeletes ??= []).push(path.split("/").at(-1));
         await window.__photoDeleteHold;
+        if (window.__photoDeleteNetworkError) throw new Error("synthetic network failure");
         const status = window.__photoDeleteStatus ?? 204;
-        return new Response(status === 409 ? '{"error":"unconfirmed"}' : null, { status });
+        return new Response(status === 409 ? '{"error":"unconfirmed"}' : status === 503 ? '{"error":"local_cleanup_failed"}' : null, { status });
       }
       // schedule_edit_view.py: the robot's own list; an edit names one row and its revision.
       if (path === "/api/matic_robot/schedules/synthetic-entry") {

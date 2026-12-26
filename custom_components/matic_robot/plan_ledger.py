@@ -71,6 +71,7 @@ from .run_machine import CheckpointWrite, count_room
 from .run_stop_policy import ManagedStopPolicy
 from .verified_completion import (
     VerifiedCompletion,
+    completion_duration,
     global_room,
     record_verified_completion,
 )
@@ -1018,6 +1019,7 @@ class PlanLedger:
         run_id: str | None = None,
         completed_at: str | None = None,
         duration_seconds: int | None = None,
+        completion_time_unknown: bool = False,
         verified_coverage_receipt: CoverageReceipt | None = None,
         completion_session_hash: str | None = None,
         completion_is_current: Callable[[], bool] | None = None,
@@ -1039,6 +1041,7 @@ class PlanLedger:
                 run_id=run_id,
                 completed_at=completed_at,
                 duration_seconds=duration_seconds,
+                completion_time_unknown=completion_time_unknown,
                 verified_coverage_receipt=verified_coverage_receipt,
                 completion_session_hash=completion_session_hash,
             ),
@@ -1076,6 +1079,7 @@ class PlanLedger:
         run_id: str | None = None,
         completed_at: str | None = None,
         duration_seconds: int | None = None,
+        completion_time_unknown: bool = False,
         verified_coverage_receipt: CoverageReceipt | None = None,
         completion_session_hash: str | None = None,
     ) -> bool:
@@ -1116,19 +1120,9 @@ class PlanLedger:
         )
         # The robot's own per-room time first, else the time this room ran.
         active = stored_active_plan(robot)
-        duration: int | None = None
-        if (
-            isinstance(duration_seconds, int)
-            and not isinstance(duration_seconds, bool)
-            and duration_seconds > 0
-        ):
-            duration = duration_seconds
-        elif (
-            active is not None
-            and active.plan_id == plan_id
-            and active.room_id == room.room_id
-        ):
-            duration = plan_timing.active_elapsed_seconds(active, now_value) or None
+        duration = completion_duration(
+            duration_seconds, active, plan_id, room.room_id, now_value
+        )
         record_verified_completion(
             robot,
             VerifiedCompletion(
@@ -1154,6 +1148,7 @@ class PlanLedger:
                 if run_id is not None
                 else None,
                 native=False,
+                time_unknown=completion_time_unknown,
             ),
             self.room(serial_number, plan_id, room),
             now=now_value,
@@ -1239,6 +1234,7 @@ class PlanLedger:
         *,
         dispatched_at: datetime,
         completed_at: str | None = None,
+        completion_record: CleaningSessionRecord | None = None,
         duration_seconds: int | None = None,
         room_identity: str | None = None,
         verified_coverage_receipt: CoverageReceipt | None = None,
@@ -1261,6 +1257,7 @@ class PlanLedger:
                     room,
                     dispatched_at=dispatched_at,
                     completed_at=completed_at,
+                    completion_record=completion_record,
                     duration_seconds=duration_seconds,
                     room_identity=room_identity,
                     verified_coverage_receipt=verified_coverage_receipt,
@@ -1288,6 +1285,7 @@ class PlanLedger:
         *,
         dispatched_at: datetime,
         completed_at: str | None = None,
+        completion_record: CleaningSessionRecord | None = None,
         duration_seconds: int | None = None,
         room_identity: str | None = None,
         verified_coverage_receipt: CoverageReceipt | None = None,
@@ -1321,11 +1319,8 @@ class PlanLedger:
             if changed is not None:
                 changed()
             return False
-        completed_value = (
-            completed_at
-            if isinstance(completed_at, str)
-            and plan_timing.latest_timestamp(completed_at) is not None
-            else dt_util.utcnow().isoformat()
+        completed_value, session_hash = native_history.reconciled_finish(
+            robot, pending, completion_record, completed_at
         )
         room_settings = native_history.native_completion_settings(pending, room)
         native_history.record_native_completion(
@@ -1337,7 +1332,7 @@ class PlanLedger:
             room_settings=room_settings,
             room_identity=room_identity,
             run_id=pending.get("run_id"),
-            session_hash=pending.get("session_hash"),
+            session_hash=session_hash,
             cadence_state=pending.get("cadence_state"),
             cadence_key=pending.get("run_id") or pending["dispatched_at"],
             verified_coverage=verified_room_coverage(

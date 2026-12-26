@@ -7,13 +7,14 @@ from http import HTTPStatus
 import probatio
 from aiohttp import web
 from homeassistant.components.http.decorators import require_admin
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.http import KEY_HASS, HomeAssistantView
 
 from .http import (
     PHOTO_ROUTE_API_URL,
     PHOTO_ROUTES_API_URL,
     PRIVATE_NO_STORE_HEADERS,
+    storage_error_response,
 )
 from .photo_gallery_view import route_json
 from .photo_routes import async_save_route
@@ -51,7 +52,7 @@ async def _async_save(
         )
     except HomeAssistantError as err:
         if err.translation_key is None:
-            raise
+            return storage_error_response()
         return refused(err.translation_key)
     return web.json_response(
         route_json(route),
@@ -92,7 +93,12 @@ class MaticPhotoRouteView(HomeAssistantView):
             return web.Response(
                 status=HTTPStatus.NOT_FOUND, headers=PRIVATE_NO_STORE_HEADERS
             )
-        await entry.runtime_data.photo_routes.async_delete(route_id)
+        try:
+            await entry.runtime_data.photo_routes.async_delete(route_id)
+        except ServiceValidationError:
+            raise
+        except HomeAssistantError:
+            return storage_error_response()
         return web.Response(
             status=HTTPStatus.NO_CONTENT, headers=PRIVATE_NO_STORE_HEADERS
         )

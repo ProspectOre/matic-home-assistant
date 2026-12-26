@@ -31,6 +31,7 @@ from custom_components.matic_robot.leg_finish import async_end_after_current_roo
 from custom_components.matic_robot.managed_executor import async_execute_rooms
 from custom_components.matic_robot.native_completion import (
     RobotEnded,
+    UnknownFinish,
     leg_room_results,
 )
 from custom_components.matic_robot.plan_model import CleaningRoom
@@ -654,3 +655,20 @@ async def test_a_room_is_not_settled_after_the_run_loses_the_robot(
     )
     study = manager.ledger.room("serial", "test-plan", STUDY)
     assert study.get("last_result") not in {"skipped", "unreachable"}
+
+
+def test_leg_credits_observed_room_finish_on_its_own_day():
+    record = _record(b"midnight", {"Kitchen": "completed", "Study": "completed"})
+    session = replace(
+        record.session,
+        started_at="2026-10-29T23:30:00+00:00",
+        ended_at="2026-10-30T00:01:00+00:00",
+    )
+    evidence, _ = leg_room_results(
+        session,
+        [KITCHEN, STUDY],
+        {KITCHEN.room_id, STUDY.room_id},
+        {KITCHEN.room_id: "2026-10-29T23:45:00+00:00"},
+    )
+    assert evidence[KITCHEN.room_id] == ("2026-10-29T23:45:00+00:00", 300)
+    assert evidence[STUDY.room_id] == (UnknownFinish(session.ended_at), 300)

@@ -1606,6 +1606,7 @@
     "v4_photo_delete_title": "¿Eliminar la foto?",
     "v4_photo_delete_detail": "Se elimina la foto del robot, por lo que la app de Matic también la pierde, y de Home Assistant. No se puede deshacer.",
     "v4_photo_delete_failed": "Home Assistant no puede confirmar que la foto se eliminó, así que sigue aquí. Comprueba que el robot esté conectado e inténtalo de nuevo.",
+    "v4_photo_delete_local_failed": "El robot eliminó la foto. Home Assistant volverá a intentar la limpieza local. Comprueba el almacenamiento local.",
     "v4_photo_keep": "Conservar la foto",
     "v4_photo_deleting": "Eliminando…",
     "v4_name_invalid": "Usa de 1 a 64 letras, números o símbolos.",
@@ -2781,7 +2782,7 @@
       "message": "Las fotos están desactivadas en esta habitación."
     },
     "photo_tour_schedule_conflict": {
-      "message": "La ruta de fotos podría coincidir con un horario del robot. Inténtalo de nuevo después de ese horario."
+      "message": "La ruta de fotos podría coincidir con un horario del robot. Consulta las horas de limpieza y recarga de agua en la app de Matic. Si falta una hora, revisa ese horario antes de volver a intentarlo."
     },
     "photo_tour_cooldown": {
       "message": "Otra ruta de fotos se hizo hace poco. Espera {seconds} segundos antes de intentarlo de nuevo."
@@ -2987,6 +2988,10 @@
       "title": "No se pueden guardar las fotos del robot: el disco está lleno",
       "description": "Home Assistant no pudo guardar una foto nueva del robot porque su disco está lleno. La foto permanece en el robot y se guarda en la siguiente lectura cuando haya espacio. Las fotos se guardan en {folder}; las de más de 30 días se eliminan solas."
     },
+    "photo_delete_failed": {
+      "title": "No se pudo completar la eliminación de la foto",
+      "description": "El robot confirmó la eliminación, pero Home Assistant no pudo terminar de eliminar los archivos locales de {folder} o guardar el índice de fotos. Comprueba el acceso de Home Assistant a la carpeta de fotos y al almacenamiento. Home Assistant volverá a intentar la limpieza local."
+    },
     "photo_storage_failed": {
       "title": "No se pueden guardar las fotos del robot",
       "description": "Home Assistant no pudo escribir una foto nueva del robot en {folder}. La foto permanece en el robot y se guarda en la siguiente lectura. Comprueba que Home Assistant pueda escribir en esa carpeta. Esta reparación desaparece cuando se guarda una foto."
@@ -3138,6 +3143,14 @@
         "skip_cooldown": {
           "name": "Omitir la espera",
           "description": "Empieza aunque se haya hecho una ruta dentro del tiempo de espera definido en los ajustes de la integración. Úsalo para una ruta que pidió una persona, por ejemplo con un botón, no para una que inició un sensor."
+        },
+        "question": {
+          "name": "Pregunta",
+          "description": "Pregunta que se enviará con cada foto completa a la entidad de tarea de IA seleccionada. Su proveedor puede usar la nube."
+        },
+        "ai_task_entity_id": {
+          "name": "Entidad de tarea de IA",
+          "description": "Destino explícito de la foto completa y la pregunta. Su proveedor puede usar la nube."
         },
         "full_resolution": {
           "name": "Enviar la foto completa",

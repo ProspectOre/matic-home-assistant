@@ -7,7 +7,7 @@ import { dialogStyles } from "./dialog-styles";
 import type { DateFormat, Localize, NoticePlaceholders, PhotoMarks, WorkspaceIntent } from "./contracts";
 import type { RouteMarks } from "./photo-route-marks";
 import { formatDateTime, translate } from "./localize";
-import { deletePhoto, deleteQuestion, neighbor } from "./photo-delete";
+import { PhotoDeletions, deleteQuestion, neighbor } from "./photo-delete";
 import { onPhotoDeleted, withoutPhoto } from "./photo-deletions";
 import { downloadName, earlierOfSamePlace, withStar } from "./photo-compare";
 import type { GalleryPhoto, GalleryRoute, GalleryViewpoint, PhotoAlbum, PhotoGallery } from "./photo-gallery-data";
@@ -207,6 +207,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
   _starring = false;
   /** Where deleting the open photo stands; null until its button is pressed. */
   _delete: "asked" | "busy" | "failed" | null = null;
+  #deletions = new PhotoDeletions();
   /** How many of the newest photos the grid shows. */
   _shown = PAGE;
   _roomFilter: string | null = null;
@@ -239,6 +240,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("dates")) this.#labels = new WeakMap();
+    if (changed.has("backend") || changed.has("entryId") || changed.has("userKey")) this._delete = null;
     if (this.runViewer) {
       if (changed.has("runViewer") || !this.hasUpdated) {
         this.#reset();
@@ -590,15 +592,17 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
   }
 
   async #deletePhoto(photo: GalleryPhoto): Promise<void> {
-    const { backend, entryId } = this;
-    if (!backend || !entryId) return;
+    const { backend, entryId, userKey } = this;
+    if (!backend || !entryId || this._delete === "busy" || this.#deletions.state(backend, userKey, entryId, photo.id)?.pending) return;
     this._delete = "busy";
     try {
-      await deletePhoto(backend, entryId, photo.id);
+      await this.#deletions.delete(backend, userKey, entryId, photo.id);
     } catch {
-      // The person may have closed the viewer or opened another photo meanwhile.
-      if (this._open?.id === photo.id && this._delete === "busy") this._delete = "failed";
-    }
+      // A reply must never change a different viewer or account.
+      if (this.backend === backend && this.entryId === entryId && this.userKey === userKey && this._open?.id === photo.id && this._delete) {
+        this._delete = "failed";
+      }
+    } finally { this.requestUpdate(); }
   }
 
   /** Drops a deleted photo; a viewer showing it moves to the next one. */
@@ -845,6 +849,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     const download = this.#t("v4_photos_download", "Download");
     const close = this.#t("v4_close", "Close");
     const remove = this.#t("v4_photo_delete", "Delete photo");
+    const deletion = this.#deletions.state(this.backend, this.userKey, this.entryId, photo.id);
     return html`<dialog class="ms-modal viewer" aria-label=${this.#caption(photo)} @keydown=${this.#keydown}
       @cancel=${(event: Event) => { event.preventDefault(); if (this._ask) this.#backToPhoto(); else if (!this._delete) this.#close(); else if (this._delete !== "busy") this.#askDelete(false); }}
       @pointerdown=${(event: PointerEvent) => { this.#swipe = event.isPrimary && !this._ask && !this._delete && event.target instanceof Element &&
@@ -858,7 +863,8 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
         ${this._compare ? this.#pair(photo, this._compare) : this.#single(photo)}
       </div>
       ${this._ask ? this.#questionPanel(photo, tasks) : this._delete ? deleteQuestion((key, fallback) => this.#t(key, fallback),
-        this._delete === "busy", this._delete === "failed", () => this.#askDelete(false), () => void this.#deletePhoto(photo)) : html`<div class="tools">
+        !!deletion?.pending, deletion?.confirmed ? "local-failed" : this._delete === "failed" ? "failed" : null,
+        () => this.#askDelete(false), () => void this.#deletePhoto(photo)) : html`<div class="tools">
         ${this._full && !this._compare && Object.keys(tasks).length ? html`<button class="ms-btn ask-open" @click=${() => {
           this._ask = true;
           this.#task = Object.keys(tasks).length === 1 ? Object.keys(tasks)[0]! : "";
