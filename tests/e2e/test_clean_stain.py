@@ -13,6 +13,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.matic_robot.client import MaticError
 from custom_components.matic_robot.const import DOMAIN, EVENT_CLEANING_FINISHED
+from custom_components.matic_robot.run_history import history_entries
 from custom_components.matic_robot.service_schemas import CLEAN_STAIN_SERVICE_SCHEMA
 from custom_components.matic_robot.slam_view_data import map_session_key
 
@@ -90,6 +91,11 @@ async def test_a_stain_the_robot_gave_up_is_reported_as_not_cleaned(
     assert (data["completed"], data["stop_reason"]) == (False, "stopped")
     assert data["duration_seconds"] is not None
     assert data["rooms"] == data["completed_rooms"] == []
+    # Cleaning history says that nothing was cleaned, not that someone stopped it.
+    client = plan.entry.runtime_data.client
+    records = await client.async_get_cleaning_session_records()
+    shown = history_entries({}, records, manual=lambda _plan: False)[0]
+    assert (shown["outcome"], shown["ending"]) == ("not_finished", "not_cleaned")
 
 
 async def test_a_running_clean_or_plan_is_never_replaced(
