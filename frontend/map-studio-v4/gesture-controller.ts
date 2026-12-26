@@ -502,33 +502,10 @@ export class GestureController {
       return;
     }
     const point = this.#renderer.screenToMap(clientX, clientY);
-    if (!point) return;
-    const state = this.#callbacks.state();
-    const radius = state.draw.brushMeters / 2;
-    if (this.#mode === "erase") {
-      this.#draft = this.#draft.filter((circle) =>
-        Math.hypot(circle.x - point.x, circle.y - point.y) > circle.radius + radius);
-    } else {
-      if (!this.#renderer.containsMapPoint(point)) return;
-      const spacing = Math.max(0.04, radius * 0.55);
-      const start = this.#lastMapPoint || point;
-      const path = Math.hypot(point.x - start.x, point.y - start.y);
-      const steps = Math.max(1, Math.ceil(path / spacing));
-      for (let index = 0; index <= steps && this.#draft.length < 512; index += 1) {
-        const progress = index / steps;
-        const sample = {
-          x: start.x + (point.x - start.x) * progress,
-          y: start.y + (point.y - start.y) * progress,
-        };
-        if (this.#draft.some((circle) =>
-          Math.hypot(circle.x - sample.x, circle.y - sample.y) < Math.max(0.025, radius * 0.28))) continue;
-        this.#draft.push({
-          x: Math.round(sample.x * 10_000) / 10_000,
-          y: Math.round(sample.y * 10_000) / 10_000,
-          radius: Math.round(radius * 100) / 100,
-        });
-      }
-    }
+    const brush = this.#renderer.drawOverlays?.brushStroke;
+    const erase = this.#mode === "erase";
+    if (!point || !brush || (!erase && !this.#renderer.containsMapPoint(point))) return;
+    this.#draft = brush(this.#draft, this.#lastMapPoint || point, point, this.#callbacks.state().draw.brushMeters / 2, erase);
     this.#lastMapPoint = point;
     this.#callbacks.onCirclePreview(this.#draft, this.#coordinateCapture!);
   }

@@ -36,6 +36,15 @@ export const entity = (page, pattern) => page.evaluate((source) => {
 export const robotIs = (robot, phase) =>
   expect.poll(async () => (await robot.state()).phase, { timeout: 40_000 }).toBe(phase);
 
+/**
+ * Waits until Home Assistant has confirmed the start of the run it sent. The simulated robot cleans at once, and a
+ * session ended before that is one Home Assistant can't call its own, so the run fails.
+ */
+export const runIsUnderWay = (page) => expect.poll(() => page.evaluate(() =>
+  Object.values(document.querySelector("home-assistant").hass.states)
+    .find(({ attributes }) => attributes.active_plan)?.attributes.active_plan.status),
+{ timeout: 30_000 }).toBe("running");
+
 /** Waits until the newest run in Home Assistant's history ended with `outcome`. */
 export const runEnds = (page, outcome) => expect.poll(() => page.evaluate(() =>
   Object.values(document.querySelector("home-assistant").hass.states).find(({ attributes }) => attributes.run)?.attributes.run.outcome),

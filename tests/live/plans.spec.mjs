@@ -1,7 +1,7 @@
 // A saved plan's whole life: made, run, stopped, copied, changed and deleted.
 import { expect } from "@playwright/test";
 import { spaceTab } from "../browser/map_studio_v4_space_nav.mjs";
-import { cleaningPanel, entity, openMaticMap, runEnds, test } from "./live_robot.mjs";
+import { cleaningPanel, entity, openMaticMap, runEnds, runIsUnderWay, test } from "./live_robot.mjs";
 
 const phase = async (robot) => (await robot.state()).phase;
 const planButton = (page, name) => page.evaluate((name) => {
@@ -29,6 +29,7 @@ test("a plan is made, run to the end, copied, renamed and deleted", async ({ pag
   expect((await robot.state()).plan).toHaveLength(2);
   await expect(page.locator(".now-title").filter({ hasText: "Cleaning" })).toBeVisible();
   expect((await entity(page, "^vacuum\\.")).state).toBe("cleaning");
+  await runIsUnderWay(page);
   for (let room = 0; room < 2; room++) await robot.step("finish_room");
   await robot.step("finish_session");
   await robot.step("arrive_at_dock");

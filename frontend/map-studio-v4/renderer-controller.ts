@@ -169,6 +169,9 @@ export class RendererController {
   fitBoundsFor(scene: SceneModel): SceneFitBounds | null { return this.#scene === scene ? this.sceneFitBounds : null; }
   setComparisonBounds(bounds: SceneFitBounds | null): void { this.#view.setComparisonBounds(bounds); }
 
+  /** What drawing an area needs, once it has loaded. */
+  get drawOverlays(): typeof import("./draw-overlays") | null { return this.#modules.drawOverlays; }
+
   get robotMoving(): boolean {
     return this.#motion.moving;
   }

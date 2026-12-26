@@ -244,6 +244,18 @@ test("an empty, disabled survey keeps its state explicit", async ({ page }) => {
   });
 });
 
+test("a layer says so when the code that reads it can't load, and can still be turned off", async ({ page }) => {
+  await page.route("**/map_studio_v4/chunks/map-layer-reads-*.js", (route) => route.abort());
+  const panel = await mountPanel(page, SURVEY, "packaged");
+  const status = (layer) => panel.evaluate((element, key) => element.getWorkspaceSnapshot()[key]?.status ?? null, layer);
+  await panel.locator("[data-map-menu]").click();
+  await panel.locator("[data-layer-control=wifi]").click();
+  await expect.poll(() => status("wifiSignal")).toBe("failed");
+  await expect.poll(async () => (await wifiRow(panel)).checked).toBe("true");
+  await panel.locator("[data-layer-control=wifi]").click();
+  await expect.poll(() => status("wifiSignal")).toBeNull();
+});
+
 test("Layers explains empty and failed Wi-Fi reads while keeping the selected state visible", async ({ page }) => {
   const panel = await mountPanel(page, { enabled: true, cell_size: 0.5, cells: [] });
   await panel.locator("[data-map-menu]").click();
