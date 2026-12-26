@@ -111,7 +111,7 @@ async def test_assist_cleans_a_room_reports_it_and_stops(
     assert status["robot"]["activity"] == "cleaning"
     assert status["robot"]["current_room"] == "Study"
 
-    assert await _call(assist, "MaticStopCleaning") == {"stop_sent": True}
+    assert await _call(assist, "MaticStopCleaning") == {"stop_result": "sent"}
     assert STOP_PAYLOAD in robot.received()
 
 

@@ -47,7 +47,7 @@ test("a docked robot offers Clean everything, each saved plan and the live map, 
   await gallery.getByRole("button", { name: "Run Kitchen after dinner", exact: true }).click();
   await expect.poll(() => calls(gallery)).toEqual([
     CLEAN_EVERYTHING,
-    { domain: "matic_robot", service: "run_selected_plan", data: { plan: "Kitchen after dinner" }, target: VACUUM },
+    { domain: "matic_robot", service: "run_selected_plan", data: { plan: "kitchen-plan" }, target: VACUUM },
   ]);
 });
 
@@ -531,4 +531,36 @@ test("a household view that cannot load says so and offers Try again", async ({ 
   const panel = page.locator(fixture.panelTag);
   await expect(panel.getByRole("alert")).toContainText("didn't load");
   await expect(panel.getByRole("button", { name: "Try again", exact: true })).toBeVisible();
+});
+
+test("an accepted start without robot activity reports the timeout @household", async ({ page }) => {
+  await page.clock.install();
+  const gallery = await loadGallery(page, { scenario: "household" });
+  const clean = gallery.getByRole("button", { name: "Clean everything", exact: true });
+  await clean.click();
+  await expect(gallery.getByRole("button", { name: "Stop cleaning", exact: true })).toBeEnabled();
+  await page.clock.runFor(20_000);
+  await expect(gallery.getByRole("alert")).toHaveText("The robot hasn't answered. Try again in a moment.");
+  await expect(clean).not.toHaveAttribute("aria-disabled", "true");
+  await gallery.getByRole("button", { name: "Stop cleaning", exact: true }).click();
+  await expect.poll(() => calls(gallery)).toEqual([
+    CLEAN_EVERYTHING,
+    { domain: "matic_robot", service: "stop_intelligent_cleaning", data: { include_unmanaged: true }, target: VACUUM },
+  ]);
+});
+
+test("an uncertain start keeps Stop through refusal and clears when work is reported", async ({ page }) => {
+  await page.clock.install();
+  const gallery = await loadGallery(page, { scenario: "household" });
+  await gallery.getByRole("button", { name: "Clean everything", exact: true }).click();
+  await page.clock.runFor(20_000);
+  const stop = gallery.getByRole("button", { name: "Stop cleaning", exact: true });
+  await gallery.evaluate((element) => { element.householdFails = true; });
+  await stop.click();
+  await expect(gallery.getByRole("alert")).toHaveText("Stop wasn't confirmed. The robot may still be moving.");
+  await expect(stop).toBeEnabled();
+  await set(gallery, { activity: "cleaning" });
+  await expect(stop).toBeVisible();
+  await set(gallery, { activity: "docked" });
+  await expect(stop).toHaveCount(0);
 });

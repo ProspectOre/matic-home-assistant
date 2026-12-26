@@ -183,6 +183,10 @@ class ScheduleEditor:
             if entries.get(key) or (others and not entries):
                 absent = 0
             else:
+                if not others:
+                    # A silent collection also looks empty. Confirm the link
+                    # answers another read before accepting the last removal.
+                    await self._client.async_get_state()
                 absent += 1
             return absent >= _REMOVED_READS
 

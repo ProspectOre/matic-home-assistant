@@ -71,16 +71,25 @@ export interface HouseholdControlsView {
   readonly now: TemplateResult;
   readonly notice: TemplateResult | typeof nothing;
   readonly cleanEverything: TemplateResult;
-  readonly planRows: (names: readonly string[]) => TemplateResult;
+  readonly planRows: (plans: readonly HouseholdPlan[]) => TemplateResult;
 }
 
-/** The enabled plans the plan buttons name: one robot's, or every robot's. */
-export const savedPlans = (hass: HassLike | undefined, device?: string): readonly string[] =>
+/** A plan button's stable ID and display name. */
+export interface HouseholdPlan {
+  readonly id: string;
+  readonly name: string;
+}
+
+/** The enabled plans the plan buttons name, for one robot or every robot. */
+export const savedPlanChoices = (hass: HassLike | undefined, device?: string): readonly HouseholdPlan[] =>
   Object.entries(hass?.entities ?? {}).flatMap(([id, entry]) => {
-    const { plan_name: name, plan_enabled: enabled } = hass?.states?.[id]?.attributes ?? {};
+    const { plan_id: planId, plan_name: name, plan_enabled: enabled } = hass?.states?.[id]?.attributes ?? {};
     return id.startsWith("button.") && (!device || entry.device_id === device) && entry.platform === "matic_robot"
-      && entry.translation_key === "run_plan" && enabled === true && typeof name === "string" && name ? [name] : [];
+      && entry.translation_key === "run_plan" && enabled === true
+      && typeof planId === "string" && planId && typeof name === "string" && name ? [{ id: planId, name }] : [];
   });
+
+export const savedPlans = (hass: HassLike | undefined): readonly string[] => savedPlanChoices(hass).map(({ name }) => name);
 
 /**
  * The controls for everyone in the home, which the household view and the
@@ -94,6 +103,8 @@ export class HouseholdControls implements ReactiveController {
   readonly #hass: () => HassLike | undefined;
   readonly #state: () => WorkspaceState | undefined;
   readonly #sent = new Map<string, Sent>();
+  /** Starts that may have reached the robot but have yet to be reported. */
+  readonly #uncertainStarts = new Set<string>();
   readonly #notices = new Map<string, Kind | "limited">();
   /** Each robot's wait for Home Assistant's answer. */
   readonly #waits = new Map<string, ReturnType<typeof setTimeout>>();
@@ -109,13 +120,17 @@ export class HouseholdControls implements ReactiveController {
   hostUpdate(): void {
     // An accepted start settles once the robot reports the work.
     const entryId = this.#state()?.selection.entryId;
-    if (entryId && this.#sent.get(entryId)?.answered && this.#reported(entryId)) this.#settled(entryId);
+    if (entryId && this.#reported(entryId)) {
+      this.#uncertainStarts.delete(entryId);
+      if (this.#sent.get(entryId)?.answered) this.#settled(entryId);
+    }
   }
 
   hostDisconnected(): void {
     for (const wait of this.#waits.values()) clearTimeout(wait);
     this.#waits.clear();
     this.#sent.clear();
+    this.#uncertainStarts.clear();
     // The buttons drawn as held are free again.
     this.#host.requestUpdate();
   }
@@ -151,9 +166,9 @@ export class HouseholdControls implements ReactiveController {
   }
 
   /** The enabled saved plans, as the robot's plan buttons name them. */
-  plans(vacuum: string): readonly string[] {
+  plans(vacuum: string): readonly HouseholdPlan[] {
     const device = this.#hass()?.entities?.[vacuum]?.device_id;
-    return device ? savedPlans(this.#hass(), device) : [];
+    return device ? savedPlanChoices(this.#hass(), device) : [];
   }
 
   /** This robot's call in flight, if any. */
@@ -175,9 +190,10 @@ export class HouseholdControls implements ReactiveController {
     const token = ++this.#token;
     clearTimeout(this.#waits.get(entryId));
     this.#sent.set(entryId, { kind, token, answered: false });
+    if (kind === "start") this.#uncertainStarts.add(entryId);
     this.#notices.delete(entryId);
     this.#host.requestUpdate();
-    const settle = (failed: boolean, error?: unknown) => {
+    const settle = (failed: boolean, error?: unknown, timedOut = false) => {
       const sent = this.#sent.get(entryId);
       if (sent?.token !== token) return;
       this.#host.requestUpdate();
@@ -187,17 +203,20 @@ export class HouseholdControls implements ReactiveController {
         return;
       }
       this.#settled(entryId);
-      if (failed && !sent.answered) this.#notices.set(entryId,
+      if ((kind === "start" && failed && !timedOut) || (kind === "stop" && !failed)
+        || this.#reported(entryId)) this.#uncertainStarts.delete(entryId);
+      if (failed && (!sent.answered || timedOut)) this.#notices.set(entryId,
         (error as { translation_key?: string } | undefined)?.translation_key === "daily_room_limit_reached" ? "limited" : kind);
     };
-    this.#waits.set(entryId, setTimeout(() => settle(true), CALL_WAIT_MS));
+    this.#waits.set(entryId, setTimeout(() => settle(true, undefined, true), CALL_WAIT_MS));
     void hass.callService(domain, service, data, { entity_id: vacuum }).then(() => settle(false), (error: unknown) => settle(true, error));
   }
 
   /** The Now bar's actions. While a Stop is in flight only Stop stays, held in place. */
   #actions(state: WorkspaceState): readonly NowAction[] {
     const sent = this.#sentFor(state.selection.entryId);
-    const actions = selectNowActions(nowState(state, this.#hass(), !!sent));
+    const uncertain = !!state.selection.entryId && this.#uncertainStarts.has(state.selection.entryId);
+    const actions = selectNowActions(nowState(state, this.#hass(), !!sent || uncertain));
     return sent?.kind === "stop"
       ? actions.filter(({ id }) => id === "stop" || id === "stop-now").map((action) => ({ ...action, enabled: false })) : actions;
   }
@@ -256,11 +275,11 @@ export class HouseholdControls implements ReactiveController {
         <button class="ms-btn ms-btn--primary" type="button" aria-disabled=${held ? "true" : nothing} aria-describedby=${describedBy}
           @click=${start(["matic_robot", "clean_room_sequence", { all_rooms: true, use_room_schedule: true }])}>${icon(iconHome)}<span>${t("v4_clean_everything", "Clean everything")}</span></button>
       </div>`,
-      planRows: (names) => html`<ul class="ms-group">${names.map((name) => html`<li class="saved-row">
+      planRows: (plans) => html`<ul class="ms-group">${plans.map(({ id, name }) => html`<li class="saved-row">
         <span class="ms-row ms-row__body"><span class="ms-row__title"><bdi>${name}</bdi></span></span>
         <button class="ms-btn saved-row__run" type="button" aria-label=${t("v4_shortcut_run", "Run {name}", { name })}
           aria-disabled=${held ? "true" : nothing} aria-describedby=${describedBy}
-          @click=${start(["matic_robot", "run_selected_plan", { plan: name }])}>${t("v4_run", "Run")}</button>
+          @click=${start(["matic_robot", "run_selected_plan", { plan: id }])}>${t("v4_run", "Run")}</button>
       </li>`)}</ul>`,
     };
   }

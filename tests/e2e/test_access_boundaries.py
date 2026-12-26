@@ -19,6 +19,7 @@ from pytest_homeassistant_custom_component.common import (
 from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
 
 from custom_components.matic_robot.const import DOMAIN
+from custom_components.matic_robot.photo_links import photo_url
 
 from .hermes_sim import SimulatedRobot
 from .plan_run import poll
@@ -121,6 +122,10 @@ async def test_a_photo_check_signs_links_only_for_who_may_see_photos(
             context=Context(user_id=user.id),
         )
         (photo,) = tour["robots"][0]["photos"]
+        if user is limited:
+            assert not {"url", "preview_url", "map_url", "analysis"}.intersection(photo)
+            # The response has no link. Check the saved file's access separately.
+            return photo_url(loaded_entry.entry_id, photo["photo_id"])
         assert ("authSig" in photo["preview_url"]) == ("authSig" in photo["url"])
         return str(photo["url"])
 

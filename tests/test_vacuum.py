@@ -62,7 +62,7 @@ async def test_queued_return_cannot_dock_newer_motion(hass) -> None:
         entry.runtime_data.session.client.async_send_user_command.assert_not_awaited()
         await entity.async_return_to_base()
         entry.runtime_data.session.client.async_send_user_command.assert_awaited_once_with(
-            UserCommand.DOCK
+            UserCommand.DOCK, on_transmitted=ANY
         )
     finally:
         if lock.locked():
@@ -1295,3 +1295,18 @@ async def test_direct_start_reaches_real_client_with_the_reserved_wire_identity(
         native_session_hash(first_bytes(coverage, 6))
         == hashlib.sha256(claimed.encode("ascii")).hexdigest()
     )
+
+
+@pytest.mark.parametrize("cleaning", [False, True])
+async def test_return_to_base_records_physical_dispatch(hass, cleaning: bool) -> None:
+    from custom_components.matic_robot.stop_return import track_stop_transmission
+
+    entry = _entry(idle=True)
+    state = entry.runtime_data.session.state.value
+    entry.runtime_data.session.state.set(
+        replace(state, operational=replace(state.operational, cleaning=cleaning))
+    )
+    entry.runtime_data.cleaning_plans = memory_manager(hass)
+    with track_stop_transmission() as transmission:
+        await vacuum.MaticVacuum(entry).async_return_to_base()
+    assert transmission.sent

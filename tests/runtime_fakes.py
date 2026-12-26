@@ -21,8 +21,10 @@ from custom_components.matic_robot.stores import LiveState, Store
 from custom_components.matic_robot.vacuum_catalog import FloorSegmentCatalog
 
 
-async def send_user_command(command, *, on_transmitted=None):
+async def send_user_command(command, *, on_transmitted=None, before_send=None):
     """Simulate a successful write before the command reply."""
+    if before_send is not None:
+        await before_send()
     if on_transmitted is not None:
         on_transmitted()
 

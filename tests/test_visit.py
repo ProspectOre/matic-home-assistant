@@ -8,6 +8,7 @@ import pytest
 
 from custom_components.matic_robot import visit
 from custom_components.matic_robot.client import UserCommand
+from custom_components.matic_robot.stop_return import mark_stop_transmitted
 from custom_components.matic_robot.vacuum import MaticVacuum
 from tests.plans.fakes import memory_manager
 from tests.session_fakes import set_operational
@@ -69,7 +70,9 @@ async def test_docking_an_idle_robot_ends_the_trip(hass) -> None:
     session = entry.runtime_data.session
     session.visit.begin("spot")
     await MaticVacuum(entry).async_return_to_base()
-    session.client.async_send_user_command.assert_awaited_once_with(UserCommand.DOCK)
+    session.client.async_send_user_command.assert_awaited_once_with(
+        UserCommand.DOCK, on_transmitted=mark_stop_transmitted
+    )
     set_operational(session, **DRIVING)
     assert session.visit.going_to is None
 

@@ -124,7 +124,7 @@ class MaticMapCardBody extends LitElement {
     const { entryId } = state.selection;
     const map = config?.show_map !== false;
     const saved = view.vacuum && config?.show_plans !== false ? this.#controls.plans(view.vacuum) : [];
-    const plans = config?.plans?.length ? config.plans.filter((name) => saved.includes(name)) : saved;
+    const plans = config?.plans?.length ? config.plans.flatMap((name) => saved.filter((plan) => plan.name === name)) : saved;
     // Otherwise the status says why no clean can start, and has the buttons for one under way.
     const starts = view.ready;
     const scheme = this.style.colorScheme;

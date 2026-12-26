@@ -79,7 +79,7 @@ from .service_schemas import (
     RUN_SELECTED_PLAN_SCHEMA,
     SAVED_PLAN_SERVICE_SCHEMA,
 )
-from .stop_return import admit_stop
+from .stop_return import admit_stop, track_stop_transmission
 
 if TYPE_CHECKING:
     from . import MaticConfigEntry
@@ -126,6 +126,7 @@ def register_execution_services(runtime: ServiceRuntime) -> None:
         SERVICE_STOP_INTELLIGENT_CLEANING,
         partial(_async_stop_intelligent_cleaning, hass, manager),
         PLAN_TARGET_SCHEMA,
+        supports_response=SupportsResponse.OPTIONAL,
     )
 
 
@@ -566,14 +567,14 @@ async def _async_stop_intelligent_cleaning(
     manager: CleaningPlanManager,
     call: ServiceCall,
     entity_ids: list[str],
-) -> None:
-    """Apply the active plan's stop policy and send the robot home."""
+) -> dict[str, str]:
+    """Apply the active plan's stop policy and report the dispatch decision."""
     entity_id, entry, serial_number, _room_map = context.saved_plan_context(
         hass, entity_ids, require_rooms=False
     )
     fence = await _async_reserve_stop(manager, serial_number, call.data)
-    if fence is None:
-        return
+    if isinstance(fence, str):
+        return {"stop_result": fence}
     expected_generation, expected_stop_generation, run_id, save_error = fence
     if (
         manager.control.motion_generation(serial_number) == expected_generation
@@ -582,11 +583,14 @@ async def _async_stop_intelligent_cleaning(
     ):
         entry.runtime_data.session.heartbeat.async_discard_current_room()
     try:
-        with manager.control.managed_stop_dispatch(
-            serial_number,
-            expected_generation=expected_generation,
-            expected_stop_generation=expected_stop_generation,
-            run_id=run_id,
+        with (
+            track_stop_transmission() as transmission,
+            manager.control.managed_stop_dispatch(
+                serial_number,
+                expected_generation=expected_generation,
+                expected_stop_generation=expected_stop_generation,
+                run_id=run_id,
+            ),
         ):
             await hass.services.async_call(
                 VACUUM_DOMAIN,
@@ -603,15 +607,16 @@ async def _async_stop_intelligent_cleaning(
         )
     if save_error is not None:
         raise save_error
+    return {"stop_result": "sent" if transmission.sent else "not_sent"}
 
 
 async def _async_reserve_stop(
     manager: CleaningPlanManager, serial_number: str, data: Mapping[str, Any]
-) -> tuple[int, int, str | None, Exception | None] | None:
+) -> tuple[int, int, str | None, Exception | None] | str:
     """Admit the stop and reserve its dispatch.
 
-    Returns the motion and stop generations the dispatch is fenced to, or
-    None when there is nothing to send.
+    Returns the fenced generations and run ID, or the outcome when there
+    is nothing to dispatch.
     """
     async with admit_stop(
         manager,
@@ -621,7 +626,7 @@ async def _async_reserve_stop(
         require=partial(_require_expected_run, manager, serial_number, data),
     ) as admitted:
         if admitted is None:
-            return None
+            return "not_sent"
         pending_run_id = manager.control.pending_stop_run_id(serial_number)
         will_dispatch = admitted.behavior != "after_room" and (
             admitted.behavior != "not_running"
@@ -629,7 +634,7 @@ async def _async_reserve_stop(
             or pending_run_id is not None
         )
         if not will_dispatch:
-            return None
+            return "after_room" if admitted.behavior == "after_room" else "not_sent"
         manager.control.reserve_stop_dispatch(
             serial_number,
             expected_generation=admitted.generation,

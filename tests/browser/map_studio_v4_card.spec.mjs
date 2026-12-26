@@ -27,7 +27,7 @@ test("Run starts that plan", async ({ page }) => {
   const card = await loadCard(page);
   await button(card, "Run Kitchen after dinner").click();
   await expect.poll(() => calls(page)).toEqual([
-    { domain: "matic_robot", service: "run_selected_plan", data: { plan: "Kitchen after dinner" }, target: VACUUM },
+    { domain: "matic_robot", service: "run_selected_plan", data: { plan: "kitchen-plan" }, target: VACUUM },
   ]);
 });
 
@@ -355,3 +355,18 @@ for (const dark of [false, true]) {
     }
   });
 }
+
+test("an unconfirmed start keeps Stop available on the card", async ({ page }) => {
+  await page.clock.install();
+  const card = await loadCard(page);
+  await page.evaluate(() => { window.__card.hangs = true; });
+  await button(card, "Clean everything").click();
+  await page.clock.runFor(20_000);
+  await expect(card.getByRole("alert")).toHaveText("The robot hasn't answered. Try again in a moment.");
+  await page.evaluate(() => { window.__card.hangs = false; });
+  await button(card, "Stop cleaning").click();
+  await expect.poll(() => calls(page)).toEqual([
+    { domain: "matic_robot", service: "clean_room_sequence", data: { all_rooms: true, use_room_schedule: true }, target: VACUUM },
+    { domain: "matic_robot", service: "stop_intelligent_cleaning", data: { include_unmanaged: true }, target: VACUUM },
+  ]);
+});
