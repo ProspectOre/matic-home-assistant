@@ -59,6 +59,43 @@ async def _wait_for_first_room(
             await asyncio.sleep(2)
 
 
+async def _async_check_first_room(
+    bootstrap: MixedCoverageBootstrap,
+    floor_plan: FloorPlan,
+    identity: bytes,
+    first_room_name: str,
+    confirmation_cancel: asyncio.Event | None,
+) -> None:
+    """Refuse the update unless our mission still cleans its first room."""
+    client = bootstrap.client
+    latest = await async_interruptible_read(
+        client.async_get_floor_plan, confirmation_cancel
+    )
+    if floor_command_identity(latest) != floor_command_identity(floor_plan):
+        raise MaticError("Room map changed before coverage update")
+    current = await async_interruptible_read(
+        client.async_get_cleaning_session_identity, confirmation_cancel
+    )
+    if current == b"":
+        bootstrap.require_current()
+        raise MixedCoverageBootstrapEnded(identity, bootstrap.session_hash)
+    if current != identity:
+        raise MaticError("Native mission changed before coverage update")
+    state = await async_interruptible_read(client.async_get_state, confirmation_cancel)
+    current = await async_interruptible_read(
+        client.async_get_cleaning_session_identity, confirmation_cancel
+    )
+    await async_interruptible_read(
+        partial(bootstrap.async_observe, current, state), confirmation_cancel
+    )
+    if current != identity:
+        raise MaticError("Native mission changed before coverage update")
+    if not state.clean_under_way or room_name_key(state.current_area) != room_name_key(
+        first_room_name
+    ):
+        raise MaticError("First room changed before coverage update")
+
+
 async def async_start_mixed_coverage(
     self: HermesCommands,
     floor_plan: FloorPlan,
@@ -137,35 +174,9 @@ async def async_start_mixed_coverage(
                 partial(_wait_for_first_room, bootstrap, first_room_name),
                 confirmation_cancel,
             )
-            latest = await async_interruptible_read(
-                self.async_get_floor_plan, confirmation_cancel
+            await _async_check_first_room(
+                bootstrap, floor_plan, identity, first_room_name, confirmation_cancel
             )
-
-            if floor_command_identity(latest) != floor_command_identity(floor_plan):
-                raise MaticError("Room map changed before coverage update")
-            current = await async_interruptible_read(
-                self.async_get_cleaning_session_identity, confirmation_cancel
-            )
-            if current == b"":
-                require_current()
-                raise MixedCoverageBootstrapEnded(identity, bootstrap.session_hash)
-            if current != identity:
-                raise MaticError("Native mission changed before coverage update")
-            state = await async_interruptible_read(
-                self.async_get_state, confirmation_cancel
-            )
-            current = await async_interruptible_read(
-                self.async_get_cleaning_session_identity, confirmation_cancel
-            )
-            await async_interruptible_read(
-                partial(bootstrap.async_observe, current, state), confirmation_cancel
-            )
-            if current != identity:
-                raise MaticError("Native mission changed before coverage update")
-            if not state.clean_under_way or room_name_key(
-                state.current_area
-            ) != room_name_key(first_room_name):
-                raise MaticError("First room changed before coverage update")
             require_current()
             if (
                 isinstance(confirmation_cancel, StartConfirmation)
