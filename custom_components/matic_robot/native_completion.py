@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
@@ -21,7 +21,6 @@ class NativeRoomCompletion:
     """One native record proving a room's requested mode and duration."""
 
     record: CleaningSessionRecord
-    ended_at: str
     duration_seconds: int
 
 
@@ -33,6 +32,12 @@ class UnknownFinish:
 
 
 type RoomCredit = tuple[str | UnknownFinish | None, int | None]
+
+
+def report_verified_session(key: bytes, notify: Callable[[str], None] | None) -> None:
+    """Give settlement the verified session identity when the record has one."""
+    if notify is not None and (session_hash := native_session_hash(key)):
+        notify(session_hash)
 
 
 def native_room_key(value: str) -> str:
@@ -165,7 +170,7 @@ def match_single_room_completions(
         )
         if duration is None:
             continue
-        matches.append(NativeRoomCompletion(record, session.ended_at or "", duration))
+        matches.append(NativeRoomCompletion(record, duration))
         if len(matches) == 2:
             break
     return tuple(matches)
@@ -404,7 +409,7 @@ def match_session_room_completions(
         )
         if duration is None:
             continue
-        matches.append(NativeRoomCompletion(record, session.ended_at or "", duration))
+        matches.append(NativeRoomCompletion(record, duration))
         if len(matches) == 2:
             break
     return tuple(matches)

@@ -19,7 +19,6 @@ from .client import (
     MaticError,
     RobotActivity,
     RobotOperationalState,
-    native_session_hash,
 )
 from .managed_run import (
     HOLD_OUTCOMES,
@@ -35,12 +34,15 @@ from .managed_run import (
 from .native_completion import (
     RobotEnded,
     RoomCredit,
+    UnknownFinish,
     has_cancelled_single_room_record,
     leg_room_results,
     match_single_room_completions,
     match_single_room_robot_ended,
     native_room_key,
     records_for_dispatch,
+    report_verified_session,
+    room_finish_time,
     session_overlaps_dispatch,
 )
 from .native_history import OEM_STOP_RECONCILIATION_SECONDS
@@ -167,9 +169,8 @@ async def async_verify_leg_completion(
         pass
     if evidence is not None and on_robot_ended is not None:
         on_robot_ended(robot_ended)
-    if evidence and matched_key is not None and on_verified_session is not None:
-        if session_hash := native_session_hash(matched_key):
-            on_verified_session(session_hash)
+    if evidence and matched_key is not None:
+        report_verified_session(matched_key, on_verified_session)
     return evidence
 
 
@@ -422,7 +423,8 @@ async def async_adjudicate_room_end(
     attempts: int | None = None,
     allow_active_cleaning: bool = False,
     on_verified_session: Callable[[str], None] | None = None,
-    on_verified_completion: Callable[[str, int], None] | None = None,
+    on_verified_completion: Callable[[str | UnknownFinish, int], None] | None = None,
+    observed_at: str | None = None,
     session_hash: str | None = None,
 ) -> NativeRoomVerdict | RobotEnded:
     """Settle an ended single-room mission from one new native record.
@@ -476,13 +478,13 @@ async def async_adjudicate_room_end(
                 if len(matches) + len(robot_ended) > 1:
                     return NativeRoomVerdict.UNVERIFIED
                 if matches:
+                    match = matches[0]
                     if on_verified_completion is not None:
                         on_verified_completion(
-                            matches[0].ended_at, matches[0].duration_seconds
+                            room_finish_time(match.record.session, observed_at),
+                            match.duration_seconds,
                         )
-                    if on_verified_session is not None:
-                        if session_hash := native_session_hash(matches[0].record.key):
-                            on_verified_session(session_hash)
+                    report_verified_session(match.record.key, on_verified_session)
                     return NativeRoomVerdict.COMPLETED
                 if robot_ended:
                     return robot_ended[0][1]

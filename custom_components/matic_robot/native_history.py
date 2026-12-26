@@ -36,7 +36,6 @@ from .native_completion import (
     records_after_queue_change,
     room_finish_time,
 )
-from .observed_rooms import cleaned_at
 from .plan_model import (
     CLEANING_MODES,
     COVERAGE_SETTINGS,
@@ -568,14 +567,25 @@ def _records_without_cleaned_room(
     )
 
 
-def _room_cleaned_at(
-    robot: dict[str, Any], pending: Mapping[str, Any], record: CleaningSessionRecord
-) -> str:
+def reconciled_finish(
+    robot: dict[str, Any],
+    pending: Mapping[str, Any],
+    record: CleaningSessionRecord | None,
+    completed_at: str | None = None,
+) -> tuple[str | UnknownFinish, str | None]:
+    """Date a room from the matching run, retaining the native session identity."""
+    if record is None:
+        # Older callers supplied a completion timestamp without the native record.
+        if not isinstance(completed_at, str) or latest_timestamp(completed_at) is None:
+            completed_at = dt_util.utcnow().isoformat()
+        return completed_at, pending.get("session_hash")
     run = stored_last_run(robot)
-    assert run is not None
-    return cleaned_at(
-        run.cleaned_rooms[pending["room_id"]], record.session.ended_at or ""
+    observed = (
+        run.cleaned_rooms.get(pending["room_id"])
+        if run is not None and run.run_id == pending.get("run_id")
+        else None
     )
+    return room_finish_time(record.session, observed), _daily_session_hash(record.key)
 
 
 def _reconcile_native_room_history(
@@ -600,20 +610,20 @@ def _reconcile_native_room_history(
     if room is None:
         return False
     records = tuple(records)
-    found: list[tuple[CleaningSessionRecord, str, int | None]] = [
-        (match.record, match.ended_at, match.duration_seconds)
+    found: list[tuple[CleaningSessionRecord, int | None]] = [
+        (match.record, match.duration_seconds)
         for match in native_marker_matches(records, pending)
     ]
     reason = "native_reconciled_completion"
     if not found:
         reason = "cleaning_observed"
         found = [
-            (record, _room_cleaned_at(robot, pending, record), None)
+            (record, None)
             for record in _records_without_cleaned_room(robot, records, pending)
         ]
     if len(found) != 1:
         return False
-    ((record, ended_at, duration),) = found
+    ((record, duration),) = found
     if native_reconciliation_was_committed(robot, pending):
         # A prior write may have committed the room before the pending marker
         # was removed. Clear that stale marker without adding history or
@@ -634,15 +644,7 @@ def _reconcile_native_room_history(
         and native_session_hash(record.key) == verified_coverage_receipt.session_hash
         else None
     )
-    finish: str | UnknownFinish = ended_at
-    if "session_hash" in pending and duration is not None:
-        run = stored_last_run(robot)
-        observed = (
-            run.cleaned_rooms.get(room.id)
-            if run is not None and run.run_id == pending["run_id"]
-            else None
-        )
-        finish = room_finish_time(record.session, observed)
+    finish, session_hash = reconciled_finish(robot, pending, record)
     record_native_completion(
         robot,
         pending["plan_id"],
@@ -652,7 +654,7 @@ def _reconcile_native_room_history(
         room_settings=room_settings,
         room_identity=completion_identity,
         run_id=pending.get("run_id"),
-        session_hash=_daily_session_hash(record.key),
+        session_hash=session_hash,
         cadence_state=pending.get("cadence_state"),
         cadence_key=pending.get("run_id") or pending["dispatched_at"],
         verified_coverage=verified_room_coverage(

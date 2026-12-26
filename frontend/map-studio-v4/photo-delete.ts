@@ -1,5 +1,5 @@
 import { html, nothing } from "lit";
-import type { MaticBackend } from "./backend";
+import { BackendError, type MaticBackend } from "./backend";
 import { announceDeletedPhoto } from "./photo-deletions";
 import type { GalleryPhoto } from "./photo-gallery-data";
 
@@ -15,6 +15,39 @@ export const deletePhoto = async (backend: MaticBackend, entryId: string, photoI
     `/api/matic_robot/photo_gallery/${encodeURIComponent(entryId)}/photos/${encodeURIComponent(photoId)}`, { method: "DELETE" });
   announceDeletedPhoto(photoId);
 };
+
+/** Tracks outstanding and confirmed deletions within each account and robot. */
+export class PhotoDeletions {
+  #states = new WeakMap<MaticBackend, Map<string, { confirmed: boolean; pending: boolean }>>();
+
+  #key(user: string | null, entry: string, photo: string): string {
+    return JSON.stringify([user, entry, photo]);
+  }
+
+  state(backend: MaticBackend | null, user: string | null, entry: string | null, photo: string) {
+    return backend && entry ? this.#states.get(backend)?.get(this.#key(user, entry, photo)) : undefined;
+  }
+
+  async delete(backend: MaticBackend, user: string | null, entry: string, photo: string): Promise<void> {
+    let states = this.#states.get(backend);
+    if (!states) this.#states.set(backend, states = new Map());
+    const key = this.#key(user, entry, photo);
+    const state = states.get(key) ?? { confirmed: false, pending: false };
+    if (state.pending) return;
+    states.set(key, state);
+    state.pending = true;
+    try {
+      await deletePhoto(backend, entry, photo);
+      state.confirmed = false;
+    } catch (error) {
+      if (error instanceof BackendError && error.status === 503 && error.code === "local_cleanup_failed") state.confirmed = true;
+      throw error;
+    } finally {
+      state.pending = false;
+      if (!state.confirmed) states.delete(key);
+    }
+  }
+}
 
 /** The photo to show after `photo` is deleted: the next older one, else the next newer one. */
 export const neighbor = (photos: readonly GalleryPhoto[], photo: GalleryPhoto): GalleryPhoto | null => {

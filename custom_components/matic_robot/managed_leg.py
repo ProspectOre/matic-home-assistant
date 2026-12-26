@@ -91,7 +91,7 @@ class _OneRoomRecord:
         dispatch = run.dispatch
         assert dispatch is not None
         room = run.leg[0]
-        evidence: list[tuple[str, int]] = []
+        evidence: list[RoomCredit] = []
         verdict = await observation.async_adjudicate_room_end(
             history,
             dispatch.history_baseline,
@@ -102,6 +102,11 @@ class _OneRoomRecord:
             cancel_event=run.cancel_event,
             allow_active_cleaning=mission_ended,
             on_verified_session=run.completion_sessions.append,
+            observed_at=cleaned_rooms(
+                run.manager.repository, run.serial_number, run.run_id
+            ).get(room.room_id)
+            if run.run_id is not None
+            else None,
             on_verified_completion=lambda ended_at, duration: evidence.append(
                 (ended_at, duration)
             ),

@@ -1234,6 +1234,7 @@ class PlanLedger:
         *,
         dispatched_at: datetime,
         completed_at: str | None = None,
+        completion_record: CleaningSessionRecord | None = None,
         duration_seconds: int | None = None,
         room_identity: str | None = None,
         verified_coverage_receipt: CoverageReceipt | None = None,
@@ -1256,6 +1257,7 @@ class PlanLedger:
                     room,
                     dispatched_at=dispatched_at,
                     completed_at=completed_at,
+                    completion_record=completion_record,
                     duration_seconds=duration_seconds,
                     room_identity=room_identity,
                     verified_coverage_receipt=verified_coverage_receipt,
@@ -1283,6 +1285,7 @@ class PlanLedger:
         *,
         dispatched_at: datetime,
         completed_at: str | None = None,
+        completion_record: CleaningSessionRecord | None = None,
         duration_seconds: int | None = None,
         room_identity: str | None = None,
         verified_coverage_receipt: CoverageReceipt | None = None,
@@ -1316,11 +1319,8 @@ class PlanLedger:
             if changed is not None:
                 changed()
             return False
-        completed_value = (
-            completed_at
-            if isinstance(completed_at, str)
-            and plan_timing.latest_timestamp(completed_at) is not None
-            else dt_util.utcnow().isoformat()
+        completed_value, session_hash = native_history.reconciled_finish(
+            robot, pending, completion_record, completed_at
         )
         room_settings = native_history.native_completion_settings(pending, room)
         native_history.record_native_completion(
@@ -1332,7 +1332,7 @@ class PlanLedger:
             room_settings=room_settings,
             room_identity=room_identity,
             run_id=pending.get("run_id"),
-            session_hash=pending.get("session_hash"),
+            session_hash=session_hash,
             cadence_state=pending.get("cadence_state"),
             cadence_key=pending.get("run_id") or pending["dispatched_at"],
             verified_coverage=verified_room_coverage(

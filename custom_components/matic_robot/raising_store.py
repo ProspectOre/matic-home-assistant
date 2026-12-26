@@ -3,14 +3,18 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections.abc import Awaitable, Callable
 from functools import wraps
 from typing import Any, Concatenate, Protocol, override
 
+from homeassistant.core import Event
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.storage import Store
 from homeassistant.util.file import WriteError
 from homeassistant.util.json import SerializationError
+
+_LOGGER = logging.getLogger(__name__)
 
 
 class RaisingStore(Store[dict[str, Any]]):
@@ -28,6 +32,22 @@ class RaisingStore(Store[dict[str, Any]]):
             await super()._async_write_data(data)
         except SerializationError, WriteError:
             raise self._write_error() from None
+
+    @override
+    async def _async_callback_delayed_write(self) -> None:
+        """Report background failures without leaving a failed task."""
+        try:
+            await super()._async_callback_delayed_write()
+        except HomeAssistantError:
+            _LOGGER.error("Could not save Matic state in background")
+
+    @override
+    async def _async_callback_final_write(self, event: Event) -> None:
+        """Report final-write failures without exposing storage details."""
+        try:
+            await super()._async_callback_final_write(event)
+        except HomeAssistantError:
+            _LOGGER.error("Could not save Matic state in background")
 
 
 class _WriteOwner(Protocol):

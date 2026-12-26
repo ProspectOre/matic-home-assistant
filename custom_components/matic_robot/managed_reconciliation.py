@@ -260,7 +260,7 @@ async def _async_reconcile_native_stop(
                 reconciliation.plan_id,
                 room,
                 dispatched_at=reconciliation.dispatched_at,
-                completed_at=record.session.ended_at,
+                completion_record=record,
                 duration_seconds=duration,
                 room_identity=current_room_identity,
                 verified_coverage_receipt=verified_coverage,

@@ -151,6 +151,34 @@ test("a held cleanup retry and network failure retain confirmed deletion", async
   await expect(cleanup.getByRole("alert")).toContainText("The robot deleted the photo.");
 });
 
+test("a late confirmed deletion stays known across viewer closure and photo switches", async ({ page }) => {
+  const gallery = await mount(page);
+  const { viewer, trash, question } = await open(gallery, 0);
+  await page.evaluate(() => {
+    window.__photoDeleteStatus = 503;
+    window.__photoDeleteHold = new Promise((resolve) => { window.__finishDelete = resolve; });
+  });
+  await trash.click();
+  await question.getByRole("button", { name: "Delete", exact: true }).click();
+  await viewer.getByRole("button", { name: "Close" }).click();
+  await gallery.locator(".shot").nth(1).click();
+  await page.evaluate(() => window.__finishDelete());
+  await viewer.getByRole("button", { name: "Delete photo" }).click();
+  await expect(viewer.getByRole("group", { name: "Delete photo?" })).toBeVisible();
+  await page.evaluate(() => { window.__photoDeleteStatus = 409; });
+  await viewer.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(viewer.getByRole("alert")).toContainText("can't confirm");
+  await viewer.getByRole("button", { name: "Close" }).click();
+  await gallery.locator(".shot").first().click();
+  await viewer.getByRole("button", { name: "Delete photo" }).click();
+  const cleanup = viewer.getByRole("group", { name: "Photo", exact: true });
+  await expect(cleanup.getByRole("alert")).toContainText("The robot deleted the photo.");
+  await page.evaluate(() => { window.__photoDeleteStatus = 204; });
+  await cleanup.getByRole("button", { name: "Try again" }).click();
+  await expect(gallery.locator(".shot")).toHaveCount(2);
+  expect(await deletes(page)).toEqual(["new", "mid", "new"]);
+});
+
 for (const [status, left] of [[409, 3], [503, 3], [204, 2]]) {
   test(`a deletion answered ${status} after the viewer closed leaves the photo opened since alone`, async ({ page }) => {
     const gallery = await mount(page);
