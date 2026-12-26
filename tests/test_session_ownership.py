@@ -82,8 +82,11 @@ def fast_identity_polls(monkeypatch):
     ],
 )
 async def test_lost_session_releases_plan_without_stop_credit_or_next_leg(
-    hass, multi_room, replacement, suspension
+    hass, multi_room, replacement, suspension, monkeypatch
 ):
+    # Exhaust the simulated history read budget within the one-second deadline.
+    # Require the first read and both retries when a suspended task ends.
+    monkeypatch.setattr(managed_observation_module, "SESSION_HISTORY_ATTEMPTS", 3)
     robot = FakeRobot()
     manager = memory_manager(hass)
     suspended = asyncio.Event()
@@ -196,6 +199,7 @@ async def test_lost_session_releases_plan_without_stop_credit_or_next_leg(
     # baseline, and none is credited.
     if suspension in ("paused", "low_charge") and replacement == b"":
         history.assert_awaited()
+        assert history.await_count == 3
     else:
         presence.assert_not_awaited()
         history.assert_not_awaited()
