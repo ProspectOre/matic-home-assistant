@@ -6,6 +6,7 @@ from typing import NotRequired, TypedDict
 
 from .exceptions import ConfirmationInterrupted
 from .models import FloorPlan
+from .readback import async_stop_interruptible_read
 from .start_confirmation import StartChecksChanged, StartConfirmation
 
 
@@ -23,14 +24,22 @@ def dispatch_options(
     *,
     revision: int | None = None,
     on_attempted: Callable[[], None] | None = None,
+    recheck: Callable[[], Awaitable[None]] | None = None,
 ) -> _DispatchOptions:
-    """Guard the transport's final send after channel acquisition."""
+    """Guard the transport's final send after channel acquisition.
+
+    Getting a channel can take a while after a lost connection. ``recheck``
+    reads the robot again once there is one, and Stop doesn't wait for it.
+    """
     options: _DispatchOptions = {}
     if cancel is not None:
         options["confirmation_cancel"] = cancel
+    if cancel is not None or recheck is not None:
 
         async def before_send() -> None:
-            if cancel.is_set():
+            if recheck is not None:
+                await async_stop_interruptible_read(recheck, cancel)
+            if cancel is not None and cancel.is_set():
                 raise ConfirmationInterrupted("Robot confirmation was interrupted")
             if isinstance(cancel, StartConfirmation):
                 if revision is not None and cancel.revision != revision:

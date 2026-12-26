@@ -120,6 +120,11 @@ async def async_start_mixed_coverage(
                 require_current,
                 on_transmitted,
                 on_attempted=on_attempted,
+                recheck=partial(
+                    self._async_require_still_idle,
+                    baseline_identity,
+                    expected_idle_revision,
+                ),
             ),
         )
         while True:

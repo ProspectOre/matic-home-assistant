@@ -26,8 +26,8 @@ One scheduled plan has run on a real robot. See
 - **Who starts what.** The robot runs rooms and refills by itself, even when Home
   Assistant is off. Home Assistant starts plans, so it has to be running then.
 - **A scheduled plan never interrupts a clean**, a paused one included. If the robot is
-  busy or offline, or every room in the plan is occupied, the plan waits up to an hour
-  and is then skipped. Its schedule says why.
+  busy or offline, its lid is open, or every room in the plan is occupied, the plan
+  waits up to an hour and is then skipped. Its schedule says why.
 - **The robot's own schedule goes first** when both are set for about the same minute.
 - **Never twice for one time.** If Home Assistant was off, it starts the plan when it
   is back within the hour. A start that a restart cuts off isn't repeated.
@@ -53,6 +53,12 @@ One scheduled plan has run on a real robot. See
   hold it back. If the robot's answer is lost, it is still sent home once it has stopped.
 - If the robot hasn't answered a start after 20 seconds, the dashboard card and the
   household view say so and keep Stop available.
+- After a Pause during a start, Matic Map no longer says that it couldn't confirm the
+  start, and the card and the household view offer **Resume** at once.
+- A plan, or a room or area in one, isn't sent if a clean began in the Matic app just
+  before.
+- The vacuum no longer shows **Returning** while the robot drives between rooms in a
+  clean, or while it waits at a spot you sent it to.
 - When two plans have similar names, the card, the household view and Assist start the
   one you picked.
 - Assist says whether it stopped the robot or whether it stops after this room.
@@ -78,6 +84,14 @@ One scheduled plan has run on a real robot. See
 - A room without a cleaning time is shown as unknown, not as completed.
 - The next clean is right on the day the clocks change.
 - Removing the robot's only schedule is confirmed only when the robot answers.
+- Trying an unconfirmed change to one of the robot's own schedules again after a restart
+  no longer adds a refill twice or turns a clean back on.
+- Matic Map reads the list of cleans less often while the robot works.
+- Removing a zone checks right before that the robot still has the same zone under that
+  number.
+- If the robot stops reporting while the connection stays up, Home Assistant asks it and
+  no longer shows an old state for good.
+- A name lookup without an answer holds up a connection for 5 seconds at most.
 - Editing a zone no longer fails in the moment the clean history is saved.
 
 ## Before you update from beta 1

@@ -34,7 +34,7 @@ async def test_mixed_dispatch_interrupted_after_start_contains_only_first_room()
     writes: list[tuple[bytes, str]] = []
     client._async_require_idle_native_session = AsyncMock(return_value=b"baseline")
     client._connection._async_send_user_payload = AsyncMock(
-        side_effect=lambda payload, *, command_name: writes.append(
+        side_effect=lambda payload, *, command_name, before_send=None: writes.append(
             (payload, command_name)
         )
     )
