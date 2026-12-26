@@ -145,7 +145,7 @@ async def test_stop_waiting_for_lock_checks_original_owner(hass, route, interven
 @pytest.mark.parametrize(
     "intervening", ["finished", "replacement", "reason", "unregister"]
 )
-async def test_owner_change_during_stop_checkpoint(hass, intervening):
+async def test_owner_change_while_stop_waits_for_a_command(hass, intervening):
     manager = memory_manager(hass)
     await manager.ledger.async_begin_run(
         SERIAL, "plan", "original", 1, trigger="user", service="run_selected_plan"
@@ -160,50 +160,45 @@ async def test_owner_change_during_stop_checkpoint(hass, intervening):
     await lock.acquire()
     if intervening == "unregister":
         manager.control.register_run_task(SERIAL)
-    entered = asyncio.Event()
-    release = asyncio.Event()
-
-    async def checkpoint(*args, **kwargs):
-        entered.set()
-        await release.wait()
 
     async def stop():
         async with admit_stop(manager, SERIAL) as admission:
             return admission
 
-    with patch.object(manager.recovery, "async_checkpoint_stop_intent", checkpoint):
-        task = asyncio.create_task(stop())
-        try:
-            await asyncio.wait_for(entered.wait(), 1)
-            assert await manager.ledger.async_finish_run(
-                SERIAL, "original", "cancelled", "managed_stop", 0
+    command_lock = manager.control.command_lock(SERIAL)
+    await command_lock.acquire()
+    task = asyncio.create_task(stop())
+    try:
+        await asyncio.sleep(0)
+        assert not task.done()
+        assert await manager.ledger.async_finish_run(
+            SERIAL, "original", "cancelled", "managed_stop", 0
+        )
+        lock.release()
+        if intervening == "unregister":
+            manager.control.unregister_run_task(SERIAL)
+            assert manager.control.cancellation_reason(SERIAL) is None
+        if intervening == "replacement":
+            await manager.ledger.async_begin_run(
+                SERIAL,
+                "plan",
+                "replacement",
+                1,
+                trigger="user",
+                service="run_selected_plan",
             )
+        elif intervening == "reason":
+            manager.control.actor(SERIAL).cancellation_reason = "config_entry_unload"
+        command_lock.release()
+        admission = await task
+    finally:
+        if command_lock.locked():
+            command_lock.release()
+        if lock.locked():
             lock.release()
-            if intervening == "unregister":
-                manager.control.unregister_run_task(SERIAL)
-                assert manager.control.cancellation_reason(SERIAL) is None
-            if intervening == "replacement":
-                await manager.ledger.async_begin_run(
-                    SERIAL,
-                    "plan",
-                    "replacement",
-                    1,
-                    trigger="user",
-                    service="run_selected_plan",
-                )
-            elif intervening == "reason":
-                manager.control.actor(
-                    SERIAL
-                ).cancellation_reason = "config_entry_unload"
-            release.set()
-            admission = await task
-        finally:
-            release.set()
-            if lock.locked():
-                lock.release()
-            if not task.done():
-                task.cancel()
-                await asyncio.gather(task, return_exceptions=True)
+        if not task.done():
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
     if intervening not in {"finished", "unregister"}:
         assert admission is None
     else:

@@ -5917,10 +5917,9 @@ async def test_stop_checkpoint_does_not_target_replacement_run(
     assert not manager.control.cancellation_event(serial).is_set()
     assert "stop_intent" not in recovery_record(manager, serial)["recovery_checkpoint"]
     commands = entry.runtime_data.session.client.async_send_user_command
-    expected = int(wait_stage == "replacement")
-    assert commands.await_count == schedule_dock.call_count == expected
-    if expected:
-        commands.assert_awaited_once_with(UserCommand.STOP, on_transmitted=ANY)
+    # The one STOP left for the old run, before the new run began.
+    schedule_dock.assert_called_once()
+    commands.assert_awaited_once_with(UserCommand.STOP, on_transmitted=ANY)
     assert manager.control.pending_stop_run_id(serial) is None
 
 

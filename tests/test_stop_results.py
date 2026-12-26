@@ -16,8 +16,8 @@ from custom_components.matic_robot.stop_return import StopAdmission
         (None, False, "not_sent"),
         ("after_room", True, "after_room"),
         ("not_running", False, "not_sent"),
-        ("not_running", True, (3, 4, "run", None)),
-        ("immediate", True, (3, 4, "run", None)),
+        ("not_running", True, (StopAdmission("run", "not_running", 3, 4), "run")),
+        ("immediate", True, (StopAdmission("run", "immediate", 3, 4), "run")),
     ],
 )
 async def test_stop_reservation_reports_its_decision(
@@ -63,7 +63,7 @@ async def test_stop_service_reports_when_return_to_base_did_not_dispatch() -> No
         ),
         patch(
             "custom_components.matic_robot.service_execution._async_reserve_stop",
-            AsyncMock(return_value=(3, 4, "run", None)),
+            AsyncMock(return_value=(StopAdmission("run", "immediate", 3, 4), "run")),
         ),
     ):
         result = await _async_stop_intelligent_cleaning(hass, manager, call, [])
