@@ -7,6 +7,7 @@ sent, only a person looking at the map can say whether to send another.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import math
 import struct
@@ -47,6 +48,8 @@ DOCK_CLEARANCE_METERS = 0.5
 # Two reads of an empty list take three seconds each.
 READBACK_TIMEOUT_SECONDS = 12.0
 READBACK_INTERVAL_SECONDS = 0.5
+# Saving the clean history holds the command lock for far less than this.
+LOCK_WAIT_SECONDS = 2.0
 
 # Tells a carpet or hard-floor zone's token from the other zones'.
 _FLOOR_TOKEN = "floor-"
@@ -246,14 +249,23 @@ async def _async_resting_robot(
     """Hold the command lock on a resting robot, and give its zones.
 
     Reading the zones can take seconds, so that is done before the lock is
-    taken, and the readback after it is let go: Stop waits for neither. An edit
-    never waits for the lock, since the zones could change meanwhile.
+    taken, and the readback after it is let go: Stop waits for neither. Saving
+    the clean history takes the lock for a moment too, so an edit waits briefly
+    for it and reads the zones again, since they could change meanwhile.
     """
     serial_number = runtime.session.info.serial_number
     plans = runtime.cleaning_plans
+    command_lock = plans.control.command_lock(serial_number)
     zones = await _async_read_twice(runtime, floor)
-    if plans.control.command_lock(serial_number).locked():
-        raise ZoneEditError("zone_busy")
+    if command_lock.locked():
+        try:
+            async with asyncio.timeout(LOCK_WAIT_SECONDS), command_lock:
+                pass
+        except TimeoutError:
+            raise ZoneEditError("zone_busy") from None
+        zones = await _async_read_twice(runtime, floor)
+        if command_lock.locked():
+            raise ZoneEditError("zone_busy")
     async with plans.control.external_command(serial_number):
         try:
             state = await runtime.client.async_get_state()

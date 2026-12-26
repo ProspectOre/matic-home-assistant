@@ -418,14 +418,60 @@ async def test_a_zone_that_took_the_id_of_the_one_shown_is_kept(
     assert [key for key, _ in robot.entries("zones") or []] == others
 
 
-async def test_an_edit_does_not_wait_for_another_command(
-    plan: PlanRun, robot: EditableRobot, ask: Callable[..., Awaitable[Answer]]
+async def test_an_edit_does_not_outwait_another_command(
+    plan: PlanRun,
+    robot: EditableRobot,
+    ask: Callable[..., Awaitable[Answer]],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setattr(zone_edits, "LOCK_WAIT_SECONDS", 0.1)
     runtime = plan.entry.runtime_data
     serial_number = runtime.session.info.serial_number
     async with runtime.cleaning_plans.control.command_lock(serial_number):
         assert await asyncio.wait_for(ask(), 5) == (409, "zone_busy")
     assert robot.received("nogo_command") == []
+
+
+@pytest.mark.parametrize("held_again", [False, True])
+async def test_an_edit_waits_while_the_clean_history_is_saved(
+    plan: PlanRun,
+    robot: EditableRobot,
+    ask: Callable[..., Awaitable[Answer]],
+    held_again: bool,
+) -> None:
+    kept = robot.add_zone(square(0.3, 1.2, 0.1), 0)
+    runtime = plan.entry.runtime_data
+    lock = runtime.cleaning_plans.control.command_lock(
+        runtime.session.info.serial_number
+    )
+    read_twice = zone_edits._async_read_twice
+    others: list[bytes] = []
+    reads = 0
+
+    async def held_at_the_end(*args: Any) -> tuple[MapZone, ...]:
+        nonlocal reads
+        zones = await read_twice(*args)
+        reads += 1
+        if reads == 1 or held_again:
+            await lock.acquire()
+        if reads == 1:
+            # The zones change while the edit waits.
+            others.append(robot.add_zone(square(0.9, 1.2, 0.1), 1))
+            asyncio.get_running_loop().call_later(0.05, lock.release)
+        return zones
+
+    with patch.object(zone_edits, "_async_read_twice", held_at_the_end):
+        answer = await ask()
+    assert reads == 2
+    if held_again:
+        lock.release()
+        assert answer == (409, "zone_busy")
+        assert robot.received("nogo_command") == []
+        return
+    assert answer == (200, None)
+    entries = [key for key, _ in robot.entries("zones") or []]
+    assert entries[:2] == [kept, *others]
+    assert len(entries) == 3
 
 
 async def test_an_area_changed_in_the_matic_app_is_not_removed(
