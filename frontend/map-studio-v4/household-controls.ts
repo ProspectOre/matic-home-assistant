@@ -118,11 +118,15 @@ export class HouseholdControls implements ReactiveController {
   }
 
   hostUpdate(): void {
-    // An accepted start settles once the robot reports the work.
-    const entryId = this.#state()?.selection.entryId;
-    if (entryId && this.#reported(entryId)) {
+    // An accepted start settles once the robot reports the work. One that is
+    // unanswered settles once the robot itself cleans or is paused, because a
+    // start paused before its answer gets none until the clean goes on.
+    const state = this.#state();
+    const entryId = state?.selection.entryId;
+    if (state && entryId && this.#reported(entryId)) {
       this.#uncertainStarts.delete(entryId);
-      if (this.#sent.get(entryId)?.answered) this.#settled(entryId);
+      const sent = this.#sent.get(entryId);
+      if (sent?.answered || (sent?.kind === "start" && (state.activity === "cleaning" || state.activity === "paused"))) this.#settled(entryId);
     }
   }
 
