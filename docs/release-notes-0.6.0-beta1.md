@@ -47,9 +47,9 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
   speaker has checked them yet; [report anything that reads wrong](https://github.com/ProspectOre/matic-home-assistant/issues).
 
 Some of this has only been tried on a simulated robot; see
-[what is untested](#not-yet-tried-on-a-real-robot). Make a backup and read
-[Before you update](#before-you-update) first: 0.6 has no default plan, and some
-entities and actions are gone.
+[what is untested](release-notes-0.6.0-beta1.md#not-yet-tried-on-a-real-robot). Make a
+backup and read [Before you update](release-notes-0.6.0-beta1.md#before-you-update)
+first: 0.6 has no default plan, and some entities and actions are gone.
 
 ## Matic Map
 
@@ -469,8 +469,9 @@ These pass on the simulated robot only. If one goes wrong for you, please
   known. If yours leaves a stain, start it again. The robot records giving up
   the way it records a Stop, so the history may only say **Stopped before it
   finished**.
-- **Going back to 0.5.** The steps under [Before you update](#before-you-update)
-  were run on test copies, not on a home in use.
+- **Going back to 0.5.** The steps under
+  [Before you update](release-notes-0.6.0-beta1.md#before-you-update) were run on test
+  copies, not on a home in use.
 
 ## Before you update
 
@@ -486,7 +487,7 @@ These pass on the simulated robot only. If one goes wrong for you, please
   until the robot sends it again.
 - **No more default plan.** An action, automation or blueprint that runs a plan
   without naming it stops working on a robot with several plans. See
-  [what changes](#the-default-plan-and-default-custom-area).
+  [what changes](release-notes-0.6.0-beta1.md#the-default-plan-and-default-custom-area).
 - **Run plan returns sooner.** Run plan (`run_selected_plan`) and Clean room
   sequence (`clean_room_sequence`) now return once the robot has the run's
   first command, with its `run_id`, instead of when the run ends. An automation

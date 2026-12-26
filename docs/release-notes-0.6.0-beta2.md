@@ -13,8 +13,8 @@ These are the changes since beta 1. If you are coming from 0.5, read
 - **One place for every schedule.** Plans, rooms and water refills are together at the
   top of **Plans**, with the next clean, the whole week and a switch for each.
 
-The new plan schedules have only been tried on a simulated robot; see
-[what is untested](#not-yet-tried-on-a-real-robot).
+One scheduled plan has run on a real robot. See
+[what is untested](release-notes-0.6.0-beta2.md#not-yet-tried-on-a-real-robot).
 
 ## Schedules
 
@@ -45,14 +45,20 @@ The new plan schedules have only been tried on a simulated robot; see
 
 - **Automations that start a plan at set times** keep working. If you add a schedule for
   the same plan and time, turn the automation off, or the plan can run twice.
-- **Going back to beta 1.** Beta 1 doesn't start scheduled plans. The robot's own
-  schedules keep running.
+- **Make a backup first.** Beta 2 replaces beta 1, which HACS then no longer offers, so
+  you go back by restoring that backup. Beta 1 doesn't start scheduled plans. The robot's
+  own schedules keep running.
 
 ## Not yet tried on a real robot
 
 If something goes wrong for you, please
 [open an issue](https://github.com/ProspectOre/matic-home-assistant/issues/new/choose).
 
-- **A scheduled plan starting at its time**, waiting for a busy robot, and being skipped.
+These parts of plan schedules pass on the simulated robot only. On a robot, a plan
+started once at its time, and a second time waited while the robot was cleaning.
+
+- **A scheduled plan being skipped**, at once or after waiting an hour.
+- **A restart of Home Assistant** around the time a plan is set for.
+- **A plan set for about the same minute** as one of the robot's own schedules or refills.
 - What the [beta 1 notes](release-notes-0.6.0-beta1.md#not-yet-tried-on-a-real-robot)
   list as untried.

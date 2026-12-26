@@ -1,7 +1,7 @@
 # Roadmap
 
 [Releases](https://github.com/ProspectOre/matic-home-assistant/releases) ·
-[0.6 beta 1 notes](release-notes-0.6.0-beta1.md) · [Compatibility](firmware-compatibility.md)
+[0.6 beta 2 notes](release-notes-0.6.0-beta2.md) · [Compatibility](firmware-compatibility.md)
 
 What is planned, with what each item waits on. Nothing here is a promise or a
 date. 0.6 is built and tested on `release/0.6`; `main` holds the 0.5 stable
@@ -15,12 +15,12 @@ Published on December 25, 2026, for testing. 0.5 is still the stable release. It
 [notes](release-notes-0.6.0-beta1.md) list what has run on the
 [simulated robot only](release-notes-0.6.0-beta1.md#not-yet-tried-on-a-real-robot).
 
-## Before 0.6 beta 2
+## 0.6 beta 2
 
-[Schedules](schedules.md) for plans, rooms and refills are together in **Plans**, and
-Home Assistant can start a plan at set times. This is built and in the
-[draft notes](release-notes-0.6.0-beta2.md). It waits on one scheduled plan starting
-on a real robot, and on what beta 1 testers find.
+Puts [schedules](schedules.md) for plans, rooms and refills together in **Plans**, and
+lets Home Assistant start a plan at set times. The [notes](release-notes-0.6.0-beta2.md)
+list what has run on the
+[simulated robot only](release-notes-0.6.0-beta2.md#not-yet-tried-on-a-real-robot).
 
 ## Before 0.6 is stable
 

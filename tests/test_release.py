@@ -152,6 +152,8 @@ def test_every_relative_guide_link_in_the_notes_is_rewritten() -> None:
         rewritten = release.guide_links(path.read_text(encoding="utf-8"), "D")
         assert not re.search(r"\]\((?![a-z]+:|#|D/)[^)]*\.md", rewritten), path
         assert "D/http" not in rewritten, path
+        # Headings on a release page have no link targets, so `#section` is dead.
+        assert "](#" not in rewritten, path
 
 
 def test_check_refuses_an_existing_tag_and_missing_notes(checkout: Path) -> None:
