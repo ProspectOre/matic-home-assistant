@@ -17,8 +17,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import AsyncIterator, Awaitable, Callable
-from contextlib import asynccontextmanager
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
+from contextlib import asynccontextmanager, contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from enum import Enum, auto
 from functools import partial
@@ -52,6 +53,36 @@ DOCKED_STATES = frozenset({"docked", "charging"})
 REPLACEMENT_STATES = frozenset({"cleaning", "paused"})
 
 _LOGGER = logging.getLogger(__name__)
+
+
+@dataclass(slots=True)
+class StopTransmission:
+    """Record whether a service's physical command reached the transport."""
+
+    sent: bool = False
+
+
+_STOP_TRANSMISSION: ContextVar[StopTransmission | None] = ContextVar(
+    "matic_stop_transmission", default=None
+)
+
+
+@contextmanager
+def track_stop_transmission() -> Iterator[StopTransmission]:
+    """Track the command sent by the nested vacuum service call."""
+    transmission = StopTransmission()
+    token = _STOP_TRANSMISSION.set(transmission)
+    try:
+        yield transmission
+    finally:
+        _STOP_TRANSMISSION.reset(token)
+
+
+def mark_stop_transmitted() -> None:
+    """Record a written command for the enclosing service, if any."""
+    transmission = _STOP_TRANSMISSION.get()
+    if transmission is not None:
+        transmission.sent = True
 
 
 class StopReturnClient(Protocol):
@@ -373,6 +404,7 @@ async def async_send_stop(
     def mark_transmitted() -> None:
         nonlocal transmitted
         transmitted = True
+        mark_stop_transmitted()
         session.visit.end()
         manager.control.mark_stop_pending(serial_number, run_id=run_id)
         if on_transmitted is not None:

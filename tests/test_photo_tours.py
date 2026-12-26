@@ -118,7 +118,10 @@ def _entry(
     entry_id="e",
     rooms=None,
 ):
-    client = SimpleNamespace(async_get_state=AsyncMock(side_effect=states))
+    client = SimpleNamespace(
+        async_get_state=AsyncMock(side_effect=states),
+        schedules=SimpleNamespace(async_read=AsyncMock(return_value=())),
+    )
     operational = SimpleNamespace(
         cleaning=cleaning,
         paused=paused,
@@ -861,7 +864,7 @@ async def test_tour_rechecks_robot_after_schedule_refresh(
 
     with (
         patch.object(photo_tours, "_async_wait_for", arrive),
-        patch.object(photo_tours, "_async_check_schedule", refresh_schedule),
+        patch.object(photo_tours, "async_check_schedule", refresh_schedule),
         pytest.raises(HomeAssistantError) as raised,
     ):
         await photo_tours._async_photograph(
@@ -1037,7 +1040,7 @@ async def test_tour_enforces_cooldown_and_schedule_timeouts(monkeypatch) -> None
     async def timeout_schedule(_entry):
         raise TimeoutError
 
-    monkeypatch.setattr(photo_tours, "_async_check_schedule", timeout_schedule)
+    monkeypatch.setattr(photo_tours, "async_check_schedule", timeout_schedule)
     with pytest.raises(HomeAssistantError) as timeout:
         await _run_rooms(hass, entry, "vacuum.matic", ["Kitchen"])
     assert timeout.value.translation_key == "photo_tour_timeout"
@@ -1054,7 +1057,7 @@ async def test_tour_maps_per_leg_timeout(monkeypatch) -> None:
         if calls == 2:
             raise TimeoutError
 
-    monkeypatch.setattr(photo_tours, "_async_check_schedule", timeout_second_schedule)
+    monkeypatch.setattr(photo_tours, "async_check_schedule", timeout_second_schedule)
     with pytest.raises(HomeAssistantError) as timeout:
         await _run_rooms(hass, entry, "vacuum.matic", ["Kitchen"])
     assert timeout.value.translation_key == "photo_tour_timeout"
@@ -1145,7 +1148,7 @@ async def test_schedule_refresh_must_be_fresh_and_complete(failure) -> None:
         session.error.value = RuntimeError("offline")
 
     with pytest.raises(HomeAssistantError) as raised:
-        await photo_tours._async_check_schedule(entry)
+        await photo_tours.async_check_schedule(entry)
     assert raised.value.translation_key == "photo_tour_schedule_conflict"
 
 
@@ -1159,7 +1162,7 @@ async def test_dock_cleanup_errors_do_not_mask_tour_failures(monkeypatch) -> Non
     entry = _entry([], _Photos())
 
     monkeypatch.setattr(photo_tours, "_async_photograph", _photograph_kitchen)
-    monkeypatch.setattr(photo_tours, "_async_check_schedule", AsyncMock())
+    monkeypatch.setattr(photo_tours, "async_check_schedule", AsyncMock())
     monkeypatch.setattr(
         photo_tours, "_async_still_parked", AsyncMock(return_value=True)
     )
@@ -1176,7 +1179,7 @@ async def test_dock_cleanup_errors_do_not_mask_tour_failures(monkeypatch) -> Non
         raise HomeAssistantError("original-photo-error")
 
     monkeypatch.setattr(photo_tours, "_async_photograph", failed_photograph)
-    monkeypatch.setattr(photo_tours, "_async_check_schedule", AsyncMock())
+    monkeypatch.setattr(photo_tours, "async_check_schedule", AsyncMock())
     monkeypatch.setattr(
         photo_tours, "_async_still_parked", AsyncMock(return_value=True)
     )
@@ -1193,7 +1196,7 @@ async def test_dock_cleanup_verification_failure_is_bounded_and_safe(
     entry = _entry([], _Photos())
 
     monkeypatch.setattr(photo_tours, "_async_photograph", _photograph_kitchen)
-    monkeypatch.setattr(photo_tours, "_async_check_schedule", AsyncMock())
+    monkeypatch.setattr(photo_tours, "async_check_schedule", AsyncMock())
     monkeypatch.setattr(
         photo_tours,
         "_async_still_parked",
@@ -1213,7 +1216,7 @@ async def test_dock_failure_is_reported_while_the_caller_handles_an_error(
     entry = _entry([], _Photos())
 
     monkeypatch.setattr(photo_tours, "_async_photograph", _photograph_kitchen)
-    monkeypatch.setattr(photo_tours, "_async_check_schedule", AsyncMock())
+    monkeypatch.setattr(photo_tours, "async_check_schedule", AsyncMock())
     monkeypatch.setattr(
         photo_tours, "_async_still_parked", AsyncMock(return_value=True)
     )
@@ -1245,7 +1248,7 @@ async def test_full_resolution_tour_uses_authenticated_photo_url(monkeypatch) ->
     entry = _entry([], _Photos())
 
     monkeypatch.setattr(photo_tours, "_async_photograph", _photograph_kitchen)
-    monkeypatch.setattr(photo_tours, "_async_check_schedule", AsyncMock())
+    monkeypatch.setattr(photo_tours, "async_check_schedule", AsyncMock())
     monkeypatch.setattr(
         photo_tours, "_async_still_parked", AsyncMock(return_value=True)
     )
@@ -1288,7 +1291,7 @@ async def test_tour_error_before_arrival_preserves_error_without_dock(
         raise HomeAssistantError("before-arrival-error")
 
     monkeypatch.setattr(photo_tours, "_async_photograph", fail_before_arrival)
-    monkeypatch.setattr(photo_tours, "_async_check_schedule", AsyncMock())
+    monkeypatch.setattr(photo_tours, "async_check_schedule", AsyncMock())
     with pytest.raises(HomeAssistantError, match="before-arrival-error"):
         await _run_rooms(hass, entry, "vacuum.matic", ["Kitchen"])
     assert _commands(hass) == []
@@ -1297,129 +1300,7 @@ async def test_tour_error_before_arrival_preserves_error_without_dock(
 async def test_tour_with_no_rooms_exits_without_cleanup(monkeypatch) -> None:
     hass = _hass()
     entry = _entry([], _Photos())
-    monkeypatch.setattr(photo_tours, "_async_check_schedule", AsyncMock())
+    monkeypatch.setattr(photo_tours, "async_check_schedule", AsyncMock())
 
     assert await _run_rooms(hass, entry, "vacuum.matic", []) == []
     assert _commands(hass) == []
-
-
-@pytest.mark.parametrize("question", ["   ", "x" * 501])
-async def test_ai_question_is_validated_before_robot_state_access(question) -> None:
-    hass = SimpleNamespace()
-    entry = SimpleNamespace(entry_id="question-validation", runtime_data=_RUNNER_ONLY)
-
-    with pytest.raises(HomeAssistantError) as raised:
-        await _run_rooms(
-            hass,
-            entry,
-            "vacuum.matic",
-            ["Kitchen"],
-            question=question,
-            ai_task_entity_id="ai_task.selected",
-        )
-
-    assert raised.value.translation_key == "photo_tour_ai_question_invalid"
-
-
-async def test_unavailable_ai_task_is_refused_before_tour(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    hass = SimpleNamespace()
-    entry = SimpleNamespace(entry_id="entity-validation", runtime_data=_RUNNER_ONLY)
-    monkeypatch.setattr(
-        photo_tours,
-        "validate_ai_task_entity",
-        MagicMock(side_effect=HomeAssistantError("private component detail")),
-    )
-
-    with pytest.raises(HomeAssistantError) as raised:
-        await _run_rooms(
-            hass,
-            entry,
-            "vacuum.matic",
-            ["Kitchen"],
-            question="Is water visible?",
-            ai_task_entity_id="ai_task.missing",
-        )
-
-    assert raised.value.translation_key == "photo_tour_ai_unavailable"
-
-
-async def test_cleanup_deadline_expiry_skips_overdue_dock(monkeypatch, clock) -> None:
-    hass = _hass()
-    entry = _entry([], _Photos())
-
-    async def photograph(_hass, _entry, _entity, _room, arrivals, *_):
-        arrivals.append("Kitchen")
-        clock[0] = photo_tours.MAX_TOUR_SECONDS
-        return _photo(1)
-
-    monkeypatch.setattr(photo_tours, "_async_photograph", photograph)
-    monkeypatch.setattr(photo_tours, "_async_check_schedule", AsyncMock())
-
-    result = await _run_rooms(hass, entry, "vacuum.matic", ["Kitchen"])
-
-    assert result[0]["photo_id"] == "photo-1"
-    assert _commands(hass) == []
-
-
-async def test_dock_deadline_expiry_after_ownership_check_is_reported(
-    monkeypatch, clock
-) -> None:
-    hass = _hass()
-    entry = _entry([], _Photos())
-
-    async def still_parked(_entry, _area):
-        clock[0] = photo_tours.MAX_TOUR_SECONDS
-        return True
-
-    monkeypatch.setattr(photo_tours, "_async_photograph", _photograph_kitchen)
-    monkeypatch.setattr(photo_tours, "_async_check_schedule", AsyncMock())
-    monkeypatch.setattr(photo_tours, "_async_still_parked", still_parked)
-
-    with pytest.raises(HomeAssistantError) as raised:
-        await _run_rooms(hass, entry, "vacuum.matic", ["Kitchen"])
-
-    assert raised.value.translation_key == "photo_tour_dock_timeout"
-    assert _commands(hass) == []
-
-
-async def test_cleanup_uses_remaining_absolute_tour_deadline(
-    monkeypatch, clock
-) -> None:
-    hass = _hass()
-    entry = _entry([], _Photos())
-
-    async def still_parked(_entry, _area):
-        clock[0] += 45
-        return True
-
-    async def dock(*_args, **_kwargs):
-        clock[0] += 40
-
-    monkeypatch.setattr(photo_tours, "_async_photograph", _photograph_kitchen)
-    monkeypatch.setattr(photo_tours, "_async_check_schedule", AsyncMock())
-    monkeypatch.setattr(photo_tours, "_async_still_parked", still_parked)
-    hass.services.async_call.side_effect = dock
-    real_timeout = photo_tours.asyncio.timeout
-    timeouts: list[float] = []
-
-    def tracked_timeout(seconds):
-        timeouts.append(seconds)
-        return real_timeout(seconds)
-
-    monkeypatch.setattr(photo_tours.asyncio, "timeout", tracked_timeout)
-
-    await _run_rooms(hass, entry, "vacuum.matic", ["Kitchen"])
-
-    assert timeouts[-2:] == [
-        photo_tours.MAX_TOUR_SECONDS,
-        photo_tours.MAX_TOUR_SECONDS - 45,
-    ]
-    assert clock[0] == 85
-
-
-def test_tour_permission_allows_empty_room_check(monkeypatch) -> None:
-    entry = _entry([], _Photos())
-    monkeypatch.setattr(photo_tours, "_resolve_rooms", lambda *_: None)
-    photo_tours._assert_photos_allowed(entry, [])

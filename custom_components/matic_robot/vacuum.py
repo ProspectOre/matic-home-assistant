@@ -24,7 +24,12 @@ from .managed_run import validation_error
 from .robot_controls import QUEUE_COMMANDS, RobotControls, queue_options
 from .run_history import ended_sessions
 from .service_names import SERVICE_CLEAN_ROOM_SEQUENCE
-from .stop_return import admit_stop, async_send_stop, schedule_dock_after_stop
+from .stop_return import (
+    admit_stop,
+    async_send_stop,
+    mark_stop_transmitted,
+    schedule_dock_after_stop,
+)
 from .stores import Store
 from .vacuum_catalog import FloorSegmentCatalog
 
@@ -334,7 +339,9 @@ class MaticVacuum(MaticEntity, StateVacuumEntity):
                         ),
                     )
                 else:
-                    await self.session.client.async_send_user_command(UserCommand.DOCK)
+                    await self.session.client.async_send_user_command(
+                        UserCommand.DOCK, on_transmitted=mark_stop_transmitted
+                    )
                     self.session.visit.end()
                     await self.session.heartbeat.async_request_refresh()
         finally:

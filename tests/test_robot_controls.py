@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import logging
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import ANY, AsyncMock, MagicMock, patch
 
 import pytest
 from homeassistant.core import ServiceCall
@@ -61,7 +61,7 @@ async def test_vacuum_snap_is_refused_in_a_no_photo_room() -> None:
     entity = vacuum.MaticVacuum(entry)
 
     await entity.async_send_command("emote", {"kind": "snap"})
-    send.assert_awaited_once_with(UserCommand.EMOTE_SNAP)
+    send.assert_awaited_once_with(UserCommand.EMOTE_SNAP, before_send=ANY)
 
     entry.options = {"photo_no_photo_rooms": ["room-1"]}
     set_operational(entry.runtime_data.session, current_area="Kitchen")
@@ -116,7 +116,7 @@ async def test_tour_sends_no_room_visit_to_an_unreachable_robot() -> None:
 
     with (
         patch.object(RobotControls, "async_go_to_room") as go_to_room,
-        patch.object(photo_tours, "_async_check_schedule", AsyncMock()),
+        patch.object(photo_tours, "async_check_schedule", AsyncMock()),
         pytest.raises(HomeAssistantError) as raised,
     ):
         await photo_tours.async_run_photo_tour(
@@ -140,7 +140,7 @@ async def test_tour_sends_no_snap_to_a_robot_lost_after_arrival() -> None:
     with (
         patch.object(RobotControls, "async_go_to_room") as go_to_room,
         patch.object(RobotControls, "async_take_photo") as take_photo,
-        patch.object(photo_tours, "_async_check_schedule", AsyncMock()),
+        patch.object(photo_tours, "async_check_schedule", AsyncMock()),
         pytest.raises(HomeAssistantError) as raised,
     ):
         await photo_tours.async_run_photo_tour(
@@ -162,13 +162,13 @@ async def test_tour_checks_privacy_with_the_room_read_before_the_snap() -> None:
     with (
         patch.object(RobotControls, "async_go_to_room"),
         patch.object(RobotControls, "async_send_user_command") as send,
-        patch.object(photo_tours, "_async_check_schedule", AsyncMock()),
+        patch.object(photo_tours, "async_check_schedule", AsyncMock()),
     ):
         check = await photo_tours.async_run_photo_tour(
             _hass(), entry, "vacuum.matic", [TourStop(room="Kitchen")]
         )
 
-    send.assert_awaited_once_with(UserCommand.EMOTE_SNAP)
+    send.assert_awaited_once_with(UserCommand.EMOTE_SNAP, require_current=ANY)
     assert [photo["room"] for photo in check.photos] == ["Kitchen"]
 
 

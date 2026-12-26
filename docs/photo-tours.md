@@ -60,28 +60,23 @@ direction, so do not use it beside a doorway into a no-photo room. These setting
 The minimum time between trips defaults to 15 minutes; `skip_cooldown: true`
 starts one anyway, for a trip a person asked for. Only one trip may run per
 robot. It requires at least 20% battery, checks again between stops,
-and stops after 15 minutes. A robot schedule due soon also prevents a trip
-from starting. If another clean or navigation takes over, the trip yields.
+and stops after 15 minutes. A cleaning or refill due soon also prevents a trip
+from starting. If a refill may be due and its time is unknown, try the trip later. If another clean or navigation takes over, the trip yields.
 
 ## Results and notifications
 
-Each result names its stop: `room` for a room stop, or `viewpoint`, `room` and
-`heading` (degrees) for a saved spot. It also has `photo_id`, `captured_at`,
-`url` and `preview_url`. The default `url` serves a pixelated WebP mosaic of
-the robot's preview, or of the full image when there is no preview. Set
-`full_resolution: true` only when a full photo is wanted; `preview_url` always
-refers to the preview. `map_url` opens the photo in Matic Map's Photos, for
-a notification to open on a tap. Each photo also fires `matic_robot_photo_taken` with the
-same fields; its links open for a signed-in user who can see Latest photo.
+Each photo has `photo_id`, `captured_at` and `room`. Saved spots also have `viewpoint` and `heading` in degrees.
+
+The action checks access to Latest photo when returning results, including partial results. Without access, a person's response omits `url`, `preview_url`, `map_url` and the AI answer or error. Automations running without a user can still receive them.
+
+By default, `url` serves a pixelated WebP mosaic of the preview or, if missing, of the full image. Set `full_resolution: true` for the full photo. The `preview_url` link always serves a preview. Use `map_url` to open Matic Map. Links in `matic_robot_photo_taken` events require a signed-in user who can see Latest photo.
 
 In Matic Map, Photos and Activity show sharp thumbnails from the original photos. Notification previews stay unchanged.
 
-[Missed stops and failures](photo-routes.md#missed-stops-and-failures) says what
-comes back when a trip can't do everything.
+See [Missed stops and failures](photo-routes.md#missed-stops-and-failures) for partial results.
 
-The action's links are signed: each opens that one photo, without signing in,
-for 24 hours, so a phone or other notify target can fetch it. They are not signed
-for a person who can't see Latest photo. Browsers never cache them. Home Assistant saves every photo it reads from the robot to
+Signed `url` and `preview_url` links work for 24 hours without signing in. Browsers never cache the images.
+Home Assistant saves each photo to
 `matic_robot/photos/<entry id>` in its configuration folder, so links survive a
 restart. Each trip files its photos in an album of its own; other snaps go
 to the Manual album. Photos older than 30 days are removed, and the oldest go
@@ -100,6 +95,10 @@ actions:
         - viewpoint: Front door
         - room: Kitchen
     response_variable: tour
+  - condition: template
+    value_template: >-
+      {{ tour.robots[0].photos | length > 0
+         and tour.robots[0].photos[0].url is defined }}
   - action: notify.mobile_app_my_phone
     data:
       message: Front door just now

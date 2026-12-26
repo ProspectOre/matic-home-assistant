@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from io import BytesIO
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import ANY, AsyncMock, MagicMock, patch
 from uuid import UUID
 
 import pytest
@@ -140,7 +140,8 @@ async def test_take_photo_button_sends_snap_and_reads_the_photo(hass) -> None:
 
     lookup.assert_called_once_with(take_photo.hass, "entry")
     send = entry.runtime_data.session.client.async_send_user_command
-    send.assert_awaited_once_with(UserCommand.EMOTE_SNAP)
+    send.assert_awaited_once_with(UserCommand.EMOTE_SNAP, before_send=ANY)
+    await send.await_args.kwargs["before_send"]()
     entry.runtime_data.photos.async_expect_photo.assert_called_once_with("manual")
     entry.runtime_data.photos.async_refresh_after_snap.assert_called_once_with()
     entry.async_create_background_task.assert_called_once()

@@ -200,14 +200,24 @@ class HermesCommands(HermesReads):
         return postures[-1]
 
     async def async_go_to_posture(
-        self, floor_plan: FloorPlan, posture: bytes, *, await_refill: bool = False
+        self,
+        floor_plan: FloorPlan,
+        posture: bytes,
+        *,
+        await_refill: bool = False,
+        before_send: Callable[[], Awaitable[None]] | None = None,
     ) -> None:
         """Send the robot to a posture on this floor; see the command encoder."""
         command = encode_go_to_posture_command(
             mission_id=floor_plan.mission_id, posture=posture, await_refill=await_refill
         )
         name = "SINK_SUMMON" if await_refill else "GO_TO_POSTURE"
-        await self._connection._async_send_user_payload(command, command_name=name)
+        if before_send is None:
+            await self._connection._async_send_user_payload(command, command_name=name)
+        else:
+            await self._connection._async_send_user_payload(
+                command, command_name=name, before_send=before_send
+            )
 
     async def async_go_to_room(self, floor_plan: FloorPlan, room: Room) -> None:
         """Send the robot to a room on this floor without cleaning it."""

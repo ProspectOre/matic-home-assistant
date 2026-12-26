@@ -2492,14 +2492,16 @@ async def test_stop_sends_the_panel_stop(state, attributes, projection) -> None:
     hass, _registry, patches = _control_hass(
         state=state, attributes=attributes, projection=projection
     )
+    hass.services.async_call.return_value = {"stop_result": "sent"}
     result = await _run(hass, patches, MaticStopCleaningTool(), {})
-    assert result.data == {"stop_sent": True}
+    assert result.data == {"stop_result": "sent"}
     hass.services.async_call.assert_awaited_once()
     assert hass.services.async_call.await_args.args == (
         DOMAIN,
         "stop_intelligent_cleaning",
         {"entity_id": "vacuum.robot", "include_unmanaged": True},
     )
+    assert hass.services.async_call.await_args.kwargs["return_response"] is True
 
     hass, _registry, patches = _control_hass(
         state=state, attributes=attributes, projection=projection

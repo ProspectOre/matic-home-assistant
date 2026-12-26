@@ -264,12 +264,12 @@ def resolve_plan_id(
         if len(plans) > 1:
             raise tool_error("llm_plan_required", plans=", ".join(plans.values()))
         return next(iter(plans), None)
-    if requested in plans:
-        return requested
     folded = requested.casefold()
     matches = [plan_id for plan_id, name in plans.items() if name.casefold() == folded]
     if len(matches) > 1:
         raise tool_error("llm_plan_ambiguous", plan=requested)
     if matches:
         return matches[0]
+    if requested in plans:
+        return requested
     raise tool_error("llm_plan_unknown", plan=requested)

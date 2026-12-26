@@ -25,6 +25,7 @@ from .schedule_messages import (
     RefillSchedule,
     ScheduleKind,
     decode_refill_schedule,
+    decode_refill_timing,
     schedule_kind,
     with_refill_enabled,
 )
@@ -72,6 +73,8 @@ class StoredSchedule:
     schedule: CleaningSchedule | RefillSchedule | None
     # None unless every room and setting of a cleaning schedule is known.
     cleaning: CleaningGoals | None = None
+    # Timing may be usable even when the full refill cannot safely be edited.
+    refill_timing: RefillSchedule | None = None
 
     @property
     def enabled(self) -> bool | None:
@@ -183,6 +186,10 @@ class ScheduleEditor:
             if entries.get(key) or (others and not entries):
                 absent = 0
             else:
+                if not others:
+                    # A silent collection also looks empty. Confirm the link
+                    # answers another read before accepting the last removal.
+                    await self._client.async_get_state()
                 absent += 1
             return absent >= _REMOVED_READS
 
@@ -331,7 +338,13 @@ def _stored(kind: ScheduleKind, key: bytes, value: bytes) -> StoredSchedule | No
         return None
     revision = hashlib.sha256(value).hexdigest()
     if kind is ScheduleKind.REFILL:
-        return StoredSchedule(key, revision, decode_refill_schedule(value))
+        refill = decode_refill_schedule(value)
+        return StoredSchedule(
+            key,
+            revision,
+            refill,
+            refill_timing=decode_refill_timing(value) if refill is None else None,
+        )
     if (schedule := decode_schedule(value)) is None:
         return None
     return StoredSchedule(key, revision, schedule, decode_cleaning_goals(value))

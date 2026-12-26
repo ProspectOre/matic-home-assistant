@@ -97,12 +97,26 @@ def refill_near(
     robot_zone: str | None,
     now: datetime,
     margin: timedelta,
+    *,
+    require_known: bool = False,
 ) -> bool:
-    """Return whether an enabled refill is set for within ``margin`` of now."""
+    """Return whether a refill is near, optionally holding for unknown timing."""
     first = now - margin
     for stored in refills:
-        refill = stored.schedule
-        if not stored.enabled or refill is None or refill.minute_of_day is None:
+        refill = (
+            stored.schedule
+            if isinstance(stored.schedule, RefillSchedule)
+            else stored.refill_timing
+        )
+        if refill is None:
+            if require_known:
+                return True
+            continue
+        if refill.enabled is False or not refill.weekdays:
+            continue
+        if refill.minute_of_day is None:
+            if require_known:
+                return True
             continue
         zone = schedule_zone(refill, robot_zone)
         starts = weekly_starts(
