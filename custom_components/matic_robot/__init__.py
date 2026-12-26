@@ -73,6 +73,10 @@ from .plans import CleaningPlanManager, async_get_plan_manager
 from .restart import async_recover_managed_run
 from .robot_health import async_delete_robot_alert_issues
 from .run_trails import RunTrails
+from .schedule_journal import (
+    async_remove_schedule_edits,
+    async_restore_schedule_edits,
+)
 from .services import async_register_services
 from .session import RobotSession
 from .slam_history import SlamHistoryStore
@@ -252,6 +256,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: MaticConfigEntry) -> boo
     wifi_survey: WifiSurveyStore | None = None
     photos: PhotoLibrary | None = None
     try:
+        await async_restore_schedule_edits(hass, entry.entry_id, client)
         await session.async_start()
         plans = hass.data[DOMAIN][DATA_PLAN_MANAGER]
         serial_number = str(entry.data[CONF_SERIAL_NUMBER])
@@ -517,6 +522,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: MaticConfigEntry) -> No
     await slam_history.async_remove()
     await RunTrails(hass, entry.entry_id).async_remove()
     await async_remove_tiptoe(hass, entry.entry_id)
+    await async_remove_schedule_edits(hass, entry.entry_id)
     await WifiSurveyStore(hass, entry.entry_id).async_remove()
     await async_remove_photos(hass, entry.entry_id)
     await Viewpoints(hass, entry.entry_id).async_remove()
