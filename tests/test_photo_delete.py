@@ -43,7 +43,7 @@ async def test_the_route_reports_what_happened_to_the_photo() -> None:
     runtime = SimpleNamespace(photos=SimpleNamespace(async_delete=delete))
     assert await _delete(runtime) == (204, None)
     delete.assert_awaited_once_with(_id(1))
-    assert await _delete(runtime) == (409, {"error": "unconfirmed"})
+    assert await _delete(runtime) == (503, {"error": "local_cleanup_failed"})
     assert await _delete(runtime) == (409, {"error": "unconfirmed"})
     assert await _delete(None) == (404, None)
     for unknown in ("p1", f"{{{_id(1)}}}", _id(0)):

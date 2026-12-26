@@ -171,7 +171,7 @@ async def test_snap_chooses_closest_and_rejects_earlier_photo(hass, folder):
     await library.async_shutdown()
 
 
-async def test_unloaded_or_failed_local_delete_is_unconfirmed():
+async def test_unloaded_or_failed_local_delete_reports_local_cleanup():
     from types import SimpleNamespace
 
     from tests.test_photo_delete import _delete
@@ -181,8 +181,8 @@ async def test_unloaded_or_failed_local_delete_is_unconfirmed():
             async_delete=AsyncMock(side_effect=[False, OSError(errno.EACCES, "denied")])
         )
     )
-    assert await _delete(runtime) == (409, {"error": "unconfirmed"})
-    assert await _delete(runtime) == (409, {"error": "unconfirmed"})
+    assert await _delete(runtime) == (503, {"error": "local_cleanup_failed"})
+    assert await _delete(runtime) == (503, {"error": "local_cleanup_failed"})
 
 
 async def test_failed_pending_delete_can_be_retried_without_second_robot_command(

@@ -325,7 +325,11 @@ class PhotoLibrary:
     async def _async_delete(self, photo_id: str) -> bool:
         async with self._deleting:
             if photo_id not in self._deleted:
-                await self._client.async_delete_photo(photo_id)
+                try:
+                    await self._client.async_delete_photo(photo_id)
+                except OSError as err:
+                    # A transport timeout is not evidence of a local file error.
+                    raise MaticError("Photo deletion was not confirmed") from err
             async with self._lock:
                 record = self._records.get(photo_id)
                 if (

@@ -153,3 +153,47 @@ async def test_collection_response_after_shutdown_does_not_write(hass, folder):
     assert not await library.async_read()
     assert library.photo_count == 0
     assert not folder.exists()
+
+
+@pytest.mark.parametrize("failure", ["unlink", "index", "unload", "network"])
+async def test_delete_route_reports_which_copy_is_unconfirmed(hass, folder, failure):
+    from types import SimpleNamespace
+
+    from tests.test_photo_delete import _delete
+
+    library = _library(hass, _snap(1))
+    await library.async_read()
+
+    async def remove(photo_id):
+        if failure == "network":
+            raise TimeoutError()
+        if failure == "unload":
+            await library.async_shutdown()
+
+    async def index_error(store, data):
+        raise WriteError("full")
+
+    library._client.async_delete_photo = AsyncMock(side_effect=remove)
+    runtime = SimpleNamespace(photos=library)
+    try:
+        if failure == "unlink":
+            with patch.object(
+                PhotoLibrary,
+                "_delete_files_strict",
+                side_effect=PermissionError(errno.EACCES, "denied"),
+            ):
+                result = await _delete(runtime)
+        elif failure == "index":
+            with patch.object(Store, "_async_write_data", index_error):
+                result = await _delete(runtime)
+        else:
+            result = await _delete(runtime)
+        if failure == "network":
+            assert result == (409, {"error": "unconfirmed"})
+            assert not library.photo(_id(1)).pending_delete
+        else:
+            assert result == (503, {"error": "local_cleanup_failed"})
+            assert library.photo(_id(1)).pending_delete
+        library._client.async_delete_photo.assert_awaited_once_with(_id(1))
+    finally:
+        await library.async_shutdown()

@@ -23,14 +23,15 @@ export const neighbor = (photos: readonly GalleryPhoto[], photo: GalleryPhoto): 
 };
 
 /** The question in place of the viewer's tools: deleting can't be undone. */
-export const deleteQuestion = (t: Text, busy: boolean, failed: boolean, keep: () => void, remove: () => void) => html`
+export const deleteQuestion = (t: Text, busy: boolean, failure: "failed" | "local-failed" | null, keep: () => void, remove: () => void) => html`
   <section class="ask" role="group" aria-labelledby="delete-title" aria-describedby="delete-detail">
-    <h3 id="delete-title">${t("v4_photo_delete_title", "Delete photo?")}</h3>
-    <p id="delete-detail">${t("v4_photo_delete_detail", "This deletes the photo from the robot, so the Matic app loses it too, and from Home Assistant. It can't be undone.")}</p>
-    ${failed ? html`<p role="alert">${t("v4_photo_delete_failed", "Home Assistant can't confirm the photo was deleted, so it stays here. Check that the robot is online, then try again.")}</p>` : nothing}
+    <h3 id="delete-title">${failure === "local-failed" ? t("v4_photo_alt", "Photo") : t("v4_photo_delete_title", "Delete photo?")}</h3>
+    ${failure === "local-failed" ? html`<p id="delete-detail" role="alert">${t("v4_photo_delete_local_failed", "The robot deleted the photo. Home Assistant will retry local cleanup. Check local storage.")}</p>`
+      : html`<p id="delete-detail">${t("v4_photo_delete_detail", "This deletes the photo from the robot, so the Matic app loses it too, and from Home Assistant. It can't be undone.")}</p>
+        ${failure ? html`<p role="alert">${t("v4_photo_delete_failed", "Home Assistant can't confirm the photo was deleted, so it stays here. Check that the robot is online, then try again.")}</p>` : nothing}`}
     <div class="tools">
-      <button class="ms-btn keep" type="button" aria-disabled=${String(busy)} @click=${() => { if (!busy) keep(); }}>${t("v4_photo_keep", "Keep photo")}</button>
+      <button class="ms-btn keep" type="button" aria-disabled=${String(busy)} @click=${() => { if (!busy) keep(); }}>${failure === "local-failed" ? t("v4_close", "Close") : t("v4_photo_keep", "Keep photo")}</button>
       <button class="ms-btn delete" type="button" aria-disabled=${String(busy)} @click=${() => { if (!busy) remove(); }}>
-        ${busy ? t("v4_photo_deleting", "Deleting…") : t("v4_delete", "Delete")}</button>
+        ${busy ? t("v4_photo_deleting", "Deleting…") : failure === "local-failed" ? t("v4_retry", "Try again") : t("v4_delete", "Delete")}</button>
     </div>
   </section>`;

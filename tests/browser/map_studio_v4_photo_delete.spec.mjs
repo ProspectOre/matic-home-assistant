@@ -102,7 +102,30 @@ test("a deletion the robot doesn't confirm keeps the photo and can be tried agai
   await expect(viewer).toBeVisible();
 });
 
-for (const [status, left] of [[409, 3], [204, 2]]) {
+test("a confirmed robot deletion with failed local cleanup has its own message", async ({ page }) => {
+  const gallery = await mount(page);
+  const { viewer, trash, question } = await open(gallery, 0);
+  await page.evaluate(() => { window.__photoDeleteStatus = 503; });
+  await trash.click();
+  const remove = question.getByRole("button", { name: "Delete", exact: true });
+  await remove.click();
+  const cleanup = viewer.getByRole("group", { name: "Photo", exact: true });
+  await expect(cleanup.getByRole("alert")).toHaveText("The robot deleted the photo. Home Assistant will retry local cleanup. Check local storage.");
+  await expect(cleanup).toHaveAccessibleDescription("The robot deleted the photo. Home Assistant will retry local cleanup. Check local storage.");
+  await expect(gallery.locator(".shot")).toHaveCount(3);
+  await expect(cleanup.getByRole("button", { name: "Keep photo" })).toHaveCount(0);
+  await expect(cleanup.getByRole("button", { name: "Close" })).toBeVisible();
+  await expect(cleanup.getByRole("button", { name: "Try again" })).toBeVisible();
+  await page.evaluate(() => { window.__photoDeleteStatus = 409; });
+  await cleanup.getByRole("button", { name: "Try again" }).click();
+  await expect(question.getByRole("alert")).toHaveText("Home Assistant can't confirm the photo was deleted, so it stays here. Check that the robot is online, then try again.");
+  await page.evaluate(() => { window.__photoDeleteStatus = 204; });
+  await remove.click();
+  await expect(gallery.locator(".shot")).toHaveCount(2);
+  expect(await deletes(page)).toEqual(["new", "new", "new"]);
+});
+
+for (const [status, left] of [[409, 3], [503, 3], [204, 2]]) {
   test(`a deletion answered ${status} after the viewer closed leaves the photo opened since alone`, async ({ page }) => {
     const gallery = await mount(page);
     const { viewer, trash, question } = await open(gallery, 0);

@@ -1558,6 +1558,7 @@
   "Delete photo?": "Supprimer la photo ?",
   "This deletes the photo from the robot, so the Matic app loses it too, and from Home Assistant. It can't be undone.": "Cette action supprime la photo du robot, donc aussi de l’app Matic, et de Home Assistant. Elle est irréversible.",
   "Home Assistant can't confirm the photo was deleted, so it stays here. Check that the robot is online, then try again.": "Home Assistant ne peut pas confirmer la suppression de la photo, elle reste donc ici. Vérifiez que le robot est en ligne, puis réessayez.",
+  "The robot deleted the photo. Home Assistant will retry local cleanup. Check local storage.": "Le robot a supprimé la photo. Home Assistant réessaiera le nettoyage local. Vérifiez le stockage local.",
   "Keep photo": "Garder la photo",
   "Deleting…": "Suppression…",
   "Use 1 to 64 letters, numbers or symbols.": "Utilisez de 1 à 64 lettres, chiffres ou symboles.",

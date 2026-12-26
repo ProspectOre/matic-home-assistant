@@ -206,7 +206,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
   _viewerError: string | null = null;
   _starring = false;
   /** Where deleting the open photo stands; null until its button is pressed. */
-  _delete: "asked" | "busy" | "failed" | null = null;
+  _delete: "asked" | "busy" | "failed" | "local-failed" | null = null;
   /** How many of the newest photos the grid shows. */
   _shown = PAGE;
   _roomFilter: string | null = null;
@@ -595,9 +595,12 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     this._delete = "busy";
     try {
       await deletePhoto(backend, entryId, photo.id);
-    } catch {
+    } catch (error) {
       // The person may have closed the viewer or opened another photo meanwhile.
-      if (this._open?.id === photo.id && this._delete === "busy") this._delete = "failed";
+      if (this._open?.id === photo.id && this._delete === "busy") {
+        this._delete = error instanceof BackendError && error.status === 503 && error.code === "local_cleanup_failed"
+          ? "local-failed" : "failed";
+      }
     }
   }
 
@@ -858,7 +861,8 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
         ${this._compare ? this.#pair(photo, this._compare) : this.#single(photo)}
       </div>
       ${this._ask ? this.#questionPanel(photo, tasks) : this._delete ? deleteQuestion((key, fallback) => this.#t(key, fallback),
-        this._delete === "busy", this._delete === "failed", () => this.#askDelete(false), () => void this.#deletePhoto(photo)) : html`<div class="tools">
+        this._delete === "busy", this._delete === "failed" || this._delete === "local-failed" ? this._delete : null,
+        () => this.#askDelete(false), () => void this.#deletePhoto(photo)) : html`<div class="tools">
         ${this._full && !this._compare && Object.keys(tasks).length ? html`<button class="ms-btn ask-open" @click=${() => {
           this._ask = true;
           this.#task = Object.keys(tasks).length === 1 ? Object.keys(tasks)[0]! : "";

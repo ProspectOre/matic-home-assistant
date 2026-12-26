@@ -1606,6 +1606,7 @@
     "v4_photo_delete_title": "¿Eliminar la foto?",
     "v4_photo_delete_detail": "Se elimina la foto del robot, por lo que la app de Matic también la pierde, y de Home Assistant. No se puede deshacer.",
     "v4_photo_delete_failed": "Home Assistant no puede confirmar que la foto se eliminó, así que sigue aquí. Comprueba que el robot esté conectado e inténtalo de nuevo.",
+    "v4_photo_delete_local_failed": "El robot eliminó la foto. Home Assistant volverá a intentar la limpieza local. Comprueba el almacenamiento local.",
     "v4_photo_keep": "Conservar la foto",
     "v4_photo_deleting": "Eliminando…",
     "v4_name_invalid": "Usa de 1 a 64 letras, números o símbolos.",

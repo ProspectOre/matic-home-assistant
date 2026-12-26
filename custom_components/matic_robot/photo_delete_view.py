@@ -32,12 +32,18 @@ class MaticPhotoDeleteView(HomeAssistantView):
             )
         try:
             deleted = await runtime.photos.async_delete(photo_id)
-        except MaticError, OSError, HomeAssistantError:
-            deleted = False
-        if not deleted:
+        except MaticError:
             return self.json(
                 {"error": "unconfirmed"},
                 HTTPStatus.CONFLICT,
+                headers=PRIVATE_NO_STORE_HEADERS,
+            )
+        except OSError, HomeAssistantError:
+            deleted = False
+        if not deleted:
+            return self.json(
+                {"error": "local_cleanup_failed"},
+                HTTPStatus.SERVICE_UNAVAILABLE,
                 headers=PRIVATE_NO_STORE_HEADERS,
             )
         return web.Response(
