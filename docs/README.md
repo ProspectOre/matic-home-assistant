@@ -21,6 +21,7 @@
 | Understand what actually finished | [Cleaning results](native-cleaning-results.md) |
 | Send the robot to a spot to take photos, with rooms you leave out | [Photo trips](photo-tours.md) |
 | Save a photo trip and run it from a button or automation | [Saved photo trips](photo-routes.md) |
+| Clean at set times without an automation | [Schedules](schedules.md) |
 | Ask Assist about the robot or have it start a clean | [Assistant tools](assistant-tools.md) |
 
 ## Setup and help

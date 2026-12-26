@@ -47,7 +47,7 @@ export const dialogCopy = (
     case "confirmDeletePlan":
       return subject && {
         title: t("v4_delete_plan", "Delete plan?"),
-        detail: t("v4_delete_plan_detail", "Automations will no longer be able to run \"{name}\".", { name: subject.name }),
+        detail: t("v4_delete_plan_detail", "Its schedules go too, and automations will no longer be able to run \"{name}\".", { name: subject.name }),
         cancelLabel: t("v4_cancel", "Cancel"),
         confirmLabel: t("plan_delete", "Delete"),
         action: "delete-plan",

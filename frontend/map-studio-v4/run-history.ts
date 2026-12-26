@@ -324,7 +324,7 @@ p { margin: 0; }
       : this.#t("v4_activity_photos_other", "{count} photos", { count });
   }
 
-  // The next run of a schedule set in the Matic app; read only, edited there.
+  // The next scheduled clean; Plans has the schedules.
   #next() {
     const next = this.state.nextSchedule;
     if (!next || !(Date.parse(next.startsAt) > Date.now())) return nothing;

@@ -3,10 +3,11 @@
 [Troubleshooting](troubleshooting.md) · [Advanced actions](actions.md#advanced-actions) ·
 [Privacy](privacy.md#diagnostics)
 
-The **Robot schedules** calendar shows the schedules the robot reports. It is
+The **Robot schedules** calendar shows the schedules the robot reports, and the
+[plans Home Assistant starts](schedules.md). It is
 read only and leaves out refill schedules. An administrator can add, change,
 turn on or off or remove either kind under
-**Schedules** in Matic Map's Robot settings.
+**Plans > Schedules** in Matic Map.
 
 - Weekdays run Monday to Sunday.
 - A schedule the app only suggests, or one whose enabled marker is missing or

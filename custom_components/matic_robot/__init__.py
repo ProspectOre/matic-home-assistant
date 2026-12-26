@@ -325,11 +325,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: MaticConfigEntry) -> boo
             ),
             f"{DOMAIN} map history collector",
         )
-        entry.async_create_background_task(
-            hass,
-            wifi_survey.async_collect(session),
-            f"{DOMAIN} Wi-Fi survey collector",
-        )
         AreaBindingSync(
             hass,
             entry,
@@ -339,7 +334,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: MaticConfigEntry) -> boo
             serial_number,
             upgrade_pending=area_binding_upgrade.pending,
         ).async_start()
-        _start_live_coverage(hass, entry)
+        _start_collectors(hass, entry)
         PlanScheduleRunner(hass, entry).async_start()
     except BaseException:
         if photos is not None:
@@ -360,8 +355,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: MaticConfigEntry) -> boo
     return True
 
 
-def _start_live_coverage(hass: HomeAssistant, entry: MaticConfigEntry) -> None:
+def _start_collectors(hass: HomeAssistant, entry: MaticConfigEntry) -> None:
+    """Collect Wi-Fi readings and what a clean covers."""
     runtime = entry.runtime_data
+    entry.async_create_background_task(
+        hass,
+        runtime.wifi_survey.async_collect(runtime.session),
+        f"{DOMAIN} Wi-Fi survey collector",
+    )
     entry.async_create_background_task(
         hass,
         runtime.live_coverage.async_collect(hass, runtime),

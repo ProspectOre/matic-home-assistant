@@ -9,15 +9,17 @@ from typing import Any
 
 import pytest
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import llm
 from homeassistant.util import dt as dt_util
 
 from custom_components.matic_robot import plan_schedules
 from custom_components.matic_robot.const import DOMAIN
-from custom_components.matic_robot.run_history import managed_entry
+from custom_components.matic_robot.run_history import history_entries
 
 from .hermes_sim import Phase, SimulatedRobot
 from .plan_run import PlanRun
 from .sim_mission import SimFloor
+from .test_assist import _api, _assist_ready, _call
 
 CALENDAR = "calendar.simulated_matic_native_schedules"
 type Clock = list[Callable[[datetime], None]]
@@ -66,6 +68,19 @@ async def test_a_scheduled_plan_cleans_its_rooms(
     at = await _schedule_study(plan)
     upcoming = hass.states.get(CALENDAR)
     assert upcoming.attributes["matic_next_run"]["name"] == "Evening"
+    await _assist_ready(hass)
+    assist = await _api(hass, llm.LLM_API_ASSIST, "conversation")
+    told = await _call(assist, "MaticGetSchedules")
+    assert told["scheduled_plans"] == [
+        {
+            "name": "Evening",
+            "enabled": True,
+            "plan_enabled": True,
+            "weekdays": list(plan_schedules.WEEKDAY_NUMBERS),
+            "time": f"{at:%H:%M}",
+        }
+    ]
+    assert {run["name"] for run in told["upcoming"]} == {"Evening"}
 
     (strike,) = clock
     strike(at)
@@ -79,8 +94,9 @@ async def test_a_scheduled_plan_cleans_its_rooms(
     async with asyncio.timeout(5):
         while runtime.plan_schedules.all[0].last.result != "started":  # noqa: ASYNC110
             await asyncio.sleep(0.01)
-    stored = runtime.cleaning_plans.repository.robot(robot.serial_number)["last_run"]
-    assert managed_entry(stored, manual=False)["started_by"] == "plan_schedule"
+    stored = runtime.cleaning_plans.repository.robot(robot.serial_number)
+    (run,) = history_entries(stored, (), manual=lambda _: False)
+    assert run["started_by"] == "schedule"
 
 
 async def test_it_never_takes_over_a_clean(

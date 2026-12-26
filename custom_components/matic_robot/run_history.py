@@ -306,8 +306,8 @@ def managed_entry(run: Mapping[str, Any], *, manual: bool) -> RunEntry:
     }
     if (target := smart_stop_target_snapshot(run.get("smart_stop_target"))) is not None:
         entry["smart_stop_target"] = target
-    if run.get("trigger") == "schedule":
-        entry["started_by"] = "plan_schedule"
+    if run.get("provenance") == "schedule":
+        entry["started_by"] = "schedule"
     return entry
 
 

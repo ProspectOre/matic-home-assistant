@@ -72,6 +72,7 @@ these owners around one repository:
 | [Run control](../custom_components/matic_robot/run_control.py) | One actor per robot for its run, motion ownership, cancellation, stop fences and whether Smart Stop is pending; background start. |
 | [Ledger](../custom_components/matic_robot/plan_ledger.py) | Run checkpoints, room accounting and native-history commits; the current target, which the executor reads; a stopped run's close at the dock, after its `plan_finished`. |
 | [History](../custom_components/matic_robot/plan_history.py) | Managed history projections for entities, assistant tools and Matic Map, and duration estimates. Nothing that runs a plan reads the projection. |
+| [Plan schedules](../custom_components/matic_robot/plan_schedules.py) | Weekly times at which Home Assistant starts a plan, in a store of their own. The runner saves a start as claimed before it sends it, so a restart can lose one but never send it twice, and starts the plan through the same action a person's start uses. |
 | [Recovery](../custom_components/matic_robot/plan_recovery.py) | Recovery checkpoints and dispatch evidence. |
 | [Execution planning](../custom_components/matic_robot/execution_planning.py) | Execution previews and rotation target selection. |
 
@@ -144,6 +145,5 @@ until the startup upgrade stores it. Any older binding is invalid and its area m
 ## Tests and delivery
 
 [Testing](testing.md) says what each kind of test proves. Review and CI, a
-check of the installed release, behavior on a real robot and the owner's
-release approval are separate steps; see
-[Contributing](../CONTRIBUTING.md#releasing).
+check of the installed release, behavior on a real robot and the owner's release
+approval are separate steps; see [Contributing](../CONTRIBUTING.md#releasing).

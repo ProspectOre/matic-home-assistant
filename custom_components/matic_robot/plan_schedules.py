@@ -14,6 +14,7 @@ from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any, Literal, cast, override
 from uuid import uuid4
 
+from homeassistant.components.calendar import CalendarEvent
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.event import async_track_time_change
@@ -25,7 +26,12 @@ from homeassistant.util.json import SerializationError
 
 from .const import DOMAIN
 from .managed_dispatch import ScheduleContext
-from .native_schedules import WEEKDAY_NUMBERS, schedule_occurrences, weekly_starts
+from .native_schedules import (
+    SCHEDULED_RUN_DURATION,
+    WEEKDAY_NUMBERS,
+    schedule_occurrences,
+    weekly_starts,
+)
 from .occupancy import entry_vacuum_entity_id
 from .plan_model import PlanRoomsHeldError, plan_setting
 from .service_names import SERVICE_RUN_SELECTED_PLAN
@@ -36,7 +42,7 @@ from .service_plans import (
 )
 
 if TYPE_CHECKING:
-    from . import MaticConfigEntry
+    from . import MaticConfigEntry, MaticRuntimeData
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -109,6 +115,30 @@ class PlanSchedule:
             )
             if start > after
         ]
+
+
+def scheduled_events(
+    runtime: MaticRuntimeData, start: datetime, end: datetime
+) -> list[CalendarEvent]:
+    """Return the runs of the robot's schedules and the scheduled plans, in order."""
+    session = runtime.session
+    events = schedule_occurrences(
+        session.telemetry.value, session.floor.value, start, end
+    )
+    plans = runtime.cleaning_plans.catalog.plans(session.info.serial_number)
+    events += [
+        CalendarEvent(
+            start=dt_util.as_local(begins),
+            end=dt_util.as_local(begins + SCHEDULED_RUN_DURATION),
+            summary=str(plan["name"]),
+        )
+        for schedule in runtime.plan_schedules.all
+        if schedule.enabled
+        and (plan := plans.get(schedule.plan_id)) is not None
+        and plan_setting(plan, "enabled")
+        for begins in schedule.starts(start - SCHEDULED_RUN_DURATION, end)
+    ]
+    return sorted(events, key=lambda event: event.start_datetime_local.timestamp())
 
 
 class _ScheduleStore(Store[dict[str, Any]]):

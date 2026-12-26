@@ -365,6 +365,7 @@ dd .ms-icon { flex:none; inline-size:1rem; block-size:1rem; color:var(--ms-accen
     const next = runNextStep(run, t);
     const back = t("v4_back_to", "Back to {name}", { name: t("v4_space_activity", "Activity") });
     // A single finished room is already the page's title.
+    const starter = runStarterLabel(run, t);
     const plain = run.ending === "finished" && items.length === 1 && !run.planName && items[0]!.result === "completed";
     return html`
       <header>
@@ -373,7 +374,7 @@ dd .ms-icon { flex:none; inline-size:1rem; block-size:1rem; color:var(--ms-accen
         <h3 tabindex="-1"><bdi>${runTitle(run, t, this.dates)}</bdi></h3>
         <p class="ms-meta">${runWhen(run, t, this.dates)}</p>
         <p class="result">${runOutcome(run, t, this.dates)}</p>
-        ${run.source === "robot" ? html`<p class="ms-meta">${runStarterLabel(run, t)}</p>` : nothing}
+        ${starter ? html`<p class="ms-meta">${starter}</p>` : nothing}
       </header>
       ${this.#trail()}
       ${next ? html`<p class="guidance">${next}</p>` : nothing}

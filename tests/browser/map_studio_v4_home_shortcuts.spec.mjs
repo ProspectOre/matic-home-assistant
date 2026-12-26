@@ -273,7 +273,7 @@ test("a shortcut's row opens it and its Run button runs it", async ({ page }) =>
   await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls.length)).toBe(0);
 });
 
-test("robot schedule links to Activity and disappears when no next run exists", async ({ page }) => {
+test("the next clean links to the schedules in Plans and disappears when no next run exists", async ({ page }) => {
   const fixture = await installPanelFixture(page, { moduleSource: "typescript", initialPlanCatalog: PLAN_CATALOG,
     initialAreasCatalog: AREA_CATALOG, userData: { [KEY]: { version: 2, pins: [], excluded: [] } } });
   await page.setViewportSize({ width: 1024, height: 768 });
@@ -291,5 +291,5 @@ test("robot schedule links to Activity and disappears when no next run exists", 
   await expect(schedule).toContainText("Weekday clean");
   await expect(schedule).toContainText(/Dec|12\/8|08\/12/u);
   await schedule.click();
-  await expect.poll(() => page.evaluate(() => window.__pinPanel.getWorkspaceSnapshot().workflow)).toBe("runs");
+  await expect.poll(() => page.evaluate(() => window.__pinPanel.getWorkspaceSnapshot().workflow)).toBe("plans");
 });

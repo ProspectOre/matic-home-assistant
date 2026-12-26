@@ -1,9 +1,13 @@
-// Schedules, a page of Robot settings: the next clean and the week, each
+// Schedules, a page of Plans: the next clean and the week, each
 // schedule's switch, and the form that adds, changes or removes one
-// (schedule_edit_view.py).
+// (schedule_edit_view.py for the robot's own; map_studio_v4_plan_schedules.spec.mjs
+// has the plans').
 import { expect, test } from "@playwright/test";
 
 import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
+
+// Beside the map the spaces are tabs; on a phone they are a bar of buttons.
+const plansTab = (panel) => panel.getByRole("tab", { name: "Plans", exact: true }).or(panel.getByRole("button", { name: "Plans", exact: true }));
 
 const EVERY_DAY = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 const row = (changes) => ({
@@ -33,8 +37,8 @@ const openSchedules = async (page, schedules = SCHEDULES) => {
   }, { tag: panelTag, schedules });
   const panel = page.locator(`${panelTag}[data-test-panel=true]`);
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.scene.status)).toBe("ready");
-  await panel.getByRole("banner").getByRole("button", { name: /^Settings / }).click();
-  const section = panel.locator("matic-robot-schedules-v4");
+  await plansTab(panel).click();
+  const section = panel.locator("matic-schedules-v4");
   await section.getByRole("button", { name: /^Schedules/ }).click();
   await expect(section.getByRole("heading", { name: "Schedules" })).toBeFocused();
   return section;
@@ -69,14 +73,14 @@ test("the page leads with the next clean and the week @mobile", async ({ page })
 
   await section.getByRole("switch", { name: "Deep clean" }).click();
   await expect(next.locator("strong")).toHaveText(/^Tomorrow at 8:00\sAM$/);
-  await back(section, "Robot settings").click();
+  await back(section, "Plans").click();
   await expect(section.getByRole("button", { name: /^Schedules Next clean: Tomorrow at 8:00\sAM$/ })).toBeFocused();
 });
 
 test("the arrow, Escape and browser Back go one page back, and unsaved changes are asked about once", async ({ page }) => {
   const section = await openSchedules(page);
-  const settings = page.getByRole("heading", { name: "Robot settings", exact: true });
-  await expect(settings).toBeHidden();
+  const plans = page.getByRole("heading", { name: "Plans", exact: true });
+  await expect(plans).toBeHidden();
   const title = section.getByRole("heading", { level: 3 });
   const edit = section.getByRole("button", { name: "Change Morning" });
   for (const leave of [() => back(section, "Schedules").click(), () => page.keyboard.press("Escape"), () => page.goBack()]) {
@@ -110,7 +114,7 @@ test("the arrow, Escape and browser Back go one page back, and unsaved changes a
   expect(await edits(page)).toHaveLength(1);
 
   await page.goBack();
-  await expect(settings).toBeVisible();
+  await expect(plans).toBeVisible();
   await expect(section.getByRole("button", { name: /^Schedules/ })).toBeFocused();
 });
 
@@ -191,9 +195,9 @@ test("a removal that wasn't sent keeps the schedule open, with the focus on its 
 
 test("an empty list and a failed read say what to do", async ({ page }) => {
   const section = await openSchedules(page, []);
-  await expect(section).toContainText("No schedules yet.");
+  await expect(section).toContainText("Nothing is scheduled yet.");
   await expect(section.getByRole("button", { name: "Add schedule" })).toBeVisible();
-  await back(section, "Robot settings").click();
+  await back(section, "Plans").click();
   await page.evaluate(() => { window.__schedulesUnread = true; });
   await section.getByRole("button", { name: /^Schedules/ }).click();
   await expect(section.getByRole("status")).toHaveText("Couldn't read the robot's schedules. Check that the robot is online, then try again.");
@@ -201,7 +205,7 @@ test("an empty list and a failed read say what to do", async ({ page }) => {
   await section.getByRole("button", { name: "Try again" }).click();
   await expect(section.getByRole("switch", { name: "Morning" })).toBeVisible();
   await page.evaluate((rows) => { window.__schedules = rows; }, [row({ enabled: false })]);
-  await back(section, "Robot settings").click();
+  await back(section, "Plans").click();
   await section.getByRole("button", { name: /^Schedules/ }).click();
   await expect(section).toContainText("Nothing scheduled");
 });
@@ -306,7 +310,7 @@ test("a refill schedule is added, and moved without losing what was entered @mob
   await expect(form.getByRole("button", { name: "Sunday" })).toHaveAttribute("aria-pressed", "true");
   await expect(form.getByLabel("Time")).toHaveValue("15:25");
   await expect(form.getByLabel("Name")).toHaveCount(0);
-  await expect(form.getByRole("button", { name: "Clean", exact: true })).toHaveCount(0);
+  await expect(form.getByRole("button", { name: "Rooms", exact: true })).toHaveCount(0);
   await form.getByRole("button", { name: "Tuesday" }).click();
   await form.getByLabel("Time").fill("00:30");
   await page.evaluate(() => { window.__scheduleRefusal = [503, "robot_unavailable"]; });
@@ -376,13 +380,13 @@ test("a time that can't be read is asked for, not made up", async ({ page }) => 
   expect(await edits(page)).toEqual([]);
 });
 
-test("the row in Robot settings follows the calendar once it moves on", async ({ page }) => {
+test("the row in Plans follows the calendar once it moves on", async ({ page }) => {
   const section = await openSchedules(page);
-  await back(section, "Robot settings").click();
-  const settingsRow = section.getByRole("button", { name: /^Schedules/ });
-  await expect(settingsRow).toContainText(/Tomorrow at 8:00\sAM/);
+  await back(section, "Plans").click();
+  const plansRow = section.getByRole("button", { name: /^Schedules/ });
+  await expect(plansRow).toContainText(/Tomorrow at 8:00\sAM/);
   await section.evaluate((element) => { element.next = { name: "Morning", startsAt: "2026-12-27T21:15:00Z", detail: null }; });
-  await expect(settingsRow).toContainText(/Sun.*9:15\sPM/);
+  await expect(plansRow).toContainText(/Sun.*9:15\sPM/);
 });
 
 test("a floor without a sink location says why no refill can be added", async ({ page }) => {
@@ -393,6 +397,6 @@ test("a floor without a sink location says why no refill can be added", async ({
   await section.getByRole("button", { name: "Water refill" }).click();
   await expect(section).toContainText("first save this floor's sink location in the Matic app");
   await expect(section.getByRole("button", { name: "Save" })).toBeDisabled();
-  await section.getByRole("button", { name: "Clean", exact: true }).click();
+  await section.getByRole("button", { name: "Rooms", exact: true }).click();
   await expect(section.getByRole("button", { name: "Save" })).toBeEnabled();
 });

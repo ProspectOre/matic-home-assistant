@@ -26,6 +26,8 @@ export const shellWorkflowStyles = css`
     .action-bar { display: grid; gap: var(--ms-space-2); margin-block-start: auto; padding-block-start: var(--ms-space-4); }
     .narrow .mobile-sheet .action-bar { flex: none; margin-block-start: 0; padding-block-start: var(--ms-space-2); }
 
+    /* A page inside a space, such as Schedules, brings its own heading and buttons. */
+    :has([page-open]) :is(.panel-heading, .action-bar) { display: none; }
     .panel-heading { display: flex; flex-wrap: wrap; gap: var(--ms-space-2); align-items: center; min-inline-size: 0; }
     .panel-heading h2 { flex: 1; margin: 0; min-inline-size: 0; font: var(--ms-t-title); }
     /* Focus lands here only for screen readers; a ring would make the title look like a text field. */

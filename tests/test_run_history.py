@@ -309,6 +309,9 @@ def test_managed_entry_projects_stored_and_live_runs() -> None:
     live = managed_entry(history_record(robot, _last(outcome="running")), manual=False)
     assert live["outcome"] == "running"
     assert live["rooms"] == run_rooms(robot, _last())
+    append_run_history(robot, _last(provenance="schedule"))
+    scheduled = managed_entry(robot["run_history"][-1], manual=False)
+    assert scheduled["started_by"] == "schedule"
 
 
 @pytest.mark.parametrize(

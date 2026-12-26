@@ -13,6 +13,7 @@ These are the integration's main additions:
 | Smart Order | Clean the rooms and custom areas that have waited longest first on the next run, or keep your saved order. |
 | Cleaning routine | Share progress across participating plans, customize one plan or keep fixed settings. [Which cleans count?](room-schedules.md#which-cleans-count) |
 | Smart Stop | Set a separate [finish threshold](cleaning.md#stopping-a-plan) for each room. Custom areas use an on/off switch. |
+| Schedules | Start plans, rooms or a water refill at weekly times, without writing an automation. [Rules](schedules.md) |
 | Home-driven cleaning | Combine presence, schedules, pet devices and other Home Assistant triggers with plans or named custom areas. |
 | Finish events | React to Room finished, Plan finished and Cleaning finished in automations. |
 | Room statistics | Put last-cleaned times and cleaning durations on dashboards and in Recorder. |

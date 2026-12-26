@@ -2,7 +2,7 @@ import { withDirtyState } from "./plan-draft-edit";
 import { PlanLimits, planLimitStyles } from "./plan-limits";
 import { sensorRows } from "./plan-sensors";
 import { moveAnnouncement, orderGrip, orderPosition } from "./plan-order";
-import { LitElement, html, nothing } from "lit";
+import { LitElement, css, html, nothing } from "lit";
 import type { PropertyValues } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { RovingFocusController } from "./roving-focus";
@@ -13,7 +13,7 @@ import { icon, iconChevronDown, iconChevronRight, iconNewArea, iconNoticeWarning
 import { iconDue, iconPlus } from "./workflow-icons";
 import { shelfRow } from "./shelf-row";
 import type { PlansCatalog, CadenceReason, RoomCadencePolicy, PlanRoom, SavedArea, SavedPlan } from "./backend-contracts";
-import { MAX_ROOM_SEQUENCE_SIZE, type Localize, type PlanDraftArea, type WorkspaceIntent, type WorkspaceState } from "./contracts";
+import { MAX_ROOM_SEQUENCE_SIZE, type DateFormat, type Localize, type PlanDraftArea, type WorkspaceIntent, type WorkspaceState } from "./contracts";
 import { scheduleBlock } from "./plan-cadence";
 import { PLAN_VIEWS_TAG } from "./element-tags";
 import { MenuController } from "./menu-controller";
@@ -32,6 +32,10 @@ import { planViewStyles } from "./plan-view-styles";
 import { zoneOverlapNotes } from "./zone-style";
 import { roomSheetOpen } from "./draft-navigation";
 import { messageText } from "./message-text";
+import { settingValue } from "./robot-setting-values";
+import type { MaticBackend } from "./backend";
+import type { Choice } from "./schedule-data";
+import "./schedules";
 
 // The Run view says what failed and puts Try again right below it; Run plan's
 // own reason, shown here and on Home and Plans, says what it waits for.
@@ -64,12 +68,18 @@ export class MaticPlanViewsV4 extends LitElement {
     });
   }
 
-  static override styles = [...planViewStyles, ...planLimitStyles, sheetStyles];
+  static override styles = [...planViewStyles, ...planLimitStyles, sheetStyles, css`
+/* Schedules opens a page of its own over these, which keep their place. */
+:host([page-open]) > :not(matic-schedules-v4) { display: none; }
+.picker { display: block; margin-block-end: var(--ms-space-3); }
+`];
   readonly #limits = new PlanLimits(this, intent => this.#intent(intent));
 
   static override properties = {
     state: { attribute: false },
     localize: { attribute: false },
+    backend: { attribute: false },
+    dates: { attribute: false },
     _moved: { state: true },
     _roomQuery: { state: true },
   };
@@ -89,6 +99,8 @@ export class MaticPlanViewsV4 extends LitElement {
 
   state: WorkspaceState = initialWorkspaceState();
   localize?: Localize;
+  backend: MaticBackend | null = null;
+  dates?: DateFormat;
 
   readonly #t = (key: string, fallback: string, placeholders?: Readonly<Record<string, string | number>>): string =>
     translate(this.localize, key, fallback, placeholders);
@@ -152,6 +164,17 @@ export class MaticPlanViewsV4 extends LitElement {
         detail: { planId: pin.id }, bubbles: true, composed: true,
       })),
     }, plan, position);
+  }
+
+  /** Every schedule, for the picker, or one plan's own, for its page. */
+  #schedules(plan: Choice | null) {
+    const { host, robotDetails, selection, nextSchedule } = this.state;
+    if (!host.administrator || !selection.entryId) return nothing;
+    return html`<matic-schedules-v4 class=${plan ? nothing : "picker"} .backend=${this.backend} .entryId=${selection.entryId} .plan=${plan}
+      .connected=${host.connected} .robotConnected=${host.robotConnected} .calendar=${robotDetails.schedules?.[0] ?? null} .next=${nextSchedule}
+      .localize=${this.localize} .dates=${this.dates} .defaults=${{
+        mode: settingValue(this.state, "cleaning_mode")?.value ?? "vacuum", coverage: settingValue(this.state, "coverage_setting")?.value ?? "standard" }}
+      @page-open=${(event: CustomEvent<boolean>) => { this.toggleAttribute("page-open", event.detail); }}></matic-schedules-v4>`;
   }
 
   #picker() {
@@ -327,7 +350,6 @@ export class MaticPlanViewsV4 extends LitElement {
       ${common ? html`<p class="run-setting" id="run-setting">${common}</p>` : nothing}
       ${ready && ordered ? html`<ol class="ms-group" role="list" aria-labelledby="run-heading" aria-describedby=${common ? "run-setting" : nothing}>${rows}</ol>` : html`<ul class="ms-group" role="list" aria-labelledby="run-heading" aria-describedby=${common ? "run-setting" : nothing}>${rows}</ul>`}
       ${skipped}
-      ${ready ? html`<p class="ms-meta">${this.#t("v4_plan_schedule_hint", "To run it on a schedule, press its Run {plan} button from a Home Assistant automation.", { plan: plan.name })}</p>` : nothing}
     `;
   }
 
@@ -350,6 +372,11 @@ export class MaticPlanViewsV4 extends LitElement {
   // back once the moved draft arrives (not on the announcement's own render).
   // A custom area moving between lists keeps focus on its checkbox.
   protected override updated(changed: PropertyValues<this>): void {
+    // Its page can go while it is open, such as when the plan is deleted elsewhere.
+    if (this.hasAttribute("page-open") && !this.renderRoot.querySelector("matic-schedules-v4")) {
+      this.removeAttribute("page-open");
+      this.dispatchEvent(new CustomEvent("page-open", { detail: false, bubbles: true }));
+    }
     if (!changed.has("state")) return;
     const previous = changed.get("state") as WorkspaceState | undefined;
     const open = this.state.planView === "edit" ? this.state.expandedRoom : null;
@@ -905,8 +932,11 @@ export class MaticPlanViewsV4 extends LitElement {
   }
 
   protected override render() {
-    const { workflow, planView } = this.state;
-    return workflow === "plans" ? this.#picker() : workflow !== "plan" ? nothing : planView === "run" ? this.#run() : this.#edit();
+    const { workflow, planView, planDraft: { id } } = this.state;
+    if (workflow === "plans") return html`${this.#schedules(null)}${this.#picker()}`;
+    if (workflow !== "plan") return nothing;
+    const plan = this.state.resources.plans.value?.plans.find((candidate) => candidate.id === id);
+    return html`${planView === "run" ? this.#run() : this.#edit()}${plan ? this.#schedules(plan) : nothing}`;
   }
 }
 

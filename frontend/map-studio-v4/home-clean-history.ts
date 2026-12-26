@@ -256,6 +256,8 @@ export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: 
       ? waiting(state.resources.plans.status) && !state.resources.plans.value?.plans.some((plan) => plan.id === pin.id)
       : waiting(state.resources.areas.status) && !state.resources.areas.value?.areas.some((area) => area.id === pin.id)));
   const schedule = state.nextSchedule;
+  // Only administrators see the schedules, in Plans; Activity shows the next clean to everyone.
+  const schedules = state.host.administrator ? "plans" : "runs";
   const live = showsLiveClean(state);
   // Keep a one-room clean focused on the robot and its controls. Saved
   // starts return when this run ends; Plans remains a top-level space.
@@ -284,8 +286,8 @@ export const renderHomeExtras = (host: HomeRootHost, repeatOnly: boolean, held: 
     ${pending ? html`<div class="home-actions" role="status"><p>${t("v4_shortcuts_loading_catalogs", "Loading your saved home choices…")}</p></div>`
       : host.shortcuts(held)}
     ${schedule && Date.parse(schedule.startsAt) > Date.now() ? html`<div class="home-history ms-group">
-      <button class="ms-row home-schedule" type="button" data-launcher="runs"
-        @click=${host.launch("runs", false)}>
+      <button class="ms-row home-schedule" type="button" data-launcher=${schedules}
+        @click=${host.launch(schedules, false)}>
         <span class="ms-row__body"><strong>${t("v4_home_robot_schedule", "Next clean")}</strong>
           <small><bdi>${schedule.name}</bdi> · ${formatDateTime(schedule.startsAt, dates, {
             weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",

@@ -132,12 +132,23 @@ const scheduleList = {
   ],
 };
 
+const planSchedule = { enabled: true, plan_enabled: true, timezone: "UTC", waiting: null, last: null };
+const planScheduleList = {
+  plans: [{ id: "daily", name: "Daily clean" }, { id: "morning", name: "Before work" }, { id: "weekend", name: "Weekend deep clean" }],
+  schedules: [
+    { ...planSchedule, id: "p1", plan_id: "daily", name: "Daily clean", weekdays: ["monday", "wednesday", "friday"], minute: 600 },
+    { ...planSchedule, id: "p2", plan_id: "weekend", name: "Weekend deep clean", weekdays: ["saturday"], minute: 690,
+      last: { at: "2026-10-10T11:30:00+00:00", result: "skipped", reason: "robot_busy" } },
+  ],
+};
+
 export const activityFixtureBackend = {
   photoGallery: async () => {
     if (photosAccessDenied) throw Object.assign(new Error("forbidden"), { status: 403 });
     return photosEmpty ? { map: null, viewpoints: [], routes: [], albums: [] } : photos;
   },
   photoChange: async (path: string, init: RequestInit) => {
+    if (path.includes("/plan_schedules/") && init.method === "GET") return planScheduleList;
     if (path.includes("/schedules/") && init.method === "GET") return scheduleList;
     if (!path.endsWith("/controls")) throw new Error("unsupported walkthrough action");
     if (init.method === "POST") return { summary:"Simulated answer for the walkthrough. No image was sent." };

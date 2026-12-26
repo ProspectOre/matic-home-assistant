@@ -14,8 +14,7 @@ from homeassistant.util import dt as dt_util
 
 from . import MaticConfigEntry
 from .entity import MaticEntity
-from .native_schedules import SCHEDULED_RUN_DURATION, schedule_occurrences
-from .plan_model import plan_setting
+from .plan_schedules import scheduled_events
 from .stores import Store
 
 PARALLEL_UPDATES = 0
@@ -54,15 +53,17 @@ class MaticScheduleCalendar(MaticEntity, CalendarEntity):
     def __init__(self, entry: MaticConfigEntry) -> None:
         super().__init__(entry)
         self._attr_unique_id = f"{self.session.info.serial_number}_native_schedules"
-        self._plans = entry.runtime_data.cleaning_plans
-        self._plan_schedules = entry.runtime_data.plan_schedules
+        self._runtime = entry.runtime_data
 
     async def async_added_to_hass(self) -> None:
         """Follow the scheduled plans too."""
         await super().async_added_to_hass()
         for listen in (
-            self._plan_schedules.async_add_listener,
-            partial(self._plans.repository.async_add_listener, self._matic_serial),
+            self._runtime.plan_schedules.async_add_listener,
+            partial(
+                self._runtime.cleaning_plans.repository.async_add_listener,
+                self._matic_serial,
+            ),
         ):
             self.async_on_remove(listen(self._handle_store_update))
 
@@ -70,23 +71,7 @@ class MaticScheduleCalendar(MaticEntity, CalendarEntity):
         return (self.session.telemetry, self.session.floor)
 
     def _occurrences(self, start: datetime, end: datetime) -> list[CalendarEvent]:
-        events = schedule_occurrences(
-            self.session.telemetry.value, self.session.floor.value, start, end
-        )
-        plans = self._plans.catalog.plans(self._matic_serial)
-        events += [
-            CalendarEvent(
-                start=dt_util.as_local(begins),
-                end=dt_util.as_local(begins + SCHEDULED_RUN_DURATION),
-                summary=str(plan["name"]),
-            )
-            for schedule in self._plan_schedules.all
-            if schedule.enabled
-            and (plan := plans.get(schedule.plan_id)) is not None
-            and plan_setting(plan, "enabled")
-            for begins in schedule.starts(start - SCHEDULED_RUN_DURATION, end)
-        ]
-        return sorted(events, key=lambda event: event.start_datetime_local.timestamp())
+        return scheduled_events(self._runtime, start, end)
 
     @property
     def event(self) -> CalendarEvent | None:
