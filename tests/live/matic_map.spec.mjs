@@ -1,7 +1,7 @@
 import { appendFile } from "node:fs/promises";
 import { expect } from "@playwright/test";
 import { openCustomAreas, spaceTab } from "../browser/map_studio_v4_space_nav.mjs";
-import { test, workspaceState } from "./live_robot.mjs";
+import { runIsUnderWay, test, workspaceState } from "./live_robot.mjs";
 
 // Drives Matic Map in Home Assistant while the live harness plays the robot.
 async function step(robot, name) {
@@ -370,6 +370,7 @@ test("rooms chosen in Matic Map are cleaned and the run finishes", async ({ page
   await expect(page.locator(".now-title").filter({ hasText: "Cleaning Kitchen" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Stop" })).toBeVisible();
 
+  await runIsUnderWay(page);
   await step(robot, "finish_room");
   await expect(page.locator(".now-title").filter({ hasText: "Cleaning Study" })).toBeVisible({ timeout: 30_000 });
   await captureNativeOwnership(page, robot, testInfo, "first-room-finished");
