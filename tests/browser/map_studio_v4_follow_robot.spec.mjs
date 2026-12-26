@@ -286,3 +286,37 @@ test("Ride along waits for the same verified frame after the catalog temporarily
   await recheck({ map_session_key: "c".repeat(64) });
   await expect.poll(async () => (await observe()).follow).toBe("off");
 });
+
+test("leaving Ride along returns to the view it was pressed in, though its code loaded after a change of view", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  let load;
+  const wanted = new Promise((resolve) => { load = resolve; });
+  await page.route("**/chunks/camera-follow-*.js", async (route) => { await wanted; await route.continue(); });
+  const { panelTag } = await installPanelFixture(page, {
+    moduleSource: "packaged",
+    initialRobotStates: { "vacuum.synthetic": { state: "cleaning", attributes: { matic_entry_id: "synthetic-entry" } } },
+  });
+  await page.evaluate(() => document.body.append(window.__panelFixture.createPanel()));
+  const map = page.locator(panelTag).locator("matic-map-canvas-v4");
+  const flat = () => map.evaluate((element) => element.rendererController.camera.orthographic);
+  const select = async (name) => {
+    await map.getByRole("button", { name: "Map options", exact: true }).click();
+    await map.getByRole("button", { name, exact: true }).click();
+  };
+  await select("2D rooms");
+  await expect.poll(flat).toBe(true);
+  await page.evaluate(() => window.__panelFixture.pushPose([1, 1], { heading: 0 }));
+  const follow = map.locator("[data-follow-map]");
+  await follow.click();
+  await expect(follow).toHaveAttribute("aria-pressed", "true");
+  await select("3D");
+  await expect.poll(flat).toBe(false);
+
+  const before = await map.evaluate((element) => element.rendererController.camera.targetX);
+  load();
+  // The map moves to the robot once the code is there.
+  await expect.poll(() => map.evaluate((element) => element.rendererController.camera.targetX)).not.toBe(before);
+  await follow.click();
+
+  await expect.poll(flat).toBe(true);
+});
