@@ -12,7 +12,7 @@ import hashlib
 import json
 import logging
 from collections.abc import Callable
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any, Literal, cast, override
 from uuid import uuid4
@@ -105,6 +105,8 @@ class PlanSchedule:
 
     claimed_date: str | None = None
     claimed_minute: int | None = None
+    # A concurrent edit can keep the preceding result, never the in-flight one.
+    last_before_claim: LastStart | None = field(default=None, kw_only=True)
 
     @property
     def revision(self) -> str:
@@ -114,10 +116,20 @@ class PlanSchedule:
 
     @property
     def completed(self) -> LastStart | None:
-        return None if self.last and self.last.result == "starting" else self.last
+        return (
+            self.last_before_claim
+            if self.last and self.last.result == "starting"
+            else self.last
+        )
 
     def edited(self, **changes: Any) -> PlanSchedule:
-        return replace(self, settled=dt_util.utcnow(), last=self.completed, **changes)
+        return replace(
+            self,
+            settled=dt_util.utcnow(),
+            last=self.completed,
+            last_before_claim=None,
+            **changes,
+        )
 
     def due_at(self, now: datetime) -> datetime | None:
         """Return the latest start that is neither settled nor still to come."""
@@ -336,6 +348,7 @@ class PlanSchedules:
                         row,
                         settled=at,
                         last=claim,
+                        last_before_claim=row.completed,
                         claimed_date=local_date,
                         claimed_minute=row.minute,
                     )
@@ -347,34 +360,32 @@ class PlanSchedules:
                 current is not None
                 and current.last is claim
                 and current.revision == schedule.revision
+                and schedule.due_at(dt_util.utcnow()) == at
             ):
-                if schedule.due_at(dt_util.utcnow()) == at:
-                    return claim
-                # The clock or time zone moved during the write. No command
-                # was sent, so the next local occurrence can still run.
-                restored = {
-                    row.schedule_id: previous[row.schedule_id]
-                    for row in self.all
-                    if row.last is claim
-                }
+                return claim
+            # No command was sent. Release any unchanged siblings for the next
+            # look, preserving the switch, edits and deletions that won the race.
+            # Publish fresh rows so this look cannot dispatch a sibling from
+            # its snapshot taken before the claim.
+            restored = {
+                row.schedule_id: replace(previous[row.schedule_id])
+                for row in self.all
+                if row.last is claim
+            }
+            if restored:
                 await self._async_replace({**self._schedules, **restored})
-                return None
-            await self._async_finish(claim, LastStart(at, "skipped", "not_started"))
             return None
 
     async def async_finish(self, claim: LastStart, last: LastStart) -> None:
         """Leave edits and newer starts alone, even if the service took minutes."""
         async with self._lock:
-            await self._async_finish(claim, last)
-
-    async def _async_finish(self, claim: LastStart, last: LastStart) -> None:
-        changes = {
-            row.schedule_id: replace(row, last=last)
-            for row in self.all
-            if row.last is claim
-        }
-        if changes:
-            await self._async_replace({**self._schedules, **changes})
+            changes = {
+                row.schedule_id: replace(row, last=last, last_before_claim=None)
+                for row in self.all
+                if row.last is claim
+            }
+            if changes:
+                await self._async_replace({**self._schedules, **changes})
 
     async def async_delete(
         self, schedule_id: str, *, revision: str | None = None
@@ -543,7 +554,11 @@ class PlanScheduleRunner:
             last = LastStart(at, "skipped", "not_started")
         else:
             last = LastStart(at, "started")
-        await self._schedules.async_finish(claim, last)
+        try:
+            await self._schedules.async_finish(claim, last)
+        except HomeAssistantError:
+            # The command may already be running. Give it the rest of this tick.
+            _LOGGER.error("A scheduled plan's result couldn't be saved")
         return True
 
     async def _async_refill_first(self, now: datetime) -> SkipReason | None:
@@ -634,8 +649,10 @@ class PlanScheduleRunner:
 
 def _encode(schedule: PlanSchedule) -> dict[str, Any]:
     last = schedule.last
+    data = asdict(schedule)
+    del data["last_before_claim"]
     return {
-        **asdict(schedule),
+        **data,
         "settled": schedule.settled.isoformat(),
         "last": last and {**asdict(last), "at": last.at.isoformat()},
     }

@@ -857,3 +857,68 @@ async def test_a_zone_change_during_a_read_or_save_keeps_the_local_time(
     await robot.schedules.async_load()
     await robot.at(NINE + timedelta(hours=1))
     assert len(robot.calls) == 1
+
+
+async def test_a_failed_result_write_ends_this_look(robot: Robot) -> None:
+    store = robot.schedules
+    robot.plans["evening"] = {"name": "Evening", "enabled": True}
+    await store.async_put(_schedule(schedule_id="other", plan_id="evening"))
+    save = store._store.async_save
+
+    async def write(data):
+        if robot.calls:
+            # After the first result fails, storage is writable again.
+            store._store.async_save = save
+            raise HomeAssistantError
+        await save(data)
+
+    store._store.async_save = write
+    await robot.at(NINE)
+    assert [call.data["plan"] for call in robot.calls] == ["morning"]
+    await store.async_load()
+    assert store.all[0].last == LastStart(NINE, "skipped", "interrupted")
+    assert store.all[1].last is None
+    await robot.at(NINE + MINUTE)
+    assert [call.data["plan"] for call in robot.calls] == ["morning", "evening"]
+
+
+async def test_a_cancelled_claim_releases_an_unchanged_overlapping_row(
+    robot: Robot,
+) -> None:
+    store = robot.schedules
+    await store.async_put(_schedule(schedule_id="other", weekdays=("monday",)))
+    save = store._store.async_save
+    edits = []
+
+    async def write(data):
+        store._store.async_save = save
+        edits.append(asyncio.create_task(store.async_delete("s-1")))
+        await asyncio.sleep(0)
+        await save(data)
+
+    store._store.async_save = write
+    await robot.at(NINE)
+    await asyncio.gather(*edits)
+    assert not robot.calls
+    await store.async_load()
+    await robot.at(NINE + MINUTE)
+    assert [call.data["plan"] for call in robot.calls] == ["morning"]
+
+
+async def test_switching_off_during_dispatch_preserves_the_previous_result(
+    robot: Robot,
+) -> None:
+    previous = LastStart(NINE - timedelta(days=1), "started")
+    await robot.schedules.async_put(_schedule(last=previous))
+
+    async def switch_off(call: ServiceCall) -> None:
+        robot.calls.append(call)
+        await robot.schedules.async_set_enabled(robot.schedules.all[0], False)
+        raise HomeAssistantError
+
+    robot.hass.services.async_register(DOMAIN, "run_selected_plan", switch_off)
+    await robot.at(NINE)
+    assert len(robot.calls) == 1
+    await robot.schedules.async_load()
+    assert not robot.schedules.all[0].enabled
+    assert robot.schedules.all[0].last == previous
