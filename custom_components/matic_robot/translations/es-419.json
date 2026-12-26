@@ -1178,7 +1178,7 @@
     "v4_run_started_ha": "Iniciada desde Home Assistant",
     "v4_run_started_app": "Iniciada desde la app de Matic",
     "v4_run_started_schedule": "Iniciada por un horario de la app de Matic",
-    "v4_run_started_plan_schedule": "Iniciado por su horario",
+    "v4_run_started_plan_schedule": "Iniciada por su horario",
     "v4_run_started_button": "Iniciada con el botón del robot",
     "v4_run_started_voice": "Iniciada por voz",
     "v4_run_started_gesture": "Iniciada con un gesto",
@@ -2123,7 +2123,7 @@
     },
     "calendar": {
       "native_schedules": {
-        "name": "Horarios de la app de Matic"
+        "name": "Horarios"
       }
     },
     "camera": {

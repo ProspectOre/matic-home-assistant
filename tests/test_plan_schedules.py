@@ -17,6 +17,12 @@ from homeassistant.util.file import WriteError
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.matic_robot import plan_schedules as module
+from custom_components.matic_robot.client import (
+    EndpointUnsupportedError,
+    MaticError,
+    RefillSchedule,
+    StoredSchedule,
+)
 from custom_components.matic_robot.const import DOMAIN
 from custom_components.matic_robot.managed_dispatch import run_provenance
 from custom_components.matic_robot.plan_model import PlanRoomsHeldError
@@ -232,7 +238,7 @@ class Robot:
             info=SimpleNamespace(serial_number="robot"),
             error=SimpleNamespace(value=None),
             state=SimpleNamespace(value=SimpleNamespace(operational=self.state)),
-            telemetry=SimpleNamespace(value=None),
+            telemetry=SimpleNamespace(value=SimpleNamespace(timezone=None)),
             floor=SimpleNamespace(
                 value=SimpleNamespace(rooms=[SimpleNamespace(id="k", name="Kitchen")])
             ),
@@ -241,11 +247,13 @@ class Robot:
             floor_plan_is_current=MagicMock(return_value=True)
         )
         self.photo_tours = SimpleNamespace(running=False)
+        self.refills = AsyncMock(return_value=())
         self.schedules = PlanSchedules(hass, "entry")
         self.entry = MockConfigEntry(domain=DOMAIN, entry_id="entry")
         self.entry.add_to_hass(hass)
         self.entry.runtime_data = SimpleNamespace(
             session=self.session,
+            client=SimpleNamespace(schedules=SimpleNamespace(async_read=self.refills)),
             plan_schedules=self.schedules,
             photo_tours=self.photo_tours,
             slam_map=self.slam_map,
@@ -355,6 +363,21 @@ async def test_adding_the_same_time_twice_keeps_one(hass) -> None:
         (481, True),
     ]
 
+    # Changing one to another's time leaves that one, turned on.
+    first, second = schedules.all
+    await schedules.async_set_enabled(first, False)
+    await schedules.async_save(
+        "morning", ("monday",), 480, schedule_id=second.schedule_id
+    )
+    assert [(item.schedule_id, item.enabled) for item in schedules.all] == [
+        (first.schedule_id, True)
+    ]
+    # Saving one as it was keeps it.
+    await schedules.async_save(
+        "morning", ("monday",), 480, schedule_id=first.schedule_id
+    )
+    assert len(schedules.all) == 1
+
 
 async def test_nothing_starts_before_home_assistant_has(hass) -> None:
     hass.set_state(CoreState.starting)
@@ -434,6 +457,60 @@ async def test_a_schedule_of_the_robots_own_goes_first(robot: Robot) -> None:
     await robot.at(NINE)
     assert robot.schedules.waiting == {"s-1": "robot_busy"}
     assert await robot.at(NINE + 5 * MINUTE) == LastStart(NINE, "started")
+
+
+def _refill(minute: int | None = 9 * 60 + 1, enabled: bool = True) -> StoredSchedule:
+    return StoredSchedule(
+        b"key", "revision", RefillSchedule(EVERY_DAY, minute, "UTC", enabled)
+    )
+
+
+async def test_a_refill_goes_first(robot: Robot) -> None:
+    robot.refills.return_value = (_refill(),)
+    await robot.at(NINE)
+    assert robot.schedules.waiting == {"s-1": "robot_busy"}
+    assert await robot.at(NINE + 4 * MINUTE) == LastStart(NINE, "started")
+
+
+@pytest.mark.parametrize(
+    "refill",
+    [_refill(enabled=False), _refill(None), _refill(9 * 60 + 30), _refill(8 * 60)],
+)
+async def test_other_refills_hold_nothing_up(robot: Robot, refill: Any) -> None:
+    robot.refills.return_value = (refill,)
+    assert await robot.at(NINE) == LastStart(NINE, "started")
+
+
+async def test_a_robot_without_refill_schedules_starts(robot: Robot) -> None:
+    robot.refills.side_effect = EndpointUnsupportedError("sink_summons")
+    assert await robot.at(NINE) == LastStart(NINE, "started")
+
+
+async def test_refills_that_cannot_be_read_hold_the_start(robot: Robot) -> None:
+    robot.refills.side_effect = MaticError
+    await robot.at(NINE)
+    assert robot.schedules.waiting == {"s-1": "robot_unavailable"}
+    robot.refills.side_effect = None
+    assert await robot.at(NINE + MINUTE) == LastStart(NINE, "started")
+
+
+@pytest.mark.parametrize("change", ["removed", "robot"])
+async def test_a_change_while_refills_are_read_counts(
+    robot: Robot, change: str
+) -> None:
+    async def read(_kind: object) -> tuple[()]:
+        if change == "removed":
+            await robot.schedules.async_delete("s-1")
+        else:
+            robot.state.cleaning = True
+        return ()
+
+    robot.refills.side_effect = read
+    await robot.at(NINE)
+    assert robot.calls == []
+    assert robot.schedules.waiting == (
+        {} if change == "removed" else {"s-1": "robot_busy"}
+    )
 
 
 @pytest.mark.parametrize(

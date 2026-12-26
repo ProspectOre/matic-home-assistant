@@ -826,8 +826,7 @@ export class MaticMapShellV4 extends LitElement {
     this.#homeLauncher = null;
     const intent: WorkspaceIntent = { type: "open-space", space };
     const open = spaceTarget(this.state, intent) === this.state.workflow;
-    // A half-filled schedule asks first, on its own page (schedules.ts).
-    if (!open && !window.dispatchEvent(new Event("matic-space-leave", { cancelable: true }))) return;
+    if (!open && !this.#left()) return;
     this.#tabbed = launcher instanceof HTMLElement && !open
       && !needsDraftConfirmation(this.state, intent) ? launcher : null;
     // Photos and Activity hold their own pages (page-history.ts): their tab leaves them.
@@ -835,9 +834,15 @@ export class MaticMapShellV4 extends LitElement {
     this.#leave(intent, launcher);
   };
 
+  // A half-filled schedule asks first, on its own page (schedules.ts).
+  #left(): boolean {
+    return window.dispatchEvent(new Event("matic-space-leave", { cancelable: true }));
+  }
+
   // The robot's name opens its settings, which belong to the space shown
   // and leave Full map as they open (state.ts open-robot-settings).
   readonly #openRobot = (event: Event): void => {
+    if (!this.#left()) return;
     this.#resume = null;
     this.#homeLauncher = null;
     this.#leave({ type: "open-robot-settings" }, event.currentTarget);

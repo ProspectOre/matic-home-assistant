@@ -24,11 +24,14 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.file import WriteError
 from homeassistant.util.json import SerializationError
 
+from .client import MaticError
 from .const import DOMAIN
 from .managed_dispatch import ScheduleContext
 from .native_schedules import (
     SCHEDULED_RUN_DURATION,
     WEEKDAY_NUMBERS,
+    async_refill_schedules,
+    refill_near,
     schedule_occurrences,
     weekly_starts,
 )
@@ -207,20 +210,21 @@ class PlanSchedules:
     ) -> None:
         """Add a schedule, or change the one with ``schedule_id``.
 
-        A time that has just passed is for next week, not for now. Adding one
-        that is there already turns that one on: a second would only start the
-        plan twice, such as when the reply to the first was lost.
+        A time that has just passed is for next week, not for now. One that
+        ends up the same as another turns that one on instead: two would only
+        start the plan twice.
         """
         before = self.get(schedule_id) if schedule_id else None
-        if before is None:
-            for item in self.all:
-                if (item.plan_id, item.weekdays, item.minute) == (
-                    plan_id,
-                    weekdays,
-                    minute,
-                ):
-                    await self.async_set_enabled(item, True)
-                    return
+        for item in self.all:
+            if item is not before and (item.plan_id, item.weekdays, item.minute) == (
+                plan_id,
+                weekdays,
+                minute,
+            ):
+                await self.async_set_enabled(item, True)
+                if before is not None:
+                    await self.async_delete(before.schedule_id)
+                return
         if before is None and len(self._schedules) >= MAX_PLAN_SCHEDULES:
             raise ValueError("too many plan schedules")
         await self.async_put(
@@ -364,6 +368,12 @@ class PlanScheduleRunner:
         late = now - at >= START_WINDOW
         if not late:
             reason = self._obstacle(schedule.plan_id, now)
+            if reason is None:
+                reason = await self._async_refill_first(now)
+                # The read took time: look at everything else once more.
+                if self._schedules.get(schedule_id) is not schedule:
+                    return False
+                reason = reason or self._obstacle(schedule.plan_id, now)
             if reason is not None and reason not in _FINAL:
                 if waiting.get(schedule_id) != reason:
                     waiting[schedule_id] = reason
@@ -391,6 +401,17 @@ class PlanScheduleRunner:
             last = LastStart(at, "started")
         await self._schedules.async_settle(schedule_id, last)
         return True
+
+    async def _async_refill_first(self, now: datetime) -> SkipReason | None:
+        """Wait for a refill set for about now, which telemetry doesn't show."""
+        runtime = self._entry.runtime_data
+        try:
+            refills = await async_refill_schedules(runtime.client)
+        except MaticError:
+            return "robot_unavailable"
+        zone = runtime.session.telemetry.value.timezone
+        near = refill_near(refills, zone, now, _ROBOT_SCHEDULE_MARGIN)
+        return "robot_busy" if near else None
 
     def _vacuum(self) -> str | None:
         return entry_vacuum_entity_id(self._hass, self._entry.entry_id)

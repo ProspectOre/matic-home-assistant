@@ -42,7 +42,7 @@ Home Assistant raises a Repair for most things it needs from you. Check
 | Home Assistant restarted during a clean | The plan picks up where it can, and Home Assistant never repeats a cleaning command to do so ([restart recovery](restart-recovery.md)). |
 | Skip, Clean next or Clean again is refused | See the [limits](queue-changes.md#limits) on changing a running clean. |
 | A photo trip is refused | Trips are off until you allow them, and no-photo rooms, battery and a cooldown apply ([photo trips](photo-tours.md#set-up-privacy-and-safety)). |
-| The **Robot schedules** calendar looks wrong | Compare it with the Matic app, then follow [robot schedules](native-schedule-diagnostics.md). |
+| The **Schedules** calendar looks wrong | Compare it with the Matic app, then follow [robot schedules](native-schedule-diagnostics.md). |
 
 ## After an update
 

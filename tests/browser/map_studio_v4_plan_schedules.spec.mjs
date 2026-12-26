@@ -3,7 +3,7 @@
 import { expect, test } from "@playwright/test";
 
 import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
-import { spaceTab } from "./map_studio_v4_space_nav.mjs";
+import { robotButton, spaceTab } from "./map_studio_v4_space_nav.mjs";
 
 const plansTab = (panel) => spaceTab(panel, "Plans");
 
@@ -200,8 +200,8 @@ test("the Plans tab leaves a plan's schedule form for the list, and asks about a
   await add.click();
   const form = section.getByRole("form", { name: "New schedule" });
   await form.getByRole("button", { name: "Monday" }).click();
-  for (const tab of [plansTab(panel), spaceTab(panel, "Photos")]) {
-    await tab.click();
+  for (const leave of [() => plansTab(panel).click(), () => spaceTab(panel, "Photos").click(), () => robotButton(panel).click()]) {
+    await leave();
     const ask = section.getByRole("group", { name: "This schedule has unsaved changes." });
     await ask.getByRole("button", { name: "Keep editing" }).click();
     await expect(form.getByRole("button", { name: "Monday" })).toHaveAttribute("aria-pressed", "true");

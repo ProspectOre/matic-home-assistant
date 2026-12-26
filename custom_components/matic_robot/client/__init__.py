@@ -102,6 +102,7 @@ from .schedule_edits import (
     StoredSchedule,
 )
 from .schedule_messages import (
+    RefillSchedule,
     ScheduleKind,
     WeeklyTime,
     encode_cleaning_event,
@@ -199,6 +200,7 @@ __all__ = [
     "QueueChangeError",
     "QueueRoom",
     "QueueSnapshot",
+    "RefillSchedule",
     "RobotActivity",
     "RobotInfo",
     "RobotOperationalState",

@@ -3,7 +3,7 @@
 [Troubleshooting](troubleshooting.md) · [Advanced actions](actions.md#advanced-actions) ·
 [Privacy](privacy.md#diagnostics)
 
-The **Robot schedules** calendar shows the schedules the robot reports, and the
+The **Schedules** calendar shows the schedules the robot reports, and the
 [plans Home Assistant starts](schedules.md). It is
 read only and leaves out refill schedules. An administrator can add, change,
 turn on or off or remove either kind under

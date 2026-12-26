@@ -9,7 +9,16 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from homeassistant.components.calendar import CalendarEvent
 from homeassistant.util import dt as dt_util
 
-from .client import CleaningSchedule, FloorPlan, RobotTelemetry
+from .client import (
+    CleaningSchedule,
+    EndpointUnsupportedError,
+    FloorPlan,
+    MaticHermesClient,
+    RefillSchedule,
+    RobotTelemetry,
+    ScheduleKind,
+    StoredSchedule,
+)
 
 # The robot stores only a start time. A run's real length depends on the
 # rooms and the floor, so each occurrence gets a nominal one-hour block.
@@ -30,7 +39,9 @@ WEEKDAY_NUMBERS = {
 }
 
 
-def schedule_zone(schedule: CleaningSchedule, robot_zone: str | None) -> tzinfo:
+def schedule_zone(
+    schedule: CleaningSchedule | RefillSchedule, robot_zone: str | None
+) -> tzinfo:
     """Return the zone the schedule's wall-clock time is written in."""
     for name in (schedule.timezone, robot_zone):
         if not name:
@@ -69,6 +80,41 @@ def schedule_occurrences(
         )
     ]
     return sorted(events, key=lambda event: event.start_datetime_local.astimezone(UTC))
+
+
+async def async_refill_schedules(
+    client: MaticHermesClient,
+) -> tuple[StoredSchedule, ...]:
+    """Read the robot's refill schedules; an older robot has none."""
+    try:
+        return await client.schedules.async_read(ScheduleKind.REFILL)
+    except EndpointUnsupportedError:
+        return ()
+
+
+def refill_near(
+    refills: Iterable[StoredSchedule],
+    robot_zone: str | None,
+    now: datetime,
+    margin: timedelta,
+) -> bool:
+    """Return whether an enabled refill is set for within ``margin`` of now."""
+    first = now - margin
+    for stored in refills:
+        refill = stored.schedule
+        if not stored.enabled or refill is None or refill.minute_of_day is None:
+            continue
+        zone = schedule_zone(refill, robot_zone)
+        starts = weekly_starts(
+            refill.weekdays,
+            refill.minute_of_day,
+            zone,
+            first.astimezone(zone).date(),
+            now + margin,
+        )
+        if any(begins >= first for begins in starts):
+            return True
+    return False
 
 
 def _occurrences(

@@ -647,7 +647,7 @@
       'device_class': None,
       'disabled_by': None,
       'entity_category': None,
-      'name': 'Matic app schedules',
+      'name': 'Schedules',
       'options': None,
       'state': 'off',
       'supported_features': 0,
