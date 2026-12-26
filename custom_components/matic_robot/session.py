@@ -118,6 +118,11 @@ class _Throttle:
         self._publish()
 
 
+def _reported(state: RobotOperationalState) -> tuple[frozenset[int], frozenset[int]]:
+    """What the robot says it is doing, in whatever order it lists it."""
+    return frozenset(state.state_codes), frozenset(state.error_codes)
+
+
 class RobotSession:
     """Own one robot's client and a store for each kind of data read from it.
 
@@ -161,7 +166,12 @@ class RobotSession:
             lambda: self.poses.set(dict(self._pending_poses)),
         )
         self._pose_recovery = PoseRecovery(self, self._async_accept_recovered_pose)
+        self._state_watch: asyncio.Task[None]
         self._state_live = False
+        # Pushes received, and how many health samples have passed without one.
+        self._state_pushes = 0
+        self._sampled_pushes = 0
+        self._quiet_samples = 0
         self._state_probe_timer: CALLBACK_TYPE | None = None
         self._state_probe_running = False
         self._probe_health_pending = False
@@ -208,13 +218,7 @@ class RobotSession:
                 EVENT_HOMEASSISTANT_STOP, self._async_hass_stopping
             )
         )
-        self._entry.async_create_background_task(
-            self.hass,
-            self.client.async_watch_state(
-                self._async_receive_state, self._async_watch_status
-            ),
-            f"{DOMAIN} state watch",
-        )
+        self._async_start_state_watch()
         self._entry.async_create_background_task(
             self.hass,
             self.client.async_watch_poses(self._async_receive_pose),
@@ -223,6 +227,16 @@ class RobotSession:
         self._pose_recovery.start()
         await self.heartbeat.async_start()
         await self.tiptoe.recover_if_possible()
+
+    @callback
+    def _async_start_state_watch(self) -> None:
+        self._state_watch = self._entry.async_create_background_task(
+            self.hass,
+            self.client.async_watch_state(
+                self._async_receive_state, self._async_watch_status
+            ),
+            f"{DOMAIN} state watch",
+        )
 
     def _with_saved_details(self, info: RobotInfo) -> RobotInfo:
         """Keep the device's saved name and hardware if the robot gave none."""
@@ -269,6 +283,7 @@ class RobotSession:
     async def _async_receive_state(self, state: RobotOperationalState) -> None:
         """Keep the newest pushed snapshot and publish at most one a second."""
         self._pending = state
+        self._state_pushes += 1
         if not self._stopped:
             self._state_publish.request()
 
@@ -344,6 +359,49 @@ class RobotSession:
             self._probe_health_pending = False
             self.async_flush_state()
             self.state.set(self._live(self.health.observe(self._raw)))
+        if self._state_live:
+            self._async_count_quiet_sample()
+
+    @callback
+    def _async_count_quiet_sample(self) -> None:
+        """Look at the robot itself once its state stream has been quiet a while.
+
+        A resting robot has nothing to push, so silence alone means nothing.
+        """
+        if self._state_pushes != self._sampled_pushes:
+            self._sampled_pushes = self._state_pushes
+            self._quiet_samples = 0
+            return
+        self._quiet_samples += 1
+        quiet_for = timedelta(seconds=self._quiet_samples * HEALTH_SAMPLE_SECONDS)
+        if quiet_for >= self.heartbeat.interval:
+            self._quiet_samples = 0
+            self._entry.async_create_background_task(
+                self.hass, self._async_check_quiet_state(), f"{DOMAIN} quiet state"
+            )
+
+    async def _async_check_quiet_state(self) -> None:
+        """Subscribe again if the quiet stream missed what the robot does now.
+
+        A new subscription starts with the current state. Until it answers, state
+        is read directly, as after any interruption.
+        """
+        pushes, generation = self._state_pushes, self._state_source_generation
+        try:
+            missed = _reported(await self.client.async_get_state()) != _reported(
+                self._raw
+            )
+        except MaticError:
+            missed = True
+        if (
+            missed
+            and not self._stopped
+            and (pushes, generation)
+            == (self._state_pushes, self._state_source_generation)
+        ):
+            _LOGGER.debug("The robot's state stream went quiet; subscribing again")
+            self._state_watch.cancel()
+            self._async_start_state_watch()
 
     @callback
     def _async_watch_status(self, status: WatchStatus, error: Exception | None) -> None:
