@@ -67,10 +67,22 @@ class RobotControls(RobotCommands):
         self, album: str = MANUAL_ALBUM, *, verified_area: str | None = None
     ) -> None:
         """Snap a photo into ``album`` unless the robot's room is a no-photo room."""
-        ensure_current_room_allows_photo(self._entry, verified_area=verified_area)
+        observed_area = self._session.state.value.operational.current_area
+
+        def require_current() -> None:
+            current_area = self._session.state.value.operational.current_area
+            # A direct read can be newer than the state watch. Once the watch
+            # changes, its new area must also pass the privacy check.
+            area = verified_area if current_area == observed_area else None
+            ensure_current_room_allows_photo(self._entry, verified_area=area)
+
+        require_current()
         withdraw = self._entry.runtime_data.photos.async_expect_photo(album)
         try:
-            await self.async_send_user_command(UserCommand.EMOTE_SNAP)
+            await self.async_send_user_command(
+                UserCommand.EMOTE_SNAP,
+                require_current=require_current,
+            )
         except BaseException:
             withdraw()
             raise
@@ -83,20 +95,21 @@ class RobotControls(RobotCommands):
                 translation_key="robot_stop_pending",
             )
 
-    async def async_send_user_command(self, command: UserCommand) -> None:
+    async def async_send_user_command(
+        self, command: UserCommand, *, require_current: Callable[[], None] | None = None
+    ) -> None:
         """Serialize a user command and immediately refresh state."""
         if command is UserCommand.STOP:
             # STOP needs admission, its fence and the dock watcher.
             raise ValueError("Send STOP through admit_stop and async_send_stop")
         serial_number = self._session.info.serial_number
-        control = self._plans.control
         if command is UserCommand.PAUSE:
-            control.interrupt_confirmations(serial_number, pausing=True)
+            self._plans.control.interrupt_confirmations(serial_number, pausing=True)
         if command is UserCommand.RESUME:
             self._require_no_pending_stop_dispatch(serial_number)
         fence = await self.async_admit_motion()
         if command in (UserCommand.PAUSE, UserCommand.RESUME):
-            start = control.actor(serial_number).start_confirmation
+            start = self._plans.control.actor(serial_number).start_confirmation
             if start is not None and await self._async_control_start(
                 command, fence, start
             ):
@@ -105,7 +118,17 @@ class RobotControls(RobotCommands):
         async with self.motion_lease(fence, take_motion=False):
             if command is UserCommand.RESUME:
                 self._require_no_pending_stop_dispatch(serial_number)
-            await self._session.client.async_send_user_command(command)
+            if require_current is None:
+                await self._session.client.async_send_user_command(command)
+            else:
+                require_current()
+
+                async def before_send() -> None:
+                    require_current()
+
+                await self._session.client.async_send_user_command(
+                    command, before_send=before_send
+                )
             await self._session.heartbeat.async_request_refresh()
 
     async def _async_control_start(
@@ -219,13 +242,36 @@ class RobotControls(RobotCommands):
                     "The spot is in or next to a no-go zone or stairs",
                     "viewpoint_in_no_go_zone",
                 )
-            pose = self._session.poses.value.get(floor_plan.mission_id)
-            x, y = spot
-            heading = math.atan2(y - pose.y, x - pose.x) if pose else 0.0
-            posture = encode_posture(x=x, y=y, heading=heading)
-            return lambda current: self._session.client.async_go_to_posture(
-                current, posture
-            )
+
+            async def send(current: FloorPlan) -> None:
+                if self._require_spot(current, room, spot, map_key)[1]:
+                    raise validation_error(
+                        "The spot is in or next to a no-go zone or stairs",
+                        "viewpoint_in_no_go_zone",
+                    )
+                pose = self._session.poses.value.get(current.mission_id)
+                x, y = spot
+                heading = math.atan2(y - pose.y, x - pose.x) if pose else 0.0
+
+                async def before_send() -> None:
+                    if self._require_spot(
+                        self.current_floor_plan(plan_floor_token(current)),
+                        room,
+                        spot,
+                        map_key,
+                    )[1]:
+                        raise validation_error(
+                            "The spot is in or next to a no-go zone or stairs",
+                            "viewpoint_in_no_go_zone",
+                        )
+
+                await self._session.client.async_go_to_posture(
+                    current,
+                    encode_posture(x=x, y=y, heading=heading),
+                    before_send=before_send,
+                )
+
+            return send
 
         await self._async_navigate(
             resolve, destination="spot", task_changed=_spot_task_changed

@@ -249,8 +249,9 @@ async def test_assist_tools_only_see_robots_exposed_to_the_assistant() -> None:
         hass.services.async_call.assert_not_awaited()
 
         # The one exposed robot needs no name, as if it were the only robot.
+        hass.services.async_call.return_value = {"stop_result": "sent"}
         stopped = await call(assist["MaticStopCleaning"], {})
-        assert stopped.data == {"stop_sent": True}
+        assert stopped.data == {"stop_result": "sent"}
         assert hass.services.async_call.await_args.args[2]["entity_id"] == (
             "vacuum.robot"
         )

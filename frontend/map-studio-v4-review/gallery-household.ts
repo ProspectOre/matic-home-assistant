@@ -109,8 +109,8 @@ export const householdHass = (
     states: {
       [VACUUM]: { state: state.activity === "paused" ? "paused" : state.activity === "cleaning" ? "cleaning" : "docked",
         attributes: { matic_entry_id: entry, battery_level: state.batteryPercent } },
-      "button.synthetic_robot_run_weekday": { state: "unknown", attributes: { plan_name: "Weekday", plan_enabled: true } },
-      "button.synthetic_robot_run_kitchen": { state: "unknown", attributes: { plan_name: "Kitchen after dinner", plan_enabled: true } },
+      "button.synthetic_robot_run_weekday": { state: "unknown", attributes: { plan_id: "weekday", plan_name: "Weekday", plan_enabled: true } },
+      "button.synthetic_robot_run_kitchen": { state: "unknown", attributes: { plan_id: "kitchen-plan", plan_name: "Kitchen after dinner", plan_enabled: true } },
       // A plan of custom areas only has no rooms to count, so only `plan_running` shows it.
       "sensor.synthetic_robot_rooms_cleaned_by_plans": { state: "3", attributes: {
         matic_entry_id: entry, plan_running: scenario === "household-areas-running" } },

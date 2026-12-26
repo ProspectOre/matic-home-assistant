@@ -51,6 +51,8 @@ from .service_schemas import (
 from .viewpoints import async_save_viewpoint, current_floor_plan
 
 if TYPE_CHECKING:
+    from homeassistant.auth.models import User
+
     from . import MaticConfigEntry
 
 # A phone or other notify target fetches the photo without signing in.
@@ -77,7 +79,17 @@ def robot_json(
     sign: bool = True,
 ) -> dict[str, JsonValueType]:
     """One robot's photos and missed stops, and why its check ended early."""
-    photos = [signed_photo(hass, photo) if sign else photo for photo in check.photos]
+    photos = [
+        signed_photo(hass, photo)
+        if sign
+        else {
+            key: value
+            for key, value in photo.items()
+            if key not in ("url", "preview_url", "map_url")
+            and not key.startswith("analysis")
+        }
+        for photo in check.photos
+    ]
     robot: dict[str, JsonValueType] = {
         "entity_id": entity_id,
         "photos": cast(list[JsonValueType], photos),
@@ -88,18 +100,20 @@ def robot_json(
     return robot
 
 
-async def _async_may_share(
-    hass: HomeAssistant, call: ServiceCall, entry: MaticConfigEntry
-) -> bool:
-    """Return whether the caller may have what a photo check's photos show.
-
-    A person who can't see Latest photo gets no AI answer, and plain links that
-    the photo views refuse them. An automation with no user behind it gets both.
-    """
+async def _async_photo_user(hass: HomeAssistant, call: ServiceCall) -> User | None:
+    """Resolve the caller once before checking a set of photo results."""
     if (user_id := call.context.user_id) is None:
-        return True
-    user = await hass.auth.async_get_user(user_id)
-    return user is not None and user_may_read_photos(hass, user, entry.runtime_data)
+        return None
+    return await hass.auth.async_get_user(user_id)
+
+
+def _may_share(
+    hass: HomeAssistant, call: ServiceCall, entry: MaticConfigEntry, user: User | None
+) -> bool:
+    """Check the caller's current permission without yielding to another task."""
+    return call.context.user_id is None or (
+        user is not None and user_may_read_photos(hass, user, entry.runtime_data)
+    )
 
 
 def register_photo_services(runtime: ServiceRuntime) -> None:
@@ -125,8 +139,9 @@ def _register_check(hass: HomeAssistant) -> None:
         ]
         if call.data.get("question") is not None:
             # An answer describes the photo, so it is refused before one is taken.
+            user = await _async_photo_user(hass, call)
             for entity_id, entry in zip(entity_ids, entries, strict=True):
-                if not await _async_may_share(hass, call, entry):
+                if not _may_share(hass, call, entry, user):
                     raise Unauthorized(
                         context=call.context,
                         entity_id=entity_id,
@@ -156,9 +171,10 @@ def _register_check(hass: HomeAssistant) -> None:
                     for entity_id in entity_ids
                 ]
             }
-        robots: list[JsonValueType] = []
+        results: list[
+            tuple[str, MaticConfigEntry, PhotoCheck, HomeAssistantError | None]
+        ] = []
         for entity_id, entry, stops, route in checks:
-            sign = await _async_may_share(hass, call, entry)
             try:
                 check = await async_run_photo_tour(
                     hass,
@@ -181,9 +197,15 @@ def _register_check(hass: HomeAssistant) -> None:
                     if isinstance(err, PhotoCheckFailed)
                     else PhotoCheck([], [])
                 )
-                robots.append(robot_json(hass, entity_id, kept, err, sign=sign))
+                results.append((entity_id, entry, kept, err))
                 continue
-            robots.append(robot_json(hass, entity_id, check, sign=sign))
+            results.append((entity_id, entry, check, None))
+        robots: list[JsonValueType] = []
+        user = await _async_photo_user(hass, call)
+        for entity_id, entry, check, error in results:
+            # Check every result after the last asynchronous lookup.
+            sign = _may_share(hass, call, entry, user)
+            robots.append(robot_json(hass, entity_id, check, error, sign=sign))
         return {"robots": robots}
 
     register_robot_action(

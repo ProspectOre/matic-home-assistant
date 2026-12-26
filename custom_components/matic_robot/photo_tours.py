@@ -7,7 +7,7 @@ import logging
 import math
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import datetime
 from time import monotonic
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
@@ -33,7 +33,6 @@ from .const import (
     DOMAIN,
 )
 from .media_source import PhotoAttachmentUnavailable, photo_attachment_source
-from .native_schedules import schedule_occurrences
 from .photo_check_result import (
     MissedStop,
     PhotoCheck,
@@ -42,6 +41,7 @@ from .photo_check_result import (
 )
 from .photo_library import CheckShot
 from .photo_links import photo_map_url, photo_preview_url, photo_url
+from .photo_tour_schedule import MAX_TOUR_SECONDS, async_check_schedule
 from .photo_tour_state import arrived_at, free, left_parked, never_left, parked
 from .plan_model import resolve_room_reference
 from .robot_controls import RobotControls
@@ -69,9 +69,7 @@ SETTLE_SECONDS = 2.0
 MIN_BATTERY_PERCENT = 20
 # The snap countdown is about 9 s and the photo lands about 6 s after it.
 PHOTO_TIMEOUT_SECONDS = 40.0
-MAX_TOUR_SECONDS = 15 * 60
 CLEANUP_RESERVE_SECONDS = 60
-SCHEDULE_GUARD_BEFORE = timedelta(minutes=30)
 DEFAULT_COOLDOWN_SECONDS = 15 * 60
 PHOTO_TAKEN_EVENT = f"{DOMAIN}_photo_taken"
 PHOTO_CHECK_FINISHED_EVENT = f"{DOMAIN}_photo_check_finished"
@@ -376,7 +374,7 @@ class _Tour:
         _assert_photos_allowed(entry, [shot.room])
         try:
             async with self.operation_timeout():
-                await _async_check_schedule(entry)
+                await async_check_schedule(entry)
                 photo = await _async_photograph(
                     self.hass,
                     entry,
@@ -488,7 +486,7 @@ class _Tour:
         """Visit every shot, then finish up."""
         try:
             async with self.operation_timeout():
-                await _async_check_schedule(self.entry)
+                await async_check_schedule(self.entry)
         except TimeoutError as err:
             raise _error("photo_tour_timeout") from err
         _last_tour_started[self.entry.entry_id] = monotonic()
@@ -695,7 +693,7 @@ async def _async_photograph(
     except MaticError as err:
         raise _error("photo_tour_unreachable") from err
     _assert_photos_allowed(entry, [shot.room])
-    await _async_check_schedule(entry)
+    await async_check_schedule(entry)
     # The collection read and schedule refresh can both take long enough for
     # another command to move the robot or for its battery to fall.
     current = await _async_state(client)
@@ -948,30 +946,6 @@ def _assert_photos_allowed(entry: MaticConfigEntry, rooms: list[str]) -> None:
             raise _error("photo_tour_rooms_unavailable")
         if forbidden.intersection(room_ids):
             raise _error("photo_tour_room_blocked")
-
-
-async def _async_check_schedule(entry: MaticConfigEntry) -> None:
-    """Refresh native schedules before each leg and refuse stale schedule data."""
-    session = entry.runtime_data.session
-    try:
-        async with asyncio.timeout(30):
-            await session.heartbeat.async_request_refresh()
-    except Exception as err:
-        raise _error("photo_tour_schedule_conflict") from err
-    if session.error.value is not None:
-        raise _error("photo_tour_schedule_conflict")
-    if _schedule_conflict(entry, dt_util.now()):
-        raise _error("photo_tour_schedule_conflict")
-
-
-def _schedule_conflict(entry: MaticConfigEntry, now: Any) -> bool:
-    """Block a tour whose bounded run overlaps an enabled native schedule."""
-    session = entry.runtime_data.session
-    begin = now - SCHEDULE_GUARD_BEFORE
-    end = now + timedelta(seconds=MAX_TOUR_SECONDS) + SCHEDULE_GUARD_BEFORE
-    return bool(
-        schedule_occurrences(session.telemetry.value, session.floor.value, begin, end)
-    )
 
 
 async def _async_still_parked(entry: MaticConfigEntry, area: str) -> bool:

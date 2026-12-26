@@ -174,8 +174,9 @@ class MaticStopCleaningTool(MaticTool):
     title = "Stop cleaning"
     description = (
         "Stops cleaning and sends the robot back to its dock, as Matic Map's Stop "
-        "does, and returns whether Stop was sent. When Stop can't be sent, returns "
-        "the reason to tell the user."
+        "does. Returns stop_result as sent, after_room when the current room "
+        "will finish first, or not_sent when no command was sent. On refusal, "
+        "returns the reason to tell the user."
     )
     annotations = llm.ToolAnnotations(
         destructive=False, idempotent=True, open_world=False
@@ -203,16 +204,17 @@ class MaticStopCleaningTool(MaticTool):
                 hass, llm_context, "exceptions", "llm_nothing_to_stop"
             )
         try:
-            await hass.services.async_call(
+            result = await hass.services.async_call(
                 DOMAIN,
                 "stop_intelligent_cleaning",
                 {ATTR_ENTITY_ID: robot.entity_id, "include_unmanaged": True},
                 blocking=True,
                 context=llm_context.context,
+                return_response=True,
             )
         except HomeAssistantError as err:
             return await async_service_refusal(hass, llm_context, err)
-        return llm.ToolResult(data={"stop_sent": True})
+        return llm.ToolResult(data=cast(JsonObjectType, result))
 
 
 class MaticResetScheduleTool(MaticTool):

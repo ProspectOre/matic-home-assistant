@@ -10,7 +10,7 @@ from custom_components.matic_robot import service_execution, vacuum
 from custom_components.matic_robot.client import UserCommand
 from custom_components.matic_robot.const import DOMAIN
 from custom_components.matic_robot.plan_model import CleaningRoom
-from custom_components.matic_robot.stop_return import admit_stop
+from custom_components.matic_robot.stop_return import admit_stop, mark_stop_transmitted
 from tests.plans.fakes import memory_manager
 from tests.test_entities import _entry
 
@@ -239,7 +239,7 @@ async def test_unmanaged_idle_service_stop_docks_directly(hass):
             hass, manager, call, ["vacuum.test"]
         )
     entry.runtime_data.session.client.async_send_user_command.assert_awaited_once_with(
-        UserCommand.DOCK
+        UserCommand.DOCK, on_transmitted=mark_stop_transmitted
     )
     watch.assert_not_called()
 

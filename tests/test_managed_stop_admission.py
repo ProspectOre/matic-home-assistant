@@ -83,7 +83,7 @@ async def test_cancelled_run_prefers_explicit_stop_reason(hass, reason, expected
 async def test_managed_only_stop_without_a_run_does_not_interrupt(hass):
     manager = memory_manager(hass)
     signal = manager.control.confirmation_signal(SERIAL)
-    assert await _async_reserve_stop(manager, SERIAL, {}) is None
+    assert await _async_reserve_stop(manager, SERIAL, {}) == "not_sent"
     assert not signal.is_set()
 
 

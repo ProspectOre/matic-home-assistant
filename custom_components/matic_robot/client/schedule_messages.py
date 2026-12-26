@@ -188,6 +188,51 @@ def decode_refill_schedule(event: bytes) -> RefillSchedule | None:
     return RefillSchedule(weekdays, minute_of_day, timezone, bool(enabled))
 
 
+def decode_refill_timing(event: bytes) -> RefillSchedule | None:
+    """Read timing without granting permission to edit an unfamiliar event."""
+
+    def single(fields: tuple[WireField, ...], number: int, wire_type: int) -> WireField:
+        matches = [field for field in fields if field.number == number]
+        if len(matches) != 1 or matches[0].wire_type != wire_type:
+            raise DecodeError("missing or ambiguous refill timing")
+        return matches[0]
+
+    try:
+        fields = telemetry_fields(event)
+        weekly = single(fields, 1, 2).value
+        enabled = single(fields, 6, 0).value
+        assert isinstance(weekly, bytes)
+        assert isinstance(enabled, int)
+        if enabled not in (0, 1):
+            return None
+        if not enabled:
+            return RefillSchedule((), None, None, False)
+        weekly_fields = telemetry_fields(weekly)
+        days = single(weekly_fields, 1, 2).value
+        assert isinstance(days, bytes)
+        day_fields = telemetry_fields(days)
+        for number in range(1, 8):
+            markers = [field for field in day_fields if field.number == number]
+            if len(markers) > 1 or any(
+                field.wire_type != 0 or field.value not in (0, 1) for field in markers
+            ):
+                return None
+        if not any(
+            field.number in range(1, 8) and field.value == 1 for field in day_fields
+        ):
+            return RefillSchedule((), None, None, True)
+        clock = single(weekly_fields, 3, 2).value
+        assert isinstance(clock, bytes)
+        minute = single(telemetry_fields(clock), 1, 0).value
+        assert isinstance(minute, int)
+        if not 0 <= minute < 1440:
+            return None
+        weekdays, minute_of_day, timezone = decode_weekly(event)
+    except DecodeError:
+        return None
+    return RefillSchedule(weekdays, minute_of_day, timezone, bool(enabled))
+
+
 def with_weekly_time(event: bytes, weekly: WeeklyTime) -> bytes:
     """Move an event to other days or another time and leave the rest as it is."""
     stored = telemetry_bytes(event, 1)

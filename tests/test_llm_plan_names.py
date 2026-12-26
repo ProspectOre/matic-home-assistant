@@ -69,3 +69,22 @@ async def test_plan_readiness_fails_closed_without_a_saved_plan() -> None:
         "areas": [],
         "message": "The robot has no saved plan.",
     }
+
+
+async def test_assist_resolves_a_plan_name_before_a_matching_id() -> None:
+    hass, _registry, patches = _control_hass(
+        plans={
+            "kitchen": {"name": "Morning", "enabled": True},
+            "other": {"name": "Kitchen", "enabled": True},
+        }
+    )
+
+    async def call(_domain, service, _data, **_kwargs):
+        return {"preview_token": "a" * 64} if service == "preview_plan" else None
+
+    hass.services.async_call.side_effect = call
+    result = await _run(hass, patches, MaticRunPlanTool(), {"plan": "kitchen"})
+    assert result.data == {"started": True, "plan": "Kitchen"}
+    assert [
+        call.args[2]["plan"] for call in hass.services.async_call.await_args_list
+    ] == ["other", "other"]
