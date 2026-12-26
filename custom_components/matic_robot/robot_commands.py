@@ -30,6 +30,7 @@ from .client import (
     MaticError,
     MixedCoverageBootstrapEnded,
     QueueChange,
+    QueueChangeError,
     Room,
     StartConfirmation,
     UserCommand,
@@ -219,9 +220,9 @@ class RobotCommands:
 
         The robot finishes the current room and ends the mission. It holds the
         plan's command lease, so no other queue change interleaves. A Pause
-        goes before a change that was not sent yet, which then waits until the
-        robot goes on. Raises QueueChangeError when no room waits or the
-        mission is not running.
+        goes before a change that was not sent yet. Raises QueueChangeError
+        ``robot_paused`` then, and when no room waits or the mission is not
+        running.
         """
         serial_number = self._session.info.serial_number
         control = self._plans.control
@@ -232,33 +233,19 @@ class RobotCommands:
                 control.confirming_queue_edit(serial_number) as confirmation,
             ):
                 # The Pause it gave way to held the lease before this one.
-                if not (gave_way and self._session.state.value.operational.paused):
-                    try:
-                        return await self._session.client.async_end_after_current_room(
-                            self.current_floor_plan(floor_token),
-                            identity,
-                            finished_room_recorder(
-                                self._plans.repository, serial_number
-                            ),
-                            confirmation_cancel=confirmation,
-                        )
-                    except ConfirmationInterrupted:
-                        if confirmation.transmitted:
-                            raise
-                        gave_way = True
-            await self._async_wait_while_paused()
-
-    async def _async_wait_while_paused(self) -> None:
-        """Return once the robot is not reported as paused."""
-        state = self._session.state
-        changed = asyncio.Event()
-        unsubscribe = state.subscribe(changed.set)
-        try:
-            while state.value.operational.paused:
-                changed.clear()
-                await changed.wait()
-        finally:
-            unsubscribe()
+                if gave_way and self._session.state.value.operational.paused:
+                    raise QueueChangeError("robot_paused")
+                try:
+                    return await self._session.client.async_end_after_current_room(
+                        self.current_floor_plan(floor_token),
+                        identity,
+                        finished_room_recorder(self._plans.repository, serial_number),
+                        confirmation_cancel=confirmation,
+                    )
+                except ConfirmationInterrupted:
+                    if confirmation.transmitted:
+                        raise
+                    gave_way = True
 
     async def async_stop_plan_mission(self, motion_token: int, identity: bytes) -> bool:
         """End a plan run's own mission ``identity`` with STOP; False if not sent.

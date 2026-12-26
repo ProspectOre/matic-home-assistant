@@ -181,6 +181,8 @@ async def test_a_finish_request_ends_the_mission_only_when_the_robot_takes_it(
         end,
         lambda: identity,
         finished.append,
+        MagicMock(),
+        asyncio.Event(),
     )
 
     assert finished == ([None if error else KEPT] if ended else [])
@@ -251,6 +253,8 @@ async def test_a_finish_request_waits_while_the_robot_is_between_rooms(monkeypat
         end,
         lambda: b"ours",
         finished.append,
+        MagicMock(),
+        asyncio.Event(),
     )
 
     assert end.await_count == 3
