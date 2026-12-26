@@ -35,7 +35,6 @@ async def test_late_offline_scheduled_start_is_deferred(hass) -> None:
     async def run(_started):
         # The robot became unavailable after the schedule's initial check.
         entry.runtime_data.session.error.set(ConnectionError("unreachable"))
-        context.attempted = True
         await commands.async_start_plan_leg(_command(context.mark_sent))
         return "run"
 
@@ -43,6 +42,7 @@ async def test_late_offline_scheduled_start_is_deferred(hass) -> None:
         await _async_start(hass, SimpleNamespace(control=RunControl(None)), call, run)
     assert error.value.reason == "robot_unavailable"
     assert not context.sent
+    assert not context.attempted
     entry.runtime_data.session.client.async_start_coverage.assert_not_awaited()
 
 

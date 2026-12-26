@@ -77,6 +77,7 @@ async def async_start_mixed_coverage(
     expected_idle_revision: str | None = None,
     confirmation_cancel: asyncio.Event | None = None,
     on_transmitted: Callable[[], None] | None = None,
+    on_attempted: Callable[[], None] | None = None,
 ) -> CoverageReceipt | None:
     """Start then update only our accepted, still-current native mission.
 
@@ -114,7 +115,12 @@ async def async_start_mixed_coverage(
         await self._connection._async_send_user_payload(
             commands.initial,
             command_name="START_COVERAGE",
-            **dispatch_options(confirmation_cancel, require_current, on_transmitted),
+            **dispatch_options(
+                confirmation_cancel,
+                require_current,
+                on_transmitted,
+                on_attempted=on_attempted,
+            ),
         )
         while True:
             revision = (

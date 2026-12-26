@@ -4,7 +4,19 @@ from typing import Literal
 
 from homeassistant.exceptions import HomeAssistantError
 
+from .client import CoverageGuardError, CoverageGuardReason
+
 type DeferredReason = Literal["robot_busy", "robot_unavailable", "rooms_occupied"]
+
+
+def deferred_guard_reason(guard: CoverageGuardError) -> DeferredReason:
+    """Map a proven pre-send native guard refusal to a retry reason."""
+    if guard.reason in {
+        CoverageGuardReason.NATIVE_SESSION_ACTIVE,
+        CoverageGuardReason.IDENTITY_CHANGED,
+    }:
+        return "robot_busy"
+    return "robot_unavailable"
 
 
 class ScheduledStartDeferred(HomeAssistantError):

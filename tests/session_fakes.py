@@ -309,6 +309,10 @@ class FakeRobot:
     async def start(self, command: PlanStart) -> None:
         """Take ``command`` as a port's start."""
         self.started.append(command)
+        if command.on_attempted is not None:
+            command.on_attempted()
+        if command.on_transmitted is not None:
+            command.on_transmitted()
         if self.on_start is not None:
             await self.on_start(command)
 

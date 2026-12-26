@@ -27,7 +27,7 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.file import WriteError
 from homeassistant.util.json import SerializationError
 
-from .client import MaticError
+from .client import CoverageGuardError, MaticError
 from .const import DOMAIN
 from .managed_dispatch import ScheduleContext
 from .native_schedules import (
@@ -43,6 +43,7 @@ from .plan_model import PlanRoomsHeldError, plan_setting
 from .scheduled_start import (
     ScheduledStartDeferred,
     ScheduledStartEnded,
+    deferred_guard_reason,
 )
 from .service_names import SERVICE_RUN_SELECTED_PLAN
 from .service_plans import (
@@ -598,7 +599,7 @@ class PlanScheduleRunner:
         if now - at < START_WINDOW:
             reason = self._obstacle(schedule.plan_id, now)
             if reason is None:
-                reason = await self._async_refill_first()
+                reason = await self._async_robot_obstacle()
                 now = dt_util.utcnow()
                 if (
                     self._schedules.get(schedule_id) is not schedule
@@ -665,11 +666,16 @@ class PlanScheduleRunner:
             _LOGGER.error("A scheduled plan's result couldn't be saved")
         return True
 
-    async def _async_refill_first(self) -> SkipReason | None:
-        """Wait for a refill set for about now, which telemetry doesn't show."""
+    async def _async_robot_obstacle(self) -> SkipReason | None:
+        """Check native activity and refills before recording a run."""
         runtime = self._entry.runtime_data
         try:
+            # The cached vacuum state can miss an active mission. Check before
+            # opening the run as well as at the actual dispatch boundary.
+            await runtime.client.async_check_idle_for_plan()
             refills = await async_refill_schedules(runtime.client)
+        except CoverageGuardError as err:
+            return deferred_guard_reason(err)
         except MaticError:
             return "robot_unavailable"
         if any(

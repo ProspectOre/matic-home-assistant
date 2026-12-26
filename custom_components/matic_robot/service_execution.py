@@ -20,7 +20,7 @@ from homeassistant.core import (
 from homeassistant.exceptions import HomeAssistantError
 
 from . import service_context as context
-from .client import CoverageGuardReason, FloorPlan
+from .client import FloorPlan
 from .const import (
     DOMAIN,
 )
@@ -47,6 +47,7 @@ from .scheduled_start import (
     ScheduledStartDeferred,
     ScheduledStartEnded,
     ScheduledStartUnconfirmed,
+    deferred_guard_reason,
 )
 from .service_context import ServiceRuntime, register_robot_action
 from .service_names import (
@@ -348,17 +349,13 @@ async def _async_scheduled_start(
         if (
             isinstance(lost, RobotConnectionLostError)
             and not lost.sent
+            and not context.attempted
             and not context.sent
         ):
             raise ScheduledStartDeferred("robot_unavailable") from err
         guard = coverage_guard_cause(err)
-        if not context.sent and guard is not None:
-            if guard.reason in {
-                CoverageGuardReason.NATIVE_SESSION_ACTIVE,
-                CoverageGuardReason.IDENTITY_CHANGED,
-            }:
-                raise ScheduledStartDeferred("robot_busy") from err
-            raise ScheduledStartDeferred("robot_unavailable") from err
+        if not context.attempted and not context.sent and guard is not None:
+            raise ScheduledStartDeferred(deferred_guard_reason(guard)) from err
         if context.attempted or context.sent:
             raise ScheduledStartUnconfirmed from err
         raise ScheduledStartEnded from err

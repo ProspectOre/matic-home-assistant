@@ -54,6 +54,10 @@ class MaticHermesClient(HermesEdits, ZoneEdits, StainCleans):
         )
         self.schedules = ScheduleEditor(self)
 
+    async def async_check_idle_for_plan(self) -> None:
+        """Check for an idle robot without opening a plan or starting coverage."""
+        await self._async_require_idle_native_session()
+
     async def __aenter__(self) -> MaticHermesClient:
         try:
             await self.async_connect()

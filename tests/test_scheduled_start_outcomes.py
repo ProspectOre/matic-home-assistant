@@ -179,7 +179,6 @@ async def test_scheduled_service_defers_only_prewrite_guards(
         return await run(lambda _id: None)
 
     async def run(_started):
-        context.attempted = True
         guard = CoverageGuardError(CoverageGuardReason[reason])
         raise ServiceValidationError("guard") from guard
 
@@ -189,7 +188,10 @@ async def test_scheduled_service_defers_only_prewrite_guards(
     assert err.value.reason == expected
 
 
-async def test_a_sent_start_cannot_be_deferred_even_with_a_guard_error() -> None:
+@pytest.mark.parametrize("sent", [False, True])
+async def test_a_sent_start_cannot_be_deferred_even_with_a_guard_error(
+    sent: bool,
+) -> None:
     from homeassistant.exceptions import ServiceValidationError
 
     from custom_components.matic_robot.client import (
@@ -204,7 +206,9 @@ async def test_a_sent_start_cannot_be_deferred_even_with_a_guard_error() -> None
         return await run(lambda _id: None)
 
     async def run(_started):
-        context.mark_sent()
+        context.attempted = True
+        if sent:
+            context.mark_sent()
         raise ServiceValidationError("guard") from CoverageGuardError(
             CoverageGuardReason.NATIVE_SESSION_ACTIVE
         )
@@ -394,28 +398,31 @@ async def test_an_area_dispatch_marks_the_scheduled_transport() -> None:
     leg.fire.assert_called_once_with("started")
 
 
-@pytest.mark.parametrize("sent", [False, True])
-async def test_a_connection_loss_is_deferred_only_before_sending(sent: bool) -> None:
+@pytest.mark.parametrize("stage", ["open", "write", "sent"])
+async def test_a_connection_loss_is_deferred_only_before_sending(stage: str) -> None:
     from homeassistant.exceptions import ServiceValidationError
 
     from custom_components.matic_robot.managed_run import RobotConnectionLostError
 
     context = ScheduleContext()
-    context.attempted = True
+    context.attempted = stage != "open"
+    context.sent = stage == "sent"
     call = SimpleNamespace(service="run_selected_plan", data={}, context=context)
 
     async def start(_hass, run, _name, *, wait):
         return await run(lambda _id: None)
 
     async def run(_started):
-        raise ServiceValidationError("lost") from RobotConnectionLostError(sent=sent)
+        raise ServiceValidationError("lost") from RobotConnectionLostError(
+            sent=stage == "sent"
+        )
 
     manager = SimpleNamespace(control=SimpleNamespace(async_start_run=start))
     with pytest.raises(
-        ScheduledStartUnconfirmed if sent else ScheduledStartDeferred
+        ScheduledStartUnconfirmed if stage != "open" else ScheduledStartDeferred
     ) as err:
         await _async_start(None, manager, call, run)
-    if not sent:
+    if stage == "open":
         assert err.value.reason == "robot_unavailable"
 
 

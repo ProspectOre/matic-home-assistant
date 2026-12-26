@@ -264,7 +264,9 @@ class Robot:
         self.entry.runtime_data = SimpleNamespace(
             session=self.session,
             client=SimpleNamespace(
-                schedules=SimpleNamespace(async_read=self.refills), endpoint_health={}
+                async_check_idle_for_plan=AsyncMock(return_value=None),
+                schedules=SimpleNamespace(async_read=self.refills),
+                endpoint_health={},
             ),
             plan_schedules=self.schedules,
             photo_tours=self.photo_tours,

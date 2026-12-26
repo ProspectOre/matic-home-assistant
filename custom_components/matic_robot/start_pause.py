@@ -37,7 +37,6 @@ def preparing_start(
 async def async_start_when_ready(
     signal: asyncio.Event,
     send: Callable[[], Awaitable[None]],
-    on_dispatch: Callable[[], None] | None,
 ) -> None:
     """Repeat preflight only when Pause prevented the transport write."""
     while True:
@@ -45,9 +44,6 @@ async def async_start_when_ready(
             await signal.wait_until_resumed()
         if signal.is_set():
             raise ManagedMotionReplacedError("Start interrupted before dispatch")
-        if on_dispatch is not None:
-            on_dispatch()
-            on_dispatch = None
         try:
             await send()
         except ManagedMotionReplacedError as err:

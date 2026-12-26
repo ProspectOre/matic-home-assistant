@@ -367,6 +367,7 @@ class HermesCommands(HermesReads):
         expected_idle_revision: str | None = None,
         confirmation_cancel: asyncio.Event | None = None,
         on_transmitted: Callable[[], None] | None = None,
+        on_attempted: Callable[[], None] | None = None,
     ) -> CoverageReceipt | None:
         """Start an exact normal-coverage command for local room IDs."""
         if require_settings_readback and session_id is None:
@@ -412,6 +413,7 @@ class HermesCommands(HermesReads):
                 command_name="START_COVERAGE",
                 before_send=before_quiet_send,
                 on_transmitted=on_transmitted,
+                **({"on_attempted": on_attempted} if on_attempted else {}),
                 confirmation_cancel=confirmation_cancel,
             )
         else:
@@ -419,7 +421,10 @@ class HermesCommands(HermesReads):
                 payload,
                 command_name="START_COVERAGE",
                 **dispatch_options(
-                    confirmation_cancel, require_current, on_transmitted
+                    confirmation_cancel,
+                    require_current,
+                    on_transmitted,
+                    on_attempted=on_attempted,
                 ),
             )
         if require_settings_readback:
@@ -455,6 +460,7 @@ class HermesCommands(HermesReads):
         expected_idle_revision: str | None = None,
         confirmation_cancel: asyncio.Event | None = None,
         on_transmitted: Callable[[], None] | None = None,
+        on_attempted: Callable[[], None] | None = None,
     ) -> CoverageReceipt | None:
         """Start and verify a mixed-mode mission."""
         return await async_start_mixed_coverage(
@@ -474,6 +480,7 @@ class HermesCommands(HermesReads):
             expected_idle_revision=expected_idle_revision,
             confirmation_cancel=confirmation_cancel,
             on_transmitted=on_transmitted,
+            on_attempted=on_attempted,
         )
 
     async def _async_wait_for_mixed_coverage_readback(
@@ -821,6 +828,7 @@ class HermesCommands(HermesReads):
         expected_idle_revision: str | None = None,
         confirmation_cancel: asyncio.Event | None = None,
         on_transmitted: Callable[[], None] | None = None,
+        on_attempted: Callable[[], None] | None = None,
     ) -> None:
         """Start an official drawn-circle custom-area coverage command.
 
@@ -846,7 +854,12 @@ class HermesCommands(HermesReads):
         await self._connection._async_send_user_payload(
             payload,
             command_name="START_CUSTOM_COVERAGE",
-            **dispatch_options(confirmation_cancel, require_current, on_transmitted),
+            **dispatch_options(
+                confirmation_cancel,
+                require_current,
+                on_transmitted,
+                on_attempted=on_attempted,
+            ),
         )
 
     async def async_set_binary_setting(self, setting: str, enabled: bool) -> None:

@@ -445,7 +445,9 @@ async def test_room_execution_uses_its_individual_settings() -> None:
     [dispatched] = robot.started
     session_id = str(dispatched.session_id)
     assert events == [("claim", session_id, None), ("send", session_id)]
+    assert callable(dispatched.on_attempted)
     assert dispatched == CleanRooms(
+        on_attempted=dispatched.on_attempted,
         rooms=("room-study",),
         cleaning_mode="vacuum",
         coverage="quick",

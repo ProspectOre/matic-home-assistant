@@ -480,7 +480,7 @@ li[data-off] .ms-row__lead { color: var(--ms-text-quiet); background: var(--ms-s
   /** Who starts what, and so what has to be running for it. */
   #notes(schedules: readonly Schedule[]) {
     const plans = schedules.some(({ kind }) => kind === "plan");
-    return html`${plans ? html`<p class="ms-meta">${this.#t("v4_schedules_plans_note", "Home Assistant starts plans, so it has to be running then. If the robot is busy or offline, a plan waits up to an hour, then is skipped.")}</p>` : nothing}
+    return html`${plans ? html`<p class="ms-meta">${this.#t("v4_schedules_plans_note", "Home Assistant starts plans, so it has to be running then. If the robot is busy or offline, or its schedules can't be read, a plan waits up to an hour, then is skipped.")}</p>` : nothing}
       ${schedules.some(({ kind }) => kind !== "plan") ? html`<p class="ms-meta">${plans
         ? this.#t("v4_schedules_robot_note", "The robot runs rooms and refills by itself, even when Home Assistant is off.")
         : this.#t("v4_schedules_add", "The robot runs these by itself, even when Home Assistant is off.")}</p>` : nothing}`;
