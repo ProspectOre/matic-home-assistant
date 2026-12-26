@@ -94,7 +94,9 @@ class RunControl:
                 actor.start_confirmation = None
 
     @asynccontextmanager
-    async def confirming_queue_edit(self, serial: str) -> AsyncIterator[asyncio.Event]:
+    async def confirming_queue_edit(
+        self, serial: str
+    ) -> AsyncIterator[StartConfirmation]:
         """Expose the queue edit that holds the command lock to Pause and Stop."""
         edit = self.actor(serial).queue_confirmation = StartConfirmation()
         try:

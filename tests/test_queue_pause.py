@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from dataclasses import replace
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock
@@ -162,6 +163,61 @@ async def test_a_pause_does_not_wait_for_the_end_after_this_room(hass) -> None:
 
     edit.release.set()
     await end
+
+
+async def test_the_end_after_this_room_is_asked_again_after_a_pause(hass) -> None:
+    """A Pause before the request was sent delays it and does not lose it."""
+    entity, session, manager = _cleaning_entity(hass)
+    edit = _Edit(session.client, transmitted=False)
+    token = manager.control.begin_managed_motion(SERIAL)
+
+    def report(*, paused: bool) -> None:
+        state = session.state.value
+        operational = replace(state.operational, paused=paused)
+        session.state.set(replace(state, operational=operational))
+
+    async def refresh() -> None:
+        report(paused=edit.writes[-1] is UserCommand.PAUSE)
+
+    session.heartbeat.async_request_refresh = AsyncMock(side_effect=refresh)
+    end = asyncio.create_task(
+        entity._commands.async_end_after_current_room(token, None, b"session")
+    )
+    async with asyncio.timeout(1):
+        await edit.running.wait()
+        edit.running.clear()
+        await entity.async_pause()
+    await asyncio.sleep(0.01)
+    # Any other report while the robot is paused changes nothing.
+    report(paused=True)
+    await asyncio.sleep(0.01)
+    assert edit.writes == [UserCommand.PAUSE]
+    assert not edit.running.is_set()
+
+    async with asyncio.timeout(1):
+        await entity._commands.async_send_user_command(UserCommand.RESUME)
+        await edit.running.wait()
+        edit.release.set()
+        await end
+    assert edit.writes == [UserCommand.PAUSE, UserCommand.RESUME]
+
+
+@pytest.mark.parametrize("transmitted", [False, True])
+async def test_a_stop_ends_the_request_to_end_after_this_room(
+    hass, transmitted: bool
+) -> None:
+    entity, session, manager = _cleaning_entity(hass)
+    edit = _Edit(session.client, transmitted=transmitted)
+    token = manager.control.begin_managed_motion(SERIAL)
+    end = asyncio.create_task(
+        entity._commands.async_end_after_current_room(token, None, b"session")
+    )
+    async with asyncio.timeout(1):
+        await edit.running.wait()
+        await entity.async_stop()
+        with pytest.raises((HomeAssistantError, ConfirmationInterrupted)):
+            await end
+    assert edit.writes == [UserCommand.STOP]
 
 
 async def test_a_written_queue_edit_counts_as_sent_and_reads_through_a_pause(
