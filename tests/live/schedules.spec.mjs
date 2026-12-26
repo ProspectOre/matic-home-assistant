@@ -1,7 +1,7 @@
 // Schedules in Plans: the robot's own, and the plans Home Assistant starts.
 import { expect } from "@playwright/test";
 import { spaceTab } from "../browser/map_studio_v4_space_nav.mjs";
-import { cleaningPanel, entity, openMaticMap, received, robotIs, runEnds, test } from "./live_robot.mjs";
+import { cleaningPanel, entity, openMaticMap, received, robotIs, runEnds, runIsUnderWay, test } from "./live_robot.mjs";
 
 const openPlans = async (page) => {
   await openMaticMap(page);
@@ -89,6 +89,7 @@ test("Home Assistant starts a scheduled plan at its time, and the schedule goes 
   await expect.poll(async () => (await entity(page, "^calendar\\."))?.attributes.matic_next_run?.name).toBe("Timed tidy");
 
   await expect.poll(async () => (await robot.state()).phase, { timeout: 180_000 }).toBe("cleaning");
+  await runIsUnderWay(page);
   await robot.step("finish_room");
   await robot.step("finish_session");
   await robot.step("arrive_at_dock");

@@ -284,7 +284,11 @@ async def test_a_list_that_never_ends_is_not_trusted() -> None:
     client, sent = _photo_client(
         (*_photos(PHOTO, OTHER), *(0.005, *_photos(OTHER)) * 99)
     )
-    with pytest.raises(RequestTimeoutError, match="deletion"):
+    # A machine that stalls between two entries is not a quiet robot.
+    with (
+        patch.object(hermes_edits, "_PHOTO_QUIET_SECONDS", 0.2),
+        pytest.raises(RequestTimeoutError, match="deletion"),
+    ):
         await client.async_delete_photo(PHOTO)
     sent.assert_not_awaited()
 
