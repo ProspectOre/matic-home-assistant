@@ -2781,7 +2781,7 @@
       "message": "Las fotos están desactivadas en esta habitación."
     },
     "photo_tour_schedule_conflict": {
-      "message": "La ruta de fotos podría coincidir con un horario del robot. Inténtalo de nuevo después de ese horario."
+      "message": "La ruta de fotos podría coincidir con un horario del robot. Consulta las horas de limpieza y recarga de agua en la app de Matic. Si falta una hora, revisa ese horario antes de volver a intentarlo."
     },
     "photo_tour_cooldown": {
       "message": "Otra ruta de fotos se hizo hace poco. Espera {seconds} segundos antes de intentarlo de nuevo."

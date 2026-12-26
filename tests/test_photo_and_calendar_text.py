@@ -21,3 +21,15 @@ def test_schedule_tool_says_refills_are_excluded() -> None:
 
     assert "refill schedules" in MaticGetSchedulesTool.description
     assert "refill schedules" in Path("docs/assistant-tools.md").read_text()
+
+
+def test_photo_schedule_message_points_to_the_robot_schedule() -> None:
+    root = Path("custom_components/matic_robot")
+    for path in [
+        root / "strings.json",
+        *sorted((root / "translations").glob("*.json")),
+    ]:
+        detail = json.loads(path.read_text())["exceptions"][
+            "photo_tour_schedule_conflict"
+        ]
+        assert "Matic" in detail["message"], path

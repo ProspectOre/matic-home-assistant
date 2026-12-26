@@ -99,10 +99,13 @@ async def test_history_collector_retries_after_write_failure(
     )
     done = asyncio.Event()
     calls = 0
+    attempts = []
+    loop = asyncio.get_running_loop()
 
     async def add(*_args, **_kwargs):
         nonlocal calls
         calls += 1
+        attempts.append(loop.time())
         if calls == 1:
             if map_changed:
                 listeners[0]()
@@ -112,7 +115,7 @@ async def test_history_collector_retries_after_write_failure(
     history = SimpleNamespace(async_add=add)
     with (
         patch.object(collector, "MAP_SETTLE_SECONDS", 0),
-        patch.object(collector, "MIN_HISTORY_INTERVAL_SECONDS", 0.01),
+        patch.object(collector, "MIN_HISTORY_INTERVAL_SECONDS", 0.05),
         patch.object(
             collector, "_async_history_scene", AsyncMock(return_value=b"scene")
         ),
@@ -127,6 +130,7 @@ async def test_history_collector_retries_after_write_failure(
             with pytest.raises(asyncio.CancelledError):
                 await task
     assert calls == 2
+    assert attempts[1] - attempts[0] >= 0.05
     assert "Could not save map history" in caplog.text
     assert "private" not in caplog.text
 
@@ -177,3 +181,37 @@ async def test_unload_finishes_when_final_saves_fail() -> None:
     data.slam_map.async_shutdown.assert_awaited_once()
     data.session.async_stop.assert_awaited_once()
     clear.assert_called_once()
+
+
+async def test_history_retry_wait_is_cancellable() -> None:
+    failed = asyncio.Event()
+    remove = MagicMock()
+    slam_map = SimpleNamespace(
+        revision=4,
+        topology_changed_at=1.0,
+        map_complete=True,
+        mission_identity=_identity(),
+        async_add_listener=MagicMock(return_value=remove),
+    )
+
+    async def fail(*_args, **_kwargs):
+        failed.set()
+        raise HomeAssistantError
+
+    with (
+        patch.object(collector, "MAP_SETTLE_SECONDS", 0),
+        patch.object(collector, "MIN_HISTORY_INTERVAL_SECONDS", 60),
+        patch.object(
+            collector, "_async_history_scene", AsyncMock(return_value=b"scene")
+        ),
+    ):
+        task = asyncio.create_task(
+            collector.async_collect_slam_history(
+                None, slam_map, SimpleNamespace(async_add=fail), _floor_plan
+            )
+        )
+        await asyncio.wait_for(failed.wait(), 1)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+    remove.assert_called_once()

@@ -13,6 +13,7 @@ from typing import Any, cast
 
 from aiohttp import web
 from homeassistant.components.http.decorators import require_admin
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.http import KEY_HASS, HomeAssistantView
 
 from .http import (
@@ -25,6 +26,7 @@ from .http import (
     PRIVATE_NO_STORE_HEADERS,
     history_scene_api_url,
     runtime_for_entry,
+    storage_error_response,
 )
 from .map_schema import (
     HistoryCaptureResponse,
@@ -109,6 +111,8 @@ class MaticSlamHistoryCurrentView(HomeAssistantView):
                     return self.json(response, headers=PRIVATE_NO_STORE_HEADERS)
         except HistoryRequestError as err:
             return _history_error(err)
+        except HomeAssistantError:
+            return storage_error_response()
         except OSError:
             return web.json_response(
                 {"error": "current-map-capture-failed"},
@@ -334,6 +338,8 @@ class MaticSlamHistoryManageView(HomeAssistantView):
             )
         except HistoryRequestError as err:
             return _history_error(err)
+        except HomeAssistantError:
+            return storage_error_response()
         return self.json(result, headers=PRIVATE_NO_STORE_HEADERS)
 
 
@@ -415,6 +421,8 @@ class MaticSlamHistoryImportView(HomeAssistantView):
             )
         except HistoryRequestError as err:
             return _history_error(err)
+        except HomeAssistantError:
+            return storage_error_response()
         return self.json(result, headers=PRIVATE_NO_STORE_HEADERS)
 
 

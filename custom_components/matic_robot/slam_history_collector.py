@@ -113,13 +113,9 @@ async def async_collect_slam_history(
                 _LOGGER.warning("Could not save map history; retrying later")
                 last_attempt = None
                 # A stationary map may never emit another update. Retry after
-                # the normal interval, or sooner if the map changes.
-                try:
-                    await asyncio.wait_for(
-                        changed.wait(), timeout=MIN_HISTORY_INTERVAL_SECONDS
-                    )
-                except TimeoutError:
-                    changed.set()
+                # the normal interval even when the map keeps changing.
+                await asyncio.sleep(MIN_HISTORY_INTERVAL_SECONDS)
+                changed.set()
     finally:
         for remove_listener in remove_listeners:
             remove_listener()

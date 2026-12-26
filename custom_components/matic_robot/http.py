@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Coroutine
+from http import HTTPStatus
 from typing import TYPE_CHECKING, Any, cast
 
 from aiohttp import web
@@ -56,6 +57,15 @@ PRIVATE_NO_STORE_HEADERS = {
     "Pragma": "no-cache",
     "X-Content-Type-Options": "nosniff",
 }
+
+
+def storage_error_response() -> web.Response:
+    """Report a failed write without exposing the underlying storage details."""
+    return web.json_response(
+        {"error": "storage_failed"},
+        status=HTTPStatus.SERVICE_UNAVAILABLE,
+        headers=PRIVATE_NO_STORE_HEADERS,
+    )
 
 
 def scene_api_url(entry_id: str) -> str:

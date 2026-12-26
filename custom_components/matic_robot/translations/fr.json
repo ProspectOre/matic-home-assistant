@@ -2781,7 +2781,7 @@
       "message": "Les photos sont désactivées dans cette pièce."
     },
     "photo_tour_schedule_conflict": {
-      "message": "La tournée photo pourrait chevaucher un horaire du robot. Réessayez après cet horaire."
+      "message": "La tournée photo pourrait chevaucher un horaire du robot. Consultez les heures de nettoyage et de remplissage dans l’application Matic. Si une heure manque, vérifiez cet horaire avant de réessayer."
     },
     "photo_tour_cooldown": {
       "message": "Une autre tournée photo a eu lieu récemment. Attendez {seconds} secondes avant de réessayer."

@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 from aiohttp import ContentTypeError, web
 from homeassistant.components.http.decorators import require_admin
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.http import KEY_HASS, HomeAssistantView
 
 from .http import (
@@ -16,6 +16,7 @@ from .http import (
     VIEWPOINT_API_URL,
     VIEWPOINTS_API_URL,
     runtime_for_entry,
+    storage_error_response,
 )
 from .photo_gallery_view import viewpoint_json
 from .slam_view_data import map_session_key
@@ -75,6 +76,8 @@ async def _async_save(
         )
     except ServiceValidationError as err:
         return refused(str(err.translation_key))
+    except HomeAssistantError:
+        return storage_error_response()
     return web.json_response(
         viewpoint_json(viewpoint),
         status=HTTPStatus.CREATED if viewpoint_id is None else HTTPStatus.OK,
@@ -121,7 +124,12 @@ class MaticViewpointView(HomeAssistantView):
             return web.Response(
                 status=HTTPStatus.NOT_FOUND, headers=PRIVATE_NO_STORE_HEADERS
             )
-        await entry.runtime_data.viewpoints.async_delete(viewpoint_id)
+        try:
+            await entry.runtime_data.viewpoints.async_delete(viewpoint_id)
+        except ServiceValidationError:
+            raise
+        except HomeAssistantError:
+            return storage_error_response()
         return web.Response(
             status=HTTPStatus.NO_CONTENT, headers=PRIVATE_NO_STORE_HEADERS
         )

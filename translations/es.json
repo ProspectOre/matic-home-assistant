@@ -1993,7 +1993,7 @@
   "The current map or room is unavailable, so the photo trip was stopped without taking a photo.": "El mapa actual o la habitación no están disponibles, así que la ruta de fotos se detuvo sin tomar ninguna foto.",
   "Home Assistant can't match {room} to a room on the current map.": "Home Assistant no puede relacionar {room} con una habitación del mapa actual.",
   "Photos are disabled in this room.": "Las fotos están desactivadas en esta habitación.",
-  "The photo trip could overlap a robot schedule. Try again after the schedule window.": "La ruta de fotos podría coincidir con un horario del robot. Inténtalo de nuevo después de ese horario.",
+  "The photo trip could overlap a robot schedule. Check cleaning and refill times in the Matic app. If a time is missing, review that schedule before trying again.": "La ruta de fotos podría coincidir con un horario del robot. Consulta las horas de limpieza y recarga de agua en la app de Matic. Si falta una hora, revisa ese horario antes de volver a intentarlo.",
   "Another photo trip ran recently. Wait {seconds} seconds before trying again.": "Otra ruta de fotos se hizo hace poco. Espera {seconds} segundos antes de intentarlo de nuevo.",
   "The photo trip reached its time limit. The robot was returned to the dock when it was safe to do so.": "La ruta de fotos llegó a su límite de tiempo. El robot volvió a la base cuando fue seguro hacerlo.",
   "The photo trip finished, but Home Assistant could not confirm the robot's safe return to the dock within the time limit.": "La ruta de fotos terminó, pero Home Assistant no pudo confirmar a tiempo que el robot volviera a la base.",

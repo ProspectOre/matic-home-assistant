@@ -145,10 +145,9 @@ async def test_a_stop_the_robot_refuses_is_named(
     assert await _post(_Request(entry, body)) == (status, {"error": reason})
 
 
-async def test_a_failure_without_a_reason_is_not_a_refusal(save: AsyncMock) -> None:
+async def test_a_storage_failure_is_reported_as_unavailable(save: AsyncMock) -> None:
     save.side_effect = HomeAssistantError("disk full")
-    with pytest.raises(HomeAssistantError, match="disk full"):
-        await _post(_Request(_entry(), BODY))
+    assert await _post(_Request(_entry(), BODY)) == (503, {"error": "storage_failed"})
 
 
 async def test_deletes_a_route_by_its_id() -> None:

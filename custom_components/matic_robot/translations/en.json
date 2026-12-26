@@ -2781,7 +2781,7 @@
       "message": "Photos are disabled in this room."
     },
     "photo_tour_schedule_conflict": {
-      "message": "The photo trip could overlap a robot schedule. Try again after the schedule window."
+      "message": "The photo trip could overlap a robot schedule. Check cleaning and refill times in the Matic app. If a time is missing, review that schedule before trying again."
     },
     "photo_tour_cooldown": {
       "message": "Another photo trip ran recently. Wait {seconds} seconds before trying again."
