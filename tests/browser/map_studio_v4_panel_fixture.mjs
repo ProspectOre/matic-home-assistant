@@ -442,12 +442,12 @@ export async function installPanelFixture(page, {
         const body = JSON.parse(options.body);
         (window.__scheduleEdits ??= []).push([options.method, body]);
         if (window.__planScheduleRefusal) return fail(...window.__planScheduleRefusal);
-        if (options.method === "POST") rows.push({ id: "p9", plan_enabled: true, enabled: true, timezone: null, waiting: null, last: null, ...body });
+        if (options.method === "POST") rows.push({ id: "p9", revision: "v1", plan_enabled: true, enabled: true, timezone: null, waiting: null, last: null, ...body });
         else {
-          const index = rows.findIndex(({ id }) => id === body.id);
+          const index = rows.findIndex(({ id, revision }) => id === body.id && revision === body.revision);
           if (index < 0) return fail(409, "schedule_changed");
           if (options.method === "DELETE") rows.splice(index, 1);
-          else rows[index] = { ...rows[index], ...body };
+          else rows[index] = { ...rows[index], ...body, revision: rows[index].revision + "+" };
         }
         return new Response(null, { status: 204 });
       }

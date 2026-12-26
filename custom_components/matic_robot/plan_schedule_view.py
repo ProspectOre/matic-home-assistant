@@ -15,13 +15,14 @@ from homeassistant.util import dt as dt_util
 from .http import PLAN_SCHEDULES_API_URL, PRIVATE_NO_STORE_HEADERS, runtime_for_entry
 from .native_schedules import WEEKDAY_NUMBERS
 from .plan_model import plan_setting
+from .plan_schedules import ScheduleChangedError
 from .schedule_edit_view import async_json
 
 if TYPE_CHECKING:
     from . import MaticRuntimeData
     from .plan_schedules import PlanSchedule
 
-_ID = {probatio.Required("id"): str}
+_ID = {probatio.Required("id"): str, probatio.Required("revision"): str}
 _TIMES = {
     probatio.Required("plan_id"): str,
     probatio.Required("weekdays"): probatio.All(
@@ -98,25 +99,30 @@ class MaticPlanSchedulesView(HomeAssistantView):
         stored = schedules.get(body["id"]) if "id" in body else None
         if "id" in body and stored is None:
             return self._refuse(HTTPStatus.CONFLICT, "schedule_changed")
-        if "plan_id" in body:
-            names = runtime.cleaning_plans.catalog.plan_names(
-                runtime.session.info.serial_number
-            )
-            if body["plan_id"] not in names:
-                return self._refuse(HTTPStatus.BAD_REQUEST, "invalid_request")
-            try:
+        try:
+            if "plan_id" in body:
+                names = runtime.cleaning_plans.catalog.plan_names(
+                    runtime.session.info.serial_number
+                )
+                if body["plan_id"] not in names:
+                    return self._refuse(HTTPStatus.BAD_REQUEST, "invalid_request")
                 await schedules.async_save(
                     body["plan_id"],
                     tuple(body["weekdays"]),
                     body["minute"],
                     schedule_id=body.get("id"),
+                    revision=body.get("revision"),
                 )
-            except ValueError:
-                return self._refuse(HTTPStatus.CONFLICT, "schedule_limit")
-        elif stored is not None and "enabled" in body:
-            await schedules.async_set_enabled(stored, body["enabled"])
-        else:
-            await schedules.async_delete(body["id"])
+            elif stored is not None and "enabled" in body:
+                await schedules.async_set_enabled(
+                    stored, body["enabled"], revision=body["revision"]
+                )
+            else:
+                await schedules.async_delete(body["id"], revision=body["revision"])
+        except ScheduleChangedError:
+            return self._refuse(HTTPStatus.CONFLICT, "schedule_changed")
+        except ValueError:
+            return self._refuse(HTTPStatus.CONFLICT, "schedule_limit")
         return web.Response(
             status=HTTPStatus.NO_CONTENT, headers=PRIVATE_NO_STORE_HEADERS
         )
@@ -133,6 +139,7 @@ def _row(
     last = schedule.last
     return {
         "id": schedule.schedule_id,
+        "revision": schedule.revision,
         "plan_id": schedule.plan_id,
         "name": name,
         "plan_enabled": bool(plan_setting(plan, "enabled")),

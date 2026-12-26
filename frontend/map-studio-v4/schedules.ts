@@ -265,9 +265,9 @@ li[data-off] .ms-row__lead { color: var(--ms-text-quiet); background: var(--ms-s
     return settled;
   }
 
-  /** Names a schedule in a request: one of the robot's as it was read. */
+  /** Apply the edit only to the version shown in the form. */
   #key(schedule: Schedule): object {
-    return schedule.kind === "plan" ? { id: schedule.id } : { id: schedule.id, revision: schedule.revision };
+    return { id: schedule.id, revision: schedule.revision };
   }
 
   async #remove(schedule: Schedule): Promise<void> {

@@ -7,6 +7,9 @@ edits them, and ``PlanScheduleRunner`` starts them.
 
 from __future__ import annotations
 
+import asyncio
+import hashlib
+import json
 import logging
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, replace
@@ -100,13 +103,36 @@ class PlanSchedule:
     settled: datetime
     last: LastStart | None = None
 
+    claimed_date: str | None = None
+    claimed_minute: int | None = None
+
+    @property
+    def revision(self) -> str:
+        """Only edits change the revision. A start leaves an open form valid."""
+        fields = self.plan_id, self.weekdays, self.minute, self.enabled
+        return hashlib.sha256(json.dumps(fields).encode()).hexdigest()
+
+    @property
+    def completed(self) -> LastStart | None:
+        return None if self.last and self.last.result == "starting" else self.last
+
+    def edited(self, **changes: Any) -> PlanSchedule:
+        return replace(self, settled=dt_util.utcnow(), last=self.completed, **changes)
+
     def due_at(self, now: datetime) -> datetime | None:
         """Return the latest start that is neither settled nor still to come."""
         if not self.enabled:
             return None
         # A week holds every start there can be, so an older one never counts.
         since = max(self.settled, now - timedelta(days=7))
-        return max(self.starts(since, now + timedelta(microseconds=1)), default=None)
+        at = max(self.starts(since, now + timedelta(microseconds=1)), default=None)
+        if (
+            at
+            and self.claimed_minute == self.minute
+            and self.claimed_date == dt_util.as_local(at).date().isoformat()
+        ):
+            return None
+        return at
 
     def starts(self, after: datetime, before: datetime) -> list[datetime]:
         """Return the starts after ``after`` and before ``before``."""
@@ -165,6 +191,10 @@ class _ScheduleStore(Store[dict[str, Any]]):
             ) from None
 
 
+class ScheduleChangedError(HomeAssistantError):
+    """A different revision of this schedule is on file."""
+
+
 class PlanSchedules:
     """One robot's plan schedules, kept in Home Assistant's private storage."""
 
@@ -176,6 +206,7 @@ class PlanSchedules:
             private=True,
             atomic_writes=True,
         )
+        self._lock = asyncio.Lock()
         self._schedules: dict[str, PlanSchedule] = {}
         self._listeners: set[Callable[[], None]] = set()
         # Why a start that is due hasn't been made yet, by schedule ID.
@@ -195,10 +226,19 @@ class PlanSchedules:
         return lambda: self._listeners.discard(listener)
 
     async def async_load(self) -> None:
-        stored = await self._store.async_load() or {}
-        items = stored.get("schedules") if isinstance(stored, dict) else None
-        loaded = (_decode(item) for item in items or ())
-        self._schedules = {item.schedule_id: item for item in loaded if item}
+        async with self._lock:
+            stored = await self._store.async_load()
+            items = stored.get("schedules") if isinstance(stored, dict) else None
+            loaded = (
+                _decode(item) for item in (items if isinstance(items, list) else [])
+            )
+            self._schedules = {item.schedule_id: item for item in loaded if item}
+
+    def _current(self, schedule_id: str, revision: str | None) -> PlanSchedule:
+        item = self.get(schedule_id)
+        if item is None or (revision is not None and item.revision != revision):
+            raise ScheduleChangedError
+        return item
 
     async def async_save(
         self,
@@ -207,62 +247,150 @@ class PlanSchedules:
         minute: int,
         *,
         schedule_id: str | None = None,
+        revision: str | None = None,
     ) -> None:
-        """Add a schedule, or change the one with ``schedule_id``.
-
-        A time that has just passed is for next week, not for now. One that
-        ends up the same as another turns that one on instead: two would only
-        start the plan twice.
-        """
-        before = self.get(schedule_id) if schedule_id else None
-        for item in self.all:
-            if item is not before and (item.plan_id, item.weekdays, item.minute) == (
-                plan_id,
-                weekdays,
-                minute,
-            ):
-                await self.async_set_enabled(item, True)
-                if before is not None:
-                    await self.async_delete(before.schedule_id)
-                return
-        if before is None and len(self._schedules) >= MAX_PLAN_SCHEDULES:
-            raise ValueError("too many plan schedules")
-        await self.async_put(
-            PlanSchedule(
-                schedule_id or uuid4().hex,
-                plan_id,
-                weekdays,
-                minute,
-                before.enabled if before else True,
-                dt_util.utcnow(),
-                before.last if before else None,
+        """Adding a time turns it on. Editing a time keeps its switch."""
+        weekdays = tuple(day for day in WEEKDAY_NUMBERS if day in weekdays)
+        async with self._lock:
+            before = (
+                self._current(schedule_id, revision)
+                if schedule_id is not None
+                else None
             )
-        )
+            enabled = before is None or before.enabled
+            rows = self._schedules.copy()
+            if before:
+                del rows[before.schedule_id]
+            for item in rows.values():
+                if (item.plan_id, item.weekdays, item.minute) == (
+                    plan_id,
+                    weekdays,
+                    minute,
+                ):
+                    rows[item.schedule_id] = item.edited(
+                        enabled=enabled or item.enabled
+                    )
+                    await self._async_replace(rows)
+                    return
+            if len(rows) >= MAX_PLAN_SCHEDULES:
+                raise ValueError("too many plan schedules")
+            if before and before.plan_id == plan_id:
+                row = before.edited(weekdays=weekdays, minute=minute)
+            else:
+                row = PlanSchedule(
+                    schedule_id or uuid4().hex,
+                    plan_id,
+                    weekdays,
+                    minute,
+                    enabled,
+                    dt_util.utcnow(),
+                    before.completed if before else None,
+                )
+            await self._async_replace({**self._schedules, row.schedule_id: row})
 
-    async def async_set_enabled(self, schedule: PlanSchedule, enabled: bool) -> None:
-        await self.async_put(
-            replace(schedule, enabled=enabled, settled=dt_util.utcnow())
-        )
+    async def async_set_enabled(
+        self, schedule: PlanSchedule, enabled: bool, *, revision: str | None = None
+    ) -> None:
+        async with self._lock:
+            current = self._current(schedule.schedule_id, revision)
+            await self._async_replace(
+                {
+                    **self._schedules,
+                    current.schedule_id: current.edited(enabled=enabled),
+                }
+            )
 
-    async def async_put(self, schedule: PlanSchedule) -> None:
-        await self._async_replace({**self._schedules, schedule.schedule_id: schedule})
+    async def async_put(
+        self, schedule: PlanSchedule, *, last: LastStart | None = None
+    ) -> None:
+        """Insert a row, or settle a start if the same row is still present."""
+        async with self._lock:
+            if last is not None:
+                if self.get(schedule.schedule_id) is not schedule:
+                    return
+                schedule = replace(
+                    schedule, settled=max(schedule.settled, last.at), last=last
+                )
+            await self._async_replace(
+                {**self._schedules, schedule.schedule_id: schedule}
+            )
 
     async def async_settle(self, schedule_id: str, last: LastStart) -> None:
-        """Record what came of a start, unless the schedule has gone."""
         if (schedule := self.get(schedule_id)) is not None:
-            await self.async_put(
-                replace(schedule, settled=max(schedule.settled, last.at), last=last)
-            )
+            await self.async_put(schedule, last=last)
 
-    async def async_delete(self, schedule_id: str) -> None:
-        await self._async_keep(lambda item: item.schedule_id != schedule_id)
+    async def async_claim(
+        self, schedule: PlanSchedule, at: datetime
+    ) -> LastStart | None:
+        """Save one claim for all the rows that would start this plan now."""
+        async with self._lock:
+            if self.get(schedule.schedule_id) is not schedule:
+                return None
+            claim = LastStart(at, "starting")
+            local_date = dt_util.as_local(at).date().isoformat()
+            previous = self._schedules
+            rows = previous.copy()
+            for row in self.all:
+                if row.plan_id == schedule.plan_id and row.due_at(at) == at:
+                    rows[row.schedule_id] = replace(
+                        row,
+                        settled=at,
+                        last=claim,
+                        claimed_date=local_date,
+                        claimed_minute=row.minute,
+                    )
+            await self._async_replace(rows)
+        # Let edits queued during the write finish before deciding to dispatch.
+        async with self._lock:
+            current = self.get(schedule.schedule_id)
+            if (
+                current is not None
+                and current.last is claim
+                and current.revision == schedule.revision
+            ):
+                if schedule.due_at(dt_util.utcnow()) == at:
+                    return claim
+                # The clock or time zone moved during the write. No command
+                # was sent, so the next local occurrence can still run.
+                restored = {
+                    row.schedule_id: previous[row.schedule_id]
+                    for row in self.all
+                    if row.last is claim
+                }
+                await self._async_replace({**self._schedules, **restored})
+                return None
+            await self._async_finish(claim, LastStart(at, "skipped", "not_started"))
+            return None
+
+    async def async_finish(self, claim: LastStart, last: LastStart) -> None:
+        """Leave edits and newer starts alone, even if the service took minutes."""
+        async with self._lock:
+            await self._async_finish(claim, last)
+
+    async def _async_finish(self, claim: LastStart, last: LastStart) -> None:
+        changes = {
+            row.schedule_id: replace(row, last=last)
+            for row in self.all
+            if row.last is claim
+        }
+        if changes:
+            await self._async_replace({**self._schedules, **changes})
+
+    async def async_delete(
+        self, schedule_id: str, *, revision: str | None = None
+    ) -> None:
+        async with self._lock:
+            self._current(schedule_id, revision)
+            await self._async_keep(lambda item: item.schedule_id != schedule_id)
 
     async def async_keep_plans(self, plan_ids: set[str]) -> None:
         """Forget the schedules of plans that have been deleted."""
-        await self._async_keep(lambda item: item.plan_id in plan_ids)
+        async with self._lock:
+            await self._async_keep(lambda item: item.plan_id in plan_ids)
 
     async def async_remove(self) -> None:
-        await self._store.async_remove()
+        async with self._lock:
+            await self._store.async_remove()
 
     async def _async_keep(self, keep: Callable[[PlanSchedule], bool]) -> None:
         kept = {item.schedule_id: item for item in self.all if keep(item)}
@@ -270,17 +398,10 @@ class PlanSchedules:
             await self._async_replace(kept)
 
     async def _async_replace(self, schedules: dict[str, PlanSchedule]) -> None:
-        before = self._schedules
-        # Memory first, so an edit made while this one is saved builds on it.
+        await self._store.async_save(
+            {"schedules": [_encode(item) for item in schedules.values()]}
+        )
         self._schedules = schedules
-        try:
-            await self._store.async_save(
-                {"schedules": [_encode(item) for item in schedules.values()]}
-            )
-        except HomeAssistantError:
-            if self._schedules is schedules:
-                self._schedules = before
-            raise
         self.async_changed()
 
     @callback
@@ -349,12 +470,17 @@ class PlanScheduleRunner:
                 # Changed or removed since: the next look sees what it is now.
                 if self._schedules.get(schedule.schedule_id) is not schedule:
                     continue
-                # A start takes time, so the rest wait for the next look too.
-                if await self._async_due(schedule, at, now):
-                    break
-        except HomeAssistantError:
-            # Nothing starts that couldn't be saved; the next look tries again.
-            _LOGGER.error("A scheduled plan's start couldn't be saved")
+                try:
+                    if schedule.plan_id not in self._plans.catalog.plan_names(
+                        self._serial
+                    ):
+                        await self._schedules.async_delete(
+                            schedule.schedule_id, revision=schedule.revision
+                        )
+                    elif await self._async_due(schedule, at, now):
+                        break
+                except HomeAssistantError:
+                    _LOGGER.error("A scheduled plan's start couldn't be saved")
         finally:
             self._running = False
 
@@ -365,16 +491,25 @@ class PlanScheduleRunner:
         schedule_id = schedule.schedule_id
         waiting = self._schedules.waiting
         reason: SkipReason | None = waiting.get(schedule_id, "missed")
-        late = now - at >= START_WINDOW
-        if not late:
+        if now - at < START_WINDOW:
             reason = self._obstacle(schedule.plan_id, now)
             if reason is None:
                 reason = await self._async_refill_first(now)
-                # The read took time: look at everything else once more.
-                if self._schedules.get(schedule_id) is not schedule:
+                now = dt_util.utcnow()
+                if (
+                    self._schedules.get(schedule_id) is not schedule
+                    or schedule.due_at(now) != at
+                ):
+                    return False
+                if schedule.plan_id not in self._plans.catalog.plan_names(self._serial):
+                    await self._schedules.async_delete(
+                        schedule_id, revision=schedule.revision
+                    )
                     return False
                 reason = reason or self._obstacle(schedule.plan_id, now)
-            if reason is not None and reason not in _FINAL:
+            if now - at >= START_WINDOW:
+                reason = reason or "missed"
+            elif reason is not None and reason not in _FINAL:
                 if waiting.get(schedule_id) != reason:
                     waiting[schedule_id] = reason
                     self._schedules.async_changed()
@@ -385,8 +520,17 @@ class PlanScheduleRunner:
                 schedule_id, LastStart(at, "skipped", reason)
             )
             return False
-        # Saved before the robot hears of it: see the class.
-        await self._schedules.async_settle(schedule_id, LastStart(at, "starting"))
+        claim = await self._schedules.async_claim(schedule, at)
+        if claim is None:
+            return False
+        if (
+            not at <= dt_util.utcnow() < at + START_WINDOW
+            or schedule.plan_id not in self._plans.catalog.plan_names(self._serial)
+        ):
+            await self._schedules.async_finish(
+                claim, LastStart(at, "skipped", "not_started")
+            )
+            return False
         try:
             await self._hass.services.async_call(
                 DOMAIN,
@@ -399,7 +543,7 @@ class PlanScheduleRunner:
             last = LastStart(at, "skipped", "not_started")
         else:
             last = LastStart(at, "started")
-        await self._schedules.async_settle(schedule_id, last)
+        await self._schedules.async_finish(claim, last)
         return True
 
     async def _async_refill_first(self, now: datetime) -> SkipReason | None:
@@ -524,6 +668,8 @@ def _decode(data: Any) -> PlanSchedule | None:
             data["enabled"] is True,
             settled,
             last,
+            data.get("claimed_date"),
+            data.get("claimed_minute"),
         )
     except KeyError, TypeError, ValueError:
         return None
