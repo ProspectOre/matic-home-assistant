@@ -18,6 +18,6 @@ does not send it again. Check **Activity** to see whether it ran. A refusal
 before any command was sent because the robot became busy or offline, or the
 rooms became occupied, waits within the same hour. The waiting reason survives
 a Home Assistant restart. A robot schedule or refill within two minutes on
-either side takes priority. If Home Assistant cannot read the robot's cleaning
-schedules, the plan waits for that read to succeed. Firmware that explicitly
-reports the endpoint as unsupported can still run scheduled plans.
+either side takes priority. If a schedule read fails, the plan waits for the next
+successful read. Only entries with a day and time reserve a slot. The robot
+must still be idle. Firmware without schedule support can run scheduled plans.

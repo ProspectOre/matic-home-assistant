@@ -56,7 +56,7 @@ from .managed_run import (
     RoomTakenOverError,
     async_unless_cancelled,
 )
-from .native_completion import RobotEnded
+from .native_completion import RobotEnded, RoomCredit
 from .observed_rooms import cleaned_rooms
 from .plan_model import AreaLeg, CleaningRoom, PlanLeg, plan_floor_token
 from .plan_records import LastRun, RecoveryCheckpoint
@@ -814,7 +814,7 @@ async def _async_settle_ended_leg(
     leg: list[CleaningRoom],
     dispatched_at: datetime,
     session_hash: str | None,
-    evidence: dict[str, tuple[str | None, int | None]],
+    evidence: dict[str, RoomCredit],
     robot_ended: dict[str, RobotEnded],
     completion_sessions: list[str],
 ) -> str:

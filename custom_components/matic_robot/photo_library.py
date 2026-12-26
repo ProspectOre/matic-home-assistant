@@ -359,11 +359,9 @@ class PhotoLibrary:
             record = self._records.get(photo_id)
             if record is not None and not self._closed:
                 self._records[photo_id] = replace(record, check=check)
-                try:
-                    await self._async_changed()
-                except HomeAssistantError:
-                    self._records[photo_id] = record
-                    raise
+                # The photo was already saved. Keep its tour metadata for the
+                # background retry without interrupting the tour's result.
+                await self._async_save_or_retry()
 
     async def async_image(
         self, photo_id: str, *, preview: bool = False
@@ -400,16 +398,6 @@ class PhotoLibrary:
             if not self._closed:
                 if await self._async_finish_deletions():
                     await self._async_save_or_retry()
-                observed = {
-                    photo.photo_id
-                    for entry in entries
-                    if (photo := _decode(entry)) is not None
-                }
-                # A silent stream can time out with an empty collection.
-                if observed:
-                    await self._hass.async_add_executor_job(
-                        self._clean_unrecorded, observed | set(self._records)
-                    )
                 if await self._async_recheck_unknown():
                     await self._async_save_or_retry()
         if not self._needs_read and not self._unsaved:
@@ -617,14 +605,15 @@ class PhotoLibrary:
                     file.write(data)
                     file.flush()
                     os.fsync(file.fileno())
+                if unfinished.read_bytes() != data:
+                    raise OSError(
+                        errno.EIO, "the saved photo does not match the robot's"
+                    )
                 unfinished.replace(path)
-            if files[0][0].read_bytes() != photo.image:
-                raise OSError(errno.EIO, "the saved photo does not match the robot's")
         except OSError:
-            # Leave nothing behind that no record accounts for.
+            # Finished files may predate this attempt and must survive it.
             for path, _ in files:
-                for leftover in (path, path.with_suffix(".part")):
-                    leftover.unlink(missing_ok=True)
+                path.with_suffix(".part").unlink(missing_ok=True)
             raise
 
     def _delete_files_strict(self, photo_id: str) -> None:
@@ -717,11 +706,11 @@ class PhotoLibrary:
                 continue
             if preview_size < 0 or size + preview_size != record.size:
                 updates[record.photo_id] = replace(record, has_preview=False, size=size)
-        self._clean_unrecorded(set(self._records), parts_only=True)
+        self._clean_parts()
         return lost, updates, unverified
 
-    def _clean_unrecorded(self, known: set[str], *, parts_only: bool = False) -> None:
-        """Remove temporary files, and unrecorded files after a complete robot read."""
+    def _clean_parts(self) -> None:
+        """Remove temporary files while preserving unrecorded finished photos."""
         try:
             paths = list(self._folder.iterdir())
         except FileNotFoundError:
@@ -732,14 +721,7 @@ class PhotoLibrary:
             )
             return
         for path in paths:
-            if path.suffix == ".part":
-                pass
-            elif parts_only and path.suffix == ".webp":
-                continue
-            elif (
-                path.suffix == ".webp"
-                and path.name.removesuffix(".webp").removesuffix(".preview") in known
-            ):
+            if path.suffix != ".part":
                 continue
             try:
                 path.unlink(missing_ok=True)

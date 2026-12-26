@@ -270,7 +270,7 @@ async def test_load_checks_original_and_preview_independently(hass, folder, fail
     await loaded.async_shutdown()
 
 
-async def test_check_metadata_rolls_back_on_failed_write(hass, folder):
+async def test_check_metadata_survives_failed_write_and_retries(hass, folder):
     library = _library(hass, _snap(1))
     await library.async_read()
 
@@ -278,10 +278,15 @@ async def test_check_metadata_rolls_back_on_failed_write(hass, folder):
         raise WriteError("full")
 
     with patch.object(Store, "_async_write_data", fail_write):
-        with pytest.raises(HomeAssistantError):
-            await library.async_file_check(_id(1), photo_library.CheckShot("Stop", 1))
-    assert library.photo(_id(1)).check is None
+        await library.async_file_check(_id(1), photo_library.CheckShot("Stop", 1))
+    assert library.photo(_id(1)).check == photo_library.CheckShot("Stop", 1)
+    assert library._unsaved
+    await library.async_read()
     await library.async_shutdown()
+    loaded = _library(hass)
+    await loaded.async_load()
+    assert loaded.photo(_id(1)).check == photo_library.CheckShot("Stop", 1)
+    await loaded.async_shutdown()
 
 
 async def test_failed_photo_metadata_write_retries_without_new_photo(hass, folder):

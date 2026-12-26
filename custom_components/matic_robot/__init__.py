@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable, Coroutine
+import logging
+from collections.abc import Awaitable, Callable, Coroutine
 from dataclasses import dataclass, field
 from functools import partial
 from typing import Any
@@ -89,6 +90,21 @@ from .wifi_survey import WifiSurveyStore
 from .workspace_socket import workspace_socket
 
 __all__ = ["async_migrate_entry"]
+
+_LOGGER = logging.getLogger(__name__)
+
+
+async def _async_cleanup(
+    steps: list[tuple[str, Callable[[], Awaitable[None]]]],
+) -> None:
+    """Finish independent shutdown steps even if one final write fails."""
+    for name, step in steps:
+        try:
+            await step()
+        except Exception as err:
+            _LOGGER.warning(
+                "Could not finish %s during cleanup (%s)", name, type(err).__name__
+            )
 
 
 @dataclass(slots=True)
@@ -337,15 +353,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: MaticConfigEntry) -> boo
         _start_collectors(hass, entry)
         PlanScheduleRunner(hass, entry).async_start()
     except BaseException:
+        cleanup: list[tuple[str, Callable[[], Awaitable[None]]]] = []
         if photos is not None:
-            await photos.async_shutdown()
+            cleanup.append(("photo library", photos.async_shutdown))
         if wifi_survey is not None:
-            await wifi_survey.async_shutdown()
+            cleanup.append(("Wi-Fi survey", wifi_survey.async_shutdown))
         if slam_history is not None:
-            await slam_history.async_shutdown()
+            cleanup.append(("map history", slam_history.async_shutdown))
         if slam_map is not None:
-            await slam_map.async_shutdown()
-        await session.async_stop()
+            cleanup.append(("map", slam_map.async_shutdown))
+        cleanup.append(("robot session", session.async_stop))
+        await _async_cleanup(cleanup)
         raise
     # The photo source starts with the first photo staged; until then there
     # is no entry state to restore.
@@ -437,16 +455,28 @@ async def async_unload_entry(hass: HomeAssistant, entry: MaticConfigEntry) -> bo
             f"{DOMAIN} managed run recovery after unload failure",
         )
     if unload_ok:
+        cleanup: list[tuple[str, Callable[[], Awaitable[None]]]] = []
         if (photo_source := existing_photo_attachment_source(hass)) is not None:
-            await photo_source.async_release_entry(entry.entry_id)
-        await entry.runtime_data.room_catalog.async_flush()
-        await entry.runtime_data.run_trails.async_shutdown()
-        await entry.runtime_data.wifi_survey.async_shutdown()
-        await entry.runtime_data.photos.async_shutdown()
-        await entry.runtime_data.slam_history.async_shutdown()
-        await entry.runtime_data.slam_map.async_shutdown()
+            cleanup.append(
+                (
+                    "photo attachments",
+                    partial(photo_source.async_release_entry, entry.entry_id),
+                )
+            )
+        data = entry.runtime_data
+        cleanup.extend(
+            [
+                ("room catalog", data.room_catalog.async_flush),
+                ("run trails", data.run_trails.async_shutdown),
+                ("Wi-Fi survey", data.wifi_survey.async_shutdown),
+                ("photo library", data.photos.async_shutdown),
+                ("map history", data.slam_history.async_shutdown),
+                ("map", data.slam_map.async_shutdown),
+                ("robot session", data.session.async_stop),
+            ]
+        )
+        await _async_cleanup(cleanup)
         clear_slam_scene_cache(hass, entry.entry_id)
-        await entry.runtime_data.session.async_stop()
     return unload_ok
 
 

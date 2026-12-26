@@ -136,35 +136,35 @@ async def test_unavailable_after_dispatch_is_not_retried(
     assert robot.schedules.waiting == {}
 
 
-async def test_unreadable_cleaning_entry_holds_schedule(robot: Robot) -> None:
+async def test_unreadable_cleaning_entry_has_no_occurrence(robot: Robot) -> None:
     robot.session.telemetry.value = RobotTelemetry(scheduled_cleanings=1, schedules=())
     await robot.at(NINE)
-    assert robot.schedules.waiting == {"s-1": "robot_unavailable"}
-    assert robot.calls == []
+    assert robot.schedules.waiting == {}
+    assert len(robot.calls) == 1
 
 
-async def test_unreadable_refill_entry_holds_schedule(robot: Robot) -> None:
+async def test_unreadable_refill_entry_has_no_occurrence(robot: Robot) -> None:
     robot.refills.return_value = (StoredSchedule(b"refill", "revision", None),)
     await robot.at(NINE)
-    assert robot.schedules.waiting == {"s-1": "robot_unavailable"}
-    assert robot.calls == []
+    assert robot.schedules.waiting == {}
+    assert len(robot.calls) == 1
 
 
-async def test_enabled_refill_without_time_holds_schedule(robot: Robot) -> None:
+async def test_enabled_refill_without_time_has_no_occurrence(robot: Robot) -> None:
     robot.refills.return_value = (_refill(None),)
     await robot.at(NINE)
-    assert robot.schedules.waiting == {"s-1": "robot_unavailable"}
-    assert robot.calls == []
+    assert robot.schedules.waiting == {}
+    assert len(robot.calls) == 1
 
 
-async def test_enabled_cleaning_without_time_holds_schedule(robot: Robot) -> None:
+async def test_enabled_cleaning_without_time_has_no_occurrence(robot: Robot) -> None:
     schedule = CleaningSchedule(None, ("monday",), None, None, None, True, ())
     robot.session.telemetry.value = RobotTelemetry(
         scheduled_cleanings=1, schedules=(schedule,)
     )
     await robot.at(NINE)
-    assert robot.schedules.waiting == {"s-1": "robot_unavailable"}
-    assert robot.calls == []
+    assert robot.schedules.waiting == {}
+    assert len(robot.calls) == 1
 
 
 @pytest.mark.parametrize(
@@ -179,4 +179,28 @@ async def test_rejection_before_run_is_not_an_uncertain_send(
     await robot.schedules.async_load()
     assert robot.schedules.all[0].last == last
     await robot.at(NINE + MINUTE)
+    assert len(robot.calls) == 1
+
+
+@pytest.mark.parametrize("kind", ["refill", "cleaning", "dropped"])
+async def test_a_successful_schedule_read_releases_the_wait(
+    robot: Robot, kind: str
+) -> None:
+    robot.session.telemetry.value = RobotTelemetry(scheduled_cleanings=None)
+    await robot.at(NINE)
+    assert robot.schedules.waiting == {"s-1": "robot_unavailable"}
+    if kind == "refill":
+        robot.refills.return_value = (StoredSchedule(b"refill", "revision", None),)
+    entries = (
+        (CleaningSchedule(None, (), 540, "UTC", False, True, ()),)
+        if kind == "cleaning"
+        else ()
+    )
+    robot.session.telemetry.value = RobotTelemetry(
+        scheduled_cleanings=int(kind != "refill"), schedules=entries
+    )
+    await robot.schedules.async_load()
+    result = await robot.at(NINE + MINUTE)
+    assert result is not None and result.result == "started"
+    await robot.at(NINE + 2 * MINUTE)
     assert len(robot.calls) == 1

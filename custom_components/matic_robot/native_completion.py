@@ -25,6 +25,16 @@ class NativeRoomCompletion:
     duration_seconds: int
 
 
+@dataclass(frozen=True, slots=True)
+class UnknownFinish:
+    """The leg ended at this time, but the room's local day is unknown."""
+
+    at: str
+
+
+type RoomCredit = tuple[str | UnknownFinish | None, int | None]
+
+
 def native_room_key(value: str) -> str:
     """Normalize native and mapped room names for exact comparisons."""
     return " ".join(value.strip().casefold().split()).removeprefix("the ")
@@ -225,7 +235,7 @@ def leg_room_results(
     rooms: Sequence[CleaningRoom],
     room_ids: Collection[str],
     observed: Mapping[str, str] | None = None,
-) -> tuple[dict[str, tuple[str | None, int | None]], dict[str, RobotEnded]]:
+) -> tuple[dict[str, RoomCredit], dict[str, RobotEnded]]:
     """Return a leg record's credit for ``room_ids`` and the rooms it left unfinished.
 
     Credit maps ``room_id -> (ended_at, duration_seconds)`` for each room the
@@ -243,7 +253,7 @@ def leg_room_results(
         and ended_dt is not None
         and dt_util.as_local(started).date() != dt_util.as_local(ended_dt).date()
     )
-    evidence: dict[str, tuple[str | None, int | None]] = {}
+    evidence: dict[str, RoomCredit] = {}
     robot_ended: dict[str, RobotEnded] = {}
     for room in rooms:
         if room.room_id not in room_ids:
@@ -264,11 +274,11 @@ def leg_room_results(
             and not isinstance(duration, bool)
             and duration > 0
         ):
-            finish: str | None
+            finish: str | UnknownFinish
             if room.room_id in observed:
                 finish = cleaned_at(observed[room.room_id], ended_at)
             else:
-                finish = None if crosses_day else ended_at
+                finish = UnknownFinish(ended_at) if crosses_day else ended_at
             evidence[room.room_id] = (finish, duration)
         elif room.room_id in observed and cleaned_before_change(session, room.name):
             # The robot gave no duration for it.

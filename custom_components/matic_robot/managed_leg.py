@@ -56,7 +56,7 @@ from .managed_run import (
     RoomStartTimeoutError,
     RoomStoppedInPlaceError,
 )
-from .native_completion import RobotEnded, stopped_session
+from .native_completion import RobotEnded, RoomCredit, stopped_session
 from .observed_rooms import cleaned_rooms
 from .plan_model import CleaningRoom
 from .plans import CleaningPlanManager
@@ -249,7 +249,7 @@ class _LegRun:
     finish_task: asyncio.Task[None] | None = None
     observed_ids: set[str] = field(default_factory=set)
     # Room id to the robot's (ended_at, duration_seconds) for its credit.
-    credited: dict[str, tuple[str | None, int | None]] = field(default_factory=dict)
+    credited: dict[str, RoomCredit] = field(default_factory=dict)
     # Room id to how the robot left a room it finished its mission short of.
     robot_ended: dict[str, RobotEnded] = field(default_factory=dict)
     completion_sessions: list[str] = field(default_factory=list)

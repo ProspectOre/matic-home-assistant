@@ -7,6 +7,7 @@ from http import HTTPStatus
 
 from aiohttp import ContentTypeError, web
 from homeassistant.components.http.decorators import require_admin
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.http import KEY_HASS, HomeAssistantView
 
 from .http import PHOTO_STAR_API_URL, PRIVATE_NO_STORE_HEADERS, runtime_for_entry
@@ -44,6 +45,8 @@ class MaticPhotoStarView(HomeAssistantView):
             record = await runtime.photos.async_set_starred(photo_id, body["starred"])
         except StarLimitError:
             return _reply({"error": "star_limit"}, HTTPStatus.CONFLICT)
+        except HomeAssistantError:
+            return _reply({"error": "storage_failed"}, HTTPStatus.SERVICE_UNAVAILABLE)
         if record is None:
             return web.Response(
                 status=HTTPStatus.NOT_FOUND, headers=PRIVATE_NO_STORE_HEADERS

@@ -17,7 +17,7 @@ from homeassistant.core import HomeAssistant, ServiceCall
 from .const import DOMAIN
 from .coverage_accounting import async_confirm_completed_coverage
 from .managed_run import PlanCancelledError
-from .native_completion import RobotEnded
+from .native_completion import RobotEnded, RoomCredit, UnknownFinish
 from .plan_model import CleaningRoom
 from .plans import CleaningPlanManager
 from .robot_port import RobotPort
@@ -83,7 +83,7 @@ class LegSettlement:
     # Whether the run still owns the robot and floor a room result needs.
     evidence_is_current: Callable[[], bool]
     # Room id to the robot's (ended_at, duration_seconds) for its credit.
-    credited: Mapping[str, tuple[str | None, int | None]]
+    credited: Mapping[str, RoomCredit]
     # Room id to how the robot left a room it finished its mission short of.
     robot_ended: Mapping[str, RobotEnded]
     completion_sessions: Sequence[str]
@@ -170,7 +170,12 @@ class LegSettlement:
             if room.room_id in credited:
                 completed_at, duration_seconds = credited[room.room_id]
                 # The robot's record gives a time for every room it confirms.
-                observed = completed_at is not None and duration_seconds is None
+                unknown = (
+                    isinstance(completed_at, UnknownFinish) or completed_at is None
+                )
+                observed = not unknown and duration_seconds is None
+                if isinstance(completed_at, UnknownFinish):
+                    completed_at = completed_at.at
                 if not await ledger.async_mark_completed(
                     self.serial_number,
                     self.plan_id,
@@ -178,7 +183,7 @@ class LegSettlement:
                     run_id=self.run_id,
                     completed_at=completed_at,
                     duration_seconds=duration_seconds,
-                    completion_time_unknown=completed_at is None,
+                    completion_time_unknown=unknown,
                     verified_coverage_receipt=None if observed else verified_coverage,
                     completion_session_hash=session_hash,
                     completion_is_current=self.evidence_is_current,

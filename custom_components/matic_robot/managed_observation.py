@@ -34,6 +34,7 @@ from .managed_run import (
 )
 from .native_completion import (
     RobotEnded,
+    RoomCredit,
     has_cancelled_single_room_record,
     leg_room_results,
     match_single_room_completions,
@@ -84,7 +85,7 @@ async def async_verify_leg_completion(
     observed_rooms: Mapping[str, str] | None = None,
     on_robot_ended: Callable[[dict[str, RobotEnded]], None] | None = None,
     session_hash: str | None = None,
-) -> dict[str, tuple[str | None, int | None]] | None:
+) -> dict[str, RoomCredit] | None:
     """Match one new native leg record and return per-room completion evidence.
 
     The returned mapping holds ``room_id -> (ended_at, duration_seconds)`` for every
@@ -99,7 +100,7 @@ async def async_verify_leg_completion(
     attempts = SESSION_HISTORY_ATTEMPTS if attempts is None else attempts
     targets = {room.name.strip().casefold(): room.room_id for room in rooms}
     required_room_ids = set(targets.values()) - set(skipped_room_ids)
-    evidence: dict[str, tuple[str | None, int | None]] | None = None
+    evidence: dict[str, RoomCredit] | None = None
     robot_ended: dict[str, RobotEnded] = {}
     matched_key: bytes | None = None
     try:

@@ -70,7 +70,7 @@ async def test_loading_keeps_unrecorded_photos_until_a_robot_read(
     names = await hass.async_add_executor_job(
         lambda: sorted(path.name for path in folder.iterdir())
     )
-    assert names == [f"{_id(1)}.preview.webp", f"{_id(1)}.webp"]
+    assert names == [f"{_id(1)}.preview.webp", f"{_id(1)}.webp", f"{_id(2)}.webp"]
 
 
 async def test_a_library_without_records_keeps_its_files(
@@ -190,7 +190,7 @@ async def test_housekeeping_faults_at_load_are_only_logged(
     await library.async_read()
     data = library._data() | {"evicted_through": "not a time"}
     await library._store.async_save(data)
-    await hass.async_add_executor_job((folder / "stray").mkdir)
+    await hass.async_add_executor_job((folder / "stray.part").mkdir)
 
     reloaded = _library(hass)
     await reloaded.async_load()

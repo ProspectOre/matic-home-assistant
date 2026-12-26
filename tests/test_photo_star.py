@@ -8,7 +8,7 @@ from typing import Any
 from unittest.mock import AsyncMock, patch
 
 import pytest
-from homeassistant.exceptions import Unauthorized
+from homeassistant.exceptions import HomeAssistantError, Unauthorized
 from homeassistant.helpers.http import KEY_HASS
 
 from custom_components.matic_robot import photo_star_view
@@ -73,6 +73,14 @@ async def test_the_route_reports_the_star_limit_and_a_missing_photo() -> None:
         {"error": "star_limit"},
     )
     assert await _put(_runtime(None), _Request({"starred": True})) == (404, None)
+
+
+async def test_the_route_reports_a_failed_star_write_privately() -> None:
+    runtime = _runtime(HomeAssistantError("storage failed"))
+    assert await _put(runtime, _Request({"starred": True})) == (
+        503,
+        {"error": "storage_failed"},
+    )
 
 
 async def test_an_unloaded_robot_has_no_photos_to_star() -> None:

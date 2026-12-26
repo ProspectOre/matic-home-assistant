@@ -665,15 +665,8 @@ class PlanScheduleRunner:
             return deferred_guard_reason(err)
         except MaticError:
             return "robot_unavailable"
-        if any(
-            item.schedule is None
-            or (
-                item.enabled is not False
-                and (item.schedule.minute_of_day is None or not item.schedule.weekdays)
-            )
-            for item in refills
-        ):
-            return "robot_unavailable"
+        # Only a known occurrence competes for this minute. An unread
+        # collection, unlike an entry with no occurrence, is retried above.
         zone = runtime.session.telemetry.value.timezone
         near = refill_near(refills, zone, dt_util.utcnow(), _ROBOT_SCHEDULE_MARGIN)
         return "robot_busy" if near else None
@@ -694,17 +687,6 @@ class PlanScheduleRunner:
             session.telemetry.value.scheduled_cleanings is None
             and self._entry.runtime_data.client.endpoint_health.get("schedule_events")
             != "EndpointUnsupportedError"
-        ):
-            return "robot_unavailable"
-        telemetry = session.telemetry.value
-        schedules = getattr(telemetry, "schedules", ())
-        if (
-            telemetry.scheduled_cleanings is not None
-            and telemetry.scheduled_cleanings != len(schedules)
-        ) or any(
-            item.enabled is not False
-            and (item.minute_of_day is None or not item.weekdays)
-            for item in schedules
         ):
             return "robot_unavailable"
         if self._busy(now):

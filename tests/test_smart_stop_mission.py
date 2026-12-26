@@ -31,6 +31,7 @@ from custom_components.matic_robot.leg_finish import async_end_after_current_roo
 from custom_components.matic_robot.managed_executor import async_execute_rooms
 from custom_components.matic_robot.native_completion import (
     RobotEnded,
+    UnknownFinish,
     leg_room_results,
 )
 from custom_components.matic_robot.plan_model import CleaningRoom
@@ -670,4 +671,4 @@ def test_leg_credits_observed_room_finish_on_its_own_day():
         {KITCHEN.room_id: "2026-10-29T23:45:00+00:00"},
     )
     assert evidence[KITCHEN.room_id] == ("2026-10-29T23:45:00+00:00", 300)
-    assert evidence[STUDY.room_id] == (None, 300)
+    assert evidence[STUDY.room_id] == (UnknownFinish(session.ended_at), 300)

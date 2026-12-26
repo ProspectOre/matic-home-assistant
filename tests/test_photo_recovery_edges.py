@@ -7,8 +7,10 @@ from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from homeassistant.helpers.storage import Store
 
-from custom_components.matic_robot import photo_library
+from custom_components.matic_robot import photo_library, photo_tours
+from tests import test_photo_tours
 from tests.test_photo_library import (
     WEBP,
     _frozen,  # noqa: F401
@@ -17,6 +19,10 @@ from tests.test_photo_library import (
     _snap,
     folder_fixture,  # noqa: F401
 )
+from tests.test_photo_tours import DOCKED, _entry, _hass, _photo_events, _run_rooms
+
+clock = test_photo_tours.clock
+robot_commands = test_photo_tours.robot_commands
 
 
 async def test_unknown_old_photo_is_not_pruned_on_load(hass, folder):
@@ -53,12 +59,66 @@ async def test_silent_collection_keeps_unrecorded_original(hass, folder):
     folder.mkdir(parents=True)
     original = folder / f"{_id(2)}.webp"
     original.write_bytes(WEBP)
+    preview = folder / f"{_id(2)}.preview.webp"
+    preview.write_bytes(b"preview")
     library = _library(hass)
     await library.async_read()
     assert original.read_bytes() == WEBP
+    assert preview.read_bytes() == b"preview"
     library._client.async_get_tracked_collection_entries.return_value = (_snap(1),)
     await library.async_read()
-    assert not original.exists()
+    assert original.read_bytes() == WEBP
+    assert preview.read_bytes() == b"preview"
+    await library.async_shutdown()
+
+
+async def test_failed_preview_write_keeps_existing_finished_files(hass, folder):
+    folder.mkdir(parents=True)
+    original = folder / f"{_id(1)}.webp"
+    preview = folder / f"{_id(1)}.preview.webp"
+    original.write_bytes(WEBP)
+    preview.write_bytes(b"existing preview")
+    library = _library(hass, _snap(1))
+    replace_file = Path.replace
+
+    def fail_preview(path, target):
+        if target == preview:
+            raise OSError(errno.ENOSPC, "full")
+        return replace_file(path, target)
+
+    with patch.object(Path, "replace", fail_preview):
+        await library.async_read()
+    assert original.read_bytes() == WEBP
+    assert preview.read_bytes() == b"existing preview"
+    assert not list(folder.glob("*.part"))
+    await library.async_shutdown()
+
+
+async def test_tour_announces_saved_photo_when_check_metadata_write_fails(
+    hass, folder, monkeypatch
+):
+    library = _library(hass, _snap(1))
+    await library.async_read()
+    record = library.photo(_id(1))
+    entry = _entry([DOCKED] * 20, library)
+    fake_hass = _hass()
+
+    async def fail_write(_store, _data):
+        from homeassistant.util.file import WriteError
+
+        raise WriteError("full")
+
+    monkeypatch.setattr(
+        photo_tours, "_async_photograph", AsyncMock(return_value=record)
+    )
+    monkeypatch.setattr(photo_tours, "_async_check_schedule", AsyncMock())
+    with patch.object(Store, "_async_write_data", fail_write):
+        photos = await _run_rooms(fake_hass, entry, "vacuum.matic", ["Kitchen"])
+    assert [photo["photo_id"] for photo in photos] == [_id(1)]
+    assert [event["photo_id"] for event in _photo_events(fake_hass)] == [_id(1)]
+    assert library.photo(_id(1)).check is not None
+    assert library._unsaved
+    await library.async_read()
     await library.async_shutdown()
 
 
