@@ -81,6 +81,15 @@ async def _finish_study(
     plan: PlanRun, robot: SimulatedRobot, events: list[Any]
 ) -> dict[str, Any]:
     await _wait_for_leg(plan, robot, 3)
+    # Receipt of the command can precede confirmation of the room, especially
+    # after a restart. Let the plan observe Study before the simulator ends it.
+    history = plan.entry.runtime_data.cleaning_plans.history
+    async with asyncio.timeout(10):
+        while True:
+            timing = history.current_room_timing(robot.serial_number)
+            if timing and timing["room"] == "Study" and timing["status"] == "running":
+                break
+            await plan.poll()
     await _finish_leg(plan, robot, events, 2)
     return await plan.outcome()
 
