@@ -254,8 +254,7 @@ class MaticVacuum(MaticEntity, StateVacuumEntity):
                 await control.async_persist_reconciliation_removal(
                     serial_number, removed
                 )
-        if admitted.save_error is not None:
-            raise admitted.save_error
+        await admitted.async_saved()
 
     async def async_return_to_base(self, **kwargs: object) -> None:
         """Send the robot to its dock and end any task driving it."""

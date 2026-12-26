@@ -49,8 +49,8 @@ One scheduled plan has run on a real robot. See
 **Starting and stopping**
 
 - Stop and Pause no longer wait until Home Assistant has confirmed a start.
-- An immediate Stop is sent even if Home Assistant can't save it, for example on a full
-  disk. If the robot's answer is lost, it is still sent home once it has stopped.
+- An immediate Stop is sent before Home Assistant saves it, so a slow or full disk can't
+  hold it back. If the robot's answer is lost, it is still sent home once it has stopped.
 - If the robot hasn't answered a start after 20 seconds, the dashboard card and the
   household view say so and keep Stop available.
 - When two plans have similar names, the card, the household view and Assist start the

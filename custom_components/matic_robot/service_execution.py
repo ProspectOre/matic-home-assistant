@@ -79,7 +79,7 @@ from .service_schemas import (
     RUN_SELECTED_PLAN_SCHEMA,
     SAVED_PLAN_SERVICE_SCHEMA,
 )
-from .stop_return import admit_stop, track_stop_transmission
+from .stop_return import StopAdmission, admit_stop, track_stop_transmission
 
 if TYPE_CHECKING:
     from . import MaticConfigEntry
@@ -572,10 +572,12 @@ async def _async_stop_intelligent_cleaning(
     entity_id, entry, serial_number, _room_map = context.saved_plan_context(
         hass, entity_ids, require_rooms=False
     )
-    fence = await _async_reserve_stop(manager, serial_number, call.data)
-    if isinstance(fence, str):
-        return {"stop_result": fence}
-    expected_generation, expected_stop_generation, run_id, save_error = fence
+    reserved = await _async_reserve_stop(manager, serial_number, call.data)
+    if isinstance(reserved, str):
+        return {"stop_result": reserved}
+    admitted, run_id = reserved
+    expected_generation = admitted.generation
+    expected_stop_generation = admitted.stop_generation
     if (
         manager.control.motion_generation(serial_number) == expected_generation
         and manager.control.stop_request_generation(serial_number)
@@ -605,17 +607,16 @@ async def _async_stop_intelligent_cleaning(
             expected_generation=expected_generation,
             expected_stop_generation=expected_stop_generation,
         )
-    if save_error is not None:
-        raise save_error
+    await admitted.async_saved()
     return {"stop_result": "sent" if transmission.sent else "not_sent"}
 
 
 async def _async_reserve_stop(
     manager: CleaningPlanManager, serial_number: str, data: Mapping[str, Any]
-) -> tuple[int, int, str | None, Exception | None] | str:
+) -> tuple[StopAdmission, str | None] | str:
     """Admit the stop and reserve its dispatch.
 
-    Returns the fenced generations and run ID, or the outcome when there
+    Returns the admission and the run ID to stop, or the outcome when there
     is nothing to dispatch.
     """
     async with admit_stop(
@@ -640,12 +641,7 @@ async def _async_reserve_stop(
             expected_generation=admitted.generation,
             expected_stop_generation=admitted.stop_generation,
         )
-        return (
-            admitted.generation,
-            admitted.stop_generation,
-            admitted.run_id or pending_run_id,
-            admitted.save_error,
-        )
+        return admitted, admitted.run_id or pending_run_id
 
 
 def _require_expected_run(

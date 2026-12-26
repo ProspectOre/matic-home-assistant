@@ -617,7 +617,21 @@ class StopAdmission:
     generation: int
     stop_generation: int
     target: RunTarget | None = None
-    save_error: Exception | None = None
+    save: asyncio.Task[Exception | None] | None = None
+
+    async def async_saved(self) -> None:
+        """Wait for the save of an immediate Stop and raise if it failed."""
+        if self.save is not None and (err := await asyncio.shield(self.save)):
+            raise err
+
+
+async def _async_save_error(save: Awaitable[None]) -> Exception | None:
+    """Return a failed save's error, so an unread one is not logged as lost."""
+    try:
+        await save
+    except Exception as err:
+        return err
+    return None
 
 
 def _stop_owner_is_current(
@@ -625,8 +639,6 @@ def _stop_owner_is_current(
     serial_number: str,
     run_id: str | None,
     behavior: str,
-    *,
-    checkpoint_completed: bool = False,
 ) -> bool:
     """Allow an immediate Stop whose original run has just cancelled itself."""
     active = manager.ledger.active_run_id(serial_number)
@@ -638,9 +650,7 @@ def _stop_owner_is_current(
     # identifies this Stop after the run task has gone.
     if manager.control.cancellation_reason(serial_number) not in (None, "managed_stop"):
         return False
-    if behavior != "immediate" and not (
-        checkpoint_completed and behavior == "not_running"
-    ):
+    if behavior != "immediate":
         return False
     last = manager.control.repository.last_run(serial_number)
     return (
@@ -663,8 +673,11 @@ async def admit_stop(
     """Apply the run's stop policy and save it, under the command lock.
 
     ``require`` checks the request against the active run first. The lock is
-    held while the caller dispatches. It yields None when a newer command or
-    Stop arrived while the intent was being saved, so this one sends nothing.
+    held while the caller dispatches. A Stop after this room is saved first.
+    Any other Stop goes out while its save runs, because a slow disk must not
+    keep the robot moving; the caller awaits ``async_saved`` once it is sent.
+    It yields None when a newer command or Stop arrived while this one waited,
+    so this one sends nothing.
     """
     control = manager.control
     control.require_command_admission(serial_number)
@@ -697,9 +710,12 @@ async def admit_stop(
             yield None
             return
         checkpoint = manager.recovery.async_checkpoint_stop_intent
-        save_error = None
-        try:
-            if decision.behavior == "after_room" and decision_target is not None:
+        target: RunTarget | None = None
+        save: asyncio.Task[Exception | None] | None = None
+        current = True
+        if decision.behavior == "after_room":
+            if decision_target is not None:
+                target = cast(RunTarget, dict(decision_target))
                 await checkpoint(
                     serial_number,
                     decision.behavior,
@@ -708,31 +724,29 @@ async def admit_stop(
                 )
             else:
                 await checkpoint(serial_number, decision.behavior, run_id=run_id)
-        except Exception as err:
-            if decision.behavior == "after_room":
-                raise
-            save_error = err
-        current = (
-            control.motion_generation(serial_number) == generation
-            and control.stop_request_generation(serial_number) == stop_generation
-            and _stop_owner_is_current(
-                manager,
-                serial_number,
-                run_id,
-                decision.behavior,
-                checkpoint_completed=True,
+            current = (
+                control.motion_generation(serial_number) == generation
+                and control.stop_request_generation(serial_number) == stop_generation
+                and _stop_owner_is_current(
+                    manager, serial_number, run_id, decision.behavior
+                )
             )
-        )
+        else:
+            # Eager, so an unload that starts now already waits for this save.
+            save = asyncio.create_task(
+                _async_save_error(
+                    checkpoint(serial_number, decision.behavior, run_id=run_id)
+                ),
+                eager_start=True,
+            )
         yield (
             StopAdmission(
                 run_id,
                 decision.behavior,
                 generation,
                 stop_generation,
-                cast(RunTarget, dict(decision_target))
-                if decision.behavior == "after_room" and decision_target is not None
-                else None,
-                save_error,
+                target,
+                save,
             )
             if current
             else None
