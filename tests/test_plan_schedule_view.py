@@ -13,6 +13,7 @@ from homeassistant.helpers.http import KEY_HASS
 from homeassistant.util import dt as dt_util
 
 from custom_components.matic_robot import plan_schedule_view as module
+from custom_components.matic_robot.plan_catalog import _names
 from custom_components.matic_robot.plan_schedules import (
     MAX_PLAN_SCHEDULES,
     LastStart,
@@ -34,7 +35,7 @@ def api(hass):
         session=SimpleNamespace(info=SimpleNamespace(serial_number="s"), hass=hass),
         cleaning_plans=SimpleNamespace(
             catalog=SimpleNamespace(
-                plans=lambda _serial: plans, plan_names=lambda _serial: plans
+                plans=lambda _serial: plans, plan_names=lambda _serial: _names(plans)
             )
         ),
     )
@@ -115,6 +116,9 @@ async def test_shows_what_a_start_waits_for_and_the_last_one(api) -> None:
     # An edit is for the next time, so nothing waits any more.
     await schedules.async_set_enabled(due, True)
     assert (await api.call("get"))[1]["schedules"][0]["waiting"] is None
+    # A plan saved without a name goes by its ID.
+    api.plans["morning"] = {}
+    assert (await api.call("get"))[1]["schedules"][0]["name"] == "morning"
     # Until its schedules go, a deleted plan's are left out.
     del api.plans["morning"]
     assert (await api.call("get"))[1]["schedules"] == []
@@ -142,8 +146,8 @@ async def test_refuses_a_malformed_edit(api, method, body) -> None:
 
 
 async def test_refuses_more_than_it_keeps(api) -> None:
-    for _ in range(MAX_PLAN_SCHEDULES):
-        assert (await api.call("post", TIMES))[0] == 204
+    for minute in range(MAX_PLAN_SCHEDULES):
+        assert (await api.call("post", {**TIMES, "minute": minute}))[0] == 204
     assert await api.call("post", TIMES) == (409, {"error": "schedule_limit"})
 
 

@@ -125,12 +125,14 @@ def scheduled_events(
     events = schedule_occurrences(
         session.telemetry.value, session.floor.value, start, end
     )
-    plans = runtime.cleaning_plans.catalog.plans(session.info.serial_number)
+    catalog = runtime.cleaning_plans.catalog
+    plans = catalog.plans(session.info.serial_number)
+    names = catalog.plan_names(session.info.serial_number)
     events += [
         CalendarEvent(
             start=dt_util.as_local(begins),
             end=dt_util.as_local(begins + SCHEDULED_RUN_DURATION),
-            summary=str(plan["name"]),
+            summary=names[schedule.plan_id],
         )
         for schedule in runtime.plan_schedules.all
         if schedule.enabled
@@ -205,9 +207,20 @@ class PlanSchedules:
     ) -> None:
         """Add a schedule, or change the one with ``schedule_id``.
 
-        A time that has just passed is for next week, not for now.
+        A time that has just passed is for next week, not for now. Adding one
+        that is there already turns that one on: a second would only start the
+        plan twice, such as when the reply to the first was lost.
         """
         before = self.get(schedule_id) if schedule_id else None
+        if before is None:
+            for item in self.all:
+                if (item.plan_id, item.weekdays, item.minute) == (
+                    plan_id,
+                    weekdays,
+                    minute,
+                ):
+                    await self.async_set_enabled(item, True)
+                    return
         if before is None and len(self._schedules) >= MAX_PLAN_SCHEDULES:
             raise ValueError("too many plan schedules")
         await self.async_put(
@@ -329,7 +342,12 @@ class PlanScheduleRunner:
                 (at, item) for item in self._schedules.all if (at := item.due_at(now))
             ]
             for at, schedule in sorted(due, key=lambda each: each[0]):
-                await self._async_due(schedule, at, now)
+                # Changed or removed since: the next look sees what it is now.
+                if self._schedules.get(schedule.schedule_id) is not schedule:
+                    continue
+                # A start takes time, so the rest wait for the next look too.
+                if await self._async_due(schedule, at, now):
+                    break
         except HomeAssistantError:
             # Nothing starts that couldn't be saved; the next look tries again.
             _LOGGER.error("A scheduled plan's start couldn't be saved")
@@ -338,7 +356,8 @@ class PlanScheduleRunner:
 
     async def _async_due(
         self, schedule: PlanSchedule, at: datetime, now: datetime
-    ) -> None:
+    ) -> bool:
+        """Start, skip or hold a due plan; return whether it was sent."""
         schedule_id = schedule.schedule_id
         waiting = self._schedules.waiting
         reason: SkipReason | None = waiting.get(schedule_id, "missed")
@@ -349,13 +368,13 @@ class PlanScheduleRunner:
                 if waiting.get(schedule_id) != reason:
                     waiting[schedule_id] = reason
                     self._schedules.async_changed()
-                return
+                return False
         waiting.pop(schedule_id, None)
         if reason is not None:
             await self._schedules.async_settle(
                 schedule_id, LastStart(at, "skipped", reason)
             )
-            return
+            return False
         # Saved before the robot hears of it: see the class.
         await self._schedules.async_settle(schedule_id, LastStart(at, "starting"))
         try:
@@ -371,6 +390,7 @@ class PlanScheduleRunner:
         else:
             last = LastStart(at, "started")
         await self._schedules.async_settle(schedule_id, last)
+        return True
 
     def _vacuum(self) -> str | None:
         return entry_vacuum_entity_id(self._hass, self._entry.entry_id)

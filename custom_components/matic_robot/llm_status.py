@@ -102,9 +102,9 @@ class MaticGetSchedulesTool(MaticTool):
             if floor_plan is not None
             else {}
         )
-        plans = entry.runtime_data.cleaning_plans.catalog.plans(
-            session.info.serial_number
-        )
+        catalog = entry.runtime_data.cleaning_plans.catalog
+        plans = catalog.plans(session.info.serial_number)
+        names = catalog.plan_names(session.info.serial_number)
         now = dt_util.now()
         # A run's nominal block can overlap now after it started; list only
         # starts still ahead.
@@ -143,7 +143,7 @@ class MaticGetSchedulesTool(MaticTool):
                 ],
                 "scheduled_plans": [
                     {
-                        "name": str(plan["name"]),
+                        "name": names[schedule.plan_id],
                         "enabled": schedule.enabled,
                         "plan_enabled": bool(plan_setting(plan, "enabled")),
                         "weekdays": list(schedule.weekdays),

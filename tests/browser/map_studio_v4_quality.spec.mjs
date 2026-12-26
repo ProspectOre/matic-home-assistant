@@ -772,7 +772,7 @@ for (const kind of ["plan", "area"]) {
       return { opened, loading, reloaded, failed, removed };
     }, kind);
     const detail = kind === "plan"
-      ? "Automations will no longer be able to run \"Daily clean\"."
+      ? "Its schedules go too, and automations will no longer be able to run \"Daily clean\"."
       : "Automations will no longer clean \"Entryway\".";
     const dialog = kind === "plan" ? "confirmDeletePlan" : "confirmDeleteArea";
     expect(result.opened, "the dialog opens over its Delete button").toEqual({ dialog, detail, sameButton: true });

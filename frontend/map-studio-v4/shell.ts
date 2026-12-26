@@ -826,6 +826,8 @@ export class MaticMapShellV4 extends LitElement {
     this.#homeLauncher = null;
     const intent: WorkspaceIntent = { type: "open-space", space };
     const open = spaceTarget(this.state, intent) === this.state.workflow;
+    // A half-filled schedule asks first, on its own page (schedules.ts).
+    if (!open && !window.dispatchEvent(new Event("matic-space-leave", { cancelable: true }))) return;
     this.#tabbed = launcher instanceof HTMLElement && !open
       && !needsDraftConfirmation(this.state, intent) ? launcher : null;
     // Photos and Activity hold their own pages (page-history.ts): their tab leaves them.

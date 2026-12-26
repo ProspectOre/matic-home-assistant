@@ -3,9 +3,9 @@
 import { expect, test } from "@playwright/test";
 
 import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
+import { spaceTab } from "./map_studio_v4_space_nav.mjs";
 
-// Beside the map the spaces are tabs; on a phone they are a bar of buttons.
-const plansTab = (panel) => panel.getByRole("tab", { name: "Plans", exact: true }).or(panel.getByRole("button", { name: "Plans", exact: true }));
+const plansTab = (panel) => spaceTab(panel, "Plans");
 
 const plan = (id, name) => ({
   id, name, enabled: true, run_behavior: "intelligent",
@@ -191,4 +191,41 @@ test("what a plan waits for shows without opening it again", async ({ page }) =>
   await page.evaluate(() => { window.__planSchedules[0].waiting = "rooms_occupied"; });
   await page.clock.runFor(61_000);
   await expect(section).toContainText("Waiting: its rooms are occupied.");
+});
+
+test("the Plans tab leaves a plan's schedule form for the list, and asks about a draft first @mobile", async ({ page }) => {
+  const { panel, section } = await openPlan(page);
+  const add = section.getByRole("button", { name: "Add another time" });
+  const create = panel.getByRole("button", { name: "Create a plan" });
+  await add.click();
+  const form = section.getByRole("form", { name: "New schedule" });
+  await form.getByRole("button", { name: "Monday" }).click();
+  for (const tab of [plansTab(panel), spaceTab(panel, "Photos")]) {
+    await tab.click();
+    const ask = section.getByRole("group", { name: "This schedule has unsaved changes." });
+    await ask.getByRole("button", { name: "Keep editing" }).click();
+    await expect(form.getByRole("button", { name: "Monday" })).toHaveAttribute("aria-pressed", "true");
+  }
+  await plansTab(panel).click();
+  await section.getByRole("button", { name: "Discard" }).click();
+  await add.click();
+  await expect(form).toBeVisible();
+  await plansTab(panel).click();
+  await expect(create).toBeVisible();
+  await expect(panel.getByRole("heading", { name: "Plans", exact: true })).toBeVisible();
+});
+
+test("a plan's page reads its schedules again after a failed read", async ({ page }) => {
+  await page.clock.install({ time: new Date(NOW) });
+  const { section } = await openPlan(page, { before: () => { window.__planSchedulesUnread = true; } });
+  const unread = section.getByText("Couldn't read the schedules. Try again.");
+  await expect(unread).toBeVisible();
+  await section.getByRole("button", { name: "Try again" }).click();
+  await expect(unread).toBeVisible();
+  // It clears by itself too, at the next minute's read.
+  await page.evaluate(() => { window.__planSchedulesUnread = false; });
+  await page.clock.runFor(61_000);
+  await expect(section.getByRole("switch")).toHaveCount(1);
+  await expect(unread).toHaveCount(0);
+  await expect(section.getByRole("button", { name: "Try again" })).toHaveCount(0);
 });

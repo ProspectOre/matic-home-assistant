@@ -73,6 +73,8 @@ export class MaticPlanViewsV4 extends LitElement {
 :host([page-open]) > :not(matic-schedules-v4) { display: none; }
 .picker { display: block; margin-block-end: var(--ms-space-3); }
 `];
+  /** The schedules that last opened or closed a page over these views. */
+  #page: HTMLElement | null = null;
   readonly #limits = new PlanLimits(this, intent => this.#intent(intent));
 
   static override properties = {
@@ -174,7 +176,7 @@ export class MaticPlanViewsV4 extends LitElement {
       .connected=${host.connected} .robotConnected=${host.robotConnected} .calendar=${robotDetails.schedules?.[0] ?? null} .next=${nextSchedule}
       .localize=${this.localize} .dates=${this.dates} .defaults=${{
         mode: settingValue(this.state, "cleaning_mode")?.value ?? "vacuum", coverage: settingValue(this.state, "coverage_setting")?.value ?? "standard" }}
-      @page-open=${(event: CustomEvent<boolean>) => { this.toggleAttribute("page-open", event.detail); }}></matic-schedules-v4>`;
+      @page-open=${(event: CustomEvent<boolean>) => { this.#page = event.currentTarget as HTMLElement; this.toggleAttribute("page-open", event.detail); }}></matic-schedules-v4>`;
   }
 
   #picker() {
@@ -372,8 +374,8 @@ export class MaticPlanViewsV4 extends LitElement {
   // back once the moved draft arrives (not on the announcement's own render).
   // A custom area moving between lists keeps focus on its checkbox.
   protected override updated(changed: PropertyValues<this>): void {
-    // Its page can go while it is open, such as when the plan is deleted elsewhere.
-    if (this.hasAttribute("page-open") && !this.renderRoot.querySelector("matic-schedules-v4")) {
+    // Its page can go while it is open, such as when the plan is deleted elsewhere or the Plans tab is pressed.
+    if (this.hasAttribute("page-open") && !this.#page?.isConnected) {
       this.removeAttribute("page-open");
       this.dispatchEvent(new CustomEvent("page-open", { detail: false, bubbles: true }));
     }

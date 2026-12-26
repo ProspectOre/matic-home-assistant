@@ -170,12 +170,14 @@ li[data-off] .ms-row__lead { color: var(--ms-text-quiet); background: var(--ms-s
 
   override connectedCallback(): void {
     super.connectedCallback();
+    window.addEventListener("matic-space-leave", this.#leave);
     // "Today", "Next clean" and what a plan waits for move on while they show.
     this.#minute = window.setInterval(() => { if ((this.#open || this.plan) && !this.#editing && !this.#busy) void this.#refresh(); }, 60_000);
   }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    window.removeEventListener("matic-space-leave", this.#leave);
     window.clearInterval(this.#minute);
     this.#life.abort();
   }
@@ -195,9 +197,19 @@ li[data-off] .ms-row__lead { color: var(--ms-text-quiet); background: var(--ms-s
     const { signal } = this.#life;
     try {
       const plans = planList(await this.#send("plan", { method: "GET" }, signal));
-      if (!signal.aborted && !this.#busy) this.#plans = plans;
+      if (!signal.aborted && !this.#busy) {
+        // The warning that they couldn't be read is over.
+        if (!this.#plans) this.#tell(this.#unread(true, this.plan !== null || this.#robot !== null), this.plan || this.#robot ? null : "warning");
+        this.#plans = plans;
+      }
     } catch { /* What was read last stays. */ }
     this.requestUpdate();
+  }
+
+  /** What to say about lists that couldn't be read. */
+  #unread(plans: boolean, robot: boolean): string {
+    return !plans ? this.#t("v4_schedules_plans_unread", "Couldn't read the schedules. Try again.")
+      : !robot ? this.#t("v4_schedules_unread", "Couldn't read the robot's schedules. Check that the robot is online, then try again.") : "";
   }
 
   /** `keep` leaves an open form and what was entered in it if the read fails. */
@@ -214,8 +226,7 @@ li[data-off] .ms-row__lead { color: var(--ms-text-quiet); background: var(--ms-s
     else if (!keep) this.#plans = null;
     if (robot.status === "fulfilled") this.#robot = robot.value;
     else if (!keep) this.#robot = null;
-    const unread = plans.status === "rejected" ? this.#t("v4_schedules_plans_unread", "Couldn't read the schedules. Try again.")
-      : robot.status === "rejected" ? this.#t("v4_schedules_unread", "Couldn't read the robot's schedules. Check that the robot is online, then try again.") : "";
+    const unread = this.#unread(plans.status === "fulfilled", robot.status === "fulfilled");
     this.#tell([message, unread].filter(Boolean).join(" "), unread ? "warning" : tone);
     this.#busy = false;
     this.requestUpdate();
@@ -438,6 +449,13 @@ li[data-off] .ms-row__lead { color: var(--ms-text-quiet); background: var(--ms-s
       @click=${(event: Event) => moreInfo(event.currentTarget, this.calendar!)}>${this.#t("v4_schedules_calendar", "Open calendar")}</button>` : nothing;
   }
 
+  /** Another tab would drop what was entered, so it is asked about first (shell.ts). */
+  readonly #leave = (event: Event): void => {
+    if (!this.#form()?.dirty || this.#busy) return;
+    event.preventDefault();
+    this.#ask("discard");
+  };
+
   #list() {
     const retry = this.#busy || this.#plans && this.#robot ? nothing : html`<button class="ms-btn ms-btn--secondary" type="button" ?disabled=${!this.connected}
       @click=${() => void this.#read("all")}>${this.#t("v4_retry", "Try again")}</button>`;
@@ -478,9 +496,11 @@ li[data-off] .ms-row__lead { color: var(--ms-text-quiet); background: var(--ms-s
         <li><button class="ms-row" type="button" data-add aria-disabled=${String(this.#held("plan") || !this.#plans)}
           @click=${() => { if (!this.#held("plan") && this.#plans) this.#edit("new"); }}>
           <span class="ms-row__lead">${icon(mdiPlus)}</span>
-          <span class="ms-row__body"><span class="ms-row__title">${schedules.length ? this.#t("v4_plan_schedule_another", "Add another time") : this.#t("v4_plan_schedule_add", "Run on a schedule")}</span>
-            ${schedules.length ? nothing : html`<small class="ms-row__detail">${this.#t("v4_plan_schedule_detail", "Home Assistant starts this plan on the days and at the time you choose.")}</small>`}</span>
-        </button></li></ul></section>`;
+          <span class="ms-row__body"><strong>${schedules.length ? this.#t("v4_plan_schedule_another", "Add another time") : this.#t("v4_plan_schedule_add", "Run on a schedule")}</strong>
+            ${schedules.length ? nothing : html`<small>${this.#t("v4_plan_schedule_detail", "Home Assistant starts this plan on the days and at the time you choose.")}</small>`}</span>
+        </button></li></ul>
+      ${this.#busy || this.#plans ? nothing : html`<button class="ms-btn ms-btn--secondary" type="button" ?disabled=${!this.connected}
+        @click=${() => void this.#read("plans")}>${this.#t("v4_retry", "Try again")}</button>`}</section>`;
   }
 
   #ownSchedules(): readonly Schedule[] {

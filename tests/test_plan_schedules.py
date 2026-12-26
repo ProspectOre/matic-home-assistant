@@ -323,7 +323,37 @@ async def test_plans_due_together_start_in_order(robot: Robot) -> None:
         _schedule(schedule_id="s-2", plan_id="evening", minute=9 * 60 - 1)
     )
     await robot.at(NINE)
+    # The next one looks at what the first left the robot doing.
+    assert [call.data["plan"] for call in robot.calls] == ["evening"]
+    await robot.at(NINE + MINUTE)
     assert [call.data["plan"] for call in robot.calls] == ["evening", "morning"]
+
+
+async def test_a_schedule_removed_during_the_look_does_not_start(robot: Robot) -> None:
+    robot.plans["evening"] = {"name": "Evening", "enabled": True}
+    await robot.schedules.async_put(
+        _schedule(schedule_id="s-2", plan_id="evening", minute=9 * 60 - 1)
+    )
+
+    def blocked(*_args: Any, **_kwargs: Any) -> None:
+        robot.schedules._schedules.pop("s-1", None)
+        raise ValueError
+
+    robot.preview.side_effect = blocked
+    assert (await robot.at(NINE)).reason == "plan_blocked"
+    assert robot.calls == []
+
+
+async def test_adding_the_same_time_twice_keeps_one(hass) -> None:
+    schedules = PlanSchedules(hass, "e")
+    await schedules.async_save("morning", ("monday",), 480)
+    await schedules.async_set_enabled(schedules.all[0], False)
+    await schedules.async_save("morning", ("monday",), 480)
+    await schedules.async_save("morning", ("monday",), 481)
+    assert [(item.minute, item.enabled) for item in schedules.all] == [
+        (480, True),
+        (481, True),
+    ]
 
 
 async def test_nothing_starts_before_home_assistant_has(hass) -> None:

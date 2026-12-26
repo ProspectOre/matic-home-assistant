@@ -5,9 +5,9 @@
 import { expect, test } from "@playwright/test";
 
 import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
+import { spaceTab } from "./map_studio_v4_space_nav.mjs";
 
-// Beside the map the spaces are tabs; on a phone they are a bar of buttons.
-const plansTab = (panel) => panel.getByRole("tab", { name: "Plans", exact: true }).or(panel.getByRole("button", { name: "Plans", exact: true }));
+const plansTab = (panel) => spaceTab(panel, "Plans");
 
 const EVERY_DAY = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 const row = (changes) => ({

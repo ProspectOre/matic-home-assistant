@@ -52,17 +52,18 @@ class MaticPlanSchedulesView(HomeAssistantView):
         runtime = runtime_for_entry(request.app[KEY_HASS], entry_id)
         if runtime is None:
             return self._refuse(HTTPStatus.NOT_FOUND, "robot_not_found")
-        plans = runtime.cleaning_plans.catalog.plans(runtime.session.info.serial_number)
+        catalog = runtime.cleaning_plans.catalog
+        plans = catalog.plans(runtime.session.info.serial_number)
+        names = catalog.plan_names(runtime.session.info.serial_number)
         return self.json(
             {
                 "schedules": [
-                    _row(runtime, item, plans[item.plan_id])
+                    _row(runtime, item, plans[item.plan_id], names[item.plan_id])
                     for item in runtime.plan_schedules.all
                     if item.plan_id in plans
                 ],
                 "plans": [
-                    {"id": plan_id, "name": plan["name"]}
-                    for plan_id, plan in plans.items()
+                    {"id": plan_id, "name": name} for plan_id, name in names.items()
                 ],
             },
             headers=PRIVATE_NO_STORE_HEADERS,
@@ -127,13 +128,13 @@ class MaticPlanSchedulesView(HomeAssistantView):
 
 
 def _row(
-    runtime: MaticRuntimeData, schedule: PlanSchedule, plan: dict[str, Any]
+    runtime: MaticRuntimeData, schedule: PlanSchedule, plan: dict[str, Any], name: str
 ) -> dict[str, object]:
     last = schedule.last
     return {
         "id": schedule.schedule_id,
         "plan_id": schedule.plan_id,
-        "name": plan["name"],
+        "name": name,
         "plan_enabled": bool(plan_setting(plan, "enabled")),
         "enabled": schedule.enabled,
         "weekdays": schedule.weekdays,
