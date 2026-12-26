@@ -346,17 +346,17 @@ class RobotCommands:
                     if not confirmation.is_set():
                         await lease.enter_async_context(self.motion_lease(admitted))
 
-                saw_pause = False
+                observed_pause: int | None = None
 
                 def state_changed() -> None:
-                    nonlocal saw_pause
+                    nonlocal observed_pause
                     state = self._session.state.value.operational
                     if not confirmation.paused or not confirmation.transmitted:
                         return
                     if state.paused:
-                        saw_pause = True
-                    elif saw_pause or state.cleaning:
-                        saw_pause = False
+                        observed_pause = confirmation.revision
+                    elif observed_pause == confirmation.revision:
+                        # Only a transition out of this very pause proves Resume.
                         confirmation.resume()
 
                 confirmation.suspend = suspend

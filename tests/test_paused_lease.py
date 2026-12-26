@@ -81,6 +81,19 @@ async def test_a_paused_read_releases_its_lease(hass, action):
                     assert not pending.done()
             if action == "robot":
                 state = session.state.value
+                # A delayed cleaning report from before Pause is not Resume.
+                session.state.set(
+                    replace(
+                        state,
+                        operational=replace(
+                            state.operational,
+                            cleaning=True,
+                            paused=False,
+                            current_area="in transit",
+                        ),
+                    )
+                )
+                assert control.actor(SERIAL).start_confirmation.paused
                 session.state.set(
                     replace(
                         state,

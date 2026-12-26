@@ -23,6 +23,7 @@ SERIAL = "synthetic-serial"
     [
         "none",
         "active_original",
+        "unregister",
         "reason",
         "motion",
         "stop",
@@ -59,6 +60,8 @@ async def test_stop_waiting_for_lock_checks_original_owner(hass, route, interven
     command_lock = manager.control.command_lock(SERIAL)
     await plan_lock.acquire()
     await command_lock.acquire()
+    if intervening == "unregister":
+        manager.control.register_run_task(SERIAL)
     call = ServiceCall(
         hass, DOMAIN, "stop_intelligent_cleaning", {"entity_id": ["vacuum.test"]}
     )
@@ -94,6 +97,9 @@ async def test_stop_waiting_for_lock_checks_original_owner(hass, route, interven
                     cause="managed_cancellation",
                 )
             plan_lock.release()
+            if intervening == "unregister":
+                manager.control.unregister_run_task(SERIAL)
+                assert manager.control.cancellation_reason(SERIAL) is None
             if intervening == "reason":
                 manager.control.actor(
                     SERIAL
@@ -126,7 +132,7 @@ async def test_stop_waiting_for_lock_checks_original_owner(hass, route, interven
                 task.cancel()
                 await asyncio.gather(task, return_exceptions=True)
     commands = entry.runtime_data.session.client.async_send_user_command
-    if intervening in {"none", "active_original"}:
+    if intervening in {"none", "active_original", "unregister"}:
         assert commands.await_count == 1
         assert commands.await_args.args == (UserCommand.STOP,)
         assert manager.control.pending_stop_run_id(SERIAL) == "original"
@@ -136,7 +142,9 @@ async def test_stop_waiting_for_lock_checks_original_owner(hass, route, interven
         watch.assert_not_called()
 
 
-@pytest.mark.parametrize("intervening", ["finished", "replacement", "reason"])
+@pytest.mark.parametrize(
+    "intervening", ["finished", "replacement", "reason", "unregister"]
+)
 async def test_owner_change_during_stop_checkpoint(hass, intervening):
     manager = memory_manager(hass)
     await manager.ledger.async_begin_run(
@@ -150,6 +158,8 @@ async def test_owner_change_during_stop_checkpoint(hass, intervening):
     )
     lock = manager.control.lock(SERIAL)
     await lock.acquire()
+    if intervening == "unregister":
+        manager.control.register_run_task(SERIAL)
     entered = asyncio.Event()
     release = asyncio.Event()
 
@@ -169,6 +179,9 @@ async def test_owner_change_during_stop_checkpoint(hass, intervening):
                 SERIAL, "original", "cancelled", "managed_stop", 0
             )
             lock.release()
+            if intervening == "unregister":
+                manager.control.unregister_run_task(SERIAL)
+                assert manager.control.cancellation_reason(SERIAL) is None
             if intervening == "replacement":
                 await manager.ledger.async_begin_run(
                     SERIAL,
@@ -191,7 +204,7 @@ async def test_owner_change_during_stop_checkpoint(hass, intervening):
             if not task.done():
                 task.cancel()
                 await asyncio.gather(task, return_exceptions=True)
-    if intervening != "finished":
+    if intervening not in {"finished", "unregister"}:
         assert admission is None
     else:
         assert admission is not None and admission.run_id == "original"
@@ -229,3 +242,28 @@ async def test_unmanaged_idle_service_stop_docks_directly(hass):
         UserCommand.DOCK
     )
     watch.assert_not_called()
+
+
+async def test_a_deferred_stop_does_not_adopt_a_finished_run(hass):
+    from custom_components.matic_robot.plan_model import PlanStopDecision
+
+    manager = memory_manager(hass)
+    await manager.ledger.async_begin_run(
+        SERIAL, "plan", "original", 1, trigger="user", service="run_selected_plan"
+    )
+
+    async def stop():
+        async with admit_stop(manager, SERIAL) as admission:
+            return admission
+
+    with patch.object(
+        manager.control, "request_stop", return_value=PlanStopDecision("after_room")
+    ):
+        async with manager.control.command_lock(SERIAL):
+            waiting = asyncio.create_task(stop())
+            await asyncio.sleep(0)
+            assert not waiting.done()
+            assert await manager.ledger.async_finish_run(
+                SERIAL, "original", "cancelled", "managed_stop", 0
+            )
+        assert await asyncio.wait_for(waiting, 1) is None

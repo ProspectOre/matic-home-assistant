@@ -597,13 +597,13 @@ def _stop_owner_is_current(
         return True
     if active is not None or run_id is None:
         return False
-    reason = manager.control.cancellation_reason(serial_number)
-    if checkpoint_completed:
-        if reason != "managed_stop" and not (
-            behavior == "not_running" and reason is None
-        ):
-            return False
-    elif behavior != "immediate" or reason != "managed_stop":
+    # Unregistering clears the in-memory reason. The cancelled record still
+    # identifies this Stop after the run task has gone.
+    if manager.control.cancellation_reason(serial_number) not in (None, "managed_stop"):
+        return False
+    if behavior != "immediate" and not (
+        checkpoint_completed and behavior == "not_running"
+    ):
         return False
     last = manager.control.repository.last_run(serial_number)
     return (
