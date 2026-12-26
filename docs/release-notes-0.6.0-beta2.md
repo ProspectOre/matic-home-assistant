@@ -12,6 +12,8 @@ These are the changes since beta 1. If you are coming from 0.5, read
   the time. Home Assistant starts it.
 - **One place for every schedule.** Plans, rooms and water refills are together at the
   top of **Plans**, with the next clean, the whole week and a switch for each.
+- **Stop and Pause act at once**, also while a clean is still starting.
+- **Saved photos are safer** when the disk is full or a file is damaged.
 
 One scheduled plan has run on a real robot. See
 [what is untested](release-notes-0.6.0-beta2.md#not-yet-tried-on-a-real-robot).
@@ -39,7 +41,44 @@ One scheduled plan has run on a real robot. See
 - **Calendar.** The **Robot schedules** calendar is now called **Schedules** and also
   shows scheduled plans. Its entity ID is the same.
 - **Activity** says **Started by its schedule** for a plan that a schedule started.
-- **Assist.** The schedules tool lists scheduled plans too.
+- **Assist.** The schedules tool lists scheduled plans too. It doesn't list water
+  refills, and neither does the calendar.
+
+## Fixes
+
+**Starting and stopping**
+
+- Stop and Pause no longer wait until Home Assistant has confirmed a start.
+- An immediate Stop is sent even if Home Assistant can't save it, for example on a full
+  disk. If the robot's answer is lost, it is still sent home once it has stopped.
+- If the robot hasn't answered a start after 20 seconds, the dashboard card and the
+  household view say so and keep Stop available.
+- When two plans have similar names, the card, the household view and Assist start the
+  one you picked.
+- Assist says whether it stopped the robot or whether it stops after this room.
+- **Go to the spot** and photos check no-go zones and no-photo rooms again right before
+  the robot is sent.
+- A photo trip doesn't start when one of the robot's water refills is due soon, as with
+  its cleaning schedules.
+- A photo trip checks access to **Latest photo** again before it returns links or an
+  answer.
+
+**Photos and saved items**
+
+- A photo stays if only its preview is missing.
+- Photos that couldn't be saved on a full disk are fetched again once there is space.
+- If a photo can't be deleted from Home Assistant, Matic Map says so and tries again.
+- A photo you took in the Matic app just before a photo trip isn't filed as the trip's.
+- Photo trips and saved spots no longer look saved when saving failed.
+
+**Activity and schedules**
+
+- A short clean started in the Matic app during a plan is listed on its own.
+- A room finished before midnight counts for that day.
+- A room without a cleaning time is shown as unknown, not as completed.
+- The next clean is right on the day the clocks change.
+- Removing the robot's only schedule is confirmed only when the robot answers.
+- Editing a zone no longer fails in the moment the clean history is saved.
 
 ## Before you update from beta 1
 
@@ -54,11 +93,12 @@ One scheduled plan has run on a real robot. See
 If something goes wrong for you, please
 [open an issue](https://github.com/ProspectOre/matic-home-assistant/issues/new/choose).
 
-These parts of plan schedules pass on the simulated robot only. On a robot, a plan
-started once at its time, and a second time waited while the robot was cleaning.
+These parts pass on the simulated robot only. On a robot, a scheduled plan started once
+at its time, and a second time waited while the robot was cleaning.
 
 - **A scheduled plan being skipped**, at once or after waiting an hour.
 - **A restart of Home Assistant** around the time a plan is set for.
 - **A plan set for about the same minute** as one of the robot's own schedules or refills.
+- **Stop or Pause while a clean is still starting**, and the other fixes above.
 - What the [beta 1 notes](release-notes-0.6.0-beta1.md#not-yet-tried-on-a-real-robot)
   list as untried.
