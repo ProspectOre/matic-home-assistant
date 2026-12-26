@@ -14,7 +14,11 @@ from typing import Any, cast
 from aiohttp import web
 from homeassistant.components.http.decorators import require_admin
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers.http import KEY_HASS, HomeAssistantView
+from homeassistant.helpers.http import (
+    KEY_HASS,
+    MIN_COMPRESSED_RESPONSE_SIZE,
+    HomeAssistantView,
+)
 
 from .http import (
     HISTORY_API_URL,
@@ -376,11 +380,16 @@ class MaticSlamHistoryExportView(HomeAssistantView):
             )
         except HistoryRequestError as err:
             return _history_error(err)
-        return web.Response(
+        # Match HomeAssistantView.json without re-encoding a large archive.
+        response = web.Response(
             body=encoded,
             content_type="application/json",
             headers=PRIVATE_NO_STORE_HEADERS,
+            zlib_executor_size=32 * 1024,
         )
+        if len(encoded) > MIN_COMPRESSED_RESPONSE_SIZE:
+            response.enable_compression()
+        return response
 
 
 class MaticSlamHistoryImportView(HomeAssistantView):

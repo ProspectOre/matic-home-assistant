@@ -118,11 +118,37 @@ test("a confirmed robot deletion with failed local cleanup has its own message",
   await expect(cleanup.getByRole("button", { name: "Try again" })).toBeVisible();
   await page.evaluate(() => { window.__photoDeleteStatus = 409; });
   await cleanup.getByRole("button", { name: "Try again" }).click();
-  await expect(question.getByRole("alert")).toHaveText("Home Assistant can't confirm the photo was deleted, so it stays here. Check that the robot is online, then try again.");
+  await expect(cleanup.getByRole("alert")).toHaveText("The robot deleted the photo. Home Assistant will retry local cleanup. Check local storage.");
   await page.evaluate(() => { window.__photoDeleteStatus = 204; });
-  await remove.click();
+  await cleanup.getByRole("button", { name: "Try again" }).click();
   await expect(gallery.locator(".shot")).toHaveCount(2);
   expect(await deletes(page)).toEqual(["new", "new", "new"]);
+});
+
+test("a held cleanup retry and network failure retain confirmed deletion", async ({ page }) => {
+  const gallery = await mount(page);
+  const { viewer, trash, question } = await open(gallery, 0);
+  await page.evaluate(() => { window.__photoDeleteStatus = 503; });
+  await trash.click();
+  await question.getByRole("button", { name: "Delete", exact: true }).click();
+  const cleanup = viewer.getByRole("group", { name: "Photo", exact: true });
+  await expect(cleanup.getByRole("alert")).toContainText("The robot deleted the photo.");
+  await page.evaluate(() => {
+    window.__photoDeleteNetworkError = true;
+    window.__photoDeleteHold = new Promise((resolve) => { window.__finishDelete = resolve; });
+  });
+  await cleanup.getByRole("button", { name: "Try again" }).click();
+  await expect(cleanup).toBeVisible();
+  await expect(cleanup.getByRole("button", { name: "Keep photo" })).toHaveCount(0);
+  await expect(cleanup).toHaveAccessibleDescription(/The robot deleted the photo/u);
+  await expect(cleanup.getByRole("button", { name: "Deleting…" })).toHaveAttribute("aria-disabled", "true");
+  await cleanup.getByRole("button", { name: "Deleting…" }).click({ force: true });
+  expect(await deletes(page)).toEqual(["new", "new"]);
+  await page.evaluate(() => window.__finishDelete());
+  await expect(cleanup.getByRole("alert")).toContainText("The robot deleted the photo.");
+  await cleanup.getByRole("button", { name: "Close" }).click();
+  await trash.click();
+  await expect(cleanup.getByRole("alert")).toContainText("The robot deleted the photo.");
 });
 
 for (const [status, left] of [[409, 3], [503, 3], [204, 2]]) {
