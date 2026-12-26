@@ -1,7 +1,7 @@
 // Changing a clean under way, and cleaning again.
 import { expect } from "@playwright/test";
 import { spaceTab } from "../browser/map_studio_v4_space_nav.mjs";
-import { callWS, cleaningPanel, entity, openMaticMap, robotIs, runEnds, statusBar, test } from "./live_robot.mjs";
+import { callWS, cleaningPanel, entity, openMaticMap, robotIs, runEnds, runIsUnderWay, statusBar, test } from "./live_robot.mjs";
 
 const plan = async (robot) => (await robot.state()).plan;
 const reload = (page, entry) => page.evaluate((entry) =>
@@ -30,6 +30,7 @@ test("a room mapped in the Matic app joins the clean and is brought forward", as
     await panel.getByRole("button", { name: "Clean next", exact: true }).click();
     await expect.poll(() => plan(robot), { timeout: 30_000 }).toEqual(["Kitchen", "Hall", "Study"]);
     await expect(page.locator("[data-notice-toast]").getByText("Hall is next.")).toBeVisible();
+    await runIsUnderWay(page);
     for (let room = 0; room < 3; room++) await robot.step("finish_room");
     await robot.step("finish_session");
     await robot.step("arrive_at_dock");

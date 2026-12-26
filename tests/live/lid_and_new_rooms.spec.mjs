@@ -1,12 +1,13 @@
 // An open lid in the middle of a plan, and a room the Matic app drew again.
 import { expect } from "@playwright/test";
 import { spaceTab } from "../browser/map_studio_v4_space_nav.mjs";
-import { callWS, cleaningPanel, entity, openMaticMap, received, robotIs, runEnds, statusBar, test } from "./live_robot.mjs";
+import { callWS, cleaningPanel, entity, openMaticMap, received, robotIs, runEnds, runIsUnderWay, statusBar, test } from "./live_robot.mjs";
 
 const roomIds = async (page) => Object.fromEntries(
   Object.entries((await entity(page, "^vacuum\\.")).attributes.rooms ?? {}).map(([id, name]) => [name, id]));
 
-async function finish(robot, rooms) {
+async function finish(page, robot, rooms) {
+  await runIsUnderWay(page);
   for (let room = 0; room < rooms; room++) await robot.step("finish_room");
   await robot.step("finish_session");
   await robot.step("arrive_at_dock");
@@ -40,7 +41,7 @@ test("an open lid is named during a plan, and the plan goes on once it is closed
       await expect(bar.getByText("Lid is open")).toHaveCount(0);
     }
     await robot.step("leave_lid");
-    await finish(robot, 2);
+    await finish(page, robot, 2);
     await runEnds(page, "completed");
     expect(await received(robot)).toBe(sent);
     await expect(bar.getByText("Docked", { exact: true })).toBeVisible({ timeout: 40_000 });
@@ -61,7 +62,7 @@ test("a room drawn again keeps today's reached limit and is skipped", async ({ p
   await underway();
   // Matic Map takes a report as the end of a clean only 20 seconds after its start.
   await page.waitForTimeout(21_000);
-  await finish(robot, 2);
+  await finish(page, robot, 2);
   await runEnds(page, "completed");
 
   const openStudy = async () => {
@@ -98,7 +99,7 @@ test("a room drawn again keeps today's reached limit and is skipped", async ({ p
     await expect(everything).toBeEnabled({ timeout: 40_000 });
     await underway();
     expect((await robot.state()).plan).toEqual(["Kitchen"]);
-    await finish(robot, 1);
+    await finish(page, robot, 1);
     await runEnds(page, "completed");
   } finally {
     limit = await openStudy();
