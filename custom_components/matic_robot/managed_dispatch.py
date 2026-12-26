@@ -19,6 +19,7 @@ from homeassistant.util import dt as dt_util
 from . import managed_observation as observation
 from . import managed_run
 from .client import (
+    ConfirmationInterrupted,
     MaticError,
     MixedCoverageBootstrapEnded,
     NativeHistoryIncompleteError,
@@ -42,6 +43,7 @@ from .plans import CleaningPlanManager
 from .robot_commands import CleanPlanArea, CleanRooms, PlanStart
 from .robot_port import RobotPort
 from .run_control import ManagedMotionReplacedError
+from .start_pause import async_start_when_ready
 from .stop_return import (
     async_mark_run_docked,
     async_send_stop,
@@ -89,10 +91,22 @@ async def async_managed_user_command(
     async with manager.control.managed_command(
         serial_number, token, teardown_cleanup=True
     ):
-        await async_send_stop(entry, manager, serial_number, run_id)
-    schedule_dock_after_stop(
-        hass, entry, manager, serial_number, entity_id, run_id=run_id, context=context
-    )
+        await async_send_stop(
+            entry,
+            manager,
+            serial_number,
+            run_id,
+            on_transmitted=partial(
+                schedule_dock_after_stop,
+                hass,
+                entry,
+                manager,
+                serial_number,
+                entity_id,
+                run_id=run_id,
+                context=context,
+            ),
+        )
 
 
 def schedule_run_dock_confirmation(
@@ -139,6 +153,21 @@ async def _session_before_dispatch(robot: RobotPort) -> bytes:
     return identity_baseline
 
 
+async def _async_prepare_tiptoe(
+    robot: RobotPort,
+    identity_baseline: bytes,
+    floor_is_current: Callable[[], bool] | None,
+) -> None:
+    """Bracket the Tiptoe setting change with native idle evidence."""
+    if not await robot.still_idle(identity_baseline):
+        raise RoomTakenOverError("Cannot verify an idle mission before Tiptoe setup")
+    assert robot.before_room is not None
+    await robot.before_room(identity_baseline)
+    _require_current_floor(floor_is_current)
+    if not await robot.still_idle(identity_baseline):
+        raise RoomTakenOverError("The native task changed during Tiptoe setup")
+
+
 async def async_dispatch_leg_command(
     robot: RobotPort,
     rooms: Sequence[CleaningRoom] | AreaLeg,
@@ -161,92 +190,109 @@ async def async_dispatch_leg_command(
     ``on_dispatching`` runs once the handoff boundary holds, before the claim
     and the start: a stop or unload before then sent nothing.
     """
-    area = rooms if isinstance(rooms, AreaLeg) else None
-    leg = () if isinstance(rooms, AreaLeg) else tuple(rooms)
-    _require_current_floor(floor_is_current)
-    history_baseline = await _async_dispatch_history_baseline(
-        robot, on_claim is not None, expected_dispatch_history, cancel_event
-    )
-    identity_baseline = await _session_before_dispatch(robot)
-    if expected_dispatch_identity is not None and not (
-        identity_baseline == expected_dispatch_identity
-        or (expected_dispatch_identity != b"" and identity_baseline == b"")
-    ):
-        raise RoomTakenOverError("The native task changed during the handoff boundary")
-    _require_current_floor(floor_is_current)
-    managed_session_id = uuid4()
-    dispatched_at = dt_util.utcnow()
-    command: PlanStart
-    if area is not None:
-        command = CleanPlanArea(
-            area_id=area.area_id,
-            fingerprint=area.fingerprint,
-            cleaning_mode=area.cleaning_mode,
-            coverage=area.coverage_setting,
-            motion_token=motion_token,
-            session_id=managed_session_id,
-            floor_token=floor_token,
-            idle_revision=expected_dispatch_revision,
-        )
-    else:
-        mixed = len({effective_room_settings(room) for room in leg}) > 1
-        command = CleanRooms(
-            rooms=tuple(room.room_id for room in leg),
-            cleaning_mode=leg[0].cleaning_mode,
-            coverage=leg[0].coverage_setting,
-            ordered=len(leg) > 1,
-            require_tiptoe=robot.before_room is not None,
-            room_coverage=(
-                tuple(room.coverage_setting for room in leg) if mixed else None
-            ),
-            room_modes=tuple(room.cleaning_mode for room in leg) if mixed else None,
-            motion_token=motion_token,
-            session_id=managed_session_id,
-            floor_token=floor_token,
-            idle_revision=expected_dispatch_revision,
-        )
-    if robot.before_room is not None and area is None:
-        # Firmware can retain the last task's key while idle. Require an
-        # inactive report bracketed by matching identities before borrowing hours.
-        if not await robot.still_idle(identity_baseline):
-            raise RoomTakenOverError(
-                "Cannot verify an idle mission before Tiptoe setup"
-            )
-        await robot.before_room(identity_baseline)
+    with robot.preparing(motion_token) as interrupted:
+        area = rooms if isinstance(rooms, AreaLeg) else None
+        leg = () if isinstance(rooms, AreaLeg) else tuple(rooms)
         _require_current_floor(floor_is_current)
-        if not await robot.still_idle(identity_baseline):
-            raise RoomTakenOverError("The native task changed during Tiptoe setup")
-    if on_dispatching is not None:
-        await on_dispatching()
-    if on_claim is not None:
-        # The claim is durable before the start is sent. Native history may
-        # arrive immediately after the robot accepts it.
-        await on_claim(str(managed_session_id))
-        _require_current_floor(floor_is_current)
-    if on_dispatch is not None:
-        on_dispatch()
-    session_hash = hashlib.sha256(str(managed_session_id).encode()).hexdigest()
-    bootstrap_ended = False
-    identity: bytes | None
-    try:
-        await robot.start(command)
-    except MixedCoverageBootstrapEnded as ended:
-        if (
-            not isinstance(command, CleanRooms)
-            or command.room_modes is None
-            or ended.session_hash != session_hash
-            or (
-                ended.identity
-                and not _identity_matches_session(ended.identity, managed_session_id)
-            )
+        history_baseline = await _async_dispatch_history_baseline(
+            robot, on_claim is not None, expected_dispatch_history, cancel_event
+        )
+        identity_baseline = await _session_before_dispatch(robot)
+        if expected_dispatch_identity is not None and not (
+            identity_baseline == expected_dispatch_identity
+            or (expected_dispatch_identity != b"" and identity_baseline == b"")
         ):
-            raise
-        # Before UPDATE, only the first room was sent.
-        leg = leg[:1]
-        identity = ended.identity
-        bootstrap_ended = True
-    except asyncio.CancelledError:
+            raise RoomTakenOverError(
+                "The native task changed during the handoff boundary"
+            )
+        _require_current_floor(floor_is_current)
+        managed_session_id = uuid4()
+        dispatched_at = dt_util.utcnow()
+        command: PlanStart
+        if area is not None:
+            command = CleanPlanArea(
+                area_id=area.area_id,
+                fingerprint=area.fingerprint,
+                cleaning_mode=area.cleaning_mode,
+                coverage=area.coverage_setting,
+                motion_token=motion_token,
+                session_id=managed_session_id,
+                floor_token=floor_token,
+                idle_revision=expected_dispatch_revision,
+            )
+        else:
+            mixed = len({effective_room_settings(room) for room in leg}) > 1
+            command = CleanRooms(
+                rooms=tuple(room.room_id for room in leg),
+                cleaning_mode=leg[0].cleaning_mode,
+                coverage=leg[0].coverage_setting,
+                ordered=len(leg) > 1,
+                require_tiptoe=robot.before_room is not None,
+                room_coverage=(
+                    tuple(room.coverage_setting for room in leg) if mixed else None
+                ),
+                room_modes=tuple(room.cleaning_mode for room in leg) if mixed else None,
+                motion_token=motion_token,
+                session_id=managed_session_id,
+                floor_token=floor_token,
+                idle_revision=expected_dispatch_revision,
+            )
+        if robot.before_room is not None and area is None:
+            await _async_prepare_tiptoe(robot, identity_baseline, floor_is_current)
+        if on_dispatching is not None:
+            await on_dispatching()
+        if on_claim is not None:
+            # The claim is durable before the start is sent. Native history may
+            # arrive immediately after the robot accepts it.
+            await on_claim(str(managed_session_id))
+            _require_current_floor(floor_is_current)
+        session_hash = hashlib.sha256(str(managed_session_id).encode()).hexdigest()
+        bootstrap_ended = False
+        identity: bytes | None
         try:
+            await async_start_when_ready(
+                interrupted, partial(robot.start, command), on_dispatch
+            )
+        except MixedCoverageBootstrapEnded as ended:
+            if (
+                not isinstance(command, CleanRooms)
+                or command.room_modes is None
+                or ended.session_hash != session_hash
+                or (
+                    ended.identity
+                    and not _identity_matches_session(
+                        ended.identity, managed_session_id
+                    )
+                )
+            ):
+                raise
+            # Before UPDATE, only the first room was sent.
+            leg = leg[:1]
+            identity = ended.identity
+            bootstrap_ended = True
+        except ConfirmationInterrupted, ManagedMotionReplacedError:
+            # The waiting Stop or Pause owns the next command. Do not recover
+            # ownership and trigger a cleanup STOP after that command.
+            raise
+        except asyncio.CancelledError:
+            try:
+                identity, _ = await _async_recover_managed_dispatch_identity(
+                    robot.session_identity,
+                    managed_session_id,
+                    identity_baseline,
+                )
+                if identity is not None and on_identity is not None:
+                    on_identity(identity)
+            except asyncio.CancelledError:
+                # Preserve the original cancellation while keeping recovery
+                # bounded; an additional cancellation must not strand the caller.
+                pass
+            raise
+        except Exception:
+            # A start can fail after START reached Hermes, for example when
+            # settings readback times out. Recover cleanup ownership only when the
+            # robot reports the exact session UUID carried by that command; a
+            # changed or merely different identity is never ours to stop.
             identity, _ = await _async_recover_managed_dispatch_identity(
                 robot.session_identity,
                 managed_session_id,
@@ -254,39 +300,22 @@ async def async_dispatch_leg_command(
             )
             if identity is not None and on_identity is not None:
                 on_identity(identity)
-        except asyncio.CancelledError:
-            # Preserve the original cancellation while keeping recovery
-            # bounded; an additional cancellation must not strand the caller.
-            pass
-        raise
-    except Exception:
-        # A start can fail after START reached Hermes, for example when
-        # settings readback times out. Recover cleanup ownership only when the
-        # robot reports the exact session UUID carried by that command; a
-        # changed or merely different identity is never ours to stop.
-        identity, _ = await _async_recover_managed_dispatch_identity(
-            robot.session_identity,
-            managed_session_id,
-            identity_baseline,
-        )
-        if identity is not None and on_identity is not None:
+            raise
+        else:
+            identity = await _async_read_back_dispatch(
+                robot.session_identity, managed_session_id, identity_baseline
+            )
+        if on_identity is not None:
             on_identity(identity)
-        raise
-    else:
-        identity = await _async_read_back_dispatch(
-            robot.session_identity, managed_session_id, identity_baseline
+        return PreparedRoomDispatch(
+            leg,
+            history_baseline,
+            dispatched_at,
+            identity_baseline,
+            identity,
+            session_hash=session_hash,
+            bootstrap_ended=bootstrap_ended,
         )
-    if on_identity is not None:
-        on_identity(identity)
-    return PreparedRoomDispatch(
-        leg,
-        history_baseline,
-        dispatched_at,
-        identity_baseline,
-        identity,
-        session_hash=session_hash,
-        bootstrap_ended=bootstrap_ended,
-    )
 
 
 def _require_current_floor(floor_is_current: Callable[[], bool] | None) -> None:

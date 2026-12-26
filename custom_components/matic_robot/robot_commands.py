@@ -2,9 +2,15 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import AsyncIterator, Callable
-from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from contextlib import (
+    AbstractAsyncContextManager,
+    AsyncExitStack,
+    asynccontextmanager,
+    nullcontext,
+)
 from dataclasses import dataclass, replace
 from functools import partial
 from typing import TYPE_CHECKING, Any
@@ -16,6 +22,7 @@ from homeassistant.exceptions import HomeAssistantError
 from .area_binding import AreaBindingStatus, area_binding_status
 from .client import (
     CleaningMode,
+    ConfirmationInterrupted,
     CoverageGuardError,
     CoverageReceipt,
     CoverageSetting,
@@ -24,6 +31,7 @@ from .client import (
     MixedCoverageBootstrapEnded,
     QueueChange,
     Room,
+    StartConfirmation,
     UserCommand,
 )
 from .const import DOMAIN, MAX_ROOM_SEQUENCE_SIZE
@@ -35,6 +43,8 @@ from .plan_model import (
     resolve_room_reference,
     room_cadence_identity,
 )
+from .run_control import ManagedMotionReplacedError
+from .start_pause import ManagedStart
 from .stop_return import ensure_stop_settled, schedule_dock_after_stop
 
 if TYPE_CHECKING:
@@ -65,6 +75,7 @@ class CleanRooms:
     # The inactive session marker a handoff saved; the robot must still show it.
     idle_revision: str | None = None
     require_tiptoe: bool = False
+    on_transmitted: Callable[[], None] | None = None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -80,6 +91,7 @@ class CleanPlanArea:
     floor_token: str
     # The inactive session marker a handoff saved; the robot must still show it.
     idle_revision: str | None = None
+    on_transmitted: Callable[[], None] | None = None
 
 
 type PlanStart = CleanRooms | CleanPlanArea
@@ -143,6 +155,7 @@ class RobotCommands:
                 expected_floor_token=command.floor_token,
                 managed_session_id=command.session_id,
                 expected_idle_revision=command.idle_revision,
+                on_transmitted=command.on_transmitted,
             )
             return
         params["ordered"] = command.ordered
@@ -159,6 +172,7 @@ class RobotCommands:
             expected_floor_token=command.floor_token,
             managed_session_id=command.session_id,
             expected_idle_revision=command.idle_revision,
+            on_transmitted=command.on_transmitted,
         )
 
     async def async_clean(
@@ -298,6 +312,69 @@ class RobotCommands:
             )
         return floor_plan
 
+    @asynccontextmanager
+    async def _start_lease(
+        self, motion_token: int | None
+    ) -> AsyncIterator[tuple[MotionFence, StartConfirmation]]:
+        """Observe Stop and Pause from admission through the last readback."""
+        control = self._plans.control
+        serial = self._session.info.serial_number
+        active = control.actor(serial).start_confirmation
+        owned = (
+            active
+            if isinstance(active, ManagedStart) and active.token == motion_token
+            else None
+        )
+        interrupted = owned or control.confirmation_signal(serial)
+        admitted = await self.async_admit_motion(motion_token)
+        async with AsyncExitStack() as lease:
+            fence = await lease.enter_async_context(self.motion_lease(admitted))
+            if interrupted.is_set():
+                raise ManagedMotionReplacedError("Start interrupted before dispatch")
+            context = (
+                nullcontext(owned)
+                if owned is not None
+                else control.confirming_start(serial)
+            )
+            with context as confirmation:
+
+                @asynccontextmanager
+                async def suspend() -> AsyncIterator[None]:
+                    # A paused leg owns the run, but other commands may proceed.
+                    await lease.aclose()
+                    yield
+                    if not confirmation.is_set():
+                        await lease.enter_async_context(self.motion_lease(admitted))
+
+                observed_pause: int | None = None
+
+                def state_changed() -> None:
+                    nonlocal observed_pause
+                    state = self._session.state.value.operational
+                    if not confirmation.paused or not confirmation.transmitted:
+                        return
+                    if state.paused:
+                        observed_pause = confirmation.revision
+                    elif observed_pause == confirmation.revision:
+                        # Only a transition out of this very pause proves Resume.
+                        confirmation.resume()
+
+                confirmation.suspend = suspend
+                unsubscribe = self._session.state.subscribe(state_changed)
+                try:
+                    await confirmation.wait_until_resumed()
+                    if confirmation.is_set():
+                        raise ManagedMotionReplacedError("Start cancelled during Pause")
+                    yield fence, confirmation
+                except ConfirmationInterrupted as err:
+                    raise ManagedMotionReplacedError(
+                        "Command confirmation interrupted"
+                    ) from err
+                finally:
+                    unsubscribe()
+                    confirmation.suspend = nullcontext
+                    await confirmation.control_idle.wait()
+
     async def async_clean_rooms(
         self,
         rooms: list[Room],
@@ -312,6 +389,7 @@ class RobotCommands:
         require_tiptoe: bool = False,
         room_coverage: list[CoverageSetting] | None = None,
         room_modes: list[CleaningMode] | None = None,
+        on_transmitted: Callable[[], None] | None = None,
     ) -> None:
         """Start ``rooms`` as one mission.
 
@@ -332,11 +410,14 @@ class RobotCommands:
         self.require_daily_room_dispatch(floor_plan, rooms, tracked=managed)
         floor_token = expected_floor_token or plan_floor_token(floor_plan)
         serial_number = self._session.info.serial_number
-        fence = await self.async_admit_motion(motion_token)
-        async with self.motion_lease(fence) as fence:
+        async with self._start_lease(motion_token) as (fence, confirmation):
             floor_plan = self.current_floor_plan(floor_token)
 
             def require_current_dispatch() -> None:
+                if confirmation.is_set():
+                    raise ManagedMotionReplacedError(
+                        "Start interrupted before dispatch"
+                    )
                 self.require_fence(fence)
                 current_floor = self.current_floor_plan(floor_token)
                 self.require_daily_room_dispatch(current_floor, rooms, tracked=managed)
@@ -355,6 +436,8 @@ class RobotCommands:
                     session_id=managed_session_id,
                     expected_idle_revision=expected_idle_revision,
                     require_current=require_current_dispatch,
+                    confirmation_cancel=confirmation,
+                    on_transmitted=on_transmitted,
                 )
             else:
                 command_rooms = [room.protocol_id for room in rooms]
@@ -372,6 +455,8 @@ class RobotCommands:
                         session_id=managed_session_id,
                         expected_idle_revision=expected_idle_revision,
                         require_current=require_current_dispatch,
+                        confirmation_cancel=confirmation,
+                        on_transmitted=on_transmitted,
                     )
                 else:
                     # Direct starts have no cadence accounting. Claim their UUID
@@ -388,6 +473,7 @@ class RobotCommands:
                         coverage_setting=setting,
                         ordered=ordered,
                         session_id=direct_session_id,
+                        confirmation_cancel=confirmation,
                         require_current=require_current_dispatch,
                     )
             if (
@@ -418,6 +504,8 @@ class RobotCommands:
         session_id: UUID | None,
         expected_idle_revision: str | None,
         require_current: Callable[[], None],
+        confirmation_cancel: asyncio.Event,
+        on_transmitted: Callable[[], None] | None,
     ) -> CoverageReceipt | None:
         """Send a plan leg whose rooms differ in settings, with its stop recovery.
 
@@ -469,6 +557,8 @@ class RobotCommands:
                 session_id=session_id,
                 expected_idle_revision=expected_idle_revision,
                 require_current=require_current,
+                confirmation_cancel=confirmation_cancel,
+                on_transmitted=on_transmitted,
                 require_owned=partial(self.require_fence, fence),
                 prepare_stop=prepare_stop,
                 rollback_stop=rollback_stop,
@@ -483,6 +573,10 @@ class RobotCommands:
                     else None
                 ),
             )
+        except ConfirmationInterrupted as err:
+            raise ManagedMotionReplacedError(
+                "Command confirmation interrupted"
+            ) from err
         except CoverageGuardError as err:
             raise validation_error(
                 coverage_guard_message(err), err.reason_code
@@ -588,6 +682,7 @@ class RobotCommands:
         expected_floor_token: str,
         managed_session_id: UUID,
         expected_idle_revision: str | None = None,
+        on_transmitted: Callable[[], None] | None = None,
     ) -> None:
         """Start one managed plan's custom area as its own owned mission.
 
@@ -595,8 +690,7 @@ class RobotCommands:
         still be the geometry the run was prepared with, on the current map.
         """
         serial_number = self._session.info.serial_number
-        fence = await self.async_admit_motion(motion_token)
-        async with self.motion_lease(fence):
+        async with self._start_lease(motion_token) as (fence, confirmation):
             floor_plan = self.current_floor_plan(expected_floor_token)
             area = self._plans.catalog.transient_definitions.area(
                 serial_number, area_id
@@ -636,7 +730,13 @@ class RobotCommands:
                     session_id=managed_session_id,
                     expected_idle_revision=expected_idle_revision,
                     require_current=require_current_dispatch,
+                    confirmation_cancel=confirmation,
+                    on_transmitted=on_transmitted,
                 )
+            except ConfirmationInterrupted as err:
+                raise ManagedMotionReplacedError(
+                    "Command confirmation interrupted"
+                ) from err
             except CoverageGuardError as err:
                 raise validation_error(
                     coverage_guard_message(err), err.reason_code

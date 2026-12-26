@@ -3,7 +3,7 @@
 import asyncio
 from dataclasses import asdict, replace
 from datetime import timedelta
-from unittest.mock import AsyncMock, patch
+from unittest.mock import ANY, AsyncMock, patch
 
 import pytest
 from homeassistant.core import CoreState
@@ -83,7 +83,7 @@ async def test_recovered_stop_uses_native_settlement_and_correlated_dock(
     manager, entry, checkpoint, _ = recovery_state
     client = entry.runtime_data.client
 
-    async def command(value):
+    async def command(value, *, on_transmitted=None):
         if value is UserCommand.STOP:
             manager.control.mark_managed_stop("serial")
             hass.states.async_set(checkpoint["entity_id"], "idle")
@@ -94,6 +94,8 @@ async def test_recovered_stop_uses_native_settlement_and_correlated_dock(
             hass.states.async_set(checkpoint["entity_id"], "docked")
             entry.robot.show("docked")
             client.async_get_state.return_value = direct_state(charging_idle=True)
+        if on_transmitted is not None:
+            on_transmitted()
 
     client.async_send_user_command.side_effect = command
     docked = record_events(hass, "matic_robot_plan_docked")
@@ -160,7 +162,7 @@ async def test_expired_recovery_budget_stops_only_owned_mission(
     assert final["outcome"] == "failed"
     assert final["reason_code"] == "completion_timeout"
     entry.runtime_data.client.async_send_user_command.assert_awaited_once_with(
-        UserCommand.STOP
+        UserCommand.STOP, on_transmitted=ANY
     )
 
 

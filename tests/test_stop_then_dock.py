@@ -3,7 +3,7 @@
 import asyncio
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock, call, patch
+from unittest.mock import ANY, AsyncMock, MagicMock, call, patch
 
 import pytest
 from homeassistant.core import Context
@@ -23,7 +23,12 @@ ENTITY = "vacuum.matic"
 
 def _entry() -> SimpleNamespace:
     client = MagicMock()
-    client.async_send_user_command = AsyncMock()
+
+    async def send(command, *, on_transmitted=None):
+        if on_transmitted is not None:
+            on_transmitted()
+
+    client.async_send_user_command = AsyncMock(side_effect=send)
     session = SimpleNamespace(
         client=client,
         heartbeat=SimpleNamespace(async_request_refresh=AsyncMock()),
@@ -38,7 +43,8 @@ def _manager(token: int | None = 23) -> SimpleNamespace:
             stop_fence_token=MagicMock(return_value=token),
             stop_pending=MagicMock(return_value=False),
             register_reconciliation_task=MagicMock(),
-            async_mark_stop_pending=AsyncMock(),
+            mark_stop_pending=MagicMock(),
+            repository=SimpleNamespace(async_save_fences=AsyncMock()),
         ),
         ledger=SimpleNamespace(async_mark_run_docked=AsyncMock(return_value=True)),
     )
@@ -49,13 +55,13 @@ async def test_stop_is_sent_then_fenced_then_read_back() -> None:
     order = MagicMock()
     session = entry.runtime_data.session
     order.attach_mock(session.client.async_send_user_command, "send")
-    order.attach_mock(manager.control.async_mark_stop_pending, "fence")
+    order.attach_mock(manager.control.mark_stop_pending, "fence")
     order.attach_mock(session.heartbeat.async_request_refresh, "refresh")
 
     await async_send_stop(entry, manager, "serial", "run-1")
 
     assert order.mock_calls == [
-        call.send(UserCommand.STOP),
+        call.send(UserCommand.STOP, on_transmitted=ANY),
         call.fence("serial", run_id="run-1"),
         call.refresh(),
     ]
@@ -120,15 +126,17 @@ async def test_a_run_stop_with_no_run_clears_its_own_fence_at_home(
 
     control = manager.control
     with patch.object(
-        control, "async_mark_stop_pending", wraps=control.async_mark_stop_pending
+        control, "mark_stop_pending", wraps=control.mark_stop_pending
     ) as fence:
         await managed_dispatch.async_managed_user_command(
             hass, entry, manager, "serial", ENTITY, None, token, UserCommand.STOP
         )
         await hass.async_block_till_done()
 
-    client.async_send_user_command.assert_awaited_once_with(UserCommand.STOP)
-    fence.assert_awaited_once_with("serial", run_id=None)
+    client.async_send_user_command.assert_awaited_once_with(
+        UserCommand.STOP, on_transmitted=ANY
+    )
+    fence.assert_called_once_with("serial", run_id=None)
     assert not manager.control.stop_pending("serial")
 
 
@@ -153,9 +161,7 @@ async def test_a_run_stop_reads_its_run_then_stops_as_teardown_cleanup(hass) -> 
         )
 
     assert order == ["run_id", ("lease", "serial", 7, {"teardown_cleanup": True})]
-    manager.control.async_mark_stop_pending.assert_awaited_once_with(
-        "serial", run_id="run-1"
-    )
+    manager.control.mark_stop_pending.assert_called_once_with("serial", run_id="run-1")
     watch.assert_called_once_with(
         hass, entry, manager, "serial", ENTITY, run_id="run-1", context=context
     )
@@ -181,7 +187,7 @@ async def test_a_runs_dock_goes_out_under_its_lease_without_a_stop_fence(hass) -
     client = entry.runtime_data.client
     client.async_send_user_command.assert_awaited_once_with(UserCommand.DOCK)
     entry.runtime_data.session.heartbeat.async_request_refresh.assert_awaited_once()
-    manager.control.async_mark_stop_pending.assert_not_awaited()
+    manager.control.mark_stop_pending.assert_not_called()
     watch.assert_not_called()
 
 

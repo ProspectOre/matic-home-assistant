@@ -37,6 +37,7 @@ from custom_components.matic_robot.session import RobotSession
 from custom_components.matic_robot.stores import CleaningHistory, LiveState, Store
 from custom_components.matic_robot.visit import Visit
 from tests.client.test_coverage_receipts import history_key
+from tests.runtime_fakes import send_user_command
 from tests.wire_builders import _session_identity
 
 SYNTHETIC_INFO = RobotInfo(
@@ -193,6 +194,9 @@ def robot_client(**methods: Any) -> SimpleNamespace:
     those of ``async_get_cleaning_session_records``.
     """
     scope: dict[str, str | None] = {"run_id": None}
+    command = methods.get("async_send_user_command")
+    if isinstance(command, AsyncMock) and command.side_effect is None:
+        command.side_effect = send_user_command
 
     async def history_keys(**_: Any) -> frozenset[bytes]:
         records = await methods["async_get_cleaning_session_records"](strict=True)

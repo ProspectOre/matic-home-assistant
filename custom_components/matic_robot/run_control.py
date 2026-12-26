@@ -13,21 +13,22 @@ from collections.abc import (
 )
 from contextlib import asynccontextmanager, contextmanager
 from contextvars import ContextVar
-from dataclasses import dataclass, field
 from datetime import timedelta
 from time import monotonic
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any
 
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 
 from . import native_history, plan_storage, plan_timing
+from .client import StartConfirmation
 from .const import DOMAIN
 from .plan_model import PlanStopDecision, managed_stop_policy
 from .plan_records import ActivePlan
 from .plan_repository import PlanRepository
 from .plan_schema import SmartStopPhase
+from .run_actor import RobotActor, StopFence
 from .run_stop_policy import ManagedStopPolicy
 
 if TYPE_CHECKING:
@@ -36,60 +37,8 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 
-@dataclass(frozen=True, slots=True)
-class _StopFence:
-    """One live native STOP fence and the identity of its accepted command."""
-
-    deadline: float
-    token: int
-
-
-_CommandAdmission = tuple[Literal["open", "managed_only", "closed"], int]
-
-
-_OPEN_COMMAND_ADMISSION: _CommandAdmission = ("open", 0)
-
-
 class ManagedMotionReplacedError(HomeAssistantError):
     """A newer command superseded a managed plan command."""
-
-
-_ScopeCleanup = tuple[Callable[[str | None], None], Callable[[], str | None] | None]
-
-
-@dataclass(eq=False, slots=True)
-class RobotActor:
-    """One robot's run state: its run, motion ownership, fences and watchers.
-
-    ``RunControl``'s methods are its only writers. Each change is one
-    synchronous step on the event loop, so one robot's changes never
-    interleave, and the robot's lock admits one run at a time.
-    """
-
-    lock: asyncio.Lock = field(default_factory=asyncio.Lock)
-    command_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
-    cancel_event: asyncio.Event = field(default_factory=asyncio.Event)
-    finish_room_event: asyncio.Event = field(default_factory=asyncio.Event)
-    motion_generation: int = 0
-    stop_request_generation: int = 0
-    managed_motion: int | None = None
-    stop_dispatch_reservation: tuple[int, int] | None = None
-    run_task: asyncio.Task[Any] | None = None
-    reconciliation_tasks: set[asyncio.Task[object]] = field(default_factory=set)
-    # Dock watchers, a subset of reconciliation_tasks, with each one's run.
-    dock_watchers: dict[asyncio.Task[object], str | None] = field(default_factory=dict)
-    dock_scope_cleanups: dict[str, _ScopeCleanup] = field(default_factory=dict)
-    # Dock closures waiting for a run's plan_finished, by run.
-    run_ends: dict[str, asyncio.Future[None]] = field(default_factory=dict)
-    ended_run_id: str | None = None
-    command_admission: _CommandAdmission = _OPEN_COMMAND_ADMISSION
-    generation: int = 0
-    cancellation_reason: str | None = None
-    stop_fence: _StopFence | None = None
-    # Unload cleanups that go on after their caller stopped waiting.
-    teardowns: set[asyncio.Future[None]] = field(default_factory=set)
-    # Edits the running plan's legs that have not started, while it runs them.
-    queue_editor: RunQueueEditor | None = None
 
 
 class RunControl:
@@ -117,6 +66,34 @@ class RunControl:
     def command_lock(self, serial_number: str) -> asyncio.Lock:
         """Serialize commands that can change one robot's active task."""
         return self.actor(serial_number).command_lock
+
+    @callback
+    def interrupt_confirmations(
+        self, serial_number: str, *, pausing: bool = False
+    ) -> None:
+        """Wake current readbacks without poisoning subsequent commands."""
+        actor = self.actor(serial_number)
+        actor.confirmation_cancel.set()
+        actor.confirmation_cancel = asyncio.Event()
+        if not pausing and actor.start_confirmation is not None:
+            actor.start_confirmation.set()
+
+    @contextmanager
+    def confirming_start(
+        self, serial_number: str, signal: StartConfirmation | None = None
+    ) -> Iterator[StartConfirmation]:
+        """Expose one start under the command lock to Pause, Resume and Stop."""
+        actor = self.actor(serial_number)
+        actor.start_confirmation = confirmation = signal or StartConfirmation()
+        try:
+            yield confirmation
+        finally:
+            if actor.start_confirmation is confirmation:
+                actor.start_confirmation = None
+
+    def confirmation_signal(self, serial_number: str) -> asyncio.Event:
+        """Capture before admission so a queued command sees a later Pause or Stop."""
+        return self.actor(serial_number).confirmation_cancel
 
     async def async_start_run(
         self,
@@ -295,12 +272,10 @@ class RunControl:
             deadline = max(deadline, current.deadline)
             if not renew:
                 if deadline != current.deadline:
-                    actor.stop_fence = _StopFence(
-                        deadline=deadline, token=current.token
-                    )
+                    actor.stop_fence = StopFence(deadline=deadline, token=current.token)
                 return
         self.stop_fence_sequence += 1
-        actor.stop_fence = _StopFence(deadline=deadline, token=self.stop_fence_sequence)
+        actor.stop_fence = StopFence(deadline=deadline, token=self.stop_fence_sequence)
 
     @callback
     def forget_stop_state(self, serial_number: str) -> None:
@@ -353,6 +328,8 @@ class RunControl:
         """Transfer motion ownership to an admitted independent command."""
         actor = self.actor(serial_number)
         replaced = False
+        if actor.start_confirmation is not None:
+            actor.start_confirmation.set()
         if self.cancel(serial_number) or self._recovering(serial_number):
             actor.cancel_event.set()
             dispatch = self.managed_stop_dispatch_transaction.get()
@@ -621,6 +598,7 @@ class RunControl:
                 )
             actor.finish_room_event.clear()
             actor.cancel_event.set()
+            self.interrupt_confirmations(serial_number)
             if task is not asyncio.current_task():
                 run = task
         teardown = asyncio.ensure_future(
@@ -700,6 +678,9 @@ class RunControl:
         epoch = self.command_admission_epoch(serial_number)
         self.require_command_admission(serial_number, expected_epoch=epoch)
         async with self.command_lock(serial_number):
+            start = self.actor(serial_number).start_confirmation
+            if start is not None:
+                await start.control_idle.wait()
             self.require_command_admission(serial_number, expected_epoch=epoch)
             yield
 
@@ -731,11 +712,15 @@ class RunControl:
         *,
         expected_generation: int | None = None,
         expected_stop_generation: int | None = None,
+        defer_persistence: Callable[[bool], None] | None = None,
     ) -> AsyncIterator[int | None]:
         """Replace managed ownership only for an admitted, current command."""
         epoch = self.command_admission_epoch(serial_number)
         self.require_command_admission(serial_number, expected_epoch=epoch)
         async with self.command_lock(serial_number):
+            start = self.actor(serial_number).start_confirmation
+            if start is not None:
+                await start.control_idle.wait()
             self.require_command_admission(serial_number, expected_epoch=epoch)
             if (
                 expected_generation is not None
@@ -749,9 +734,12 @@ class RunControl:
             else:
                 reconciliation_removed = self.replace_managed_motion(serial_number)
                 generation = self.motion_generation(serial_number)
-                await self.async_persist_reconciliation_removal(
-                    serial_number, reconciliation_removed
-                )
+                if defer_persistence is None:
+                    await self.async_persist_reconciliation_removal(
+                        serial_number, reconciliation_removed
+                    )
+                else:
+                    defer_persistence(reconciliation_removed)
                 yield generation
 
     @asynccontextmanager

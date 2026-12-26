@@ -1177,7 +1177,7 @@ async def test_stop_service_immediately_stops_after_owner_replacement(hass) -> N
             else:
                 pytest.fail("Stop service never queued behind motion persistence")
 
-            request.assert_not_called()
+            request.assert_called_once_with(serial_number)
             release_persistence.set()
             await replacement
             command_lock.release()
@@ -1198,7 +1198,7 @@ async def test_stop_service_immediately_stops_after_owner_replacement(hass) -> N
                 context=stop.context,
             )
             entry.runtime_data.session.client.async_send_user_command.assert_awaited_once_with(
-                UserCommand.STOP
+                UserCommand.STOP, on_transmitted=ANY
             )
         finally:
             release_persistence.set()
@@ -1277,7 +1277,7 @@ async def test_stop_service_preserves_managed_stop_reason_for_return_to_base(
 
     assert manager.control.cancellation_reason(serial_number) == "managed_stop"
     entry.runtime_data.session.client.async_send_user_command.assert_awaited_once_with(
-        UserCommand.STOP
+        UserCommand.STOP, on_transmitted=ANY
     )
 
 
@@ -1449,7 +1449,7 @@ async def test_stop_service_blocks_resume_until_stop_dispatch(hass) -> None:
 
     assert not manager.control.stop_dispatch_pending(serial_number)
     entry.runtime_data.session.client.async_send_user_command.assert_awaited_once_with(
-        UserCommand.STOP
+        UserCommand.STOP, on_transmitted=ANY
     )
 
 
@@ -1720,7 +1720,7 @@ async def test_clean_room_sequence_uses_configured_defaults_for_omitted_settings
     assert execute.await_args.args[1].data["return_to_base"] is True
     assert execute.await_args.kwargs["floor_token"] == plan_floor_token(floor_plan)
     entry.runtime_data.client.async_send_user_command.assert_awaited_once_with(
-        UserCommand.STOP
+        UserCommand.STOP, on_transmitted=ANY
     )
     session.heartbeat.async_request_refresh.assert_awaited_once_with()
     dock_after_stop.assert_called_once()
@@ -5792,7 +5792,6 @@ async def test_firmware_reports_replay_waits_for_home_assistant_started(hass):
 async def test_stop_checkpoint_does_not_target_replacement_run(
     hass, route, wait_stage
 ) -> None:
-    """Replacing the owner during persistence cannot inherit a pending Stop."""
     from custom_components.matic_robot import vacuum as vacuum_platform
     from tests.test_entities import _entry as entity_entry
 
@@ -5882,6 +5881,7 @@ async def test_stop_checkpoint_does_not_target_replacement_run(
             )
             lock.release()
             await lock.acquire()
+            manager.control.replace_managed_motion(serial)
             manager.control.prepare_run(serial)
             replacement_generation = manager.control.begin_managed_motion(serial)
             await manager.ledger.async_begin_run(
@@ -5903,11 +5903,7 @@ async def test_stop_checkpoint_does_not_target_replacement_run(
                 run_id="new-run",
             )
             release.set()
-            if wait_stage == "replacement":
-                with pytest.raises(ServiceValidationError, match="superseded"):
-                    await task
-            else:
-                await task
+            await task
         finally:
             release.set()
             if not task.done():
@@ -5920,8 +5916,12 @@ async def test_stop_checkpoint_does_not_target_replacement_run(
     assert manager.control.managed_motion_is_current(serial, replacement_generation)
     assert not manager.control.cancellation_event(serial).is_set()
     assert "stop_intent" not in recovery_record(manager, serial)["recovery_checkpoint"]
-    entry.runtime_data.session.client.async_send_user_command.assert_not_awaited()
-    schedule_dock.assert_not_called()
+    commands = entry.runtime_data.session.client.async_send_user_command
+    expected = int(wait_stage == "replacement")
+    assert commands.await_count == schedule_dock.call_count == expected
+    if expected:
+        commands.assert_awaited_once_with(UserCommand.STOP, on_transmitted=ANY)
+    assert manager.control.pending_stop_run_id(serial) is None
 
 
 @pytest.mark.parametrize("active_run", [None, "replacement-run", "motion-replaced"])

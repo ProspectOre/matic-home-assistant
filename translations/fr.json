@@ -1934,6 +1934,7 @@
   "{room} is the only area left. Stop the clean instead.": "{room} est la seule zone restante. Arrêtez plutôt le nettoyage.",
   "{room} isn't in this clean's plan anymore, so choose its cleaning mode and coverage to clean it again.": "{room} n’est plus dans le plan de ce nettoyage ; choisissez donc son mode de nettoyage et sa couverture pour la nettoyer de nouveau.",
   "The robot didn't confirm the change to {room}. Check the queue in the Matic app.": "Le robot n’a pas confirmé la modification de {room}. Vérifiez la file d’attente dans l’app Matic.",
+  "The skip of {room} was sent but wasn't confirmed. Check the queue in the Matic app before trying again.": "La demande de passer {room} a été envoyée sans confirmation. Vérifiez la file d’attente dans l’application Matic avant de réessayer.",
   "The robot is stopping. Wait until it docks, then try again.": "Le robot s’arrête. Attendez qu’il soit à la base, puis réessayez.",
   "The robot couldn't do that. Check the robot, then try again.": "Le robot n’a pas pu le faire. Vérifiez le robot, puis réessayez.",
   "The cleaning run changed before Home Assistant could finish this step. Check the robot, then try again.": "L’exécution du nettoyage a changé avant que Home Assistant termine cette étape. Vérifiez le robot, puis réessayez.",

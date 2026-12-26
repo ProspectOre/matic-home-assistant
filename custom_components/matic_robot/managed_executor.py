@@ -652,12 +652,12 @@ class PlanRun:
         reason = manager.control.cancellation_reason(serial_number)
         if reason == "config_entry_unload":
             self.ending = ("unverified", "config_entry_unload", "home_assistant")
+        elif reason == "managed_stop":
+            self.ending = ("cancelled", "managed_stop", "managed_cancellation")
         elif reason == "motion_replaced" or isinstance(
             err.__cause__, ManagedMotionReplacedError
         ):
             self.ending = ("cancelled", "managed_replaced", "replacement")
-        elif reason == "managed_stop":
-            self.ending = ("cancelled", "managed_stop", "managed_cancellation")
         elif "low_charge" in (
             getattr(err, "suspend_reason", None),
             dispatch_control.suspended_run_reason(manager, serial_number),

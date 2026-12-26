@@ -1938,6 +1938,7 @@
   "{room} is the only area left. Stop the clean instead.": "{room} es la única área que queda. Detén la limpieza.",
   "{room} isn't in this clean's plan anymore, so choose its cleaning mode and coverage to clean it again.": "{room} ya no está en el plan de esta limpieza, así que elige su modo de limpieza y su cobertura para limpiarla de nuevo.",
   "The robot didn't confirm the change to {room}. Check the queue in the Matic app.": "El robot no confirmó el cambio en {room}. Revisa la cola en la app de Matic.",
+  "The skip of {room} was sent but wasn't confirmed. Check the queue in the Matic app before trying again.": "Se envió la orden de omitir {room}, pero no se confirmó. Consulta la cola en la aplicación Matic antes de volver a intentarlo.",
   "The robot is stopping. Wait until it docks, then try again.": "El robot se está deteniendo. Espera a que llegue a la base e inténtalo de nuevo.",
   "The robot couldn't do that. Check the robot, then try again.": "El robot no pudo hacerlo. Comprueba el robot e inténtalo de nuevo.",
   "The cleaning run changed before Home Assistant could finish this step. Check the robot, then try again.": "La ejecución de limpieza cambió antes de que Home Assistant terminara este paso. Comprueba el robot e inténtalo de nuevo.",

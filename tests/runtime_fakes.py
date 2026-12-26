@@ -21,6 +21,17 @@ from custom_components.matic_robot.stores import LiveState, Store
 from custom_components.matic_robot.vacuum_catalog import FloorSegmentCatalog
 
 
+async def send_user_command(command, *, on_transmitted=None):
+    """Simulate a successful write before the command reply."""
+    if on_transmitted is not None:
+        on_transmitted()
+
+
+def user_command_mock() -> AsyncMock:
+    """Return a command mock that reports a successful write."""
+    return AsyncMock(side_effect=send_user_command)
+
+
 class Publisher:
     """A store that calls its listeners when a test publishes a change."""
 

@@ -502,7 +502,7 @@ async def _async_stop_intelligent_cleaning(
     fence = await _async_reserve_stop(manager, serial_number, call.data)
     if fence is None:
         return
-    expected_generation, expected_stop_generation, run_id = fence
+    expected_generation, expected_stop_generation, run_id, save_error = fence
     if (
         manager.control.motion_generation(serial_number) == expected_generation
         and manager.control.stop_request_generation(serial_number)
@@ -529,11 +529,13 @@ async def _async_stop_intelligent_cleaning(
             expected_generation=expected_generation,
             expected_stop_generation=expected_stop_generation,
         )
+    if save_error is not None:
+        raise save_error
 
 
 async def _async_reserve_stop(
     manager: CleaningPlanManager, serial_number: str, data: Mapping[str, Any]
-) -> tuple[int, int, str | None] | None:
+) -> tuple[int, int, str | None, Exception | None] | None:
     """Admit the stop and reserve its dispatch.
 
     Returns the motion and stop generations the dispatch is fenced to, or
@@ -543,12 +545,16 @@ async def _async_reserve_stop(
         manager,
         serial_number,
         stop_now=bool(data.get("stop_now")),
+        include_unmanaged=bool(data.get("include_unmanaged")),
         require=partial(_require_expected_run, manager, serial_number, data),
     ) as admitted:
         if admitted is None:
             return None
+        pending_run_id = manager.control.pending_stop_run_id(serial_number)
         will_dispatch = admitted.behavior != "after_room" and (
-            admitted.behavior != "not_running" or bool(data.get("include_unmanaged"))
+            admitted.behavior != "not_running"
+            or bool(data.get("include_unmanaged"))
+            or pending_run_id is not None
         )
         if not will_dispatch:
             return None
@@ -557,7 +563,12 @@ async def _async_reserve_stop(
             expected_generation=admitted.generation,
             expected_stop_generation=admitted.stop_generation,
         )
-        return admitted.generation, admitted.stop_generation, admitted.run_id
+        return (
+            admitted.generation,
+            admitted.stop_generation,
+            admitted.run_id or pending_run_id,
+            admitted.save_error,
+        )
 
 
 def _require_expected_run(

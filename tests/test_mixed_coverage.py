@@ -1016,7 +1016,7 @@ def mixed_client(monkeypatch):
     identity = _wrapped_uuid(session)
     floor = FloorPlan(42, PARTITION, b"partition", ())
     monkeypatch.setattr(
-        "custom_components.matic_robot.client.hermes_commands.encode_mixed_coverage_commands",
+        "custom_components.matic_robot.client.mixed_commands.encode_mixed_coverage_commands",
         _deterministic_mixed_commands,
     )
     client._connection._async_send_user_payload = AsyncMock()

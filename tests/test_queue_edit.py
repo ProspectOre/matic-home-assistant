@@ -452,12 +452,16 @@ async def test_an_area_goes_to_the_running_plan(hass) -> None:
     )
     await hass.async_block_till_done()
 
+    still_current = editor.async_edit.await_args.kwargs["revision_current"]
+    assert still_current()
+    manager.control.interrupt_confirmations(SERIAL)
+    assert not still_current()
     editor.async_edit.assert_awaited_once_with(
         QueueAction.CLEAN_AGAIN,
         QueueTarget("area", "area-rug", "Rug"),
         cleaning_mode=CleaningMode.MOP,
         coverage_setting=None,
-        revision_current=None,
+        revision_current=still_current,
     )
     session.client.async_change_queue.assert_not_awaited()
     assert [event.data for event in events] == [
@@ -477,12 +481,16 @@ async def test_a_room_in_a_later_leg_goes_to_the_running_plan(hass) -> None:
 
     await entity._commands.async_change_queue(QueueAction.SKIP, "Study")
 
+    still_current = editor.async_edit.await_args.kwargs["revision_current"]
+    assert still_current()
+    manager.control.interrupt_confirmations(SERIAL)
+    assert not still_current()
     editor.async_edit.assert_awaited_once_with(
         QueueAction.SKIP,
         QueueTarget("room", "room-2", "Study"),
         cleaning_mode=None,
         coverage_setting=None,
-        revision_current=None,
+        revision_current=still_current,
     )
     session.client.async_change_queue.assert_not_awaited()
 

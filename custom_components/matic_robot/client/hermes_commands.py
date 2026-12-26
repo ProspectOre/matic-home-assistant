@@ -14,6 +14,7 @@ from uuid import UUID, uuid4
 
 from google.protobuf.message import DecodeError
 
+from .command_dispatch import dispatch_options, floor_command_identity
 from .commands import (
     CleaningMode,
     CoverageSetting,
@@ -27,7 +28,6 @@ from .commands import (
     encode_go_to_posture_command,
     encode_go_to_room_command,
     encode_mission_id,
-    encode_mixed_coverage_commands,
     encode_redo_coverage_command,
     encode_user_command,
     requeue_coverage_goals,
@@ -51,18 +51,18 @@ from .coverage_receipts import (
     receipt_matches_plan,
 )
 from .exceptions import (
+    ConfirmationInterrupted,
     CoverageGuardError,
     CoverageGuardReason,
     MaticError,
-    MixedCoverageBootstrapEnded,
+    QueueChangeUnconfirmed,
     SinkLocationUnavailableError,
 )
-from .floor_plan import room_name_key
 from .hermes_reads import HermesReads
-from .mixed_bootstrap import MixedCoverageBootstrap
+from .mixed_commands import async_start_mixed_coverage
 from .models import FloorPlan, Room
 from .queue_progress import FinishedRooms, QueueChange
-from .readback import async_confirm_readback
+from .readback import async_confirm_readback, async_interruptible_read
 from .telemetry import (
     decode_binary_state,
     decode_deep_mop_state,
@@ -73,6 +73,8 @@ from .wifi_status import decode_wifi_status, wifi_scan_block
 from .wire import uuid_string
 
 _LOGGER = logging.getLogger(__name__)
+
+
 _WIFI_SCAN_RESULT_TIMEOUT_SECONDS = 8.0
 _WIFI_SCAN_RESULT_INTERVAL_SECONDS = 1.0
 _WIFI_SCAN_SETTLE_READS = 2
@@ -139,16 +141,6 @@ def _log_mixed_readback_timeout(
     )
 
 
-def _floor_command_identity(floor: FloorPlan) -> tuple[object, ...]:
-    """Identify the native floor/partition/room set bound to one command."""
-    return (
-        floor.mission_id,
-        floor.partition_protocol_id,
-        floor.partition_id_wire,
-        frozenset((room.id, room.protocol_id, room.id_wire) for room in floor.rooms),
-    )
-
-
 class HermesCommands(HermesReads):
     """Validated commands for one robot session, on top of its reads."""
 
@@ -157,12 +149,16 @@ class HermesCommands(HermesReads):
         command: UserCommand,
         *,
         on_transmitted: Callable[[], None] | None = None,
+        before_send: Callable[[], Awaitable[None]] | None = None,
     ) -> None:
         """Send one live-verified command through the authenticated user channel."""
         payload = encode_user_command(command)
         _LOGGER.debug("Requesting Matic user command %s", command.name)
         await self._connection._async_send_user_payload(
-            payload, command_name=command.name, on_transmitted=on_transmitted
+            payload,
+            command_name=command.name,
+            on_transmitted=on_transmitted,
+            before_send=before_send,
         )
 
     async def _async_require_idle_native_session(self) -> bytes:
@@ -241,6 +237,7 @@ class HermesCommands(HermesReads):
         coverage_setting: CoverageSetting | None = None,
         expected: bytes | None = None,
         on_finished: FinishedRooms | None = None,
+        confirmation_cancel: asyncio.Event | None = None,
     ) -> QueueChange:
         """Change the queue of the running clean, only mission ``expected`` if set.
 
@@ -287,10 +284,13 @@ class HermesCommands(HermesReads):
             await on_finished(finished)
         if await self.async_get_cleaning_session_identity() != identity:
             raise MaticError("Native mission changed before the queue change")
-        await self._connection._async_send_user_payload(
-            payload, command_name="UPDATE_QUEUE"
-        )
-        try:
+        transmitted = False
+
+        def note_transmitted() -> None:
+            nonlocal transmitted
+            transmitted = True
+
+        async def confirm_queue() -> QueueChange:
             async with asyncio.timeout(_QUEUE_READBACK_TIMEOUT):
                 while True:
                     await asyncio.sleep(_QUEUE_READBACK_INTERVAL)
@@ -310,8 +310,28 @@ class HermesCommands(HermesReads):
                         return QueueChange.confirmed(
                             floor_plan, current, plan[:start], plan[start:], goals
                         )
-        except TimeoutError as err:
-            raise MaticError("Robot did not confirm the queue change") from err
+
+        try:
+            await self._connection._async_send_user_payload(
+                payload,
+                command_name="UPDATE_QUEUE",
+                **dispatch_options(
+                    confirmation_cancel,
+                    None,
+                    note_transmitted
+                    if confirmation_cancel is not None and action is QueueAction.SKIP
+                    else None,
+                ),
+            )
+            return await async_interruptible_read(confirm_queue, confirmation_cancel)
+        except (MaticError, TimeoutError) as err:
+            if transmitted:
+                raise QueueChangeUnconfirmed(
+                    "The written skip was not confirmed"
+                ) from err
+            if isinstance(err, TimeoutError):
+                raise MaticError("Robot did not confirm the queue change") from err
+            raise
 
     async def async_end_after_current_room(
         self,
@@ -345,6 +365,8 @@ class HermesCommands(HermesReads):
         session_id: UUID | None = None,
         require_current: Callable[[], None] | None = None,
         expected_idle_revision: str | None = None,
+        confirmation_cancel: asyncio.Event | None = None,
+        on_transmitted: Callable[[], None] | None = None,
     ) -> CoverageReceipt | None:
         """Start an exact normal-coverage command for local room IDs."""
         if require_settings_readback and session_id is None:
@@ -359,7 +381,9 @@ class HermesCommands(HermesReads):
             session_id=session_id,
         )
         if require_settings_readback:
-            baseline_identity = await self._async_require_idle_native_session()
+            baseline_identity = await async_interruptible_read(
+                self._async_require_idle_native_session, confirmation_cancel
+            )
         else:
             baseline_identity = None
         await self._async_check_idle_session_revision(expected_idle_revision)
@@ -377,22 +401,39 @@ class HermesCommands(HermesReads):
                 require_current()
 
         if require_tiptoe:
+
+            async def before_quiet_send() -> None:
+                if confirmation_cancel is not None and confirmation_cancel.is_set():
+                    raise ConfirmationInterrupted("Robot confirmation was interrupted")
+                await confirm_quiet_start()
+
             await self._connection._async_send_user_payload(
-                payload, command_name="START_COVERAGE", before_send=confirm_quiet_start
+                payload,
+                command_name="START_COVERAGE",
+                before_send=before_quiet_send,
+                on_transmitted=on_transmitted,
+                confirmation_cancel=confirmation_cancel,
             )
         else:
             await self._connection._async_send_user_payload(
-                payload, command_name="START_COVERAGE"
+                payload,
+                command_name="START_COVERAGE",
+                **dispatch_options(
+                    confirmation_cancel, require_current, on_transmitted
+                ),
             )
         if require_settings_readback:
             assert baseline_identity is not None
             assert session_id is not None
-            return await self._async_wait_for_coverage_readback(
-                Counter(coverage_command_goal_signatures(payload)),
-                floor_plan,
-                pre_dispatch_identity=baseline_identity,
-                expected_session_id=str(session_id),
-                command_payload=payload,
+            return await async_interruptible_read(
+                lambda: self._async_wait_for_coverage_readback(
+                    Counter(coverage_command_goal_signatures(payload)),
+                    floor_plan,
+                    pre_dispatch_identity=baseline_identity,
+                    expected_session_id=str(session_id),
+                    command_payload=payload,
+                ),
+                confirmation_cancel,
             )
         return None
 
@@ -412,139 +453,28 @@ class HermesCommands(HermesReads):
         checkpoint_initial_session: Callable[[str], Awaitable[None]] | None = None,
         session_id: UUID | None = None,
         expected_idle_revision: str | None = None,
+        confirmation_cancel: asyncio.Event | None = None,
+        on_transmitted: Callable[[], None] | None = None,
     ) -> CoverageReceipt | None:
-        """Start then update only our accepted, still-current native mission.
-
-        Neither write is retried. A partial failure stops only the generated
-        session, never an external replacement. Managed callers checkpoint its
-        identity before the first write, so restart can fence it.
-        """
-        commands = encode_mixed_coverage_commands(
-            mission_id=floor_plan.mission_id,
-            partition_id=floor_plan.partition_protocol_id,
-            region_ids=region_ids,
-            settings=settings,
-            modes=modes,
+        """Start and verify a mixed-mode mission."""
+        return await async_start_mixed_coverage(
+            self,
+            floor_plan,
+            region_ids,
+            settings,
+            modes,
+            first_room_name=first_room_name,
+            require_current=require_current,
+            require_owned=require_owned,
+            prepare_stop=prepare_stop,
+            rollback_stop=rollback_stop,
+            on_recovery_stop_transmitted=on_recovery_stop_transmitted,
+            checkpoint_initial_session=checkpoint_initial_session,
             session_id=session_id,
+            expected_idle_revision=expected_idle_revision,
+            confirmation_cancel=confirmation_cancel,
+            on_transmitted=on_transmitted,
         )
-        expected_goals = Counter(coverage_command_goal_signatures(commands.update))
-        require_current()
-        baseline_identity = await self._async_require_idle_native_session()
-        bootstrap = MixedCoverageBootstrap(
-            self, commands.session_id, baseline_identity, require_current
-        )
-        require_current()
-        if checkpoint_initial_session is not None:
-            await checkpoint_initial_session(bootstrap.session_hash)
-            # Durable persistence can yield to an external native start. Revoke
-            # this transaction before sending any bytes if ownership changed.
-            if await self._async_require_idle_native_session() != baseline_identity:
-                raise CoverageGuardError(CoverageGuardReason.IDENTITY_CHANGED)
-        await self._async_check_idle_session_revision(expected_idle_revision)
-        require_current()
-
-        try:
-            await self._connection._async_send_user_payload(
-                commands.initial, command_name="START_COVERAGE"
-            )
-            async with asyncio.timeout(180):
-                while True:
-                    require_current()
-                    identity = await self.async_get_cleaning_session_identity()
-                    state = await self.async_get_state()
-                    await bootstrap.async_observe(identity, state)
-                    if (
-                        identity
-                        and identity != baseline_identity
-                        and state.clean_under_way
-                        and room_name_key(state.current_area)
-                        == room_name_key(first_room_name)
-                    ):
-                        break
-                    await asyncio.sleep(2)
-                latest = await self.async_get_floor_plan()
-
-                if _floor_command_identity(latest) != _floor_command_identity(
-                    floor_plan
-                ):
-                    raise MaticError("Room map changed before coverage update")
-                current = await self.async_get_cleaning_session_identity()
-                if current == b"":
-                    require_current()
-                    raise MixedCoverageBootstrapEnded(identity, bootstrap.session_hash)
-                if current != identity:
-                    raise MaticError("Native mission changed before coverage update")
-                state = await self.async_get_state()
-                current = await self.async_get_cleaning_session_identity()
-                await bootstrap.async_observe(current, state)
-                if current != identity:
-                    raise MaticError("Native mission changed before coverage update")
-                if not state.clean_under_way or room_name_key(
-                    state.current_area
-                ) != room_name_key(first_room_name):
-                    raise MaticError("First room changed before coverage update")
-                require_current()
-                await self._connection._async_send_user_payload(
-                    commands.update, command_name="UPDATE_COVERAGE"
-                )
-                if await self.async_get_cleaning_session_identity() != identity:
-                    raise MaticError("Native mission changed after coverage update")
-                return await self._async_wait_for_mixed_coverage_readback(
-                    expected_goals,
-                    require_current=require_current,
-                    expected_identity=identity,
-                    command_payload=commands.update,
-                    floor_plan=floor_plan,
-                    expected_session_id=commands.session_id,
-                )
-        except MixedCoverageBootstrapEnded:
-            raise
-        except Exception, asyncio.CancelledError:
-            # Reconnection/read failure must not turn into an unowned STOP.
-            try:
-                require_owned()
-                current = await self.async_get_cleaning_session_identity()
-                require_owned()
-                if current and uuid_string(current) == commands.session_id:
-                    stop_fence_prepared = False
-                    stop_may_have_been_sent = False
-                    try:
-                        # A callback can install an in-memory fence before its
-                        # persistence await fails, so arrange rollback first.
-                        stop_fence_prepared = True
-                        await prepare_stop()
-                        require_owned()
-                        if await self.async_get_cleaning_session_identity() != current:
-                            raise MaticError(
-                                "Native mission changed before recovery STOP"
-                            )
-
-                        def note_stop_transmitted() -> None:
-                            nonlocal stop_may_have_been_sent
-                            if stop_may_have_been_sent:
-                                return
-                            stop_may_have_been_sent = True
-                            if on_recovery_stop_transmitted is not None:
-                                on_recovery_stop_transmitted()
-
-                        await self.async_send_user_command(
-                            UserCommand.STOP, on_transmitted=note_stop_transmitted
-                        )
-                        stop_fence_prepared = False
-                    except Exception, asyncio.CancelledError:
-                        if stop_fence_prepared and not stop_may_have_been_sent:
-                            try:
-                                await rollback_stop()
-                            except Exception, asyncio.CancelledError:
-                                _LOGGER.warning(
-                                    "Mixed coverage STOP fence rollback failed"
-                                )
-                        raise
-            except Exception:
-                _LOGGER.warning(
-                    "Mixed coverage recovery could not confirm safe ownership"
-                )
-            raise
 
     async def _async_wait_for_mixed_coverage_readback(
         self,
@@ -763,9 +693,9 @@ class HermesCommands(HermesReads):
                                     "coverage readback"
                                 )
                             latest_floor = await self.async_get_floor_plan()
-                            if _floor_command_identity(
+                            if floor_command_identity(
                                 latest_floor
-                            ) != _floor_command_identity(floor_plan):
+                            ) != floor_command_identity(floor_plan):
                                 raise MaticError(
                                     "Room map changed during coverage readback"
                                 )
@@ -889,6 +819,8 @@ class HermesCommands(HermesReads):
         require_idle: bool = True,
         require_current: Callable[[], None] | None = None,
         expected_idle_revision: str | None = None,
+        confirmation_cancel: asyncio.Event | None = None,
+        on_transmitted: Callable[[], None] | None = None,
     ) -> None:
         """Start an official drawn-circle custom-area coverage command.
 
@@ -905,12 +837,16 @@ class HermesCommands(HermesReads):
             session_id=session_id,
         )
         if session_id is not None and require_idle:
-            await self._async_require_idle_native_session()
+            await async_interruptible_read(
+                self._async_require_idle_native_session, confirmation_cancel
+            )
         await self._async_check_idle_session_revision(expected_idle_revision)
         if require_current is not None:
             require_current()
         await self._connection._async_send_user_payload(
-            payload, command_name="START_CUSTOM_COVERAGE"
+            payload,
+            command_name="START_CUSTOM_COVERAGE",
+            **dispatch_options(confirmation_cancel, require_current, on_transmitted),
         )
 
     async def async_set_binary_setting(self, setting: str, enabled: bool) -> None:

@@ -7,6 +7,7 @@ under the same leases and checks.
 
 from __future__ import annotations
 
+import asyncio
 import math
 from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING, Any
@@ -23,9 +24,11 @@ from .client import (
     MaticError,
     QueueAction,
     QueueChangeError,
+    QueueChangeUnconfirmed,
     Room,
     SinkLocationUnavailableError,
     StainKind,
+    StartConfirmation,
     UserCommand,
     encode_posture,
     queue_session_tag,
@@ -43,8 +46,10 @@ from .plan_model import (
 )
 from .queue_edit import QueueTarget, resolve_queue_target, saved_area_names
 from .queue_revision import queue_revision
-from .robot_commands import RobotCommands, enum_option
+from .robot_commands import MotionFence, RobotCommands, enum_option
+from .run_control import ManagedMotionReplacedError
 from .slam_view_data import map_session_key
+from .start_pause import ManagedStart
 from .viewpoints import NO_GO_MARGIN_METERS, near_no_go_zone, readable_zones
 
 if TYPE_CHECKING:
@@ -84,14 +89,85 @@ class RobotControls(RobotCommands):
             # STOP needs admission, its fence and the dock watcher.
             raise ValueError("Send STOP through admit_stop and async_send_stop")
         serial_number = self._session.info.serial_number
+        control = self._plans.control
+        if command is UserCommand.PAUSE:
+            control.interrupt_confirmations(serial_number, pausing=True)
         if command is UserCommand.RESUME:
             self._require_no_pending_stop_dispatch(serial_number)
         fence = await self.async_admit_motion()
+        if command in (UserCommand.PAUSE, UserCommand.RESUME):
+            start = control.actor(serial_number).start_confirmation
+            if start is not None and await self._async_control_start(
+                command, fence, start
+            ):
+                await self._session.heartbeat.async_request_refresh()
+                return
         async with self.motion_lease(fence, take_motion=False):
             if command is UserCommand.RESUME:
                 self._require_no_pending_stop_dispatch(serial_number)
             await self._session.client.async_send_user_command(command)
             await self._session.heartbeat.async_request_refresh()
+
+    async def _async_control_start(
+        self, command: UserCommand, fence: MotionFence, start: StartConfirmation
+    ) -> bool:
+        """Send Pause or Resume during readback without taking the start's lease."""
+        serial = fence.serial_number
+        control = self._plans.control
+        epoch = control.command_admission_epoch(serial)
+        pausing = command is UserCommand.PAUSE
+        written = False
+
+        def require_current() -> None:
+            self.require_fence(fence)
+            control.require_command_admission(serial, expected_epoch=epoch)
+            if not pausing:
+                self._require_no_pending_stop_dispatch(serial)
+            if start.is_set() or control.actor(serial).start_confirmation is not start:
+                raise ManagedMotionReplacedError("The start was superseded")
+
+        async def before_send() -> None:
+            require_current()
+            start.control_idle.clear()
+
+        def transmitted() -> None:
+            nonlocal written
+            start.control_idle.set()
+            written = True
+            if not pausing:
+                start.resume()
+            # A slow acknowledgement must not hold the next command back.
+            start.wire.release()
+
+        await start.wire.acquire()
+        try:
+            require_current()
+            if not start.transmitted:
+                if not isinstance(start, ManagedStart):
+                    # A direct request has no plan to hold for Resume.
+                    if pausing:
+                        start.set()
+                    return False
+                if not pausing:
+                    # There is no native mission to resume yet.
+                    start.resume()
+                    return True
+            already_paused = start.paused
+            if pausing:
+                start.pause()
+            try:
+                await self._session.client.async_send_user_command(
+                    command, before_send=before_send, on_transmitted=transmitted
+                )
+            except BaseException:
+                if pausing and not written and not already_paused:
+                    start.resume()
+                raise
+        finally:
+            if not written:
+                start.control_idle.set()
+                start.wire.release()
+        return True
 
     def holds_task(self) -> bool:
         """Return whether the robot holds a task a sink summon would join."""
@@ -294,6 +370,7 @@ class RobotControls(RobotCommands):
         a later leg of a plan run, changes the run's waiting legs instead.
         """
         serial_number = self._session.info.serial_number
+        confirmation_cancel = self._plans.control.confirmation_signal(serial_number)
         floor_plan = self.current_floor_plan()
         actor = self._plans.control.actor(serial_number)
         editor = actor.queue_editor
@@ -340,6 +417,7 @@ class RobotControls(RobotCommands):
                 revision_current=revision_current if revision is not None else None,
                 cleaning_mode=cleaning_mode,
                 coverage_setting=coverage_setting,
+                confirmation_cancel=confirmation_cancel,
             )
             return
         if editor is None:
@@ -350,11 +428,19 @@ class RobotControls(RobotCommands):
                 target.name,
             )
         async with self._plans.control.external_command(serial_number):
+            if confirmation_cancel.is_set():
+                raise validation_error(
+                    "The command was superseded before it could run",
+                    "command_superseded",
+                )
             try:
                 await editor.async_edit(
                     action,
                     target,
-                    revision_current=revision_current if revision is not None else None,
+                    revision_current=lambda: (
+                        not confirmation_cancel.is_set()
+                        and (revision is None or revision_current())
+                    ),
                     cleaning_mode=cleaning_mode,
                     coverage_setting=coverage_setting,
                 )
@@ -372,6 +458,7 @@ class RobotControls(RobotCommands):
         coverage_setting: CoverageSetting | None,
         expected: bytes | None,
         revision_current: Callable[[], bool] | None,
+        confirmation_cancel: asyncio.Event,
     ) -> None:
         """Change a room in the robot's own queue of the running clean."""
         serial_number = self._session.info.serial_number
@@ -379,6 +466,11 @@ class RobotControls(RobotCommands):
             raise _queue_error("no_clean_running", target.name)
         # The robot keeps the task, so the plan run driving it keeps ownership.
         async with self._plans.control.external_command(serial_number):
+            if confirmation_cancel.is_set():
+                raise validation_error(
+                    "The command was superseded before it could run",
+                    "command_superseded",
+                )
             if not self._session.state.value.operational.cleaning or (
                 revision_current is not None and not revision_current()
             ):
@@ -399,6 +491,7 @@ class RobotControls(RobotCommands):
                     [target],
                     tracked=False,
                 )
+            run_id = self._plans.ledger.active_run_id(serial_number)
             try:
                 await self._session.client.async_change_queue(
                     self.current_floor_plan(plan_floor_token(floor_plan)),
@@ -407,12 +500,26 @@ class RobotControls(RobotCommands):
                     **({"expected": expected} if expected else {}),
                     cleaning_mode=cleaning_mode,
                     coverage_setting=coverage_setting,
+                    confirmation_cancel=confirmation_cancel,
                     on_finished=finished_room_recorder(
                         self._plans.repository, serial_number
                     ),
                 )
             except QueueChangeError as err:
                 raise _queue_error(err.reason, target.name) from err
+            except QueueChangeUnconfirmed as err:
+                self._fire_queue_changed(
+                    action,
+                    QueueTarget("room", target.id, target.name),
+                    run_id,
+                    confirmed=False,
+                )
+                raise HomeAssistantError(
+                    f"The robot did not confirm the skip of {target.name}",
+                    translation_domain=DOMAIN,
+                    translation_key="queue_change_unconfirmed",
+                    translation_placeholders={"room": target.name},
+                ) from err
             except (MaticError, ValueError) as err:
                 raise HomeAssistantError(
                     f"The robot did not take the change to {target.name}",
@@ -420,7 +527,6 @@ class RobotControls(RobotCommands):
                     translation_key="queue_change_failed",
                     translation_placeholders={"room": target.name},
                 ) from err
-        run_id = self._plans.ledger.active_run_id(serial_number)
         if action is QueueAction.SKIP and run_id is not None:
             await self._plans.ledger.async_note_room_skipped(
                 serial_number, run_id, target.id
@@ -431,7 +537,12 @@ class RobotControls(RobotCommands):
         await self._session.heartbeat.async_request_refresh()
 
     def _fire_queue_changed(
-        self, action: QueueAction, target: QueueTarget, run_id: str | None
+        self,
+        action: QueueAction,
+        target: QueueTarget,
+        run_id: str | None,
+        *,
+        confirmed: bool | None = None,
     ) -> None:
         """Announce a queue change with the room or area it changed."""
         self._hass.bus.async_fire(
@@ -442,6 +553,7 @@ class RobotControls(RobotCommands):
                 f"{target.kind}_id": target.id,
                 target.kind: target.name,
                 "run_id": run_id,
+                **({"confirmed": confirmed} if confirmed is not None else {}),
             },
         )
 
