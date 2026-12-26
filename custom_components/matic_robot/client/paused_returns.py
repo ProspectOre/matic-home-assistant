@@ -11,7 +11,7 @@ from .models import RobotOperationalState
 # On firmware v189.8 a robot on its way home reported 104 and 105, stood in
 # front of its dock for two minutes with 105 alone, then drove on. The Matic
 # app said "Docking" throughout.
-_CLEAN_ENDED = 105
+CLEAN_ENDED = 105
 # Parked (109), a stop's countdown (223) and pauses are not that wait.
 _STAYING_PUT = frozenset({109, 120, 200, 223, 302})
 # A robot that never drives on reads as idle again, so it can be sent home.
@@ -28,7 +28,7 @@ class PausedReturns:
     def observe(self, state: RobotOperationalState) -> RobotOperationalState:
         """Record one report and return it, still returning during a wait."""
         if (
-            _CLEAN_ENDED not in state.state_codes
+            CLEAN_ENDED not in state.state_codes
             or state.cleaning
             or state.is_charging
             or state.blocking_error_codes

@@ -13,6 +13,7 @@ from .models import (
     CuesVoiceStatus,
     RobotOperationalState,
 )
+from .paused_returns import CLEAN_ENDED
 from .proto.hermes_pb2 import KabukiOutputWire
 from .telemetry_fields import (
     TELEMETRY_NESTED_MAX_BYTES,
@@ -68,6 +69,11 @@ _CUES_GESTURES_BY_FIELD = {
 # 301 on the drive, then 300 alone until it was refilled, with 119 throughout.
 _HEADING_TO_SINK = 301
 _WAITING_FOR_REFILL = 300
+_REFILLING = frozenset({_HEADING_TO_SINK, _WAITING_FOR_REFILL})
+_NAVIGATING = 104
+_PARKED = 109
+_CLEANING = 119
+_LOW_CHARGE = 206
 _BAG_MISSING_ERROR = 205
 _BAG_FULL_ERROR = 206
 _OPERATIONAL_STATE_MAX_BYTES = 256 * 1024
@@ -102,6 +108,23 @@ def decode_robot_name(payload: bytes) -> str:
     return decode_text_from_fields(fields, 3) or ""
 
 
+def _returning(states: tuple[int, ...]) -> bool:
+    """Return whether the robot drives home, or to a place it was sent to.
+
+    104 is only the app's "navigating". Every recorded drive home from a clean
+    had 105 beside it, or got it within 8 seconds. Drives inside a clean and to
+    the sink had none. Parked, at the end of a Go to room, is no drive. No
+    drive home on a low charge was recorded, so that one needs no 105.
+    """
+    if _NAVIGATING not in states:
+        return False
+    if _CLEANING in states:
+        return _REFILLING.isdisjoint(states) and (
+            CLEAN_ENDED in states or _LOW_CHARGE in states
+        )
+    return CLEAN_ENDED in states or _PARKED not in states
+
+
 def decode_operational_state(payload: bytes) -> RobotOperationalState:
     """Decode the verified subset of Matic's internal Kabuki output."""
     fields = bounded_fields(
@@ -131,13 +154,10 @@ def decode_operational_state(payload: bytes) -> RobotOperationalState:
         error_codes=tuple(wire.errors),
         charging_idle=106 in states,
         charging=107 in states,
-        low_charge=206 in states,
+        low_charge=_LOW_CHARGE in states,
         paused=any(code in states for code in (120, 200, 302)),
-        cleaning=119 in states,
-        # 104 is the app's "navigating", which a clean's drive to the sink
-        # sets too.
-        returning=104 in states
-        and not (119 in states and (heading_to_sink or waiting_for_refill)),
+        cleaning=_CLEANING in states,
+        returning=_returning(states),
         software_version=decode_text_from_fields(fields, 4),
         release_channel=decode_text_from_fields(fields, 5),
         current_area=decode_text_from_fields(fields, 16),
