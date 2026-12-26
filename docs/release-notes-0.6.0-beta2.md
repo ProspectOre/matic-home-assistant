@@ -1,0 +1,58 @@
+# Matic 0.6 beta 2
+
+Guides: [Matic Map](map.md), [schedules](schedules.md), [features](features.md) and [actions](actions.md).
+
+These are the changes since beta 1. If you are coming from 0.5, read
+[Before you update](release-notes-0.6.0-beta1.md#before-you-update) and
+[everything new in 0.6](release-notes-0.6.0-beta1.md) first.
+
+## Highlights
+
+- **Start a plan at set times, without an automation.** Pick the plan, the days and
+  the time. Home Assistant starts it.
+- **One place for every schedule.** Plans, rooms and water refills are together at the
+  top of **Plans**, with the next clean, the whole week and a switch for each.
+
+The new plan schedules have only been tried on a simulated robot; see
+[what is untested](#not-yet-tried-on-a-real-robot).
+
+## Schedules
+
+- **Moved.** **Schedules** is now at the top of **Plans**. It was in Robot settings.
+- **One Add.** It takes a plan, rooms or a water refill, then the days and time. A
+  plan's own page shows its times and can add one.
+- **Who starts what.** The robot runs rooms and refills by itself, even when Home
+  Assistant is off. Home Assistant starts plans, so it has to be running then.
+- **A scheduled plan never interrupts a clean**, a paused one included. If the robot is
+  busy or offline, or every room in the plan is occupied, the plan waits up to an hour
+  and is then skipped. Its schedule says why.
+- **The robot's own schedule goes first** when both are set for about the same minute.
+- **Never twice for one time.** If Home Assistant was off, it starts the plan when it
+  is back within the hour. A start that a restart cuts off isn't repeated.
+- **A half-filled schedule isn't lost.** Going to another tab asks first.
+- **Deleting a plan deletes its schedules.** Matic Map says so before you confirm.
+
+[Schedules](schedules.md) has all the rules.
+
+## Home Assistant
+
+- **Calendar.** The **Robot schedules** calendar is now called **Schedules** and also
+  shows scheduled plans. Its entity ID is the same.
+- **Activity** says **Started by its schedule** for a plan that a schedule started.
+- **Assist.** The schedules tool lists scheduled plans too.
+
+## Before you update from beta 1
+
+- **Automations that start a plan at set times** keep working. If you add a schedule for
+  the same plan and time, turn the automation off, or the plan can run twice.
+- **Going back to beta 1.** Beta 1 doesn't start scheduled plans. The robot's own
+  schedules keep running.
+
+## Not yet tried on a real robot
+
+If something goes wrong for you, please
+[open an issue](https://github.com/ProspectOre/matic-home-assistant/issues/new/choose).
+
+- **A scheduled plan starting at its time**, waiting for a busy robot, and being skipped.
+- What the [beta 1 notes](release-notes-0.6.0-beta1.md#not-yet-tried-on-a-real-robot)
+  list as untried.

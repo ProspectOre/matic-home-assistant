@@ -1,7 +1,7 @@
 # Roadmap
 
 [Releases](https://github.com/ProspectOre/matic-home-assistant/releases) ·
-[0.6 beta 1 draft notes](release-notes-0.6.0-beta1.md) · [Compatibility](firmware-compatibility.md)
+[0.6 beta 1 notes](release-notes-0.6.0-beta1.md) · [Compatibility](firmware-compatibility.md)
 
 What is planned, with what each item waits on. Nothing here is a promise or a
 date. 0.6 is built and tested on `release/0.6`; `main` holds the 0.5 stable
@@ -9,18 +9,24 @@ line. The `PRO-` numbers are the maintainer's tracker, which is not public: to
 discuss an item, open a
 [feature request](https://github.com/ProspectOre/matic-home-assistant/issues/new?template=feature_request.yml).
 
-## Before 0.6 beta 1
+## 0.6 beta 1
 
-Everything planned for beta 1 is built and in the
-[draft notes](release-notes-0.6.0-beta1.md). The newest parts worked on a real
-robot: renaming, deleting photos, zones, Matic schedules and cleaning a stain.
-The notes list what has run on the
+Published on December 25, 2026, for testing. 0.5 is still the stable release. Its
+[notes](release-notes-0.6.0-beta1.md) list what has run on the
 [simulated robot only](release-notes-0.6.0-beta1.md#not-yet-tried-on-a-real-robot).
+
+## Before 0.6 beta 2
+
+[Schedules](schedules.md) for plans, rooms and refills are together in **Plans**, and
+Home Assistant can start a plan at set times. This is built and in the
+[draft notes](release-notes-0.6.0-beta2.md). It waits on one scheduled plan starting
+on a real robot, and on what beta 1 testers find.
 
 ## Before 0.6 is stable
 
 | Check | Why |
 | --- | --- |
+| What the beta notes list as tried on the simulated robot only | Shows that it works on a real robot |
 | [Upgrade drill](upgrade-drill.md) on the final commit, and a backup restored on a real host (PRO-75) | 0.6 changes the saved-map store, and 0.5 can't read the new one |
 | [Installed check](installed-check.md) on the candidate (PRO-74) | Shows what a real host installed and loaded |
 | Live updates when messages are lost, or from a robot that never serves the state subscription (PRO-130, PRO-131) | Tested on the simulated robot only. Reconnects have been seen on a real robot |
