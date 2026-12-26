@@ -29,7 +29,7 @@ def test_release_versions_and_links_are_consistent() -> None:
     hacs = json.loads((ROOT / "hacs.json").read_text())
     project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
 
-    assert manifest["version"] == "0.6.0b1"
+    assert manifest["version"] == "0.6.0b2"
     assert project["version"] == manifest["version"]
     assert hacs["homeassistant"] == "2026.10.0"
     # HACS installs the zip a release carries; the default branch has no panel.
