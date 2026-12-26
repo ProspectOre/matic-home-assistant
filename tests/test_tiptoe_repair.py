@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 from homeassistant.helpers import issue_registry as ir
-from pytest_homeassistant_custom_component.common import MockEntityPlatform
+from pytest_homeassistant.common import MockEntityPlatform
 
 from custom_components.matic_robot.client import MaticError, Tiptoe
 from custom_components.matic_robot.const import DOMAIN

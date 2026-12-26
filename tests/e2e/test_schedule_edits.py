@@ -9,8 +9,8 @@ from uuid import UUID
 import pytest
 from grpclib.const import Status
 from homeassistant.core import HomeAssistant
-from pytest_homeassistant_custom_component.common import MockConfigEntry
-from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
+from pytest_homeassistant.common import MockConfigEntry
+from pytest_homeassistant.typing import ClientSessionGenerator
 
 from custom_components.matic_robot.client import MaticHermesClient, schedule_edits
 from custom_components.matic_robot.http import SCHEDULES_API_URL

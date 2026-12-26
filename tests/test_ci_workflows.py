@@ -148,7 +148,7 @@ def test_live_server_imports_without_pytest() -> None:
             "import importlib",
             "import sys",
             "sys.modules['pytest'] = None",
-            "sys.modules['pytest_homeassistant_custom_component'] = None",
+            "sys.modules['pytest_homeassistant'] = None",
             "importlib.import_module('tests.live.server')",
         )
     )

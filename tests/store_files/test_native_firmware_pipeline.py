@@ -13,7 +13,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.loader import DATA_CUSTOM_COMPONENTS
 from homeassistant.setup import async_setup_component
 from homeassistant.util.yaml import load_yaml
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.matic_robot.const import DOMAIN
 from custom_components.matic_robot.firmware import ANALYSIS_VERSION, FirmwareTracker

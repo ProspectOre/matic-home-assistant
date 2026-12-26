@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 from homeassistant.core import HomeAssistant
-from pytest_homeassistant_custom_component.common import (
+from pytest_homeassistant.common import (
     MockModule,
     get_test_config_dir,
     mock_integration,

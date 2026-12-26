@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 from homeassistant.exceptions import ServiceValidationError
-from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
+from pytest_homeassistant.typing import ClientSessionGenerator
 
 from custom_components.matic_robot import leg_finish
 from custom_components.matic_robot.client import queue_progress

@@ -8,7 +8,7 @@ from uuid import UUID
 
 import pytest
 from homeassistant.core import HomeAssistant
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from .hermes_sim import RunningSimulator, SimulatedRobot
 from .sim_mission import SimFloor, displayed_mission, map_pages, two_room_floor

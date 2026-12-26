@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from unittest.mock import patch
 
-from pytest_homeassistant_custom_component.common import async_fire_time_changed_exact
+from pytest_homeassistant.common import async_fire_time_changed_exact
 
 from custom_components.matic_robot.wifi_survey import (
     SAVE_DELAY_SECONDS,
