@@ -139,8 +139,8 @@ def _kept_rooms(plan: PlanRun, monkeypatch: pytest.MonkeyPatch) -> list[Room]:
     change = client.async_end_after_current_room
     kept: list[Room] = []
 
-    async def confirmed(*args: Any) -> QueueChange:
-        confirmed_change = await change(*args)
+    async def confirmed(*args: Any, **kwargs: Any) -> QueueChange:
+        confirmed_change = await change(*args, **kwargs)
         kept.append(confirmed_change.current)
         return confirmed_change
 

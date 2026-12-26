@@ -43,6 +43,8 @@ class RobotActor:
     cancel_event: asyncio.Event = field(default_factory=asyncio.Event)
     confirmation_cancel: asyncio.Event = field(default_factory=asyncio.Event)
     start_confirmation: StartConfirmation | None = None
+    # The queue edit holding the command lock, if one is being confirmed.
+    queue_confirmation: StartConfirmation | None = None
     finish_room_event: asyncio.Event = field(default_factory=asyncio.Event)
     motion_generation: int = 0
     stop_request_generation: int = 0

@@ -138,7 +138,14 @@ async def test_robot_commands_end_the_mission_on_the_run_floor(hass):
         leases.append((serial_number, token))
         yield
 
+    signal = asyncio.Event()
+
+    @asynccontextmanager
+    async def confirming_queue_edit(serial_number):
+        yield signal
+
     control.managed_command = managed_command
+    control.confirming_queue_edit = confirming_queue_edit
 
     await commands.async_end_after_current_room(7, "floor", b"ours")
 
@@ -146,7 +153,7 @@ async def test_robot_commands_end_the_mission_on_the_run_floor(hass):
 
     commands.current_floor_plan.assert_called_once_with("floor")
     entry.runtime_data.session.client.async_end_after_current_room.assert_awaited_once_with(
-        FLOOR, b"ours", ANY
+        FLOOR, b"ours", ANY, confirmation_cancel=signal
     )
 
 
@@ -174,6 +181,8 @@ async def test_a_finish_request_ends_the_mission_only_when_the_robot_takes_it(
         end,
         lambda: identity,
         finished.append,
+        MagicMock(),
+        asyncio.Event(),
     )
 
     assert finished == ([None if error else KEPT] if ended else [])
@@ -244,6 +253,8 @@ async def test_a_finish_request_waits_while_the_robot_is_between_rooms(monkeypat
         end,
         lambda: b"ours",
         finished.append,
+        MagicMock(),
+        asyncio.Event(),
     )
 
     assert end.await_count == 3

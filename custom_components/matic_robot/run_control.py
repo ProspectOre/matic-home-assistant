@@ -75,8 +75,10 @@ class RunControl:
         actor = self.actor(serial_number)
         actor.confirmation_cancel.set()
         actor.confirmation_cancel = asyncio.Event()
-        if not pausing and actor.start_confirmation is not None:
-            actor.start_confirmation.set()
+        if not pausing:
+            for signal in (actor.start_confirmation, actor.queue_confirmation):
+                if signal is not None:
+                    signal.set()
 
     @contextmanager
     def confirming_start(
@@ -90,6 +92,18 @@ class RunControl:
         finally:
             if actor.start_confirmation is confirmation:
                 actor.start_confirmation = None
+
+    @asynccontextmanager
+    async def confirming_queue_edit(
+        self, serial: str
+    ) -> AsyncIterator[StartConfirmation]:
+        """Expose the queue edit that holds the command lock to Pause and Stop."""
+        edit = self.actor(serial).queue_confirmation = StartConfirmation()
+        try:
+            yield edit
+        finally:
+            self.actor(serial).queue_confirmation = None
+            await edit.control_idle.wait()
 
     def confirmation_signal(self, serial_number: str) -> asyncio.Event:
         """Capture before admission so a queued command sees a later Pause or Stop."""

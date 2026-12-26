@@ -62,7 +62,11 @@ from .hermes_reads import HermesReads
 from .mixed_commands import async_start_mixed_coverage
 from .models import FloorPlan, Room
 from .queue_progress import FinishedRooms, QueueChange
-from .readback import async_confirm_readback, async_interruptible_read
+from .readback import (
+    async_confirm_readback,
+    async_interruptible_read,
+    async_stop_interruptible_read,
+)
 from .telemetry import (
     decode_binary_state,
     decode_deep_mop_state,
@@ -333,7 +337,10 @@ class HermesCommands(HermesReads):
                     else None,
                 ),
             )
-            return await async_interruptible_read(confirm_queue, confirmation_cancel)
+            # A paused robot still shows its queue, so only Stop ends this read.
+            return await async_stop_interruptible_read(
+                confirm_queue, confirmation_cancel
+            )
         except (MaticError, TimeoutError) as err:
             if transmitted:
                 raise QueueChangeUnconfirmed(
@@ -348,6 +355,7 @@ class HermesCommands(HermesReads):
         floor_plan: FloorPlan,
         identity: bytes,
         on_finished: FinishedRooms | None = None,
+        confirmation_cancel: asyncio.Event | None = None,
     ) -> QueueChange:
         """Skip every room still waiting in mission ``identity``.
 
@@ -360,6 +368,7 @@ class HermesCommands(HermesReads):
             None,
             expected=identity,
             on_finished=on_finished,
+            confirmation_cancel=confirmation_cancel,
         )
 
     async def async_start_coverage(

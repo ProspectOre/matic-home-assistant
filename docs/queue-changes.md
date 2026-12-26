@@ -27,11 +27,11 @@ actions:
       room: Kitchen
 ```
 
-For a room in the robot's queue, the action returns once the robot's own plan
-shows the change, usually within 20 seconds, and fails if the robot doesn't
-confirm it within 45 seconds. Every change fires `matic_robot_queue_changed`
-with `action`, `room_id` and `room` (`area_id` and `area` for a custom area)
-and, during a plan run, its `run_id`.
+For a room in the robot's queue, the action returns once the robot's own plan shows
+the change, usually within 20 seconds, and fails if the robot doesn't confirm it
+within 45 seconds. A Stop ends that wait, a Pause doesn't. Every change fires
+`matic_robot_queue_changed` with `action`, `room_id` and `room` (`area_id` and
+`area` for a custom area) and, during a plan run, its `run_id`.
 
 ## Matic Map
 

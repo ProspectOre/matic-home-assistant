@@ -252,6 +252,7 @@ class _LegRun:
     dropped_ids: frozenset[str] | None = None
     room_observer: observation.LegOutcomeObserver | None = None
     finish_task: asyncio.Task[None] | None = None
+    finish_deferred: asyncio.Event = field(default_factory=asyncio.Event)
     observed_ids: set[str] = field(default_factory=set)
     # Room id to the robot's (ended_at, duration_seconds) for its credit.
     credited: dict[str, RoomCredit] = field(default_factory=dict)
@@ -436,6 +437,8 @@ class _LegRun:
                     ),
                     lambda: self.native_identity,
                     self.end_after,
+                    self.robot,
+                    self.finish_deferred,
                 )
             )
         self.dispatch = replace(dispatch, native_identity=self.native_identity)
@@ -569,7 +572,9 @@ class _LegRun:
     async def async_enter_room(self, room: CleaningRoom) -> None:
         """Make ``room`` the active room once the run still owns the task."""
         await observation.async_wait_with_native_identity(
-            lambda: async_request_settled(self.finish_task, self.finish_room_event),
+            lambda: async_request_settled(
+                self.finish_task, self.finish_room_event, self.finish_deferred
+            ),
             self.robot.session_identity,
             self.native_identity,
             cancel_event=self.cancel_event,

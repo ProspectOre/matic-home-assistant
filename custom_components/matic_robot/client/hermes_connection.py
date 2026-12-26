@@ -348,6 +348,7 @@ class HermesConnection:
                         if confirmation and command_name in (
                             "START_COVERAGE",
                             "START_CUSTOM_COVERAGE",
+                            "UPDATE_QUEUE",
                         ):
                             confirmation.transmitted = True
                         if on_transmitted is not None:

@@ -60,6 +60,10 @@ if TYPE_CHECKING:
 type _Navigation = Callable[[FloorPlan], Awaitable[None]]
 
 
+class _ConfirmationEnded(Exception):
+    """The command being confirmed gave its lease back before this one was sent."""
+
+
 class RobotControls(RobotCommands):
     """User commands, navigation, queue changes and the photo snap."""
 
@@ -109,10 +113,7 @@ class RobotControls(RobotCommands):
             self._require_no_pending_stop_dispatch(serial_number)
         fence = await self.async_admit_motion()
         if command in (UserCommand.PAUSE, UserCommand.RESUME):
-            start = self._plans.control.actor(serial_number).start_confirmation
-            if start is not None and await self._async_control_start(
-                command, fence, start
-            ):
+            if await self._async_control_unconfirmed(command, fence):
                 await self._session.heartbeat.async_request_refresh()
                 return
         async with self.motion_lease(fence, take_motion=False):
@@ -131,6 +132,25 @@ class RobotControls(RobotCommands):
                 )
             await self._session.heartbeat.async_request_refresh()
 
+    async def _async_control_unconfirmed(
+        self, command: UserCommand, fence: MotionFence
+    ) -> bool:
+        """Send Pause or Resume while a sent start or queue edit holds the lease."""
+        actor = self._plans.control.actor(fence.serial_number)
+        edit = actor.queue_confirmation
+        if edit is not None and command is UserCommand.PAUSE:
+            async with edit.wire:
+                if not edit.transmitted:
+                    # An edit still in its checks must not follow the Pause.
+                    edit.set()
+        signal = actor.start_confirmation or actor.queue_confirmation
+        if signal is None or (signal is edit and not edit.transmitted):
+            return False
+        try:
+            return await self._async_control_start(command, fence, signal)
+        except _ConfirmationEnded:
+            return False
+
     async def _async_control_start(
         self, command: UserCommand, fence: MotionFence, start: StartConfirmation
     ) -> bool:
@@ -146,8 +166,11 @@ class RobotControls(RobotCommands):
             control.require_command_admission(serial, expected_epoch=epoch)
             if not pausing:
                 self._require_no_pending_stop_dispatch(serial)
-            if start.is_set() or control.actor(serial).start_confirmation is not start:
+            if start.is_set():
                 raise ManagedMotionReplacedError("The start was superseded")
+            actor = control.actor(serial)
+            if start not in (actor.start_confirmation, actor.queue_confirmation):
+                raise _ConfirmationEnded
 
         async def before_send() -> None:
             require_current()
@@ -510,8 +533,9 @@ class RobotControls(RobotCommands):
         serial_number = self._session.info.serial_number
         if not self._session.state.value.operational.cleaning:
             raise _queue_error("no_clean_running", target.name)
+        control = self._plans.control
         # The robot keeps the task, so the plan run driving it keeps ownership.
-        async with self._plans.control.external_command(serial_number):
+        async with control.external_command(serial_number):
             if confirmation_cancel.is_set():
                 raise validation_error(
                     "The command was superseded before it could run",
@@ -539,18 +563,19 @@ class RobotControls(RobotCommands):
                 )
             run_id = self._plans.ledger.active_run_id(serial_number)
             try:
-                await self._session.client.async_change_queue(
-                    self.current_floor_plan(plan_floor_token(floor_plan)),
-                    action,
-                    target,
-                    **({"expected": expected} if expected else {}),
-                    cleaning_mode=cleaning_mode,
-                    coverage_setting=coverage_setting,
-                    confirmation_cancel=confirmation_cancel,
-                    on_finished=finished_room_recorder(
-                        self._plans.repository, serial_number
-                    ),
-                )
+                async with control.confirming_queue_edit(serial_number) as confirmation:
+                    await self._session.client.async_change_queue(
+                        self.current_floor_plan(plan_floor_token(floor_plan)),
+                        action,
+                        target,
+                        **({"expected": expected} if expected else {}),
+                        cleaning_mode=cleaning_mode,
+                        coverage_setting=coverage_setting,
+                        confirmation_cancel=confirmation,
+                        on_finished=finished_room_recorder(
+                            self._plans.repository, serial_number
+                        ),
+                    )
             except QueueChangeError as err:
                 raise _queue_error(err.reason, target.name) from err
             except QueueChangeUnconfirmed as err:

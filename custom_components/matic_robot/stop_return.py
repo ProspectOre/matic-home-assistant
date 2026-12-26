@@ -190,9 +190,11 @@ async def async_clear_ownerless_stop_if_settled(
 class _Settlement(Enum):
     """What one settlement sample lets the watcher do."""
 
-    ABANDON = auto()  # Replacement work or a lost fence: the firmware keeps STOP.
+    ABANDON = auto()  # Another command owns the robot: the firmware keeps STOP.
+    MOVING = auto()  # Replacement work, or a late report of the stopped task.
     WAIT = auto()
     REFRESH = auto()  # Refresh state before the next sample.
+    SETTLING = auto()  # The robot said the task ended but is not at rest yet.
     DOCKED = auto()  # Already home: settle without DOCK.
     DOCK = auto()
 
@@ -200,16 +202,16 @@ class _Settlement(Enum):
 async def _async_sample_settlement(
     client: StopReturnClient,
     cached_state: str,
-    owns_settled_stop: Callable[[], bool],
+    objection: Callable[[], _Settlement | None],
 ) -> _Settlement:
     """Classify a settled-looking STOP from the robot's own evidence.
 
     Runs under the command lock. A replacement invalidates the fence before
-    waiting for that lock, so ownership is rechecked before the native reads
+    waiting for that lock, so ``objection`` is asked before the native reads
     and again before acting on them: a late inactive result cannot DOCK.
     """
-    if not owns_settled_stop():
-        return _Settlement.ABANDON
+    if (objected := objection()) is not None:
+        return objected
     fresh = await _async_native_settled_state(
         client.async_get_active_cleaning_session_state, client.async_get_state
     )
@@ -220,14 +222,14 @@ async def _async_sample_settlement(
         if cached_state in HOMEWARD_STATES:
             return _Settlement.REFRESH
         return _Settlement.WAIT
+    if (objected := objection()) is not None:
+        return objected
     if fresh in REPLACEMENT_STATES:
-        return _Settlement.ABANDON
+        return _Settlement.MOVING
     if fresh not in DOCKED_STATES and fresh != SETTLED_STATE:
         # A failed, opaque or still-returning snapshot is not permission to
         # DOCK or clear the fence; the next fresh sample can settle it.
-        return _Settlement.REFRESH
-    if not owns_settled_stop():
-        return _Settlement.ABANDON
+        return _Settlement.REFRESH if fresh == "unknown" else _Settlement.SETTLING
     return _Settlement.DOCKED if fresh in DOCKED_STATES else _Settlement.DOCK
 
 
@@ -299,7 +301,8 @@ async def async_dock_when_stop_settles(
     transition_grace_deadline = min(
         deadline, started + DOCK_SETTLE_TRANSITION_GRACE_SECONDS
     )
-    settled_state_observed = False
+    # Only the robot's own answer proves this: cached state can predate the start.
+    task_ended = False
     settle = (
         on_docked
         if stop_fence_token is None
@@ -324,11 +327,12 @@ async def async_dock_when_stop_settles(
             or manager.control.stop_fence_token(serial_number) == stop_fence_token
         )
 
-    def owns_settled_stop() -> bool:
-        if not owns_stop_fence():
-            return False
+    def objection() -> _Settlement | None:
+        """Return why the robot may not be docked on what is known now."""
         latest = hass.states.get(entity_id)
-        return latest is not None and latest.state not in REPLACEMENT_STATES
+        if latest is None or not owns_stop_fence():
+            return _Settlement.ABANDON
+        return _Settlement.MOVING if latest.state in REPLACEMENT_STATES else None
 
     try:
         while True:
@@ -338,17 +342,11 @@ async def async_dock_when_stop_settles(
             step = _Settlement.WAIT
             state = hass.states.get(entity_id)
             if state is not None and state.state in REPLACEMENT_STATES:
-                # The first state read commonly still reflects the task that
-                # accepted STOP. Refresh through that bounded transition edge;
-                # a later or persistent cleaning state is replacement motion.
-                if settled_state_observed or now >= transition_grace_deadline:
-                    return False
-                step = _Settlement.REFRESH
+                step = _Settlement.MOVING
             elif state is not None and state.state in HOMEWARD_STATES | {SETTLED_STATE}:
-                settled_state_observed = True
                 async with manager.control.external_command(serial_number):
                     step = await _async_sample_settlement(
-                        client, state.state, owns_settled_stop
+                        client, state.state, objection
                     )
                     if step is _Settlement.DOCK and not await _async_send_dock(
                         client, run_id, set_run_id
@@ -374,10 +372,17 @@ async def async_dock_when_stop_settles(
                             get_run_id=get_run_id,
                         )
                     return True
+            if step is _Settlement.MOVING and (
+                task_ended or now >= transition_grace_deadline
+            ):
+                # The task that accepted STOP can still be reported, even for
+                # the first time, in the grace. Later it is replacement motion.
+                return False
+            task_ended = task_ended or step is _Settlement.SETTLING
             if now >= deadline:
                 return False
             await asyncio.sleep(DOCK_SETTLE_POLL_SECONDS)
-            if step is _Settlement.REFRESH:
+            if step is not _Settlement.WAIT:
                 await refresh()
     finally:
         # Release this watcher without clearing a newer managed run.
