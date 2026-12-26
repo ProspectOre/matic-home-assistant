@@ -432,6 +432,25 @@ export async function installPanelFixture(page, {
         else rows[index] = { ...rows[index], ...body, revision: `${rows[index].revision}+` };
         return new Response(null, { status: 204 });
       }
+      // plan_schedule_view.py: the plans Home Assistant starts.
+      if (path === "/api/matic_robot/plan_schedules/synthetic-entry") {
+        const rows = window.__planSchedules ??= [];
+        const plans = window.__schedulePlans ?? [];
+        const fail = (status, error) => new Response(JSON.stringify({ error }), { status });
+        const named = (row) => ({ ...row, name: plans.find(({ id }) => id === row.plan_id)?.name });
+        if (options.method === "GET") return window.__planSchedulesUnread ? fail(404, "robot_not_found") : json({ schedules: rows.map(named), plans });
+        const body = JSON.parse(options.body);
+        (window.__scheduleEdits ??= []).push([options.method, body]);
+        if (window.__planScheduleRefusal) return fail(...window.__planScheduleRefusal);
+        if (options.method === "POST") rows.push({ id: "p9", plan_enabled: true, enabled: true, timezone: null, waiting: null, last: null, ...body });
+        else {
+          const index = rows.findIndex(({ id }) => id === body.id);
+          if (index < 0) return fail(409, "schedule_changed");
+          if (options.method === "DELETE") rows.splice(index, 1);
+          else rows[index] = { ...rows[index], ...body };
+        }
+        return new Response(null, { status: 204 });
+      }
       if (photoGallery && path === "/api/matic_robot/photo_gallery/synthetic-entry/controls") {
         const controls = window.__photoControls ??= { revision: "preview", vacuum: "vacuum.synthetic", button: "button.snap",
           rooms: { room_1111111111111111: "Kitchen", room_2222222222222222: "Hall", room_3333333333333333: "Office" }, tasks: { "ai_task.test": "Test task" },

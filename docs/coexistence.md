@@ -118,8 +118,13 @@ twice. Deleting a map, deleting a floor and factory reset stay in the app.
 
 ## Native schedules and plans don't collide
 
-The schedules calendar shows the robot's own runs. Home Assistant never edits or
-turns off a native schedule as a side effect of anything else.
+The schedules calendar shows the robot's own runs and the plans Home Assistant
+starts. Home Assistant never edits or turns off a native schedule as a side
+effect of anything else.
+
+A scheduled plan never replaces a clean that is under way or paused, whoever
+started it, and lets a robot schedule set for the same couple of minutes go
+first. It starts once the robot is free, or is skipped after an hour.
 
 The robot starts its schedules on its own clock. When its time zone gives a
 different local time than Home Assistant's at any point in the coming year,

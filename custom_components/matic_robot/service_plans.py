@@ -207,6 +207,15 @@ def preview_has_area(preview: Mapping[str, Any]) -> bool:
     )
 
 
+def only_daily_limit_holds(preview: Mapping[str, Any]) -> bool:
+    """Return whether the daily limit left a plan nothing to clean."""
+    return bool(
+        preview.get("daily_limit_held_rooms")
+        and not preview.get("rooms")
+        and not preview_has_area(preview)
+    )
+
+
 def unknown_plan_error(err: KeyError) -> ServiceValidationError:
     """Name the plan a catalog lookup did not find, or the plans to pick from."""
     if isinstance(err, PlanNotNamedError):

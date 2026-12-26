@@ -110,6 +110,7 @@ export class MaticPlansSpaceV4 extends SpaceView {
   };
 
   protected override updated(): void {
+    if (!this.renderRoot.querySelector(PLAN_VIEWS_TAG)) this.removeAttribute("page-open");
     if (this.isConnected && needsDraftConfirmation(this.state, { type: "open-workflow", workflow: "none" })) {
       window.addEventListener("beforeunload", this.#beforeUnload);
     } else {
@@ -169,6 +170,9 @@ export class MaticPlansSpaceV4 extends SpaceView {
     return this.resource(this.state.resources.plans, staticHtml`<${planViewsTag}
       .state=${this.state}
       .localize=${this.localize}
+      .backend=${this.backend}
+      .dates=${this.dates}
+      @page-open=${(event: CustomEvent<boolean>) => { this.toggleAttribute("page-open", event.detail); }}
     ></${planViewsTag}>`, workflow);
   }
 

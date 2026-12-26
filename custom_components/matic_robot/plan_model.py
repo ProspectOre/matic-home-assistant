@@ -9,7 +9,7 @@ from collections.abc import Collection, Iterable, Mapping, Sequence
 from copy import deepcopy
 from dataclasses import dataclass
 from itertools import accumulate
-from typing import Any, Final, Literal, TypedDict, cast
+from typing import Any, Final, Literal, TypedDict, cast, get_args
 
 from .client import CleaningMode, CoverageSetting, FloorPlan
 from .const import MAX_ROOM_SEQUENCE_SIZE
@@ -176,9 +176,11 @@ RunOutcome = Literal[
     "unverified",
 ]
 
-RUN_PROVENANCE = ("automation", "user", "internal", "external_unknown")
+RunProvenance = Literal[
+    "automation", "schedule", "user", "internal", "external_unknown"
+]
 
-RunProvenance = Literal["automation", "user", "internal", "external_unknown"]
+RUN_PROVENANCE: tuple[RunProvenance, ...] = get_args(RunProvenance)
 
 _LEGACY_RUN_OUTCOMES: dict[str, RunOutcome] = {
     "partial": "unverified",
@@ -197,7 +199,7 @@ def normalize_run_outcome(value: str) -> RunOutcome:
 def normalize_run_provenance(value: str | None) -> RunProvenance:
     """Keep provenance bounded and free of account identifiers."""
     if value in RUN_PROVENANCE:
-        return cast(RunProvenance, value)
+        return value
     return "external_unknown"
 
 

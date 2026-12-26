@@ -504,9 +504,15 @@ def suspended_run_reason(
     return None
 
 
+class ScheduleContext(Context):
+    """The context of a plan its own schedule starts."""
+
+
 def run_provenance(call: ServiceCall) -> str:
     """Return bounded trigger provenance without retaining account identity."""
     context = call.context
+    if isinstance(context, ScheduleContext):
+        return "schedule"
     if getattr(context, "parent_id", None):
         return "automation"
     if getattr(context, "user_id", None):

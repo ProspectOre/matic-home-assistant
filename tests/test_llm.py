@@ -182,12 +182,9 @@ def _entry(
         cleaning_plans=manager,
         slam_map=SimpleNamespace(floor_plan_is_current=MagicMock(return_value=True)),
         client=SimpleNamespace(async_get_cleaning_session_records=AsyncMock()),
+        plan_schedules=SimpleNamespace(all=()),
     )
-    return SimpleNamespace(
-        entry_id=entry_id,
-        title=title,
-        runtime_data=runtime,
-    )
+    return SimpleNamespace(entry_id=entry_id, title=title, runtime_data=runtime)
 
 
 class _HassStub(SimpleNamespace):
@@ -2929,7 +2926,7 @@ async def test_schedules_list_rooms_by_name_and_the_runs_coming_up() -> None:
             )
         ).data
     assert later["upcoming"] == [
-        {"name": "Weekday mornings", "starts_at": "2026-11-04T09:30:00-08:00"}
+        {"name": "Weekday mornings", "starts_at": "2026-11-04T09:30:00-08:00"},
     ]
 
     every_day = tuple(

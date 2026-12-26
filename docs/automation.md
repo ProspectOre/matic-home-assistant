@@ -4,7 +4,8 @@
 
 Run a saved plan when everyone leaves, clean a custom area after a pet-device
 cycle, or react when a room finishes. Replace example entity IDs with those
-shown on your robot's device page.
+shown on your robot's device page. To start a plan at set times, a
+[schedule](schedules.md) in Matic Map is enough.
 
 ## Ready-to-import blueprints
 

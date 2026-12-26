@@ -7,14 +7,12 @@ import { SpaceView } from "./space-view";
 import { isSelectedRobotUnavailable } from "./state";
 import { robotDetails } from "./robot-details";
 import { cleaningDefaults } from "./cleaning-defaults";
-import { settingValue } from "./robot-setting-values";
 import { settingSwitch } from "./setting-switch";
 import { waterFlowSetting } from "./water-flow-setting";
 import { tiptoeControl } from "./tiptoe-control";
 import { MapOptions } from "./map-options";
 import "./robot-names";
 import "./robot-options";
-import "./robot-schedules";
 import type { MaticMapCanvasV4 } from "./map-canvas";
 
 // Robot settings' chunk, opened from the gear in the app bar and
@@ -30,9 +28,8 @@ const heading = (title: string) => html`<h3 class="ms-section-heading">${title}<
 /**
  * Robot settings: the robot switcher, when there is a robot to switch to,
  * the robot's own settings (Double-pass mopping, Mopping water flow,
- * Pet-waste avoidance, Tiptoe, Child lock), the bag and firmware, the robot's
- * Schedules, which open a page of their own (robot-schedules.ts), the names the robot keeps (robot-names.ts), the integration's
- * own options (robot-options.ts), and Map details,
+ * Pet-waste avoidance, Tiptoe, Child lock), the bag and firmware, the names
+ * the robot keeps (robot-names.ts), the integration's own options (robot-options.ts), and Map details,
  * the one entry to the map's support information, which load as the row opens.
  */
 export class MaticRobotSettingsV4 extends SpaceView {
@@ -45,8 +42,6 @@ export class MaticRobotSettingsV4 extends SpaceView {
 
   static override styles = [...SpaceView.styles, css`
 .ms-row__trail.warning { color: var(--ms-warning); }
-/* Schedules opens a page of its own over the settings, which keep their place. */
-:host([settings-page]) .stack > :not(matic-robot-schedules-v4) { display: none; }
 .water-flow { flex: none; inline-size: 6.5rem; }
 .defaults { display: grid; gap: var(--ms-space-2); padding: var(--ms-space-3) var(--ms-space-4); }
 /* While a change saves, a second one would be dropped, so the lists don't open. */
@@ -101,16 +96,6 @@ select[aria-disabled] { opacity: .55; pointer-events: none; }
       @reveal=${reveal}></matic-robot-options-v4>`;
   }
 
-  #schedules() {
-    const { host, robotDetails: details, selection } = this.state;
-    if (!selection.entryId) return nothing;
-    return html`<matic-robot-schedules-v4 .backend=${this.backend} .entryId=${selection.entryId}
-      .connected=${host.connected} .robotConnected=${host.robotConnected} .calendar=${details.schedules?.[0] ?? null} .next=${this.state.nextSchedule}
-      .localize=${this.localize} .dates=${this.dates} .defaults=${{
-        mode: settingValue(this.state, "cleaning_mode")?.value ?? "vacuum", coverage: settingValue(this.state, "coverage_setting")?.value ?? "standard" }}
-      @settings-page=${(event: CustomEvent<boolean>) => { this.#stopReveal(); this.toggleAttribute("settings-page", event.detail); }}></matic-robot-schedules-v4>`;
-  }
-
   #storage() {
     if (!this.state.host.administrator) return nothing;
     const open = this._mapsStorage;
@@ -157,11 +142,6 @@ select[aria-disabled] { opacity: .55; pointer-events: none; }
     this.#stopReveal();
   }
 
-  // Access or the robot can go while the Schedules page is open.
-  protected override updated(): void {
-    if (!this.renderRoot.querySelector("matic-robot-schedules-v4")) this.removeAttribute("settings-page");
-  }
-
   protected override render() {
     const open = this._diagnostics;
     return html`<div class="stack">
@@ -176,7 +156,6 @@ select[aria-disabled] { opacity: .55; pointer-events: none; }
           ${settingSwitch(this.tr, this.state, {
             key: "pet_waste_avoidance", label: this.t("v4_pet_waste", "Pet-waste avoidance"), scope: this.t("v4_pet_waste_scope", "The robot steers around pet waste."),
           })}</div>
-          ${this.#schedules()}
           ${tiptoeControl(this.tr, this.state, this.state.locale)}
           ${heading(this.t("v4_robot", "Robot"))}
           ${robotDetails(this.tr, this.state)}` : nothing}

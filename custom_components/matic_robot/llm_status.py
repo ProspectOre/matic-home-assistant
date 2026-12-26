@@ -1,4 +1,4 @@
-"""Read-only robot status, native schedule and map-zone tools."""
+"""Read-only robot status, schedule and map-zone tools."""
 
 from __future__ import annotations
 
@@ -22,7 +22,8 @@ from .llm_common import (
     MaticTool,
     entry_name,
 )
-from .native_schedules import schedule_occurrences
+from .plan_model import plan_setting
+from .plan_schedules import scheduled_events
 
 if TYPE_CHECKING:
     from . import MaticConfigEntry
@@ -62,14 +63,15 @@ class MaticGetOperationsTool(MaticTool):
 
 
 class MaticGetSchedulesTool(MaticTool):
-    """Return the robot's own weekly schedules and their next runs."""
+    """Return the robot's schedules, the scheduled plans and their next runs."""
 
     name = "MaticGetSchedules"
     title = "Get robot schedules"
     description = (
-        "Returns the weekly cleaning schedules set in the Matic app, with their "
-        "rooms and cleaning mode, and the scheduled runs still to start. Reads up "
-        "to 64 schedules. When schedules_readable is false, the robot's schedules "
+        "Returns the robot's own weekly cleaning schedules, with their rooms and "
+        "cleaning mode, the saved plans Home Assistant starts on a schedule, and "
+        "the scheduled runs still to start. Reads up to 64 schedules. When "
+        "schedules_readable is false, the robot's schedules "
         "couldn't be read, so say they are unknown. Read-only: this can't "
         "change a schedule."
     )
@@ -100,13 +102,16 @@ class MaticGetSchedulesTool(MaticTool):
             if floor_plan is not None
             else {}
         )
+        catalog = entry.runtime_data.cleaning_plans.catalog
+        plans = catalog.plans(session.info.serial_number)
+        names = catalog.plan_names(session.info.serial_number)
         now = dt_util.now()
         # A run's nominal block can overlap now after it started; list only
         # starts still ahead.
         upcoming = [
             event
-            for event in schedule_occurrences(
-                telemetry, floor_plan, now, now + timedelta(days=args["days"])
+            for event in scheduled_events(
+                entry.runtime_data, now, now + timedelta(days=args["days"])
             )
             if event.start >= now
         ]
@@ -135,6 +140,18 @@ class MaticGetSchedulesTool(MaticTool):
                         },
                     )
                     for schedule in telemetry.schedules[:MAX_SCHEDULE_RESULTS]
+                ],
+                "scheduled_plans": [
+                    {
+                        "name": names[schedule.plan_id],
+                        "enabled": schedule.enabled,
+                        "plan_enabled": bool(plan_setting(plan, "enabled")),
+                        "weekdays": list(schedule.weekdays),
+                        "time": "{:02}:{:02}".format(*divmod(schedule.minute, 60)),
+                        "timezone": hass.config.time_zone,
+                    }
+                    for schedule in entry.runtime_data.plan_schedules.all
+                    if (plan := plans.get(schedule.plan_id)) is not None
                 ],
                 "upcoming": [
                     cast(

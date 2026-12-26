@@ -41,6 +41,7 @@ from .http import (
     async_finish,
     runtime_for_entry,
 )
+from .native_schedules import async_refill_schedules
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -129,7 +130,7 @@ class MaticSchedulesView(HomeAssistantView):
         ],
     ) -> web.Response:
         try:
-            body = schema(await _json(request))
+            body = schema(await async_json(request))
         except probatio.Invalid:
             return self._refuse(HTTPStatus.BAD_REQUEST, "invalid_request")
         hass = request.app[KEY_HASS]
@@ -181,7 +182,7 @@ class MaticSchedulesView(HomeAssistantView):
         )
 
 
-async def _json(request: web.Request) -> object:
+async def async_json(request: web.Request) -> object:
     if (
         request.content_type != "application/json"
         or (request.content_length or 0) > _MAX_BODY_BYTES
@@ -199,7 +200,7 @@ async def _listed(runtime: MaticRuntimeData) -> dict[str, object]:
     # A collection with nothing in it takes seconds to read, so read them together.
     cleaning, refills, can_add_refill = await asyncio.gather(
         client.schedules.async_read(ScheduleKind.CLEANING),
-        _async_refills(runtime),
+        async_refill_schedules(runtime.client),
         _async_has_sink(runtime),
     )
     robot_zone = runtime.session.telemetry.value.timezone
@@ -209,13 +210,6 @@ async def _listed(runtime: MaticRuntimeData) -> dict[str, object]:
         "rooms": [{"id": room, "name": name} for room, name in rooms.items()],
         "can_add_refill": can_add_refill,
     }
-
-
-async def _async_refills(runtime: MaticRuntimeData) -> tuple[StoredSchedule, ...]:
-    try:
-        return await runtime.client.schedules.async_read(ScheduleKind.REFILL)
-    except EndpointUnsupportedError:
-        return ()
 
 
 async def _async_has_sink(runtime: MaticRuntimeData) -> bool:

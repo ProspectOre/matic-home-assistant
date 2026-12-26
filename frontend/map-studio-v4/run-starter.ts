@@ -11,7 +11,9 @@ const STARTED_BY: Record<RunStarter, [string, string]> = {
   matter: ["v4_run_started_matter", "Started through Matter"],
 };
 
-/** What started a clean read from the robot's history. */
-export const runStarterLabel = (run: RunRecord, t: Translate): string => run.startedBy
+/** What started a clean, by the history it is from. */
+export const runStarterLabel = (run: RunRecord, t: Translate): string => run.source === "home_assistant"
+  ? run.startedBy === "schedule" ? t("v4_run_started_plan_schedule", "Started by its schedule") : ""
+  : run.startedBy
   ? t(...STARTED_BY[run.startedBy])
   : t("v4_run_from_robot", "Started from the Matic app or the robot");

@@ -1,0 +1,574 @@
+"""When Home Assistant starts a scheduled plan, waits with it or skips it."""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
+from typing import Any
+from unittest.mock import AsyncMock, MagicMock, patch
+
+import pytest
+from homeassistant.core import CoreState, HomeAssistant, ServiceCall
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.util import dt as dt_util
+from homeassistant.util.file import WriteError
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.matic_robot import plan_schedules as module
+from custom_components.matic_robot.client import (
+    EndpointUnsupportedError,
+    MaticError,
+    RefillSchedule,
+    StoredSchedule,
+)
+from custom_components.matic_robot.const import DOMAIN
+from custom_components.matic_robot.managed_dispatch import run_provenance
+from custom_components.matic_robot.plan_model import PlanRoomsHeldError
+from custom_components.matic_robot.plan_schedules import (
+    MAX_PLAN_SCHEDULES,
+    LastStart,
+    PlanSchedule,
+    PlanScheduleRunner,
+    PlanSchedules,
+)
+
+EVERY_DAY = (
+    "monday",
+    "tuesday",
+    "wednesday",
+    "thursday",
+    "friday",
+    "saturday",
+    "sunday",
+)
+NINE = datetime(2026, 12, 7, 9, tzinfo=UTC)  # A Monday.
+MINUTE = timedelta(minutes=1)
+
+
+@pytest.fixture(autouse=True)
+async def utc(hass: HomeAssistant) -> None:
+    await hass.config.async_set_time_zone("UTC")
+
+
+def _schedule(**changes: Any) -> PlanSchedule:
+    values: dict[str, Any] = {
+        "schedule_id": "s-1",
+        "plan_id": "morning",
+        "weekdays": EVERY_DAY,
+        "minute": 9 * 60,
+        "enabled": True,
+        "settled": NINE - timedelta(hours=1),
+    }
+    return PlanSchedule(**{**values, **changes})
+
+
+@pytest.mark.parametrize(
+    ("changes", "after", "due"),
+    [
+        ({}, -MINUTE, None),
+        ({}, timedelta(), NINE),
+        ({}, 5 * MINUTE, NINE),
+        ({"settled": NINE}, 5 * MINUTE, None),
+        ({"enabled": False}, 5 * MINUTE, None),
+        ({"weekdays": ("tuesday",)}, 5 * MINUTE, None),
+        # Only the latest of several missed starts counts.
+        ({"settled": NINE - timedelta(days=90)}, MINUTE, NINE),
+        (
+            {"settled": NINE - timedelta(days=90), "weekdays": ("tuesday",)},
+            MINUTE,
+            NINE - timedelta(days=6),
+        ),
+    ],
+)
+def test_the_latest_unsettled_start_is_due(changes, after, due) -> None:
+    assert _schedule(**changes).due_at(NINE + after) == due
+
+
+async def test_a_start_keeps_its_time_through_daylight_saving(hass) -> None:
+    await hass.config.async_set_time_zone("America/Los_Angeles")
+    half_past_one = _schedule(minute=90, settled=datetime(2026, 1, 1, tzinfo=UTC))
+    half_past_two = _schedule(minute=150, settled=datetime(2026, 1, 1, tzinfo=UTC))
+
+    # 2:30 doesn't exist on March 8, so it starts at 3:30 in summer time.
+    spring = datetime(2026, 3, 8, 8, tzinfo=UTC)
+    assert half_past_two.starts(spring, spring + timedelta(hours=12)) == [
+        datetime(2026, 3, 8, 10, 30, tzinfo=UTC)
+    ]
+    # 1:30 happens twice on November 1, and it starts at the first.
+    autumn = datetime(2026, 11, 1, 7, tzinfo=UTC)
+    assert half_past_one.starts(autumn, autumn + timedelta(hours=12)) == [
+        datetime(2026, 11, 1, 8, 30, tzinfo=UTC)
+    ]
+
+
+async def test_schedules_survive_a_restart(hass, hass_storage) -> None:
+    schedules = PlanSchedules(hass, "e")
+    await schedules.async_load()
+    assert schedules.all == ()
+    await schedules.async_save("morning", ("monday",), 480)
+    (added,) = schedules.all
+    await schedules.async_settle(added.schedule_id, LastStart(NINE, "started"))
+    await schedules.async_set_enabled(schedules.all[0], False)
+    changed = schedules.all[0]
+    assert (changed.enabled, changed.last) == (False, LastStart(NINE, "started"))
+    # An edit keeps the switch, and what came of the last start.
+    await schedules.async_save(
+        "evening", ("sunday",), 1200, schedule_id=added.schedule_id
+    )
+
+    again = PlanSchedules(hass, "e")
+    await again.async_load()
+
+    (loaded,) = again.all
+    assert loaded == schedules.all[0]
+    assert (loaded.plan_id, loaded.weekdays, loaded.minute) == (
+        "evening",
+        ("sunday",),
+        1200,
+    )
+    assert (loaded.enabled, loaded.last) == (False, changed.last)
+    # The schedule can be removed while its plan starts.
+    await again.async_delete(added.schedule_id)
+    await again.async_settle(added.schedule_id, LastStart(NINE, "started"))
+    assert again.all == ()
+    await again.async_remove()
+    assert f"{DOMAIN}.plan_schedules.e" not in hass_storage
+
+
+async def test_a_start_cut_off_by_a_restart_is_not_repeated(hass) -> None:
+    schedules = PlanSchedules(hass, "e")
+    await schedules.async_put(_schedule(last=LastStart(NINE, "starting")))
+    await schedules.async_load()
+    assert schedules.all[0].last == LastStart(NINE, "skipped", "interrupted")
+
+
+async def test_unreadable_schedules_are_left_out(hass, hass_storage) -> None:
+    schedules = PlanSchedules(hass, "e")
+    await schedules.async_put(_schedule())
+    good = hass_storage[f"{DOMAIN}.plan_schedules.e"]["data"]["schedules"][0]
+    broken = [
+        7,
+        {},
+        {**good, "weekdays": ["someday"]},
+        {**good, "minute": 1440},
+        {**good, "settled": "2026-12-07T09:00:00"},
+        {**good, "last": {}},
+    ]
+    hass_storage[f"{DOMAIN}.plan_schedules.e"]["data"]["schedules"] = [*broken, good]
+    await schedules.async_load()
+    assert schedules.all == (_schedule(),)
+
+
+async def test_a_failed_save_changes_nothing(hass) -> None:
+    schedules = PlanSchedules(hass, "e")
+    await schedules.async_put(_schedule())
+    heard = MagicMock()
+    stop = schedules.async_add_listener(heard)
+    with (
+        patch(
+            "homeassistant.helpers.storage.Store._async_write_data",
+            side_effect=WriteError,
+        ),
+        pytest.raises(HomeAssistantError) as refused,
+    ):
+        await schedules.async_delete("s-1")
+    assert refused.value.translation_key == "plan_state_unsaved"
+    assert schedules.all == (_schedule(),)
+    heard.assert_not_called()
+    await schedules.async_keep_plans({"morning"})
+    heard.assert_not_called()
+    await schedules.async_keep_plans(set())
+    heard.assert_called_once_with()
+    stop()
+    await schedules.async_put(_schedule())
+    heard.assert_called_once_with()
+
+
+async def test_an_edit_made_during_a_failed_save_stays(hass) -> None:
+    schedules = PlanSchedules(hass, "e")
+
+    async def fail_after_an_edit(_data: object) -> None:
+        schedules._store.async_save = AsyncMock()
+        await schedules.async_put(_schedule(schedule_id="s-2"))
+        raise HomeAssistantError
+
+    schedules._store.async_save = fail_after_an_edit
+    with pytest.raises(HomeAssistantError):
+        await schedules.async_put(_schedule())
+    assert schedules.get("s-2") is not None
+
+
+async def test_there_is_a_most_schedules(hass) -> None:
+    schedules = PlanSchedules(hass, "e")
+    for number in range(MAX_PLAN_SCHEDULES):
+        schedules._schedules[str(number)] = _schedule(schedule_id=str(number))
+    with pytest.raises(ValueError, match="too many"):
+        await schedules.async_save("morning", ("monday",), 480)
+    await schedules.async_save("morning", ("monday",), 480, schedule_id="1")
+
+
+class Robot:
+    """A robot whose state each test sets, and the plans it is asked to run."""
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self.hass = hass
+        self.calls: list[ServiceCall] = []
+        self.refusal: Exception | None = None
+        self.plans = {"morning": {"name": "Morning", "enabled": True}}
+        self.state = SimpleNamespace(
+            cleaning=False,
+            paused=False,
+            returning=False,
+            recharge_and_resume=False,
+            heading_to_sink=False,
+            waiting_for_refill=False,
+            blocking_error_codes=(),
+        )
+        self.lock = asyncio.Lock()
+        self.stop_pending = MagicMock(return_value=False)
+        self.recovery_run = MagicMock(return_value=None)
+        self.plans_changed: Callable[[], None] = lambda: None
+        self.clock: Callable[[datetime], None] = lambda now: None
+        self.vacuum: str | None = "vacuum.matic"
+        self.preview = MagicMock(return_value=(None, {"rooms": [{}]}, None))
+        self.robot_schedules = MagicMock(return_value=[])
+        self.session = SimpleNamespace(
+            info=SimpleNamespace(serial_number="robot"),
+            error=SimpleNamespace(value=None),
+            state=SimpleNamespace(value=SimpleNamespace(operational=self.state)),
+            telemetry=SimpleNamespace(value=SimpleNamespace(timezone=None)),
+            floor=SimpleNamespace(
+                value=SimpleNamespace(rooms=[SimpleNamespace(id="k", name="Kitchen")])
+            ),
+        )
+        self.slam_map = SimpleNamespace(
+            floor_plan_is_current=MagicMock(return_value=True)
+        )
+        self.photo_tours = SimpleNamespace(running=False)
+        self.refills = AsyncMock(return_value=())
+        self.schedules = PlanSchedules(hass, "entry")
+        self.entry = MockConfigEntry(domain=DOMAIN, entry_id="entry")
+        self.entry.add_to_hass(hass)
+        self.entry.runtime_data = SimpleNamespace(
+            session=self.session,
+            client=SimpleNamespace(schedules=SimpleNamespace(async_read=self.refills)),
+            plan_schedules=self.schedules,
+            photo_tours=self.photo_tours,
+            slam_map=self.slam_map,
+            cleaning_plans=SimpleNamespace(
+                catalog=SimpleNamespace(
+                    plan=lambda _serial, plan_id: self.plans[plan_id],
+                    plan_names=lambda _serial: dict.fromkeys(self.plans, ""),
+                ),
+                control=SimpleNamespace(
+                    lock=lambda _serial: self.lock, stop_pending=self.stop_pending
+                ),
+                recovery=SimpleNamespace(recovery_run=self.recovery_run),
+                repository=SimpleNamespace(async_add_listener=self._listen),
+            ),
+        )
+        hass.services.async_register(DOMAIN, "run_selected_plan", self._run)
+
+    def _listen(self, _serial: str, listener: Callable[[], None]) -> Any:
+        self.plans_changed = listener
+        return lambda: None
+
+    async def _run(self, call: ServiceCall) -> None:
+        self.calls.append(call)
+        if self.refusal is not None:
+            raise self.refusal
+
+    async def at(self, now: datetime) -> LastStart | None:
+        """Let the clock strike, and return what came of the latest start."""
+        self.clock(now)
+        await self.hass.async_block_till_done(wait_background_tasks=True)
+        return self.schedules.all[0].last if self.schedules.all else None
+
+
+@pytest.fixture
+async def robot(hass: HomeAssistant):
+    robot = Robot(hass)
+    await robot.schedules.async_put(_schedule())
+
+    def track(_hass: HomeAssistant, action: Any, *, second: int) -> Any:
+        assert second == 0
+        robot.clock = action
+        return lambda: None
+
+    with (
+        patch.object(module, "async_track_time_change", track),
+        patch.object(
+            module, "entry_vacuum_entity_id", side_effect=lambda *_: robot.vacuum
+        ),
+        patch.object(
+            module,
+            "plan_occupancy_holds",
+            return_value={},
+        ),
+        patch.object(module, "saved_plan_preview", robot.preview),
+        patch.object(module, "schedule_occurrences", robot.robot_schedules),
+        patch.object(dt_util, "utcnow", return_value=NINE - MINUTE),
+    ):
+        PlanScheduleRunner(hass, robot.entry).async_start()
+        yield robot
+
+
+async def test_a_plan_starts_once_at_its_time(robot: Robot) -> None:
+    assert await robot.at(NINE - MINUTE) is None
+    assert await robot.at(NINE) == LastStart(NINE, "started")
+    assert await robot.at(NINE + MINUTE) == LastStart(NINE, "started")
+
+    (call,) = robot.calls
+    assert dict(call.data) == {"entity_id": "vacuum.matic", "plan": "morning"}
+    assert run_provenance(call) == "schedule"
+
+
+async def test_plans_due_together_start_in_order(robot: Robot) -> None:
+    robot.plans["evening"] = {"name": "Evening", "enabled": True}
+    await robot.schedules.async_put(
+        _schedule(schedule_id="s-2", plan_id="evening", minute=9 * 60 - 1)
+    )
+    await robot.at(NINE)
+    # The next one looks at what the first left the robot doing.
+    assert [call.data["plan"] for call in robot.calls] == ["evening"]
+    await robot.at(NINE + MINUTE)
+    assert [call.data["plan"] for call in robot.calls] == ["evening", "morning"]
+
+
+async def test_a_schedule_removed_during_the_look_does_not_start(robot: Robot) -> None:
+    robot.plans["evening"] = {"name": "Evening", "enabled": True}
+    await robot.schedules.async_put(
+        _schedule(schedule_id="s-2", plan_id="evening", minute=9 * 60 - 1)
+    )
+
+    def blocked(*_args: Any, **_kwargs: Any) -> None:
+        robot.schedules._schedules.pop("s-1", None)
+        raise ValueError
+
+    robot.preview.side_effect = blocked
+    assert (await robot.at(NINE)).reason == "plan_blocked"
+    assert robot.calls == []
+
+
+async def test_adding_the_same_time_twice_keeps_one(hass) -> None:
+    schedules = PlanSchedules(hass, "e")
+    await schedules.async_save("morning", ("monday",), 480)
+    await schedules.async_set_enabled(schedules.all[0], False)
+    await schedules.async_save("morning", ("monday",), 480)
+    await schedules.async_save("morning", ("monday",), 481)
+    assert [(item.minute, item.enabled) for item in schedules.all] == [
+        (480, True),
+        (481, True),
+    ]
+
+    # Changing one to another's time leaves that one, turned on.
+    first, second = schedules.all
+    await schedules.async_set_enabled(first, False)
+    await schedules.async_save(
+        "morning", ("monday",), 480, schedule_id=second.schedule_id
+    )
+    assert [(item.schedule_id, item.enabled) for item in schedules.all] == [
+        (first.schedule_id, True)
+    ]
+    # Saving one as it was keeps it.
+    await schedules.async_save(
+        "morning", ("monday",), 480, schedule_id=first.schedule_id
+    )
+    assert len(schedules.all) == 1
+
+
+async def test_nothing_starts_before_home_assistant_has(hass) -> None:
+    hass.set_state(CoreState.starting)
+    robot = Robot(hass)
+    with patch.object(module, "async_track_time_change") as track:
+        PlanScheduleRunner(hass, robot.entry).async_start()
+        track.assert_not_called()
+
+
+def _set(name: str, value: object = True) -> Callable[[Robot], None]:
+    return lambda robot: setattr(robot.state, name, value)
+
+
+WAITS: dict[str, list[Callable[[Robot], None]]] = {
+    "robot_unavailable": [
+        lambda robot: setattr(robot, "vacuum", None),
+        lambda robot: setattr(robot.session.error, "value", "offline"),
+    ],
+    "robot_busy": [
+        _set("cleaning"),
+        _set("paused"),
+        _set("returning"),
+        _set("recharge_and_resume"),
+        _set("heading_to_sink"),
+        _set("waiting_for_refill"),
+        lambda robot: setattr(robot.photo_tours, "running", True),
+        lambda robot: setattr(robot.stop_pending, "return_value", True),
+        lambda robot: setattr(robot.recovery_run, "return_value", object()),
+    ],
+    "robot_problem": [_set("blocking_error_codes", (1,))],
+    "map_unavailable": [
+        lambda robot: setattr(robot.session.floor, "value", None),
+        lambda robot: setattr(robot.session.floor.value, "rooms", []),
+        lambda robot: setattr(
+            robot.slam_map.floor_plan_is_current, "return_value", False
+        ),
+    ],
+    "rooms_occupied": [
+        lambda robot: setattr(robot.preview, "side_effect", PlanRoomsHeldError("held")),
+    ],
+}
+
+
+@pytest.mark.parametrize(
+    ("reason", "arrange"),
+    [(reason, arrange) for reason, cases in WAITS.items() for arrange in cases],
+)
+async def test_a_plan_that_cannot_start_waits_an_hour(
+    robot: Robot, reason: str, arrange: Callable[[Robot], None]
+) -> None:
+    arrange(robot)
+    assert await robot.at(NINE) is None
+    assert robot.schedules.waiting == {"s-1": reason}
+    assert await robot.at(NINE + 59 * MINUTE) is None
+    skipped = LastStart(NINE, "skipped", reason)
+    assert await robot.at(NINE + 60 * MINUTE) == skipped
+    assert robot.schedules.waiting == {}
+    assert await robot.at(NINE + 61 * MINUTE) == skipped
+    assert robot.calls == []
+
+
+async def test_a_waiting_plan_starts_when_the_robot_is_free(robot: Robot) -> None:
+    heard = MagicMock()
+    robot.schedules.async_add_listener(heard)
+    async with robot.lock:
+        await robot.at(NINE)
+        await robot.at(NINE + MINUTE)
+        heard.assert_called_once_with()
+    assert await robot.at(NINE + 2 * MINUTE) == LastStart(NINE, "started")
+    assert len(robot.calls) == 1
+
+
+async def test_a_schedule_of_the_robots_own_goes_first(robot: Robot) -> None:
+    robot.robot_schedules.return_value = [
+        SimpleNamespace(start_datetime_local=NINE + 2 * MINUTE)
+    ]
+    await robot.at(NINE)
+    assert robot.schedules.waiting == {"s-1": "robot_busy"}
+    assert await robot.at(NINE + 5 * MINUTE) == LastStart(NINE, "started")
+
+
+def _refill(minute: int | None = 9 * 60 + 1, enabled: bool = True) -> StoredSchedule:
+    return StoredSchedule(
+        b"key", "revision", RefillSchedule(EVERY_DAY, minute, "UTC", enabled)
+    )
+
+
+async def test_a_refill_goes_first(robot: Robot) -> None:
+    robot.refills.return_value = (_refill(),)
+    await robot.at(NINE)
+    assert robot.schedules.waiting == {"s-1": "robot_busy"}
+    assert await robot.at(NINE + 4 * MINUTE) == LastStart(NINE, "started")
+
+
+@pytest.mark.parametrize(
+    "refill",
+    [_refill(enabled=False), _refill(None), _refill(9 * 60 + 30), _refill(8 * 60)],
+)
+async def test_other_refills_hold_nothing_up(robot: Robot, refill: Any) -> None:
+    robot.refills.return_value = (refill,)
+    assert await robot.at(NINE) == LastStart(NINE, "started")
+
+
+async def test_a_robot_without_refill_schedules_starts(robot: Robot) -> None:
+    robot.refills.side_effect = EndpointUnsupportedError("sink_summons")
+    assert await robot.at(NINE) == LastStart(NINE, "started")
+
+
+async def test_refills_that_cannot_be_read_hold_the_start(robot: Robot) -> None:
+    robot.refills.side_effect = MaticError
+    await robot.at(NINE)
+    assert robot.schedules.waiting == {"s-1": "robot_unavailable"}
+    robot.refills.side_effect = None
+    assert await robot.at(NINE + MINUTE) == LastStart(NINE, "started")
+
+
+@pytest.mark.parametrize("change", ["removed", "robot"])
+async def test_a_change_while_refills_are_read_counts(
+    robot: Robot, change: str
+) -> None:
+    async def read(_kind: object) -> tuple[()]:
+        if change == "removed":
+            await robot.schedules.async_delete("s-1")
+        else:
+            robot.state.cleaning = True
+        return ()
+
+    robot.refills.side_effect = read
+    await robot.at(NINE)
+    assert robot.calls == []
+    assert robot.schedules.waiting == (
+        {} if change == "removed" else {"s-1": "robot_busy"}
+    )
+
+
+@pytest.mark.parametrize(
+    ("reason", "arrange"),
+    [
+        ("plan_off", lambda robot: robot.plans["morning"].update(enabled=False)),
+        (
+            "plan_blocked",
+            lambda robot: setattr(robot.preview, "side_effect", ValueError),
+        ),
+        (
+            "daily_limit",
+            lambda robot: setattr(
+                robot.preview,
+                "return_value",
+                (None, {"rooms": [], "daily_limit_held_rooms": ["Kitchen"]}, None),
+            ),
+        ),
+    ],
+)
+async def test_waiting_would_not_help(robot: Robot, reason, arrange) -> None:
+    arrange(robot)
+    assert await robot.at(NINE) == LastStart(NINE, "skipped", reason)
+    assert robot.calls == []
+
+
+async def test_a_time_missed_by_more_than_an_hour_is_skipped(robot: Robot) -> None:
+    assert await robot.at(NINE + 60 * MINUTE) == LastStart(NINE, "skipped", "missed")
+    assert robot.calls == []
+
+
+async def test_a_refused_start_is_not_repeated(robot: Robot) -> None:
+    robot.refusal = HomeAssistantError()
+    assert await robot.at(NINE) == LastStart(NINE, "skipped", "not_started")
+    await robot.at(NINE + MINUTE)
+    assert len(robot.calls) == 1
+
+
+async def test_a_start_that_cannot_be_saved_is_not_made(
+    robot: Robot, caplog: pytest.LogCaptureFixture
+) -> None:
+    with patch(
+        "homeassistant.helpers.storage.Store._async_write_data",
+        side_effect=WriteError,
+    ):
+        assert await robot.at(NINE) is None
+    assert robot.calls == []
+    assert "couldn't be saved" in caplog.text
+    # The next look has it again.
+    assert await robot.at(NINE + MINUTE) == LastStart(NINE, "started")
+
+
+async def test_a_deleted_plan_takes_its_schedules_along(robot: Robot) -> None:
+    robot.plans_changed()
+    await robot.hass.async_block_till_done()
+    assert len(robot.schedules.all) == 1
+    del robot.plans["morning"]
+    robot.plans_changed()
+    await robot.hass.async_block_till_done()
+    assert robot.schedules.all == ()
+    assert await robot.at(NINE) is None

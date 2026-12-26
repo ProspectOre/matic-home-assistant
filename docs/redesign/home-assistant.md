@@ -31,8 +31,8 @@ These change defaults; existing installs keep what they have.
   form, and offers one action or none.
 - **One vocabulary**, from [copy style](../copy-style.md#vocabulary): Smart
   Order and Smart Stop are the feature names; "Cleaning routine" in room settings
-  ("Smart cleaning" and "cadence" go); "Schedules" for what the robot runs by
-  itself; "Cleaning history" for past runs across the entity, panel and docs. Action IDs, fields and wire values keep their names.
+  ("Smart cleaning" and "cadence" go); "Schedules" for what starts at a set
+  time, plans included; "Cleaning history" for past runs across the entity, panel and docs. Action IDs, fields and wire values keep their names.
 - **Device trigger names** in household words: "Room ended unconfirmed"
   becomes "Room result not confirmed"; "Room confirmed late" becomes "Room
   result confirmed after the clean". Trigger types stay the same, so

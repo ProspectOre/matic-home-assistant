@@ -6,17 +6,18 @@ import { controls } from "./controls";
 import { formControls } from "./form-controls";
 import { formatList, translate } from "./localize";
 import type { Translate } from "./plan-copy";
+import type { Choice, ScheduleKind } from "./schedule-data";
 import { WEEKDAYS, WEEKEND, WORKDAYS, sameDays, weekdayName } from "./schedule-times";
 import { selectControls } from "./select-controls";
 import { base, tokens } from "./tokens";
 import { alertStyles } from "./message-styles";
 
-export type ScheduleKind = "cleaning" | "refill";
-
 /** What the form starts from: a stored schedule, or a new one. */
 export interface ScheduleDraft {
   readonly kind: ScheduleKind;
-  /** What the robot calls it; `named` when that is a name it can be given. */
+  /** The plan it starts; null for a schedule the robot keeps. */
+  readonly plan: string | null;
+  /** What it is called; `named` when that is a name it can be given. */
   readonly name: string;
   readonly named: boolean;
   readonly stored: boolean;
@@ -34,15 +35,18 @@ type Field = "name" | "days" | "time" | "rooms";
 const NAME_MAX = 64;
 
 /**
- * One schedule: a new one's kind, then the rooms and how to clean them, the
- * days, the time and a name, which is the rooms' unless one is typed. What
+ * One schedule: a new one's kind, then the plan, or the rooms and how to clean
+ * them, the days, the time and for rooms a name, theirs unless one is typed. What
  * can't be changed here stays as it is stored. Fires `save` with the request
- * fields; the page around it (robot-schedules.ts) asks for them with `submit`.
+ * fields; the page around it (schedules.ts) asks for them with `submit`.
  */
 export class ScheduleForm extends LitElement {
   static override properties = {
     draft: { attribute: false },
+    plans: { attribute: false },
+    onlyPlan: { attribute: false },
     rooms: { attribute: false },
+    robotRead: { attribute: false },
     canRefill: { attribute: false },
     held: { attribute: false },
     localize: { attribute: false },
@@ -73,7 +77,12 @@ legend { float: inline-start; inline-size: 100%; padding: 0; color: var(--ms-tex
 `];
 
   draft!: ScheduleDraft;
-  rooms: readonly { readonly id: string; readonly name: string }[] = [];
+  plans: readonly Choice[] = [];
+  /** On a plan's own page there is nothing else to choose. */
+  onlyPlan = false;
+  rooms: readonly Choice[] = [];
+  /** Whether the robot could say which rooms and sink it has. */
+  robotRead = false;
   /** Whether this floor has the sink location a refill goes to. */
   canRefill = false;
   held = false;
@@ -83,6 +92,9 @@ legend { float: inline-start; inline-size: 100%; padding: 0; color: var(--ms-tex
   dirty = false;
 
   #kind?: ScheduleKind;
+  #plan?: string;
+  /** The name typed so far, which outlasts a look at another kind. */
+  #typed: string | null = null;
   #days: ReadonlySet<string> | null = null;
   #rooms: ReadonlySet<string> | null = null;
   #mode?: CleaningMode;
@@ -97,7 +109,11 @@ legend { float: inline-start; inline-size: 100%; padding: 0; color: var(--ms-tex
 
   /** Whether there is something to save: a refill needs this floor's sink. */
   get ready(): boolean {
-    return this.draft.stored || this.kind === "cleaning" || this.canRefill;
+    return this.draft.stored || this.kind !== "refill" || this.canRefill;
+  }
+
+  #offered(kind: ScheduleKind): boolean {
+    return kind === "plan" ? this.plans.length > 0 : this.robotRead && (kind === "refill" || this.rooms.length > 0);
   }
 
   submit(): void {
@@ -161,7 +177,7 @@ legend { float: inline-start; inline-size: 100%; padding: 0; color: var(--ms-tex
       return;
     }
     this.dispatchEvent(new CustomEvent("save", { detail: {
-      ...stored ? {} : { kind: this.kind },
+      ...this.kind === "plan" ? { plan_id: this.#plan ?? this.draft.plan } : stored ? {} : { kind: this.kind },
       weekdays, minute: hours! * 60 + minutes!,
       // A stored name can be longer than this form allows.
       ...named && !(stored && name === this.draft.name) ? { name } : {},
@@ -197,6 +213,16 @@ legend { float: inline-start; inline-size: 100%; padding: 0; color: var(--ms-tex
           ${COVERAGES.map((value) => html`<option value=${value} ?selected=${value === coverage}>${coverageLabel(t, value)}</option>`)}</select></label>`}</div>`;
   }
 
+  #planChoice() {
+    const { plan, name } = this.draft;
+    // A plan's page was opened for it; the list may not hold a plan deleted meanwhile.
+    const chosen = this.#plan ?? plan;
+    return this.onlyPlan ? nothing : html`<label class="ms-field">${this.#t("v4_schedule_kind_plan", "Plan")}
+      <select class="ms-select" name="plan" @change=${(event: Event) => this.#change(() => { this.#plan = (event.target as HTMLSelectElement).value; })}>
+        ${this.plans.some(({ id }) => id === chosen) || !chosen ? nothing : html`<option value=${chosen} selected>${name}</option>`}
+        ${this.plans.map((each) => html`<option value=${each.id} ?selected=${each.id === chosen}>${each.name}</option>`)}</select></label>`;
+  }
+
   #when() {
     const t = this.#t;
     const language = this.dates?.language;
@@ -222,19 +248,20 @@ legend { float: inline-start; inline-size: 100%; padding: 0; color: var(--ms-tex
     const { kind } = this;
     return html`<form novalidate aria-label=${stored ? t("v4_schedule_change_named", "Change {name}", { name: this.draft.name }) : t("v4_schedule_new", "New schedule")}
       @input=${() => { this.dirty = true; }} @submit=${(event: SubmitEvent) => this.#submit(event)}>
-      ${stored ? nothing : html`<div class="kind ms-cluster ms-segmented" role="group" aria-label=${t("v4_schedule_kind", "What the robot does")}>
-        ${([["cleaning", t("v4_schedule_kind_clean", "Clean")], ["refill", t("v4_schedule_refill", "Water refill")]] as const).map(([value, label]) =>
-          html`<button class="ms-btn" type="button" aria-pressed=${String(kind === value)} aria-disabled=${value === "cleaning" && !this.rooms.length ? "true" : nothing}
-            @click=${() => { if (value === "refill" || this.rooms.length) this.#choose(value); }}>${label}</button>`)}</div>`}
+      ${stored || this.onlyPlan ? nothing : html`<div class="kind ms-cluster ms-segmented" role="group" aria-label=${t("v4_schedule_kind", "What to schedule")}>
+        ${([["plan", t("v4_schedule_kind_plan", "Plan")], ["cleaning", t("v4_rooms_heading", "Rooms")], ["refill", t("v4_schedule_refill", "Water refill")]] as const).map(([value, label]) =>
+          html`<button class="ms-btn" type="button" aria-pressed=${String(kind === value)} aria-disabled=${this.#offered(value) ? nothing : "true"}
+            @click=${() => { if (this.#offered(value)) this.#choose(value); }}>${label}</button>`)}</div>`}
       ${kind === "refill" ? html`<p class="ms-meta">${this.ready
         ? t("v4_schedule_refill_detail", "The robot goes to its sink location and waits for you to refill its water.")
         : t("v4_schedule_needs_sink", "To add a refill schedule, first save this floor's sink location in the Matic app.")}</p>` : nothing}
-      ${!this.ready ? nothing : html`${kind === "refill" ? nothing : cleaning ? this.#cleaning(cleaning)
+      ${!this.ready ? nothing : html`${kind === "refill" ? nothing : kind === "plan" ? this.#planChoice() : cleaning ? this.#cleaning(cleaning)
         : html`<p class="ms-meta">${t("v4_schedule_rooms_app_only", "This schedule's rooms and cleaning mode can only be changed in the Matic app. They stay as they are.")}</p>`}
         ${this.#when()}
         ${kind === "cleaning" && named ? html`<div data-field="name"><label class="ms-field">${cleaning ? t("v4_schedule_name_optional", "Name (optional)") : t("v4_viewpoint_name", "Name")}
           <input type="text" name="name" aria-describedby=${this.#described("name")} maxlength=${NAME_MAX} autocomplete="off"
-            placeholder=${cleaning ? this.#roomsName(this.#checked()) : nothing} .defaultValue=${this.#given()}></label>${this.#refused("name")}</div>` : nothing}`}
+            placeholder=${cleaning ? this.#roomsName(this.#checked()) : nothing} .defaultValue=${this.#typed ?? this.#given()}
+            @input=${(event: Event) => { this.#typed = (event.target as HTMLInputElement).value; }}></label>${this.#refused("name")}</div>` : nothing}`}
         <!-- Save is outside the form, and Enter needs a submit button in it. -->
         <button type="submit" hidden></button>
       </form>`;

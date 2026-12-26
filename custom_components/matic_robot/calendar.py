@@ -1,9 +1,10 @@
-"""Read-only calendar of the robot's native weekly schedules."""
+"""Read-only calendar of the robot's weekly schedules and Home Assistant's."""
 
 from __future__ import annotations
 
 from collections.abc import Iterable
 from datetime import datetime, timedelta
+from functools import partial
 from typing import Any
 
 from homeassistant.components.calendar import CalendarEntity, CalendarEvent
@@ -13,7 +14,7 @@ from homeassistant.util import dt as dt_util
 
 from . import MaticConfigEntry
 from .entity import MaticEntity
-from .native_schedules import schedule_occurrences
+from .plan_schedules import scheduled_events
 from .stores import Store
 
 PARALLEL_UPDATES = 0
@@ -31,7 +32,7 @@ async def async_setup_entry(
 
 
 class MaticScheduleCalendar(MaticEntity, CalendarEntity):
-    """Show schedules set in the Matic app; Matic Map edits them."""
+    """Show the robot's own schedules and scheduled plans; Matic Map edits them."""
 
     _attr_translation_key = "native_schedules"
     # Schedule definitions are live context, as on the scheduled cleanings
@@ -52,14 +53,25 @@ class MaticScheduleCalendar(MaticEntity, CalendarEntity):
     def __init__(self, entry: MaticConfigEntry) -> None:
         super().__init__(entry)
         self._attr_unique_id = f"{self.session.info.serial_number}_native_schedules"
+        self._runtime = entry.runtime_data
+
+    async def async_added_to_hass(self) -> None:
+        """Follow the scheduled plans too."""
+        await super().async_added_to_hass()
+        for listen in (
+            self._runtime.plan_schedules.async_add_listener,
+            partial(
+                self._runtime.cleaning_plans.repository.async_add_listener,
+                self._matic_serial,
+            ),
+        ):
+            self.async_on_remove(listen(self._handle_store_update))
 
     def _stores(self) -> Iterable[Store[Any]]:
         return (self.session.telemetry, self.session.floor)
 
     def _occurrences(self, start: datetime, end: datetime) -> list[CalendarEvent]:
-        return schedule_occurrences(
-            self.session.telemetry.value, self.session.floor.value, start, end
-        )
+        return scheduled_events(self._runtime, start, end)
 
     @property
     def event(self) -> CalendarEvent | None:

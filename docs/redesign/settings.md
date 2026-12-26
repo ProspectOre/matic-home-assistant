@@ -16,7 +16,8 @@ table names more than one place, each shows and changes that same value.
 | Cleaning routine | Plans > Rooms > Cleaning routine | Shared across plans or This plan only |
 | Count app-started cleans | Robot settings, and the integration's options | Shared cleaning routines |
 | Names of the robot, its floors and rooms | Robot settings, and the Matic app; the robot keeps them | Everything that shows or matches them |
-| Schedules | Robot settings, and the Matic app; the robot keeps them | The robot, which starts them by itself |
+| Schedules of rooms and refills | Plans > Schedules, and the Matic app; the robot keeps them | The robot, which starts them by itself |
+| Schedules of plans | Plans > Schedules, or the plan; Home Assistant keeps them | Home Assistant, which starts the plan and has to be running |
 | Photo privacy | Robot settings, Photos, and the integration's options | Every photo Home Assistant asks for |
 | Cleaning order, Skip occupied rooms | The plan | That plan's runs |
 

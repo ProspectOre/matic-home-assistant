@@ -53,6 +53,7 @@ from .service_option_sequence import (
     sequence_preview_rooms,
 )
 from .service_plans import (
+    only_daily_limit_holds,
     plan_occupancy_holds,
     plan_request_error,
     preview_has_area,
@@ -150,7 +151,7 @@ async def _async_run_selected_plan(
                 "The saved-plan preview is stale; refresh it before starting",
                 "plan_preview_changed",
             )
-        if _only_daily_limit_holds(preview):
+        if only_daily_limit_holds(preview):
             raise validation_error(
                 "Every selected room has reached its daily cleaning limit",
                 "daily_room_limit_reached",
@@ -204,15 +205,6 @@ def _require_unchanged_plan(
             "The saved-plan resolution changed before starting",
             "plan_preview_changed",
         )
-
-
-def _only_daily_limit_holds(preview: Mapping[str, Any]) -> bool:
-    """Return whether the daily limit left a plan nothing to clean."""
-    return bool(
-        preview.get("daily_limit_held_rooms")
-        and not preview.get("rooms")
-        and not preview_has_area(preview)
-    )
 
 
 def _execution_call(
@@ -342,7 +334,7 @@ async def _async_clean_room_sequence(
                 "The one-time clean preview is stale; review it again before starting",
                 "room_sequence_preview_changed",
             )
-        if _only_daily_limit_holds(preview):
+        if only_daily_limit_holds(preview):
             raise validation_error(
                 "Every selected room has reached its daily cleaning limit",
                 "daily_room_limit_reached",
@@ -492,7 +484,7 @@ async def _async_preview_plan(
     except ValueError as err:
         raise plan_request_error(err) from err
     result = {"entity_id": entity_id, **preview, "preview_token": preview_token}
-    if _only_daily_limit_holds(preview):
+    if only_daily_limit_holds(preview):
         result["blocker"] = "daily_limit_reached"
     return result
 

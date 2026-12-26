@@ -34,7 +34,7 @@ it ended on its own, `stopped` when someone pressed Stop or the robot gave up
 on a spot, which it records alike, `unknown` for any other reason the robot
 records, and empty when the robot recorded none. Who pressed Stop is not
 reported yet.
-`started_by` is `home_assistant` for a clean Home Assistant sent. For any
+`started_by` is `home_assistant` for a clean Home Assistant sent, by a plan's schedule included. For any
 other it is the robot's record of what started it: `app`, `schedule`, `button`,
 `voice`, `gesture`, `matter` or `atrium`, and empty when the record names none.
 **Clean again** also shows the robot's record, since the robot gives that

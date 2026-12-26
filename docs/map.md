@@ -11,11 +11,11 @@ For a shared dashboard, add the [Matic Map card](dashboard-card.md).
 Find the tabs below the [Now bar](#now-bar) on desktop or at the bottom of the phone panel.
 
 - **Home** lets you clean everything, choose rooms, clean a saved custom area or draw a new one. **Repeat last clean** names its rooms and lists up to five recent cleans to choose from. The status at the top always says what the robot is doing now, with how the last clean ended on the line under it; tap it to open that clean.
-- **Plans** holds reusable cleaning settings and **Custom areas**. **Run** starts a plan; tap the rest of its row to change it.
+- **Plans** holds reusable cleaning settings and **Custom areas**. **Run** starts a plan; tap the rest of its row to change it. [**Schedules**](schedules.md) starts plans, rooms or a water refill at set times.
 - **Photos** lets you browse photos and send the robot to a spot to take one.
 - **Activity** lists [cleans and photo trips](#activity) by day and opens **Map history**.
 
-The gear opens **Robot settings**. Set **Cleaning defaults**, the cleaning mode and vacuum coverage new plan rooms and one-time cleans start with. Turn **Double-pass mopping**, **Pet-waste avoidance**, **Tiptoe** and **Child lock** on or off, set **Mopping water flow** from 0.5× to 1.5×, set Tiptoe's quiet hours in the robot's time, see a full or missing bag and firmware, open **Schedules** for the next clean, the week and the cleaning and refill schedules the robot keeps, with **Add** for a new one, rename the robot, its floors and the current floor's rooms under **Names**, set **Photo privacy** and **Count app-started cleans**, change **Map display**, manage **Maps and storage** or copy **Map details** for support. While quiet hours are on, Home says when they end.
+The gear opens **Robot settings**. Set **Cleaning defaults**, the cleaning mode and vacuum coverage new plan rooms and one-time cleans start with. Turn **Double-pass mopping**, **Pet-waste avoidance**, **Tiptoe** and **Child lock** on or off, set **Mopping water flow** from 0.5× to 1.5×, set Tiptoe's quiet hours in the robot's time, see a full or missing bag and firmware, rename the robot, its floors and the current floor's rooms under **Names**, set **Photo privacy** and **Count app-started cleans**, change **Map display**, manage **Maps and storage** or copy **Map details** for support. While quiet hours are on, Home says when they end.
 With multiple robots, the name appears beside the gear. Switch robots in settings. The area, device or entity ID distinguishes matching names.
 If the **Matic Map** title has a chevron, tap it to open the Home Assistant sidebar.
 
@@ -114,8 +114,8 @@ remove one, see [Zones](zones.md).
 **Activity** lists cleans and photo trips by day, newest first, with the last
 seven days added up at the top; choose a room to narrow it. A clean's small map
 shows vacuumed floor in teal, mopped in purple, both in navy. Tap a clean for how
-it ended, each room's result, its trail, photos from the same time and, when the
-robot reports it, what started it: the Matic app, a schedule, the robot's button,
+it ended, each room's result, its trail, photos from the same time and, when that
+is known, what started it: the Matic app, a schedule, the robot's button,
 voice, a gesture, Matter or another clean that took over a plan.
 
 Drag the trail's slider or press play to watch the clean again. The slider's

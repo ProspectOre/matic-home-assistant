@@ -114,19 +114,19 @@ robot stops reporting it.
 Enable each room's **Last cleaned** and **Last clean duration** for completed app-started cleans.
 Check `native_statistics_blocked_reason` for withheld app results and `statistics_source` for displayed evidence.
 See [cleaning results](native-cleaning-results.md) for floor limits. Robot-wide duration is recorded by default.
-For missing **Robot schedules** records or on/off details, see [schedule diagnostics](native-schedule-diagnostics.md).
+For missing **Schedules** calendar entries or on/off details, see [schedule diagnostics](native-schedule-diagnostics.md).
 
 Room lists, SSID, schedules, detailed run results, and plan history remain
 available to templates through `state_attr()` but are excluded from Recorder
 attributes. See [privacy](privacy.md) for stored data and event data.
 
-## Robot schedules
+## Schedules
 
-**Robot schedules** is a read-only calendar of the weekly schedules set in the
-Matic app, in each schedule's time zone (else the robot's). The robot stores no
-end time, so each run is a one-hour block. Descriptions give the cleaning mode,
-the rooms and whether order is kept. Switched-off schedules are hidden; details stay out of
-Recorder. Matic Map shows the next run at the top of **Activity**.
+**Schedules** is a read-only calendar of the robot's own weekly schedules, in each
+schedule's time zone (else the robot's), and of the [plans Home Assistant
+starts](schedules.md), by the plan's name. The robot stores no end time, so each run is a
+one-hour block. Descriptions give the cleaning mode, rooms and order. Switched-off schedules
+are hidden; details stay out of Recorder. Matic Map shows the next run on **Home**.
 
 ## Matic Cues
 

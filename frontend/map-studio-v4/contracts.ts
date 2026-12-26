@@ -847,7 +847,7 @@ export interface HassProjection extends RobotAlerts {
   readonly nextSchedule?: ScheduledRun | null;
 }
 
-/** The next run of a schedule set in the Matic app, from the robot schedules calendar. */
+/** The next scheduled clean, from the schedules calendar. */
 export interface ScheduledRun {
   readonly name: string;
   /** ISO 8601 with an offset, so the browser's own time zone cannot shift it. */

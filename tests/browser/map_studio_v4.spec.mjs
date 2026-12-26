@@ -1689,7 +1689,7 @@ test.describe("Map Studio v0.4 foundation", () => {
       return state.resources.plans.value.plans.find((plan) => plan.id === state.planDraft.id).name;
     });
     const planDialog = gallery.getByRole("dialog", { name: "Delete plan?" });
-    await expect(planDialog).toContainText(`Automations will no longer be able to run "${savedPlan}".`);
+    await expect(planDialog).toContainText(`Its schedules go too, and automations will no longer be able to run "${savedPlan}".`);
     await expect(planDialog).not.toContainText("Unsaved rename");
     await expect(planDialog.getByRole("button", { name: "Delete", exact: true })).toBeVisible();
 

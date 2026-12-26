@@ -334,6 +334,7 @@ def _entry(*, paused: bool = False, idle: bool = False, with_floor_plan: bool = 
         async_add_listener=MagicMock(return_value=MagicMock()),
     )
     slam_map = runtime_fakes.entity_slam_map()
+    unlisted = SimpleNamespace(all=(), async_add_listener=lambda _: lambda: None)
     return SimpleNamespace(
         runtime_data=SimpleNamespace(
             session=session,
@@ -354,9 +355,8 @@ def _entry(*, paused: bool = False, idle: bool = False, with_floor_plan: bool = 
                 async_expect_photo=MagicMock(return_value=MagicMock()),
             ),
             photo_tours=PhotoTours(),
-            photo_routes=SimpleNamespace(
-                all=(), async_add_listener=lambda listener: lambda: None
-            ),
+            photo_routes=unlisted,
+            plan_schedules=unlisted,
         ),
         options={},
         entry_id="entry",
