@@ -189,7 +189,10 @@ class MaticVacuum(MaticEntity, StateVacuumEntity):
         """Resume a paused task or start a full-floor clean."""
         self._config_entry.runtime_data.photo_tours.stop()
         operational = self.session.state.value.operational
-        if operational.paused:
+        start = self._plans.control.actor(
+            self.session.info.serial_number
+        ).start_confirmation
+        if operational.paused or (start is not None and start.paused):
             await self._commands.async_send_user_command(UserCommand.RESUME)
             return
         if operational.refill_trip:
@@ -208,7 +211,6 @@ class MaticVacuum(MaticEntity, StateVacuumEntity):
 
     async def async_pause(self, **kwargs: object) -> None:
         """Pause the current task."""
-        self._plans.control.interrupt_confirmations(self.session.info.serial_number)
         self._config_entry.runtime_data.photo_tours.stop()
         await self._commands.async_send_user_command(UserCommand.PAUSE)
 

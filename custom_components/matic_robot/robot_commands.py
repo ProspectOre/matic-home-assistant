@@ -26,6 +26,7 @@ from .client import (
     MixedCoverageBootstrapEnded,
     QueueChange,
     Room,
+    StartConfirmation,
     UserCommand,
 )
 from .const import DOMAIN, MAX_ROOM_SEQUENCE_SIZE
@@ -305,6 +306,21 @@ class RobotCommands:
             )
         return floor_plan
 
+    @asynccontextmanager
+    async def _start_lease(
+        self, motion_token: int | None
+    ) -> AsyncIterator[tuple[MotionFence, StartConfirmation]]:
+        """Observe Stop and Pause from admission through the last readback."""
+        control = self._plans.control
+        serial = self._session.info.serial_number
+        interrupted = control.confirmation_signal(serial)
+        admitted = await self.async_admit_motion(motion_token)
+        async with self.motion_lease(admitted) as fence:
+            if interrupted.is_set():
+                raise ManagedMotionReplacedError("Start interrupted before dispatch")
+            with control.confirming_start(serial) as confirmation:
+                yield fence, confirmation
+
     async def async_clean_rooms(
         self,
         rooms: list[Room],
@@ -340,11 +356,14 @@ class RobotCommands:
         self.require_daily_room_dispatch(floor_plan, rooms, tracked=managed)
         floor_token = expected_floor_token or plan_floor_token(floor_plan)
         serial_number = self._session.info.serial_number
-        fence = await self.async_admit_motion(motion_token)
-        async with self.motion_lease(fence) as fence:
+        async with self._start_lease(motion_token) as (fence, confirmation):
             floor_plan = self.current_floor_plan(floor_token)
 
             def require_current_dispatch() -> None:
+                if confirmation.is_set():
+                    raise ManagedMotionReplacedError(
+                        "Start interrupted before dispatch"
+                    )
                 self.require_fence(fence)
                 current_floor = self.current_floor_plan(floor_token)
                 self.require_daily_room_dispatch(current_floor, rooms, tracked=managed)
@@ -363,9 +382,7 @@ class RobotCommands:
                     session_id=managed_session_id,
                     expected_idle_revision=expected_idle_revision,
                     require_current=require_current_dispatch,
-                    confirmation_cancel=self._plans.control.confirmation_signal(
-                        serial_number
-                    ),
+                    confirmation_cancel=confirmation,
                     on_transmitted=on_transmitted,
                 )
             else:
@@ -385,9 +402,7 @@ class RobotCommands:
                             session_id=managed_session_id,
                             expected_idle_revision=expected_idle_revision,
                             require_current=require_current_dispatch,
-                            confirmation_cancel=self._plans.control.confirmation_signal(
-                                serial_number
-                            ),
+                            confirmation_cancel=confirmation,
                             on_transmitted=on_transmitted,
                         )
                     except ConfirmationInterrupted as err:
@@ -625,8 +640,7 @@ class RobotCommands:
         still be the geometry the run was prepared with, on the current map.
         """
         serial_number = self._session.info.serial_number
-        fence = await self.async_admit_motion(motion_token)
-        async with self.motion_lease(fence):
+        async with self._start_lease(motion_token) as (fence, confirmation):
             floor_plan = self.current_floor_plan(expected_floor_token)
             area = self._plans.catalog.transient_definitions.area(
                 serial_number, area_id
@@ -666,9 +680,7 @@ class RobotCommands:
                     session_id=managed_session_id,
                     expected_idle_revision=expected_idle_revision,
                     require_current=require_current_dispatch,
-                    confirmation_cancel=self._plans.control.confirmation_signal(
-                        serial_number
-                    ),
+                    confirmation_cancel=confirmation,
                     on_transmitted=on_transmitted,
                 )
             except ConfirmationInterrupted as err:

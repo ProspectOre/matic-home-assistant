@@ -22,6 +22,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 
 from . import native_history, plan_storage, plan_timing
+from .client import StartConfirmation
 from .const import DOMAIN
 from .plan_model import PlanStopDecision, managed_stop_policy
 from .plan_records import ActivePlan
@@ -67,14 +68,28 @@ class RunControl:
         return self.actor(serial_number).command_lock
 
     @callback
-    def interrupt_confirmations(self, serial_number: str) -> None:
+    def interrupt_confirmations(
+        self, serial_number: str, *, pausing: bool = False
+    ) -> None:
         """Wake current readbacks without poisoning subsequent commands."""
         actor = self.actor(serial_number)
         actor.confirmation_cancel.set()
         actor.confirmation_cancel = asyncio.Event()
+        if not pausing and actor.start_confirmation is not None:
+            actor.start_confirmation.set()
+
+    @contextmanager
+    def confirming_start(self, serial_number: str) -> Iterator[StartConfirmation]:
+        """Expose one start under the command lock to Pause, Resume and Stop."""
+        actor = self.actor(serial_number)
+        actor.start_confirmation = confirmation = StartConfirmation()
+        try:
+            yield confirmation
+        finally:
+            actor.start_confirmation = None
 
     def confirmation_signal(self, serial_number: str) -> asyncio.Event:
-        """Capture the signal for this command while holding its lock."""
+        """Capture before admission so a queued command sees a later Pause or Stop."""
         return self.actor(serial_number).confirmation_cancel
 
     async def async_start_run(

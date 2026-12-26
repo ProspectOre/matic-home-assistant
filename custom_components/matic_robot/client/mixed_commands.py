@@ -6,6 +6,7 @@ import asyncio
 import logging
 from collections import Counter
 from collections.abc import Awaitable, Callable
+from functools import partial
 from typing import TYPE_CHECKING
 from uuid import UUID
 
@@ -29,12 +30,33 @@ from .floor_plan import room_name_key
 from .mixed_bootstrap import MixedCoverageBootstrap
 from .models import FloorPlan
 from .readback import async_interruptible_read
+from .start_confirmation import StartChecksChanged, StartConfirmation
 from .wire import uuid_string
 
 if TYPE_CHECKING:
     from .hermes_commands import HermesCommands
 
 _LOGGER = logging.getLogger(__name__)
+
+
+async def _wait_for_first_room(
+    bootstrap: MixedCoverageBootstrap, first_room_name: str
+) -> bytes:
+    """Wait only while the initial mission still belongs to this start."""
+    async with asyncio.timeout(180):
+        while True:
+            bootstrap.require_current()
+            identity = await bootstrap.client.async_get_cleaning_session_identity()
+            state = await bootstrap.client.async_get_state()
+            await bootstrap.async_observe(identity, state)
+            if (
+                identity
+                and identity != bootstrap.baseline_identity
+                and state.clean_under_way
+                and room_name_key(state.current_area) == room_name_key(first_room_name)
+            ):
+                return identity
+            await asyncio.sleep(2)
 
 
 async def async_start_mixed_coverage(
@@ -88,32 +110,21 @@ async def async_start_mixed_coverage(
     await self._async_check_idle_session_revision(expected_idle_revision)
     require_current()
 
-    async def wait_for_first_room() -> bytes:
-        async with asyncio.timeout(180):
-            while True:
-                require_current()
-                identity = await self.async_get_cleaning_session_identity()
-                state = await self.async_get_state()
-                await bootstrap.async_observe(identity, state)
-                if (
-                    identity
-                    and identity != baseline_identity
-                    and state.clean_under_way
-                    and room_name_key(state.current_area)
-                    == room_name_key(first_room_name)
-                ):
-                    return identity
-                await asyncio.sleep(2)
-
     try:
         await self._connection._async_send_user_payload(
             commands.initial,
             command_name="START_COVERAGE",
             **dispatch_options(confirmation_cancel, require_current, on_transmitted),
         )
-        async with asyncio.timeout(180):
+        while True:
+            revision = (
+                confirmation_cancel.revision
+                if isinstance(confirmation_cancel, StartConfirmation)
+                else None
+            )
             identity = await async_interruptible_read(
-                wait_for_first_room, confirmation_cancel
+                partial(_wait_for_first_room, bootstrap, first_room_name),
+                confirmation_cancel,
             )
             latest = await async_interruptible_read(
                 self.async_get_floor_plan, confirmation_cancel
@@ -136,7 +147,7 @@ async def async_start_mixed_coverage(
                 self.async_get_cleaning_session_identity, confirmation_cancel
             )
             await async_interruptible_read(
-                lambda: bootstrap.async_observe(current, state), confirmation_cancel
+                partial(bootstrap.async_observe, current, state), confirmation_cancel
             )
             if current != identity:
                 raise MaticError("Native mission changed before coverage update")
@@ -145,29 +156,40 @@ async def async_start_mixed_coverage(
             ) != room_name_key(first_room_name):
                 raise MaticError("First room changed before coverage update")
             require_current()
-            await self._connection._async_send_user_payload(
-                commands.update,
-                command_name="UPDATE_COVERAGE",
-                **dispatch_options(confirmation_cancel, require_current),
-            )
             if (
-                await async_interruptible_read(
-                    self.async_get_cleaning_session_identity, confirmation_cancel
-                )
-                != identity
+                isinstance(confirmation_cancel, StartConfirmation)
+                and confirmation_cancel.revision != revision
             ):
-                raise MaticError("Native mission changed after coverage update")
-            return await async_interruptible_read(
-                lambda: self._async_wait_for_mixed_coverage_readback(
-                    expected_goals,
-                    require_current=require_current,
-                    expected_identity=identity,
-                    command_payload=commands.update,
-                    floor_plan=floor_plan,
-                    expected_session_id=commands.session_id,
-                ),
-                confirmation_cancel,
+                continue
+            try:
+                await self._connection._async_send_user_payload(
+                    commands.update,
+                    command_name="UPDATE_COVERAGE",
+                    **dispatch_options(
+                        confirmation_cancel, require_current, revision=revision
+                    ),
+                )
+            except StartChecksChanged:
+                continue
+            break
+        if (
+            await async_interruptible_read(
+                self.async_get_cleaning_session_identity, confirmation_cancel
             )
+            != identity
+        ):
+            raise MaticError("Native mission changed after coverage update")
+        return await async_interruptible_read(
+            lambda: self._async_wait_for_mixed_coverage_readback(
+                expected_goals,
+                require_current=require_current,
+                expected_identity=identity,
+                command_payload=commands.update,
+                floor_plan=floor_plan,
+                expected_session_id=commands.session_id,
+            ),
+            confirmation_cancel,
+        )
     except MixedCoverageBootstrapEnded, ConfirmationInterrupted:
         raise
     except Exception, asyncio.CancelledError:

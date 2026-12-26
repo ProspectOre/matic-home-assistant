@@ -545,6 +545,7 @@ async def _async_reserve_stop(
         manager,
         serial_number,
         stop_now=bool(data.get("stop_now")),
+        include_unmanaged=bool(data.get("include_unmanaged")),
         require=partial(_require_expected_run, manager, serial_number, data),
     ) as admitted:
         if admitted is None:

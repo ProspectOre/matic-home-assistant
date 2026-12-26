@@ -148,12 +148,16 @@ class HermesCommands(HermesReads):
         command: UserCommand,
         *,
         on_transmitted: Callable[[], None] | None = None,
+        before_send: Callable[[], Awaitable[None]] | None = None,
     ) -> None:
         """Send one live-verified command through the authenticated user channel."""
         payload = encode_user_command(command)
         _LOGGER.debug("Requesting Matic user command %s", command.name)
         await self._connection._async_send_user_payload(
-            payload, command_name=command.name, on_transmitted=on_transmitted
+            payload,
+            command_name=command.name,
+            on_transmitted=on_transmitted,
+            before_send=before_send,
         )
 
     async def _async_require_idle_native_session(self) -> bytes:

@@ -189,6 +189,7 @@ async def async_dispatch_leg_command(
     ``on_dispatching`` runs once the handoff boundary holds, before the claim
     and the start: a stop or unload before then sent nothing.
     """
+    interrupted = robot.confirmation_signal()
     area = rooms if isinstance(rooms, AreaLeg) else None
     leg = () if isinstance(rooms, AreaLeg) else tuple(rooms)
     _require_current_floor(floor_is_current)
@@ -242,6 +243,8 @@ async def async_dispatch_leg_command(
         # arrive immediately after the robot accepts it.
         await on_claim(str(managed_session_id))
         _require_current_floor(floor_is_current)
+    if interrupted.is_set():
+        raise ManagedMotionReplacedError("Start interrupted before dispatch")
     if on_dispatch is not None:
         on_dispatch()
     session_hash = hashlib.sha256(str(managed_session_id).encode()).hexdigest()

@@ -707,8 +707,12 @@ class _LegRun:
             await self.manager.ledger.async_mark_cancelled(
                 self.serial_number, self.plan_id, room
             )
+            reason = self.manager.control.cancellation_reason(self.serial_number)
+            cause = (
+                "managed_cancellation" if reason == "managed_stop" else "replacement"
+            )
             self.announce(
-                room, "cancelled", reason_code="managed_cancelled", cause="replacement"
+                room, "cancelled", reason_code="managed_cancelled", cause=cause
             )
             raise PlanCancelledError from err
         if isinstance(err, PlanCancelledError):

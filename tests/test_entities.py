@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
-from contextlib import asynccontextmanager, contextmanager
+from contextlib import asynccontextmanager, contextmanager, nullcontext
 from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
@@ -72,6 +72,7 @@ from custom_components.matic_robot.plan_model import (
     PlanStopDecision,
 )
 from custom_components.matic_robot.plans import CleaningPlanManager
+from custom_components.matic_robot.run_actor import RobotActor
 from custom_components.matic_robot.slam_decoded_map import DecodedMap
 from custom_components.matic_robot.slam_map_store import (
     CANDIDATE_CLASSIFICATION_SECONDS,
@@ -277,6 +278,11 @@ def _entry(*, paused: bool = False, idle: bool = False, with_floor_plan: bool = 
             require_command_admission=MagicMock(),
             cancellation_event=MagicMock(return_value=asyncio.Event()),
             confirmation_signal=MagicMock(return_value=asyncio.Event()),
+            actor=MagicMock(return_value=RobotActor()),
+            confirming_start=MagicMock(
+                side_effect=lambda _: nullcontext(asyncio.Event())
+            ),
+            interrupt_confirmations=MagicMock(),
             command_lock=MagicMock(side_effect=lambda _serial: asyncio.Lock()),
             external_command=MagicMock(side_effect=_motion_context),
             external_motion=MagicMock(side_effect=_motion_context),

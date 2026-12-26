@@ -128,6 +128,7 @@ from .slam_tiles import (
     mission_token,
 )
 from .snaps import PHOTO_COLLECTION, RobotPhoto, decode_instamatic_snap
+from .start_confirmation import StartConfirmation
 from .supervisor import WatchStatus
 from .tiptoe_codec import Tiptoe, TiptoeField, decode_tiptoe
 from .tls import PeerIdentity, async_fetch_peer_certificate, validate_certificate
@@ -222,6 +223,7 @@ __all__ = [
     "SlamStructureTile",
     "SlamTile",
     "StainKind",
+    "StartConfirmation",
     "StoredSchedule",
     "Tiptoe",
     "TiptoeField",

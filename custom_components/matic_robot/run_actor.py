@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Literal
 
 if TYPE_CHECKING:
+    from .client import StartConfirmation
     from .queue_edit import RunQueueEditor
 
 
@@ -41,6 +42,7 @@ class RobotActor:
     command_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     cancel_event: asyncio.Event = field(default_factory=asyncio.Event)
     confirmation_cancel: asyncio.Event = field(default_factory=asyncio.Event)
+    start_confirmation: StartConfirmation | None = None
     finish_room_event: asyncio.Event = field(default_factory=asyncio.Event)
     motion_generation: int = 0
     stop_request_generation: int = 0

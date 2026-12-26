@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
@@ -71,6 +72,7 @@ class RobotPort:
     set_activity_run_id: Callable[[str | None], None]
     get_activity_run_id: Callable[[], str | None]
 
+    confirmation_signal: Callable[[], asyncio.Event] = asyncio.Event
     before_room: Callable[[bytes], Awaitable[None]] | None = None
     tiptoe: TiptoeSchedule | None = None
     time_zone: str | None = None
@@ -87,6 +89,11 @@ class RobotPort:
         commands = RobotCommands(hass, entry, entity_id)
         return cls(
             start=commands.async_start_plan_leg,
+            confirmation_signal=lambda: (
+                entry.runtime_data.cleaning_plans.control.confirmation_signal(
+                    session.info.serial_number
+                )
+            ),
             tiptoe=getattr(session, "tiptoe", None),
             time_zone=getattr(
                 getattr(getattr(session, "telemetry", None), "value", None),

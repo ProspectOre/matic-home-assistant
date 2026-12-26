@@ -27,6 +27,7 @@ from .client import (
     Room,
     SinkLocationUnavailableError,
     StainKind,
+    StartConfirmation,
     UserCommand,
     encode_posture,
     queue_session_tag,
@@ -44,7 +45,8 @@ from .plan_model import (
 )
 from .queue_edit import QueueTarget, resolve_queue_target, saved_area_names
 from .queue_revision import queue_revision
-from .robot_commands import RobotCommands, enum_option
+from .robot_commands import MotionFence, RobotCommands, enum_option
+from .run_control import ManagedMotionReplacedError
 from .slam_view_data import map_session_key
 from .viewpoints import NO_GO_MARGIN_METERS, near_no_go_zone, readable_zones
 
@@ -85,14 +87,74 @@ class RobotControls(RobotCommands):
             # STOP needs admission, its fence and the dock watcher.
             raise ValueError("Send STOP through admit_stop and async_send_stop")
         serial_number = self._session.info.serial_number
+        control = self._plans.control
+        if command is UserCommand.PAUSE:
+            control.interrupt_confirmations(serial_number, pausing=True)
         if command is UserCommand.RESUME:
             self._require_no_pending_stop_dispatch(serial_number)
         fence = await self.async_admit_motion()
+        if command in (UserCommand.PAUSE, UserCommand.RESUME):
+            start = control.actor(serial_number).start_confirmation
+            if start is not None and await self._async_control_start(
+                command, fence, start
+            ):
+                await self._session.heartbeat.async_request_refresh()
+                return
         async with self.motion_lease(fence, take_motion=False):
             if command is UserCommand.RESUME:
                 self._require_no_pending_stop_dispatch(serial_number)
             await self._session.client.async_send_user_command(command)
             await self._session.heartbeat.async_request_refresh()
+
+    async def _async_control_start(
+        self, command: UserCommand, fence: MotionFence, start: StartConfirmation
+    ) -> bool:
+        """Send Pause or Resume during readback without taking the start's lease."""
+        serial = fence.serial_number
+        control = self._plans.control
+        epoch = control.command_admission_epoch(serial)
+        pausing = command is UserCommand.PAUSE
+        written = False
+
+        async def require_current() -> None:
+            self.require_fence(fence)
+            control.require_command_admission(serial, expected_epoch=epoch)
+            if not pausing:
+                self._require_no_pending_stop_dispatch(serial)
+            if start.is_set() or control.actor(serial).start_confirmation is not start:
+                raise ManagedMotionReplacedError("The start was superseded")
+
+        def transmitted() -> None:
+            nonlocal written
+            written = True
+            if not pausing:
+                start.resume()
+            # A slow acknowledgement must not hold the next command back.
+            start.wire.release()
+
+        await start.wire.acquire()
+        try:
+            await require_current()
+            if not start.transmitted:
+                # An unsent start must yield the lease before Pause goes out.
+                if pausing:
+                    start.set()
+                return False
+            already_paused = start.paused
+            if pausing:
+                start.pause()
+            try:
+                await self._session.client.async_send_user_command(
+                    command, before_send=require_current, on_transmitted=transmitted
+                )
+            except BaseException:
+                if pausing and not written and not already_paused:
+                    start.resume()
+                raise
+        finally:
+            if not written:
+                start.wire.release()
+        return True
 
     def holds_task(self) -> bool:
         """Return whether the robot holds a task a sink summon would join."""

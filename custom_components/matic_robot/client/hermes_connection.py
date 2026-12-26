@@ -9,7 +9,7 @@ from collections.abc import (
     Awaitable,
     Callable,
 )
-from contextlib import ExitStack, asynccontextmanager
+from contextlib import ExitStack, asynccontextmanager, nullcontext
 
 from google.protobuf.message import DecodeError
 from grpclib.const import Status
@@ -22,6 +22,7 @@ from .commands import (
 )
 from .exceptions import (
     AuthenticationRequiredError,
+    ConfirmationInterrupted,
     EndpointUnsupportedError,
     MaticError,
     ProtocolError,
@@ -35,7 +36,8 @@ from .proto.hermes_pb2 import (
     ChannelRequest,
     Unit,
 )
-from .readback import async_interruptible_read
+from .readback import async_stop_interruptible_read
+from .start_confirmation import StartChecksChanged, StartConfirmation
 from .supervisor import ConnectionSupervisor, LinkEnd
 from .tls import async_robot_client_context
 from .transport import (
@@ -258,6 +260,7 @@ class HermesConnection:
                 channel_name,
                 payload,
                 command_id,
+                command_name=command_name,
                 on_transmitted=on_transmitted,
                 before_send=before_send,
                 confirmation_cancel=confirmation_cancel,
@@ -287,6 +290,7 @@ class HermesConnection:
         payload: bytes,
         command_id: int,
         *,
+        command_name: str | None = None,
         on_transmitted: Callable[[], None] | None = None,
         before_send: Callable[[], Awaitable[None]] | None = None,
         confirmation_cancel: asyncio.Event | None = None,
@@ -306,19 +310,41 @@ class HermesConnection:
                 async with HermesStub(channel).SendToChannel.open(
                     metadata=metadata
                 ) as stream:
+                    confirmation = (
+                        confirmation_cancel
+                        if isinstance(confirmation_cancel, StartConfirmation)
+                        else None
+                    )
+                    revision = confirmation.revision if confirmation else None
                     if before_send is not None:
                         await before_send()
-                    self.activity_journal.record(
-                        "command_sending", command_id=command_id, channel=channel_name
-                    )
-                    await stream.send_message(request, end=True)
-                    # A failed send_message can be a local rejection before
-                    # any request bytes reach the transport. Mark the point
-                    # only after its DATA write returns successfully; errors
-                    # while awaiting the response are then known ambiguous.
-                    if on_transmitted is not None:
-                        on_transmitted()
-                    response = await async_interruptible_read(
+                    async with confirmation.wire if confirmation else nullcontext():
+                        if confirmation:
+                            if confirmation.is_set():
+                                raise ConfirmationInterrupted(
+                                    "Robot confirmation was interrupted"
+                                )
+                            if confirmation.paused or confirmation.revision != revision:
+                                if command_name == "UPDATE_COVERAGE":
+                                    raise StartChecksChanged
+                                raise ConfirmationInterrupted(
+                                    "Robot start was paused before transmission"
+                                )
+                        self.activity_journal.record(
+                            "command_sending",
+                            command_id=command_id,
+                            channel=channel_name,
+                        )
+                        await stream.send_message(request, end=True)
+                        # Record only successful DATA writes, before waiting for ACK.
+                        if confirmation and command_name in (
+                            "START_COVERAGE",
+                            "START_CUSTOM_COVERAGE",
+                        ):
+                            confirmation.transmitted = True
+                        if on_transmitted is not None:
+                            on_transmitted()
+                    response = await async_stop_interruptible_read(
                         stream.recv_message, confirmation_cancel
                     )
         except MaticError as err:

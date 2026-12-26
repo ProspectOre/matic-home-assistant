@@ -6,6 +6,7 @@ from typing import NotRequired, TypedDict
 
 from .exceptions import ConfirmationInterrupted
 from .models import FloorPlan
+from .start_confirmation import StartChecksChanged, StartConfirmation
 
 
 class _DispatchOptions(TypedDict):
@@ -18,6 +19,8 @@ def dispatch_options(
     cancel: asyncio.Event | None,
     require_current: Callable[[], None] | None,
     on_transmitted: Callable[[], None] | None = None,
+    *,
+    revision: int | None = None,
 ) -> _DispatchOptions:
     """Guard the transport's final send after channel acquisition."""
     options: _DispatchOptions = {}
@@ -27,6 +30,13 @@ def dispatch_options(
         async def before_send() -> None:
             if cancel.is_set():
                 raise ConfirmationInterrupted("Robot confirmation was interrupted")
+            if isinstance(cancel, StartConfirmation):
+                if revision is not None and cancel.revision != revision:
+                    raise StartChecksChanged
+                if cancel.paused:
+                    raise ConfirmationInterrupted(
+                        "Robot start was paused before transmission"
+                    )
             if require_current is not None:
                 require_current()
 

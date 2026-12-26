@@ -589,6 +589,7 @@ async def admit_stop(
     serial_number: str,
     *,
     stop_now: bool = False,
+    include_unmanaged: bool = True,
     require: Callable[[str | None], None] | None = None,
 ) -> AsyncIterator[StopAdmission | None]:
     """Apply the run's stop policy and save it, under the command lock.
@@ -602,12 +603,18 @@ async def admit_stop(
     run_id = manager.ledger.active_run_id(serial_number)
     if require is not None:
         require(run_id)
-    control.interrupt_confirmations(serial_number)
     decision = (
         control.request_stop(serial_number, stop_now=True)
         if stop_now
         else control.request_stop(serial_number)
     )
+    if decision.behavior == "immediate" or (
+        decision.behavior == "not_running"
+        and (
+            include_unmanaged or control.pending_stop_run_id(serial_number) is not None
+        )
+    ):
+        control.interrupt_confirmations(serial_number)
     decision_target = getattr(decision, "target", None)
     generation = control.motion_generation(serial_number)
     stop_generation = control.stop_request_generation(serial_number)
