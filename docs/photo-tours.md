@@ -73,12 +73,10 @@ By default, `url` serves a pixelated WebP mosaic of the preview or, if missing, 
 
 In Matic Map, Photos and Activity show sharp thumbnails from the original photos. Notification previews stay unchanged.
 
-[Missed stops and failures](photo-routes.md#missed-stops-and-failures) says what
-comes back when a trip can't do everything.
+See [Missed stops and failures](photo-routes.md#missed-stops-and-failures) for partial results.
 
-The action signs `url` and `preview_url` for 24 hours so a phone or another
-notification target can fetch that image without signing in. Browsers never
-cache the images. Home Assistant saves every photo it reads from the robot to
+Signed `url` and `preview_url` links work for 24 hours without signing in. Browsers never cache the images.
+Home Assistant saves each photo to
 `matic_robot/photos/<entry id>` in its configuration folder, so links survive a
 restart. Each trip files its photos in an album of its own; other snaps go
 to the Manual album. Photos older than 30 days are removed, and the oldest go
