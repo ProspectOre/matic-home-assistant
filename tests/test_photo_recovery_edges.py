@@ -152,3 +152,70 @@ async def test_unrecorded_delete_retries_local_failure_on_load(hass, folder):
 def test_invalid_pending_deletions_are_ignored():
     assert photo_library._decode_pending(None) == set()
     assert photo_library._decode_pending([None, 7, "../private"]) == set()
+
+
+@pytest.mark.parametrize("limit", ["age", "size"])
+@pytest.mark.parametrize("preview", [False, True])
+async def test_prune_retries_failed_local_unlink_after_reload(
+    hass, folder, limit, preview
+):
+    library = _library(hass, _snap(1))
+    library._client.async_delete_photo = AsyncMock()
+    await library.async_read()
+    original = folder / f"{_id(1)}.webp"
+    thumbnail = folder / f"{_id(1)}.preview.webp"
+    target = thumbnail if preview else original
+    unlink = Path.unlink
+
+    def blocked(path, *args, **kwargs):
+        if path == target:
+            raise PermissionError(errno.EACCES, "denied")
+        return unlink(path, *args, **kwargs)
+
+    if limit == "age":
+        record = library.photo(_id(1))
+        library._records[_id(1)] = replace(
+            record,
+            captured_at=record.captured_at
+            - photo_library.MAX_PHOTO_AGE
+            - timedelta(seconds=1),
+        )
+    with (
+        patch.object(Path, "unlink", blocked),
+        patch.object(
+            photo_library,
+            "MAX_LIBRARY_BYTES",
+            0 if limit == "size" else photo_library.MAX_LIBRARY_BYTES,
+        ),
+    ):
+        await library.async_prune()
+    assert target.exists()
+    assert not (original if preview else thumbnail).exists()
+    assert library.photo(_id(1)) is None
+    library._client.async_delete_photo.assert_not_awaited()
+    await library.async_shutdown()
+
+    loaded = _library(hass)
+    loaded._client.async_delete_photo = AsyncMock()
+    await loaded.async_load()
+    try:
+        assert not target.exists()
+        loaded._client.async_delete_photo.assert_not_awaited()
+        # Local cleanup must not suppress a later explicit robot deletion.
+        assert await loaded.async_delete(_id(1))
+        loaded._client.async_delete_photo.assert_awaited_once_with(_id(1))
+    finally:
+        await loaded.async_shutdown()
+
+
+async def test_a_stale_prune_cannot_remove_a_current_photo(hass, folder):
+    library = _library(hass, _snap(1))
+    await library.async_read()
+    await library._store.async_save({**library._data(), "pending_prunes": [_id(1)]})
+    await library.async_shutdown()
+
+    loaded = _library(hass)
+    await loaded.async_load()
+    assert await loaded.async_image(_id(1)) == WEBP
+    assert "pending_prunes" not in await loaded._store.async_load()
+    await loaded.async_shutdown()

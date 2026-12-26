@@ -60,9 +60,8 @@ MAX_PHOTO_AGE = timedelta(days=30)
 # bounded instead: about 44 MB at the robot's usual photo size.
 MAX_STARRED_PHOTOS = 100
 PRUNE_INTERVAL = timedelta(days=1)
-# A photo up to this much older than the request that asked for it still
-# answers it: live snaps matched Home Assistant's clock within a few seconds,
-# and this leaves room for a robot clock that drifts further.
+# Allow five seconds for the observed difference between the two clocks.
+# A wider window can assign an earlier app photo to a new request.
 CLOCK_TOLERANCE = timedelta(seconds=5)
 # A request nobody's photo answered expires; later photos are the app's.
 EXPECTATION_LIFETIME = timedelta(minutes=2)
@@ -167,6 +166,8 @@ class PhotoLibrary:
         # A read that began before a deletion can still deliver the photo.
         self._deleted: set[str] = set()
         self._pending_unrecorded: set[str] = set()
+        # Local retention never confirms deletion of the robot's copy.
+        self._pending_prunes: set[str] = set()
         self._unverified: set[str] = set()
         self._unsaved = False
         self._closed = False
@@ -235,6 +236,7 @@ class PhotoLibrary:
         )
         self._records = {record.photo_id: record for record in records if record}
         self._pending_unrecorded = _decode_pending(stored.get("pending_deletions"))
+        self._pending_prunes = _decode_pending(stored.get("pending_prunes"))
         self._deleted.update(self._pending_unrecorded)
         self._evicted_through = _decode_time(stored.get("evicted_through"))
         # Without records, such as after a corrupt store was moved aside, the
@@ -652,9 +654,14 @@ class PhotoLibrary:
             total += record.size
         for photo_id in removed:
             del self._records[photo_id]
-        if removed:
-            await self._hass.async_add_executor_job(self._delete_files, removed)
-        return bool(removed) or rechecked
+        previous = self._pending_prunes
+        if removed or previous:
+            # Never retry an old eviction against a current library record.
+            pending = previous.union(removed).difference(self._records)
+            self._pending_prunes = await self._hass.async_add_executor_job(
+                self._delete_files, sorted(pending)
+            )
+        return bool(removed) or rechecked or previous != self._pending_prunes
 
     async def _async_recheck_unknown(self) -> bool:
         """Retry checks before allowing uncertain files to be pruned."""
@@ -728,16 +735,19 @@ class PhotoLibrary:
             except OSError as err:
                 _LOGGER.warning("Could not delete a Matic photo: %s", _error_name(err))
 
-    def _delete_files(self, photo_ids: list[str]) -> None:
-        """Delete files of removed records; a file that stays is only logged."""
+    def _delete_files(self, photo_ids: list[str]) -> set[str]:
+        """Return IDs that still need local cleanup at the next prune."""
+        failed: set[str] = set()
         for photo_id in photo_ids:
             for preview in (False, True):
                 try:
                     self._path(photo_id, preview=preview).unlink(missing_ok=True)
                 except OSError as err:
+                    failed.add(photo_id)
                     _LOGGER.warning(
                         "Could not delete a Matic photo: %s", _error_name(err)
                     )
+        return failed
 
     @callback
     def _async_storage_failed(self, err: OSError) -> None:
@@ -764,6 +774,11 @@ class PhotoLibrary:
     def _data(self) -> dict[str, Any]:
         return {
             "photos": [_encode_record(record) for record in self._records.values()],
+            **(
+                {"pending_prunes": sorted(self._pending_prunes)}
+                if self._pending_prunes
+                else {}
+            ),
             "evicted_through": self._evicted_through.isoformat()
             if self._evicted_through is not None
             else None,
