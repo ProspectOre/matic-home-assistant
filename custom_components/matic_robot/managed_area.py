@@ -273,6 +273,7 @@ class _AreaLegRun:
 
             def mark_dispatch_attempted() -> None:
                 self.dispatch_attempted = True
+                dispatch_control.mark_scheduled_dispatch(self.call)
                 self.on_native_identity(None)
 
             dispatch = await dispatch_control.async_dispatch_leg_command(
@@ -282,6 +283,9 @@ class _AreaLegRun:
                 floor_token=floor_token,
                 floor_is_current=self.floor_is_current,
                 on_dispatch=mark_dispatch_attempted,
+                on_transmitted=dispatch_control.scheduled_transmission_callback(
+                    self.call
+                ),
                 on_claim=lambda session_id: (
                     self.manager.ledger.async_claim_native_session(
                         self.serial_number, session_id, run_id=self.run_id

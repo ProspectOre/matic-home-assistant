@@ -263,7 +263,11 @@ class Robot:
         self.entry.add_to_hass(hass)
         self.entry.runtime_data = SimpleNamespace(
             session=self.session,
-            client=SimpleNamespace(schedules=SimpleNamespace(async_read=self.refills)),
+            client=SimpleNamespace(
+                async_check_idle_for_plan=AsyncMock(return_value=None),
+                schedules=SimpleNamespace(async_read=self.refills),
+                endpoint_health={},
+            ),
             plan_schedules=self.schedules,
             photo_tours=self.photo_tours,
             slam_map=self.slam_map,
@@ -489,7 +493,11 @@ async def test_a_refill_goes_first(robot: Robot) -> None:
 )
 async def test_other_refills_hold_nothing_up(robot: Robot, refill: Any) -> None:
     robot.refills.return_value = (refill,)
-    assert await robot.at(NINE) == LastStart(NINE, "started")
+    if refill.schedule.minute_of_day is None:
+        assert await robot.at(NINE) is None
+        assert robot.schedules.waiting == {"s-1": "robot_unavailable"}
+    else:
+        assert await robot.at(NINE) == LastStart(NINE, "started")
 
 
 async def test_a_robot_without_refill_schedules_starts(robot: Robot) -> None:

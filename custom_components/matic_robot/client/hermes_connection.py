@@ -223,6 +223,7 @@ class HermesConnection:
         *,
         command_name: str,
         on_transmitted: Callable[[], None] | None = None,
+        on_attempted: Callable[[], None] | None = None,
         before_send: Callable[[], Awaitable[None]] | None = None,
         confirmation_cancel: asyncio.Event | None = None,
     ) -> None:
@@ -232,6 +233,7 @@ class HermesConnection:
             payload,
             command_name=command_name,
             on_transmitted=on_transmitted,
+            on_attempted=on_attempted,
             before_send=before_send,
             confirmation_cancel=confirmation_cancel,
         )
@@ -243,6 +245,7 @@ class HermesConnection:
         *,
         command_name: str | None = None,
         on_transmitted: Callable[[], None] | None = None,
+        on_attempted: Callable[[], None] | None = None,
         channel: PinnedChannel | None = None,
         before_send: Callable[[], Awaitable[None]] | None = None,
         confirmation_cancel: asyncio.Event | None = None,
@@ -262,6 +265,7 @@ class HermesConnection:
                 command_id,
                 command_name=command_name,
                 on_transmitted=on_transmitted,
+                on_attempted=on_attempted,
                 before_send=before_send,
                 confirmation_cancel=confirmation_cancel,
             )
@@ -292,6 +296,7 @@ class HermesConnection:
         *,
         command_name: str | None = None,
         on_transmitted: Callable[[], None] | None = None,
+        on_attempted: Callable[[], None] | None = None,
         before_send: Callable[[], Awaitable[None]] | None = None,
         confirmation_cancel: asyncio.Event | None = None,
     ) -> str:
@@ -335,6 +340,9 @@ class HermesConnection:
                             command_id=command_id,
                             channel=channel_name,
                         )
+                        # A failed DATA write can still have reached the peer.
+                        if on_attempted is not None:
+                            on_attempted()
                         await stream.send_message(request, end=True)
                         # Record only successful DATA writes, before waiting for ACK.
                         if confirmation and command_name in (

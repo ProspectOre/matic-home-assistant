@@ -19,6 +19,7 @@ from homeassistant.util import dt as dt_util
 from . import managed_observation as observation
 from . import managed_run
 from .client import (
+    CannotConnectError,
     ConfirmationInterrupted,
     MaticError,
     MixedCoverageBootstrapEnded,
@@ -153,6 +154,17 @@ async def _session_before_dispatch(robot: RobotPort) -> bytes:
     return identity_baseline
 
 
+def _raise_if_start_unavailable(error: BaseException) -> None:
+    """Convert a channel failure before any possible write to a safe retry."""
+    cause: BaseException | None = error
+    while cause is not None:
+        if isinstance(cause, CannotConnectError):
+            raise RobotConnectionLostError(
+                "The robot did not answer before the start was sent", sent=False
+            ) from error
+        cause = cause.__cause__
+
+
 async def _async_prepare_tiptoe(
     robot: RobotPort,
     identity_baseline: bytes,
@@ -168,6 +180,50 @@ async def _async_prepare_tiptoe(
         raise RoomTakenOverError("The native task changed during Tiptoe setup")
 
 
+def _leg_command(
+    area: AreaLeg | None,
+    leg: tuple[CleaningRoom, ...],
+    *,
+    motion_token: int,
+    managed_session_id: UUID,
+    floor_token: str,
+    expected_dispatch_revision: str | None,
+    require_tiptoe: bool,
+    on_transmitted: Callable[[], None] | None,
+    on_attempted: Callable[[], None] | None,
+) -> PlanStart:
+    """Bind the same session and transmission receipt to either kind of leg."""
+    if area is not None:
+        return CleanPlanArea(
+            area_id=area.area_id,
+            fingerprint=area.fingerprint,
+            cleaning_mode=area.cleaning_mode,
+            coverage=area.coverage_setting,
+            motion_token=motion_token,
+            session_id=managed_session_id,
+            floor_token=floor_token,
+            idle_revision=expected_dispatch_revision,
+            on_transmitted=on_transmitted,
+            on_attempted=on_attempted,
+        )
+    mixed = len({effective_room_settings(room) for room in leg}) > 1
+    return CleanRooms(
+        rooms=tuple(room.room_id for room in leg),
+        cleaning_mode=leg[0].cleaning_mode,
+        coverage=leg[0].coverage_setting,
+        ordered=len(leg) > 1,
+        require_tiptoe=require_tiptoe,
+        room_coverage=(tuple(room.coverage_setting for room in leg) if mixed else None),
+        room_modes=tuple(room.cleaning_mode for room in leg) if mixed else None,
+        motion_token=motion_token,
+        session_id=managed_session_id,
+        floor_token=floor_token,
+        idle_revision=expected_dispatch_revision,
+        on_transmitted=on_transmitted,
+        on_attempted=on_attempted,
+    )
+
+
 async def async_dispatch_leg_command(
     robot: RobotPort,
     rooms: Sequence[CleaningRoom] | AreaLeg,
@@ -176,6 +232,7 @@ async def async_dispatch_leg_command(
     floor_token: str,
     floor_is_current: Callable[[], bool] | None = None,
     on_dispatch: Callable[[], None] | None = None,
+    on_transmitted: Callable[[], None] | None = None,
     on_claim: Callable[[str], Awaitable[None]] | None = None,
     on_identity: Callable[[bytes | None], None] | None = None,
     expected_dispatch_identity: bytes | None = None,
@@ -191,6 +248,14 @@ async def async_dispatch_leg_command(
     and the start: a stop or unload before then sent nothing.
     """
     with robot.preparing(motion_token) as interrupted:
+        attempted = False
+
+        def mark_attempted() -> None:
+            nonlocal attempted
+            attempted = True
+            if on_dispatch is not None:
+                on_dispatch()
+
         area = rooms if isinstance(rooms, AreaLeg) else None
         leg = () if isinstance(rooms, AreaLeg) else tuple(rooms)
         _require_current_floor(floor_is_current)
@@ -208,35 +273,17 @@ async def async_dispatch_leg_command(
         _require_current_floor(floor_is_current)
         managed_session_id = uuid4()
         dispatched_at = dt_util.utcnow()
-        command: PlanStart
-        if area is not None:
-            command = CleanPlanArea(
-                area_id=area.area_id,
-                fingerprint=area.fingerprint,
-                cleaning_mode=area.cleaning_mode,
-                coverage=area.coverage_setting,
-                motion_token=motion_token,
-                session_id=managed_session_id,
-                floor_token=floor_token,
-                idle_revision=expected_dispatch_revision,
-            )
-        else:
-            mixed = len({effective_room_settings(room) for room in leg}) > 1
-            command = CleanRooms(
-                rooms=tuple(room.room_id for room in leg),
-                cleaning_mode=leg[0].cleaning_mode,
-                coverage=leg[0].coverage_setting,
-                ordered=len(leg) > 1,
-                require_tiptoe=robot.before_room is not None,
-                room_coverage=(
-                    tuple(room.coverage_setting for room in leg) if mixed else None
-                ),
-                room_modes=tuple(room.cleaning_mode for room in leg) if mixed else None,
-                motion_token=motion_token,
-                session_id=managed_session_id,
-                floor_token=floor_token,
-                idle_revision=expected_dispatch_revision,
-            )
+        command = _leg_command(
+            area,
+            leg,
+            motion_token=motion_token,
+            managed_session_id=managed_session_id,
+            floor_token=floor_token,
+            expected_dispatch_revision=expected_dispatch_revision,
+            require_tiptoe=robot.before_room is not None,
+            on_transmitted=on_transmitted,
+            on_attempted=mark_attempted,
+        )
         if robot.before_room is not None and area is None:
             await _async_prepare_tiptoe(robot, identity_baseline, floor_is_current)
         if on_dispatching is not None:
@@ -250,9 +297,7 @@ async def async_dispatch_leg_command(
         bootstrap_ended = False
         identity: bytes | None
         try:
-            await async_start_when_ready(
-                interrupted, partial(robot.start, command), on_dispatch
-            )
+            await async_start_when_ready(interrupted, partial(robot.start, command))
         except MixedCoverageBootstrapEnded as ended:
             if (
                 not isinstance(command, CleanRooms)
@@ -288,7 +333,10 @@ async def async_dispatch_leg_command(
                 # bounded; an additional cancellation must not strand the caller.
                 pass
             raise
-        except Exception:
+        except Exception as err:
+            if not attempted:
+                _raise_if_start_unavailable(err)
+                raise
             # A start can fail after START reached Hermes, for example when
             # settings readback times out. Recover cleanup ownership only when the
             # robot reports the exact session UUID carried by that command; a
@@ -535,6 +583,31 @@ def suspended_run_reason(
 
 class ScheduleContext(Context):
     """The context of a plan its own schedule starts."""
+
+    __slots__ = ("attempted", "sent", "started")
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.attempted = False
+        self.sent = False
+        self.started = False
+
+    def mark_sent(self) -> None:
+        """Record that the transport wrote the start."""
+        self.sent = True
+
+
+def mark_scheduled_dispatch(call: ServiceCall) -> None:
+    """Mark the start boundary before attempting the robot command."""
+    if isinstance(call.context, ScheduleContext):
+        call.context.attempted = True
+
+
+def scheduled_transmission_callback(call: ServiceCall) -> Callable[[], None] | None:
+    """Return a transport callback for a scheduled start only."""
+    if isinstance(call.context, ScheduleContext):
+        return call.context.mark_sent
+    return None
 
 
 def run_provenance(call: ServiceCall) -> str:

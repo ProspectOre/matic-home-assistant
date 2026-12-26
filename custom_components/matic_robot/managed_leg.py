@@ -37,6 +37,7 @@ from .client import (
     native_session_hash,
 )
 from .grouped_native_reconciliation import build_grouped_native_reconciliation
+from .leg_credits import withheld_room_ids
 from .leg_finish import (
     async_end_after_current_room,
     async_request_settled,
@@ -70,23 +71,6 @@ _HOLD_REASONS = {
     RoomRunOutcome.WATER_REFILL: "water_refill",
     RoomRunOutcome.SUSPENDED: "low_charge",
 }
-
-
-def withheld_room_ids(
-    skipped: Collection[str],
-    leg: Sequence[CleaningRoom],
-    started: Collection[str] | None,
-) -> set[str]:
-    """Return the leg's rooms the run kept the robot from.
-
-    The owner's skips, and on a mission ending early, a Smart Stop or a STOP,
-    each room not in ``started``: the robot dropped those from its mission.
-    ``started`` is None while the mission is not ending early.
-    """
-    withheld = set(skipped)
-    if started is not None:
-        withheld |= {room.room_id for room in leg} - set(started)
-    return withheld
 
 
 class _OneRoomRecord:
@@ -303,6 +287,7 @@ class _LegRun:
 
     def mark_dispatch_attempted(self) -> None:
         self.dispatch_attempted = True
+        dispatch_control.mark_scheduled_dispatch(self.call)
         self.bind_native_identity(None)
 
     def end_after(self, change: QueueChange | None) -> None:
@@ -374,6 +359,9 @@ class _LegRun:
                 floor_token=self.floor_token,
                 floor_is_current=self.floor_is_current,
                 on_dispatch=self.mark_dispatch_attempted,
+                on_transmitted=dispatch_control.scheduled_transmission_callback(
+                    self.call
+                ),
                 on_claim=lambda session_id: (
                     self.manager.ledger.async_claim_native_session(
                         self.serial_number, session_id, run_id=self.run_id

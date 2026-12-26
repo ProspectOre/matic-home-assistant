@@ -110,7 +110,7 @@ def refill_near(
             refill.minute_of_day,
             zone,
             first.astimezone(zone).date(),
-            now + margin,
+            now + margin + timedelta(microseconds=1),
         )
         if any(begins >= first for begins in starts):
             return True

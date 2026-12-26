@@ -253,9 +253,10 @@ async def test_pause_at_wire_rechecks_only_the_unsent_start(hass):
             start.pause()
             asyncio.get_running_loop().call_soon(start.resume)
             raise ManagedMotionReplacedError from ConfirmationInterrupted()
+        attempted()
 
     with preparing_start(control, SERIAL, token) as start:
-        await async_start_when_ready(start, send, attempted)
+        await async_start_when_ready(start, send)
         assert len(calls) == 2
         attempted.assert_called_once()
     assert control.actor(SERIAL).start_confirmation is None

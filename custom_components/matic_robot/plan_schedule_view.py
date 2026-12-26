@@ -147,8 +147,8 @@ def _row(
         "weekdays": schedule.weekdays,
         "minute": schedule.minute,
         "timezone": runtime.session.hass.config.time_zone,
-        "waiting": runtime.plan_schedules.waiting.get(schedule.schedule_id)
-        if schedule.due_at(dt_util.utcnow())
+        "waiting": schedule.waiting_reason
+        if schedule.waiting_at == schedule.due_at(dt_util.utcnow())
         else None,
         "last": last
         and {

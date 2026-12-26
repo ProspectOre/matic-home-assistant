@@ -12,6 +12,7 @@ from .start_confirmation import StartChecksChanged, StartConfirmation
 class _DispatchOptions(TypedDict):
     before_send: NotRequired[Callable[[], Awaitable[None]]]
     on_transmitted: NotRequired[Callable[[], None]]
+    on_attempted: NotRequired[Callable[[], None]]
     confirmation_cancel: NotRequired[asyncio.Event]
 
 
@@ -21,6 +22,7 @@ def dispatch_options(
     on_transmitted: Callable[[], None] | None = None,
     *,
     revision: int | None = None,
+    on_attempted: Callable[[], None] | None = None,
 ) -> _DispatchOptions:
     """Guard the transport's final send after channel acquisition."""
     options: _DispatchOptions = {}
@@ -43,6 +45,8 @@ def dispatch_options(
         options["before_send"] = before_send
     if on_transmitted is not None:
         options["on_transmitted"] = on_transmitted
+    if on_attempted is not None:
+        options["on_attempted"] = on_attempted
     return options
 
 

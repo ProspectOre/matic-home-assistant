@@ -35,7 +35,11 @@ from .client import (
     UserCommand,
 )
 from .const import DOMAIN, MAX_ROOM_SEQUENCE_SIZE
-from .managed_run import coverage_guard_message, validation_error
+from .managed_run import (
+    RobotConnectionLostError,
+    coverage_guard_message,
+    validation_error,
+)
 from .observed_rooms import finished_room_recorder
 from .plan_model import (
     plan_area_fingerprint,
@@ -76,6 +80,7 @@ class CleanRooms:
     idle_revision: str | None = None
     require_tiptoe: bool = False
     on_transmitted: Callable[[], None] | None = None
+    on_attempted: Callable[[], None] | None = None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -92,6 +97,7 @@ class CleanPlanArea:
     # The inactive session marker a handoff saved; the robot must still show it.
     idle_revision: str | None = None
     on_transmitted: Callable[[], None] | None = None
+    on_attempted: Callable[[], None] | None = None
 
 
 type PlanStart = CleanRooms | CleanPlanArea
@@ -135,10 +141,14 @@ class RobotCommands:
     async def async_start_plan_leg(self, command: PlanStart) -> None:
         """Start one leg of a plan run, read as the vacuum reads its command.
 
-        Like a vacuum action, it sends nothing while the robot cannot be
-        reached; the run's readback then finds no new task.
+        An untracked start sends nothing while the robot cannot be reached.
+        A scheduled start must report the proven no-send so it can be retried.
         """
         if not self.reachable:
+            if command.on_transmitted is not None:
+                raise RobotConnectionLostError(
+                    "The robot became unavailable before the start was sent", sent=False
+                )
             return
         params: dict[str, Any] = {
             "cleaning_mode": command.cleaning_mode,
@@ -156,6 +166,7 @@ class RobotCommands:
                 managed_session_id=command.session_id,
                 expected_idle_revision=command.idle_revision,
                 on_transmitted=command.on_transmitted,
+                on_attempted=command.on_attempted,
             )
             return
         params["ordered"] = command.ordered
@@ -173,6 +184,7 @@ class RobotCommands:
             managed_session_id=command.session_id,
             expected_idle_revision=command.idle_revision,
             on_transmitted=command.on_transmitted,
+            on_attempted=command.on_attempted,
         )
 
     async def async_clean(
@@ -390,6 +402,7 @@ class RobotCommands:
         room_coverage: list[CoverageSetting] | None = None,
         room_modes: list[CleaningMode] | None = None,
         on_transmitted: Callable[[], None] | None = None,
+        on_attempted: Callable[[], None] | None = None,
     ) -> None:
         """Start ``rooms`` as one mission.
 
@@ -438,6 +451,7 @@ class RobotCommands:
                     require_current=require_current_dispatch,
                     confirmation_cancel=confirmation,
                     on_transmitted=on_transmitted,
+                    on_attempted=on_attempted,
                 )
             else:
                 command_rooms = [room.protocol_id for room in rooms]
@@ -457,6 +471,7 @@ class RobotCommands:
                         require_current=require_current_dispatch,
                         confirmation_cancel=confirmation,
                         on_transmitted=on_transmitted,
+                        on_attempted=on_attempted,
                     )
                 else:
                     # Direct starts have no cadence accounting. Claim their UUID
@@ -506,6 +521,7 @@ class RobotCommands:
         require_current: Callable[[], None],
         confirmation_cancel: asyncio.Event,
         on_transmitted: Callable[[], None] | None,
+        on_attempted: Callable[[], None] | None,
     ) -> CoverageReceipt | None:
         """Send a plan leg whose rooms differ in settings, with its stop recovery.
 
@@ -559,6 +575,7 @@ class RobotCommands:
                 require_current=require_current,
                 confirmation_cancel=confirmation_cancel,
                 on_transmitted=on_transmitted,
+                on_attempted=on_attempted,
                 require_owned=partial(self.require_fence, fence),
                 prepare_stop=prepare_stop,
                 rollback_stop=rollback_stop,
@@ -683,6 +700,7 @@ class RobotCommands:
         managed_session_id: UUID,
         expected_idle_revision: str | None = None,
         on_transmitted: Callable[[], None] | None = None,
+        on_attempted: Callable[[], None] | None = None,
     ) -> None:
         """Start one managed plan's custom area as its own owned mission.
 
@@ -732,6 +750,7 @@ class RobotCommands:
                     require_current=require_current_dispatch,
                     confirmation_cancel=confirmation,
                     on_transmitted=on_transmitted,
+                    on_attempted=on_attempted,
                 )
             except ConfirmationInterrupted as err:
                 raise ManagedMotionReplacedError(

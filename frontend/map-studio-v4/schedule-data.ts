@@ -80,7 +80,7 @@ export const runs = (schedule: Schedule): boolean =>
   schedule.enabled !== false && (schedule.kind !== "plan" || schedule.plan_enabled);
 
 const WAITING: Readonly<Record<string, readonly [string, string]>> = {
-  robot_unavailable: ["v4_schedule_waits_offline", "Waiting: the robot is offline."],
+  robot_unavailable: ["v4_schedule_waits_offline", "Waiting: the robot is offline or its schedules can't be read."],
   robot_busy: ["v4_schedule_waits_busy", "Waiting: the robot is busy."],
   robot_problem: ["v4_schedule_waits_problem", "Waiting: the robot needs attention."],
   map_unavailable: ["v4_schedule_waits_map", "Waiting: the robot's map isn't ready."],
@@ -89,7 +89,7 @@ const WAITING: Readonly<Record<string, readonly [string, string]>> = {
 
 const SKIPPED: Readonly<Record<string, readonly [string, string]>> = {
   missed: ["v4_schedule_skipped_missed", "Home Assistant wasn't running."],
-  robot_unavailable: ["v4_schedule_skipped_offline", "The robot was offline."],
+  robot_unavailable: ["v4_schedule_skipped_offline", "The robot was offline or its schedules couldn't be read."],
   robot_busy: ["v4_schedule_skipped_busy", "The robot was busy."],
   robot_problem: ["v4_schedule_skipped_problem", "The robot needed attention."],
   map_unavailable: ["v4_schedule_skipped_map", "The robot's map wasn't ready."],
@@ -109,6 +109,7 @@ export const trouble = (t: Translate, schedule: Schedule, dates?: DateFormat): s
   if (schedule.last?.result !== "skipped") return "";
   const { at, reason } = schedule.last;
   const when = formatDateTime(at, dates, { weekday: "short", hour: "numeric", minute: "2-digit" });
+  if (reason === "unconfirmed") return t("v4_schedule_start_unconfirmed", "Home Assistant couldn't confirm the start at {when}. Activity shows if it ran.", { when });
   if (reason === "interrupted") return t("v4_schedule_skipped_restart", "Home Assistant restarted while starting this {when}. Activity shows if it ran.", { when });
   return `${t("v4_schedule_skipped", "Skipped {when}.", { when })} ${t(...(SKIPPED[reason ?? ""] ?? SKIPPED.not_started!))}`;
 };
