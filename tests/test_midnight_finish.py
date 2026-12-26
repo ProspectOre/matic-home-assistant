@@ -95,6 +95,7 @@ async def test_delayed_settlement_dates_history_but_holds_daily_allowance(
     assert daily["unknown_time_holds"][0]["session_hash"] == "a" * 64
     assert not daily.get("receipts")
     cadence = stored["shared_room_cadence"][KITCHEN.room_id]
-    assert cadence["accounting"]["events"][-1]["at"] == datetime.fromisoformat(
-        session.ended_at
-    ).timestamp()
+    assert (
+        cadence["accounting"]["events"][-1]["at"]
+        == datetime.fromisoformat(session.ended_at).timestamp()
+    )
