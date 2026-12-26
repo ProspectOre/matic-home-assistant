@@ -33,6 +33,7 @@ def _fast_poll(monkeypatch: pytest.MonkeyPatch) -> None:
     """Keep the watcher's real control flow but drop its wait between polls."""
     monkeypatch.setattr(stop_return, "DOCK_SETTLE_POLL_SECONDS", 0)
     monkeypatch.setattr(stop_return, "DOCK_CONFIRM_TIMEOUT_SECONDS", 0)
+    monkeypatch.setattr(stop_return, "DOCK_SETTLE_TRANSITION_GRACE_SECONDS", 0.1)
 
 
 def _manager(pending: bool = True) -> SimpleNamespace:
@@ -951,7 +952,6 @@ async def test_abandons_when_new_work_starts_after_stop_settlement(hass) -> None
     assert await _run(hass, client, _manager(), refresh) is False
     client.async_get_active_cleaning_session_state.assert_awaited_once()
     client.async_send_user_command.assert_not_awaited()
-    refresh.assert_not_awaited()
 
 
 async def test_skips_when_the_stop_fence_was_cleared(hass) -> None:

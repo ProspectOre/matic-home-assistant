@@ -138,7 +138,14 @@ async def test_robot_commands_end_the_mission_on_the_run_floor(hass):
         leases.append((serial_number, token))
         yield
 
+    signal = asyncio.Event()
+
+    @asynccontextmanager
+    async def confirming_queue_edit(serial_number):
+        yield signal
+
     control.managed_command = managed_command
+    control.confirming_queue_edit = confirming_queue_edit
 
     await commands.async_end_after_current_room(7, "floor", b"ours")
 
@@ -146,7 +153,7 @@ async def test_robot_commands_end_the_mission_on_the_run_floor(hass):
 
     commands.current_floor_plan.assert_called_once_with("floor")
     entry.runtime_data.session.client.async_end_after_current_room.assert_awaited_once_with(
-        FLOOR, b"ours", ANY
+        FLOOR, b"ours", ANY, confirmation_cancel=signal
     )
 
 

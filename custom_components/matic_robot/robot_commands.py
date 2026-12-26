@@ -222,11 +222,16 @@ class RobotCommands:
         QueueChangeError when no room waits or the mission is not running.
         """
         serial_number = self._session.info.serial_number
-        async with self._plans.control.managed_command(serial_number, motion_token):
+        control = self._plans.control
+        async with (
+            control.managed_command(serial_number, motion_token),
+            control.confirming_queue_edit(serial_number) as confirmation,
+        ):
             return await self._session.client.async_end_after_current_room(
                 self.current_floor_plan(floor_token),
                 identity,
                 finished_room_recorder(self._plans.repository, serial_number),
+                confirmation_cancel=confirmation,
             )
 
     async def async_stop_plan_mission(self, motion_token: int, identity: bytes) -> bool:
