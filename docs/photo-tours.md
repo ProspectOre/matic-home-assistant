@@ -65,19 +65,11 @@ from starting. If a refill may be due and its time is unknown, try the trip late
 
 ## Results and notifications
 
-Each photo result includes `photo_id`, `captured_at` and the stop. A room stop
-has `room`. A saved spot has `viewpoint`, `room` and `heading` in degrees.
+Each photo has `photo_id`, `captured_at` and `room`. Saved spots also have `viewpoint` and `heading` in degrees.
 
-The action checks access to Latest photo when it returns results, including
-partial results. Without that access, a person's response omits `url`,
-`preview_url`, `map_url` and the AI answer or error. Automations running
-without a user can still receive them.
+The action checks access to Latest photo when returning results, including partial results. Without access, a person's response omits `url`, `preview_url`, `map_url` and the AI answer or error. Automations running without a user can still receive them.
 
-By default, `url` serves a pixelated WebP mosaic of the preview, or of the
-full image when there is no preview. Set `full_resolution: true` to request
-the full photo. The `preview_url` link always refers to the preview. Use
-`map_url` to open the photo in Matic Map. The links in a
-`matic_robot_photo_taken` event require a signed-in user who can see Latest photo.
+By default, `url` serves a pixelated WebP mosaic of the preview or, if missing, of the full image. Set `full_resolution: true` for the full photo. The `preview_url` link always serves a preview. Use `map_url` to open Matic Map. Links in `matic_robot_photo_taken` events require a signed-in user who can see Latest photo.
 
 In Matic Map, Photos and Activity show sharp thumbnails from the original photos. Notification previews stay unchanged.
 
