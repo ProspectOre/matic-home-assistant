@@ -6,6 +6,7 @@ import asyncio
 from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Any
+from unittest.mock import MagicMock
 
 import pytest
 from homeassistant.core import HomeAssistant
@@ -29,10 +30,16 @@ type Clock = list[Callable[[datetime], None]]
 def clock(monkeypatch: pytest.MonkeyPatch) -> Clock:
     """Hold the scheduler's minute tick, so a test can strike the hour."""
     ticks: Clock = []
+    time = MagicMock(wraps=dt_util)
+    monkeypatch.setattr(plan_schedules, "dt_util", time)
 
     def track(_hass: HomeAssistant, action: Any, *, second: int) -> Any:
-        ticks.append(action)
-        return lambda: ticks.remove(action)
+        def strike(now: datetime) -> None:
+            time.utcnow.return_value = dt_util.as_utc(now)
+            action(now)
+
+        ticks.append(strike)
+        return lambda: ticks.remove(strike)
 
     monkeypatch.setattr(plan_schedules, "async_track_time_change", track)
     return ticks

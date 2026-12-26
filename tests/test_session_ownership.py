@@ -49,24 +49,17 @@ from custom_components.matic_robot.run_control import ManagedMotionReplacedError
 from tests.event_capture import record_events
 from tests.plans.fakes import credit_rooms, memory_manager
 from tests.session_fakes import FakeRobot, run_step
+from tests.session_polling import (
+    empty_history_reads as empty_history_reads,
+)
+from tests.session_polling import (
+    fast_identity_polls as fast_identity_polls,
+)
 from tests.wire_builders import _session_identity
 
 ROOM = CleaningRoom("room-kitchen", "Kitchen", "vacuum", "standard")
 ORIGINAL = b"synthetic-original-session"
 REPLACEMENT = b"synthetic-oem-session"
-
-
-@pytest.fixture(autouse=True)
-def fast_identity_polls(monkeypatch):
-    integration = "custom_components.matic_robot"
-    for name, seconds in (
-        ("managed_observation.ACTIVE_SESSION_UNKNOWN_RETRY_SECONDS", 0.001),
-        ("managed_observation.SESSION_HISTORY_RETRY_SECONDS", 0),
-        ("managed_dispatch.DISPATCH_IDENTITY_RECOVERY_TIMEOUT_SECONDS", 0.02),
-        # Give up on a robot that stops answering after 50 ms, not two minutes.
-        ("managed_run.RECONNECT_SECONDS", 0.05),
-    ):
-        monkeypatch.setattr(f"{integration}.{name}", seconds)
 
 
 @pytest.mark.parametrize("multi_room", [False, True])
@@ -82,7 +75,7 @@ def fast_identity_polls(monkeypatch):
     ],
 )
 async def test_lost_session_releases_plan_without_stop_credit_or_next_leg(
-    hass, multi_room, replacement, suspension
+    hass, multi_room, replacement, suspension, empty_history_reads
 ):
     robot = FakeRobot()
     manager = memory_manager(hass)
@@ -196,6 +189,7 @@ async def test_lost_session_releases_plan_without_stop_credit_or_next_leg(
     # baseline, and none is credited.
     if suspension in ("paused", "low_charge") and replacement == b"":
         history.assert_awaited()
+        assert history.await_count == empty_history_reads
     else:
         presence.assert_not_awaited()
         history.assert_not_awaited()

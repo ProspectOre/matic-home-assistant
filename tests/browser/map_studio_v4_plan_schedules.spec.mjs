@@ -17,7 +17,7 @@ const plan = (id, name) => ({
   },
 });
 const PLANS = [plan("daily", "Daily clean"), plan("weekend", "Weekend refresh")];
-const scheduled = (changes) => ({ id: "p1", plan_id: "daily", plan_enabled: true, enabled: true, weekdays: ["friday"], minute: 1110, timezone: null,
+const scheduled = (changes) => ({ id: "p1", revision: "v1", plan_id: "daily", plan_enabled: true, enabled: true, weekdays: ["friday"], minute: 1110, timezone: null,
   waiting: null, last: null, ...changes });
 const KITCHEN = { id: "0a", revision: "1", kind: "cleaning", name: "Kitchen", enabled: true, editable: true, weekdays: ["saturday"], minute: 480,
   timezone: null, cleaning_mode: "vacuum", rooms: ["Kitchen"], room_count: 1 };
@@ -91,9 +91,9 @@ test("plans and the robot's own schedules share the next clean, the week and one
   await expect(section.getByRole("status")).toHaveText("Daily clean was removed.");
   expect(await edits(page)).toEqual([
     ["POST", { plan_id: "weekend", weekdays: ["saturday", "sunday"], minute: 600 }],
-    ["PUT", { id: "p1", enabled: false }],
-    ["PUT", { id: "p9", plan_id: "daily", weekdays: ["saturday", "sunday"], minute: 600 }],
-    ["DELETE", { id: "p9" }],
+    ["PUT", { id: "p1", revision: "v1", enabled: false }],
+    ["PUT", { id: "p9", revision: "v1", plan_id: "daily", weekdays: ["saturday", "sunday"], minute: 600 }],
+    ["DELETE", { id: "p9", revision: "v1+" }],
   ]);
 });
 
@@ -240,4 +240,23 @@ test("a form for a schedule that was removed elsewhere closes and says so", asyn
   await expect(section.getByText("This schedule changed since you opened it.")).toBeVisible();
   await expect(form).toHaveCount(0);
   await expect(section.getByRole("button", { name: /^Run on a schedule/ })).toBeVisible();
+});
+
+test("a stale switch reloads the new target before another edit", async ({ page }) => {
+  const { section } = await openSchedules(page);
+  const first = section.getByRole("switch", { name: "Daily clean" });
+  await expect(first).toBeVisible();
+  await page.evaluate(() => {
+    Object.assign(window.__planSchedules[0], { revision: "v2", plan_id: "weekend" });
+  });
+  await first.click();
+  await expect(section.getByText("This schedule changed since you opened it.")).toBeVisible();
+  const replacement = section.getByRole("switch", { name: "Weekend refresh" });
+  await expect(replacement).toHaveAttribute("aria-checked", "true");
+  await replacement.click();
+  await expect(replacement).toHaveAttribute("aria-checked", "false");
+  expect(await edits(page)).toEqual([
+    ["PUT", { id: "p1", revision: "v1", enabled: false }],
+    ["PUT", { id: "p1", revision: "v2", enabled: false }],
+  ]);
 });

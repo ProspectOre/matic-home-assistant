@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import socket
 from collections.abc import AsyncIterator
 from functools import partialmethod
@@ -10,10 +11,12 @@ from pathlib import Path
 from uuid import uuid4
 
 import pytest
+from homeassistant import config_entries
 from homeassistant.components import frontend as ha_frontend
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.core import HomeAssistant
+from homeassistant.core import Event, EventStateChangedData, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
@@ -204,7 +207,10 @@ async def loaded_entry(
 
 @pytest.fixture
 async def plan(
-    hass: HomeAssistant, loaded_entry: MockConfigEntry, robot: SimulatedRobot
+    hass: HomeAssistant,
+    loaded_entry: MockConfigEntry,
+    robot: SimulatedRobot,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> PlanRun:
     """Enable the timing entity this harness uses to confirm a room start."""
     registry = er.async_get(hass)
@@ -214,7 +220,23 @@ async def plan(
     entity = registry.async_get(entity_id)
     assert entity is not None
     if entity.disabled_by is not None:
-        registry.async_update_entity(entity_id, disabled_by=None)
-        assert await hass.config_entries.async_reload(loaded_entry.entry_id)
-        await hass.async_block_till_done()
+        # Enabling an entity schedules a config-entry reload. Let that reload
+        # finish here so it cannot interrupt the run 30 seconds later.
+        enabled = asyncio.Event()
+
+        @callback
+        def sensor_changed(event: Event[EventStateChangedData]) -> None:
+            if event.data["new_state"] is not None:
+                enabled.set()
+
+        unsubscribe = async_track_state_change_event(hass, entity_id, sensor_changed)
+        try:
+            with monkeypatch.context() as patch:
+                patch.setattr(config_entries, "RELOAD_AFTER_UPDATE_DELAY", 0)
+                registry.async_update_entity(entity_id, disabled_by=None)
+                await asyncio.wait_for(enabled.wait(), timeout=10)
+                await hass.async_block_till_done()
+                assert loaded_entry.state is ConfigEntryState.LOADED
+        finally:
+            unsubscribe()
     return PlanRun(hass, loaded_entry, robot)
