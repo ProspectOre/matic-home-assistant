@@ -2987,6 +2987,10 @@
       "title": "Impossible d’enregistrer les photos du robot : le disque est plein",
       "description": "Home Assistant n’a pas pu enregistrer une nouvelle photo du robot, car son disque est plein. La photo reste sur le robot et sera enregistrée à la prochaine lecture dès qu’il y aura de la place. Les photos sont conservées dans {folder} ; celles de plus de 30 jours sont supprimées automatiquement."
     },
+    "photo_delete_failed": {
+      "title": "Impossible de terminer la suppression de la photo",
+      "description": "Le robot a confirmé la suppression, mais Home Assistant n’a pas pu terminer la suppression des fichiers locaux de {folder} ou enregistrer l’index des photos. Vérifiez l’accès de Home Assistant au dossier des photos et au stockage. Home Assistant réessaiera le nettoyage local."
+    },
     "photo_storage_failed": {
       "title": "Impossible d’enregistrer les photos du robot",
       "description": "Home Assistant n’a pas pu écrire une nouvelle photo du robot dans {folder}. La photo reste sur le robot et sera enregistrée à la prochaine lecture. Vérifiez que Home Assistant peut écrire dans ce dossier. Cette correction disparaît quand une photo est enregistrée."

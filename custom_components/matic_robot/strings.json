@@ -2987,6 +2987,10 @@
       "title": "Robot photos can't be saved: the disk is full",
       "description": "Home Assistant could not save a new photo from the robot because its disk is full. The photo stays on the robot and is saved on the next read once there is room. Photos are kept in {folder}; photos older than 30 days are removed on their own."
     },
+    "photo_delete_failed": {
+      "title": "Photo deletion couldn't be finished",
+      "description": "The robot confirmed deletion, but Home Assistant couldn't finish removing local files from {folder} or saving the photo index. Check Home Assistant's access to the photo folder and storage. Home Assistant will retry the local cleanup."
+    },
     "photo_storage_failed": {
       "title": "Robot photos can't be saved",
       "description": "Home Assistant could not write a new photo from the robot to {folder}. The photo stays on the robot and is saved on the next read. Check that Home Assistant can write to that folder. This Repair clears when a photo is saved."

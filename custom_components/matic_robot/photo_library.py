@@ -70,6 +70,7 @@ EXPECTATION_LIFETIME = timedelta(minutes=2)
 PLACE_WINDOW = timedelta(seconds=30)
 MANUAL_ALBUM = "manual"
 STORAGE_ISSUE = "photo_storage_failed"
+DELETE_ISSUE = "photo_delete_failed"
 
 
 class PhotoSource(StrEnum):
@@ -170,6 +171,7 @@ class PhotoLibrary:
         self._pending_prunes: set[str] = set()
         self._unverified: set[str] = set()
         self._unsaved = False
+        self._deletion_dirty = False
         self._closed = False
         # Photos up to this capture time were removed to stay under the size
         # cap. The robot still holds them, so they are not read back in.
@@ -237,7 +239,7 @@ class PhotoLibrary:
         self._records = {record.photo_id: record for record in records if record}
         self._pending_unrecorded = _decode_pending(stored.get("pending_deletions"))
         self._pending_prunes = _decode_pending(stored.get("pending_prunes"))
-        self._deleted.update(self._pending_unrecorded)
+        self._deleted.update(self._pending_deletions())
         self._evicted_through = _decode_time(stored.get("evicted_through"))
         # Without records, such as after a corrupt store was moved aside, the
         # files are all that is left of the library, so keep them.
@@ -322,36 +324,30 @@ class PhotoLibrary:
 
     async def _async_delete(self, photo_id: str) -> bool:
         async with self._deleting:
-            if (
-                photo_id in self._deleted
-                and photo_id not in self._records
-                and photo_id not in self._pending_unrecorded
-            ):
-                return True
             if photo_id not in self._deleted:
                 await self._client.async_delete_photo(photo_id)
             async with self._lock:
                 record = self._records.get(photo_id)
+                if (
+                    photo_id in self._deleted
+                    and record is None
+                    and photo_id not in self._pending_unrecorded
+                ):
+                    if self._deletion_dirty:
+                        await self._async_changed()
+                    return True
                 self._deleted.add(photo_id)
                 if record is not None and not record.pending_delete:
                     self._records[photo_id] = replace(record, pending_delete=True)
-                    await self._async_save()
+                    self._deletion_dirty = True
                 elif record is None and photo_id not in self._pending_unrecorded:
                     self._pending_unrecorded.add(photo_id)
+                    self._deletion_dirty = True
+                if self._deletion_dirty:
                     await self._async_save()
                 if self._closed:
                     return False
-                try:
-                    await self._hass.async_add_executor_job(
-                        self._delete_files_strict, photo_id
-                    )
-                except OSError as err:
-                    self._async_storage_failed(err)
-                    self._needs_read = True
-                    self._schedule_retry()
-                    raise
-                self._records.pop(photo_id, None)
-                self._pending_unrecorded.discard(photo_id)
+                await self._async_remove_local(photo_id)
                 await self._async_changed()
             return True
 
@@ -390,6 +386,15 @@ class PhotoLibrary:
 
     async def async_read(self) -> bool:
         """Read the robot's photos once, raising when the robot can't be read."""
+        # Finish local work before the collection read can stall or fail.
+        # Persist the deletion intent before removing either file.
+        async with self._lock:
+            if self._closed:
+                return False
+            if self._unsaved:
+                await self._async_save_or_retry()
+            if not self._unsaved and await self._async_finish_deletions():
+                await self._async_save_or_retry()
         entries = await self._client.async_get_tracked_collection_entries(
             PHOTO_COLLECTION, limit=MAX_PHOTO_ENTRIES
         )
@@ -397,39 +402,43 @@ class PhotoLibrary:
         self._needs_read = False
         await self._async_add_entries(entries)
         async with self._lock:
-            if not self._closed:
-                if await self._async_finish_deletions():
-                    await self._async_save_or_retry()
-                if await self._async_recheck_unknown():
-                    await self._async_save_or_retry()
+            if not self._closed and await self._async_recheck_unknown():
+                await self._async_save_or_retry()
         if not self._needs_read and not self._unsaved:
             ir.async_delete_issue(self._hass, DOMAIN, self._issue_id)
-            if self._cancel_retry is not None:
+            if self._cancel_retry is not None and not self._pending_deletions():
                 self._cancel_retry()
                 self._cancel_retry = None
         return self.latest is not previous
 
-    async def _async_finish_deletions(self) -> bool:
-        """Finish locally after a confirmed robot deletion."""
-        changed = False
-        pending = self._pending_unrecorded | {
+    def _pending_deletions(self) -> set[str]:
+        return self._pending_unrecorded | {
             record.photo_id
             for record in self._records.values()
             if record.pending_delete
         }
-        for photo_id in pending:
+
+    async def _async_remove_local(self, photo_id: str) -> None:
+        try:
+            await self._hass.async_add_executor_job(self._delete_files_strict, photo_id)
+        except OSError as err:
+            _LOGGER.warning("Could not delete a Matic photo: %s", _error_name(err))
+            self._async_delete_failed()
+            self._schedule_retry()
+            raise
+        self._deleted.add(photo_id)
+        self._records.pop(photo_id, None)
+        self._pending_unrecorded.discard(photo_id)
+        self._deletion_dirty = True
+
+    async def _async_finish_deletions(self) -> bool:
+        """Finish locally after a confirmed robot deletion."""
+        changed = False
+        for photo_id in self._pending_deletions():
             try:
-                await self._hass.async_add_executor_job(
-                    self._delete_files_strict, photo_id
-                )
-            except OSError as err:
-                self._async_storage_failed(err)
-                self._needs_read = True
-                self._schedule_retry()
+                await self._async_remove_local(photo_id)
+            except OSError:
                 continue
-            self._deleted.add(photo_id)
-            self._records.pop(photo_id, None)
-            self._pending_unrecorded.discard(photo_id)
             changed = True
         return changed
 
@@ -483,7 +492,6 @@ class PhotoLibrary:
                 saved = True
             if saved:
                 await self._async_prune()
-            if saved or self._unsaved:
                 await self._async_save_or_retry()
 
     async def _async_save_or_retry(self) -> None:
@@ -491,7 +499,7 @@ class PhotoLibrary:
         try:
             await self._async_changed()
         except HomeAssistantError:
-            pass  # _async_save scheduled a fresh read and another write.
+            pass  # _async_save scheduled another attempt.
 
     async def _async_prune_daily(self, _now: datetime) -> None:
         await self.async_prune()
@@ -506,10 +514,17 @@ class PhotoLibrary:
         try:
             await self._store.async_save(self._data())
         except HomeAssistantError:
-            self._needs_read = True
+            if self._deletion_dirty:
+                self._async_delete_failed()
             self._schedule_retry()
             raise
         self._unsaved = False
+        if self._deletion_dirty:
+            self._deletion_dirty = False
+            if not self._pending_deletions():
+                ir.async_delete_issue(
+                    self._hass, DOMAIN, _delete_issue_id(self._entry_id)
+                )
 
     @callback
     def _schedule_retry(self) -> None:
@@ -752,15 +767,24 @@ class PhotoLibrary:
     @callback
     def _async_storage_failed(self, err: OSError) -> None:
         _LOGGER.warning("Could not save a Matic photo: %s", _error_name(err))
+        self._async_report_issue(
+            self._issue_id,
+            "photo_disk_full" if err.errno == errno.ENOSPC else STORAGE_ISSUE,
+        )
+
+    @callback
+    def _async_delete_failed(self) -> None:
+        self._async_report_issue(_delete_issue_id(self._entry_id), DELETE_ISSUE)
+
+    @callback
+    def _async_report_issue(self, issue_id: str, key: str) -> None:
         ir.async_create_issue(
             self._hass,
             DOMAIN,
-            self._issue_id,
+            issue_id,
             is_fixable=False,
             severity=ir.IssueSeverity.WARNING,
-            translation_key=(
-                "photo_disk_full" if err.errno == errno.ENOSPC else STORAGE_ISSUE
-            ),
+            translation_key=key,
             translation_placeholders={"folder": str(self._folder)},
         )
 
@@ -795,6 +819,7 @@ async def async_remove_photos(hass: HomeAssistant, entry_id: str) -> None:
     await _store(hass, entry_id).async_remove()
     await hass.async_add_executor_job(_erase_folder, _folder(hass, entry_id))
     ir.async_delete_issue(hass, DOMAIN, _issue_id(entry_id))
+    ir.async_delete_issue(hass, DOMAIN, _delete_issue_id(entry_id))
 
 
 def _erase_folder(folder: Path) -> None:
@@ -818,6 +843,10 @@ def _store(hass: HomeAssistant, entry_id: str) -> RaisingStore:
 
 def _issue_id(entry_id: str) -> str:
     return f"{STORAGE_ISSUE}_{entry_id}"
+
+
+def _delete_issue_id(entry_id: str) -> str:
+    return f"{DELETE_ISSUE}_{entry_id}"
 
 
 def _decode(entry: HermesCollectionEntry) -> RobotPhoto | None:

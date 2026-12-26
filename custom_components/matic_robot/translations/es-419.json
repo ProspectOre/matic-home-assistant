@@ -2987,6 +2987,10 @@
       "title": "No se pueden guardar las fotos del robot: el disco está lleno",
       "description": "Home Assistant no pudo guardar una foto nueva del robot porque su disco está lleno. La foto permanece en el robot y se guarda en la siguiente lectura cuando haya espacio. Las fotos se guardan en {folder}; las de más de 30 días se eliminan solas."
     },
+    "photo_delete_failed": {
+      "title": "No se pudo completar la eliminación de la foto",
+      "description": "El robot confirmó la eliminación, pero Home Assistant no pudo terminar de eliminar los archivos locales de {folder} o guardar el índice de fotos. Comprueba el acceso de Home Assistant a la carpeta de fotos y al almacenamiento. Home Assistant volverá a intentar la limpieza local."
+    },
     "photo_storage_failed": {
       "title": "No se pueden guardar las fotos del robot",
       "description": "Home Assistant no pudo escribir una foto nueva del robot en {folder}. La foto permanece en el robot y se guarda en la siguiente lectura. Comprueba que Home Assistant pueda escribir en esa carpeta. Esta reparación desaparece cuando se guarda una foto."
