@@ -256,14 +256,16 @@ class MaticVacuum(MaticEntity, StateVacuumEntity):
         """Send the robot to its dock and end any task driving it."""
         self._config_entry.runtime_data.photo_tours.stop()
         serial_number = self.session.info.serial_number
-        run_id = self._plans.control.managed_stop_dispatch_run_id(
+        dispatch_run_id = self._plans.control.managed_stop_dispatch_run_id(
             serial_number
-        ) or self._plans.ledger.active_run_id(serial_number)
+        )
+        run_id = dispatch_run_id or self._plans.ledger.active_run_id(serial_number)
         operational = self.session.state.value.operational
         # Display activity gives charging precedence; native task flags still
         # require STOP so DOCK cannot resume retained cleaning or paused work.
         stop_before_dock = (
-            self._plans.control.has_managed_task(serial_number)
+            dispatch_run_id is not None
+            or self._plans.control.has_managed_task(serial_number)
             or self._plans.control.stop_pending(serial_number)
             or operational.cleaning
             or operational.paused

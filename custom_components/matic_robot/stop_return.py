@@ -583,6 +583,37 @@ class StopAdmission:
     save_error: Exception | None = None
 
 
+def _stop_owner_is_current(
+    manager: CleaningPlanManager,
+    serial_number: str,
+    run_id: str | None,
+    behavior: str,
+    *,
+    checkpoint_completed: bool = False,
+) -> bool:
+    """Allow an immediate Stop whose original run has just cancelled itself."""
+    active = manager.ledger.active_run_id(serial_number)
+    if active == run_id:
+        return True
+    if active is not None or run_id is None:
+        return False
+    reason = manager.control.cancellation_reason(serial_number)
+    if checkpoint_completed:
+        if reason != "managed_stop" and not (
+            behavior == "not_running" and reason is None
+        ):
+            return False
+    elif behavior != "immediate" or reason != "managed_stop":
+        return False
+    last = manager.control.repository.last_run(serial_number)
+    return (
+        last is not None
+        and last.run_id == run_id
+        and last.outcome == "cancelled"
+        and last.published().get("reason_code") == "managed_stop"
+    )
+
+
 @asynccontextmanager
 async def admit_stop(
     manager: CleaningPlanManager,
@@ -620,7 +651,9 @@ async def admit_stop(
     stop_generation = control.stop_request_generation(serial_number)
     async with control.external_command(serial_number):
         if (
-            manager.ledger.active_run_id(serial_number) != run_id
+            not _stop_owner_is_current(
+                manager, serial_number, run_id, decision.behavior
+            )
             or control.motion_generation(serial_number) != generation
             or control.stop_request_generation(serial_number) != stop_generation
         ):
@@ -645,6 +678,13 @@ async def admit_stop(
         current = (
             control.motion_generation(serial_number) == generation
             and control.stop_request_generation(serial_number) == stop_generation
+            and _stop_owner_is_current(
+                manager,
+                serial_number,
+                run_id,
+                decision.behavior,
+                checkpoint_completed=True,
+            )
         )
         yield (
             StopAdmission(
