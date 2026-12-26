@@ -21,7 +21,7 @@ async def async_interruptible_read[T](
         changed = cancel.changed
         revision = cancel.revision
         if cancel.paused:
-            await _wait_for_change(changed, cancel)
+            await cancel.wait_until_resumed()
             continue
         reading = asyncio.ensure_future(read())
         change = asyncio.create_task(changed.wait())
@@ -39,18 +39,6 @@ async def async_interruptible_read[T](
                 if not task.done():
                     task.cancel()
             await asyncio.gather(reading, change, stopped, return_exceptions=True)
-
-
-async def _wait_for_change(changed: asyncio.Event, cancel: StartConfirmation) -> None:
-    change = asyncio.create_task(changed.wait())
-    stopped = asyncio.create_task(cancel.wait())
-    try:
-        await asyncio.wait((change, stopped), return_when=asyncio.FIRST_COMPLETED)
-    finally:
-        for task in (change, stopped):
-            if not task.done():
-                task.cancel()
-        await asyncio.gather(change, stopped, return_exceptions=True)
 
 
 async def async_stop_interruptible_read[T](

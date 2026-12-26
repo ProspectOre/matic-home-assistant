@@ -24,6 +24,7 @@ from .client import (
     MaticError,
     QueueAction,
     QueueChangeError,
+    QueueChangeUnconfirmed,
     Room,
     SinkLocationUnavailableError,
     StainKind,
@@ -48,6 +49,7 @@ from .queue_revision import queue_revision
 from .robot_commands import MotionFence, RobotCommands, enum_option
 from .run_control import ManagedMotionReplacedError
 from .slam_view_data import map_session_key
+from .start_pause import ManagedStart
 from .viewpoints import NO_GO_MARGIN_METERS, near_no_go_zone, readable_zones
 
 if TYPE_CHECKING:
@@ -141,10 +143,15 @@ class RobotControls(RobotCommands):
         try:
             require_current()
             if not start.transmitted:
-                # An unsent start must yield the lease before Pause goes out.
-                if pausing:
-                    start.set()
-                return False
+                if not isinstance(start, ManagedStart):
+                    # A direct request has no plan to hold for Resume.
+                    if pausing:
+                        start.set()
+                    return False
+                if not pausing:
+                    # There is no native mission to resume yet.
+                    start.resume()
+                    return True
             already_paused = start.paused
             if pausing:
                 start.pause()
@@ -484,6 +491,7 @@ class RobotControls(RobotCommands):
                     [target],
                     tracked=False,
                 )
+            run_id = self._plans.ledger.active_run_id(serial_number)
             try:
                 await self._session.client.async_change_queue(
                     self.current_floor_plan(plan_floor_token(floor_plan)),
@@ -499,6 +507,19 @@ class RobotControls(RobotCommands):
                 )
             except QueueChangeError as err:
                 raise _queue_error(err.reason, target.name) from err
+            except QueueChangeUnconfirmed as err:
+                self._fire_queue_changed(
+                    action,
+                    QueueTarget("room", target.id, target.name),
+                    run_id,
+                    confirmed=False,
+                )
+                raise HomeAssistantError(
+                    f"The robot did not confirm the skip of {target.name}",
+                    translation_domain=DOMAIN,
+                    translation_key="queue_change_unconfirmed",
+                    translation_placeholders={"room": target.name},
+                ) from err
             except (MaticError, ValueError) as err:
                 raise HomeAssistantError(
                     f"The robot did not take the change to {target.name}",
@@ -506,7 +527,6 @@ class RobotControls(RobotCommands):
                     translation_key="queue_change_failed",
                     translation_placeholders={"room": target.name},
                 ) from err
-        run_id = self._plans.ledger.active_run_id(serial_number)
         if action is QueueAction.SKIP and run_id is not None:
             await self._plans.ledger.async_note_room_skipped(
                 serial_number, run_id, target.id
@@ -517,7 +537,12 @@ class RobotControls(RobotCommands):
         await self._session.heartbeat.async_request_refresh()
 
     def _fire_queue_changed(
-        self, action: QueueAction, target: QueueTarget, run_id: str | None
+        self,
+        action: QueueAction,
+        target: QueueTarget,
+        run_id: str | None,
+        *,
+        confirmed: bool | None = None,
     ) -> None:
         """Announce a queue change with the room or area it changed."""
         self._hass.bus.async_fire(
@@ -528,6 +553,7 @@ class RobotControls(RobotCommands):
                 f"{target.kind}_id": target.id,
                 target.kind: target.name,
                 "run_id": run_id,
+                **({"confirmed": confirmed} if confirmed is not None else {}),
             },
         )
 

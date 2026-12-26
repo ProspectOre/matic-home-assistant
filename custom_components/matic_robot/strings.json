@@ -2608,6 +2608,9 @@
     "queue_change_failed": {
       "message": "The robot didn't confirm the change to {room}. Check the queue in the Matic app."
     },
+    "queue_change_unconfirmed": {
+      "message": "The skip of {room} was sent but wasn't confirmed. Check the queue in the Matic app before trying again."
+    },
     "robot_stop_pending": {
       "message": "The robot is stopping. Wait until it docks, then try again."
     },

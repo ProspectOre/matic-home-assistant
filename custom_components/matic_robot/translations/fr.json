@@ -2608,6 +2608,9 @@
     "queue_change_failed": {
       "message": "Le robot n’a pas confirmé la modification de {room}. Vérifiez la file d’attente dans l’app Matic."
     },
+    "queue_change_unconfirmed": {
+      "message": "La demande de passer {room} a été envoyée sans confirmation. Vérifiez la file d’attente dans l’application Matic avant de réessayer."
+    },
     "robot_stop_pending": {
       "message": "Le robot s’arrête. Attendez qu’il soit à la base, puis réessayez."
     },

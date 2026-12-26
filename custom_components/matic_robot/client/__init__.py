@@ -49,6 +49,7 @@ from .exceptions import (
     MixedCoverageBootstrapEnded,
     NativeHistoryIncompleteError,
     PairingModeRequiredError,
+    QueueChangeUnconfirmed,
     SinkLocationUnavailableError,
 )
 from .floor_plan import (
@@ -201,6 +202,7 @@ __all__ = [
     "QueueAction",
     "QueueChange",
     "QueueChangeError",
+    "QueueChangeUnconfirmed",
     "QueueRoom",
     "QueueSnapshot",
     "RefillSchedule",

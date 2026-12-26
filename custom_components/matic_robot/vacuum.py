@@ -261,10 +261,12 @@ class MaticVacuum(MaticEntity, StateVacuumEntity):
         )
         run_id = dispatch_run_id or self._plans.ledger.active_run_id(serial_number)
         operational = self.session.state.value.operational
+        start = self._plans.control.actor(serial_number).start_confirmation
         # Display activity gives charging precedence; native task flags still
         # require STOP so DOCK cannot resume retained cleaning or paused work.
         stop_before_dock = (
             dispatch_run_id is not None
+            or (start is not None and start.transmitted)
             or self._plans.control.has_managed_task(serial_number)
             or self._plans.control.stop_pending(serial_number)
             or operational.cleaning
@@ -276,6 +278,9 @@ class MaticVacuum(MaticEntity, StateVacuumEntity):
         expected_generations = self._plans.control.managed_stop_dispatch_generations(
             serial_number
         )
+        if expected_generations is None:
+            self._plans.control.require_command_admission(serial_number)
+            self._plans.control.interrupt_confirmations(serial_number)
         expected_generation = (
             expected_generations[0]
             if expected_generations is not None

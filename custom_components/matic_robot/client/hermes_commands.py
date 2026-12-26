@@ -55,6 +55,7 @@ from .exceptions import (
     CoverageGuardError,
     CoverageGuardReason,
     MaticError,
+    QueueChangeUnconfirmed,
     SinkLocationUnavailableError,
 )
 from .hermes_reads import HermesReads
@@ -283,11 +284,11 @@ class HermesCommands(HermesReads):
             await on_finished(finished)
         if await self.async_get_cleaning_session_identity() != identity:
             raise MaticError("Native mission changed before the queue change")
-        await self._connection._async_send_user_payload(
-            payload,
-            command_name="UPDATE_QUEUE",
-            **dispatch_options(confirmation_cancel, None),
-        )
+        transmitted = False
+
+        def note_transmitted() -> None:
+            nonlocal transmitted
+            transmitted = True
 
         async def confirm_queue() -> QueueChange:
             async with asyncio.timeout(_QUEUE_READBACK_TIMEOUT):
@@ -311,9 +312,26 @@ class HermesCommands(HermesReads):
                         )
 
         try:
+            await self._connection._async_send_user_payload(
+                payload,
+                command_name="UPDATE_QUEUE",
+                **dispatch_options(
+                    confirmation_cancel,
+                    None,
+                    note_transmitted
+                    if confirmation_cancel is not None and action is QueueAction.SKIP
+                    else None,
+                ),
+            )
             return await async_interruptible_read(confirm_queue, confirmation_cancel)
-        except TimeoutError as err:
-            raise MaticError("Robot did not confirm the queue change") from err
+        except (MaticError, TimeoutError) as err:
+            if transmitted:
+                raise QueueChangeUnconfirmed(
+                    "The written skip was not confirmed"
+                ) from err
+            if isinstance(err, TimeoutError):
+                raise MaticError("Robot did not confirm the queue change") from err
+            raise
 
     async def async_end_after_current_room(
         self,

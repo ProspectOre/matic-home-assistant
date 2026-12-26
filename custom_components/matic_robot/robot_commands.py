@@ -5,7 +5,12 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import AsyncIterator, Callable
-from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from contextlib import (
+    AbstractAsyncContextManager,
+    AsyncExitStack,
+    asynccontextmanager,
+    nullcontext,
+)
 from dataclasses import dataclass, replace
 from functools import partial
 from typing import TYPE_CHECKING, Any
@@ -39,6 +44,7 @@ from .plan_model import (
     room_cadence_identity,
 )
 from .run_control import ManagedMotionReplacedError
+from .start_pause import ManagedStart
 from .stop_return import ensure_stop_settled, schedule_dock_after_stop
 
 if TYPE_CHECKING:
@@ -313,19 +319,60 @@ class RobotCommands:
         """Observe Stop and Pause from admission through the last readback."""
         control = self._plans.control
         serial = self._session.info.serial_number
-        interrupted = control.confirmation_signal(serial)
+        active = control.actor(serial).start_confirmation
+        owned = (
+            active
+            if isinstance(active, ManagedStart) and active.token == motion_token
+            else None
+        )
+        interrupted = owned or control.confirmation_signal(serial)
         admitted = await self.async_admit_motion(motion_token)
-        async with self.motion_lease(admitted) as fence:
+        async with AsyncExitStack() as lease:
+            fence = await lease.enter_async_context(self.motion_lease(admitted))
             if interrupted.is_set():
                 raise ManagedMotionReplacedError("Start interrupted before dispatch")
-            with control.confirming_start(serial) as confirmation:
+            context = (
+                nullcontext(owned)
+                if owned is not None
+                else control.confirming_start(serial)
+            )
+            with context as confirmation:
+
+                @asynccontextmanager
+                async def suspend() -> AsyncIterator[None]:
+                    # A paused leg owns the run, but other commands may proceed.
+                    await lease.aclose()
+                    yield
+                    if not confirmation.is_set():
+                        await lease.enter_async_context(self.motion_lease(admitted))
+
+                saw_pause = False
+
+                def state_changed() -> None:
+                    nonlocal saw_pause
+                    state = self._session.state.value.operational
+                    if not confirmation.paused or not confirmation.transmitted:
+                        return
+                    if state.paused:
+                        saw_pause = True
+                    elif saw_pause or state.cleaning:
+                        saw_pause = False
+                        confirmation.resume()
+
+                confirmation.suspend = suspend
+                unsubscribe = self._session.state.subscribe(state_changed)
                 try:
+                    await confirmation.wait_until_resumed()
+                    if confirmation.is_set():
+                        raise ManagedMotionReplacedError("Start cancelled during Pause")
                     yield fence, confirmation
                 except ConfirmationInterrupted as err:
                     raise ManagedMotionReplacedError(
                         "Command confirmation interrupted"
                     ) from err
                 finally:
+                    unsubscribe()
+                    confirmation.suspend = nullcontext
                     await confirmation.control_idle.wait()
 
     async def async_clean_rooms(

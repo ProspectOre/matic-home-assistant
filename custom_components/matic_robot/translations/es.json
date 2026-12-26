@@ -2608,6 +2608,9 @@
     "queue_change_failed": {
       "message": "El robot no confirmó el cambio en {room}. Revisa la cola en la app de Matic."
     },
+    "queue_change_unconfirmed": {
+      "message": "Se envió la orden de omitir {room}, pero no se confirmó. Consulta la cola en la aplicación Matic antes de volver a intentarlo."
+    },
     "robot_stop_pending": {
       "message": "El robot se está deteniendo. Espera a que llegue a la base e inténtalo de nuevo."
     },

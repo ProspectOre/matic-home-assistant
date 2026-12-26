@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Awaitable, Callable
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
 from functools import partial
 from typing import TYPE_CHECKING, Protocol
@@ -20,6 +21,7 @@ from .client import (
     RobotOperationalState,
 )
 from .robot_commands import PlanStart, RobotCommands
+from .start_pause import preparing_start
 from .stores import LiveState, Store
 from .tiptoe import TiptoeSchedule
 
@@ -72,7 +74,9 @@ class RobotPort:
     set_activity_run_id: Callable[[str | None], None]
     get_activity_run_id: Callable[[], str | None]
 
-    confirmation_signal: Callable[[], asyncio.Event] = asyncio.Event
+    preparing: Callable[[int], AbstractContextManager[asyncio.Event]] = lambda _: (
+        nullcontext(asyncio.Event())
+    )
     before_room: Callable[[bytes], Awaitable[None]] | None = None
     tiptoe: TiptoeSchedule | None = None
     time_zone: str | None = None
@@ -89,10 +93,10 @@ class RobotPort:
         commands = RobotCommands(hass, entry, entity_id)
         return cls(
             start=commands.async_start_plan_leg,
-            confirmation_signal=lambda: (
-                entry.runtime_data.cleaning_plans.control.confirmation_signal(
-                    session.info.serial_number
-                )
+            preparing=lambda token: preparing_start(
+                entry.runtime_data.cleaning_plans.control,
+                session.info.serial_number,
+                token,
             ),
             tiptoe=getattr(session, "tiptoe", None),
             time_zone=getattr(

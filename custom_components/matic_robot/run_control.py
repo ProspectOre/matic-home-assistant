@@ -79,14 +79,17 @@ class RunControl:
             actor.start_confirmation.set()
 
     @contextmanager
-    def confirming_start(self, serial_number: str) -> Iterator[StartConfirmation]:
+    def confirming_start(
+        self, serial_number: str, signal: StartConfirmation | None = None
+    ) -> Iterator[StartConfirmation]:
         """Expose one start under the command lock to Pause, Resume and Stop."""
         actor = self.actor(serial_number)
-        actor.start_confirmation = confirmation = StartConfirmation()
+        actor.start_confirmation = confirmation = signal or StartConfirmation()
         try:
             yield confirmation
         finally:
-            actor.start_confirmation = None
+            if actor.start_confirmation is confirmation:
+                actor.start_confirmation = None
 
     def confirmation_signal(self, serial_number: str) -> asyncio.Event:
         """Capture before admission so a queued command sees a later Pause or Stop."""
@@ -325,6 +328,8 @@ class RunControl:
         """Transfer motion ownership to an admitted independent command."""
         actor = self.actor(serial_number)
         replaced = False
+        if actor.start_confirmation is not None:
+            actor.start_confirmation.set()
         if self.cancel(serial_number) or self._recovering(serial_number):
             actor.cancel_event.set()
             dispatch = self.managed_stop_dispatch_transaction.get()
@@ -593,6 +598,7 @@ class RunControl:
                 )
             actor.finish_room_event.clear()
             actor.cancel_event.set()
+            self.interrupt_confirmations(serial_number)
             if task is not asyncio.current_task():
                 run = task
         teardown = asyncio.ensure_future(
@@ -672,6 +678,9 @@ class RunControl:
         epoch = self.command_admission_epoch(serial_number)
         self.require_command_admission(serial_number, expected_epoch=epoch)
         async with self.command_lock(serial_number):
+            start = self.actor(serial_number).start_confirmation
+            if start is not None:
+                await start.control_idle.wait()
             self.require_command_admission(serial_number, expected_epoch=epoch)
             yield
 
@@ -709,6 +718,9 @@ class RunControl:
         epoch = self.command_admission_epoch(serial_number)
         self.require_command_admission(serial_number, expected_epoch=epoch)
         async with self.command_lock(serial_number):
+            start = self.actor(serial_number).start_confirmation
+            if start is not None:
+                await start.control_idle.wait()
             self.require_command_admission(serial_number, expected_epoch=epoch)
             if (
                 expected_generation is not None
