@@ -7,6 +7,10 @@ class MaticError(Exception):
     """Base Matic Hermes error."""
 
 
+class ConfirmationInterrupted(MaticError):
+    """A Stop or Pause interrupted readback; no more writes may follow."""
+
+
 class NativeHistoryIncompleteError(MaticError):
     """A strict history read found an entry without a native session identity."""
 

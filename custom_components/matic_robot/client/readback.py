@@ -5,7 +5,29 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Awaitable, Callable
 
-from .exceptions import RequestTimeoutError, TransportError
+from .exceptions import ConfirmationInterrupted, RequestTimeoutError, TransportError
+
+
+async def async_interruptible_read[T](
+    read: Callable[[], Awaitable[T]], cancel: asyncio.Event | None
+) -> T:
+    """Cancel only a read, never a command write, when Stop or Pause arrives."""
+    if cancel is None:
+        return await read()
+    if cancel.is_set():
+        raise ConfirmationInterrupted("Robot confirmation was interrupted")
+    reading = asyncio.ensure_future(read())
+    interrupted = asyncio.create_task(cancel.wait())
+    try:
+        await asyncio.wait((reading, interrupted), return_when=asyncio.FIRST_COMPLETED)
+        if cancel.is_set():
+            raise ConfirmationInterrupted("Robot confirmation was interrupted")
+        return await reading
+    finally:
+        for task in (reading, interrupted):
+            if not task.done():
+                task.cancel()
+        await asyncio.gather(reading, interrupted, return_exceptions=True)
 
 
 async def async_confirm_readback(

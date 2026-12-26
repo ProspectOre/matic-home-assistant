@@ -79,6 +79,7 @@ from custom_components.matic_robot.slam_map_store import (
 )
 from custom_components.matic_robot.stores import CleaningHistory
 from tests import runtime_fakes
+from tests.coverage_call_assertions import assert_current_coverage_call
 from tests.frontend_sources import common_strings
 from tests.session_fakes import fake_session, managed_clean_rooms, set_operational
 from tests.test_slam_map import synthetic_slam_entry, synthetic_structure_entry
@@ -222,7 +223,7 @@ def _entry(*, paused: bool = False, idle: bool = False, with_floor_plan: bool = 
         idle=idle,
         floor_plan=floor_plan,
         client=SimpleNamespace(
-            async_send_user_command=AsyncMock(),
+            async_send_user_command=runtime_fakes.user_command_mock(),
             async_start_coverage=AsyncMock(),
             async_get_sink_posture=AsyncMock(return_value=b"synthetic-posture"),
             async_go_to_posture=AsyncMock(),
@@ -275,6 +276,7 @@ def _entry(*, paused: bool = False, idle: bool = False, with_floor_plan: bool = 
             command_admission_epoch=MagicMock(return_value=0),
             require_command_admission=MagicMock(),
             cancellation_event=MagicMock(return_value=asyncio.Event()),
+            confirmation_signal=MagicMock(return_value=asyncio.Event()),
             command_lock=MagicMock(side_effect=lambda _serial: asyncio.Lock()),
             external_command=MagicMock(side_effect=_motion_context),
             external_motion=MagicMock(side_effect=_motion_context),
@@ -370,21 +372,6 @@ def _plan_button(entry) -> button.MaticPlanButton:
 
 def _area_button(entry) -> button.MaticAreaButton:
     return button.MaticAreaButton(entry, "litter_box", "Litter box")
-
-
-def _assert_current_coverage_call(call, expected_kwargs: dict[str, object]) -> None:
-    """Keep exact option assertions and exercise the post-preflight guard."""
-    assert set(call.kwargs) == {*expected_kwargs, "require_current", "session_id"}
-    assert call.kwargs["session_id"] is not None
-    assert {
-        name: value
-        for name, value in call.kwargs.items()
-        if name != "require_current"
-        and (name != "session_id" or name in expected_kwargs)
-    } == expected_kwargs
-    require_current = call.kwargs["require_current"]
-    assert callable(require_current)
-    require_current()
 
 
 async def test_platform_setups_create_the_full_entity_surface(hass) -> None:
@@ -2063,7 +2050,7 @@ async def test_managed_vacuum_room_clean_requires_settings_readback() -> None:
 
     coverage_call = entry.runtime_data.session.client.async_start_coverage.await_args
     assert coverage_call.args[1] == ["protocol-2"]
-    _assert_current_coverage_call(
+    assert_current_coverage_call(
         coverage_call,
         {
             "cleaning_mode": CleaningMode.BOTH,

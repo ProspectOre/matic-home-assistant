@@ -359,6 +359,8 @@ async def async_send_stop(
     manager: CleaningPlanManager,
     serial_number: str,
     run_id: str | None,
+    *,
+    on_transmitted: Callable[[], None] | None = None,
 ) -> None:
     """Send STOP and fence new motion until it settles.
 
@@ -366,9 +368,23 @@ async def async_send_stop(
     once it has released it.
     """
     session = entry.runtime_data.session
-    await session.client.async_send_user_command(UserCommand.STOP)
-    session.visit.end()
-    await manager.control.async_mark_stop_pending(serial_number, run_id=run_id)
+    transmitted = False
+
+    def mark_transmitted() -> None:
+        nonlocal transmitted
+        transmitted = True
+        session.visit.end()
+        manager.control.mark_stop_pending(serial_number, run_id=run_id)
+        if on_transmitted is not None:
+            on_transmitted()
+
+    try:
+        await session.client.async_send_user_command(
+            UserCommand.STOP, on_transmitted=mark_transmitted
+        )
+    finally:
+        if transmitted:
+            await manager.control.repository.async_save_fences(serial_number)
     await session.heartbeat.async_request_refresh()
 
 
@@ -564,6 +580,7 @@ class StopAdmission:
     generation: int
     stop_generation: int
     target: RunTarget | None = None
+    save_error: Exception | None = None
 
 
 @asynccontextmanager
@@ -581,28 +598,43 @@ async def admit_stop(
     Stop arrived while the intent was being saved, so this one sends nothing.
     """
     control = manager.control
+    control.require_command_admission(serial_number)
+    run_id = manager.ledger.active_run_id(serial_number)
+    if require is not None:
+        require(run_id)
+    control.interrupt_confirmations(serial_number)
+    decision = (
+        control.request_stop(serial_number, stop_now=True)
+        if stop_now
+        else control.request_stop(serial_number)
+    )
+    decision_target = getattr(decision, "target", None)
+    generation = control.motion_generation(serial_number)
+    stop_generation = control.stop_request_generation(serial_number)
     async with control.external_command(serial_number):
-        run_id = manager.ledger.active_run_id(serial_number)
-        if require is not None:
-            require(run_id)
-        decision = (
-            control.request_stop(serial_number, stop_now=True)
-            if stop_now
-            else control.request_stop(serial_number)
-        )
-        decision_target = getattr(decision, "target", None)
-        generation = control.motion_generation(serial_number)
-        stop_generation = control.stop_request_generation(serial_number)
+        if (
+            manager.ledger.active_run_id(serial_number) != run_id
+            or control.motion_generation(serial_number) != generation
+            or control.stop_request_generation(serial_number) != stop_generation
+        ):
+            yield None
+            return
         checkpoint = manager.recovery.async_checkpoint_stop_intent
-        if decision.behavior == "after_room" and decision_target is not None:
-            await checkpoint(
-                serial_number,
-                decision.behavior,
-                run_id=run_id,
-                target=decision_target,
-            )
-        else:
-            await checkpoint(serial_number, decision.behavior, run_id=run_id)
+        save_error = None
+        try:
+            if decision.behavior == "after_room" and decision_target is not None:
+                await checkpoint(
+                    serial_number,
+                    decision.behavior,
+                    run_id=run_id,
+                    target=decision_target,
+                )
+            else:
+                await checkpoint(serial_number, decision.behavior, run_id=run_id)
+        except Exception as err:
+            if decision.behavior == "after_room":
+                raise
+            save_error = err
         current = (
             control.motion_generation(serial_number) == generation
             and control.stop_request_generation(serial_number) == stop_generation
@@ -616,6 +648,7 @@ async def admit_stop(
                 cast(RunTarget, dict(decision_target))
                 if decision.behavior == "after_room" and decision_target is not None
                 else None,
+                save_error,
             )
             if current
             else None

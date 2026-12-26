@@ -113,11 +113,13 @@ async def test_queue_changes_outside_a_plan_run_carry_no_run(hass) -> None:
     assert calls[0].kwargs == {
         "cleaning_mode": None,
         "coverage_setting": None,
+        "confirmation_cancel": ANY,
         "on_finished": ANY,
     }
     assert calls[2].kwargs == {
         "cleaning_mode": CleaningMode.MOP,
         "coverage_setting": CoverageSetting.QUICK,
+        "confirmation_cancel": ANY,
         "on_finished": ANY,
     }
     assert {event.data["run_id"] for event in events} == {None}

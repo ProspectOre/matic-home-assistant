@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
@@ -16,6 +17,7 @@ from homeassistant.exceptions import HomeAssistantError
 from .area_binding import AreaBindingStatus, area_binding_status
 from .client import (
     CleaningMode,
+    ConfirmationInterrupted,
     CoverageGuardError,
     CoverageReceipt,
     CoverageSetting,
@@ -35,6 +37,7 @@ from .plan_model import (
     resolve_room_reference,
     room_cadence_identity,
 )
+from .run_control import ManagedMotionReplacedError
 from .stop_return import ensure_stop_settled, schedule_dock_after_stop
 
 if TYPE_CHECKING:
@@ -65,6 +68,7 @@ class CleanRooms:
     # The inactive session marker a handoff saved; the robot must still show it.
     idle_revision: str | None = None
     require_tiptoe: bool = False
+    on_transmitted: Callable[[], None] | None = None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -80,6 +84,7 @@ class CleanPlanArea:
     floor_token: str
     # The inactive session marker a handoff saved; the robot must still show it.
     idle_revision: str | None = None
+    on_transmitted: Callable[[], None] | None = None
 
 
 type PlanStart = CleanRooms | CleanPlanArea
@@ -143,6 +148,7 @@ class RobotCommands:
                 expected_floor_token=command.floor_token,
                 managed_session_id=command.session_id,
                 expected_idle_revision=command.idle_revision,
+                on_transmitted=command.on_transmitted,
             )
             return
         params["ordered"] = command.ordered
@@ -159,6 +165,7 @@ class RobotCommands:
             expected_floor_token=command.floor_token,
             managed_session_id=command.session_id,
             expected_idle_revision=command.idle_revision,
+            on_transmitted=command.on_transmitted,
         )
 
     async def async_clean(
@@ -312,6 +319,7 @@ class RobotCommands:
         require_tiptoe: bool = False,
         room_coverage: list[CoverageSetting] | None = None,
         room_modes: list[CleaningMode] | None = None,
+        on_transmitted: Callable[[], None] | None = None,
     ) -> None:
         """Start ``rooms`` as one mission.
 
@@ -355,24 +363,37 @@ class RobotCommands:
                     session_id=managed_session_id,
                     expected_idle_revision=expected_idle_revision,
                     require_current=require_current_dispatch,
+                    confirmation_cancel=self._plans.control.confirmation_signal(
+                        serial_number
+                    ),
+                    on_transmitted=on_transmitted,
                 )
             else:
                 command_rooms = [room.protocol_id for room in rooms]
                 mode = cleaning_mode or self._runtime.cleaning_mode
                 setting = coverage_setting or self._runtime.coverage_setting
                 if managed:
-                    receipt = await self._session.client.async_start_coverage(
-                        floor_plan,
-                        command_rooms,
-                        cleaning_mode=mode,
-                        coverage_setting=setting,
-                        ordered=ordered,
-                        require_settings_readback=True,
-                        **({"require_tiptoe": True} if require_tiptoe else {}),
-                        session_id=managed_session_id,
-                        expected_idle_revision=expected_idle_revision,
-                        require_current=require_current_dispatch,
-                    )
+                    try:
+                        receipt = await self._session.client.async_start_coverage(
+                            floor_plan,
+                            command_rooms,
+                            cleaning_mode=mode,
+                            coverage_setting=setting,
+                            ordered=ordered,
+                            require_settings_readback=True,
+                            **({"require_tiptoe": True} if require_tiptoe else {}),
+                            session_id=managed_session_id,
+                            expected_idle_revision=expected_idle_revision,
+                            require_current=require_current_dispatch,
+                            confirmation_cancel=self._plans.control.confirmation_signal(
+                                serial_number
+                            ),
+                            on_transmitted=on_transmitted,
+                        )
+                    except ConfirmationInterrupted as err:
+                        raise ManagedMotionReplacedError(
+                            "Command confirmation interrupted"
+                        ) from err
                 else:
                     # Direct starts have no cadence accounting. Claim their UUID
                     # first so later history cannot take them for app cleans.
@@ -418,6 +439,8 @@ class RobotCommands:
         session_id: UUID | None,
         expected_idle_revision: str | None,
         require_current: Callable[[], None],
+        confirmation_cancel: asyncio.Event,
+        on_transmitted: Callable[[], None] | None,
     ) -> CoverageReceipt | None:
         """Send a plan leg whose rooms differ in settings, with its stop recovery.
 
@@ -469,6 +492,8 @@ class RobotCommands:
                 session_id=session_id,
                 expected_idle_revision=expected_idle_revision,
                 require_current=require_current,
+                confirmation_cancel=confirmation_cancel,
+                on_transmitted=on_transmitted,
                 require_owned=partial(self.require_fence, fence),
                 prepare_stop=prepare_stop,
                 rollback_stop=rollback_stop,
@@ -483,6 +508,10 @@ class RobotCommands:
                     else None
                 ),
             )
+        except ConfirmationInterrupted as err:
+            raise ManagedMotionReplacedError(
+                "Command confirmation interrupted"
+            ) from err
         except CoverageGuardError as err:
             raise validation_error(
                 coverage_guard_message(err), err.reason_code
@@ -588,6 +617,7 @@ class RobotCommands:
         expected_floor_token: str,
         managed_session_id: UUID,
         expected_idle_revision: str | None = None,
+        on_transmitted: Callable[[], None] | None = None,
     ) -> None:
         """Start one managed plan's custom area as its own owned mission.
 
@@ -636,7 +666,15 @@ class RobotCommands:
                     session_id=managed_session_id,
                     expected_idle_revision=expected_idle_revision,
                     require_current=require_current_dispatch,
+                    confirmation_cancel=self._plans.control.confirmation_signal(
+                        serial_number
+                    ),
+                    on_transmitted=on_transmitted,
                 )
+            except ConfirmationInterrupted as err:
+                raise ManagedMotionReplacedError(
+                    "Command confirmation interrupted"
+                ) from err
             except CoverageGuardError as err:
                 raise validation_error(
                     coverage_guard_message(err), err.reason_code

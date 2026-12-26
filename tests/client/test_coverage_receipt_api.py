@@ -192,7 +192,7 @@ async def test_mixed_start_returns_receipt_for_observed_update(monkeypatch):
     assert expected is not None
     client._async_require_idle_native_session = AsyncMock(return_value=b"prior")
     monkeypatch.setattr(
-        "custom_components.matic_robot.client.hermes_commands.encode_mixed_coverage_commands",
+        "custom_components.matic_robot.client.mixed_commands.encode_mixed_coverage_commands",
         lambda **_kwargs: commands,
     )
     client._connection._async_send_user_payload = AsyncMock()
@@ -256,7 +256,7 @@ async def test_mixed_start_returns_receipt_when_deep_mop_plan_converges(monkeypa
     assert expected is not None
     client._async_require_idle_native_session = AsyncMock(return_value=b"prior")
     monkeypatch.setattr(
-        "custom_components.matic_robot.client.hermes_commands.encode_mixed_coverage_commands",
+        "custom_components.matic_robot.client.mixed_commands.encode_mixed_coverage_commands",
         lambda **_kwargs: commands,
     )
     client._connection._async_send_user_payload = AsyncMock()

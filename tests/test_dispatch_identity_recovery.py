@@ -22,10 +22,32 @@ from custom_components.matic_robot.client.exceptions import (
 from custom_components.matic_robot.managed_dispatch import async_dispatch_leg_command
 from custom_components.matic_robot.managed_leg import async_run_room_leg
 from custom_components.matic_robot.plan_model import AreaLeg, CleaningRoom
+from custom_components.matic_robot.run_control import ManagedMotionReplacedError
 from tests.session_fakes import FakeRobot, run_step
 from tests.wire_builders import _session_identity
 
 ROOM = CleaningRoom("room-kitchen", "Kitchen", "vacuum", "standard")
+
+
+async def test_interrupted_dispatch_does_not_recover_ownership():
+    robot = FakeRobot()
+
+    async def interrupted(command):
+        raise ManagedMotionReplacedError("confirmation interrupted")
+
+    robot.on_start = interrupted
+    identity = AsyncMock(return_value=b"")
+    bound = []
+    with pytest.raises(ManagedMotionReplacedError, match="interrupted"):
+        await async_dispatch_leg_command(
+            robot.port(session_identity=identity),
+            [ROOM],
+            7,
+            on_identity=bound.append,
+            floor_token="floor",
+        )
+    identity.assert_awaited_once()
+    assert not bound
 
 
 @pytest.fixture(autouse=True)

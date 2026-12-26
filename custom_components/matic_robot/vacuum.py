@@ -208,6 +208,7 @@ class MaticVacuum(MaticEntity, StateVacuumEntity):
 
     async def async_pause(self, **kwargs: object) -> None:
         """Pause the current task."""
+        self._plans.control.interrupt_confirmations(self.session.info.serial_number)
         self._config_entry.runtime_data.photo_tours.stop()
         await self._commands.async_send_user_command(UserCommand.PAUSE)
 
@@ -220,23 +221,34 @@ class MaticVacuum(MaticEntity, StateVacuumEntity):
             if admitted is None or admitted.behavior == "after_room":
                 return
             with control.managed_stop_dispatch(serial_number):
-                generation = await control.async_replace_managed_motion(serial_number)
-            self._commands.require_motion_generation(serial_number, generation)
-            self._commands.require_stop_request_generation(
-                serial_number, admitted.stop_generation
-            )
-            self.session.heartbeat.async_discard_current_room()
-            await async_send_stop(
-                self._config_entry, self._plans, serial_number, admitted.run_id
-            )
-        schedule_dock_after_stop(
-            self.hass,
-            self._config_entry,
-            self._plans,
-            serial_number,
-            self.entity_id,
-            run_id=admitted.run_id,
-        )
+                removed = control.replace_managed_motion(serial_number)
+                generation = control.motion_generation(serial_number)
+            try:
+                self._commands.require_motion_generation(serial_number, generation)
+                self._commands.require_stop_request_generation(
+                    serial_number, admitted.stop_generation
+                )
+                self.session.heartbeat.async_discard_current_room()
+                await async_send_stop(
+                    self._config_entry,
+                    self._plans,
+                    serial_number,
+                    admitted.run_id,
+                    on_transmitted=lambda: schedule_dock_after_stop(
+                        self.hass,
+                        self._config_entry,
+                        self._plans,
+                        serial_number,
+                        self.entity_id,
+                        run_id=admitted.run_id,
+                    ),
+                )
+            finally:
+                await control.async_persist_reconciliation_removal(
+                    serial_number, removed
+                )
+        if admitted.save_error is not None:
+            raise admitted.save_error
 
     async def async_return_to_base(self, **kwargs: object) -> None:
         """Send the robot to its dock and end any task driving it."""
@@ -250,6 +262,7 @@ class MaticVacuum(MaticEntity, StateVacuumEntity):
         # require STOP so DOCK cannot resume retained cleaning or paused work.
         stop_before_dock = (
             self._plans.control.has_managed_task(serial_number)
+            or self._plans.control.stop_pending(serial_number)
             or operational.cleaning
             or operational.paused
             or operational.returning
@@ -269,49 +282,57 @@ class MaticVacuum(MaticEntity, StateVacuumEntity):
             if expected_generations is not None
             else self._plans.control.stop_request_generation(serial_number)
         )
-        async with self._plans.control.external_motion(
-            serial_number,
-            expected_generation=expected_generation,
-            expected_stop_generation=stop_request_generation,
-        ) as generation:
-            if generation is None:
-                if expected_generations is None:
-                    self._commands.require_stop_request_generation(
-                        serial_number, stop_request_generation
-                    )
-                    self._commands.require_motion_generation(
-                        serial_number, expected_generation
-                    )
-                return
-            self._commands.require_motion_generation(serial_number, generation)
-            self._commands.require_stop_request_generation(
-                serial_number, stop_request_generation
-            )
-            if stop_before_dock:
-                # STOP is the OEM final-return command, and DOCK sent while the
-                # task still runs is reinterpreted as recharge-and-resume, so
-                # STOP owns the end of the task.  A watcher then docks the robot
-                # as soon as that task actually settles instead of waiting out
-                # firmware's ten-minute countdown.
-                self.session.heartbeat.async_discard_current_room()
-                await async_send_stop(
-                    self._config_entry, self._plans, serial_number, run_id
-                )
-                stopped = True
-            else:
-                await self.session.client.async_send_user_command(UserCommand.DOCK)
-                self.session.visit.end()
-                await self.session.heartbeat.async_request_refresh()
-                stopped = False
-        if stopped:
-            schedule_dock_after_stop(
-                self.hass,
-                self._config_entry,
-                self._plans,
+        deferred: list[bool] = []
+        try:
+            async with self._plans.control.external_motion(
                 serial_number,
-                self.entity_id,
-                run_id=run_id,
-            )
+                expected_generation=expected_generation,
+                expected_stop_generation=stop_request_generation,
+                defer_persistence=deferred.append if stop_before_dock else None,
+            ) as generation:
+                if generation is None:
+                    if expected_generations is None:
+                        self._commands.require_stop_request_generation(
+                            serial_number, stop_request_generation
+                        )
+                        self._commands.require_motion_generation(
+                            serial_number, expected_generation
+                        )
+                    return
+                self._commands.require_motion_generation(serial_number, generation)
+                self._commands.require_stop_request_generation(
+                    serial_number, stop_request_generation
+                )
+                if stop_before_dock:
+                    # STOP is the OEM final-return command, and DOCK sent while the
+                    # task still runs is reinterpreted as recharge-and-resume, so
+                    # STOP owns the end of the task.  A watcher then docks the robot
+                    # as soon as that task actually settles instead of waiting out
+                    # firmware's ten-minute countdown.
+                    self.session.heartbeat.async_discard_current_room()
+                    await async_send_stop(
+                        self._config_entry,
+                        self._plans,
+                        serial_number,
+                        run_id,
+                        on_transmitted=lambda: schedule_dock_after_stop(
+                            self.hass,
+                            self._config_entry,
+                            self._plans,
+                            serial_number,
+                            self.entity_id,
+                            run_id=run_id,
+                        ),
+                    )
+                else:
+                    await self.session.client.async_send_user_command(UserCommand.DOCK)
+                    self.session.visit.end()
+                    await self.session.heartbeat.async_request_refresh()
+        finally:
+            if deferred:
+                await self._plans.control.async_persist_reconciliation_removal(
+                    serial_number, deferred[0]
+                )
 
     async def async_redo_last_clean(
         self, *, expected_session_id: str | None = None, recent: bool = False

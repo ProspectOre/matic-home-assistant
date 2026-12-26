@@ -7,6 +7,7 @@ under the same leases and checks.
 
 from __future__ import annotations
 
+import asyncio
 import math
 from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING, Any
@@ -294,6 +295,7 @@ class RobotControls(RobotCommands):
         a later leg of a plan run, changes the run's waiting legs instead.
         """
         serial_number = self._session.info.serial_number
+        confirmation_cancel = self._plans.control.confirmation_signal(serial_number)
         floor_plan = self.current_floor_plan()
         actor = self._plans.control.actor(serial_number)
         editor = actor.queue_editor
@@ -340,6 +342,7 @@ class RobotControls(RobotCommands):
                 revision_current=revision_current if revision is not None else None,
                 cleaning_mode=cleaning_mode,
                 coverage_setting=coverage_setting,
+                confirmation_cancel=confirmation_cancel,
             )
             return
         if editor is None:
@@ -350,11 +353,19 @@ class RobotControls(RobotCommands):
                 target.name,
             )
         async with self._plans.control.external_command(serial_number):
+            if confirmation_cancel.is_set():
+                raise validation_error(
+                    "The command was superseded before it could run",
+                    "command_superseded",
+                )
             try:
                 await editor.async_edit(
                     action,
                     target,
-                    revision_current=revision_current if revision is not None else None,
+                    revision_current=lambda: (
+                        not confirmation_cancel.is_set()
+                        and (revision is None or revision_current())
+                    ),
                     cleaning_mode=cleaning_mode,
                     coverage_setting=coverage_setting,
                 )
@@ -372,6 +383,7 @@ class RobotControls(RobotCommands):
         coverage_setting: CoverageSetting | None,
         expected: bytes | None,
         revision_current: Callable[[], bool] | None,
+        confirmation_cancel: asyncio.Event,
     ) -> None:
         """Change a room in the robot's own queue of the running clean."""
         serial_number = self._session.info.serial_number
@@ -379,6 +391,11 @@ class RobotControls(RobotCommands):
             raise _queue_error("no_clean_running", target.name)
         # The robot keeps the task, so the plan run driving it keeps ownership.
         async with self._plans.control.external_command(serial_number):
+            if confirmation_cancel.is_set():
+                raise validation_error(
+                    "The command was superseded before it could run",
+                    "command_superseded",
+                )
             if not self._session.state.value.operational.cleaning or (
                 revision_current is not None and not revision_current()
             ):
@@ -407,6 +424,7 @@ class RobotControls(RobotCommands):
                     **({"expected": expected} if expected else {}),
                     cleaning_mode=cleaning_mode,
                     coverage_setting=coverage_setting,
+                    confirmation_cancel=confirmation_cancel,
                     on_finished=finished_room_recorder(
                         self._plans.repository, serial_number
                     ),

@@ -6,7 +6,7 @@ from copy import deepcopy
 from dataclasses import asdict, replace
 from datetime import timedelta
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import ANY, AsyncMock, MagicMock, patch
 
 import pytest
 from homeassistant.core import CoreState, ServiceCall, callback
@@ -828,7 +828,7 @@ async def test_recovered_command_remains_owned_and_stop_fenced(hass, recovery_st
     ):
         await async_recover_managed_run(hass, entry, "serial")
     entry.runtime_data.client.async_send_user_command.assert_awaited_once_with(
-        UserCommand.STOP
+        UserCommand.STOP, on_transmitted=ANY
     )
 
 

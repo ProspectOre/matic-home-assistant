@@ -35,6 +35,7 @@ from .proto.hermes_pb2 import (
     ChannelRequest,
     Unit,
 )
+from .readback import async_interruptible_read
 from .supervisor import ConnectionSupervisor, LinkEnd
 from .tls import async_robot_client_context
 from .transport import (
@@ -221,6 +222,7 @@ class HermesConnection:
         command_name: str,
         on_transmitted: Callable[[], None] | None = None,
         before_send: Callable[[], Awaitable[None]] | None = None,
+        confirmation_cancel: asyncio.Event | None = None,
     ) -> None:
         """Send an encoded command through the authenticated user channel."""
         await self._async_send_channel_payload(
@@ -229,6 +231,7 @@ class HermesConnection:
             command_name=command_name,
             on_transmitted=on_transmitted,
             before_send=before_send,
+            confirmation_cancel=confirmation_cancel,
         )
 
     async def _async_send_channel_payload(
@@ -240,6 +243,7 @@ class HermesConnection:
         on_transmitted: Callable[[], None] | None = None,
         channel: PinnedChannel | None = None,
         before_send: Callable[[], Awaitable[None]] | None = None,
+        confirmation_cancel: asyncio.Event | None = None,
     ) -> None:
         """Observe every outgoing channel write, including internal cleanup.
 
@@ -256,6 +260,7 @@ class HermesConnection:
                 command_id,
                 on_transmitted=on_transmitted,
                 before_send=before_send,
+                confirmation_cancel=confirmation_cancel,
             )
         except asyncio.CancelledError:
             self.activity_journal.record(
@@ -284,6 +289,7 @@ class HermesConnection:
         *,
         on_transmitted: Callable[[], None] | None = None,
         before_send: Callable[[], Awaitable[None]] | None = None,
+        confirmation_cancel: asyncio.Event | None = None,
     ) -> str:
         """Send unchanged bytes; record when transport transmission begins."""
         request = ChannelRequest(
@@ -312,7 +318,9 @@ class HermesConnection:
                     # while awaiting the response are then known ambiguous.
                     if on_transmitted is not None:
                         on_transmitted()
-                    response = await stream.recv_message()
+                    response = await async_interruptible_read(
+                        stream.recv_message, confirmation_cancel
+                    )
         except MaticError as err:
             self._command_health[channel_name] = type(err).__name__
             raise

@@ -6,7 +6,7 @@ import asyncio
 from copy import deepcopy
 from dataclasses import replace
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, patch
+from unittest.mock import ANY, AsyncMock, patch
 
 import pytest
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
@@ -429,7 +429,7 @@ async def test_entity_stop_persists_original_run_owner(hass, action):
     await restored.async_load()
     assert restored.control.pending_stop_run_id("synthetic-serial") == "run"
     entry.runtime_data.session.client.async_send_user_command.assert_awaited_once_with(
-        UserCommand.STOP
+        UserCommand.STOP, on_transmitted=ANY
     )
 
 
@@ -490,7 +490,7 @@ async def test_stop_dispatch_preserves_managed_stop_reason(
 
     assert manager.control.cancellation_reason(serial_number) == expected_reason
     entry.runtime_data.session.client.async_send_user_command.assert_awaited_once_with(
-        UserCommand.STOP
+        UserCommand.STOP, on_transmitted=ANY
     )
 
 
@@ -590,7 +590,10 @@ async def test_queued_stop_fence_is_rechecked_inside_command_lock(hass) -> None:
     for task in (clean_task, pause_task):
         with pytest.raises(ServiceValidationError) as blocked:
             await task
-        assert blocked.value.translation_key == "robot_stop_pending"
+        assert blocked.value.translation_key in {
+            "command_superseded",
+            "robot_stop_pending",
+        }
 
     client = entry.runtime_data.session.client
     assert [
@@ -619,8 +622,9 @@ async def test_unload_drains_accepted_stop_before_closing_metadata(hass) -> None
 
     manager.recovery.async_checkpoint_stop_intent = delayed_checkpoint
 
-    async def delayed_send(command: UserCommand) -> None:
+    async def delayed_send(command: UserCommand, *, on_transmitted) -> None:
         assert command is UserCommand.STOP
+        on_transmitted()
         entered_send.set()
         await release_send.wait()
 
@@ -714,7 +718,7 @@ async def test_stop_retains_run_id_when_run_finishes_during_checkpoint(hass) -> 
     schedule_dock.assert_called_once()
     assert schedule_dock.call_args.kwargs["run_id"] == "run"
     entry.runtime_data.session.client.async_send_user_command.assert_awaited_once_with(
-        UserCommand.STOP
+        UserCommand.STOP, on_transmitted=ANY
     )
 
 
@@ -837,7 +841,7 @@ async def test_queued_stop_rechecks_teardown_before_stop_policy(hass) -> None:
         with pytest.raises(HomeAssistantError, match="unavailable during unload"):
             await stop
 
-    request_stop.assert_not_called()
+    request_stop.assert_called_once_with(serial_number)
     assert manager.control.motion_generation(serial_number) == generation
     assert not manager.control.cancellation_event(serial_number).is_set()
     entry.runtime_data.session.client.async_send_user_command.assert_not_awaited()
