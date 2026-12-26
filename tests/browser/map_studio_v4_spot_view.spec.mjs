@@ -1,7 +1,7 @@
 // What a map card is about stays in view: the map gives way to the card and
 // comes back when the card closes.
 import { expect, test } from "@playwright/test";
-import { selectMapView } from "./map_studio_v4_gallery.mjs";
+import { selectMapView, settleMapSize } from "./map_studio_v4_gallery.mjs";
 import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
 
 const ROOMS = [
@@ -30,14 +30,7 @@ const mount = async (page, size) => {
   await expect(panel.getByRole("button", { name: "Map options", exact: true })).toBeVisible();
   await selectMapView(panel, "2D photo");
   await page.keyboard.press("Escape");
-  // The sheet takes its height once Home's content is in, and the map gives up that room.
-  await canvas.evaluate(async (element) => {
-    const map = element.renderRoot.querySelector(".scene-canvas");
-    for (let height = 0, still = 0; still < 15; still += 1) {
-      await new Promise(requestAnimationFrame);
-      if (map.getBoundingClientRect().height !== height) [height, still] = [map.getBoundingClientRect().height, 0];
-    }
-  });
+  await settleMapSize(panel);
   // Close enough that a card at the bottom of the map lies over the spot.
   await canvas.evaluate((element) => {
     const { rendererController: renderer } = element;

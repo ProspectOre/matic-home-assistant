@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { answerRobotReads, installPanelFixture, loadsSettled } from "./map_studio_v4_panel_fixture.mjs";
-import { selectMapView } from "./map_studio_v4_gallery.mjs";
+import { selectMapViewToTap } from "./map_studio_v4_gallery.mjs";
 
 // A tap on the live map opens a details card for the robot, a trail point, a
 // robot zone or a room, with the actions the panel already offers. Enter on
@@ -30,7 +30,7 @@ const mount = async (page, options = {}) => {
   const mapKey = panel.locator(".map-key");
   const narrow = (page.viewportSize()?.width ?? 0) <= 600;
   if (narrow && await mapKey.evaluate((element) => element.open)) await mapKey.locator("summary").click();
-  await selectMapView(panel, "2D photo");
+  await selectMapViewToTap(panel, "2D photo");
   if (narrow && !(await mapKey.evaluate((element) => element.open))) await mapKey.locator("summary").click();
   // The fixture's scene has one point, so set a stable frame for the whole floor.
   const canvas = panel.locator("matic-map-canvas-v4");

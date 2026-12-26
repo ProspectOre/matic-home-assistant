@@ -42,6 +42,28 @@ export async function selectMapView(gallery, name) {
   return choice;
 }
 
+// Waits until the map has kept its size for 15 frames: the sheet takes its
+// height once Home's content is in, and the map gives up that room.
+export const settleMapSize = (panel) => panel.locator("matic-map-canvas-v4").evaluate(async (element) => {
+  const map = element.renderRoot.querySelector(".scene-canvas");
+  for (let height = 0, still = 0; still < 15; still += 1) {
+    await new Promise(requestAnimationFrame);
+    if (map.getBoundingClientRect().height !== height) [height, still] = [map.getBoundingClientRect().height, 0];
+  }
+});
+
+// Selects a view for a test that then taps the map. On a phone the sheet drops
+// while Map options is open and comes back once it closes, which moves the map
+// under a tap aimed before then.
+export async function selectMapViewToTap(panel, name) {
+  const detents = () => panel.locator(".mobile-sheet").evaluateAll((sheets) => sheets.map((sheet) => sheet.dataset.detent));
+  const before = await detents();
+  await selectMapView(panel, name);
+  await expect(panel.locator("details.map-control[open]")).toHaveCount(0);
+  await expect.poll(detents).toEqual(before);
+  await settleMapSize(panel);
+}
+
 export async function fitMap(gallery) {
   const choices = await openMapView(gallery);
   await choices.getByRole("button", { name: "Fit map", exact: true }).click();

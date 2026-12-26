@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-import { selectMapView } from "./map_studio_v4_gallery.mjs";
+import { selectMapViewToTap } from "./map_studio_v4_gallery.mjs";
 import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
 
 // A tap on a room opens the area drawing screen to draw a zone, and a tap on a
@@ -46,8 +46,7 @@ const mount = async (page, answers = [{ status: 200 }], options = {}) => {
   const mapKey = panel.locator(".map-key");
   const narrow = (page.viewportSize()?.width ?? 0) <= 600;
   if (narrow && await mapKey.evaluate((element) => element.open)) await mapKey.locator("summary").click();
-  await selectMapView(panel, "2D photo");
-  const canvas = panel.locator("matic-map-canvas-v4");
+  await selectMapViewToTap(panel, "2D photo");
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().view)).toBe("top");
   await showRooms(panel);
   return panel;
