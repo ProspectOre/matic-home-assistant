@@ -177,9 +177,9 @@ async def test_a_failed_save_changes_nothing(hass) -> None:
     assert refused.value.translation_key == "plan_state_unsaved"
     assert schedules.all == (_schedule(),)
     heard.assert_not_called()
-    await schedules.async_keep_plans({"morning"})
+    await schedules.async_keep_plans(lambda: {"morning"})
     heard.assert_not_called()
-    await schedules.async_keep_plans(set())
+    await schedules.async_keep_plans(set)
     heard.assert_called_once_with()
     stop()
     await schedules.async_put(_schedule())

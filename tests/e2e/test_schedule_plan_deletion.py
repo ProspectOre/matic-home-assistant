@@ -125,3 +125,25 @@ async def test_reusing_an_id_waits_for_failed_schedule_cleanup(
     await schedules.async_load()
     assert not schedules.all
     assert "evening" in runtime.cleaning_plans.catalog.plans(robot.serial_number)
+
+
+async def test_unrelated_plan_can_be_created_while_schedule_cleanup_fails(
+    hass, plan, robot
+) -> None:
+    runtime = plan.entry.runtime_data
+    schedules = runtime.plan_schedules
+    await schedules.async_save("deleted", ("monday",), 540)
+    with patch.object(
+        schedules._store, "_async_write_data", side_effect=HomeAssistantError
+    ):
+        await plan.call(
+            DOMAIN,
+            "save_plan",
+            name="Morning",
+            create_only=True,
+            run_behavior="ordered",
+            rooms=[{"room": "Study", "cleaning_mode": "vacuum"}],
+        )
+        await hass.async_block_till_done()
+    assert "morning" in runtime.cleaning_plans.catalog.plans(robot.serial_number)
+    assert [item.plan_id for item in schedules.all] == ["deleted"]

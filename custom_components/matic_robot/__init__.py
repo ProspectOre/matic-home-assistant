@@ -303,7 +303,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: MaticConfigEntry) -> boo
         await plan_schedules.async_load()
         entry.async_on_unload(
             plans.repository.async_bind_schedule_cleanup(
-                serial_number, plan_schedules.async_keep_plans
+                serial_number, plan_schedules.async_forget_plan
             )
         )
         firmware_tracker = hass.data[DOMAIN][DATA_FIRMWARE_TRACKER]
