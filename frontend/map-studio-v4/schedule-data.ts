@@ -11,6 +11,7 @@ export type ScheduleKind = "plan" | "cleaning" | "refill";
 
 interface Common extends WeeklyRun {
   readonly id: string;
+  readonly revision: string;
   readonly enabled: boolean | null;
   readonly name?: string | null;
 }
@@ -18,7 +19,6 @@ interface Common extends WeeklyRun {
 /** One of the robot's schedules, as schedule_edit_view.py lists it. */
 export interface RobotSchedule extends Common {
   readonly kind: "cleaning" | "refill";
-  readonly revision: string;
   readonly editable: boolean;
   // Only a cleaning schedule has these.
   readonly cleaning_mode?: CleaningMode | null;

@@ -61,7 +61,7 @@ async def test_adds_changes_switches_and_removes(hass, api) -> None:
         {"id": "evening", "name": "Evening"},
     ]
     (row,) = listed["schedules"]
-    key = {"id": row["id"]}
+    key = {"id": row["id"], "revision": row["revision"]}
     assert row == {
         **TIMES,
         **key,
@@ -74,6 +74,7 @@ async def test_adds_changes_switches_and_removes(hass, api) -> None:
     }
 
     assert await api.call("put", {**key, "enabled": False}) == (204, {})
+    key["revision"] = (await api.call("get"))[1]["schedules"][0]["revision"]
     assert await api.call(
         "put", {**key, "plan_id": "evening", "weekdays": ["sunday"], "minute": 0}
     ) == (204, {})
@@ -85,6 +86,7 @@ async def test_adds_changes_switches_and_removes(hass, api) -> None:
         False,
     )
 
+    key["revision"] = row["revision"]
     assert await api.call("delete", key) == (204, {})
     assert (await api.call("get"))[1]["schedules"] == []
     assert await api.call("delete", key) == (409, {"error": "schedule_changed"})
@@ -138,6 +140,8 @@ async def test_shows_what_a_start_waits_for_and_the_last_one(api) -> None:
         ("put", {"id": "s"}),
         ("put", {"id": "s", "enabled": 1}),
         ("delete", {}),
+        ("delete", {"id": "s"}),
+        ("put", {"id": "s", "enabled": False}),
     ],
 )
 async def test_refuses_a_malformed_edit(api, method, body) -> None:
@@ -159,3 +163,39 @@ async def test_needs_a_robot_and_an_administrator(api) -> None:
     for method in ("get", "post", "put", "delete"):
         with pytest.raises(Unauthorized):
             await api.call(method, TIMES)
+
+
+@pytest.mark.parametrize(
+    ("method", "fields"),
+    [
+        ("put", {"enabled": True}),
+        ("put", TIMES),
+        ("delete", {}),
+    ],
+)
+async def test_an_old_tab_cannot_edit_a_retargeted_schedule(
+    api, method, fields
+) -> None:
+    await api.call("post", TIMES)
+    (row,) = (await api.call("get"))[1]["schedules"]
+    stale = {"id": row["id"], "revision": row["revision"]}
+    assert await api.call("put", {**stale, **TIMES, "plan_id": "evening"}) == (204, {})
+    assert await api.call(method, {**stale, **fields}) == (
+        409,
+        {"error": "schedule_changed"},
+    )
+    (current,) = (await api.call("get"))[1]["schedules"]
+    assert current["plan_id"] == "evening"
+    assert current["revision"] != row["revision"]
+
+
+@pytest.mark.parametrize(
+    "change", [{"weekdays": ["monday"]}, {"minute": 481}, {"enabled": False}]
+)
+async def test_a_revision_covers_the_switch_and_weekly_time(api, change) -> None:
+    await api.call("post", TIMES)
+    (row,) = (await api.call("get"))[1]["schedules"]
+    key = {"id": row["id"], "revision": row["revision"]}
+    fields = change if "enabled" in change else {**TIMES, **change}
+    assert await api.call("put", {**key, **fields}) == (204, {})
+    assert await api.call("delete", key) == (409, {"error": "schedule_changed"})
