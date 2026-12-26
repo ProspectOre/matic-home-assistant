@@ -148,6 +148,7 @@ class MaticGetSchedulesTool(MaticTool):
                         "plan_enabled": bool(plan_setting(plan, "enabled")),
                         "weekdays": list(schedule.weekdays),
                         "time": "{:02}:{:02}".format(*divmod(schedule.minute, 60)),
+                        "timezone": hass.config.time_zone,
                     }
                     for schedule in entry.runtime_data.plan_schedules.all
                     if (plan := plans.get(schedule.plan_id)) is not None

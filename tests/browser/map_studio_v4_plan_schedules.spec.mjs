@@ -229,3 +229,15 @@ test("a plan's page reads its schedules again after a failed read", async ({ pag
   await expect(unread).toHaveCount(0);
   await expect(section.getByRole("button", { name: "Try again" })).toHaveCount(0);
 });
+
+test("a form for a schedule that was removed elsewhere closes and says so", async ({ page }) => {
+  const { section } = await openPlan(page);
+  await section.getByRole("button", { name: /^Change / }).click();
+  const form = section.getByRole("form");
+  await form.getByRole("button", { name: "Monday" }).click();
+  await page.evaluate(() => { window.__planSchedules.length = 0; });
+  await section.getByRole("button", { name: "Save" }).click();
+  await expect(section.getByText("This schedule changed since you opened it.")).toBeVisible();
+  await expect(form).toHaveCount(0);
+  await expect(section.getByRole("button", { name: /^Run on a schedule/ })).toBeVisible();
+});

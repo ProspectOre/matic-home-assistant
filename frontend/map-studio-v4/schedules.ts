@@ -246,7 +246,7 @@ li[data-off] .ms-row__lead { color: var(--ms-text-quiet); background: var(--ms-s
       await this.#send(kind, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, signal);
     } catch (error) {
       const code = error instanceof BackendError ? error.code : "";
-      settled = kind !== "plan" && !NOT_SENT.has(code);
+      settled = kind === "plan" ? code === "schedule_changed" : !NOT_SENT.has(code);
       tone = "warning";
       message = code === "schedule_changed"
         ? this.#t("v4_schedule_changed", "This schedule changed since you opened it. Nothing was sent. Check it below, then try again.")

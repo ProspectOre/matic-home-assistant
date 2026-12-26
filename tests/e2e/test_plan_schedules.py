@@ -78,6 +78,7 @@ async def test_a_scheduled_plan_cleans_its_rooms(
             "plan_enabled": True,
             "weekdays": list(plan_schedules.WEEKDAY_NUMBERS),
             "time": f"{at:%H:%M}",
+            "timezone": hass.config.time_zone,
         }
     ]
     assert {run["name"] for run in told["upcoming"]} == {"Evening"}
