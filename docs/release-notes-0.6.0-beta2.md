@@ -83,6 +83,8 @@ One scheduled plan has run on a real robot. See
 - A room finished before midnight counts for that day.
 - A room without a cleaning time is shown as unknown, not as completed.
 - The next clean is right on the day the clocks change.
+- If Home Assistant stops while the robot changes floors, each floor keeps its own rooms
+  and Areas.
 - Removing the robot's only schedule is confirmed only when the robot answers.
 - Trying an unconfirmed change to one of the robot's own schedules again after a restart
   no longer adds a refill twice or turns a clean back on.
@@ -100,7 +102,8 @@ One scheduled plan has run on a real robot. See
   the same plan and time, turn the automation off, or the plan can run twice.
 - **Make a backup first.** Beta 2 replaces beta 1, which HACS then no longer offers, so
   you go back by restoring that backup. Beta 1 doesn't start scheduled plans. The robot's
-  own schedules keep running.
+  own schedules keep running. If beta 1 saves a scheduled plan, that schedule is off when
+  you update again: check the plan, then turn it on.
 
 ## Not yet tried on a real robot
 

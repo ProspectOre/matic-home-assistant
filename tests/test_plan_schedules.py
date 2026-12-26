@@ -25,7 +25,10 @@ from custom_components.matic_robot.client import (
 )
 from custom_components.matic_robot.const import DOMAIN
 from custom_components.matic_robot.managed_dispatch import run_provenance
-from custom_components.matic_robot.plan_model import PlanRoomsHeldError
+from custom_components.matic_robot.plan_model import (
+    SCHEDULE_IDENTITY,
+    PlanRoomsHeldError,
+)
 from custom_components.matic_robot.plan_schedules import (
     MAX_PLAN_SCHEDULES,
     LastStart,
@@ -61,7 +64,9 @@ def _schedule(**changes: Any) -> PlanSchedule:
         "enabled": True,
         "settled": NINE - timedelta(hours=1),
     }
-    return PlanSchedule(**{**values, **changes})
+    values |= changes
+    values.setdefault("plan_identity", f"which {values['plan_id']}")
+    return PlanSchedule(**values)
 
 
 @pytest.mark.parametrize(
@@ -281,10 +286,21 @@ class Robot:
                     lock=lambda _serial: self.lock, stop_pending=self.stop_pending
                 ),
                 recovery=SimpleNamespace(recovery_run=self.recovery_run),
-                repository=SimpleNamespace(async_add_listener=self._listen),
+                repository=SimpleNamespace(
+                    async_add_listener=self._listen, robot=self._stored
+                ),
             ),
         )
         hass.services.async_register(DOMAIN, "run_selected_plan", self._run)
+
+    def _stored(self, _serial: str) -> dict[str, Any]:
+        """The saved plans, each with the identity its schedules remember."""
+        return {
+            "plans": {
+                plan_id: {SCHEDULE_IDENTITY: f"which {plan_id}"}
+                for plan_id in self.plans
+            }
+        }
 
     def _listen(self, _serial: str, listener: Callable[[], None]) -> Any:
         self.plans_changed = listener

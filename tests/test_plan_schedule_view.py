@@ -36,7 +36,8 @@ def api(hass):
         cleaning_plans=SimpleNamespace(
             catalog=SimpleNamespace(
                 plans=lambda _serial: plans, plan_names=lambda _serial: _names(plans)
-            )
+            ),
+            repository=object(),
         ),
     )
 
@@ -46,7 +47,13 @@ def api(hass):
         assert "no-store" in answer.headers["Cache-Control"]
         return answer.status, json.loads(answer.body) if answer.body else {}
 
-    with patch.object(module, "runtime_for_entry", return_value=runtime) as lookup:
+    async def identify(_repository: object, _serial: str, plan_id: str) -> str:
+        return f"which {plan_id}"
+
+    with (
+        patch.object(module, "runtime_for_entry", return_value=runtime) as lookup,
+        patch.object(module, "async_identify_plan", identify),
+    ):
         yield SimpleNamespace(
             call=call, request=request, runtime=runtime, plans=plans, lookup=lookup
         )

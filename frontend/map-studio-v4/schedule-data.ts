@@ -102,7 +102,9 @@ const SKIPPED: Readonly<Record<string, readonly [string, string]>> = {
 
 /** What keeps a scheduled plan from starting, or why its last start was skipped. */
 export const trouble = (t: Translate, schedule: Schedule, dates?: DateFormat): string => {
-  if (schedule.kind !== "plan" || !schedule.enabled) return "";
+  if (schedule.kind !== "plan") return "";
+  if (schedule.last?.reason === "plan_replaced") return t("v4_schedule_plan_replaced", "Turned off: an older version saved this plan again. Check the plan, then turn this on.");
+  if (!schedule.enabled) return "";
   if (!schedule.plan_enabled) return t("v4_schedule_plan_off", "This plan is paused, so it won't start.");
   const waiting = schedule.waiting && WAITING[schedule.waiting];
   if (waiting) return t(...waiting);

@@ -1040,6 +1040,7 @@
     "v4_schedule_skipped_blocked": "El plan necesita atención.",
     "v4_schedule_skipped_limit": "Sus habitaciones ya habían llegado a su límite diario.",
     "v4_schedule_plan_off": "Este plan está en pausa, así que no se iniciará.",
+    "v4_schedule_plan_replaced": "Desactivado: una versión anterior volvió a guardar este plan. Revisa el plan y activa esto de nuevo.",
     "v4_schedule_skipped": "Omitido: {when}.",
     "v4_setting_busy": "Disponible cuando termine la limpieza",
     "v4_count_app_cleans": "Contar las limpiezas iniciadas en la app",
