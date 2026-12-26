@@ -1017,6 +1017,7 @@
   "Waiting: the robot's map isn't ready.": "En espera: el mapa del robot no está listo.",
   "Waiting: its rooms are occupied.": "En espera: sus habitaciones están ocupadas.",
   "Home Assistant wasn't running.": "Home Assistant no estaba en marcha.",
+  "Home Assistant couldn't confirm the start at {when}. Activity shows if it ran.": "Home Assistant no pudo confirmar el inicio de {when}. Actividad muestra si se ejecutó.",
   "Home Assistant restarted while starting this {when}. Activity shows if it ran.": "Home Assistant se reinició mientras lo iniciaba ({when}). Actividad muestra si se ejecutó.",
   "The robot was offline.": "El robot estaba sin conexión.",
   "The robot was busy.": "El robot estaba ocupado.",

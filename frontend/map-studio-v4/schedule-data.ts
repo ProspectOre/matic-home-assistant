@@ -109,6 +109,7 @@ export const trouble = (t: Translate, schedule: Schedule, dates?: DateFormat): s
   if (schedule.last?.result !== "skipped") return "";
   const { at, reason } = schedule.last;
   const when = formatDateTime(at, dates, { weekday: "short", hour: "numeric", minute: "2-digit" });
+  if (reason === "unconfirmed") return t("v4_schedule_start_unconfirmed", "Home Assistant couldn't confirm the start at {when}. Activity shows if it ran.", { when });
   if (reason === "interrupted") return t("v4_schedule_skipped_restart", "Home Assistant restarted while starting this {when}. Activity shows if it ran.", { when });
   return `${t("v4_schedule_skipped", "Skipped {when}.", { when })} ${t(...(SKIPPED[reason ?? ""] ?? SKIPPED.not_started!))}`;
 };

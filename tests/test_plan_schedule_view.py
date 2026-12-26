@@ -107,7 +107,7 @@ async def test_shows_what_a_start_waits_for_and_the_last_one(api) -> None:
         LastStart(now, "skipped", "robot_busy"),
     )
     await schedules.async_put(due)
-    schedules.waiting["s"] = "robot_unavailable"
+    await schedules.async_wait(due, due.due_at(now), "robot_unavailable")
     (row,) = (await api.call("get"))[1]["schedules"]
     assert row["waiting"] == "robot_unavailable"
     assert row["last"] == {
@@ -116,7 +116,7 @@ async def test_shows_what_a_start_waits_for_and_the_last_one(api) -> None:
         "reason": "robot_busy",
     }
     # An edit is for the next time, so nothing waits any more.
-    await schedules.async_set_enabled(due, True)
+    await schedules.async_set_enabled(schedules.get("s"), True)
     assert (await api.call("get"))[1]["schedules"][0]["waiting"] is None
     # A plan saved without a name goes by its ID.
     api.plans["morning"] = {}

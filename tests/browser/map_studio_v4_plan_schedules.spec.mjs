@@ -129,6 +129,7 @@ for (const [changes, text] of [
   [{ plan_enabled: false }, "This plan is paused, so it won't start."],
   [{ last: { at: "2026-12-18T18:30:00Z", result: "skipped", reason: "missed" } }, /^Skipped Fri,? 6:30\sPM\. Home Assistant wasn't running\.$/],
   [{ last: { at: "2026-12-18T18:30:00Z", result: "skipped", reason: "not_started" } }, /^Skipped Fri,? 6:30\sPM\. The plan couldn't start\.$/],
+  [{ last: { at: "2026-12-18T18:30:00Z", result: "skipped", reason: "unconfirmed" } }, /^Home Assistant couldn't confirm the start at Fri,? 6:30\sPM\. Activity shows if it ran\.$/],
   [{ last: { at: "2026-12-18T18:30:00Z", result: "started", reason: null } }, null],
   [{ enabled: false, last: { at: "2026-12-18T18:30:00Z", result: "skipped", reason: "missed" } }, null],
 ]) {

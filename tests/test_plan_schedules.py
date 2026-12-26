@@ -263,7 +263,9 @@ class Robot:
         self.entry.add_to_hass(hass)
         self.entry.runtime_data = SimpleNamespace(
             session=self.session,
-            client=SimpleNamespace(schedules=SimpleNamespace(async_read=self.refills)),
+            client=SimpleNamespace(
+                schedules=SimpleNamespace(async_read=self.refills), endpoint_health={}
+            ),
             plan_schedules=self.schedules,
             photo_tours=self.photo_tours,
             slam_map=self.slam_map,
@@ -489,7 +491,11 @@ async def test_a_refill_goes_first(robot: Robot) -> None:
 )
 async def test_other_refills_hold_nothing_up(robot: Robot, refill: Any) -> None:
     robot.refills.return_value = (refill,)
-    assert await robot.at(NINE) == LastStart(NINE, "started")
+    if refill.schedule.minute_of_day is None:
+        assert await robot.at(NINE) is None
+        assert robot.schedules.waiting == {"s-1": "robot_unavailable"}
+    else:
+        assert await robot.at(NINE) == LastStart(NINE, "started")
 
 
 async def test_a_robot_without_refill_schedules_starts(robot: Robot) -> None:
@@ -555,7 +561,7 @@ async def test_a_time_missed_by_more_than_an_hour_is_skipped(robot: Robot) -> No
 
 async def test_a_refused_start_is_not_repeated(robot: Robot) -> None:
     robot.refusal = HomeAssistantError()
-    assert await robot.at(NINE) == LastStart(NINE, "skipped", "not_started")
+    assert await robot.at(NINE) == LastStart(NINE, "skipped", "unconfirmed")
     await robot.at(NINE + MINUTE)
     assert len(robot.calls) == 1
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable, Coroutine, Mapping, Sequence
 from contextlib import ExitStack
 from functools import partial
@@ -16,20 +17,24 @@ from homeassistant.core import (
     ServiceCall,
     SupportsResponse,
 )
+from homeassistant.exceptions import HomeAssistantError
 
 from . import service_context as context
-from .client import FloorPlan
+from .client import CoverageGuardReason, FloorPlan
 from .const import (
     DOMAIN,
 )
-from .managed_dispatch import async_managed_user_command
+from .managed_dispatch import ScheduleContext, async_managed_user_command
 from .managed_executor import async_execute_rooms
 from .managed_run import (
+    RobotConnectionLostError,
+    coverage_guard_cause,
     validation_error,
 )
 from .plan_model import (
     CleaningRoom,
     PlanRoomMissingError,
+    PlanRoomsHeldError,
     plan_floor_token,
     plan_setting,
 )
@@ -38,6 +43,11 @@ from .robot_port import RobotPort
 from .room_coherence import current_floor_plan as _current_floor_plan
 from .run_floor import RunFloor
 from .run_stop_policy import ManagedStopPolicy
+from .scheduled_start import (
+    ScheduledStartDeferred,
+    ScheduledStartEnded,
+    ScheduledStartUnconfirmed,
+)
 from .service_context import ServiceRuntime, register_robot_action
 from .service_names import (
     SERVICE_CLEAN_ROOM_SEQUENCE,
@@ -159,6 +169,10 @@ async def _async_run_selected_plan(
         plan, rooms, cadence_by_room = saved_plan_execution(
             manager, serial_number, execution_floor_plan, preview
         )
+    except PlanRoomsHeldError as err:
+        if isinstance(call.context, ScheduleContext):
+            raise ScheduledStartDeferred("rooms_occupied") from err
+        raise plan_request_error(err) from err
     except KeyError as err:
         raise unknown_plan_error(err) from err
     except ValueError as err:
@@ -285,12 +299,73 @@ async def _async_start(
     run: Callable[[Callable[[str], None]], Coroutine[Any, Any, str]],
 ) -> dict[str, Any]:
     """Start the run in the background; with ``wait``, return when it ends."""
+    if isinstance(call.context, ScheduleContext):
+        return await _async_scheduled_start(hass, manager, call, run)
     run_id = await manager.control.async_start_run(
         hass,
         run,
         f"{DOMAIN} {call.service}",
         wait=bool(call.data.get("wait", False)),
     )
+    return {"run_id": run_id}
+
+
+async def _async_scheduled_start(
+    hass: HomeAssistant,
+    manager: CleaningPlanManager,
+    call: ServiceCall,
+    run: Callable[[Callable[[str], None]], Coroutine[Any, Any, str]],
+) -> dict[str, Any]:
+    """Preserve the distinction between a refusal and an uncertain send."""
+    context = call.context
+    assert isinstance(context, ScheduleContext)
+
+    async def observed(on_started: Callable[[str], None]) -> str:
+        def started(run_id: str) -> None:
+            context.started = True
+            on_started(run_id)
+
+        return await run(started)
+
+    try:
+        run_id = await manager.control.async_start_run(
+            hass, observed, f"{DOMAIN} {call.service}", wait=False
+        )
+    except asyncio.CancelledError as err:
+        task = asyncio.current_task()
+        if task is None or task.cancelling():
+            raise
+        if context.attempted or context.sent:
+            raise ScheduledStartUnconfirmed from err
+        raise ScheduledStartEnded from err
+    except HomeAssistantError as err:
+        if not context.attempted and not context.sent:
+            if getattr(err, "translation_key", None) == "plan_already_running":
+                raise ScheduledStartDeferred("robot_busy") from err
+            if getattr(err, "translation_key", None) == "robot_unavailable":
+                raise ScheduledStartDeferred("robot_unavailable") from err
+        lost = err if isinstance(err, RobotConnectionLostError) else err.__cause__
+        if (
+            isinstance(lost, RobotConnectionLostError)
+            and not lost.sent
+            and not context.sent
+        ):
+            raise ScheduledStartDeferred("robot_unavailable") from err
+        guard = coverage_guard_cause(err)
+        if not context.sent and guard is not None:
+            if guard.reason in {
+                CoverageGuardReason.NATIVE_SESSION_ACTIVE,
+                CoverageGuardReason.IDENTITY_CHANGED,
+            }:
+                raise ScheduledStartDeferred("robot_busy") from err
+            raise ScheduledStartDeferred("robot_unavailable") from err
+        if context.attempted or context.sent:
+            raise ScheduledStartUnconfirmed from err
+        raise ScheduledStartEnded from err
+    if not context.started:
+        if context.attempted or context.sent:
+            raise ScheduledStartUnconfirmed
+        raise ScheduledStartEnded
     return {"run_id": run_id}
 
 

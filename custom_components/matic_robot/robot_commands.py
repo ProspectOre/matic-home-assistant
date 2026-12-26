@@ -35,7 +35,11 @@ from .client import (
     UserCommand,
 )
 from .const import DOMAIN, MAX_ROOM_SEQUENCE_SIZE
-from .managed_run import coverage_guard_message, validation_error
+from .managed_run import (
+    RobotConnectionLostError,
+    coverage_guard_message,
+    validation_error,
+)
 from .observed_rooms import finished_room_recorder
 from .plan_model import (
     plan_area_fingerprint,
@@ -135,10 +139,14 @@ class RobotCommands:
     async def async_start_plan_leg(self, command: PlanStart) -> None:
         """Start one leg of a plan run, read as the vacuum reads its command.
 
-        Like a vacuum action, it sends nothing while the robot cannot be
-        reached; the run's readback then finds no new task.
+        An untracked start sends nothing while the robot cannot be reached.
+        A scheduled start must report the proven no-send so it can be retried.
         """
         if not self.reachable:
+            if command.on_transmitted is not None:
+                raise RobotConnectionLostError(
+                    "The robot became unavailable before the start was sent", sent=False
+                )
             return
         params: dict[str, Any] = {
             "cleaning_mode": command.cleaning_mode,

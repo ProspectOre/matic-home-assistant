@@ -1029,6 +1029,7 @@
     "v4_schedule_waits_map": "En attente : la carte du robot n’est pas prête.",
     "v4_schedule_waits_occupied": "En attente : ses pièces sont occupées.",
     "v4_schedule_skipped_missed": "Home Assistant ne fonctionnait pas.",
+    "v4_schedule_start_unconfirmed": "Home Assistant n'a pas pu confirmer le démarrage ({when}). Activité indique si le plan a été exécuté.",
     "v4_schedule_skipped_restart": "Home Assistant a redémarré pendant le lancement ({when}). Activité indique si le plan a été exécuté.",
     "v4_schedule_skipped_offline": "Le robot était hors ligne.",
     "v4_schedule_skipped_busy": "Le robot était occupé.",

@@ -1029,6 +1029,7 @@
     "v4_schedule_waits_map": "En espera: el mapa del robot no está listo.",
     "v4_schedule_waits_occupied": "En espera: sus habitaciones están ocupadas.",
     "v4_schedule_skipped_missed": "Home Assistant no estaba en marcha.",
+    "v4_schedule_start_unconfirmed": "Home Assistant no pudo confirmar el inicio de {when}. Actividad muestra si se ejecutó.",
     "v4_schedule_skipped_restart": "Home Assistant se reinició mientras lo iniciaba ({when}). Actividad muestra si se ejecutó.",
     "v4_schedule_skipped_offline": "El robot estaba sin conexión.",
     "v4_schedule_skipped_busy": "El robot estaba ocupado.",

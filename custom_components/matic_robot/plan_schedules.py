@@ -40,6 +40,10 @@ from .native_schedules import (
 )
 from .occupancy import entry_vacuum_entity_id
 from .plan_model import PlanRoomsHeldError, plan_setting
+from .scheduled_start import (
+    ScheduledStartDeferred,
+    ScheduledStartEnded,
+)
 from .service_names import SERVICE_RUN_SELECTED_PLAN
 from .service_plans import (
     only_daily_limit_holds,
@@ -65,6 +69,7 @@ type SkipReason = Literal[
     "missed",
     "interrupted",
     "not_started",
+    "unconfirmed",
     "robot_unavailable",
     "robot_busy",
     "robot_problem",
@@ -107,6 +112,8 @@ class PlanSchedule:
     claimed_minute: int | None = None
     # A concurrent edit can keep the preceding result, never the in-flight one.
     last_before_claim: LastStart | None = field(default=None, kw_only=True)
+    waiting_at: datetime | None = None
+    waiting_reason: SkipReason | None = None
 
     @property
     def revision(self) -> str:
@@ -128,6 +135,8 @@ class PlanSchedule:
             settled=dt_util.utcnow(),
             last=self.completed,
             last_before_claim=None,
+            waiting_at=None,
+            waiting_reason=None,
             **changes,
         )
 
@@ -221,8 +230,21 @@ class PlanSchedules:
         self._lock = asyncio.Lock()
         self._schedules: dict[str, PlanSchedule] = {}
         self._listeners: set[Callable[[], None]] = set()
-        # Why a start that is due hasn't been made yet, by schedule ID.
-        self.waiting: dict[str, SkipReason] = {}
+        self._pending_results: dict[int, tuple[LastStart, dict[str, PlanSchedule]]] = {}
+
+    @property
+    def has_pending_results(self) -> bool:
+        """Whether a release or final result still needs to be saved."""
+        return bool(self._pending_results)
+
+    @property
+    def waiting(self) -> dict[str, SkipReason]:
+        """Reasons saved for occurrences that are still waiting."""
+        return {
+            row.schedule_id: row.waiting_reason
+            for row in self.all
+            if row.waiting_reason is not None
+        }
 
     @property
     def all(self) -> tuple[PlanSchedule, ...]:
@@ -321,7 +343,11 @@ class PlanSchedules:
                 if self.get(schedule.schedule_id) is not schedule:
                     return
                 schedule = replace(
-                    schedule, settled=max(schedule.settled, last.at), last=last
+                    schedule,
+                    settled=max(schedule.settled, last.at),
+                    last=last,
+                    waiting_at=None,
+                    waiting_reason=None,
                 )
             await self._async_replace(
                 {**self._schedules, schedule.schedule_id: schedule}
@@ -333,17 +359,18 @@ class PlanSchedules:
 
     async def async_claim(
         self, schedule: PlanSchedule, at: datetime
-    ) -> LastStart | None:
+    ) -> tuple[LastStart, dict[str, PlanSchedule]] | None:
         """Save one claim for all the rows that would start this plan now."""
         async with self._lock:
             if self.get(schedule.schedule_id) is not schedule:
                 return None
             claim = LastStart(at, "starting")
             local_date = dt_util.as_local(at).date().isoformat()
-            previous = self._schedules
-            rows = previous.copy()
+            rows = self._schedules.copy()
+            previous: dict[str, PlanSchedule] = {}
             for row in self.all:
                 if row.plan_id == schedule.plan_id and row.due_at(at) == at:
+                    previous[row.schedule_id] = row
                     rows[row.schedule_id] = replace(
                         row,
                         settled=at,
@@ -351,6 +378,8 @@ class PlanSchedules:
                         last_before_claim=row.completed,
                         claimed_date=local_date,
                         claimed_minute=row.minute,
+                        waiting_at=None,
+                        waiting_reason=None,
                     )
             await self._async_replace(rows)
         # Let edits queued during the write finish before deciding to dispatch.
@@ -362,30 +391,85 @@ class PlanSchedules:
                 and current.revision == schedule.revision
                 and schedule.due_at(dt_util.utcnow()) == at
             ):
-                return claim
+                return claim, previous
             # No command was sent. Release any unchanged siblings for the next
             # look, preserving the switch, edits and deletions that won the race.
             # Publish fresh rows so this look cannot dispatch a sibling from
             # its snapshot taken before the claim.
-            restored = {
-                row.schedule_id: replace(previous[row.schedule_id])
-                for row in self.all
-                if row.last is claim
-            }
-            if restored:
-                await self._async_replace({**self._schedules, **restored})
+            await self._async_release(claim, previous, None)
             return None
 
+    async def async_wait(
+        self, schedule: PlanSchedule, at: datetime, reason: SkipReason
+    ) -> None:
+        """Save a changed waiting reason for this occurrence only."""
+        async with self._lock:
+            if self.get(schedule.schedule_id) is not schedule:
+                return
+            if schedule.waiting_at == at and schedule.waiting_reason == reason:
+                return
+            await self._async_replace(
+                {
+                    **self._schedules,
+                    schedule.schedule_id: replace(
+                        schedule, waiting_at=at, waiting_reason=reason
+                    ),
+                }
+            )
+
+    async def async_defer(
+        self, claim: LastStart, previous: dict[str, PlanSchedule], reason: SkipReason
+    ) -> None:
+        """Release a claim only when the service proved it sent nothing."""
+        async with self._lock:
+            await self._async_release(claim, previous, reason)
+
+    async def _async_release(
+        self,
+        claim: LastStart,
+        previous: dict[str, PlanSchedule],
+        reason: SkipReason | None,
+    ) -> None:
+        """Save a release while holding the lock, retaining it on write failure."""
+        changes = {
+            key: replace(
+                row,
+                waiting_at=claim.at if reason is not None else row.waiting_at,
+                waiting_reason=reason if reason is not None else row.waiting_reason,
+            )
+            for key, row in previous.items()
+        }
+        await self._async_save_result(claim, changes)
+
     async def async_finish(self, claim: LastStart, last: LastStart) -> None:
-        """Leave edits and newer starts alone, even if the service took minutes."""
+        """Settle the whole occurrence without reopening it for dispatch."""
         async with self._lock:
             changes = {
                 row.schedule_id: replace(row, last=last, last_before_claim=None)
                 for row in self.all
                 if row.last is claim
             }
-            if changes:
-                await self._async_replace({**self._schedules, **changes})
+            await self._async_save_result(claim, changes)
+
+    async def _async_save_result(
+        self, claim: LastStart, changes: dict[str, PlanSchedule]
+    ) -> None:
+        """Retry only the write. Never overwrite an edit or a later claim."""
+        current = {
+            row.schedule_id: changes[row.schedule_id]
+            for row in self.all
+            if row.last is claim and row.schedule_id in changes
+        }
+        if current:
+            self._pending_results[id(claim)] = claim, current
+            await self._async_replace({**self._schedules, **current})
+        self._pending_results.pop(id(claim), None)
+
+    async def async_retry_results(self) -> None:
+        """Finish pending writes before looking for new starts."""
+        async with self._lock:
+            for claim, changes in tuple(self._pending_results.values()):
+                await self._async_save_result(claim, changes)
 
     async def async_delete(
         self, schedule_id: str, *, revision: str | None = None
@@ -466,7 +550,10 @@ class PlanScheduleRunner:
     def _async_minute(self, now: datetime) -> None:
         now = dt_util.as_utc(now)
         # A start can take minutes, and the looks due meanwhile are left out.
-        if not self._running and any(item.due_at(now) for item in self._schedules.all):
+        if not self._running and (
+            self._schedules.has_pending_results
+            or any(item.due_at(now) for item in self._schedules.all)
+        ):
             self._running = True
             self._entry.async_create_background_task(
                 self._hass, self._async_look(now), f"{DOMAIN} scheduled plans"
@@ -474,6 +561,11 @@ class PlanScheduleRunner:
 
     async def _async_look(self, now: datetime) -> None:
         try:
+            try:
+                await self._schedules.async_retry_results()
+            except HomeAssistantError:
+                _LOGGER.error("A scheduled plan's pending result couldn't be saved")
+                return
             due = [
                 (at, item) for item in self._schedules.all if (at := item.due_at(now))
             ]
@@ -500,12 +592,13 @@ class PlanScheduleRunner:
     ) -> bool:
         """Start, skip or hold a due plan; return whether it was sent."""
         schedule_id = schedule.schedule_id
-        waiting = self._schedules.waiting
-        reason: SkipReason | None = waiting.get(schedule_id, "missed")
+        reason: SkipReason | None = (
+            schedule.waiting_reason if schedule.waiting_at == at else "missed"
+        )
         if now - at < START_WINDOW:
             reason = self._obstacle(schedule.plan_id, now)
             if reason is None:
-                reason = await self._async_refill_first(now)
+                reason = await self._async_refill_first()
                 now = dt_util.utcnow()
                 if (
                     self._schedules.get(schedule_id) is not schedule
@@ -521,19 +614,17 @@ class PlanScheduleRunner:
             if now - at >= START_WINDOW:
                 reason = reason or "missed"
             elif reason is not None and reason not in _FINAL:
-                if waiting.get(schedule_id) != reason:
-                    waiting[schedule_id] = reason
-                    self._schedules.async_changed()
+                await self._schedules.async_wait(schedule, at, reason)
                 return False
-        waiting.pop(schedule_id, None)
         if reason is not None:
             await self._schedules.async_settle(
                 schedule_id, LastStart(at, "skipped", reason)
             )
             return False
-        claim = await self._schedules.async_claim(schedule, at)
-        if claim is None:
+        claimed = await self._schedules.async_claim(schedule, at)
+        if claimed is None:
             return False
+        claim, previous = claimed
         if (
             not at <= dt_util.utcnow() < at + START_WINDOW
             or schedule.plan_id not in self._plans.catalog.plan_names(self._serial)
@@ -542,16 +633,29 @@ class PlanScheduleRunner:
                 claim, LastStart(at, "skipped", "not_started")
             )
             return False
+        context = ScheduleContext()
         try:
             await self._hass.services.async_call(
                 DOMAIN,
                 SERVICE_RUN_SELECTED_PLAN,
                 {"entity_id": self._vacuum(), "plan": schedule.plan_id},
                 blocking=True,
-                context=ScheduleContext(),
+                context=context,
             )
-        except HomeAssistantError:
+        except ScheduledStartDeferred as err:
+            await self._schedules.async_defer(claim, previous, err.reason)
+            return False
+        except ScheduledStartEnded:
             last = LastStart(at, "skipped", "not_started")
+        except HomeAssistantError as err:
+            if (
+                not context.attempted
+                and not context.sent
+                and getattr(err, "translation_key", None) == "robot_unavailable"
+            ):
+                await self._schedules.async_defer(claim, previous, "robot_unavailable")
+                return False
+            last = LastStart(at, "skipped", "unconfirmed")
         else:
             last = LastStart(at, "started")
         try:
@@ -561,15 +665,24 @@ class PlanScheduleRunner:
             _LOGGER.error("A scheduled plan's result couldn't be saved")
         return True
 
-    async def _async_refill_first(self, now: datetime) -> SkipReason | None:
+    async def _async_refill_first(self) -> SkipReason | None:
         """Wait for a refill set for about now, which telemetry doesn't show."""
         runtime = self._entry.runtime_data
         try:
             refills = await async_refill_schedules(runtime.client)
         except MaticError:
             return "robot_unavailable"
+        if any(
+            item.schedule is None
+            or (
+                item.enabled is not False
+                and (item.schedule.minute_of_day is None or not item.schedule.weekdays)
+            )
+            for item in refills
+        ):
+            return "robot_unavailable"
         zone = runtime.session.telemetry.value.timezone
-        near = refill_near(refills, zone, now, _ROBOT_SCHEDULE_MARGIN)
+        near = refill_near(refills, zone, dt_util.utcnow(), _ROBOT_SCHEDULE_MARGIN)
         return "robot_busy" if near else None
 
     def _vacuum(self) -> str | None:
@@ -583,6 +696,23 @@ class PlanScheduleRunner:
         vacuum = self._vacuum()
         session = self._entry.runtime_data.session
         if vacuum is None or session.error.value is not None:
+            return "robot_unavailable"
+        if (
+            session.telemetry.value.scheduled_cleanings is None
+            and self._entry.runtime_data.client.endpoint_health.get("schedule_events")
+            != "EndpointUnsupportedError"
+        ):
+            return "robot_unavailable"
+        telemetry = session.telemetry.value
+        schedules = getattr(telemetry, "schedules", ())
+        if (
+            telemetry.scheduled_cleanings is not None
+            and telemetry.scheduled_cleanings != len(schedules)
+        ) or any(
+            item.enabled is not False
+            and (item.minute_of_day is None or not item.weekdays)
+            for item in schedules
+        ):
             return "robot_unavailable"
         if self._busy(now):
             return "robot_busy"
@@ -613,7 +743,7 @@ class PlanScheduleRunner:
                     runtime.session.telemetry.value,
                     None,
                     now,
-                    now + _ROBOT_SCHEDULE_MARGIN,
+                    now + _ROBOT_SCHEDULE_MARGIN + timedelta(microseconds=1),
                 )
             )
         )
@@ -654,6 +784,7 @@ def _encode(schedule: PlanSchedule) -> dict[str, Any]:
     return {
         **data,
         "settled": schedule.settled.isoformat(),
+        "waiting_at": schedule.waiting_at.isoformat() if schedule.waiting_at else None,
         "last": last and {**asdict(last), "at": last.at.isoformat()},
     }
 
@@ -687,6 +818,10 @@ def _decode(data: Any) -> PlanSchedule | None:
             last,
             data.get("claimed_date"),
             data.get("claimed_minute"),
+            datetime.fromisoformat(data["waiting_at"])
+            if data.get("waiting_at")
+            else None,
+            cast(SkipReason | None, data.get("waiting_reason")),
         )
     except KeyError, TypeError, ValueError:
         return None

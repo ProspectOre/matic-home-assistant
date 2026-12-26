@@ -29,6 +29,7 @@ from .client import (
 )
 from .const import DOMAIN
 from .grouped_native_reconciliation import build_grouped_native_reconciliation
+from .leg_credits import withheld_room_ids
 from .leg_settlement import LegSettlement
 from .managed_dispatch import (
     async_managed_user_command,
@@ -40,7 +41,6 @@ from .managed_executor import (
     async_execute_rooms,
     async_finish_plan_run,
 )
-from .managed_leg import withheld_room_ids
 from .managed_observation import (
     LEG_HANDOFF_TIMEOUT_SECONDS,
     async_verify_leg_completion,
