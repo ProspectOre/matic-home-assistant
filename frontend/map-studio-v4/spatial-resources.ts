@@ -13,7 +13,7 @@ import {
   needsPlanCatalog,
 } from "./state";
 import type { ResourceRequests } from "./resource-requests";
-import { resource, isAbort } from "./shared-primitives";
+import { resource } from "./shared-primitives";
 import type { CatalogRecoveryLease } from "./catalog-recovery-lease";
 
 interface SpatialResourceCallbacks {
@@ -87,8 +87,8 @@ export class SpatialResources {
   readonly #pose: SpatialPose;
   #history: InstanceType<typeof import("./spatial-history").SpatialHistory> | null = null;
   #historyLoad: Promise<InstanceType<typeof import("./spatial-history").SpatialHistory> | null> | null = null;
-  #wifiSignalTimer: number | null = null;
-  #floorTypesTimer: number | null = null;
+  #layerReads: InstanceType<typeof import("./map-layer-reads").MapLayerReads> | null = null;
+  #layerReadsLoad: Promise<InstanceType<typeof import("./map-layer-reads").MapLayerReads> | null> | null = null;
   #entryIdentity = "";
   #spatialRecovery: SpatialReadRecoveryState | null = null;
   #floorList: FloorListReads | null = null;
@@ -258,8 +258,10 @@ export class SpatialResources {
 
   startPolling(): void {
     if (!this.#callbacks.pageActive()) return;
-    if (this.#store.value.wifiSignal && this.#startWifiSignal()) void this.#loadWifiSignal();
-    if (this.#store.value.floorTypes && this.#startFloorTypes()) void this.#loadFloorTypes();
+    // A panel put back on the page starts anew with its layers still on.
+    if (this.#store.value.wifiSignal || this.#store.value.floorTypes) {
+      void this.#loadLayerReads().then((reads) => { if (this.#callbacks.pageActive()) reads?.resume(); });
+    }
   }
 
   stopPolling(): void {
@@ -268,8 +270,7 @@ export class SpatialResources {
 
   dispose(): void {
     this.stopPolling();
-    this.#stopWifiSignal();
-    this.#stopFloorTypes();
+    this.#layerReads?.dispose();
     this.#pose.reset();
   }
 
@@ -296,8 +297,7 @@ export class SpatialResources {
   refreshBoundary(entryId: string, invalidated: readonly string[] = []): Promise<void> {
     this.clearRecovery();
     this.invalidateFence();
-    this.#reloadWifiSignalForNewFloor();
-    this.#reloadFloorTypesForNewFloor();
+    this.#layerReads?.reload();
     return this.#callbacks.refreshCatalog(true, true).then(() => {
       if (this.#callbacks.disposed() || this.#callbacks.projection()?.entryKey !== entryId
         || !this.#callbacks.projection()?.host.administrator || !this.#callbacks.projection()?.host.connected) return;
@@ -595,10 +595,7 @@ export class SpatialResources {
       void this.#callbacks.loadPlans();
     }
     this.#callbacks.resumeAreaCatalog();
-    if (!sameWifiFrame) {
-      this.#reloadWifiSignalForNewFloor();
-      this.#reloadFloorTypesForNewFloor();
-    }
+    if (!sameWifiFrame) this.#layerReads?.reload();
     if (coherent) {
       void this.#scene.load(entry, stamp);
       this.#pose.admit();
@@ -671,110 +668,21 @@ export class SpatialResources {
     this.#beginLiveGeneration(selected, previousEntry);
   }
 
-  async toggleWifiSignal(): Promise<void> {
-    this.#store.dispatch({ type: "toggle-wifi-signal" });
-    this.#startWifiSignal();
-    await this.#loadWifiSignal();
+  /** Reads for the map layers, loaded with the first layer that shows; null if they can't load. */
+  #loadLayerReads(): Promise<InstanceType<typeof import("./map-layer-reads").MapLayerReads> | null> {
+    return this.#layerReadsLoad ??= import("./map-layer-reads").then(
+      ({ MapLayerReads }) => this.#callbacks.disposed() ? null
+        : this.#layerReads = new MapLayerReads(this.#store, this.#backend, this.#requests, this.#callbacks),
+      () => this.#layerReadsLoad = null,
+    );
   }
 
-  #startWifiSignal(): boolean {
-    if (this.#wifiSignalTimer !== null) return false;
-    this.#wifiSignalTimer = window.setInterval(() => {
-      if (this.#callbacks.pageActive()) void this.#loadWifiSignal();
-    }, 30_000);
-    return true;
-  }
-
-  #reloadWifiSignalForNewFloor(): void {
-    const wifiSignal = this.#store.value.wifiSignal;
-    if (!wifiSignal) return;
-    this.#store.dispatch({ type: "result", wifiSignal: { ...wifiSignal, status: "loading", cells: [] } });
-    void this.#loadWifiSignal();
-  }
-
-  #stopWifiSignal(): void {
-    this.#requests.current("wifi-signal")?.abort();
-    if (this.#wifiSignalTimer !== null) window.clearInterval(this.#wifiSignalTimer);
-    this.#wifiSignalTimer = null;
-  }
-
-  async #loadWifiSignal(): Promise<void> {
-    const entry = this.#store.value.resources.entry;
-    if (!this.#store.value.wifiSignal || !entry?.wifiHeatmapUrl) {
-      this.#stopWifiSignal();
-      return;
-    }
-    const controller = this.#requests.begin("wifi-signal");
-    const current = (): boolean => !controller.signal.aborted && !this.#callbacks.disposed()
-      && Boolean(this.#store.value.wifiSignal) && this.#store.value.resources.entry?.entryId === entry.entryId;
-    try {
-      const layer = await this.#backend.wifiSignal(entry.wifiHeatmapUrl, controller.signal);
-      if (current()) this.#store.dispatch({ type: "result", wifiSignal: layer });
-    } catch (error) {
-      const shown = this.#store.value.wifiSignal;
-      if (!isAbort(error) && current() && shown) this.#store.dispatch({ type: "result", wifiSignal: { ...shown, status: "failed" } });
-    } finally {
-      this.#requests.release("wifi-signal", controller);
-    }
-  }
-
-  async toggleFloorTypes(): Promise<void> {
-    this.#store.dispatch({ type: "toggle-floor-types" });
-    this.#startFloorTypes();
-    await this.#loadFloorTypes();
-  }
-
-  #startFloorTypes(delay = 60_000): boolean {
-    if (this.#floorTypesTimer !== null) return false;
-    this.#floorTypesTimer = window.setTimeout(() => {
-      this.#floorTypesTimer = null;
-      if (!this.#store.value.floorTypes || this.#callbacks.disposed()) return;
-      this.#startFloorTypes();
-      if (this.#callbacks.pageActive()) void this.#loadFloorTypes(false);
-    }, delay);
-    return true;
-  }
-
-  #reloadFloorTypesForNewFloor(): void {
-    const floorTypes = this.#store.value.floorTypes;
-    if (!floorTypes) return;
-    this.#stopFloorTypes();
-    this.#startFloorTypes();
-    this.#store.dispatch({ type: "result", floorTypes: { status: "loading", carpet: [], vent: [] } });
-    void this.#loadFloorTypes();
-  }
-
-  #stopFloorTypes(): void {
-    this.#requests.current("floor-types")?.abort();
-    if (this.#floorTypesTimer !== null) window.clearTimeout(this.#floorTypesTimer);
-    this.#floorTypesTimer = null;
-  }
-
-  async #loadFloorTypes(initial = true): Promise<void> {
-    const entry = this.#store.value.resources.entry;
-    if (!this.#store.value.floorTypes || !entry?.floorTypesUrl) {
-      this.#stopFloorTypes();
-      return;
-    }
-    const controller = this.#requests.begin("floor-types");
-    const current = (): boolean => !controller.signal.aborted && !this.#callbacks.disposed()
-      && Boolean(this.#store.value.floorTypes) && this.#store.value.resources.entry?.entryId === entry.entryId;
-    try {
-      const layer = await this.#backend.floorTypes(entry.floorTypesUrl, controller.signal);
-      if (current()) this.#store.dispatch({ type: "result", floorTypes: layer });
-    } catch (error) {
-      const shown = this.#store.value.floorTypes;
-      if (!isAbort(error) && current() && shown?.status === "loading") {
-        // The integration allows another cold read after FLOOR_LAYERS_RETRY_SECONDS.
-        if (initial && error instanceof Error && "status" in error && error.status === 503) {
-          this.#stopFloorTypes();
-          this.#startFloorTypes(30_000);
-          return;
-        }
-        this.#store.dispatch({ type: "result", floorTypes: { ...shown, status: "failed" } });
-      }
-    } finally {
-      this.#requests.release("floor-types", controller);
-    }
+  /** Shows or hides a map layer that is read again while it shows. */
+  async toggleLayer(layer: "wifiSignal" | "floorTypes"): Promise<void> {
+    this.#store.dispatch({ type: layer === "wifiSignal" ? "toggle-wifi-signal" : "toggle-floor-types" });
+    const reads = this.#layerReads ?? await this.#loadLayerReads();
+    if (reads) return reads[layer]();
+    const shown = this.#store.value[layer];
+    if (shown && !this.#callbacks.disposed()) this.#store.dispatch({ type: "result", [layer]: { ...shown, status: "failed" } });
   }
 }
