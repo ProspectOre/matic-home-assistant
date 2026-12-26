@@ -46,7 +46,7 @@ async def test_unloading_an_old_entry_keeps_the_live_schedule_store(hass) -> Non
     unload_current = repository.async_bind_schedule_cleanup("robot", current)
     unload_old()
     await repository.async_prepare_plan_id("robot", "morning")
-    current.assert_awaited_once_with(set())
+    current.assert_awaited_once_with("morning")
     assert "robot" not in repository.data["robots"]
     old.assert_not_awaited()
     unload_current()

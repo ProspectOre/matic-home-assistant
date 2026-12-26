@@ -464,10 +464,15 @@ class PlanSchedules:
             self._current(schedule_id, revision)
             await self._async_keep(lambda item: item.schedule_id != schedule_id)
 
-    async def async_keep_plans(self, plans: set[str] | Callable[[], set[str]]) -> None:
-        """Use the catalog under its write lock, or read it after waiting."""
+    async def async_forget_plan(self, plan_id: str) -> None:
+        """Before reusing an ID, remove only schedules left under that ID."""
         async with self._lock:
-            plan_ids = plans() if callable(plans) else plans
+            await self._async_keep(lambda item: item.plan_id != plan_id)
+
+    async def async_keep_plans(self, plans: Callable[[], set[str]]) -> None:
+        """Read the live catalog after waiting for any pending schedule writes."""
+        async with self._lock:
+            plan_ids = plans()
             await self._async_keep(lambda item: item.plan_id in plan_ids)
 
     async def async_remove(self) -> None:

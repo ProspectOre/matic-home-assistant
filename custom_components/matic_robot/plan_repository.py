@@ -103,7 +103,7 @@ class PlanRepository:
         )
         self.data: dict[str, Any] = self.empty_data()
         self.listeners: dict[str, set[Callable[[], None]]] = {}
-        self._schedule_cleanup: dict[str, Callable[[set[str]], Awaitable[None]]] = {}
+        self._schedule_cleanup: dict[str, Callable[[str], Awaitable[None]]] = {}
         self.native_history_locks: dict[str, asyncio.Lock] = {}
         self.state_locks: dict[str, asyncio.Lock] = {}
         self.plan_write_locks: dict[str, asyncio.Lock] = {}
@@ -154,7 +154,7 @@ class PlanRepository:
 
     @callback
     def async_bind_schedule_cleanup(
-        self, serial_number: str, cleanup: Callable[[set[str]], Awaitable[None]]
+        self, serial_number: str, cleanup: Callable[[str], Awaitable[None]]
     ) -> Callable[[], None]:
         """Keep the entry's schedule store available while the robot is loaded."""
         self._schedule_cleanup[serial_number] = cleanup
@@ -171,7 +171,7 @@ class PlanRepository:
         plans = self.data["robots"].get(serial_number, {}).get("plans", {})
         cleanup = self._schedule_cleanup.get(serial_number)
         if cleanup is not None and plan_id not in plans:
-            await cleanup(set(plans))
+            await cleanup(plan_id)
 
     def robot(self, serial_number: str) -> dict[str, Any]:
         """Return the committed robot, or inside ``commit`` this task's draft."""
