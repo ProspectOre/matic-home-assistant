@@ -304,7 +304,10 @@ async def interrupted_run(
     )
     # The session holds the entry's one client, as in production.
     session = SimpleNamespace(
-        floor=SimpleNamespace(value=floor), heartbeat=heartbeat, client=client
+        info=SimpleNamespace(serial_number="serial"),
+        floor=SimpleNamespace(value=floor),
+        heartbeat=heartbeat,
+        client=client,
     )
     session.state, session.error = robot.state, robot.error
     session.visit = MagicMock()

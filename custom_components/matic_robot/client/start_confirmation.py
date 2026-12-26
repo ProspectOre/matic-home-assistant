@@ -13,6 +13,10 @@ class StartConfirmation(asyncio.Event):
     def __init__(self) -> None:
         super().__init__()
         self.wire = asyncio.Lock()
+        # An out-of-band Pause or Resume owns the command lease only from
+        # its final transport check until the write returns.
+        self.control_idle = asyncio.Event()
+        self.control_idle.set()
         self.transmitted = False
         self.paused = False
         self.revision = 0

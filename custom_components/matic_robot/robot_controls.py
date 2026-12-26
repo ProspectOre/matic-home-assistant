@@ -116,7 +116,7 @@ class RobotControls(RobotCommands):
         pausing = command is UserCommand.PAUSE
         written = False
 
-        async def require_current() -> None:
+        def require_current() -> None:
             self.require_fence(fence)
             control.require_command_admission(serial, expected_epoch=epoch)
             if not pausing:
@@ -124,8 +124,13 @@ class RobotControls(RobotCommands):
             if start.is_set() or control.actor(serial).start_confirmation is not start:
                 raise ManagedMotionReplacedError("The start was superseded")
 
+        async def before_send() -> None:
+            require_current()
+            start.control_idle.clear()
+
         def transmitted() -> None:
             nonlocal written
+            start.control_idle.set()
             written = True
             if not pausing:
                 start.resume()
@@ -134,7 +139,7 @@ class RobotControls(RobotCommands):
 
         await start.wire.acquire()
         try:
-            await require_current()
+            require_current()
             if not start.transmitted:
                 # An unsent start must yield the lease before Pause goes out.
                 if pausing:
@@ -145,7 +150,7 @@ class RobotControls(RobotCommands):
                 start.pause()
             try:
                 await self._session.client.async_send_user_command(
-                    command, before_send=require_current, on_transmitted=transmitted
+                    command, before_send=before_send, on_transmitted=transmitted
                 )
             except BaseException:
                 if pausing and not written and not already_paused:
@@ -153,6 +158,7 @@ class RobotControls(RobotCommands):
                 raise
         finally:
             if not written:
+                start.control_idle.set()
                 start.wire.release()
         return True
 

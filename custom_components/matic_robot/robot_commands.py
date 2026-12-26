@@ -319,7 +319,14 @@ class RobotCommands:
             if interrupted.is_set():
                 raise ManagedMotionReplacedError("Start interrupted before dispatch")
             with control.confirming_start(serial) as confirmation:
-                yield fence, confirmation
+                try:
+                    yield fence, confirmation
+                except ConfirmationInterrupted as err:
+                    raise ManagedMotionReplacedError(
+                        "Command confirmation interrupted"
+                    ) from err
+                finally:
+                    await confirmation.control_idle.wait()
 
     async def async_clean_rooms(
         self,
@@ -390,25 +397,20 @@ class RobotCommands:
                 mode = cleaning_mode or self._runtime.cleaning_mode
                 setting = coverage_setting or self._runtime.coverage_setting
                 if managed:
-                    try:
-                        receipt = await self._session.client.async_start_coverage(
-                            floor_plan,
-                            command_rooms,
-                            cleaning_mode=mode,
-                            coverage_setting=setting,
-                            ordered=ordered,
-                            require_settings_readback=True,
-                            **({"require_tiptoe": True} if require_tiptoe else {}),
-                            session_id=managed_session_id,
-                            expected_idle_revision=expected_idle_revision,
-                            require_current=require_current_dispatch,
-                            confirmation_cancel=confirmation,
-                            on_transmitted=on_transmitted,
-                        )
-                    except ConfirmationInterrupted as err:
-                        raise ManagedMotionReplacedError(
-                            "Command confirmation interrupted"
-                        ) from err
+                    receipt = await self._session.client.async_start_coverage(
+                        floor_plan,
+                        command_rooms,
+                        cleaning_mode=mode,
+                        coverage_setting=setting,
+                        ordered=ordered,
+                        require_settings_readback=True,
+                        **({"require_tiptoe": True} if require_tiptoe else {}),
+                        session_id=managed_session_id,
+                        expected_idle_revision=expected_idle_revision,
+                        require_current=require_current_dispatch,
+                        confirmation_cancel=confirmation,
+                        on_transmitted=on_transmitted,
+                    )
                 else:
                     # Direct starts have no cadence accounting. Claim their UUID
                     # first so later history cannot take them for app cleans.
@@ -424,6 +426,7 @@ class RobotCommands:
                         coverage_setting=setting,
                         ordered=ordered,
                         session_id=direct_session_id,
+                        confirmation_cancel=confirmation,
                         require_current=require_current_dispatch,
                     )
             if (

@@ -37,6 +37,7 @@ from custom_components.matic_robot import calendar as calendar_platform
 from custom_components.matic_robot import event as event_platform
 from custom_components.matic_robot import image as image_platform
 from custom_components.matic_robot import time as time_platform
+from custom_components.matic_robot.client import StartConfirmation
 from custom_components.matic_robot.client.commands import (
     CleaningMode,
     CoverageSetting,
@@ -280,7 +281,7 @@ def _entry(*, paused: bool = False, idle: bool = False, with_floor_plan: bool = 
             confirmation_signal=MagicMock(return_value=asyncio.Event()),
             actor=MagicMock(return_value=RobotActor()),
             confirming_start=MagicMock(
-                side_effect=lambda _: nullcontext(asyncio.Event())
+                side_effect=lambda _: nullcontext(StartConfirmation())
             ),
             interrupt_confirmations=MagicMock(),
             command_lock=MagicMock(side_effect=lambda _serial: asyncio.Lock()),
