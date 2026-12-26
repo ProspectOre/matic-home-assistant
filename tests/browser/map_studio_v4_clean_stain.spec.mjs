@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-import { selectMapView } from "./map_studio_v4_gallery.mjs";
+import { selectMapViewToTap } from "./map_studio_v4_gallery.mjs";
 import { installPanelFixture } from "./map_studio_v4_panel_fixture.mjs";
 
 // A tap on a room can clean one circle there as a dry or wet stain. The robot
@@ -22,7 +22,7 @@ const mount = async (page, options = {}) => {
   const mapKey = panel.locator(".map-key");
   const narrow = (page.viewportSize()?.width ?? 0) <= 600;
   if (narrow && await mapKey.evaluate((element) => element.open)) await mapKey.locator("summary").click();
-  await selectMapView(panel, "2D photo");
+  await selectMapViewToTap(panel, "2D photo");
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().view)).toBe("top");
   await panel.locator("matic-map-canvas-v4").evaluate((element) => element.rendererController.setCamera({
     ...element.rendererController.camera, targetX: 0, targetZ: 0, distance: 1.2 }));
