@@ -385,3 +385,22 @@ async def test_photo_results_recheck_first_robot_after_later_tour() -> None:
         response = await _registered_handler(services, "run_photo_tour")(call)
     first = response["robots"][0]["photos"][0]
     assert not {"url", "preview_url", "analysis"}.intersection(first)
+
+
+@pytest.mark.parametrize("unknown", [True, False])
+async def test_photo_tour_requires_a_known_refill_window(unknown: bool) -> None:
+    from custom_components.matic_robot.client import RefillSchedule
+
+    entry = _entry([], _Photos())
+    refill = None if unknown else RefillSchedule(("monday",), None, "UTC", True)
+    stored = StoredSchedule(REFILL_KEY, "revision", refill)
+    with (
+        patch.object(
+            photo_tour_schedule,
+            "async_refill_schedules",
+            AsyncMock(return_value=(stored,)),
+        ),
+        pytest.raises(HomeAssistantError) as err,
+    ):
+        await photo_tour_schedule.async_check_schedule(entry)
+    assert err.value.translation_key == "photo_tour_schedule_conflict"

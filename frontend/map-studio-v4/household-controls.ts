@@ -104,7 +104,7 @@ export class HouseholdControls implements ReactiveController {
   readonly #state: () => WorkspaceState | undefined;
   readonly #sent = new Map<string, Sent>();
   /** Starts that may have reached the robot but have yet to be reported. */
-  readonly #uncertainStarts = new Set<string>();
+  readonly #uncertainStarts = new Map<string, number>();
   readonly #notices = new Map<string, Kind | "limited">();
   /** Each robot's wait for Home Assistant's answer. */
   readonly #waits = new Map<string, ReturnType<typeof setTimeout>>();
@@ -190,11 +190,17 @@ export class HouseholdControls implements ReactiveController {
     const token = ++this.#token;
     clearTimeout(this.#waits.get(entryId));
     this.#sent.set(entryId, { kind, token, answered: false });
-    if (kind === "start") this.#uncertainStarts.add(entryId);
+    if (kind === "start") this.#uncertainStarts.set(entryId, token);
     this.#notices.delete(entryId);
     this.#host.requestUpdate();
     const settle = (failed: boolean, error?: unknown, timedOut = false) => {
       const sent = this.#sent.get(entryId);
+      // A late refusal still resolves this start, even after its wait expired.
+      // A newer start for the same robot must retain its own uncertainty.
+      if (kind === "start" && failed && !timedOut && this.#uncertainStarts.get(entryId) === token) {
+        this.#uncertainStarts.delete(entryId);
+        this.#host.requestUpdate();
+      }
       if (sent?.token !== token) return;
       this.#host.requestUpdate();
       // Accepted, but not reported yet: the start stays held until the robot reports it or the wait ends.

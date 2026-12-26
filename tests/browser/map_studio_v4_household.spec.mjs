@@ -189,8 +189,15 @@ test("Stop is offered while a start is unanswered, replaces it, and the wait is 
   // Home Assistant never answers: after 20 seconds the controls come back and say so.
   await page.clock.runFor(20_000);
   await expect(gallery.getByRole("alert")).toHaveText("Stop wasn't confirmed. The robot may still be moving.");
-  await expect(stop).toHaveCount(0);
+  // The unanswered start may still reach the robot, so Stop remains available to retry.
+  await expect(stop).toBeEnabled();
   await expect(clean).not.toHaveAttribute("aria-disabled", "true");
+  await stop.click();
+  await expect.poll(() => calls(gallery)).toEqual([
+    CLEAN_EVERYTHING,
+    { domain: "matic_robot", service: "stop_intelligent_cleaning", data: { include_unmanaged: true }, target: VACUUM },
+    { domain: "matic_robot", service: "stop_intelligent_cleaning", data: { include_unmanaged: true }, target: VACUUM },
+  ]);
 });
 
 test("an accepted start holds new starts until the robot reports it", async ({ page }) => {
@@ -497,7 +504,7 @@ test("@safety the household view follows plan and camera changes that leave the 
         "vacuum.synthetic": { device_id: "synthetic-device", platform: "matic_robot" } },
       states: { ...states,
         ...Object.fromEntries(names.map((name, index) => [`button.synthetic_plan_${index}`,
-          { state: "unknown", attributes: { plan_name: name, plan_enabled: !paused.includes(name) } }])),
+          { state: "unknown", attributes: { plan_id: `synthetic-${name}`, plan_name: name, plan_enabled: !paused.includes(name) } }])),
         "camera.synthetic_map": { state: "idle", attributes: {
           matic_entry_id: "synthetic-entry", source: "local_room_map" } } },
     };
@@ -562,5 +569,29 @@ test("an uncertain start keeps Stop through refusal and clears when work is repo
   await set(gallery, { activity: "cleaning" });
   await expect(stop).toBeVisible();
   await set(gallery, { activity: "docked" });
+  await expect(stop).toHaveCount(0);
+});
+
+test("a late start refusal clears only that start's uncertainty @household", async ({ page }) => {
+  await page.clock.install();
+  const gallery = await loadGallery(page, { scenario: "household" });
+  await gallery.evaluate((element) => {
+    const shell = element.shadowRoot.querySelector(".shell");
+    element.startRejects = [];
+    shell.hass = {
+      ...shell.hass,
+      callService: () => new Promise((_resolve, reject) => element.startRejects.push(reject)),
+    };
+  });
+  const clean = gallery.getByRole("button", { name: "Clean everything", exact: true });
+  const stop = gallery.getByRole("button", { name: "Stop cleaning", exact: true });
+  await clean.click();
+  await page.clock.runFor(20_000);
+  await expect(stop).toBeVisible();
+  await clean.click();
+  await page.clock.runFor(20_000);
+  await gallery.evaluate((element) => element.startRejects[0](new Error("late refusal")));
+  await expect(stop).toBeVisible();
+  await gallery.evaluate((element) => element.startRejects[1](new Error("late refusal")));
   await expect(stop).toHaveCount(0);
 });

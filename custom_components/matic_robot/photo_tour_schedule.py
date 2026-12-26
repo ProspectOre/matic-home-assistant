@@ -45,6 +45,7 @@ async def async_check_schedule(entry: MaticConfigEntry) -> None:
         session.telemetry.value.timezone,
         now + timedelta(seconds=MAX_TOUR_SECONDS / 2),
         half_window,
+        require_known=True,
     ):
         raise _schedule_error()
 
