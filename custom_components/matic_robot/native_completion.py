@@ -230,6 +230,25 @@ def room_robot_ended(
     return RobotEnded("partly_cleaned" if attempted else "unreachable", attempted)
 
 
+def room_finish_time(
+    session: CleaningSession, observed_at: str | None
+) -> str | UnknownFinish:
+    """Use a room observation or, only within one day, the session end."""
+    ended_at = session.ended_at
+    assert isinstance(ended_at, str)
+    if observed_at is not None:
+        return cleaned_at(observed_at, ended_at)
+    started = dt_util.parse_datetime(session.started_at or "")
+    ended = dt_util.parse_datetime(ended_at)
+    if (
+        started is not None
+        and ended is not None
+        and dt_util.as_local(started).date() < dt_util.as_local(ended).date()
+    ):
+        return UnknownFinish(ended_at)
+    return ended_at
+
+
 def leg_room_results(
     session: CleaningSession,
     rooms: Sequence[CleaningRoom],
@@ -246,13 +265,6 @@ def leg_room_results(
     ended_at = session.ended_at
     assert isinstance(ended_at, str)
     observed = observed or {}
-    started = dt_util.parse_datetime(session.started_at or "")
-    ended_dt = dt_util.parse_datetime(ended_at)
-    crosses_day = (
-        started is not None
-        and ended_dt is not None
-        and dt_util.as_local(started).date() != dt_util.as_local(ended_dt).date()
-    )
     evidence: dict[str, RoomCredit] = {}
     robot_ended: dict[str, RobotEnded] = {}
     for room in rooms:
@@ -274,11 +286,7 @@ def leg_room_results(
             and not isinstance(duration, bool)
             and duration > 0
         ):
-            finish: str | UnknownFinish
-            if room.room_id in observed:
-                finish = cleaned_at(observed[room.room_id], ended_at)
-            else:
-                finish = UnknownFinish(ended_at) if crosses_day else ended_at
+            finish = room_finish_time(session, observed.get(room.room_id))
             evidence[room.room_id] = (finish, duration)
         elif room.room_id in observed and cleaned_before_change(session, room.name):
             # The robot gave no duration for it.

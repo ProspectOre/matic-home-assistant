@@ -31,8 +31,10 @@ from .grouped_native_reconciliation import (
 from .native_cadence import MAX_NATIVE_IMPORT_RECORDS, session_evidence
 from .native_completion import (
     NativeRoomCompletion,
+    UnknownFinish,
     native_room_key,
     records_after_queue_change,
+    room_finish_time,
 )
 from .observed_rooms import cleaned_at
 from .plan_model import (
@@ -227,6 +229,19 @@ def import_daily_native_uncertainty(
                 )
                 continue
             assert isinstance(session.ended_at, str)
+            session_hash = (
+                _daily_session_hash(record.key)
+                if record.key
+                else hashlib.sha256(
+                    f"matic-empty-native-key\0{session.ended_at}\0{room.id}".encode()
+                ).hexdigest()
+            )
+            # Re-importing the same overnight session supplies no new room
+            # finish time. Keep its hold until there is more precise evidence.
+            if daily_room_limit.has_unknown_session_hold(
+                robot, room.id, session_hash
+            ) and isinstance(room_finish_time(session, None), UnknownFinish):
+                continue
             try:
                 identity = room_cadence_identity(floor_plan, room.id)
             except ValueError:
@@ -238,13 +253,7 @@ def import_daily_native_uncertainty(
                     identity,
                     session.ended_at,
                     now=now,
-                    session_hash=(
-                        _daily_session_hash(record.key)
-                        if record.key
-                        else hashlib.sha256(
-                            f"matic-empty-native-key\0{session.ended_at}\0{room.id}".encode()
-                        ).hexdigest()
-                    ),
+                    session_hash=session_hash,
                     unverified=True,
                 )
                 or changed
@@ -625,11 +634,20 @@ def _reconcile_native_room_history(
         and native_session_hash(record.key) == verified_coverage_receipt.session_hash
         else None
     )
+    finish: str | UnknownFinish = ended_at
+    if "session_hash" in pending and duration is not None:
+        run = stored_last_run(robot)
+        observed = (
+            run.cleaned_rooms.get(room.id)
+            if run is not None and run.run_id == pending["run_id"]
+            else None
+        )
+        finish = room_finish_time(record.session, observed)
     record_native_completion(
         robot,
         pending["plan_id"],
         room,
-        completed_at=ended_at,
+        completed_at=finish,
         duration_seconds=duration,
         room_settings=room_settings,
         room_identity=completion_identity,
@@ -700,7 +718,7 @@ def record_native_completion(
     plan_id: str,
     room: CleaningRoom | Room,
     *,
-    completed_at: str,
+    completed_at: str | UnknownFinish,
     duration_seconds: int | None,
     room_settings: CleaningRoom | None,
     room_identity: str | None = None,
@@ -734,7 +752,9 @@ def record_native_completion(
             plan_id,
             room_id,
             room.name,
-            completed_at,
+            completed_at.at
+            if isinstance(completed_at, UnknownFinish)
+            else completed_at,
             room_settings,
             duration_seconds
             if isinstance(duration_seconds, int)
@@ -748,6 +768,7 @@ def record_native_completion(
             cadence_state,
             verified_coverage,
             native=True,
+            time_unknown=isinstance(completed_at, UnknownFinish),
         ),
         record,
         now=dt_util.utcnow(),
