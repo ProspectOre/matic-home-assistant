@@ -111,7 +111,6 @@ async def test_tour_announces_saved_photo_when_check_metadata_write_fails(
     monkeypatch.setattr(
         photo_tours, "_async_photograph", AsyncMock(return_value=record)
     )
-    monkeypatch.setattr(photo_tours, "_async_check_schedule", AsyncMock())
     with patch.object(Store, "_async_write_data", fail_write):
         photos = await _run_rooms(fake_hass, entry, "vacuum.matic", ["Kitchen"])
     assert [photo["photo_id"] for photo in photos] == [_id(1)]
