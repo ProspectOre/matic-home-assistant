@@ -46,9 +46,14 @@ const mount = async (page, answers = [{ status: 200 }], options = {}) => {
   const mapKey = panel.locator(".map-key");
   const narrow = (page.viewportSize()?.width ?? 0) <= 600;
   if (narrow && await mapKey.evaluate((element) => element.open)) await mapKey.locator("summary").click();
+  const mapHeight = () => panel.locator("matic-map-canvas-v4 .scene-canvas").evaluate((element) => element.clientHeight);
+  const settled = await mapHeight();
   await selectMapView(panel, "2D photo");
-  const canvas = panel.locator("matic-map-canvas-v4");
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().view)).toBe("top");
+  // On a phone the sheet drops while Map options is open and comes back once it
+  // closes, which moves the map under a tap aimed before then.
+  await expect(panel.locator("details.map-control[open]")).toHaveCount(0);
+  await expect.poll(mapHeight).toBe(settled);
   await showRooms(panel);
   return panel;
 };

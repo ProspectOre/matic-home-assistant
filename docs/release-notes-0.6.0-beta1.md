@@ -4,26 +4,52 @@ Guides: [Matic Map](map.md), [features](features.md), [actions](actions.md) and 
 
 ## Highlights
 
-- **Past cleans and the robot trail.** Matic Map's **Activity** tab lists recent
-  cleans, how each one ended and the path the robot took.
-- **Skip occupied rooms.** A plan can skip rooms whose occupancy or presence
+**New look**
+
+- **A redesigned Matic Map.** **Home**, **Plans**, **Photos** and **Activity** each
+  have a tab, and the robot's status stays in view above them. Every screen has
+  one way back, and the layout fits a phone, a tablet and a desktop.
+- **Much higher quality maps.** Zoom in and the floor, walls and furniture are solid
+  surfaces, where 0.5 drew dots. Rooms have softer colors that are easy to tell
+  apart, and their names keep clear of each other.
+- **A live robot in 3D.** It turns as it drives. A compass and a **2D**/**3D** button
+  sit on the map, and the floor it has vacuumed or mopped is drawn in as it cleans.
+
+**See it**
+
+- **Watch a clean again.** Open a clean in **Activity** and play it back: the robot
+  drives its path on the map, and the trail's color runs from blue at the start to
+  yellow at the end.
+- **Photo trips.** Tap the map where the robot should go, point the camera and take
+  a photo. Add more spots to make a trip, and save it to use again.
+
+**Run it**
+
+- **Schedules.** See the next clean and the whole week. Add, change, switch off or
+  remove the cleaning and water refill schedules the robot keeps.
+- **Change a running clean.** Skip a room or custom area, clean one next, or clean
+  one again.
+- **Skip occupied rooms.** A plan can leave out rooms whose occupancy or presence
   sensor is on when the run starts.
-- **Sink refill and Go to room.** Send the robot to its sink location or to any
-  room without cleaning it, then back to its dock from Matic Map.
-- **Change a running clean.** Skip a room or custom area, clean one next or
-  clean one again while the robot is cleaning, from Matic Map or an action.
-- **Robot photos.** Take a photo, browse photos in Matic Map and send the robot
-  to any spot to take one.
+- **Go to a room, a spot or the sink.** Send the robot there without cleaning, then
+  back to its dock.
+- **Clean a stain.** Tap the floor and choose **Dry stain** or **Wet spill**.
+
+**Set it up**
+
+- **Draw zones.** Draw a no-go or pass-through zone in any shape, or tell the robot
+  a floor is carpet or hard floor.
+- **Rename** the robot, its floors and its rooms.
 - **A dashboard card.** Put the live map, the robot's status, **Clean everything**
   and your saved plans on any dashboard. [Add the card](dashboard-card.md).
-- **Spanish and French.** Matic Map, the dashboard card, setup, actions
-  and Repairs follow each user's Home Assistant language, and entity names
-  follow the one set for the whole system. The translations are
-  automatic and no Spanish or French speaker has checked them yet;
-  [report anything that reads wrong](https://github.com/ProspectOre/matic-home-assistant/issues).
-- **More of the Matic app.** Edit robot schedules, rename rooms, add no-go and
-  pass-through zones, clean a stain, and see bag alerts, maintenance reminders
-  and an opt-in Wi-Fi signal map.
+- **Bag alerts, maintenance reminders and a Wi-Fi signal map.**
+- **Spanish and French.** The translations are automatic and no Spanish or French
+  speaker has checked them yet; [report anything that reads wrong](https://github.com/ProspectOre/matic-home-assistant/issues).
+
+Some of this has only been tried on a simulated robot; see
+[what is untested](#not-yet-tried-on-a-real-robot). Make a backup and read
+[Before you update](#before-you-update) first: 0.6 has no default plan, and some
+entities and actions are gone.
 
 ## Matic Map
 
