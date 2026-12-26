@@ -32,11 +32,17 @@ const angle = (value: number): number => {
   return result;
 };
 
+/** The camera before Ride along, which leaving it brings back. */
+export interface FramingBefore {
+  readonly camera: CameraState;
+  readonly fitActive: boolean;
+}
+
 /** Ride along loads only when requested. */
 export class CameraFollowController {
   readonly #host: CameraFollowHost;
   #mode: "off" | "follow" | "ride" = "off";
-  #beforeFollow: { readonly camera: CameraState; readonly fitActive: boolean } | null = null;
+  #beforeFollow: FramingBefore | null;
   #frame: number | null = null;
   #lastTime = 0;
   #heading = 0;
@@ -45,8 +51,10 @@ export class CameraFollowController {
   /** The household turned the 2D map while following, so 3D opens turned the same way. */
   #turnedFlat = false;
 
-  constructor(host: CameraFollowHost) {
+  /** `before` is what showed when Ride along was pressed; the view can change while this loads. */
+  constructor(host: CameraFollowHost, before: FramingBefore | null = null) {
     this.#host = host;
+    this.#beforeFollow = before;
   }
 
   /**
@@ -73,7 +81,7 @@ export class CameraFollowController {
     }
     let camera = this.#host.camera();
     if (this.#mode === "off") {
-      this.#beforeFollow = { camera, fitActive: this.#host.fitActive() };
+      this.#beforeFollow ??= { camera, fitActive: this.#host.fitActive() };
     }
     else if (this.#mode === "ride" && mode === "follow" && this.#beforeFollow && !(this.#framing && state.view === "three")
       // Switched to 2D: the view already has its own camera.

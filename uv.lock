@@ -1756,7 +1756,7 @@ wheels = [
 
 [[package]]
 name = "matic-home-assistant"
-version = "0.6.0b1"
+version = "0.6.0b2"
 source = { editable = "." }
 dependencies = [
     { name = "cryptography" },

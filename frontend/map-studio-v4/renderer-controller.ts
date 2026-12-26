@@ -112,6 +112,7 @@ export class RendererController {
     readonly pose: PoseModel | null;
     readonly mode: "off" | "follow" | "ride";
     readonly reducedMotion: boolean;
+    readonly before: import("./camera-follow").FramingBefore;
   } | null = null;
   #reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -423,7 +424,8 @@ export class RendererController {
       this.#cameraFollow?.cancel(true);
       return;
     }
-    this.#pendingFollow = { pose, mode, reducedMotion };
+    const before = this.#pendingFollow?.before ?? { camera: this.#view.current, fitActive: this.#view.fitActive };
+    this.#pendingFollow = { pose, mode, reducedMotion, before };
     if (this.#cameraFollow) {
       this.#cameraFollow.update(this.#motion.pose(pose, performance.now()), mode, reducedMotion);
       return;
@@ -433,6 +435,7 @@ export class RendererController {
     void this.#modules.loadCameraFollow().then(({ CameraFollowController }) => {
       if (this.#disposed) return;
       this.#modules.setStatus("camera-follow", "ready");
+      const pending = this.#pendingFollow;
       this.#cameraFollow = new CameraFollowController({
         state: () => this.#state,
         camera: () => this.#view.current,
@@ -444,8 +447,7 @@ export class RendererController {
         requestRender: () => this.requestRender(),
         notifyCamera: () => this.#view.notify(),
         disposed: () => this.#disposed,
-      });
-      const pending = this.#pendingFollow;
+      }, pending?.before);
       if (pending) this.#cameraFollow.update(this.#motion.pose(pending.pose, performance.now()), pending.mode, pending.reducedMotion);
     }).catch(() => {
       if (this.#disposed) return;

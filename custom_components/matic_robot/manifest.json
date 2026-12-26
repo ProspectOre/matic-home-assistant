@@ -36,7 +36,7 @@
     "numpy>=2.3.2",
     "protobuf>=6"
   ],
-  "version": "0.6.0b1",
+  "version": "0.6.0b2",
   "zeroconf": [
     "_matic_hermes._tcp.local."
   ]
