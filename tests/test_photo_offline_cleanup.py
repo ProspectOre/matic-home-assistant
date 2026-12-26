@@ -1,5 +1,6 @@
 """A confirmed robot deletion leaves only local work, even when offline."""
 
+import asyncio
 import errno
 from unittest.mock import AsyncMock, patch
 
@@ -164,11 +165,15 @@ async def test_delete_route_reports_which_copy_is_unconfirmed(hass, folder, fail
     library = _library(hass, _snap(1))
     await library.async_read()
 
+    shutdown = None
+
     async def remove(photo_id):
+        nonlocal shutdown
         if failure == "network":
             raise TimeoutError()
         if failure == "unload":
-            await library.async_shutdown()
+            shutdown = asyncio.create_task(library.async_shutdown())
+            await asyncio.sleep(0)
 
     async def index_error(store, data):
         raise WriteError("full")
@@ -196,4 +201,61 @@ async def test_delete_route_reports_which_copy_is_unconfirmed(hass, folder, fail
             assert library.photo(_id(1)).pending_delete
         library._client.async_delete_photo.assert_awaited_once_with(_id(1))
     finally:
+        if shutdown is not None:
+            await shutdown
         await library.async_shutdown()
+
+
+async def test_reload_waits_for_confirmed_deletion_before_opening_new_index(
+    hass, folder
+):
+    library = _library(hass, _snap(1))
+    await library.async_read()
+    sent = asyncio.Event()
+    release = asyncio.Event()
+
+    async def confirm(photo_id):
+        sent.set()
+        await release.wait()
+
+    library._client.async_delete_photo = AsyncMock(side_effect=confirm)
+    deletion = asyncio.create_task(library.async_delete(_id(1)))
+    await sent.wait()
+    shutdown = asyncio.create_task(library.async_shutdown())
+    await asyncio.sleep(0)
+    closed_early = shutdown.done()
+    release.set()
+    assert not await deletion
+    await shutdown
+    assert not closed_early
+    replacement = _library(hass, _snap(2))
+    await replacement.async_load()
+    try:
+        await replacement.async_read()
+        assert replacement.photo(_id(1)) is None
+        assert replacement.photo(_id(2)) is not None
+        assert not (folder / f"{_id(1)}.webp").exists()
+    finally:
+        await replacement.async_shutdown()
+
+
+async def test_old_view_cannot_delete_from_a_reloaded_library(hass, folder):
+    from types import SimpleNamespace
+
+    from tests.test_photo_delete import _delete
+
+    old = _library(hass, _snap(1))
+    await old.async_read()
+    await old.async_shutdown()
+    old._client.async_delete_photo = AsyncMock()
+    current = _library(hass, _snap(2))
+    await current.async_load()
+    try:
+        await current.async_read()
+        result = await _delete(SimpleNamespace(photos=old))
+        data = await current._store.async_load()
+        assert {photo["photo_id"] for photo in data["photos"]} == {_id(1), _id(2)}
+        assert result == (409, {"error": "unconfirmed"})
+        old._client.async_delete_photo.assert_not_awaited()
+    finally:
+        await current.async_shutdown()

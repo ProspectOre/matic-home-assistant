@@ -172,6 +172,8 @@ class PhotoLibrary:
         self._unverified: set[str] = set()
         self._unsaved = False
         self._deletion_dirty = False
+        self._photo_written = False
+        self._closing = False
         self._closed = False
         # Photos up to this capture time were removed to stay under the size
         # cap. The robot still holds them, so they are not read back in.
@@ -260,7 +262,10 @@ class PhotoLibrary:
 
     async def async_shutdown(self) -> None:
         """Stop saving and pruning, and write any record not yet saved."""
-        async with self._lock:
+        # Let an in-flight confirmation persist its pending removal before a
+        # replacement library loads the same index. Admit no more deletions.
+        self._closing = True
+        async with self._deleting, self._lock:
             self._closed = True
             if self._cancel_retry is not None:
                 self._cancel_retry()
@@ -324,6 +329,8 @@ class PhotoLibrary:
 
     async def _async_delete(self, photo_id: str) -> bool:
         async with self._deleting:
+            if self._closing:
+                raise MaticError("The photo library is closing")
             if photo_id not in self._deleted:
                 try:
                     await self._client.async_delete_photo(photo_id)
@@ -331,6 +338,8 @@ class PhotoLibrary:
                     # A transport timeout is not evidence of a local file error.
                     raise MaticError("Photo deletion was not confirmed") from err
             async with self._lock:
+                if self._closed:
+                    return False
                 record = self._records.get(photo_id)
                 if (
                     photo_id in self._deleted
@@ -349,7 +358,7 @@ class PhotoLibrary:
                     self._deletion_dirty = True
                 if self._deletion_dirty:
                     await self._async_save()
-                if self._closed:
+                if self._closing:
                     return False
                 await self._async_remove_local(photo_id)
                 await self._async_changed()
@@ -409,7 +418,7 @@ class PhotoLibrary:
             if not self._closed and await self._async_recheck_unknown():
                 await self._async_save_or_retry()
         if not self._needs_read and not self._unsaved:
-            ir.async_delete_issue(self._hass, DOMAIN, self._issue_id)
+            self._async_check_storage_recovery()
             if self._cancel_retry is not None and not self._pending_deletions():
                 self._cancel_retry()
                 self._cancel_retry = None
@@ -493,6 +502,7 @@ class PhotoLibrary:
                 if expectation is not None:
                     self._withdraw(expectation)
                 self._records[record.photo_id] = record
+                self._photo_written = True
                 saved = True
             if saved:
                 await self._async_prune()
@@ -523,6 +533,7 @@ class PhotoLibrary:
             self._schedule_retry()
             raise
         self._unsaved = False
+        self._async_check_storage_recovery()
         if self._deletion_dirty:
             self._deletion_dirty = False
             if not self._pending_deletions():
@@ -769,7 +780,15 @@ class PhotoLibrary:
         return failed
 
     @callback
+    def _async_check_storage_recovery(self) -> None:
+        """A quiet collection alone does not prove storage is writable."""
+        if self._photo_written and not self._needs_read and not self._unsaved:
+            ir.async_delete_issue(self._hass, DOMAIN, self._issue_id)
+            self._photo_written = False
+
+    @callback
     def _async_storage_failed(self, err: OSError) -> None:
+        self._photo_written = False
         _LOGGER.warning("Could not save a Matic photo: %s", _error_name(err))
         self._async_report_issue(
             self._issue_id,

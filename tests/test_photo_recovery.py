@@ -10,6 +10,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.storage import Store
 from homeassistant.util.file import WriteError
 
@@ -17,6 +18,7 @@ from custom_components.matic_robot import photo_library
 from custom_components.matic_robot.client.exceptions import CannotConnectError
 from custom_components.matic_robot.photo_library import PhotoLibrary
 from tests.test_photo_library import (
+    ISSUE_ID,
     NOW,
     PREVIEW,
     STORAGE_KEY,
@@ -154,6 +156,28 @@ async def test_photo_storage_failure_retries_collection(hass, folder):
     await hass.async_block_till_done()
     assert library.photo(_id(1)) is not None
     await library.async_shutdown()
+
+
+async def test_empty_read_does_not_clear_photo_write_repair(hass, folder):
+    library = _library(hass, _snap(1))
+    issues = ir.async_get(hass)
+    try:
+        with patch.object(
+            PhotoLibrary, "_write", side_effect=PermissionError(errno.EACCES, "denied")
+        ):
+            await library.async_read()
+        assert issues.async_get_issue(photo_library.DOMAIN, ISSUE_ID) is not None
+
+        library._client.async_get_tracked_collection_entries.return_value = ()
+        await library.async_read()
+        assert issues.async_get_issue(photo_library.DOMAIN, ISSUE_ID) is not None
+
+        library._client.async_get_tracked_collection_entries.return_value = (_snap(2),)
+        await library.async_read()
+        assert library.photo(_id(2)) is not None
+        assert issues.async_get_issue(photo_library.DOMAIN, ISSUE_ID) is None
+    finally:
+        await library.async_shutdown()
 
 
 async def test_snap_chooses_closest_and_rejects_earlier_photo(hass, folder):
