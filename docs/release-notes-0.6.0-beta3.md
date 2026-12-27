@@ -2,7 +2,7 @@
 
 These are the changes since [beta 2](release-notes-0.6.0-beta2.md). If you are coming from
 0.5, read [Before you update](release-notes-0.6.0-beta1.md#before-you-update) and
-[everything new in 0.6](release-notes-0.6.0-beta1.md) first.
+[everything new in 0.6](release-notes-0.6.0-beta1.md) first, then the beta 2 notes.
 
 ## Automations
 
@@ -14,10 +14,13 @@ These are the changes since [beta 2](release-notes-0.6.0-beta2.md). If you are c
 - `going_to` also says `sink` when the Matic app or a schedule sends the robot there, if
   the robot reports that drive.
 
-## Before you update from beta 2
+## Before you update from an earlier beta
 
-**Make a backup first.** Beta 3 replaces beta 2, which HACS then no longer offers, so you
-go back by restoring that backup.
+- **Make a backup first.** Beta 3 replaces beta 2, which HACS then no longer offers, so
+  you go back by restoring that backup.
+- **From beta 1**, also read
+  [what to check first](release-notes-0.6.0-beta2.md#before-you-update-from-beta-1): an
+  automation and a new schedule for the same plan and time can run it twice.
 
 ## Not yet tried on a real robot
 
