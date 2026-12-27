@@ -92,6 +92,15 @@ test("turning photo trips on for the first time suggests clearing them", async (
   await expect(clear).toBeChecked();
   await trips.uncheck();
   await expect(clear).not.toBeChecked();
+  // A choice made here outlasts turning trips off and on again.
+  await trips.check();
+  await clear.uncheck();
+  await trips.uncheck();
+  await trips.check();
+  await expect(clear).not.toBeChecked();
+  await clear.check();
+  await trips.uncheck();
+  await expect(clear).toBeChecked();
   // An earlier answer is kept.
   await panel.getByRole("button", { name: "Cancel" }).click();
   await page.evaluate(() => { window.__photoControls.clear = false; });

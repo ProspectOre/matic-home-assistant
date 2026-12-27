@@ -16,7 +16,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
-from .client import MaticError, RequestTimeoutError
+from .client import MaticError, PhotoDeletionUnconfirmed
 from .const import CONF_PHOTO_CLEAR_ROBOT, DOMAIN
 from .photo_library import MANUAL_ALBUM
 from .photo_records import PhotoRecord
@@ -70,7 +70,7 @@ def async_start_photo_clearing(hass: HomeAssistant, entry: MaticConfigEntry) -> 
         chosen = trip_photos_to_clear(photos.records, dt_util.utcnow())
         try:
             count = await photos.async_clear_from_robot(chosen[:MAX_CLEARED_AT_ONCE])
-        except RequestTimeoutError:
+        except PhotoDeletionUnconfirmed:
             wait_until = dt_util.utcnow() + UNCONFIRMED_WAIT
             _LOGGER.warning(
                 "The robot did not confirm that trip photos were cleared. "

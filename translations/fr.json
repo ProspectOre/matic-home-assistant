@@ -1236,7 +1236,7 @@
   "Let the robot go to a spot and take photos there.": "Laissez le robot aller à un point et y prendre des photos.",
   "Minutes between trips": "Minutes entre les tournées",
   "Clear trip photos off the robot": "Effacer les photos de tournée du robot",
-  "The robot keeps its 40 newest trip photos, for up to 14 days. Older ones are deleted from the robot and the Matic app for good; Home Assistant keeps its copies for 30 days, or longer if you star them.": "Le robot garde ses 40 photos de tournée les plus récentes, pendant 14 jours au plus. Les plus anciennes sont supprimées définitivement du robot et de l’app Matic ; Home Assistant garde ses copies 30 jours, ou plus longtemps si vous leur ajoutez une étoile.",
+  "The robot keeps its 40 newest trip photos, for up to 14 days. Older ones are deleted from the robot and the Matic app for good; Home Assistant removes its copies after 30 days, or sooner once its photos pass 500 MB, unless you star them.": "Le robot garde ses 40 photos de tournée les plus récentes, pendant 14 jours au plus. Les plus anciennes sont supprimées définitivement du robot et de l’app Matic ; Home Assistant supprime ses copies après 30 jours, ou plus tôt si ses photos dépassent 500 Mo, sauf celles auxquelles vous ajoutez une étoile.",
   "No-photo rooms": "Pièces sans photo",
   "Home Assistant checks where the robot stands. The camera can still see through open doors. The Matic app has separate settings.": "Home Assistant vérifie où se trouve le robot. La caméra peut quand même voir par les portes ouvertes. L’app Matic a ses propres réglages.",
   "The room map is unavailable. Existing room restrictions stay in place.": "La carte des pièces n’est pas disponible. Les restrictions existantes restent en place.",

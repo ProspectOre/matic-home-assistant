@@ -9,9 +9,9 @@ trips; if you allowed them before, turn it on yourself.
 
 - The robot keeps its 40 newest trip photos, for up to 14 days. Older ones are
   deleted from the robot, and so from the Matic app. It can't be undone.
-- Only photos that Home Assistant has saved are deleted, and its copies stay for
-  their usual 30 days. Star a photo to keep it longer: a photo starred before it
-  is cleared stays on the robot too.
+- Only photos that Home Assistant has saved are deleted. Its copies stay for up to
+  30 days; past 500 MB of photos the oldest go sooner. Star a photo to keep it: one
+  starred before the robot is told to delete it stays on the robot too.
 - Photos taken in the Matic app or with **Take photo** are never cleared.
 - It happens while the robot is docked, up to 20 photos an hour.
 
@@ -25,6 +25,6 @@ none of them and still lists every other photo it had.
 
 If the robot doesn't confirm, nothing changes in Home Assistant, the log says so,
 and it tries again a day later. Asking twice deletes nothing more. A robot that
-is offline is tried again an hour later. If the robot is away so long that Home
-Assistant drops its own copy first, the photo stays on the robot, and you can
-delete it in the Matic app.
+can't be reached beforehand is tried again an hour later. If the robot is away so
+long that Home Assistant drops its own copy first, the photo stays on the robot,
+and you can delete it in the Matic app.

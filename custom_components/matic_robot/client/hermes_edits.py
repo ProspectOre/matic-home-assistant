@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Collection
+from collections.abc import Callable, Collection
 
 from google.protobuf.message import DecodeError
 
@@ -13,7 +13,12 @@ from .commands import (
     encode_robot_name,
     encode_room_name,
 )
-from .exceptions import EndpointUnsupportedError, RequestTimeoutError, TransportError
+from .exceptions import (
+    EndpointUnsupportedError,
+    PhotoDeletionUnconfirmed,
+    RequestTimeoutError,
+    TransportError,
+)
 from .hermes_commands import HermesCommands
 from .models import FloorPlan, Room
 from .readback import async_confirm_readback
@@ -113,7 +118,12 @@ class HermesEdits(HermesCommands):
         """Delete one photo from the robot, for good."""
         await self.async_delete_photos((photo_id,))
 
-    async def async_delete_photos(self, photo_ids: Collection[str]) -> None:
+    async def async_delete_photos(
+        self,
+        photo_ids: Collection[str],
+        *,
+        wanted: Callable[[str], bool] = lambda _photo_id: True,
+    ) -> list[str]:
         """Delete photos from the robot, for good, and confirm them together.
 
         A quiet or cut-off read looks the same as a robot without photos, or
@@ -121,13 +131,21 @@ class HermesEdits(HermesCommands):
         they count as gone only when the robot withdraws them, lists every other
         photo it listed before and none of these or, when it listed no other,
         leaves them out twice in a row while it still answers.
+
+        ``wanted`` is asked about each photo right before the robot is told,
+        because the first read takes seconds. Return the deleted photos.
         """
-        chosen = set(photo_ids)
-        listed, _withdrawn = await self._async_scan_photos(chosen)
+        listed, _withdrawn = await self._async_scan_photos(set(photo_ids))
+        sent: list[str] = []
         for photo_id in photo_ids:
-            await self._connection._async_send_channel_payload(
-                "delete_instamatic_snap", encode_photo_deletion(photo_id)
-            )
+            if wanted(photo_id):
+                await self._connection._async_send_channel_payload(
+                    "delete_instamatic_snap", encode_photo_deletion(photo_id)
+                )
+                sent.append(photo_id)
+        if not sent:
+            return sent
+        chosen = set(sent)
         others = listed - chosen
         missing_reads = 0
 
@@ -146,12 +164,16 @@ class HermesEdits(HermesCommands):
             missing_reads += 1
             return missing_reads == _PHOTO_MISSING_READS
 
-        await async_confirm_readback(
-            shown,
-            within=_PHOTO_READBACK_TIMEOUT_SECONDS,
-            interval=_EDIT_READBACK_INTERVAL_SECONDS,
-            failure=_PHOTO_UNCONFIRMED,
-        )
+        try:
+            await async_confirm_readback(
+                shown,
+                within=_PHOTO_READBACK_TIMEOUT_SECONDS,
+                interval=_EDIT_READBACK_INTERVAL_SECONDS,
+                failure=_PHOTO_UNCONFIRMED,
+            )
+        except RequestTimeoutError as err:
+            raise PhotoDeletionUnconfirmed(_PHOTO_UNCONFIRMED) from err
+        return sent
 
     async def _async_scan_photos(self, expected: set[str]) -> tuple[set[str], set[str]]:
         """Return the IDs the robot lists and those it withdraws, without images.

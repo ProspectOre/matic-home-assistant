@@ -323,28 +323,29 @@ class PhotoLibrary:
     async def async_clear_from_robot(self, photo_ids: Iterable[str]) -> int:
         """Delete the robot's copies of saved photos and keep the ones here.
 
-        Only a photo whose file still matches what the robot sent is deleted.
+        Only a photo whose file still matches what the robot sent is deleted,
+        and not one starred or removed here before the robot is told.
         Return how many went, or raise MaticError when the robot doesn't confirm.
         """
         async with self._deleting:
             if self._closing:
                 return 0
             async with self._lock:
-                cleared = await self._hass.async_add_executor_job(
+                intact = await self._hass.async_add_executor_job(
                     self._intact,
                     [
-                        record
-                        for photo_id in photo_ids
-                        if (record := self._records.get(photo_id)) is not None
-                        and record.robot_copy
-                        and not (record.starred or record.pending_delete)
+                        self._records[item]
+                        for item in photo_ids
+                        if self._clearable(item)
                     ],
                 )
-            if not cleared or self._closing:
+            if not intact or self._closing:
                 return 0
             self._clearing = asyncio.current_task()
             try:
-                await self._client.async_delete_photos(cleared)
+                cleared = await self._client.async_delete_photos(
+                    intact, wanted=self._clearable
+                )
             except OSError as err:
                 raise MaticError("Photo deletion was not confirmed") from err
             finally:
@@ -355,6 +356,15 @@ class PhotoLibrary:
                         self._records[photo_id] = replace(record, robot_copy=False)
                 await self._async_save_or_retry()
             return len(cleared)
+
+    def _clearable(self, photo_id: str) -> bool:
+        """Whether the robot's copy may go: one is saved here and not starred."""
+        record = self._records.get(photo_id)
+        return (
+            record is not None
+            and record.robot_copy
+            and not (record.starred or record.pending_delete)
+        )
 
     def _intact(self, records: list[PhotoRecord]) -> list[str]:
         """Return the photos whose file is the one the robot sent."""

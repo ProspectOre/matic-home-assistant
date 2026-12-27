@@ -28,6 +28,7 @@ from custom_components.matic_robot.client.commands import (
 )
 from custom_components.matic_robot.client.exceptions import (
     EndpointUnsupportedError,
+    PhotoDeletionUnconfirmed,
     RequestTimeoutError,
     TransportError,
 )
@@ -287,10 +288,12 @@ async def test_a_list_that_never_ends_is_not_trusted() -> None:
     # A machine that stalls between two entries is not a quiet robot.
     with (
         patch.object(hermes_edits, "_PHOTO_QUIET_SECONDS", 0.2),
-        pytest.raises(RequestTimeoutError, match="deletion"),
+        pytest.raises(RequestTimeoutError, match="deletion") as caught,
     ):
         await client.async_delete_photo(PHOTO)
     sent.assert_not_awaited()
+    # Nothing was asked of the robot, so there is nothing for it to confirm.
+    assert not isinstance(caught.value, PhotoDeletionUnconfirmed)
 
 
 async def test_a_photo_missing_from_the_first_read_is_still_deleted() -> None:
@@ -321,7 +324,7 @@ async def test_several_deleted_photos_are_confirmed_together() -> None:
         _photos(OTHER, THIRD),
         _photos(THIRD),
     )
-    await client.async_delete_photos([PHOTO, OTHER])
+    assert await client.async_delete_photos([PHOTO, OTHER]) == [PHOTO, OTHER]
     assert [call.args for call in sent.await_args_list] == [
         ("delete_instamatic_snap", encode_photo_deletion(photo_id))
         for photo_id in (PHOTO, OTHER)
@@ -330,5 +333,18 @@ async def test_several_deleted_photos_are_confirmed_together() -> None:
 
 async def test_one_of_several_photos_left_behind_is_unconfirmed() -> None:
     client, _sent = _photo_client(_photos(PHOTO, OTHER, THIRD), _photos(OTHER, THIRD))
-    with pytest.raises(RequestTimeoutError, match="deletion"):
+    with pytest.raises(PhotoDeletionUnconfirmed, match="deletion"):
         await client.async_delete_photos([PHOTO, OTHER])
+
+
+async def test_a_photo_no_longer_wanted_gone_is_not_deleted() -> None:
+    client, sent = _photo_client(_photos(PHOTO, OTHER, THIRD), _photos(OTHER, THIRD))
+    assert await client.async_delete_photos(
+        [PHOTO, OTHER], wanted=lambda photo_id: photo_id == PHOTO
+    ) == [PHOTO]
+    sent.assert_awaited_once_with(
+        "delete_instamatic_snap", encode_photo_deletion(PHOTO)
+    )
+    sent.reset_mock()
+    assert await client.async_delete_photos([OTHER], wanted=lambda _: False) == []
+    sent.assert_not_awaited()

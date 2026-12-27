@@ -1262,7 +1262,7 @@
     "v4_photo_permission": "Permite que el robot vaya a un punto y tome fotos allí.",
     "v4_photo_interval": "Minutos entre rutas",
     "v4_photo_clear": "Borrar del robot las fotos de rutas",
-    "v4_photo_clear_detail": "El robot conserva sus 40 fotos de rutas más recientes, durante 14 días como máximo. Las anteriores se eliminan para siempre del robot y de la app Matic; Home Assistant guarda sus copias 30 días, o más si las marcas con una estrella.",
+    "v4_photo_clear_detail": "El robot conserva sus 40 fotos de rutas más recientes, durante 14 días como máximo. Las anteriores se eliminan para siempre del robot y de la app Matic; Home Assistant elimina sus copias a los 30 días, o antes si sus fotos superan los 500 MB, salvo las que marques con una estrella.",
     "v4_photo_exclude": "Habitaciones sin fotos",
     "v4_photo_door": "Home Assistant comprueba dónde está el robot. La cámara aún puede ver a través de puertas abiertas. La app de Matic tiene ajustes aparte.",
     "v4_photo_no_map": "El mapa de habitaciones no está disponible. Las restricciones actuales se mantienen.",
@@ -1884,7 +1884,7 @@
           "photo_allow_unattended": "Permite que el robot vaya a un punto y tome fotos allí. Puedes tomar fotos sueltas aunque las rutas estén desactivadas.",
           "photo_no_photo_rooms": "Las fotos tomadas desde Home Assistant, incluidas las rutas, se rechazan mientras el robot esté en estas habitaciones. La cámara aún puede ver su interior por una puerta abierta. Si una edición del mapa quita una de estas habitaciones, no se toman fotos hasta que revises esta lista.",
           "photo_cooldown_minutes": "Espera mínima entre rutas de fotos, incluidas las que inicia una automatización.",
-          "photo_clear_robot": "El robot conserva sus 40 fotos de rutas más recientes, durante 14 días como máximo. Las anteriores se eliminan para siempre del robot y de la app Matic; Home Assistant guarda sus copias 30 días, o más si las marcas con una estrella."
+          "photo_clear_robot": "El robot conserva sus 40 fotos de rutas más recientes, durante 14 días como máximo. Las anteriores se eliminan para siempre del robot y de la app Matic; Home Assistant elimina sus copias a los 30 días, o antes si sus fotos superan los 500 MB, salvo las que marques con una estrella."
         }
       },
       "native_cleanings": {

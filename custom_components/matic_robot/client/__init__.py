@@ -49,8 +49,8 @@ from .exceptions import (
     MixedCoverageBootstrapEnded,
     NativeHistoryIncompleteError,
     PairingModeRequiredError,
+    PhotoDeletionUnconfirmed,
     QueueChangeUnconfirmed,
-    RequestTimeoutError,
     SinkLocationUnavailableError,
 )
 from .floor_plan import (
@@ -204,6 +204,7 @@ __all__ = [
     "NativeHistoryIncompleteError",
     "PairingModeRequiredError",
     "PeerIdentity",
+    "PhotoDeletionUnconfirmed",
     "QueueAction",
     "QueueChange",
     "QueueChangeError",
@@ -211,7 +212,6 @@ __all__ = [
     "QueueRoom",
     "QueueSnapshot",
     "RefillSchedule",
-    "RequestTimeoutError",
     "RobotActivity",
     "RobotInfo",
     "RobotOperationalState",

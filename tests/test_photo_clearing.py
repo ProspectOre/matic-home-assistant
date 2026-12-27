@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
@@ -17,7 +18,11 @@ from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import async_fire_time_changed
 
 from custom_components.matic_robot import photo_clearing
-from custom_components.matic_robot.client import MaticError, RequestTimeoutError
+from custom_components.matic_robot.client import (
+    MaticError,
+    PhotoDeletionUnconfirmed,
+)
+from custom_components.matic_robot.client.exceptions import RequestTimeoutError
 from custom_components.matic_robot.photo_clearing import (
     MAX_CLEARED_AT_ONCE,
     MAX_ROBOT_TRIP_AGE,
@@ -79,9 +84,15 @@ def test_only_old_or_surplus_trip_photos_leave_the_robot() -> None:
     ]
 
 
+async def _delete_wanted(
+    photo_ids: list[str], *, wanted: Callable[[str], bool]
+) -> list[str]:
+    return [photo_id for photo_id in photo_ids if wanted(photo_id)]
+
+
 async def _saved(hass: HomeAssistant, *numbers: int) -> PhotoLibrary:
     library = _library(hass, *(_snap(number) for number in numbers))
-    library._client.async_delete_photos = AsyncMock()
+    library._client.async_delete_photos = AsyncMock(side_effect=_delete_wanted)
     library._client.async_delete_photo = AsyncMock()
     await library.async_read()
     return library
@@ -99,7 +110,8 @@ async def test_a_cleared_photo_stays_in_home_assistant(
     chosen = [_id(number) for number in (1, 2, 3, 4, 9)]
     assert await library.async_clear_from_robot(chosen) == 1
 
-    library._client.async_delete_photos.assert_awaited_once_with([_id(1)])
+    library._client.async_delete_photos.assert_awaited_once()
+    assert library._client.async_delete_photos.await_args.args == ([_id(1)],)
     assert await library.async_image(_id(1)) is not None
     # The choice outlives a restart, and nothing is sent about it again.
     reloaded = _library(hass)
@@ -122,8 +134,9 @@ async def test_a_photo_deleted_here_meanwhile_stays_deleted(
 ) -> None:
     library = await _saved(hass, 1)
 
-    async def forget(_photo_ids: list[str]) -> None:
+    async def forget(photo_ids: list[str], **_: object) -> list[str]:
         del library._records[_id(1)]
+        return photo_ids
 
     library._client.async_delete_photos.side_effect = forget
     assert await library.async_clear_from_robot([_id(1)]) == 1
@@ -131,7 +144,27 @@ async def test_a_photo_deleted_here_meanwhile_stays_deleted(
 
 
 @pytest.mark.usefixtures("folder")
-@pytest.mark.parametrize("error", [OSError("lost"), RequestTimeoutError("quiet")])
+async def test_a_photo_starred_or_removed_before_the_robot_is_told_stays_there(
+    hass: HomeAssistant,
+) -> None:
+    library = await _saved(hass, 1, 2, 3)
+
+    async def slow_read(
+        photo_ids: list[str], *, wanted: Callable[[str], bool]
+    ) -> list[str]:
+        await library.async_set_starred(_id(1), True)
+        del library._records[_id(2)]
+        return await _delete_wanted(photo_ids, wanted=wanted)
+
+    library._client.async_delete_photos.side_effect = slow_read
+    assert await library.async_clear_from_robot([_id(1), _id(2), _id(3)]) == 1
+    starred, cleared = library.photo(_id(1)), library.photo(_id(3))
+    assert starred is not None and starred.robot_copy
+    assert cleared is not None and not cleared.robot_copy
+
+
+@pytest.mark.usefixtures("folder")
+@pytest.mark.parametrize("error", [OSError("lost"), PhotoDeletionUnconfirmed("quiet")])
 async def test_an_unconfirmed_clearing_changes_nothing(
     hass: HomeAssistant, error: Exception
 ) -> None:
@@ -148,7 +181,7 @@ async def test_unloading_does_not_wait_for_a_clearing(hass: HomeAssistant) -> No
     library = await _saved(hass, 1)
     sent = asyncio.Event()
 
-    async def never(_photo_ids: list[str]) -> None:
+    async def never(_photo_ids: list[str], **_: object) -> None:
         sent.set()
         await asyncio.Event().wait()
 
@@ -211,9 +244,10 @@ async def test_the_check_runs_only_when_allowed_docked_and_idle(
     runtime.photo_tours.running = False
 
     # An unreachable robot is tried again in an hour, a silent one in a day.
-    clear.side_effect = MaticError("offline")
-    assert await hour() == 1
-    clear.side_effect = RequestTimeoutError("unconfirmed")
+    for error in (MaticError("offline"), RequestTimeoutError("no answer")):
+        clear.side_effect = error
+        assert await hour() == 1
+    clear.side_effect = PhotoDeletionUnconfirmed("unconfirmed")
     assert await hour() == 1
     clear.side_effect = None
     clear.return_value = 0
