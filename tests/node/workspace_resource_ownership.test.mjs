@@ -137,12 +137,23 @@ test("catalog polling refreshes runner locks without stealing a cooling spatial 
   });
   await owner.refreshCatalog();
   assert.equal(f.store.value.managedLock, true);
-  assert.equal(f.store.value.resources.entry, f.entry);
+  // The robot's work is current; the map keeps the revision it is recovering.
+  assert.deepEqual(f.store.value.resources.entry, { ...f.entry, runnerLocked: true });
   assert.equal(admissions.length, 0);
   const lease = { isCurrent: () => true, bind() {}, release() {}, finish() {} };
   await owner.refreshCatalog(true, false, true, lease);
   assert.equal(admissions.length, 1);
   assert.equal(admissions[0][4], true);
+});
+
+test("a catalog without the shown map leaves its entry alone while the map recovers", async () => {
+  const f = fixture();
+  const { owner, admissions } = catalogOwner(f, async () => [entryFor({ mapSessionKey: "session-b", runnerLocked: true })], {
+    recoveryPending: () => true,
+  });
+  await owner.refreshCatalog();
+  assert.equal(f.store.value.resources.entry, f.entry);
+  assert.equal(admissions.length, 0);
 });
 
 test("a catalog recovery lease that loses its owner cannot admit a late response", async () => {
