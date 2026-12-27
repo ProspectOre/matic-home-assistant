@@ -675,7 +675,10 @@ export class EffectController {
     if (!wasConnected || robotReconnected || authorizationRestored) {
       // Host or robot reconnection only restores access after a new catalog
       // proof. Authorization recovery also needs a fresh read when the same
-      // selected entry remains in place. Use one shared recovery read.
+      // selected entry remains in place. Use one shared recovery read. Until it
+      // answers, nobody knows whether the live map is still limited or missing.
+      const { dataMode, selection } = this.#store.value;
+      if (dataMode === "live" && selection.floorId === "current") this.#store.dispatch({ type: "result", coherence: "verifying" });
       void this.refreshCatalog(true, true);
       return;
     }

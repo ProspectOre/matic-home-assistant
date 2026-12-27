@@ -2814,9 +2814,9 @@ test.describe("Map Studio v0.4 foundation", () => {
       };
     });
     expect(beforeFreshProof).toMatchObject({
-      state: { coherence: "degraded", canEdit: false, canRead: false },
+      state: { coherence: "verifying", canEdit: false, canRead: false },
       reads: 3, staleAborted: true, freshPending: true,
-      coherence: "degraded", canEdit: false,
+      coherence: "verifying", canEdit: false,
     });
     await page.evaluate(() => window.__robotReconnectProof.releaseFresh());
     await expect.poll(() => page.evaluate(() => {
