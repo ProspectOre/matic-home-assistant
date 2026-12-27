@@ -6,6 +6,8 @@ from typing import Any
 
 import pytest
 
+from custom_components.matic_robot import outing
+from custom_components.matic_robot.outing import HOMEWARD_REPORT_SECONDS
 from tests.session_fakes import set_operational
 from tests.test_entities import _entry
 
@@ -79,7 +81,8 @@ def test_a_refill_nobody_sent_from_home_assistant() -> None:
     assert trip.shown == (None, None)
     trip.report(DRIVING_HOME)
     assert trip.shown == (None, "sink")
-    # Nobody recorded the codes of this drive, so it needs no 105.
+    # Nobody recorded the codes of this drive, so it needs no 105. The cost: a
+    # trip the app sends from the sink to a room reads the same.
     trip.report(DRIVING_OUT)
     assert trip.shown == (None, "sink")
 
@@ -130,6 +133,33 @@ def test_a_robot_that_never_got_to_the_sink(halt: dict[str, Any]) -> None:
 
 def test_a_visit_sent_from_the_matic_app() -> None:
     assert Trip(DOCKED, DRIVING_OUT, STOPPED, DRIVING_HOME).shown == (None, "visit")
+
+
+@pytest.mark.parametrize("errand", [CLEANING, AT_SINK])
+@pytest.mark.parametrize(
+    ("seconds", "comes_from"), [(HOMEWARD_REPORT_SECONDS + 1, "visit"), (3, None)]
+)
+def test_a_visit_from_the_app_after_an_errand(
+    monkeypatch: pytest.MonkeyPatch,
+    errand: dict[str, Any],
+    seconds: float,
+    comes_from: str | None,
+) -> None:
+    """A short drive may be one home that was stopped, so it changes nothing."""
+    now = [100.0]
+    monkeypatch.setattr(outing, "monotonic", lambda: now[0])
+    trip = Trip(DOCKED, errand, STOPPED, DRIVING_OUT)
+    now[0] += seconds
+    trip.report(DRIVING_OUT | {"battery_percentage": 70}, STOPPED, DRIVING_HOME)
+    before = "clean" if errand is CLEANING else "sink"
+    assert trip.shown == (None, comes_from or before)
+
+
+def test_a_drive_from_a_visit_to_another_room_is_not_the_way_home() -> None:
+    trip = Trip(DOCKED, DRIVING_OUT, STOPPED, DRIVING_OUT)
+    assert trip.shown == (None, None)
+    trip.report(STOPPED, DRIVING_HOME)
+    assert trip.shown == (None, "visit")
 
 
 def test_nothing_is_said_about_what_home_assistant_did_not_see() -> None:

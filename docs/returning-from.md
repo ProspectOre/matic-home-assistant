@@ -13,7 +13,8 @@ schedule sent it out:
 | `visit` | was sent to a room or a spot, or took photos |
 
 It is empty when the robot isn't on its way home, and when Home Assistant didn't
-see what the robot did before, such as after a restart. It can follow the
+see what the robot did before, such as after a restart. If the Matic app sends the
+robot from the sink straight to a room, that drive says `sink` too. It can follow the
 returning state by a few seconds, so trigger on the attribute:
 
 ```yaml
