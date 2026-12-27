@@ -1242,6 +1242,7 @@
         'going_to': None,
         'previous_area': None,
         'recharge_and_resume': False,
+        'returning_from': None,
         'rooms': dict({
         }),
         'water_refill': None,

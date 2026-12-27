@@ -61,25 +61,26 @@ async def test_the_robot_parks_on_the_spot_facing_the_way_it_came(
 async def test_the_vacuum_says_where_it_is_going_until_it_arrives(
     hass: HomeAssistant, plan: PlanRun, robot: SimulatedRobot
 ) -> None:
-    async def reported(phase: Phase) -> tuple[str, str | None]:
+    async def reported(phase: Phase) -> tuple[str, str | None, str | None]:
         robot._set_phase(phase)
         await poll(hass, plan.entry, robot)
         state = hass.states.get(VACUUM)
         assert state is not None
-        return state.state, state.attributes["going_to"]
+        attributes = state.attributes
+        return state.state, attributes["going_to"], attributes["returning_from"]
 
     await plan.call(DOMAIN, "go_to_spot", **_spot(plan.entry))
     # The simulator arrives at once; a robot reports returning on the way.
-    assert await reported(Phase.RETURNING) == ("returning", "spot")
-    assert await reported(Phase.PARKED) == ("idle", None)
+    assert await reported(Phase.RETURNING) == ("returning", "spot", None)
+    assert await reported(Phase.PARKED) == ("idle", None, None)
     # Its own trip home after the wait is not the visit.
-    assert await reported(Phase.RETURNING) == ("returning", None)
+    assert await reported(Phase.RETURNING) == ("returning", None, "visit")
 
     await reported(Phase.PARKED)
     await plan.call(DOMAIN, "go_to_room", room="Study")
-    assert await reported(Phase.RETURNING) == ("returning", "room")
+    assert await reported(Phase.RETURNING) == ("returning", "room", None)
     await plan.call("vacuum", "return_to_base")
-    assert await reported(Phase.RETURNING) == ("returning", None)
+    assert await reported(Phase.RETURNING) == ("returning", None, "visit")
 
 
 async def test_a_robot_without_a_position_still_goes(

@@ -172,14 +172,13 @@ class MaticVacuum(MaticEntity, StateVacuumEntity):
         """Expose compact verified status for automations and templates."""
         state = self.session.state.value.operational
         floor_plan = self.session.floor.value
+        visit = self.session.visit
+        photo_trip = self._config_entry.runtime_data.photo_tours.running
         return {
             "recharge_and_resume": state.recharge_and_resume,
             "water_refill": state.activity.value if state.refill_trip else None,
-            "going_to": (
-                "photo"
-                if self._config_entry.runtime_data.photo_tours.running
-                else self.session.visit.going_to
-            ),
+            "going_to": "photo" if photo_trip else visit.going_to,
+            "returning_from": None if photo_trip else visit.returning_from,
             "previous_area": state.previous_area,
             "rooms": (
                 {room.id: room.name for room in floor_plan.rooms}

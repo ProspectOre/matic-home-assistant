@@ -7,6 +7,7 @@ import math
 from google.protobuf.message import DecodeError
 
 from .models import (
+    CLEAN_ENDED,
     LID_OPEN_ERROR,
     PARKED,
     CuesGestureStatus,
@@ -14,7 +15,6 @@ from .models import (
     CuesVoiceStatus,
     RobotOperationalState,
 )
-from .paused_returns import CLEAN_ENDED
 from .proto.hermes_pb2 import KabukiOutputWire
 from .telemetry_fields import (
     TELEMETRY_NESTED_MAX_BYTES,

@@ -47,6 +47,7 @@
   [robot command actions](robot-command-actions.md).
 - [Entities](entities.md) and the [entity reference](entity-reference.md).
 - [Automation events](automation-events.md).
+- [Why the robot is returning](returning-from.md).
 
 ## For contributors
 
@@ -59,7 +60,7 @@ Start with [Contributing](../CONTRIBUTING.md) and [Security](../SECURITY.md).
 | Words shown to users | [Copy style](copy-style.md) |
 | The robot's local protocol | [Robot protocol map](firmware-endpoint-map.md), [protocol notes](protocol-notes.md), [coverage](coverage-protocol.md), and the [pairing import contract](pairing-import-contract.md) |
 | Tests and what each one proves | [Testing](testing.md), the [plan run contract](e2e-contract.md), the [simulated robot](e2e-harness.md), the [installed check](installed-check.md), the [upgrade drill](upgrade-drill.md), the [map capacity lab](performance-map-lab.md) and the [map frame cost](performance-frame-cost.md) |
-| Reviews and releases | [Contributing](../CONTRIBUTING.md#changes-and-pull-requests), the [roadmap](roadmap.md), the [0.6 beta 1 notes](release-notes-0.6.0-beta1.md) and the [0.6 beta 2 notes](release-notes-0.6.0-beta2.md) |
+| Reviews and releases | [Contributing](../CONTRIBUTING.md#changes-and-pull-requests), the [roadmap](roadmap.md), the [0.6 beta 1 notes](release-notes-0.6.0-beta1.md), the [0.6 beta 2 notes](release-notes-0.6.0-beta2.md) and the [0.6 beta 3 notes](release-notes-0.6.0-beta3.md) |
 | The approved redesign, being built for 0.6 | [Redesign](redesign/README.md): [audit](redesign/audit.md), [structure](redesign/structure.md), [cleaning](redesign/cleaning.md), [map](redesign/map.md), [activity](redesign/activity.md), [Home Assistant's screens](redesign/home-assistant.md), [visual system](redesign/visual-system.md), [settings](redesign/settings.md) and [build plan](redesign/build-plan.md) |
 
 ## Older records
