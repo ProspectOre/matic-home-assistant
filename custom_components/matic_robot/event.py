@@ -1,4 +1,4 @@
-"""Matic Cues and cleaning run event entities."""
+"""Matic Cues, cleaning run and floor hazard event entities."""
 
 from __future__ import annotations
 
@@ -13,9 +13,15 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import MaticConfigEntry
-from .const import CUES_EVENT_TYPES, DOMAIN, RUN_EVENT_TYPES
+from .const import (
+    CUES_EVENT_TYPES,
+    DOMAIN,
+    EVENT_HAZARD_DETECTED,
+    RUN_EVENT_TYPES,
+)
 from .cues import CuesTransitions, MaticCuesEvent
 from .entity import MaticEntity
+from .floor_hazards import HAZARD_CELLS
 from .stores import Store
 
 PARALLEL_UPDATES = 0
@@ -30,6 +36,11 @@ RUN_DESCRIPTION = EventEntityDescription(
     translation_key="cleaning_run",
     event_types=list(RUN_EVENT_TYPES),
 )
+HAZARD_DESCRIPTION = EventEntityDescription(
+    key="floor_hazard",
+    translation_key="floor_hazard",
+    event_types=list(HAZARD_CELLS),
+)
 # The robot is the entity itself, so these name it only on the bus.
 _ROBOT_FIELDS = frozenset({ATTR_ENTITY_ID, ATTR_DEVICE_ID, "entry_id"})
 
@@ -39,8 +50,14 @@ async def async_setup_entry(
     entry: MaticConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Set up the Matic Cues and cleaning run event entities."""
-    async_add_entities([MaticCuesEventEntity(entry), MaticRunEventEntity(entry)])
+    """Set up the Matic Cues, cleaning run and floor hazard event entities."""
+    async_add_entities(
+        [
+            MaticCuesEventEntity(entry),
+            MaticRunEventEntity(entry),
+            MaticHazardEventEntity(entry),
+        ]
+    )
 
 
 class MaticCuesEventEntity(MaticEntity, EventEntity):
@@ -125,5 +142,42 @@ class MaticRunEventEntity(MaticEntity, EventEntity):
                 for key, value in event.data.items()
                 if key not in _ROBOT_FIELDS
             },
+        )
+        self.async_write_ha_state()
+
+
+class MaticHazardEventEntity(MaticEntity, EventEntity):
+    """Mirror this robot's floor hazard bus events, one event type per kind."""
+
+    entity_description = HAZARD_DESCRIPTION
+
+    def __init__(self, entry: MaticConfigEntry) -> None:
+        super().__init__(entry)
+        self._attr_unique_id = f"{self._matic_serial}_floor_hazard"
+
+    def _stores(self) -> Iterable[Store[Any]]:
+        return ()
+
+    async def async_added_to_hass(self) -> None:
+        """Listen for items this robot's map gained."""
+        await super().async_added_to_hass()
+        self.async_on_remove(
+            self.hass.bus.async_listen(
+                EVENT_HAZARD_DETECTED,
+                self._async_hazard_event,
+                event_filter=self._is_this_robot,
+            )
+        )
+
+    @callback
+    def _is_this_robot(self, data: Mapping[str, Any]) -> bool:
+        return bool(data["entry_id"] == self._config_entry.entry_id)
+
+    @callback
+    def _async_hazard_event(self, event: Event[Mapping[str, Any]]) -> None:
+        """Record what was found, and where."""
+        self._trigger_event(
+            event.data["kind"],
+            {key: event.data[key] for key in ("room_id", "room", "count")},
         )
         self.async_write_ha_state()

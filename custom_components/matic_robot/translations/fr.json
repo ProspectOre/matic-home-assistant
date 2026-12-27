@@ -105,7 +105,22 @@
     "v4_map_display": "Affichage de la carte",
     "v4_map_controls_loading": "Chargement des commandes de la carte…",
     "v4_map_controls_failed": "Les commandes de la carte ne se sont pas chargées.",
-    "v4_app_zones": "Zones",
+    "v4_layer_zones_hazards": "Zones et dangers au sol",
+    "v4_hazard_cord": "Câble",
+    "v4_hazard_cloth": "Tissu",
+    "v4_hazard_pet_waste": "Déjections d’animaux",
+    "v4_hazard_cord_in_one": "1 câble dans {place}",
+    "v4_hazard_cord_in": "{count} câbles dans {place}",
+    "v4_hazard_cloth_in_one": "1 morceau de tissu dans {place}",
+    "v4_hazard_cloth_in": "{count} morceaux de tissu dans {place}",
+    "v4_hazard_pet_waste_in_one": "Déjections d’animaux dans {place}",
+    "v4_hazard_pet_waste_in": "Déjections d’animaux à {count} endroits dans {place}",
+    "v4_hazards_first": "À ramasser d’abord",
+    "v4_hazard_room": "Pièce",
+    "v4_hazard_found": "Vu pour la première fois",
+    "v4_hazard_note": "Le robot a marqué ceci sur sa carte. Il disparaît d’ici quand vous appuyez sur Ramassé, ou dès que le robot voit un sol dégagé.",
+    "v4_hazard_picked_up": "Ramassé",
+    "v4_hazard_failed": "Home Assistant n’a pas pu l’enregistrer, donc l’objet est toujours sur la carte. Réessayez.",
     "v4_layers_enabled": "{count} sur {total} activés",
     "v4_reset_layers": "Réinitialiser les calques",
     "v4_retry_layer": "Réessayer avec {layer}",
@@ -2178,6 +2193,9 @@
       "battery": {
         "name": "Batterie"
       },
+      "floor_hazards": {
+        "name": "Dangers au sol"
+      },
       "active_cleaning_plan": {
         "name": "Plan de nettoyage actif"
       },
@@ -2347,6 +2365,18 @@
               "plan_finished": "Plan terminé",
               "plan_docked": "Plan terminé et robot à la base",
               "cleaning_finished": "Nettoyage terminé"
+            }
+          }
+        }
+      },
+      "floor_hazard": {
+        "name": "Danger au sol",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "pet_waste": "Déjections d’animaux",
+              "cord": "Câble",
+              "cloth": "Tissu"
             }
           }
         }

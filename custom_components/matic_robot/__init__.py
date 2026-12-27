@@ -53,6 +53,7 @@ from .frontend import (
     clear_slam_scene_cache,
     track_floor_layers,
 )
+from .hazard_tracker import HazardTracker
 from .live_coverage import LiveCoverage
 from .llm import async_register_matic_llm_api
 from .media_source import existing_photo_attachment_source
@@ -151,6 +152,7 @@ class MaticRuntimeData:
     viewpoints: Viewpoints
     photo_routes: PhotoRoutes
     plan_schedules: PlanSchedules
+    hazards: HazardTracker
     cleaning_mode: CleaningMode = CleaningMode.BOTH
     coverage_setting: CoverageSetting = CoverageSetting.OPTIMAL
     photo_tours: PhotoTours = field(default_factory=PhotoTours)
@@ -233,15 +235,21 @@ def _client(
     )
 
 
-async def _async_load_photo_places(
+async def _async_load_places(
     hass: HomeAssistant, entry: MaticConfigEntry
-) -> tuple[Viewpoints, PhotoRoutes]:
-    """Load the viewpoints and photo routes people saved for this robot."""
+) -> tuple[Viewpoints, PhotoRoutes, HazardTracker]:
+    """Load the saved viewpoints and photo routes, and the items on the floor."""
     viewpoints = Viewpoints(hass, entry.entry_id)
     await viewpoints.async_load()
     photo_routes = PhotoRoutes(hass, entry.entry_id)
     await photo_routes.async_load()
-    return viewpoints, photo_routes
+    hazards = _hazard_tracker(hass, entry)
+    await hazards.async_load()
+    return viewpoints, photo_routes, hazards
+
+
+def _hazard_tracker(hass: HomeAssistant, entry: MaticConfigEntry) -> HazardTracker:
+    return HazardTracker(hass, entry.entry_id, str(entry.data[CONF_SERIAL_NUMBER]))
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: MaticConfigEntry) -> bool:
@@ -303,7 +311,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: MaticConfigEntry) -> boo
             ),
         )
         await photos.async_load()
-        viewpoints, photo_routes = await _async_load_photo_places(hass, entry)
+        viewpoints, photo_routes, hazards = await _async_load_places(hass, entry)
         plan_schedules = PlanSchedules(hass, entry.entry_id)
         await plan_schedules.async_load()
         entry.async_on_unload(
@@ -325,6 +333,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: MaticConfigEntry) -> boo
             viewpoints,
             photo_routes,
             plan_schedules,
+            hazards,
             room_catalog=await async_load_floor_catalogs(hass, entry),
             cleaning_mode=CleaningMode(
                 entry.options.get(CONF_CLEANING_MODE, CleaningMode.BOTH)
@@ -527,5 +536,6 @@ async def async_remove_entry(hass: HomeAssistant, entry: MaticConfigEntry) -> No
     await async_remove_photos(hass, entry.entry_id)
     await Viewpoints(hass, entry.entry_id).async_remove()
     await PhotoRoutes(hass, entry.entry_id).async_remove()
+    await _hazard_tracker(hass, entry).async_remove()
     await PlanSchedules(hass, entry.entry_id).async_remove()
     await async_remove_floor_catalogs(hass, entry.entry_id)

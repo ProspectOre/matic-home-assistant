@@ -23,6 +23,7 @@ Each event's type is `matic_robot_` plus the name in the second column.
 | Plan finished | `plan_finished` | `entity_id`, `plan_id`, `run_id`, `outcome`, `reason_code`, `cause`, `provenance`, `terminal_activity`, times, room counts, sometimes `missing_rooms` |
 | Plan docked | `plan_docked` | `entity_id`, `plan_id`, `run_id`, `outcome`, `reason_code`, `terminal_activity`, `docked_at`, `provenance` |
 | Cleaning finished | `cleaning_finished` | `device_id`, `entry_id`, `started_at`, `ended_at`, `duration_seconds`, `completed`, `rooms`, `completed_rooms`, `room_durations`, `started_by`, `stop_reason` |
+| Floor hazard found | `hazard_detected` | `device_id`, `entry_id`, `kind` (`cord`, `cloth` or `pet_waste`), `room_id`, `room`, `count` |
 | Firmware changed | `firmware_changed` | `device_id`, `entry_id`, `previous_version`, `firmware_version` |
 | Firmware checked | `firmware_analyzed` | `entry_id`, `firmware_version`, `compatibility_status`, change counts |
 | Firmware report updated | `firmware_report_updated` | `entry_id`, `report_id`, `revision` |
@@ -59,6 +60,22 @@ docking, Plan docked includes `ending: smart_stop`, `cause: smart_stop` and
 the same target. When Smart Stop finishes the final target, the run keeps
 `outcome: completed`. If the robot is already docked at Plan finished,
 that event also carries the Smart Stop ending and target.
+
+## Floor hazards
+
+`hazard_detected` fires once for each kind and room when the robot's map
+gains a cord, cloth or pet waste. Home Assistant reads the map after each clean
+and when it starts, and compares it with what it already knew, so the event
+arrives a minute or so after a clean ends, not while the robot is out. What is
+already there the first time a map, or a part of it, is read is listed without
+an event. `room_id` and `room` are empty for an item outside every room.
+
+The robot's **Floor hazard** event entity (`event.matic_floor_hazard`) records
+the same event, with the kind as its event type, and the **Floor hazards**
+sensor (`sensor.matic_floor_hazards`) holds the current number, with each kind,
+room and count in its `hazards` attribute. Neither gives a position: only an
+administrator sees that, in [Matic Map](map.md#floor-hazards). The
+[Floor hazard alert](automation.md) blueprint sends the event to your phone.
 
 ## Run events in automations, the logbook and the dashboard
 

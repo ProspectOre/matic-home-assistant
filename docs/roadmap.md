@@ -30,6 +30,7 @@ list what has run on the
 | [Upgrade drill](upgrade-drill.md) on the final commit, and a backup restored on a real host (PRO-75) | 0.6 changes the saved-map store, and 0.5 can't read the new one |
 | [Installed check](installed-check.md) on the candidate (PRO-74) | Shows what a real host installed and loaded |
 | Live updates when messages are lost, or from a robot that never serves the state subscription (PRO-130, PRO-131) | Tested on the simulated robot only. Reconnects have been seen on a real robot |
+| [Floor hazards](map.md#floor-hazards) after a clean that meets a cable on a real floor: the pin sits where the cable is, and goes once it is picked up and the floor cleaned again (PRO-118) | Read from real maps, but the alert and the pin have only run on the simulated robot |
 | Matic Map on real phones and tablets, with a screen reader and at high zoom (PRO-144) | Browser tests emulate devices |
 | A home with several floors or several robots (PRO-138) | The [capacity lab](performance-map-lab.md) uses synthetic homes |
 

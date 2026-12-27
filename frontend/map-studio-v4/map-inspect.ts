@@ -1,6 +1,7 @@
 import { html, nothing, type TemplateResult } from "lit";
-import type { MapZoneOverlay, SceneModel } from "./backend-contracts";
+import type { FloorHazard, MapZoneOverlay, SceneModel } from "./backend-contracts";
 import type { DateFormat, Localize, NoticePlaceholders, WorkspaceIntent, WorkspaceState } from "./contracts";
+import { hazardLabel, pickUp, visibleHazards } from "./floor-hazards";
 import { icon, iconClose } from "./icons";
 import { formatList } from "./localize";
 import { formatDuration, formatRelativeDate } from "./time-formats";
@@ -30,6 +31,7 @@ export type Inspected =
   /** `spot` is the map key a tapped point belongs to; a room opened by a link has none. */
   | { readonly kind: "room"; readonly roomId: string; readonly at: MapPoint; readonly spot?: string; readonly stain?: StainDraft }
   | { readonly kind: "zone"; readonly zone: MapZoneOverlay; readonly at: MapPoint; readonly removal?: { readonly busy?: boolean; readonly problem?: string } }
+  | { readonly kind: "hazard"; readonly hazard: FloorHazard; readonly busy?: boolean }
   | { readonly kind: "trail"; readonly point: TrailPoint };
 
 /** Taps inspect the live map on home and in Cleaning history; the other workflows use them to pick. */
@@ -69,8 +71,8 @@ export const replayTap = (state: WorkspaceState, at: MapPoint, toScreen: (point:
 };
 
 /**
- * The topmost thing under a map point: the robot, then a trail point, a
- * robot zone and a room. `toScreen` projects a map point to CSS pixels.
+ * The topmost thing under a map point: the robot, then an item on the floor,
+ * a trail point, a robot zone and a room. `toScreen` projects a map point to CSS pixels.
  */
 export const inspectAt = (
   state: WorkspaceState,
@@ -83,6 +85,9 @@ export const inspectAt = (
   const pixels = pixelsFrom(at, toScreen);
   const position = canShowExactPose(state) && !replaying(state) ? state.resources.pose.value?.position : null;
   if (position && pixels(position[0], position[1]) < REACH_PIXELS) return { kind: "robot" };
+  const hazard = visibleHazards(state).map((item) => ({ item, distance: pixels(item.x, item.y) }))
+    .filter(({ distance }) => distance < REACH_PIXELS).sort((one, other) => one.distance - other.distance)[0];
+  if (hazard) return { kind: "hazard", hazard: hazard.item };
   // A past clean's trail moves its replay instead (replayTap).
   const nearest = trailVisible(state) && !replaying(state) ? nearestPoint(state.trail!, pixels) : null;
   if (nearest) return { kind: "trail", point: nearest };
@@ -152,6 +157,7 @@ export const stillInspectable = (state: WorkspaceState, inspected: Inspected): b
   switch (inspected.kind) {
     case "robot": return canShowExactPose(state) && !!state.resources.pose.value?.position;
     case "room": return !!state.resources.scene.value?.metadata.rooms.some((room) => room.id === inspected.roomId);
+    case "hazard": return visibleHazards(state).some(({ id }) => id === inspected.hazard.id);
     case "zone": return !!visibleZones(state)?.some((zone) => zone === inspected.zone
       || (!!zone.region && zone.region === inspected.zone.region));
   }
@@ -372,6 +378,29 @@ const zoneDetails = (context: InspectContext, inspected: Extract<Inspected, { ki
   };
 };
 
+const hazardDetails = (context: InspectContext, inspected: Extract<Inspected, { kind: "hazard" }>): Details => {
+  const { state, t, dates, backend, inspect, current, close, intent } = context;
+  const { hazard, busy = false } = inspected;
+  const entryId = state.selection.entryId;
+  const done = async (): Promise<void> => {
+    const waiting: Inspected = { kind: "hazard", hazard, busy: true };
+    inspect(waiting);
+    const saved = await pickUp(backend!, entryId!, hazard.id);
+    if (!saved) intent({ type: "set-notice", notice: { tone: "error", key: "v4_hazard_failed", fallback: "Home Assistant couldn't save that, so the item is still on the map. Try again." } });
+    if (current() !== waiting) return;
+    if (saved) close();
+    else inspect({ kind: "hazard", hazard });
+  };
+  return {
+    title: hazardLabel(hazard.kind, t),
+    rows: [...hazard.room ? [[t("v4_hazard_room", "Room"), hazard.room] as const] : [],
+      [t("v4_hazard_found", "First seen"), formatRelativeDate(hazard.foundAt, dates)]],
+    note: t("v4_hazard_note", "The robot marked this on its map. It goes from here when you press Picked up, or once the robot sees a clear floor."),
+    actions: backend && entryId && state.host.connected
+      ? [button(t("v4_hazard_picked_up", "Picked up"), () => void done(), busy, undefined, "ms-btn--primary")] : [],
+  };
+};
+
 const trailDetails = (context: InspectContext, inspected: Extract<Inspected, { kind: "trail" }>): Details | null => {
   const { state, t, dates, inspect } = context;
   const place = trailPlace(state, inspected);
@@ -429,6 +458,7 @@ export const inspectPanel = (context: InspectContext) => {
   const details = inspected.kind === "robot" ? robotDetails(context)
     : inspected.kind === "room" ? roomDetails(context, inspected)
       : inspected.kind === "zone" ? zoneDetails(context, inspected)
+        : inspected.kind === "hazard" ? hazardDetails(context, inspected)
         : trailDetails(context, inspected);
   if (!details) return nothing;
   // One fact reads beside the name, so the card covers less of the map.
@@ -447,7 +477,7 @@ export const inspectPanel = (context: InspectContext) => {
       .inspect-actions:empty { display: none; }
       .inspect-actions > :is(.ms-btn--primary, .ms-btn--secondary) { flex: 1 1 40%; }
     </style>
-    <section ${keepInView(inspected, inspected.kind === "robot" ? null : inspected.kind === "zone" ? inspected.at : inspectMarker(context.state, inspected), !!details.edit)}
+    <section ${keepInView(inspected, inspected.kind === "robot" ? null : inspected.kind === "zone" ? inspected.at : inspected.kind === "hazard" ? inspected.hazard : inspectMarker(context.state, inspected), !!details.edit)}
       class="inspect ms-surface ms-surface--floating" data-inspect=${inspected.kind} aria-labelledby="inspect-title">
       <header>
         <h2 id="inspect-title" aria-live="polite">${details.title}</h2>

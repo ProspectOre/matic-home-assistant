@@ -55,11 +55,11 @@ Select **Exit full map** to bring back the panel.
   a preview appears while the detail fills in.
 - **Layers** counts the switches that are on, even when a layer has no data yet.
   Each browser remembers your choices per robot.
-  **Room names** and **Zones** start on. Hiding zones leaves the robot’s restrictions in place.
+  **Room names** and **Zones and floor hazards** start on. Hiding zones leaves the robot’s restrictions in place.
   **Robot trail**, **Carpet** and **Wi-Fi signal** start off. A trail
   appears as the robot moves. If a layer fails to load, choose **Try again**
   beneath it. **Reset** restores defaults for the layers listed.
-- **Map key** identifies carpet, vent, zone and trail outlines.
+- **Map key** identifies carpet, vent, zone and trail outlines, and floor hazards.
 
 To close **Map options**, select **×**, tap outside or press **Escape**. On a phone, the panel returns to its previous height.
 
@@ -75,6 +75,8 @@ The card's actions match what the robot is doing:
   while **Carpet** is on. Choose **Clean**, or, at the ringed point, **Go to this
   spot** or [**Clean a stain**](robot-command-actions.md#clean-a-stain). Links offer **Go to room**.
 - **Zone**: its kind, what the robot does there, size and rooms.
+- **Floor hazard**: a cord, cloth or pet waste, its room, when it was first seen and
+  **Picked up**.
 - **Trail point**: when the robot was there, by the robot's own clock, how far
   into the clean that was, and **Earlier point** and **Later point** to step
   along the path, which a ring marks. The trail's colour runs through the whole
@@ -108,6 +110,23 @@ The card's actions match what the robot is doing:
 
 No-go, stair and pass-through zones show in the Matic app's colours. To add or
 remove one, see [Zones](zones.md).
+
+## Floor hazards
+
+While it cleans, the robot marks cords, cloth and pet waste on its own map. The
+Matic app doesn't show them. Matic Map does, as yellow pins, and a plan's page
+starts with **Pick up first** when some lie where it will clean, such as "2
+cords in Living Room".
+
+Home Assistant reads the marks after each clean, so a new pin appears a minute
+or so after the clean ends. A pin goes once the robot marks that floor as clear. To hide one
+sooner, tap it and choose **Picked up**; it stays hidden until the robot has seen
+the floor clear there, and a cord found in the same place after that is a new pin.
+The robot can be wrong or miss something, so a clear map doesn't promise a clear
+floor.
+
+To hear about new ones, use the [Floor hazard alert](automation.md) blueprint or
+the [events and entities](automation-events.md#floor-hazards) behind it.
 
 ## Activity
 

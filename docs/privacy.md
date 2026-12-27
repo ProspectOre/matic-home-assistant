@@ -34,6 +34,7 @@ recovery. A draft contains the latest shape, without its undo history.
 | --- | --- |
 | Local credential, endpoint, certificate identity, and the robot's Bluetooth address | Home Assistant config entry |
 | Plans and their schedules, room preferences, cleaning routine progress, room duration history, results, custom-area geometry, and a running plan's restart checkpoint | Private integration storage |
+| Cords, cloth and pet waste on the floor | Private integration storage: kind, position and when first seen, for up to 100 items on each of 8 maps. Entities and events name only the kind, room and count; positions go to administrators in Matic Map |
 | Wi-Fi survey readings | Private integration storage; mean signal per one-foot (30 cm) map cell, up to 4,096 cells on each of 8 floors. Network names are not stored |
 | Current photographic map and saved map history | Private integration storage; the current map holds up to 4,096 pages per layer and 64 MiB of raw page data, and history is capped at 12 scenes and 48 MiB |
 | Robot camera photos | On the robot, and copied to `matic_robot/photos` in the Home Assistant configuration folder, outside `www`, for up to 30 days and 500 MB. Album, capture time and where the robot was are in private integration storage; never in the Recorder |

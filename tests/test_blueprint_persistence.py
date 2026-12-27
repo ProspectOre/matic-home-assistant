@@ -137,6 +137,13 @@ def inputs_for(filename: str) -> dict[str, Any]:
             "firmware_sensor": FIRMWARE,
             "notify_service": "notify.blueprint_test_phone",
         }
+    if filename == "floor_hazard_alert.yaml":
+        return {
+            "vacuum": VACUUM,
+            "phone_app": False,
+            "photo": True,
+            "notify_service": "notify.blueprint_test_phone",
+        }
     if filename == "photo_on_alert.yaml":
         return {
             "vacuum": VACUUM,
@@ -174,6 +181,19 @@ async def fire_source_trigger(hass: HomeAssistant, filename: str) -> None:
         hass.states.async_set(PERSON, "Work")
     elif filename == "pet_aware.yaml":
         hass.states.async_set(PET, "off")
+    elif filename == "floor_hazard_alert.yaml":
+        vacuum = er.async_get(hass).async_get(VACUUM)
+        assert vacuum is not None
+        hass.bus.async_fire(
+            "matic_robot_hazard_detected",
+            {
+                "device_id": vacuum.device_id,
+                "kind": "pet_waste",
+                "room_id": "kitchen",
+                "room": "Kitchen",
+                "count": 1,
+            },
+        )
     elif filename == "photo_on_alert.yaml":
         hass.states.async_set(LEAK, "on", {"friendly_name": "Sink leak"})
     elif filename == "firmware_intelligence.yaml":
@@ -218,7 +238,7 @@ async def test_import_save_reload_and_source_trigger(
 ) -> None:
     """Exercise the same native import/save APIs used by the blueprint UI."""
     calls = await prepare_api(hass, tmp_path)
-    if filename == "firmware_intelligence.yaml":
+    if filename in {"firmware_intelligence.yaml", "floor_hazard_alert.yaml"}:
         register_firmware_device(hass)
     assert await async_setup_component(hass, "websocket_api", {})
     assert automation_config.async_setup(hass)
@@ -281,6 +301,13 @@ async def test_import_save_reload_and_source_trigger(
             "message": "Hall: A wet patch is visible.",
             "data": {},
         }
+    elif filename == "floor_hazard_alert.yaml":
+        assert [(call.domain, call.service) for call in calls] == [
+            ("notify", "blueprint_test_phone"),
+            ("matic_robot", "run_photo_tour"),
+            ("notify", "blueprint_test_phone"),
+        ]
+        assert calls[1].data["stops"] == [{"room": "kitchen"}]
     elif filename == "photo_on_alert.yaml":
         assert [(call.domain, call.service) for call in calls] == [
             ("notify", "blueprint_test_phone"),

@@ -69,13 +69,13 @@ class FloorTypeLayer:
     truncated: bool
 
 
-def floor_type_layer(
+def merged_semantic_pages(
     pages: Iterable[SlamSemanticTile],
     overrides: Iterable[SlamSemanticTile] = (),
     *,
     mission: str,
-) -> FloorTypeLayer:
-    """Merge the floor's semantic pages and outline each drawn class."""
+) -> dict[tuple[int, int], np.ndarray]:
+    """Return the floor's pages as rows of cells, with the overrides applied."""
     merged: dict[tuple[int, int], np.ndarray] = {}
     for page in pages:
         if page.mission_token == mission:
@@ -88,6 +88,17 @@ def floor_type_layer(
         np.copyto(base, cells, where=cells != 0)
     if len(merged) > MAX_SLAM_TILES:
         raise DecodeError("too many semantic pages")
+    return merged
+
+
+def floor_type_layer(
+    pages: Iterable[SlamSemanticTile],
+    overrides: Iterable[SlamSemanticTile] = (),
+    *,
+    mission: str,
+) -> FloorTypeLayer:
+    """Merge the floor's semantic pages and outline each drawn class."""
+    merged = merged_semantic_pages(pages, overrides, mission=mission)
     if not merged:
         return FloorTypeLayer(dict.fromkeys(FLOOR_LAYER_KINDS, ()), 0, False)
 

@@ -394,7 +394,7 @@ test("Layers explains hidden restrictions and empty data without changing contro
   await openLayers(panel);
   const zones = quick(panel, "zones");
   await zones.tap();
-  await expect(zones).toHaveAccessibleName("Zones");
+  await expect(zones).toHaveAccessibleName("Zones and floor hazards");
   await expect(zones).toHaveAccessibleDescription("Hidden on the map. Restrictions still apply.");
   await zones.tap();
   await expect(zones).toHaveAccessibleDescription("");

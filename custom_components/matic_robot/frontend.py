@@ -20,6 +20,7 @@ from .cleaning_options_view import MaticCleaningOptionsView
 from .const import DOMAIN, MATIC_MAP_URL_PATH
 from .daily_limit_view import MaticDailyLimitView
 from .floor_layers import MaticFloorLayersView
+from .hazard_view import MaticFloorHazardView
 from .household_map import MaticHouseholdMapView
 from .motion_status_view import MaticMotionStatusView
 from .names_view import MaticNamesView
@@ -130,6 +131,10 @@ async def async_register_frontend(hass: HomeAssistant) -> None:
     # Photo links work in notifications without the frontend.
     hass.http.register_view(MaticRobotPhotoView)
     hass.http.register_view(MaticRobotPhotoPreviewView)
+    # So do alerts about what lies on the floor.
+    floor_layers_view = MaticFloorLayersView()
+    hass.data[DATA_FLOOR_LAYERS_VIEW] = floor_layers_view
+    hass.http.register_view(floor_layers_view)
     if frontend.DATA_EXTRA_MODULE_URL not in hass.data:
         return
     if not PANEL_BUILT:
@@ -166,8 +171,6 @@ async def async_register_frontend(hass: HomeAssistant) -> None:
     )
     scene_view = MaticSlamSceneView()
     hass.data[DATA_SLAM_SCENE_VIEW] = scene_view
-    floor_layers_view = MaticFloorLayersView()
-    hass.data[DATA_FLOOR_LAYERS_VIEW] = floor_layers_view
     run_thumbnail_view = MaticRunThumbnailView()
     hass.data[DATA_RUN_THUMBNAIL_VIEW] = run_thumbnail_view
     hass.http.register_view(scene_view)
@@ -203,7 +206,7 @@ async def async_register_frontend(hass: HomeAssistant) -> None:
     hass.http.register_view(MaticPhotoStarView)
     hass.http.register_view(MaticPhotoDeleteView)
     hass.http.register_view(MaticNamesView)
-    hass.http.register_view(floor_layers_view)
+    hass.http.register_view(MaticFloorHazardView)
     hass.http.register_view(run_thumbnail_view)
     frontend.add_extra_js_url(hass, MATIC_ICONS_PATH)
     frontend.add_extra_js_url(hass, MATIC_MAP_CARD_PATH)

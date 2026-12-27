@@ -68,6 +68,7 @@ EVENT_PLAN_FINISHED: Final = f"{DOMAIN}_plan_finished"
 EVENT_PLAN_DOCKED: Final = f"{DOMAIN}_plan_docked"
 EVENT_ACTIVITY_OBSERVED: Final = f"{DOMAIN}_activity_observed"
 EVENT_CUES: Final = f"{DOMAIN}_cues"
+EVENT_HAZARD_DETECTED: Final = f"{DOMAIN}_hazard_detected"
 
 # Run lifecycle bus events, as `matic_robot_<type>`. Every one but
 # cleaning_finished, the robot's own record, names the robot's vacuum entity.

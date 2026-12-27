@@ -527,6 +527,7 @@ def test_blueprint_scanner_reads_every_blueprint() -> None:
     files = {
         "clean_when_away.yaml",
         "firmware_intelligence.yaml",
+        "floor_hazard_alert.yaml",
         "pet_aware.yaml",
         "photo_on_alert.yaml",
         "photo_route.yaml",

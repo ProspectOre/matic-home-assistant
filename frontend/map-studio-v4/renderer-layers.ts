@@ -1,5 +1,6 @@
 import type { WorkspaceIntent, WorkspaceState } from "./contracts";
 import { drawViewpoints } from "./photo-marks";
+import { drawHazards } from "./floor-hazards";
 import { drawInspectMarker, replayTap } from "./map-inspect";
 import type { RendererCamera } from "./renderer-camera";
 import type { AreaCircle, SceneRoom } from "./backend-contracts";
@@ -321,6 +322,7 @@ export function drawMapMarkers(
   drawTrailArrows(context, state, palette, camera.viewport, camera.viewport.height / camera.visibleMeters, (x, y) => project(x, y, 0, false));
   if (state.workflow === "areas") drawAreas(context, state, palette, project);
   drawStairMarks(context, state, project);
+  drawHazards(context, state, (x, y) => project(x, y, 0, true));
   drawViewpoints(context, state, palette, project);
   if (inspected) drawInspectMarker(context, inspected, palette, (x, y) => project(x, y, 0, false));
   if (state.seen) drawLastSeenDuringRun(context, state, palette, project, lastSeenLabel, camera.viewport.width);

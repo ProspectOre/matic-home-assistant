@@ -24,11 +24,12 @@ are disabled by default; enable them from the device's entity list.
 | Take photo · Latest photo | `button.matic_take_photo` · `image.matic_latest_photo` | on |
 | One button per saved [photo trip](photo-routes.md) | `button.matic_photo_route_…` | on |
 | Schedules | `calendar.matic_native_schedules` | on |
-| Cues · Cleaning run | `event.matic_cues` · `event.matic_cleaning_run` | on |
+| Cues · Cleaning run · Floor hazard | `event.matic_cues` · `event.matic_cleaning_run` · `event.matic_floor_hazard` | on |
 | Firmware | `update.matic_firmware` | on |
 | Battery | `sensor.matic_battery` | on |
 | Current room | `sensor.matic_current_area` | on |
 | Rooms cleaned by plans | `sensor.matic_cleaning_history` | on |
+| Floor hazards: cords, cloth and pet waste [on the map](automation-events.md#floor-hazards) | `sensor.matic_floor_hazards` | on |
 | Active cleaning plan | `sensor.matic_active_cleaning_plan` | on |
 | Current room active cleaning time | `sensor.matic_current_room_active_time` | on |
 | Current room expected duration | `sensor.matic_current_room_expected_duration` | on |
