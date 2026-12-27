@@ -112,13 +112,22 @@ def test_a_trip_after_a_clean_is_not_yet_the_way_home() -> None:
 
 
 @pytest.mark.parametrize(
-    ("destination", "comes_from"),
-    [("sink", "sink"), ("room", "visit"), ("spot", "visit"), ("viewpoint", "visit")],
+    ("destination", "there", "comes_from"),
+    [
+        ("sink", AT_SINK, "sink"),
+        ("sink", STOPPED, "clean"),
+        ("room", STOPPED, "visit"),
+        ("spot", STOPPED, "visit"),
+        ("viewpoint", STOPPED, "visit"),
+    ],
 )
 def test_a_trip_home_assistant_sent(
-    monkeypatch: pytest.MonkeyPatch, destination: str, comes_from: str
+    monkeypatch: pytest.MonkeyPatch,
+    destination: str,
+    there: dict[str, Any],
+    comes_from: str,
 ) -> None:
-    """The arrival counts even if the robot has no code for the wait."""
+    """A sink trip stopped on the way leaves the clean before it."""
     now = [100.0]
     monkeypatch.setattr(outing, "monotonic", lambda: now[0])
     trip = Trip(DOCKED, CLEANING, STOPPED)
@@ -126,7 +135,7 @@ def test_a_trip_home_assistant_sent(
     trip.report(DRIVING_OUT)
     assert trip.shown == (destination, None)
     now[0] += HOMEWARD_REPORT_SECONDS + 1
-    trip.report(STOPPED, DRIVING_HOME)
+    trip.report(there, DRIVING_HOME)
     assert trip.shown == (None, comes_from)
 
 

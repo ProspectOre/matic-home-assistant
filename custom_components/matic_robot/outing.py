@@ -34,8 +34,13 @@ class Outing:
         self._outbound_since: float | None = None
 
     def arrived(self, destination: str) -> None:
-        """Note that the robot reached a place Home Assistant sent it to."""
-        self._errand = Errand.SINK if destination == "sink" else Errand.VISIT
+        """Note that the robot ended a trip Home Assistant sent it on.
+
+        A trip to the sink counts once the robot reports that it waits there,
+        because it can also be stopped on the way.
+        """
+        if destination != "sink":
+            self._errand = Errand.VISIT
         # This drive is accounted for.
         self._outbound_since = None
 
