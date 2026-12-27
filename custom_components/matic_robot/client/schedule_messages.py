@@ -16,7 +16,7 @@ from uuid import UUID, uuid4
 from google.protobuf.message import DecodeError
 
 from .cleaning_goals import decode_cleaning_goals
-from .cleaning_schedule import WEEKDAYS, decode_weekly
+from .cleaning_schedule import ENABLED, SUGGESTED, WEEKDAYS, decode_weekly
 from .commands import (
     CleaningMode,
     CoverageSetting,
@@ -262,16 +262,35 @@ def with_cleaning(
     )
 
 
+def with_suggestion_used(event: bytes) -> bytes:
+    """Turn a suggested cleaning event on and leave the rest as it is.
+
+    It becomes the event of a schedule that was added switched on.
+    """
+    fields = _app_fields(event)
+    if [field.number for field in fields].count(SUGGESTED) != 1:
+        raise DecodeError("the schedule is not a suggestion")
+    kept = [field for field in fields if field.number not in (3, SUGGESTED)]
+    used = [*kept, WireField(3, 0, 1), WireField(ENABLED, 2, b"")]
+    return b"".join(wire_field(f) for f in sorted(used, key=lambda f: f.number))
+
+
 def with_refill_enabled(event: bytes, enabled: bool) -> bytes:
     """Turn a refill event on or off and leave the rest as it is."""
     return _replaced(event, {6: int(enabled)})
 
 
-def _replaced(message: bytes, values: Mapping[int, bytes | int]) -> bytes:
-    """Replace fields the message holds once; keep every other byte."""
+def _app_fields(message: bytes) -> tuple[WireField, ...]:
+    """Read a message whose fields give back exactly its bytes."""
     fields = decode_fields(message)
     if b"".join(wire_field(field) for field in fields) != message:
         raise DecodeError("the message is not written as the app writes it")
+    return fields
+
+
+def _replaced(message: bytes, values: Mapping[int, bytes | int]) -> bytes:
+    """Replace fields the message holds once; keep every other byte."""
+    fields = _app_fields(message)
     for number in values:
         if [field.number for field in fields].count(number) != 1:
             raise DecodeError(f"protobuf field {number} is not there once")

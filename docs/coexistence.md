@@ -105,7 +105,8 @@ twice. Deleting a map, deleting a floor and factory reset stay in the app.
   Closing the viewer or the page does not stop a deletion under way.
 - **Schedules.** One that changed after the person saw it is left alone, and
   removing one asks first, because it can't be undone. A change keeps everything
-  else the app stored in the schedule. Its rooms and cleaning mode can change only
+  else the app stored in the schedule. Using a suggested schedule turns on the
+  one the robot holds instead of adding a copy. Its rooms and cleaning mode can change only
   when encoding them again gives the stored bytes; otherwise they stay as they
   are, and Matic Map says so. A schedule whose state or key this version doesn't
   know is listed but not changed.

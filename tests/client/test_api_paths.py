@@ -1665,7 +1665,7 @@ def test_decode_text_field_rejects_non_bytes_payloads() -> None:
     [
         (_bfield(8, b""), True),
         (_bfield(9, b""), False),
-        (_bfield(10, b""), None),
+        (_bfield(10, b""), False),
         (_bfield(11, b""), None),
         (b"", None),
         (_vfield(3, 1), True),
@@ -1674,7 +1674,7 @@ def test_decode_text_field_rejects_non_bytes_payloads() -> None:
         (_bfield(3, b""), None),
         (_vfield(3, 1) + _vfield(3, 0), None),
         (_vfield(3, 1) + _bfield(9, b""), False),
-        (_vfield(3, 1) + _bfield(10, b""), None),
+        (_vfield(3, 1) + _bfield(10, b""), False),
         (_bfield(8, b"") + _bfield(9, b""), None),
         (_bfield(8, b"") + _bfield(8, b""), None),
         (_vfield(8, 1), None),

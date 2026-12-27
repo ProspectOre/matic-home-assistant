@@ -17,7 +17,7 @@ const row = (changes) => ({
 const SCHEDULES = [
   row({}),
   row({ id: "0b", name: null, enabled: false, weekdays: ["monday", "friday"], minute: 1110, timezone: "Asia/Tokyo", cleaning_mode: null, rooms: ["Hall"], room_count: 3 }),
-  row({ id: "0c", name: "Suggested", enabled: null, editable: false, rooms: [], room_count: 1 }),
+  row({ id: "0c", name: "Unknown", enabled: null, editable: false, rooms: [], room_count: 1 }),
 ];
 
 // A Friday, 8:30 AM where every schedule without a time zone of its own runs.
@@ -127,9 +127,9 @@ test("schedules show their days, time and rooms, and a switch turns one off @mob
   await expect(unnamed).toHaveAttribute("aria-checked", "false");
   await expect(unnamed).toHaveAccessibleDescription(/^Mon and Fri at 6:30\sPM \(Asia\/Tokyo\) 3 rooms$/);
   // One no edit can name, or whose state is unknown.
-  await expect(section.getByRole("listitem").filter({ hasText: "Suggested Every day" })).toContainText("can only be changed in the Matic app");
+  await expect(section.getByRole("listitem").filter({ hasText: "Unknown Every day" })).toContainText("can only be changed in the Matic app");
   await expect(section.getByRole("switch")).toHaveCount(2);
-  await expect(section.getByRole("button", { name: "Change Suggested" })).toHaveCount(0);
+  await expect(section.getByRole("button", { name: "Change Unknown" })).toHaveCount(0);
 
   await morning.click();
   await expect(morning).toHaveAttribute("aria-checked", "false");
@@ -399,4 +399,41 @@ test("a floor without a sink location says why no refill can be added", async ({
   await expect(section.getByRole("button", { name: "Save" })).toBeDisabled();
   await section.getByRole("button", { name: "Rooms", exact: true }).click();
   await expect(section.getByRole("button", { name: "Save" })).toBeEnabled();
+});
+
+test("a suggested schedule runs only once someone uses it @mobile", async ({ page }) => {
+  const suggestion = { enabled: false, suggested: true, weekdays: ["saturday"] };
+  const section = await openSchedules(page, [
+    row({ name: "Evening", minute: 1110 }),
+    row({ id: "0b", name: "Kitchen", rooms: ["Kitchen"], room_count: 1, ...suggestion }),
+    row({ id: "0c", name: "Hall", rooms: ["Hall"], room_count: 1, ...suggestion }),
+  ]);
+  const suggested = section.getByRole("region", { name: "Suggested" });
+  await expect(suggested).toContainText("The robot doesn't run these until you use them.");
+  await expect(suggested.getByRole("listitem")).toHaveCount(2);
+  await expect(suggested).not.toContainText("runs these by itself");
+  await expect(section.getByRole("switch")).toHaveCount(1);
+  const week = section.getByRole("list", { name: "This week" });
+  await expect(week).not.toContainText("Kitchen");
+
+  const use = suggested.getByRole("button", { name: "Use Kitchen" });
+  await expect(use).toHaveAccessibleDescription(/^Saturday at 8:00\sAM Vacuum$/);
+  await use.click();
+  await expect(section.getByRole("status")).toHaveText("Kitchen is now on.");
+  await expect(section.getByRole("switch", { name: "Kitchen" })).toHaveAttribute("aria-checked", "true");
+  await expect(week).toContainText("Kitchen");
+
+  // Another time can be chosen first; a removal says what it removes.
+  await suggested.getByRole("button", { name: "Change Hall" }).click();
+  await section.locator("[data-remove]").click();
+  await section.getByRole("group", { name: /^Remove the suggestion Hall/ }).getByRole("button", { name: "Keep schedule" }).click();
+  await section.getByLabel("Time").fill("09:30");
+  await section.getByRole("button", { name: "Save and turn on" }).click();
+  await expect(section.getByRole("status")).toHaveText("Hall is now on.");
+  await expect(suggested).toHaveCount(0);
+  await expect(section.getByRole("switch", { name: "Hall" })).toHaveAttribute("aria-checked", "true");
+  expect(await edits(page)).toEqual([
+    ["PUT", { id: "0b", revision: "1", enabled: true }],
+    ["PUT", expect.objectContaining({ id: "0c", revision: "1", weekdays: ["saturday"], minute: 570 })],
+  ]);
 });

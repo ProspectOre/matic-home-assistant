@@ -483,6 +483,8 @@ class CleaningSchedule:
     room_ids: tuple[str, ...]
     # "vacuum", "mop" or "vacuum_and_mop" from the schedule's cleaning goals.
     cleaning_mode: str | None = None
+    # Proposed by the Matic app and not in use, so ``enabled`` is False.
+    suggested: bool = False
 
     @property
     def time(self) -> str | None:

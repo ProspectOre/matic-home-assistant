@@ -78,7 +78,7 @@ needs a recording or the app's own text.
 | --- | --- | --- |
 | `8`, empty message | Enabled | true |
 | `9`, empty message | Disabled | false |
-| `10`, empty message | Suggested | unknown |
+| `10`, empty message | Suggested | false, with `suggested` set. App 1.189.2 counts it as off, and its switch turns it on with the flip below |
 
 - Field `11` is unrelated. Top-level field `3` is an older enabled flag, used
   only when none of the three markers is present. Missing, conflicting or

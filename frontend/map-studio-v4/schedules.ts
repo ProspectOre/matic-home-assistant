@@ -12,7 +12,7 @@ import { messageStyles } from "./message-styles";
 import { PageHistory } from "./page-history";
 import { formatNumber, type Translate } from "./plan-copy";
 import { moreInfo } from "./robot-details";
-import { planList, robotList, runs, scheduleIcon, trouble, type Choice, type PlanList, type RobotList, type Schedule, type ScheduleKind } from "./schedule-data";
+import { isSuggested, planList, robotList, runs, scheduleIcon, trouble, type Choice, type PlanList, type RobotList, type Schedule, type ScheduleKind } from "./schedule-data";
 import { LazyChunk, chunkStatus, reloadInto } from "./lazy-chunk";
 import type { ScheduleDraft, ScheduleForm } from "./schedule-form";
 import { WEEKDAYS, nextRun, nextText, otherZone, timeParts, todayName, weekdayName, whenText } from "./schedule-times";
@@ -82,7 +82,9 @@ h3:focus { outline: none; }
 .ms-group > li { display: flex; align-items: center; }
 .ms-group > li > .ms-row { flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
 .ms-group > li:not(:has(.ms-row__lead)) { padding-inline: var(--ms-space-4); }
-.ms-switch { margin-inline-end: var(--ms-space-3); }
+.ms-switch, .use { flex: none; margin-inline-end: var(--ms-space-3); }
+.suggested { display: grid; gap: var(--ms-space-2); }
+.suggested > h4 { font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
 /* One that only the Matic app can change opens nothing. */
 div.ms-row { pointer-events: none; }
 .trouble { color: var(--ms-text); }
@@ -292,8 +294,14 @@ li[data-off] .ms-row__lead { color: var(--ms-text-quiet); background: var(--ms-s
     if (!editing) return;
     const settled = editing === "new"
       ? await this.#change(kind, "POST", fields, this.#t("v4_schedule_added", "The schedule was added."))
-      : await this.#change(kind, "PUT", { ...this.#key(editing), ...fields }, this.#t("v4_schedule_saved", "The schedule was changed."));
+      : await this.#change(kind, "PUT", { ...this.#key(editing), ...fields },
+        isSuggested(editing) ? this.#used(editing) : this.#t("v4_schedule_saved", "The schedule was changed."));
     this.#finish(editing, settled, "[data-save]");
+  }
+
+  /** What to say once a suggestion runs like any other schedule. */
+  #used(suggestion: Schedule): string {
+    return this.#t("v4_schedule_used", "{name} is now on.", { name: this.#name(suggestion) });
   }
 
   /** The form closes once its change is settled; what was entered stays while nothing was sent. */
@@ -444,9 +452,11 @@ li[data-off] .ms-row__lead { color: var(--ms-text-quiet); background: var(--ms-s
           // Until the list is read again, this one's revision may be out of date.
           if (!this.#busy) this.#edit(schedule);
         }}>${lead}${body}</button>
-      <button class="ms-switch" type="button" role="switch" aria-labelledby=${`name-${index}`} aria-describedby=${`detail-${index}`}
+      ${isSuggested(schedule) ? html`<button class="use ms-btn ms-btn--secondary" type="button" aria-label=${this.#t("v4_schedule_use_named", "Use {name}", { name })} aria-describedby=${`detail-${index}`} ?disabled=${this.#held(schedule.kind)}
+        @click=${() => void this.#change(schedule.kind, "PUT", { ...this.#key(schedule), enabled: true }, this.#used(schedule))}>${this.#t("v4_schedule_use", "Use")}</button>`
+      : html`<button class="ms-switch" type="button" role="switch" aria-labelledby=${`name-${index}`} aria-describedby=${`detail-${index}`}
         aria-checked=${String(schedule.enabled)} aria-disabled=${String(this.#held(schedule.kind))}
-        @click=${() => void this.#change(schedule.kind, "PUT", { ...this.#key(schedule), enabled: !schedule.enabled })}></button>
+        @click=${() => void this.#change(schedule.kind, "PUT", { ...this.#key(schedule), enabled: !schedule.enabled })}></button>`}
     </li>`;
   }
 
@@ -475,6 +485,8 @@ li[data-off] .ms-row__lead { color: var(--ms-text-quiet); background: var(--ms-s
       <p>${this.#t("v4_schedules_none", "Nothing is scheduled yet. Choose a plan, rooms or a water refill, and the days and time it starts.")}</p>
       ${this.#choices() ? this.#add(true) : html`<p>${this.#t("v4_no_rooms_plans", "Name rooms in the Matic app to see them here.")}</p>`}</div>`;
     const soonest = this.#soonest();
+    const suggested = schedules.filter(isSuggested);
+    const own = schedules.filter((schedule) => !isSuggested(schedule));
     return html`<section class="now" aria-labelledby="next">
         <div><h4 class="ms-meta" id="next">${soonest?.run.kind === "refill" ? this.#t("v4_schedule_next_refill", "Next water refill") : this.#t("v4_home_robot_schedule", "Next clean")}</h4>
           ${soonest ? html`<strong>${nextText(this.#t, soonest.run, soonest.days, this.dates)}</strong>
@@ -483,9 +495,12 @@ li[data-off] .ms-row__lead { color: var(--ms-text-quiet); background: var(--ms-s
               <p class="ms-meta">${this.#t("v4_schedules_off_detail", "Turn on a schedule below to use it.")}</p>`}</div>
         ${soonest ? html`${this.#week(schedules)}${this.#zones(schedules)}` : nothing}
       </section>
-      <ul class="ms-group">${schedules.map((schedule, index) => this.#schedule(schedule, index))}</ul>
+      ${own.length ? html`<ul class="ms-group">${own.map((schedule, index) => this.#schedule(schedule, index))}</ul>` : nothing}
       ${retry}
-      <div class="foot">${this.#notes(schedules)}${this.#calendar()}</div>`;
+      <div class="foot">${this.#notes(own)}${this.#calendar()}</div>
+      ${suggested.length ? html`<section class="suggested" aria-labelledby="suggested"><h4 id="suggested">${this.#t("v4_schedules_suggested", "Suggested")}</h4>
+        <p class="ms-meta">${this.#t("v4_schedules_suggested_detail", "The robot doesn't run these until you use them.")}</p>
+        <ul class="ms-group">${suggested.map((schedule, index) => this.#schedule(schedule, own.length + index))}</ul></section>` : nothing}`;
   }
 
   /** Who starts what, and so what has to be running for it. */
@@ -557,13 +572,14 @@ li[data-off] .ms-row__lead { color: var(--ms-text-quiet); background: var(--ms-s
           false, !held && this.#form()?.ready === true)
         : this.#asking === "remove" && editing !== "new" ? this.#question(
           editing.kind === "plan" ? t("v4_schedule_remove_plan_confirm", "Remove this schedule? {name} stays in your plans.", { name: editing.name })
+            : isSuggested(editing) ? t("v4_schedule_remove_suggested", "Remove the suggestion {name}? This can't be undone.", { name: this.#name(editing) })
             : t("v4_schedule_remove_confirm", "Remove {name}? The robot stops running it. This can't be undone.", { name: this.#name(editing) }),
           t("v4_schedule_keep", "Keep schedule"), t("v4_schedule_remove", "Remove schedule"), () => void this.#remove(editing), held)
           : html`<div class="actions">
             ${editing === "new" ? nothing : html`<button class="ms-btn ms-btn--danger" type="button" data-remove ?disabled=${held}
               @click=${() => this.#ask("remove")}>${t("v4_schedule_remove", "Remove schedule")}</button>`}
             <button class="ms-btn ms-btn--primary" type="button" data-save ?disabled=${held || this.#form()?.ready === false}
-              @click=${() => this.#form()?.submit()}>${t("v4_save", "Save")}</button></div>`}`;
+              @click=${() => this.#form()?.submit()}>${editing !== "new" && isSuggested(editing) ? t("v4_schedule_save_use", "Save and turn on") : t("v4_save", "Save")}</button></div>`}`;
   }
 
   /** The kind in the form, which a new schedule can still change. */

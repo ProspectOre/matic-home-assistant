@@ -430,7 +430,7 @@ export async function installPanelFixture(page, {
         const index = rows.findIndex(({ id, revision }) => id === body.id && revision === body.revision);
         if (index < 0) return fail(409, "schedule_changed");
         if (options.method === "DELETE") rows.splice(index, 1);
-        else rows[index] = { ...rows[index], ...body, revision: `${rows[index].revision}+` };
+        else rows[index] = { ...rows[index], ...rows[index].suggested ? { suggested: false, enabled: true } : {}, ...body, revision: `${rows[index].revision}+` };
         return new Response(null, { status: 204 });
       }
       // plan_schedule_view.py: the plans Home Assistant starts.
