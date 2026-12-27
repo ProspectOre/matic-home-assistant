@@ -239,7 +239,7 @@
     "v4_paused_in_room": "En pausa en {room}",
     "v4_task_in_progress": "Ejecución en curso",
     "v4_task_map_unavailable": "El mapa en vivo no está disponible. La limpieza sigue.",
-    "v4_task_docked": "El robot está en la base, pero la limpieza no ha terminado.",
+    "v4_task_docked": "El robot está en la base. Comprobando si la limpieza ha terminado.",
     "v4_task_waiting": "Esperando a que la limpieza continúe o termine.",
     "v4_preview_room_limit": "Este plan no se puede ejecutar hasta que tenga 100 habitaciones o menos.",
     "v4_cadence_mop_progress_unverified": "Reinicia el conteo de trapeado para reanudar esta rutina.",

@@ -187,12 +187,20 @@ test("a typed name outlasts a look at another kind, and the Plans tab leaves eve
   await expect(section.getByRole("button", { name: /^Schedules/ })).toBeVisible();
 });
 
-test("what a plan waits for shows without opening it again", async ({ page }) => {
-  await page.clock.install({ time: new Date(NOW) });
+test("what a plan waits for shows just after the minute it was due, without opening it again", async ({ page }) => {
+  // The page opens half a minute before Home Assistant decides.
+  await page.clock.install({ time: new Date("2026-12-25T08:29:30Z") });
   const { section } = await openPlan(page);
   await page.evaluate(() => { window.__planSchedules[0].waiting = "rooms_occupied"; });
-  await page.clock.runFor(61_000);
+  await page.clock.pauseAt(new Date("2026-12-25T08:30:04Z"));
+  await expect(section.getByRole("switch")).toHaveCount(1);
+  await expect(section).not.toContainText("Waiting");
+  await page.clock.runFor(2_000);
   await expect(section).toContainText("Waiting: its rooms are occupied.");
+  // The plan starts at the next minute.
+  await page.evaluate(() => { window.__planSchedules[0].waiting = null; });
+  await page.clock.runFor(60_000);
+  await expect(section).not.toContainText("Waiting");
 });
 
 test("the Plans tab leaves a plan's schedule form for the list, and asks about a draft first @mobile", async ({ page }) => {

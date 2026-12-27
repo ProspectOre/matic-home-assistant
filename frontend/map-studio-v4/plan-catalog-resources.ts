@@ -103,13 +103,15 @@ export class PlanCatalogResources {
       // must preserve settings the user has already chosen in the composer.
       const initialDefaults = !state.resources.plans.value && !state.selection.roomIds.length
         ? plans.cleaningDefaults : undefined;
-      const planId = state.workflow === "plan"
+      // Another space's tab, or robot settings, may cover the plan that Plans was
+      // left at. It stays the open one; without it, Plans opens at its list.
+      const planId = state.workflow === "plan" || state.places.plans === "plan"
         ? state.selection.planId : plans.plans[0]?.id ?? null;
       const plan = plans.plans.find((candidate) => candidate.id === planId);
       this.#store.dispatch({
         type: "transition",
         resources: { plans: resource("ready", plans) },
-        selection: { planId, ...initialDefaults },
+        selection: { planId: plan?.id ?? null, ...initialDefaults },
         planDraft: plan ? draftForPlan(plan) : {
           ...this.#store.value.planDraft,
           id: null,

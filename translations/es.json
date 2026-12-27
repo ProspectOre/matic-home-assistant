@@ -246,7 +246,7 @@
   "Paused in {room}": "En pausa en {room}",
   "Run in progress": "Ejecución en curso",
   "The live map is unavailable. The clean goes on.": "El mapa en vivo no está disponible. La limpieza sigue.",
-  "The robot is docked, but the clean hasn't finished.": "El robot está en la base, pero la limpieza no ha terminado.",
+  "The robot is docked. Checking whether the clean is done.": "El robot está en la base. Comprobando si la limpieza ha terminado.",
   "Waiting for the clean to continue or finish.": "Esperando a que la limpieza continúe o termine.",
   "Can't run this plan until it has 100 rooms or fewer.": "Este plan no se puede ejecutar hasta que tenga 100 habitaciones o menos.",
   "Reset the mop count to resume this routine.": "Reinicia el conteo de trapeado para reanudar esta rutina.",

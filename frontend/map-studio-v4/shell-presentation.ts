@@ -157,7 +157,7 @@ export const statusCopy = (
       detail: mapUnavailable
         ? t("v4_task_map_unavailable", "The live map is unavailable. The clean goes on.")
         : state.activity === "docked"
-        ? t("v4_task_docked", "The robot is docked, but the clean hasn't finished.")
+        ? t("v4_task_docked", "The robot is docked. Checking whether the clean is done.")
         : t("v4_task_waiting", "Waiting for the clean to continue or finish."),
     };
   }

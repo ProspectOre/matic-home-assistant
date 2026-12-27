@@ -239,7 +239,7 @@
     "v4_paused_in_room": "En pause : {room}",
     "v4_task_in_progress": "Exécution en cours",
     "v4_task_map_unavailable": "La carte en direct est indisponible. Le nettoyage continue.",
-    "v4_task_docked": "Le robot est sur sa base, mais le nettoyage n’est pas terminé.",
+    "v4_task_docked": "Le robot est sur sa base. Vérification de la fin du nettoyage.",
     "v4_task_waiting": "En attente de la suite ou de la fin du nettoyage.",
     "v4_preview_room_limit": "Impossible de lancer ce plan tant qu’il compte plus de 100 pièces.",
     "v4_cadence_mop_progress_unverified": "Réinitialisez le décompte de lavage pour reprendre cette routine.",
