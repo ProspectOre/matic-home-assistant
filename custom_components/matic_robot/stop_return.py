@@ -187,7 +187,7 @@ def dock_held(
     """
     if settled in DOCKABLE_STATES or settled in REPLACEMENT_STATES:
         return None
-    if settled is None and state.asks_only_for_care:
+    if settled in (None, "unknown") and state.asks_only_for_care:
         # Seen on a stopped robot with a full bag: the new bag alone cleared
         # nothing. Resumed in the Matic app it cleaned on, and then went home.
         return ServiceValidationError(

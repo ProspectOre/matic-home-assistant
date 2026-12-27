@@ -102,10 +102,12 @@ async def test_go_home_says_why_a_robot_stays_where_it_is(
         ({"returning": True}, UserCommand.DOCK, None),
         ({"charging_idle": True}, UserCommand.DOCK, None),
         ({"cleaning": True}, UserCommand.STOP, None),
+        # The robot didn't give a readable answer, so only its alert is known.
+        ({"cleaning": None}, UserCommand.STOP, "dock_held_by_alert"),
     ],
 )
 async def test_go_home_answers_for_what_the_robot_says_now(
-    hass, fresh: dict[str, bool], command: UserCommand, reason: str | None
+    hass, fresh: dict[str, bool | None], command: UserCommand, reason: str | None
 ) -> None:
     """Home Assistant can still show the full bag after the robot moved on."""
     entry = _standing()
