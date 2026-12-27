@@ -63,7 +63,8 @@ from .migrations import (
 )
 from .native_history_sync import NativeHistorySync, async_resume_native_reconciliation
 from .observed_rooms import async_keep_rooms_left
-from .photo_library import PhotoLibrary, PhotoPlace, async_remove_photos
+from .photo_library import PhotoLibrary, async_remove_photos
+from .photo_records import PhotoPlace
 from .photo_routes import PhotoRoutes
 from .photo_tours import PhotoTours
 from .plan_name_repairs import async_delete_unnamed_plan_issue

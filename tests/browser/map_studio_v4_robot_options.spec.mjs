@@ -60,6 +60,55 @@ test("photo privacy opens, saves and closes inside Robot settings @mobile", asyn
   await expect(panel.getByRole("checkbox", { name: "Hall" })).not.toBeChecked();
 });
 
+const CLEAR = "Clear trip photos off the robot";
+
+test("clearing trip photos off the robot says what is lost and saves @mobile", async ({ page }) => {
+  const panel = await openSettings(page);
+  await panel.getByRole("button", { name: /^Photo privacy/ }).click();
+  const clear = panel.getByRole("checkbox", { name: CLEAR });
+  // Trips were on before this choice existed, so nothing is cleared until someone asks.
+  await expect(clear).not.toBeChecked();
+  await expect(clear).toHaveAccessibleDescription(/from the robot and the Matic app for good/);
+  await panel.getByRole("button", { name: "Save settings" }).click();
+  await expect(panel.getByText("Photo settings saved.")).toBeVisible();
+  expect(await page.evaluate(() => window.__photoControls.clear)).toBe(null);
+  await panel.getByRole("button", { name: /^Photo privacy/ }).click();
+  await clear.check();
+  await panel.getByRole("button", { name: "Save settings" }).click();
+  await expect(panel.getByText("Photo settings saved.")).toBeVisible();
+  expect(await page.evaluate(() => window.__photoControls.clear)).toBe(true);
+});
+
+test("turning photo trips on for the first time suggests clearing them", async ({ page }) => {
+  const panel = await openSettings(page);
+  await panel.getByRole("button", { name: /^Photo privacy/ }).click();
+  await panel.getByRole("button", { name: "Cancel" }).click();
+  await page.evaluate(() => { window.__photoControls.allowed = false; });
+  await panel.getByRole("button", { name: /^Photo privacy/ }).click();
+  const trips = panel.getByRole("checkbox", { name: "Allow photo trips" });
+  const clear = panel.getByRole("checkbox", { name: CLEAR });
+  await expect(clear).not.toBeChecked();
+  await trips.check();
+  await expect(clear).toBeChecked();
+  await trips.uncheck();
+  await expect(clear).not.toBeChecked();
+  // A choice made here outlasts turning trips off and on again.
+  await trips.check();
+  await clear.uncheck();
+  await trips.uncheck();
+  await trips.check();
+  await expect(clear).not.toBeChecked();
+  await clear.check();
+  await trips.uncheck();
+  await expect(clear).toBeChecked();
+  // An earlier answer is kept.
+  await panel.getByRole("button", { name: "Cancel" }).click();
+  await page.evaluate(() => { window.__photoControls.clear = false; });
+  await panel.getByRole("button", { name: /^Photo privacy/ }).click();
+  await trips.check();
+  await expect(clear).not.toBeChecked();
+});
+
 test("a privacy change made elsewhere is shown before it can be saved over", async ({ page }) => {
   const panel = await openSettings(page);
   await panel.getByRole("button", { name: /^Photo privacy/ }).click();

@@ -7,6 +7,8 @@ export type Privacy = {
   allowed: boolean;
   blocked: string[];
   seconds: number;
+  /** Null until someone chooses. */
+  clear: boolean | null;
   rooms: Record<string,string>;
 };
 
@@ -59,11 +61,14 @@ export function privacyForm(
   const rooms = Object.keys(s.rooms);
   const missing = s.blocked.filter(id => !Object.hasOwn(s.rooms,id));
   const unresolved = missing.some(id => d.blocked.includes(id));
-  const disableOnly = s.allowed && !d.allowed && s.seconds === d.seconds &&
+  const disableOnly = ((s.allowed && !d.allowed) || (!!s.clear && !d.clear)) && (s.allowed || !d.allowed) && (!!s.clear || !d.clear) && s.seconds === d.seconds &&
     s.blocked.length === d.blocked.length && d.blocked.every(id => s.blocked.includes(id));
   const ready = rooms.length > 0 && !unresolved;
+  // Suggested when trips are first turned on, in sight before Save, until someone chooses.
+  const clear = d.clear ?? (d.allowed && !s.allowed);
   return html`<form class="privacy" @submit=${(event:SubmitEvent) => {
     if (busy || !(ready || disableOnly)) { event.preventDefault(); return; }
+    if (clear) d.clear = true;
     save(event);
   }}>
     ${title}
@@ -82,6 +87,11 @@ export function privacyForm(
             if (input.validity.valid) d.seconds = Math.round(input.valueAsNumber * 60);
             else d.seconds = s.seconds;
           }}></label>` : nothing}
+      <label class="setting"><span class="copy">${t("v4_photo_clear", "Clear trip photos off the robot")}
+        <span class="ms-meta" id="clear-help">${t("v4_photo_clear_detail", "The robot keeps its 40 newest trip photos, for up to 14 days. Older ones are deleted from the robot and the Matic app for good; Home Assistant removes its copies after 30 days, or sooner once its photos pass 500 MB, unless you star them.")}</span></span>
+        <input type="checkbox" class="switch" aria-label=${t("v4_photo_clear", "Clear trip photos off the robot")} aria-describedby="clear-help"
+          .checked=${clear} ?disabled=${busy || (!rooms.length && !s.clear)}
+          @change=${(e:Event) => { d.clear = (e.target as HTMLInputElement).checked; change(); }}></label>
     </div>
     <section class="stack">
       <h3>${t("v4_photo_exclude", "No-photo rooms")}</h3>

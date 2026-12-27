@@ -23,7 +23,7 @@ const mount = async (page, photoGallery = GALLERY) => {
   const fixture = await installPanelFixture(page, { moduleSource: "packaged", sceneRooms: ROOMS, photoGallery });
   await page.evaluate((rooms) => {
     window.__photoControls = { revision: "preview", vacuum: "vacuum.synthetic", button: "button.snap", rooms, tasks: {},
-      allowed: true, blocked: [], seconds: 900, wait: 0, running: false };
+      allowed: true, blocked: [], seconds: 900, clear: null, wait: 0, running: false };
     document.body.append(window.__panelFixture.createPanel());
   }, Object.fromEntries(ROOMS.map(({ room_id: id, name }) => [id, name])));
   const panel = page.locator(fixture.panelTag);

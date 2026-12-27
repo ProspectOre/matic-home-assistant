@@ -148,13 +148,13 @@ class RobotOptions extends LitElement {
   async #savePhoto(event: SubmitEvent): Promise<void> {
     event.preventDefault();
     if (this.#photoBusy || !this.#draft || !this.connected) return;
-    const { revision, allowed, blocked, seconds } = this.#draft;
+    const { revision, allowed, blocked, seconds, clear } = this.#draft;
     const { signal } = this.#life;
     this.#photoBusy = true;
     this.#photoMessage = "";
     this.requestUpdate();
     try {
-      await this.#sendPhoto({ ...JSON_PUT, body: JSON.stringify({ revision, allowed, blocked, seconds }) });
+      await this.#sendPhoto({ ...JSON_PUT, body: JSON.stringify({ revision, allowed, blocked, seconds, clear }) });
       if (signal.aborted) return;
       this.#photoBusy = false;
       this.#close(this.#t("v4_photo_saved", "Photo settings saved."));

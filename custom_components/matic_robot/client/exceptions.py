@@ -62,6 +62,10 @@ class RequestTimeoutError(CannotConnectError):
     """The robot did not answer within the time allowed."""
 
 
+class PhotoDeletionUnconfirmed(RequestTimeoutError):
+    """The robot was told to delete photos and never showed that they are gone."""
+
+
 class ProtocolError(CannotConnectError):
     """The robot answered with a payload or status this client cannot use."""
 

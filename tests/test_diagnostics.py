@@ -78,7 +78,13 @@ def diagnostic_entry(hass) -> SimpleNamespace:
             firmware_tracker=SimpleNamespace(
                 summary=lambda entry_id: {"observed_version": "test-version"}
             ),
-            photos=SimpleNamespace(photo_count=3, total_bytes=1234),
+            photos=SimpleNamespace(
+                photo_count=3,
+                total_bytes=1234,
+                records=[
+                    SimpleNamespace(robot_copy=copy) for copy in (True, False, True)
+                ],
+            ),
             live_coverage=SimpleNamespace(
                 evidence=lambda: [{"status": "no_tile_entries"}]
             ),
@@ -158,7 +164,11 @@ async def test_diagnostics_redact_access_material_but_keep_local_context(hass) -
         {"kind": "hermes_link_lost", "reason": "socket_closed"}
     ]
     assert diagnostics["live_coverage"] == [{"status": "no_tile_entries"}]
-    assert diagnostics["photos"] == {"saved": 3, "bytes": 1234}
+    assert diagnostics["photos"] == {
+        "saved": 3,
+        "bytes": 1234,
+        "cleared_from_robot": 1,
+    }
     assert diagnostics["endpoint_health"] == {
         "observed": 2,
         "healthy": 1,
