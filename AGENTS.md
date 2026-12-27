@@ -131,8 +131,8 @@ or publication and do not replace physical acceptance.
   upgrades from 0.5, the agent-text check and the HACS and hassfest validators.
   The agent-text checker is vendored; change it only at its shared source.
 - Nightly runs `check.py --all` and the live lane on the oldest supported,
-  newest stable and beta Home Assistant. GitHub starts it from the default
-  branch only.
+  newest stable, beta and development Home Assistant. GitHub starts it from the
+  default branch only.
 - Test's `build` job builds Matic Map once; the tests, the live lane, the
   browser shards and the upgrades download it, and `check.py --built` tests it without
   rebuilding. Test keeps `matic_robot.zip`, the file HACS installs, for every

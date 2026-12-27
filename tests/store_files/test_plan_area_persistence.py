@@ -10,13 +10,13 @@ from contextlib import asynccontextmanager
 import pytest
 from homeassistant.core import CoreState
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers.storage import Store
 from homeassistant.util.file import WriteError
 
 import custom_components.matic_robot.plan_storage as plan_storage_module
 from custom_components.matic_robot import plans as plans_module
 from custom_components.matic_robot.plan_repository import MetadataAdmissionClosedError
 from custom_components.matic_robot.plans import CleaningPlanManager
+from tests.ha_versions import Write, hook_every_writer
 
 SERIAL = "synthetic-robot"
 EXISTING_AREA = {
@@ -63,21 +63,22 @@ async def test_cancelled_area_waiter_keeps_durable_commit_and_notifies(
     write_started = asyncio.Event()
     release_write = threading.Event()
     write_finished = asyncio.Event()
-    original_write = Store._write_prepared_data
 
-    def pause_real_store_write(store, mode: str, payload: str | bytes) -> None:
-        if store is manager.repository.store:
+    def pause_real_store_write(
+        key: str, mode: str, payload: str | bytes, original_write: Write
+    ) -> None:
+        if key == manager.repository.store.key:
             loop.call_soon_threadsafe(write_started.set)
             if not release_write.wait(timeout=30):
                 raise TimeoutError("test did not release the real Store write")
             try:
-                original_write(store, mode, payload)
+                original_write(mode, payload)
             finally:
                 loop.call_soon_threadsafe(write_finished.set)
         else:
-            original_write(store, mode, payload)
+            original_write(mode, payload)
 
-    monkeypatch.setattr(Store, "_write_prepared_data", pause_real_store_write)
+    hook_every_writer(monkeypatch, pause_real_store_write)
     if operation == "create":
         mutation = manager.catalog.async_save_area(SERIAL, "created", CREATED_AREA)
     elif operation == "update":
@@ -161,17 +162,18 @@ async def test_failed_store_commit_rolls_back_area_and_suppresses_notification(
     loop = asyncio.get_running_loop()
     write_started = asyncio.Event()
     release_write = threading.Event()
-    original_write = Store._write_prepared_data
 
-    def reject_store_write(store, mode: str, payload: str | bytes) -> None:
-        if store is manager.repository.store:
+    def reject_store_write(
+        key: str, mode: str, payload: str | bytes, original_write: Write
+    ) -> None:
+        if key == manager.repository.store.key:
             loop.call_soon_threadsafe(write_started.set)
             if not release_write.wait(timeout=30):
                 raise TimeoutError("test did not release the failing Store write")
             raise WriteError("synthetic storage failure detail")
-        original_write(store, mode, payload)
+        original_write(mode, payload)
 
-    monkeypatch.setattr(Store, "_write_prepared_data", reject_store_write)
+    hook_every_writer(monkeypatch, reject_store_write)
     mutation = asyncio.create_task(
         manager.catalog.async_save_area(SERIAL, "existing", UPDATED_AREA)
     )
@@ -216,21 +218,22 @@ async def test_failed_accepted_area_write_does_not_abort_lifecycle_drain(
     loop = asyncio.get_running_loop()
     write_started = asyncio.Event()
     release_write = threading.Event()
-    original_write = Store._write_prepared_data
     write_count = 0
 
-    def fail_first_store_write(store, mode: str, payload: str | bytes) -> None:
+    def fail_first_store_write(
+        key: str, mode: str, payload: str | bytes, original_write: Write
+    ) -> None:
         nonlocal write_count
-        if store is manager.repository.store:
+        if key == manager.repository.store.key:
             write_count += 1
             if write_count == 1:
                 loop.call_soon_threadsafe(write_started.set)
                 if not release_write.wait(timeout=30):
                     raise TimeoutError("test did not release the failing Store write")
                 raise WriteError("synthetic storage failure detail")
-        original_write(store, mode, payload)
+        original_write(mode, payload)
 
-    monkeypatch.setattr(Store, "_write_prepared_data", fail_first_store_write)
+    hook_every_writer(monkeypatch, fail_first_store_write)
     mutation = asyncio.create_task(
         manager.catalog.async_save_area(SERIAL, "existing", UPDATED_AREA)
     )
@@ -281,17 +284,18 @@ async def test_failed_fresh_robot_commit_leaves_no_record(hass, monkeypatch):
     loop = asyncio.get_running_loop()
     write_started = asyncio.Event()
     release_write = threading.Event()
-    original_write = Store._write_prepared_data
 
-    def reject_store_write(store, mode: str, payload: str | bytes) -> None:
-        if store is manager.repository.store:
+    def reject_store_write(
+        key: str, mode: str, payload: str | bytes, original_write: Write
+    ) -> None:
+        if key == manager.repository.store.key:
             loop.call_soon_threadsafe(write_started.set)
             if not release_write.wait(timeout=30):
                 raise TimeoutError("test did not release the failing Store write")
             raise WriteError("synthetic storage failure detail")
-        original_write(store, mode, payload)
+        original_write(mode, payload)
 
-    monkeypatch.setattr(Store, "_write_prepared_data", reject_store_write)
+    hook_every_writer(monkeypatch, reject_store_write)
     mutation = asyncio.create_task(
         manager.catalog.async_save_area(SERIAL, "created", CREATED_AREA)
     )
@@ -403,24 +407,25 @@ async def test_area_commit_serializes_concurrent_mutation(hass, monkeypatch):
     write_started = asyncio.Event()
     release_write = threading.Event()
     write_finished = asyncio.Event()
-    original_write = Store._write_prepared_data
     paused = False
 
-    def pause_first_write(store, mode: str, payload: str | bytes) -> None:
+    def pause_first_write(
+        key: str, mode: str, payload: str | bytes, original_write: Write
+    ) -> None:
         nonlocal paused
-        if store is manager.repository.store and not paused:
+        if key == manager.repository.store.key and not paused:
             paused = True
             loop.call_soon_threadsafe(write_started.set)
             if not release_write.wait(timeout=30):
                 raise TimeoutError("test did not release the real Store write")
             try:
-                original_write(store, mode, payload)
+                original_write(mode, payload)
             finally:
                 loop.call_soon_threadsafe(write_finished.set)
         else:
-            original_write(store, mode, payload)
+            original_write(mode, payload)
 
-    monkeypatch.setattr(Store, "_write_prepared_data", pause_first_write)
+    hook_every_writer(monkeypatch, pause_first_write)
     first = asyncio.create_task(
         manager.catalog.async_save_area(SERIAL, "existing", UPDATED_AREA)
     )
@@ -478,13 +483,14 @@ async def test_area_failure_cannot_leak_into_queued_other_robot_write(
     release_first_write = threading.Event()
     first_write_finished = asyncio.Event()
     failed_area_write_started = asyncio.Event()
-    original_write = Store._write_prepared_data
     write_count = 0
     payload_areas: list[dict] = []
 
-    def serialize_then_fail_area_write(store, mode: str, payload: str | bytes) -> None:
+    def serialize_then_fail_area_write(
+        key: str, mode: str, payload: str | bytes, original_write: Write
+    ) -> None:
         nonlocal write_count
-        if store is manager.repository.store:
+        if key == manager.repository.store.key:
             write_count += 1
             if write_count <= 2:
                 envelope = json.loads(payload)
@@ -496,7 +502,7 @@ async def test_area_failure_cannot_leak_into_queued_other_robot_write(
                 if not release_first_write.wait(timeout=30):
                     raise TimeoutError("test did not release the prior Store write")
                 try:
-                    original_write(store, mode, payload)
+                    original_write(mode, payload)
                 finally:
                     loop.call_soon_threadsafe(first_write_finished.set)
                 return
@@ -505,9 +511,9 @@ async def test_area_failure_cannot_leak_into_queued_other_robot_write(
             ):
                 loop.call_soon_threadsafe(failed_area_write_started.set)
                 raise WriteError("synthetic area storage failure")
-        original_write(store, mode, payload)
+        original_write(mode, payload)
 
-    monkeypatch.setattr(Store, "_write_prepared_data", serialize_then_fail_area_write)
+    hook_every_writer(monkeypatch, serialize_then_fail_area_write)
     if first_writer == "area":
         area_write = asyncio.create_task(
             manager.catalog.async_save_area(SERIAL, "existing", UPDATED_AREA)
@@ -588,21 +594,22 @@ async def test_unload_waits_for_accepted_area_commit(hass, monkeypatch):
     write_started = asyncio.Event()
     release_write = threading.Event()
     write_finished = asyncio.Event()
-    original_write = Store._write_prepared_data
 
-    def pause_real_store_write(store, mode: str, payload: str | bytes) -> None:
-        if store is manager.repository.store:
+    def pause_real_store_write(
+        key: str, mode: str, payload: str | bytes, original_write: Write
+    ) -> None:
+        if key == manager.repository.store.key:
             loop.call_soon_threadsafe(write_started.set)
             if not release_write.wait(timeout=30):
                 raise TimeoutError("test did not release the real Store write")
             try:
-                original_write(store, mode, payload)
+                original_write(mode, payload)
             finally:
                 loop.call_soon_threadsafe(write_finished.set)
         else:
-            original_write(store, mode, payload)
+            original_write(mode, payload)
 
-    monkeypatch.setattr(Store, "_write_prepared_data", pause_real_store_write)
+    hook_every_writer(monkeypatch, pause_real_store_write)
     waiter = asyncio.create_task(
         manager.catalog.async_save_area(SERIAL, "existing", UPDATED_AREA)
     )
@@ -631,16 +638,17 @@ async def test_unload_drain_waits_for_pre_admitted_state_waiter(hass, monkeypatc
     loop = asyncio.get_running_loop()
     write_started = asyncio.Event()
     release_write = threading.Event()
-    original_write = Store._write_prepared_data
 
-    def pause_real_store_write(store, mode: str, payload: str | bytes) -> None:
-        if store is manager.repository.store:
+    def pause_real_store_write(
+        key: str, mode: str, payload: str | bytes, original_write: Write
+    ) -> None:
+        if key == manager.repository.store.key:
             loop.call_soon_threadsafe(write_started.set)
             if not release_write.wait(timeout=30):
                 raise TimeoutError("test did not release the first Store write")
-        original_write(store, mode, payload)
+        original_write(mode, payload)
 
-    monkeypatch.setattr(Store, "_write_prepared_data", pause_real_store_write)
+    hook_every_writer(monkeypatch, pause_real_store_write)
     first = asyncio.create_task(
         manager.catalog.async_save_area(SERIAL, "existing", UPDATED_AREA)
     )
@@ -680,21 +688,22 @@ async def test_accepted_stop_fence_save_survives_waiter_cancellation(hass, monke
     write_started = asyncio.Event()
     release_write = threading.Event()
     write_finished = asyncio.Event()
-    original_write = Store._write_prepared_data
 
-    def pause_real_store_write(store, mode: str, payload: str | bytes) -> None:
-        if store is manager.repository.store:
+    def pause_real_store_write(
+        key: str, mode: str, payload: str | bytes, original_write: Write
+    ) -> None:
+        if key == manager.repository.store.key:
             loop.call_soon_threadsafe(write_started.set)
             if not release_write.wait(timeout=30):
                 raise TimeoutError("test did not release the STOP Store write")
             try:
-                original_write(store, mode, payload)
+                original_write(mode, payload)
             finally:
                 loop.call_soon_threadsafe(write_finished.set)
         else:
-            original_write(store, mode, payload)
+            original_write(mode, payload)
 
-    monkeypatch.setattr(Store, "_write_prepared_data", pause_real_store_write)
+    hook_every_writer(monkeypatch, pause_real_store_write)
     state_lock = manager.repository.state_lock(SERIAL)
     await state_lock.acquire()
     waiter = asyncio.create_task(manager.control.async_mark_stop_pending(SERIAL))
@@ -732,24 +741,25 @@ async def test_robot_removal_waits_then_erases_area_commit(hass, monkeypatch):
     write_started = asyncio.Event()
     release_write = threading.Event()
     write_finished = asyncio.Event()
-    original_write = Store._write_prepared_data
     paused = False
 
-    def pause_first_write(store, mode: str, payload: str | bytes) -> None:
+    def pause_first_write(
+        key: str, mode: str, payload: str | bytes, original_write: Write
+    ) -> None:
         nonlocal paused
-        if store is manager.repository.store and not paused:
+        if key == manager.repository.store.key and not paused:
             paused = True
             loop.call_soon_threadsafe(write_started.set)
             if not release_write.wait(timeout=30):
                 raise TimeoutError("test did not release the real Store write")
             try:
-                original_write(store, mode, payload)
+                original_write(mode, payload)
             finally:
                 loop.call_soon_threadsafe(write_finished.set)
         else:
-            original_write(store, mode, payload)
+            original_write(mode, payload)
 
-    monkeypatch.setattr(Store, "_write_prepared_data", pause_first_write)
+    hook_every_writer(monkeypatch, pause_first_write)
     waiter = asyncio.create_task(
         manager.catalog.async_save_area(SERIAL, "existing", UPDATED_AREA)
     )
@@ -778,21 +788,22 @@ async def test_robot_removal_store_write_survives_waiter_cancellation(
     write_started = asyncio.Event()
     release_write = threading.Event()
     write_finished = asyncio.Event()
-    original_write = Store._write_prepared_data
 
-    def pause_write(store, mode: str, payload: str | bytes) -> None:
-        if store is manager.repository.store:
+    def pause_write(
+        key: str, mode: str, payload: str | bytes, original_write: Write
+    ) -> None:
+        if key == manager.repository.store.key:
             loop.call_soon_threadsafe(write_started.set)
             if not release_write.wait(timeout=30):
                 raise TimeoutError("test did not release the removal Store write")
             try:
-                original_write(store, mode, payload)
+                original_write(mode, payload)
             finally:
                 loop.call_soon_threadsafe(write_finished.set)
             return
-        original_write(store, mode, payload)
+        original_write(mode, payload)
 
-    monkeypatch.setattr(Store, "_write_prepared_data", pause_write)
+    hook_every_writer(monkeypatch, pause_write)
     removal = asyncio.create_task(manager.async_remove_robot(SERIAL))
     await asyncio.wait_for(write_started.wait(), timeout=3)
     removal.cancel()

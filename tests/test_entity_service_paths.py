@@ -324,15 +324,16 @@ async def test_room_statistics_record_and_restore_native_values(
     assert duration in restore.entities
     await restore.async_dump_states()
     saved_restore = await restore.store.async_load()
-    assert saved_restore and any(
-        item["state"]["entity_id"] == duration for item in saved_restore
-    ), saved_restore
+    assert [
+        item["extra_data"]["native_value"]
+        for item in saved_restore or ()
+        if item["state"]["entity_id"] == duration
+    ] == [1738], saved_restore
     await hass.config_entries.async_unload_platforms(platforms.entry, ["sensor"])
     await hass.async_block_till_done()
     # A cold robot/history source must not erase the restore-backed values.
     platforms.entry.runtime_data.cleaning_plans = CleaningPlanManager(hass)
     await restore.async_load()
-    assert restore.last_states[duration].extra_data.as_dict()["native_value"] == 1738
     await hass.config_entries.async_forward_entry_setups(platforms.entry, ["sensor"])
     await hass.async_block_till_done()
     assert float(hass.states.get(duration).state) == pytest.approx(1738 / 60)

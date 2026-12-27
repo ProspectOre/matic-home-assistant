@@ -18,6 +18,7 @@ from custom_components.matic_robot.plan_storage import (
 )
 from custom_components.matic_robot.plans import CleaningPlanManager
 from tests import legacy_bindings
+from tests.ha_versions import writes_atomically
 
 SERIAL = "synthetic-migration-retry"
 
@@ -70,7 +71,7 @@ async def test_area_upgrade_survives_atomic_replace_failure_and_retries(
     manager = CleaningPlanManager(hass)
     await manager.async_load()
     before = await hass.async_add_executor_job(_read_bytes, path)
-    assert manager.repository.store._atomic_writes
+    assert writes_atomically(manager.repository.store)
     assert (
         manager.repository.robot(SERIAL)["areas"]["rug"]["map_binding"]["version"] == 4
     )

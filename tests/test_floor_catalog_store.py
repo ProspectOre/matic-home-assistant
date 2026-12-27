@@ -19,6 +19,7 @@ from custom_components.matic_robot.vacuum_catalog import (
     _floor_scope,
     async_remove_floor_catalogs,
 )
+from tests.ha_versions import writes_atomically
 
 KEY = f"{DOMAIN}.floor_catalogs.entry"
 
@@ -74,7 +75,7 @@ def _options(hass: HomeAssistant, entity_id: str) -> dict[str, Any]:
 async def _load(hass: HomeAssistant, entity_id: str) -> FloorSegmentCatalog:
     catalog = FloorSegmentCatalog()
     await catalog.async_load(hass, "entry", entity_id)
-    assert catalog._store._atomic_writes
+    assert writes_atomically(catalog._store)
     return catalog
 
 

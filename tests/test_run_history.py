@@ -38,6 +38,7 @@ from custom_components.matic_robot.run_trails import (
     MAX_TRAILS,
     RunTrails,
 )
+from tests.ha_versions import writes_atomically
 
 STARTED = "2026-10-29T16:00:00+00:00"
 ENDED = "2026-10-29T16:40:00+00:00"
@@ -521,7 +522,7 @@ def _trail_id(trails: RunTrails, map_key: str | None, **run) -> str | None:
 
 async def test_trail_records_verified_points_per_run(hass: HomeAssistant) -> None:
     trails = RunTrails(hass, "entry")
-    assert trails._store._atomic_writes
+    assert writes_atomically(trails._store)
     await trails.async_load()
     trails.observe(run_id=None, native_active=None, map_key=MAP, point=(1.0, 1.0))
     assert trails.live(MAP) is None

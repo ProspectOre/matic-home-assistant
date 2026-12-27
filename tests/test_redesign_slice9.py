@@ -10,6 +10,7 @@ from custom_components.matic_robot import binary_sensor, button, camera, sensor
 from custom_components.matic_robot.const import DOMAIN, MATIC_MAP_URL_PATH
 from custom_components.matic_robot.entity import MaticEntity
 from custom_components.matic_robot.repair_placeholders import map_deep_link
+from tests.ha_versions import device_field
 from tests.test_entities import _entry
 
 
@@ -22,10 +23,10 @@ def test_device_page_links_to_matic_map_using_instance_base_url() -> None:
         )
     )
 
-    assert MaticEntity(entry).device_info["configuration_url"] == (
+    assert device_field(MaticEntity(entry).device_info, "configuration_url") == (
         f"http://ha.example:8123/nested/{MATIC_MAP_URL_PATH}"
     )
-    assert MaticEntity(_entry()).device_info["configuration_url"] is None
+    assert device_field(MaticEntity(_entry()).device_info, "configuration_url") is None
 
 
 def test_repair_deep_links_encode_ids_and_use_the_supported_routes() -> None:

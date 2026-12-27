@@ -163,7 +163,7 @@ def test_live_server_imports_without_pytest() -> None:
 
 
 def test_nightly_installs_a_version_for_every_lane_and_runs_every_suite() -> None:
-    """Use the custom-component helper only for the pytest suite."""
+    """Use Home Assistant's test package only for the pytest suite."""
     job = _workflow("nightly.yml")["jobs"]["nightly"]
     matrix = job["strategy"]["matrix"]
     installs = [step for step in job["steps"] if "HA" in step.get("env", {})]
@@ -175,12 +175,16 @@ def test_nightly_installs_a_version_for_every_lane_and_runs_every_suite() -> Non
     )
     conditions = [step.get("if") for step in job["steps"]]
 
-    assert matrix == {"ha": ["minimum", "current", "beta"], "suite": ["pytest", "live"]}
+    assert matrix == {
+        "ha": ["minimum", "current", "beta", "dev"],
+        "suite": ["pytest", "live"],
+    }
+    assert job["continue-on-error"] == "${{ matrix.ha == 'dev' }}"
     assert job["strategy"]["fail-fast"] is False
     assert "$(jq -r .homeassistant hacs.json)" in pytest_install
     assert "pytest-homeassistant-custom-component" in pytest_install
     assert "homeassistant" in live_install
-    assert "pytest-homeassistant-custom-component" not in live_install
+    assert "pytest-homeassistant" not in live_install
     assert "python -m pip install -e ." in live_install
     assert "current) python -m pip install --upgrade homeassistant" in live_install
     assert (
@@ -188,13 +192,14 @@ def test_nightly_installs_a_version_for_every_lane_and_runs_every_suite() -> Non
     )
     assert "install --upgrade --pre" not in live_install
     for lane in matrix["ha"]:
-        assert f"\n  {lane}) uv pip install " in pytest_install
+        commands = pytest_install.split(f"\n  {lane})")[1].split(";;")[0]
+        assert "uv pip install " in commands
     assert "\n  minimum) python -m pip install " in live_install
     # --upgrade takes the dependencies past what Home Assistant ships.
     assert "/package_constraints.txt" in pytest_install
     assert (
         'uv pip install --upgrade --constraint "$constraints" "$tested" "$helper"'
-        in pytest_install
+        " hassil home-assistant-intents" in pytest_install
     )
     for suite in matrix["suite"]:
         assert f"matrix.suite == '{suite}'" in conditions
@@ -313,7 +318,7 @@ def test_the_upgrade_job_drills_every_supported_release_and_the_refusal() -> Non
 
 
 def test_the_live_lane_also_runs_on_the_newest_home_assistant() -> None:
-    """The pytest helper trails Home Assistant, so only this lane loads the newest."""
+    """The lockfile trails Home Assistant, so only this lane loads the newest."""
     live = _workflow("test.yml")["jobs"]["live"]
     install = next(step for step in live["steps"] if "NEWEST" in step.get("env", {}))
     replay = next(
