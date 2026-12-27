@@ -203,6 +203,7 @@ class RobotSession:
                 translation_placeholders={"error": str(err)},
             ) from err
         self.state = Store(self._live(self.health.observe(self._raw)))
+        self.visit.async_state_changed()
         self._stop = [
             self.state.subscribe(self.visit.async_state_changed),
             self.client.add_connection_listener(self._async_connection_changed),

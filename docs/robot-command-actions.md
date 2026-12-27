@@ -79,8 +79,8 @@ While the robot drives there, the vacuum shows returning, because the robot
 reports the same state as on its way home. The vacuum's `going_to` attribute
 then says `room`, `spot`, `viewpoint`, `sink` or, during a photo trip,
 `photo`, and Matic Map says **Going to the room**, **Going to the spot** or
-**Taking photos**. A trip sent from the Matic app has no
-`going_to`, and neither has one that a Home Assistant restart interrupts.
+**Taking photos**. `going_to` is empty for a trip the Matic app sent or a restart interrupted,
+unless the robot reports a drive to the sink. On the way home, see [`returning_from`](returning-from.md).
 
 ## Clean a stain
 

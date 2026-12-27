@@ -118,6 +118,8 @@ actions:
 This sends no area events, and Cleaning finished doesn't name the area. To
 react to a custom area by name, put it in a plan and use Plan area finished.
 
+The vacuum's [`returning_from`](returning-from.md) says why the robot is returning.
+
 ## Matic Cues
 
 The `matic_robot_cues` event carries `device_id`, `entry_id` and `event_type`;

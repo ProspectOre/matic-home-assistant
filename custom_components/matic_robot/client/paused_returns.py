@@ -6,12 +6,11 @@ from collections.abc import Callable
 from dataclasses import replace
 from time import monotonic
 
-from .models import RobotOperationalState
+from .models import CLEAN_ENDED, RobotOperationalState
 
 # On firmware v189.8 a robot on its way home reported 104 and 105, stood in
 # front of its dock for two minutes with 105 alone, then drove on. The Matic
 # app said "Docking" throughout.
-CLEAN_ENDED = 105
 _COUNTDOWN = 223
 # Without a clean, parked (109), a stop's countdown and pauses are not that wait.
 _STAYING_PUT = frozenset({109, 120, 200, _COUNTDOWN, 302})

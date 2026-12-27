@@ -129,6 +129,9 @@ ROBOT_ALERTS: dict[int, str] = {
 BAG_ERRORS = frozenset({205, 206})
 # The state code of a robot standing where it is, off its dock.
 PARKED = 109
+# The state code of a robot on its way home, which it can report up to 8 seconds
+# after it set off.
+CLEAN_ENDED = 105
 ROBOT_ALERT_OPTIONS = ("none", *ROBOT_ALERTS.values(), "unknown")
 
 

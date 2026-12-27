@@ -66,6 +66,7 @@ from .floor_plan import (
 from .mission import decode_mission_client_state
 from .models import (
     BAG_ERRORS,
+    CLEAN_ENDED,
     ROBOT_ALERT_OPTIONS,
     ROBOT_ALERTS,
     CleaningModeResult,
@@ -147,6 +148,7 @@ from .zones import (
 
 __all__ = [
     "BAG_ERRORS",
+    "CLEAN_ENDED",
     "HERMES_ENDPOINTS",
     "HERMES_ENDPOINT_MAP",
     "HERMES_ENDPOINT_NAMES",
