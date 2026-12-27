@@ -261,7 +261,10 @@ def test_large_floor_releases_intermediate_image_cores(monkeypatch):
                 continue
             try:
                 _ = image.im
-            except ValueError:  # Explicit close destroyed the native core.
+            except ValueError as closed:
+                # Pillow keeps this exception on the closed image. Its traceback
+                # would keep this frame and the new raster alive until GC.
+                closed.__traceback__ = None
                 continue
             pixels += image.width * image.height
         peak_pixels = max(peak_pixels, pixels)

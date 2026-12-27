@@ -1,9 +1,8 @@
 name: Nightly
 
-# GitHub starts a schedule only from the default branch, so until 0.6 is
-# merged this tests release/0.6: check.py and the live lane on the oldest
-# supported Home Assistant version, the newest stable one and the beta. The
-# copy of this file on release/0.6 replaces this one when that branch merges.
+# GitHub runs schedules from main. Until 0.6 merges, check release/0.6
+# against the minimum, current, beta and development Home Assistant versions.
+# The release branch's copy takes over when 0.6 reaches main.
 on:
   schedule:
     - cron: "23 10 * * *"
@@ -15,11 +14,15 @@ permissions:
 jobs:
   nightly:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Building the map, installing Home Assistant and running the suite can take over 20 minutes.
+    timeout-minutes: 30
+    # Home Assistant's own development branch can break for a day, so its
+    # failures show on the run without failing it.
+    continue-on-error: ${{ matrix.ha == 'dev' }}
     strategy:
       fail-fast: false
       matrix:
-        ha: [minimum, current, beta]
+        ha: [minimum, current, beta, dev]
         suite: [pytest, live]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -38,26 +41,39 @@ jobs:
       - run: |
           python -m venv .venv
           echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
-      # pytest-homeassistant-custom-component pins one Home Assistant version
-      # and provides the fixtures used by pytest. The live server and simulator
-      # do not depend on that helper, so exercise them on current Core directly.
+      # pytest-homeassistant is Home Assistant's own test package, released with
+      # each version from 2026.11 on. The oldest supported version needs the
+      # package it replaced. The live server and simulator do not depend on
+      # either, so they run on Home Assistant alone.
       - env:
           HA: ${{ matrix.ha }}
         if: matrix.suite == 'pytest'
         run: |
           python -m pip install -e '.[test]'
-          helper=pytest-homeassistant-custom-component
+          core=git+https://github.com/home-assistant/core
+          helper=pytest-homeassistant
           case "$HA" in
-            minimum) uv pip install "homeassistant==$(jq -r .homeassistant hacs.json)" "$helper" ;;
+            minimum)
+              uv pip uninstall "$helper"
+              helper=pytest-homeassistant-custom-component
+              uv pip install "homeassistant==$(jq -r .homeassistant hacs.json)" "$helper" ;;
             current) uv pip install --upgrade --prerelease disallow "$helper" ;;
-            beta) uv pip install --upgrade "$helper" ;;
+            beta)
+              # Betas of the helper too, from the first release under Home
+              # Assistant: the name's older 0.1 releases are unrelated.
+              helper="$helper>=2026.11.0b0"
+              uv pip install --upgrade 'homeassistant>=0.0.0b0' "$helper" ;;
+            dev)
+              commit=$(git ls-remote "${core#git+}" refs/heads/dev | cut -f1)
+              helper="$helper @ $core@$commit#subdirectory=packages/pytest-homeassistant"
+              uv pip install "homeassistant @ $core@$commit" "$helper" ;;
           esac
           # Back to the versions this Home Assistant ships. --upgrade also takes
-          # its dependencies past them, and the helper patches habluetooth
-          # functions that later releases removed.
+          # its dependencies past them, and Assist's libraries are not among its
+          # dependencies, so they are still at the lockfile's versions.
           constraints=$(python -c 'from importlib.util import find_spec; print(find_spec("homeassistant").submodule_search_locations[0])')/package_constraints.txt
-          tested=$(uv pip freeze | grep '^homeassistant==')
-          uv pip install --upgrade --constraint "$constraints" "$tested" "$helper"
+          tested=$(uv pip freeze | grep '^homeassistant[ =]')
+          uv pip install --upgrade --constraint "$constraints" "$tested" "$helper" hassil home-assistant-intents
           echo "$HA: $tested" >> "$GITHUB_STEP_SUMMARY"
           if [ "$HA" = beta ]; then
             newest=$(echo homeassistant | uv pip compile -q --no-deps --no-header --no-annotate --prerelease allow -)
@@ -72,8 +88,9 @@ jobs:
             minimum) python -m pip install "homeassistant==$(jq -r .homeassistant hacs.json)" ;;
             current) python -m pip install --upgrade homeassistant ;;
             beta) python -m pip install --upgrade 'homeassistant>=0.0.0b0' ;;
+            dev) python -m pip install 'homeassistant @ git+https://github.com/home-assistant/core@dev' ;;
           esac
-          tested=$(python -m pip freeze | grep '^homeassistant==')
+          tested=$(python -m pip freeze | grep '^homeassistant[ =]')
           echo "$HA live: $tested" >> "$GITHUB_STEP_SUMMARY"
           if [ "$HA" = beta ]; then
             newest=$(echo homeassistant | uv pip compile -q --no-deps --no-header --no-annotate --prerelease allow -)
@@ -82,9 +99,11 @@ jobs:
       # The lint and type tools stay at the lockfile's versions, so a red lane
       # means a Home Assistant change, not a new ruff or mypy rule.
       - if: matrix.suite == 'pytest'
+        shell: bash
         run: |
           tools=$(python -c 'import tomllib; print(" ".join(f"{p["name"]}=={p["version"]}" for p in tomllib.load(open("uv.lock", "rb"))["package"] if p["name"] in ("ruff", "mypy")))')
-          uv pip install $tools
+          read -r -a pins <<< "$tools"
+          uv pip install "${pins[@]}"
       # The same checks Test runs, so a Home Assistant release that breaks
       # types, contracts or the client's isolation shows up here too.
       - if: matrix.suite == 'pytest'
