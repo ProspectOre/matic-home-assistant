@@ -569,6 +569,7 @@ _HOUSEHOLD_DOCS = (
     "docs/release-notes-0.5.6.md",
     "docs/release-notes-0.5.7-beta1.md",
     "docs/release-notes-0.5.7.md",
+    "docs/release-notes-0.5.8.md",
     "docs/room-schedules.md",
 )
 # Code, link targets and HTML anchors name things; the prose around them is copy.
