@@ -50,12 +50,14 @@ async def test_photo_settings_default_to_safe_values_and_preserve_options(
         "photo_allow_unattended": False,
         "photo_no_photo_rooms": [],
         "photo_cooldown_minutes": 15,
+        "photo_clear_robot": False,
     }
     saved = await flow.async_step_photo_settings(
         {
             "photo_allow_unattended": True,
             "photo_no_photo_rooms": ["room-2"],
             "photo_cooldown_minutes": 30,
+            "photo_clear_robot": True,
         }
     )
     assert saved["type"] is FlowResultType.CREATE_ENTRY
@@ -64,4 +66,5 @@ async def test_photo_settings_default_to_safe_values_and_preserve_options(
         "photo_allow_unattended": True,
         "photo_no_photo_rooms": ["room-2"],
         "photo_cooldown_seconds": 1800,
+        "photo_clear_robot": True,
     }

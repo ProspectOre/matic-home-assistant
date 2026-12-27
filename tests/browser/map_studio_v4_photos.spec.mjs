@@ -493,7 +493,7 @@ test("multiple AI tasks require a choice and unsupported tasks stay out of the v
   const panel = await mountPanel(page, GALLERY);
   await page.evaluate(() => { window.__photoControls = {
     revision:"test", vacuum:null, button:null, rooms:{}, allowed:false, blocked:[],
-    seconds:900, wait:0, running:false, tasks:{"ai_task.a":"Local", "ai_task.b":"Other"},
+    seconds:900, clear:null, wait:0, running:false, tasks:{"ai_task.a":"Local", "ai_task.b":"Other"},
   }; });
   await openPhotos(panel);
   const gallery = panel.locator("matic-photo-gallery-v4");
@@ -517,12 +517,12 @@ test("multiple AI tasks require a choice and unsupported tasks stay out of the v
   await expect(viewer.getByRole("button", {name:"Ask AI", exact:true})).toHaveCount(0);
 });
 
-async function privacyWithoutMap(page) {
+async function privacyWithoutMap(page, clear = null) {
   const panel = await mountPanel(page, GALLERY);
-  await page.evaluate(() => {
+  await page.evaluate((clear) => {
     window.__photoControls = { revision: "preview", vacuum: "vacuum.synthetic", button: "button.snap",
-      rooms: {}, tasks: {}, allowed: true, blocked: ["opaque-legacy-id"], seconds: 900, wait: 0, running: false };
-  });
+      rooms: {}, tasks: {}, allowed: true, blocked: ["opaque-legacy-id"], seconds: 900, clear, wait: 0, running: false };
+  }, clear);
   await openPhotos(panel);
   const controls = panel.locator("matic-photo-actions-v4");
   await controls.getByRole("button", { name: "Photo privacy" }).click();
@@ -540,6 +540,14 @@ test("turning tours off without a map keeps room restrictions", async ({ page })
   await expect(controls.getByText("Photo settings saved.")).toBeVisible();
   expect(await page.evaluate(() => window.__photoControls)).toMatchObject({ allowed: false, blocked: ["opaque-legacy-id"], seconds: 900 });
   expect(await page.evaluate(() => window.__panelFixture.serviceCalls)).toEqual([]);
+});
+
+test("turning clearing off without a map keeps the other settings", async ({ page }) => {
+  const controls = await privacyWithoutMap(page, true);
+  await controls.getByLabel("Clear trip photos off the robot").uncheck();
+  await controls.getByRole("button", { name: "Save settings" }).click();
+  await expect(controls.getByText("Photo settings saved.")).toBeVisible();
+  expect(await page.evaluate(() => window.__photoControls)).toMatchObject({ allowed: true, clear: false, blocked: ["opaque-legacy-id"], seconds: 900 });
 });
 
 test("replacing missing room restrictions requires explicit confirmation", async ({ page }) => {

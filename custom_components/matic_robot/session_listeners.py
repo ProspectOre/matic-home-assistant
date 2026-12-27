@@ -21,6 +21,7 @@ from .client import CleaningSession
 from .const import DOMAIN, EVENT_CLEANING_FINISHED, SLOW_UPDATE_INTERVAL_SECONDS
 from .cues import async_fire_cues_events
 from .firmware import FirmwareTracker, async_build_firmware_snapshot
+from .photo_clearing import async_start_photo_clearing
 from .repair_placeholders import repair_placeholders
 from .session import RobotSession
 from .session_tracking import parse_timestamp, sessions_overlap
@@ -50,6 +51,7 @@ def async_listen(
     _FirmwareWatch(hass, entry, session, firmware_tracker).async_start()
     _TimeZoneCheck(hass, entry, session).async_start()
     _FinishedSessions(hass, entry, session).async_start()
+    async_start_photo_clearing(hass, entry)
 
 
 def _device_id(hass: HomeAssistant, entry: MaticConfigEntry, serial: str) -> str | None:

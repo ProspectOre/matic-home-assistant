@@ -355,7 +355,7 @@ test("Stop is disabled offline and a disconnected Stop preflight does not send a
   const panel = await mountPanel(page,GALLERY);
   await page.evaluate(() => {
     window.__photoControls = {revision:"preview",vacuum:"vacuum.synthetic",button:"button.snap",
-      rooms:{room_1111111111111111:"Kitchen"},tasks:{},allowed:true,blocked:[],seconds:900,wait:0,running:true,
+      rooms:{room_1111111111111111:"Kitchen"},tasks:{},allowed:true,blocked:[],seconds:900, clear:null,wait:0,running:true,
       progress:{id:"active",phase:"visiting",current:"Kitchen",next:null,saved:0,total:1,route:null,stops:[]}};
   });
   await openPhotos(panel);

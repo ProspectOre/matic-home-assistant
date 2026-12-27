@@ -49,6 +49,7 @@ from .exceptions import (
     MixedCoverageBootstrapEnded,
     NativeHistoryIncompleteError,
     PairingModeRequiredError,
+    PhotoDeletionUnconfirmed,
     QueueChangeUnconfirmed,
     SinkLocationUnavailableError,
 )
@@ -206,6 +207,7 @@ __all__ = [
     "NativeHistoryIncompleteError",
     "PairingModeRequiredError",
     "PeerIdentity",
+    "PhotoDeletionUnconfirmed",
     "QueueAction",
     "QueueChange",
     "QueueChangeError",

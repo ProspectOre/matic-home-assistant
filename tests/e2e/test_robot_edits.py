@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import timedelta
 from http import HTTPStatus
 from typing import Any
 from uuid import UUID
@@ -14,14 +15,19 @@ from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
-from pytest_homeassistant.common import MockConfigEntry
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant.common import (
+    MockConfigEntry,
+    async_fire_time_changed,
+)
 
+from custom_components.matic_robot import photo_clearing
 from custom_components.matic_robot.client import hermes_edits
 from custom_components.matic_robot.const import DOMAIN
 
 from .hermes_sim import EMOTE_SNAP_PAYLOAD, SimulatedRobot
 from .plan_run import VACUUM, PlanRun, expect_finished, poll
-from .sim_mission import SimFloor, two_room_floor
+from .sim_mission import SimFloor, read_uuid, two_room_floor
 from .test_camera_flows import _webp
 
 pytestmark = pytest.mark.usefixtures("frontend", "fast_empty_reads")
@@ -244,6 +250,44 @@ async def test_only_the_chosen_photo_is_deleted(
     assert (await admin.delete(path)).status == HTTPStatus.NO_CONTENT
     assert not robot.entries("instamatic_snaps")
     assert library.photo_count == 0
+
+
+async def test_old_trip_photos_leave_the_robot_and_stay_in_home_assistant(
+    hass: HomeAssistant,
+    loaded_entry: MockConfigEntry,
+    robot: SimulatedRobot,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(hermes_edits, "_PHOTO_QUIET_SECONDS", 0.2)
+    monkeypatch.setattr(hermes_edits, "_PHOTO_MISSING_SECONDS", 0.5)
+    monkeypatch.setattr(photo_clearing, "MAX_ROBOT_TRIP_PHOTOS", 1)
+    hass.config_entries.async_update_entry(
+        loaded_entry, options={"photo_clear_robot": True}
+    )
+    await hass.async_block_till_done()
+    library = loaded_entry.runtime_data.photos
+    image = _webp((18, 120, 210))
+    app, first, second, newest = (UUID(int=number) for number in (1, 2, 3, 4))
+    for photo_id in (app, first, second, newest):
+        if photo_id != app:
+            library.async_expect_photo("trip")
+        robot.queue_photo(image, preview=image, photo_id=photo_id)
+        robot.apply_command("user_command", EMOTE_SNAP_PAYLOAD)
+        await library.async_read()
+    assert library.photo_count == 4
+
+    cleared = asyncio.Event()
+    library.async_add_listener(cleared.set)
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(hours=1, minutes=1))
+    async with asyncio.timeout(10):
+        await cleared.wait()
+    assert sum(not photo.robot_copy for photo in library.records) == 2
+
+    entries = robot.entries("instamatic_snaps") or []
+    held = {read_uuid(key) for key, _value in entries}
+    assert held == {app, newest}
+    assert library.photo_count == 4
+    assert await library.async_image(str(first)) == image
 
 
 async def test_a_change_the_robot_ignores_is_not_reported_as_done(

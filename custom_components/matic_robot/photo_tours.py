@@ -39,8 +39,8 @@ from .photo_check_result import (
     PhotoCheckFailed,
     finished_event,
 )
-from .photo_library import CheckShot
 from .photo_links import photo_map_url, photo_preview_url, photo_url
+from .photo_records import CheckShot
 from .photo_tour_schedule import MAX_TOUR_SECONDS, async_check_schedule
 from .photo_tour_state import arrived_at, free, left_parked, never_left, parked
 from .plan_model import resolve_room_reference
@@ -51,7 +51,7 @@ from .viewpoints import Viewpoint, near_no_go_zone, readable_zones
 
 if TYPE_CHECKING:
     from . import MaticConfigEntry
-    from .photo_library import PhotoRecord
+    from .photo_records import PhotoRecord
 
 POLL_SECONDS = 2.0
 # From one room to the next the robot is already parked, so arrival is only

@@ -511,14 +511,14 @@ export class PhotoActions extends LitElement {
   async #save(event: SubmitEvent) {
     event.preventDefault();
     if (this.#busy || !this.haConnected || !this.#draft) return;
-    const { revision, allowed, blocked, seconds } = this.#draft;
+    const { revision, allowed, blocked, seconds, clear } = this.#draft;
     const { signal } = this.#life;
     this.#busy = true;
     this.#message = "";
     this.requestUpdate();
     try {
       const updated = await this.#request({ method: "PUT", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ revision, allowed, blocked, seconds }) });
+        body: JSON.stringify({ revision, allowed, blocked, seconds, clear }) });
       if (signal.aborted) return;
       this.#set(updated);
       this.#stops = this.#stops.filter(stop => "room" in stop ? !updated.blocked.includes(stop.room)
