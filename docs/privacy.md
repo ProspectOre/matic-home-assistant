@@ -94,7 +94,8 @@ notification previews. Configured no-photo rooms block photo trips, saved spots 
 snapshots requested through Home Assistant. They do not control the Matic app
 or remove existing photos from the robot. An administrator can delete one photo
 at a time from the robot and Home Assistant in Matic Map; a Home Assistant
-backup can still hold it.
+backup can still hold it. **Clear trip photos off the robot**, off until you turn it
+on, deletes [older trip photos](clear-trip-photos.md) from the robot only.
 
 ## Assistant tools
 

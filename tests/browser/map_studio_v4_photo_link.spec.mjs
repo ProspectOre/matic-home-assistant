@@ -219,7 +219,7 @@ test("partial bootstrap keeps photos usable through delayed map and room reads",
     const f = window.__panelFixture;
     f.deferNextSceneRead();
     window.__photoControls = { revision:"preview", vacuum:"vacuum.synthetic", button:"button.snap",
-      rooms:{}, tasks:{}, allowed:true, blocked:[], seconds:900, wait:0, running:false };
+      rooms:{}, tasks:{}, allowed:true, blocked:[], seconds:900, clear:null, wait:0, running:false };
     document.body.append(f.createPanel());
   });
   const panel = page.locator(panelTag);

@@ -6,6 +6,7 @@ export interface Settings {
   allowed: boolean;
   blocked: string[];
   seconds: number;
+  clear: boolean | null;
   rooms: Record<string, string>;
   tasks: Record<string, string>;
   refusal?: string | null;
@@ -25,6 +26,7 @@ export function settings(value: unknown): Settings {
   if (!s || !names(s.rooms) || !names(s.tasks) || typeof s.revision !== "string" ||
     !Array.isArray(s.blocked) || !s.blocked.every(id => typeof id === "string") ||
     typeof s.allowed !== "boolean" || typeof s.running !== "boolean" ||
+    (s.clear !== null && typeof s.clear !== "boolean") ||
     !Number.isInteger(s.seconds) || !Number.isInteger(s.wait) ||
     (s.vacuum !== null && !/^vacuum\.[a-z0-9_]+$/.test(s.vacuum)) ||
     (s.button !== null && !/^button\.[a-z0-9_]+$/.test(s.button))) throw new Error("invalid-controls");

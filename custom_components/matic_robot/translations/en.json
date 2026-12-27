@@ -1276,6 +1276,8 @@
     "v4_photo_allow": "Allow photo trips",
     "v4_photo_permission": "Let the robot go to a spot and take photos there.",
     "v4_photo_interval": "Minutes between trips",
+    "v4_photo_clear": "Clear trip photos off the robot",
+    "v4_photo_clear_detail": "The robot keeps its 40 newest trip photos, for up to 14 days. Older ones are deleted from the robot and the Matic app for good; Home Assistant removes its copies after 30 days, or sooner once its photos pass 500 MB, unless you star them.",
     "v4_photo_exclude": "No-photo rooms",
     "v4_photo_door": "Home Assistant checks where the robot stands. The camera can still see through open doors. The Matic app has separate settings.",
     "v4_photo_no_map": "The room map is unavailable. Existing room restrictions stay in place.",
@@ -1890,12 +1892,14 @@
         "data": {
           "photo_allow_unattended": "Allow photo trips",
           "photo_no_photo_rooms": "No-photo rooms",
-          "photo_cooldown_minutes": "Minimum time between photo trips (minutes)"
+          "photo_cooldown_minutes": "Minimum time between photo trips (minutes)",
+          "photo_clear_robot": "Clear trip photos off the robot"
         },
         "data_description": {
           "photo_allow_unattended": "Let the robot go to a spot and take photos there. You can still take single photos when trips are off.",
           "photo_no_photo_rooms": "Photos taken through Home Assistant, trips included, are refused while the robot is in these rooms. The camera can still see into them through an open doorway. If a map edit removes one of these rooms, photos stop until you review this list.",
-          "photo_cooldown_minutes": "Minimum delay between photo trips, including trips an automation starts."
+          "photo_cooldown_minutes": "Minimum delay between photo trips, including trips an automation starts.",
+          "photo_clear_robot": "The robot keeps its 40 newest trip photos, for up to 14 days. Older ones are deleted from the robot and the Matic app for good; Home Assistant removes its copies after 30 days, or sooner once its photos pass 500 MB, unless you star them."
         }
       },
       "native_cleanings": {

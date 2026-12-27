@@ -19,6 +19,7 @@ from .camera_ai import (
 )
 from .const import (
     CONF_PHOTO_ALLOW_UNATTENDED,
+    CONF_PHOTO_CLEAR_ROBOT,
     CONF_PHOTO_COOLDOWN_SECONDS,
     CONF_PHOTO_NO_PHOTO_ROOMS,
     DOMAIN,
@@ -60,6 +61,8 @@ def _controls(hass: HomeAssistant, entry: MaticConfigEntry) -> dict[str, Any]:
         "seconds": int(
             options.get(CONF_PHOTO_COOLDOWN_SECONDS, DEFAULT_COOLDOWN_SECONDS)
         ),
+        # None until someone chooses: the page then suggests it with trips.
+        "clear": options.get(CONF_PHOTO_CLEAR_ROBOT),
     }
     revision = json.dumps(
         [entry.entry_id, settings, rooms, floor.mission_id if floor else None],
@@ -185,19 +188,22 @@ class MaticPhotoControlsView(HomeAssistantView):
         current = _controls(hass, entry)
         if (
             not isinstance(body, dict)
-            or set(body) != {"revision", "allowed", "blocked", "seconds"}
+            or set(body) != {"revision", "allowed", "blocked", "seconds", "clear"}
             or not isinstance(body["allowed"], bool)
+            or not isinstance(body["clear"], bool | None)
             or type(body["seconds"]) is not int
             or not 0 <= body["seconds"] <= 86400
             or not isinstance(body["blocked"], list)
             or not all(isinstance(room, str) for room in body["blocked"])
         ):
             return web.Response(status=400, headers=PRIVATE_NO_STORE_HEADERS)
-        # Turning tours off must remain possible without a map. Never relax
-        # existing exclusions or change the interval through that exception.
+        # Turning tours or clearing off must remain possible without a map. Never
+        # relax existing exclusions or change the interval through that exception.
+        before = (current["allowed"], bool(current["clear"]))
+        after = (body["allowed"], bool(body["clear"]))
         disable_only = (
-            current["allowed"]
-            and not body["allowed"]
+            after != before
+            and all(new <= old for new, old in zip(after, before, strict=True))
             and body["seconds"] == current["seconds"]
             and sorted(body["blocked"]) == current["blocked"]
         )
@@ -218,6 +224,11 @@ class MaticPhotoControlsView(HomeAssistantView):
                 CONF_PHOTO_ALLOW_UNATTENDED: body["allowed"],
                 CONF_PHOTO_NO_PHOTO_ROOMS: sorted(set(body["blocked"])),
                 CONF_PHOTO_COOLDOWN_SECONDS: body["seconds"],
+                **(
+                    {CONF_PHOTO_CLEAR_ROBOT: body["clear"]}
+                    if body["clear"] is not None
+                    else {}
+                ),
             },
         )
         return self.json(_controls(hass, entry), headers=PRIVATE_NO_STORE_HEADERS)

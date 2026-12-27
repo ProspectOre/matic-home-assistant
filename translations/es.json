@@ -1253,6 +1253,8 @@
   "Allow photo trips": "Permitir rutas de fotos",
   "Let the robot go to a spot and take photos there.": "Permite que el robot vaya a un punto y tome fotos allí.",
   "Minutes between trips": "Minutos entre rutas",
+  "Clear trip photos off the robot": "Borrar del robot las fotos de rutas",
+  "The robot keeps its 40 newest trip photos, for up to 14 days. Older ones are deleted from the robot and the Matic app for good; Home Assistant removes its copies after 30 days, or sooner once its photos pass 500 MB, unless you star them.": "El robot conserva sus 40 fotos de rutas más recientes, durante 14 días como máximo. Las anteriores se eliminan para siempre del robot y de la app Matic; Home Assistant elimina sus copias a los 30 días, o antes si sus fotos superan los 500 MB, salvo las que marques con una estrella.",
   "No-photo rooms": "Habitaciones sin fotos",
   "Home Assistant checks where the robot stands. The camera can still see through open doors. The Matic app has separate settings.": "Home Assistant comprueba dónde está el robot. La cámara aún puede ver a través de puertas abiertas. La app de Matic tiene ajustes aparte.",
   "The room map is unavailable. Existing room restrictions stay in place.": "El mapa de habitaciones no está disponible. Las restricciones actuales se mantienen.",

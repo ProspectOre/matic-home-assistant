@@ -386,6 +386,7 @@
     }),
     'photos': dict({
       'bytes': 0,
+      'cleared_from_robot': 0,
       'saved': 0,
     }),
     'robot': dict({

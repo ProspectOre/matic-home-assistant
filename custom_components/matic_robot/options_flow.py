@@ -11,6 +11,7 @@ from homeassistant.helpers import selector
 from .const import (
     CONF_INCLUDE_NATIVE_CLEANINGS,
     CONF_PHOTO_ALLOW_UNATTENDED,
+    CONF_PHOTO_CLEAR_ROBOT,
     CONF_PHOTO_COOLDOWN_SECONDS,
     CONF_PHOTO_NO_PHOTO_ROOMS,
 )
@@ -143,6 +144,9 @@ class MaticRobotOptionsFlow(config_entries.OptionsFlow):
             options[CONF_PHOTO_COOLDOWN_SECONDS] = round(
                 float(user_input.get("photo_cooldown_minutes", 15)) * 60
             )
+            options[CONF_PHOTO_CLEAR_ROBOT] = bool(
+                user_input.get(CONF_PHOTO_CLEAR_ROBOT, False)
+            )
             if not self._is_loaded():
                 return self._entry_unavailable()
             return self.async_create_entry(title="", data=options)
@@ -189,6 +193,10 @@ class MaticRobotOptionsFlow(config_entries.OptionsFlow):
                             unit_of_measurement="min",
                         )
                     ),
+                    probatio.Required(
+                        CONF_PHOTO_CLEAR_ROBOT,
+                        default=bool(options.get(CONF_PHOTO_CLEAR_ROBOT, False)),
+                    ): selector.BooleanSelector(),
                 }
             ),
         )

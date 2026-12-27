@@ -355,7 +355,7 @@ test("Photos resumes a check, updates saved shots and refuses to stop a replacem
   await page.evaluate(() => {
     window.__photoControls = {
       revision:"v", vacuum:"vacuum.synthetic", button:"button.snap", rooms:{room_1111111111111111:"Kitchen"},
-      tasks:{}, allowed:true, blocked:[], seconds:900, wait:0, running:true,
+      tasks:{}, allowed:true, blocked:[], seconds:900, clear:null, wait:0, running:true,
       progress:{id:"one",phase:"visiting",saved:1,total:3,current:"Kitchen",next:"Hall",
         route:null,stops:[{name:"Kitchen",state:"now", photos: [] },{name:"Hall",state:"waiting", photos: [] }]},
     };
@@ -584,7 +584,7 @@ for (const [when, change] of [["photo checks are off", { allowed: false }], ["on
     stops: [{ label: "Kitchen", room_id: "room_1111111111111111", viewpoint_id: null, spot: null, look_around: 1 }] };
   const panel = await mountPanel(page, { ...GALLERY, routes: [route] });
   await page.evaluate((changed) => { window.__photoControls = { revision: "v", vacuum: "vacuum.synthetic", button: "button.snap", rooms: { room_1111111111111111: "Kitchen", room_2222222222222222: "Hall" },
-    tasks: {}, allowed: true, blocked: [], seconds: 900, wait: 0, running: false, progress: null, ...changed }; }, change);
+    tasks: {}, allowed: true, blocked: [], seconds: 900, clear: null, wait: 0, running: false, progress: null, ...changed }; }, change);
   await openPhotos(panel);
   const controls = panel.locator("matic-photo-actions-v4");
   await controls.getByRole("button", { name: "Edit Evening" }).click();
@@ -644,7 +644,7 @@ test("Start sends nothing when the route changed or was deleted in Home Assistan
   const panel = await mountPanel(page, { ...GALLERY, routes: [route] });
   await page.evaluate((gallery) => {
     window.__photoControls = { revision: "v", vacuum: "vacuum.synthetic", button: "button.snap", rooms: { room_1111111111111111: "Kitchen", room_2222222222222222: "Hall" },
-      tasks: {}, allowed: true, blocked: [], seconds: 900, wait: 0, running: false, progress: null };
+      tasks: {}, allowed: true, blocked: [], seconds: 900, clear: null, wait: 0, running: false, progress: null };
     window.__photoGalleryReply = gallery;
   }, { ...GALLERY, routes: [route] });
   await openPhotos(panel);
