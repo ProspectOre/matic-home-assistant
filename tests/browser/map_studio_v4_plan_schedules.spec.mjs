@@ -132,6 +132,7 @@ for (const [changes, text] of [
   [{ last: { at: "2026-12-18T18:30:00Z", result: "skipped", reason: "unconfirmed" } }, /^Home Assistant couldn't confirm the start at Fri,? 6:30\sPM\. Activity shows if it ran\.$/],
   [{ last: { at: "2026-12-18T18:30:00Z", result: "started", reason: null } }, null],
   [{ enabled: false, last: { at: "2026-12-18T18:30:00Z", result: "skipped", reason: "missed" } }, null],
+  [{ enabled: false, last: { at: "2026-12-18T18:30:00Z", result: "skipped", reason: "plan_replaced" } }, /^Turned off: an older version saved this plan again\. Check the plan, then turn this on\.$/],
 ]) {
   test(`a plan's schedule says what happened: ${JSON.stringify(changes)}`, async ({ page }) => {
     const { section } = await openPlan(page, { plans: [scheduled(changes)] });

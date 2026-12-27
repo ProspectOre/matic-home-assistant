@@ -71,7 +71,7 @@ def _configure_client(monkeypatch, identities, states, records=()):
     client._async_require_idle_native_session = AsyncMock(return_value=b"baseline")
     client._async_check_idle_session_revision = AsyncMock()
     client._connection._async_send_user_payload = AsyncMock(
-        side_effect=lambda payload, *, command_name: writes.append(
+        side_effect=lambda payload, *, command_name, before_send=None: writes.append(
             (payload, command_name)
         )
     )

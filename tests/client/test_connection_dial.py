@@ -9,7 +9,11 @@ from unittest.mock import AsyncMock
 import pytest
 from h2.exceptions import H2Error
 
-from custom_components.matic_robot.client import MaticHermesClient, hermes_connection
+from custom_components.matic_robot.client import (
+    MaticHermesClient,
+    hermes_connection,
+    transport,
+)
 from custom_components.matic_robot.client.exceptions import TransportError
 from custom_components.matic_robot.client.supervisor import KEEPALIVE_SECONDS
 from tests.hermes_fakes import FakeChannel
@@ -101,3 +105,22 @@ async def test_shutdown_during_a_dial_closes_the_channel_being_opened(
     with pytest.raises(TransportError, match="closed"):
         await request
     assert [channel.closed for channel in channels] == [1]
+
+
+async def test_a_resolver_without_an_answer_does_not_hold_up_a_dial(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    lookups = 0
+
+    async def never(*_args: object, **_options: object) -> None:
+        nonlocal lookups
+        lookups += 1
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr("asyncio.BaseEventLoop.getaddrinfo", never)
+    monkeypatch.setattr(transport, "LOOKUP_TIMEOUT_SECONDS", 0.01)
+    async with asyncio.timeout(5):
+        assert await transport.async_connection_candidates(
+            "192.0.2.5", "robot.invalid", 16320
+        ) == ["192.0.2.5"]
+    assert lookups == 1

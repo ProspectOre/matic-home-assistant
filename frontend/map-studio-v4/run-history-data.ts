@@ -381,11 +381,16 @@ export const extendLiveTrail = (
   store.dispatch({ type: "result", trail: extended });
 };
 
+const FIRST_POLL_MS = 2_000;
+const SLOWEST_POLL_MS = 30_000;
+
 /**
  * Rereads the last clean on Home and an open Cleaning history when a run
- * changes. A still-running record is polled every two seconds because late native history credit
- * can finish it without changing the Home Assistant robot state. Outside a
- * managed run, robot-started tasks are reread when they start or end because
+ * changes. Each read asks the robot for its whole history, so a still-running
+ * record is read only every 30 seconds while the robot works. Late native
+ * history credit can finish it without changing the Home Assistant robot
+ * state, so once the robot is done the reads start two seconds apart and slow
+ * down from there. Outside a managed run, robot-started tasks are reread when they start or end because
  * those come from the robot's own history. Returns the unsubscribe for the
  * controller that owns `reload`.
  */
@@ -395,7 +400,8 @@ export const watchRuns = (store: WorkspaceStore, reload: () => void | Promise<vo
   let polling = false;
   let refreshQueued = false;
   let disposed = false;
-  const pollInterval = 2_000;
+  let working = WORKING.includes(store.value.activity);
+  let wait = FIRST_POLL_MS;
   const visible = (state: WorkspaceState): boolean => state.workflow === "runs"
     || (state.workflow === "none" && state.optionalUiReady && canReadFloorResources(state));
   const hasRunningRecord = (state: WorkspaceState): boolean => visible(state) && state.resources.runs.status === "ready"
@@ -430,7 +436,8 @@ export const watchRuns = (store: WorkspaceStore, reload: () => void | Promise<vo
     timer = window.setTimeout(() => {
       timer = null;
       if (hasRunningRecord(store.value)) refresh();
-    }, pollInterval);
+    }, working ? SLOWEST_POLL_MS : wait);
+    wait = Math.min(wait * 2, SLOWEST_POLL_MS);
   };
   const unsubscribe = store.subscribe((state) => {
     const run = state.lastRun;
@@ -441,6 +448,13 @@ export const watchRuns = (store: WorkspaceStore, reload: () => void | Promise<vo
     const changed = shown !== undefined && key !== shown && Boolean(key)
       && (state.workflow === "runs" || state.resources.runs.status !== "idle");
     shown = key;
+    const nowWorking = WORKING.includes(state.activity);
+    if (changed || nowWorking !== working) {
+      working = nowWorking;
+      wait = FIRST_POLL_MS;
+      if (timer !== null) window.clearTimeout(timer);
+      timer = null;
+    }
     // Opening an archived trail uses its own read on the saved floor.
     if (changed && state.selection.floorId === "current") refresh();
     schedule();

@@ -116,7 +116,7 @@ async def test_reusing_an_id_waits_for_failed_schedule_cleanup(
     with patch.object(Store, "_async_write_data", fail_schedule_write):
         await plan.call(DOMAIN, "delete_plan", plan="evening")
         await hass.async_block_till_done()
-        assert "Could not remove a deleted plan's schedules" in caplog.text
+        assert "Could not match the schedules to the saved plans" in caplog.text
         with pytest.raises(HomeAssistantError):
             await create()
     assert "evening" not in runtime.cleaning_plans.catalog.plans(robot.serial_number)

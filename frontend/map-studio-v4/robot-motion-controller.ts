@@ -47,6 +47,8 @@ export class RobotMotionController {
   /** The last command this page sent, while it has watched the robot ever since. */
   #last: readonly [number, SentCommand] = [0, null];
   #visit: { at: number; room: string | null; accepted: boolean } | undefined;
+  /** Leaves the page a clean was started from, once Home Assistant or the robot shows that it began. */
+  #began: (() => void) | undefined;
 
   // Only a timestamp is retained. Never store a command that could be replayed.
   #remember(at: number): void {
@@ -114,9 +116,17 @@ export class RobotMotionController {
     if (visited ? this.#fresh(p.vacuumReportedAt, 1)
       : (p.activity === "cleaning" || p.activity === "paused") && this.#fresh(p.vacuumReportedAt, 1, Infinity)) {
       this.#release(visited && command === "starting");
+      // A clean paused before Home Assistant answered gets no answer until it goes on.
+      this.#leave();
     } else if (command === "idle") {
       this.#store.dispatch({ type: "result", command: "failed", notice: unconfirmed });
     }
+  }
+
+  #leave(): void {
+    const began = this.#began;
+    this.#began = undefined;
+    began?.();
   }
 
   motionFence(): readonly [number, number, string] {
@@ -142,7 +152,7 @@ export class RobotMotionController {
   }
 
   invalidate(): void {
-    this.#visit = undefined;
+    this.#visit = this.#began = undefined;
     this.#last = [0, null];
     this.#revision += 1;
     window.clearTimeout(this.#settleTimer);
@@ -210,6 +220,12 @@ export class RobotMotionController {
       const room = roomKey(rooms?.find(({ roomId }) => roomId === data.room)?.name ?? null);
       this.#visit = visiting ? { at: sent, accepted: false,
         room: rooms?.filter(({ name }) => roomKey(name) === room).length === 1 ? room : null } : undefined;
+      // The clean is on Home now, so its own page would only hold a spent form.
+      // Unsaved edits stay: room-preview-controller.ts drops an area drawn for this clean alone.
+      const home = { type: "open-workflow", workflow: "none" } as const;
+      this.#began = !startingClean || visiting || !/^(rooms|plan|areaReview)$/.test(state.workflow) ? undefined : () => {
+        if (this.#store.value.workflow === state.workflow && !needsDraftConfirmation(this.#store.value, home)) this.#store.dispatch(home);
+      };
       const reply = this.#backend.service(domain, service, data, entityId, { acknowledgementTimeout: "mutation" });
       // The robot's report, or a Smart Stop's phase, settles these. Without
       // the chunk the hold stays.
@@ -225,11 +241,7 @@ export class RobotMotionController {
         // Service acceptance can precede the first robot update. Keep Start
         // locked through that gap, including when the response arrives last.
         void this.#callbacks.refreshCatalog();
-        // The clean is on Home now, so its own page would only hold a spent form.
-        // Unsaved edits stay: room-preview-controller.ts drops an area drawn for this clean alone.
-        const home = { type: "open-workflow", workflow: "none" } as const;
-        if (!visiting && /^(rooms|plan|areaReview)$/.test(state.workflow) && this.#store.value.workflow === state.workflow
-          && !needsDraftConfirmation(this.#store.value, home)) this.#store.dispatch(home);
+        this.#leave();
         if ((visiting && !this.#sent) || this.#store.value.activity === "cleaning" || this.#store.value.activity === "paused") {
           this.#store.dispatch({ type: "result", command: "idle" });
           return true;
@@ -257,13 +269,15 @@ export class RobotMotionController {
       const failureNotice = stopping && !docking ? STOP_UNCONFIRMED : !sent ? notSent
         : await this.#callbacks.failureNotice(error, { domain, service, data });
       if (!current() || (!startingClean && this.#store.value.command !== settlingCommand)) return false;
+      // A start whose answer only never came is no failure once the robot cleans.
+      const shown = startingClean && !this.#sent && failureNotice === unconfirmed;
       this.#store.dispatch({
         type: "result",
         // Nothing was sent, or the robot already showed its effect: nothing is left to wait for.
         command: this.#sent ? "failed" : "idle",
-        notice: failureNotice,
+        notice: shown ? null : failureNotice,
       });
-      return false;
+      return shown;
     }
   }
 }

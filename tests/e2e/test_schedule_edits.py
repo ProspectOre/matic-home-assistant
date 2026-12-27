@@ -219,8 +219,8 @@ async def test_an_unconfirmed_switch_is_not_sent_again(
 
     # Long after, the robot plainly didn't act on it.
     robot.ignore_schedule_edits = False
-    real = schedule_edits.monotonic
-    monkeypatch.setattr(schedule_edits, "monotonic", lambda: real() + 121)
+    real = schedule_edits.time
+    monkeypatch.setattr(schedule_edits, "time", lambda: real() + 121)
     assert await api("PUT", _edit(row, enabled=False)) == (204, None)
     assert len(robot.received("edit_schedule")) == 2
 

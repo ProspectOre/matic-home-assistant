@@ -9,6 +9,7 @@ import math
 import struct
 from collections import Counter
 from collections.abc import Awaitable, Callable
+from functools import partial
 from time import monotonic
 from uuid import UUID, uuid4
 
@@ -51,7 +52,6 @@ from .coverage_receipts import (
     receipt_matches_plan,
 )
 from .exceptions import (
-    ConfirmationInterrupted,
     CoverageGuardError,
     CoverageGuardReason,
     MaticError,
@@ -189,6 +189,14 @@ class HermesCommands(HermesReads):
             raise CoverageGuardError(CoverageGuardReason.IDENTITY_UNAVAILABLE) from err
         if current != expected:
             raise CoverageGuardError(CoverageGuardReason.IDENTITY_CHANGED)
+
+    async def _async_require_still_idle(
+        self, identity: bytes | None, expected_revision: str | None
+    ) -> None:
+        """Refuse a start when a clean began since ``identity`` was read."""
+        if await self._async_require_idle_native_session() != identity:
+            raise CoverageGuardError(CoverageGuardReason.IDENTITY_CHANGED)
+        await self._async_check_idle_session_revision(expected_revision)
 
     async def async_get_sink_posture(self, floor_plan: FloorPlan) -> bytes:
         """Return this floor's saved sink posture, as the app stored it."""
@@ -410,42 +418,26 @@ class HermesCommands(HermesReads):
         if require_current is not None:
             require_current()
 
-        async def confirm_quiet_start() -> None:
-            state = decode_tiptoe(await self.async_get_property("night_mode_state"))
-            if state is None or not state.enabled or not state.active:
-                raise MaticError("Tiptoe is no longer active")
-            if await self._async_require_idle_native_session() != baseline_identity:
-                raise CoverageGuardError(CoverageGuardReason.IDENTITY_CHANGED)
-            await self._async_check_idle_session_revision(expected_idle_revision)
-            if require_current is not None:
-                require_current()
-
-        if require_tiptoe:
-
-            async def before_quiet_send() -> None:
-                if confirmation_cancel is not None and confirmation_cancel.is_set():
-                    raise ConfirmationInterrupted("Robot confirmation was interrupted")
-                await confirm_quiet_start()
-
-            await self._connection._async_send_user_payload(
-                payload,
-                command_name="START_COVERAGE",
-                before_send=before_quiet_send,
-                on_transmitted=on_transmitted,
-                **({"on_attempted": on_attempted} if on_attempted else {}),
-                confirmation_cancel=confirmation_cancel,
+        async def recheck() -> None:
+            if require_tiptoe:
+                state = decode_tiptoe(await self.async_get_property("night_mode_state"))
+                if state is None or not state.enabled or not state.active:
+                    raise MaticError("Tiptoe is no longer active")
+            await self._async_require_still_idle(
+                baseline_identity, expected_idle_revision
             )
-        else:
-            await self._connection._async_send_user_payload(
-                payload,
-                command_name="START_COVERAGE",
-                **dispatch_options(
-                    confirmation_cancel,
-                    require_current,
-                    on_transmitted,
-                    on_attempted=on_attempted,
-                ),
-            )
+
+        await self._connection._async_send_user_payload(
+            payload,
+            command_name="START_COVERAGE",
+            **dispatch_options(
+                confirmation_cancel,
+                require_current,
+                on_transmitted,
+                on_attempted=on_attempted,
+                recheck=recheck if require_settings_readback else None,
+            ),
+        )
         if require_settings_readback:
             assert baseline_identity is not None
             assert session_id is not None
@@ -863,9 +855,13 @@ class HermesCommands(HermesReads):
             coverage_setting=coverage_setting,
             session_id=session_id,
         )
+        recheck = None
         if session_id is not None and require_idle:
-            await async_interruptible_read(
+            identity = await async_interruptible_read(
                 self._async_require_idle_native_session, confirmation_cancel
+            )
+            recheck = partial(
+                self._async_require_still_idle, identity, expected_idle_revision
             )
         await self._async_check_idle_session_revision(expected_idle_revision)
         if require_current is not None:
@@ -878,6 +874,7 @@ class HermesCommands(HermesReads):
                 require_current,
                 on_transmitted,
                 on_attempted=on_attempted,
+                recheck=recheck,
             ),
         )
 

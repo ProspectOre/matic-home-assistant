@@ -28,6 +28,7 @@ from .client import (
     MapZone,
     MaticError,
     RobotActivity,
+    ZoneChangedError,
     async_confirm_readback,
     zone_overlaps_polygon,
     zones_cover_zone,
@@ -158,7 +159,6 @@ async def async_remove_zone(
     floor = token.startswith(_FLOOR_TOKEN)
     async with runtime.map_edits:
         async with _async_resting_robot(runtime, floor=floor, docked=False) as before:
-            # Read just now, so the ID can't have passed to another zone.
             floor_plan = _current_floor(runtime)
             target = next(
                 (
@@ -173,11 +173,15 @@ async def async_remove_zone(
             if target is None:
                 _publish(hass, entry, before, floor=floor)
                 raise ZoneEditError("zone_changed")
-            await _async_send(
-                lambda sent: runtime.client.async_remove_zone_region(
-                    target, on_transmitted=sent
+            try:
+                await _async_send(
+                    lambda sent: runtime.client.async_remove_zone_region(
+                        target, on_transmitted=sent
+                    )
                 )
-            )
+            except ZoneChangedError:
+                _publish(hass, entry, before, floor=floor)
+                raise ZoneEditError("zone_changed") from None
         kept = tuple(zone for zone in before if zone is not target)
 
         def gone(zones: _Zones) -> bool:
@@ -314,6 +318,8 @@ async def _async_send(send: Callable[[Callable[[], None]], Awaitable[None]]) -> 
 
     try:
         await send(sent)
+    except ZoneChangedError:
+        raise
     except MaticError as err:
         if not transmitted:
             raise ZoneEditError("zone_not_sent") from err

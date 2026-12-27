@@ -1071,7 +1071,7 @@ async def test_owned_update_sent_once(mixed_client):
     async def checkpoint(identity_hash):
         order.append("checkpoint")
 
-    async def send(_payload, *, command_name):
+    async def send(_payload, *, command_name, before_send=None):
         order.append(command_name)
 
     args["checkpoint_initial_session"] = AsyncMock(side_effect=checkpoint)
@@ -1571,7 +1571,7 @@ async def test_replaced_mission_during_state_read_is_not_updated_or_stopped(
             current["identity"] = replacement
         return replace(_active_operational_state(), current_area="First")
 
-    async def send(payload, *, command_name):
+    async def send(payload, *, command_name, before_send=None):
         if command_name == "START_COVERAGE":
             current["identity"] = identity
 

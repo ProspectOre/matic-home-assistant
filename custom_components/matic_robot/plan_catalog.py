@@ -45,6 +45,7 @@ from .plan_cadence import (
     PlanCadence,
 )
 from .plan_entry_catalog import normalized_plan_entries
+from .plan_identity import without_identity
 from .plan_model import (
     MANUAL_ROOM_SEQUENCE_PLAN_NAME,
     AreaBindingUpgradeResult,
@@ -101,7 +102,8 @@ class PlanCatalog:
 
     def plans(self, serial_number: str) -> dict[str, dict[str, Any]]:
         """Return a copy of all saved plan definitions."""
-        return deepcopy(self.repository.robot(serial_number)["plans"])
+        plans = self.repository.robot(serial_number)["plans"]
+        return {plan_id: without_identity(plan) for plan_id, plan in plans.items()}
 
     def reserve_manual_room_sequence_plan_id(self, serial_number: str) -> str:
         """Reserve an unsaved identity for a manual Map Studio room run."""
@@ -263,7 +265,7 @@ class PlanCatalog:
         folded = reference.casefold()
         for key, value in areas.items():
             if str(value.get("name", key)).casefold() == folded:
-                return {"id": key, **deepcopy(value)}
+                return {"id": key, **without_identity(value)}
         raise KeyError(reference)
 
     async def async_save_area(
@@ -348,11 +350,11 @@ class PlanCatalog:
             raise PlanNotNamedError(_names(plans).values())
         requested = plan_id or next(iter(plans), None)
         if requested in plans:
-            return {"id": requested, **deepcopy(plans[requested])}
+            return {"id": requested, **without_identity(plans[requested])}
         folded = (requested or "").casefold()
         for key, value in plans.items():
             if str(value.get("name", key)).casefold() == folded:
-                return {"id": key, **deepcopy(value)}
+                return {"id": key, **without_identity(value)}
         raise KeyError(requested)
 
     async def async_save_plan(
