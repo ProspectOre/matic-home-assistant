@@ -901,7 +901,7 @@
     "v4_map_limited_body": "Espera a que el robot confirme el mapa antes de limpiar.",
     "pending_firmware_version": "Más reciente que {installed}",
     "pending_firmware_version_unknown": "Firmware más reciente",
-    "firmware_release_summary": "El robot instala solo las actualizaciones de firmware; Home Assistant únicamente avisa de que hay una pendiente.",
+    "firmware_release_summary": "El robot también instala las actualizaciones por su cuenta. Instalar inicia esta ahora, y el robot puede no estar disponible hasta que termine.",
     "v4_notifications": "Notificaciones",
     "v4_map_scale": "Escala {distance}",
     "v4_no_areas_hint": "Dibuja un área en el mapa para limpiar solo ese lugar.",
@@ -2210,6 +2210,15 @@
           "quick": "Rápida",
           "standard": "Óptima"
         }
+      },
+      "holiday_music": {
+        "name": "Música navideña",
+        "state": {
+          "off": "Desactivado",
+          "oh_hanukkah": "Oh Hanukkah",
+          "deck_the_halls": "Deck the Halls",
+          "jingle_bells": "Jingle Bells"
+        }
       }
     },
     "sensor": {
@@ -2964,6 +2973,12 @@
     },
     "photo_tour_viewpoint_room_gone": {
       "message": "El punto {viewpoint} ya no está dentro de la habitación en la que se guardó. Elimínalo y guárdalo de nuevo."
+    },
+    "robot_busy": {
+      "message": "El robot está ocupado, así que no se ha interrumpido. Espera a que termine o detenlo, e inténtalo de nuevo."
+    },
+    "robot_command_unconfirmed": {
+      "message": "El robot no confirmó la orden. Comprueba qué está haciendo antes de intentarlo de nuevo."
     }
   },
   "issues": {
@@ -3106,6 +3121,41 @@
             "title": "Usa el botón propio del plan",
             "description": "Matic (Unofficial) 0.6 no tiene plan ni área personalizada predeterminados. En su lugar, cada plan y cada área personalizada tiene su propio botón, como **Ejecutar Entre semana**. Estas entidades ya no existen:\n\n{entities}\n\nNinguna automatización ni script las usa. Si un panel de control o una plantilla las usa, reemplázalas por el botón del plan o del área personalizada. Selecciona Enviar cuando lo hayas revisado."
           }
+        }
+      }
+    },
+    "brush_roll_clean": {
+      "title": "{name}: limpia el cepillo",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "{name}: limpia el cepillo",
+            "description": "{name} pide que se limpie su cepillo giratorio. Saca el cepillo, quita el pelo y la suciedad y vuelve a ponerlo. Después selecciona Enviar para avisar al robot."
+          }
+        },
+        "abort": {
+          "unconfirmed": "El robot no confirmó la respuesta. Comprueba que esté encendido y conectado, e inténtalo de nuevo.",
+          "robot_unavailable": "Home Assistant no puede comunicarse con el robot ahora. Inténtalo de nuevo cuando esté conectado."
+        }
+      }
+    },
+    "brush_roll_feedback": {
+      "title": "{name}: ¿cómo estaba el cepillo?",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "{name}: ¿cómo estaba el cepillo?",
+            "description": "{name} pregunta cómo estaba su cepillo giratorio cuando te recordó limpiarlo.",
+            "menu_options": {
+              "just_right": "En el momento justo",
+              "too_late": "Demasiado tarde, estaba muy sucio",
+              "too_soon": "Demasiado pronto, aún estaba limpio"
+            }
+          }
+        },
+        "abort": {
+          "unconfirmed": "El robot no confirmó la respuesta. Comprueba que esté encendido y conectado, e inténtalo de nuevo.",
+          "robot_unavailable": "Home Assistant no puede comunicarse con el robot ahora. Inténtalo de nuevo cuando esté conectado."
         }
       }
     }

@@ -901,7 +901,7 @@
     "v4_map_limited_body": "Wait for the robot to confirm the map before cleaning.",
     "pending_firmware_version": "Newer than {installed}",
     "pending_firmware_version_unknown": "Newer firmware",
-    "firmware_release_summary": "The robot installs firmware updates itself; Home Assistant only reports that one is waiting.",
+    "firmware_release_summary": "The robot also installs updates by itself. Install starts this one now, and the robot may be unavailable until it is done.",
     "v4_notifications": "Notifications",
     "v4_map_scale": "Scale {distance}",
     "v4_no_areas_hint": "Draw an area on the map to clean just that spot.",
@@ -2210,6 +2210,15 @@
           "quick": "Quick",
           "standard": "Optimal"
         }
+      },
+      "holiday_music": {
+        "name": "Holiday music",
+        "state": {
+          "off": "Off",
+          "oh_hanukkah": "Oh Hanukkah",
+          "deck_the_halls": "Deck the Halls",
+          "jingle_bells": "Jingle Bells"
+        }
       }
     },
     "sensor": {
@@ -2964,6 +2973,12 @@
     },
     "photo_tour_viewpoint_room_gone": {
       "message": "The {viewpoint} spot is no longer inside the room it was saved in. Delete it and save it again."
+    },
+    "robot_busy": {
+      "message": "The robot is busy, so it was not interrupted. Wait until it is done or stop it, then try again."
+    },
+    "robot_command_unconfirmed": {
+      "message": "The robot did not confirm the command. Check what the robot is doing before trying again."
     }
   },
   "issues": {
@@ -3106,6 +3121,41 @@
             "title": "Use the plan's own button",
             "description": "Matic (Unofficial) 0.6 has no default plan or default custom area. Each plan and custom area has its own button instead, such as **Run Weekday**. These entities are gone:\n\n{entities}\n\nNo automation or script uses them. If a dashboard or template does, replace them with the button of the plan or custom area. Select Submit once you have checked."
           }
+        }
+      }
+    },
+    "brush_roll_clean": {
+      "title": "{name}: clean the brush roll",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "{name}: clean the brush roll",
+            "description": "{name} asks for its brush roll to be cleaned. Take the brush roll out, remove the hair and dirt, and put it back. Then select Submit to tell the robot."
+          }
+        },
+        "abort": {
+          "unconfirmed": "The robot did not confirm the answer. Check that it is on and connected, then try again.",
+          "robot_unavailable": "Home Assistant can't reach the robot right now. Try again once it is connected."
+        }
+      }
+    },
+    "brush_roll_feedback": {
+      "title": "{name}: how was the brush roll?",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "{name}: how was the brush roll?",
+            "description": "{name} asks how its brush roll looked when it reminded you to clean it.",
+            "menu_options": {
+              "just_right": "Just right",
+              "too_late": "Too late, it was very dirty",
+              "too_soon": "Too soon, it was still clean"
+            }
+          }
+        },
+        "abort": {
+          "unconfirmed": "The robot did not confirm the answer. Check that it is on and connected, then try again.",
+          "robot_unavailable": "Home Assistant can't reach the robot right now. Try again once it is connected."
         }
       }
     }

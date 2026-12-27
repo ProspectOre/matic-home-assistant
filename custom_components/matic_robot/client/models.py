@@ -72,6 +72,13 @@ CLEANING_PHASE_CODES: dict[int, CleaningPhase] = {
 }
 
 
+class BrushRollPrompt(StrEnum):
+    """What the robot asks about its brush roll."""
+
+    CLEAN = "clean"
+    FEEDBACK = "feedback"
+
+
 class CuesVoiceStatus(StrEnum):
     """Privacy-safe Matic Cues voice lifecycle reported by the robot."""
 
@@ -163,6 +170,9 @@ class RobotOperationalState:
     lid_open: bool = False
     heading_to_sink: bool = False
     waiting_for_refill: bool = False
+    brush_roll: BrushRollPrompt | None = None
+    # The robot plays its holiday songs only while it reports that season.
+    holiday_music: bool = False
     # Unnamed codes carried over from the dock; see ``StandingErrors``.
     standing_error_codes: frozenset[int] = frozenset()
 
@@ -428,6 +438,8 @@ class RobotTelemetry:
     supports_easter_event: bool | None = None
     update_channel: str | None = None
     update_state: str | None = None
+    update_release: str | None = None
+    update_percentage: int | None = None
     wifi_state: str | None = None
     wifi_ssid: str | None = None
     wifi_signal_dbm: int | None = None

@@ -50,4 +50,4 @@ assistant.
 
 Use the Matic app to turn on Pairing mode during setup. After pairing, Home
 Assistant talks to the robot on your network with its own key. The robot still
-installs its own firmware updates.
+installs its own firmware updates; you can also start one from Home Assistant.

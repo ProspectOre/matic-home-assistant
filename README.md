@@ -42,7 +42,7 @@ has no telemetry and no cloud service: maps and plans stay in Home Assistant
 | Robot | A robot made by Matic Robots on the same local network as Home Assistant. Add each robot separately. |
 | Home Assistant | Home Assistant 2026.10+ |
 | Bluetooth | An adapter built into or attached to the Home Assistant host, used for pairing only. Bluetooth proxies can't pair. Home Assistant Container needs a [host setup](docs/hermes-pairing.md#home-assistant-container); a host with no adapter can try the [experimental pairing import](docs/hermes-pairing.md#pair-on-another-device). |
-| Robot firmware | The robot updates itself. [Compatibility](docs/firmware-compatibility.md) lists the versions tried so far and the known limits. |
+| Robot firmware | The robot updates itself, or from Home Assistant when you choose Install. [Compatibility](docs/firmware-compatibility.md) lists the versions tried so far and the known limits. |
 | Access | A Home Assistant administrator, for the assistant tools and everything in Matic Map. Other users get a [limited Matic Map](docs/map.md). |
 | Language | English, French and Spanish, following each user's Home Assistant language. Entity names follow the language set for the whole system. The guides and blueprints are in English. |
 

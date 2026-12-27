@@ -808,7 +808,7 @@ def test_user_copy_matches_pairing_and_plan_behavior() -> None:
         selects = translations["entity"]["select"]
         assert selects["cleaning_mode"]["name"] == "Default cleaning mode"
         assert selects["coverage_setting"]["name"] == "Default vacuum coverage"
-        assert set(selects) == {"cleaning_mode", "coverage_setting"}
+        assert set(selects) == {"cleaning_mode", "coverage_setting", "holiday_music"}
         assert translations["selector"]["coverage_setting"]["options"] == {
             "heavy_duty": "Heavy duty",
             "quick": "Quick",

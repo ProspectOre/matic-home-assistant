@@ -86,8 +86,15 @@ that direct action, never from an automation, with one exception an administrato
 on: clearing trip photos, below. None of the app's write commands carries a revision or
 confirmation, so after each write Home Assistant reads the data back, for up to 45
 seconds with photos, and reports a write that does not show up as not confirmed. It
-never sends one twice. Deleting a map or floor and factory reset stay in the app.
+never sends one twice. Deleting a map or floor, factory reset and shutting down stay
+in the app.
 
+- **Updates and restarts.** The app offers both at any time. Home Assistant
+  refuses them while the robot cleans, is paused, drives, maps or charges to go
+  on with a clean, and while a plan runs, because an automation can press them
+  with nobody there. A restart also waits for a running update.
+- **Brush roll.** A question answered in the app is withdrawn here, and an
+  answer to a question the robot no longer asks is not sent.
 - **Names.** To undo a new name, rename it back. A floor that used one of the
   Matic app's preset names gets the same words as a custom name instead; pick
   the preset again in the app. Rooms keep their ID, so saved plans, cleaning
