@@ -98,6 +98,7 @@ from .queue_snapshot import (
     queue_session_tag,
 )
 from .readback import async_confirm_readback
+from .room_edits import DeleteRoom, MergeRooms, RoomEdit, SplitRoom
 from .schedule_edits import (
     ScheduleAppOnlyError,
     ScheduleArrivedError,
@@ -184,6 +185,7 @@ __all__ = [
     "CoverageVerifier",
     "CuesGestureStatus",
     "CuesVoiceStatus",
+    "DeleteRoom",
     "DrawnZone",
     "EditableZoneKind",
     "EndpointUnsupportedError",
@@ -199,6 +201,7 @@ __all__ = [
     "MappedFloor",
     "MaticError",
     "MaticHermesClient",
+    "MergeRooms",
     "MixedCoverageBootstrapEnded",
     "NativeHistoryIncompleteError",
     "PairingModeRequiredError",
@@ -217,6 +220,7 @@ __all__ = [
     "RobotPose",
     "RobotTelemetry",
     "Room",
+    "RoomEdit",
     "RoomsLeft",
     "RunProgress",
     "ScheduleAppOnlyError",
@@ -228,6 +232,7 @@ __all__ = [
     "SlamSemanticTile",
     "SlamStructureTile",
     "SlamTile",
+    "SplitRoom",
     "StainKind",
     "StartConfirmation",
     "StoredSchedule",

@@ -172,11 +172,15 @@ class _Rename:
             raise ValueError("not a floor")
         if "room" in body and not isinstance(body["room"], str):
             raise ValueError("not a room")
-        name = body["name"]
-        name = name.strip() if isinstance(name, str) else ""
-        if not 0 < len(name) <= MAX_NAME_LENGTH or not name.isprintable():
-            raise ValueError("not a name the robot and Home Assistant can both show")
-        return cls(name, body.get("floor"), body.get("room"))
+        return cls(robot_name(body["name"]), body.get("floor"), body.get("room"))
+
+
+def robot_name(value: object) -> str:
+    """Return a name the robot and Home Assistant can both show, or raise ValueError."""
+    name = value.strip() if isinstance(value, str) else ""
+    if not 0 < len(name) <= MAX_NAME_LENGTH or not name.isprintable():
+        raise ValueError("not a name the robot and Home Assistant can both show")
+    return name
 
 
 async def _async_rename_floor(

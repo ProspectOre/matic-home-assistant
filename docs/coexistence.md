@@ -80,8 +80,8 @@ physical-test limits.
 
 ## Writes are explicit, checked and reversible
 
-An administrator can rename the robot, a floor or a room, delete a photo, add
-and remove no-go, pass-through, carpet and hard-floor zones, and add, change,
+An administrator can rename the robot, a floor or a room, merge, split or delete
+rooms, delete a photo, add and remove no-go, pass-through, carpet and hard-floor zones, and add, change,
 turn on or off or remove a cleaning or refill schedule, from Matic Map. Home
 Assistant writes these only from that direct action, never from an automation.
 None of the app's write commands carries a revision or confirmation, so after
@@ -97,12 +97,14 @@ twice. Deleting a map, deleting a floor and factory reset stay in the app.
   the robot is cleaning or a plan or photo trip runs, or for up to 12 minutes
   after a clean whose result has not arrived, because the robot reports by room
   name. The app can still rename it then.
+- **[Rooms](rooms.md).** A split undoes a merge, and a merge a split. Deleting one
+  can't be undone, so Matic Map asks first. An edit needs a quiet robot, as a new
+  name does, and rooms that match a fresh read of the map.
 - **Photos.** Deleting one can't be undone, so Matic Map asks first. It counts
   as deleted only when the robot no longer lists that photo and still lists
   every other one, which takes up to a minute with many photos. Until then Home
   Assistant keeps its copy. The robot's only photo counts as deleted when the
-  robot, still connected, lists none twice in a row.
-  Closing the viewer or the page does not stop a deletion under way.
+  robot, still connected, lists none twice in a row. Closing the page doesn't stop it.
 - **Schedules.** One that changed after the person saw it is left alone, and
   removing one asks first, because it can't be undone. A change keeps everything
   else the app stored in the schedule. Its rooms and cleaning mode can change only

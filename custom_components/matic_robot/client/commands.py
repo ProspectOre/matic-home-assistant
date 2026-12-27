@@ -758,12 +758,65 @@ def encode_room_name(
 
     ``partition_id`` and ``room_id`` are the protocol UUIDs of the floor plan.
     """
-    region = _field(1, _field(2, _sparse_uuid(room_id)))
     label = _field(2, _field(2, name.encode()))
+    return _room_edit(mission_id, partition_id, 5, _room_reference(1, room_id) + label)
+
+
+def encode_room_merge(
+    mission_id: int, partition_id: str, room_ids: Sequence[str], name: str
+) -> bytes:
+    """Encode making adjacent rooms one, for ``rename_area_command``.
+
+    Fields 1 and 2 are an older pair of rooms, which the app leaves out.
+    """
+    label = _field(3, _field(2, name.encode()))
+    rooms = b"".join(_room_reference(4, room_id) for room_id in room_ids)
+    return _room_edit(mission_id, partition_id, 6, label + rooms)
+
+
+def encode_room_split(
+    mission_id: int,
+    partition_id: str,
+    room_id: str,
+    start: tuple[float, float],
+    end: tuple[float, float],
+) -> bytes:
+    """Encode cutting a room along a line, for ``rename_area_command``.
+
+    The line is in the map coordinates of room boundaries.
+    """
+    line = _field(
+        2,
+        b"".join(
+            _field(
+                number,
+                b"".join(
+                    _float_field(axis, value)
+                    for axis, value in enumerate(point, 1)
+                    if value
+                ),
+            )
+            for number, point in enumerate((start, end), 1)
+        ),
+    )
+    return _room_edit(mission_id, partition_id, 7, _room_reference(1, room_id) + line)
+
+
+def encode_room_deletion(mission_id: int, partition_id: str, room_id: str) -> bytes:
+    """Encode removing one room from the map, for ``rename_area_command``."""
+    return _room_edit(mission_id, partition_id, 8, _room_reference(1, room_id))
+
+
+def _room_reference(number: int, room_id: str) -> bytes:
+    return _field(number, _field(2, _sparse_uuid(room_id)))
+
+
+def _room_edit(mission_id: int, partition_id: str, action: int, edit: bytes) -> bytes:
+    """Address one edit of a floor plan's rooms; ``action`` is its field."""
     return (
         _field(1, encode_mission_id(mission_id))
         + _field(4, _field(1, _sparse_uuid(partition_id)))
-        + _field(5, region + label)
+        + _field(action, edit)
     )
 
 
