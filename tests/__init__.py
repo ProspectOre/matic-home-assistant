@@ -38,7 +38,9 @@ class _OtherHelper(MetaPathFinder, Loader):
         """The installed module has already run."""
 
 
+# First, so a submodule also comes from the installed package. Python would
+# otherwise find its file through the package's path and load a second copy.
 if find_spec(_HELPER) is None:
-    sys.meta_path.append(_OtherHelper(_HELPER, _OLD_HELPER))
+    sys.meta_path.insert(0, _OtherHelper(_HELPER, _OLD_HELPER))
 elif find_spec(_OLD_HELPER) is None:
-    sys.meta_path.append(_OtherHelper(_OLD_HELPER, _HELPER))
+    sys.meta_path.insert(0, _OtherHelper(_OLD_HELPER, _HELPER))
