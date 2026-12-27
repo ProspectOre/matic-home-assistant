@@ -184,10 +184,10 @@ export class CatalogResources {
         this.#callbacks.clearPrivate("access-required", this.#callbacks.projection()?.entryKey ?? null);
         return;
       }
-      const scene = this.#store.value.resources.scene.value;
+      const { coherence, resources: { scene: { value: scene } } } = this.#store.value;
       // Home Assistant can answer before it has loaded Matic, so one failed read
       // right after it returns leaves the last map to the next poll.
-      const early = this.#hostReturned && scene;
+      const early = this.#hostReturned && scene && coherence === "verifying";
       this.#hostReturned = false;
       this.#store.dispatch({
         type: "result",

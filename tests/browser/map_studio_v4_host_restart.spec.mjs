@@ -47,6 +47,20 @@ const message = (panel) => panel.locator(".map-message");
 const calls = (page) => page.evaluate(() => window.__panelFixture.serviceCalls.length);
 const everything = (panel) => panel.getByRole("button", { name: "Clean everything", exact: true });
 
+/** Has every read of the robot's map list refused, as before Matic has loaded, and counts them. */
+async function refuseCatalog(page) {
+  await page.evaluate(() => {
+    const read = window.__ready.fetchWithAuth;
+    window.__refused = 0;
+    window.__ready = { ...window.__ready, fetchWithAuth: (path, options) => {
+      if (!path.endsWith("slam_entries")) return read(path, options);
+      window.__refused += 1;
+      return Promise.resolve(new Response(null, { status: 404 }));
+    } };
+  });
+  return () => page.evaluate(() => window.__refused);
+}
+
 /** Home Assistant goes away, answers without a state for the robot, then has it again. */
 async function restart(page, panel, meanwhile = async () => {}) {
   await loadsSettled(page);
@@ -98,16 +112,7 @@ test("Home Assistant answering before it has loaded Matic leaves the last map to
   await loadsSettled(page);
   await host(page, { connected: false });
   await expect(status(panel)).toHaveText("Reconnecting to Home Assistant");
-  await page.evaluate(() => {
-    const read = window.__ready.fetchWithAuth;
-    window.__refused = 0;
-    window.__ready = { ...window.__ready, fetchWithAuth: (path, options) => {
-      if (!path.endsWith("slam_entries")) return read(path, options);
-      window.__refused += 1;
-      return Promise.resolve(new Response(null, { status: 404 }));
-    } };
-  });
-  const refused = () => page.evaluate(() => window.__refused);
+  const refused = await refuseCatalog(page);
   const catalog = () => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.catalog.status);
   await host(page);
   await expect.poll(refused).toBe(1);
@@ -118,6 +123,32 @@ test("Home Assistant answering before it has loaded Matic leaves the last map to
   await page.clock.runFor(5_000);
   await expect.poll(refused).toBe(2);
   await expect(status(panel)).toHaveText("Map is read-only");
+});
+
+test("a refused read leaves an open saved map alone, which no later read would settle", async ({ page }) => {
+  const panel = await open(page);
+  await expect(status(panel)).toHaveText("Docked");
+  const intent = (detail) => panel.locator("matic-map-shell-v4").evaluate((shell, detail) => shell.dispatchEvent(
+    new CustomEvent("matic-workspace-intent", { detail, bubbles: true, composed: true })), detail);
+  const floors = () => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.history.value?.floors ?? []);
+  await intent({ type: "open-workflow", workflow: "history" });
+  await expect.poll(async () => (await floors()).length).toBeGreaterThan(0);
+  await intent({ type: "set-history", historyId: (await floors()).flatMap(({ snapshots }) => snapshots)[0].id });
+  await expect.poll(() => page.evaluate(() => window.__panelFixture.pendingHistoryScenes.length)).toBe(1);
+  await page.evaluate(() => window.__panelFixture.pendingHistoryScenes[0]());
+  const view = () => panel.evaluate((element) => {
+    const { coherence, dataMode, resources } = element.getWorkspaceSnapshot();
+    return [dataMode, resources.scene.status, coherence];
+  });
+  await expect.poll(async () => (await view()).slice(0, 2)).toEqual(["history", "ready"]);
+  await loadsSettled(page);
+  await host(page, { connected: false });
+  await expect(status(panel)).toHaveText("Reconnecting to Home Assistant");
+  const refused = await refuseCatalog(page);
+  await host(page);
+  await expect.poll(refused).toBeGreaterThan(0);
+  await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.catalog.status)).toBe("error");
+  expect(await view()).toEqual(["history", "ready", "degraded"]);
 });
 
 test("a restart keeps a half-made plan open", async ({ page }) => {
