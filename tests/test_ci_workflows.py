@@ -179,6 +179,7 @@ def test_nightly_installs_a_version_for_every_lane_and_runs_every_suite() -> Non
         "ha": ["minimum", "current", "beta", "dev"],
         "suite": ["pytest", "live"],
     }
+    assert job["timeout-minutes"] == 30
     assert job["continue-on-error"] == "${{ matrix.ha == 'dev' }}"
     assert job["strategy"]["fail-fast"] is False
     assert "$(jq -r .homeassistant hacs.json)" in pytest_install

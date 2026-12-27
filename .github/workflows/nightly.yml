@@ -15,7 +15,8 @@ permissions:
 jobs:
   nightly:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Building the map, installing Home Assistant and running the suite can take over 20 minutes.
+    timeout-minutes: 30
     # Home Assistant's own development branch can break for a day, so its
     # failures show on the run without failing it.
     continue-on-error: ${{ matrix.ha == 'dev' }}
@@ -97,9 +98,11 @@ jobs:
       # The lint and type tools stay at the lockfile's versions, so a red lane
       # means a Home Assistant change, not a new ruff or mypy rule.
       - if: matrix.suite == 'pytest'
+        shell: bash
         run: |
           tools=$(python -c 'import tomllib; print(" ".join(f"{p["name"]}=={p["version"]}" for p in tomllib.load(open("uv.lock", "rb"))["package"] if p["name"] in ("ruff", "mypy")))')
-          uv pip install $tools
+          read -r -a pins <<< "$tools"
+          uv pip install "${pins[@]}"
       # The same checks Test runs, so a Home Assistant release that breaks
       # types, contracts or the client's isolation shows up here too.
       - if: matrix.suite == 'pytest'
