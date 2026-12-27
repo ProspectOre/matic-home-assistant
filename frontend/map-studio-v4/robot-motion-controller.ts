@@ -269,8 +269,8 @@ export class RobotMotionController {
       const failureNotice = stopping && !docking ? STOP_UNCONFIRMED : !sent ? notSent
         : await this.#callbacks.failureNotice(error, { domain, service, data });
       if (!current() || (!startingClean && this.#store.value.command !== settlingCommand)) return false;
-      // An answer that only never came is no failure once the robot has shown its effect.
-      const shown = !this.#sent && failureNotice === unconfirmed;
+      // A start whose answer only never came is no failure once the robot cleans.
+      const shown = startingClean && !this.#sent && failureNotice === unconfirmed;
       this.#store.dispatch({
         type: "result",
         // Nothing was sent, or the robot already showed its effect: nothing is left to wait for.

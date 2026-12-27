@@ -80,6 +80,19 @@ test("an answer that names a problem still shows once the robot reports the clea
   await expect.poll(async () => (await snapshot(panel)).command).toBe("idle");
 });
 
+test("a Pause that fails while the robot cleans on still says so @safety", async ({ page }) => {
+  const panel = await startUnanswered(page);
+  await report(panel, "cleaning");
+  await expect.poll(() => snapshot(panel)).toEqual(settled("cleaning"));
+  await page.evaluate(() => window.__panelFixture.deferNextServiceResponse());
+  await button(panel, "Pause").click();
+  await expect.poll(() => calls(page)).toEqual(["clean_room_sequence", "pause"]);
+  await page.clock.fastForward(2_000);
+  await report(panel, "cleaning");
+  await page.evaluate(() => window.__panelFixture.rejectService(1, new Error("synthetic failure")));
+  await expect.poll(async () => (await snapshot(panel)).notice).toBe("v4_notice_action_unconfirmed");
+});
+
 test("a start the robot never reports is still unconfirmed @safety", async ({ page }) => {
   const panel = await startUnanswered(page);
   await page.clock.fastForward(UNANSWERED_MS);
@@ -113,4 +126,27 @@ for (const activity of ["paused", "cleaning"]) test(`everyone at home can act on
   await page.clock.runFor(UNANSWERED_MS);
   await expect(gallery.getByRole("alert")).toHaveCount(0);
   await expect(action).not.toHaveAttribute("aria-disabled", "true");
+});
+
+for (const [key, text] of [
+  ["coverage_native_session_active", "The robot is already cleaning, so wait for it to finish."],
+  ["daily_room_limit_reached", "Daily limit reached · Resets at midnight"],
+  ["coverage_start_unconfirmed", null],
+]) test(`everyone at home sees why a start was refused after another clean began: ${key}`, async ({ page }) => {
+  const gallery = await loadGallery(page, { scenario: "household" });
+  await gallery.evaluate((element) => {
+    element.householdHangs = new Promise((_resolve, reject) => { window.refuse = reject; });
+  });
+  await gallery.getByRole("button", { name: "Clean everything", exact: true }).click();
+  await gallery.evaluate((element) => {
+    element.replaceWorkspaceState({ ...element.getWorkspaceSnapshot(), activity: "cleaning" });
+  });
+  await expect(gallery.getByRole("button", { name: "Pause", exact: true })).toBeEnabled();
+  await page.evaluate((key) => window.refuse({ translation_domain: "matic_robot", translation_key: key }), key);
+  const notice = gallery.locator(".notice");
+  if (text) await expect(notice).toHaveText(text);
+  else {
+    await page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
+    await expect(notice).toHaveCount(0);
+  }
 });

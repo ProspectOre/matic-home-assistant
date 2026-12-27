@@ -94,8 +94,8 @@ export class MaticMapStudioGalleryV4 extends LitElement {
   /** What the household scenarios' server says about the live map. */
   readonly householdMap = householdMapServer();
   householdFails: boolean | { readonly translation_key: string } = false;
-  /** Home Assistant never answers a household call. */
-  householdHangs = false;
+  /** Home Assistant never answers a household call, or only with this. */
+  householdHangs: boolean | Promise<never> = false;
   #liveFloor: WorkspaceState | null = null;
   #motion: ReturnType<typeof setTimeout>[] = [];
   protected _workspace: WorkspaceState = { ...createGalleryState("ready"), optionalUiReady: true, queueControllerStatus: "ready" };
@@ -333,7 +333,7 @@ export class MaticMapStudioGalleryV4 extends LitElement {
           .state=${this._workspace}
           .hass=${householdHass(this.scenario, this._workspace, this.localize, (call) => {
             this.householdCalls.push(call);
-            if (this.householdHangs) return new Promise(() => undefined);
+            if (this.householdHangs) return this.householdHangs === true ? new Promise(() => undefined) : this.householdHangs;
             return this.householdFails ? Promise.reject(this.householdFails === true ? new Error("synthetic refusal") : this.householdFails) : Promise.resolve();
           }, this.householdMap)}
           @matic-workspace-intent=${this.#intent}

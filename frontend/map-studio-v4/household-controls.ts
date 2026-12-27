@@ -20,6 +20,11 @@ type Call = readonly [domain: string, service: string, data: Readonly<Record<str
 
 type Kind = "start" | "motion" | "stop";
 
+/** The refusals of a start that have words of their own. */
+const REFUSALS: Readonly<Record<string, "limited" | "busy">> = {
+  daily_room_limit_reached: "limited", coverage_native_session_active: "busy",
+};
+
 /** The call in flight for one robot. A Stop replaces any other, and nothing replaces a Stop. */
 interface Sent {
   readonly kind: Kind; readonly token: number;
@@ -105,7 +110,9 @@ export class HouseholdControls implements ReactiveController {
   readonly #sent = new Map<string, Sent>();
   /** Starts that may have reached the robot but have yet to be reported. */
   readonly #uncertainStarts = new Map<string, number>();
-  readonly #notices = new Map<string, Kind | "limited">();
+  readonly #notices = new Map<string, Kind | "limited" | "busy">();
+  /** Starts let go of before their answer: the clean the robot shows may not be theirs, so a refusal still counts. */
+  readonly #unanswered = new Map<string, number>();
   /** Each robot's wait for Home Assistant's answer. */
   readonly #waits = new Map<string, ReturnType<typeof setTimeout>>();
   #token = 0;
@@ -126,7 +133,11 @@ export class HouseholdControls implements ReactiveController {
     if (state && entryId && this.#reported(entryId)) {
       this.#uncertainStarts.delete(entryId);
       const sent = this.#sent.get(entryId);
-      if (sent?.answered || (sent?.kind === "start" && (state.activity === "cleaning" || state.activity === "paused"))) this.#settled(entryId);
+      if (sent?.answered) this.#settled(entryId);
+      else if (sent?.kind === "start" && (state.activity === "cleaning" || state.activity === "paused")) {
+        this.#settled(entryId);
+        this.#unanswered.set(entryId, sent.token);
+      }
     }
   }
 
@@ -135,6 +146,7 @@ export class HouseholdControls implements ReactiveController {
     this.#waits.clear();
     this.#sent.clear();
     this.#uncertainStarts.clear();
+    this.#unanswered.clear();
     // The buttons drawn as held are free again.
     this.#host.requestUpdate();
   }
@@ -196,6 +208,7 @@ export class HouseholdControls implements ReactiveController {
     this.#sent.set(entryId, { kind, token, answered: false });
     if (kind === "start") this.#uncertainStarts.set(entryId, token);
     this.#notices.delete(entryId);
+    this.#unanswered.delete(entryId);
     this.#host.requestUpdate();
     const settle = (failed: boolean, error?: unknown, timedOut = false) => {
       const sent = this.#sent.get(entryId);
@@ -203,6 +216,14 @@ export class HouseholdControls implements ReactiveController {
       // A newer start for the same robot must retain its own uncertainty.
       if (kind === "start" && failed && !timedOut && this.#uncertainStarts.get(entryId) === token) {
         this.#uncertainStarts.delete(entryId);
+        this.#host.requestUpdate();
+      }
+      const reason = (error as { translation_key?: string } | undefined)?.translation_key;
+      const notice = REFUSALS[reason ?? ""] ?? kind;
+      if (this.#unanswered.get(entryId) === token) {
+        this.#unanswered.delete(entryId);
+        // Without a reason only the answer was lost, and the robot has shown that it cleans.
+        if (failed && reason && reason !== "coverage_start_unconfirmed") this.#notices.set(entryId, notice);
         this.#host.requestUpdate();
       }
       if (sent?.token !== token) return;
@@ -215,8 +236,7 @@ export class HouseholdControls implements ReactiveController {
       this.#settled(entryId);
       if ((kind === "start" && failed && !timedOut) || (kind === "stop" && !failed)
         || this.#reported(entryId)) this.#uncertainStarts.delete(entryId);
-      if (failed && (!sent.answered || timedOut)) this.#notices.set(entryId,
-        (error as { translation_key?: string } | undefined)?.translation_key === "daily_room_limit_reached" ? "limited" : kind);
+      if (failed && (!sent.answered || timedOut)) this.#notices.set(entryId, notice);
     };
     this.#waits.set(entryId, setTimeout(() => settle(true, undefined, true), CALL_WAIT_MS));
     void hass.callService(domain, service, data, { entity_id: vacuum }).then(() => settle(false), (error: unknown) => settle(true, error));
@@ -278,6 +298,7 @@ export class HouseholdControls implements ReactiveController {
     return {
       vacuum, ready, reason, now,
       notice: unanswered === "limited" ? html`<p class="notice" data-tone="info" role="status">${messageText(t("v4_plan_all_limited", "Daily limit reached · Resets at midnight"))}</p>`
+        : unanswered === "busy" ? html`<p class="notice" data-tone="info" role="status">${messageText(t("v4_notice_coverage_robot_busy", "The robot is already cleaning, so wait for it to finish."))}</p>`
         : unanswered ? html`<p class="notice" data-tone="error" role="alert">${messageText(unanswered === "stop"
           ? t("v4_notice_stop_unconfirmed", "Stop wasn't confirmed. The robot may still be moving.")
           : t("v4_command_unanswered", "The robot hasn't answered. Try again in a moment."))}</p>` : nothing,
