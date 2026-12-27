@@ -14,4 +14,6 @@ These are the changes since [beta 2](release-notes-0.6.0-beta2.md).
 
 ## Not yet tried on a real robot
 
-- **`returning_from`** after a clean, after a refill, and after **Go to room**.
+- **`returning_from`** on trips started in the Matic app or by a schedule, after a clean
+  with a refill in the middle, and when nobody refills the robot at the sink. Cleans,
+  refills and **Go to room** started from Home Assistant were tried.

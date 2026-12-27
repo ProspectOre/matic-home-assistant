@@ -79,14 +79,8 @@ class Outing:
         """Return what a robot that drives home comes from, or None if unknown.
 
         The robot may be sent elsewhere before it docks, and says 105 only on
-        its way home. Nobody recorded the drive home from the sink without a
-        clean, so that one needs no 105: a trip the Matic app sends from the
-        sink straight to a room reads as the way home.
+        its way home.
         """
-        if (
-            self._errand is not Errand.SINK
-            and not state.cleaning
-            and CLEAN_ENDED not in state.state_codes
-        ):
+        if not state.cleaning and CLEAN_ENDED not in state.state_codes:
             return None
         return self._errand

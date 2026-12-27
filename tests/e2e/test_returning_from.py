@@ -52,3 +52,29 @@ async def test_a_clean_with_a_refill_and_then_a_refill_alone(
     robot.arrive_at_dock()
     await plan.poll()
     assert _shown(hass) == ("docked", None, None)
+
+
+async def test_the_codes_a_robot_sent_on_a_trip_to_the_sink(
+    hass: HomeAssistant, plan: PlanRun, robot: SimulatedRobot
+) -> None:
+    """Recorded on December 27, 2026, on firmware v189.8, with a refill."""
+    robot._set_phase(Phase.PARKED)
+    seen = [
+        await _report(plan, 212, *codes)
+        for codes in (
+            (107,),
+            (107, 301),
+            (109, 301),
+            (104, 301),
+            (104, 300),
+            (109, 300),
+            (105, 223),
+            (104, 105, 223),
+        )
+    ]
+    assert ("returning", "sink", None) in seen
+    assert seen[-3:] == [
+        ("idle", None, None),
+        ("idle", None, None),
+        ("returning", None, "sink"),
+    ], seen

@@ -2,13 +2,20 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 import pytest
+from homeassistant.core import HomeAssistant
 
 from custom_components.matic_robot import outing
 from custom_components.matic_robot.outing import HOMEWARD_REPORT_SECONDS
-from tests.session_fakes import set_operational
+from tests.session_fakes import (
+    idle_client,
+    push_state,
+    set_operational,
+    start_session,
+)
 from tests.test_entities import _entry
 
 DOCKED = {"charging": True, "state_codes": (107,)}
@@ -81,10 +88,11 @@ def test_a_refill_nobody_sent_from_home_assistant() -> None:
     assert trip.shown == (None, None)
     trip.report(DRIVING_HOME)
     assert trip.shown == (None, "sink")
-    # Nobody recorded the codes of this drive, so it needs no 105. The cost: a
-    # trip the app sends from the sink to a room reads the same.
-    trip.report(DRIVING_OUT)
-    assert trip.shown == (None, "sink")
+
+
+def test_a_trip_from_the_sink_to_a_room_is_not_the_way_home() -> None:
+    trip = Trip(DOCKED, TO_SINK, AT_SINK, DRIVING_OUT)
+    assert trip.shown == (None, None)
 
 
 def test_a_refill_in_a_clean_leaves_it_a_clean() -> None:
@@ -170,3 +178,14 @@ def test_a_drive_from_a_visit_to_another_room_is_not_the_way_home() -> None:
 def test_nothing_is_said_about_what_home_assistant_did_not_see() -> None:
     assert Trip(DRIVING_HOME).shown == (None, None)
     assert Trip(STOPPED, DRIVING_HOME).shown == (None, None)
+
+
+async def test_a_robot_docked_when_home_assistant_starts(hass: HomeAssistant) -> None:
+    client = idle_client()
+    idle = client.async_get_state.return_value
+    client.async_get_state.return_value = replace(idle, **DOCKED)
+    session = await start_session(hass, client)
+    await push_state(session, replace(idle, **STOPPED))
+    await push_state(session, replace(idle, **DRIVING_HOME))
+    assert session.visit.returning_from == "visit"
+    await session.async_stop()
