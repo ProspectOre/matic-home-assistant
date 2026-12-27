@@ -99,6 +99,8 @@ One scheduled plan has run on a real robot. See
 - Trying an unconfirmed change to one of the robot's own schedules again after a restart
   no longer adds a refill twice or turns a clean back on.
 - Matic Map reads the list of cleans less often while the robot works.
+- While Home Assistant restarts, an open Matic Map keeps the last map and the plan you are
+  editing. It no longer asks you to connect a robot or says that the map is unavailable.
 - Zones and the robot's own schedules no longer vanish until the next update when the
   robot answers slowly.
 - Removing a zone checks right before that the robot still has the same zone under that

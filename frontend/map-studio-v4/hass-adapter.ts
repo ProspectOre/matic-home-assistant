@@ -206,6 +206,13 @@ const robotChoices = (hass: HassLike | undefined, robots: ReadonlyMap<string, st
     .map(({ entryId, label }) => ({ entryId, label }));
 };
 
+/**
+ * While Home Assistant starts, it lists a Matic vacuum before it has any state
+ * for it. That robot is on its way back; one that was removed is not listed.
+ */
+const isStarting = (hass: HassLike | undefined, entityId: string): boolean =>
+  entityId.startsWith("vacuum.") && hass?.entities?.[entityId]?.platform === "matic_robot" && !hass.states?.[entityId];
+
 // Match HA's own menu visibility. The drawer belongs to HA, and the panel
 // can be narrower than HA's viewport when the sidebar is docked.
 export const needsDrawer = (hass: HassLike | undefined, narrow: boolean) =>
@@ -251,9 +258,18 @@ export class HassAdapter {
       }
     }
 
+    const userKey = safeUserKey(hass?.user?.id);
+    const known = this.#projection;
+    // The page keeps the robot it last knew, as it does while the connection itself is gone.
+    if (known?.vacuumEntityId && known.userKey === userKey && isStarting(hass, known.vacuumEntityId)
+      && (requestedEntry === null || requestedEntry === known.entryKey)) {
+      return this.#settle({ ...known, host: { ...known.host, connected: false } });
+    }
+    const starting = !selectedVacuum && Object.keys(hass?.entities ?? {}).some((entityId) => isStarting(hass, entityId));
+
     const settings = entryEntities(entities, selectedVacuum && selectedEntryKey, "matic_setting");
     const host = {
-      connected: hass?.connected !== false,
+      connected: hass?.connected !== false && !starting,
       administrator: hass?.user?.is_admin === true,
       robotConnected: selectedVacuum !== null
         && selectedVacuum.state !== "unavailable"
@@ -279,12 +295,11 @@ export class HassAdapter {
     const dates = previousDates?.language === dateLanguage && previousDates.timeZone === timeZone
       ? previousDates
       : { language: dateLanguage, timeZone };
-    const userKey = safeUserKey(hass?.user?.id);
     const choices = robotChoices(hass, robots, language);
     const robotLabel = choices.find((choice) => choice.entryId === selectedEntryKey && selectedVacuum)?.label ?? "Robot";
     const history = histories.get(selectedEntryKey ?? "");
     const { lastRun = null, smartStop = null } = runProjection(history?.run, recent(metrics.get("current_room_estimated_progress")), activity === "docked");
-    const projection: HassProjection = {
+    return this.#settle({
       robotSettings: Object.fromEntries(settings) as RobotSettings,
       robotDetails: Object.fromEntries(entryEntities(entities, selectedVacuum && selectedEntryKey, "matic_detail")) as RobotDetails,
       host,
@@ -309,7 +324,11 @@ export class HassAdapter {
       lastRun,
       smartStop,
       nextSchedule: schedules.get(selectedEntryKey ?? "") ?? null,
-    };
+    });
+  }
+
+  /** The same object while nothing in it changed. */
+  #settle(projection: HassProjection): HassProjection {
     const signature = JSON.stringify(projection);
     if (signature === this.#signature && this.#projection) return this.#projection;
     this.#signature = signature;

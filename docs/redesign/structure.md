@@ -65,7 +65,7 @@ the same place:
 | Unidentified robot error | Robot needs help | Check for alerts in the Matic app. | none |
 | Robot offline with map | Robot offline | Showing the last map. Check power and Wi-Fi. | none |
 | Robot offline without map | Robot offline | Check the robot’s power and Wi-Fi. | none |
-| Home Assistant disconnected | Reconnecting to Home Assistant | Last known map · read only (when available) | none |
+| Home Assistant disconnected or starting | Reconnecting to Home Assistant | Last known map · read only (when available) | none |
 
 Status comes from the existing `statusCopy` truth model; the bar only lays
 it out. While the robot needs help, Home keeps its ways to clean in place,

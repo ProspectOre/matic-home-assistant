@@ -46,9 +46,12 @@ test("Home Assistant restarts in the middle of a clean and rejoins it", async ({
   await cleanBothRooms(page, robot);
   const sent = await received(robot);
   // The gap can last about a second, too short for a check once a second to be sure of it.
-  await page.evaluate(() => {
+  await statusBar(page).evaluate((bar) => {
     const { hass } = document.querySelector("home-assistant");
     hass.connection.addEventListener("disconnected", () => { window.sawRestart = true; });
+    window.shown = new Set();
+    new MutationObserver(() => window.shown.add(bar.querySelector(".now-title")?.textContent.trim()))
+      .observe(bar, { subtree: true, childList: true, characterData: true });
     return hass.callService("homeassistant", "restart").catch(() => null);
   });
   await expect.poll(() => page.evaluate(() => window.sawRestart === true), { timeout: 60_000 }).toBe(true);
@@ -58,6 +61,10 @@ test("Home Assistant restarts in the middle of a clean and rejoins it", async ({
   await pageShows(page, "cleaning");
   await expect(action(page, "Pause")).toBeEnabled({ timeout: 60_000 });
   expect(await received(robot)).toBe(sent);
+  // Home Assistant lists the robot for a while before it has its state: the page waits, and never asks for a robot.
+  const shown = await page.evaluate(() => [...window.shown]);
+  expect(shown).toContain("Reconnecting to Home Assistant");
+  for (const wrong of ["Connect a robot", "Map unavailable", "Map is read-only"]) expect(shown).not.toContain(wrong);
   await finish(page, robot);
   await runEnds(page, "completed");
 });
