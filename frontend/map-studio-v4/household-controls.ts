@@ -31,9 +31,15 @@ const REFUSALS: Readonly<Record<string, Refusal>> = {
 /** The call in flight for one robot. A Stop replaces any other, and nothing replaces a Stop. */
 interface Sent {
   readonly kind: Kind; readonly token: number;
-  /** Home Assistant accepted a start the robot has not reported yet. */
+  /** Home Assistant accepted a start or Stop the robot has not reported yet. */
   readonly answered: boolean;
+  /** A Stop pressed while the robot was already finishing its room. */
+  readonly finishing: boolean;
 }
+
+/** Whether an accepted Stop has yet to show: the robot still cleans or is paused, and isn't finishing its room either. */
+const stopUnreported = (state: WorkspaceState, { kind, finishing }: Sent): boolean => kind === "stop"
+  && (state.activity === "cleaning" || (state.activity === "paused" && !pausedRunEnded(state))) && (finishing || !state.smartStop);
 
 const matic = (entity: HassEntityLike | undefined, entryId: string | null): boolean =>
   !!entryId && entity?.attributes?.matic_entry_id === entryId;
@@ -130,17 +136,19 @@ export class HouseholdControls implements ReactiveController {
   hostUpdate(): void {
     // An accepted start settles once the robot reports the work. One that is
     // unanswered settles once the robot itself cleans or is paused, because a
-    // start paused before its answer gets none until the clean goes on.
+    // start paused before its answer gets none until the clean goes on. An
+    // accepted Stop settles once the robot no longer shows the clean.
     const state = this.#state();
     const entryId = state?.selection.entryId;
-    if (state && entryId && this.#reported(entryId)) {
-      this.#uncertainStarts.delete(entryId);
-      const sent = this.#sent.get(entryId);
-      if (sent?.answered) this.#settled(entryId);
-      else if (sent?.kind === "start" && (state.activity === "cleaning" || state.activity === "paused")) {
-        this.#settled(entryId);
-        this.#unanswered.set(entryId, sent.token);
-      }
+    if (!state || !entryId) return;
+    const sent = this.#sent.get(entryId);
+    const reported = this.#reported(entryId);
+    if (reported) this.#uncertainStarts.delete(entryId);
+    if (sent?.answered) {
+      if (sent.kind === "stop" ? !stopUnreported(state, sent) : reported) this.#settled(entryId);
+    } else if (reported && sent?.kind === "start" && (state.activity === "cleaning" || state.activity === "paused")) {
+      this.#settled(entryId);
+      this.#unanswered.set(entryId, sent.token);
     }
   }
 
@@ -208,7 +216,7 @@ export class HouseholdControls implements ReactiveController {
     if ((current && (kind !== "stop" || current.kind === "stop")) || typeof hass?.callService !== "function") return;
     const token = ++this.#token;
     clearTimeout(this.#waits.get(entryId));
-    this.#sent.set(entryId, { kind, token, answered: false });
+    this.#sent.set(entryId, { kind, token, answered: false, finishing: !!this.#state()?.smartStop });
     if (kind === "start") this.#uncertainStarts.set(entryId, token);
     this.#notices.delete(entryId);
     this.#unanswered.delete(entryId);
@@ -232,7 +240,10 @@ export class HouseholdControls implements ReactiveController {
       if (sent?.token !== token) return;
       this.#host.requestUpdate();
       // Accepted, but not reported yet: the start stays held until the robot reports it or the wait ends.
-      if (!failed && kind === "start" && !sent.answered && !this.#reported(entryId)) {
+      // An accepted Stop holds the controls too, as Home Assistant can show the clean for seconds longer.
+      const state = this.#state();
+      if (!failed && !sent.answered && (kind === "start" ? !this.#reported(entryId)
+        : state?.selection.entryId === entryId && stopUnreported(state, sent))) {
         this.#sent.set(entryId, { ...sent, answered: true });
         return;
       }
@@ -273,6 +284,7 @@ export class HouseholdControls implements ReactiveController {
     const status = {
       ...statusCopy({
         ...state,
+        command: this.#sentFor(entryId)?.kind === "stop" ? "settling" : state.command,
         coherence: "current",
         dataMode: "live",
         comparisonActive: false,

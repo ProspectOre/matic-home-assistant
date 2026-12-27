@@ -270,7 +270,7 @@ export class RobotMotionController {
         : await this.#callbacks.failureNotice(error, { domain, service, data });
       if (!current() || (!startingClean && this.#store.value.command !== settlingCommand)) return false;
       // Home Assistant said why the robot stays where it is, so it can be asked again.
-      if (docking && failureNotice.key.startsWith("v4_notice_dock_")) this.releaseMotionFence();
+      if (docking && /^dock_held_by_/.test(Object(error).translation_key)) this.releaseMotionFence();
       // A start whose answer only never came is no failure once the robot cleans.
       const shown = startingClean && !this.#sent && failureNotice === unconfirmed;
       this.#store.dispatch({

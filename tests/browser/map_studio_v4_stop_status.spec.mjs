@@ -70,6 +70,8 @@ test("a start says so until the robot leaves its dock, though its run is already
   const panel = await mount(page, "docked", {});
   await panel.getByRole("button", { name: "Clean everything", exact: true }).first().click();
   await expect(title(panel)).toHaveText("Starting");
+  // A start that isn't sent within 3 seconds is taken back, so the clock waits for it.
+  await expect.poll(() => page.evaluate(() => window.__panelFixture.serviceCalls.length)).toBe(1);
   await readCatalog(page, RUNNING);
   await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.entry.planRunning)).toBe(true);
   await expect(title(panel)).toHaveText("Starting");

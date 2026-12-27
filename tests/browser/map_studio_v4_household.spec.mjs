@@ -82,6 +82,42 @@ test("a cleaning robot offers Pause and Stop, and holds new cleans with the reas
   ]);
 });
 
+test("an accepted Stop says Stopping until the robot no longer shows the clean @household", async ({ page }) => {
+  await page.clock.install();
+  const gallery = await loadGallery(page, { scenario: "household-cleaning" });
+  const title = gallery.locator(".now-title");
+  const stop = gallery.getByRole("button", { name: "Stop cleaning", exact: true });
+  await stop.click();
+  await expect.poll(() => calls(gallery)).toHaveLength(1);
+  await page.clock.runFor(6_000);
+  await expect(title).toHaveText("Stopping");
+  await expect(stop).toHaveAttribute("aria-disabled", "true");
+  await expect(gallery.getByRole("button", { name: "Pause", exact: true })).toHaveCount(0);
+  await set(gallery, { activity: "returning" });
+  await expect(title).toHaveText("Returning to the dock");
+  await set(gallery, { activity: "docked" });
+  await expect(title).toHaveText("Docked");
+  await page.clock.runFor(20_000);
+  await expect(gallery.getByRole("alert")).toHaveCount(0);
+});
+
+test("a Stop the robot never shows is unconfirmed, and one that finishes the room is not @household", async ({ page }) => {
+  await page.clock.install();
+  const gallery = await loadGallery(page, { scenario: "household-cleaning" });
+  const stop = gallery.getByRole("button", { name: "Stop cleaning", exact: true });
+  await stop.click();
+  await expect.poll(() => calls(gallery)).toHaveLength(1);
+  await page.clock.runFor(20_000);
+  await expect(gallery.getByRole("alert")).toHaveText("Stop wasn't confirmed. The robot may still be moving.");
+  await expect(stop).toBeEnabled();
+  await stop.click();
+  await expect.poll(() => calls(gallery)).toHaveLength(2);
+  await set(gallery, { smartStop: { runId: "synthetic-run", phase: "finishing_room", kind: "room", target: "Kitchen" } });
+  await expect(gallery.locator(".now-title")).toHaveText("Finishing Kitchen");
+  await page.clock.runFor(20_000);
+  await expect(gallery.getByRole("alert")).toHaveCount(0);
+});
+
 test("a paused robot offers Resume", async ({ page }) => {
   const gallery = await loadGallery(page, { scenario: "household-paused" });
   await gallery.getByRole("button", { name: "Resume", exact: true }).click();
