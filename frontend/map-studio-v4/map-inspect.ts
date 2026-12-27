@@ -336,11 +336,11 @@ const roomDetails = (context: InspectContext, inspected: Extract<Inspected, { ki
   const enabled = canStartMotion(state) && canSelectRooms(state);
   const blocked = canAct && roomId && !busy && !enabled ? heldReasonKey(state) ?? motionBlockReason(state) : null;
   const actionReason = blocked ? t(blocked.reasonKey, blocked.reason) : undefined;
+  const replaced = spot === state.resources.entry?.mapSessionKey ? null
+    : t("v4_zone_map_changed", "The map changed, so nothing was sent. Close this and tap the spot again.");
   if (stain && stains && roomId) {
-    const replaced = spot !== state.resources.entry?.mapSessionKey;
     return { title: t("v4_stain_title", "Clean a stain"), rows: [], actions: [], edit: stains.stainForm(state, t, stain,
-      replaced ? t("v4_zone_map_changed", "The map changed, so nothing was sent. Close this and tap the spot again.")
-        : canAct && enabled ? null : actionReason ?? t("v4_stain_not_ready", "The robot can't start a clean right now."), {
+      replaced ?? (canAct && enabled ? null : actionReason ?? t("v4_stain_not_ready", "The robot can't start a clean right now.")), {
         change: (next) => inspect({ ...inspected, stain: next }),
         cancel: () => inspect(unedited),
         add: () => {
@@ -354,8 +354,7 @@ const roomDetails = (context: InspectContext, inspected: Extract<Inspected, { ki
     const edit = inspected.edit;
     const show = (next: RoomDraft): Inspected => ({ ...inspected, edit: next });
     return { title: t("v4_room_edit", "Edit room"), rows: [], actions: [], edit: rooms.roomForm({ state, scene, t, room, at: inspected.at, draft: edit,
-      blocked: canGoToSpot(state, inspected) ? canAct && enabled ? null : actionReason ?? t("v4_room_edit_busy", "Can't edit rooms until the robot is done.")
-        : t("v4_zone_map_changed", "The map changed, so nothing was sent. Close this and tap the spot again."),
+      blocked: replaced ?? (canAct && enabled ? null : actionReason ?? t("v4_room_edit_busy", "Can't edit rooms until the robot is connected and ready.")),
       change: (next) => inspect(show(next)),
       cancel: () => inspect(unedited),
       send: (body, done) => void whileBusy(context, show({ ...edit, busy: true }), rooms!.sendRoomEdit(context, { ...body, map_session_key: spot! }, done),

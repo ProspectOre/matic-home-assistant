@@ -204,13 +204,22 @@ test("a refusal after the card was closed is a notice", async ({ page }) => {
   await expect.poll(() => notice(panel)).toEqual({ tone: "error", key: "v4_room_edit_refused" });
 });
 
-test("a robot that starts cleaning stops the edit", async ({ page }) => {
+for (const state of ["cleaning", "error"]) test(`a robot that turns to ${state} stops the edit`, async ({ page }) => {
   const panel = await mount(page);
   await editRoom(page, panel, "Delete room");
-  await panel.evaluate((element, states) => { element.hass = { ...element.hass, states: { ...element.hass.states, ...states } }; }, robot("cleaning"));
+  await panel.evaluate((element, states) => { element.hass = { ...element.hass, states: { ...element.hass.states, ...states } }; }, robot(state));
   await expect(button(panel, "Delete room")).toBeDisabled();
-  await expect(card(panel).getByRole("alert")).toBeVisible();
+  await expect(card(panel).getByRole("alert")).toContainText("until the robot is connected and ready");
+  // The map is still the one that was tapped, so nothing says it changed.
+  await expect(card(panel).getByText("The map changed")).toHaveCount(0);
   expect(await requests(page)).toEqual([]);
+});
+
+test("a robot that can't be found was sent nothing", async ({ page }) => {
+  const panel = await mount(page, [{ status: 404, error: "robot_unavailable" }]);
+  await editRoom(page, panel, "Delete room");
+  await button(panel, "Delete room").click();
+  await expect(card(panel).getByRole("alert")).toContainText("so nothing was sent");
 });
 
 for (const [name, width, height] of [["a small phone", 320, 568], ["a phone", 390, 844]]) {

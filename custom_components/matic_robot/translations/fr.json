@@ -332,7 +332,7 @@
     "v4_zone_removed": "Zone retirée.",
     "v4_room_edit": "Modifier la pièce",
     "v4_room_edit_note": "Modifie les pièces sur la carte du robot, que l’app Matic affiche aussi.",
-    "v4_room_edit_busy": "Impossible de modifier les pièces tant que le robot n’a pas terminé.",
+    "v4_room_edit_busy": "Impossible de modifier les pièces tant que le robot n’est pas connecté et prêt.",
     "v4_room_edit_wait": "Impossible de modifier les pièces tant que le robot n’a pas terminé et que Home Assistant n’a pas enregistré son nettoyage.",
     "v4_room_edit_unreadable": "Les pièces du robot n’ont pas pu être lues, rien n’a donc été envoyé. Réessayez dans une minute.",
     "v4_room_edit_unconfirmed": "La carte du robot n’a pas confirmé cette modification. Vérifiez les pièces sur la carte avant de réessayer.",

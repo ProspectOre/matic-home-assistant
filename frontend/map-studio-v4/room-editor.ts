@@ -66,6 +66,7 @@ const REFUSALS: Readonly<Record<string, readonly [string, string]>> = {
   only_room: ["v4_room_only", "This is the only room on the map, so it can't be deleted."],
   robot_busy: ["v4_room_edit_wait", "Can't edit rooms until the robot is done and Home Assistant has recorded its clean."],
   not_sent: ["v4_zone_not_sent", "The robot couldn't be reached, so nothing was sent. Try again in a minute."],
+  robot_unavailable: ["v4_zone_not_sent", "The robot couldn't be reached, so nothing was sent. Try again in a minute."],
 };
 
 /** Sends one edit, once. */

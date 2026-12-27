@@ -332,7 +332,7 @@
     "v4_zone_removed": "Zone removed.",
     "v4_room_edit": "Edit room",
     "v4_room_edit_note": "Changes the rooms on the robot's map, which the Matic app shows too.",
-    "v4_room_edit_busy": "Can't edit rooms until the robot is done.",
+    "v4_room_edit_busy": "Can't edit rooms until the robot is connected and ready.",
     "v4_room_edit_wait": "Can't edit rooms until the robot is done and Home Assistant has recorded its clean.",
     "v4_room_edit_unreadable": "The robot's rooms couldn't be read, so nothing was sent. Try again in a minute.",
     "v4_room_edit_unconfirmed": "The robot's map hasn't confirmed this change. Check the rooms on the map before trying again.",

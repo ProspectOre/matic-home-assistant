@@ -337,7 +337,7 @@
   "Zone removed.": "Zone retirée.",
   "Edit room": "Modifier la pièce",
   "Changes the rooms on the robot's map, which the Matic app shows too.": "Modifie les pièces sur la carte du robot, que l’app Matic affiche aussi.",
-  "Can't edit rooms until the robot is done.": "Impossible de modifier les pièces tant que le robot n’a pas terminé.",
+  "Can't edit rooms until the robot is connected and ready.": "Impossible de modifier les pièces tant que le robot n’est pas connecté et prêt.",
   "Can't edit rooms until the robot is done and Home Assistant has recorded its clean.": "Impossible de modifier les pièces tant que le robot n’a pas terminé et que Home Assistant n’a pas enregistré son nettoyage.",
   "The robot's rooms couldn't be read, so nothing was sent. Try again in a minute.": "Les pièces du robot n’ont pas pu être lues, rien n’a donc été envoyé. Réessayez dans une minute.",
   "The robot's map hasn't confirmed this change. Check the rooms on the map before trying again.": "La carte du robot n’a pas confirmé cette modification. Vérifiez les pièces sur la carte avant de réessayer.",
