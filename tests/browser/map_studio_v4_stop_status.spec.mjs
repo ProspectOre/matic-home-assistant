@@ -42,6 +42,8 @@ const readCatalog = async (page, change) => {
 
 test("after a Stop the robot is on its way home, though the map still shows the clean @safety", async ({ page }) => {
   const panel = await mount(page, "cleaning", RUNNING);
+  // The map rereads its entry every 5 seconds. Hold the clock, so a slow run can't reread it before the test says so.
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
   await panel.getByRole("button", { name: "Stop cleaning", exact: true }).first().click();
   await expect(title(panel)).toHaveText("Stopping");
   await page.clock.runFor(1_000);
