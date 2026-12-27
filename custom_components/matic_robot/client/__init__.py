@@ -50,6 +50,7 @@ from .exceptions import (
     NativeHistoryIncompleteError,
     PairingModeRequiredError,
     QueueChangeUnconfirmed,
+    RequestTimeoutError,
     SinkLocationUnavailableError,
 )
 from .floor_plan import (
@@ -210,6 +211,7 @@ __all__ = [
     "QueueRoom",
     "QueueSnapshot",
     "RefillSchedule",
+    "RequestTimeoutError",
     "RobotActivity",
     "RobotInfo",
     "RobotOperationalState",

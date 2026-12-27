@@ -1,0 +1,224 @@
+"""Clearing trip photos off the robot: which ones, when, and only saved ones."""
+
+from __future__ import annotations
+
+import asyncio
+from dataclasses import replace
+from datetime import timedelta
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+from freezegun.api import FrozenDateTimeFactory
+from homeassistant.core import HomeAssistant
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant.common import async_fire_time_changed
+
+from custom_components.matic_robot import photo_clearing
+from custom_components.matic_robot.client import MaticError, RequestTimeoutError
+from custom_components.matic_robot.photo_clearing import (
+    MAX_CLEARED_AT_ONCE,
+    MAX_ROBOT_TRIP_AGE,
+    MAX_ROBOT_TRIP_PHOTOS,
+    async_start_photo_clearing,
+    trip_photos_to_clear,
+)
+from custom_components.matic_robot.photo_library import MANUAL_ALBUM, PhotoLibrary
+from custom_components.matic_robot.photo_records import (
+    PhotoPlace,
+    PhotoRecord,
+    PhotoSource,
+)
+from tests.test_photo_library import (
+    NOW,
+    _frozen,  # noqa: F401
+    _id,
+    _library,
+    _snap,
+    folder_fixture,  # noqa: F401
+)
+
+
+def _record(number: int, age: timedelta, album: str = "trip") -> PhotoRecord:
+    return PhotoRecord(
+        _id(number),
+        NOW - age,
+        album,
+        PhotoSource.HOME_ASSISTANT,
+        1,
+        "",
+        False,
+        PhotoPlace(None),
+    )
+
+
+def test_only_old_or_surplus_trip_photos_leave_the_robot() -> None:
+    old = MAX_ROBOT_TRIP_AGE + timedelta(minutes=1)
+    assert trip_photos_to_clear(
+        [
+            _record(1, timedelta(hours=1)),
+            _record(2, old),
+            _record(3, old, MANUAL_ALBUM),
+            replace(_record(4, old), starred=True),
+            replace(_record(5, old), robot_copy=False),
+            replace(_record(6, old), pending_delete=True),
+            _record(7, old * 2),
+        ],
+        NOW,
+    ) == [_id(7), _id(2)]
+
+    recent = [
+        _record(number, timedelta(minutes=number))
+        for number in range(1, MAX_ROBOT_TRIP_PHOTOS + 3)
+    ]
+    assert trip_photos_to_clear(recent, NOW) == [
+        _id(MAX_ROBOT_TRIP_PHOTOS + 2),
+        _id(MAX_ROBOT_TRIP_PHOTOS + 1),
+    ]
+
+
+async def _saved(hass: HomeAssistant, *numbers: int) -> PhotoLibrary:
+    library = _library(hass, *(_snap(number) for number in numbers))
+    library._client.async_delete_photos = AsyncMock()
+    library._client.async_delete_photo = AsyncMock()
+    await library.async_read()
+    return library
+
+
+async def test_a_cleared_photo_stays_in_home_assistant(
+    hass: HomeAssistant, folder: Path
+) -> None:
+    library = await _saved(hass, 1, 2, 3, 4)
+    await library.async_set_starred(_id(2), True)
+    # A file that is missing or changed is not a copy to rely on.
+    (folder / f"{_id(3)}.webp").write_bytes(b"changed")
+    (folder / f"{_id(4)}.webp").unlink()
+
+    chosen = [_id(number) for number in (1, 2, 3, 4, 9)]
+    assert await library.async_clear_from_robot(chosen) == 1
+
+    library._client.async_delete_photos.assert_awaited_once_with([_id(1)])
+    assert await library.async_image(_id(1)) is not None
+    # The choice outlives a restart, and nothing is sent about it again.
+    reloaded = _library(hass)
+    await reloaded.async_load()
+    record = reloaded.photo(_id(1))
+    assert record is not None and not record.robot_copy
+    assert await library.async_clear_from_robot([_id(1)]) == 0
+    library._client.async_delete_photos.assert_awaited_once()
+    await reloaded.async_shutdown()
+
+    # Deleting it here now needs no answer from the robot.
+    assert await library.async_delete(_id(1)) is True
+    library._client.async_delete_photo.assert_not_awaited()
+    assert library.photo(_id(1)) is None
+
+
+@pytest.mark.usefixtures("folder")
+async def test_a_photo_deleted_here_meanwhile_stays_deleted(
+    hass: HomeAssistant,
+) -> None:
+    library = await _saved(hass, 1)
+
+    async def forget(_photo_ids: list[str]) -> None:
+        del library._records[_id(1)]
+
+    library._client.async_delete_photos.side_effect = forget
+    assert await library.async_clear_from_robot([_id(1)]) == 1
+    assert library.photo(_id(1)) is None
+
+
+@pytest.mark.usefixtures("folder")
+@pytest.mark.parametrize("error", [OSError("lost"), RequestTimeoutError("quiet")])
+async def test_an_unconfirmed_clearing_changes_nothing(
+    hass: HomeAssistant, error: Exception
+) -> None:
+    library = await _saved(hass, 1)
+    library._client.async_delete_photos.side_effect = error
+    with pytest.raises(MaticError):
+        await library.async_clear_from_robot([_id(1)])
+    record = library.photo(_id(1))
+    assert record is not None and record.robot_copy
+
+
+@pytest.mark.usefixtures("folder")
+async def test_unloading_does_not_wait_for_a_clearing(hass: HomeAssistant) -> None:
+    library = await _saved(hass, 1)
+    sent = asyncio.Event()
+
+    async def never(_photo_ids: list[str]) -> None:
+        sent.set()
+        await asyncio.Event().wait()
+
+    library._client.async_delete_photos.side_effect = never
+    clearing = hass.async_create_task(library.async_clear_from_robot([_id(1)]))
+    await sent.wait()
+    async with asyncio.timeout(1):
+        await library.async_shutdown()
+    assert clearing.cancelled()
+    assert await library.async_clear_from_robot([_id(1)]) == 0
+
+
+def _entry(hass: HomeAssistant, clear: AsyncMock) -> Any:
+    old = MAX_ROBOT_TRIP_AGE * 2
+    records = [_record(n, old) for n in range(1, MAX_CLEARED_AT_ONCE + 2)]
+    return SimpleNamespace(
+        options={"photo_clear_robot": True},
+        runtime_data=SimpleNamespace(
+            photos=SimpleNamespace(records=records, async_clear_from_robot=clear),
+            photo_tours=SimpleNamespace(running=False),
+            session=SimpleNamespace(
+                state=SimpleNamespace(
+                    value=SimpleNamespace(operational=SimpleNamespace(is_charging=True))
+                )
+            ),
+        ),
+        async_on_unload=MagicMock(),
+        async_create_background_task=lambda hass, task, name: hass.async_create_task(
+            task, name
+        ),
+    )
+
+
+async def test_the_check_runs_only_when_allowed_docked_and_idle(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    clear = AsyncMock(return_value=1)
+    entry = _entry(hass, clear)
+    async_start_photo_clearing(hass, entry)
+    runtime = entry.runtime_data
+    state = runtime.session.state.value.operational
+
+    async def hour() -> int:
+        clear.reset_mock()
+        freezer.tick(photo_clearing.CHECK_INTERVAL + timedelta(seconds=1))
+        async_fire_time_changed(hass, dt_util.utcnow())
+        await hass.async_block_till_done()
+        return clear.await_count
+
+    assert await hour() == 1
+    assert len(clear.await_args.args[0]) == MAX_CLEARED_AT_ONCE
+    entry.options = {}
+    assert await hour() == 0
+    entry.options = {"photo_clear_robot": True}
+    state.is_charging = False
+    assert await hour() == 0
+    state.is_charging = True
+    runtime.photo_tours.running = True
+    assert await hour() == 0
+    runtime.photo_tours.running = False
+
+    # An unreachable robot is tried again in an hour, a silent one in a day.
+    clear.side_effect = MaticError("offline")
+    assert await hour() == 1
+    clear.side_effect = RequestTimeoutError("unconfirmed")
+    assert await hour() == 1
+    clear.side_effect = None
+    clear.return_value = 0
+    assert await hour() == 0
+    freezer.tick(photo_clearing.UNCONFIRMED_WAIT)
+    assert await hour() == 1
+    entry.async_on_unload.call_args.args[0]()
+    assert await hour() == 0

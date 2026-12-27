@@ -1261,6 +1261,8 @@
     "v4_photo_allow": "Autoriser les tournées photo",
     "v4_photo_permission": "Laissez le robot aller à un point et y prendre des photos.",
     "v4_photo_interval": "Minutes entre les tournées",
+    "v4_photo_clear": "Effacer les photos de tournée du robot",
+    "v4_photo_clear_detail": "Le robot garde ses 40 photos de tournée les plus récentes, pendant 14 jours au plus. Les plus anciennes sont supprimées définitivement du robot et de l’app Matic ; Home Assistant garde ses copies 30 jours, ou plus longtemps si vous leur ajoutez une étoile.",
     "v4_photo_exclude": "Pièces sans photo",
     "v4_photo_door": "Home Assistant vérifie où se trouve le robot. La caméra peut quand même voir par les portes ouvertes. L’app Matic a ses propres réglages.",
     "v4_photo_no_map": "La carte des pièces n’est pas disponible. Les restrictions existantes restent en place.",
@@ -1875,12 +1877,14 @@
         "data": {
           "photo_allow_unattended": "Autoriser les tournées photo",
           "photo_no_photo_rooms": "Pièces sans photo",
-          "photo_cooldown_minutes": "Délai minimal entre les tournées photo (minutes)"
+          "photo_cooldown_minutes": "Délai minimal entre les tournées photo (minutes)",
+          "photo_clear_robot": "Effacer les photos de tournée du robot"
         },
         "data_description": {
           "photo_allow_unattended": "Laissez le robot aller à un point et y prendre des photos. Vous pouvez toujours prendre des photos isolées quand les tournées sont désactivées.",
           "photo_no_photo_rooms": "Les photos prises avec Home Assistant, tournées comprises, sont refusées tant que le robot est dans ces pièces. La caméra peut quand même y voir par une porte ouverte. Si une modification de la carte retire une de ces pièces, aucune photo n’est prise tant que vous n’avez pas vérifié cette liste.",
-          "photo_cooldown_minutes": "Délai minimal entre les tournées photo, y compris celles lancées par une automatisation."
+          "photo_cooldown_minutes": "Délai minimal entre les tournées photo, y compris celles lancées par une automatisation.",
+          "photo_clear_robot": "Le robot garde ses 40 photos de tournée les plus récentes, pendant 14 jours au plus. Les plus anciennes sont supprimées définitivement du robot et de l’app Matic ; Home Assistant garde ses copies 30 jours, ou plus longtemps si vous leur ajoutez une étoile."
         }
       },
       "native_cleanings": {

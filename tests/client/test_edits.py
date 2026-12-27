@@ -312,3 +312,23 @@ async def test_a_large_photo_library_is_not_too_big_to_read() -> None:
     client, sent = _photo_client((*big, *_photos(PHOTO)), big)
     await client.async_delete_photo(PHOTO)
     sent.assert_awaited_once()
+
+
+async def test_several_deleted_photos_are_confirmed_together() -> None:
+    client, sent = _photo_client(
+        _photos(PHOTO, OTHER, THIRD),
+        # One is gone and one is still there: not confirmed yet.
+        _photos(OTHER, THIRD),
+        _photos(THIRD),
+    )
+    await client.async_delete_photos([PHOTO, OTHER])
+    assert [call.args for call in sent.await_args_list] == [
+        ("delete_instamatic_snap", encode_photo_deletion(photo_id))
+        for photo_id in (PHOTO, OTHER)
+    ]
+
+
+async def test_one_of_several_photos_left_behind_is_unconfirmed() -> None:
+    client, _sent = _photo_client(_photos(PHOTO, OTHER, THIRD), _photos(OTHER, THIRD))
+    with pytest.raises(RequestTimeoutError, match="deletion"):
+        await client.async_delete_photos([PHOTO, OTHER])

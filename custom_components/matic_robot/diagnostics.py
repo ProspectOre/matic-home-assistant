@@ -134,6 +134,9 @@ async def async_get_config_entry_diagnostics(
         "photos": {
             "saved": runtime.photos.photo_count,
             "bytes": runtime.photos.total_bytes,
+            "cleared_from_robot": sum(
+                not record.robot_copy for record in runtime.photos.records
+            ),
         },
         "endpoint_health": {
             "observed": len(endpoint_health),

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Collection
 
 from google.protobuf.message import DecodeError
 
@@ -109,29 +110,35 @@ class HermesEdits(HermesCommands):
         )
 
     async def async_delete_photo(self, photo_id: str) -> None:
-        """Delete one photo from the robot, for good.
+        """Delete one photo from the robot, for good."""
+        await self.async_delete_photos((photo_id,))
+
+    async def async_delete_photos(self, photo_ids: Collection[str]) -> None:
+        """Delete photos from the robot, for good, and confirm them together.
 
         A quiet or cut-off read looks the same as a robot without photos, or
-        without this one. So the robot is told even when it did not list the
-        photo, and the photo counts as gone only when the robot withdraws it,
-        lists every other photo it listed before and not this one or, when it
-        listed no other, leaves it out twice in a row while it still answers.
+        without these. So the robot is told even when it did not list them, and
+        they count as gone only when the robot withdraws them, lists every other
+        photo it listed before and none of these or, when it listed no other,
+        leaves them out twice in a row while it still answers.
         """
-        listed, _withdrawn = await self._async_scan_photos({photo_id})
-        await self._connection._async_send_channel_payload(
-            "delete_instamatic_snap", encode_photo_deletion(photo_id)
-        )
-        others = listed - {photo_id}
+        chosen = set(photo_ids)
+        listed, _withdrawn = await self._async_scan_photos(chosen)
+        for photo_id in photo_ids:
+            await self._connection._async_send_channel_payload(
+                "delete_instamatic_snap", encode_photo_deletion(photo_id)
+            )
+        others = listed - chosen
         missing_reads = 0
 
         async def shown() -> bool:
             nonlocal missing_reads
-            held, withdrawn = await self._async_scan_photos(others or {photo_id})
-            if photo_id in withdrawn:
+            held, withdrawn = await self._async_scan_photos(others or chosen)
+            if chosen <= withdrawn:
                 return True
             if others:
-                return others <= held and photo_id not in held
-            if photo_id in held:
+                return others <= held and chosen.isdisjoint(held)
+            if not chosen.isdisjoint(held):
                 missing_reads = 0
                 return False
             # Raises on a link that dropped, which would also look quiet.

@@ -455,7 +455,7 @@ export async function installPanelFixture(page, {
       if (photoGallery && path === "/api/matic_robot/photo_gallery/synthetic-entry/controls") {
         const controls = window.__photoControls ??= { revision: "preview", vacuum: "vacuum.synthetic", button: "button.snap",
           rooms: { room_1111111111111111: "Kitchen", room_2222222222222222: "Hall", room_3333333333333333: "Office" }, tasks: { "ai_task.test": "Test task" },
-          allowed: true, blocked: ["room_3333333333333333"], seconds: 900, wait: 0, running: false };
+          allowed: true, blocked: ["room_3333333333333333"], seconds: 900, clear: null, wait: 0, running: false };
         if (options.method === "POST") {
           (window.__questions ??= []).push(JSON.parse(options.body));
           if (window.__questionStatus) return new Response("{}", {status:window.__questionStatus});
