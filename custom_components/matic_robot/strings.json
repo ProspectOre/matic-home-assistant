@@ -969,6 +969,7 @@
     "v4_schedules_week": "This week",
     "v4_schedules_off": "Nothing scheduled",
     "v4_schedules_off_detail": "Turn on a schedule below to use it.",
+    "v4_schedules_off_suggested": "Use a suggested schedule below, or add your own.",
     "v4_schedule_add": "Add schedule",
     "v4_schedule_add_short": "Add",
     "v4_schedule_new": "New schedule",

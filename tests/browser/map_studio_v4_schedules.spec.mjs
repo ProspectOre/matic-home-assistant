@@ -401,6 +401,11 @@ test("a floor without a sink location says why no refill can be added", async ({
   await expect(section.getByRole("button", { name: "Save" })).toBeEnabled();
 });
 
+test("a robot with only suggestions offers those", async ({ page }) => {
+  const section = await openSchedules(page, [row({ name: "Kitchen", enabled: false, suggested: true })]);
+  await expect(section.getByRole("region", { name: "Next clean" })).toContainText("Use a suggested schedule below, or add your own.");
+});
+
 test("a suggested schedule runs only once someone uses it @mobile", async ({ page }) => {
   const suggestion = { enabled: false, suggested: true, weekdays: ["saturday"] };
   const section = await openSchedules(page, [
@@ -421,6 +426,7 @@ test("a suggested schedule runs only once someone uses it @mobile", async ({ pag
   await use.click();
   await expect(section.getByRole("status")).toHaveText("Kitchen is now on.");
   await expect(section.getByRole("switch", { name: "Kitchen" })).toHaveAttribute("aria-checked", "true");
+  await expect(section.getByRole("switch", { name: "Kitchen" })).toBeFocused();
   await expect(week).toContainText("Kitchen");
 
   // Another time can be chosen first; a removal says what it removes.
@@ -428,7 +434,8 @@ test("a suggested schedule runs only once someone uses it @mobile", async ({ pag
   await section.locator("[data-remove]").click();
   await section.getByRole("group", { name: /^Remove the suggestion Hall/ }).getByRole("button", { name: "Keep schedule" }).click();
   await section.getByLabel("Time").fill("09:30");
-  await section.getByRole("button", { name: "Save and turn on" }).click();
+  await section.getByRole("button", { name: "Back to Schedules" }).click();
+  await section.getByRole("group", { name: "This schedule has unsaved changes." }).getByRole("button", { name: "Save and turn on" }).click();
   await expect(section.getByRole("status")).toHaveText("Hall is now on.");
   await expect(suggested).toHaveCount(0);
   await expect(section.getByRole("switch", { name: "Hall" })).toHaveAttribute("aria-checked", "true");

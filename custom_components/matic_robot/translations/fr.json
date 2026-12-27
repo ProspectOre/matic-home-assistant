@@ -969,6 +969,7 @@
     "v4_schedules_week": "Cette semaine",
     "v4_schedules_off": "Rien de prévu",
     "v4_schedules_off_detail": "Activez un horaire de la liste pour l’utiliser.",
+    "v4_schedules_off_suggested": "Utilisez un horaire suggéré ci-dessous ou ajoutez le vôtre.",
     "v4_schedule_add": "Ajouter un horaire",
     "v4_schedule_add_short": "Ajouter",
     "v4_schedule_new": "Nouvel horaire",
