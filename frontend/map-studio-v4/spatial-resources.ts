@@ -281,7 +281,9 @@ export class SpatialResources {
     const generation = this.#coherence.invalidate();
     this.#scene.stop();
     const state = this.#store.value;
-    this.#store.dispatch({ type: "result", generation, pageActive, coherence: state.resources.scene.value ? "verifying" : "unavailable",
+    // Until a first read answers, nobody knows whether there is a map.
+    this.#store.dispatch({ type: "result", generation, pageActive,
+      coherence: state.resources.scene.value || state.coherence === "verifying" ? "verifying" : "unavailable",
       floor: { readOnly: state.floor.readOnly || state.resources.scene.value !== null },
       map: { exactPose: false } });
     // A pose/session mismatch can revoke the generation while a recovery

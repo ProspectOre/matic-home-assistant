@@ -476,7 +476,7 @@ test.describe("home by state", () => {
     await expect(gallery.getByText("Last known map · read only")).toHaveCount(0);
     await expect(cleanBar(gallery)).toHaveCount(4);
     for (const choice of await cleanBar(gallery).all()) await expect(choice).toHaveAttribute("aria-disabled", "true");
-    await expect(gallery.locator(".map-message")).toHaveText("Map unavailable");
+    await expect(gallery.locator(".map-message")).toHaveText("Your map will appear here");
   });
 
   test("empty states the problem once, with no cards and no spaces (H10, H11)", async ({ page }) => {

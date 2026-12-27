@@ -673,8 +673,8 @@ export class MaticMapCanvasV4 extends LitElement {
   // retained scene unobstructed; a centered message is for an absent map.
   #message(showScene: boolean): string | null {
     const state = this.state;
-    if (!state.host.connected && !showScene) return this.#t("v4_map_unavailable", "Map unavailable");
-    if (state.host.robotCount === 0) return this.#t("v4_no_robot", "Your map will appear here");
+    // A page that opens while Home Assistant starts has no last map to keep.
+    if (state.host.robotCount === 0 || (!state.host.connected && !showScene)) return this.#t("v4_no_robot", "Your map will appear here");
     if (showScene) return null;
     if (state.dataMode === "history") {
       return state.map.available ? null : state.resources.scene.status === "loading"

@@ -108,6 +108,7 @@ STEPS = frozenset(
         "unmap_hall",
         "recreate_study",
         "forget_map",
+        "load_late",
     }
 )
 # Each setting as a robot reports it before anyone changes it.
@@ -124,7 +125,12 @@ class LiveRobot(DrivingRobot, EditableRobot):
     """A robot whose map can be edited and whose trips take time."""
 
     link: Link
+    late_setup = False
     _photo_count = 0
+
+    def load_late(self) -> None:
+        """Let Home Assistant's next start load Matic late, as a small computer does."""
+        self.late_setup = True
 
     def refuse_edits(self) -> None:
         """Take map edits and change nothing, until ``take_edits``."""
@@ -481,6 +487,27 @@ def _session_state_trace(
     MaticHermesClient.async_get_cleaning_session_identity = traced_identity_read
 
 
+def _late_setup(robot: LiveRobot) -> None:
+    """Hold Matic back in the start after ``load_late``: its page, then its robot."""
+    from custom_components import matic_robot as integration
+
+    setup, setup_entry = integration.async_setup, integration.async_setup_entry
+
+    async def async_setup(*args: Any) -> bool:
+        if robot.late_setup:
+            await asyncio.sleep(3)
+        return await setup(*args)
+
+    async def async_setup_entry(*args: Any) -> bool:
+        if robot.late_setup:
+            robot.late_setup = False
+            await asyncio.sleep(3)
+        return await setup_entry(*args)
+
+    integration.async_setup = async_setup
+    integration.async_setup_entry = async_setup_entry
+
+
 async def _control_app(
     robot: SimulatedRobot,
     robot_trace: deque[dict[str, Any]],
@@ -596,7 +623,7 @@ def start_robot_thread(
     session_trace: deque[dict[str, Any]],
     trace_lock: threading.Lock,
     started_at: float,
-) -> tuple[SimulatedRobot, RunningSimulator]:
+) -> tuple[LiveRobot, RunningSimulator]:
     """Run the simulator and its control server on their own event loop."""
     ready: dict[str, Any] = {}
     started = threading.Event()
@@ -702,6 +729,7 @@ def run(
     config.mkdir()
     write_config(config, simulator, port)
     _session_state_trace(session_trace, trace_lock, started_at)
+    _late_setup(robot)
 
     from homeassistant import __main__ as hass_main
     from homeassistant import block_async_io

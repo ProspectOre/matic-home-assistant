@@ -34,6 +34,7 @@ export class CatalogResources {
   #queued: { preserveGeneration: boolean; recovery: CatalogRecoveryLease | null } | null = null;
   #catalogSettled: Promise<void> = Promise.resolve();
   #pushReconciliationTicks = 0;
+  #hostReturned = false;
 
   constructor(store: WorkspaceStore, backend: MaticBackend, requests: ResourceRequests, callbacks: CatalogResourceCallbacks) {
     this.#store = store;
@@ -44,6 +45,8 @@ export class CatalogResources {
 
   get catalogRequestGeneration(): number { return this.#catalogRequestGeneration; }
   get catalogSuccessfulGeneration(): number { return this.#catalogSuccessfulGeneration; }
+
+  hostReturned(): void { this.#hostReturned = true; }
 
   cancelQueued(): void {
     this.#queued = null;
@@ -117,6 +120,7 @@ export class CatalogResources {
       if (controller.signal.aborted || this.#callbacks.disposed()) return;
       if (spatialRecoveryOwner && !spatialRecoveryOwner.isCurrent()) return;
       this.#catalogSuccessfulGeneration = requestGeneration;
+      this.#hostReturned = false;
       const requestedEntryId = this.#callbacks.projection()?.entryKey;
       let selected = requestedEntryId
         ? entries.find((entry) => entry.entryId === requestedEntryId) ?? null
@@ -180,9 +184,14 @@ export class CatalogResources {
         this.#callbacks.clearPrivate("access-required", this.#callbacks.projection()?.entryKey ?? null);
         return;
       }
+      const scene = this.#store.value.resources.scene.value;
+      // Home Assistant can answer before it has loaded Matic, so one failed read
+      // right after it returns leaves the last map to the next poll.
+      const early = this.#hostReturned && scene;
+      this.#hostReturned = false;
       this.#store.dispatch({
         type: "result",
-        coherence: this.#store.value.resources.scene.value ? "degraded" : "unavailable",
+        coherence: early ? "verifying" : scene ? "degraded" : "unavailable",
         resources: {
           catalog: resource("error", previous, problemCode(error, "catalog-unavailable")),
         },
