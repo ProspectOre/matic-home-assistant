@@ -36,6 +36,8 @@ class Outing:
     def arrived(self, destination: str) -> None:
         """Note that the robot reached a place Home Assistant sent it to."""
         self._errand = Errand.SINK if destination == "sink" else Errand.VISIT
+        # This drive is accounted for.
+        self._outbound_since = None
 
     def observe(self, state: RobotOperationalState) -> None:
         """Take one report from the robot."""
