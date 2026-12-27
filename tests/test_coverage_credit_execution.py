@@ -238,6 +238,7 @@ async def _dispatch_callback(manager, floor, rooms, receipt, run_id):
     return checkpoint
 
 
+@pytest.mark.usefixtures("midday")
 @pytest.mark.parametrize("history_key_kind", ["matching", "different", "opaque"])
 async def test_single_room_executor_uses_matching_native_history_for_credit(
     hass, monkeypatch, history_key_kind

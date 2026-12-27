@@ -104,8 +104,11 @@ One scheduled plan has run on a real robot. See
   another tab, or after that plan was deleted.
 - An open schedule shows within seconds that its plan is waiting, and why.
 - Matic Map reads the list of cleans less often while the robot works.
-- While Home Assistant restarts, an open Matic Map keeps the last map and the plan you are
-  editing. It no longer asks you to connect a robot or says that the map is unavailable.
+- While Home Assistant restarts, Matic Map no longer asks you to connect a robot or says
+  that the map is unavailable. Home Assistant can take the page away until Matic has
+  loaded. To carry on with a plan you were editing, open the editor again and choose
+  **Restore draft**.
+- Opening Matic Map no longer shows **Map unavailable** for a moment before the map loads.
 - Zones and the robot's own schedules no longer vanish until the next update when the
   robot answers slowly.
 - Removing a zone checks right before that the robot still has the same zone under that

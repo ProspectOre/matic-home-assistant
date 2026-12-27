@@ -485,6 +485,7 @@ async def test_restart_reconciliation_preserves_mode_admission(
     ]["rooms"]["study"].get("completed_runs", 0) == (1 if completed else 0)
 
 
+@pytest.mark.usefixtures("midday")
 async def test_seven_room_partial_session_credits_only_completed_requested_modes(hass):
     robot = FakeRobot()
     from custom_components.matic_robot.client.wire import first_bytes

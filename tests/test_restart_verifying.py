@@ -526,6 +526,7 @@ async def test_unload_ends_a_held_recovery_history_read(hass, recovery_state, ac
     client.async_send_user_command.assert_not_awaited()
 
 
+@pytest.mark.usefixtures("midday")
 async def test_recovered_credit_keeps_the_robot_session(hass, recovery_state):
     """A credit after restart names the session it came from, as a leg's does."""
     manager, entry, _, _ = recovery_state

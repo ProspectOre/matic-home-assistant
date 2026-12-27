@@ -7,7 +7,7 @@ const RECONNECTING = "Reconnecting to Home Assistant · Last known map · read o
 const LOCATING = "Locating · Checking the live map";
 const LISTED = { "vacuum.synthetic": { platform: "matic_robot" } };
 
-async function open(page, { states } = {}) {
+async function open(page, { states, slow } = {}) {
   const { panelTag } = await installPanelFixture(page, {
     moduleSource: "packaged",
     // No workspace socket, as while Home Assistant starts: only the map list says the map is current.
@@ -17,12 +17,18 @@ async function open(page, { states } = {}) {
     sceneRooms: [{ id: "kitchen", name: "Kitchen", center: [50, 40], boundary: [[0, 0], [100, 0], [100, 80], [0, 80]] }],
     initialPlanCatalog: { rooms: [{ room_id: "kitchen", name: "Kitchen", boundary: [[0, 0], [5, 0], [5, 5]] }], plans: [] },
   });
-  await page.evaluate(async (states) => {
+  await page.evaluate(async ({ states, slow }) => {
     const panel = window.__panelFixture.createPanel();
     window.__ready = panel.hass;
     window.__host = (patch) => { panel.hass = { ...window.__ready, ...patch }; };
     if (states) window.__host({ states });
     document.body.append(panel);
+    if (slow) {
+      // Home Assistant puts a page in place, takes it out and puts it back as it opens.
+      panel.remove();
+      window.__panelFixture.deferNextCatalog();
+      document.body.append(panel);
+    }
     await panel.updateComplete;
     window.__shown = [];
     const shell = panel.shadowRoot.querySelector("matic-map-shell-v4").shadowRoot;
@@ -31,14 +37,29 @@ async function open(page, { states } = {}) {
       if (text && text !== window.__shown.at(-1)) window.__shown.push(text);
     };
     new MutationObserver(note).observe(shell, { subtree: true, childList: true, characterData: true });
-  }, states);
+  }, { states, slow });
   return page.locator(panelTag);
 }
 
 const host = (page, patch = {}) => page.evaluate((patch) => window.__host(patch), patch);
 const status = (panel) => panel.locator(".now-title").first();
+const message = (panel) => panel.locator(".map-message");
 const calls = (page) => page.evaluate(() => window.__panelFixture.serviceCalls.length);
 const everything = (panel) => panel.getByRole("button", { name: "Clean everything", exact: true });
+
+/** Has every read of the robot's map list refused, as before Matic has loaded, and counts them. */
+async function refuseCatalog(page) {
+  await page.evaluate(() => {
+    const read = window.__ready.fetchWithAuth;
+    window.__refused = 0;
+    window.__ready = { ...window.__ready, fetchWithAuth: (path, options) => {
+      if (!path.endsWith("slam_entries")) return read(path, options);
+      window.__refused += 1;
+      return Promise.resolve(new Response(null, { status: 404 }));
+    } };
+  });
+  return () => page.evaluate(() => window.__refused);
+}
 
 /** Home Assistant goes away, answers without a state for the robot, then has it again. */
 async function restart(page, panel, meanwhile = async () => {}) {
@@ -75,6 +96,61 @@ test("a restart never asks for a robot or calls the map missing, and keeps the l
   await expect(everything(panel)).toBeEnabled();
 });
 
+test("a page that opens says it is locating the map until the first answer", async ({ page }) => {
+  const panel = await open(page, { slow: true });
+  await expect.poll(() => page.evaluate(() => window.__panelFixture.pendingCatalogCount())).toBe(1);
+  await expect(status(panel)).toHaveText("Locating");
+  await expect(message(panel)).toHaveText("Locating the current map");
+  await page.evaluate(() => window.__panelFixture.releaseCatalog());
+  await expect(status(panel)).toHaveText("Docked");
+});
+
+test("Home Assistant answering before it has loaded Matic leaves the last map to the next read", async ({ page }) => {
+  await page.clock.install();
+  const panel = await open(page);
+  await expect(status(panel)).toHaveText("Docked");
+  await loadsSettled(page);
+  await host(page, { connected: false });
+  await expect(status(panel)).toHaveText("Reconnecting to Home Assistant");
+  const refused = await refuseCatalog(page);
+  const catalog = () => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.catalog.status);
+  await host(page);
+  await expect.poll(refused).toBe(1);
+  await expect.poll(catalog).toBe("error");
+  await expect(status(panel)).toHaveText("Locating");
+  await expect(everything(panel)).toHaveCount(0);
+  // A map that is still missing five seconds later is said to be.
+  await page.clock.runFor(5_000);
+  await expect.poll(refused).toBe(2);
+  await expect(status(panel)).toHaveText("Map is read-only");
+});
+
+test("a refused read leaves an open saved map alone, which no later read would settle", async ({ page }) => {
+  const panel = await open(page);
+  await expect(status(panel)).toHaveText("Docked");
+  const intent = (detail) => panel.locator("matic-map-shell-v4").evaluate((shell, detail) => shell.dispatchEvent(
+    new CustomEvent("matic-workspace-intent", { detail, bubbles: true, composed: true })), detail);
+  const floors = () => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.history.value?.floors ?? []);
+  await intent({ type: "open-workflow", workflow: "history" });
+  await expect.poll(async () => (await floors()).length).toBeGreaterThan(0);
+  await intent({ type: "set-history", historyId: (await floors()).flatMap(({ snapshots }) => snapshots)[0].id });
+  await expect.poll(() => page.evaluate(() => window.__panelFixture.pendingHistoryScenes.length)).toBe(1);
+  await page.evaluate(() => window.__panelFixture.pendingHistoryScenes[0]());
+  const view = () => panel.evaluate((element) => {
+    const { coherence, dataMode, resources } = element.getWorkspaceSnapshot();
+    return [dataMode, resources.scene.status, coherence];
+  });
+  await expect.poll(async () => (await view()).slice(0, 2)).toEqual(["history", "ready"]);
+  await loadsSettled(page);
+  await host(page, { connected: false });
+  await expect(status(panel)).toHaveText("Reconnecting to Home Assistant");
+  const refused = await refuseCatalog(page);
+  await host(page);
+  await expect.poll(refused).toBeGreaterThan(0);
+  await expect.poll(() => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.catalog.status)).toBe("error");
+  expect(await view()).toEqual(["history", "ready", "degraded"]);
+});
+
 test("a restart keeps a half-made plan open", async ({ page }) => {
   const panel = await open(page);
   await expect(status(panel)).toHaveText("Docked");
@@ -89,6 +165,7 @@ test("a restart keeps a half-made plan open", async ({ page }) => {
 test("a page opened while Home Assistant starts waits for the robot, and a removed robot asks to be added", async ({ page }) => {
   const panel = await open(page, { states: {} });
   await expect(status(panel)).toHaveText("Reconnecting to Home Assistant");
+  await expect(message(panel)).toHaveText("Your map will appear here");
   await host(page);
   await expect(status(panel)).toHaveText("Docked");
   // Removing the integration takes the robot off Home Assistant's list too.

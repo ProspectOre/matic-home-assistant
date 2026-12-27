@@ -679,6 +679,7 @@ export class EffectController {
       // answers, nobody knows whether the live map is still limited or missing.
       const { dataMode, selection } = this.#store.value;
       if (dataMode === "live" && selection.floorId === "current") this.#store.dispatch({ type: "result", coherence: "verifying" });
+      if (!wasConnected) this.#catalog.hostReturned();
       void this.refreshCatalog(true, true);
       return;
     }
