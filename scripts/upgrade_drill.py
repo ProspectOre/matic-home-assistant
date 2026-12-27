@@ -546,6 +546,10 @@ def run_phase(
             "--tb=short",
             "-p",
             "no:cacheprovider",
+            # Older tags lack our pytest options. respx can import httpx
+            # before Home Assistant installs its alias.
+            "-p",
+            "no:respx",
         ],
         cwd=checkout,
         env={

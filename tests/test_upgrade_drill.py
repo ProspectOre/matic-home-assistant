@@ -222,6 +222,21 @@ def test_rollback_must_keep_the_plan_and_room_history() -> None:
         compare({"seed": _state(2), "restore": _state(1)})
 
 
+def test_seed_blocks_respx_without_the_current_pytest_config(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Older tags lack the plugin exclusion in this checkout's pyproject.toml."""
+    monkeypatch.delenv("PYTEST_ADDOPTS", raising=False)
+    monkeypatch.setenv("PYTEST_DISABLE_PLUGIN_AUTOLOAD", "1")
+    fixture = tmp_path / "test_plugins.py"
+    fixture.write_text(
+        "def test_seed(pytestconfig):\n"
+        "    assert pytestconfig.pluginmanager.is_blocked('respx')\n"
+    )
+    monkeypatch.setattr(upgrade_drill, "DRILL", fixture.name)
+    run_phase(tmp_path, "seed", tmp_path / "config")
+
+
 def test_phase_failure_keeps_assertion_and_stderr_with_noisy_tails(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
