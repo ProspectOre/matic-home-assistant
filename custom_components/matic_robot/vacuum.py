@@ -25,9 +25,10 @@ from .robot_controls import QUEUE_COMMANDS, RobotControls, queue_options
 from .run_history import ended_sessions
 from .service_names import SERVICE_CLEAN_ROOM_SEQUENCE
 from .stop_return import (
+    DOCKABLE_STATES,
     admit_stop,
-    async_ready_to_dock,
     async_send_stop,
+    async_settled_state,
     dock_held,
     mark_stop_transmitted,
     schedule_dock_after_stop,
@@ -304,7 +305,7 @@ class MaticVacuum(MaticEntity, StateVacuumEntity):
             if expected_generations is not None
             else self._plans.control.stop_request_generation(serial_number)
         )
-        held = False
+        held: ServiceValidationError | None = None
         deferred: list[bool] = []
         try:
             async with self._plans.control.external_motion(
@@ -327,8 +328,9 @@ class MaticVacuum(MaticEntity, StateVacuumEntity):
                     serial_number, stop_request_generation
                 )
                 if in_doubt and expected_generations is None:
-                    held = not await async_ready_to_dock(self.session.client)
-                    stop_before_dock = stopping or held
+                    settled = await async_settled_state(self.session.client)
+                    held = dock_held(operational, settled)
+                    stop_before_dock = stopping or settled not in DOCKABLE_STATES
                 if stop_before_dock:
                     # STOP is the OEM final-return command, and DOCK sent while the
                     # task still runs is reinterpreted as recharge-and-resume, so
@@ -361,8 +363,8 @@ class MaticVacuum(MaticEntity, StateVacuumEntity):
                 await self._plans.control.async_persist_reconciliation_removal(
                     serial_number, deferred[0]
                 )
-        if held:
-            raise dock_held(operational)
+        if held is not None:
+            raise held
 
     async def async_redo_last_clean(
         self, *, expected_session_id: str | None = None, recent: bool = False

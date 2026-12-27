@@ -118,6 +118,24 @@ test("a Stop the robot never shows is unconfirmed, and one that finishes the roo
   await expect(gallery.getByRole("alert")).toHaveCount(0);
 });
 
+test("an accepted Stop says nothing of a robot that is no longer shown @household", async ({ page }) => {
+  await page.clock.install();
+  const gallery = await loadGallery(page, { scenario: "household-cleaning" });
+  const select = (entryId, activity) => gallery.evaluate((element, [id, reported]) => {
+    const state = element.getWorkspaceSnapshot();
+    element.replaceWorkspaceState({ ...state, activity: reported, selection: { ...state.selection, entryId: id } });
+  }, [entryId, activity]);
+  const stop = gallery.getByRole("button", { name: "Stop cleaning", exact: true });
+  await stop.click();
+  await expect.poll(() => calls(gallery)).toHaveLength(1);
+  await expect(gallery.locator(".now-title")).toHaveText("Stopping");
+  await select("synthetic-other", "docked");
+  await page.clock.runFor(20_000);
+  await select("synthetic-entry", "cleaning");
+  await expect(gallery.getByRole("alert")).toHaveCount(0);
+  await expect(stop).toBeEnabled();
+});
+
 test("a paused robot offers Resume", async ({ page }) => {
   const gallery = await loadGallery(page, { scenario: "household-paused" });
   await gallery.getByRole("button", { name: "Resume", exact: true }).click();

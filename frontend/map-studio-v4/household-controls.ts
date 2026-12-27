@@ -250,7 +250,9 @@ export class HouseholdControls implements ReactiveController {
       this.#settled(entryId);
       if ((kind === "start" && failed && !timedOut) || (kind === "stop" && !failed)
         || this.#reported(entryId)) this.#uncertainStarts.delete(entryId);
-      if (failed && (!sent.answered || timedOut)) this.#notices.set(entryId, notice);
+      // Nothing is known of an accepted Stop once another robot is shown.
+      const unseen = kind === "stop" && sent.answered && state?.selection.entryId !== entryId;
+      if (failed && (!sent.answered || timedOut) && !unseen) this.#notices.set(entryId, notice);
     };
     this.#waits.set(entryId, setTimeout(() => settle(true, undefined, true), CALL_WAIT_MS));
     void hass.callService(domain, service, data, { entity_id: vacuum }).then(() => settle(false), (error: unknown) => settle(true, error));

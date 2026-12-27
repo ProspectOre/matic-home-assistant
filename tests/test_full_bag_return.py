@@ -95,6 +95,36 @@ async def test_go_home_says_why_a_robot_stays_where_it_is(
     assert manager.control.stop_pending(SERIAL)
 
 
+@pytest.mark.parametrize(
+    ("fresh", "command", "reason"),
+    [
+        ({"lid_open": True}, UserCommand.STOP, "dock_held_by_problem"),
+        ({"returning": True}, UserCommand.DOCK, None),
+        ({"charging_idle": True}, UserCommand.DOCK, None),
+        ({"cleaning": True}, UserCommand.STOP, None),
+    ],
+)
+async def test_go_home_answers_for_what_the_robot_says_now(
+    hass, fresh: dict[str, bool], command: UserCommand, reason: str | None
+) -> None:
+    """Home Assistant can still show the full bag after the robot moved on."""
+    entry = _standing()
+    entry.runtime_data.cleaning_plans = memory_manager(hass)
+    entry.runtime_data.session.client.async_get_state = AsyncMock(
+        return_value=SimpleNamespace(**vars(direct_state()) | fresh)
+    )
+
+    going_home = vacuum.MaticVacuum(entry).async_return_to_base()
+    if reason is None:
+        await going_home
+    else:
+        with pytest.raises(ServiceValidationError) as refused:
+            await going_home
+        assert refused.value.translation_key == reason
+
+    assert _sent(entry) == [command]
+
+
 async def test_stop_docks_a_robot_whose_bag_is_full(hass) -> None:
     hass.states.async_set(ENTITY, "error", {})
     client = _client(session=False)

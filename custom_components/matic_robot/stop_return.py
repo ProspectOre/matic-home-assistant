@@ -52,6 +52,8 @@ ERROR_STATE = "error"
 HOMEWARD_STATES = frozenset({"docked", "returning", "charging"})
 DOCKED_STATES = frozenset({"docked", "charging"})
 REPLACEMENT_STATES = frozenset({"cleaning", "paused"})
+# Without a task to resume, DOCK then only sends the robot home.
+DOCKABLE_STATES = HOMEWARD_STATES | {SETTLED_STATE}
 # A stopped robot with a full bag reports an error where it stands.
 SAMPLED_STATES = HOMEWARD_STATES | {SETTLED_STATE, ERROR_STATE}
 
@@ -168,17 +170,24 @@ def _fresh_state_name(state: object) -> str:
     return SETTLED_STATE
 
 
-async def async_ready_to_dock(client: StopReturnClient) -> bool:
-    """Return whether the robot stands off its dock with no task left to resume."""
-    fresh = await _async_native_settled_state(
+async def async_settled_state(client: StopReturnClient) -> str | None:
+    """Ask the robot for its state; None unless it says that no task is left."""
+    return await _async_native_settled_state(
         client.async_get_active_cleaning_session_state, client.async_get_state
     )
-    return fresh == SETTLED_STATE
 
 
-def dock_held(state: RobotOperationalState) -> ServiceValidationError:
-    """Say why a robot that stands with an error was not sent home."""
-    if state.asks_only_for_care:
+def dock_held(
+    state: RobotOperationalState, settled: str | None
+) -> ServiceValidationError | None:
+    """Say why a robot that stands with an error was not sent home.
+
+    ``settled`` is the robot's own answer: one that is on its way, or at work
+    again, is not held.
+    """
+    if settled in DOCKABLE_STATES or settled in REPLACEMENT_STATES:
+        return None
+    if settled is None and state.asks_only_for_care:
         # Seen on a stopped robot with a full bag: the new bag alone cleared
         # nothing. Resumed in the Matic app it cleaned on, and then went home.
         return ServiceValidationError(

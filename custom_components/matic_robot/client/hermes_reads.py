@@ -126,6 +126,8 @@ def decode_latest_pose(entry: HermesCollectionEntry) -> RobotPose:
 HISTORY = "coverage_session_history"
 HISTORY_GAP_SECONDS = 1.5
 HISTORY_READ_SECONDS = 10.0
+# Lists that people edit, so a short read would show an item as deleted.
+EDITED_LISTS = frozenset({"schedule_events", "semantics_override", "zones"})
 
 
 class HermesReads(HermesCollections):
@@ -141,6 +143,7 @@ class HermesReads(HermesCollections):
         self._identity_refused = False
         self._records: frozenset[bytes] = frozenset()
         self._short_records: frozenset[bytes] | None = None
+        self._list_sizes: dict[str, int] = {}
 
     async def async_get_info(self) -> RobotInfo:
         """Read identity and connection metadata from the robot.
@@ -612,6 +615,7 @@ class HermesReads(HermesCollections):
         entries = stored_zones(updates)
         if len(entries) > MAX_ZONES:
             raise ProtocolError("The robot has more zones than can be read")
+        self._list_sizes[collection] = len(entries)
         try:
             return tuple(decode(entry) for entry in entries)
         except DecodeError as err:
@@ -756,6 +760,25 @@ class HermesReads(HermesCollections):
             self._endpoint_health[name] = type(err).__name__
             return None
 
+    async def _async_edited_list(
+        self, name: str, *, limit: int
+    ) -> tuple[HermesCollectionEntry, ...]:
+        """Read a list people edit, and read it again if it has become shorter.
+
+        The robot says nothing at the end of a list, so a read that stalls looks
+        like items somebody deleted.
+        """
+
+        def size(entries: tuple[HermesCollectionEntry, ...]) -> int:
+            return len({entry.key for entry in entries if entry.value})
+
+        entries = await self.async_get_tracked_collection_entries(name, limit=limit)
+        if size(entries) < self._list_sizes.get(name, 0):
+            again = await self.async_get_tracked_collection_entries(name, limit=limit)
+            entries = max(again, entries, key=size)
+        self._list_sizes[name] = size(entries)
+        return entries
+
     async def _async_optional_collection_count(self, name: str) -> int | None:
         """Return one optional collection count."""
         try:
@@ -778,6 +801,8 @@ class HermesReads(HermesCollections):
             endpoint = HERMES_ENDPOINT_MAP.get(name)
             if name == HISTORY:
                 value = await self._async_history_entries()
+            elif name in EDITED_LISTS:
+                value = await self._async_edited_list(name, limit=limit)
             elif endpoint is not None and endpoint.tracked:
                 value = await self.async_get_tracked_collection_entries(
                     name, limit=limit
