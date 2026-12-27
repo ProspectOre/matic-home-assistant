@@ -66,6 +66,7 @@
     "v4_robot_help": "Le robot a besoin d’aide",
     "v4_attention_body": "Consultez les alertes dans l’app Matic.",
     "v4_bag_replace": "Remplacez le sac et fermez le couvercle.",
+    "v4_bag_resume": "Remplacez le sac et fermez le couvercle. Appuyez ensuite sur Reprendre.",
     "v4_bag_insert": "Insérez le sac à fond et fermez le couvercle.",
     "v4_bag_full": "Le sac est plein",
     "v4_bag_missing": "Sac non détecté",
@@ -238,7 +239,7 @@
     "v4_paused_in_room": "En pause : {room}",
     "v4_task_in_progress": "Exécution en cours",
     "v4_task_map_unavailable": "La carte en direct est indisponible. Le nettoyage continue.",
-    "v4_task_docked": "Le robot est sur sa base, mais le nettoyage n’est pas terminé.",
+    "v4_task_docked": "Le robot est sur sa base. Vérification de la fin du nettoyage.",
     "v4_task_waiting": "En attente de la suite ou de la fin du nettoyage.",
     "v4_preview_room_limit": "Impossible de lancer ce plan tant qu’il compte plus de 100 pièces.",
     "v4_cadence_mop_progress_unverified": "Réinitialisez le décompte de lavage pour reprendre cette routine.",
@@ -621,6 +622,9 @@
     "v4_notice_not_started": "Le robot n’a pas démarré. Réessayez.",
     "v4_notice_not_stopped": "Le robot ne s’est pas arrêté. Appuyez de nouveau sur Arrêter.",
     "v4_notice_not_paused": "Le robot ne s’est pas mis en pause. Réessayez.",
+    "v4_notice_not_home": "Le robot n’est pas rentré à sa base. Vérifiez-le, puis réessayez.",
+    "v4_notice_dock_held": "Le robot garde son nettoyage en attente. Corrigez ce qu’il signale, appuyez sur Reprendre dans l’application Matic, puis envoyez-le à la base.",
+    "v4_notice_dock_problem": "Le robot signale un problème et ne peut pas rentrer à sa base. Corrigez-le, puis réessayez.",
     "v4_notice_not_resumed": "Le robot n’a pas repris. Réessayez.",
     "v4_command_unanswered": "Le robot n’a pas répondu. Réessayez dans un instant.",
     "v4_notice_saving": "Enregistrement…",
@@ -2617,6 +2621,12 @@
     "robot_stop_pending": {
       "message": "Le robot s’arrête. Attendez qu’il soit à la base, puis réessayez."
     },
+    "dock_held_by_alert": {
+      "message": "Le robot garde son nettoyage en attente. Corrigez ce qu’il signale, appuyez sur Reprendre dans l’application Matic, puis envoyez-le à la base."
+    },
+    "dock_held_by_problem": {
+      "message": "Le robot signale un problème et ne peut pas rentrer à sa base. Corrigez-le, puis réessayez."
+    },
     "robot_command_failed": {
       "message": "Le robot n’a pas pu le faire. Vérifiez le robot, puis réessayez."
     },
@@ -2940,7 +2950,7 @@
     },
     "robot_alert_bag_full": {
       "title": "{name} : le sac est plein",
-      "description": "Insérez un nouveau sac et fermez le couvercle. Si {name} ne continue pas son nettoyage, reprenez-le. Cette correction disparaît quand le robot ne signale plus de sac plein."
+      "description": "Insérez un nouveau sac et fermez le couvercle. Si {name} nettoyait, appuyez sur Reprendre pour continuer. Cette correction disparaît quand le robot ne signale plus de sac plein."
     },
     "robot_alert_bag_missing": {
       "title": "{name} : le sac est absent",

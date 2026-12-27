@@ -66,6 +66,7 @@
     "v4_robot_help": "El robot necesita ayuda",
     "v4_attention_body": "Busca alertas en la app de Matic.",
     "v4_bag_replace": "Cambia la bolsa y cierra la tapa.",
+    "v4_bag_resume": "Cambia la bolsa y cierra la tapa. Luego pulsa Reanudar.",
     "v4_bag_insert": "Inserta la bolsa por completo y cierra la tapa.",
     "v4_bag_full": "La bolsa está llena",
     "v4_bag_missing": "No se detecta la bolsa",
@@ -238,7 +239,7 @@
     "v4_paused_in_room": "En pausa en {room}",
     "v4_task_in_progress": "Ejecución en curso",
     "v4_task_map_unavailable": "El mapa en vivo no está disponible. La limpieza sigue.",
-    "v4_task_docked": "El robot está en la base, pero la limpieza no ha terminado.",
+    "v4_task_docked": "El robot está en la base. Comprobando si la limpieza ha terminado.",
     "v4_task_waiting": "Esperando a que la limpieza continúe o termine.",
     "v4_preview_room_limit": "Este plan no se puede ejecutar hasta que tenga 100 habitaciones o menos.",
     "v4_cadence_mop_progress_unverified": "Reinicia el conteo de trapeado para reanudar esta rutina.",
@@ -621,6 +622,9 @@
     "v4_notice_not_started": "El robot no empezó. Inténtalo de nuevo.",
     "v4_notice_not_stopped": "El robot no se detuvo. Pulsa Detener de nuevo.",
     "v4_notice_not_paused": "El robot no se pausó. Inténtalo de nuevo.",
+    "v4_notice_not_home": "El robot no volvió a la base. Revísalo e inténtalo de nuevo.",
+    "v4_notice_dock_held": "El robot aún tiene su limpieza pendiente. Soluciona lo que indica, pulsa Reanudar en la app de Matic y luego envíalo a la base.",
+    "v4_notice_dock_problem": "El robot indica un problema y no puede volver a la base. Soluciónalo e inténtalo de nuevo.",
     "v4_notice_not_resumed": "El robot no reanudó la limpieza. Inténtalo de nuevo.",
     "v4_command_unanswered": "El robot no ha respondido. Inténtalo de nuevo en un momento.",
     "v4_notice_saving": "Guardando…",
@@ -2617,6 +2621,12 @@
     "robot_stop_pending": {
       "message": "El robot se está deteniendo. Espera a que llegue a la base e inténtalo de nuevo."
     },
+    "dock_held_by_alert": {
+      "message": "El robot aún tiene su limpieza pendiente. Soluciona lo que indica, pulsa Reanudar en la app de Matic y luego envíalo a la base."
+    },
+    "dock_held_by_problem": {
+      "message": "El robot indica un problema y no puede volver a la base. Soluciónalo e inténtalo de nuevo."
+    },
     "robot_command_failed": {
       "message": "El robot no pudo hacerlo. Comprueba el robot e inténtalo de nuevo."
     },
@@ -2940,7 +2950,7 @@
     },
     "robot_alert_bag_full": {
       "title": "{name}: la bolsa está llena",
-      "description": "Pon una bolsa nueva y cierra la tapa. Si {name} no sigue con la limpieza, reanúdala. Esta reparación desaparece cuando el robot deja de informar de una bolsa llena."
+      "description": "Pon una bolsa nueva y cierra la tapa. Si {name} estaba limpiando, pulsa Reanudar para seguir. Esta reparación desaparece cuando el robot deja de informar de una bolsa llena."
     },
     "robot_alert_bag_missing": {
       "title": "{name}: falta la bolsa",

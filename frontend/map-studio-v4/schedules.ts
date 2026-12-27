@@ -25,6 +25,9 @@ const NOT_SENT = new Set(["robot_unavailable", "robot_not_found", "invalid_reque
 
 type Tone = "success" | "warning";
 
+/** How long into a minute the page looks again, in milliseconds. */
+const LOOK_AT = 5_000;
+
 /** The most runs one day shows in the week. */
 const DAY_MAX = 3;
 
@@ -172,14 +175,22 @@ li[data-off] .ms-row__lead { color: var(--ms-text-quiet); background: var(--ms-s
     super.connectedCallback();
     window.addEventListener("matic-space-leave", this.#leave);
     // "Today", "Next clean" and what a plan waits for move on while they show.
-    this.#minute = window.setInterval(() => { if ((this.#open || this.plan) && !this.#editing && !this.#busy) void this.#refresh(); }, 60_000);
+    this.#everyMinute();
   }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     window.removeEventListener("matic-space-leave", this.#leave);
-    window.clearInterval(this.#minute);
+    window.clearTimeout(this.#minute);
     this.#life.abort();
+  }
+
+  /** Home Assistant decides at the start of a minute whether a plan starts or waits (plan_schedules.py): look just after. */
+  #everyMinute(): void {
+    this.#minute = window.setTimeout(() => {
+      if ((this.#open || this.plan) && !this.#editing && !this.#busy) void this.#refresh();
+      this.#everyMinute();
+    }, 60_000 - (Date.now() - LOOK_AT) % 60_000);
   }
 
   #tell(message = "", tone: Tone | null = null): void {

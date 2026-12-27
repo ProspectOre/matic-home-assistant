@@ -2,7 +2,9 @@
 
 The codes are the ones a robot reported around a paused clean (issue 246): 109,
 200 and 119 with error 206, then 206 and 207 with the lid open, then cleaning
-again with no error. A second robot's plan went through a full bag the same way,
+again with no error. A robot watched through a bag change on December 26, 2026
+kept 206 with the new bag in and the lid closed until its clean was resumed.
+A second robot's plan went through a full bag the same way,
 seen only as Home Assistant's own states: paused, bag full, resumed, bag clear.
 """
 
@@ -43,11 +45,12 @@ def open_lid(robot: SimulatedRobot) -> None:
 
 
 def replace_bag(robot: SimulatedRobot) -> None:
-    """Take the new bag, lid closed, and stay where it is."""
-    robot.set_errors()
+    """Take the new bag, lid closed, and stay where it is, still reporting it full."""
+    robot.set_errors(BAG_FULL)
 
 
 def carry_on(robot: SimulatedRobot) -> None:
     """Go back to cleaning, on its own or resumed in the Matic app."""
+    robot.set_errors()
     robot.state_codes = ()
     robot._set_phase(Phase.CLEANING)

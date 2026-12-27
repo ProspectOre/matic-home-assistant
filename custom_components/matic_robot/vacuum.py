@@ -25,8 +25,11 @@ from .robot_controls import QUEUE_COMMANDS, RobotControls, queue_options
 from .run_history import ended_sessions
 from .service_names import SERVICE_CLEAN_ROOM_SEQUENCE
 from .stop_return import (
+    DOCKABLE_STATES,
     admit_stop,
     async_send_stop,
+    async_settled_state,
+    dock_held,
     mark_stop_transmitted,
     schedule_dock_after_stop,
 )
@@ -268,17 +271,24 @@ class MaticVacuum(MaticEntity, StateVacuumEntity):
         start = self._plans.control.actor(serial_number).start_confirmation
         # Display activity gives charging precedence; native task flags still
         # require STOP so DOCK cannot resume retained cleaning or paused work.
-        stop_before_dock = (
+        working = (
             dispatch_run_id is not None
             or (start is not None and start.transmitted)
             or self._plans.control.has_managed_task(serial_number)
-            or self._plans.control.stop_pending(serial_number)
             or operational.cleaning
             or operational.paused
             or operational.returning
-            or (bool(operational.blocking_error_codes) and not operational.is_charging)
             or (operational.low_charge and operational.is_charging)
         )
+        # An error where the robot stands: only the robot knows whether a clean
+        # is left that Dock would resume.
+        in_doubt = (
+            not working
+            and not operational.is_charging
+            and bool(operational.blocking_error_codes)
+        )
+        stopping = self._plans.control.stop_pending(serial_number)
+        stop_before_dock = working or stopping or in_doubt
         expected_generations = self._plans.control.managed_stop_dispatch_generations(
             serial_number
         )
@@ -295,6 +305,7 @@ class MaticVacuum(MaticEntity, StateVacuumEntity):
             if expected_generations is not None
             else self._plans.control.stop_request_generation(serial_number)
         )
+        held: ServiceValidationError | None = None
         deferred: list[bool] = []
         try:
             async with self._plans.control.external_motion(
@@ -316,6 +327,10 @@ class MaticVacuum(MaticEntity, StateVacuumEntity):
                 self._commands.require_stop_request_generation(
                     serial_number, stop_request_generation
                 )
+                if in_doubt and expected_generations is None:
+                    settled = await async_settled_state(self.session.client)
+                    held = dock_held(operational, settled)
+                    stop_before_dock = stopping or settled not in DOCKABLE_STATES
                 if stop_before_dock:
                     # STOP is the OEM final-return command, and DOCK sent while the
                     # task still runs is reinterpreted as recharge-and-resume, so
@@ -348,6 +363,8 @@ class MaticVacuum(MaticEntity, StateVacuumEntity):
                 await self._plans.control.async_persist_reconciliation_removal(
                     serial_number, deferred[0]
                 )
+        if held is not None:
+            raise held
 
     async def async_redo_last_clean(
         self, *, expected_session_id: str | None = None, recent: bool = False

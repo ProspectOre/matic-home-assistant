@@ -329,22 +329,8 @@ class RobotSession:
             ),
             None,
         )
-        # A burst of pushes is one sighting of an error, so error codes and
-        # bag flags change only when a sample is taken.
         shown = self.state.value.operational
-        self.state.set(
-            self._live(
-                replace(
-                    self._raw,
-                    error_codes=shown.error_codes,
-                    # The kept codes keep their standing until that sample too.
-                    standing_error_codes=self._raw.standing_error_codes
-                    | shown.standing_error_codes.intersection(shown.error_codes),
-                    bag_full=shown.bag_full,
-                    bag_missing=shown.bag_missing,
-                )
-            )
-        )
+        self.state.set(self._live(self.health.between_samples(shown, self._raw)))
         if self._state_live:
             # Listeners see the robot's current state before they see it back.
             self.error.set(None)

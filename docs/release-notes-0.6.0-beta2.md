@@ -61,6 +61,16 @@ One scheduled plan has run on a real robot. See
   before.
 - The vacuum no longer shows **Returning** while the robot drives between rooms in a
   clean, or while it waits at a spot you sent it to.
+- When a robot stops and starts on its way home, the vacuum stays on **Returning**. Right
+  after it docks, Matic Map says that it checks whether the clean is done.
+- **Full bag.** A robot that stopped for its bag says so at once instead of about half a
+  minute later, and Matic Map says to press **Resume** after the change. **Send to dock**
+  works after a Stop with a full bag, or says why the robot stays where it is.
+- Matic Map no longer switches between **Docked** and **Run in progress** after a clean,
+  or shows the old clean for a moment after a Stop.
+- If you stop a clean and then resume it in the Matic app, Matic Map no longer says
+  **Stopping**.
+- A clean paused right after its start lists its rooms in the right order.
 - When two plans have similar names, the card, the household view and Assist start the
   one you picked.
 - Assist says whether it stopped the robot or whether it stops after this room.
@@ -90,7 +100,17 @@ One scheduled plan has run on a real robot. See
 - Removing the robot's only schedule is confirmed only when the robot answers.
 - Trying an unconfirmed change to one of the robot's own schedules again after a restart
   no longer adds a refill twice or turns a clean back on.
+- **Plans** opens the plan you left it at. It could show another plan after a look at
+  another tab, or after that plan was deleted.
+- An open schedule shows within seconds that its plan is waiting, and why.
 - Matic Map reads the list of cleans less often while the robot works.
+- While Home Assistant restarts, Matic Map no longer asks you to connect a robot or says
+  that the map is unavailable. Home Assistant can take the page away until Matic has
+  loaded. To carry on with a plan you were editing, open the editor again and choose
+  **Restore draft**.
+- Opening Matic Map no longer shows **Map unavailable** for a moment before the map loads.
+- Zones and the robot's own schedules no longer vanish until the next update when the
+  robot answers slowly.
 - Removing a zone checks right before that the robot still has the same zone under that
   number.
 - If the robot stops reporting while the connection stays up, Home Assistant asks it and
@@ -118,6 +138,7 @@ at its time, and a second time waited while the robot was cleaning.
 - **A scheduled plan being skipped**, at once or after waiting an hour.
 - **A restart of Home Assistant** around the time a plan is set for.
 - **A plan set for about the same minute** as one of the robot's own schedules or refills.
-- **Stop or Pause while a clean is still starting**, and the other fixes above.
+- **Send to dock with a full bag**, and a plan that carries on after a bag change.
+- **Pause while a clean is still starting**, and the other fixes above.
 - What the [beta 1 notes](release-notes-0.6.0-beta1.md#not-yet-tried-on-a-real-robot)
   list as untried.

@@ -34,6 +34,7 @@ export class CatalogResources {
   #queued: { preserveGeneration: boolean; recovery: CatalogRecoveryLease | null } | null = null;
   #catalogSettled: Promise<void> = Promise.resolve();
   #pushReconciliationTicks = 0;
+  #hostReturned = false;
 
   constructor(store: WorkspaceStore, backend: MaticBackend, requests: ResourceRequests, callbacks: CatalogResourceCallbacks) {
     this.#store = store;
@@ -44,6 +45,8 @@ export class CatalogResources {
 
   get catalogRequestGeneration(): number { return this.#catalogRequestGeneration; }
   get catalogSuccessfulGeneration(): number { return this.#catalogSuccessfulGeneration; }
+
+  hostReturned(): void { this.#hostReturned = true; }
 
   cancelQueued(): void {
     this.#queued = null;
@@ -117,27 +120,28 @@ export class CatalogResources {
       if (controller.signal.aborted || this.#callbacks.disposed()) return;
       if (spatialRecoveryOwner && !spatialRecoveryOwner.isCurrent()) return;
       this.#catalogSuccessfulGeneration = requestGeneration;
+      this.#hostReturned = false;
       const requestedEntryId = this.#callbacks.projection()?.entryKey;
       let selected = requestedEntryId
         ? entries.find((entry) => entry.entryId === requestedEntryId) ?? null
         : entries[0] ?? null;
       const currentEntry = this.#store.value.resources.entry;
+      const sameIdentity = Boolean(selected && currentEntry
+        && entryCoherenceIdentity(selected) === entryCoherenceIdentity(currentEntry));
       if (selected && this.#callbacks.recoveryPending(selected)
         && (!spatialRecoveryOwner || !spatialRecoveryOwner.isCurrent())) {
-        // A fresh catalog may refresh the runner lock and entry list while a
+        // A fresh catalog may refresh the robot's work and the entry list while a
         // spatial read is cooling down, but it cannot restart the same frame.
         this.#store.dispatch({
           type: "result",
           managedLock: entryManagedLock(selected),
           resources: {
             catalog: resource(entries.length ? "ready" : "empty", entries),
-            entry: currentEntry,
+            entry: sameIdentity && currentEntry ? { ...selected, mapRevision: currentEntry.mapRevision } : currentEntry,
           },
         });
         return;
       }
-      const sameIdentity = Boolean(selected && currentEntry
-        && entryCoherenceIdentity(selected) === entryCoherenceIdentity(currentEntry));
       const liveSceneOwnsContent = Boolean(sameIdentity && currentEntry && this.#callbacks.ownsLiveScene(currentEntry));
       const catalogRevision = selected?.sceneRevision ?? selected?.mapRevision ?? -1;
       if (selected
@@ -180,9 +184,14 @@ export class CatalogResources {
         this.#callbacks.clearPrivate("access-required", this.#callbacks.projection()?.entryKey ?? null);
         return;
       }
+      const { coherence, resources: { scene: { value: scene } } } = this.#store.value;
+      // Home Assistant can answer before it has loaded Matic, so one failed read
+      // right after it returns leaves the last map to the next poll.
+      const early = this.#hostReturned && scene && coherence === "verifying";
+      this.#hostReturned = false;
       this.#store.dispatch({
         type: "result",
-        coherence: this.#store.value.resources.scene.value ? "degraded" : "unavailable",
+        coherence: early ? "verifying" : scene ? "degraded" : "unavailable",
         resources: {
           catalog: resource("error", previous, problemCode(error, "catalog-unavailable")),
         },

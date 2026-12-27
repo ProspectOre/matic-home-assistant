@@ -2814,9 +2814,9 @@ test.describe("Map Studio v0.4 foundation", () => {
       };
     });
     expect(beforeFreshProof).toMatchObject({
-      state: { coherence: "degraded", canEdit: false, canRead: false },
+      state: { coherence: "verifying", canEdit: false, canRead: false },
       reads: 3, staleAborted: true, freshPending: true,
-      coherence: "degraded", canEdit: false,
+      coherence: "verifying", canEdit: false,
     });
     await page.evaluate(() => window.__robotReconnectProof.releaseFresh());
     await expect.poll(() => page.evaluate(() => {
@@ -8096,7 +8096,7 @@ for (const activity of ["docked", "idle"]) {
       }, { tag: GALLERY_TAG, activity, lockOnly });
       await expect(gallery.locator(".now-title")).toHaveText("Run in progress");
       await expect(gallery.locator(".now-detail")).toHaveText(activity === "docked"
-        ? "The robot is docked, but the clean hasn't finished." : "Waiting for the clean to continue or finish.");
+        ? "The robot is docked. Checking whether the clean is done." : "Waiting for the clean to continue or finish.");
       await expect(gallery.getByRole("button", { name: "Stop cleaning", exact: true }).first()).toBeEnabled();
     });
   }

@@ -26,7 +26,7 @@ interface MotionRequest {
   readonly data: Readonly<Record<string, unknown>>;
 }
 
-export type SentCommand = "start" | "stop" | "pause" | "resume" | null;
+export type SentCommand = "start" | "stop" | "dock" | "pause" | "resume" | null;
 
 export const unconfirmed = notice("error", "v4_notice_action_unconfirmed", "Checking the robot.");
 const WATCHED_MS = 60_000;
@@ -215,7 +215,7 @@ export class RobotMotionController {
       sent = Date.now();
       this.#remember(sent);
       // A drive can end before anyone sees it, so an idle robot never shows that it didn't go.
-      this.#last = [sent, visiting ? null : stopping ? "stop" : pausing ? "pause" : resuming ? "resume" : "start"];
+      this.#last = [sent, visiting ? null : docking ? "dock" : stopping ? "stop" : pausing ? "pause" : resuming ? "resume" : "start"];
       const rooms = visiting ? state.resources.plans.value?.rooms : undefined;
       const room = roomKey(rooms?.find(({ roomId }) => roomId === data.room)?.name ?? null);
       this.#visit = visiting ? { at: sent, accepted: false,
@@ -269,6 +269,8 @@ export class RobotMotionController {
       const failureNotice = stopping && !docking ? STOP_UNCONFIRMED : !sent ? notSent
         : await this.#callbacks.failureNotice(error, { domain, service, data });
       if (!current() || (!startingClean && this.#store.value.command !== settlingCommand)) return false;
+      // Home Assistant said why the robot stays where it is, so it can be asked again.
+      if (docking && /^dock_held_by_/.test(Object(error).translation_key)) this.releaseMotionFence();
       // A start whose answer only never came is no failure once the robot cleans.
       const shown = startingClean && !this.#sent && failureNotice === unconfirmed;
       this.#store.dispatch({

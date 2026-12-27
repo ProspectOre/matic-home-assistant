@@ -23,7 +23,7 @@ from .map_schema import QueueSnapshot as QueueProjection
 from .plan_model import CleaningRoom
 from .plan_records import LastRun, RecoveryCheckpoint
 from .queue_revision import queue_revision
-from .queue_steps import RunSteps, queue_settings, run_steps, unconfirmed_rooms
+from .queue_steps import RunSteps, queue_settings, run_steps, unqueued_rooms
 
 QUEUE_READ_SECONDS = 12
 
@@ -115,12 +115,23 @@ class MaticQueueView(HomeAssistantView):
         if snapshot is not None:
             rows = _robot_rows(snapshot.rooms, rooms, current.id)
             if rows and rows[0]["id"] == current.id:
+                past, waiting = (
+                    unqueued_rooms(
+                        steps,
+                        rows,
+                        room_names,
+                        current.id,
+                        {rooms[region].id for region in snapshot.cleaned & set(rooms)},
+                    )
+                    if steps
+                    else ([], [])
+                )
                 return _response(
                     entry_id,
                     run_id,
                     "robot",
                     current.id,
-                    rows + later,
+                    rows + waiting + later,
                     steps,
                     queue_revision(
                         serial,
@@ -129,7 +140,7 @@ class MaticQueueView(HomeAssistantView):
                         snapshot.session_tag,
                         checkpoint,
                     ),
-                    unconfirmed_rooms(steps, rows, room_names) if steps else (),
+                    past,
                 )
         fallback = _managed_rows(
             steps.rooms if steps is not None else (),

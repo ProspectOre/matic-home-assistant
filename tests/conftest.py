@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from freezegun.api import FrozenDateTimeFactory
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant.common import MockModule, mock_integration
 
@@ -21,6 +22,16 @@ def pytest_sessionstart() -> None:
             "`npm run build:map-studio-v4`, or scripts/check.py, which runs both.",
             returncode=1,
         )
+
+
+@pytest.fixture
+def midday(freezer: FrozenDateTimeFactory) -> None:
+    """Hold the clock at noon in the test time zone.
+
+    A clean that began a minute ago then began today. Just after midnight the
+    day of its rooms would be unknown, which other tests cover.
+    """
+    freezer.move_to("2026-12-15T20:00:00+00:00")
 
 
 @pytest.fixture

@@ -145,7 +145,7 @@ class MaticMapCardBody extends LitElement {
       </div>` : nothing}
       <div class="controls">
         ${state.robots.length > 1 ? html`<p class="robot"><bdi>${state.robotLabel}</bdi></p>` : nothing}
-        ${isSelectedRobotUnavailable(state) ? nowBar({
+        ${state.host.connected && isSelectedRobotUnavailable(state) ? nowBar({
           status: { title: t("v4_selected_robot_unavailable", "Selected robot unavailable"), detail: t("card_robot_missing", "Edit this card to choose another robot.") },
           actions: [], onAction: () => {}, localize: hass?.localize,
         }) : view.now}

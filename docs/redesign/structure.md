@@ -60,12 +60,12 @@ the same place:
 | Cleaning | Cleaning Kitchen | 3 of 6 rooms · 24 min left | Pause, Stop |
 | Paused | Paused in Kitchen | Resumes where it stopped | Resume, Stop |
 | Returning | Returning to the dock | Low battery | Stop |
-| Full bag | Bag is full | Replace the bag and close the lid. | none |
-| Missing bag | Bag not detected | Insert the bag fully and close the lid. | none |
+| Full bag | Bag is full | Paused: Replace the bag and close the lid. Then press Resume. Stopped off the dock: Replace the bag and close the lid. | Resume; Send to dock |
+| Missing bag | Bag not detected | Insert the bag fully and close the lid. | as for a full bag |
 | Unidentified robot error | Robot needs help | Check for alerts in the Matic app. | none |
 | Robot offline with map | Robot offline | Showing the last map. Check power and Wi-Fi. | none |
 | Robot offline without map | Robot offline | Check the robot’s power and Wi-Fi. | none |
-| Home Assistant disconnected | Reconnecting to Home Assistant | Last known map · read only (when available) | none |
+| Home Assistant disconnected or starting | Reconnecting to Home Assistant | Last known map · read only (when available) | none |
 
 Status comes from the existing `statusCopy` truth model; the bar only lays
 it out. While the robot needs help, Home keeps its ways to clean in place,
@@ -110,7 +110,7 @@ Each space has one empty state with a single action: no robot → **Open Matic s
 no plans → Create a plan; no activity → "Cleans, photo trips, and saved maps will appear here."
 When a ready floor has no named rooms, Home offers **Clean an area** and, when the last clean can run again, **Repeat last clean** with its rooms. **Choose rooms** and **Clean everything** return when named rooms arrive.
 
-Once the floor is verified, **Loading the current map** appears until the first live map arrives. An active clean keeps its Pause and Stop controls.
+A page without a last map says **Your map will appear here** while Home Assistant is away or starts. Once the floor is verified, **Loading the current map** appears until the first live map arrives. An active clean keeps its Pause and Stop controls.
 
 While locating, Home shows whether the robot is confirming the floor or checking the live map. If verification lasts eight seconds after the Home tools load, **Check map again** becomes available. Switching robots resets that wait.
 

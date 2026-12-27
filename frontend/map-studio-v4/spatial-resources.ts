@@ -281,7 +281,9 @@ export class SpatialResources {
     const generation = this.#coherence.invalidate();
     this.#scene.stop();
     const state = this.#store.value;
-    this.#store.dispatch({ type: "result", generation, pageActive, coherence: state.resources.scene.value ? "verifying" : "unavailable",
+    // Until a first read answers, nobody knows whether there is a map.
+    this.#store.dispatch({ type: "result", generation, pageActive,
+      coherence: state.resources.scene.value || state.coherence === "verifying" ? "verifying" : "unavailable",
       floor: { readOnly: state.floor.readOnly || state.resources.scene.value !== null },
       map: { exactPose: false } });
     // A pose/session mismatch can revoke the generation while a recovery
@@ -530,17 +532,19 @@ export class SpatialResources {
       && previousPose.mapSessionKey === entry.mapSessionKey
       ? previousPose
       : null;
-    if (resetDrafts) this.#callbacks.invalidateMotion();
     const empty = initialWorkspaceState();
     const degraded = entry.health === "problem" || entry.health === "limited";
     const state = this.#store.value;
+    // A new map withdraws a start. This robot's Stop or trip home is still on its way.
+    const stopping = state.command === "settling" && previousEntry?.entryId === entry.entryId;
+    if (resetDrafts && !stopping) this.#callbacks.invalidateMotion();
     const loadHistory = needsHistoryCatalog(state)
       || (retainedScene !== null && needsFloorList(state, entry))
       || (!coherent && !retainedScene && state.resources.scene.problem !== "history-source-missing");
     this.#store.dispatch({
       type: "transition",
       ...(resetDrafts ? {
-        command: state.pendingAction?.startsWith("setting:") ? state.command : "idle" as const,
+        command: stopping || state.pendingAction?.startsWith("setting:") ? state.command : "idle" as const,
         workflow: "none" as const,
         dialog: null,
         precisionOpen: false,

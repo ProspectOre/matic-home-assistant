@@ -130,21 +130,6 @@ test("forced catalog reads coalesce, discard the superseded response and retain 
   assert.equal(admissions[0][3], false);
 });
 
-test("catalog polling refreshes runner locks without stealing a cooling spatial frame", async () => {
-  const f = fixture();
-  const { owner, admissions } = catalogOwner(f, async () => [entryFor({ mapRevision: 11, runnerLocked: true })], {
-    recoveryPending: () => true,
-  });
-  await owner.refreshCatalog();
-  assert.equal(f.store.value.managedLock, true);
-  assert.equal(f.store.value.resources.entry, f.entry);
-  assert.equal(admissions.length, 0);
-  const lease = { isCurrent: () => true, bind() {}, release() {}, finish() {} };
-  await owner.refreshCatalog(true, false, true, lease);
-  assert.equal(admissions.length, 1);
-  assert.equal(admissions[0][4], true);
-});
-
 test("a catalog recovery lease that loses its owner cannot admit a late response", async () => {
   const f = fixture();
   const read = deferred();

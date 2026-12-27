@@ -2,12 +2,20 @@
 
 from __future__ import annotations
 
+import asyncio
+
 import pytest
 from homeassistant.core import HomeAssistant
 
-from custom_components.matic_robot import managed_run
+from custom_components.matic_robot import managed_run, stop_return
 
-from .hermes_sim import RESUME_PAYLOAD, STOP_PAYLOAD, Phase, SimulatedRobot
+from .hermes_sim import (
+    DOCK_PAYLOAD,
+    RESUME_PAYLOAD,
+    STOP_PAYLOAD,
+    Phase,
+    SimulatedRobot,
+)
 from .plan_run import VACUUM, PlanRun, expect_finished
 from .sim_bag import (
     carry_on,
@@ -177,3 +185,20 @@ async def test_a_full_bag_then_a_wait_on_the_dock_keeps_the_clean(
         await plan.outcome(), "completed", "all_rooms_verified", 2, "docked"
     )
     assert robot.received()[sent:] == [RESUME_PAYLOAD, RESUME_PAYLOAD]
+
+
+async def test_a_stopped_robot_with_a_full_bag_can_be_sent_home(
+    plan: PlanRun, robot: SimulatedRobot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Stop ends the clean, and the full bag doesn't keep Dock from being sent."""
+    monkeypatch.setattr(stop_return, "DOCK_SETTLE_POLL_SECONDS", 0.01)
+    await plan.start()
+    fill_bag(robot)
+    await plan.held_for("paused")
+    await plan.call("vacuum", "return_to_base")
+    async with asyncio.timeout(10):
+        while DOCK_PAYLOAD not in robot.received():
+            await plan.poll()
+
+    assert robot.received()[-2:] == [STOP_PAYLOAD, DOCK_PAYLOAD]
+    assert robot.phase is Phase.RETURNING

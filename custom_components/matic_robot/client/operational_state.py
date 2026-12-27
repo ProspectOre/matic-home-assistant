@@ -8,6 +8,7 @@ from google.protobuf.message import DecodeError
 
 from .models import (
     LID_OPEN_ERROR,
+    PARKED,
     CuesGestureStatus,
     CuesIntent,
     CuesVoiceStatus,
@@ -71,7 +72,6 @@ _HEADING_TO_SINK = 301
 _WAITING_FOR_REFILL = 300
 _REFILLING = frozenset({_HEADING_TO_SINK, _WAITING_FOR_REFILL})
 _NAVIGATING = 104
-_PARKED = 109
 _CLEANING = 119
 _LOW_CHARGE = 206
 _BAG_MISSING_ERROR = 205
@@ -122,7 +122,7 @@ def _returning(states: tuple[int, ...]) -> bool:
         return _REFILLING.isdisjoint(states) and (
             CLEAN_ENDED in states or _LOW_CHARGE in states
         )
-    return CLEAN_ENDED in states or _PARKED not in states
+    return CLEAN_ENDED in states or PARKED not in states
 
 
 def decode_operational_state(payload: bytes) -> RobotOperationalState:
