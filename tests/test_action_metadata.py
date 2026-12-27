@@ -293,10 +293,11 @@ def test_blueprints_are_named_and_every_input_is_described() -> None:
         "Matic: Send firmware alerts",
         "Matic: Photo trip on alert",
         "Matic: Saved photo trip",
+        "Matic: Floor hazard alert",
     }
     # The firmware blueprint derives the robot from its sensor; the photo
     # blueprints ask for a place or route, a notify target and their options.
-    assert inputs == 40
+    assert inputs == 46
 
 
 def _unique_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:

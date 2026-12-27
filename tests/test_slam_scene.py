@@ -202,6 +202,7 @@ def _runtime(*, entries=None, revision: int = 7, pose=True) -> SimpleNamespace:
         coverage_setting=CoverageSetting.OPTIMAL,
         slam_map=slam_map,
         slam_history=runtime_fakes.mock_history(),
+        hazards=runtime_fakes.HazardPublisher(),
         live_coverage=runtime_fakes.Store(None),
         cleaning_plans=SimpleNamespace(
             catalog=SimpleNamespace(
@@ -1154,6 +1155,7 @@ async def test_area_workspace_lists_current_and_stale_private_areas() -> None:
                 "area_ids": ["table"],
             }
         ],
+        "hazards": [],
     }
     assert areas_api_url("entry") == AREAS_API_URL.format(entry_id="entry")
     with pytest.raises(Unauthorized):

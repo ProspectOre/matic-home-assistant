@@ -105,7 +105,7 @@
     "v4_map_display": "Visualización del mapa",
     "v4_map_controls_loading": "Cargando los controles del mapa…",
     "v4_map_controls_failed": "Los controles del mapa no se cargaron.",
-    "v4_layer_zones_hazards": "Zonas y peligros en el piso",
+    "v4_layer_zones_hazards": "Zonas y peligros en el suelo",
     "v4_hazard_cord": "Cable",
     "v4_hazard_cloth": "Tela",
     "v4_hazard_pet_waste": "Excrementos de mascota",
@@ -118,7 +118,7 @@
     "v4_hazards_first": "Recoge esto antes",
     "v4_hazard_room": "Habitación",
     "v4_hazard_found": "Visto por primera vez",
-    "v4_hazard_note": "El robot marcó esto en su mapa. Desaparece de aquí al presionar Recogido o cuando el robot vea el piso despejado.",
+    "v4_hazard_note": "El robot marcó esto en su mapa. Desaparece de aquí al pulsar Recogido o cuando el robot vea el suelo despejado.",
     "v4_hazard_picked_up": "Recogido",
     "v4_hazard_failed": "Home Assistant no pudo guardarlo, así que el objeto sigue en el mapa. Inténtalo de nuevo.",
     "v4_layers_enabled": "{count} de {total} activadas",
@@ -2194,7 +2194,7 @@
         "name": "Batería"
       },
       "floor_hazards": {
-        "name": "Peligros en el piso"
+        "name": "Peligros en el suelo"
       },
       "active_cleaning_plan": {
         "name": "Plan de limpieza activo"
@@ -2370,7 +2370,7 @@
         }
       },
       "floor_hazard": {
-        "name": "Peligro en el piso",
+        "name": "Peligro en el suelo",
         "state_attributes": {
           "event_type": {
             "state": {

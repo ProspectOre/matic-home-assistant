@@ -107,5 +107,5 @@ async def test_every_data_view_refuses_a_user_who_is_not_an_administrator() -> N
                     **dict.fromkeys(placeholders, "entry"),
                 )
     # 32 administrator views; some serve more than one method.
-    assert len(guarded) == 32
+    assert len(guarded) == 33
     assert handlers > len(guarded)

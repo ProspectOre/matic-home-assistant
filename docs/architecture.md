@@ -94,8 +94,7 @@ See the [plan run contract](e2e-contract.md) and [cleaning results](native-clean
 registrations for execution, editing, controls and firmware. Every action but the two firmware research ones, which work offline, is a
 platform entity service of the vacuum: core resolves the target and checks control permission, and the shared
 [context](../custom_components/matic_robot/service_context.py) first refuses a target with an unavailable or no loaded robot, then checks administrators; [schemas](../custom_components/matic_robot/service_schemas.py)
-and [plan preparation](../custom_components/matic_robot/service_plans.py)
-validate and prepare requests. Local HTTP views use the shared
+and [plan preparation](../custom_components/matic_robot/service_plans.py) validate and prepare requests. Local HTTP views use the shared
 [entry lookup](../custom_components/matic_robot/http.py) and expose bounded,
 authorized projections for [plans](../custom_components/matic_robot/plan_views.py)
 and [areas](../custom_components/matic_robot/area_views.py). The [assistant APIs](../custom_components/matic_robot/llm.py)
@@ -105,8 +104,7 @@ The run lifecycle is announced once, as `matic_robot_*` bus events from the exec
 
 [Floor layers](../custom_components/matic_robot/floor_layers.py) are the one reader of the robot's semantic map: when an entry loads, after each clean and when Matic Map asks for an old copy. [Floor hazards](../custom_components/matic_robot/floor_hazards.py) groups the cord, cloth and pet waste cells of a read into items, and the [hazard tracker](../custom_components/matic_robot/hazard_tracker.py) compares those with the items it keeps for that map, fires `matic_robot_hazard_detected` for new ones and drops those the robot no longer marks. A read made while the robot is out never reaches the tracker, since the robot is still changing its map.
 
-[Photo trips](../custom_components/matic_robot/photo_tours.py) check privacy,
-room, schedule and robot ownership before capture. Each entry runs at most one trip; unload ends it and waits for it before closing the session. [Viewpoints](../custom_components/matic_robot/viewpoints.py) hold the saved spots and [photo routes](../custom_components/matic_robot/photo_routes.py) the saved lists of stops, each with a button. The [photo library](../custom_components/matic_robot/photo_library.py)
+[Photo trips](../custom_components/matic_robot/photo_tours.py) check privacy, room, schedule and robot ownership before capture. Each entry runs at most one trip; unload ends it and waits for it before closing the session. [Viewpoints](../custom_components/matic_robot/viewpoints.py) hold the saved spots and [photo routes](../custom_components/matic_robot/photo_routes.py) the saved lists of stops, each with a button. The [photo library](../custom_components/matic_robot/photo_library.py)
 saves each photo to disk in an album, the [views](../custom_components/matic_robot/photos.py)
 serve photos and previews, and the [photo guide](photo-tours.md) has the limits.
 

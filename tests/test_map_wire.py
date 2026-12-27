@@ -779,6 +779,7 @@ AREAS = {
             "area_ids": ["table"],
         }
     ],
+    "hazards": [],
 }
 
 FLOOR_LAYERS = {

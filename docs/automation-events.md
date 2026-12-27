@@ -74,7 +74,7 @@ The robot's **Floor hazard** event entity (`event.matic_floor_hazard`) records
 the same event, with the kind as its event type, and the **Floor hazards**
 sensor (`sensor.matic_floor_hazards`) holds the current number, with each kind,
 room and count in its `hazards` attribute. Neither gives a position: only an
-administrator sees that, in [Matic Map](map.md#floor-hazards). The
+administrator sees that, in [Matic Map](floor-hazards.md). The
 [Floor hazard alert](automation.md) blueprint sends the event to your phone.
 
 ## Run events in automations, the logbook and the dashboard

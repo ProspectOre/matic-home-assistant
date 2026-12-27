@@ -7,30 +7,32 @@ import { visibleZones } from "./renderer-overlays";
 
 type Translate = (key: string, fallback: string, placeholders?: Readonly<Record<string, string | number>>) => string;
 type Kind = FloorHazard["kind"];
-type Copy = readonly [string, string];
 
 interface HazardStyle {
   readonly glyph: string;
-  readonly label: Copy;
-  /** One, then several, in a named place. */
-  readonly there: readonly [Copy, Copy];
+  readonly label: (t: Translate) => string;
+  readonly one: (t: Translate, place: string) => string;
+  readonly several: (t: Translate, place: string, count: string) => string;
 }
 
 const STYLES: Readonly<Record<Kind, HazardStyle>> = {
   pet_waste: {
     glyph: mdiEmoticonPoop,
-    label: ["v4_hazard_pet_waste", "Pet waste"],
-    there: [["v4_hazard_pet_waste_in_one", "Pet waste in {place}"], ["v4_hazard_pet_waste_in", "Pet waste in {count} spots in {place}"]],
+    label: (t) => t("v4_hazard_pet_waste", "Pet waste"),
+    one: (t, place) => t("v4_hazard_pet_waste_in_one", "Pet waste in {place}", { place }),
+    several: (t, place, count) => t("v4_hazard_pet_waste_in", "Pet waste in {count} spots in {place}", { place, count }),
   },
   cord: {
     glyph: mdiPowerPlug,
-    label: ["v4_hazard_cord", "Cord"],
-    there: [["v4_hazard_cord_in_one", "1 cord in {place}"], ["v4_hazard_cord_in", "{count} cords in {place}"]],
+    label: (t) => t("v4_hazard_cord", "Cord"),
+    one: (t, place) => t("v4_hazard_cord_in_one", "1 cord in {place}", { place }),
+    several: (t, place, count) => t("v4_hazard_cord_in", "{count} cords in {place}", { place, count }),
   },
   cloth: {
     glyph: mdiTshirtCrew,
-    label: ["v4_hazard_cloth", "Cloth"],
-    there: [["v4_hazard_cloth_in_one", "1 piece of cloth in {place}"], ["v4_hazard_cloth_in", "{count} pieces of cloth in {place}"]],
+    label: (t) => t("v4_hazard_cloth", "Cloth"),
+    one: (t, place) => t("v4_hazard_cloth_in_one", "1 piece of cloth in {place}", { place }),
+    several: (t, place, count) => t("v4_hazard_cloth_in", "{count} pieces of cloth in {place}", { place, count }),
   },
 };
 
@@ -41,7 +43,7 @@ export const HAZARD_FILL = "#ffc233";
 export const HAZARD_INK = "#1f2022";
 const PIN_RADIUS = 12;
 
-export const hazardLabel = (kind: Kind, t: Translate): string => t(...STYLES[kind].label);
+export const hazardLabel = (kind: Kind, t: Translate): string => STYLES[kind].label(t);
 export const hazardGlyph = (kind: Kind): string => STYLES[kind].glyph;
 
 /** The items on the live map, shown with its zones. */
@@ -88,7 +90,7 @@ export const tidyUpLines = (hazards: readonly FloorHazard[], { rooms, areas }: P
     counts.set(key, found);
   }
   return HAZARD_KINDS.flatMap((kind) => [...counts.values()].filter((found) => found.kind === kind).map(({ place, count }) =>
-    t(...STYLES[kind].there[count === 1 ? 0 : 1], { place, count: new Intl.NumberFormat(locale).format(count) })));
+    count === 1 ? STYLES[kind].one(t, place) : STYLES[kind].several(t, place, new Intl.NumberFormat(locale).format(count))));
 };
 
 /** Hides an item someone picked up; false when Home Assistant could not save that. */

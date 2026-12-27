@@ -713,6 +713,19 @@
       'unique_id': 'SIM0000001_cues',
       'unit_of_measurement': None,
     }),
+    'event.simulated_matic_floor_hazard': dict({
+      'attributes': None,
+      'device_class': None,
+      'disabled_by': None,
+      'entity_category': None,
+      'name': 'Floor hazard',
+      'options': None,
+      'state': 'unknown',
+      'supported_features': 0,
+      'translation_key': 'floor_hazard',
+      'unique_id': 'SIM0000001_floor_hazard',
+      'unit_of_measurement': None,
+    }),
     'image.simulated_matic_latest_photo': dict({
       'attributes': dict({
         'photo_count': 0,
@@ -983,6 +996,22 @@
       'supported_features': 0,
       'translation_key': 'firmware_compatibility',
       'unique_id': 'SIM0000001_firmware_compatibility',
+      'unit_of_measurement': None,
+    }),
+    'sensor.simulated_matic_floor_hazards': dict({
+      'attributes': dict({
+        'hazards': list([
+        ]),
+      }),
+      'device_class': None,
+      'disabled_by': None,
+      'entity_category': None,
+      'name': 'Floor hazards',
+      'options': None,
+      'state': 'unknown',
+      'supported_features': 0,
+      'translation_key': 'floor_hazards',
+      'unique_id': 'SIM0000001_floor_hazards',
       'unit_of_measurement': None,
     }),
     'sensor.simulated_matic_last_run_duration': dict({

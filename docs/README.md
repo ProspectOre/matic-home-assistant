@@ -17,6 +17,7 @@
 | Find your way around Home, Plans and Activity, the map and its layers | [Matic Map](map.md) |
 | Put the live map and controls on a dashboard | [Dashboard card](dashboard-card.md) |
 | Add or remove a no-go, pass-through, carpet or hard-floor zone | [Zones](zones.md) |
+| Hear about cords, cloth and pet waste on the floor, and pick them up first | [Floor hazards](floor-hazards.md) |
 | Build your own dashboard or use room statistics | [Entities](entities.md) |
 | Understand what actually finished | [Cleaning results](native-cleaning-results.md) |
 | Send the robot to a spot to take photos, with rooms you leave out | [Photo trips](photo-tours.md) |

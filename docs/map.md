@@ -74,9 +74,7 @@ The card's actions match what the robot is doing:
 - **Room**: its size, whether the robot is in it, carpet or vent under your tap
   while **Carpet** is on. Choose **Clean**, or, at the ringed point, **Go to this
   spot** or [**Clean a stain**](robot-command-actions.md#clean-a-stain). Links offer **Go to room**.
-- **Zone**: its kind, what the robot does there, size and rooms.
-- **Floor hazard**: a cord, cloth or pet waste, its room, when it was first seen and
-  **Picked up**.
+- **Zone**: its kind, what the robot does there, size and rooms. **[Floor hazard](floor-hazards.md)**: its room, when first seen and **Picked up**.
 - **Trail point**: when the robot was there, by the robot's own clock, how far
   into the clean that was, and **Earlier point** and **Later point** to step
   along the path, which a ring marks. The trail's colour runs through the whole
@@ -110,23 +108,6 @@ The card's actions match what the robot is doing:
 
 No-go, stair and pass-through zones show in the Matic app's colours. To add or
 remove one, see [Zones](zones.md).
-
-## Floor hazards
-
-While it cleans, the robot marks cords, cloth and pet waste on its own map. The
-Matic app doesn't show them. Matic Map does, as yellow pins, and a plan's page
-starts with **Pick up first** when some lie where it will clean, such as "2
-cords in Living Room".
-
-Home Assistant reads the marks after each clean, so a new pin appears a minute
-or so after the clean ends. A pin goes once the robot marks that floor as clear. To hide one
-sooner, tap it and choose **Picked up**; it stays hidden until the robot has seen
-the floor clear there, and a cord found in the same place after that is a new pin.
-The robot can be wrong or miss something, so a clear map doesn't promise a clear
-floor.
-
-To hear about new ones, use the [Floor hazard alert](automation.md) blueprint or
-the [events and entities](automation-events.md#floor-hazards) behind it.
 
 ## Activity
 

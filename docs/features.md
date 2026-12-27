@@ -41,7 +41,7 @@ works](cleaning.md#intelligent-rotation).
 The robot marks cords, cloth and pet waste on its map, which the Matic app
 doesn't show. Home Assistant can tell your phone when a clean finds one, pins
 each on Matic Map and lists what to pick up before a plan runs.
-[Floor hazards](map.md#floor-hazards).
+[Floor hazards](floor-hazards.md).
 
 ## Maps and controls alongside your other devices
 
