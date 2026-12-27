@@ -475,7 +475,7 @@ These pass on the simulated robot only. If one goes wrong for you, please
 
 ## Before you update
 
-- **Update from 0.5.4 through 0.5.7.** From anything older, install 0.5.4 first and
+- **Update from 0.5.4 or a later 0.5 release.** From anything older, install 0.5.4 first and
   restart once, then install 0.6. If 0.6 finds a configuration from 0.4 or
   plans last saved by 0.5.0 or older, it changes nothing, doesn't start and
   shows a Repair asking for 0.5.4. Your current release still runs on that

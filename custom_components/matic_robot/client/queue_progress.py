@@ -241,6 +241,11 @@ class QueueProgress:
             FinishedRoom(room, left[room.id]) for room in floor.rooms if room.id in left
         )
 
+    def cleaned_regions(self, floor: FloorPlan) -> frozenset[str]:
+        """Return every room the robot was seen cleaning in this session."""
+        rooms = (resolve_current_queue_room(floor.rooms, a) for a in self._cleaned)
+        return frozenset(room.protocol_id for room in rooms if room is not None)
+
     def stream_ended(self) -> None:
         """Note that states are missed from here on."""
         self._settle()

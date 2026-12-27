@@ -20,17 +20,26 @@ type Call = readonly [domain: string, service: string, data: Readonly<Record<str
 
 type Kind = "start" | "motion" | "stop";
 
-/** The refusals of a start that have words of their own. */
-const REFUSALS: Readonly<Record<string, "limited" | "busy">> = {
+type Refusal = "limited" | "busy" | "held" | "problem";
+
+/** The refusals of a start or a trip home that have words of their own. */
+const REFUSALS: Readonly<Record<string, Refusal>> = {
   daily_room_limit_reached: "limited", coverage_native_session_active: "busy",
+  dock_held_by_alert: "held", dock_held_by_problem: "problem",
 };
 
 /** The call in flight for one robot. A Stop replaces any other, and nothing replaces a Stop. */
 interface Sent {
   readonly kind: Kind; readonly token: number;
-  /** Home Assistant accepted a start the robot has not reported yet. */
+  /** Home Assistant accepted a start or Stop the robot has not reported yet. */
   readonly answered: boolean;
+  /** A Stop pressed while the robot was already finishing its room. */
+  readonly finishing: boolean;
 }
+
+/** Whether an accepted Stop has yet to show: the robot still cleans or is paused, and isn't finishing its room either. */
+const stopUnreported = (state: WorkspaceState, { kind, finishing }: Sent): boolean => kind === "stop"
+  && (state.activity === "cleaning" || (state.activity === "paused" && !pausedRunEnded(state))) && (finishing || !state.smartStop);
 
 const matic = (entity: HassEntityLike | undefined, entryId: string | null): boolean =>
   !!entryId && entity?.attributes?.matic_entry_id === entryId;
@@ -110,7 +119,7 @@ export class HouseholdControls implements ReactiveController {
   readonly #sent = new Map<string, Sent>();
   /** Starts that may have reached the robot but have yet to be reported. */
   readonly #uncertainStarts = new Map<string, number>();
-  readonly #notices = new Map<string, Kind | "limited" | "busy">();
+  readonly #notices = new Map<string, Kind | Refusal>();
   /** Starts let go of before their answer: the clean the robot shows may not be theirs, so a refusal still counts. */
   readonly #unanswered = new Map<string, number>();
   /** Each robot's wait for Home Assistant's answer. */
@@ -127,17 +136,19 @@ export class HouseholdControls implements ReactiveController {
   hostUpdate(): void {
     // An accepted start settles once the robot reports the work. One that is
     // unanswered settles once the robot itself cleans or is paused, because a
-    // start paused before its answer gets none until the clean goes on.
+    // start paused before its answer gets none until the clean goes on. An
+    // accepted Stop settles once the robot no longer shows the clean.
     const state = this.#state();
     const entryId = state?.selection.entryId;
-    if (state && entryId && this.#reported(entryId)) {
-      this.#uncertainStarts.delete(entryId);
-      const sent = this.#sent.get(entryId);
-      if (sent?.answered) this.#settled(entryId);
-      else if (sent?.kind === "start" && (state.activity === "cleaning" || state.activity === "paused")) {
-        this.#settled(entryId);
-        this.#unanswered.set(entryId, sent.token);
-      }
+    if (!state || !entryId) return;
+    const sent = this.#sent.get(entryId);
+    const reported = this.#reported(entryId);
+    if (reported) this.#uncertainStarts.delete(entryId);
+    if (sent?.answered) {
+      if (sent.kind === "stop" ? !stopUnreported(state, sent) : reported) this.#settled(entryId);
+    } else if (reported && sent?.kind === "start" && (state.activity === "cleaning" || state.activity === "paused")) {
+      this.#settled(entryId);
+      this.#unanswered.set(entryId, sent.token);
     }
   }
 
@@ -205,7 +216,7 @@ export class HouseholdControls implements ReactiveController {
     if ((current && (kind !== "stop" || current.kind === "stop")) || typeof hass?.callService !== "function") return;
     const token = ++this.#token;
     clearTimeout(this.#waits.get(entryId));
-    this.#sent.set(entryId, { kind, token, answered: false });
+    this.#sent.set(entryId, { kind, token, answered: false, finishing: !!this.#state()?.smartStop });
     if (kind === "start") this.#uncertainStarts.set(entryId, token);
     this.#notices.delete(entryId);
     this.#unanswered.delete(entryId);
@@ -229,14 +240,19 @@ export class HouseholdControls implements ReactiveController {
       if (sent?.token !== token) return;
       this.#host.requestUpdate();
       // Accepted, but not reported yet: the start stays held until the robot reports it or the wait ends.
-      if (!failed && kind === "start" && !sent.answered && !this.#reported(entryId)) {
+      // An accepted Stop holds the controls too, as Home Assistant can show the clean for seconds longer.
+      const state = this.#state();
+      if (!failed && !sent.answered && (kind === "start" ? !this.#reported(entryId)
+        : state?.selection.entryId === entryId && stopUnreported(state, sent))) {
         this.#sent.set(entryId, { ...sent, answered: true });
         return;
       }
       this.#settled(entryId);
       if ((kind === "start" && failed && !timedOut) || (kind === "stop" && !failed)
         || this.#reported(entryId)) this.#uncertainStarts.delete(entryId);
-      if (failed && (!sent.answered || timedOut)) this.#notices.set(entryId, notice);
+      // Nothing is known of an accepted Stop once another robot is shown.
+      const unseen = kind === "stop" && sent.answered && state?.selection.entryId !== entryId;
+      if (failed && (!sent.answered || timedOut) && !unseen) this.#notices.set(entryId, notice);
     };
     this.#waits.set(entryId, setTimeout(() => settle(true, undefined, true), CALL_WAIT_MS));
     void hass.callService(domain, service, data, { entity_id: vacuum }).then(() => settle(false), (error: unknown) => settle(true, error));
@@ -270,6 +286,7 @@ export class HouseholdControls implements ReactiveController {
     const status = {
       ...statusCopy({
         ...state,
+        command: this.#sentFor(entryId)?.kind === "stop" ? "settling" : state.command,
         coherence: "current",
         dataMode: "live",
         comparisonActive: false,
@@ -301,6 +318,8 @@ export class HouseholdControls implements ReactiveController {
         : unanswered === "busy" ? html`<p class="notice" data-tone="info" role="status">${messageText(t("v4_notice_coverage_robot_busy", "The robot is already cleaning, so wait for it to finish."))}</p>`
         : unanswered ? html`<p class="notice" data-tone="error" role="alert">${messageText(unanswered === "stop"
           ? t("v4_notice_stop_unconfirmed", "Stop wasn't confirmed. The robot may still be moving.")
+          : unanswered === "held" ? t("v4_notice_dock_held", "The robot still holds its clean. Fix what it reports, press Resume in the Matic app, then send it home.")
+          : unanswered === "problem" ? t("v4_notice_dock_problem", "The robot reports a problem, so it can't go home. Fix it, then try again.")
           : t("v4_command_unanswered", "The robot hasn't answered. Try again in a moment."))}</p>` : nothing,
       cleanEverything: html`<div class="clean-bar" role="group" aria-label=${t("v4_ways_to_clean", "Ways to clean")}>
         <button class="ms-btn ms-btn--primary" type="button" aria-disabled=${held ? "true" : nothing} aria-describedby=${describedBy}

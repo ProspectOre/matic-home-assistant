@@ -167,7 +167,7 @@ for (const suffix of ["", " @mobile"]) {
     const title = panel.locator(".now-title");
     await expect(title).toHaveText("Paused");
     for (const [alert, heading, instruction] of [
-      ["bag_full", "Bag is full", "Replace the bag and close the lid."],
+      ["bag_full", "Bag is full", "Replace the bag and close the lid. Then press Resume."],
       ["bag_missing", "Bag not detected", "Insert the bag fully and close the lid."],
       ["none", "Paused", null],
     ]) {

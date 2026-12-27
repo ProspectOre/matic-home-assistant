@@ -367,3 +367,13 @@ def test_finished_rooms_outlast_missed_states_of_the_same_clean(clean: Clean):
     clean.session = OTHER
     clean.progress.identify(OTHER)
     assert _finished(clean, HALL, KITCHEN, STUDY) == []
+
+
+def test_the_rooms_cleaned_so_far_are_known_by_their_region(clean: Clean) -> None:
+    clean.begins()
+    assert clean.progress.cleaned_regions(FLOOR) == frozenset()
+    clean.cleans("Kitchen")
+    clean.cleans("A room no longer on the map")
+    clean.cleans("Study")
+
+    assert clean.progress.cleaned_regions(FLOOR) == {"kitchen", "study"}

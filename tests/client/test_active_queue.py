@@ -19,6 +19,7 @@ FLOOR = FloorPlan(42, "synthetic-floor", b"synthetic-partition", (KITCHEN,))
 SNAPSHOT = QueueSnapshot(
     "synthetic-kitchen",
     (QueueRoom("synthetic-kitchen", None, None),),
+    frozenset({"synthetic-kitchen"}),
 )
 
 

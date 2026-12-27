@@ -98,12 +98,12 @@ the software and hardware versions.
 If **Problem** turns on, its `errors` attribute names the reported conditions,
 and **Robot alert** keeps their numeric codes in `codes`; a condition with no
 known name appears as `error_code_<n>`.
-Codes the robot reports while it sits normally on its dock don't turn **Problem** on. Each new error must be seen twice, 30 seconds apart; existing errors stay visible while others change.
+Codes the robot reports while it sits normally on its dock don't turn **Problem** on. Each new error must be seen twice, 30 seconds apart, except a bag alert from a robot that stopped off its dock; existing errors stay visible while others change.
 Code 207's lid meaning is physically confirmed. Matic app 1.182.1 maps
 220 to mopping water unavailable; broader firmware coverage remains unqualified. Recorded activity keeps their numeric codes after clearing.
 
 **Robot alert** names the alert when its code has a known meaning (bag full,
-bag missing, lid open; the lid as soon as the robot reports it) and shows Unknown alert otherwise. Its `unknown_codes_seen`
+bag missing, lid open; the lid as soon as the robot reports it, the bag as soon as the robot stops for it) and shows Unknown alert otherwise. Its `unknown_codes_seen`
 attribute keeps when each unmapped code first and most recently started, so a
 code can be named later by matching it to what the Matic app showed at that time.
 A full or missing bag also raises a Repair with the fix, which clears when the

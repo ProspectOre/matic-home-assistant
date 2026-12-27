@@ -66,6 +66,7 @@
     "v4_robot_help": "Robot needs help",
     "v4_attention_body": "Check for alerts in the Matic app.",
     "v4_bag_replace": "Replace the bag and close the lid.",
+    "v4_bag_resume": "Replace the bag and close the lid. Then press Resume.",
     "v4_bag_insert": "Insert the bag fully and close the lid.",
     "v4_bag_full": "Bag is full",
     "v4_bag_missing": "Bag not detected",
@@ -621,6 +622,9 @@
     "v4_notice_not_started": "The robot didn't start. Try again.",
     "v4_notice_not_stopped": "The robot didn't stop. Press Stop again.",
     "v4_notice_not_paused": "The robot didn't pause. Try again.",
+    "v4_notice_not_home": "The robot didn't go home. Check it, then try again.",
+    "v4_notice_dock_held": "The robot still holds its clean. Fix what it reports, press Resume in the Matic app, then send it home.",
+    "v4_notice_dock_problem": "The robot reports a problem, so it can't go home. Fix it, then try again.",
     "v4_notice_not_resumed": "The robot didn't resume. Try again.",
     "v4_command_unanswered": "The robot hasn't answered. Try again in a moment.",
     "v4_notice_saving": "Saving…",
@@ -2617,6 +2621,12 @@
     "robot_stop_pending": {
       "message": "The robot is stopping. Wait until it docks, then try again."
     },
+    "dock_held_by_alert": {
+      "message": "The robot still holds its clean. Fix what it reports, press Resume in the Matic app, then send it home."
+    },
+    "dock_held_by_problem": {
+      "message": "The robot reports a problem, so it can't go home. Fix it, then try again."
+    },
     "robot_command_failed": {
       "message": "The robot couldn't do that. Check the robot, then try again."
     },
@@ -2940,7 +2950,7 @@
     },
     "robot_alert_bag_full": {
       "title": "{name}: the bag is full",
-      "description": "Insert a new bag and close the lid. If {name} doesn't carry on with its clean, resume it. This Repair clears when the robot stops reporting a full bag."
+      "description": "Insert a new bag and close the lid. If {name} was cleaning, press Resume to carry on. This Repair clears when the robot stops reporting a full bag."
     },
     "robot_alert_bag_missing": {
       "title": "{name}: the bag is missing",

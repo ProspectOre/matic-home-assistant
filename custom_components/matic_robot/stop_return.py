@@ -29,7 +29,7 @@ from typing import TYPE_CHECKING, Protocol, cast
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 
-from .client import MaticError, UserCommand
+from .client import MaticError, RobotOperationalState, UserCommand
 from .const import DOMAIN
 from .native_history import OEM_STOP_FENCE_SECONDS
 from .plan_schema import RunTarget
@@ -48,9 +48,14 @@ DOCK_SETTLE_TRANSITION_GRACE_SECONDS = 60
 DOCK_CONFIRM_TRANSITION_GRACE_SECONDS = DOCK_SETTLE_TRANSITION_GRACE_SECONDS
 
 SETTLED_STATE = "idle"
+ERROR_STATE = "error"
 HOMEWARD_STATES = frozenset({"docked", "returning", "charging"})
 DOCKED_STATES = frozenset({"docked", "charging"})
 REPLACEMENT_STATES = frozenset({"cleaning", "paused"})
+# Without a task to resume, DOCK then only sends the robot home.
+DOCKABLE_STATES = HOMEWARD_STATES | {SETTLED_STATE}
+# A stopped robot with a full bag reports an error where it stands.
+SAMPLED_STATES = HOMEWARD_STATES | {SETTLED_STATE, ERROR_STATE}
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -156,9 +161,46 @@ def _fresh_state_name(state: object) -> str:
         return "charging"
     if charging_idle:
         return "docked"
-    if errors:
-        return "error"
-    return "idle"
+    if getattr(state, "lid_open", False):
+        # Somebody is at the robot. It is asked again once the lid is closed.
+        return "lid_open"
+    if errors and getattr(state, "asks_only_for_care", False) is not True:
+        return ERROR_STATE
+    # A full bag keeps a stopped robot from cleaning, not from driving home.
+    return SETTLED_STATE
+
+
+async def async_settled_state(client: StopReturnClient) -> str | None:
+    """Ask the robot for its state; None unless it says that no task is left."""
+    return await _async_native_settled_state(
+        client.async_get_active_cleaning_session_state, client.async_get_state
+    )
+
+
+def dock_held(
+    state: RobotOperationalState, settled: str | None
+) -> ServiceValidationError | None:
+    """Say why a robot that stands with an error was not sent home.
+
+    ``settled`` is the robot's own answer: one that is on its way, or at work
+    again, is not held.
+    """
+    if settled in DOCKABLE_STATES or settled in REPLACEMENT_STATES:
+        return None
+    if settled in (None, "unknown") and state.asks_only_for_care:
+        # Seen on a stopped robot with a full bag: the new bag alone cleared
+        # nothing. Resumed in the Matic app it cleaned on, and then went home.
+        return ServiceValidationError(
+            "The robot still holds its clean. Fix what it reports, press Resume "
+            "in the Matic app, then send it home",
+            translation_domain=DOMAIN,
+            translation_key="dock_held_by_alert",
+        )
+    return ServiceValidationError(
+        "The robot reports a problem, so it can't go home. Fix it, then try again",
+        translation_domain=DOMAIN,
+        translation_key="dock_held_by_problem",
+    )
 
 
 async def async_clear_ownerless_stop_if_settled(
@@ -327,6 +369,13 @@ async def async_dock_when_stop_settles(
             or manager.control.stop_fence_token(serial_number) == stop_fence_token
         )
 
+    async def release_fence() -> None:
+        """Drop this stop's fence: somebody has set the robot to work again."""
+        if stop_fence_token is not None:
+            await manager.control.async_clear_stop_pending_if_token(
+                serial_number, stop_fence_token, run_id=run_id
+            )
+
     def objection() -> _Settlement | None:
         """Return why the robot may not be docked on what is known now."""
         latest = hass.states.get(entity_id)
@@ -343,7 +392,7 @@ async def async_dock_when_stop_settles(
             state = hass.states.get(entity_id)
             if state is not None and state.state in REPLACEMENT_STATES:
                 step = _Settlement.MOVING
-            elif state is not None and state.state in HOMEWARD_STATES | {SETTLED_STATE}:
+            elif state is not None and state.state in SAMPLED_STATES:
                 async with manager.control.external_command(serial_number):
                     step = await _async_sample_settlement(
                         client, state.state, objection
@@ -371,12 +420,16 @@ async def async_dock_when_stop_settles(
                             set_run_id=set_run_id,
                             get_run_id=get_run_id,
                         )
+                        latest = hass.states.get(entity_id)
+                        if latest is not None and latest.state in REPLACEMENT_STATES:
+                            await release_fence()
                     return True
             if step is _Settlement.MOVING and (
                 task_ended or now >= transition_grace_deadline
             ):
                 # The task that accepted STOP can still be reported, even for
                 # the first time, in the grace. Later it is replacement motion.
+                await release_fence()
                 return False
             task_ended = task_ended or step is _Settlement.SETTLING
             if now >= deadline:

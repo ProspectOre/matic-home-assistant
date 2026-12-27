@@ -85,20 +85,34 @@ def run_steps(
     return RunSteps(unfinished, False, None, tuple(later), areas, past)
 
 
-def unconfirmed_rooms(
-    steps: RunSteps, queued: Iterable[QueueStep], room_names: Mapping[str, str]
-) -> list[QueuePast]:
-    """Return the current leg's rooms that left the robot's queue without a result.
+def unqueued_rooms(
+    steps: RunSteps,
+    queued: Iterable[QueueStep],
+    room_names: Mapping[str, str],
+    current_room_id: str,
+    cleaned: Collection[str],
+) -> tuple[list[QueuePast], list[QueueStep]]:
+    """Split the current leg's rooms missing from the robot's queue: past, waiting.
 
     The robot can drop a room from its queue long before the run can confirm
-    it, sometimes only when the whole mission ends.
+    it, sometimes only when the whole mission ends. Its queue can also lack a
+    room it has yet to reach, as in a clean paused right after its start. So a
+    room after the current one is past only once the robot was seen cleaning
+    it: ``cleaned`` holds those rooms.
     """
-    waiting = {step["id"] for step in queued if step["kind"] == "room"}
-    return [
-        _past_room(room, room_names, confirmed=False)
-        for room in steps.rooms
-        if room.room_id not in waiting
-    ]
+    listed = {step["id"] for step in queued if step["kind"] == "room"}
+    past: list[QueuePast] = []
+    waiting: list[QueueStep] = []
+    reached = False
+    for room in steps.rooms:
+        reached = reached or room.room_id == current_room_id
+        if room.room_id in listed:
+            continue
+        if reached and room.room_id not in cleaned:
+            waiting.append(_room_step(room, room_names, "waiting"))
+        else:
+            past.append(_past_room(room, room_names, confirmed=False))
+    return past, waiting
 
 
 def queue_settings(

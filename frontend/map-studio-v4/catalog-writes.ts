@@ -49,13 +49,15 @@ export const catalogWriteHelpers: CatalogWriteHelpers = {
   sharedDeleteCurrent: sharedCadenceDeleteRequestIsCurrent,
 };
 
-/** Refused starts; keep their copy in this deferred module. */
+/** Refused starts and trips home; keep their copy in this deferred module. */
 const COVERAGE_GUARD_NOTICES: Readonly<Record<string, readonly [string, string]>> = {
   coverage_identity_unavailable: ["v4_notice_coverage_task_unknown", "Home Assistant can't confirm the current clean, so check the robot first."],
   coverage_activity_unavailable: ["v4_notice_coverage_activity_unknown", "Home Assistant can't confirm whether the robot is cleaning, so check it first."],
   coverage_native_session_active: ["v4_notice_coverage_robot_busy", "The robot is already cleaning, so wait for it to finish."],
   coverage_identity_changed: ["v4_notice_coverage_task_changed", "The clean changed while starting, so check the robot first."],
   daily_room_limit_reached: ["v4_notice_start_daily_limit", "The daily clean limit was reached, so nothing was sent."],
+  dock_held_by_alert: ["v4_notice_dock_held", "The robot still holds its clean. Fix what it reports, press Resume in the Matic app, then send it home."],
+  dock_held_by_problem: ["v4_notice_dock_problem", "The robot reports a problem, so it can't go home. Fix it, then try again."],
   spot_map_changed: ["v4_notice_start_map_changed", "The map changed, so nothing was sent. Tap the spot again."],
   spot_outside_room: ["v4_notice_start_map_changed", "The map changed, so nothing was sent. Tap the spot again."],
   stain_in_no_go_zone: ["v4_notice_stain_near_no_go", "The circle reaches a no-go zone or stairs, so nothing was sent. Make it smaller or move it."],

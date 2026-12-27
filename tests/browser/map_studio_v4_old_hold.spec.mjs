@@ -199,7 +199,7 @@ for (const [activity, action, service, title, alert] of [
     await expect.poll(() => snapshot(panel)).toMatchObject({ command: "idle", held: false });
     expect(await marksLeft(page)).toEqual([]);
     await expect(status.getByText("Waiting for the robot", { exact: true })).toHaveCount(0);
-    if (alert) await expect(status.getByText("Replace the bag and close the lid.", { exact: true })).toBeVisible();
+    if (alert) await expect(status.getByText("Replace the bag and close the lid. Then press Resume.", { exact: true })).toBeVisible();
     await button(panel, action).click();
     await expect.poll(() => calls(page)).toEqual([service]);
   });

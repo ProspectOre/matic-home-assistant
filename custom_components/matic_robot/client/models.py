@@ -125,6 +125,10 @@ ROBOT_ALERTS: dict[int, str] = {
     206: "bag_full",
     LID_OPEN_ERROR: "lid_open",
 }
+# The alerts about the bag, which a robot can stop for in the middle of a clean.
+BAG_ERRORS = frozenset({205, 206})
+# The state code of a robot standing where it is, off its dock.
+PARKED = 109
 ROBOT_ALERT_OPTIONS = ("none", *ROBOT_ALERTS.values(), "unknown")
 
 
@@ -172,18 +176,39 @@ class RobotOperationalState:
         )
 
     @property
+    def halting_bag_codes(self) -> tuple[int, ...]:
+        """Return the bag errors of a robot that stands still off its dock.
+
+        A robot paused itself 0.4 seconds after it first reported a full bag. It
+        has stopped for the bag, so this waits for no second sighting.
+        """
+        if not self.paused and (
+            self.cleaning or self.returning or PARKED not in self.state_codes
+        ):
+            return ()
+        return tuple(code for code in self.error_codes if code in BAG_ERRORS)
+
+    @property
+    def asks_only_for_care(self) -> bool:
+        """Return whether every error that could stop the robot has a known meaning.
+
+        A missing or full bag, or missing mopping water, asks somebody to do
+        something. A code without a known meaning proves nothing.
+        """
+        return all(code in OBSERVED_ERROR_NAMES for code in self.blocking_error_codes)
+
+    @property
     def docked_with_known_alert(self) -> bool:
         """Return whether the robot is docked with no task and only asks for care.
 
-        A missing or full bag, or missing mopping water, stops no clean by
-        itself: a clean it interrupts keeps its cleaning or paused flag. A code
-        without a known meaning proves nothing about a task.
+        A known alert stops no clean by itself: a clean it interrupts keeps its
+        cleaning or paused flag.
         """
         return (
             self.is_charging
             and not (self.cleaning or self.paused or self.returning)
             and not self.waiting_for_refill
-            and all(code in OBSERVED_ERROR_NAMES for code in self.blocking_error_codes)
+            and self.asks_only_for_care
         )
 
     @property
@@ -280,6 +305,8 @@ class RobotOperationalState:
         An opaque error cannot prove a retained task ended. ``identity_cleared``
         requires the vetted active-session property to explicitly be empty;
         it does not classify the error or override the robot's command checks.
+        An error that only asks for care, such as a full bag, leaves that answer
+        standing: a robot stopped off its dock keeps reporting it.
         """
         if self.returning:
             return None
@@ -287,11 +314,10 @@ class RobotOperationalState:
             return True
         if self.is_charging:
             return False if not self.blocking_error_codes or identity_cleared else None
-        if self.lid_open and not identity_cleared:
-            return None
-        if not self.blocking_error_codes and (not self.state_codes or identity_cleared):
-            return False
-        return None
+        if identity_cleared:
+            return False if self.asks_only_for_care else None
+        settled = not (self.lid_open or self.blocking_error_codes or self.state_codes)
+        return False if settled else None
 
     @property
     def is_charging(self) -> bool:

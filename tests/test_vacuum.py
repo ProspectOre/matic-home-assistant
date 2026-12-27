@@ -330,7 +330,6 @@ async def test_room_commands_prefer_stable_ids_and_reject_ambiguous_names() -> N
     "operational_changes",
     [
         {"cleaning": False, "returning": True},
-        {"cleaning": False, "error_codes": (327,)},
         {"cleaning": False, "charging": True, "low_charge": True},
         {"cleaning": True, "charging": True, "low_charge": False},
         {"cleaning": True, "charging_idle": True, "low_charge": False},

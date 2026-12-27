@@ -14,6 +14,7 @@ const RETRY_MS = [5_000, 10_000, 20_000, 40_000, 60_000] as const;
 const LOST: Record<NonNullable<SentCommand>, readonly [string, WorkspaceNotice]> = {
   start: ["quiet", notice("warning", "v4_notice_not_started", "The robot didn't start. Try again.")],
   stop: ["cleaning paused", notice("error", "v4_notice_not_stopped", "The robot didn't stop. Press Stop again.")],
+  dock: ["quiet problem cleaning paused", notice("warning", "v4_notice_not_home", "The robot didn't go home. Check it, then try again.")],
   pause: ["cleaning", notice("warning", "v4_notice_not_paused", "The robot didn't pause. Try again.")],
   resume: ["paused", notice("warning", "v4_notice_not_resumed", "The robot didn't resume. Try again.")],
 };
@@ -22,7 +23,7 @@ const LOST: Record<NonNullable<SentCommand>, readonly [string, WorkspaceNotice]>
 export function canAskRobot(state: WorkspaceStore["value"], p: HassProjection | null): boolean {
   return !!p?.entryKey && state.selection.entryId === p.entryKey && !!state.unconfirmedStart && state.command === "failed"
     && state.pageActive && state.host.administrator && state.host.connected && state.host.robotConnected
-    && /^(idle|docked|cleaning|paused)$/.test(p.activity);
+    && /^(idle|docked|cleaning|paused|problem)$/.test(p.activity);
 }
 
 /** Asks the robot what it is doing, and lets go of the command it settles. Null while it is too soon to ask. */
@@ -37,7 +38,7 @@ export async function askRobot(store: WorkspaceStore, motion: RobotMotionControl
     const early = sent + SETTLEMENT_MS - Date.now();
     if (early > 0) return Math.min(early, 60_000);
     const answer = await readMotionStatus(p.entryKey, read);
-    const working = answer === "cleaning" || answer === "paused";
+    const working = answer === "cleaning" || answer === "paused" || answer === "problem";
     // A clean goes on: the command is over once the robot is doing what Home Assistant shows.
     const settled = (at: HassProjection): boolean => working ? at.activity === answer : answer === "quiet" && /^(idle|docked)$/.test(at.activity);
     if (!settled(p)) return answer === "unreachable" ? answer : "busy";
@@ -54,7 +55,7 @@ export async function askRobot(store: WorkspaceStore, motion: RobotMotionControl
     const sentHere = motion.releaseMotionFence();
     const [without, lost] = sentHere ? LOST[sentHere] : ["", null];
     // Finish after this room leaves the robot cleaning until the room is done.
-    const failed = without.includes(answer) && !(sentHere === "stop" && now.smartStop);
+    const failed = without.includes(answer) && !(sentHere === "stop" && now.smartStop) && !(sentHere === "dock" && now.activity === "docked");
     // A notice that explains a failure stays. A command from this page that came to nothing says so.
     store.dispatch(shown && shown.key !== unconfirmed.key && shown.key !== STOP_UNCONFIRMED.key ? { type: "result", command: "idle" }
       : { type: "result", command: "idle", notice: failed && lost ? { ...lost } : null });
@@ -142,6 +143,8 @@ export function settleAccepted(store: WorkspaceStore, motion: RobotMotionControl
     }
     if (goal === null && data.stop_now !== true && p.smartStop) return "under-way";
     if (!accepted || p.activity === before.activity || !((p.vacuumReportedAt ?? 0) > (before.vacuumReportedAt ?? 0))) return null;
+    // Stopped where it stands with a full bag: the Stop is over, but the robot isn't free to start.
+    if (goal === null && p.activity === "problem") return "under-way";
     if ((OUT.has(before.activity) || service === "return_to_base") && HOME.has(p.activity)) return "ended";
     return p.activity === goal ? "under-way" : null;
   };
@@ -162,7 +165,11 @@ export function settleAccepted(store: WorkspaceStore, motion: RobotMotionControl
     if (ended) rememberQuiet(store, p, sent);
     motion.releaseMotionFence();
     if (command === "settling" || (command === "failed" && unconfirmedStart)) {
-      store.dispatch({ type: "result", command: "idle", notice: null });
+      // Home Assistant fenced the Stop it accepted. The map's entry says so only once it is read again.
+      const shown = store.value.resources.entry;
+      const fenced = ended && p.activity === "idle" && service === "stop_intelligent_cleaning" && shown?.entryId === entry;
+      store.dispatch({ type: "result", command: "idle", notice: null,
+        ...(fenced ? { resources: { entry: { ...shown, stopSettlePending: true } } } : {}) });
     }
   };
   let waiting = true;

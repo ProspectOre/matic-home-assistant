@@ -60,8 +60,8 @@ the same place:
 | Cleaning | Cleaning Kitchen | 3 of 6 rooms · 24 min left | Pause, Stop |
 | Paused | Paused in Kitchen | Resumes where it stopped | Resume, Stop |
 | Returning | Returning to the dock | Low battery | Stop |
-| Full bag | Bag is full | Replace the bag and close the lid. | none |
-| Missing bag | Bag not detected | Insert the bag fully and close the lid. | none |
+| Full bag | Bag is full | Paused: Replace the bag and close the lid. Then press Resume. Stopped off the dock: Replace the bag and close the lid. | Resume; Send to dock |
+| Missing bag | Bag not detected | Insert the bag fully and close the lid. | as for a full bag |
 | Unidentified robot error | Robot needs help | Check for alerts in the Matic app. | none |
 | Robot offline with map | Robot offline | Showing the last map. Check power and Wi-Fi. | none |
 | Robot offline without map | Robot offline | Check the robot’s power and Wi-Fi. | none |

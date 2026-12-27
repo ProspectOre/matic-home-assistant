@@ -2,7 +2,7 @@ import type { HassProjection } from "./contracts";
 import type { WorkspaceStore } from "./state";
 
 /** What the robot said it was doing when a command was settled. */
-export type Doing = "quiet" | "cleaning" | "paused";
+export type Doing = "quiet" | "cleaning" | "paused" | "problem";
 type Evidence = {
   readonly doing: Doing;
   readonly entry: HassProjection["entryKey"];
@@ -29,10 +29,11 @@ export function rememberQuiet(store: WorkspaceStore, p: HassProjection, through:
 
 export type ReadMotionStatus = (path: string, signal?: AbortSignal) => Promise<unknown>;
 
-/** The robot's own answer: at rest, cleaning or paused, busy with something else, or none. */
+/** The robot's own answer: at rest, cleaning, paused or stopped by a problem, busy with something else, or none. */
 export async function readMotionStatus(entryId: string, read: ReadMotionStatus, signal?: AbortSignal): Promise<Doing | "busy" | "unreachable"> {
   const response = Object(await read(`/api/matic_robot/motion_status/${encodeURIComponent(entryId)}`, signal)) as { quiet?: unknown; answered?: unknown; working?: unknown };
   if (response.working === "cleaning" || response.working === "paused") return response.working;
+  if (response.working === "error") return "problem";
   return response.quiet === true ? "quiet" : response.answered === false ? "unreachable" : "busy";
 }
 
