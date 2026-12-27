@@ -32,6 +32,8 @@ test("another robot that is back first does not take the page over", () => {
   assert.equal(adapter.project(hass(two), undefined).entryKey, "a");
   const starting = adapter.project(hass({ "vacuum.b": two["vacuum.b"] }), undefined);
   assert.deepEqual([starting.entryKey, starting.host.connected], ["a", false]);
+  // The dashboard card asks for its robot by its entity meanwhile.
+  assert.equal(adapter.project(hass({ "vacuum.b": two["vacuum.b"] }), undefined, "vacuum.a"), starting);
   // Somebody can still choose the robot that is back.
   const chosen = adapter.project(hass({ "vacuum.b": two["vacuum.b"] }), undefined, "b");
   assert.deepEqual([chosen.entryKey, chosen.host.connected], ["b", true]);

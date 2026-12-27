@@ -140,6 +140,33 @@ test("a robot that is gone or out of reach offers no button, and never another r
   await expect(button(card, "Clean everything")).toHaveCount(0);
 });
 
+for (const fresh of [false, true]) {
+  test(`a card${fresh ? " opened" : ""} while Home Assistant starts waits for its robot, even when another is back first`, async ({ page }) => {
+    const card = await loadCard(page, { config: { entity: "vacuum.synthetic_robot" } });
+    await expect(button(card, "Clean everything")).toBeVisible();
+    await page.evaluate((fresh) => {
+      const { hass, card } = window.__card;
+      const id = "vacuum.synthetic_robot";
+      const matic = Object.keys(hass.states).filter((key) => hass.states[key].attributes?.matic_entry_id);
+      const next = { ...hass,
+        entities: { ...hass.entities, [id]: { ...hass.entities[id], platform: "matic_robot" }, "vacuum.upstairs": { platform: "matic_robot" } },
+        states: { ...Object.fromEntries(Object.entries(hass.states).filter(([key]) => !matic.includes(key))),
+          "vacuum.upstairs": { state: "docked", attributes: { matic_entry_id: "synthetic-upstairs", friendly_name: "Upstairs" } } } };
+      window.__back = () => { document.querySelector("matic-map-card").hass = { ...next, states: { ...hass.states, "vacuum.upstairs": next.states["vacuum.upstairs"] } }; };
+      if (!fresh) { window.__card.patch(next); return; }
+      const other = document.createElement("matic-map-card");
+      other.setConfig({ type: "custom:matic-map-card", entity: id });
+      card.replaceWith(other);
+      other.hass = next;
+    }, fresh);
+    await expect(card.locator(".now-title")).toHaveText("Reconnecting to Home Assistant");
+    await expect(card.getByText("Edit this card to choose another robot.")).toHaveCount(0);
+    await expect(card.getByRole("button")).toHaveCount(0);
+    await page.evaluate(() => window.__back());
+    await expect(button(card, "Clean everything")).toBeVisible();
+  });
+}
+
 for (const [entity, when] of [["vacuum.synthetic_robot", "while shown"], [undefined, "while shown"],
   ["vacuum.synthetic_robot", "before the page opens"]]) {
   test(`a robot that goes offline ${when} stays the card's robot (${entity ? "chosen" : "first"})`, async ({ page }) => {

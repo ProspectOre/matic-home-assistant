@@ -261,8 +261,9 @@ export class HassAdapter {
     const userKey = safeUserKey(hass?.user?.id);
     const known = this.#projection;
     // The page keeps the robot it last knew, as it does while the connection itself is gone.
+    // The dashboard card asks for a robot without a state by its entity (card.ts).
     if (known?.vacuumEntityId && known.userKey === userKey && isStarting(hass, known.vacuumEntityId)
-      && (requestedEntry === null || requestedEntry === known.entryKey)) {
+      && (requestedEntry === null || requestedEntry === known.entryKey || requestedEntry === known.vacuumEntityId)) {
       return this.#settle({ ...known, host: { ...known.host, connected: false } });
     }
     const starting = !selectedVacuum && Object.keys(hass?.entities ?? {}).some((entityId) => isStarting(hass, entityId));
