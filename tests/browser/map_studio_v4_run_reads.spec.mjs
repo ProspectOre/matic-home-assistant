@@ -27,8 +27,9 @@ const open = (page, activity, run) => page.evaluate(async ([harness, activity, r
   window.reads = 0;
   window.store = store;
   window.stopWatching = watchRuns(store, async () => { window.reads += 1; });
-  // Every pose and battery report changes the store.
-  window.setInterval(() => store.replace({ ...store.value }), 100);
+  // Every pose and battery report changes the store. One a second is quicker
+  // than any read; the clock spends real time on each one.
+  window.setInterval(() => store.replace({ ...store.value }), 1_000);
 }, [HARNESS, activity, run]);
 
 const reads = (page) => page.evaluate(() => window.reads);
