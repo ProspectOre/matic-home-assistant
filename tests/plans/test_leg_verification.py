@@ -122,6 +122,7 @@ async def test_leg_partial_verification_does_not_start_next_leg(
     sender.assert_not_awaited()
 
 
+@pytest.mark.usefixtures("midday")
 async def test_leg_verifier_filters_bad_records_and_ambiguity(hass) -> None:
     robot = FakeRobot()
     rooms = leg_rooms()
