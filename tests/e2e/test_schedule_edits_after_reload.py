@@ -37,6 +37,7 @@ async def _reload(hass: HomeAssistant, entry: MockConfigEntry, api: Any) -> None
 
 async def test_adding_again_after_a_reload_does_not_make_two(
     hass: HomeAssistant,
+    hass_storage: dict[str, Any],
     api: Any,  # noqa: F811
     robot: SimulatedRobot,  # noqa: F811
     loaded_entry: MockConfigEntry,
@@ -48,6 +49,8 @@ async def test_adding_again_after_a_reload_does_not_make_two(
 
     robot.ignore_schedule_edits = False
     assert await api("POST", NEW_REFILL) == (204, None)
+    pending = hass_storage[f"matic_robot.schedule_edits.{loaded_entry.entry_id}"]
+    assert pending["data"] == {"new": {}, "flips": {}}
     # The robot takes the first one late.
     robot.apply_command(REFILLS, robot.received(REFILLS)[0])
     assert len(await _listed(api, "refill")) == 1
@@ -89,6 +92,7 @@ async def test_switching_off_again_after_a_reload_does_not_switch_it_on(
 
 
 async def test_a_switch_that_was_never_sent_holds_nothing(
+    hass: HomeAssistant,
     api: Any,  # noqa: F811
     robot: SimulatedRobot,  # noqa: F811
     loaded_entry: MockConfigEntry,
@@ -103,6 +107,8 @@ async def test_a_switch_that_was_never_sent_holds_nothing(
             _refuse,
         )
         assert (await api("PUT", off))[0] == 503
+    # Nor after a reload.
+    await _reload(hass, loaded_entry, api)
     assert await api("PUT", off) == (204, None)
     assert len(robot.received("edit_schedule")) == 1
 

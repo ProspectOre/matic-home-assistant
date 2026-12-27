@@ -142,6 +142,7 @@ class ScheduleEditor:
         stored = {entry.key: entry.value for entry in entries}
         if kind in self._new_keys and self._new_keys[kind][1] in stored:
             del self._new_keys[kind]
+            await self._async_remember()
         return stored
 
     async def async_read(self, kind: ScheduleKind) -> tuple[StoredSchedule, ...]:
@@ -246,7 +247,7 @@ class ScheduleEditor:
         async with self._lock:
             entries = await self._async_entries(kind)
             current = unchanged.require(kind, entries)
-            self._require_settled(current)
+            await self._async_require_settled(current)
             if not current.editable:
                 raise ScheduleChangedError("The schedule can't be read in full")
             try:
@@ -280,7 +281,7 @@ class ScheduleEditor:
 
         await self._async_edit(kind, kind.encode_save(key, event), shown, check)
 
-    def _require_settled(self, current: StoredSchedule) -> None:
+    async def _async_require_settled(self, current: StoredSchedule) -> None:
         """Refuse an edit while an earlier flip of this schedule may still land."""
         held = self._unconfirmed.get(current.key)
         if held is None:
@@ -293,6 +294,7 @@ class ScheduleEditor:
                 "An earlier change to this schedule is not confirmed yet"
             )
         del self._unconfirmed[current.key]
+        await self._async_remember()
 
     async def _async_toggle(self, key: bytes, revision: str, enabled: bool) -> None:
         kind = ScheduleKind.CLEANING
@@ -312,7 +314,7 @@ class ScheduleEditor:
 
         async with self._lock:
             current = unchanged.require(kind, await self._async_entries(kind))
-            self._require_settled(current)
+            await self._async_require_settled(current)
             if current.enabled is enabled:
                 return
             if not current.editable:
@@ -327,6 +329,7 @@ class ScheduleEditor:
             except BaseException:
                 if not may_have_been_sent:
                     del self._unconfirmed[key]
+                    await self._async_remember()
                 raise
             del self._unconfirmed[key]
             await self._async_remember()
