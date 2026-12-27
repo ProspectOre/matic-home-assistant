@@ -16,7 +16,7 @@ from importlib.machinery import ModuleSpec
 from pathlib import Path
 from types import ModuleType
 
-_BLOCKED = ("homeassistant", "pytest_homeassistant_custom_component")
+_BLOCKED = ("homeassistant", "pytest_homeassistant")
 _PACKAGE = "custom_components.matic_robot"
 
 

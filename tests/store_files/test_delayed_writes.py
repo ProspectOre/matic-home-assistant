@@ -8,6 +8,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util.file import WriteError
 
 from custom_components.matic_robot.raising_store import RaisingStore
+from tests.ha_versions import replace_writer
 
 
 @pytest.mark.parametrize("final", [False, True])
@@ -17,7 +18,7 @@ async def test_background_write_failure_is_handled(hass, monkeypatch, caplog, fi
     def fail(*_args):
         raise WriteError("private-path")
 
-    monkeypatch.setattr(store, "_write_prepared_data", fail)
+    replace_writer(monkeypatch, store, fail)
     store.async_delay_save(lambda: {"value": 1}, 60 if final else 0)
     if final:
         hass.bus.async_fire(EVENT_HOMEASSISTANT_FINAL_WRITE)
@@ -36,7 +37,7 @@ async def test_immediate_write_still_raises(hass, monkeypatch):
     def fail(*_args):
         raise WriteError("private-path")
 
-    monkeypatch.setattr(store, "_write_prepared_data", fail)
+    replace_writer(monkeypatch, store, fail)
     with pytest.raises(HomeAssistantError, match="Matic state could not be saved"):
         await store.async_save({"value": 1})
 

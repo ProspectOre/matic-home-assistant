@@ -11,13 +11,14 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.setup import async_setup_component
-from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
+from pytest_homeassistant.typing import ClientSessionGenerator
 
 from custom_components.matic_robot.const import DOMAIN, EVENT_PLAN_STARTED
 from custom_components.matic_robot.http import plans_api_url
 from custom_components.matic_robot.plan_room_repairs import plan_room_issue_id
 from custom_components.matic_robot.plan_views import MaticPlansView
 from custom_components.matic_robot.repairs import async_create_fix_flow
+from tests.ha_versions import repairs_flows
 
 from .hermes_sim import SimulatedRobot
 from .plan_run import PlanRun
@@ -151,7 +152,7 @@ async def test_a_plan_runs_the_rooms_left_and_relinks_a_recreated_room(
     assert plan.finished[-1]["missing_rooms"] == started[-1]["missing_rooms"]
 
     # The Repair moves the study, settings and all, once the user confirms.
-    repairs = hass.data["repairs"]["flow_manager"]
+    repairs = repairs_flows(hass)
     form = await repairs.async_init(DOMAIN, context={"issue_id": issue_id})
     assert form["description_placeholders"]["rooms"] == (
         f"- [Open plan 1](/matic-map#plans/{PLAN}): "

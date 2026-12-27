@@ -17,8 +17,8 @@ from homeassistant.auth.models import Group
 from homeassistant.components import frontend as ha_frontend
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant_custom_component.common import CLIENT_ID, MockConfigEntry
-from pytest_homeassistant_custom_component.typing import (
+from pytest_homeassistant.common import CLIENT_ID, MockConfigEntry
+from pytest_homeassistant.typing import (
     ClientSessionGenerator,
     WebSocketGenerator,
 )

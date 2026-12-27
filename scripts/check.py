@@ -101,7 +101,9 @@ FULL_SUITE = [f"--cov={SOURCE}", f"--cov-report=json:{REPORT}"]
 # One worker per CPU; a worker that runs out of tests takes another's.
 PARALLEL = ["-n", "auto", "--dist", "worksteal"]
 WITHOUT_HOME_ASSISTANT = [
-    *("-p", "tests.client.without_homeassistant", "-p", "no:homeassistant"),
+    *("-p", "tests.client.without_homeassistant"),
+    # The plugin's name in pytest-homeassistant and in the package it replaced.
+    *("-p", "no:pytest_homeassistant", "-p", "no:homeassistant"),
     *("--confcutdir=tests/client", "tests/client", "tests/plan_core"),
 ]
 # The lines a diff hunk adds: `@@ -old +first,count @@`, count 1 when left out.

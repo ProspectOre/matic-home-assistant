@@ -17,13 +17,14 @@ from custom_components.matic_robot.slam_map_store import (
     MAX_HEALTH_COUNTER,
     SlamMapStore,
 )
+from tests.ha_versions import writes_atomically
 from tests.slam_store_probes import saved_snapshot, stored_bytes
 from tests.test_slam_map import synthetic_slam_entry, synthetic_structure_entry
 
 
 async def test_slam_map_store_round_trips_replaces_and_removes(hass) -> None:
     store = SlamMapStore(hass, "synthetic-entry")
-    assert store._pages._index._atomic_writes
+    assert writes_atomically(store._pages._index)
     await store.async_load()
     entry = synthetic_slam_entry()
 

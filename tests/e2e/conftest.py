@@ -14,11 +14,12 @@ import pytest
 from homeassistant import config_entries
 from homeassistant.components import frontend as ha_frontend
 from homeassistant.config_entries import ConfigEntryState
+from homeassistant.const import ATTR_RESTORED
 from homeassistant.core import Event, EventStateChangedData, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.setup import async_setup_component
-from pytest_homeassistant_custom_component.common import (
+from pytest_homeassistant.common import (
     MockConfigEntry,
     MockModule,
     mock_integration,
@@ -27,6 +28,7 @@ from pytest_homeassistant_custom_component.common import (
 from custom_components.matic_robot.client import tls
 from custom_components.matic_robot.client.api import MaticHermesClient
 from custom_components.matic_robot.client.auth import HermesCredential
+from custom_components.matic_robot.config_flow import MaticRobotConfigFlow
 from custom_components.matic_robot.const import DOMAIN
 
 from .hermes_sim import (
@@ -126,7 +128,7 @@ def config_entry(
         unique_id=simulator.robot.serial_number,
         data=entry_data(simulator, credential),
         version=1,
-        minor_version=3,
+        minor_version=MaticRobotConfigFlow.MINOR_VERSION,
     )
 
 
@@ -226,7 +228,9 @@ async def plan(
 
         @callback
         def sensor_changed(event: Event[EventStateChangedData]) -> None:
-            if event.data["new_state"] is not None:
+            state = event.data["new_state"]
+            # Newer releases first write a placeholder state, before the reload.
+            if state is not None and not state.attributes.get(ATTR_RESTORED):
                 enabled.set()
 
         unsubscribe = async_track_state_change_event(hass, entity_id, sensor_changed)

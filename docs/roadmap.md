@@ -32,7 +32,6 @@ list what has run on the
 | Live updates when messages are lost, or from a robot that never serves the state subscription (PRO-130, PRO-131) | Tested on the simulated robot only. Reconnects have been seen on a real robot |
 | Matic Map on real phones and tablets, with a screen reader and at high zoom (PRO-144) | Browser tests emulate devices |
 | A home with several floors or several robots (PRO-138) | The [capacity lab](performance-map-lab.md) uses synthetic homes |
-| The full test suite on Home Assistant 2026.11 and later | The live tests run on the newest stable release for every pull request. The full suite runs on 2026.10.4 until its test package supports a newer one |
 
 ## Later
 

@@ -5,10 +5,10 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from homeassistant.helpers.storage import Store
 from homeassistant.util.file import WriteError
 
 from custom_components.matic_robot.slam_snapshot import SnapshotMetadata
+from tests.ha_versions import Write, hook_every_writer
 from tests.slam_store_probes import encode_snapshot
 from tests.test_slam_map import synthetic_slam_entry, synthetic_structure_entry
 from tests.test_slam_page_store import (
@@ -25,15 +25,14 @@ from tests.test_slam_page_store import (
 def _fail_index_writes(monkeypatch) -> list[str]:
     """Fail the atomic writer for the index file only; return the attempts."""
     attempts: list[str] = []
-    original = Store._write_prepared_data
 
-    def write(store: Store, mode: str, payload: str | bytes) -> None:
-        if store.key == INDEX:
-            attempts.append(store.key)
+    def write(key: str, mode: str, payload: str | bytes, original_write: Write) -> None:
+        if key == INDEX:
+            attempts.append(key)
             raise WriteError("synthetic disk full")
-        original(store, mode, payload)
+        original_write(mode, payload)
 
-    monkeypatch.setattr(Store, "_write_prepared_data", write)
+    hook_every_writer(monkeypatch, write)
     return attempts
 
 

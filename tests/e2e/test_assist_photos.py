@@ -22,7 +22,7 @@ from homeassistant.components.conversation import ChatLog
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import llm
 from homeassistant.setup import async_setup_component
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from .hermes_sim import Phase, SimulatedRobot
 from .plan_run import poll

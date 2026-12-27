@@ -16,6 +16,7 @@ from custom_components.matic_robot.plan_storage import (
     CleaningPlanStore,
 )
 from custom_components.matic_robot.plans import CleaningPlanManager
+from tests.ha_versions import replace_writer
 
 
 class _FailingEncoder(JSONEncoder):
@@ -97,12 +98,12 @@ async def test_failed_store_commit_rolls_back_room_credit_and_allows_retry(
     notifications.clear()
 
     if failure == "write":
-        real_writer = store._write_prepared_data
+        writer = pytest.MonkeyPatch()
 
         def fail_write(_mode: str, _json_data: str | bytes) -> None:
             raise WriteError("synthetic disk-full failure")
 
-        store._write_prepared_data = fail_write
+        replace_writer(writer, store, fail_write)
     else:
         real_encoder = store._encoder
         store._encoder = _FailingEncoder
@@ -127,7 +128,7 @@ async def test_failed_store_commit_rolls_back_room_credit_and_allows_retry(
     assert durable_after_failure == durable_before
 
     if failure == "write":
-        store._write_prepared_data = real_writer
+        writer.undo()
     else:
         store._encoder = real_encoder
 

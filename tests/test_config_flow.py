@@ -12,7 +12,7 @@ import pytest
 from homeassistant import config_entries
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 from zeroconf import ServiceStateChange
 
 from custom_components.matic_robot import config_flow as flow_module
@@ -1034,7 +1034,10 @@ async def _options_entry(hass, *, options: dict[str, object] | None = None):
         },
     )
     entry = MockConfigEntry(
-        domain=DOMAIN, data={}, options={} if options is None else options
+        domain=DOMAIN,
+        minor_version=MaticRobotConfigFlow.MINOR_VERSION,
+        data={},
+        options=options or {},
     )
     entry.runtime_data = SimpleNamespace(
         session=SimpleNamespace(

@@ -4,17 +4,12 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from pathlib import Path
-from shutil import copytree
 from typing import Any
 
 import pytest
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.core import HomeAssistant
-from pytest_homeassistant_custom_component.common import (
-    MockModule,
-    get_test_config_dir,
-    mock_integration,
-)
+from pytest_homeassistant.common import MockModule, mock_integration
 
 
 def pytest_sessionstart() -> None:
@@ -58,15 +53,15 @@ def mock_recorder_before_hass(
 
 @pytest.fixture
 def hass_config_dir(tmp_path: Path) -> str:
-    """Give each test its own copy of the test configuration directory.
+    """Give each test its own empty configuration directory.
 
     Files the integration writes beside its stores, such as the map's page
-    log, then never leak between tests. The copy sits below ``tmp_path`` so
+    log, then never leak between tests. The directory sits below ``tmp_path`` so
     a test can still use that directory for its own files. A suite that
     needs a fixed directory overrides this fixture, as the upgrade drill does.
     """
     config = tmp_path / "hass_config"
-    copytree(get_test_config_dir(), config, symlinks=True)
+    config.mkdir()
     return str(config)
 
 

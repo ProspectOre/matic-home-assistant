@@ -7,7 +7,7 @@ from itertools import accumulate
 
 import pytest
 from homeassistant.core import HomeAssistant, callback
-from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
+from pytest_homeassistant.typing import ClientSessionGenerator
 
 from custom_components.matic_robot import stop_return
 from custom_components.matic_robot.const import (

@@ -8,7 +8,6 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from homeassistant.components import event as event_component
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import (
     Event,
@@ -22,15 +21,15 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import (
+from pytest_homeassistant.common import (
     MockConfigEntry,
     MockModule,
     mock_integration,
 )
-from pytest_homeassistant_custom_component.components.recorder.common import (
+from pytest_homeassistant.components.recorder.common import (
     async_wait_recording_done,
 )
-from pytest_homeassistant_custom_component.typing import WebSocketGenerator
+from pytest_homeassistant.typing import WebSocketGenerator
 
 from custom_components.matic_robot import session
 from custom_components.matic_robot.client import hermes_collections, hermes_connection
@@ -39,6 +38,7 @@ from custom_components.matic_robot.const import (
     EVENT_PLAN_STARTED,
     RUN_EVENT_TYPES,
 )
+from tests.ha_versions import event_entity_module
 
 from .hermes_sim import RunningSimulator, SimulatedRobot
 from .plan_run import VACUUM, PlanRun, expect_finished, state_becomes
@@ -219,7 +219,7 @@ async def test_a_burst_of_run_events_shows_once_each_in_the_logbook(
     # every event entity trigger at the same instant.
     frozen = dt_util.utcnow()
     monkeypatch.setattr(
-        event_component,
+        event_entity_module(),
         "dt_util",
         SimpleNamespace(utcnow=lambda: frozen, parse_datetime=dt_util.parse_datetime),
     )

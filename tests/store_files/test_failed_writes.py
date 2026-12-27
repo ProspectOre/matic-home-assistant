@@ -9,6 +9,7 @@ from homeassistant.util.file import WriteError
 from custom_components.matic_robot.photo_routes import PhotoRoutes, RouteStop
 from custom_components.matic_robot.slam_history import SlamHistoryStore
 from custom_components.matic_robot.viewpoints import Viewpoints
+from tests.ha_versions import replace_writer
 from tests.test_viewpoints import FLOOR
 
 
@@ -28,7 +29,7 @@ def _fail_write(_mode, _data):
 
 async def test_route_save_failure_does_not_publish_memory(hass, monkeypatch) -> None:
     store = PhotoRoutes(hass, "failed-routes")
-    monkeypatch.setattr(store._store, "_write_prepared_data", _fail_write)
+    replace_writer(monkeypatch, store._store, _fail_write)
     with pytest.raises(HomeAssistantError):
         await store.async_save("Trip", 7, (RouteStop("Study", "study"),))
     assert store.all == ()
@@ -38,7 +39,7 @@ async def test_viewpoint_save_failure_does_not_publish_memory(
     hass, monkeypatch
 ) -> None:
     store = Viewpoints(hass, "failed-viewpoints")
-    monkeypatch.setattr(store._store, "_write_prepared_data", _fail_write)
+    replace_writer(monkeypatch, store._store, _fail_write)
     with pytest.raises(HomeAssistantError):
         await store.async_save("Desk", FLOOR, (), set(), x=3, y=1, heading=0)
     assert store.all == ()
@@ -47,7 +48,7 @@ async def test_viewpoint_save_failure_does_not_publish_memory(
 async def test_history_persist_reports_disk_failure(hass, monkeypatch) -> None:
     store = SlamHistoryStore(hass, "failed-history")
     await store.async_load()
-    monkeypatch.setattr(store._store, "_write_prepared_data", _fail_write)
+    replace_writer(monkeypatch, store._store, _fail_write)
     with pytest.raises(HomeAssistantError):
         await store._persist_locked()
 
@@ -93,7 +94,7 @@ async def test_concurrent_saves_keep_both_records(hass, monkeypatch, kind) -> No
 async def test_viewpoint_delete_publishes_only_after_save(hass, monkeypatch) -> None:
     store = Viewpoints(hass, "delete-viewpoints")
     point = await store.async_save("Desk", FLOOR, (), set(), x=3, y=1, heading=0)
-    monkeypatch.setattr(store._store, "_write_prepared_data", _fail_write)
+    replace_writer(monkeypatch, store._store, _fail_write)
     with pytest.raises(HomeAssistantError):
         await store.async_delete(point.viewpoint_id)
     assert store.all == (point,)

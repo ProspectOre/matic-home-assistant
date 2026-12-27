@@ -7,12 +7,12 @@ import json
 
 import pytest
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 from homeassistant.util.file import WriteError
 
 from custom_components.matic_robot.plan_model import CleaningRoom
 from custom_components.matic_robot.plans import CleaningPlanManager
+from tests.ha_versions import Write, hook_every_writer
 
 PEER = "synthetic-peer-robot"
 TARGET = "synthetic-target-robot"
@@ -51,18 +51,19 @@ async def test_failed_plan_write_is_not_persisted_by_queued_peer_write(
     await manager.async_load()
     await manager.repository.store_lock.acquire()
     payloads: list[dict] = []
-    original_write = Store._write_prepared_data
 
-    def fail_target_write(store, mode: str, payload: str | bytes) -> None:
-        if store is manager.repository.store:
+    def fail_target_write(
+        key: str, mode: str, payload: str | bytes, original_write: Write
+    ) -> None:
+        if key == manager.repository.store.key:
             envelope = json.loads(payload)
             robots = envelope["data"]["robots"]
             payloads.append(robots)
             if robots.get(TARGET, {}).get("plans", {}).get("rejected-plan"):
                 raise WriteError("synthetic target write failure")
-        original_write(store, mode, payload)
+        original_write(mode, payload)
 
-    monkeypatch.setattr(Store, "_write_prepared_data", fail_target_write)
+    hook_every_writer(monkeypatch, fail_target_write)
     peer_save = None
     target_save = None
     try:
@@ -126,20 +127,21 @@ async def test_failed_history_reset_is_not_persisted_by_later_peer_write(
         before_record = before_record.copy()
         marker = manager.ledger.pending_native_reconciliation(TARGET)
         assert marker is not None
-        original_write = Store._write_prepared_data
         failed = False
 
-        def fail_reset(store, mode: str, payload: str | bytes) -> None:
+        def fail_reset(
+            key: str, mode: str, payload: str | bytes, original_write: Write
+        ) -> None:
             nonlocal failed
-            if store is manager.repository.store:
+            if key == manager.repository.store.key:
                 robot = json.loads(payload)["data"]["robots"].get(TARGET, {})
                 reset_record = robot.get("rotation_resets", {}).get("target-plan")
                 if reset_record is not None and not failed:
                     failed = True
                     raise WriteError("synthetic history reset failure")
-            original_write(store, mode, payload)
+            original_write(mode, payload)
 
-        monkeypatch.setattr(Store, "_write_prepared_data", fail_reset)
+        hook_every_writer(monkeypatch, fail_reset)
         with pytest.raises(
             HomeAssistantError, match="Cleaning plan state could not be saved"
         ):
@@ -178,19 +180,20 @@ async def test_successful_history_reset_cancels_reconciliation_after_store_write
     await manager.catalog.async_save_plan(TARGET, "target-plan", {"name": "Target"})
     _, _marker, watcher = await _seed_history_and_reconciliation(manager)
     try:
-        original_write = Store._write_prepared_data
         watcher_state_during_reset_write: list[bool] = []
 
-        def observe_reset_write(store, mode: str, payload: str | bytes) -> None:
-            if store is manager.repository.store:
+        def observe_reset_write(
+            key: str, mode: str, payload: str | bytes, original_write: Write
+        ) -> None:
+            if key == manager.repository.store.key:
                 robot = json.loads(payload)["data"]["robots"].get(TARGET, {})
                 reset_record = robot.get("rotation_resets", {}).get("target-plan")
                 if reset_record is not None:
                     watcher_state_during_reset_write.append(watcher.done())
                     assert "pending_native_reconciliation" not in robot
-            original_write(store, mode, payload)
+            original_write(mode, payload)
 
-        monkeypatch.setattr(Store, "_write_prepared_data", observe_reset_write)
+        hook_every_writer(monkeypatch, observe_reset_write)
         await manager.ledger.async_reset_history(TARGET, "target-plan")
 
         assert watcher_state_during_reset_write == [False]

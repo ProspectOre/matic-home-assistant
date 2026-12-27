@@ -134,8 +134,8 @@ jobs:
   # Matic Map in a real Home Assistant paired to the simulated robot. Home
   # Assistant installs its own dependencies' requirements at startup.
   # `locked` is the version uv.lock pins, the one `test` runs on. `newest` is
-  # the newest stable release, installed without the pytest helper: the helper
-  # pins one Home Assistant version and can trail it by months. A change that
+  # the newest stable release, installed without the pytest helper, which pins
+  # one Home Assistant version. A change that
   # does not load on the version households install fails here before it merges.
   live:
     needs: build

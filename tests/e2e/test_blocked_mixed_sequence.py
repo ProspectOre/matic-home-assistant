@@ -7,7 +7,7 @@ import asyncio
 import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
-from pytest_homeassistant_custom_component.common import async_capture_events
+from pytest_homeassistant.common import async_capture_events
 
 from custom_components.matic_robot import managed_observation
 from custom_components.matic_robot.const import DOMAIN

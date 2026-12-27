@@ -44,7 +44,7 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 DRILL = "tests/e2e/upgrade_drill.py"
-HARNESS = ("tests/e2e",)
+HARNESS = ("tests/__init__.py", "tests/e2e")
 PLAN = "evening"
 AREA_PLAN = "entry-area"
 SMART_STOP_PLAN = "smart-stop-room"

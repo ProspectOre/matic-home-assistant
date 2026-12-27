@@ -16,7 +16,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.matic_robot.const import DOMAIN
 from custom_components.matic_robot.migrations import UPGRADE_ISSUE_ID
@@ -113,9 +113,10 @@ async def test_older_install_is_refused_with_its_stores_unchanged(
 async def test_0_5_4_entry_loads_with_its_plan_store(
     hass: HomeAssistant, config_entry: MockConfigEntry
 ) -> None:
-    """The e2e entry is 1.3 and the plan file 1.13, as 0.5.4 leaves them."""
+    """The entry is 1.3 and the plan file 1.13, as 0.5.4 leaves them."""
     await hass.async_add_executor_job(_write_stores, hass, 13)
     config_entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(config_entry, minor_version=3)
     assert await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()
 

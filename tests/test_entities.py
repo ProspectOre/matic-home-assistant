@@ -83,6 +83,7 @@ from custom_components.matic_robot.stores import CleaningHistory
 from tests import runtime_fakes
 from tests.coverage_call_assertions import assert_current_coverage_call
 from tests.frontend_sources import common_strings
+from tests.ha_versions import device_field
 from tests.session_fakes import fake_session, managed_clean_rooms, set_operational
 from tests.test_slam_map import synthetic_slam_entry, synthetic_structure_entry
 
@@ -426,9 +427,9 @@ async def test_platform_setups_create_the_full_entity_surface(hass) -> None:
     assert len(entities) == 60
     assert len({entity.unique_id for entity in entities}) == 60
     assert all(
-        entity.device_info["manufacturer"] == "Matic"
-        and entity.device_info["model"] == "Robot"
-        and "model_id" not in entity.device_info
+        device_field(entity.device_info, "manufacturer") == "Matic"
+        and device_field(entity.device_info, "model") == "Robot"
+        and device_field(entity.device_info, "model_id") is None
         for entity in entities
     )
 
@@ -2320,13 +2321,13 @@ async def test_idle_map_pages_do_not_toggle_floor_bound_buttons(
 def test_unnamed_robot_device_uses_the_translated_fallback_name() -> None:
     entry = _entry()
     session = entry.runtime_data.session
-    assert MaticEntity(entry).device_info["name"] == "Test Robot"
+    assert device_field(MaticEntity(entry).device_info, "name") == "Test Robot"
 
     session.info = replace(session.info, name="", hostname="matic-ab12.local.")
     device = MaticEntity(entry).device_info
-    assert "name" not in device
-    assert device["translation_key"] == "robot"
-    assert device["translation_placeholders"] == {"suffix": "ab12"}
+    assert device_field(device, "name") is None
+    assert device_field(device, "translation_key") == "robot"
+    assert device_field(device, "translation_placeholders") == {"suffix": "ab12"}
     strings = json.loads((INTEGRATION / "strings.json").read_text())
     assert strings["device"]["robot"]["name"] == "Matic (Unofficial) {suffix}"
 

@@ -6,6 +6,7 @@ import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 
+from tests.ha_versions import redirect_store
 from tests.test_photo_library import _id, _library, _snap
 
 
@@ -17,7 +18,7 @@ async def test_blocked_photo_index_rolls_back_and_retries(tmp_path):
     blocked = tmp_path / "private-blocked"
     blocked.write_text("not a directory")
     original = library._store.path
-    library._store.path = str(blocked / "index")
+    redirect_store(library._store, blocked / "index")
     library._schedule_retry = Mock()
     try:
         with pytest.raises(
@@ -28,7 +29,7 @@ async def test_blocked_photo_index_rolls_back_and_retries(tmp_path):
         assert not library.photo(_id(1)).starred
         library._schedule_retry.assert_called_once()
     finally:
-        library._store.path = original
+        redirect_store(library._store, original)
         await library.async_shutdown()
 
 
@@ -43,7 +44,7 @@ async def test_background_blocked_storage_redacts(tmp_path, caplog, callback):
     store = RaisingStore(hass, 1, "test.private")
     blocked = tmp_path / "private-blocked"
     blocked.write_text("not a directory")
-    store.path = str(blocked / "index")
+    redirect_store(store, blocked / "index")
     store._data = {"version": 1, "key": "test.private", "data": {}}
     if callback == "_async_callback_final_write":
         await store._async_callback_final_write(None)

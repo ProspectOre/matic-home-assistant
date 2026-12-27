@@ -6,9 +6,10 @@ from homeassistant import config_entries
 from homeassistant.components.repairs.const import FlowType
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import device_registry as dr
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.matic_robot import config_flow as flow_module
+from custom_components.matic_robot.config_flow import MaticRobotConfigFlow
 from custom_components.matic_robot.const import (
     CONF_CERTIFICATE_FINGERPRINT,
     CONF_HOSTNAME,
@@ -39,7 +40,11 @@ def _local_adapter(monkeypatch) -> None:
 
 def _entry(hass) -> MockConfigEntry:
     entry = MockConfigEntry(
-        domain=DOMAIN, title="Kitchen", unique_id="synthetic-serial", data=ENTRY_DATA
+        domain=DOMAIN,
+        title="Kitchen",
+        unique_id="synthetic-serial",
+        data=ENTRY_DATA,
+        minor_version=MaticRobotConfigFlow.MINOR_VERSION,
     )
     entry.add_to_hass(hass)
     return entry

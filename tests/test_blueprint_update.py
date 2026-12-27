@@ -14,6 +14,7 @@ from custom_components.matic_robot.blueprint_update import (
     async_check_blueprints,
 )
 from custom_components.matic_robot.const import DOMAIN
+from tests.ha_versions import repairs_flows
 
 VACUUM = "vacuum.matic"
 SOURCE = (
@@ -150,7 +151,7 @@ async def test_blueprint_fix_switches_imported_copies_to_run_plan(
     assert issue.translation_placeholders == {
         "blueprints": "Matic: mapping, Matic: template"
     }
-    flows = hass.data["repairs"]["flow_manager"]
+    flows = repairs_flows(hass)
     form = await flows.async_init(DOMAIN, data={"issue_id": BLUEPRINT_ISSUE_ID})
     assert form["step_id"] == "confirm"
     assert form["description_placeholders"] == issue.translation_placeholders

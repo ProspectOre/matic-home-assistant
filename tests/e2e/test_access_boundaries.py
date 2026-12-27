@@ -11,12 +11,12 @@ from homeassistant.auth.models import Group, User
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, Unauthorized
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant_custom_component.common import (
+from pytest_homeassistant.common import (
     CLIENT_ID,
     MockConfigEntry,
     MockUser,
 )
-from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
+from pytest_homeassistant.typing import ClientSessionGenerator
 
 from custom_components.matic_robot.const import DOMAIN
 from custom_components.matic_robot.photo_links import photo_url

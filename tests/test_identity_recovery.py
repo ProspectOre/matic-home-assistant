@@ -14,7 +14,7 @@ import pytest
 from homeassistant import config_entries
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import issue_registry as ir
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.matic_robot import config_flow as flow_module
 from custom_components.matic_robot.bluetooth_pairing import (
@@ -114,7 +114,11 @@ class _Client:
 def robot(hass, monkeypatch):
     """A configured robot whose certificate changed, with its identity Repair."""
     entry = MockConfigEntry(
-        domain=DOMAIN, title="Kitchen", unique_id=SERIAL, data=ENTRY_DATA
+        domain=DOMAIN,
+        title="Kitchen",
+        unique_id=SERIAL,
+        data=ENTRY_DATA,
+        minor_version=MaticRobotConfigFlow.MINOR_VERSION,
     )
     entry.add_to_hass(hass)
     issue_id = f"robot_identity_changed_{entry.entry_id}"

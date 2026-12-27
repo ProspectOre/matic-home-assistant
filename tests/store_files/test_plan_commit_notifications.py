@@ -8,9 +8,9 @@ import logging
 import threading
 
 import pytest
-from homeassistant.helpers.storage import Store
 
 from custom_components.matic_robot.plans import CleaningPlanManager
+from tests.ha_versions import Write, hook_every_writer
 
 SERIAL = "synthetic-commit-robot"
 PEER = "synthetic-commit-peer"
@@ -56,18 +56,19 @@ async def test_cancelled_plan_before_owned_admission_does_not_mutate(
     await manager.async_load()
     writes = 0
     write_payloads: list[str] = []
-    original_write = Store._write_prepared_data
 
-    def count_writes(store, mode: str, payload: str | bytes) -> None:
+    def count_writes(
+        key: str, mode: str, payload: str | bytes, original_write: Write
+    ) -> None:
         nonlocal writes
-        if store is manager.repository.store:
+        if key == manager.repository.store.key:
             writes += 1
             write_payloads.append(
                 payload.decode() if isinstance(payload, bytes) else payload
             )
-        original_write(store, mode, payload)
+        original_write(mode, payload)
 
-    monkeypatch.setattr(Store, "_write_prepared_data", count_writes)
+    hook_every_writer(monkeypatch, count_writes)
     held = (
         manager.repository.state_lock(SERIAL)
         if held_lock == "state"
@@ -118,13 +119,14 @@ async def test_cancelled_plan_waiter_drains_owned_real_store_commit_before_peer(
     peer_store_call = asyncio.Event()
     release_write = threading.Event()
     write_payloads: list[tuple[str, dict]] = []
-    original_write = Store._write_prepared_data
     original_async_save = manager.repository.store.async_save
     first_write_paused = False
 
-    def pause_target_write(store, mode: str, payload: str | bytes) -> None:
+    def pause_target_write(
+        key: str, mode: str, payload: str | bytes, original_write: Write
+    ) -> None:
         nonlocal first_write_paused
-        if store is manager.repository.store:
+        if key == manager.repository.store.key:
             envelope = json.loads(payload)
             write_payloads.append((mode, envelope))
             if not first_write_paused:
@@ -133,18 +135,18 @@ async def test_cancelled_plan_waiter_drains_owned_real_store_commit_before_peer(
                 if not release_write.wait(timeout=30):
                     raise TimeoutError("test did not release the real Store write")
                 try:
-                    original_write(store, mode, payload)
+                    original_write(mode, payload)
                 finally:
                     loop.call_soon_threadsafe(write_finished.set)
                 return
-        original_write(store, mode, payload)
+        original_write(mode, payload)
 
     async def observe_async_save(data) -> None:
         if PEER in data.get("robots", {}):
             peer_store_call.set()
         await original_async_save(data)
 
-    monkeypatch.setattr(Store, "_write_prepared_data", pause_target_write)
+    hook_every_writer(monkeypatch, pause_target_write)
     monkeypatch.setattr(manager.repository.store, "async_save", observe_async_save)
 
     target_waiter = asyncio.create_task(

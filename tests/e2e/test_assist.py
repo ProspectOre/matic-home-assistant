@@ -16,7 +16,7 @@ from homeassistant.components.homeassistant.exposed_entities import (
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.helpers import llm
 from homeassistant.setup import async_setup_component
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.matic_robot import slam_map_store
 from custom_components.matic_robot.slam_view_data import catalog_entry_projection
