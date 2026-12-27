@@ -1040,6 +1040,7 @@
     "v4_schedule_skipped_blocked": "The plan needs attention.",
     "v4_schedule_skipped_limit": "Its rooms had reached their daily limit.",
     "v4_schedule_plan_off": "This plan is paused, so it won't start.",
+    "v4_schedule_plan_replaced": "Turned off: an older version saved this plan again. Check the plan, then turn this on.",
     "v4_schedule_skipped": "Skipped {when}.",
     "v4_setting_busy": "Available when cleaning stops",
     "v4_count_app_cleans": "Count app-started cleans",

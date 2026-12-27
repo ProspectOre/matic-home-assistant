@@ -47,6 +47,7 @@ def _manager(token: int | None = 23) -> SimpleNamespace:
             repository=SimpleNamespace(async_save_fences=AsyncMock()),
         ),
         ledger=SimpleNamespace(async_mark_run_docked=AsyncMock(return_value=True)),
+        stop_notes=SimpleNamespace(async_note=AsyncMock()),
     )
 
 

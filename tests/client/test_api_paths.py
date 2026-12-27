@@ -1894,7 +1894,9 @@ async def test_custom_coverage_preflights_a_managed_session_before_sending(
         order.append("preflight")
         return b""
 
-    async def send(payload, *, command_name) -> None:
+    async def send(payload, *, command_name, before_send=None) -> None:
+        if before_send is not None:
+            await before_send()
         order.append(command_name)
 
     client._async_require_idle_native_session = AsyncMock(side_effect=preflight)
@@ -1911,7 +1913,7 @@ async def test_custom_coverage_preflights_a_managed_session_before_sending(
     )
 
     assert order == (
-        ["preflight", "admission", "START_CUSTOM_COVERAGE"]
+        [*("preflight", "admission") * 2, "START_CUSTOM_COVERAGE"]
         if managed
         else ["START_CUSTOM_COVERAGE"]
     )

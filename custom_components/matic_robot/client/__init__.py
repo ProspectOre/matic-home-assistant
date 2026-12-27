@@ -134,7 +134,7 @@ from .supervisor import WatchStatus
 from .tiptoe_codec import Tiptoe, TiptoeField, decode_tiptoe
 from .tls import PeerIdentity, async_fetch_peer_certificate, validate_certificate
 from .wire import uuid_string, wire_shape
-from .zone_edits import EditableZoneKind
+from .zone_edits import EditableZoneKind, ZoneChangedError
 from .zones import (
     MAX_ZONES,
     DrawnZone,
@@ -232,6 +232,7 @@ __all__ = [
     "UserCommand",
     "WatchStatus",
     "WeeklyTime",
+    "ZoneChangedError",
     "ZoneKind",
     "apply_coverage_tile",
     "async_confirm_readback",

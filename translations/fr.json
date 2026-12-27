@@ -1024,6 +1024,7 @@
   "The plan needs attention.": "Le plan demande votre attention.",
   "Its rooms had reached their daily limit.": "Ses pièces avaient atteint leur limite quotidienne.",
   "This plan is paused, so it won't start.": "Ce plan est en pause, il ne démarrera donc pas.",
+  "Turned off: an older version saved this plan again. Check the plan, then turn this on.": "Désactivé : une ancienne version a enregistré ce plan à nouveau. Vérifiez le plan, puis réactivez ceci.",
   "Skipped {when}.": "Ignoré : {when}.",
   "Available when cleaning stops": "Disponible à la fin du nettoyage",
   "Count app-started cleans": "Compter les nettoyages lancés dans l’app",

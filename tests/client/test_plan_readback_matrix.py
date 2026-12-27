@@ -186,7 +186,7 @@ async def test_actual_client_verifies_each_configuration_and_stops_corruption(
     started_identity = b""
     update = b""
 
-    async def send(payload, *, command_name):
+    async def send(payload, *, command_name, before_send=None):
         nonlocal identity, started_identity, update
         if command_name == "START_COVERAGE":
             started_identity = first_bytes(_coverage(payload), 6)

@@ -30,6 +30,7 @@ from .tls import validate_certificate
 MAX_HERMES_MESSAGE_BYTES = 16 * 1024 * 1024
 # A ping the robot has not answered after this long means the link is dead.
 KEEPALIVE_TIMEOUT_SECONDS = 10.0
+LOOKUP_TIMEOUT_SECONDS = 5.0
 # The robot ends a connection at its 1,000th request and fails what is in
 # flight. The gap leaves room for what is sent while a replacement is dialed.
 REQUEST_BUDGET = 900
@@ -223,11 +224,14 @@ async def async_connection_candidates(
     candidates: list[tuple[int, str]] = []
     if hostname:
         try:
-            addresses = await asyncio.get_running_loop().getaddrinfo(
-                hostname.rstrip("."),
-                port,
-                type=socket.SOCK_STREAM,
-            )
+            # A resolver without an answer can keep its caller waiting a long time.
+            # Its TimeoutError is an OSError, so the saved address comes next.
+            async with asyncio.timeout(LOOKUP_TIMEOUT_SECONDS):
+                addresses = await asyncio.get_running_loop().getaddrinfo(
+                    hostname.rstrip("."),
+                    port,
+                    type=socket.SOCK_STREAM,
+                )
         except OSError:
             addresses = []
         for family, _type, _protocol, _canonical_name, sockaddr in addresses:

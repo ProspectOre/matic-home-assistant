@@ -405,10 +405,16 @@ async def async_send_stop(
     """
     session = entry.runtime_data.session
     transmitted = False
+    note: asyncio.Task[None] | None = None
 
     def mark_transmitted() -> None:
-        nonlocal transmitted
+        nonlocal transmitted, note
         transmitted = True
+        if run_id is not None:
+            # The plan file can take seconds. Until then this tells a restart.
+            note = asyncio.create_task(
+                manager.stop_notes.async_note(serial_number, run_id)
+            )
         mark_stop_transmitted()
         session.visit.end()
         manager.control.mark_stop_pending(serial_number, run_id=run_id)
@@ -422,6 +428,8 @@ async def async_send_stop(
     finally:
         if transmitted:
             await manager.control.repository.async_save_fences(serial_number)
+        if note is not None:
+            await note
     await session.heartbeat.async_request_refresh()
 
 

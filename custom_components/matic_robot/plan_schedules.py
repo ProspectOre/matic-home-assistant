@@ -11,7 +11,7 @@ import asyncio
 import hashlib
 import json
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any, Literal, cast
@@ -36,6 +36,7 @@ from .native_schedules import (
     weekly_starts,
 )
 from .occupancy import entry_vacuum_entity_id
+from .plan_identity import async_identify_plan, plan_identities
 from .plan_model import PlanRoomsHeldError, plan_setting
 from .plan_storage import PlanRaisingStore
 from .scheduled_start import (
@@ -67,6 +68,7 @@ type StartResult = Literal["starting", "started", "skipped"]
 type SkipReason = Literal[
     "missed",
     "interrupted",
+    "plan_replaced",
     "not_started",
     "unconfirmed",
     "robot_unavailable",
@@ -113,6 +115,9 @@ class PlanSchedule:
     last_before_claim: LastStart | None = field(default=None, kw_only=True)
     waiting_at: datetime | None = None
     waiting_reason: SkipReason | None = None
+    # Which plan of that ID; see ``plan_identity``. A schedule saved without
+    # one takes its plan's at the next look.
+    plan_identity: str | None = None
 
     @property
     def revision(self) -> str:
@@ -122,11 +127,13 @@ class PlanSchedule:
 
     @property
     def completed(self) -> LastStart | None:
-        return (
+        """The last result that an edit keeps."""
+        last = (
             self.last_before_claim
             if self.last and self.last.result == "starting"
             else self.last
         )
+        return None if last and last.reason == "plan_replaced" else last
 
     def edited(self, **changes: Any) -> PlanSchedule:
         return replace(
@@ -138,6 +145,19 @@ class PlanSchedule:
             waiting_reason=None,
             **changes,
         )
+
+    def replaced(self, identity: str | None) -> bool:
+        """Whether this is on for another plan than the one with ``identity``."""
+        return self.enabled and self.plan_identity not in (None, identity)
+
+    def matched(self, identity: str | None) -> PlanSchedule:
+        """Take the plan's identity if there was none, and turn off a stale row."""
+        if self.plan_identity is None:
+            return replace(self, plan_identity=identity)
+        if not self.replaced(identity):
+            return self
+        last = LastStart(dt_util.utcnow(), "skipped", "plan_replaced")
+        return replace(self.edited(enabled=False), last=last)
 
     def due_at(self, now: datetime) -> datetime | None:
         """Return the latest start that is neither settled nor still to come."""
@@ -268,6 +288,7 @@ class PlanSchedules:
         *,
         schedule_id: str | None = None,
         revision: str | None = None,
+        plan_identity: str | None = None,
     ) -> None:
         """Adding a time turns it on. Editing a time keeps its switch."""
         weekdays = tuple(day for day in WEEKDAY_NUMBERS if day in weekdays)
@@ -288,14 +309,16 @@ class PlanSchedules:
                     minute,
                 ):
                     rows[item.schedule_id] = item.edited(
-                        enabled=enabled or item.enabled
+                        enabled=enabled or item.enabled, plan_identity=plan_identity
                     )
                     await self._async_replace(rows)
                     return
             if len(rows) >= MAX_PLAN_SCHEDULES:
                 raise ValueError("too many plan schedules")
             if before and before.plan_id == plan_id:
-                row = before.edited(weekdays=weekdays, minute=minute)
+                row = before.edited(
+                    weekdays=weekdays, minute=minute, plan_identity=plan_identity
+                )
             else:
                 row = PlanSchedule(
                     schedule_id or uuid4().hex,
@@ -305,20 +328,34 @@ class PlanSchedules:
                     enabled,
                     dt_util.utcnow(),
                     before.completed if before else None,
+                    plan_identity=plan_identity,
                 )
             await self._async_replace({**self._schedules, row.schedule_id: row})
 
     async def async_set_enabled(
-        self, schedule: PlanSchedule, enabled: bool, *, revision: str | None = None
+        self,
+        schedule: PlanSchedule,
+        enabled: bool,
+        *,
+        revision: str | None = None,
+        plan_identity: str | None = None,
     ) -> None:
+        """Turning one on is for the plan there is now, ``plan_identity``."""
         async with self._lock:
-            current = self._current(schedule.schedule_id, revision)
-            await self._async_replace(
-                {
-                    **self._schedules,
-                    current.schedule_id: current.edited(enabled=enabled),
-                }
-            )
+            row = self._current(schedule.schedule_id, revision).edited(enabled=enabled)
+            if enabled:
+                row = replace(row, plan_identity=plan_identity)
+            await self._async_replace({**self._schedules, row.schedule_id: row})
+
+    async def async_match_plans(self, identities: Mapping[str, str | None]) -> None:
+        """Turn off a schedule whose plan was replaced by another of that ID."""
+        async with self._lock:
+            rows = {
+                item.schedule_id: item.matched(identities.get(item.plan_id))
+                for item in self.all
+            }
+            if rows != self._schedules:
+                await self._async_replace(rows)
 
     async def async_put(
         self, schedule: PlanSchedule, *, last: LastStart | None = None
@@ -539,15 +576,29 @@ class PlanScheduleRunner:
         plans = self._plan_ids()
         deleted = self._known_plans - plans
         self._known_plans = plans
+        identities = plan_identities(self._plans.repository, self._serial)
         # A pending save is not visible in all until its write succeeds.
-        if deleted or any(item.plan_id not in plans for item in self._schedules.all):
-            self._entry.async_create_task(self._hass, self._async_prune())
+        if deleted or any(
+            item.plan_id not in plans
+            or item.plan_identity is None
+            or item.replaced(identities.get(item.plan_id))
+            for item in self._schedules.all
+        ):
+            self._entry.async_create_task(self._hass, self._async_settle_plans())
 
-    async def _async_prune(self) -> None:
+    async def _async_settle_plans(self) -> None:
+        """Drop the schedules of deleted plans, and match the rest to theirs."""
+        repository = self._plans.repository
         try:
             await self._schedules.async_keep_plans(self._plan_ids)
+            for item in self._schedules.all:
+                if item.plan_identity is None:
+                    await async_identify_plan(repository, self._serial, item.plan_id)
+            await self._schedules.async_match_plans(
+                plan_identities(repository, self._serial)
+            )
         except HomeAssistantError:
-            _LOGGER.error("Could not remove a deleted plan's schedules")
+            _LOGGER.error("Could not match the schedules to the saved plans")
 
     @callback
     def _async_minute(self, now: datetime) -> None:
@@ -583,6 +634,12 @@ class PlanScheduleRunner:
                         await self._schedules.async_delete(
                             schedule.schedule_id, revision=schedule.revision
                         )
+                    elif schedule.replaced(
+                        plan_identities(self._plans.repository, self._serial).get(
+                            schedule.plan_id
+                        )
+                    ):
+                        await self._async_settle_plans()
                     elif await self._async_due(schedule, at, now):
                         break
                 except HomeAssistantError:
@@ -708,7 +765,9 @@ class PlanScheduleRunner:
             return "robot_unavailable"
         if self._busy(now):
             return "robot_busy"
-        if session.state.value.operational.blocking_error_codes:
+        operational = session.state.value.operational
+        # An open lid stops no clean under way, but nothing new starts under one.
+        if operational.blocking_error_codes or operational.lid_open:
             return "robot_problem"
         return self._plan_obstacle(plan_id, vacuum)
 
@@ -814,6 +873,7 @@ def _decode(data: Any) -> PlanSchedule | None:
             if data.get("waiting_at")
             else None,
             cast(SkipReason | None, data.get("waiting_reason")),
+            data.get("plan_identity"),
         )
     except KeyError, TypeError, ValueError:
         return None

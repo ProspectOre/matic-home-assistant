@@ -17,6 +17,8 @@ from .plan_schema import MissingRoom, RunTarget
 from .room_identity import recreated_rooms
 from .room_identity import room_cadence_identity as room_cadence_identity
 
+# The private field that tells a plan from another with its ID; see plan_identity.
+SCHEDULE_IDENTITY = "schedule_identity"
 _PLAN_FLOOR_TOKEN_DOMAIN = b"matic-managed-plan-floor-v2\0"
 
 
@@ -76,6 +78,8 @@ def normalize_plan_smart_stop(
     legacy_enabled = plan.get("finish_current_room")
     legacy_threshold = plan.get("finish_current_room_threshold")
     inherited = inherited_plan if isinstance(inherited_plan, Mapping) else {}
+    if SCHEDULE_IDENTITY in inherited:
+        normalized[SCHEDULE_IDENTITY] = inherited[SCHEDULE_IDENTITY]
     inherited_rooms = inherited.get("rooms")
     prior_rooms = {
         str(room["room_id"]): room

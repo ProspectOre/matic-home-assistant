@@ -42,6 +42,7 @@ from .room_identity import room_cadence_identity as room_cadence_identity
 from .run_control import (
     RunControl,
 )
+from .stop_notes import StopNotes
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -59,6 +60,7 @@ class CleaningPlanManager:
         )
         self.history = PlanHistory(self.repository, self.catalog, self.control)
         self.recovery = PlanRecovery(self.repository, self.control, self.ledger)
+        self.stop_notes = StopNotes(hass)
         self.planning = ExecutionPlanner(self.catalog, self.cadence, self.repository)
         # Reviewed one-time outlines live only for the active HA process. They
         # are never part of the durable plan or area catalog.
@@ -67,6 +69,7 @@ class CleaningPlanManager:
     async def async_load(self) -> None:
         """Load current room-native state and recover interrupted work."""
         stored = await self.repository.store.async_load()
+        await self.stop_notes.async_load()
         data = stored if isinstance(stored, dict) else self.repository.empty_data()
         recovered = stored is not None and not isinstance(stored, dict)
         robots = data.get("robots")
@@ -81,6 +84,7 @@ class CleaningPlanManager:
                 recovered = True
                 continue
             recovered = plan_state.parse_robot(robot) or recovered
+            recovered = self.stop_notes.restore(serial_number, robot) or recovered
             run = stored_last_run(robot)
             if run is not None and run.running:
                 # Loading writes the loaded records directly: no commit is open.
@@ -222,6 +226,7 @@ class CleaningPlanManager:
             allow_removed=True,
             allow_closed=True,
         )
+        await self.stop_notes.async_remove(serial_number)
 
 
 async def async_get_plan_manager(hass: HomeAssistant) -> CleaningPlanManager:

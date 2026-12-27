@@ -10,8 +10,8 @@ import asyncio
 import hashlib
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from time import monotonic
-from typing import TYPE_CHECKING
+from time import time
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from google.protobuf.message import DecodeError
@@ -98,6 +98,41 @@ class ScheduleEditor:
         # The state each unconfirmed flip asked for, and until when it may still land.
         self._unconfirmed: dict[bytes, tuple[bool, float]] = {}
         self._new_keys: dict[ScheduleKind, tuple[int, bytes]] = {}
+        self._save: Callable[[dict[str, Any]], Awaitable[None]] | None = None
+        self._saved: dict[str, Any] = {}
+
+    def restore(
+        self,
+        saved: dict[str, Any] | None,
+        save: Callable[[dict[str, Any]], Awaitable[None]],
+    ) -> None:
+        """Take over the edits an earlier run left unconfirmed; keep new ones.
+
+        Without them, trying an edit again after a reload would add a second
+        schedule, or flip one back that the first try is still about to flip.
+        """
+        self._save = save
+        self._saved = saved or {}
+        for name, (mission_id, key) in self._saved.get("new", {}).items():
+            self._new_keys[ScheduleKind[name]] = (mission_id, bytes.fromhex(key))
+        for key, (enabled, until) in self._saved.get("flips", {}).items():
+            self._unconfirmed[bytes.fromhex(key)] = (enabled, until)
+
+    async def _async_remember(self) -> None:
+        """Save what a retry has to know, before the robot can get the edit."""
+        pending = {
+            "new": {
+                kind.name: [mission_id, key.hex()]
+                for kind, (mission_id, key) in self._new_keys.items()
+            },
+            "flips": {
+                key.hex(): [enabled, until]
+                for key, (enabled, until) in self._unconfirmed.items()
+            },
+        }
+        if self._save is not None and pending != self._saved:
+            self._saved = pending
+            await self._save(pending)
 
     async def _async_entries(self, kind: ScheduleKind) -> dict[bytes, bytes]:
         entries = await self._client.async_get_tracked_collection_entries(
@@ -107,6 +142,7 @@ class ScheduleEditor:
         stored = {entry.key: entry.value for entry in entries}
         if kind in self._new_keys and self._new_keys[kind][1] in stored:
             del self._new_keys[kind]
+            await self._async_remember()
         return stored
 
     async def async_read(self, kind: ScheduleKind) -> tuple[StoredSchedule, ...]:
@@ -159,9 +195,10 @@ class ScheduleEditor:
                     raise ScheduleArrivedError("An earlier schedule was added")
                 return True
 
-            if retried and arrived(await self._async_entries(kind)):
-                return
-            await self._async_save(kind, key, event, arrived, new=True)
+            if not (retried and arrived(await self._async_entries(kind))):
+                await self._async_remember()
+                await self._async_save(kind, key, event, arrived, new=True)
+            await self._async_remember()
 
     async def async_set_enabled(self, key: bytes, revision: str, enabled: bool) -> None:
         """Turn the schedule on or off if it is still the one at ``revision``."""
@@ -210,7 +247,7 @@ class ScheduleEditor:
         async with self._lock:
             entries = await self._async_entries(kind)
             current = unchanged.require(kind, entries)
-            self._require_settled(current)
+            await self._async_require_settled(current)
             if not current.editable:
                 raise ScheduleChangedError("The schedule can't be read in full")
             try:
@@ -244,17 +281,20 @@ class ScheduleEditor:
 
         await self._async_edit(kind, kind.encode_save(key, event), shown, check)
 
-    def _require_settled(self, current: StoredSchedule) -> None:
+    async def _async_require_settled(self, current: StoredSchedule) -> None:
         """Refuse an edit while an earlier flip of this schedule may still land."""
         held = self._unconfirmed.get(current.key)
         if held is None:
             return
         wanted, until = held
-        if current.enabled is not wanted and monotonic() < until:
+        # A clock set back since then can't hold the schedule for longer.
+        left = until - time()
+        if current.enabled is not wanted and 0 < left <= _UNCONFIRMED_HOLD_SECONDS:
             raise ScheduleUnconfirmedError(
                 "An earlier change to this schedule is not confirmed yet"
             )
         del self._unconfirmed[current.key]
+        await self._async_remember()
 
     async def _async_toggle(self, key: bytes, revision: str, enabled: bool) -> None:
         kind = ScheduleKind.CLEANING
@@ -265,20 +305,34 @@ class ScheduleEditor:
             stored = _stored(kind, key, (await self._async_entries(kind)).get(key, b""))
             return stored is not None and stored.enabled is enabled
 
+        may_have_been_sent = False
+
         def check(entries: dict[bytes, bytes]) -> None:
+            nonlocal may_have_been_sent
             unchanged.require(kind, entries)
-            # Held from before the send, so a cancelled request holds it too.
-            self._unconfirmed[key] = (enabled, monotonic() + _UNCONFIRMED_HOLD_SECONDS)
+            may_have_been_sent = True
 
         async with self._lock:
             current = unchanged.require(kind, await self._async_entries(kind))
-            self._require_settled(current)
+            await self._async_require_settled(current)
             if current.enabled is enabled:
                 return
             if not current.editable:
                 raise ScheduleChangedError("The schedule's state is unknown")
-            await self._async_edit(kind, bytes_field(kind.toggle, key), shown, check)
-            self._unconfirmed.pop(key, None)
+            # Held from before the send, so a cancelled request holds it too.
+            self._unconfirmed[key] = (enabled, time() + _UNCONFIRMED_HOLD_SECONDS)
+            await self._async_remember()
+            try:
+                await self._async_edit(
+                    kind, bytes_field(kind.toggle, key), shown, check
+                )
+            except BaseException:
+                if not may_have_been_sent:
+                    del self._unconfirmed[key]
+                    await self._async_remember()
+                raise
+            del self._unconfirmed[key]
+            await self._async_remember()
 
     async def _async_edit(
         self,

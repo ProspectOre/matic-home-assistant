@@ -116,6 +116,7 @@ class FloorSegmentCatalog:
             entity_entry.options.get("vacuum", {}) if entity_entry else {}
         )
         if stored is not None and _FLOOR_SCOPE_OPTION not in options:
+            self._match_scope(options.get("last_seen_segments"))
             return
         catalog = self._catalog
         copy = {
@@ -154,6 +155,28 @@ class FloorSegmentCatalog:
                     if key != _FLOOR_SCOPE_OPTION
                 },
             )
+
+    def _match_scope(self, active_segments: object) -> None:
+        """Bind the active mapping to the floor whose rooms it has.
+
+        Home Assistant saves that mapping on its own, some seconds after a floor
+        swap. A crash in between leaves it with one floor and our scope with the
+        other, and the next swap would then file it under the wrong floor.
+        """
+        active = _segments_from_payload(active_segments)
+        if not active:
+            return
+        signature = _segment_signature(active)
+        scopes = [
+            scope
+            for scope, floor in _floor_catalogs(self._catalog).items()
+            if _segment_signature(
+                _segments_from_payload(floor.get("last_seen_segments")) or []
+            )
+            == signature
+        ]
+        if scopes and self._catalog.get(_FLOOR_SCOPE_OPTION) not in scopes:
+            self._catalog[_FLOOR_SCOPE_OPTION] = scopes[0]
 
     def _stored(self) -> dict[str, Any]:
         self._unsaved = False
@@ -209,8 +232,17 @@ class FloorSegmentCatalog:
         """Save the catalogs and give core the active floor's mapping."""
         catalog = {key: options[key] for key in _CATALOG_OPTIONS if key in options}
         if catalog != self._catalog:
+            swapped = catalog.get(_FLOOR_SCOPE_OPTION) != self._catalog.get(
+                _FLOOR_SCOPE_OPTION
+            )
             self._catalog = deepcopy(catalog)
-            self._save_later()
+            if swapped:
+                # The options below lose the other floor's mapping, so the copy
+                # of it here is written first: they are saved seconds later.
+                self._unsaved = True
+                self._store.async_delay_save(self._stored, 0)
+            else:
+                self._save_later()
         current: Mapping[str, Any] = entity_entry.options.get("vacuum", {})
         core = {
             key: value for key, value in current.items() if key not in _CORE_OPTIONS
