@@ -56,7 +56,11 @@ jobs:
               helper=pytest-homeassistant-custom-component
               uv pip install "homeassistant==$(jq -r .homeassistant hacs.json)" "$helper" ;;
             current) uv pip install --upgrade --prerelease disallow "$helper" ;;
-            beta) uv pip install --upgrade 'homeassistant>=0.0.0b0' "$helper>=0.0.0b0" ;;
+            beta)
+              # Betas of the helper too, from the first release under Home
+              # Assistant: the name's older 0.1 releases are unrelated.
+              helper="$helper>=2026.11.0b0"
+              uv pip install --upgrade 'homeassistant>=0.0.0b0' "$helper" ;;
             dev)
               commit=$(git ls-remote "${core#git+}" refs/heads/dev | cut -f1)
               helper="$helper @ $core@$commit#subdirectory=packages/pytest-homeassistant"

@@ -2325,9 +2325,9 @@ def test_unnamed_robot_device_uses_the_translated_fallback_name() -> None:
 
     session.info = replace(session.info, name="", hostname="matic-ab12.local.")
     device = MaticEntity(entry).device_info
-    assert "name" not in device
-    assert device["translation_key"] == "robot"
-    assert device["translation_placeholders"] == {"suffix": "ab12"}
+    assert device_field(device, "name") is None
+    assert device_field(device, "translation_key") == "robot"
+    assert device_field(device, "translation_placeholders") == {"suffix": "ab12"}
     strings = json.loads((INTEGRATION / "strings.json").read_text())
     assert strings["device"]["robot"]["name"] == "Matic (Unofficial) {suffix}"
 
