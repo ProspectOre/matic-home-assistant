@@ -28,6 +28,7 @@ from pytest_homeassistant.common import (
 from custom_components.matic_robot.client import tls
 from custom_components.matic_robot.client.api import MaticHermesClient
 from custom_components.matic_robot.client.auth import HermesCredential
+from custom_components.matic_robot.config_flow import MaticRobotConfigFlow
 from custom_components.matic_robot.const import DOMAIN
 
 from .hermes_sim import (
@@ -127,7 +128,7 @@ def config_entry(
         unique_id=simulator.robot.serial_number,
         data=entry_data(simulator, credential),
         version=1,
-        minor_version=3,
+        minor_version=MaticRobotConfigFlow.MINOR_VERSION,
     )
 
 

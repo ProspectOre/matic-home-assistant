@@ -6,7 +6,6 @@ import asyncio
 from typing import Any
 
 import pytest
-from homeassistant.components.repairs.issue_handler import RepairsFlowManager
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import ServiceValidationError
@@ -17,6 +16,7 @@ from homeassistant.setup import async_setup_component
 from custom_components.matic_robot.area_binding import binding_for_area
 from custom_components.matic_robot.area_binding_formats import AREA_SCHEMA_VERSION
 from custom_components.matic_robot.const import DOMAIN
+from tests.ha_versions import repairs_flows
 
 from .hermes_sim import Phase, SimulatedRobot
 from .plan_run import VACUUM, PlanRun
@@ -187,7 +187,7 @@ async def test_an_automation_that_names_none_of_several_plans_is_reported(
 
     # Confirming the Repair clears it.
     assert await async_setup_component(hass, "repairs", {})
-    flows: RepairsFlowManager = hass.data["repairs"]["flow_manager"]
+    flows = repairs_flows(hass)
     form = await flows.async_init(DOMAIN, data={"issue_id": issue.issue_id})
     assert (form["type"], form["step_id"]) == (FlowResultType.FORM, "confirm")
     done = await flows.async_configure(form["flow_id"], {})

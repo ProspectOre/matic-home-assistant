@@ -1034,7 +1034,10 @@ async def _options_entry(hass, *, options: dict[str, object] | None = None):
         },
     )
     entry = MockConfigEntry(
-        domain=DOMAIN, data={}, options={} if options is None else options
+        domain=DOMAIN,
+        minor_version=MaticRobotConfigFlow.MINOR_VERSION,
+        data={},
+        options=options or {},
     )
     entry.runtime_data = SimpleNamespace(
         session=SimpleNamespace(

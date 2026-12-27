@@ -114,7 +114,11 @@ class _Client:
 def robot(hass, monkeypatch):
     """A configured robot whose certificate changed, with its identity Repair."""
     entry = MockConfigEntry(
-        domain=DOMAIN, title="Kitchen", unique_id=SERIAL, data=ENTRY_DATA
+        domain=DOMAIN,
+        title="Kitchen",
+        unique_id=SERIAL,
+        data=ENTRY_DATA,
+        minor_version=MaticRobotConfigFlow.MINOR_VERSION,
     )
     entry.add_to_hass(hass)
     issue_id = f"robot_identity_changed_{entry.entry_id}"

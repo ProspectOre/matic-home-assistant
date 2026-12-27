@@ -1,16 +1,23 @@
 """Reach the parts of Home Assistant that moved between supported versions.
 
-2026.12 moved the Store's file writer into a file object the store holds and
-made device infos dataclasses. These helpers work on every supported version.
+2026.12 moved the Store's file writer into a file object the store holds, made
+device infos dataclasses, gave repairs a data class of its own and moved event
+entities out of the event component's main module. These helpers work on every
+supported version.
 """
 
 from __future__ import annotations
 
+import sys
 from collections.abc import Callable
 from pathlib import Path
+from types import ModuleType
 from typing import Any
 
 import pytest
+from homeassistant.components.event import EventEntity
+from homeassistant.components.repairs import RepairsFlowManager
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
 
 type Write = Callable[[str, str | bytes], None]
@@ -72,3 +79,14 @@ def device_field(info: Any, name: str) -> Any:
 
     value = getattr(info, name)
     return None if value is Undefined else value
+
+
+def repairs_flows(hass: HomeAssistant) -> RepairsFlowManager:
+    """The manager that runs the flow behind a repair."""
+    data: Any = hass.data["repairs"]
+    return data["flow_manager"] if isinstance(data, dict) else data.flow_manager
+
+
+def event_entity_module() -> ModuleType:
+    """The module that reads the clock when an event entity is triggered."""
+    return sys.modules[EventEntity.__module__]

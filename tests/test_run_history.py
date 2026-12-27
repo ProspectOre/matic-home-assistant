@@ -40,8 +40,7 @@ from custom_components.matic_robot.run_trails import (
 )
 from tests.ha_versions import writes_atomically
 
-STARTED = "2026-10-29T16:00:00+00:00"
-ENDED = "2026-10-29T16:40:00+00:00"
+STARTED, ENDED = "2026-10-29T16:00:00+00:00", "2026-10-29T16:40:00+00:00"
 
 
 def _robot() -> dict:
