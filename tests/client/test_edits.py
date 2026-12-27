@@ -248,7 +248,7 @@ async def test_one_empty_list_does_not_prove_the_only_photo_is_gone() -> None:
 async def test_an_empty_list_from_a_lost_link_proves_nothing() -> None:
     client, _sent = _photo_client(_photos(PHOTO), _photos())
     client.async_get_state = AsyncMock(side_effect=TransportError("gone"))
-    with pytest.raises(TransportError):
+    with pytest.raises(PhotoDeletionUnconfirmed):
         await client.async_delete_photo(PHOTO)
 
 

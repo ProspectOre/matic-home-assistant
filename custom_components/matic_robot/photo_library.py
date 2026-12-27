@@ -320,11 +320,14 @@ class PhotoLibrary:
                 await self._async_changed()
             return True
 
-    async def async_clear_from_robot(self, photo_ids: Iterable[str]) -> int:
+    async def async_clear_from_robot(
+        self, photo_ids: Iterable[str], limit: int, allowed: Callable[[], bool]
+    ) -> int:
         """Delete the robot's copies of saved photos and keep the ones here.
 
         Only a photo whose file still matches what the robot sent is deleted,
-        and not one starred or removed here before the robot is told.
+        and not one starred or removed here before the robot is told. At most
+        ``limit`` go, and none once ``allowed`` says no.
         Return how many went, or raise MaticError when the robot doesn't confirm.
         """
         async with self._deleting:
@@ -338,13 +341,14 @@ class PhotoLibrary:
                         for item in photo_ids
                         if self._clearable(item)
                     ],
+                    limit,
                 )
             if not intact or self._closing:
                 return 0
             self._clearing = asyncio.current_task()
             try:
                 cleared = await self._client.async_delete_photos(
-                    intact, wanted=self._clearable
+                    intact, wanted=lambda item: allowed() and self._clearable(item)
                 )
             except OSError as err:
                 raise MaticError("Photo deletion was not confirmed") from err
@@ -366,10 +370,12 @@ class PhotoLibrary:
             and not (record.starred or record.pending_delete)
         )
 
-    def _intact(self, records: list[PhotoRecord]) -> list[str]:
-        """Return the photos whose file is the one the robot sent."""
-        intact = []
+    def _intact(self, records: list[PhotoRecord], limit: int) -> list[str]:
+        """Return the first ``limit`` photos whose file is the one the robot sent."""
+        intact: list[str] = []
         for record in records:
+            if len(intact) == limit:
+                break
             try:
                 data = self._path(record.photo_id).read_bytes()
             except OSError:

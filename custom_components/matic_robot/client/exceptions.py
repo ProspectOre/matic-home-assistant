@@ -63,7 +63,7 @@ class RequestTimeoutError(CannotConnectError):
 
 
 class PhotoDeletionUnconfirmed(RequestTimeoutError):
-    """The robot was told to delete photos and did not show them gone in time."""
+    """The robot was told to delete photos and never showed that they are gone."""
 
 
 class ProtocolError(CannotConnectError):

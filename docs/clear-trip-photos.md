@@ -23,7 +23,7 @@ file no longer matches what the robot sent. It asks the robot to delete the rest
 then reads the robot's photos back: they count as cleared only when the robot lists
 none of them and still lists every other photo it had.
 
-If the robot doesn't confirm, nothing changes in Home Assistant, the log says so,
+If the robot doesn't confirm, or the connection drops after it was told, nothing changes in Home Assistant, the log says so,
 and it tries again a day later. Asking twice deletes nothing more. A robot that
 can't be reached beforehand is tried again an hour later. If the robot is away so
 long that Home Assistant drops its own copy first, the photo stays on the robot,

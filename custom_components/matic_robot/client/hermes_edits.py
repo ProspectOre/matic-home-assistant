@@ -14,6 +14,7 @@ from .commands import (
     encode_room_name,
 )
 from .exceptions import (
+    CannotConnectError,
     EndpointUnsupportedError,
     PhotoDeletionUnconfirmed,
     RequestTimeoutError,
@@ -137,16 +138,23 @@ class HermesEdits(HermesCommands):
         """
         listed, _withdrawn = await self._async_scan_photos(set(photo_ids))
         sent: list[str] = []
-        for photo_id in photo_ids:
-            if wanted(photo_id):
-                await self._connection._async_send_channel_payload(
-                    "delete_instamatic_snap", encode_photo_deletion(photo_id)
-                )
-                sent.append(photo_id)
-        if not sent:
-            return sent
-        chosen = set(sent)
-        others = listed - chosen
+        try:
+            for photo_id in photo_ids:
+                if wanted(photo_id):
+                    await self._connection._async_send_channel_payload(
+                        "delete_instamatic_snap", encode_photo_deletion(photo_id)
+                    )
+                    sent.append(photo_id)
+            if sent:
+                await self._async_confirm_photos_gone(set(sent), listed - set(sent))
+        except CannotConnectError as err:
+            raise PhotoDeletionUnconfirmed(_PHOTO_UNCONFIRMED) from err
+        return sent
+
+    async def _async_confirm_photos_gone(
+        self, chosen: set[str], others: set[str]
+    ) -> None:
+        """Read until the robot shows ``chosen`` gone and still lists ``others``."""
         missing_reads = 0
 
         async def shown() -> bool:
@@ -164,16 +172,12 @@ class HermesEdits(HermesCommands):
             missing_reads += 1
             return missing_reads == _PHOTO_MISSING_READS
 
-        try:
-            await async_confirm_readback(
-                shown,
-                within=_PHOTO_READBACK_TIMEOUT_SECONDS,
-                interval=_EDIT_READBACK_INTERVAL_SECONDS,
-                failure=_PHOTO_UNCONFIRMED,
-            )
-        except RequestTimeoutError as err:
-            raise PhotoDeletionUnconfirmed(_PHOTO_UNCONFIRMED) from err
-        return sent
+        await async_confirm_readback(
+            shown,
+            within=_PHOTO_READBACK_TIMEOUT_SECONDS,
+            interval=_EDIT_READBACK_INTERVAL_SECONDS,
+            failure=_PHOTO_UNCONFIRMED,
+        )
 
     async def _async_scan_photos(self, expected: set[str]) -> tuple[set[str], set[str]]:
         """Return the IDs the robot lists and those it withdraws, without images.

@@ -64,12 +64,18 @@ def async_start_photo_clearing(hass: HomeAssistant, entry: MaticConfigEntry) -> 
     """Check every hour, while the robot is docked, for photos to clear."""
     wait_until: datetime | None = None
 
+    def allowed() -> bool:
+        return bool(entry.options.get(CONF_PHOTO_CLEAR_ROBOT))
+
     async def clear() -> None:
         nonlocal wait_until
         photos = entry.runtime_data.photos
-        chosen = trip_photos_to_clear(photos.records, dt_util.utcnow())
         try:
-            count = await photos.async_clear_from_robot(chosen[:MAX_CLEARED_AT_ONCE])
+            count = await photos.async_clear_from_robot(
+                trip_photos_to_clear(photos.records, dt_util.utcnow()),
+                MAX_CLEARED_AT_ONCE,
+                allowed,
+            )
         except PhotoDeletionUnconfirmed:
             wait_until = dt_util.utcnow() + UNCONFIRMED_WAIT
             _LOGGER.warning(
@@ -86,7 +92,7 @@ def async_start_photo_clearing(hass: HomeAssistant, entry: MaticConfigEntry) -> 
     def check(now: datetime) -> None:
         runtime = entry.runtime_data
         if (
-            entry.options.get(CONF_PHOTO_CLEAR_ROBOT)
+            allowed()
             and (wait_until is None or now >= wait_until)
             and runtime.session.state.value.operational.is_charging
             and not runtime.photo_tours.running
