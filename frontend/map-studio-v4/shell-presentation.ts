@@ -101,7 +101,9 @@ export const statusCopy = (
       : state.holdReason ? t(state.holdReason.key, state.holdReason.fallback) : t("v4_waiting_robot", "Waiting for the robot"));
   const alert = alertCopy(t, state.robotAlert);
   if (state.activity === "problem" || (state.activity === "paused" && alert)) {
-    return alert && held && state.activity === "paused" ? { ...alert, detail: held } : alert || { title: t("v4_robot_help", "Robot needs help"), detail: t("v4_attention_body", "Check for alerts in the Matic app.") };
+    if (alert && state.activity === "paused") return { ...alert, detail: held
+      || (state.robotAlert === "bag_full" && !pausedRunEnded(state) ? t("v4_bag_resume", "Replace the bag and close the lid. Then press Resume.") : alert.detail) };
+    return alert || { title: t("v4_robot_help", "Robot needs help"), detail: t("v4_attention_body", "Check for alerts in the Matic app.") };
   }
   // From the press until the robot turns for home. The backend's fence can hold
   // until just after it docks; the actions it holds say so themselves.
@@ -148,7 +150,8 @@ export const statusCopy = (
   const idle = state.activity === "idle" || state.activity === "docked" || state.activity === "unknown";
   if (held && heldAtRest(state)) return {
     title: state.holdReason === "failed" ? t("v4_check_failed", "Couldn't check the robot") : t("v4_checking_robot", "Checking the robot"), detail: held };
-  if (runUnderway && idle) {
+  // The run is saved before the robot leaves its dock, so a start still says so.
+  if (runUnderway && idle && state.command !== "starting") {
     return {
       title: t("v4_task_in_progress", "Run in progress"),
       detail: mapUnavailable

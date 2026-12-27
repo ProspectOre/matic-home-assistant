@@ -122,22 +122,22 @@ export class CatalogResources {
         ? entries.find((entry) => entry.entryId === requestedEntryId) ?? null
         : entries[0] ?? null;
       const currentEntry = this.#store.value.resources.entry;
+      const sameIdentity = Boolean(selected && currentEntry
+        && entryCoherenceIdentity(selected) === entryCoherenceIdentity(currentEntry));
       if (selected && this.#callbacks.recoveryPending(selected)
         && (!spatialRecoveryOwner || !spatialRecoveryOwner.isCurrent())) {
-        // A fresh catalog may refresh the runner lock and entry list while a
+        // A fresh catalog may refresh the robot's work and the entry list while a
         // spatial read is cooling down, but it cannot restart the same frame.
         this.#store.dispatch({
           type: "result",
           managedLock: entryManagedLock(selected),
           resources: {
             catalog: resource(entries.length ? "ready" : "empty", entries),
-            entry: currentEntry,
+            entry: sameIdentity && currentEntry ? { ...selected, mapRevision: currentEntry.mapRevision } : currentEntry,
           },
         });
         return;
       }
-      const sameIdentity = Boolean(selected && currentEntry
-        && entryCoherenceIdentity(selected) === entryCoherenceIdentity(currentEntry));
       const liveSceneOwnsContent = Boolean(sameIdentity && currentEntry && this.#callbacks.ownsLiveScene(currentEntry));
       const catalogRevision = selected?.sceneRevision ?? selected?.mapRevision ?? -1;
       if (selected

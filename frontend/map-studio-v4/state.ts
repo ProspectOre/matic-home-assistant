@@ -1128,9 +1128,10 @@ export const canStopMotion = (state: WorkspaceState): boolean =>
   hostCanMove(state) && (motionFree(state) || state.command === "failed" || state.command === "starting")
   && hasStoppableWork(state);
 
-/** A robot parked off its dock with nothing to stop, as Go to room leaves it. */
+/** A robot parked off its dock with nothing to stop, as Go to room or a Stop with a full bag leaves it. */
 export const canDockRobot = (state: WorkspaceState): boolean =>
-  hostCanMove(state) && state.activity === "idle" && state.command !== "settling" && !hasStoppableWork(state);
+  hostCanMove(state) && (state.activity === "idle" || (state.activity === "problem" && !state.lidOpen && !!state.robotAlert?.startsWith("bag_")))
+  && state.command !== "settling" && !hasStoppableWork(state);
 
 /**
  * Motion, account and map decisions stay available without the workflow UI

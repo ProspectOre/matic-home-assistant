@@ -379,7 +379,11 @@ class HermesReads(HermesCollections):
             return None
         if await self.async_get_cleaning_session_identity() != identity:
             return None
-        return replace(snapshot, session_tag=queue_session_tag(identity))
+        return replace(
+            snapshot,
+            cleaned=self.queue_progress.cleaned_regions(expected_floor_plan),
+            session_tag=queue_session_tag(identity),
+        )
 
     async def async_get_latest_pose(self, mission_id: int) -> RobotPose | None:
         """Read the current mission's newest pose without waiting for a push."""

@@ -35,6 +35,8 @@ class QueueSnapshot:
 
     current_region_id: str
     rooms: tuple[QueueRoom, ...]
+    # The rooms the robot was seen cleaning in this clean.
+    cleaned: frozenset[str] = frozenset()
     session_tag: str = field(default="", compare=False, repr=False)
 
 

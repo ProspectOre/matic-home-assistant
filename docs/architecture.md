@@ -45,7 +45,7 @@ keep each floor's Area mapping in the integration's store and give core only the
 Each config entry has one [robot session](../custom_components/matic_robot/session.py).
 It reads identity and state once at setup; after that a `kabuki_state` watch, reopened by the supervisor whenever it ends, is the
 only writer of its state store, at most one snapshot a second. [Robot health](../custom_components/matic_robot/robot_health.py)
-shows an error code or bag flag once two samples 30 seconds apart carry it. An unnamed code already reported on the dock stays
+shows an error code or bag flag once two samples 30 seconds apart carry it, and a bag alert at once when the robot stands still off its dock. An unnamed code already reported on the dock stays
 visible but does not make an idle robot read as failed. A failed dial, or 10 seconds with no live state subscription, makes the
 robot and the entities that show its state unavailable until the next snapshot;
 the keepalive ping ends a silent connection. One `latest_pose` watch feeds the map trail and Matic Map. If the browser loses workspace updates, it reads the same cached position through an administrator-only HTTP view.

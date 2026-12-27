@@ -20,9 +20,12 @@ type Call = readonly [domain: string, service: string, data: Readonly<Record<str
 
 type Kind = "start" | "motion" | "stop";
 
-/** The refusals of a start that have words of their own. */
-const REFUSALS: Readonly<Record<string, "limited" | "busy">> = {
+type Refusal = "limited" | "busy" | "held" | "problem";
+
+/** The refusals of a start or a trip home that have words of their own. */
+const REFUSALS: Readonly<Record<string, Refusal>> = {
   daily_room_limit_reached: "limited", coverage_native_session_active: "busy",
+  dock_held_by_alert: "held", dock_held_by_problem: "problem",
 };
 
 /** The call in flight for one robot. A Stop replaces any other, and nothing replaces a Stop. */
@@ -110,7 +113,7 @@ export class HouseholdControls implements ReactiveController {
   readonly #sent = new Map<string, Sent>();
   /** Starts that may have reached the robot but have yet to be reported. */
   readonly #uncertainStarts = new Map<string, number>();
-  readonly #notices = new Map<string, Kind | "limited" | "busy">();
+  readonly #notices = new Map<string, Kind | Refusal>();
   /** Starts let go of before their answer: the clean the robot shows may not be theirs, so a refusal still counts. */
   readonly #unanswered = new Map<string, number>();
   /** Each robot's wait for Home Assistant's answer. */
@@ -301,6 +304,8 @@ export class HouseholdControls implements ReactiveController {
         : unanswered === "busy" ? html`<p class="notice" data-tone="info" role="status">${messageText(t("v4_notice_coverage_robot_busy", "The robot is already cleaning, so wait for it to finish."))}</p>`
         : unanswered ? html`<p class="notice" data-tone="error" role="alert">${messageText(unanswered === "stop"
           ? t("v4_notice_stop_unconfirmed", "Stop wasn't confirmed. The robot may still be moving.")
+          : unanswered === "held" ? t("v4_notice_dock_held", "The robot still holds its clean. Fix what it reports, press Resume in the Matic app, then send it home.")
+          : unanswered === "problem" ? t("v4_notice_dock_problem", "The robot reports a problem, so it can't go home. Fix it, then try again.")
           : t("v4_command_unanswered", "The robot hasn't answered. Try again in a moment."))}</p>` : nothing,
       cleanEverything: html`<div class="clean-bar" role="group" aria-label=${t("v4_ways_to_clean", "Ways to clean")}>
         <button class="ms-btn ms-btn--primary" type="button" aria-disabled=${held ? "true" : nothing} aria-describedby=${describedBy}

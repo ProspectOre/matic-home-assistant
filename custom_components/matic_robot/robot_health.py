@@ -9,7 +9,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
 
-from .client import ROBOT_ALERTS, RobotOperationalState
+from .client import BAG_ERRORS, ROBOT_ALERTS, RobotOperationalState
 from .const import DOMAIN
 from .repair_placeholders import repair_placeholders
 
@@ -81,8 +81,11 @@ class RobotHealth:
         codes = state.error_codes
         samples = {code: self._error_code_samples.get(code, 0) + 1 for code in codes}
         self._error_code_samples = samples
+        halting = state.halting_bag_codes
         exposed = tuple(
-            code for code in codes if samples[code] >= ERROR_CONFIRMATION_SAMPLES
+            code
+            for code in codes
+            if samples[code] >= ERROR_CONFIRMATION_SAMPLES or code in halting
         )
         if exposed == codes:
             return state
@@ -97,6 +100,35 @@ class RobotHealth:
             error_codes=exposed,
             bag_full=206 in exposed,
             bag_missing=205 in exposed,
+        )
+
+    @staticmethod
+    def between_samples(
+        shown: RobotOperationalState, state: RobotOperationalState
+    ) -> RobotOperationalState:
+        """Return a pushed state with the errors to show until the next sample.
+
+        A burst of pushes is one sighting of an error, so its codes wait for a
+        sample. Only the bag does not: it shows as soon as the robot stands still
+        for it, and goes as soon as the robot stops reporting it.
+        """
+        kept = tuple(
+            code
+            for code in shown.error_codes
+            if code not in BAG_ERRORS or code in state.error_codes
+        )
+        codes = kept + tuple(
+            code for code in state.halting_bag_codes if code not in kept
+        )
+        same = codes == shown.error_codes
+        return replace(
+            state,
+            error_codes=codes,
+            # The kept codes keep their standing until that sample too.
+            standing_error_codes=state.standing_error_codes
+            | shown.standing_error_codes.intersection(codes),
+            bag_full=shown.bag_full if same else 206 in codes,
+            bag_missing=shown.bag_missing if same else 205 in codes,
         )
 
     @callback

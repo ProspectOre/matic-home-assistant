@@ -439,3 +439,35 @@ test("@safety without a socket the catalog poll updates the map; a resubscribe s
   })).toEqual([9, "current"]);
   await page.evaluate(() => window.__sceneUpdateRun.effects.dispose());
 });
+
+test("@safety a map read that ends after a clean keeps the clean ended", async ({ page }) => {
+  await loadUpdateHarness(page);
+  await startUpdate(page);
+  const revision = () => page.evaluate(() => window.__sceneUpdateRun.store.value.resources.entry.mapRevision);
+  const work = () => page.evaluate(() => {
+    const { planRunning, runnerLocked, nativeSessionActive } = window.__sceneUpdateRun.store.value.resources.entry;
+    return [planRunning, runnerLocked, nativeSessionActive];
+  });
+  const report = (busy) => page.evaluate(async (value) => {
+    const { effects, entryA } = window.__sceneUpdateRun;
+    Object.assign(entryA, { planRunning: value, runnerLocked: value, nativeSessionActive: value });
+    await effects.refreshCatalog();
+  }, busy);
+  await page.evaluate(() => window.__sceneUpdate.releaseUpdate());
+  await expect.poll(revision).toBe(8);
+  await report(true);
+  expect(await work()).toEqual([true, true, true]);
+
+  // The clean ends while the read that began during it is still under way.
+  await page.evaluate(() => {
+    Object.assign(window.__sceneUpdate, { updateRevision: 9, releaseUpdate: null });
+    window.__sceneUpdateRun.connection.invalidate({ scene: 9 });
+  });
+  await expect.poll(() => page.evaluate(() => typeof window.__sceneUpdate.releaseUpdate)).toBe("function");
+  await report(false);
+  expect(await work()).toEqual([false, false, false]);
+  await page.evaluate(() => window.__sceneUpdate.releaseUpdate());
+  await expect.poll(revision).toBe(9);
+  expect(await work()).toEqual([false, false, false]);
+  await page.evaluate(() => window.__sceneUpdateRun.effects.dispose());
+});

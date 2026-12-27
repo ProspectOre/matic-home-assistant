@@ -99,7 +99,11 @@ class MaticMotionStatusView(HomeAssistantView):
                         and locally_quiet
                         and _locally_quiet(runtime)
                     )
-                    if state.activity in (RobotActivity.CLEANING, RobotActivity.PAUSED):
+                    if state.activity in (
+                        RobotActivity.CLEANING,
+                        RobotActivity.PAUSED,
+                        RobotActivity.ERROR,
+                    ):
                         working = state.activity.value
         return self.json(
             {"quiet": quiet, "answered": answered, "working": working},

@@ -530,17 +530,19 @@ export class SpatialResources {
       && previousPose.mapSessionKey === entry.mapSessionKey
       ? previousPose
       : null;
-    if (resetDrafts) this.#callbacks.invalidateMotion();
     const empty = initialWorkspaceState();
     const degraded = entry.health === "problem" || entry.health === "limited";
     const state = this.#store.value;
+    // A new map withdraws a start. This robot's Stop or trip home is still on its way.
+    const stopping = state.command === "settling" && previousEntry?.entryId === entry.entryId;
+    if (resetDrafts && !stopping) this.#callbacks.invalidateMotion();
     const loadHistory = needsHistoryCatalog(state)
       || (retainedScene !== null && needsFloorList(state, entry))
       || (!coherent && !retainedScene && state.resources.scene.problem !== "history-source-missing");
     this.#store.dispatch({
       type: "transition",
       ...(resetDrafts ? {
-        command: state.pendingAction?.startsWith("setting:") ? state.command : "idle" as const,
+        command: stopping || state.pendingAction?.startsWith("setting:") ? state.command : "idle" as const,
         workflow: "none" as const,
         dialog: null,
         precisionOpen: false,

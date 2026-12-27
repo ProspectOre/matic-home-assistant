@@ -55,10 +55,10 @@ test("@safety pose and scene update failures share one bounded recovery retry @h
   const anchor = new Date("2026-09-30T12:00:00Z");
   await pauseClockAt(page, anchor);
   await routeMotionSelector(page);
+  const catalog = [entry("synthetic-entry", "synthetic", "a".repeat(64)), entry("synthetic-entry-b", "synthetic-b", sessionB)];
   const fixture = await installPanelFixture(page, {
     moduleSource: "packaged",
-    initialCatalogEntries: [entry("synthetic-entry", "synthetic", "a".repeat(64)),
-      entry("synthetic-entry-b", "synthetic-b", sessionB)],
+    initialCatalogEntries: catalog,
     initialRobotStates: {
       "vacuum.synthetic": { state: "idle", attributes: { matic_entry_id: "synthetic-entry" } },
       "vacuum.synthetic_b": { state: "docked", attributes: { matic_entry_id: "synthetic-entry-b" } },
@@ -182,8 +182,18 @@ test("@safety pose and scene update failures share one bounded recovery retry @h
     return { readOnly: state.floor.readOnly, canShowExactPose: canShowExactPose(state), canStartMotion: canStartMotion(state) };
   })).toEqual({ readOnly: true, canShowExactPose: false, canStartMotion: false });
 
+  // Meanwhile the catalog still tells what the robot is doing.
+  const setBusy = (busy) => page.evaluate(({ entries, busy }) => window.__panelFixture.setCatalogEntries(
+    entries.map((item) => ({ ...item, plan_running: busy, runner_locked: busy }))), { entries: catalog, busy });
+  const planRunning = () => panel.evaluate((element) => element.getWorkspaceSnapshot().resources.entry.planRunning);
+  await setBusy(true);
   await page.clock.fastForward(6_000);
   await robotReports();
+  await expect.poll(planRunning).toBe(true);
+  await setBusy(false);
+  await page.clock.fastForward(6_000);
+  await robotReports();
+  await expect.poll(planRunning).toBe(false);
   const heldPastRetryDeadline = await panel.evaluate((element) => {
     const state = element.getWorkspaceSnapshot();
     return {

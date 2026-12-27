@@ -265,7 +265,8 @@ export class SpatialScene {
           const advanced = this.#coherence.advance(owner.stamp, response.revision);
           if (!advanced) return;
           owner.stamp = advanced;
-          entry = { ...entry, mapRevision: response.revision };
+          // The robot and its clean can have moved on during the read.
+          entry = { ...this.#store.value.resources.entry ?? entry, mapRevision: response.revision };
           settled = true;
           this.#callbacks.recovered(entry);
           this.#callbacks.admitted(entry);

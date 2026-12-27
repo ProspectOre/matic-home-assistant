@@ -40,7 +40,8 @@ const stopAction = (state: WorkspaceState): NowAction | null => {
 // Pause and Resume stay in place while their own command is in flight; a Stop
 // in flight or a run Home Assistant ended takes them away.
 const motionAction = (state: WorkspaceState): NowAction | null => {
-  if (stopInFlight(state)) return null;
+  // Home Assistant can wait minutes for a stopped robot whose bag is full.
+  if (stopInFlight(state) && state.activity !== "problem") return null;
   if (state.activity === "cleaning" && state.smartStop === null) return { id: "pause", enabled: canPauseMotion(state) };
   if (state.activity === "paused" && !pausedRunEnded(state)) return { id: "resume", enabled: canResumeMotion(state) };
   // A saved map's status is about the map, so its bar offers no trip home.

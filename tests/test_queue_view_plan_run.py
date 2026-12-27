@@ -316,6 +316,37 @@ async def test_what_the_run_is_past_stays_listed(monkeypatch):
     }
 
 
+@pytest.mark.parametrize("cleaned", [False, True])
+async def test_a_room_after_the_current_one_waits_until_the_robot_cleaned_it(
+    monkeypatch, cleaned
+):
+    """A clean paused right after its start can leave its next rooms out."""
+    checkpoint = _checkpoint(
+        [_room("room-kitchen"), _room("room-study"), _room("room-hall"), RUG],
+        leg_index=0,
+    )
+    queue = QueueSnapshot(
+        current_region_id=STUDY_ID,
+        rooms=(QueueRoom(STUDY_ID, CleaningMode.VACUUM, CoverageSetting.QUICK),),
+        cleaned=frozenset({HALL_ID, "not-on-this-map"} if cleaned else ()),
+    )
+
+    body = await _read(
+        monkeypatch, _runtime(checkpoint, current_area="Study", queue=queue)
+    )
+
+    before = ("room", "room-kitchen", False)
+    assert _past(body) == (
+        [before, ("room", "room-hall", False)] if cleaned else [before]
+    )
+    hall = [("room", "room-hall", "waiting", "executor")]
+    assert _rows(body) == [
+        ("room", "room-study", "current", "robot"),
+        *([] if cleaned else hall),
+        ("area", "area-rug", "waiting", "executor"),
+    ]
+
+
 @pytest.mark.parametrize("readded", [False, True])
 async def test_a_room_skipped_in_the_current_part_is_left_out(monkeypatch, readded):
     checkpoint = _checkpoint(
