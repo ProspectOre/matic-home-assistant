@@ -239,7 +239,7 @@
     "v4_paused_in_room": "Paused in {room}",
     "v4_task_in_progress": "Run in progress",
     "v4_task_map_unavailable": "The live map is unavailable. The clean goes on.",
-    "v4_task_docked": "The robot is docked, but the clean hasn't finished.",
+    "v4_task_docked": "The robot is docked. Checking whether the clean is done.",
     "v4_task_waiting": "Waiting for the clean to continue or finish.",
     "v4_preview_room_limit": "Can't run this plan until it has 100 rooms or fewer.",
     "v4_cadence_mop_progress_unverified": "Reset the mop count to resume this routine.",

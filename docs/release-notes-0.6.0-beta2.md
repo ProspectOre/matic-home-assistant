@@ -61,6 +61,8 @@ One scheduled plan has run on a real robot. See
   before.
 - The vacuum no longer shows **Returning** while the robot drives between rooms in a
   clean, or while it waits at a spot you sent it to.
+- When a robot stops and starts on its way home, the vacuum stays on **Returning**. Right
+  after it docks, Matic Map says that it checks whether the clean is done.
 - **Full bag.** A robot that stopped for its bag says so at once instead of about half a
   minute later, and Matic Map says to press **Resume** after the change. **Send to dock**
   works after a Stop with a full bag, or says why the robot stays where it is.
@@ -98,6 +100,9 @@ One scheduled plan has run on a real robot. See
 - Removing the robot's only schedule is confirmed only when the robot answers.
 - Trying an unconfirmed change to one of the robot's own schedules again after a restart
   no longer adds a refill twice or turns a clean back on.
+- **Plans** opens the plan you left it at. It could show another plan after a look at
+  another tab, or after that plan was deleted.
+- An open schedule shows within seconds that its plan is waiting, and why.
 - Matic Map reads the list of cleans less often while the robot works.
 - While Home Assistant restarts, an open Matic Map keeps the last map and the plan you are
   editing. It no longer asks you to connect a robot or says that the map is unavailable.

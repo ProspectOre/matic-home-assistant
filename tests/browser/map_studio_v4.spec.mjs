@@ -8096,7 +8096,7 @@ for (const activity of ["docked", "idle"]) {
       }, { tag: GALLERY_TAG, activity, lockOnly });
       await expect(gallery.locator(".now-title")).toHaveText("Run in progress");
       await expect(gallery.locator(".now-detail")).toHaveText(activity === "docked"
-        ? "The robot is docked, but the clean hasn't finished." : "Waiting for the clean to continue or finish.");
+        ? "The robot is docked. Checking whether the clean is done." : "Waiting for the clean to continue or finish.");
       await expect(gallery.getByRole("button", { name: "Stop cleaning", exact: true }).first()).toBeEnabled();
     });
   }

@@ -65,6 +65,46 @@ def test_a_pause_or_a_new_clean_ends_the_return() -> None:
         assert robot.report(*WAITING) is RobotActivity.READY
 
 
+def test_a_finished_clean_heads_home_until_the_robot_cleans_again() -> None:
+    """The codes and times recorded at the end of one scheduled clean."""
+    home = (105, 119, 212, 223)
+    robot = _Robot()
+    seen: list[RobotActivity] = []
+    for robot.now, codes in (
+        (0.0, (101, 119, 212)),
+        (38.9, (101, 105, 119, 212, 223)),
+        (40.0, (104, *home)),
+        (49.4, home),
+        (53.1, (104, *home)),
+        (55.9, home),
+        (76.6, (104, *home)),
+        (82.6, (101, 104, 105, 119, 212)),
+        # It went back for the toekicks.
+        (82.7, (101, 119, 212)),
+        (93.9, (101, 119, 132, 212)),
+        (105.0, home),
+        (106.6, (104, *home)),
+        (131.1, (107, *home)),
+    ):
+        activity = robot.report(*codes)
+        if not seen or activity is not seen[-1]:
+            seen.append(activity)
+    assert seen == [
+        RobotActivity.CLEANING,
+        RobotActivity.RETURNING,
+        RobotActivity.CLEANING,
+        RobotActivity.RETURNING,
+        RobotActivity.CHARGING,
+    ]
+
+
+def test_a_paused_clean_does_not_head_home() -> None:
+    robot = _Robot()
+    robot.report(104, 105, 119, 212, 223)
+    assert robot.report(105, 119, 200, 212, 223) is RobotActivity.PAUSED
+    assert robot.report(105, 119, 212, 223) is RobotActivity.CLEANING
+
+
 def test_a_robot_that_never_drives_on_is_idle_again() -> None:
     robot = _Robot()
     robot.report(*DRIVING)
