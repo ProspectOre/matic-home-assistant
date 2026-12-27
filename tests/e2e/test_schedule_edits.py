@@ -156,9 +156,9 @@ async def test_a_stalled_read_does_not_confirm_a_removal(
     client = MaticHermesClient
     real = client.async_get_tracked_collection_entries
 
-    async def stalled(self, collection: str):
+    async def stalled(self, collection: str, **options):
         sent = robot.received("edit_schedule") and collection == "schedule_events"
-        return () if sent else await real(self, collection)
+        return () if sent else await real(self, collection, **options)
 
     monkeypatch.setattr(client, "async_get_tracked_collection_entries", stalled)
     unconfirmed = (504, {"error": "schedule_unconfirmed"})

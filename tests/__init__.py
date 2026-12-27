@@ -6,31 +6,39 @@ import sys
 from importlib import import_module
 from importlib.abc import Loader, MetaPathFinder
 from importlib.machinery import ModuleSpec
+from importlib.util import find_spec
 from types import ModuleType
 
 _HELPER = "pytest_homeassistant"
 _OLD_HELPER = "pytest_homeassistant_custom_component"
 
 
-class _OldHelper(MetaPathFinder, Loader):
-    """Import Home Assistant's test helpers from their older package.
+class _OtherHelper(MetaPathFinder, Loader):
+    """Import Home Assistant's test helpers by either of their package names.
 
     Home Assistant publishes ``pytest-homeassistant`` from 2026.11 on. The
-    nightly run on an earlier version installs the package it replaced, which
-    has the same modules.
+    nightly run on an earlier version installs the package it replaced, and the
+    upgrade drill runs an older release's tests, which import that package by
+    name. Both have the same modules.
     """
 
+    def __init__(self, missing: str, installed: str) -> None:
+        self._missing = missing
+        self._installed = installed
+
     def find_spec(self, name: str, *_args: object) -> ModuleSpec | None:
-        if name.partition(".")[0] != _HELPER:
+        if name.partition(".")[0] != self._missing:
             return None
         return ModuleSpec(name, self, is_package=True)
 
     def create_module(self, spec: ModuleSpec) -> ModuleType:
-        return import_module(_OLD_HELPER + spec.name.removeprefix(_HELPER))
+        return import_module(self._installed + spec.name.removeprefix(self._missing))
 
     def exec_module(self, module: ModuleType) -> None:
-        """The older module has already run."""
+        """The installed module has already run."""
 
 
-# Last, so an installed pytest-homeassistant always wins.
-sys.meta_path.append(_OldHelper())
+if find_spec(_HELPER) is None:
+    sys.meta_path.append(_OtherHelper(_HELPER, _OLD_HELPER))
+elif find_spec(_OLD_HELPER) is None:
+    sys.meta_path.append(_OtherHelper(_OLD_HELPER, _HELPER))
