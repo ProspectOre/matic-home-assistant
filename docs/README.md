@@ -49,6 +49,7 @@
 - [Actions](actions.md), with [plan actions](plan-actions.md) and
   [robot command actions](robot-command-actions.md).
 - [Entities](entities.md) and the [entity reference](entity-reference.md).
+- [Robot care](robot-care.md): brush roll, holiday music, updates and restart.
 - [Automation events](automation-events.md).
 - [Why the robot is returning](returning-from.md).
 
@@ -59,7 +60,7 @@ Start with [Contributing](../CONTRIBUTING.md) and [Security](../SECURITY.md).
 | Topic | Read |
 | --- | --- |
 | How the code is organized | [Architecture](architecture.md) |
-| Sharing the robot with the Matic app | [Working alongside the Matic app](coexistence.md) |
+| Sharing the robot with the Matic app | [Working alongside the Matic app](coexistence.md) and [changes on the robot](robot-changes.md) |
 | Words shown to users | [Copy style](copy-style.md) |
 | The robot's local protocol | [Robot protocol map](firmware-endpoint-map.md), [protocol notes](protocol-notes.md), [coverage](coverage-protocol.md), and the [pairing import contract](pairing-import-contract.md) |
 | Tests and what each one proves | [Testing](testing.md), the [plan run contract](e2e-contract.md), the [simulated robot](e2e-harness.md), the [installed check](installed-check.md), the [upgrade drill](upgrade-drill.md), the [map capacity lab](performance-map-lab.md) and the [map frame cost](performance-frame-cost.md) |

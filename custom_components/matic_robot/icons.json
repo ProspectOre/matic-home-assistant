@@ -35,7 +35,8 @@
     },
     "select": {
       "cleaning_mode": { "default": "mdi:robot-vacuum" },
-      "coverage_setting": { "default": "mdi:map-marker-path" }
+      "coverage_setting": { "default": "mdi:map-marker-path" },
+      "holiday_music": { "default": "mdi:music-note" }
     },
     "sensor": {
       "bag_pass_expires": { "default": "mdi:calendar-clock" },

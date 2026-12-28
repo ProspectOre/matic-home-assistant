@@ -914,7 +914,7 @@
     "v4_map_limited_body": "Attendez que le robot confirme la carte avant de nettoyer.",
     "pending_firmware_version": "Plus récent que {installed}",
     "pending_firmware_version_unknown": "Micrologiciel plus récent",
-    "firmware_release_summary": "Le robot installe lui-même les mises à jour du micrologiciel ; Home Assistant signale seulement qu’une mise à jour est en attente.",
+    "firmware_release_summary": "Le robot installe aussi les mises à jour lui-même. Installer lance celle-ci maintenant, et le robot peut être indisponible jusqu’à la fin.",
     "v4_notifications": "Notifications",
     "v4_map_scale": "Échelle {distance}",
     "v4_no_areas_hint": "Dessinez une zone sur la carte pour ne nettoyer que cet endroit.",
@@ -2223,6 +2223,15 @@
           "quick": "Rapide",
           "standard": "Optimale"
         }
+      },
+      "holiday_music": {
+        "name": "Musique de fête",
+        "state": {
+          "off": "Désactivé",
+          "oh_hanukkah": "Oh Hanukkah",
+          "deck_the_halls": "Deck the Halls",
+          "jingle_bells": "Jingle Bells"
+        }
       }
     },
     "sensor": {
@@ -2992,6 +3001,12 @@
     },
     "photo_tour_viewpoint_room_gone": {
       "message": "Le point {viewpoint} n’est plus dans la pièce où il a été enregistré. Supprimez-le et enregistrez-le de nouveau."
+    },
+    "robot_busy": {
+      "message": "Le robot est occupé et n’a donc pas été interrompu. Attendez qu’il ait terminé ou arrêtez-le, puis réessayez."
+    },
+    "robot_command_unconfirmed": {
+      "message": "Le robot n’a pas confirmé la commande. Vérifiez ce que fait le robot avant de réessayer."
     }
   },
   "issues": {
@@ -3134,6 +3149,41 @@
             "title": "Utilisez le bouton du plan",
             "description": "Matic (Unofficial) 0.6 n’a ni plan ni zone personnalisée par défaut. Chaque plan et chaque zone personnalisée a son propre bouton, comme **Lancer En semaine**. Ces entités n’existent plus :\n\n{entities}\n\nAucune automatisation ni aucun script ne les utilise. Si un tableau de bord ou un modèle les utilise, remplacez-les par le bouton du plan ou de la zone personnalisée. Sélectionnez Valider une fois la vérification faite."
           }
+        }
+      }
+    },
+    "brush_roll_clean": {
+      "title": "{name} : nettoyez la brosse",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "{name} : nettoyez la brosse",
+            "description": "{name} demande le nettoyage de sa brosse rotative. Retirez la brosse, enlevez les cheveux et la saleté, puis remettez-la. Sélectionnez ensuite Valider pour en informer le robot."
+          }
+        },
+        "abort": {
+          "unconfirmed": "Le robot n’a pas confirmé la réponse. Vérifiez qu’il est allumé et connecté, puis réessayez.",
+          "robot_unavailable": "Home Assistant ne peut pas joindre le robot pour le moment. Réessayez une fois qu’il est connecté."
+        }
+      }
+    },
+    "brush_roll_feedback": {
+      "title": "{name} : état de la brosse",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "{name} : état de la brosse",
+            "description": "{name} demande dans quel état était sa brosse rotative lors du rappel de nettoyage.",
+            "menu_options": {
+              "just_right": "Au bon moment",
+              "too_late": "Trop tard, elle était très sale",
+              "too_soon": "Trop tôt, elle était encore propre"
+            }
+          }
+        },
+        "abort": {
+          "unconfirmed": "Le robot n’a pas confirmé la réponse. Vérifiez qu’il est allumé et connecté, puis réessayez.",
+          "robot_unavailable": "Home Assistant ne peut pas joindre le robot pour le moment. Réessayez une fois qu’il est connecté."
         }
       }
     }

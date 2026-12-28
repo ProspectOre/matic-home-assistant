@@ -24,11 +24,12 @@ Hermes is Matic's local gRPC protocol. The registry in
 | Endpoint | Home Assistant use |
 | --- | --- |
 | `night_mode_state` | Tiptoe schedule, local start and end times, and current activity |
-| `kabuki_state` | State, battery, errors, current area, Cues lifecycle, and read-only bag observations |
+| `kabuki_state` | State, battery, errors, current area, Cues lifecycle, brush roll question, holiday season, and read-only bag observations |
 | `coverage_plan` | Rooms, geometry, cleaning targets, and floor identity |
 | `latest_pose` | Mission-keyed robot translation and native observation time; only a verified current position appears on the map |
 | `map_compressed_rgb`, `map_integrated` | Local photographic/structural map layers |
 | `current_version`, `update_config`, `update_state` | Software/protocol versions, update channel and state |
+| `jukebox_state` | The holiday song that plays, read while `kabuki_state` reports that season |
 | `wifi_status` | Connection and signal; SSID is a live, unrecorded attribute |
 | `time_zone` | Robot timezone |
 | `schedule_events` | Schedule count, live unrecorded definitions, and the schedule calendar |
@@ -55,7 +56,7 @@ entities or browser overlays.
 
 The registry includes `approximate_trajectory`, `planned_path`,
 `coverage_corridor`, `coverage_marker`,
-`displayed_mission`, `labeled_missions`, `jukebox_state`,
+`displayed_mission`, `labeled_missions`,
 `map_combined_coverage`, `map_compressed_rgb_higher`,
 `zones`, `schedule_event_previews`, and `map_vents`. Inspection returns
 fingerprints and value-free wire shapes; it does not decode these into entities.
@@ -81,6 +82,21 @@ fingerprints and value-free wire shapes; it does not decode these into entities.
 | `edit_schedule` | Add, replace or remove a cleaning schedule, or flip it on or off, by its `schedule_events` key; confirmed by reading `schedule_events` |
 | `edit_sink_summon_schedule` | Add, replace or remove a refill schedule by its `sink_summons` key; confirmed by reading `sink_summons` |
 | `wifi_scan_command` | One Wi-Fi scan for the opt-in signal survey; empty payload, result read from `wifi_status` |
+| `update_command` | Install the waiting software update; `0a 00`, confirmed by `update_state` |
+| `reboot_command` | Restart; `0a 00`, confirmed by state `116` or a robot that stops answering |
+| `jukebox_command` | Play a holiday song by its number in field `1`, or stop with an empty payload; confirmed by `jukebox_state` |
+| `sweeper_maintenance_command` | Answer the brush roll question: field `1` for cleaned, field `2` for how it was; confirmed by `kabuki_state` |
+
+The last four come from the encoder in Matic app 1.189.2. None has been tried on
+a robot yet. The same app reads these fields:
+
+- `update_state` field `6` says more than that an update waits. Its field `2` is
+  the waiting update with the release name in `1`; its fields `1` and `3` say
+  that the robot can't check, or is checking. Field `3` of `update_state` counts
+  the download: total bytes in `1`, received in `2`.
+- A `kabuki_state` item (field `18`) holds the brush roll question in `16`
+  (field `1` asks for it to be cleaned, `2` how it was), and a special event in
+  `27`, where `1` is Christmas.
 
 The names and photo deletion messages match the app's own encoder and worked on
 a robot (v189.8). The messages that merge, split and delete rooms match the app's

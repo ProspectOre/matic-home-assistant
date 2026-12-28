@@ -24,6 +24,20 @@ These are the changes since [beta 3](release-notes-0.6.0-beta3.md).
   older ones from it once they are saved here. If you already use photo trips, it is off
   until you turn it on. [What is kept and what goes](clear-trip-photos.md).
 
+## Schedules
+
+- **Suggested schedules.** Matic Map shows the schedules the robot suggests. Press **Use**
+  to turn one on, or change it first. [Schedules](schedules.md)
+
+## Robot care
+
+- **Install updates and restart.** **Install** on the firmware entity starts a waiting
+  update and shows its progress. A new **Restart** button restarts the robot.
+- **Brush roll.** When the robot asks for its brush roll to be cleaned, or how it looked, a
+  Repair asks the same and sends your answer.
+- **Holiday music.** A new control plays the robot's holiday songs in their season.
+  [Robot care](robot-care.md)
+
 ## Not yet tried on a real robot
 
 - **Merging, splitting and deleting rooms** has run on the simulated robot only. Try it on
@@ -33,3 +47,5 @@ These are the changes since [beta 3](release-notes-0.6.0-beta3.md).
 - **Floor hazards.** The marks are read from real maps, but the alerts and the map have run
   on the simulated robot only. Still to check: whether each one sits exactly where the item
   lies, and whether the robot clears its mark once you pick the item up.
+- **Robot care.** Installing an update, restarting, the brush roll answers and the holiday
+  songs have run on the simulated robot only.

@@ -60,6 +60,7 @@ from custom_components.matic_robot.client.proto.hermes_pb2 import (
     Value,
 )
 
+from .sim_care import SimCare, apply_care
 from .sim_certificate import RobotCertificate, make_robot_certificate
 from .sim_edits import apply_edit, photo_value
 from .sim_faults import UNDECODABLE, Fault, Faults, LimitedServer, Link
@@ -172,6 +173,7 @@ class SimulatedRobot:
         self.errors: tuple[int, ...] = ()
         self.state_codes: tuple[int, ...] = ()  # a recorded set over the phase's
         self.current_area: str | None = None
+        self.care = SimCare()
         self.faults = Faults(self._bump)
         self.credentials: set[str] = set()
         self.commands: list[ReceivedCommand] = []
@@ -493,7 +495,7 @@ class SimulatedRobot:
         extra = bytes_field(4, self.software_version.encode())
         if self.current_area is not None:
             extra += bytes_field(16, self.current_area.encode())
-        return wire.SerializeToString() + extra
+        return wire.SerializeToString() + extra + self.care.state()
 
     def add_credential(self, user_id: str) -> HermesCredential:
         """Issue a credential this robot accepts, as pairing does."""
@@ -529,7 +531,8 @@ class SimulatedRobot:
             edit_schedule(self, channel, payload)
             return
         if channel != "user_command":
-            apply_edit(self, channel, payload)
+            if not apply_care(self, channel, payload):
+                apply_edit(self, channel, payload)
             return
         if self._held_commands is not None:
             self._held_commands.append(payload)

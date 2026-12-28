@@ -411,7 +411,7 @@ async def test_platform_setups_create_the_full_entity_surface(hass) -> None:
     # statistics and one Wi-Fi sensor per mapped room.
     assert platform_counts == {
         "binary_sensor": 11,
-        "button": 4,
+        "button": 5,
         "calendar": 1,
         "camera": 2,
         "event": 3,
@@ -424,8 +424,8 @@ async def test_platform_setups_create_the_full_entity_surface(hass) -> None:
         "update": 1,
         "vacuum": 1,
     }
-    assert len(entities) == 62
-    assert len({entity.unique_id for entity in entities}) == 62
+    assert len(entities) == 63
+    assert len({entity.unique_id for entity in entities}) == 63
     assert all(
         device_field(entity.device_info, "manufacturer") == "Matic"
         and device_field(entity.device_info, "model") == "Robot"

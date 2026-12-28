@@ -1,7 +1,16 @@
 // Schedules in Plans: the robot's own, and the plans Home Assistant starts.
 import { expect } from "@playwright/test";
 import { spaceTab } from "../browser/map_studio_v4_space_nav.mjs";
+import { liveTimeZone } from "./clock.mjs";
 import { cleaningPanel, entity, openMaticMap, received, robotIs, runEnds, runIsUnderWay, test } from "./live_robot.mjs";
+
+test("the live job stays on one local day even when it starts just before midnight UTC", () => {
+  for (let hour = 0; hour < 24; hour++) {
+    const start = new Date(Date.UTC(2026, 11, 27, hour, 59, 52));
+    const day = new Intl.DateTimeFormat("en-GB", { timeZone: liveTimeZone(start) });
+    expect(day.format(start.getTime() + 20 * 60_000)).toBe(day.format(start));
+  }
+});
 
 const openPlans = async (page) => {
   await openMaticMap(page);
@@ -79,8 +88,8 @@ test("Home Assistant starts a scheduled plan at its time, and the schedule goes 
   await openSchedules(page);
   await panel.getByRole("button", { name: "Add", exact: true }).click();
 
-  // The server runs in UTC. Two minutes leave time to save before it is due.
-  const due = new Date(Date.now() + 120_000).toISOString().slice(11, 16);
+  // The browser shares Home Assistant's time zone. Leave two minutes to save.
+  const due = await page.evaluate(() => new Date(Date.now() + 120_000).toTimeString().slice(0, 5));
   await panel.getByRole("combobox", { name: "Plan", exact: true }).selectOption({ label: "Timed tidy" });
   await panel.getByRole("button", { name: "Every day", exact: true }).click();
   await panel.getByRole("textbox", { name: "Time" }).fill(due);

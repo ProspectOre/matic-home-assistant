@@ -16,6 +16,7 @@ from .models import (
     RobotOperationalState,
 )
 from .proto.hermes_pb2 import KabukiOutputWire
+from .robot_care import decode_care_state
 from .telemetry_fields import (
     TELEMETRY_NESTED_MAX_BYTES,
     TELEMETRY_NESTED_MAX_FIELDS,
@@ -142,6 +143,7 @@ def decode_operational_state(payload: bytes) -> RobotOperationalState:
     voice_status, voice_intent, gesture_status, following_person = decode_cues_state(
         fields
     )
+    brush_roll, holiday_music = decode_care_state(fields)
     percentage = None
     if wire.HasField("battery_fraction") and math.isfinite(wire.battery_fraction):
         percentage = max(0, min(100, round(wire.battery_fraction * 100)))
@@ -172,6 +174,8 @@ def decode_operational_state(payload: bytes) -> RobotOperationalState:
         lid_open=LID_OPEN_ERROR in wire.errors,
         heading_to_sink=heading_to_sink,
         waiting_for_refill=waiting_for_refill,
+        brush_roll=brush_roll,
+        holiday_music=holiday_music,
     )
 
 

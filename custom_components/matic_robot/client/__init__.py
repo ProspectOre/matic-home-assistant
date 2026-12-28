@@ -70,6 +70,7 @@ from .models import (
     CLEAN_ENDED,
     ROBOT_ALERT_OPTIONS,
     ROBOT_ALERTS,
+    BrushRollPrompt,
     CleaningModeResult,
     CleaningPhase,
     CleaningSchedule,
@@ -99,6 +100,15 @@ from .queue_snapshot import (
     queue_session_tag,
 )
 from .readback import async_confirm_readback
+from .robot_care import (
+    INSTALLABLE_UPDATE_STATES,
+    JUKEBOX_COLLECTION,
+    BrushRollAnswer,
+    HolidaySong,
+    RobotBusyError,
+    UpdateStatus,
+    decode_song,
+)
 from .room_edits import DeleteRoom, MergeRooms, RoomEdit, SplitRoom
 from .schedule_edits import (
     ScheduleAppOnlyError,
@@ -154,6 +164,8 @@ __all__ = [
     "HERMES_ENDPOINTS",
     "HERMES_ENDPOINT_MAP",
     "HERMES_ENDPOINT_NAMES",
+    "INSTALLABLE_UPDATE_STATES",
+    "JUKEBOX_COLLECTION",
     "MAX_DRAWN_CIRCLES",
     "MAX_DRAWN_RADIUS",
     "MAX_FLOOR_PLAN_BOUNDARY_POINTS",
@@ -170,6 +182,8 @@ __all__ = [
     "TILE_SIDE",
     "VOXEL_SCALE_METERS",
     "AuthenticationRequiredError",
+    "BrushRollAnswer",
+    "BrushRollPrompt",
     "CannotConnectError",
     "CertificateMismatchError",
     "CleaningMode",
@@ -196,6 +210,7 @@ __all__ = [
     "HermesCollectionEntry",
     "HermesCredential",
     "HermesEndpoint",
+    "HolidaySong",
     "IdentityRefusedError",
     "InvalidRobotCertificateError",
     "MapZone",
@@ -216,6 +231,7 @@ __all__ = [
     "QueueSnapshot",
     "RefillSchedule",
     "RobotActivity",
+    "RobotBusyError",
     "RobotInfo",
     "RobotOperationalState",
     "RobotPhoto",
@@ -240,6 +256,7 @@ __all__ = [
     "StoredSchedule",
     "Tiptoe",
     "TiptoeField",
+    "UpdateStatus",
     "UserCommand",
     "WatchStatus",
     "WeeklyTime",
@@ -257,6 +274,7 @@ __all__ = [
     "decode_slam_semantic_tile",
     "decode_slam_structure_tile",
     "decode_slam_tile",
+    "decode_song",
     "decode_tiptoe",
     "encode_cleaning_event",
     "encode_posture",

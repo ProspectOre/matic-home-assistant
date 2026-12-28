@@ -45,7 +45,6 @@ from custom_components.matic_robot.client.telemetry import (
     decode_presence_state,
     decode_run_progress,
     decode_timezone,
-    decode_update_state,
     decode_uploader_state,
     decode_water_flow_factor,
 )
@@ -61,7 +60,6 @@ from tests.wire_builders import _bfield, _fixed64, _vfield
         decode_binary_state,
         decode_presence_state,
         decode_water_flow_factor,
-        decode_update_state,
         decode_timezone,
         decode_uploader_state,
         decode_coverage_time,
@@ -92,7 +90,6 @@ def test_scalar_telemetry_rejects_field_amplification_before_allocation(
         decode_binary_state,
         decode_presence_state,
         decode_water_flow_factor,
-        decode_update_state,
         decode_timezone,
         decode_uploader_state,
         decode_coverage_time,
@@ -125,8 +122,6 @@ def test_decode_safe_telemetry_fixtures() -> None:
     assert decode_presence_state(b"tombstone-value!") is False
     assert decode_presence_state(b"\x0a\x00") is True
     assert decode_water_flow_factor(b"\x0a\x05\x0d" + struct.pack("<f", 1.4)) == 1.4
-    assert decode_update_state(b"\x0a\x00") == "idle"
-    assert decode_update_state(b"\x32\x00") == "available"
     assert decode_timezone(timezone) == "Etc/UTC+1"
     assert decode_wifi_status(b"\x08\x03")[0] == "connected"
 
@@ -139,7 +134,6 @@ def test_decode_optional_telemetry_fails_closed() -> None:
     assert decode_deep_mop_state(malformed) is None
     assert decode_presence_state(malformed) is None
     assert decode_water_flow_factor(malformed) is None
-    assert decode_update_state(malformed) is None
     assert decode_timezone(malformed) is None
     assert decode_wifi_status(malformed)[0] is None
 
@@ -152,7 +146,6 @@ def test_decode_optional_telemetry_fails_closed() -> None:
         decode_deep_mop_state,
         decode_presence_state,
         decode_water_flow_factor,
-        decode_update_state,
         decode_timezone,
     ],
 )
@@ -165,7 +158,6 @@ def test_decode_optional_telemetry_rejects_non_bytes(decoder) -> None:
 def test_decode_optional_telemetry_handles_defaults_and_unknowns() -> None:
     assert decode_deep_mop_state(b"\x18\x01") is None
     assert decode_water_flow_factor(b"tombstone-value!") == 1.0
-    assert decode_update_state(b"\x3a\x00") is None
     assert decode_timezone(b"tombstone-value!") is None
     assert decode_wifi_status(b"\x08\x63")[0] == "unknown"
 
