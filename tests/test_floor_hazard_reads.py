@@ -153,6 +153,32 @@ async def test_failed_reads_after_a_clean_stop_until_the_next(robot: _Robot) -> 
     assert robot.compared == 1
 
 
+async def test_a_failed_first_read_is_tried_again() -> None:
+    robot = _Robot()
+    failures = iter([CannotConnectError("down")])
+
+    def fail_once() -> None:
+        for error in failures:
+            raise error
+
+    robot.during_read = fail_once
+    await robot.settle()
+    robot.becomes()
+    assert robot.view._refreshes["entry"].task is None
+    assert robot.compared == 0
+
+    later = asyncio.get_running_loop().time() + 1e6
+    with patch(
+        "custom_components.matic_robot.floor_layers.monotonic", return_value=later
+    ):
+        robot.becomes()
+        await robot.settle()
+        robot.becomes()
+        await robot.settle()
+    assert robot.compared == 1
+    assert robot.view._refreshes["entry"].task is None
+
+
 async def test_the_first_read_waits_until_home_assistant_has_started(
     hass: HomeAssistant,
 ) -> None:

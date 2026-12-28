@@ -59,8 +59,8 @@ FLOOR_LAYERS_EMPTY_RETRY_SECONDS = 30.0
 FLOOR_PAGE_IDLE_SECONDS = 2.0
 FLOOR_LAYERS_READ_SECONDS = 45.0
 FLOOR_LAYERS_RETRY_SECONDS = 30.0
-# How often a read after a clean is tried before the next clean.
-FLOOR_LAYERS_CLEAN_READS = 3
+# How often the read of a new map, or the one after a clean, is tried.
+FLOOR_LAYERS_READ_TRIES = 3
 
 
 type _Pages = dict[tuple[int, int], SlamSemanticTile]
@@ -90,8 +90,7 @@ class _RefreshState:
     map_key: str | None = None
     task: asyncio.Task[_CachedLayers | None] | None = None
     retry_after: float = 0.0
-    warm_attempted: bool = False
-    # Reads still to try for what the last clean added to the map.
+    # Reads still to try for a new map or for what the last clean added to it.
     reads_due: int = 0
     # The robot was out at some point since the read under way began.
     overlapped: bool = False
@@ -149,7 +148,7 @@ class MaticFloorLayersView(HomeAssistantView):
             refresh.map_key = map_key
             refresh.task = None
             refresh.retry_after = 0.0
-            refresh.warm_attempted = False
+            refresh.reads_due = FLOOR_LAYERS_READ_TRIES
             if task is not None:
                 task.cancel()
             cached = self._cache.get(entry_id)
@@ -160,23 +159,20 @@ class MaticFloorLayersView(HomeAssistantView):
         moving = _moving(runtime)
         refresh.overlapped |= moving
         if runtime.session.state.value.operational.cleaning:
-            refresh.reads_due = FLOOR_LAYERS_CLEAN_READS
+            refresh.reads_due = FLOOR_LAYERS_READ_TRIES
         if (
             not usable
             or map_key is None
             or runtime_for_entry(hass, entry_id) is not runtime
             or moving
-            or (refresh.warm_attempted and not refresh.reads_due)
+            or not refresh.reads_due
             or refresh.task is not None
             or monotonic() < refresh.retry_after
         ):
             return
         cached = self._cache.get(entry_id)
         known = cached is not None and cached.map_key == map_key
-        if known and not refresh.reads_due:
-            return
-        refresh.warm_attempted = True
-        refresh.reads_due = max(0, refresh.reads_due - 1)
+        refresh.reads_due -= 1
         self._start_refresh(hass, entry, runtime, map_key, confirm_empty=not known)
 
     @callback

@@ -135,6 +135,25 @@ test("a mouse over an item shows its details beside it, and leaving hides them",
   await expect(tip(panel)).toBeHidden();
 });
 
+test("while Wi-Fi shows, a click reads the signal and a mouse over an item shows no tip", async ({ page }) => {
+  const cells = [{ x: 0.152, y: 0.152, size: 0.3048, dbm: -48, samples: 1, updated_at: Math.floor(Date.now() / 1000) }];
+  const panel = await openMap(page, { wifiSignal: { enabled: true, cell_size: 0.3048, cells } });
+  const waste = await spot(panel, AREAS.hazards[3]);
+  await page.mouse.move(waste.x, waste.y);
+  await expect(tip(panel)).toBeVisible();
+  await page.mouse.move(waste.x + 70, waste.y + 70);
+  await expect(tip(panel)).toBeHidden();
+  await panel.getByRole("button", { name: "Map options", exact: true }).click();
+  await panel.locator("[data-layer-control=wifi]").click();
+  await page.keyboard.press("Escape");
+  await expect(panel.locator(".map-control-panel")).toBeHidden();
+  await expect(panel.locator(".wifi-legend")).toBeVisible();
+  await page.mouse.move(waste.x, waste.y);
+  await expect(tip(panel)).toBeHidden();
+  await page.mouse.click(waste.x, waste.y);
+  await expect(card(panel)).toHaveCount(0);
+});
+
 test("the map key names each kind, and hiding zones hides the items", async ({ page }) => {
   const panel = await openMap(page);
   const key = panel.locator(".map-key");
