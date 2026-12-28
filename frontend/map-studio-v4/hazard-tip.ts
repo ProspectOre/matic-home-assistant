@@ -13,7 +13,7 @@ import { formatRelativeDate } from "./time-formats";
 
 const GAP = 6;
 
-interface TipContext {
+export interface TipContext {
   readonly state: WorkspaceState;
   readonly renderer: RendererController;
   readonly t: Translate;

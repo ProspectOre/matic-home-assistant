@@ -14,7 +14,6 @@ import { areaPlates, areaTap, drawAreas } from "./area-map";
 
 export { OverlayGeometry } from "./overlay-geometry";
 export { mapLegends, readsWifi, showReading } from "./map-layers";
-export { hazardTip } from "./hazard-tip";
 export { inspectAt, inspectMarker, inspectPanel, inspectRoom, stillInspectable } from "./map-inspect";
 export { replayPose } from "./trail-path";
 
@@ -312,7 +311,7 @@ export const tapIntent = (state: WorkspaceState, point: MapPoint, toScreen: (poi
   state.workflow === "photos" && state.photoMarks?.route ? { type: "photo-tap", tap: point }
     : replaying(state) ? replayTap(state, point, toScreen) : areaTap(state, point);
 
-export { photoHandles } from "./photo-handles";
+export { mapHandles } from "./map-handles";
 
 /** Paint the listed custom areas and the map-space markers in their overlay order. */
 export function drawMapMarkers(
