@@ -174,7 +174,7 @@ async def _async_edit(
 
 
 async def _async_busy(runtime: MaticRuntimeData) -> bool:
-    """Whether a clean runs, or one that ended still waits for its result.
+    """Whether a clean starts or runs, or one that ended still waits for its result.
 
     The robot reports a clean by room, so a room that goes would lose it.
     """
@@ -182,6 +182,7 @@ async def _async_busy(runtime: MaticRuntimeData) -> bool:
     plans = runtime.cleaning_plans
     if (
         runtime.photo_tours.running
+        or plans.control.lock(serial_number).locked()
         or plans.control.stop_pending(serial_number)
         or plans.ledger.active_run_id(serial_number) is not None
         or plans.ledger.pending_native_reconciliation(serial_number) is not None

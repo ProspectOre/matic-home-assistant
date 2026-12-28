@@ -200,6 +200,9 @@ async def test_a_busy_robot_keeps_its_rooms(
     runtime = plan.entry.runtime_data
     with patch.object(PhotoTours, "running", PropertyMock(return_value=True)):
         assert await ask("delete", "Hall") == (409, "robot_busy")
+    # A plan that is starting holds the runner's lock before it has a run.
+    async with runtime.cleaning_plans.control.lock(runtime.session.info.serial_number):
+        assert await ask("delete", "Hall") == (409, "robot_busy")
     robot.phase = Phase.CLEANING
     robot.set_property("kabuki_state", robot.kabuki_state())
     assert await ask("delete", "Hall") == (409, "robot_busy")
