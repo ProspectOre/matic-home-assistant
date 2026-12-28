@@ -54,10 +54,14 @@ async def test_the_robot_docks_before_its_clean_was_reported(
     assert state.state == "docked"
     since = len(robot.received())
 
-    await plan.call("vacuum", service)
+    # Stop can overtake the first cleaning update. Poll after the return
+    # begins so the test never waits for a state the robot already left.
     async with asyncio.timeout(10):
-        while "DOCK" not in _commands(robot, since):
-            await plan.poll()
+        await hass.services.async_call(
+            "vacuum", service, {"entity_id": VACUUM}, blocking=True
+        )
+        await robot.wait_for_phase(Phase.RETURNING)
+        await plan.poll()
 
     assert _commands(robot, since) == ["STOP", "DOCK"]
     await asyncio.gather(start, return_exceptions=True)
