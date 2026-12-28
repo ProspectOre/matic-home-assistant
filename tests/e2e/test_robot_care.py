@@ -82,6 +82,8 @@ async def test_installing_an_update_shows_its_progress_to_the_end(
         hass,
         lambda: hass.states.get(FIRMWARE).attributes["update_percentage"] == 25,
     )
+    # The robot names the release only while it waits.
+    assert hass.states.get(FIRMWARE).attributes["latest_version"] == "v200.1"
 
     # A robot that stops answering while it restarts keeps the progress shown.
     robot.unsupported.add("update_state")
@@ -101,7 +103,7 @@ async def test_a_failed_update_can_be_installed_again(
     await loaded_entry.runtime_data.session.heartbeat.async_request_full_refresh()
     state = hass.states.get(FIRMWARE)
     assert state.state == "on"
-    assert state.attributes["latest_version"] == "Newer than 181.10"
+    assert state.attributes["latest_version"] == "v200.1"
 
     await _install(hass)
     assert hass.states.get(FIRMWARE).attributes["in_progress"] is True
@@ -181,6 +183,14 @@ async def test_a_plan_between_rooms_is_not_interrupted(
 ) -> None:
     control = loaded_entry.runtime_data.cleaning_plans.control
     monkeypatch.setattr(type(control), "has_managed_task", lambda *_: True)
+    assert robot.phase is Phase.DOCKED
+    await _assert_both_refused(hass, robot)
+
+
+async def test_a_photo_trip_between_stops_is_not_interrupted(
+    hass: HomeAssistant, loaded_entry: MockConfigEntry, robot: SimulatedRobot
+) -> None:
+    loaded_entry.runtime_data.photo_tours.active.set(True)
     assert robot.phase is Phase.DOCKED
     await _assert_both_refused(hass, robot)
 

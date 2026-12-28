@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable
+from functools import partial
 from typing import TYPE_CHECKING
 
 from homeassistant.exceptions import HomeAssistantError
@@ -24,24 +25,28 @@ async def async_restart_robot(entry: MaticConfigEntry) -> None:
     await _async_when_idle(entry, install=False)
 
 
+def require_no_trip(entry: MaticConfigEntry) -> None:
+    """Refuse while a plan or photo trip runs, whose robot is idle between its stops."""
+    runtime = entry.runtime_data
+    if runtime.photo_tours.running or runtime.cleaning_plans.control.has_managed_task(
+        runtime.session.info.serial_number
+    ):
+        raise RobotBusyError("A plan or photo trip is running")
+
+
 async def _async_when_idle(entry: MaticConfigEntry, *, install: bool) -> None:
     """Send a command that takes the robot away from whatever it does.
 
-    A plan between two rooms has an idle robot, so its run is checked too, and
-    the command lock keeps a start from slipping in before the command.
+    The command lock keeps a start from slipping in before the command.
     """
     runtime = entry.runtime_data
     control = runtime.cleaning_plans.control
     serial_number = runtime.session.info.serial_number
 
-    def require_no_plan() -> None:
-        if control.has_managed_task(serial_number):
-            raise RobotBusyError("A plan is running")
-
     async with control.external_command(serial_number):
         care = runtime.client.care
         command = care.async_install_update if install else care.async_restart
-        await async_confirmed(command(require_no_plan))
+        await async_confirmed(command(partial(require_no_trip, entry)))
 
 
 async def async_confirmed(command: Awaitable[None]) -> None:

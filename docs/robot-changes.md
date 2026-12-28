@@ -7,7 +7,7 @@ it. What each one checks first, and how to undo it:
 
 - **Updates and restarts.** The app offers both at any time. Home Assistant
   refuses them while the robot cleans, is paused, drives, maps or charges to go
-  on with a clean, and while a plan runs, because an automation can press them
+  on with a clean, and while a plan or photo trip runs, because an automation can press them
   with nobody there. A restart also waits for a running update.
 - **Brush roll.** A question answered in the app is withdrawn here, and an
   answer to a question the robot no longer asks is not sent.

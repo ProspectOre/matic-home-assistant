@@ -31,5 +31,5 @@ state as unknown, so there is nothing to skip. The device page shows the
 software and hardware versions.
 
 **Restart** restarts the robot. Install and Restart refuse while the robot is
-cleaning, paused or driving, or a plan runs. Shutting the robot down stays in
+cleaning, paused or driving, or a plan or photo trip runs. Shutting it down stays in
 the Matic app.

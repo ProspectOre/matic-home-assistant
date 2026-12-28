@@ -81,6 +81,7 @@ class MaticFirmwareUpdate(MaticEntity, UpdateEntity):
     def __init__(self, entry: MaticConfigEntry) -> None:
         super().__init__(entry)
         self._following: asyncio.Task[None] | None = None
+        self._release: str | None = None
         self._attr_unique_id = f"{self.session.info.serial_number}_firmware"
 
     def _stores(self) -> Iterable[Store[Any]]:
@@ -90,12 +91,21 @@ class MaticFirmwareUpdate(MaticEntity, UpdateEntity):
         """Follow an update that is already running."""
         await super().async_added_to_hass()
         self.async_on_remove(self._stop_following)
+        self._keep_release()
         self._follow_progress()
 
     @callback
     def _handle_store_update(self) -> None:
+        self._keep_release()
         self._follow_progress()
         super()._handle_store_update()
+
+    @callback
+    def _keep_release(self) -> None:
+        """Keep the waiting release's name, which the robot drops once it installs it."""
+        telemetry = self.session.telemetry.value
+        if telemetry.update_state == "available" or not self._update_pending:
+            self._release = telemetry.update_release
 
     @callback
     def _follow_progress(self) -> None:
@@ -156,8 +166,8 @@ class MaticFirmwareUpdate(MaticEntity, UpdateEntity):
         installed = self.installed_version
         if not self._update_pending:
             return installed
-        if release := self.session.telemetry.value.update_release:
-            return release
+        if self._release:
+            return self._release
         cached = self._common_translations()
         if installed is None:
             return cached.get(
