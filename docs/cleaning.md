@@ -66,7 +66,7 @@ Order its priority carries over to the next run. **Skipped for now** shows why a
 Tap a missing room to update it. Each occupied room held back fires **Room held**. A sensor
 that is off, unknown or unavailable never holds a room. Occupancy is read once
 when the run starts; a room that becomes occupied later is still cleaned. If
-every room is held and the plan has no custom areas, the run does not start.
+every room is held and the plan has no custom areas, the run does not start. A plan can also take [before and after photos](before-after-photos.md) of its rooms.
 
 ### Stopping a plan
 

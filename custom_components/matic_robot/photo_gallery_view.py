@@ -91,6 +91,7 @@ def _photo(entry_id: str, record: PhotoRecord) -> dict[str, Any]:
         # The robot reports the room it is in as "the Kitchen".
         "area": place.area and place.area.removeprefix("the "),
         "check": None if record.check is None else asdict(record.check),
+        "clean": None if record.clean is None else asdict(record.clean),
         "pose": (
             None
             if place.x is None or place.y is None

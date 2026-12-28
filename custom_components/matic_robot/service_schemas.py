@@ -505,6 +505,9 @@ SAVE_PLAN_SCHEMA = cv.make_entity_service_schema(
         probatio.Optional(
             "occupancy_aware", default=PLAN_SETTING_DEFAULTS["occupancy_aware"]
         ): cv.boolean,
+        probatio.Optional(
+            "before_after_photos", default=PLAN_SETTING_DEFAULTS["before_after_photos"]
+        ): cv.boolean,
         probatio.Optional("occupancy_sensors", default=dict): probatio.All(
             {
                 probatio.All(cv.string, probatio.Length(min=1, max=128)): (

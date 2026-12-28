@@ -8,7 +8,7 @@ export function withDirtyState(state: WorkspaceState, intent: WorkspaceIntent): 
     const original = saved ? draftForPlan(saved) : draft.id === null ? initialWorkspaceState().planDraft : null;
     // Parked settings support undo. They never participate in a save.
     const fields = (value: typeof draft) => JSON.stringify([
-      value.name, value.enabled, value.runBehavior, value.returnToBase, value.occupancyAware,
+      value.name, value.enabled, value.runBehavior, value.returnToBase, value.occupancyAware, value.beforeAfterPhotos,
       Object.entries(value.occupancySensors).sort(), value.rooms, value.areas,
     ], (key, value) => key === "tiptoe" && value === false ? undefined : value);
     if (original) intent = { ...intent, patch: { ...intent.patch, dirty: fields(draft) !== fields(original) } };

@@ -28,7 +28,7 @@ robot client imports it from `client/__init__.py`, so export a new client name
 there. Put tests of the client alone in `tests/client` and of the plan core
 alone in `tests/plan_core`; the check reruns them with Home Assistant blocked.
 
-CI runs the same command with `--all`, which runs every test. On a pull request
+CI runs every test, split over several machines. On a pull request
 it then requires a test to run every line and take every branch that your
 change adds to `custom_components/matic_robot`, and names each one that none
 does. Code you did not change has no minimum. `uv run scripts/check.py --all`

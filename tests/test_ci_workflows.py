@@ -13,6 +13,8 @@ from typing import Any
 import pytest
 import yaml
 
+from scripts import check
+
 ROOT = Path(__file__).parents[1]
 GITHUB = ROOT / ".github"
 CONTRACT = json.loads((GITHUB / "delivery-contract.json").read_text(encoding="utf-8"))
@@ -285,7 +287,7 @@ def test_one_job_builds_matic_map_and_shares_it() -> None:
 @pytest.mark.parametrize(
     ("job", "reader"),
     [
-        ("test", 'python scripts/check.py --all --built ${BASE:+--base "$BASE"}'),
+        ("pytest", "python scripts/check.py --shard "),
         ("live", "npx playwright test --config playwright.live.config.mjs"),
         ("browser", "npm run test:browser -- --shard="),
         ("upgrade", "python scripts/upgrade_drill.py"),
@@ -300,7 +302,7 @@ def test_every_lane_downloads_the_build_before_reading_it(
 
     assert lane["needs"] == "build"
     assert lane["steps"][download]["with"] == {"name": "matic-map"}
-    if job not in {"browser", "upgrade"}:
+    if job == "live":
         # An edit run skips the build, so the replaying lanes must skip this.
         assert lane["steps"][download]["if"] == "${{ !fromJSON(env.RECHECK) }}"
     assert download < next(i for i, run in enumerate(commands) if reader in run)
@@ -351,10 +353,45 @@ def test_a_failed_build_skips_every_lane_and_an_edit_run_still_replays() -> None
     assert jobs["build"]["if"] == edit_run
     assert jobs["browser"]["if"] == edit_run
     assert jobs["upgrade"]["if"] == edit_run
-    for lane in ("test", "live"):
-        assert jobs[lane]["if"] == (
-            "${{ !cancelled() && needs.build.result != 'failure' }}"
-        )
+    assert jobs["pytest"]["if"] == edit_run
+    assert jobs["live"]["if"] == (
+        "${{ !cancelled() && needs.build.result != 'failure' }}"
+    )
+    # The coverage of a failed part is missing, so nothing can be joined.
+    assert jobs["test"]["if"] == (
+        "${{ !cancelled() && needs.build.result != 'failure' && "
+        """!contains(fromJSON('["failure", "cancelled"]'), needs.pytest.result) }}"""
+    )
+
+
+def test_the_python_tests_run_in_parts_and_one_job_joins_their_coverage() -> None:
+    """Every part runs, and the changed lines are held against all of them."""
+    jobs = _workflow("test.yml")["jobs"]
+    shards = jobs["pytest"]["strategy"]["matrix"]["shard"]
+    upload = jobs["pytest"]["steps"][-1]["with"]
+    download = next(
+        step["with"]
+        for step in jobs["test"]["steps"]
+        if "pattern" in step.get("with", {})
+    )
+
+    # The command counts the parts itself, so their numbers must be 1 to N.
+    assert shards == list(range(1, len(shards) + 1))
+    assert (
+        "python scripts/check.py --shard ${{ matrix.shard }}/${{ strategy.job-total }}"
+        in _commands(jobs["pytest"])
+    )
+    assert jobs["test"]["needs"] == ["build", "pytest"]
+    assert upload["name"] == "coverage-${{ matrix.shard }}"
+    assert upload["path"] == f"{check.PARTS.as_posix()}/"
+    # Coverage's data files start with a dot.
+    assert upload["include-hidden-files"] is True
+    assert upload["if-no-files-found"] == "error"
+    assert download == {
+        "pattern": "coverage-*",
+        "path": check.PARTS.as_posix(),
+        "merge-multiple": True,
+    }
 
 
 def test_release_publishes_the_zip_test_built_for_its_commit() -> None:
@@ -431,6 +468,7 @@ def test_ci_requires_every_lane_and_an_edit_run_reports_its_last_code_run() -> N
     assert ci["needs"] == [name for name in jobs if name != "ci"]
     assert ci["if"] == "always()"
     assert {
+        "pytest",
         "test",
         "live",
         "browser",
@@ -449,15 +487,18 @@ def test_ci_requires_every_lane_and_an_edit_run_reports_its_last_code_run() -> N
     # out of it, and each browser shard's last code run is replayed instead.
     assert "if" not in gate
     assert gate["env"]["SKIPPED"] == (
-        "${{ fromJSON(env.RECHECK) && 'build browser upgrade' || '' }}"
+        "${{ fromJSON(env.RECHECK) && 'build pytest browser upgrade' || '' }}"
     )
     assert replay["if"] == "${{ fromJSON(env.RECHECK) }}"
     # The build replays first: a newer build failure skips the lanes after
     # it, and their replays pass over skipped runs to an older success.
     assert replay["run"].startswith(".github/scripts/last-code-run.sh build\n")
-    shards = jobs["browser"]["strategy"]["matrix"]["shard"]
-    assert f"for shard in {' '.join(map(str, shards))}; do" in replay["run"]
-    assert '.github/scripts/last-code-run.sh "browser ($shard)"' in replay["run"]
+    for lane in ("pytest", "browser"):
+        shards = jobs[lane]["strategy"]["matrix"]["shard"]
+        assert (
+            f"for shard in {' '.join(map(str, shards))}; do\n"
+            f'  .github/scripts/last-code-run.sh "{lane} ($shard)"\n'
+        ) in replay["run"]
     assert ".github/scripts/last-code-run.sh upgrade\n" in replay["run"]
     assert "last-code-run.sh ci" not in replay["run"]
     for lane in ("agent-text", "hacs", "hassfest"):

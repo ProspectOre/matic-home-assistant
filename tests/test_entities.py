@@ -346,7 +346,7 @@ def _entry(*, paused: bool = False, idle: bool = False, with_floor_plan: bool = 
     slam_map = runtime_fakes.entity_slam_map()
     unlisted = SimpleNamespace(all=(), async_add_listener=lambda _: lambda: None)
     return SimpleNamespace(
-        runtime_data=SimpleNamespace(
+        runtime_data=runtime_fakes.executor_runtime(
             session=session,
             cleaning_mode=CleaningMode.BOTH,
             coverage_setting=CoverageSetting.STANDARD,

@@ -199,6 +199,7 @@ class SavedPlan(TypedDict):
     entries: list[PlanRoomEntry | PlanAreaEntry]
     return_to_base: bool
     occupancy_aware: bool
+    before_after_photos: bool
     occupancy_sensors: dict[str, str]
     next_run_preview: NextRunPreview
     next_run_estimate_seconds: int | None

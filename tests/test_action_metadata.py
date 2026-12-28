@@ -117,6 +117,7 @@ def test_plan_setting_defaults_in_the_action_form_are_the_backend_defaults() -> 
         "run_behavior": "intelligent",
         "return_to_base": True,
         "occupancy_aware": False,
+        "before_after_photos": False,
         "start_timeout": 120,
         "completion_timeout": 21600,
     }

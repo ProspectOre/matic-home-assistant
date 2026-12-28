@@ -23,6 +23,10 @@ These are the changes since [beta 3](release-notes-0.6.0-beta3.md).
   the robot keeps its 40 newest trip photos, for up to 14 days, and Home Assistant deletes
   older ones from it once they are saved here. If you already use photo trips, it is off
   until you turn it on. [What is kept and what goes](clear-trip-photos.md).
+- **Before and after photos.** Turn this on in a plan, and the robot photographs each room
+  before the clean and again after it, from the same spot. The clean's page in Activity
+  shows the two side by side. It needs photo trips to be on.
+  [How it works](before-after-photos.md).
 
 ## Schedules
 
@@ -44,6 +48,7 @@ These are the changes since [beta 3](release-notes-0.6.0-beta3.md).
   a room that is easy to put back, and check the map in the Matic app afterwards.
 - **Clearing trip photos.** Deleting one photo at a time works on a real robot. Deleting
   several together, by themselves, has run on the simulated robot only.
+- **Before and after photos** have run on the simulated robot only.
 - **Floor hazards.** The marks are read from real maps, but the alerts and the map have run
   on the simulated robot only. Still to check: whether each one sits exactly where the item
   lies, and whether the robot clears its mark once you pick the item up.

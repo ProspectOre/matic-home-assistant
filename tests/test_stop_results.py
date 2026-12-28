@@ -8,6 +8,7 @@ import pytest
 
 from custom_components.matic_robot.service_execution import _async_reserve_stop
 from custom_components.matic_robot.stop_return import StopAdmission
+from tests.runtime_fakes import executor_runtime
 
 
 @pytest.mark.parametrize(
@@ -54,7 +55,7 @@ async def test_stop_service_reports_when_return_to_base_did_not_dispatch() -> No
     manager.control.motion_generation.return_value = 3
     manager.control.stop_request_generation.return_value = 4
     hass = SimpleNamespace(services=SimpleNamespace(async_call=AsyncMock()))
-    entry = MagicMock()
+    entry = MagicMock(runtime_data=executor_runtime(session=MagicMock()))
     call = SimpleNamespace(data={}, context=None)
     with (
         patch(
@@ -79,10 +80,11 @@ async def test_stop_service_returns_without_a_dispatch(outcome: str) -> None:
     )
 
     hass = SimpleNamespace(services=SimpleNamespace(async_call=AsyncMock()))
+    entry = MagicMock(runtime_data=executor_runtime())
     with (
         patch(
             "custom_components.matic_robot.service_execution.context.saved_plan_context",
-            return_value=("vacuum.test", MagicMock(), "serial", None),
+            return_value=("vacuum.test", entry, "serial", None),
         ),
         patch(
             "custom_components.matic_robot.service_execution._async_reserve_stop",

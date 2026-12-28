@@ -490,6 +490,7 @@ export interface SavedPlan {
   readonly finishCurrentRoomThreshold: number;
   /** Skip occupied rooms: a run leaves out rooms whose occupancy sensor is on. */
   readonly occupancyAware: boolean;
+  readonly beforeAfterPhotos: boolean;
   /** Room ID to the binary sensor that replaces its area's sensors; kept on save. */
   readonly occupancySensors: Readonly<Record<string, string>>;
   readonly nextRunPreview?: NextRunPreview;

@@ -667,6 +667,7 @@ export interface SavedPlan {
   readonly entries: readonly (PlanRoomEntry | PlanAreaEntry)[];
   readonly return_to_base: boolean;
   readonly occupancy_aware: boolean;
+  readonly before_after_photos: boolean;
   readonly occupancy_sensors: Readonly<Record<string, string>>;
   readonly next_run_preview: NextRunPreview;
   readonly next_run_estimate_seconds: number | null;
@@ -844,6 +845,7 @@ export const PLAN_SETTING_DEFAULTS = {
   "finish_current_room": false,
   "finish_current_room_threshold": 50,
   "occupancy_aware": false,
+  "before_after_photos": false,
   "start_timeout": 120,
   "completion_timeout": 21600
 } as const;

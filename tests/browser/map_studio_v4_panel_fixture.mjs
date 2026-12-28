@@ -296,6 +296,7 @@ export async function installPanelFixture(page, {
       if (data.finish_current_room !== undefined) plan.finish_current_room = data.finish_current_room;
       if (data.finish_current_room_threshold !== undefined) plan.finish_current_room_threshold = data.finish_current_room_threshold;
       plan.occupancy_aware = data.occupancy_aware ?? false;
+      plan.before_after_photos = data.before_after_photos ?? false;
       plan.occupancy_sensors = data.occupancy_sensors ?? {};
       // Custom areas are steps of the plan, not rooms.
       plan.entries = data.rooms.map((step) => step.area === undefined

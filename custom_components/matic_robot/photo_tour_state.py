@@ -37,12 +37,27 @@ def never_left(state: RobotOperationalState, origin: str | None) -> bool:
     )
 
 
+def taken_over(
+    state: RobotOperationalState, area: str | None, *, set_out: bool
+) -> bool:
+    """Return whether a robot a check has let go of was given something else.
+
+    ``area`` is the last one the check reached. A robot that set out is parked
+    there; one that is driving, home again or parked elsewhere was sent there
+    by someone else.
+    """
+    return busy(state) or (
+        set_out
+        and (state.is_charging or (parked(state) and not left_parked(state, area)))
+    )
+
+
 def arrived_at(state: RobotOperationalState, room: str) -> bool:
     """Require a parked state whose reported area names the requested room."""
     return left_parked(state, room)
 
 
-def left_parked(state: RobotOperationalState, area: str) -> bool:
+def left_parked(state: RobotOperationalState, area: str | None) -> bool:
     """Return whether the robot still waits, with no task, where it arrived.
 
     A clean paused near a room can also report 109, and so does a Go to room

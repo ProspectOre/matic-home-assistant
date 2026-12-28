@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { activityRooms, activityTimeline, groupActivityDays, inRoom, lastSevenDays, photosInRunWindow, type CleanActivity, type PhotoActivity } from "./activity-timeline-data";
 import type { MaticBackend } from "./backend";
+import { cleanPairs, cleanTripTitle, momentName } from "./clean-photos";
 import type { DateFormat, Localize, WorkspaceIntent, WorkspaceState } from "./contracts";
 import { controls } from "./controls";
 import { icon, iconChevronRight } from "./icons";
@@ -86,6 +87,11 @@ p { margin: 0; }
 .run-photo :is(img,.placeholder) { display:grid; place-items:center; inline-size:100%; aspect-ratio:4/3; object-fit:cover; border-radius:var(--ms-radius-sm); background:var(--ms-surface-sunken); }
 .run-photo time { font:var(--ms-t-meta); }
 .run-photo .extra { position:absolute; inset-inline-end:4px; inset-block-start:4px; background:var(--ms-surface-card); padding:2px 6px; border-radius:var(--ms-radius-sm); font:var(--ms-t-meta); }
+.pairs { display:grid; gap:var(--ms-space-3); margin:0; padding:0; list-style:none; max-inline-size:32rem; }
+.pairs li { display:grid; gap:var(--ms-space-1); min-inline-size:0; }
+.pair { display:grid; grid-template-columns:1fr 1fr; gap:var(--ms-space-2); align-items:start; }
+.pair .run-photo { max-inline-size:none; text-align:start; }
+.pair .placeholder { display:grid; place-items:center; aspect-ratio:4/3; border-radius:var(--ms-radius-sm); background:var(--ms-surface-sunken); padding:var(--ms-space-2); font:var(--ms-t-meta); color:var(--ms-text-quiet); text-align:center; }
 .more { min-block-size:var(--ms-control); }
 .run { display: grid; gap: var(--ms-space-2); padding: var(--ms-space-3); background: var(--ms-surface-card); border-radius: var(--ms-radius-md); }
 .run h3 { margin: 0; font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
@@ -260,7 +266,8 @@ p { margin: 0; }
       else this.#waitingForPhoto = false;
     }
     if (this._viewer && !this._viewer.opener.isConnected) this._viewer = null;
-    this.#runPreviews(run ? photosInRunWindow(run, this._gallery).slice(0, 3).filter(photo => !this.#queued.has(photo.id)) : []);
+    this.#runPreviews(run ? [...cleanPairs(run.id, this._gallery).flatMap(({ before, after }) => [before, after]).filter(photo => photo !== null),
+      ...this.#photosDuring(run).slice(0, 3)].filter(photo => !this.#queued.has(photo.id)) : []);
     // Other rows ask when seen (run-picture.ts); these two also wait for a picture still being made.
     for (const wanted of [history?.runs[0], run]) {
       if (wanted?.thumbnail && !this.state.runThumbnails[wanted.thumbnail]) this.#askPicture(wanted.thumbnail);
@@ -365,7 +372,8 @@ p { margin: 0; }
     const photos = matches.slice(0, 3);
     const single = album.id === "manual" && matches.length === 1;
     const title = single ? this.#t("v4_photo_alt", "Photo") : album.id === "manual"
-      ? this.#t("v4_photos_single", "Single photos") : this.#t("v4_activity_photo_tour", "Photo trip");
+      ? this.#t("v4_photos_single", "Single photos")
+        : photos[0]?.clean ? cleanTripTitle(this.#t, photos[0].clean.moment) : this.#t("v4_activity_photo_tour", "Photo trip");
     const detail = single ? photos[0]?.area : this.#photoCount(matches.length);
     return html`<article class="entry photo-entry">
       <button class="ms-row" type="button" data-photo-row=${id} @click=${() => this.#openPhoto(id, photos[0])}>
@@ -429,32 +437,71 @@ p { margin: 0; }
     this.emit({ type: "open-workflow", workflow: "photos" });
   }
 
-  #runPhotos(run: RunRecord) {
-    const photos = photosInRunWindow(run, this._gallery);
-    if (!photos.length) return nothing;
-    const title = this.#t("v4_run_photos_during", "Photos from the same time");
-    const viewer = this._viewer;
-    const preview = (photo: GalleryPhoto) => this._previews[photo.id] ?? this.#extraUrls.get(photo.id);
-    return html`<section class="stack" aria-label=${title}>
-      <strong>${title} · ${photos.length}</strong>
-      <div class="run-photos">${photos.slice(0, 3).map((photo, index) => html`<button class="run-photo" type="button"
-        aria-haspopup="dialog" aria-label=${[photo.area ?? this.#t("v4_photo_alt", "Photo"), formatDateTime(photo.capturedAt, this.dates)].join(" · ")}
-        @click=${(event: Event) => {
-          if (!this._gallery) return;
-          this._viewer = { gallery: this._gallery, ids: new Set(photos.map(item => item.id)), photo, opener: event.currentTarget as HTMLElement };
-          this.#viewerChunk.request();
-        }}>
-        ${preview(photo) ? html`<img src=${preview(photo)} alt="" loading="lazy">`
-          : html`<span class="placeholder">${photo.area ?? this.#t("v4_photo_alt", "Photo")}</span>`}
-        ${index === 2 && photos.length > 3 ? html`<span class="extra">+${photos.length - 3}</span>` : nothing}
-        <time datetime=${photo.capturedAt}>${formatDateTime(photo.capturedAt, this.dates, { timeStyle:"short" })}</time>
-      </button>`)}</div>
-      ${!viewer ? nothing : this.#viewerChunk.status !== "ready"
-        ? chunkStatus(this.#viewerChunk.status, this.localize, () => window.location.reload())
-        : html`<matic-photo-gallery-v4 .runViewer=${viewer} .backend=${this.backend} .entryId=${this.#galleryKey}
-            .dates=${this.dates} .localize=${this.localize}
-            @run-viewer-closed=${({ detail }: CustomEvent<PhotoGallery>) => { this._gallery = detail; this._viewer = null; }}></matic-photo-gallery-v4>`}
+  /** Photos someone took while the clean went on. Its own pairs are shown apart. */
+  #photosDuring(run: RunRecord): GalleryPhoto[] {
+    return photosInRunWindow(run, this._gallery).filter(photo => photo.clean?.runId !== run.id);
+  }
+
+  /** A photo that opens in the viewer, among `ids`. */
+  #runPhoto(photo: GalleryPhoto, ids: ReadonlySet<string>, name: string, extra: unknown = nothing) {
+    const preview = this._previews[photo.id] ?? this.#extraUrls.get(photo.id);
+    return html`<button class="run-photo" type="button"
+      aria-haspopup="dialog" aria-label=${[name, formatDateTime(photo.capturedAt, this.dates)].join(" · ")}
+      @click=${(event: Event) => {
+        if (!this._gallery) return;
+        this._viewer = { gallery: this._gallery, ids, photo, opener: event.currentTarget as HTMLElement };
+        this.#viewerChunk.request();
+      }}>
+      ${preview ? html`<img src=${preview} alt="" loading="lazy">` : html`<span class="placeholder">${name}</span>`}
+      ${extra}
+    </button>`;
+  }
+
+  #time(photo: GalleryPhoto): string {
+    return formatDateTime(photo.capturedAt, this.dates, { timeStyle: "short" });
+  }
+
+  /** Each room of the clean, before and after it. */
+  #runPairs(run: RunRecord) {
+    const pairs = cleanPairs(run.id, this._gallery);
+    if (!pairs.length) return nothing;
+    const photo = this.#t("v4_photo_alt", "Photo");
+    const side = (moment: "before" | "after", taken: GalleryPhoto | null, room: string, ids: ReadonlySet<string>) => {
+      const name = momentName(this.#t, moment);
+      return taken ? this.#runPhoto(taken, ids, `${room} · ${name}`, html`<time datetime=${taken.capturedAt}>${name} · ${this.#time(taken)}</time>`)
+        : html`<span class="placeholder">${moment === "before" ? this.#t("v4_photo_none_before", "No photo from before")
+          : this.#t("v4_photo_none_after", "No photo from after")}</span>`;
+    };
+    return html`<section class="stack" aria-labelledby="run-pairs">
+      <strong id="run-pairs">${this.#t("v4_run_before_after", "Before and after")}</strong>
+      <ul class="pairs">${pairs.map(({ name, before, after }) => {
+        const room = name ?? photo;
+        // The viewer steps between one room's two photos, and compares them.
+        const ids = new Set([before, after].flatMap(taken => taken ? [taken.id] : []));
+        return html`<li><bdi>${room}</bdi>
+          <div class="pair">${side("before", before, room, ids)}${side("after", after, room, ids)}</div></li>`;
+      })}</ul>
     </section>`;
+  }
+
+  #runPhotos(run: RunRecord) {
+    const photos = this.#photosDuring(run);
+    const title = this.#t("v4_run_photos_during", "Photos from the same time");
+    const ids = new Set(photos.map(({ id }) => id));
+    return html`${this.#runPairs(run)}${!photos.length ? nothing : html`<section class="stack" aria-label=${title}>
+      <strong>${title} · ${photos.length}</strong>
+      <div class="run-photos">${photos.slice(0, 3).map((photo, index) => this.#runPhoto(photo, ids, photo.area ?? this.#t("v4_photo_alt", "Photo"),
+        html`${index === 2 && photos.length > 3 ? html`<span class="extra">+${photos.length - 3}</span>` : nothing}
+          <time datetime=${photo.capturedAt}>${this.#time(photo)}</time>`))}</div>
+    </section>`}${this.#runViewer()}`;
+  }
+
+  #runViewer() {
+    return !this._viewer ? nothing : this.#viewerChunk.status !== "ready"
+      ? chunkStatus(this.#viewerChunk.status, this.localize, () => window.location.reload())
+      : html`<matic-photo-gallery-v4 .runViewer=${this._viewer} .backend=${this.backend} .entryId=${this.#galleryKey}
+          .dates=${this.dates} .localize=${this.localize}
+          @run-viewer-closed=${({ detail }: CustomEvent<PhotoGallery>) => { this._gallery = detail; this._viewer = null; }}></matic-photo-gallery-v4>`;
   }
 
   protected override render() {

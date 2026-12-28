@@ -254,6 +254,7 @@
         ],
         "return_to_base": true,
         "occupancy_aware": false,
+        "before_after_photos": false,
         "occupancy_sensors": {},
         "next_run_preview": {
           "entries": [
@@ -320,6 +321,7 @@
     ],
     "return_to_base": true,
     "occupancy_aware": false,
+    "before_after_photos": false,
     "occupancy_sensors": {},
     "start_timeout": 120,
     "completion_timeout": 21600

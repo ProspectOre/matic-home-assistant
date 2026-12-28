@@ -912,11 +912,15 @@ export class MaticPlanViewsV4 extends LitElement {
         draft.occupancyAware, held, (on) => this.#patch({ occupancyAware: on }))}
       ${sensorRows(draft, catalog.occupancyChoices, nameOf, this.#t, state.locale, Boolean(held), occupancySensors => this.#patch({ occupancySensors }))}
     </div>` : nothing;
+    const photos = draft.rooms.length ? this.#endSwitch("before-after-photos", this.#t("v4_plan_before_after", "Before and after photos"),
+      this.#t("v4_plan_before_after_hint", "The robot photographs each room before the clean, and again once it's back on its dock. Photo trips must be on in Photo privacy."),
+      draft.beforeAfterPhotos, held, (on) => this.#patch({ beforeAfterPhotos: on })) : nothing;
     const pinned = state.homePins.pins.some((pin) => pin.kind === "plan" && pin.id === draft.id);
     const rules = [
       draft.enabled ? null : this.#t("v4_paused", "Paused"),
       ordered ? this.#t("plan_ordered", "Saved order") : this.#t("plan_intelligent", "Smart Order"),
       draft.occupancyAware && draft.rooms.length ? this.#t("v4_plan_rule_occupied", "Skips occupied rooms") : null,
+      draft.beforeAfterPhotos && draft.rooms.length ? this.#t("v4_plan_before_after", "Before and after photos") : null,
       draft.id !== null && pinned ? this.#t("v4_plan_rule_home", "Shown on Home") : null,
     ].filter(Boolean).join(" · ");
     const name = html`<label class="field ms-field">${this.#t("plan_name", "Plan name")}
@@ -951,6 +955,7 @@ export class MaticPlanViewsV4 extends LitElement {
               : html`<div class="plan-home">${homePinSwitch(this.#t, state, { kind: "plan", id: draft.id }, (intent) => this.#intent(intent))}</div>`}`}
           ${orderChoice}
           ${occupancy}
+          ${photos}
         </div>
       </details>
     </div>`;

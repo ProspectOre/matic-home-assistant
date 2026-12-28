@@ -37,7 +37,7 @@ recovery. A draft contains the latest shape, without its undo history.
 | Cords, cloth and pet waste on the floor | Private integration storage: kind, position and when first seen, for up to 100 items on each of 8 maps. Entities and events name only the kind, room and count; positions go to administrators in Matic Map |
 | Wi-Fi survey readings | Private integration storage; mean signal per one-foot (30 cm) map cell, up to 4,096 cells on each of 8 floors. Network names are not stored |
 | Current photographic map and saved map history | Private integration storage; the current map holds up to 4,096 pages per layer and 64 MiB of raw page data, and history is capped at 12 scenes and 48 MiB |
-| Robot camera photos | On the robot, and copied to `matic_robot/photos` in the Home Assistant configuration folder, outside `www`, for up to 30 days and 500 MB. Album, capture time and where the robot was are in private integration storage; never in the Recorder |
+| Robot camera photos | On the robot, and copied to `matic_robot/photos` in the Home Assistant configuration folder, outside `www`, for up to 30 days and 500 MB. Album, capture time, where the robot was and the clean a photo was taken for are in private integration storage; never in the Recorder |
 | Firmware endpoint summaries and research reports | Private storage, up to 52 snapshots and 8 superseded reports; sizes, hashes, and field shapes without payload values, plus any investigator's research text and public source links |
 | Activity and enabled entity states | Home Assistant Recorder, according to its configuration |
 | Command names, transport outcomes, and raw state transitions with timestamps | Last 512 observations in memory; local events follow Recorder retention |

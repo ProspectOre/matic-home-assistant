@@ -385,6 +385,7 @@
     "v4_stain_wet_note": "Only mops, without vacuuming.",
     "v4_stain_clean": "Clean this spot",
     "v4_stain_not_ready": "The robot can't start a clean right now.",
+    "v4_notice_photos_before_ended": "The robot left while taking photos, so the clean didn't start.",
     "v4_notice_start_daily_limit": "The daily clean limit was reached, so nothing was sent.",
     "v4_notice_start_map_changed": "The map changed, so nothing was sent. Tap the spot again.",
     "v4_notice_stain_near_no_go": "The circle reaches a no-go zone or stairs, so nothing was sent. Make it smaller or move it.",
@@ -1253,6 +1254,15 @@
     "v4_coverage_vacuum": "Vacuumed",
     "v4_coverage_mop": "Mopped",
     "v4_coverage_both": "Both",
+    "v4_plan_before_after": "Before and after photos",
+    "v4_plan_before_after_hint": "The robot photographs each room before the clean, and again once it's back on its dock. Photo trips must be on in Photo privacy.",
+    "v4_photo_before": "Before",
+    "v4_photo_after": "After",
+    "v4_photos_before_clean": "Before a clean",
+    "v4_photos_after_clean": "After a clean",
+    "v4_photo_none_before": "No photo from before",
+    "v4_photo_none_after": "No photo from after",
+    "v4_run_before_after": "Before and after",
     "v4_run_photos_during": "Photos from the same time",
     "v4_run_map_picture": "The robot's map of this clean",
     "v4_runs_stale": "Showing saved cleans. Couldn't refresh history.",
@@ -2885,6 +2895,9 @@
     "photo_tour_stopped": {
       "message": "The photo trip stopped because the robot was given another command or the integration was reloaded or disabled."
     },
+    "photos_before_clean_ended": {
+      "message": "The robot did not stay where the photos before this clean left it, so the clean did not start. Someone may have sent it elsewhere."
+    },
     "photo_tour_robot_busy": {
       "message": "The robot is busy with a clean or on its way to the dock. Take photos once it has docked."
     },
@@ -3621,6 +3634,10 @@
         "occupancy_sensors": {
           "name": "Occupancy sensors",
           "description": "Room ID to binary sensor. A room listed here uses this sensor instead of the occupancy and presence sensors in its Home Assistant area."
+        },
+        "before_after_photos": {
+          "name": "Before and after photos",
+          "description": "Photograph each room before the clean starts and again once the robot is back on its dock. Photo trips must be on in Photo privacy."
         },
         "start_timeout": {
           "name": "Start timeout",

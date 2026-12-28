@@ -12,10 +12,11 @@ test("a photo is taken, starred, and deleted from the robot", async ({ page, rob
   await openMaticMap(page);
   await openPhotos(page);
   const before = await photos(robot);
-  const listed = await taken(page).count();
+  // An earlier test's photos take a moment to be listed.
+  await expect(taken(page)).toHaveCount(before, { timeout: 30_000 });
   await robot.step("queue_photo");
   await space(page).getByRole("button", { name: "Take photo now", exact: true }).click();
-  await expect(taken(page)).toHaveCount(listed + 1, { timeout: 30_000 });
+  await expect(taken(page)).toHaveCount(before + 1, { timeout: 30_000 });
   expect(await photos(robot)).toBe(before + 1);
   expect((await entity(page, "^image\\.")).state).not.toBe("unknown");
 

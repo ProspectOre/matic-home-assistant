@@ -301,6 +301,7 @@ async def _async_save_plan(
             else {}
         ),
         "occupancy_aware": call.data["occupancy_aware"],
+        "before_after_photos": call.data["before_after_photos"],
         "occupancy_sensors": {
             room_id: sensor
             for room_id, sensor in call.data["occupancy_sensors"].items()
