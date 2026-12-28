@@ -24,6 +24,7 @@ from custom_components.matic_robot.photo_check_result import (
 )
 from custom_components.matic_robot.photo_library import PhotoLibrary
 from custom_components.matic_robot.photo_records import PhotoRecord
+from custom_components.matic_robot.photo_tours import tour_wait_seconds
 from custom_components.matic_robot.robot_controls import RobotControls
 from custom_components.matic_robot.viewpoints import (
     async_save_viewpoint,
@@ -191,6 +192,8 @@ async def test_each_room_is_photographed_from_one_spot_before_and_after(
         assert second.place.heading == pytest.approx(first.place.heading)
     assert robot.phase is Phase.RETURNING
     assert [check["error"] for check in checks] == [None, None]
+    # A photo trip someone asks for now need not wait for these to be long past.
+    assert tour_wait_seconds(plan.entry) == 0
 
     # The library keeps what each photo was taken for.
     stored = PhotoLibrary(plan.hass, plan.entry.entry_id, None, None)

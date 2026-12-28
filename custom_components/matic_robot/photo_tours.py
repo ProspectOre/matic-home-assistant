@@ -77,8 +77,8 @@ PHOTO_CHECK_FINISHED_EVENT = f"{DOMAIN}_photo_check_finished"
 # still where the check left it.
 _STOP_FAILURES = frozenset({"photo_tour_no_arrival", "photo_tour_no_photo"})
 
-# When each robot's last tour started. It outlives a reload, so reloading
-# does not lift the cooldown.
+# When each robot's last tour started, not counting those around a clean. It
+# outlives a reload, so reloading does not lift the cooldown.
 _last_tour_started: dict[str, float] = {}
 _LOGGER = logging.getLogger(__name__)
 
@@ -511,7 +511,8 @@ class _Tour:
                 await async_check_schedule(self.entry)
         except TimeoutError as err:
             raise _error("photo_tour_timeout") from err
-        _last_tour_started[self.entry.entry_id] = monotonic()
+        if self.clean is None:
+            _last_tour_started[self.entry.entry_id] = monotonic()
         self.started = True
         operational = self.entry.runtime_data.session.state.value.operational
         self.origin = operational.current_area

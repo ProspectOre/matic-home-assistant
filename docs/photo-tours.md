@@ -58,8 +58,8 @@ spots away from one. A stop with `look_around` above 1 faces every
 direction, so do not use it beside a doorway into a no-photo room. These settings do not control photos requested in the Matic app.
 
 The minimum time between trips defaults to 15 minutes; `skip_cooldown: true`
-starts one anyway, for a trip a person asked for. Only one trip may run per
-robot. It requires at least 20% battery, checks again between stops,
+starts one anyway, for a trip a person asked for. Trips around a clean don't
+count. Only one trip may run per robot. It requires at least 20% battery, checks again between stops,
 and stops after 15 minutes. A cleaning or refill due soon also prevents a trip
 from starting. If a refill may be due and its time is unknown, try the trip later. If another clean or navigation takes over, the trip yields.
 
