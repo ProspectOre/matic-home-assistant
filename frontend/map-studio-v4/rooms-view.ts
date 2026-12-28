@@ -11,8 +11,8 @@ import { PlanLimits, planLimitStyles } from "./plan-limits";
 import { focusPanelTitle } from "./panel-heading";
 import { roomSheet, sheetStyles } from "./plan-room-sheet";
 import { roomStopSummary } from "./room-smart-stop";
-import { icon, iconChevronRight, iconNoticeWarning } from "./icons";
-import { iconDue } from "./workflow-icons";
+import { icon, iconNoticeWarning } from "./icons";
+import { iconChevronRight, iconDue } from "./workflow-icons";
 import { base, tokens } from "./tokens";
 import type { CadenceReason, CleaningMode, CoverageSetting, NextRunPreviewRoom, PlanRoom } from "./backend-contracts";
 import {

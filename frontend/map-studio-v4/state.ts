@@ -1053,16 +1053,19 @@ const freeToStart = (state: WorkspaceState): boolean =>
 
 export const canStartMotion = (state: WorkspaceState): boolean => canEditCoordinates(state) && freeToStart(state);
 
+const canStartWithoutMap = (state: WorkspaceState): boolean => !state.planWriteBlock && hostCanMove(state)
+  && state.dataMode === "live" && freeToStart(state);
+
 /** Mapping a floor, or finding it, is for a robot without a map of where it stands, so it needs none. */
-export const canStartMapping = (state: WorkspaceState): boolean => hostCanMove(state) && !state.planWriteBlock
-  && state.dataMode === "live" && freeToStart(state) && (state.mapping === "new_area" || state.mapping === "unmapped");
+export const canStartMapping = (state: WorkspaceState): boolean => canStartWithoutMap(state)
+  && (state.mapping === "new_area" || state.mapping === "unmapped");
 
 /**
  * Cleaning everything needs the robot's floor confirmed, as Home Assistant
  * itself requires of a whole-floor start, but no map drawn on this page.
  */
 export const canCleanFloor = (state: WorkspaceState): boolean => canStartMotion(state)
-  || (!state.planWriteBlock && hostCanMove(state) && state.dataMode === "live" && freeToStart(state)
+  || (canStartWithoutMap(state)
     && state.resources.entry?.entryId === state.selection.entryId
     && state.resources.entry?.mapFloorCoherent === true);
 

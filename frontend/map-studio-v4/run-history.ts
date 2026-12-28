@@ -4,7 +4,8 @@ import { activityRooms, activityTimeline, groupActivityDays, inRoom, lastSevenDa
 import type { MaticBackend } from "./backend";
 import type { DateFormat, Localize, WorkspaceIntent, WorkspaceState } from "./contracts";
 import { controls } from "./controls";
-import { icon, iconChevronRight } from "./icons";
+import { icon } from "./icons";
+import { iconChevronRight } from "./workflow-icons";
 import { LazyChunk, chunkStatus } from "./lazy-chunk";
 import { listStyles } from "./list-styles";
 import { formatDateTime, translate } from "./localize";

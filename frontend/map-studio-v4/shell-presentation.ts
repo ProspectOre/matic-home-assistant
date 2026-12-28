@@ -67,6 +67,13 @@ export const showsOnRow = (state: WorkspaceState): boolean =>
   !!(state.notice?.target && state.workflow === "none" && state.activity === "cleaning" && !state.smartStop && !state.fullMap
     && state.map.available && state.resources.queue.value?.steps.length && readyPlans(state));
 
+/** What the robot does with its map; a stage that only waits for map work has no title. */
+const mappingTitle = (t: (key: string, fallback: string) => string, stage: string | null): string | undefined => ({
+  mapping: t("v4_exploring", "Exploring the floor"),
+  labeling_rooms: t("v4_labeling_rooms", "Labeling rooms"),
+  clearing_map: t("v4_clearing_map", "Clearing the map"),
+})[stage!];
+
 /** What the Robot alert sensor's state is called and what to do about it; `unknown`, `none` and an unavailable sensor name nothing. */
 export const alertCopy = (t: (key: string, fallback: string) => string, alert: string | null): StatusPresentation | undefined => ({
   bag_full: { title: t("v4_bag_full", "Bag is full"), detail: t("v4_bag_replace", "Replace the bag and close the lid.") },
@@ -114,9 +121,8 @@ export const statusCopy = (
   }
   // A photo check drives, stops and drives home like any trip.
   if (state.goingTo === "photo") return { title: t("v4_photo_check_running", "Taking photos"), detail: "" };
-  if (state.mapping === "mapping") return { title: t("v4_exploring", "Exploring the floor"), detail: "", quiet: true };
-  if (state.mapping === "labeling_rooms") return { title: t("v4_labeling_rooms", "Labeling rooms"), detail: "", quiet: true };
-  if (state.mapping === "clearing_map") return { title: t("v4_clearing_map", "Clearing the map"), detail: "", quiet: true };
+  const mapping = mappingTitle(t, state.mapping);
+  if (mapping) return { title: mapping, detail: "", quiet: true };
   const pausedTitle = (room?: string | false | null) => room ? t("v4_paused_in_room", "Paused in {room}", { room }) : t("v4_paused", "Paused");
   const stop = state.smartStop;
   if (stop) {

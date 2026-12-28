@@ -1,7 +1,8 @@
 import { css, html, nothing } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 import { ARCHIVE_WORKSPACE_TAG, ROBOT_SETTINGS_TAG } from "./element-tags";
-import { icon, iconChevronDown, iconChevronUp } from "./icons";
+import { icon, iconChevronDown } from "./icons";
+import { iconChevronUp } from "./workflow-icons";
 import { LazyChunk, chunkStatus } from "./lazy-chunk";
 import { SpaceView } from "./space-view";
 import { isSelectedRobotUnavailable } from "./state";

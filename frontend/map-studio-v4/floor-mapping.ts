@@ -1,7 +1,8 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import type { WorkspaceState } from "./contracts";
 import { mappingOffer } from "./home-retry";
-import { icon, iconChevronDown, iconChevronUp } from "./icons";
+import { icon, iconChevronDown } from "./icons";
+import { iconChevronUp } from "./workflow-icons";
 import { WORKSPACE_ACTION_EVENT } from "./map-canvas";
 import type { Translate } from "./plan-copy";
 import { canStartMotion } from "./state";

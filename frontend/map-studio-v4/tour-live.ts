@@ -1,6 +1,7 @@
 import { mdiImageOutline } from "@mdi/js";
 import { css, html, nothing } from "lit";
-import { icon, iconClose, iconDone } from "./icons";
+import { icon, iconClose } from "./icons";
+import { iconDone } from "./workflow-icons";
 import { deletedPhotos } from "./photo-deletions";
 
 /** A running tour as the photo controls report it (photo_tours.py `progress`). */

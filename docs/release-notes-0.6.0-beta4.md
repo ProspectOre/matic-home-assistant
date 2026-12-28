@@ -7,6 +7,12 @@ These are the changes since [beta 3](release-notes-0.6.0-beta3.md).
 - **Merge, split and delete rooms.** An administrator can now tap a room, then **Edit
   room**. The robot's own map changes, so the Matic app shows the same rooms. The card names
   the saved plans to check afterwards. [How to do it and undo it](rooms.md).
+- **Map a floor.** When the robot stands on a floor it doesn't know, Matic Map offers to map
+  it, or to let the robot find its place on a floor it mapped before. To add a new room, tap
+  a spot near it and choose **Map from here**. [Map a floor](map-a-floor.md)
+- **Regenerate room labels.** Under **Robot settings**, the robot can divide its floor into
+  rooms again. This resets the edges and names of the rooms, and the schedules in the Matic
+  app, and can't be undone.
 
 ## Photos
 
@@ -38,3 +44,6 @@ These are the changes since [beta 3](release-notes-0.6.0-beta3.md).
   several together, by themselves, has run on the simulated robot only.
 - **Robot care.** Installing an update, restarting, the brush roll answers and the holiday
   songs have run on the simulated robot only.
+- **Mapping and room labels.** Mapping a floor, finding the robot's place and regenerating
+  room labels have run on the simulated robot only. Regenerating can't be undone, so don't
+  try it on a map you want to keep.
