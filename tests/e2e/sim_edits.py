@@ -15,6 +15,7 @@ from dataclasses import replace
 from typing import TYPE_CHECKING
 from uuid import UUID
 
+from .sim_floor_edits import divided, merged
 from .sim_mission import (
     SimFloor,
     bytes_field,
@@ -70,7 +71,7 @@ def apply_edit(robot: SimulatedRobot, channel: str, payload: bytes) -> None:
             ),
         )
     elif channel == "rename_area_command":
-        _replace_floors(robot, lambda floor: _with_room_name(floor, payload))
+        _replace_floors(robot, lambda floor: _with_room_edit(floor, payload))
     elif channel == "delete_instamatic_snap":
         photo_id = _sparse_uuid(_part(payload, 1))
         photos = robot.entries("instamatic_snaps") or []
@@ -80,20 +81,42 @@ def apply_edit(robot: SimulatedRobot, channel: str, payload: bytes) -> None:
         )
 
 
-def _with_room_name(floor: SimFloor, payload: bytes) -> SimFloor:
+def _with_room_edit(floor: SimFloor, payload: bytes) -> SimFloor:
     if floor.mission_id != _mission_id(_part(payload, 1)) or (
         floor.partition_id != _sparse_uuid(_part(payload, 4, 1))
     ):
         return floor
-    room_id = _sparse_uuid(_part(payload, 5, 1, 2))
-    name = _text(_part(payload, 5, 2), 2)
-    return replace(
-        floor,
-        rooms=tuple(
-            replace(room, name=name) if room.id == room_id else room
-            for room in floor.rooms
-        ),
+    ((action, _wire_type, _edit),) = (
+        field for field in read_fields(payload) if field[0] > 4
     )
+    edit = _part(payload, action)
+    if action == 6:
+        rooms = [
+            floor.room(_sparse_uuid(_part(value, 2)))
+            for number, _wire_type, value in read_fields(edit)
+            if number == 4 and isinstance(value, bytes)
+        ]
+        return merged(floor, rooms, _text(_part(edit, 3), 2))
+    room = floor.room(_sparse_uuid(_part(edit, 1, 2)))
+    if action == 7:
+        return divided(floor, room, _point(edit, 1), _point(edit, 2))
+    others = tuple(other for other in floor.rooms if other is not room)
+    if action == 8:
+        return replace(floor, rooms=others)
+    assert action == 5
+    named = replace(room, name=_text(_part(edit, 2), 2))
+    return replace(
+        floor, rooms=tuple(named if each is room else each for each in floor.rooms)
+    )
+
+
+def _point(edit: bytes, number: int) -> tuple[float, float]:
+    """Read one end of a line, which leaves out a coordinate that is 0."""
+    axes = {1: 0.0, 2: 0.0}
+    for axis, wire_type, value in read_fields(_part(edit, 2, number)):
+        assert wire_type == 5 and isinstance(value, bytes)
+        axes[axis] = struct.unpack("<f", value)[0]
+    return axes[1], axes[2]
 
 
 def _replace_floors(

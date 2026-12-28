@@ -12,6 +12,7 @@ from .hermes_connection import HermesConnection
 from .hermes_edits import HermesEdits
 from .models import HermesCollectionEntry, RobotOperationalState, RobotPose
 from .observations import ActivityJournal, ObservationCallback, map_watch_observer
+from .room_edits import RoomEdits
 from .schedule_edits import ScheduleEditor
 from .stains import StainCleans
 from .supervisor import OnWatchStatus, async_watch
@@ -19,7 +20,7 @@ from .tiptoe_codec import Tiptoe, TiptoeField, decode_tiptoe
 from .zone_edits import ZoneEdits
 
 
-class MaticHermesClient(HermesEdits, ZoneEdits, StainCleans):
+class MaticHermesClient(HermesEdits, RoomEdits, ZoneEdits, StainCleans):
     """Certificate-pinned client for a single Matic robot.
 
     Collections, decoded reads and validated commands come from the classes

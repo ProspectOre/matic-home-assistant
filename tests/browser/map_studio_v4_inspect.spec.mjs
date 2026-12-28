@@ -76,7 +76,7 @@ test("a room card cleans or visits that room, while zones and the robot show wha
   await expect.poll(async () => (await snapshot(panel)).followMode).toBe("follow");
 
   await tap(page, panel, 0.5, 0.9);
-  await expect(card(panel).locator(".inspect-actions button")).toHaveText(["Clean", "Go to this spot", "Clean a stain", "Add a zone"]);
+  await expect(card(panel).locator(".inspect-actions button")).toHaveText(["Clean", "Go to this spot", "Clean a stain", "Add a zone", "Edit room"]);
   await card(panel).getByRole("button", { name: "Close details" }).click();
 });
 
@@ -142,13 +142,13 @@ test("a room card opened with Enter goes to the ringed middle of the view", asyn
   const panel = await mount(page);
   await panel.locator("matic-map-canvas-v4 .map-root").focus();
   await page.keyboard.press("Enter");
-  await expect(card(panel).locator(".inspect-actions button")).toHaveText(["Clean", "Go to this spot", "Clean a stain", "Add a zone"]);
+  await expect(card(panel).locator(".inspect-actions button")).toHaveText(["Clean", "Go to this spot", "Clean a stain", "Add a zone", "Edit room"]);
 });
 
 test("a map replaced since the tap leaves only the room to go to", async ({ page }) => {
   const panel = await mount(page);
   await tap(page, panel, 0.5, 0.9);
-  await expect(card(panel).locator(".inspect-actions button")).toHaveText(["Clean", "Go to this spot", "Clean a stain", "Add a zone"]);
+  await expect(card(panel).locator(".inspect-actions button")).toHaveText(["Clean", "Go to this spot", "Clean a stain", "Add a zone", "Edit room"]);
   // Read before the panel hands its own state back to the canvas.
   const actions = await panel.locator("matic-map-canvas-v4").evaluate(async (canvas) => {
     const { resources } = canvas.state;
@@ -480,7 +480,7 @@ test("a room card on a small phone keeps its actions in reach @mobile", async ({
   const panel = await mount(page);
   const at = await onPage(panel, 0.5, 0.9);
   await page.touchscreen.tap(at.x, at.y);
-  for (const name of ["Clean", "Go to this spot", "Clean a stain", "Add a zone"]) {
+  for (const name of ["Clean", "Go to this spot", "Clean a stain", "Add a zone", "Edit room"]) {
     const button = card(panel).getByRole("button", { name, exact: true });
     await button.scrollIntoViewIfNeeded();
     await expect(button).toBeInViewport({ ratio: 1 });

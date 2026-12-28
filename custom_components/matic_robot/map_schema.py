@@ -341,6 +341,33 @@ class MapZoneSaved(TypedDict):
     as_drawn: bool
 
 
+class RoomMerge(TypedDict):
+    """The body that makes adjacent rooms one, on the map `map_session_key` names."""
+
+    action: Literal["merge"]
+    rooms: list[str]
+    name: str
+    map_session_key: str
+
+
+class RoomSplit(TypedDict):
+    """The body that cuts a room in two along a line."""
+
+    action: Literal["split"]
+    room: str
+    start: AreaPoint
+    end: AreaPoint
+    map_session_key: str
+
+
+class RoomDeletion(TypedDict):
+    """The body that takes a room off the map."""
+
+    action: Literal["delete"]
+    room: str
+    map_session_key: str
+
+
 class AreaSave(TypedDict):
     """The body that creates (no `area_id`) or replaces an area."""
 
