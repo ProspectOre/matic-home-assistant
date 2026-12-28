@@ -7,7 +7,8 @@ each room, cleans, and goes back for the same view once it is on its dock. Open 
 clean in **Activity** to see each room's two photos side by side. Open the second one
 and choose **Compare** to see them larger.
 
-This has run on the simulated robot only.
+A plan with one room has been tried on a robot. Several rooms have run on the
+simulated robot only.
 
 ## Before you turn it on
 

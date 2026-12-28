@@ -1,6 +1,9 @@
 # Matic 0.6 beta 4
 
-These are the changes since [beta 3](release-notes-0.6.0-beta3.md).
+These are the changes since [beta 3](release-notes-0.6.0-beta3.md). If you are coming from
+0.5, read [Before you update](release-notes-0.6.0-beta1.md#before-you-update) and
+[everything new in 0.6](release-notes-0.6.0-beta1.md) first, then the
+[beta 2 notes](release-notes-0.6.0-beta2.md).
 
 ## Floor hazards
 
@@ -48,18 +51,54 @@ These are the changes since [beta 3](release-notes-0.6.0-beta3.md).
 - **Holiday music.** A new control plays the robot's holiday songs in their season.
   [Robot care](robot-care.md)
 
+## Before you merge or split a room
+
+The robot can give the room a new ID, even when its name stays the same.
+
+- **Plans, room history and room sensors** follow a room that keeps its name. A plan with a
+  room whose name is gone gets a Repair. A room's schedule in a plan starts over.
+- **Saved photo spots and photo trips** don't follow. Save the ones in that room again.
+- **No-photo rooms** don't follow either. If one is gone from the map, Home Assistant takes
+  no photos until you choose the rooms again under **Photo privacy**. After a split, check
+  that both parts are chosen.
+
+[More about editing rooms](rooms.md#plans-photos-and-history)
+
+## Before you update from an earlier beta
+
+- **Make a backup first.** To go back to an earlier beta, restore that backup.
+- **From beta 1**, also read
+  [what to check first](release-notes-0.6.0-beta2.md#before-you-update-from-beta-1): an
+  automation and a new schedule for the same plan and time can run it twice.
+
+## Tried on a real robot
+
+Each of these ran on one robot, with firmware v189.8:
+
+- **Map from here**, including **Stop** on the way and at the spot.
+- **Splitting a room and merging it again.** The room was in no saved plan.
+- **Before and after photos** in a plan with one room.
+- **The floor hazard alert**, with a cable left on the floor.
+- **Clearing trip photos**, three at once.
+- **Restart.**
+
 ## Not yet tried on a real robot
 
-- **Merging, splitting and deleting rooms** has run on the simulated robot only. Try it on
-  a room that is easy to put back, and check the map in the Matic app afterwards.
-- **Clearing trip photos.** Deleting one photo at a time works on a real robot. Deleting
-  several together, by themselves, has run on the simulated robot only.
-- **Before and after photos** have run on the simulated robot only.
-- **Floor hazards.** The marks are read from real maps, but the alerts and the map have run
-  on the simulated robot only. Still to check: whether each one sits exactly where the item
-  lies, and whether the robot clears its mark once you pick the item up.
-- **Robot care.** Installing an update, restarting, the brush roll answers and the holiday
-  songs have run on the simulated robot only.
-- **Mapping and room labels.** Mapping a floor, finding the robot's place and regenerating
-  room labels have run on the simulated robot only. Regenerating can't be undone, so don't
-  try it on a map you want to keep.
+If something goes wrong for you, please
+[open an issue](https://github.com/ProspectOre/matic-home-assistant/issues/new/choose).
+
+- **Deleting a room** has run on the simulated robot only, and Home Assistant can't undo it.
+  Don't try it on a room you want to keep.
+- **A saved plan following a merged room** has run on the simulated robot only. Check your
+  plans afterwards.
+- **Mapping and room labels.** **Map this floor**, **Find its place**, regenerating room
+  labels and mapping a whole new room with **Map from here**. Regenerating can't be undone,
+  so don't try it on a map you want to keep.
+- **Before and after photos** in several rooms, on a floor that was just mopped, and when you
+  press **Stop** during the photos.
+- **Floor hazards.** Whether the robot clears its mark once you pick the item up and it cleans
+  there again, and the pet waste alert with its photo.
+- **Robot care.** Installing an update, the brush roll answers and the holiday songs.
+- **Suggested schedules.** The robot we tested on suggested none.
+- What the [beta 3](release-notes-0.6.0-beta3.md#not-yet-tried-on-a-real-robot) and
+  [beta 2 notes](release-notes-0.6.0-beta2.md#not-yet-tried-on-a-real-robot) list as untried.
