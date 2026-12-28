@@ -124,10 +124,13 @@ class HazardTracker:
         """Compare a read with the known items and announce the new ones.
 
         A failed save is logged: hearing about a cord twice after a restart is
-        better than not hearing about it.
+        better than not hearing about it. A read without a page says nothing.
         """
+        read = frozenset(pages)
+        if not read:
+            return
         before = self._maps.pop(map_key, None)
-        after, new = _compare(before, frozenset(pages), clusters)
+        after, new = _compare(before, read, clusters)
         self._maps[map_key] = after
         while len(self._maps) > MAX_MAPS:
             self._maps.pop(next(iter(self._maps)))

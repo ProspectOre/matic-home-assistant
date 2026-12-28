@@ -130,7 +130,12 @@ async def test_pet_waste_reaches_a_phone_with_a_photo_and_without_the_panel(
         photo=True,
     )
 
-    await _clean(plan, mark, SemanticKind.PET_WASTE)
+    # A clean started from the Matic app.
+    robot.start_cleaning("Kitchen")
+    await state_becomes(hass, VACUUM, "cleaning")
+    mark(SemanticKind.PET_WASTE)
+    robot.finish_session()
+    robot.arrive_at_dock()
     async with asyncio.timeout(20):
         while len(told) < 2:
             await plan.poll()

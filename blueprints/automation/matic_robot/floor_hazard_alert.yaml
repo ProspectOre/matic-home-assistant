@@ -101,23 +101,40 @@ actions:
       data: "{{ phone_data if phone_app else {} }}"
   - condition: template
     value_template: "{{ photo and found.kind == 'pet_waste' and found.room_id is not none }}"
-  - wait_template: "{{ is_state(vacuum, 'docked') }}"
-    timeout:
-      hours: 1
-    continue_on_timeout: false
-  - action: matic_robot.run_photo_tour
-    target:
-      entity_id: "{{ vacuum }}"
-    data:
-      stops: "{{ [{'room': found.room_id}] }}"
-      report_failures: true
-      full_resolution: "{{ full_resolution_notification }}"
-    response_variable: tour
-    continue_on_error: true
   - variables:
-      photos: >-
-        {{ tour.robots[0].photos
-           if tour is defined and tour.robots | default([]) | length > 0 else [] }}
+      tour: {}
+      waiting: false
+  # The robot takes one trip at a time and rests between them, so a second room
+  # with pet waste waits its turn.
+  - repeat:
+      sequence:
+        - if: "{{ waiting }}"
+          then:
+            - delay:
+                minutes: 1
+        - wait_template: "{{ is_state(vacuum, 'docked') }}"
+          timeout:
+            hours: 1
+          continue_on_timeout: false
+        - variables:
+            tour: {}
+        - action: matic_robot.run_photo_tour
+          target:
+            entity_id: "{{ vacuum }}"
+          data:
+            stops: "{{ [{'room': found.room_id}] }}"
+            report_failures: true
+            full_resolution: "{{ full_resolution_notification }}"
+          response_variable: tour
+          continue_on_error: true
+        - variables:
+            result: "{{ (tour.robots | default([]) | first) | default({}) }}"
+            waiting: >-
+              {{ (result.error | default({})).reason | default('') in
+                 ['photo_tour_running', 'photo_tour_cooldown', 'photo_tour_robot_busy'] }}
+      until: "{{ not waiting or repeat.index >= 60 }}"
+  - variables:
+      photos: "{{ (tour.robots | default([{}], true) | first).photos | default([]) }}"
   - if: "{{ photos | length > 0 }}"
     then:
       - action: "{{ notify_service }}"

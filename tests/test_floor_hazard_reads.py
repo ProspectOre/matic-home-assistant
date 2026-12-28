@@ -99,6 +99,23 @@ async def test_a_read_a_clean_overlapped_is_not_compared(robot: _Robot) -> None:
     assert (robot.reads, robot.compared) == (3, 2)
 
 
+async def test_a_clean_shorter_than_a_read_is_read_again(robot: _Robot) -> None:
+    def come_and_go() -> None:
+        robot.during_read = lambda: None
+        robot.becomes(cleaning=True)
+        robot.becomes()
+
+    robot.becomes(cleaning=True)
+    robot.during_read = come_and_go
+    robot.becomes()
+    await robot.settle()
+    assert (robot.reads, robot.compared) == (2, 1)
+    # Nothing else has to change for the next read to start.
+    await asyncio.sleep(0)
+    await robot.settle()
+    assert (robot.reads, robot.compared) == (3, 2)
+
+
 async def test_opening_matic_map_during_a_clean_compares_nothing() -> None:
     robot = _Robot()
     robot.becomes(cleaning=True)

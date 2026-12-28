@@ -218,6 +218,11 @@ async def test_floor_read_for_the_first_time_is_listed_without_an_event(
     assert len(tracker.on_map("map")) == 1
 
 
+async def test_a_read_without_a_page_says_nothing(tracker: HazardTracker) -> None:
+    await _observe(tracker, pages=())
+    assert tracker.on_map("map") is None
+
+
 async def test_a_read_that_missed_a_page_keeps_the_items_on_it(
     tracker: HazardTracker,
 ) -> None:

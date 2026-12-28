@@ -93,6 +93,8 @@ class _RefreshState:
     warm_attempted: bool = False
     # Reads still to try for what the last clean added to the map.
     reads_due: int = 0
+    # The robot was out at some point since the read under way began.
+    overlapped: bool = False
 
 
 class MaticFloorLayersView(HomeAssistantView):
@@ -156,6 +158,7 @@ class MaticFloorLayersView(HomeAssistantView):
         if not schedule_warm:
             return
         moving = _moving(runtime)
+        refresh.overlapped |= moving
         if runtime.session.state.value.operational.cleaning:
             refresh.reads_due = FLOOR_LAYERS_CLEAN_READS
         if (
@@ -200,7 +203,20 @@ class MaticFloorLayersView(HomeAssistantView):
             eager_start=False,
         )
         refresh.task = task
+        refresh.overlapped = _moving(runtime)
+        task.add_done_callback(partial(self._refresh_done, hass, entry, refresh))
         return task
+
+    def _refresh_done(
+        self,
+        hass: HomeAssistant,
+        entry: MaticConfigEntry,
+        refresh: _RefreshState,
+        _task: asyncio.Task[_CachedLayers | None],
+    ) -> None:
+        """Read again if a clean came and went while the last read was under way."""
+        if refresh.reads_due and self._refreshes.get(entry.entry_id) is refresh:
+            self._async_selected_map_changed(hass, entry)
 
     async def _refresh(
         self,
@@ -214,7 +230,6 @@ class MaticFloorLayersView(HomeAssistantView):
         refresh = self._refreshes[entry_id]
         owner = asyncio.current_task()
         result = None
-        idle = not _moving(runtime)
         try:
             identity = runtime.slam_map.mission_identity
             if identity is None or identity.mission_id is None:
@@ -267,7 +282,7 @@ class MaticFloorLayersView(HomeAssistantView):
             result = merged
             floor_plan = runtime.session.floor.value
             # A map read during a clean is still changing.
-            if idle and not _moving(runtime) and floor_plan is not None:
+            if not (refresh.overlapped or _moving(runtime)) and floor_plan is not None:
                 refresh.reads_due = 0
                 await runtime.hazards.async_observe(
                     map_key, floor_plan, merged.pages, merged.hazards

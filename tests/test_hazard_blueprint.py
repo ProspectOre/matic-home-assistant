@@ -7,6 +7,7 @@ each test reads the payload a phone, or a plain notify target, would receive.
 from __future__ import annotations
 
 import asyncio
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -21,7 +22,9 @@ from homeassistant.core import (
 )
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.setup import async_setup_component
+from homeassistant.util import dt as dt_util
 from homeassistant.util.yaml import load_yaml
+from pytest_homeassistant.common import async_fire_time_changed
 
 from tests.test_blueprint_persistence import VACUUM, register_firmware_device
 
@@ -43,11 +46,15 @@ class House:
         self.device_id = register_firmware_device(hass)
         self.tours: list[ServiceCall] = []
         self.told: list[dict[str, Any]] = []
+        self.refusals: list[str] = []
         self.heard = asyncio.Event()
         self._tour = tour
 
     async def _run_photo_tour(self, call: ServiceCall) -> ServiceResponse:
         self.tours.append(call)
+        if self.refusals:
+            error = {"reason": self.refusals.pop(0), "message": "Not now."}
+            return {"robots": [{"entity_id": VACUUM, "photos": [], "error": error}]}
         if self._tour is None:
             raise HomeAssistantError("refused before the tour could report")
         return {"robots": [{"entity_id": VACUUM, "photos": self._tour}]}
@@ -164,6 +171,31 @@ async def test_the_photo_waits_for_the_dock_and_replaces_the_first_message(
             "clickAction": OPEN,
         },
     }
+
+
+async def test_a_second_room_waits_for_the_first_trip(hass: HomeAssistant) -> None:
+    house = House(hass, [PHOTO])
+    house.refusals = ["photo_tour_running", "photo_tour_cooldown"]
+    await house.start(photo=True)
+    finding = hass.async_create_task(house.finds())
+    for _ in range(1000):
+        await asyncio.sleep(0)
+        if finding.done():
+            break
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
+    assert (len(house.tours), len(house.told)) == (3, 2)
+    assert house.told[1]["data"]["image"] == PHOTO["url"]
+
+
+async def test_a_refusal_that_waiting_cannot_help_is_told_at_once(
+    hass: HomeAssistant,
+) -> None:
+    house = House(hass, [PHOTO])
+    house.refusals = ["photo_tour_room_blocked"]
+    await house.start(photo=True)
+    await house.finds()
+    assert len(house.tours) == 1
+    assert house.told[1]["message"].endswith("The robot couldn't take a photo.")
 
 
 async def test_pet_waste_outside_every_room_gets_no_trip(hass: HomeAssistant) -> None:
