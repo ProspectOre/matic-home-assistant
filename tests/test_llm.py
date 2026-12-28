@@ -2895,6 +2895,7 @@ async def test_schedules_list_rooms_by_name_and_the_runs_coming_up() -> None:
         {
             "name": "Weekday mornings",
             "enabled": True,
+            "suggested": False,
             "weekdays": ["monday", "wednesday"],
             "time": "09:30",
             "timezone": "America/Los_Angeles",
@@ -2905,6 +2906,7 @@ async def test_schedules_list_rooms_by_name_and_the_runs_coming_up() -> None:
         {
             "name": None,
             "enabled": False,
+            "suggested": False,
             "weekdays": ["sunday"],
             "time": "09:30",
             "timezone": "UTC",
@@ -2927,9 +2929,7 @@ async def test_schedules_list_rooms_by_name_and_the_runs_coming_up() -> None:
                 hass, llm.ToolInput(tool.name, {"days": "3"}), _context()
             )
         ).data
-    assert later["upcoming"] == [
-        {"name": "Weekday mornings", "starts_at": "2026-11-04T09:30:00-08:00"},
-    ]
+    assert later["upcoming"] == result["upcoming"][1:]
 
     every_day = tuple(
         _schedule(

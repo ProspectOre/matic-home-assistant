@@ -12,7 +12,7 @@ import { messageStyles } from "./message-styles";
 import { PageHistory } from "./page-history";
 import { formatNumber, type Translate } from "./plan-copy";
 import { moreInfo } from "./robot-details";
-import { planList, robotList, runs, scheduleIcon, trouble, type Choice, type PlanList, type RobotList, type Schedule, type ScheduleKind } from "./schedule-data";
+import { isSuggested, planList, robotList, runs, scheduleIcon, trouble, type Choice, type PlanList, type RobotList, type Schedule, type ScheduleKind } from "./schedule-data";
 import { LazyChunk, chunkStatus, reloadInto } from "./lazy-chunk";
 import type { ScheduleDraft, ScheduleForm } from "./schedule-form";
 import { WEEKDAYS, nextRun, nextText, otherZone, timeParts, todayName, weekdayName, whenText } from "./schedule-times";
@@ -82,7 +82,9 @@ h3:focus { outline: none; }
 .ms-group > li { display: flex; align-items: center; }
 .ms-group > li > .ms-row { flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
 .ms-group > li:not(:has(.ms-row__lead)) { padding-inline: var(--ms-space-4); }
-.ms-switch { margin-inline-end: var(--ms-space-3); }
+.ms-switch, .use { flex: none; margin-inline-end: var(--ms-space-3); }
+.suggested { display: grid; gap: var(--ms-space-2); }
+.suggested > h4 { font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
 /* One that only the Matic app can change opens nothing. */
 div.ms-row { pointer-events: none; }
 .trouble { color: var(--ms-text); }
@@ -292,8 +294,24 @@ li[data-off] .ms-row__lead { color: var(--ms-text-quiet); background: var(--ms-s
     if (!editing) return;
     const settled = editing === "new"
       ? await this.#change(kind, "POST", fields, this.#t("v4_schedule_added", "The schedule was added."))
-      : await this.#change(kind, "PUT", { ...this.#key(editing), ...fields }, this.#t("v4_schedule_saved", "The schedule was changed."));
+      : await this.#change(kind, "PUT", { ...this.#key(editing), ...fields },
+        isSuggested(editing) ? this.#used({ ...editing, ...fields }) : this.#t("v4_schedule_saved", "The schedule was changed."));
     this.#finish(editing, settled, "[data-save]");
+  }
+
+  async #use(suggestion: Schedule): Promise<void> {
+    await this.#change(suggestion.kind, "PUT", { ...this.#key(suggestion), enabled: true }, this.#used(suggestion));
+    await this.updateComplete;
+    // Its button was disabled meanwhile, which drops the focus or leaves it on the button now drawn for the next suggestion.
+    // It belongs on the schedule's switch, or on its button again if nothing changed.
+    const { activeElement } = this.renderRoot as ShadowRoot;
+    if (!activeElement || activeElement.matches(".use"))
+      this.renderRoot.querySelector<HTMLElement>(`[data-edit="${CSS.escape(suggestion.id)}"] + button`)?.focus();
+  }
+
+  /** What to say once a suggestion runs like any other schedule. */
+  #used(suggestion: Schedule): string {
+    return this.#t("v4_schedule_used", "{name} is now on.", { name: this.#name(suggestion) });
   }
 
   /** The form closes once its change is settled; what was entered stays while nothing was sent. */
@@ -444,9 +462,11 @@ li[data-off] .ms-row__lead { color: var(--ms-text-quiet); background: var(--ms-s
           // Until the list is read again, this one's revision may be out of date.
           if (!this.#busy) this.#edit(schedule);
         }}>${lead}${body}</button>
-      <button class="ms-switch" type="button" role="switch" aria-labelledby=${`name-${index}`} aria-describedby=${`detail-${index}`}
+      ${isSuggested(schedule) ? html`<button class="use ms-btn ms-btn--secondary" type="button" aria-label=${this.#t("v4_schedule_use_named", "Use {name}", { name })} aria-describedby=${`detail-${index}`} ?disabled=${this.#held(schedule.kind)}
+        @click=${() => void this.#use(schedule)}>${this.#t("v4_schedule_use", "Use")}</button>`
+      : html`<button class="ms-switch" type="button" role="switch" aria-labelledby=${`name-${index}`} aria-describedby=${`detail-${index}`}
         aria-checked=${String(schedule.enabled)} aria-disabled=${String(this.#held(schedule.kind))}
-        @click=${() => void this.#change(schedule.kind, "PUT", { ...this.#key(schedule), enabled: !schedule.enabled })}></button>
+        @click=${() => void this.#change(schedule.kind, "PUT", { ...this.#key(schedule), enabled: !schedule.enabled })}></button>`}
     </li>`;
   }
 
@@ -475,17 +495,23 @@ li[data-off] .ms-row__lead { color: var(--ms-text-quiet); background: var(--ms-s
       <p>${this.#t("v4_schedules_none", "Nothing is scheduled yet. Choose a plan, rooms or a water refill, and the days and time it starts.")}</p>
       ${this.#choices() ? this.#add(true) : html`<p>${this.#t("v4_no_rooms_plans", "Name rooms in the Matic app to see them here.")}</p>`}</div>`;
     const soonest = this.#soonest();
+    const suggested = schedules.filter(isSuggested);
+    const own = schedules.filter((schedule) => !isSuggested(schedule));
     return html`<section class="now" aria-labelledby="next">
         <div><h4 class="ms-meta" id="next">${soonest?.run.kind === "refill" ? this.#t("v4_schedule_next_refill", "Next water refill") : this.#t("v4_home_robot_schedule", "Next clean")}</h4>
           ${soonest ? html`<strong>${nextText(this.#t, soonest.run, soonest.days, this.dates)}</strong>
             ${soonest.run.kind === "refill" ? nothing : html`<p class="ms-meta">${[this.#name(soonest.run), this.#what(soonest.run)].filter(Boolean).join(" · ")}</p>`}`
             : html`<strong>${this.#t("v4_schedules_off", "Nothing scheduled")}</strong>
-              <p class="ms-meta">${this.#t("v4_schedules_off_detail", "Turn on a schedule below to use it.")}</p>`}</div>
+              <p class="ms-meta">${own.length ? this.#t("v4_schedules_off_detail", "Turn on a schedule below to use it.")
+                : this.#t("v4_schedules_off_suggested", "Use a suggested schedule below, or add your own.")}</p>`}</div>
         ${soonest ? html`${this.#week(schedules)}${this.#zones(schedules)}` : nothing}
       </section>
-      <ul class="ms-group">${schedules.map((schedule, index) => this.#schedule(schedule, index))}</ul>
+      ${own.length ? html`<ul class="ms-group">${own.map((schedule, index) => this.#schedule(schedule, index))}</ul>` : nothing}
       ${retry}
-      <div class="foot">${this.#notes(schedules)}${this.#calendar()}</div>`;
+      <div class="foot">${this.#notes(own)}${this.#calendar()}</div>
+      ${suggested.length ? html`<section class="suggested" aria-labelledby="suggested"><h4 id="suggested">${this.#t("v4_schedules_suggested", "Suggested")}</h4>
+        <p class="ms-meta">${this.#t("v4_schedules_suggested_detail", "The robot doesn't run these until you use them.")}</p>
+        <ul class="ms-group">${suggested.map((schedule, index) => this.#schedule(schedule, own.length + index))}</ul></section>` : nothing}`;
   }
 
   /** Who starts what, and so what has to be running for it. */
@@ -539,31 +565,33 @@ li[data-off] .ms-row__lead { color: var(--ms-text-quiet); background: var(--ms-s
         ? { rooms: editing.room_ids, mode: editing.cleaning_mode, coverage: editing.coverage_setting } : null };
   }
 
-  #question(text: string, keep: string, go: string, act: () => void, held = false, save = false) {
+  #question(text: string, keep: string, go: string, act: () => void, held = false, save = "") {
     return html`<div class="ask" role="group" aria-labelledby="question"><p id="question">${text}</p><div class="actions">
       <button class="ms-btn ms-btn--secondary" type="button" @click=${() => this.#ask(null)}>${keep}</button>
       <button class=${`ms-btn ms-btn--danger ${save ? "" : "ms-btn--primary"}`} type="button" ?disabled=${held} @click=${act}>${go}</button>
-      ${save ? html`<button class="ms-btn ms-btn--primary" type="button" @click=${() => { this.#ask(null); this.#form()?.submit(); }}>${this.#t("v4_save", "Save")}</button>` : nothing}</div></div>`;
+      ${save ? html`<button class="ms-btn ms-btn--primary" type="button" @click=${() => { this.#ask(null); this.#form()?.submit(); }}>${save}</button>` : nothing}</div></div>`;
   }
 
   #editor(editing: Schedule | "new") {
     if (this.#formChunk.status !== "ready") return chunkStatus(this.#formChunk.status, this.localize, () => reloadInto("plans"));
     const t = this.#t;
     const held = this.#held(this.#kind());
+    const save = editing !== "new" && isSuggested(editing) ? t("v4_schedule_save_use", "Save and turn on") : t("v4_save", "Save");
     return html`${keyed(editing, html`<matic-schedule-form-v4 .draft=${this.#draft(editing)} .plans=${this.#plans?.plans ?? []} .onlyPlan=${this.plan !== null}
         .rooms=${this.#robot?.rooms ?? []} .robotRead=${this.#robot !== null} .canRefill=${Boolean(this.#robot?.can_add_refill)} .held=${held} .localize=${this.localize} .dates=${this.dates} @kind=${() => this.requestUpdate()}
         @save=${(event: CustomEvent<object>) => void this.#save(this.#kind(), event.detail)}></matic-schedule-form-v4>`)}
       ${this.#asking === "discard" ? this.#question(t("v4_schedule_discard", "This schedule has unsaved changes."), t("v4_keep_area_editing", "Keep editing"), t("v4_discard", "Discard"), () => this.#edit(null),
-          false, !held && this.#form()?.ready === true)
+          false, !held && this.#form()?.ready === true ? save : "")
         : this.#asking === "remove" && editing !== "new" ? this.#question(
           editing.kind === "plan" ? t("v4_schedule_remove_plan_confirm", "Remove this schedule? {name} stays in your plans.", { name: editing.name })
+            : isSuggested(editing) ? t("v4_schedule_remove_suggested", "Remove the suggestion {name}? This can't be undone.", { name: this.#name(editing) })
             : t("v4_schedule_remove_confirm", "Remove {name}? The robot stops running it. This can't be undone.", { name: this.#name(editing) }),
           t("v4_schedule_keep", "Keep schedule"), t("v4_schedule_remove", "Remove schedule"), () => void this.#remove(editing), held)
           : html`<div class="actions">
             ${editing === "new" ? nothing : html`<button class="ms-btn ms-btn--danger" type="button" data-remove ?disabled=${held}
               @click=${() => this.#ask("remove")}>${t("v4_schedule_remove", "Remove schedule")}</button>`}
             <button class="ms-btn ms-btn--primary" type="button" data-save ?disabled=${held || this.#form()?.ready === false}
-              @click=${() => this.#form()?.submit()}>${t("v4_save", "Save")}</button></div>`}`;
+              @click=${() => this.#form()?.submit()}>${save}</button></div>`}`;
   }
 
   /** The kind in the form, which a new schedule can still change. */

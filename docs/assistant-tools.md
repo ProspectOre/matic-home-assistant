@@ -69,7 +69,7 @@ unknown without identifying who stopped the run. The ending is separate from the
 and per-room completion results. If the robot's history can't
 be read, `robot_history` is false and only Home Assistant's runs are listed.
 `MaticGetSchedules` lists the robot's weekly schedules, the plans Home Assistant
-starts on a schedule and the scheduled runs in the next 7 days (up to 14). Water refill schedules are excluded. See also the
+starts on a schedule and the scheduled runs in the next 7 days (up to 14). Water refill schedules are excluded. One the robot only suggests has `suggested` set and never runs. See also the
 [robot schedules calendar](entities.md), which also excludes water refill schedules. `MaticGetZones` lists the zones on the
 current map and the rooms each one covers, except carpet and hard-floor zones.
 Both read up to 64 schedules or zones from the robot. When the robot's list

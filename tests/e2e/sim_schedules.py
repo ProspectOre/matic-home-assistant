@@ -11,7 +11,7 @@ if TYPE_CHECKING:
 
     from .hermes_sim import SimulatedRobot
 
-_ON, _OFF = bytes_field(8, b""), bytes_field(9, b"")
+_ON, _OFF, _SUGGESTED = (bytes_field(number, b"") for number in (8, 9, 10))
 # Each channel's collection, and what its request fields ask for.
 EDIT_CHANNELS = {
     "edit_schedule": ("schedule_events", {2: "save", 3: "remove", 4: "toggle"}),
@@ -47,5 +47,6 @@ def edit_schedule(robot: SimulatedRobot, channel: str, payload: bytes) -> None:
         case "toggle":
             value = stored[body]
             old, new = (_ON, _OFF) if _ON in value else (_OFF, _ON)
-            stored[body] = value.replace(old, new)
+            # The app sends the same flip to use a suggestion.
+            stored[body] = value.replace(old, new).replace(_SUGGESTED, _ON)
     robot.set_collection(collection, stored.items())

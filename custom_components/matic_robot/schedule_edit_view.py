@@ -233,6 +233,7 @@ def _row(
         "revision": stored.revision,
         "kind": "cleaning" if isinstance(schedule, CleaningSchedule) else "refill",
         "enabled": stored.enabled,
+        "suggested": stored.suggested,
         "editable": stored.editable,
         "weekdays": schedule.weekdays if schedule else (),
         "minute": schedule.minute_of_day if schedule else None,
