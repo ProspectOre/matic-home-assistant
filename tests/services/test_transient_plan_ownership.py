@@ -17,6 +17,7 @@ from custom_components.matic_robot.service_schemas import CLEAN_ROOM_SEQUENCE_SC
 from custom_components.matic_robot.services import async_register_services
 from custom_components.matic_robot.stores import Store
 from tests.plans.fakes import memory_manager
+from tests.runtime_fakes import executor_runtime
 from tests.session_fakes import FakeRobot
 
 
@@ -111,7 +112,7 @@ async def test_rejected_room_run_cannot_release_its_replacements_identity(
     room = floor.rooms[0]
     entry = SimpleNamespace(
         entry_id="entry",
-        runtime_data=SimpleNamespace(
+        runtime_data=executor_runtime(
             session=service_session(floor_plan=floor),
             slam_map=SimpleNamespace(
                 floor_plan_is_current=lambda current: current == floor

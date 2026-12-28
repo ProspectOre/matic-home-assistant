@@ -16,6 +16,8 @@ const sameStop = ({ check: a, pose: p }: GalleryPhoto, { check: b, pose: q }: Ga
 
 /** Whether two photos show the same view: one stop of a route, the same spot and direction on one map, or else the same area. */
 export function samePlace(a: GalleryPhoto, b: GalleryPhoto): boolean {
+  // One photo of each room, before and after one clean.
+  if (a.clean && b.clean && a.clean.runId === b.clean.runId) return a.clean.roomId === b.clean.roomId;
   if (sameStop(a, b)) return true;
   const [p, q] = [a.pose, b.pose];
   if (p && q && p.missionId !== null && q.missionId !== null) {

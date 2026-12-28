@@ -58,12 +58,14 @@ const stoppable = (state: WorkspaceState): boolean =>
 
 export const motionBlockReason = (state: WorkspaceState): Reason => {
   // Stop is the Now bar's; the space keeps its action and says what frees it.
-  // A drive to a room or the dock, and a command nobody confirmed, are not a clean.
+  // A photo trip, a drive to a room or the dock, and a command nobody confirmed, are not a clean.
   if (stoppable(state)) {
     if (!hasKnownWork(state)) {
       return { reason: "Waiting for the robot to answer.", reasonKey: "v4_check_matic" };
     }
-    return state.activity === "returning" && !hasStoppableWork({ ...state, unconfirmedStart: false, activity: "idle" })
+    const driving = state.activity === "returning" || state.goingTo === "photo";
+    return driving && !hasStoppableWork({ ...state, unconfirmedStart: false, goingTo: null,
+      activity: state.activity === "returning" ? "idle" : state.activity })
       ? ROBOT_BUSY : { reason: "Stop the current clean first.", reasonKey: "v4_reason_stop_clean_first" };
   }
   if (!canEditCoordinates(state)) {

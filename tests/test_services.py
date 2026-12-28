@@ -118,6 +118,7 @@ from custom_components.matic_robot.stop_return import (
 from custom_components.matic_robot.stores import LiveState, Store
 from tests.event_capture import record_events
 from tests.plans.fakes import memory_manager, recovery_record
+from tests.runtime_fakes import executor_runtime
 from tests.session_fakes import FakeRobot, robot_client, robot_port, verifying_write
 
 
@@ -527,7 +528,7 @@ async def test_clean_action_checks_oem_stop_fence() -> None:
         hass, DOMAIN, "clean", {"entity_id": ["vacuum.test"], "ordered": False}
     )
     entry = SimpleNamespace(
-        runtime_data=SimpleNamespace(
+        runtime_data=executor_runtime(
             cleaning_plans=manager,
             session=_session(info=SimpleNamespace(serial_number="serial")),
             client=robot_client(async_get_active_cleaning_session_state=AsyncMock()),
@@ -571,7 +572,7 @@ async def test_clean_area_uses_only_private_saved_geometry(hass) -> None:
     )
     session = _session(floor_plan=floor_plan, refresh=AsyncMock())
     entry = SimpleNamespace(
-        runtime_data=SimpleNamespace(
+        runtime_data=executor_runtime(
             cleaning_plans=manager,
             client=client,
             session=session,
@@ -629,7 +630,7 @@ async def test_custom_area_native_completion_does_not_advance_shared_cadence(
     )
     session = _session(floor_plan=floor_plan, refresh=AsyncMock())
     entry = SimpleNamespace(
-        runtime_data=SimpleNamespace(
+        runtime_data=executor_runtime(
             cleaning_plans=manager,
             client=client,
             session=session,
@@ -779,7 +780,7 @@ async def test_clean_area_blocks_every_stale_map_binding_before_robot_command(
     )
     session = _session(floor_plan=live_floor_plan, refresh=AsyncMock())
     entry = SimpleNamespace(
-        runtime_data=SimpleNamespace(
+        runtime_data=executor_runtime(
             cleaning_plans=manager,
             client=client,
             session=session,
@@ -834,7 +835,7 @@ async def test_clean_area_rechecks_floor_plan_after_motion_lock_wait(hass) -> No
     )
     session = _session(floor_plan=floor_plan, refresh=AsyncMock())
     entry = SimpleNamespace(
-        runtime_data=SimpleNamespace(
+        runtime_data=executor_runtime(
             cleaning_plans=manager,
             client=client,
             session=session,
@@ -960,7 +961,7 @@ async def test_clean_area_rechecks_stop_fence_after_motion_lock_wait(hass) -> No
     session = _session(floor_plan=floor_plan, refresh=AsyncMock())
     session.client = client
     entry = SimpleNamespace(
-        runtime_data=SimpleNamespace(
+        runtime_data=executor_runtime(
             cleaning_plans=manager,
             client=client,
             session=session,
@@ -1036,7 +1037,7 @@ async def test_after_room_stop_supersedes_custom_area_queued_for_command_lock(
     )
     session = _session(floor_plan=floor, refresh=AsyncMock())
     entry = SimpleNamespace(
-        runtime_data=SimpleNamespace(
+        runtime_data=executor_runtime(
             cleaning_plans=manager,
             client=client,
             session=session,
@@ -1581,7 +1582,7 @@ async def test_clean_area_translates_client_failure_without_protocol_details(
     )
     session = _session(floor_plan=floor_plan, refresh=AsyncMock())
     entry = SimpleNamespace(
-        runtime_data=SimpleNamespace(
+        runtime_data=executor_runtime(
             cleaning_plans=manager,
             client=client,
             session=session,
@@ -1630,7 +1631,7 @@ async def test_clean_room_sequence_uses_configured_defaults_for_omitted_settings
     )
     entry = SimpleNamespace(
         entry_id="entry",
-        runtime_data=SimpleNamespace(
+        runtime_data=executor_runtime(
             session=session,
             cleaning_mode=CleaningMode.MOP,
             coverage_setting=CoverageSetting.HEAVY_DUTY,
@@ -1746,7 +1747,7 @@ async def test_preview_room_sequence_matches_dispatch_and_rejects_stale_token(
     floor_plan = replace(floor_plan, rooms=(room, second_room))
     identity = plan_cadence_bindings(
         SimpleNamespace(
-            runtime_data=SimpleNamespace(
+            runtime_data=executor_runtime(
                 session=_session(floor_plan=floor_plan),
                 slam_map=SimpleNamespace(
                     floor_plan_is_current=MagicMock(return_value=True)
@@ -1780,7 +1781,7 @@ async def test_preview_room_sequence_matches_dispatch_and_rejects_stale_token(
     schedule["progress"] = {"mop": 1, "coverage": 1}
     entry = SimpleNamespace(
         entry_id="entry-preview",
-        runtime_data=SimpleNamespace(
+        runtime_data=executor_runtime(
             session=_session(
                 floor_plan=floor_plan,
                 refresh=AsyncMock(),
@@ -2087,7 +2088,7 @@ async def test_clean_room_sequence_schedule_selection_controls_shared_accounting
     room = floor_plan.rooms[0]
     identity = plan_cadence_bindings(
         SimpleNamespace(
-            runtime_data=SimpleNamespace(
+            runtime_data=executor_runtime(
                 session=_session(floor_plan=floor_plan),
                 slam_map=SimpleNamespace(
                     floor_plan_is_current=MagicMock(return_value=True)
@@ -2163,7 +2164,7 @@ async def test_clean_room_sequence_schedule_selection_controls_shared_accounting
     )
     entry = SimpleNamespace(
         entry_id="entry",
-        runtime_data=SimpleNamespace(
+        runtime_data=executor_runtime(
             session=session,
             client=robot_client(
                 async_get_active_cleaning_session_state=AsyncMock(return_value=False),
@@ -2411,7 +2412,7 @@ async def test_cadence_room_edit_rolls_back_when_persistence_fails(hass) -> None
     floor_plan = _area_floor_plan()
     room = floor_plan.rooms[0]
     entry = SimpleNamespace(
-        runtime_data=SimpleNamespace(
+        runtime_data=executor_runtime(
             session=_session(
                 floor_plan=floor_plan,
                 refresh=AsyncMock(),
@@ -2490,7 +2491,7 @@ async def test_cadence_room_edit_rolls_back_when_persistence_fails(hass) -> None
 async def test_plan_cadence_bindings_uses_verified_current_map() -> None:
     floor_plan = _area_floor_plan()
     entry = SimpleNamespace(
-        runtime_data=SimpleNamespace(
+        runtime_data=executor_runtime(
             session=_session(floor_plan=floor_plan),
             slam_map=SimpleNamespace(
                 floor_plan_is_current=MagicMock(return_value=True)
@@ -2585,7 +2586,7 @@ async def test_cleaning_service_rejects_invalid_cadence_resolution(
     floor_plan = _area_floor_plan()
     entry = SimpleNamespace(
         entry_id="entry",
-        runtime_data=SimpleNamespace(
+        runtime_data=executor_runtime(
             session=_session(floor_plan=floor_plan),
             slam_map=SimpleNamespace(
                 floor_plan_is_current=MagicMock(return_value=True)
@@ -2666,7 +2667,7 @@ async def test_run_selected_plan_rejects_malformed_authoritative_preview(
     floor_plan = _area_floor_plan()
     entry = SimpleNamespace(
         entry_id="entry",
-        runtime_data=SimpleNamespace(
+        runtime_data=executor_runtime(
             session=_session(floor_plan=floor_plan),
             slam_map=SimpleNamespace(
                 floor_plan_is_current=MagicMock(return_value=True)
@@ -2742,7 +2743,7 @@ async def test_all_daily_limited_rooms_block_saved_and_manual_dispatch(hass) -> 
     )
     entry = SimpleNamespace(
         entry_id="entry-daily-limit",
-        runtime_data=SimpleNamespace(
+        runtime_data=executor_runtime(
             session=session,
             client=client,
             slam_map=SimpleNamespace(
@@ -2835,7 +2836,7 @@ async def test_legacy_oversized_plan_cannot_be_previewed_or_dispatched(hass) -> 
         manager.planning.preview("serial", room_map, "legacy")
 
     entry = SimpleNamespace(
-        runtime_data=SimpleNamespace(
+        runtime_data=executor_runtime(
             session=_session(floor_plan=floor_plan),
             slam_map=SimpleNamespace(
                 floor_plan_is_current=MagicMock(return_value=True)
@@ -2889,7 +2890,7 @@ async def test_tokenized_saved_run_localizes_preview_failure_after_preflight(
     floor_plan = _area_floor_plan()
     entry = SimpleNamespace(
         entry_id="entry",
-        runtime_data=SimpleNamespace(
+        runtime_data=executor_runtime(
             session=_session(
                 floor_plan=floor_plan,
                 refresh=AsyncMock(),
@@ -3006,7 +3007,7 @@ async def test_run_without_preview_revalidates_after_stop_settlement(
     )
     entry = SimpleNamespace(
         entry_id="entry-legacy-revalidation",
-        runtime_data=SimpleNamespace(
+        runtime_data=executor_runtime(
             session=session,
             client=client,
             slam_map=SimpleNamespace(
@@ -3134,7 +3135,7 @@ async def test_intelligent_exact_preview_stop_and_reset_actions(hass) -> None:
     session.client = client
     entry = SimpleNamespace(
         entry_id="entry",
-        runtime_data=SimpleNamespace(
+        runtime_data=executor_runtime(
             session=session,
             client=client,
             slam_map=SimpleNamespace(
@@ -3423,7 +3424,7 @@ async def test_stop_now_only_overrides_the_matching_pending_smart_stop(hass) -> 
     }
     services = await _registered_services(hass, manager)
     session = _session(discard_current_room=MagicMock())
-    entry = SimpleNamespace(runtime_data=SimpleNamespace(session=session))
+    entry = SimpleNamespace(runtime_data=executor_runtime(session=session))
     context = ("vacuum.test", entry, "serial", {"room-study": "Study"})
     run_id = "smart-stop-run"
     await manager.ledger.async_begin_run(
@@ -3525,7 +3526,7 @@ async def test_managed_actions_ignore_inactive_stop(hass) -> None:
     services = await _registered_services(hass, manager)
     floor_plan = _area_floor_plan()
     entry = SimpleNamespace(
-        runtime_data=SimpleNamespace(
+        runtime_data=executor_runtime(
             session=_session(floor_plan=floor_plan),
             slam_map=SimpleNamespace(
                 floor_plan_is_current=MagicMock(return_value=True)
@@ -3577,7 +3578,7 @@ async def test_stop_resolves_unmanaged_cleaning_without_a_room_map(
     manager = memory_manager(hass)
     services = await _registered_services(hass, manager)
     session = _session(discard_current_room=MagicMock())
-    entry = SimpleNamespace(runtime_data=SimpleNamespace(session=session))
+    entry = SimpleNamespace(runtime_data=executor_runtime(session=session))
     stop = ServiceCall(
         hass,
         DOMAIN,
@@ -3684,7 +3685,7 @@ async def test_delete_room_schedule_service_uses_current_binding_and_exact_token
     floor_plan = _area_floor_plan()
     room = floor_plan.rooms[0]
     entry = SimpleNamespace(
-        runtime_data=SimpleNamespace(
+        runtime_data=executor_runtime(
             session=_session(floor_plan=floor_plan),
             slam_map=SimpleNamespace(
                 floor_plan_is_current=MagicMock(return_value=True)
@@ -3760,7 +3761,7 @@ async def test_delete_room_schedule_service_translates_manager_errors(
     floor_plan = _area_floor_plan()
     room = floor_plan.rooms[0]
     entry = SimpleNamespace(
-        runtime_data=SimpleNamespace(
+        runtime_data=executor_runtime(
             session=_session(floor_plan=floor_plan),
             slam_map=SimpleNamespace(
                 floor_plan_is_current=MagicMock(return_value=True)
@@ -3805,7 +3806,7 @@ async def test_delete_room_schedule_service_rejects_room_missing_from_current_ma
     floor_plan = _area_floor_plan()
     room = floor_plan.rooms[0]
     entry = SimpleNamespace(
-        runtime_data=SimpleNamespace(
+        runtime_data=executor_runtime(
             session=_session(floor_plan=floor_plan),
             slam_map=SimpleNamespace(
                 floor_plan_is_current=MagicMock(return_value=True)
@@ -3846,7 +3847,7 @@ async def test_save_plan_returns_manager_normalized_shared_cadence(hass) -> None
     floor_plan = _area_floor_plan()
     room = floor_plan.rooms[0]
     entry = SimpleNamespace(
-        runtime_data=SimpleNamespace(
+        runtime_data=executor_runtime(
             session=_session(floor_plan=floor_plan),
             slam_map=SimpleNamespace(
                 floor_plan_is_current=MagicMock(return_value=True)
@@ -4166,7 +4167,7 @@ async def test_save_plan_translates_cadence_edit_blocked_during_run(hass) -> Non
         "room_id": room.id,
     }
     entry = SimpleNamespace(
-        runtime_data=SimpleNamespace(
+        runtime_data=executor_runtime(
             session=_session(floor_plan=floor_plan),
             slam_map=SimpleNamespace(
                 floor_plan_is_current=MagicMock(return_value=True)
@@ -4259,7 +4260,7 @@ def test_saved_plan_context_requires_one_robot_and_live_rooms() -> None:
         floor_plan=floor_plan,
     )
     entry = SimpleNamespace(
-        runtime_data=SimpleNamespace(
+        runtime_data=executor_runtime(
             session=session,
             slam_map=SimpleNamespace(
                 floor_plan_is_current=MagicMock(return_value=True)
@@ -5016,7 +5017,7 @@ async def test_plan_runs_reject_disabled_plans_and_unknown_selection(hass) -> No
     services = await _registered_services(hass, manager)
     floor_plan = _area_floor_plan()
     entry = SimpleNamespace(
-        runtime_data=SimpleNamespace(
+        runtime_data=executor_runtime(
             session=_session(floor_plan=floor_plan),
             slam_map=SimpleNamespace(
                 floor_plan_is_current=MagicMock(return_value=True)

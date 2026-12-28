@@ -372,6 +372,7 @@
     "v4_stain_wet_note": "Lave seulement, sans aspirer.",
     "v4_stain_clean": "Nettoyer cet endroit",
     "v4_stain_not_ready": "Le robot ne peut pas lancer de nettoyage pour le moment.",
+    "v4_notice_photos_before_ended": "Le robot est parti pendant les photos, le nettoyage n’a donc pas commencé.",
     "v4_notice_start_daily_limit": "La limite quotidienne de nettoyages est atteinte, rien n’a donc été envoyé.",
     "v4_notice_start_map_changed": "La carte a changé, rien n’a donc été envoyé. Touchez à nouveau l’endroit.",
     "v4_notice_stain_near_no_go": "Le cercle atteint une zone interdite ou un escalier, rien n’a donc été envoyé. Réduisez-le ou déplacez-le.",
@@ -1240,6 +1241,15 @@
     "v4_coverage_vacuum": "Aspiré",
     "v4_coverage_mop": "Lavé",
     "v4_coverage_both": "Les deux",
+    "v4_plan_before_after": "Photos avant et après",
+    "v4_plan_before_after_hint": "Le robot photographie chaque pièce avant le nettoyage, puis à nouveau une fois rentré à sa base. Les tournées photo doivent être activées dans Confidentialité des photos.",
+    "v4_photo_before": "Avant",
+    "v4_photo_after": "Après",
+    "v4_photos_before_clean": "Avant un nettoyage",
+    "v4_photos_after_clean": "Après un nettoyage",
+    "v4_photo_none_before": "Pas de photo d’avant",
+    "v4_photo_none_after": "Pas de photo d’après",
+    "v4_run_before_after": "Avant et après",
     "v4_run_photos_during": "Photos du même moment",
     "v4_run_map_picture": "La carte de ce nettoyage par le robot",
     "v4_runs_stale": "Affichage des nettoyages enregistrés. Impossible d’actualiser l’historique.",
@@ -2857,6 +2867,9 @@
     "photo_tour_stopped": {
       "message": "La tournée photo s’est arrêtée, car le robot a reçu une autre commande ou l’intégration a été rechargée ou désactivée."
     },
+    "photos_before_clean_ended": {
+      "message": "Le robot n’est pas resté là où les photos avant ce nettoyage l’ont laissé, le nettoyage n’a donc pas commencé. Quelqu’un l’a peut-être envoyé ailleurs."
+    },
     "photo_tour_robot_busy": {
       "message": "Le robot est occupé par un nettoyage ou en route vers la base. Prenez les photos quand il y sera."
     },
@@ -3592,6 +3605,10 @@
         "occupancy_sensors": {
           "name": "Capteurs d’occupation",
           "description": "Identifiant de pièce et son capteur binaire. Une pièce indiquée ici utilise ce capteur au lieu des capteurs d’occupation et de présence de sa pièce Home Assistant."
+        },
+        "before_after_photos": {
+          "name": "Photos avant et après",
+          "description": "Photographie chaque pièce avant le début du nettoyage, puis à nouveau une fois le robot rentré à sa base. Les tournées photo doivent être activées dans Confidentialité des photos."
         },
         "start_timeout": {
           "name": "Délai de démarrage",

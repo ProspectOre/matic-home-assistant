@@ -576,6 +576,7 @@ PLANS: dict[str, Any] = {
             "finish_current_room": True,
             "finish_current_room_threshold": 50,
             "occupancy_aware": False,
+            "before_after_photos": False,
             "occupancy_sensors": {"room-1": "binary_sensor.synthetic"},
             "next_run_preview": {
                 "entries": [
@@ -665,6 +666,7 @@ PLANS: dict[str, Any] = {
             "finish_current_room": False,
             "finish_current_room_threshold": 50,
             "occupancy_aware": False,
+            "before_after_photos": False,
             "occupancy_sensors": {},
             "next_run_preview": {
                 "entries": [
@@ -709,6 +711,7 @@ PLANS: dict[str, Any] = {
             "finish_current_room": False,
             "finish_current_room_threshold": 30,
             "occupancy_aware": False,
+            "before_after_photos": False,
             "occupancy_sensors": {},
             "next_run_preview": {
                 "entries": [],
@@ -770,6 +773,7 @@ PLANS: dict[str, Any] = {
             "finish_current_room": False,
             "finish_current_room_threshold": 50,
             "occupancy_aware": False,
+            "before_after_photos": False,
             "occupancy_sensors": {},
             "next_run_preview": {
                 "entries": [],

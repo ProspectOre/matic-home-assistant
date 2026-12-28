@@ -38,10 +38,9 @@ from custom_components.matic_robot.room_sequence import saved_plan_preview_token
 from custom_components.matic_robot.service_plans import (
     plan_request_error,
 )
-from custom_components.matic_robot.service_schemas import (
-    SAVE_PLAN_SCHEMA,
-)
+from custom_components.matic_robot.service_schemas import SAVE_PLAN_SCHEMA
 from tests.plans.fakes import memory_manager
+from tests.runtime_fakes import executor_runtime
 from tests.test_services import _registered_handler, _registered_services
 
 SERIAL = "serial"
@@ -116,7 +115,7 @@ async def _manager(hass, floor: FloorPlan | None = None) -> CleaningPlanManager:
 def _entry(floor: FloorPlan) -> SimpleNamespace:
     return SimpleNamespace(
         entry_id="entry",
-        runtime_data=SimpleNamespace(
+        runtime_data=executor_runtime(
             session=SimpleNamespace(floor=SimpleNamespace(value=floor)),
             slam_map=SimpleNamespace(
                 floor_plan_is_current=MagicMock(return_value=True)
@@ -750,7 +749,7 @@ async def test_running_a_plan_with_areas_hands_its_run_order_to_the_executor(
     services = await _registered_services(hass, manager)
     entry = SimpleNamespace(
         entry_id="entry",
-        runtime_data=SimpleNamespace(
+        runtime_data=executor_runtime(
             session=MagicMock(floor=SimpleNamespace(value=floor)),
             client=MagicMock(),
             slam_map=SimpleNamespace(
@@ -808,7 +807,7 @@ async def test_running_a_room_only_plan_keeps_its_legacy_executor_call(hass) -> 
     services = await _registered_services(hass, manager)
     entry = SimpleNamespace(
         entry_id="entry",
-        runtime_data=SimpleNamespace(
+        runtime_data=executor_runtime(
             session=MagicMock(floor=SimpleNamespace(value=floor)),
             client=MagicMock(),
             slam_map=SimpleNamespace(

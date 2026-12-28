@@ -91,6 +91,11 @@ test("a screen held by a clean says to stop it, even while a write is in flight"
       assert.equal(action.reason, "Stop the current clean first.", `${activity} ${command}`);
     }
   }
+  // Photos, on the way or parked for one, are no clean to stop.
+  for (const activity of ["idle", "returning"]) {
+    const { enabled, reason } = selectPrimaryAction({ ...area, activity, goingTo: "photo" });
+    assert.deepEqual({ enabled, reason }, { enabled: false, reason: "Waiting for the robot to finish what it's doing." }, activity);
+  }
   // A Stop in flight takes the button away while the robot stops.
   assert.deepEqual(selectPrimaryAction({ ...area, activity: "cleaning", command: "settling" }), { id: "stopping", enabled: false });
 });

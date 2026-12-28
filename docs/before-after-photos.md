@@ -1,0 +1,40 @@
+# Before and after photos
+
+[Cleaning](cleaning.md) · [Photo trips](photo-tours.md) · [Plan actions](plan-actions.md)
+
+Turn on **Before and after photos** in a plan's rules. The robot takes one photo in
+each room, cleans, and goes back for the same view once it is on its dock. Open the
+clean in **Activity** to see each room's two photos side by side. Open the second one
+and choose **Compare** to see them larger.
+
+This has run on the simulated robot only.
+
+## Before you turn it on
+
+- Turn on [photo trips](photo-tours.md#set-up-privacy-and-safety) in **Photo privacy**.
+  No-photo rooms are left out.
+- To choose a room's view, save a [spot](photo-tours.md#saved-spots) in it. The first
+  usable spot counts. Without one, the robot picks where to stand.
+
+Each trip covers up to 12 rooms. Custom areas are cleaned but not photographed, and
+**Choose rooms** has no photos.
+
+## Before the clean
+
+The clean starts from the last photo's spot, minutes later than it otherwise would.
+Matic Map shows **Taking photos** until then. **Stop** or any other command
+during the photos cancels the clean.
+
+Photos that can't be taken don't hold the clean: with trips off, a low battery or a
+snap that brings back no photo, the robot cleans anyway. The exception is a robot that
+set out and ends up anywhere but at its last photo, its dock included. Someone may have
+sent it there, so the clean is cancelled, even if the robot only failed to reach the
+room. If the clean itself is refused after the photos, the robot goes home.
+
+## After the clean
+
+The robot waits on its dock until it has at least 20% battery, for up to an hour, then
+photographs the rooms it finished. A clean that was stopped or failed has no second
+photos, and neither has one followed by another run.
+
+Photos are kept and removed like [any others](photo-tours.md#results-and-notifications).

@@ -49,6 +49,12 @@ test("plan recovery preserves sensor choices and temporarily excluded targets", 
   assert.deepEqual(patch.occupancySensors, occupancySensors);
   assert.deepEqual(patch.parkedAreas, [area]);
   assert.deepEqual(togglePlanRoom({ ...state, planDraft: patch }, "kitchen").planDraft.rooms, [room]);
+  // The draft was kept before the photo setting existed.
+  saved.beforeAfterPhotos = false;
+  assert.equal(recovery(state).intents[0].patch.beforeAfterPhotos, false);
+  saved.beforeAfterPhotos = true;
+  assert.equal(recovery(state), null);
+  saved.beforeAfterPhotos = false;
   saved.occupancySensors = { kitchen: "binary_sensor.changed" };
   assert.equal(recovery(state), null);
   saved.occupancySensors = state.planDraft.occupancySensors;

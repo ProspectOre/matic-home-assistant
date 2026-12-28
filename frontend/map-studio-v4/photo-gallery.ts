@@ -4,15 +4,17 @@ import { BackendError, type MaticBackend } from "./backend";
 import { controls } from "./controls";
 import { selectControls } from "./select-controls";
 import { dialogStyles } from "./dialog-styles";
-import type { DateFormat, Localize, NoticePlaceholders, PhotoMarks, WorkspaceIntent } from "./contracts";
+import type { DateFormat, Localize, PhotoMarks, WorkspaceIntent } from "./contracts";
 import type { RouteMarks } from "./photo-route-marks";
 import { formatDateTime, translate } from "./localize";
 import { PhotoDeletions, deleteQuestion, neighbor } from "./photo-delete";
 import { onPhotoDeleted, withoutPhoto } from "./photo-deletions";
+import { cleanTripTitle, momentName } from "./clean-photos";
 import { downloadName, earlierOfSamePlace, withStar } from "./photo-compare";
 import type { GalleryPhoto, GalleryRoute, GalleryViewpoint, PhotoAlbum, PhotoGallery } from "./photo-gallery-data";
 import { forgetPhotoLink, photoLink } from "./photo-link";
 import { lastOfRoute } from "./photo-route-list";
+import type { Translate } from "./plan-copy";
 import { readPhotoPreview } from "./photo-preview-cache";
 import { base, tokens } from "./tokens";
 import { icon, iconClose } from "./icons";
@@ -283,9 +285,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     this.#reset();
   }
 
-  #t(key: string, fallback: string, placeholders?: NoticePlaceholders): string {
-    return translate(this.localize, key, fallback, placeholders, this.dates);
-  }
+  readonly #t: Translate = (key, fallback, placeholders) => translate(this.localize, key, fallback, placeholders, this.dates);
 
   #reset(): void {
     // The action panel will announce any current live album when it mounts.
@@ -699,7 +699,7 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
     const { photos } = album;
     const first = photos.reduce((a, b) => Date.parse(b.capturedAt) < Date.parse(a.capturedAt) ? b : a);
     const count = photos.length === 1 ? this.#t("v4_photo_single", "1 photo") : this.#t("v4_photo_multiple", "{count} photos", { count: photos.length });
-    return html`<h3 class="album-heading"><bdi class="album-title">${first.check?.route ?? this.#t("v4_photos_tour", "Photo trip")}</bdi> <span>${this.#t("v4_photos_album_meta", "{day}, {time} · {count}", { day: this.#when(first).day, time: this.#when(first).time, count })}</span></h3>`;
+    return html`<h3 class="album-heading"><bdi class="album-title">${first.check?.route ?? (first.clean ? cleanTripTitle(this.#t, first.clean.moment) : this.#t("v4_photos_tour", "Photo trip"))}</bdi> <span>${this.#t("v4_photos_album_meta", "{day}, {time} · {count}", { day: this.#when(first).day, time: this.#when(first).time, count })}</span></h3>`;
   }
 
   #album(album: PhotoAlbum, day: string, photos: readonly GalleryPhoto[]) {
@@ -743,10 +743,11 @@ h3 { margin: 0 0 var(--ms-space-2); font: var(--ms-t-body); font-weight: var(--m
 
   /** Each side can recover without throwing away the other photo. */
   #pair(photo: GalleryPhoto, earlier: GalleryPhoto) {
+    const one = !!photo.clean && photo.clean.runId === earlier.clean?.runId;
     return html`<div class="pair">
       <figure>${this.#photo(earlier, this._compareFull, this._compareFailed, () => void this.#readEarlier(earlier))}
-        <figcaption><span>${this.#t("v4_photo_earlier", "Earlier")}</span>${formatDateTime(earlier.capturedAt, this.dates)}</figcaption></figure>
-      <figure>${this.#single(photo)}<figcaption><span>${this.#t("v4_photo_selected", "Selected")}</span>${formatDateTime(photo.capturedAt, this.dates)}</figcaption></figure>
+        <figcaption><span>${one ? momentName(this.#t, "before") : this.#t("v4_photo_earlier", "Earlier")}</span>${formatDateTime(earlier.capturedAt, this.dates)}</figcaption></figure>
+      <figure>${this.#single(photo)}<figcaption><span>${one ? momentName(this.#t, "after") : this.#t("v4_photo_selected", "Selected")}</span>${formatDateTime(photo.capturedAt, this.dates)}</figcaption></figure>
     </div>`;
   }
 

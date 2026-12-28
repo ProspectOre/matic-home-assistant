@@ -106,7 +106,7 @@ The run lifecycle is announced once, as `matic_robot_*` bus events from the exec
 [Photo trips](../custom_components/matic_robot/photo_tours.py) check privacy,
 room, schedule and robot ownership before capture. Each entry runs at most one trip; unload ends it and waits for it before closing the session. [Viewpoints](../custom_components/matic_robot/viewpoints.py) hold the saved spots and [photo routes](../custom_components/matic_robot/photo_routes.py) the saved lists of stops, each with a button. The [photo library](../custom_components/matic_robot/photo_library.py)
 saves each photo to disk in an album, the [views](../custom_components/matic_robot/photos.py)
-serve photos and previews, [photo clearing](../custom_components/matic_robot/photo_clearing.py) deletes old trip photos from the robot, and the [photo guide](photo-tours.md) has the limits.
+serve photos and previews, [photo clearing](../custom_components/matic_robot/photo_clearing.py) deletes old trip photos from the robot, and the [photo guide](photo-tours.md) has the limits. [Before and after photos](../custom_components/matic_robot/before_after_photos.py) are two such trips around a plan run, never part of it: the first ends before the executor is asked to start, and the second follows `plan_finished`. Only each photo's record names its run and room, so a restart in between picks up from there.
 
 ## Map Studio
 

@@ -41,6 +41,7 @@ from .client import (
 from .const import DOMAIN
 from .photo_records import (
     CheckShot,
+    CleanPhoto,
     PhotoPlace,
     PhotoRecord,
     PhotoSource,
@@ -384,12 +385,14 @@ class PhotoLibrary:
                 intact.append(record.photo_id)
         return intact
 
-    async def async_file_check(self, photo_id: str, check: CheckShot) -> None:
-        """Note which stop of a check a saved photo shows."""
+    async def async_file_check(
+        self, photo_id: str, check: CheckShot, clean: CleanPhoto | None = None
+    ) -> None:
+        """Note which stop of a check a saved photo shows, and for which clean."""
         async with self._lock:
             record = self._records.get(photo_id)
             if record is not None and not self._closed:
-                self._records[photo_id] = replace(record, check=check)
+                self._records[photo_id] = replace(record, check=check, clean=clean)
                 # The photo was already saved. Keep its tour metadata for the
                 # background retry without interrupting the tour's result.
                 await self._async_save_or_retry()

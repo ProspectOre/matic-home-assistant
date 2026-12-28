@@ -197,6 +197,14 @@ async def _async_run_selected_plan(
         held_rooms=preview.get("held_rooms", ()),
         missing_rooms=preview.get("missing_rooms", ()),
     )
+    if plan_setting(plan, "before_after_photos"):
+        run = partial(
+            entry.runtime_data.before_after_photos.async_run,
+            entity_id,
+            [room.room_id for room in rooms],
+            call.context,
+            run,
+        )
     return await _async_start(hass, manager, call, run)
 
 
@@ -261,9 +269,11 @@ async def _async_execute(
     stop_policy: ManagedStopPolicy | None = None,
     held_rooms: Sequence[Mapping[str, str]] = (),
     missing_rooms: Sequence[Mapping[str, str | None]] = (),
+    run_id: str | None = None,
 ) -> str:
     """Hand one resolved run to the executor, bound to its robot and map."""
     entity_id, entry, serial_number, room_map = target
+    entry.runtime_data.before_after_photos.require_no_start_held()
     return await async_execute_rooms(
         hass,
         execution_call,
@@ -291,6 +301,7 @@ async def _async_execute(
         stop_policy=stop_policy,
         held_rooms=held_rooms,
         missing_rooms=missing_rooms,
+        run_id=run_id,
     )
 
 
@@ -572,6 +583,19 @@ async def _async_stop_intelligent_cleaning(
     entity_id, entry, serial_number, _room_map = context.saved_plan_context(
         hass, entity_ids, require_rooms=False
     )
+    if (
+        entry.runtime_data.before_after_photos.holding_start
+        and "expected_run_id" not in call.data
+    ):
+        # The clean has no run to stop yet. Ending its photo trip cancels it.
+        await hass.services.async_call(
+            VACUUM_DOMAIN,
+            "return_to_base",
+            {ATTR_ENTITY_ID: entity_id},
+            blocking=True,
+            context=call.context,
+        )
+        return {"stop_result": "sent"}
     reserved = await _async_reserve_stop(manager, serial_number, call.data)
     if isinstance(reserved, str):
         return {"stop_result": reserved}
