@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, Final
 from google.protobuf.message import DecodeError
 
 from .exceptions import MaticError
-from .models import BrushRollPrompt, RobotActivity, RobotOperationalState
+from .models import PARKED, BrushRollPrompt, RobotActivity, RobotOperationalState
 from .readback import async_confirm_readback
 from .telemetry_fields import (
     TELEMETRY_NESTED_MAX_BYTES,
@@ -40,8 +40,9 @@ _INSTALL_UPDATE = b"\x0a\x00"
 _RESTART = b"\x0a\x00"
 _STOP_MUSIC = b""
 _RESTARTING = 116
-# Mapping, driving to a place and clearing the map, as the app names them.
-_BUSY_CODES = frozenset({103, 104, 118})
+# Mapping and clearing the map, as the app names them.
+_BUSY_CODES = frozenset({103, 118})
+_NAVIGATING = 104
 _UPDATE_STATES = {1: "idle", 2: "busy", 3: "progress", 4: "error", 5: "complete"}
 # States that leave an update to install: one waits, or the last try failed.
 INSTALLABLE_UPDATE_STATES: Final = frozenset({"available", "error"})
@@ -223,15 +224,16 @@ class RobotCare:
             require_current()
 
         async def shown() -> bool:
-            try:
-                state = await self._client.async_get_state()
-            except MaticError:
-                # A robot that restarts stops answering.
-                return True
+            state = await self._client.async_get_state()
             return _RESTARTING in state.state_codes
 
         await self._async_send(
-            "reboot_command", _RESTART, shown, "The robot did not restart", check
+            "reboot_command",
+            _RESTART,
+            shown,
+            "The robot did not restart",
+            check,
+            ends_answers=True,
         )
 
     async def async_play(self, song: HolidaySong | None) -> None:
@@ -280,9 +282,16 @@ class RobotCare:
         shown: Callable[[], Awaitable[bool]],
         failure: str,
         check: Callable[[], Awaitable[None]] | None = None,
+        *,
+        ends_answers: bool = False,
     ) -> None:
-        """Send one command at most once, then wait for the robot to show it."""
+        """Send one command at most once, then wait for the robot to show it.
+
+        With ``ends_answers``, a robot that took the command and then stops
+        answering shows it too. After a send that failed, silence proves nothing.
+        """
         attempted = False
+        taken = False
 
         def on_attempted() -> None:
             nonlocal attempted
@@ -292,12 +301,22 @@ class RobotCare:
             await self._client._connection._async_send_channel_payload(
                 channel, payload, on_attempted=on_attempted, before_send=check
             )
+            taken = True
         except MaticError:
             # From here on only the robot can tell whether it got the command.
             if not attempted:
                 raise
+
+        async def seen() -> bool:
+            try:
+                return await shown()
+            except MaticError:
+                if ends_answers and taken:
+                    return True
+                raise
+
         await async_confirm_readback(
-            shown,
+            seen,
             within=_READBACK_TIMEOUT_SECONDS,
             interval=_READBACK_INTERVAL_SECONDS,
             failure=failure,
@@ -308,10 +327,12 @@ def _idle(state: RobotOperationalState) -> bool:
     """Return whether a restart interrupts nothing.
 
     An error is no reason to refuse, because a restart may be what clears it.
-    A robot that charges to go on with its clean still has that clean.
+    A robot that charges to go on with its clean still has that clean. One that
+    waits where Go to room parked it still reports that drive, but is idle.
     """
+    driving = _NAVIGATING in state.state_codes and PARKED not in state.state_codes
     return (
         state.activity in _IDLE_ACTIVITIES
-        and not state.recharge_and_resume
+        and not (driving or state.returning or state.recharge_and_resume)
         and _BUSY_CODES.isdisjoint(state.state_codes)
     )

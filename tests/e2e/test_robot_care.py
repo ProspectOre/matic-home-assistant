@@ -145,6 +145,16 @@ async def test_a_restart_that_ends_the_link_counts_as_one(
     assert len(robot.received("reboot_command")) == 1
 
 
+async def test_a_robot_parked_by_go_to_room_can_restart(
+    hass: HomeAssistant, loaded_entry: MockConfigEntry, robot: SimulatedRobot
+) -> None:
+    """The robot waits where Go to room left it, and still reports that drive."""
+    robot.state_codes = (104, 109, 212)
+    robot._refresh_state()
+    await _press_restart(hass)
+    assert robot.received("reboot_command") == [b"\x0a\x00"]
+
+
 async def test_a_restart_the_robot_ignores_is_reported(
     hass: HomeAssistant, loaded_entry: MockConfigEntry, robot: SimulatedRobot
 ) -> None:
