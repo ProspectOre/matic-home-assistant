@@ -29,7 +29,9 @@ class PhotoCheck:
 class PhotoCheckFailed(HomeAssistantError):
     """A check that ended early, with what it had already brought back."""
 
-    def __init__(self, reason: HomeAssistantError, check: PhotoCheck) -> None:
+    def __init__(
+        self, reason: HomeAssistantError, check: PhotoCheck, *, set_off: bool = True
+    ) -> None:
         super().__init__(
             *reason.args,
             translation_domain=reason.translation_domain,
@@ -37,6 +39,8 @@ class PhotoCheckFailed(HomeAssistantError):
             translation_placeholders=reason.translation_placeholders,
         )
         self.check = check
+        # Whether it got as far as its first stop.
+        self.set_off = set_off
 
 
 def finished_event(

@@ -346,6 +346,7 @@
     "v4_stain_wet_note": "Solo trapea, sin aspirar.",
     "v4_stain_clean": "Limpiar este punto",
     "v4_stain_not_ready": "El robot no puede iniciar una limpieza ahora.",
+    "v4_notice_photos_before_ended": "El robot recibió otra orden mientras tomaba fotos, así que la limpieza no empezó.",
     "v4_notice_start_daily_limit": "Se alcanzó el límite diario de limpiezas, así que no se envió nada.",
     "v4_notice_start_map_changed": "El mapa cambió, así que no se envió nada. Vuelve a tocar el punto.",
     "v4_notice_stain_near_no_go": "El círculo llega a una zona prohibida o a unas escaleras, así que no se envió nada. Hazlo más pequeño o muévelo.",

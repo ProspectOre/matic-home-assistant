@@ -26,7 +26,8 @@ Matic Map shows **Taking photos** until then. **Stop** or any other command
 during the photos cancels the clean.
 
 Photos that can't be taken don't hold the clean: with trips off, a low
-battery or a room it can't reach, the robot cleans anyway.
+battery or a room it can't reach, the robot cleans anyway. If the clean itself is
+refused after the photos, the robot goes home.
 
 ## After the clean
 

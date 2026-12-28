@@ -350,6 +350,7 @@
   "Only mops, without vacuuming.": "Lave seulement, sans aspirer.",
   "Clean this spot": "Nettoyer cet endroit",
   "The robot can't start a clean right now.": "Le robot ne peut pas lancer de nettoyage pour le moment.",
+  "The robot got another command while taking photos, so the clean didn't start.": "Le robot a reçu un autre ordre pendant les photos, le nettoyage n’a donc pas commencé.",
   "The daily clean limit was reached, so nothing was sent.": "La limite quotidienne de nettoyages est atteinte, rien n’a donc été envoyé.",
   "The map changed, so nothing was sent. Tap the spot again.": "La carte a changé, rien n’a donc été envoyé. Touchez à nouveau l’endroit.",
   "The circle reaches a no-go zone or stairs, so nothing was sent. Make it smaller or move it.": "Le cercle atteint une zone interdite ou un escalier, rien n’a donc été envoyé. Réduisez-le ou déplacez-le.",

@@ -346,6 +346,7 @@
     "v4_stain_wet_note": "Lave seulement, sans aspirer.",
     "v4_stain_clean": "Nettoyer cet endroit",
     "v4_stain_not_ready": "Le robot ne peut pas lancer de nettoyage pour le moment.",
+    "v4_notice_photos_before_ended": "Le robot a reçu un autre ordre pendant les photos, le nettoyage n’a donc pas commencé.",
     "v4_notice_start_daily_limit": "La limite quotidienne de nettoyages est atteinte, rien n’a donc été envoyé.",
     "v4_notice_start_map_changed": "La carte a changé, rien n’a donc été envoyé. Touchez à nouveau l’endroit.",
     "v4_notice_stain_near_no_go": "Le cercle atteint une zone interdite ou un escalier, rien n’a donc été envoyé. Réduisez-le ou déplacez-le.",

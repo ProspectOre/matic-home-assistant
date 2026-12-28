@@ -140,15 +140,18 @@ test.describe("a clean that waits for its photos", () => {
     expect(await status(panel)).toEqual(settled);
   });
 
-  test("says why the clean was refused after the photos", async ({ page }) => {
+  for (const [reason, notice] of [
+    ["coverage_native_session_active", "v4_notice_coverage_robot_busy"],
+    ["photos_before_clean_ended", "v4_notice_photos_before_ended"],
+  ]) test(`says why the clean was refused after the photos: ${reason}`, async ({ page }) => {
     const panel = await start(page);
     await page.clock.runFor(1_000);
     await report(panel, "returning", "photo");
     await page.clock.runFor(60_000);
     expect(await status(panel)).toEqual(settled);
-    await page.evaluate(() => window.__panelFixture.rejectService(0, {
-      translation_domain: "matic_robot", translation_key: "coverage_native_session_active",
-    }));
-    await expect.poll(() => status(panel)).toEqual({ ...settled, notice: "v4_notice_coverage_robot_busy" });
+    await page.evaluate((translation_key) => window.__panelFixture.rejectService(0, {
+      translation_domain: "matic_robot", translation_key,
+    }), reason);
+    await expect.poll(() => status(panel)).toEqual({ ...settled, notice });
   });
 });

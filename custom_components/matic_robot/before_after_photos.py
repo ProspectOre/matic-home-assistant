@@ -15,8 +15,11 @@ from datetime import timedelta
 from typing import TYPE_CHECKING, Any, Protocol
 from uuid import uuid4
 
+from homeassistant.components.vacuum import DOMAIN as VACUUM_DOMAIN
+from homeassistant.components.vacuum import SERVICE_RETURN_TO_BASE
+from homeassistant.const import ATTR_ENTITY_ID
 from homeassistant.core import Context, Event, HomeAssistant, callback
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.util import dt as dt_util
 
 from .client import MaticError, RobotActivity
@@ -24,6 +27,7 @@ from .const import CONF_PHOTO_NO_PHOTO_ROOMS, DOMAIN, EVENT_PLAN_FINISHED
 from .managed_run import validation_error
 from .occupancy import entry_vacuum_entity_id
 from .photo_check_result import PhotoCheckFailed
+from .photo_tour_state import left_parked
 from .photo_tours import (
     MIN_BATTERY_PERCENT,
     CleanTrip,
@@ -45,6 +49,8 @@ _LOGGER = logging.getLogger(__name__)
 # The robot has this long after a clean to be docked, charged and free.
 AFTER_WINDOW = timedelta(hours=1)
 CHECK_SECONDS = 15.0
+# A trip refused before it set off is asked for again after this long.
+RETRY_SECONDS = 60.0
 # Someone else has the robot now, so the clean must not take it back.
 _TAKEN_OVER = frozenset({"photo_tour_stopped", "photo_tour_robot_busy"})
 
@@ -102,18 +108,32 @@ class BeforeAfterPhotos:
         run_id = uuid4().hex
         self.holding_start = True
         try:
-            await self._async_before(entity_id, room_ids, run_id, context)
+            area = await self._async_before(entity_id, room_ids, run_id, context)
         finally:
             self.holding_start = False
-        return await run(on_started, run_id=run_id)
+        started = False
+
+        def note_start(started_run_id: str) -> None:
+            nonlocal started
+            started = True
+            on_started(started_run_id)
+
+        try:
+            return await run(note_start, run_id=run_id)
+        except ServiceValidationError:
+            # Refused before anything was sent, so no clean will take it home.
+            if area is not None and not started:
+                await self._async_dock(entity_id, area, context)
+            raise
 
     async def _async_before(
         self, entity_id: str, room_ids: Iterable[str], run_id: str, context: Context
-    ) -> None:
+    ) -> str | None:
+        """Take the first photos; return the area the robot is left parked in."""
         control = self._plans.control
         if self._occupied() or not (stops := self._before_stops(room_ids)):
             # The run itself refuses, or waits for, what holds the robot.
-            return
+            return None
         try:
             await async_run_photo_tour(
                 self._hass,
@@ -130,20 +150,44 @@ class BeforeAfterPhotos:
             _LOGGER.debug("Photos before a clean ended early: %s", err.translation_key)
         except HomeAssistantError as err:
             _LOGGER.debug("No photos before a clean: %s", err.translation_key)
-            return
+            return None
         # A stop it never reached can also mean a clean from the Matic app, and
         # a command can arrive while the robot answers.
         generation = control.motion_generation(self._serial)
         try:
             state = await self._entry.runtime_data.client.async_get_state()
         except MaticError:
-            return
+            return None
         if (
             state.cleaning
             or state.paused
             or control.motion_generation(self._serial) != generation
         ):
             raise _taken_over()
+        area = state.current_area
+        return area if area is not None and left_parked(state, area) else None
+
+    async def _async_dock(self, entity_id: str, area: str, context: Context) -> None:
+        """Send the robot home if it still waits where the photos left it."""
+        control = self._plans.control
+        generation = control.motion_generation(self._serial)
+        try:
+            state = await self._entry.runtime_data.client.async_get_state()
+            if (
+                left_parked(state, area)
+                and not self._occupied()
+                and control.motion_generation(self._serial) == generation
+            ):
+                await self._hass.services.async_call(
+                    VACUUM_DOMAIN,
+                    SERVICE_RETURN_TO_BASE,
+                    {ATTR_ENTITY_ID: entity_id},
+                    blocking=True,
+                    context=context,
+                )
+        except (MaticError, HomeAssistantError) as err:
+            # It docks by itself after its ten-minute countdown.
+            _LOGGER.debug("Could not dock after a refused clean: %s", err)
 
     @property
     def _plans(self) -> CleaningPlanManager:
@@ -267,14 +311,25 @@ class BeforeAfterPhotos:
         ]
 
     async def _async_after(self, run_id: str) -> None:
+        while await self._async_refused_after(run_id):
+            await asyncio.sleep(RETRY_SECONDS)
+            if not self._due(run_id):
+                return
+
+    async def _async_refused_after(self, run_id: str) -> bool:
+        """Take the second photos; return whether to ask for the trip again.
+
+        Only a trip that never set off is worth it: one that did has sent the
+        robot around once already.
+        """
         while not self._rested():
             await asyncio.sleep(CHECK_SECONDS)
             if not self._due(run_id):
-                return
+                return False
         stops = self._after_stops(run_id)
         entity_id = entry_vacuum_entity_id(self._hass, self._entry.entry_id)
         if not stops or entity_id is None:
-            return
+            return False
         try:
             await async_run_photo_tour(
                 self._hass,
@@ -286,6 +341,9 @@ class BeforeAfterPhotos:
             )
         except HomeAssistantError as err:
             _LOGGER.debug("Photos after a clean ended early: %s", err.translation_key)
+            set_off = isinstance(err, PhotoCheckFailed) and err.set_off
+            return not set_off and err.translation_key != "photo_tour_stopped"
+        return False
 
     def _rested(self) -> bool:
         """Return whether the robot is on its dock, charged and free.

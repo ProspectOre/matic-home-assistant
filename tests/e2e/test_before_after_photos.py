@@ -4,20 +4,24 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import AsyncIterator, Callable
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from datetime import timedelta
 from typing import Any
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
 import pytest
 from homeassistant.const import ATTR_ENTITY_ID
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
 from custom_components.matic_robot import before_after_photos
 from custom_components.matic_robot.client import CannotConnectError
 from custom_components.matic_robot.const import DOMAIN, EVENT_PLAN_FINISHED
+from custom_components.matic_robot.photo_check_result import (
+    PhotoCheck,
+    PhotoCheckFailed,
+)
 from custom_components.matic_robot.photo_library import PhotoLibrary
 from custom_components.matic_robot.photo_records import PhotoRecord
 from custom_components.matic_robot.robot_controls import RobotControls
@@ -37,6 +41,7 @@ pytestmark = pytest.mark.usefixtures("fast_tour_polls")
 def quick_checks(robot: SimulatedRobot, monkeypatch: pytest.MonkeyPatch) -> None:
     """Look for the docked robot often, and let the robot answer trips."""
     monkeypatch.setattr(before_after_photos, "CHECK_SECONDS", 0.01)
+    monkeypatch.setattr(before_after_photos, "RETRY_SECONDS", 0.01)
     robot.set_collection("zones", [])
     robot.set_collection("instamatic_snaps", [])
     robot.set_native_schedules([])
@@ -497,3 +502,92 @@ async def test_a_blocked_room_is_not_photographed_again(
     await _finish(plan)
     await _settled(plan)
     assert _photos(plan, "after") == []
+
+
+@pytest.mark.parametrize(
+    ("then", "phase"),
+    [
+        ("refused", Phase.RETURNING),
+        ("refused after the start", Phase.PARKED),
+        ("sent elsewhere", Phase.CLEANING),
+        ("lost", Phase.PARKED),
+    ],
+)
+async def test_a_clean_refused_after_its_photos_sends_the_robot_home(
+    plan: PlanRun,
+    robot: SimulatedRobot,
+    monkeypatch: pytest.MonkeyPatch,
+    then: str,
+    phase: Phase,
+) -> None:
+    await _allow_trips(plan)
+    await _save_plan(plan, "Study")
+    _queue_photos(robot, 1)
+
+    async def refuse(*_args: object, **options: Any) -> str:
+        if then == "refused after the start":
+            options["on_started"](options["run_id"])
+        elif then == "sent elsewhere":
+            robot.start_cleaning("Kitchen")
+        elif then == "lost":
+            monkeypatch.setattr(
+                plan.entry.runtime_data.client,
+                "async_get_state",
+                AsyncMock(side_effect=CannotConnectError("gone")),
+            )
+        raise ServiceValidationError("the plan changed")
+
+    with (
+        patch(
+            "custom_components.matic_robot.service_execution.async_execute_rooms",
+            refuse,
+        ),
+        suppress(ServiceValidationError),
+    ):
+        await plan.hass.services.async_call(
+            DOMAIN,
+            "run_selected_plan",
+            {ATTR_ENTITY_ID: VACUUM, "plan": "photographed", "wait": True},
+            blocking=True,
+        )
+    assert len(_photos(plan, "before")) == 1
+    assert robot.phase is phase
+
+
+@pytest.mark.parametrize(
+    ("reason", "set_off", "photos"),
+    [
+        ("photo_tour_schedule_unavailable", False, 1),
+        ("photo_tour_schedule_unavailable", True, 0),
+        ("photo_tour_stopped", False, 0),
+        ("too late", False, 0),
+    ],
+)
+async def test_a_trip_after_a_clean_refused_before_it_set_off_is_tried_again(
+    plan: PlanRun,
+    robot: SimulatedRobot,
+    monkeypatch: pytest.MonkeyPatch,
+    reason: str,
+    set_off: bool,
+    photos: int,
+) -> None:
+    await _allow_trips(plan)
+    await _save_plan(plan, "Study")
+    _queue_photos(robot, 2)
+    await plan.start_service("run_selected_plan", plan="photographed")
+    await _finish(plan)
+    take_trip = before_after_photos.async_run_photo_tour
+
+    async def refuse_once(*_args: object, **_options: object) -> None:
+        monkeypatch.setattr(before_after_photos, "async_run_photo_tour", take_trip)
+        if reason == "too late":
+            monkeypatch.setattr(before_after_photos, "AFTER_WINDOW", timedelta(0))
+        raise PhotoCheckFailed(
+            HomeAssistantError(translation_domain=DOMAIN, translation_key=reason),
+            PhotoCheck([], []),
+            set_off=set_off,
+        )
+
+    monkeypatch.setattr(before_after_photos, "async_run_photo_tour", refuse_once)
+    await _settled(plan)
+    assert len(_photos(plan, "after")) == photos

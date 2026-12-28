@@ -369,7 +369,7 @@ class _Tour:
     def ended(self, err: HomeAssistantError) -> PhotoCheckFailed:
         """Announce that the check ended early and return the error to raise."""
         self.announce_finished(err)
-        return PhotoCheckFailed(err, self.result)
+        return PhotoCheckFailed(err, self.result, set_off=self.started)
 
     def announce_finished(self, err: HomeAssistantError | None = None) -> None:
         """Tell automations what a check that set off brought back."""
