@@ -66,6 +66,35 @@ go_to_spot:
       selector:
         text:
 
+start_mapping:
+  target: *vacuum_target
+  fields:
+    room:
+      example: Kitchen
+      selector:
+        text:
+    x:
+      example: 1.5
+      selector: &map_metres
+        number:
+          min: -1000
+          max: 1000
+          step: any
+          mode: box
+          unit_of_measurement: m
+    y:
+      example: -0.5
+      selector: *map_metres
+    map_session_key:
+      selector:
+        text:
+
+find_on_map:
+  target: *vacuum_target
+
+regenerate_room_labels:
+  target: *vacuum_target
+
 clean_stain:
   target: *vacuum_target
   fields:

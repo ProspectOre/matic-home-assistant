@@ -6,7 +6,7 @@ import { notice, type DeleteSharedCadenceAction, type HassProjection, type PlanD
 import { boundedString, objectValue, type AreasCatalog, type PlansCatalog, type NextRunPreview, type Unchecked } from "./backend-contracts";
 import type * as wire from "./backend-schema";
 import { BackendError, type MaticBackend } from "./backend";
-import { canEditCoordinates, initialWorkspaceState, draftForPlan, hasStoppableWork, sharedCadenceDeleteRequestIsCurrent, type WorkspaceStore } from "./state";
+import { canEditCoordinates, canStartMotion, initialWorkspaceState, draftForPlan, hasStoppableWork, sharedCadenceDeleteRequestIsCurrent, type WorkspaceStore } from "./state";
 import { isAbort } from "./shared-primitives";
 import { QueueActionController } from "./queue-action-controller";
 import { quoted } from "./quotes";
@@ -38,6 +38,7 @@ export interface CatalogWriteHelpers {
   readonly BackendError: typeof import("./backend").BackendError;
   readonly isAbort: (error: unknown) => boolean;
   readonly canEditCoordinates: typeof import("./state").canEditCoordinates;
+  readonly canStartMotion: typeof import("./state").canStartMotion;
   readonly initialWorkspaceState: typeof import("./state").initialWorkspaceState;
   readonly draftForPlan: typeof import("./state").draftForPlan;
   readonly hasStoppableWork: typeof import("./state").hasStoppableWork;
@@ -45,7 +46,7 @@ export interface CatalogWriteHelpers {
 }
 
 export const catalogWriteHelpers: CatalogWriteHelpers = {
-  notice, parseSavedPlanId, BackendError, isAbort, canEditCoordinates, initialWorkspaceState, draftForPlan, hasStoppableWork,
+  notice, parseSavedPlanId, BackendError, isAbort, canEditCoordinates, canStartMotion, initialWorkspaceState, draftForPlan, hasStoppableWork,
   sharedDeleteCurrent: sharedCadenceDeleteRequestIsCurrent,
 };
 
@@ -58,6 +59,10 @@ const COVERAGE_GUARD_NOTICES: Readonly<Record<string, readonly [string, string]>
   daily_room_limit_reached: ["v4_notice_start_daily_limit", "The daily clean limit was reached, so nothing was sent."],
   dock_held_by_alert: ["v4_notice_dock_held", "The robot still holds its clean. Fix what it reports, press Resume in the Matic app, then send it home."],
   dock_held_by_problem: ["v4_notice_dock_problem", "The robot reports a problem, so it can't go home. Fix it, then try again."],
+  robot_busy: ["v4_notice_robot_busy", "The robot is busy, so nothing was sent. Try again when it's done."],
+  mapping_floor_known: ["v4_notice_floor_known", "The robot already has a map of this floor, so nothing was sent."],
+  mapping_place_known: ["v4_notice_floor_known", "The robot already has a map of this floor, so nothing was sent."],
+  mapping_floor_changed: ["v4_notice_floor_changed", "The robot moved to another floor, so nothing was sent."],
   spot_map_changed: ["v4_notice_start_map_changed", "The map changed, so nothing was sent. Tap the spot again."],
   spot_outside_room: ["v4_notice_start_map_changed", "The map changed, so nothing was sent. Tap the spot again."],
   stain_in_no_go_zone: ["v4_notice_stain_near_no_go", "The circle reaches a no-go zone or stairs, so nothing was sent. Make it smaller or move it."],
@@ -209,6 +214,25 @@ export const setRobotSetting = async (context: CatalogWriteContext, action: Robo
     context.settled(confirmed && current());
   } catch (error) {
     if (!context.helpers.isAbort(error) && current()) store.dispatch({ type: "result", ...writeDone(store), notice: context.failure });
+  }
+};
+
+/** Let the robot divide its floor into rooms again; its own status then says that it does. */
+export const labelRooms = async (context: CatalogWriteContext): Promise<void> => {
+  const { store, signal } = context;
+  const { vacuumEntityId, entryKey } = context.projection() ?? {};
+  const current = (): boolean => !context.disposed() && !signal.aborted && context.projection()?.entryKey === entryKey;
+  if (!vacuumEntityId || !current() || !context.helpers.canStartMotion(store.value)) return;
+  store.dispatch({ type: "result", command: "pending", pendingAction: "label-rooms", notice: null });
+  try {
+    context.markSent();
+    await context.backend.service("matic_robot", "regenerate_room_labels", {}, vacuumEntityId, { acknowledgementTimeout: "mutation" });
+    if (!current()) return;
+    store.dispatch({ type: "result", ...writeDone(store) });
+    context.settled(true);
+  } catch (error) {
+    if (!context.helpers.isAbort(error) && current()) store.dispatch({ type: "result", ...writeDone(store),
+      notice: coverageGuardNotice(context.helpers.notice, error) ?? context.failure });
   }
 };
 

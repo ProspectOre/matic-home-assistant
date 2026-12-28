@@ -8,6 +8,7 @@ import {
   canResumeMotion,
   canCleanFloor,
   canStartMotion,
+  canStartMapping,
   canStopMotion,
   roomKey,
   type WorkspaceStore,
@@ -27,6 +28,11 @@ interface MotionRequest {
 }
 
 export type SentCommand = "start" | "stop" | "dock" | "pause" | "resume" | null;
+
+/** Drives that map a floor or look for the robot's place on one. */
+const EXPLORE: ReadonlySet<string> = new Set(["start_mapping", "find_on_map"]);
+/** Whether an action only drives the robot, which then reports returning and never cleaning. */
+export const isDrive = (service: string): boolean => service.startsWith("go_to_") || EXPLORE.has(service);
 
 export const unconfirmed = notice("error", "v4_notice_action_unconfirmed", "Checking the robot.");
 const WATCHED_MS = 60_000;
@@ -177,7 +183,7 @@ export class RobotMotionController {
     const resuming = domain === "vacuum" && service === "send_command" && data.command === "resume";
     if (!projection || !entityId || state.selection.entryId !== projection.entryKey
       || !(docking ? canDockRobot(state) : stopping ? canStopMotion(state) : pausing ? canPauseMotion(state)
-        : resuming ? canResumeMotion(state) : service === "clean_room_sequence" ? canCleanFloor(state) : canStartMotion(state))) return false;
+        : resuming ? canResumeMotion(state) : EXPLORE.has(service) && !data.room ? canStartMapping(state) : service === "clean_room_sequence" ? canCleanFloor(state) : canStartMotion(state))) return false;
     // Stop must be reachable before a start acknowledges, even while the last
     // vacuum state still says docked. A newer Stop owns all subsequent UI
     // updates; a late start response must never replace its outcome.
@@ -189,7 +195,7 @@ export class RobotMotionController {
       && revision === this.#revision && projection.entryKey === this.#callbacks.projection()?.entryKey;
     const toggle = pausing || resuming;
     const startingClean = !stopping && !toggle;
-    const visiting = service.startsWith("go_to_");
+    const visiting = isDrive(service);
     const settlingCommand = stopping ? "settling" : "starting";
     let sent = 0;
     window.clearTimeout(this.#settleTimer);

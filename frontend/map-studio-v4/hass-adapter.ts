@@ -12,7 +12,7 @@ import type {
   RobotSettings,
   ScheduledRun,
 } from "./contracts";
-import type { Destination } from "./robot-report";
+import type { Destination, MappingStage } from "./robot-report";
 
 const activityForVacuum = (
   state: string,
@@ -311,6 +311,7 @@ export class HassAdapter {
       robotAlert: alertSensor?.state ?? null,
       lidOpen: (alertSensor?.attributes?.alerts as readonly string[] | undefined)?.includes("lid_open"),
       goingTo: (selectedVacuum?.attributes?.going_to ?? null) as Destination | null,
+      mapping: (selectedVacuum?.attributes?.mapping ?? null) as MappingStage | null,
       language,
       imperial: hass?.config?.unit_system?.length === "mi",
       dates,

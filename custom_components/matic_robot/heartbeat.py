@@ -24,12 +24,14 @@ from .client import (
     MappedFloor,
     MapZone,
     MaticError,
+    MissionGround,
     RobotOperationalState,
     RobotTelemetry,
     RunProgress,
     Tiptoe,
     UpdateStatus,
     decode_mission_client_state,
+    decode_mission_ground,
 )
 from .const import (
     DOMAIN,
@@ -100,6 +102,8 @@ class Heartbeat:
         self.hass = hass
         self.interval = timedelta(seconds=SLOW_UPDATE_INTERVAL_SECONDS)
         self.displayed_mission: Store[int | None] = Store(None)
+        # Which map the robot is on, also where that names no usable floor.
+        self.ground: Store[MissionGround | None] = Store(None)
         self._entry = entry
         self._session = session
         self._timer: CALLBACK_TYPE | None = None
@@ -389,6 +393,10 @@ class Heartbeat:
 
     async def _async_displayed_mission(self, entry: HermesCollectionEntry) -> None:
         """Admit or revoke the floor one displayed-mission entry names."""
+        try:
+            self.ground.set(decode_mission_ground(entry.value))
+        except DecodeError:
+            self.ground.set(None)
         try:
             mission_state = decode_mission_client_state(entry.value)
         except DecodeError:

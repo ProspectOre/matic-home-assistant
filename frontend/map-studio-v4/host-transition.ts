@@ -16,6 +16,7 @@ export const hostTransition = (
   robotAlert: projection.robotAlert,
   lidOpen: projection.lidOpen,
   goingTo: projection.goingTo,
+  mapping: projection.mapping,
   robotSettings: projection.robotSettings ?? {},
   robotDetails: projection.robotDetails ?? {},
   roomsLastCleaned: projection.roomsLastCleaned ?? {},

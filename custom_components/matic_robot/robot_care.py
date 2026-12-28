@@ -54,10 +54,13 @@ async def async_confirmed(command: Awaitable[None]) -> None:
     try:
         await command
     except RobotBusyError as err:
-        raise HomeAssistantError(
-            translation_domain=DOMAIN, translation_key="robot_busy"
-        ) from err
+        raise busy_error() from err
     except MaticError as err:
         raise HomeAssistantError(
             translation_domain=DOMAIN, translation_key="robot_command_unconfirmed"
         ) from err
+
+
+def busy_error() -> HomeAssistantError:
+    """Create the error for a robot whose work a command would interrupt."""
+    return HomeAssistantError(translation_domain=DOMAIN, translation_key="robot_busy")

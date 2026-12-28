@@ -64,7 +64,12 @@ from .floor_plan import (
     robot_location_source,
     room_name_key,
 )
-from .mission import decode_mission_client_state
+from .mapping import MappingRefusedError, mapping_stage
+from .mission import (
+    MissionGround,
+    decode_mission_client_state,
+    decode_mission_ground,
+)
 from .models import (
     BAG_ERRORS,
     CLEAN_ENDED,
@@ -105,7 +110,6 @@ from .robot_care import (
     JUKEBOX_COLLECTION,
     BrushRollAnswer,
     HolidaySong,
-    RobotBusyError,
     UpdateStatus,
     decode_song,
 )
@@ -128,6 +132,7 @@ from .schedule_messages import (
     with_name,
     with_weekly_time,
 )
+from .send_once import RobotBusyError
 from .slam_tiles import (
     MAX_SLAM_TILES,
     MAX_TILE_ENTRY_BYTES,
@@ -215,9 +220,11 @@ __all__ = [
     "InvalidRobotCertificateError",
     "MapZone",
     "MappedFloor",
+    "MappingRefusedError",
     "MaticError",
     "MaticHermesClient",
     "MergeRooms",
+    "MissionGround",
     "MixedCoverageBootstrapEnded",
     "NativeHistoryIncompleteError",
     "PairingModeRequiredError",
@@ -270,6 +277,7 @@ __all__ = [
     "decode_bot_information",
     "decode_instamatic_snap",
     "decode_mission_client_state",
+    "decode_mission_ground",
     "decode_queue_snapshot",
     "decode_slam_semantic_tile",
     "decode_slam_structure_tile",
@@ -281,6 +289,7 @@ __all__ = [
     "encode_refill_event",
     "encode_zone",
     "is_sha256_hex",
+    "mapping_stage",
     "mission_token",
     "native_session_hash",
     "new_hermes_user_id",

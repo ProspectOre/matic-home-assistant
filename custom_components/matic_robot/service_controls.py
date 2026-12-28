@@ -127,7 +127,7 @@ async def _async_go_to_spot(
     hass: HomeAssistant, call: ServiceCall, entity_ids: list[str]
 ) -> None:
     """Send one vacuum to a spot on its map without cleaning it."""
-    _require_one_robot(entity_ids)
+    context.require_one_robot(entity_ids)
     await _async_each_robot(
         hass,
         entity_ids,
@@ -143,7 +143,7 @@ async def _async_clean_stain(
     hass: HomeAssistant, call: ServiceCall, entity_ids: list[str]
 ) -> None:
     """Clean one stain on one vacuum's map."""
-    _require_one_robot(entity_ids)
+    context.require_one_robot(entity_ids)
     data = call.data
     await _async_each_robot(
         hass,
@@ -155,14 +155,6 @@ async def _async_clean_stain(
             data["map_session_key"],
         ),
     )
-
-
-def _require_one_robot(entity_ids: list[str]) -> None:
-    """Refuse map coordinates sent to several robots, whose maps differ."""
-    if len(entity_ids) != 1:
-        raise validation_error(
-            "Choose exactly one Matic vacuum", "single_robot_required"
-        )
 
 
 async def _async_change_queue(

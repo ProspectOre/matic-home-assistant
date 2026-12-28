@@ -1,7 +1,7 @@
 import type { PhotoTap, RouteMarks } from "./photo-route-marks";
 import type { AreaOutline } from "./area-outline";
 import type { ManualRoomSequencePreview, QueueSnapshot } from "./backend-contracts";
-import type { Destination, RobotAlerts } from "./robot-report";
+import type { Destination, MappingStage, RobotAlerts } from "./robot-report";
 import type { RunHistory, RunTrail, TrailPoint } from "./run-history-data";
 import type { Space } from "./spaces";
 import type { ZoneTask } from "./zone-style";
@@ -281,7 +281,7 @@ export interface FloorTypesLayer {
   readonly vent: readonly FloorTypeOutline[];
 }
 
-type PendingAction = "run-plan" | "save-plan" | `setting:${RobotSettingKey}`;
+type PendingAction = "run-plan" | "save-plan" | "label-rooms" | `setting:${RobotSettingKey}`;
 
 export interface PlanDraft {
   readonly id: string | null;
@@ -505,6 +505,7 @@ export interface ReportedState extends RobotAlerts {
   /** The Current room sensor: the room phrase the robot reports, if any. */
   readonly currentArea: string | null;
   readonly goingTo: Destination | null;
+  readonly mapping: MappingStage | null;
   readonly robotRun: RobotRunStatus | null;
   readonly floor: FloorPresentation;
   readonly map: MapSafetyState;
@@ -587,7 +588,7 @@ export interface WorkspaceState extends ReportedState, ViewState {}
 
 export type WorkspaceIntent =
   | { readonly type: "clean-inspected-room"; readonly roomId: string }
-  | { readonly type: "send-to-inspected-room"; readonly service: "go_to_room" | "go_to_spot" | "clean_stain"; readonly roomId: string; readonly data?: Readonly<Record<string, unknown>> }
+  | { readonly type: "send-to-inspected-room"; readonly service: "go_to_room" | "go_to_spot" | "clean_stain" | "start_mapping"; readonly roomId: string; readonly data?: Readonly<Record<string, unknown>> }
   | { readonly type: "set-host"; readonly host: HostState }
   | {
       readonly type: "set-operational-state";
@@ -830,6 +831,7 @@ export interface HassProjection extends RobotAlerts {
   /** The Current room sensor: the room phrase the robot reports, if any. */
   readonly currentArea: string | null;
   readonly goingTo: Destination | null;
+  readonly mapping: MappingStage | null;
   readonly robotRun: RobotRunStatus | null;
   readonly language: string;
   readonly imperial: boolean;

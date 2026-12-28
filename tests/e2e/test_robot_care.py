@@ -15,7 +15,7 @@ from homeassistant.setup import async_setup_component
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.matic_robot import update
-from custom_components.matic_robot.client import robot_care
+from custom_components.matic_robot.client import send_once
 from custom_components.matic_robot.const import DOMAIN
 
 from .hermes_sim import Phase, RunningSimulator, SimulatedRobot
@@ -32,8 +32,8 @@ MUSIC = "select.simulated_matic_holiday_music"
 
 @pytest.fixture
 def quick_readback(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(robot_care, "_READBACK_TIMEOUT_SECONDS", 1.5)
-    monkeypatch.setattr(robot_care, "_READBACK_INTERVAL_SECONDS", 0.05)
+    monkeypatch.setattr(send_once, "READBACK_TIMEOUT_SECONDS", 1.5)
+    monkeypatch.setattr(send_once, "READBACK_INTERVAL_SECONDS", 0.05)
     monkeypatch.setattr(update, "FOLLOW_INTERVAL_SECONDS", 0.05)
 
 

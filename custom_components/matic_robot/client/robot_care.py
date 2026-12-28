@@ -7,16 +7,15 @@ because only its button turns it on again.
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import TYPE_CHECKING, Final
 
 from google.protobuf.message import DecodeError
 
-from .exceptions import MaticError
-from .models import PARKED, BrushRollPrompt, RobotActivity, RobotOperationalState
-from .readback import async_confirm_readback
+from .models import BrushRollPrompt
+from .send_once import RobotBusyError, async_require_idle, async_send_once
 from .telemetry_fields import (
     TELEMETRY_NESTED_MAX_BYTES,
     TELEMETRY_NESTED_MAX_FIELDS,
@@ -31,36 +30,18 @@ from .wire_encoding import varint_field
 if TYPE_CHECKING:
     from .hermes_commands import HermesCommands
 
-_READBACK_TIMEOUT_SECONDS = 20.0
-_READBACK_INTERVAL_SECONDS = 1.0
-
 JUKEBOX_COLLECTION: Final = "jukebox_state"
 _UPDATE_PROPERTY = "update_state"
 _INSTALL_UPDATE = b"\x0a\x00"
 _RESTART = b"\x0a\x00"
 _STOP_MUSIC = b""
 _RESTARTING = 116
-# Mapping and clearing the map, as the app names them.
-_BUSY_CODES = frozenset({103, 118})
-_NAVIGATING = 104
 _UPDATE_STATES = {1: "idle", 2: "busy", 3: "progress", 4: "error", 5: "complete"}
 # States that leave an update to install: one waits, or the last try failed.
 INSTALLABLE_UPDATE_STATES: Final = frozenset({"available", "error"})
-_IDLE_ACTIVITIES = frozenset(
-    {
-        RobotActivity.CHARGING,
-        RobotActivity.DOCKED,
-        RobotActivity.ERROR,
-        RobotActivity.READY,
-    }
-)
 _PROMPT_FIELD = 16
 _SPECIAL_EVENT_FIELD = 27
 _CHRISTMAS = 1
-
-
-class RobotBusyError(MaticError):
-    """The robot is cleaning, driving or updating, so it was not interrupted."""
 
 
 class BrushRollAnswer(StrEnum):
@@ -198,14 +179,15 @@ class RobotCare:
         """Install the waiting update, unless the robot is busy."""
 
         async def check() -> None:
-            await self._async_require_idle()
+            await async_require_idle(self._client)
             require_current()
 
         async def shown() -> bool:
             status = await self.async_get_update()
             return status is not None and status.state not in INSTALLABLE_UPDATE_STATES
 
-        await self._async_send(
+        await async_send_once(
+            self._client,
             "update_command",
             _INSTALL_UPDATE,
             shown,
@@ -217,7 +199,7 @@ class RobotCare:
         """Restart the robot, unless it is busy or updating."""
 
         async def check() -> None:
-            await self._async_require_idle()
+            await async_require_idle(self._client)
             status = await self.async_get_update()
             if status is not None and status.state == "progress":
                 raise RobotBusyError("The robot is installing an update")
@@ -227,7 +209,8 @@ class RobotCare:
             state = await self._client.async_get_state()
             return _RESTARTING in state.state_codes
 
-        await self._async_send(
+        await async_send_once(
+            self._client,
             "reboot_command",
             _RESTART,
             shown,
@@ -246,8 +229,12 @@ class RobotCare:
             )
             return (decode_song(entries[0].value) if entries else None) is song
 
-        await self._async_send(
-            "jukebox_command", payload, shown, "The robot did not change the music"
+        await async_send_once(
+            self._client,
+            "jukebox_command",
+            payload,
+            shown,
+            "The robot did not change the music",
         )
 
     async def async_answer_brush_roll(self, answer: BrushRollAnswer) -> None:
@@ -264,75 +251,10 @@ class RobotCare:
         # Nothing to answer once the robot stopped asking, as after an answer
         # in the app.
         if not await shown():
-            await self._async_send(
+            await async_send_once(
+                self._client,
                 "sweeper_maintenance_command",
                 _BRUSH_ROLL_ANSWERS[answer],
                 shown,
                 "The robot did not take the answer",
             )
-
-    async def _async_require_idle(self) -> None:
-        if not _idle(await self._client.async_get_state()):
-            raise RobotBusyError("The robot is cleaning or driving")
-
-    async def _async_send(
-        self,
-        channel: str,
-        payload: bytes,
-        shown: Callable[[], Awaitable[bool]],
-        failure: str,
-        check: Callable[[], Awaitable[None]] | None = None,
-        *,
-        ends_answers: bool = False,
-    ) -> None:
-        """Send one command at most once, then wait for the robot to show it.
-
-        With ``ends_answers``, a robot that took the command and then stops
-        answering shows it too. After a send that failed, silence proves nothing.
-        """
-        attempted = False
-        taken = False
-
-        def on_attempted() -> None:
-            nonlocal attempted
-            attempted = True
-
-        try:
-            await self._client._connection._async_send_channel_payload(
-                channel, payload, on_attempted=on_attempted, before_send=check
-            )
-            taken = True
-        except MaticError:
-            # From here on only the robot can tell whether it got the command.
-            if not attempted:
-                raise
-
-        async def seen() -> bool:
-            try:
-                return await shown()
-            except MaticError:
-                if ends_answers and taken:
-                    return True
-                raise
-
-        await async_confirm_readback(
-            seen,
-            within=_READBACK_TIMEOUT_SECONDS,
-            interval=_READBACK_INTERVAL_SECONDS,
-            failure=failure,
-        )
-
-
-def _idle(state: RobotOperationalState) -> bool:
-    """Return whether a restart interrupts nothing.
-
-    An error is no reason to refuse, because a restart may be what clears it.
-    A robot that charges to go on with its clean still has that clean. One that
-    waits where Go to room parked it still reports that drive, but is idle.
-    """
-    driving = _NAVIGATING in state.state_codes and PARKED not in state.state_codes
-    return (
-        state.activity in _IDLE_ACTIVITIES
-        and not (driving or state.returning or state.recharge_and_resume)
-        and _BUSY_CODES.isdisjoint(state.state_codes)
-    )

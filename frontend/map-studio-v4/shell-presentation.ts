@@ -114,6 +114,9 @@ export const statusCopy = (
   }
   // A photo check drives, stops and drives home like any trip.
   if (state.goingTo === "photo") return { title: t("v4_photo_check_running", "Taking photos"), detail: "" };
+  if (state.mapping === "mapping") return { title: t("v4_exploring", "Exploring the floor"), detail: "", quiet: true };
+  if (state.mapping === "labeling_rooms") return { title: t("v4_labeling_rooms", "Labeling rooms"), detail: "", quiet: true };
+  if (state.mapping === "clearing_map") return { title: t("v4_clearing_map", "Clearing the map"), detail: "", quiet: true };
   const pausedTitle = (room?: string | false | null) => room ? t("v4_paused_in_room", "Paused in {room}", { room }) : t("v4_paused", "Paused");
   const stop = state.smartStop;
   if (stop) {

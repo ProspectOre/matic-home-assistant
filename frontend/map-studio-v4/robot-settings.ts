@@ -10,6 +10,7 @@ import { cleaningDefaults } from "./cleaning-defaults";
 import { settingSwitch } from "./setting-switch";
 import { waterFlowSetting } from "./water-flow-setting";
 import { tiptoeControl } from "./tiptoe-control";
+import { floorMapping, floorMappingStyles } from "./floor-mapping";
 import { MapOptions } from "./map-options";
 import "./robot-names";
 import "./robot-options";
@@ -37,10 +38,11 @@ export class MaticRobotSettingsV4 extends SpaceView {
     ...SpaceView.properties,
     _diagnostics: { state: true },
     _mapsStorage: { state: true },
+    _labels: { state: true },
     mapCanvas: { attribute: false },
   };
 
-  static override styles = [...SpaceView.styles, css`
+  static override styles = [...SpaceView.styles, floorMappingStyles, css`
 .ms-row__trail.warning { color: var(--ms-warning); }
 .water-flow { flex: none; inline-size: 6.5rem; }
 .defaults { display: grid; gap: var(--ms-space-2); padding: var(--ms-space-3) var(--ms-space-4); }
@@ -54,6 +56,7 @@ select[aria-disabled] { opacity: .55; pointer-events: none; }
 
   _diagnostics = false;
   _mapsStorage = false;
+  _labels = false;
   mapCanvas: MaticMapCanvasV4 | null = null;
   readonly #diagnostics = new LazyChunk(this, () => import("./diagnostics-panel"));
   readonly #archive = new LazyChunk(this, () => import("./archive-workspace"));
@@ -163,6 +166,11 @@ select[aria-disabled] { opacity: .55; pointer-events: none; }
       ${heading(this.t("v4_settings_map", "Map"))}
       <div class="ms-group settings-group">
         ${this.#mapOptions.render({ state: this.state, t: this.tr, intent: this.emit })}
+        ${this.state.host.administrator && this.state.host.robotCount && !isSelectedRobotUnavailable(this.state)
+          ? floorMapping(this.tr, this.state, this._labels, (event) => {
+            this._labels = !this._labels;
+            if (this._labels) this.#reveal(event.currentTarget as HTMLElement); else this.#stopReveal();
+          }) : nothing}
         ${this.state.host.administrator ? html`<div>
           <button class="ms-row" type="button" aria-expanded=${String(this._mapsStorage)}
             @click=${(event: Event) => { this._mapsStorage = !this._mapsStorage; if (this._mapsStorage) this.#reveal(event.currentTarget as HTMLElement); else this.#stopReveal(); }}>

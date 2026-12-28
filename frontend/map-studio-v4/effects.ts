@@ -791,7 +791,7 @@ export class EffectController {
     this.#pins?.invalidate();
     this.#clearPrivate("access-required", this.#store.value.selection.entryId);
     // Stop returns only after a fresh authenticated read or identity change.
-    this.#store.dispatch({ type: "result", activity: "idle", smartStop: null, robotRun: null, robotAlert: null, goingTo: null,
+    this.#store.dispatch({ type: "result", activity: "idle", smartStop: null, robotRun: null, robotAlert: null, goingTo: null, mapping: null,
       lastRun: null, roomsLastCleaned: {}, heldRunId: null, homePins: initialWorkspaceState().homePins });
   }
 
@@ -979,6 +979,13 @@ export class EffectController {
         if (typeof idOrAction === "object" && "setting" in idOrAction) {
           await this.#write("setting-mutation", "settingFailed", (writes, context) => writes.setRobotSetting(context, idOrAction));
         }
+        return;
+      case "start_mapping":
+      case "find_on_map":
+        await this.#motion.dispatch("matic_robot", id, {});
+        return;
+      case "label-rooms":
+        await this.#write("setting-mutation", "labelsFailed", (writes, context) => writes.labelRooms(context));
         return;
       case "recheck-status": {
         if (this.#store.value.rechecking) return;

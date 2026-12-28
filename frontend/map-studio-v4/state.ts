@@ -117,6 +117,7 @@ export const initialWorkspaceState = (): WorkspaceState => ({
   robotRun: null,
   robotAlert: null,
   goingTo: null,
+  mapping: null,
   floor: {
     classifiedCount: 1,
     displayName: "Current floor",
@@ -1051,6 +1052,10 @@ const freeToStart = (state: WorkspaceState): boolean =>
   && (state.activity === "idle" || state.activity === "docked");
 
 export const canStartMotion = (state: WorkspaceState): boolean => canEditCoordinates(state) && freeToStart(state);
+
+/** Mapping a floor, or finding it, is for a robot without a map of where it stands, so it needs none. */
+export const canStartMapping = (state: WorkspaceState): boolean => hostCanMove(state) && !state.planWriteBlock
+  && state.dataMode === "live" && freeToStart(state) && (state.mapping === "new_area" || state.mapping === "unmapped");
 
 /**
  * Cleaning everything needs the robot's floor confirmed, as Home Assistant

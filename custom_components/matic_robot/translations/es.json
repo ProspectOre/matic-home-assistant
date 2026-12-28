@@ -280,6 +280,25 @@
     "v4_recharging_detail": "Se reanudará automáticamente cuando esté listo",
     "v4_going_to_room": "Yendo a la habitación",
     "v4_going_to_spot": "Yendo al punto",
+    "v4_map_new_floor": "Mapear una planta nueva",
+    "v4_map_new_floor_detail": "Lleva el robot a la planta nueva. Después podrás mapearla desde aquí.",
+    "v4_label_rooms": "Regenerar las etiquetas de las habitaciones",
+    "v4_label_rooms_detail": "Deja que el robot vuelva a dividir esta planta en habitaciones.",
+    "v4_label_rooms_warning": "Esto restablece los límites y nombres de las habitaciones de esta planta y las programaciones de la app de Matic. También tendrás que volver a elegir las habitaciones en tus planes. No se puede deshacer.",
+    "v4_label_rooms_held": "El robot debe estar en reposo y con su mapa en vivo a la vista.",
+    "v4_map_new_area": "El robot no reconoce esta planta. Mapéala si es nueva. Si ya la mapeaste, deja que el robot encuentre su posición.",
+    "v4_map_unmapped": "Esta planta aún no está mapeada por completo. Antes, abre las puertas y recoge los cables y objetos pequeños.",
+    "v4_map_this_floor": "Mapear esta planta",
+    "v4_start_mapping": "Empezar a mapear",
+    "v4_find_on_map": "Encontrar su posición",
+    "v4_notice_robot_busy": "El robot está ocupado, así que no se envió nada. Inténtalo de nuevo cuando termine.",
+    "v4_notice_floor_known": "El robot ya tiene un mapa de esta planta, así que no se envió nada.",
+    "v4_notice_floor_changed": "El robot cambió de planta, así que no se envió nada.",
+    "v4_labels_failed": "Home Assistant no puede confirmar que el robot vuelva a etiquetar las habitaciones. Revisa el mapa en un minuto e inténtalo de nuevo.",
+    "v4_exploring": "Explorando la planta",
+    "v4_labeling_rooms": "Etiquetando las habitaciones",
+    "v4_clearing_map": "Borrando el mapa",
+    "v4_map_from_here": "Mapear desde aquí",
     "v4_heading_to_sink": "Yendo al fregadero",
     "v4_heading_to_sink_detail": "Sin agua. La limpieza continúa después de rellenar.",
     "v4_waiting_for_refill": "Esperando a que se rellene el agua",
@@ -2953,6 +2972,15 @@
     "spot_task_changed": {
       "message": "La limpieza terminó antes de poder enviar el robot a ese punto. Inténtalo de nuevo."
     },
+    "mapping_floor_known": {
+      "message": "El robot está en una planta que ya mapeó. Llévalo primero a la planta o zona nueva."
+    },
+    "mapping_floor_changed": {
+      "message": "El robot ya no está en esta planta, así que no se envió nada."
+    },
+    "mapping_place_known": {
+      "message": "El robot ya sabe en qué planta está."
+    },
     "viewpoint_task_changed": {
       "message": "La limpieza terminó antes de poder enviar el robot al punto. Inténtalo de nuevo."
     },
@@ -3192,6 +3220,36 @@
           "description": "El mapa en el que se eligió el punto. El robot no se envía si su mapa cambió desde entonces."
         }
       }
+    },
+    "start_mapping": {
+      "name": "Empezar a mapear",
+      "description": "Hace que el robot recorra y mapee la planta en la que está, si aún no la conoce. Con un punto de su mapa actual, va hasta allí y sigue mapeando para añadir una habitación.",
+      "fields": {
+        "room": {
+          "name": "Habitación",
+          "description": "Nombre o ID de la habitación donde está el punto. Deja vacíos los cuatro campos para mapear una planta nueva."
+        },
+        "x": {
+          "name": "X",
+          "description": "Metros en el eje x del mapa."
+        },
+        "y": {
+          "name": "Y",
+          "description": "Metros en el eje y del mapa."
+        },
+        "map_session_key": {
+          "name": "Leyenda del mapa",
+          "description": "El mapa en el que se eligió el punto. El robot no se envía si su mapa cambió desde entonces."
+        }
+      }
+    },
+    "find_on_map": {
+      "name": "Encontrarse en el mapa",
+      "description": "Hace que el robot se mueva hasta reconocer que está en una planta que ya mapeó."
+    },
+    "regenerate_room_labels": {
+      "name": "Regenerar las etiquetas de las habitaciones",
+      "description": "Hace que el robot vuelva a dividir su planta actual en habitaciones. Esto restablece los límites y nombres de las habitaciones y las programaciones del propio robot, y hay que volver a elegir las habitaciones en los planes de limpieza."
     },
     "clean_stain": {
       "name": "Limpiar una mancha",
