@@ -9,6 +9,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
 
+from .brush_roll_repairs import BrushRollRepairs, async_delete_brush_roll_issues
 from .client import BAG_ERRORS, ROBOT_ALERTS, RobotOperationalState
 from .const import DOMAIN
 from .repair_placeholders import repair_placeholders
@@ -23,7 +24,8 @@ def _robot_alert_issue_id(name: str, entry_id: str) -> str:
 
 
 def async_delete_robot_alert_issues(hass: HomeAssistant, entry_id: str) -> None:
-    """Remove every bag Repair raised for a robot that is going away."""
+    """Remove every Repair raised for what a robot that is going away reported."""
+    async_delete_brush_roll_issues(hass, entry_id)
     for name in ACTIONABLE_ALERTS:
         ir.async_delete_issue(hass, DOMAIN, _robot_alert_issue_id(name, entry_id))
 
@@ -34,6 +36,7 @@ class RobotHealth:
     def __init__(self, hass: HomeAssistant, entry_id: str) -> None:
         self.hass = hass
         self.entry_id = entry_id
+        self._brush_roll = BrushRollRepairs(hass, entry_id)
         self._error_code_samples: dict[int, int] = {}
         self._bag_previous_full: bool | None = None
         self._bag_errors_observed = False
@@ -53,6 +56,7 @@ class RobotHealth:
         state = self.confirm_errors(self.resolve_bag_capability(state))
         self.track_bag_state(state)
         self.track_alerts(state)
+        self._brush_roll.observe(state.brush_roll)
         return state
 
     @callback

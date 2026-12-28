@@ -135,24 +135,6 @@ def decode_water_flow_factor(payload: object) -> float | None:
     return round(factor, 1) if math.isfinite(factor) else None
 
 
-def decode_update_state(payload: object) -> str | None:
-    """Decode the verified updater oneof without triggering an update."""
-    if not isinstance(payload, bytes):
-        return None
-    names = {
-        1: "idle",
-        2: "busy",
-        3: "progress",
-        4: "error",
-        5: "complete",
-        6: "available",
-    }
-    try:
-        return names.get(telemetry_fields(payload)[0].number)
-    except DecodeError, IndexError:
-        return None
-
-
 def decode_timezone(payload: object) -> str | None:
     """Decode only the non-sensitive timezone identifier."""
     if not isinstance(payload, bytes) or len(payload) == 16:

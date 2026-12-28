@@ -83,17 +83,10 @@ mop roll, caster and wedge) is not known yet, so check them all.
 **Bag pass ends** shows when an active bag pass runs out, and is unknown without
 one.
 
-## Firmware
+[Robot care](robot-care.md) covers the brush roll question, holiday music,
+firmware updates and restarting the robot.
 
-The firmware update entity is read-only; the robot installs updates itself and
-doesn't publish the new version number in advance. While it reports an update,
-the latest version reads "Newer than" the installed version (or "Newer
-firmware" if that is unknown), in Home Assistant's language. **Skip** lasts
-until that text changes: after the robot installs firmware or when Home
-Assistant's language changes. A second update offered before the robot installs
-the first stays skipped. With no installed version, Home Assistant shows the
-update's state as unknown, so there is nothing to skip. The device page shows
-the software and hardware versions.
+## Problems
 
 If **Problem** turns on, its `errors` attribute names the reported conditions,
 and **Robot alert** keeps their numeric codes in `codes`; a condition with no

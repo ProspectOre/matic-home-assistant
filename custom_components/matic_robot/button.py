@@ -8,7 +8,7 @@ from contextlib import suppress
 from functools import partial
 from typing import Any
 
-from homeassistant.components.button import ButtonEntity
+from homeassistant.components.button import ButtonDeviceClass, ButtonEntity
 from homeassistant.const import ATTR_ENTITY_ID, EntityCategory
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
@@ -21,6 +21,7 @@ from .const import AREA_BUTTON_KEY, DOMAIN, PLAN_BUTTON_KEY
 from .entity import MaticEntity, MaticPlanDataEntity
 from .occupancy import entry_vacuum_entity_id
 from .plan_model import plan_floor_token, plan_setting, room_cadence_identity
+from .robot_care import async_restart_robot
 from .robot_controls import RobotControls
 from .service_names import (
     SERVICE_CLEAN_AREA,
@@ -42,6 +43,7 @@ async def async_setup_entry(
         [
             MaticWifiSurveyClearButton(entry),
             MaticTakePhotoButton(entry),
+            MaticRestartButton(entry),
         ]
     )
     runtime = entry.runtime_data
@@ -338,6 +340,24 @@ class MaticWifiSurveyClearButton(MaticEntity, ButtonEntity):
     async def async_press(self) -> None:
         """Delete every stored signal cell."""
         self._survey.clear()
+
+
+class MaticRestartButton(MaticEntity, ButtonEntity):
+    """Restart the robot while it has nothing to do."""
+
+    _attr_device_class = ButtonDeviceClass.RESTART
+    _attr_entity_category = EntityCategory.CONFIG
+
+    def __init__(self, entry: MaticConfigEntry) -> None:
+        super().__init__(entry)
+        self._attr_unique_id = f"{self.session.info.serial_number}_restart"
+
+    def _stores(self) -> Iterable[Store[Any]]:
+        return ()
+
+    async def async_press(self) -> None:
+        """Restart the robot, unless that would end what it is doing."""
+        await async_restart_robot(self._config_entry)
 
 
 class MaticTakePhotoButton(_MaticRobotButton):

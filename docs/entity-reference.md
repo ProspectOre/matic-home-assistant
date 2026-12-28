@@ -25,7 +25,8 @@ are disabled by default; enable them from the device's entity list.
 | One button per saved [photo trip](photo-routes.md) | `button.matic_photo_route_…` | on |
 | Schedules | `calendar.matic_native_schedules` | on |
 | Cues · Cleaning run | `event.matic_cues` · `event.matic_cleaning_run` | on |
-| Firmware | `update.matic_firmware` | on |
+| Firmware · Restart | `update.matic_firmware` · `button.matic_restart` | on |
+| Holiday music, once the robot offers it | `select.matic_holiday_music` | on |
 | Battery | `sensor.matic_battery` | on |
 | Current room | `sensor.matic_current_area` | on |
 | Rooms cleaned by plans | `sensor.matic_cleaning_history` | on |

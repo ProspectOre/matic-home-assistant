@@ -15,6 +15,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 
 from .blueprint_update import BLUEPRINT_ISSUE_ID, async_update_blueprints
+from .brush_roll_repairs import BRUSH_ROLL_ISSUE, BrushRollRepairFlow
 from .const import DOMAIN
 from .default_plan_upgrade import DEFAULTS_REMOVED
 from .plan_name_repairs import PLAN_NOT_NAMED
@@ -79,6 +80,8 @@ async def async_create_fix_flow(
     if issue_id.startswith((DEFAULTS_REMOVED, PLAN_NOT_NAMED)):
         return ConfirmRepairFlow()
     assert data is not None
+    if issue_id.startswith(BRUSH_ROLL_ISSUE):
+        return BrushRollRepairFlow(str(data["entry_id"]), str(data["prompt"]))
     if issue_id == plan_room_issue_id(str(data["entry_id"])):
         return PlanRoomRepairFlow(str(data["entry_id"]))
     return RobotIdentityRepairFlow(str(data["entry_id"]))

@@ -28,6 +28,7 @@ from .client import (
     RobotTelemetry,
     RunProgress,
     Tiptoe,
+    UpdateStatus,
     decode_mission_client_state,
 )
 from .const import (
@@ -187,6 +188,15 @@ class Heartbeat:
     ) -> None:
         """Publish the zones an edit read back, ahead of the next slow read."""
         self._publish_readback(**{"floor_zones" if floor else "zones": zones})
+
+    @callback
+    def async_publish_update(self, status: UpdateStatus | None) -> None:
+        """Publish the updater state while an update is followed."""
+        self._publish_readback(
+            update_state=status.state if status else None,
+            update_release=status.release if status else None,
+            update_percentage=status.percentage if status else None,
+        )
 
     def _publish_readback(self, **fields: Any) -> None:
         store = self._session.telemetry

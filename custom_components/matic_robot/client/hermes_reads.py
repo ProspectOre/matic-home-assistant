@@ -66,6 +66,7 @@ from .proto.hermes_bot_info_grpc import HermesDiscoveryRPCStub
 from .proto.hermes_bot_info_pb2 import Unit as DiscoveryUnit
 from .queue_progress import QueueProgress
 from .queue_snapshot import QueueSnapshot, decode_queue_snapshot, queue_session_tag
+from .robot_care import decode_update_status
 from .standing_errors import StandingErrors
 from .telemetry import (
     TELEMETRY_PROPERTIES,
@@ -78,7 +79,6 @@ from .telemetry import (
     decode_presence_state,
     decode_run_progress,
     decode_timezone,
-    decode_update_state,
     decode_uploader_state,
     decode_water_flow_factor,
 )
@@ -670,13 +670,16 @@ class HermesReads(HermesCollections):
             values["wifi_status"]
         )
         version = decode_current_version(values["current_version"])
+        update = decode_update_status(values["update_state"])
         return RobotTelemetry(
             software_version=version[0],
             software_profile=version[1],
             protocol_version=version[2],
             supports_easter_event=version[3],
             update_channel=decode_text_field(values["update_config"], 1),
-            update_state=decode_update_state(values["update_state"]),
+            update_state=update.state if update else None,
+            update_release=update.release if update else None,
+            update_percentage=update.percentage if update else None,
             wifi_state=wifi_state,
             wifi_ssid=wifi_ssid,
             wifi_signal_dbm=wifi_signal,
