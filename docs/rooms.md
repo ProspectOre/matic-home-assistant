@@ -28,15 +28,25 @@ Then check both names in **Robot settings**. To undo it, merge the two parts.
 ## Delete a room
 
 Choose **Delete room**, then **Delete room** again. Home Assistant can't undo
-this, and a map keeps at least one room.
+this, and a map keeps at least one room. Deleting has run on the simulated robot
+only.
 
-## Plans and history
+## Plans, photos and history
 
-Plans, room schedules and history follow a room that keeps its ID or its name.
+The robot can give a merged or split room a new ID, even when its name stays the
+same. Plans, history and room sensors follow a room that keeps its ID or its
+name. A room's schedule in a plan starts over when its ID changes.
 Before you merge, split or delete, the card names the saved plans that clean
 those rooms, so you can check them afterwards. Home Assistant raises a Repair
 for a plan whose room is gone. Automations and scripts that name the room in
 text need the new name.
+
+Photo settings follow the ID only:
+
+- Save the [spots](photo-tours.md#saved-spots) and photo trips in that room again.
+- If a no-photo room is gone from the map, Home Assistant takes no photos until
+  you choose the rooms again under **Photo privacy**. After a split, check that
+  both parts are chosen.
 
 ## When it can't be done
 
