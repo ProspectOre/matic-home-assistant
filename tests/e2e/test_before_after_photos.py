@@ -307,6 +307,48 @@ async def test_a_clean_from_the_matic_app_keeps_the_robot(
     assert plan.coverage_commands() == []
 
 
+@pytest.mark.parametrize("sent", ["home", "home and docked", "to another room"])
+async def test_a_robot_sent_elsewhere_during_the_photos_is_left_alone(
+    plan: PlanRun, robot: SimulatedRobot, sent: str
+) -> None:
+    await _allow_trips(plan)
+    await _save_plan(plan, "Study")
+
+    def end() -> None:
+        if sent == "home and docked":
+            robot.arrive_at_dock()
+        elif sent == "to another room":
+            robot.current_area = "Kitchen"
+            robot._set_phase(Phase.PARKED)
+
+    async def set_out(*_args: object) -> None:
+        # Someone sends the robot elsewhere while it drives to the room.
+        robot._set_phase(Phase.RETURNING)
+        plan.hass.loop.call_later(0.1, end)
+
+    with patch.object(RobotControls, "async_go_to_room", set_out):
+        start = plan.hass.async_create_task(
+            plan.hass.services.async_call(
+                DOMAIN,
+                "run_selected_plan",
+                {ATTR_ENTITY_ID: VACUUM, "plan": "photographed"},
+                blocking=True,
+            )
+        )
+        assert await _refused(start) == "photos_before_clean_ended"
+    assert plan.coverage_commands() == []
+
+
+async def test_a_robot_that_never_left_its_dock_still_cleans(
+    plan: PlanRun, robot: SimulatedRobot
+) -> None:
+    await _allow_trips(plan)
+    await _save_plan(plan, "Study")
+    with patch.object(RobotControls, "async_go_to_room", AsyncMock()):
+        await plan.start_service("run_selected_plan", plan="photographed")
+    await _finish(plan)
+
+
 async def test_the_run_reports_a_robot_that_stops_answering(
     plan: PlanRun, robot: SimulatedRobot
 ) -> None:

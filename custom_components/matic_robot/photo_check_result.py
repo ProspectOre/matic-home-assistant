@@ -24,6 +24,9 @@ class PhotoCheck:
 
     photos: list[dict[str, Any]]
     missed: list[MissedStop]
+    # Whether the robot set out, and the last area it reached.
+    set_out: bool = False
+    area: str | None = None
 
 
 class PhotoCheckFailed(HomeAssistantError):

@@ -27,7 +27,7 @@ from .const import CONF_PHOTO_NO_PHOTO_ROOMS, DOMAIN, EVENT_PLAN_FINISHED
 from .managed_run import validation_error
 from .occupancy import entry_vacuum_entity_id
 from .photo_check_result import PhotoCheckFailed
-from .photo_tour_state import left_parked
+from .photo_tour_state import left_parked, taken_over
 from .photo_tours import (
     MIN_BATTERY_PERCENT,
     CleanTrip,
@@ -135,7 +135,7 @@ class BeforeAfterPhotos:
             # The run itself refuses, or waits for, what holds the robot.
             return None
         try:
-            await async_run_photo_tour(
+            check = await async_run_photo_tour(
                 self._hass,
                 self._entry,
                 entity_id,
@@ -145,27 +145,26 @@ class BeforeAfterPhotos:
                 context=context,
             )
         except PhotoCheckFailed as err:
+            check = err.check
             if err.translation_key in _TAKEN_OVER:
                 raise _taken_over() from err
             _LOGGER.debug("Photos before a clean ended early: %s", err.translation_key)
         except HomeAssistantError as err:
             _LOGGER.debug("No photos before a clean: %s", err.translation_key)
             return None
-        # A stop it never reached can also mean a clean from the Matic app, and
-        # a command can arrive while the robot answers.
+        # A stop it never reached can also mean that someone sent it elsewhere,
+        # and a command can arrive while the robot answers.
         generation = control.motion_generation(self._serial)
         try:
             state = await self._entry.runtime_data.client.async_get_state()
         except MaticError:
             return None
         if (
-            state.cleaning
-            or state.paused
+            taken_over(state, check.area, set_out=check.set_out)
             or control.motion_generation(self._serial) != generation
         ):
             raise _taken_over()
-        area = state.current_area
-        return area if area is not None and left_parked(state, area) else None
+        return check.area if left_parked(state, check.area) else None
 
     async def _async_dock(self, entity_id: str, area: str, context: Context) -> None:
         """Send the robot home if it still waits where the photos left it."""

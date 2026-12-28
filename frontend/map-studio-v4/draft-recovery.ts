@@ -48,7 +48,9 @@ function scope(s: WorkspaceState) {
     entry.mapSessionKey, token, plan ? "plan" : s.areaOrigin, id]);
   // A changed saved object must never be silently overwritten by an old edit.
   const baseline = saved && ("rooms" in saved
-    ? [saved.name, saved.enabled, saved.runBehavior, saved.returnToBase, saved.occupancyAware, saved.beforeAfterPhotos,
+    ? [saved.name, saved.enabled, saved.runBehavior, saved.returnToBase, saved.occupancyAware,
+      // Only when on, so a draft kept before this setting existed still matches.
+      ...(saved.beforeAfterPhotos ? ["before-after-photos"] : []),
       saved.roomOrder, saved.entries, saved.rooms.map(roomFields), ...Object.entries(saved.occupancySensors ?? {}).sort()]
     : [saved.name, saved.cleaningMode, saved.coverageSetting, saved.circles, saved.outline]);
   return { key, plan, baseline: JSON.stringify(baseline ?? null) };

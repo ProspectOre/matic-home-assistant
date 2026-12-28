@@ -342,7 +342,9 @@ class _Tour:
 
     @property
     def result(self) -> PhotoCheck:
-        return PhotoCheck(self.photos, list(self.missed.values()))
+        area = self.arrivals[-1] if self.arrivals else None
+        set_out = self.seen.set_out or area is not None
+        return PhotoCheck(self.photos, list(self.missed.values()), set_out, area)
 
     def stop_states(self) -> list[dict[str, Any]]:
         """Name each stop and say whether its photos are saved, for Matic Map."""
