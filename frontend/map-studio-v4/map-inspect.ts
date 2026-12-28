@@ -1,6 +1,7 @@
 import { html, nothing, type TemplateResult } from "lit";
-import type { MapZoneOverlay, SceneModel } from "./backend-contracts";
+import type { FloorHazard, MapZoneOverlay, SceneModel } from "./backend-contracts";
 import type { DateFormat, Localize, NoticePlaceholders, WorkspaceIntent, WorkspaceNotice, WorkspaceState } from "./contracts";
+import { hazardEmoji, hazardLabel, visibleHazards } from "./floor-hazards";
 import { icon, iconClose } from "./icons";
 import { formatList } from "./localize";
 import { formatDuration, formatRelativeDate } from "./time-formats";
@@ -31,6 +32,7 @@ export type Inspected =
   /** `spot` is the map key a tapped point belongs to; a room opened by a link has none. */
   | { readonly kind: "room"; readonly roomId: string; readonly at: MapPoint; readonly spot?: string; readonly stain?: StainDraft; readonly edit?: RoomDraft }
   | { readonly kind: "zone"; readonly zone: MapZoneOverlay; readonly at: MapPoint; readonly removal?: { readonly busy?: boolean; readonly problem?: string } }
+  | { readonly kind: "hazard"; readonly hazard: FloorHazard }
   | { readonly kind: "trail"; readonly point: TrailPoint };
 
 /** Taps inspect the live map on home and in Cleaning history; the other workflows use them to pick. */
@@ -39,7 +41,7 @@ const canInspect = (state: WorkspaceState): boolean =>
   && state.map.available && !state.comparisonActive && (state.workflow === "none" || state.workflow === "runs");
 
 // How far from a tap, in CSS pixels, the robot or a trail point still counts as hit.
-const REACH_PIXELS = 22;
+export const REACH_PIXELS = 22;
 
 const insideZone = (zone: MapZoneOverlay, { x, y }: MapPoint): boolean =>
   pointInPolygon(x, y, zone.outline) && !zone.holes.some((hole) => pointInPolygon(x, y, hole));
@@ -70,8 +72,8 @@ export const replayTap = (state: WorkspaceState, at: MapPoint, toScreen: (point:
 };
 
 /**
- * The topmost thing under a map point: the robot, then a trail point, a
- * robot zone and a room. `toScreen` projects a map point to CSS pixels.
+ * The topmost thing under a map point: the robot, then an item on the floor,
+ * a trail point, a robot zone and a room. `toScreen` projects a map point to CSS pixels.
  */
 export const inspectAt = (
   state: WorkspaceState,
@@ -84,6 +86,9 @@ export const inspectAt = (
   const pixels = pixelsFrom(at, toScreen);
   const position = canShowExactPose(state) && !replaying(state) ? state.resources.pose.value?.position : null;
   if (position && pixels(position[0], position[1]) < REACH_PIXELS) return { kind: "robot" };
+  const hazard = visibleHazards(state).map((item) => ({ item, distance: pixels(item.x, item.y) }))
+    .filter(({ distance }) => distance < REACH_PIXELS).sort((one, other) => one.distance - other.distance)[0];
+  if (hazard) return { kind: "hazard", hazard: hazard.item };
   // A past clean's trail moves its replay instead (replayTap).
   const nearest = trailVisible(state) && !replaying(state) ? nearestPoint(state.trail!, pixels) : null;
   if (nearest) return { kind: "trail", point: nearest };
@@ -161,6 +166,7 @@ export const stillInspectable = (state: WorkspaceState, inspected: Inspected): b
   switch (inspected.kind) {
     case "robot": return canShowExactPose(state) && !!state.resources.pose.value?.position;
     case "room": return !!state.resources.scene.value?.metadata.rooms.some((room) => room.id === inspected.roomId);
+    case "hazard": return visibleHazards(state).some(({ id }) => id === inspected.hazard.id);
     case "zone": return !!visibleZones(state)?.some((zone) => zone === inspected.zone
       || (!!zone.region && zone.region === inspected.zone.region));
   }
@@ -250,6 +256,7 @@ export interface InspectContext {
 }
 
 interface Details {
+  readonly emoji?: string;
   readonly title: string;
   readonly rows: readonly (readonly [string, string])[];
   readonly note?: string;
@@ -422,6 +429,19 @@ const zoneDetails = (context: InspectContext, inspected: Extract<Inspected, { ki
   };
 };
 
+const hazardDetails = ({ state, t, dates }: InspectContext, inspected: Extract<Inspected, { kind: "hazard" }>): Details => {
+  // A later read can move it or name it differently while its card is open.
+  const hazard = visibleHazards(state).find(({ id }) => id === inspected.hazard.id) ?? inspected.hazard;
+  return {
+    emoji: hazardEmoji(hazard.kind),
+    title: hazardLabel(hazard.kind, t),
+    rows: [...hazard.room ? [[t("v4_hazard_room", "Room"), hazard.room] as const] : [],
+      [t("v4_hazard_found", "First seen"), formatRelativeDate(hazard.foundAt, dates)]],
+    note: t("v4_hazard_note", "The robot marked this on its map. It goes away by itself once the robot sees a clear floor here."),
+    actions: [],
+  };
+};
+
 const trailDetails = (context: InspectContext, inspected: Extract<Inspected, { kind: "trail" }>): Details | null => {
   const { state, t, dates, inspect } = context;
   const place = trailPlace(state, inspected);
@@ -479,6 +499,7 @@ export const inspectPanel = (context: InspectContext) => {
   const details = inspected.kind === "robot" ? robotDetails(context)
     : inspected.kind === "room" ? roomDetails(context, inspected)
       : inspected.kind === "zone" ? zoneDetails(context, inspected)
+        : inspected.kind === "hazard" ? hazardDetails(context, inspected)
         : trailDetails(context, inspected);
   if (!details) return nothing;
   // One fact reads beside the name, so the card covers less of the map.
@@ -497,10 +518,10 @@ export const inspectPanel = (context: InspectContext) => {
       .inspect-actions:empty { display: none; }
       .inspect-actions > :is(.ms-btn--primary, .ms-btn--secondary) { flex: 1 1 40%; }
     </style>
-    <section ${keepInView(inspected, inspected.kind === "robot" ? null : inspected.kind === "zone" ? inspected.at : inspectMarker(context.state, inspected), !!details.edit)}
+    <section ${keepInView(inspected, inspected.kind === "robot" ? null : inspected.kind === "zone" ? inspected.at : inspected.kind === "hazard" ? inspected.hazard : inspectMarker(context.state, inspected), !!details.edit)}
       class="inspect ms-surface ms-surface--floating" data-inspect=${inspected.kind} aria-labelledby="inspect-title">
       <header>
-        <h2 id="inspect-title" aria-live="polite">${details.title}</h2>
+        <h2 id="inspect-title" aria-live="polite">${details.emoji ? html`<span aria-hidden="true">${details.emoji}</span> ` : nothing}${details.title}</h2>
         ${fact ? html`<span class="ms-meta" aria-live="polite"><span class="ms-sr-only">${fact[0]} </span>${fact[1]}</span>` : nothing}
         <button class="ms-btn ms-btn--icon" type="button" aria-label=${t("v4_inspect_close", "Close details")}
           title=${t("v4_inspect_close", "Close details")} @click=${close}>${icon(iconClose)}</button>

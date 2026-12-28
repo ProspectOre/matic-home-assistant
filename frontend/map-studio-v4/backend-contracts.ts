@@ -1,6 +1,6 @@
 import type { AreaOutline } from "./area-outline";
 import type * as wire from "./backend-schema";
-import type { AreaCircle, CleaningMode, CoverageSetting, ZoneKind } from "./backend-schema";
+import type { AreaCircle, CleaningMode, CoverageSetting, HazardKind, ZoneKind } from "./backend-schema";
 
 export type { AreaCircle, CleaningMode, CoverageSetting };
 export const CLEANING_MODES = ["vacuum", "mop", "vacuum_and_mop"] as const satisfies readonly CleaningMode[];
@@ -308,6 +308,17 @@ export interface MapZoneOverlay {
   readonly region?: string | null;
 }
 
+/** A cord, cloth or pet waste the robot marked on its map, at a point in map metres. */
+export interface FloorHazard {
+  readonly id: string;
+  readonly kind: HazardKind;
+  readonly x: number;
+  readonly y: number;
+  readonly roomId: string | null;
+  readonly room: string | null;
+  readonly foundAt: string;
+}
+
 export interface AreasCatalog {
   readonly sceneUrl: string;
   readonly floorToken?: string;
@@ -315,6 +326,7 @@ export interface AreasCatalog {
   readonly areas: readonly SavedArea[];
   /** Robot zones on this map; empty when the catalog omits them. */
   readonly zones: readonly MapZoneOverlay[];
+  readonly hazards?: readonly FloorHazard[];
 }
 
 export interface PlanRoom {

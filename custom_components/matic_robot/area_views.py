@@ -36,6 +36,8 @@ from .client import (
     zone_overlaps_circle,
     zone_overlaps_polygon,
 )
+from .floor_hazards import hazard_room
+from .hazard_tracker import FloorHazard
 from .http import (
     AREA_REVIEW_API_URL,
     AREAS_API_URL,
@@ -49,6 +51,7 @@ from .map_schema import (
     AreaSave,
     AreaSaved,
     AreasCatalog,
+    FloorHazardItem,
     MapRoom,
     MapZoneOverlay,
     SavedArea,
@@ -60,6 +63,7 @@ from .plan_model import (
     plan_floor_token,
 )
 from .plan_repository import MetadataAdmissionClosedError
+from .slam_view_data import map_session_key
 from .zone_edits import EDITABLE_ZONE_KINDS, region_token
 
 
@@ -160,6 +164,7 @@ class MaticAreasView(HomeAssistantView):
                     *telemetry.zones,
                     *(zone for zone in telemetry.floor_zones if zone.kind != "unknown"),
                 ),
+                runtime.hazards.on_map(map_session_key(runtime)) or (),
             )
         )
         if (
@@ -354,6 +359,7 @@ def _project_areas(
     floor_plan: FloorPlan,
     saved_areas: dict[str, dict[str, Any]],
     zones: tuple[MapZone, ...],
+    hazards: tuple[FloorHazard, ...],
 ) -> AreasCatalog:
     """Bind saved areas to one floor plan, off the event loop."""
     areas: list[SavedArea] = []
@@ -394,6 +400,21 @@ def _project_areas(
         "rooms": MaticAreasView._rooms(floor_plan),
         "areas": areas,
         "zones": MaticAreasView._zones(zones, floor_plan, areas),
+        "hazards": [_hazard_item(item, floor_plan) for item in hazards],
+    }
+
+
+def _hazard_item(hazard: FloorHazard, floor_plan: FloorPlan) -> FloorHazardItem:
+    x, y = hazard.point
+    room_id, room = hazard_room(floor_plan, x, y)
+    return {
+        "id": hazard.hazard_id,
+        "kind": hazard.kind,
+        "x": x,
+        "y": y,
+        "room_id": room_id,
+        "room": room,
+        "found_at": hazard.found_at,
     }
 
 

@@ -12,8 +12,9 @@ from homeassistant.components import frontend
 from homeassistant.components.http import (  # type: ignore[attr-defined,unused-ignore]
     StaticPathConfig,
 )
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.start import async_at_started
 
 from .area_views import MaticAreaReviewView, MaticAreasView
 from .cleaning_options_view import MaticCleaningOptionsView
@@ -110,9 +111,18 @@ DATA_RUN_THUMBNAIL_VIEW = f"{__package__}_run_thumbnail_view"
 
 
 def track_floor_layers(hass: HomeAssistant, entry: MaticConfigEntry) -> None:
-    """Start bounded floor-layer warming for one loaded config entry."""
+    """Start bounded floor-layer warming for one loaded config entry.
+
+    It waits until Home Assistant has started: the first read can find what a
+    clean left meanwhile, and no automation hears an event before then.
+    """
     if floor_layers_view := hass.data.get(DATA_FLOOR_LAYERS_VIEW):
-        floor_layers_view.async_track_entry(hass, entry)
+
+        @callback
+        def track(hass: HomeAssistant) -> None:
+            floor_layers_view.async_track_entry(hass, entry)
+
+        entry.async_on_unload(async_at_started(hass, track))
 
 
 def clear_slam_scene_cache(hass: HomeAssistant, entry_id: str) -> None:
@@ -131,6 +141,10 @@ async def async_register_frontend(hass: HomeAssistant) -> None:
     # Photo links work in notifications without the frontend.
     hass.http.register_view(MaticRobotPhotoView)
     hass.http.register_view(MaticRobotPhotoPreviewView)
+    # So do alerts about what lies on the floor.
+    floor_layers_view = MaticFloorLayersView()
+    hass.data[DATA_FLOOR_LAYERS_VIEW] = floor_layers_view
+    hass.http.register_view(floor_layers_view)
     if frontend.DATA_EXTRA_MODULE_URL not in hass.data:
         return
     if not PANEL_BUILT:
@@ -167,8 +181,6 @@ async def async_register_frontend(hass: HomeAssistant) -> None:
     )
     scene_view = MaticSlamSceneView()
     hass.data[DATA_SLAM_SCENE_VIEW] = scene_view
-    floor_layers_view = MaticFloorLayersView()
-    hass.data[DATA_FLOOR_LAYERS_VIEW] = floor_layers_view
     run_thumbnail_view = MaticRunThumbnailView()
     hass.data[DATA_RUN_THUMBNAIL_VIEW] = run_thumbnail_view
     hass.http.register_view(scene_view)
@@ -205,7 +217,6 @@ async def async_register_frontend(hass: HomeAssistant) -> None:
     hass.http.register_view(MaticPhotoStarView)
     hass.http.register_view(MaticPhotoDeleteView)
     hass.http.register_view(MaticNamesView)
-    hass.http.register_view(floor_layers_view)
     hass.http.register_view(run_thumbnail_view)
     frontend.add_extra_js_url(hass, MATIC_ICONS_PATH)
     frontend.add_extra_js_url(hass, MATIC_MAP_CARD_PATH)

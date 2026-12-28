@@ -288,12 +288,26 @@ export interface MapZoneOverlay {
 
 export type ZoneKind = "no_go" | "stairs" | "pass_through" | "carpet" | "hard_floor" | "unknown";
 
+/** A cord, cloth or pet waste the robot marked, at a point in map metres. */
+export interface FloorHazardItem {
+  readonly id: string;
+  readonly kind: HazardKind;
+  readonly x: number;
+  readonly y: number;
+  readonly room_id: string | null;
+  readonly room: string | null;
+  readonly found_at: string;
+}
+
+export type HazardKind = "cord" | "cloth" | "pet_waste";
+
 export interface AreasCatalog {
   readonly scene_url: string;
   readonly floor_token: string;
   readonly rooms: readonly MapRoom[];
   readonly areas: readonly SavedArea[];
   readonly zones: readonly MapZoneOverlay[];
+  readonly hazards: readonly FloorHazardItem[];
 }
 
 /** The body that adds an area on the map `map_session_key` names. */

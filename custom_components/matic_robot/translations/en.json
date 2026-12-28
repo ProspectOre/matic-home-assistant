@@ -105,7 +105,20 @@
     "v4_map_display": "Map display",
     "v4_map_controls_loading": "Loading map controls…",
     "v4_map_controls_failed": "Map controls didn't load.",
-    "v4_app_zones": "Zones",
+    "v4_layer_zones_hazards": "Zones and floor hazards",
+    "v4_hazard_cord": "Cord",
+    "v4_hazard_cloth": "Cloth",
+    "v4_hazard_pet_waste": "Pet waste",
+    "v4_hazard_cord_in_one": "1 cord in {place}",
+    "v4_hazard_cord_in": "{count} cords in {place}",
+    "v4_hazard_cloth_in_one": "1 piece of cloth in {place}",
+    "v4_hazard_cloth_in": "{count} pieces of cloth in {place}",
+    "v4_hazard_pet_waste_in_one": "Pet waste in {place}",
+    "v4_hazard_pet_waste_in": "Pet waste in {count} spots in {place}",
+    "v4_hazards_first": "Pick up first",
+    "v4_hazard_room": "Room",
+    "v4_hazard_found": "First seen",
+    "v4_hazard_note": "The robot marked this on its map. It goes away by itself once the robot sees a clear floor here.",
     "v4_layers_enabled": "{count} of {total} on",
     "v4_reset_layers": "Reset layers",
     "v4_retry_layer": "Try again with {layer}",
@@ -2254,6 +2267,9 @@
       "battery": {
         "name": "Battery"
       },
+      "floor_hazards": {
+        "name": "Floor hazards"
+      },
       "active_cleaning_plan": {
         "name": "Active cleaning plan"
       },
@@ -2423,6 +2439,18 @@
               "plan_finished": "Plan finished",
               "plan_docked": "Plan docked",
               "cleaning_finished": "Cleaning finished"
+            }
+          }
+        }
+      },
+      "floor_hazard": {
+        "name": "Floor hazard",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "pet_waste": "Pet waste",
+              "cord": "Cord",
+              "cloth": "Cloth"
             }
           }
         }

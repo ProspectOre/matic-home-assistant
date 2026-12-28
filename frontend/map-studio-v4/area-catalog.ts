@@ -1,12 +1,13 @@
 // Custom-area decoding is loaded only when a workflow or pinned area needs it.
 // Runtime helpers arrive from the backend so this module adds no startup edge.
 import type { AreaOutline } from "./area-outline";
-import type { AreaCircle, AreaBindingStatus, AreasCatalog, MapZoneOverlay, SavedArea, Unchecked } from "./backend-contracts";
+import type { AreaCircle, AreaBindingStatus, AreasCatalog, FloorHazard, MapZoneOverlay, SavedArea, Unchecked } from "./backend-contracts";
 import type * as wire from "./backend-schema";
 type AreaCatalogHelpers = typeof import("./plan-catalog").areaCatalogHelpers;
 type AreaCatalogGeometry = Pick<typeof import("./area-outline"), "validOutline">;
 
 const KINDS: readonly wire.ZoneKind[] = ["no_go", "stairs", "pass_through", "carpet", "hard_floor"];
+const HAZARDS: readonly wire.HazardKind[] = ["pet_waste", "cord", "cloth"];
 
 export const parseAreasCatalog = (value: unknown, helpers: AreaCatalogHelpers, geometry: AreaCatalogGeometry): AreasCatalog => {
   const { ContractError, objectValue, boundedString, boundedNumber, booleanValue,
@@ -65,6 +66,21 @@ export const parseAreasCatalog = (value: unknown, helpers: AreaCatalogHelpers, g
     };
   };
 
+  // A kind this version doesn't know has no words or pin here, so it is left out.
+  const parseHazard = (value: unknown): FloorHazard[] => {
+    const hazard: Unchecked<wire.FloorHazardItem> = objectValue(value, "invalid-hazard");
+    const kind = HAZARDS.find((known) => known === hazard.kind);
+    return kind ? [{
+      id: boundedString(hazard.id, 128, "invalid-hazard"),
+      kind,
+      x: boundedNumber(hazard.x, -1_000_000, 1_000_000, "invalid-hazard"),
+      y: boundedNumber(hazard.y, -1_000_000, 1_000_000, "invalid-hazard"),
+      roomId: hazard.room_id === null ? null : boundedString(hazard.room_id, 128, "invalid-hazard"),
+      room: hazard.room === null ? null : boundedString(hazard.room, 128, "invalid-hazard"),
+      foundAt: boundedString(hazard.found_at, 64, "invalid-hazard"),
+    }] : [];
+  };
+
   const payload: Unchecked<wire.AreasCatalog> = objectValue(value, "invalid-areas");
   if (!Array.isArray(payload.areas) || payload.areas.length > 256) {
     throw new ContractError("invalid-area-list");
@@ -97,6 +113,9 @@ export const parseAreasCatalog = (value: unknown, helpers: AreaCatalogHelpers, g
     zones: payload.zones === undefined ? []
       : Array.isArray(payload.zones) && payload.zones.length <= 128 ? payload.zones.map(parseZone)
         : (() => { throw new ContractError("invalid-zone"); })(),
+    hazards: payload.hazards === undefined ? []
+      : Array.isArray(payload.hazards) && payload.hazards.length <= 128 ? payload.hazards.flatMap(parseHazard)
+        : (() => { throw new ContractError("invalid-hazard"); })(),
   };
 };
 

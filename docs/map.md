@@ -55,11 +55,11 @@ Select **Exit full map** to bring back the panel.
   a preview appears while the detail fills in.
 - **Layers** counts the switches that are on, even when a layer has no data yet.
   Each browser remembers your choices per robot.
-  **Room names** and **Zones** start on. Hiding zones leaves the robot’s restrictions in place.
+  **Room names** and **Zones and floor hazards** start on. Hiding zones leaves the robot’s restrictions in place.
   **Robot trail**, **Carpet** and **Wi-Fi signal** start off. A trail
   appears as the robot moves. If a layer fails to load, choose **Try again**
   beneath it. **Reset** restores defaults for the layers listed.
-- **Map key** identifies carpet, vent, zone and trail outlines.
+- **Map key** identifies carpet, vent, zone and trail outlines, and floor hazards.
 
 To close **Map options**, select **×**, tap outside or press **Escape**. On a phone, the panel returns to its previous height.
 
@@ -74,7 +74,7 @@ The card's actions match what the robot is doing:
 - **Room**: its size, whether the robot is in it, carpet or vent under your tap
   while **Carpet** is on. Choose **Clean**, or, at the ringed point, **Go to this spot**,
   [**Clean a stain**](robot-command-actions.md#clean-a-stain) or [**Edit room**](rooms.md). Links offer **Go to room**.
-- **Zone**: its kind, what the robot does there, size and rooms.
+- **Zone**: its kind, what the robot does there, size and rooms. **[Floor hazard](floor-hazards.md)**: its room and when first seen, also shown when you point at it.
 - **Trail point**: when the robot was there, by the robot's own clock, how far
   into the clean that was, and **Earlier point** and **Later point** to step
   along the path, which a ring marks. The trail's colour runs through the whole

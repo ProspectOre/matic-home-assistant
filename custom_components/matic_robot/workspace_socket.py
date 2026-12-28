@@ -285,6 +285,9 @@ class WorkspaceSocket:
                 plans.repository.async_add_listener(
                     serial_number, lambda: self._async_plan_store_changed(entry_id)
                 ),
+                runtime.hazards.async_add_listener(
+                    lambda: self._invalidate(entry_id, ["areas"])
+                ),
                 runtime.slam_map.async_add_listener(
                     lambda: self._async_scene_changed(entry_id)
                 ),

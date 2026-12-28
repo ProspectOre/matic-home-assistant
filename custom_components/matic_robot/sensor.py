@@ -36,6 +36,7 @@ from .client import (
     Room,
 )
 from .entity import MaticEntity, MaticPlanDataEntity
+from .hazard_sensor import MaticFloorHazardsSensor
 from .native_completion import native_room_key
 from .room_results import (
     RoomValue,
@@ -319,6 +320,7 @@ async def async_setup_entry(
             MaticBatterySensor(entry),
             MaticCleaningHistorySensor(entry),
             MaticActiveCleaningPlanSensor(entry),
+            MaticFloorHazardsSensor(entry),
             *(
                 MaticCurrentRoomTimingSensor(entry, description, room_timing, field)
                 for description, field in zip(

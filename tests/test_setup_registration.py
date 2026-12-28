@@ -10,6 +10,7 @@ from custom_components.matic_robot.const import (
     DATA_PLAN_MANAGER,
     DOMAIN,
 )
+from custom_components.matic_robot.frontend import DATA_FLOOR_LAYERS_VIEW
 from custom_components.matic_robot.photos import (
     MaticRobotPhotoPreviewView,
     MaticRobotPhotoView,
@@ -50,10 +51,12 @@ async def test_setup_registers_services_without_media_view() -> None:
 
     at_started.assert_called_once_with(hass, async_check_blueprints)
     assert hass.services.async_register.call_count == 31
-    assert hass.http.register_view.call_count == 2
+    assert hass.http.register_view.call_count == 3
+    # Floor hazard alerts read the map through the floor layers view.
     assert {call.args[0] for call in hass.http.register_view.call_args_list} == {
         MaticRobotPhotoView,
         MaticRobotPhotoPreviewView,
+        hass.data[DATA_FLOOR_LAYERS_VIEW],
     }
     assert hass.data[DOMAIN][DATA_PLAN_MANAGER] is history
     assert hass.data[DOMAIN][DATA_LLM_API].id == "matic_robot_operations"

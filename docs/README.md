@@ -19,6 +19,7 @@
 | Merge, split or delete a room | [Edit rooms](rooms.md) |
 | Map a new floor or room, or divide a floor into rooms again | [Map a floor](map-a-floor.md) |
 | Add or remove a no-go, pass-through, carpet or hard-floor zone | [Zones](zones.md) |
+| Hear about cords, cloth and pet waste on the floor, and pick them up first | [Floor hazards](floor-hazards.md) |
 | Build your own dashboard or use room statistics | [Entities](entities.md) |
 | Understand what actually finished | [Cleaning results](native-cleaning-results.md) |
 | Send the robot to a spot to take photos, with rooms you leave out | [Photo trips](photo-tours.md) |

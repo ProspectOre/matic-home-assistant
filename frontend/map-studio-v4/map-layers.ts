@@ -1,6 +1,7 @@
 import { html, nothing, svg, type TemplateResult } from "lit";
 import type { MapZoneOverlay, SceneModel } from "./backend-contracts";
 import type { NoticePlaceholders, WorkspaceState } from "./contracts";
+import { HAZARD_KINDS, hazardEmoji, hazardLabel, visibleHazards } from "./floor-hazards";
 import type { MapPoint } from "./renderer-camera";
 import { CARPET, PASSES, VENT } from "./overlay-shapes";
 import { trailVisible, visibleZones } from "./renderer-overlays";
@@ -58,7 +59,8 @@ const mapKey = ({ state, t, marked }: MapKeyContext) => {
     marked ? ["marked", "", t("v4_key_marked", "Point you're inspecting")] : null,
     replay ? ["robot", "", t("v4_key_replay", "Replay position")] : null,
   ].filter((row): row is string[] => row !== null);
-  if (!rows.length) return nothing;
+  const hazards = live ? HAZARD_KINDS.filter((kind) => visibleHazards(state).some((hazard) => hazard.kind === kind)) : [];
+  if (!rows.length && !hazards.length) return nothing;
   // Live coverage can add rows at any moment. Keep them off the map until asked.
   const compact = (live && state.activity === "cleaning")
     || state.narrowHint
@@ -67,6 +69,8 @@ const mapKey = ({ state, t, marked }: MapKeyContext) => {
     <summary>${t("v4_map_key", "Map key")}</summary>
     <ul>${rows.map(([key, style, label]) => html`<li data-key=${key}>
       ${key === "robot" ? robotSwatch : html`<span class="key-swatch" style=${style}></span>`}<span>${label}</span>
+    </li>`)}${hazards.map((kind) => html`<li data-key=${kind.replace("_", "-")}>
+      <span class="key-emoji" aria-hidden="true">${hazardEmoji(kind)}</span><span>${hazardLabel(kind, t)}</span>
     </li>`)}</ul>
   </details>`;
 };
@@ -110,6 +114,7 @@ export const mapLegends = (context: MapLegendsContext) => {
       .map-key ul { display: grid; gap: var(--ms-space-1); margin: 0; padding: 0 var(--ms-space-3) var(--ms-space-2); list-style: none; }
       .map-key li { display: flex; align-items: center; gap: var(--ms-space-2); }
       .key-swatch { flex: none; box-sizing: border-box; inline-size: 1.25rem; block-size: 0.625rem; border-radius: 0.125rem; }
+      .key-emoji { flex: none; inline-size: 1.25rem; text-align: center; line-height: 1; }
       [data-key=trail] .key-swatch { inline-size: 1.75rem; block-size: 0.375rem; border-radius: 1rem; background: linear-gradient(to right, var(--trail-colours)); box-shadow: 0 0 0 1px #111827; }
       [data-key=direction] .key-swatch { inline-size: 0.75rem; block-size: 0.75rem; margin-inline: 0.5rem; border-radius: 0; background: var(--trail-colour); clip-path: polygon(0 0, 100% 50%, 0 100%); }
       [data-key=rest] .key-swatch { inline-size: 1.75rem; block-size: 0.125rem; background: var(--ms-text); opacity: .4; }

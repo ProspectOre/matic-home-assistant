@@ -210,11 +210,14 @@ def _runtime(
     runtime.session = SimpleNamespace(
         floor=SimpleNamespace(value=floor, subscribe=add_listener),
         state=SimpleNamespace(
-            value=SimpleNamespace(operational=SimpleNamespace(cleaning=False)),
+            value=SimpleNamespace(
+                operational=SimpleNamespace(cleaning=False, returning=False)
+            ),
             subscribe=add_listener,
         ),
         telemetry=SimpleNamespace(value=SimpleNamespace(floor_zones=())),
     )
+    runtime.hazards = SimpleNamespace(async_observe=AsyncMock())
     runtime._listeners = listeners
     runtime._floor = floor
     runtime.client = SimpleNamespace(

@@ -457,6 +457,7 @@ def stub_viewpoints() -> Iterator[None]:
         patch("custom_components.matic_robot.Viewpoints", autospec=True),
         patch("custom_components.matic_robot.PhotoRoutes", autospec=True),
         patch("custom_components.matic_robot.PlanSchedules", autospec=True),
+        patch("custom_components.matic_robot.HazardTracker", autospec=True),
         patch("custom_components.matic_robot.PlanScheduleRunner"),
         patch(
             "custom_components.matic_robot.async_load_floor_catalogs",

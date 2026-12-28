@@ -771,7 +771,8 @@ export class MaticMapCanvasV4 extends LitElement {
           <canvas class="scene-canvas"></canvas>
           <canvas class="overlay-canvas"></canvas>
           ${this.outlineEditor?.render()}
-          ${this.#renderer?.layers?.photoHandles(state, this.#renderer, (tap) => this.#intent({ type: "photo-tap", tap }), (key, fallback) => this.#t(key, fallback))}
+          ${this.#renderer?.layers?.mapHandles({ state, renderer: this.#renderer, dates: this.dates, inspected: this.#inspected,
+            t: (key, fallback, placeholders) => this.#t(key, fallback, placeholders) }, (tap) => this.#intent({ type: "photo-tap", tap }))}
         </div>
 
         ${showDraw ? html`

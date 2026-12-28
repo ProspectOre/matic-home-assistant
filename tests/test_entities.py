@@ -407,25 +407,25 @@ async def test_platform_setups_create_the_full_entity_surface(hass) -> None:
     await add_platform("update", update.async_setup_entry)
     await add_platform("vacuum", vacuum.async_setup_entry)
 
-    # 54 fixed entities, a button for the one plan and the one area, and two
+    # 56 fixed entities, a button for the one plan and the one area, and two
     # statistics and one Wi-Fi sensor per mapped room.
     assert platform_counts == {
         "binary_sensor": 11,
         "button": 5,
         "calendar": 1,
         "camera": 2,
-        "event": 2,
+        "event": 3,
         "image": 1,
         "number": 1,
         "select": 2,
-        "sensor": 26,
+        "sensor": 27,
         "switch": 6,
         "time": 2,
         "update": 1,
         "vacuum": 1,
     }
-    assert len(entities) == 61
-    assert len({entity.unique_id for entity in entities}) == 61
+    assert len(entities) == 63
+    assert len({entity.unique_id for entity in entities}) == 63
     assert all(
         device_field(entity.device_info, "manufacturer") == "Matic"
         and device_field(entity.device_info, "model") == "Robot"

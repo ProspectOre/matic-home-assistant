@@ -47,6 +47,7 @@
       "battery": { "default": "mdi:battery" },
       "cleaning_history": { "default": "mdi:history" },
       "active_cleaning_plan": { "default": "mdi:progress-clock" },
+      "floor_hazards": { "default": "mdi:alert-outline" },
       "current_area": { "default": "mdi:map-marker" },
       "wifi_state": { "default": "mdi:wifi" },
       "local_cleaning_sessions": { "default": "mdi:history" },
@@ -60,7 +61,8 @@
     },
     "event": {
       "cleaning_run": { "default": "mdi:robot-vacuum" },
-      "cues": { "default": "mdi:account-voice" }
+      "cues": { "default": "mdi:account-voice" },
+      "floor_hazard": { "default": "mdi:alert-outline" }
     },
     "switch": {
       "tiptoe": { "default": "mdi:weather-night" },

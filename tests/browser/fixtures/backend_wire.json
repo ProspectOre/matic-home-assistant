@@ -200,7 +200,8 @@
         "can_rebind": false
       }
     ],
-    "zones": []
+    "zones": [],
+    "hazards": []
   },
   "plans": {
     "entry_id": "synthetic-entry",

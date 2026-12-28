@@ -26,6 +26,7 @@ import {
   allRoomsOccupied, reducedRun, planLimitState, draftSteps, dueLines, formatNumber, fromSteps, planAreas, roomsAndAreas, shortRoomList, withPlanAreas,
 } from "./plan-copy";
 import { scheduleLine, settingLabel } from "./plan-cadence";
+import { tidyUpLines } from "./floor-hazards";
 import { homePinSwitch } from "./home-shortcuts";
 import { cleanUnderWay, savedPlanRow } from "./saved-row";
 import { planViewStyles } from "./plan-view-styles";
@@ -72,6 +73,10 @@ export class MaticPlanViewsV4 extends LitElement {
 /* Schedules opens a page of its own over these, which keep their place. */
 :host([page-open]) > :not(matic-schedules-v4) { display: none; }
 .picker { display: block; margin-block-end: var(--ms-space-3); }
+.tidy { margin-block-end: var(--ms-space-3); padding: var(--ms-space-3) var(--ms-space-4); border-radius: var(--ms-radius-md); background: var(--ms-surface-card); }
+.tidy h3 { display: flex; align-items: center; gap: var(--ms-space-2); margin: 0 0 var(--ms-space-1); font: var(--ms-t-body); font-weight: var(--ms-w-medium); }
+.tidy h3 svg { flex: none; inline-size: 1.125rem; block-size: 1.125rem; color: var(--ms-warning); }
+.tidy ul { margin: 0; padding: 0; list-style: none; font: var(--ms-t-body); }
 `];
   /** The schedules that last opened or closed a page over these views. */
   #page: HTMLElement | null = null;
@@ -266,6 +271,24 @@ export class MaticPlanViewsV4 extends LitElement {
         @click=${() => { if (!loading) this.#intent({ type: "reload-plans" }); }}>
         ${loading ? this.#t("v4_locating_rechecking", "Checking again") : this.#t("v4_plan_check_again", "Check again")}
       </button>` : nothing}`;
+  }
+
+  /** What to pick up where the next run cleans, or in the whole plan while that run is unknown. */
+  #tidyUp(plan: SavedPlan) {
+    const areas = this.state.resources.areas.value;
+    if (!areas?.hazards?.length || roomSheetOpen(this.state)) return nothing;
+    const next = new Set((plan.nextRunPreview?.steps ?? []).map((step) => "areaId" in step ? `area:${step.areaId}` : step.roomId));
+    const included = (key: string) => !next.size || next.has(key);
+    const rooms = new Set(plan.rooms.map((room) => room.roomId).filter(included));
+    const drawn = new Set(planAreas(plan).map((area) => area.areaId).filter((id) => included(`area:${id}`)));
+    const lines = tidyUpLines(areas.hazards, {
+      rooms: areas.rooms.filter((room) => rooms.has(room.roomId)),
+      areas: areas.areas.filter((area) => drawn.has(area.id)),
+    }, this.#t, this.state.locale);
+    return lines.length ? html`<section class="tidy" aria-labelledby="tidy-heading">
+      <h3 id="tidy-heading">${icon(iconNoticeWarning)}${this.#t("v4_hazards_first", "Pick up first")}</h3>
+      <ul role="list" aria-labelledby="tidy-heading">${lines.map(({ emoji, text }) => html`<li dir="auto"><span aria-hidden="true">${emoji}</span> ${text}</li>`)}</ul>
+    </section>` : nothing;
   }
 
   /** The Run view. */
@@ -943,7 +966,7 @@ export class MaticPlanViewsV4 extends LitElement {
     if (workflow === "plans") return html`${this.#schedules(null)}${this.#picker()}`;
     if (workflow !== "plan") return nothing;
     const plan = this.state.resources.plans.value?.plans.find((candidate) => candidate.id === id);
-    return html`${planView === "run" ? this.#run() : this.#edit()}${plan ? this.#schedules(plan) : nothing}`;
+    return html`${plan ? this.#tidyUp(plan) : nothing}${planView === "run" ? this.#run() : this.#edit()}${plan ? this.#schedules(plan) : nothing}`;
   }
 }
 

@@ -136,6 +136,13 @@ class PlanPublisher(Publisher):
         return super().async_add_listener(listener)
 
 
+class HazardPublisher(Publisher):
+    """The items on the floor: none, on a map that was read."""
+
+    def on_map(self, _map_key: str | None) -> tuple[Any, ...]:
+        return ()
+
+
 def saved_map(**fields: Any) -> SlamHistorySnapshot:
     """Return a saved map with no content; its record ID is its content ID."""
     fields.setdefault("record_id", fields["snapshot_id"])
@@ -179,6 +186,7 @@ def runtime(robot_session: Any = None) -> SimpleNamespace:
         cleaning_plans=PlanPublisher(),
         slam_map=ScenePublisher(),
         slam_history=HistoryPublisher(),
+        hazards=HazardPublisher(),
         run_trails=MagicMock(),
         live_coverage=Store(None),
     )

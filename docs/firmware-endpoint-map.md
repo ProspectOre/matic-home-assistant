@@ -37,7 +37,7 @@ Hermes is Matic's local gRPC protocol. The registry in
 | `coverage_session_history` | Native session and per-mode room results |
 | `dock_detections`, `sink_summon_locations` | Location counts |
 | `coverage_time` | Accumulated coverage seconds |
-| `map_semantics`, `map_semantics_override` | Carpet and vent outlines for Matic Map |
+| `map_semantics`, `map_semantics_override` | Carpet and vent outlines for Matic Map; cords, cloth and pet waste for floor hazard alerts |
 | `semantics_override` | Carpet and hard-floor zones: UUID, outline and floor type |
 | `child_lock_enabled_state`, `petwaste_enabled_state` | Child lock and pet-waste avoidance |
 | `voice_enabled_state` | Matic Cues setting |

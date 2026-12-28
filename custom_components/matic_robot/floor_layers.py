@@ -1,10 +1,13 @@
-"""Serve carpet and vent outlines to Matic Map.
+"""Read the robot's floor classes: outlines for Matic Map, items for alerts.
 
 The robot classifies its map as it cleans, so a read is kept for a few minutes
 per map frame instead of being repeated for every map refresh. A fresh read is
 not guaranteed to replay every retained page, so pages from earlier reads of
 the same frame are kept and newer copies replace them. The frame is the map
 session Matic Map draws in: a re-mapped floor partition starts over.
+
+The map is also read once after each clean, for the cords, cloth and pet waste
+the robot marked on the way.
 """
 
 from __future__ import annotations
@@ -32,6 +35,7 @@ from .client import (
     mission_token,
 )
 from .const import DOMAIN
+from .floor_hazards import HazardCluster, find_hazards
 from .floor_types import (
     FloorTypeLayer,
     floor_type_layer,
@@ -55,6 +59,8 @@ FLOOR_LAYERS_EMPTY_RETRY_SECONDS = 30.0
 FLOOR_PAGE_IDLE_SECONDS = 2.0
 FLOOR_LAYERS_READ_SECONDS = 45.0
 FLOOR_LAYERS_RETRY_SECONDS = 30.0
+# How often a read after a clean is tried before the next clean.
+FLOOR_LAYERS_CLEAN_READS = 3
 
 
 type _Pages = dict[tuple[int, int], SlamSemanticTile]
@@ -71,6 +77,7 @@ class _CachedLayers:
     # changes override pages, so a read from before one doesn't count.
     # In no order, since the robot may list the same zones in another.
     floor_zones: frozenset[MapZone] = frozenset()
+    hazards: tuple[HazardCluster, ...] = ()
 
     @property
     def missing_base_pages(self) -> bool:
@@ -84,6 +91,10 @@ class _RefreshState:
     task: asyncio.Task[_CachedLayers | None] | None = None
     retry_after: float = 0.0
     warm_attempted: bool = False
+    # Reads still to try for what the last clean added to the map.
+    reads_due: int = 0
+    # The robot was out at some point since the read under way began.
+    overlapped: bool = False
 
 
 class MaticFloorLayersView(HomeAssistantView):
@@ -104,7 +115,7 @@ class MaticFloorLayersView(HomeAssistantView):
             refresh.task.cancel()
 
     def async_track_entry(self, hass: HomeAssistant, entry: MaticConfigEntry) -> None:
-        """Warm the selected floor once when its live map is coherent and idle."""
+        """Read the selected floor when it is first idle, and after each clean."""
         entry_id = entry.entry_id
 
         def changed() -> None:
@@ -146,22 +157,27 @@ class MaticFloorLayersView(HomeAssistantView):
                 self._cache.pop(entry_id, None)
         if not schedule_warm:
             return
-        operational = runtime.session.state.value.operational
+        moving = _moving(runtime)
+        refresh.overlapped |= moving
+        if runtime.session.state.value.operational.cleaning:
+            refresh.reads_due = FLOOR_LAYERS_CLEAN_READS
         if (
             not usable
             or map_key is None
             or runtime_for_entry(hass, entry_id) is not runtime
-            or operational.cleaning
-            or refresh.warm_attempted
+            or moving
+            or (refresh.warm_attempted and not refresh.reads_due)
             or refresh.task is not None
             or monotonic() < refresh.retry_after
         ):
             return
         cached = self._cache.get(entry_id)
-        if cached is not None and cached.map_key == map_key:
+        known = cached is not None and cached.map_key == map_key
+        if known and not refresh.reads_due:
             return
         refresh.warm_attempted = True
-        self._start_refresh(hass, entry, runtime, map_key, confirm_empty=True)
+        refresh.reads_due = max(0, refresh.reads_due - 1)
+        self._start_refresh(hass, entry, runtime, map_key, confirm_empty=not known)
 
     @callback
     def _start_refresh(
@@ -187,7 +203,20 @@ class MaticFloorLayersView(HomeAssistantView):
             eager_start=False,
         )
         refresh.task = task
+        refresh.overlapped = _moving(runtime)
+        task.add_done_callback(partial(self._refresh_done, hass, entry, refresh))
         return task
+
+    def _refresh_done(
+        self,
+        hass: HomeAssistant,
+        entry: MaticConfigEntry,
+        refresh: _RefreshState,
+        _task: asyncio.Task[_CachedLayers | None],
+    ) -> None:
+        """Read again if a clean came and went while the last read was under way."""
+        if refresh.reads_due and self._refreshes.get(entry.entry_id) is refresh:
+            self._async_selected_map_changed(hass, entry)
 
     async def _refresh(
         self,
@@ -251,6 +280,13 @@ class MaticFloorLayersView(HomeAssistantView):
             merged = replace(merged, floor_zones=floor_zones)
             self._cache[entry_id] = merged
             result = merged
+            floor_plan = runtime.session.floor.value
+            # A map read during a clean is still changing.
+            if not (refresh.overlapped or _moving(runtime)) and floor_plan is not None:
+                refresh.reads_due = 0
+                await runtime.hazards.async_observe(
+                    map_key, floor_plan, merged.pages, merged.hazards
+                )
             return result
         except MaticError, TimeoutError, DecodeError:
             return None
@@ -335,6 +371,12 @@ class MaticFloorLayersView(HomeAssistantView):
         return self.json(layers, headers=PRIVATE_NO_STORE_HEADERS)
 
 
+def _moving(runtime: MaticRuntimeData) -> bool:
+    """Return whether the robot is cleaning or on its way back."""
+    operational = runtime.session.state.value.operational
+    return operational.cleaning or operational.returning
+
+
 def _still_current(
     hass: HomeAssistant,
     entry_id: str,
@@ -384,11 +426,19 @@ def _merge(
     layer = floor_type_layer(
         merged_pages.values(), merged_overrides.values(), mission=mission
     )
+    hazards = find_hazards(
+        merged_pages.values(), merged_overrides.values(), mission=mission
+    )
     ttl = (
         FLOOR_LAYERS_CACHE_SECONDS if merged_pages else FLOOR_LAYERS_EMPTY_RETRY_SECONDS
     )
     return _CachedLayers(
-        map_key, monotonic() + ttl, layer, merged_pages, merged_overrides
+        map_key,
+        monotonic() + ttl,
+        layer,
+        merged_pages,
+        merged_overrides,
+        hazards=hazards,
     )
 
 

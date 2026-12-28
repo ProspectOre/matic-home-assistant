@@ -1,0 +1,152 @@
+blueprint:
+  name: "Matic: Floor hazard alert"
+  description: >-
+    When the robot's map gains a cord, cloth or pet waste, your phone hears
+    what it is and in which room, once the clean ends. For pet waste the robot
+    can also go back from its dock for a photo of that room, so you can see
+    whether it is real before you walk over. The robot picks where in the room
+    to stand. Photo trips have to be on in the integration's settings.
+  domain: automation
+  source_url: https://github.com/ProspectOre/matic-home-assistant/blob/main/blueprints/automation/matic_robot/floor_hazard_alert.yaml
+  input:
+    vacuum:
+      name: Robot
+      description: The robot whose finds to hear about, for example vacuum.matic.
+      selector:
+        entity:
+          integration: matic_robot
+          domain: vacuum
+    kinds:
+      name: Tell me about
+      description: Leave out what you don't mind the robot meeting.
+      default: [pet_waste, cord, cloth]
+      selector:
+        select:
+          multiple: true
+          options:
+            - label: Pet waste
+              value: pet_waste
+            - label: Cords
+              value: cord
+            - label: Cloth
+              value: cloth
+    notify_service:
+      name: Notification action
+      description: >-
+        For example notify.mobile_app_my_phone. Other notification actions,
+        such as Telegram or email, get the text without the photo.
+      selector:
+        text:
+    phone_app:
+      name: Home Assistant phone app
+      description: >-
+        Turn off when the notification action is not the Home Assistant phone
+        app, which opens Matic Map on a tap and shows the photo.
+      default: true
+      selector:
+        boolean:
+    photo:
+      name: Photo of pet waste
+      description: >-
+        The robot waits up to an hour to be on its dock, then takes one photo
+        in the room. Rooms with photos off are never photographed.
+      default: false
+      selector:
+        boolean:
+    full_resolution_notification:
+      name: Send the full photo
+      description: >-
+        By default the notification shows a pixelated preview. Choose this only
+        when everyone who receives the notification may see the full photo.
+      default: false
+      selector:
+        boolean:
+
+# One clean can find several things at once.
+mode: parallel
+max: 10
+
+variables:
+  vacuum: !input vacuum
+  kinds: !input kinds
+  notify_service: !input notify_service
+  phone_app: !input phone_app
+  photo: !input photo
+  full_resolution_notification: !input full_resolution_notification
+
+triggers:
+  - trigger: event
+    event_type: matic_robot_hazard_detected
+
+conditions:
+  - "{{ trigger.event.data.device_id == device_id(vacuum) }}"
+  - "{{ trigger.event.data.kind in kinds }}"
+
+actions:
+  - variables:
+      found: "{{ trigger.event.data }}"
+      name: "{{ {'pet_waste': 'Pet waste', 'cord': 'Cord', 'cloth': 'Cloth'}[found.kind] }}"
+      tag: "{{ 'matic_hazard_' ~ found.kind ~ '_' ~ (found.room_id or 'none') }}"
+      phone_data: >-
+        {{ {'group': 'matic_hazards', 'tag': tag, 'url': '/matic-map',
+            'clickAction': '/matic-map'} }}
+      message: >-
+        {{ name if found.count == 1 else name ~ ' in ' ~ found.count ~ ' places' }}
+        {{- ' in ' ~ found.room if found.room else ' on the floor' }}. Pick it up
+        before the next clean.
+  - action: "{{ notify_service }}"
+    data:
+      title: "{{ name }} on the floor"
+      message: "{{ message }}"
+      data: "{{ phone_data if phone_app else {} }}"
+  - condition: template
+    value_template: "{{ photo and found.kind == 'pet_waste' and found.room_id is not none }}"
+  - variables:
+      tour: {}
+      waiting: false
+  # The robot takes one trip at a time and rests between them, so a second room
+  # with pet waste waits its turn.
+  - repeat:
+      sequence:
+        - if: "{{ waiting }}"
+          then:
+            - delay:
+                minutes: 1
+        - wait_template: "{{ is_state(vacuum, 'docked') }}"
+          timeout:
+            hours: 1
+          continue_on_timeout: false
+        - variables:
+            tour: {}
+        - action: matic_robot.run_photo_tour
+          target:
+            entity_id: "{{ vacuum }}"
+          data:
+            stops: "{{ [{'room': found.room_id}] }}"
+            report_failures: true
+            full_resolution: "{{ full_resolution_notification }}"
+          response_variable: tour
+          continue_on_error: true
+        - variables:
+            result: "{{ (tour.robots | default([]) | first) | default({}) }}"
+            waiting: >-
+              {{ (result.error | default({})).reason | default('') in
+                 ['photo_tour_running', 'photo_tour_cooldown', 'photo_tour_robot_busy'] }}
+      until: "{{ not waiting or repeat.index >= 60 }}"
+  - variables:
+      photos: "{{ (tour.robots | default([{}], true) | first).photos | default([]) }}"
+  - if: "{{ photos | length > 0 }}"
+    then:
+      - action: "{{ notify_service }}"
+        data:
+          title: "{{ name }} on the floor"
+          message: "{{ message }}"
+          data: >-
+            {{ dict(phone_data, image=photos[0].url, url=photos[0].map_url,
+                    clickAction=photos[0].map_url) if phone_app else {} }}
+    else:
+      - action: "{{ notify_service }}"
+        data:
+          title: "{{ name }} on the floor"
+          message: "{{ message }} The robot couldn't take a photo."
+          data: "{{ phone_data if phone_app else {} }}"

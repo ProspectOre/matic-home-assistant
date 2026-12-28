@@ -9,6 +9,7 @@ from typing import Literal, NotRequired, TypedDict
 
 from .area_binding import AreaBindingStatus
 from .client import CleaningMode, CoverageSetting, EditableZoneKind, ZoneKind
+from .floor_hazards import HazardKind
 
 type MapHealthState = Literal[
     "empty",
@@ -319,12 +320,25 @@ class MapZoneOverlay(TypedDict):
     area_ids: list[str]
 
 
+class FloorHazardItem(TypedDict):
+    """A cord, cloth or pet waste the robot marked, at a point in map metres."""
+
+    id: str
+    kind: HazardKind
+    x: float
+    y: float
+    room_id: str | None
+    room: str | None
+    found_at: str
+
+
 class AreasCatalog(TypedDict):
     scene_url: str
     floor_token: str
     rooms: list[MapRoom]
     areas: list[SavedArea]
     zones: list[MapZoneOverlay]
+    hazards: list[FloorHazardItem]
 
 
 class MapZoneSave(TypedDict):

@@ -116,7 +116,7 @@ function layersGroup({ state, t, intent, canvas }: Context) {
   const liveFloor = state.dataMode === "live" && !state.floor.readOnly && state.selection.floorId === "current";
   if (state.host.administrator && state.dataMode === "live" && state.selection.floorId === "current") {
     layers.push({
-      key: "zones", glyph: mdiVectorPolygon, label: t("v4_app_zones", "Zones"),
+      key: "zones", glyph: mdiVectorPolygon, label: t("v4_layer_zones_hazards", "Zones and floor hazards"),
       note: shown.zones ? undefined : t("v4_layer_zones_note", "Hidden on the map. Restrictions still apply."), action: { type: "toggle-zones" },
     });
     if (liveFloor) layers.push({ key: "trail", glyph: mdiMapMarkerPath, label: t("v4_robot_trail", "Robot trail"),
