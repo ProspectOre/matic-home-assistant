@@ -102,7 +102,7 @@ class MaticFirmwareUpdate(MaticEntity, UpdateEntity):
 
     @callback
     def _keep_release(self) -> None:
-        """Keep the waiting release's name, which the robot drops once it installs it."""
+        """Keep the waiting release's name, which the robot drops on installing it."""
         telemetry = self.session.telemetry.value
         if telemetry.update_state == "available" or not self._update_pending:
             self._release = telemetry.update_release
